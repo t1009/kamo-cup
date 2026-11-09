@@ -1,0 +1,18 @@
+{
+  "name": "masaka-mura",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "まさか村 - ドット絵の村の住人があした何をやらかすかに、全員で賭ける1日1題の予想ゲーム",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "sim": "tsx sim/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
