@@ -62,7 +62,7 @@ async function rank(): Promise<void> {
        <button class="btn yellow" data-plate style="margin-top:12px;width:100%">名札を作る</button>`;
   const app = mount(`${topBar('')}<div class="res-head dot">${px('donguri', 3)}第${r.season}季の順位</div>
     <section class="frame"><h2>あなた</h2>${me ? `<div class="dot" style="font-size:20px;color:var(--yellow)">${esc(me.title)}</div>
-      <div class="small">この季節 ${me.days}日・的中${me.hits}回・まさか当て${me.masaka}回・得点 ${me.total}・いま${me.streak}日連続で的中中${me.needDays > 0 ? `<br>順位に載るまで、あと${me.needDays}日` : ''}</div>` : '<div class="small">まだ遊んでいません。</div>'}
+      <div class="small">この季節 ${me.days}日・的中${me.hits}回・まさか当て${me.masaka}回・得点 ${me.total}${me.streak > 0 ? `・いま${me.streak}日連続で的中中` : ''}${me.needDays > 0 ? `<br>順位に載るまで、あと${me.needDays}日` : ''}</div>` : '<div class="small">まだ遊んでいません。</div>'}
       <div style="margin-top:10px">${plate}</div></section>
     <section class="frame"><h2>順位（28日ごとに入れかわります）</h2>${board}</section>
     <section class="frame"><h2>二つ名のつき方</h2>${TITLE_RULES.map((t) => `<div class="small"><b>${esc(t.title)}</b>：${esc(t.how)}</div>`).join('')}</section>`);

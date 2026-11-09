@@ -8,7 +8,7 @@
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { build } from 'esbuild';
-import { validateSprite, type Sprite } from '../src/pixel/svg.ts';
+import { spriteToSvg, validateSprite, type Sprite } from '../src/pixel/svg.ts';
 
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const palettes = JSON.parse(readFileSync(join(root, 'assets/palettes.json'), 'utf8')) as {
@@ -56,4 +56,6 @@ writeFileSync(
     `(globalThis as any).ART = { PALETTES, SPRITES, spriteToSvg, spriteRects, spriteSize, sceneToSvg, silhouette };\n`,
 );
 await build({ entryPoints: [entry], bundle: true, format: 'iife', outfile: join(root, 'design/shared/art.js'), logLevel: 'error' });
+// ファビコンはマサカエルのドット絵から作る
+writeFileSync(join(root, 'src/web/public/favicon.svg'), spriteToSvg(sprites.masakaeru!, palettes.themes.yoru!.colors, 1, { title: 'まさか村' }));
 process.stdout.write(`ドット絵 ${Object.keys(sprites).length} 枚、パレット ${Object.keys(palettes.themes).length} 種を書き出しました\n`);
