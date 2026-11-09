@@ -1,0 +1,14 @@
+{
+  "name": "手紙",
+  "legend": { ".": null, "k": "ink", "w": "white", "r": "red", "s": "stone" },
+  "rows": [
+    "kkkkkkkkk.",
+    "kwkwwwkwk.",
+    "kwwkwkwwk.",
+    "kwwwkwwwk.",
+    "kwwwwwrwk.",
+    "kwwwwwwwk.",
+    "kkkkkkkkk.",
+    ".........."
+  ]
+}

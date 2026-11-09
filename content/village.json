@@ -1,0 +1,143 @@
+{
+  "$comment": "まさか村の住人とお題のひな形。持ち主が直せるデータ。重み（base）に、条件（rules）に合ったときの倍率（mul）を掛けて確率を出す。どの選択肢も65%を超えないよう、プログラムが上限をかける。",
+  "residents": {
+    "mochiko": {
+      "name": "モチ子",
+      "job": "パン屋",
+      "sprite": "mochiko",
+      "intro": "村でただ一軒のパン屋。焼くのは上手いが、なぜかよく焦がす。",
+      "panel": ["{option}の気がするなあ。かまどの声がそう言ってる", "わたしなら{option}に賭けるよ", "{option}……かもしれない。たぶん"]
+    },
+    "hatopon": {
+      "name": "ハトポン",
+      "job": "郵便屋",
+      "sprite": "hatopon",
+      "intro": "村じゅうに手紙を配るはと。足元より空を見ている。",
+      "panel": ["配達中に見たんだ、{option}だポッ", "{option}にきまってるポッ", "うーん、{option}かなポッ"]
+    },
+    "genji": {
+      "name": "ゲン爺",
+      "job": "釣り人",
+      "sprite": "genji",
+      "intro": "池のほとりに舟を浮かべて六十年。昔話が長い。",
+      "panel": ["わしの勘では{option}じゃ", "{option}じゃろうな。昔もそうじゃった", "{option}。これは六十年の経験じゃ"]
+    },
+    "mikezo": {
+      "name": "ミケ蔵",
+      "job": "村長",
+      "sprite": "mikezo",
+      "intro": "三毛ねこの村長。昼寝の場所は日によって変わる。",
+      "panel": ["{option}の匂いがするにゃ", "村長として言うにゃ、{option}", "{option}。ねむいから根拠はないにゃ"]
+    }
+  },
+  "moods": {
+    "$comment": "その日の気分（隠れた変数）。結果発表のあと日誌でだけ、ときどき分かる。",
+    "keys": ["genki", "futsuu", "nemui"],
+    "weights": [1, 2, 1],
+    "diary": { "genki": "{name}はやけに元気だった。", "nemui": "{name}は一日じゅうあくびをしていた。" }
+  },
+  "weather": {
+    "$comment": "あしたの村の天気予報（降水確率%）の出やすさ。当日の天気は予報の確率で雨になる。",
+    "pops": [10, 20, 30, 40, 50, 60, 70, 80],
+    "weights": [2, 3, 3, 2, 2, 2, 1, 1],
+    "labels": { "sunny": "晴れ", "cloudy": "くもり", "rain": "雨" }
+  },
+  "templates": [
+    {
+      "id": "mochiko-koge",
+      "resident": "mochiko",
+      "title": "パン屋のモチ子は、あした何を焦がす？",
+      "resultTitle": "パン屋のモチ子は、何を焦がした？",
+      "scene": "bakery",
+      "options": [
+        { "label": "食パン", "icon": "shokupan", "burnt": true, "fx": "smoke", "diary": "モチ子、食パンを真っ黒に焦がす。", "reveal": "焦げたのは……食パン！" },
+        { "label": "メロンパン", "icon": "melonpan", "burnt": true, "fx": "smoke", "diary": "モチ子、メロンパンを焦がす。網目まで真っ黒。", "reveal": "焦げたのは……メロンパン！" },
+        { "label": "何も焦がさない", "icon": "osara", "fx": "shine", "diary": "モチ子、今日は何も焦がさなかった。村じゅうがおどろいた。", "reveal": "なんと……何も焦がさなかった！" }
+      ],
+      "base": [3, 2, 3],
+      "rules": [
+        { "if": { "weather": "rain" }, "mul": [1.3, 1.6, 0.5] },
+        { "if": { "weekday": [6] }, "mul": [0.8, 1.8, 1] },
+        { "if": { "mood": "nemui" }, "mul": [1.4, 1.4, 0.6] },
+        { "if": { "mood": "genki" }, "mul": [0.8, 0.8, 1.6] },
+        { "if": { "prev": 2 }, "mul": [1.2, 1.2, 0.7] }
+      ]
+    },
+    {
+      "id": "hatopon-korobu",
+      "resident": "hatopon",
+      "title": "郵便屋のハトポンは、あした何回転ぶ？",
+      "resultTitle": "郵便屋のハトポンは、何回転んだ？",
+      "scene": "road",
+      "options": [
+        { "label": "0回", "icon": "tegami", "fx": "shine", "diary": "ハトポン、一度も転ばずに配達を終える。", "reveal": "転んだ回数は……0回！" },
+        { "label": "1〜2回", "icon": "hoshi1", "fx": "stars", "diary": "ハトポン、郵便受けの前で転ぶ。", "reveal": "転んだ回数は……1〜2回！" },
+        { "label": "3回以上", "icon": "hoshi3", "fx": "stars", "diary": "ハトポン、坂で3回以上転ぶ。手紙が空を舞った。", "reveal": "転んだ回数は……3回以上！" }
+      ],
+      "base": [3, 4, 2],
+      "rules": [
+        { "if": { "weekday": [1] }, "mul": [0.6, 1, 1.8] },
+        { "if": { "weather": "sunny" }, "mul": [0.8, 1, 1.4] },
+        { "if": { "weather": "rain" }, "mul": [1.3, 1, 0.8] },
+        { "if": { "mood": "genki" }, "mul": [0.7, 1, 1.5] },
+        { "if": { "mood": "nemui" }, "mul": [0.8, 1.2, 1.2] }
+      ]
+    },
+    {
+      "id": "genji-tsuri",
+      "resident": "genji",
+      "title": "釣り好きのゲン爺は、あした何を釣り上げる？",
+      "resultTitle": "釣り好きのゲン爺は、何を釣り上げた？",
+      "scene": "pond",
+      "options": [
+        { "label": "魚", "icon": "sakana", "fx": "shine", "diary": "ゲン爺、立派な魚を釣り上げる。昔話が一時間のびた。", "reveal": "釣り上げたのは……魚！" },
+        { "label": "長ぐつ", "icon": "nagagutsu", "fx": "drip", "diary": "ゲン爺、また長ぐつを釣る。これで片方が三足ぶん。", "reveal": "釣り上げたのは……長ぐつ！" },
+        { "label": "何も釣れない", "icon": "mizu", "fx": null, "diary": "ゲン爺、一日じゅう糸をたらすも何も釣れず。", "reveal": "釣り上げたのは……なにもなし！" }
+      ],
+      "base": [4, 2, 3],
+      "rules": [
+        { "if": { "weather": "sunny" }, "mul": [1.5, 0.8, 0.8] },
+        { "if": { "weather": "rain" }, "mul": [0.7, 1.3, 1.3] },
+        { "if": { "prev": 1 }, "mul": [0.7, 1, 1.6] },
+        { "if": { "mood": "genki" }, "mul": [1.3, 1, 0.8] }
+      ]
+    },
+    {
+      "id": "mikezo-hirune",
+      "resident": "mikezo",
+      "title": "村長のミケ蔵は、あしたどこで昼寝する？",
+      "resultTitle": "村長のミケ蔵は、どこで昼寝した？",
+      "scene": "village",
+      "options": [
+        { "label": "役場の屋根", "icon": "yane", "fx": "zzz", "diary": "ミケ蔵、役場の屋根の上で昼寝。", "reveal": "昼寝の場所は……役場の屋根！" },
+        { "label": "パン屋の前", "icon": "melonpan", "fx": "zzz", "diary": "ミケ蔵、パン屋の前で昼寝。いい匂いにつられたらしい。", "reveal": "昼寝の場所は……パン屋の前！" },
+        { "label": "ゲン爺の舟", "icon": "fune", "fx": "zzz", "diary": "ミケ蔵、ゲン爺の舟の上で昼寝。魚が一匹へった。", "reveal": "昼寝の場所は……ゲン爺の舟！" }
+      ],
+      "base": [3, 3, 2],
+      "rules": [
+        { "if": { "weather": "sunny" }, "mul": [1.8, 0.8, 1] },
+        { "if": { "weather": "rain" }, "mul": [0.3, 1.6, 0.8] },
+        { "if": { "weekday": [6] }, "mul": [1, 1.6, 1] },
+        { "if": { "prev": 0 }, "mul": [1.3, 1, 1] }
+      ]
+    },
+    {
+      "id": "hatopon-wasure",
+      "resident": "hatopon",
+      "title": "郵便屋のハトポンが、あした配り忘れる手紙は誰あて？",
+      "resultTitle": "ハトポンが配り忘れた手紙は、誰あてだった？",
+      "scene": "road",
+      "options": [
+        { "label": "ゲン爺あて", "icon": "genji", "fx": null, "diary": "ハトポン、ゲン爺あての手紙を配り忘れる。池まで遠いのだ。", "reveal": "配り忘れたのは……ゲン爺あて！" },
+        { "label": "モチ子あて", "icon": "mochiko", "fx": null, "diary": "ハトポン、モチ子あての手紙を配り忘れる。パンを買って満足したらしい。", "reveal": "配り忘れたのは……モチ子あて！" },
+        { "label": "ミケ蔵あて", "icon": "mikezo", "fx": null, "diary": "ハトポン、村長あての手紙を配り忘れる。役場で寝ている村長を起こせなかった。", "reveal": "配り忘れたのは……ミケ蔵あて！" }
+      ],
+      "base": [3, 3, 3],
+      "rules": [
+        { "if": { "weather": "rain" }, "mul": [1.5, 1, 0.8] },
+        { "if": { "weekday": [6] }, "mul": [1, 1.4, 1] },
+        { "if": { "mood": "nemui" }, "mul": [1, 1, 1.5] }
+      ]
+    }
+  ]
+}

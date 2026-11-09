@@ -1,0 +1,15 @@
+{
+  "name": "目が回る星（1つ）",
+  "note": "転んだ回数の絵。",
+  "legend": { ".": null, "k": "ink", "y": "yellow", "o": "orange" },
+  "rows": [
+    "....k.....",
+    "...kyk....",
+    "kkkyyykkk.",
+    ".kyyyyyk..",
+    "..kyoyk...",
+    ".kyk.kyk..",
+    ".kk...kk..",
+    ".........."
+  ]
+}
