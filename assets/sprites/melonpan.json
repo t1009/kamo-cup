@@ -1,0 +1,15 @@
+{
+  "name": "メロンパン",
+  "note": "モチ子のパン。焦げた版は色替え（yellow→bark、wood→ink）で描く。",
+  "legend": { ".": null, "k": "ink", "y": "yellow", "B": "wood", "w": "white" },
+  "rows": [
+    "..kkkk..",
+    ".kywByk.",
+    "kyyyByyk",
+    "kByyyyBk",
+    "kyyByyyk",
+    "kBBBBBBk",
+    ".kkkkkk.",
+    "........"
+  ]
+}

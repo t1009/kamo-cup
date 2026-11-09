@@ -1,0 +1,16 @@
+{
+  "name": "時計",
+  "legend": { ".": null, "k": "ink", "w": "white" },
+  "rows": [
+    "..kkkkk...",
+    ".kwwkwwk..",
+    "kwwwkwwwk.",
+    "kwwwkwwwk.",
+    "kwwwkkkwk.",
+    "kwwwwwwwk.",
+    ".kwwwwwk..",
+    "..kkkkk...",
+    "..........",
+    ".........."
+  ]
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>まさか村 ドット絵の一覧</title>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #ddd; }
+  .theme { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; align-items: flex-end; }
+  .cell { text-align: center; font-size: 12px; }
+  .cell svg { display: block; margin: 0 auto 4px; image-rendering: pixelated; }
+  h2 { margin: 0; padding: 8px 16px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script src="shared/art.js"></script>
+<script>
+  const out = document.getElementById('out');
+  const scale = Number(new URLSearchParams(location.search).get('scale') || 6);
+  for (const [tid, t] of Object.entries(ART.PALETTES)) {
+    const h = document.createElement('h2');
+    h.textContent = t.name;
+    h.style.background = t.colors.white;
+    out.appendChild(h);
+    const row = document.createElement('div');
+    row.className = 'theme';
+    row.style.background = t.colors.cream;
+    for (const [id, s] of Object.entries(ART.SPRITES)) {
+      const c = document.createElement('div');
+      c.className = 'cell';
+      c.innerHTML = ART.spriteToSvg(s, t.colors, scale) + id;
+      row.appendChild(c);
+    }
+    const dark = row.cloneNode(true);
+    dark.style.background = t.colors.night;
+    dark.style.color = t.colors.white;
+    out.appendChild(row);
+    out.appendChild(dark);
+  }
+</script>
+</body>
+</html>

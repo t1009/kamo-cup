@@ -1,0 +1,15 @@
+{
+  "name": "長ぐつ",
+  "note": "ゲン爺がよく釣り上げるもの。",
+  "legend": { ".": null, "k": "ink", "y": "yellow", "o": "orange" },
+  "rows": [
+    ".kkkk...",
+    ".kyyk...",
+    ".kyyk...",
+    ".kyyk...",
+    ".kyykkk.",
+    ".kyyyyyk",
+    ".koooook",
+    ".kkkkkkk"
+  ]
+}

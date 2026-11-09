@@ -1,0 +1,14 @@
+{
+  "name": "月",
+  "legend": { ".": null, "y": "yellow", "w": "white", "o": "orange" },
+  "rows": [
+    "..yyyy..",
+    ".yywyyy.",
+    "yywwyyyy",
+    "yyyyyyoy",
+    "yyyyyyyy",
+    "yyoyyyyy",
+    ".yyyyyy.",
+    "..yyyy.."
+  ]
+}

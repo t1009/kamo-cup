@@ -1,0 +1,15 @@
+{
+  "name": "どんぐり",
+  "note": "持ち点のアイコン。",
+  "legend": { ".": null, "k": "ink", "b": "bark", "B": "wood", "o": "orange", "y": "yellow" },
+  "rows": [
+    "...kk...",
+    ".kkbbkk.",
+    "kbBbbbbk",
+    "kkkkkkkk",
+    ".kyoook.",
+    ".kooook.",
+    "..kook..",
+    "...kk..."
+  ]
+}

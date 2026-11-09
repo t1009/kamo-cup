@@ -1,0 +1,23 @@
+{
+  "name": "ハトポン",
+  "note": "郵便屋のはと。青い帽子と郵便かばん。よく転ぶ。",
+  "legend": { ".": null, "k": "ink", "s": "sea", "y": "yellow", "h": "stone", "n": "dusk", "e": "leaf", "m": "moss", "o": "orange", "b": "wood", "w": "white" },
+  "rows": [
+    "................",
+    "....kkkkkkkk....",
+    "...kssssssssk...",
+    "...ksssyysssk...",
+    "..kkkkkkkkkkkk..",
+    "...khhhhhhhhk...",
+    "..khhkhhhhkhhk..",
+    "..khhhhoohhhhk..",
+    "..keeehoohheek..",
+    ".kmeeeeeeeeeemk.",
+    ".khhhhhhhhhhhhk.",
+    "khnhhhhhhhhhhnhk",
+    "khnnhhhhhhbbbbhk",
+    ".khnhhhhhhbyybk.",
+    "..kkhhhhhhkbbk..",
+    "...kook..kook..."
+  ]
+}

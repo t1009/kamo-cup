@@ -1,0 +1,14 @@
+{
+  "name": "さかな",
+  "note": "ゲン爺の釣果。",
+  "legend": { ".": null, "k": "ink", "s": "sky", "w": "white", "e": "sea" },
+  "rows": [
+    "...kkkk...",
+    "..kssssk.k",
+    ".kswkssskk",
+    "kssssssssk",
+    ".kseeeeskk",
+    "..kkkkkk.k",
+    ".........."
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "モチ子",
+  "note": "パン屋のうさぎ。よく焦がす。赤い三角巾とオレンジのエプロン。",
+  "legend": { ".": null, "k": "ink", "w": "white", "c": "cream", "p": "rose", "r": "red", "o": "orange" },
+  "rows": [
+    "....kk....kk....",
+    "...kwpk..kpwk...",
+    "...kwpk..kpwk...",
+    "...kwpk..kpwk...",
+    "...kwwk..kwwk...",
+    "..kkwwkkkkwwkk..",
+    ".krrrrrrrrrrrrk.",
+    "kwwwwwwwwwwwwwwk",
+    "kwwkkwwwwwwkkwwk",
+    "kwpwwwwkkwwwwpwk",
+    "kwwwwwwwwwwwwwwk",
+    ".kwwwwwwwwwwwwk.",
+    "..kcoooooooock..",
+    "..kcoooooooock..",
+    "..kwoooooooowk..",
+    "...kkk....kkk..."
+  ]
+}

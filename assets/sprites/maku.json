@@ -1,0 +1,15 @@
+{
+  "name": "幕",
+  "note": "夜の寄席の舞台の幕（しきつめ用のタイル）。",
+  "legend": { "r": "red", "R": "bark", "k": "ink", "p": "rose" },
+  "rows": [
+    "rrpRrrrR",
+    "rrpRrrrR",
+    "rrrRrrRR",
+    "rrrRrrRR",
+    "rrpRrrrR",
+    "rrpRrrrR",
+    "rrrRRrrR",
+    "rrrRRrrR"
+  ]
+}

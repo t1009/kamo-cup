@@ -1,0 +1,69 @@
+{
+  "$comment": "まさか村のパレット（デザイントークン）。色はここ1か所でだけ定義する。キーはすべての案で共通の16色の役割。ドット絵の legend はこのキーを指す。",
+  "keys": ["ink", "night", "dusk", "stone", "cream", "white", "red", "rose", "orange", "yellow", "leaf", "moss", "sky", "sea", "bark", "wood"],
+  "themes": {
+    "yoru": {
+      "name": "案A 夜の寄席",
+      "colors": {
+        "ink": "#1b1626",
+        "night": "#2c2448",
+        "dusk": "#4b3f72",
+        "stone": "#8c86a8",
+        "cream": "#f5e9c9",
+        "white": "#fffaf0",
+        "red": "#d9434b",
+        "rose": "#f29aa5",
+        "orange": "#ef8a3b",
+        "yellow": "#ffd45e",
+        "leaf": "#72c05b",
+        "moss": "#3b7b4b",
+        "sky": "#70a9dd",
+        "sea": "#35568c",
+        "bark": "#6c4231",
+        "wood": "#b17b50"
+      }
+    },
+    "kawaraban": {
+      "name": "案B 昼のかわら版",
+      "colors": {
+        "ink": "#2b221d",
+        "night": "#4c3c34",
+        "dusk": "#7b6757",
+        "stone": "#b6a58f",
+        "cream": "#efe2c6",
+        "white": "#fbf6e9",
+        "red": "#c9412f",
+        "rose": "#e9a194",
+        "orange": "#da832c",
+        "yellow": "#e9c25b",
+        "leaf": "#80a45b",
+        "moss": "#4f6f3e",
+        "sky": "#90b4c5",
+        "sea": "#4d7087",
+        "bark": "#6e4b34",
+        "wood": "#a97b53"
+      }
+    },
+    "ehon": {
+      "name": "案C パステルの絵本",
+      "colors": {
+        "ink": "#3e3456",
+        "night": "#6c5d8f",
+        "dusk": "#9d90c1",
+        "stone": "#cac2de",
+        "cream": "#fff3e2",
+        "white": "#ffffff",
+        "red": "#ff6f7e",
+        "rose": "#ffb9c7",
+        "orange": "#ffaa6c",
+        "yellow": "#ffe08b",
+        "leaf": "#90d795",
+        "moss": "#50a17b",
+        "sky": "#a0d4f6",
+        "sea": "#5c90d2",
+        "bark": "#9b6b53",
+        "wood": "#d9a87d"
+      }
+    }
+  }
+}
