@@ -74,6 +74,7 @@ app.route(
       }
     },
     shiftClock: allowClock ? (ms) => (offset += ms) : undefined,
+    rateLimitPerMin: env.RATE_LIMIT_PER_MIN ? Number(env.RATE_LIMIT_PER_MIN) : undefined,
   }),
 );
 app.use('/*', serveStatic({ root: 'dist', rewriteRequestPath: (p) => p }));

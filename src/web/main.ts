@@ -154,7 +154,7 @@ async function home(): Promise<void> {
   const mine = o.mine;
   const resident = o.resident ? NAMES[o.resident] : null;
   const say = mine
-    ? `賭け札、たしかに受け取りました。<br><b>結果は今夜21時！</b>`
+    ? `賭け札、受け取りました。<br><b>結果は今夜21時！</b>`
     : o.fog
       ? `霧が出てきましたな。<br>ここから先は<b>オッズも見えませんぞ</b>。`
       : o.kind === 'special'
@@ -258,7 +258,8 @@ async function home(): Promise<void> {
       b.innerHTML = px('donguri', 3, { gray: Number(b.dataset.a) >= stake / 10 });
     });
     goBtn.disabled = picked === null;
-    goBtn.textContent = picked === null ? 'えらんでから賭ける' : `「${o.options[picked]!.label}」に ${stake}個 賭ける`;
+    // 答えの名前が長くても途中で折れないよう、2行に分ける
+    goBtn.innerHTML = picked === null ? 'えらんでから賭ける' : `<small>「${esc(o.options[picked]!.label)}」に</small>${stake}個 賭ける`;
   };
   app.querySelectorAll<HTMLButtonElement>('[data-opt]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -369,6 +370,8 @@ async function card([id]: string[]): Promise<void> {
   const r = await api<Result>(`/api/result/${id}`);
   if (r.status !== 'settled') return void go(`/r/${id}`);
   const rank = await api<{ me: null | { title: string; name: string | null } }>('/api/rank').catch(() => ({ me: null }));
+  // カードの足もとに書く URL は、公開時のドメイン（サーバーの設定）にそろえる
+  const meta = await api<{ host: string }>('/api/meta').catch(() => ({ host: location.host }));
   const m = r.mine;
   const kind = (m?.kind ?? (r.hitCount === 0 ? 'zenmetsu' : 'atari')) as 'hitori' | 'masaka' | 'atari' | 'hazure' | 'zenmetsu';
   const shareUrl = `${location.origin}/s/${r.id}/${kind}`;
@@ -401,7 +404,7 @@ async function card([id]: string[]): Promise<void> {
         odaiNo: r.id, title: r.resultTitle, kind, humanCount: r.humanCount, hitCount: r.hitCount,
         scene: sceneSpec(r, fuse), author: r.kind === 'special' ? r.authorName : null,
         answerText: r.kind === 'special' && !fuse ? r.options[r.outcome]!.label : null,
-        extra: extra ? [extra] : [], url: location.host,
+        extra: extra ? [extra] : [], url: meta.host,
       },
       SPRITES,
     );

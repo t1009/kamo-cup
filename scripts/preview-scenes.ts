@@ -24,7 +24,7 @@ ts.forEach((t, row) => {
     const y = 8 + row * H;
     const sc = mod.buildScene({ scene: t.scene, resident: t.resident, icon: o.icon, burnt: o.burnt, fx: o.fx }, SPRITES);
     r.scene(sc.layers, x, y, S);
-    drawText(r, `${t.id} / ${o.label}`, x, y + 32 * S + 6, 'cream', 1);
+    drawText(r, process.argv.includes('--ids') ? `${t.id} / ${o.label}` : o.label, x, y + 32 * S + 6, 'cream', 1);
   });
 });
 writeFileSync(out, await encodePng(r, PALETTES.yoru!.colors, async (raw) => new Uint8Array(deflateSync(raw))));

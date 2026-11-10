@@ -106,6 +106,15 @@ describe('シェア画像の文字と描画', () => {
     expect(raw.length).toBe(630 * (600 + 1));
   });
 
+  it('カードの二つ名の行は、右端からはみ出さない', () => {
+    const r = renderCard({ odaiNo: 8, title: 'パン屋のモチ子は、何を焦がした？', kind: 'masaka', humanCount: 41, hitCount: 3, scene: { scene: 'bakery', resident: 'mochiko', icon: 'osara', fuse: true }, extra: ['三丁目のうっかり者 どんぐり長者 ／ 上位 3%'], url: 'masaka-mura.example' }, SPRITES);
+    // 外枠（右から28〜44px）より内側の、文字の列（右から44〜70px）に cream の画素がない
+    const cream = 4;
+    let touched = 0;
+    for (let y = 0; y < r.h; y++) for (let x = r.w - 70; x < r.w - 44; x++) if (r.data[y * r.w + x] === cream) touched++;
+    expect(touched).toBe(0);
+  });
+
   it('画素の板は範囲の外を塗らない', () => {
     const r = new Raster(4, 4, 'ink');
     r.rect(-2, -2, 3, 3, 'white');

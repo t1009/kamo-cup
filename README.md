@@ -33,6 +33,18 @@ npm run sim         # 得点のシミュレーション → docs/scoring-sim.md
 通しテストは「お題に挑む → 回答 → 霧 → 締切 → 集計 → 結果表示 → シェア → 検証」を本物の画面で通し、
 スクリーンショットを [docs/images/app/](docs/images/app/) に保存する。
 
+## 完成イメージの資料（PDF）
+
+[docs/sample/masaka-mura-sample.pdf](docs/sample/masaka-mura-sample.pdf)（A4横・10ページ）。実物の画面とシェアカードで、遊びの流れと見た目をまとめたもの。作り直すとき:
+
+```powershell
+npm run build
+npx tsx scripts/sample-shots.ts        # 仮の参加者40人が遊んだ村を作って撮る → docs/sample/img/
+npx tsx scripts/build-sample-pdf.ts    # docs/sample/index.html を PDF にする
+```
+
+撮り直すと、乱数で毎回お題と結果が変わる。資料の「配当の例」と「投稿する文の例」の数字は、撮り直したら合わせて直す。
+
 ## ドット絵・お題を直す
 
 | 直したいもの | 場所 | 反映 |

@@ -48,6 +48,8 @@ export interface AppDeps {
   getIp: (c: Context) => string;
   /** 開発用: 時計を進める（本番では undefined）。 */
   shiftClock?: (ms: number) => void;
+  /** 同じ回線のまとまりから1分に書き込める回数（既定 30）。見本づくりなど、1台から大勢を動かすときだけ増やす。 */
+  rateLimitPerMin?: number;
   /** アクセスのたびに見回るか（既定 true）。Workers では Cron に任せるので false（レビュー指摘2）。 */
   tickOnRequest?: boolean;
 }
@@ -121,7 +123,7 @@ export function createApp(deps: AppDeps) {
     const now = Date.now();
     const h = hits.get(key);
     if (!h || now - h.at > 60_000) hits.set(key, { n: 1, at: now });
-    else if (++h.n > 30) throw new GameError('少し時間をおいてから、もう一度どうぞ', 429);
+    else if (++h.n > (deps.rateLimitPerMin ?? 30)) throw new GameError('少し時間をおいてから、もう一度どうぞ', 429);
     if (hits.size > 5000) hits.clear();
   };
 
@@ -160,6 +162,7 @@ export function createApp(deps: AppDeps) {
     await placeBet(ctx, await who(c), { odaiId: Number(body.odaiId), option: Number(body.option), stake: Number(body.stake), reason: body.reason ?? null });
     return c.json(await getToday(ctx, playerId(c, false)));
   });
+  app.get('/api/meta', (c) => c.json({ host: new URL(deps.publicOrigin).host }));
   app.get('/api/result/:id', async (c) => c.json(await getResult(ctx, Number(c.req.param('id')), playerId(c, false))));
   app.get('/api/verify/:id', async (c) => c.json(await getVerify(ctx, Number(c.req.param('id')))));
   app.get('/api/diary', async (c) => c.json(await getDiary(ctx)));

@@ -110,7 +110,9 @@ export function renderCard(d: CardData, sprites: Record<string, Sprite>): Raster
   ly += 40;
   drawText(r, big, tx, ly, 'yellow', 3);
   ly += 60;
-  for (const e of (d.extra ?? []).slice(0, 2)) {
+  // 二つ名などの行は、右の端からはみ出さないよう折り返す（全部で2行まで）
+  const extraLines = (d.extra ?? []).flatMap((e) => wrapText(e, maxW, 2)).slice(0, 2);
+  for (const e of extraLines) {
     drawText(r, e, tx, ly, 'cream', 2);
     ly += 38;
   }
