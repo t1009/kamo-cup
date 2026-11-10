@@ -17,7 +17,7 @@ page.on('requestfailed', (r) => errors.push(`読み込み失敗: ${r.url()}`));
 await page.goto(pathToFileURL(resolve('docs/sample/index.html')).href, { waitUntil: 'networkidle' });
 await page.evaluate(() => document.fonts.ready);
 await page.waitForTimeout(500);
-await page.pdf({ path: 'docs/sample/masaka-mura-sample.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
+await page.pdf({ path: 'docs/sample/masaka-chukei-sample.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
 if (shots) {
   mkdirSync(shots, { recursive: true });
   const pages = await page.$$('.page');
@@ -26,4 +26,4 @@ if (shots) {
 }
 await browser.close();
 if (errors.length) process.stderr.write(errors.join('\n') + '\n');
-process.stdout.write('PDF: docs/sample/masaka-mura-sample.pdf\n');
+process.stdout.write('PDF: docs/sample/masaka-chukei-sample.pdf\n');

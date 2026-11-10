@@ -1,12 +1,15 @@
-# まさか村 あしたの一番勝負
+# まさか中継【仮】 テレビとニュースの端っこに賭ける
 
-ドット絵の村の住人が、あした何をやらかすか。全員が同じお題に、毎日配られる どんぐり を賭ける。
-当てた人が少ないほど配当が高い（パリミュチュエル方式）。結果は「〇人中〇人」のカードにして、答えを伏せたままシェアできる。
+ヒーローインタビューの第一声、会見の最初のひとこと、決め台詞の回数、あしたの気温の小数点。
+どうでもいい一瞬に、全員が同じお題で、無料の pt を賭ける。当てた人が少ないほど配当が高い（パリミュチュエル方式）。
+結果は「〇人中〇人」のカードにして、答えを伏せたままシェアできる。
 
-- 実際のお金は一切扱わない。どんぐりは毎日配り直し、換金・売買・景品・譲渡はできない。
-- 登録なし・スマホで、開いて10秒で遊べる。毎晩21時に締切・結果発表・次のお題。
+- 実際のお金は一切扱わない。pt はお題ごとに配り直し、換金・売買・景品・譲渡はできない。
+- 登録なし・スマホで、開いて10秒で遊べる。お題は毎晩21時に公開、締切は出来事の直前。
+- 締切のあと、名札のある人が結果を報告し、運営が公開の記録で確かめて確定する。
 
-企画と設計の文書は [docs/](docs/) にある（入口は [docs/concept.md](docs/concept.md)、決めたことは [docs/decisions.md](docs/decisions.md)）。
+企画と設計の文書は [docs/](docs/) にある（入口は [docs/concept.md](docs/concept.md)、決めたことは [docs/decisions.md](docs/decisions.md)、次にやることは [docs/next.md](docs/next.md)）。
+第1版「まさか村」（架空の村のお題）からの方向転換の経緯は decisions.md の D035〜。
 
 ## ローカルで動かす（Windows）
 
@@ -19,7 +22,9 @@ npm run build               # ドット絵を書き出し、画面をまとめ�
 npm start                   # http://localhost:8787
 ```
 
-- 開発中に締切を待たずに試すには、`.env` で `ALLOW_CLOCK=1` にして、`/admin`（管理用トークンで入る）の「1時間進める」を使う。
+- お題は `/admin`（管理用トークンで入る）の「お題を作る」で、ひな形・日付・締切・出来事を入れて予約する。入っていない日は天気のお題が自動で出る。
+- 締切を待たずに試すには、`.env` で `ALLOW_CLOCK=1` にして、管理画面の「1時間進める」を使う。
+- お試し運用（招待した人だけ）にするには `.env` の `INVITE_CODES` にコードを入れる（カンマ区切り）。
 - DB は `data/masaka.db`（SQLite）。消せば最初からやり直せる。
 
 ## テスト
@@ -30,32 +35,33 @@ npm run test:e2e    # 画面の通しテスト（npm run build のあとで。Ed
 npm run sim         # 得点のシミュレーション → docs/scoring-sim.md
 ```
 
-通しテストは「お題に挑む → 回答 → 霧 → 締切 → 集計 → 結果表示 → シェア → 検証」を本物の画面で通し、
-スクリーンショットを [docs/images/app/](docs/images/app/) に保存する。
+通しテストは「予約 → 公開 → 招待 → 賭ける → 霧 → 締切 → 報告 → 確定 → 結果 → シェア → 着地 → 感想 → 次のお題」を本物の画面で通し、
+スクリーンショットを [docs/images/app/](docs/images/app/) に保存する（`E2E_WIDTH=320 E2E_SHOTS=docs/images/app-320` で狭い幅も）。
 
 ## 完成イメージの資料（PDF）
 
-[docs/sample/masaka-mura-sample.pdf](docs/sample/masaka-mura-sample.pdf)（A4横・10ページ）。実物の画面とシェアカードで、遊びの流れと見た目をまとめたもの。作り直すとき:
+[docs/sample/masaka-chukei-sample.pdf](docs/sample/masaka-chukei-sample.pdf)（第2版・A4横・13ページ）。仮の参加者40人で11月の架空の日程を模擬運用した実物の画面。
+第1版は [docs/sample/v1-masaka-mura-sample.pdf](docs/sample/v1-masaka-mura-sample.pdf)。作り直すとき:
 
 ```powershell
 npm run build
-npx tsx scripts/sample-shots.ts        # 仮の参加者40人が遊んだ村を作って撮る → docs/sample/img/
+npx tsx scripts/sample-shots.ts        # 模擬運用して撮る → docs/sample/img/
+npx tsx scripts/preview-card.ts docs/sample/img
+npx tsx scripts/preview-scenes.ts docs/sample/img/scenes.png
 npx tsx scripts/build-sample-pdf.ts    # docs/sample/index.html を PDF にする
 ```
-
-撮り直すと、乱数で毎回お題と結果が変わる。資料の「配当の例」と「投稿する文の例」の数字は、撮り直したら合わせて直す。
 
 ## ドット絵・お題を直す
 
 | 直したいもの | 場所 | 反映 |
 |---|---|---|
 | ドット絵（1文字＝1ドット） | [assets/sprites/*.json](assets/sprites/) | `npm run sprites`（`npm run build` にも含まれる） |
-| 色（16色のパレット） | [assets/palettes.json](assets/palettes.json) の `yoru` | 同上 |
-| 住人・村のお題のひな形・確率のクセ | [content/village.json](content/village.json) | サーバーの再起動（`npm test` で形の誤りを検査） |
-| 日曜特番の作り置き | [content/odai-stock.json](content/odai-stock.json) | 同上 |
-| 表示名のことば・理屈ふだ・NGワード | [content/words.json](content/words.json) | 同上 |
+| 色（16色のパレット） | [assets/palettes.json](assets/palettes.json) の `jikkyo` | 同上 |
+| お題のひな形（文・答え・判定のきまり） | [content/templates.json](content/templates.json) | サーバーの再起動（`npm test` で形の誤りを検査） |
+| ニュースの取り込み先 | [content/news-sources.json](content/news-sources.json) | 同上（利用規約を確かめてから `enabled: true`） |
+| 名札のことば・理由・NGワード・禁止カテゴリ・感想の選択肢 | [content/words.json](content/words.json) | 同上 |
 
-ドット絵のデザイン案（静的HTML）は [design/](design/) にある。ブラウザで直接開ける。
+デザイン案（静的HTML）は [design/](design/) にある（第2回は design/v2/）。ブラウザで直接開ける。
 
 ## 主なコマンド
 
@@ -69,7 +75,8 @@ npx tsx scripts/build-sample-pdf.ts    # docs/sample/index.html を PDF にす�
 
 ## 本番（Cloudflare Workers）
 
-設定は [wrangler.toml](wrangler.toml)。デプロイは費用と外部への公開を伴うので、手順は [docs/next.md](docs/next.md) にまとめてある。
+設定は [wrangler.toml](wrangler.toml)（10分ごとの Cron で公開・締切、6時間ごとにニュースの取り込み）。
+デプロイは費用と外部への公開を伴うので、手順は [docs/next.md](docs/next.md) の4章にまとめてある。
 
 ## ライセンスの注意
 

@@ -152,7 +152,7 @@ function openBlock(o: OpenOdai, reasons: string[]): string {
     .map((op, i) => {
       const pc = o.fog ? '霧' : o.participants ? `${Math.round((o.shares?.[i] ?? 0) * 100)}%` : '-';
       const odds = o.odds ? `${o.odds[i]!.toFixed(1)}倍` : '？倍';
-      return `<button class="row" data-opt="${i}" aria-pressed="${mine?.option === i}" ${mine ? 'disabled' : ''}><span class="lbl">${esc(op)}</span><span class="pc">${pc}</span><span class="odds">${odds}</span></button>`;
+      return `<button class="row" data-opt="${i}" aria-pressed="${mine?.option === i}" ${mine ? 'disabled' : ''}><span class="lbl"><i class="num">${i + 1}</i>${esc(op)}</span><span class="pc">${pc}</span><span class="odds">${odds}</span></button>`;
     })
     .join('');
   const head = `<section class="q">
@@ -409,13 +409,13 @@ async function card([id]: string[]): Promise<void> {
   const kind = settled ? ((m?.kind ?? (settled.hitCount === 0 ? 'zenmetsu' : 'atari')) as 'hitori' | 'masaka' | 'atari' | 'hazure' | 'zenmetsu') : 'invite';
   const shareUrl = `${location.origin}/s/${r.id}/${kind}`;
   const who = [rank.me?.name, rank.me?.title].filter(Boolean).join(' ');
-  let extra: string;
+  let extra: string[];
   let text: string;
   if (settled) {
-    extra = m ? [who, m.topPercent ? `上位 ${m.topPercent}%` : ''].filter(Boolean).join(' ／ ') : '';
-    text = [`まさか中継 #${r.id}【${m ? RESULT_LABEL[m.kind] : '結果発表'}】`, r.resultTitle, m ? m.boast : `当てたのは ${settled.humanCount}人中 ${settled.hitCount}人`, extra].filter(Boolean).join('\n');
+    extra = m ? [who, m.topPercent ? `上位 ${m.topPercent}%` : ''].filter(Boolean) : [];
+    text = [`まさか中継 #${r.id}【${m ? RESULT_LABEL[m.kind] : '結果発表'}】`, r.resultTitle, m ? m.boast : `当てたのは ${settled.humanCount}人中 ${settled.hitCount}人`, extra.join(' ／ ')].filter(Boolean).join('\n');
   } else {
-    extra = myPick ? `私は「${r.options[myPick.option]}」に賭けた` : '';
+    extra = myPick ? [`私は「${r.options[myPick.option]}」に賭けた`] : [];
     text = [`まさか中継 #${r.id}【予想】`, r.title, myPick ? `私は「${r.options[myPick.option]}」に ${myPick.stake}pt。あなたなら？` : 'あなたなら？', `締切 ${jpTime(r.closeAt)}`].join('\n');
   }
 
@@ -447,7 +447,7 @@ async function card([id]: string[]): Promise<void> {
         humanCount: settled?.humanCount ?? 0, hitCount: settled?.hitCount ?? 0,
         scene: { kind: (r.scene ?? 'tv') as 'tv', fuse }, answerText: settled?.answer ?? null,
         closeText: settled ? null : `締切 ${jpTime(r.closeAt)}`,
-        author: r.authorName, extra: extra ? [extra] : [], url: meta.host,
+        author: r.authorName, extra, url: meta.host,
       },
       SPRITES,
     );

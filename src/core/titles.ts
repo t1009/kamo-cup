@@ -24,7 +24,7 @@ export const TITLE_RULES: TitleRule[] = [
   { title: '大穴師', how: 'まさか当てを2回以上', test: (s) => s.masaka >= 2 },
   { title: '本命党', how: '7題以上遊んで的中率6割以上', test: (s) => s.days >= 7 && s.hits / s.days >= 0.6 },
   { title: '皆勤の人', how: 'この季節に20題以上遊ぶ', test: (s) => s.days >= 20 },
-  { title: '高視聴率', how: 'この季節の得点が500以上', test: (s) => s.total >= 500 },
+  { title: '高視聴率', how: 'この季節に5題以上遊んで得点500以上', test: (s) => s.days >= 5 && s.total >= 500 },
   { title: '深夜の常連', how: 'この季節に7題以上遊ぶ', test: (s) => s.days >= 7 },
   { title: '見習い予想家', how: 'はじめて遊んだ人', test: () => true },
 ];

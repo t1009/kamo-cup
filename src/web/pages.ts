@@ -301,7 +301,7 @@ async function admin(): Promise<void> {
     return j;
   };
   const toIso = (v: string) => (v ? new Date(`${v}:00+09:00`).toISOString() : '');
-  const tplOptions = a.templates.filter((t) => !t.auto).map((t) => `<option value="${t.id}">${esc(t.category)}：${esc(t.title)}${t.personal ? '（人）' : ''}</option>`).join('');
+  const tplOptions = a.templates.filter((t) => !t.auto).map((t) => `<option value="${t.id}">${esc(t.category)}：${esc(t.title.replace(/{[a-zA-Z0-9_]+}/g, '〇〇'))}${t.personal ? '（人）' : ''}</option>`).join('');
   const cal = a.days
     .map((d) => `<tr><td class="dot">${jpDate(d.date)}</td><td>${d.odai ? `<a href="/r/${d.odai.id}" data-link>#${d.odai.id}</a> ${esc(d.odai.title)}${d.odai.auto ? '<span class="tag">自動</span>' : ''}` : '<span class="muted">空き（自動で埋まります）</span>'}</td><td class="r">${d.odai ? `${STATUS[d.odai.status] ?? d.odai.status}<br><span class="small">${jpTime(d.odai.close_at)}</span>` : ''}</td></tr>`)
     .join('');

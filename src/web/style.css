@@ -191,3 +191,6 @@ table.cal td { font-size: 12px; }
 /* 傾向の見出し（分類の札と、お題の形） */
 .frame h2.th { display: block; }
 .th .tcat { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; color: var(--yellow); }
+/* 答えの番号（第2回 案B から） */
+.led .num { display: inline-block; width: 22px; height: 22px; margin-right: 8px; background: var(--dusk); color: var(--yellow); font-style: normal; font-size: 14px; line-height: 22px; text-align: center; vertical-align: 2px; }
+.led .row[aria-pressed="true"] .num { background: var(--ink); }

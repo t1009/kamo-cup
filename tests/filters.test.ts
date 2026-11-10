@@ -9,6 +9,7 @@ import { fillTemplate, validateTemplates, duoPicks } from '../src/core/templates
 import { classifyHeadline, parseFeed } from '../src/core/news.ts';
 import { PALETTES, SPRITES } from '../src/generated/art.ts';
 import { TEMPLATES } from './helpers.ts';
+import { TITLE_RULES } from '../src/core/titles.ts';
 import { readFileSync } from 'node:fs';
 import { deflateSync, inflateSync } from 'node:zlib';
 
@@ -67,7 +68,8 @@ describe('シェア画像の文字と描画', () => {
       return [f.title, f.resultTitle, t.category, ...f.options].join('');
     }).join('');
     const fixed = 'まさか中継 #0123456789ひとり当てまさか当て的中はずれ全員はずれあなたなら？いちばん人気のない答えを当てた当てたのは人中人の中でただひとり当てた人が挑んで全員そろってはずれ締切まで受付中登録なしで1題に1回出題さん答え：上位%／私はに賭けた';
-    expect(missingChars(all + fixed)).toEqual([]);
+    const names = [...(wordsJson as unknown as { namePrefix: string[] }).namePrefix, ...(wordsJson as unknown as { nameCore: string[] }).nameCore, ...TITLE_RULES.map((t) => t.title)].join('');
+    expect(missingChars(all + fixed + names)).toEqual([]);
   });
 
   it('全角は16、半角は8ドット。行は幅に収まり、句読点で始まらない', () => {
@@ -113,7 +115,7 @@ describe('シェア画像の文字と描画', () => {
   });
 
   it('カードの二つ名の行は、右端からはみ出さない', () => {
-    const r = renderCard({ odaiNo: 8, category: '第一声', title: '日本シリーズ第3戦のヒーローインタビュー、最初のひとことは？', kind: 'masaka', humanCount: 41, hitCount: 3, scene: { kind: 'interview' }, answerText: 'それ以外', extra: ['三丁目のうっかり者 高視聴率 ／ 上位 3%／私は「それ以外」に賭けた'], url: 'masaka-chukei.example' }, SPRITES);
+    const r = renderCard({ odaiNo: 8, category: '第一声', title: '日本シリーズ第3戦のヒーローインタビュー、最初のひとことは？', kind: 'masaka', humanCount: 41, hitCount: 3, scene: { kind: 'interview' }, answerText: 'それ以外', extra: ['三丁目のうっかり者 大穴師 ／ 上位 3%／私は「それ以外」に賭けた'], url: 'masaka-chukei.example' }, SPRITES);
     // 外枠（右から28〜36px）より内側の、文字の列（右から36〜64px）に cream の画素がない
     const cream = 4;
     let touched = 0;
