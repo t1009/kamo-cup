@@ -11,8 +11,8 @@ import { deflateSync } from 'node:zlib';
 import { Hono } from 'hono';
 import { createApp } from './app.ts';
 import { openNodeDb } from './db-node.ts';
-import { tick, type GameCtx, type StockItem, type Words } from './game.ts';
-import type { VillageData } from '../core/village.ts';
+import { importNews, tick, type GameCtx, type Words } from './game.ts';
+import type { Template } from '../core/templates.ts';
 
 const root = resolve(dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
 
@@ -36,8 +36,8 @@ const publicOrigin = env.PUBLIC_ORIGIN ?? `http://localhost:${port}`;
 const adminToken = env.ADMIN_TOKEN ?? '';
 const salt = env.HASH_SALT ?? '';
 const allowClock = env.ALLOW_CLOCK === '1';
-if (!adminToken) console.warn('[まさか村] ADMIN_TOKEN が未設定です。管理画面は使えません（.env.example を参照）');
-if (!salt) console.warn('[まさか村] HASH_SALT が未設定です。本番では必ず設定してください');
+if (!adminToken) console.warn('[まさか中継] ADMIN_TOKEN が未設定です。管理画面は使えません（.env.example を参照）');
+if (!salt) console.warn('[まさか中継] HASH_SALT が未設定です。本番では必ず設定してください');
 
 if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
 const db = openNodeDb(dbPath, join(root, 'migrations'));
@@ -46,12 +46,31 @@ const json = <T>(p: string) => JSON.parse(readFileSync(join(root, p), 'utf8')) a
 
 const ctx: GameCtx = {
   db,
-  village: json<VillageData>('content/village.json'),
-  stock: json<{ items: StockItem[] }>('content/odai-stock.json').items,
+  templates: json<{ templates: Template[] }>('content/templates.json').templates,
   words: json<Words>('content/words.json'),
   now: () => Date.now() + offset,
   minRankDays: env.MIN_RANK_DAYS ? Number(env.MIN_RANK_DAYS) : 14,
+  inviteCodes: (env.INVITE_CODES ?? '').split(',').map((x) => x.trim()).filter(Boolean),
 };
+
+/** ニュースの種の取り込み先（content/news-sources.json）。file: で始まるものはフォルダの中のファイルを読む。 */
+const sources = existsSync(join(root, 'content/news-sources.json'))
+  ? json<{ sources: Array<{ name: string; url: string; enabled?: boolean }> }>('content/news-sources.json').sources.filter((x) => x.enabled !== false)
+  : [];
+async function fetchNews(): Promise<Array<{ source: string; xml: string }>> {
+  const out = [];
+  for (const s of sources) {
+    try {
+      const xml = s.url.startsWith('file:')
+        ? readFileSync(join(root, s.url.slice(5)), 'utf8')
+        : await (await fetch(s.url, { headers: { 'user-agent': 'masaka-chukei-news-seed' } })).text();
+      out.push({ source: s.name, xml });
+    } catch (e) {
+      console.error(`[まさか中継] ニュースを取れませんでした: ${s.name}`, e);
+    }
+  }
+  return out;
+}
 
 const dist = join(root, 'dist');
 const indexHtml = async () => readFileSync(join(dist, 'index.html'), 'utf8');
@@ -75,6 +94,7 @@ app.route(
     },
     shiftClock: allowClock ? (ms) => (offset += ms) : undefined,
     rateLimitPerMin: env.RATE_LIMIT_PER_MIN ? Number(env.RATE_LIMIT_PER_MIN) : undefined,
+    fetchNews: sources.length ? fetchNews : undefined,
   }),
 );
 app.use('/*', serveStatic({ root: 'dist', rewriteRequestPath: (p) => p }));
@@ -87,9 +107,15 @@ app.get('*', async (c) => {
 
 await tick(ctx);
 setInterval(() => {
-  tick(ctx).catch((e) => console.error('[まさか村] 見回りに失敗しました', e));
+  tick(ctx).catch((e) => console.error('[まさか中継] 見回りに失敗しました', e));
 }, 30_000);
+// ニュースの種は6時間ごとに取り込む
+if (sources.length) {
+  const pull = () => fetchNews().then((f) => importNews(ctx, f)).catch((e) => console.error('[まさか中継] ニュースの取り込みに失敗しました', e));
+  void pull();
+  setInterval(pull, 6 * 60 * 60 * 1000);
+}
 
 serve({ fetch: app.fetch, port }, (info) => {
-  console.log(`[まさか村] http://localhost:${info.port} で起動しました（DB: ${dbPath}）`);
+  console.log(`[まさか中継] http://localhost:${info.port} で起動しました（DB: ${dbPath}）`);
 });

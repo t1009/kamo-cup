@@ -17,6 +17,8 @@ export interface WordLists {
   ng: string[];
   selfReport: string[];
   genres: string[];
+  /** 人が入るお題を見分ける語（人のお題は運営だけが出す。D044）。 */
+  personWords?: string[];
 }
 
 /** 結果が出るまでの上限（日）。 */
@@ -90,6 +92,11 @@ export function screenBox(input: BoxInput, existingTitles: readonly string[], wo
     if (list.some((w) => allNorm.includes(normalizeText(w)))) return { ok: false, reason: `「${cat}」に関わるお題は扱っていません` };
   }
   if (words.ng.some((w) => allNorm.includes(normalizeText(w)))) return { ok: false, reason: '使えないことばが入っています' };
+
+  // 人が入るお題（運営だけが出す）
+  if ((words.personWords ?? []).some((w) => all.includes(w))) {
+    return { ok: false, reason: '人が入るお題は、運営だけが出しています（人の名前や「〇〇さん」「選手」などを使わずに書いてください）' };
+  }
 
   // 重複
   for (const t of existingTitles) {

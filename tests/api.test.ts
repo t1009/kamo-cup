@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
-import { makeCtx } from './helpers.ts';
+import { makeCtx, scheduleHero } from './helpers.ts';
+import { tick } from '../src/server/game.ts';
 
-const START = '2026-11-10T12:00:00+09:00';
+const START = '2026-11-11T12:00:00+09:00';
+const ADMIN = { authorization: 'Bearer secret-token', 'content-type': 'application/json' };
 
 function setup(over: { shift?: boolean } = {}) {
   const { ctx, clock } = makeCtx(START);
@@ -11,13 +13,21 @@ function setup(over: { shift?: boolean } = {}) {
     ctx,
     adminToken: 'secret-token',
     salt: 'salt',
-    publicOrigin: 'https://masaka-mura.example',
+    publicOrigin: 'https://masaka-chukei.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-    indexHtml: async () => '<!doctype html><html><head><title>まさか村</title><!--OGP--></head><body></body></html>',
+    indexHtml: async () => '<!doctype html><html><head><title>まさか中継</title><!--OGP--></head><body></body></html>',
     getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
     shiftClock: over.shift ? (ms) => clock.add(ms) : undefined,
   });
   return { app, ctx, clock };
+}
+
+/** 11/12 18:00 締切のヒーローインタビューを予約し、公開（11/11 21:30）まで時計を進める。 */
+async function openHero(s: ReturnType<typeof setup>): Promise<number> {
+  const id = await scheduleHero(s.ctx);
+  s.clock.set('2026-11-11T21:30:00+09:00');
+  await tick(s.ctx);
+  return id;
 }
 
 /** クッキーを覚えて送り直す、ブラウザ代わりの小さな関数。 */
@@ -37,17 +47,17 @@ function browser(app: ReturnType<typeof setup>['app'], ip = '203.0.113.5', devic
 
 describe('API', () => {
   it('初めてのアクセスでクッキーを発行し、賭けると自分の札が返る', async () => {
-    const { app } = setup();
-    const b = browser(app);
+    const s = setup();
+    const id = await openHero(s);
+    const b = browser(s.app);
     const t1 = await b('/api/today');
     expect(t1.status).toBe(200);
     expect(t1.headers.get('set-cookie')).toMatch(/mm_pid=[0-9a-f]{32}; .*HttpOnly/);
-    const today = (await t1.json()) as { odai: { id: number } };
-    const r = await b('/api/bet', { odaiId: today.odai.id, option: 2, stake: 70, reason: 'ただの勘' });
+    const r = await b('/api/bet', { odaiId: id, option: 2, stake: 70, reason: 'ただの勘' });
     expect(r.status).toBe(200);
-    const after = (await r.json()) as { odai: { mine: { option: number; stake: number } } };
-    expect(after.odai.mine).toEqual({ option: 2, stake: 70, reason: 'ただの勘' });
-    const again = await b('/api/bet', { odaiId: today.odai.id, option: 1, stake: 10 });
+    const after = (await r.json()) as { open: Array<{ id: number; mine: { option: number; stake: number } }> };
+    expect(after.open.find((o) => o.id === id)?.mine).toEqual({ option: 2, stake: 70, reason: 'ただの勘' });
+    const again = await b('/api/bet', { odaiId: id, option: 1, stake: 10 });
     expect(again.status).toBe(409);
     expect(((await again.json()) as { error: string }).error).toContain('もう賭けています');
   });
@@ -62,13 +72,23 @@ describe('API', () => {
   });
 
   it('締切後の結果・シェア画像・着地ページ（OGP）', async () => {
-    const { app } = setup({ shift: true });
+    const s = setup({ shift: true });
+    const { app } = s;
+    const id = await openHero(s);
+    const today = { odai: { id } };
     const players = Array.from({ length: 12 }, (_, i) => browser(app, `198.51.${i}.7`, `dev-${i}`));
-    const today = (await (await players[0]!('/api/today')).json()) as { odai: { id: number } };
-    for (let i = 0; i < players.length; i++) await players[i]!('/api/bet', { odaiId: today.odai.id, option: i % 3, stake: 100 });
-    // 9時間進めて締切（21時）を過ぎる
-    const adv = await app.request('/api/admin/clock', { method: 'POST', headers: { authorization: 'Bearer secret-token', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: 9 * 3600e3 + 1000 }) });
-    expect(((await adv.json()) as { settled: number[] }).settled).toEqual([today.odai.id]);
+    for (let i = 0; i < players.length; i++) await players[i]!('/api/bet', { odaiId: id, option: i % 3, stake: 100 });
+    // 締切（11/12 18:00）を過ぎるまで時計を進める
+    const adv = await app.request('/api/admin/clock', { method: 'POST', headers: ADMIN, body: JSON.stringify({ addMs: 20.5 * 3600e3 + 1000 }) });
+    expect(((await adv.json()) as { closed: number[] }).closed).toEqual([id]);
+    // 確定前の結果は、答えを含めない
+    expect(JSON.stringify(await (await players[0]!(`/api/result/${id}`)).json())).not.toContain('answer');
+    // 名札のある人が報告し、運営が確定する
+    await players[0]!('/api/nameplate', { prefix: 0, core: 0 });
+    expect((await players[0]!('/api/report', { odaiId: id, option: 0, evidence: '公式動画 0:05「最高です」' })).status).toBe(200);
+    expect((await app.request(`/api/admin/confirm/${id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"outcome":0,"note":"x"}' })).status).toBe(401);
+    const conf = await app.request(`/api/admin/confirm/${id}`, { method: 'POST', headers: ADMIN, body: JSON.stringify({ outcome: 0, note: '公式動画 0:05「最高です」' }) });
+    expect(conf.status).toBe(200);
 
     const res = (await (await players[0]!(`/api/result/${today.odai.id}`)).json()) as { humanCount: number; mine: { headline: string; kind: string } };
     expect(res.humanCount).toBe(12);
@@ -89,15 +109,15 @@ describe('API', () => {
     expect((await app.request(`/og/${today.odai.id}/evil.png`)).status).toBe(404);
 
     const html = await (await app.request(`/s/${today.odai.id}/atari`)).text();
-    expect(html).toContain(`<meta property="og:image" content="https://masaka-mura.example/og/${today.odai.id}/atari.png">`);
+    expect(html).toContain(`<meta property="og:image" content="https://masaka-chukei.example/og/${today.odai.id}/atari.png">`);
     expect(html).toContain('summary_large_image');
     expect(html).toContain('当てたのは12人中 4人');
   });
 
   it('受付中のお題のシェア画像は「あなたなら？」の招待カード', async () => {
-    const { app } = setup();
-    const t = (await (await app.request('/api/today')).json()) as { odai: { id: number } };
-    const png = await app.request(`/og/${t.odai.id}/masaka.png`);
+    const s = setup();
+    const id = await openHero(s);
+    const png = await s.app.request(`/og/${id}/masaka.png`);
     expect(png.status).toBe(200);
     expect(png.headers.get('cache-control')).toContain('max-age=600');
   });
@@ -106,7 +126,7 @@ describe('API', () => {
     const { app } = setup();
     const b = browser(app);
     await b('/api/nameplate', { prefix: 0, core: 0 });
-    const res = await b('/api/box', { title: '<script>月曜の正午の福岡の気温は？</script>', options: ['A', 'B', 'C'], judgeMethod: '気象庁のアメダス福岡の正午の値を見る', resultAt: '2026-11-15T03:00:00Z', genre: '天気' });
+    const res = await b('/api/box', { title: '<script>月曜の正午の福岡の気温は？</script>', options: ['A', 'B', 'C'], judgeMethod: '気象庁のアメダス福岡の正午の値を見る', resultAt: '2026-11-14T03:00:00Z', genre: '天気' });
     expect(res.headers.get('content-type')).toContain('application/json');
   });
 });

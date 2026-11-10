@@ -6,32 +6,40 @@ import { getCookie, setCookie } from 'hono/cookie';
 import {
   GameError,
   adoptBox,
+  confirmResult,
+  createOdai,
   createRoom,
   getAdmin,
-  getDiary,
+  getMetrics,
   getRank,
   getResult,
   getRoom,
   getToday,
-  getVerify,
+  getTrends,
+  importNews,
   joinRoom,
-  judgeSpecial,
-  listMyRooms,
   listBox,
+  listMyRooms,
+  logEvent,
   makeNameplate,
   moderateBox,
   placeBet,
+  redeemInvite,
   reportBox,
   submitBox,
+  submitFeedback,
+  submitReport,
   tick,
+  voidOdai,
   voteBox,
   type GameCtx,
   type OdaiRow,
   type Who,
 } from './game.ts';
 import { sha256Hex } from '../core/commit.ts';
-import { renderCard, BADGE, cardLines, type CardKind } from '../pixel/card.ts';
 import { isLeastPopular, MASAKA_MAX_SHARE, MIN_PARTICIPANTS_FOR_TITLE } from '../core/rarity.ts';
+import { renderCard, BADGE, cardLines, type CardKind } from '../pixel/card.ts';
+import type { SceneKind } from '../pixel/scenes.ts';
 import { encodePng, type Deflate } from '../pixel/raster.ts';
 import { PALETTES, SPRITES } from '../generated/art.ts';
 
@@ -39,7 +47,7 @@ export interface AppDeps {
   ctx: GameCtx;
   adminToken: string;
   salt: string;
-  /** 公開時の URL（OGP の絶対 URL に使う）。例 https://masaka-mura.example */
+  /** 公開時の URL（OGP の絶対 URL に使う）。例 https://masaka-chukei.example */
   publicOrigin: string;
   deflate: Deflate;
   /** 画面の index.html の中身。 */
@@ -48,21 +56,23 @@ export interface AppDeps {
   getIp: (c: Context) => string;
   /** 開発用: 時計を進める（本番では undefined）。 */
   shiftClock?: (ms: number) => void;
-  /** 同じ回線のまとまりから1分に書き込める回数（既定 30）。見本づくりなど、1台から大勢を動かすときだけ増やす。 */
+  /** 同じ回線のまとまりから1分に書き込める回数（既定 30）。 */
   rateLimitPerMin?: number;
-  /** アクセスのたびに見回るか（既定 true）。Workers では Cron に任せるので false（レビュー指摘2）。 */
+  /** アクセスのたびに見回るか（既定 true）。Workers では Cron に任せるので false。 */
   tickOnRequest?: boolean;
+  /** ニュースの種を取ってくる（管理画面のボタンから）。 */
+  fetchNews?: () => Promise<Array<{ source: string; xml: string }>>;
 }
 
 const COOKIE = 'mm_pid';
 const CARD_KINDS: CardKind[] = ['hitori', 'masaka', 'atari', 'hazure', 'zenmetsu', 'invite'];
+const THEME = 'jikkyo';
 
 /** IP の範囲（IPv4 は /24、IPv6 は /64）。 */
 export function ipPrefix(ip: string): string {
-  const v4 = /(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip); // 203.0.113.9 と ::ffff:203.0.113.9 の両方
+  const v4 = /(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip);
   if (v4) return v4[1]!.split('.').slice(0, 3).join('.');
   if (!ip.includes(':')) return ip;
-  // :: を省略なしの8つの組に広げてから、先頭の4つ（/64）を取る
   const [head = '', tail = ''] = ip.split('::');
   const h = head ? head.split(':') : [];
   const tl = ip.includes('::') ? (tail ? tail.split(':') : []) : [];
@@ -70,10 +80,7 @@ export function ipPrefix(ip: string): string {
   return groups.slice(0, 4).map((g) => parseInt(g || '0', 16).toString(16)).join(':');
 }
 
-/**
- * シェアの種類が、実際の結果で名乗れるものかを確かめる（レビュー指摘7）。
- * 名乗れない種類なら、名乗れる代わりの種類を返す（着地ページ用）。
- */
+/** シェアの種類が、実際の結果で名乗れるものかを確かめる。 */
 export function allowedKinds(res: { human_count: number; hit_count: number; option_counts: string } | undefined, outcome: number | null): Set<CardKind> {
   if (!res || outcome === null) return new Set(['invite']);
   if (res.hit_count === 0) return new Set(['zenmetsu']);
@@ -90,12 +97,17 @@ function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** 締切の時刻を「締切 11/12 18:00」の形に。 */
+export function closeText(closeAtIso: string): string {
+  const d = new Date(Date.parse(closeAtIso) + 9 * 3600e3);
+  return `締切 ${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+
 export function createApp(deps: AppDeps) {
   const { ctx } = deps;
   const app = new Hono();
   const hits = new Map<string, { n: number; at: number }>();
 
-  /** 遊ぶ人の ID（なければ発行してクッキーに入れる）。 */
   const playerId = (c: Context, issue: boolean): string | null => {
     let id = getCookie(c, COOKIE) ?? null;
     if (id && !/^[0-9a-f]{32}$/.test(id)) id = null;
@@ -111,13 +123,11 @@ export function createApp(deps: AppDeps) {
   const who = async (c: Context): Promise<Who> => {
     const pid = playerId(c, true)!;
     const device = (c.req.header('x-device') ?? '').slice(0, 64).replace(/[^0-9a-zA-Z-]/g, '') || `nodev-${pid}`;
-    // 画面の大きさ・時間帯などのブラウザの特徴（x-client）も混ぜ、同じ回線の無関係な人どうしがぶつかりにくくする
     const client = (c.req.header('x-client') ?? '').slice(0, 120);
     const fp = [ipPrefix(deps.getIp(c)), c.req.header('user-agent') ?? '', c.req.header('accept-language') ?? '', client, deps.salt].join('|');
     return { playerId: pid, deviceId: device, networkKey: (await sha256Hex(fp)).slice(0, 32) };
   };
 
-  /** 書き込み系の回数制限（同じ回線のまとまりから1分に30回まで）。 */
   const limit = async (c: Context) => {
     const key = ipPrefix(deps.getIp(c));
     const now = Date.now();
@@ -138,7 +148,6 @@ export function createApp(deps: AppDeps) {
     return c.json({ error: 'うまくいきませんでした。時間をおいてもう一度どうぞ' }, 500);
   });
 
-  // 見回り（ローカル・Workers の Cron 以外でも、アクセスのたびに軽く進める）
   let lastTick = 0;
   app.use('/api/*', async (_c, next) => {
     const now = ctx.now();
@@ -147,30 +156,52 @@ export function createApp(deps: AppDeps) {
       try {
         await tick(ctx);
       } catch (e) {
-        // 見回りの失敗で API 全体を止めない（レビュー指摘1）。次の見回りでやり直す
-        console.error('[まさか村] 見回りに失敗しました', e);
+        console.error('[まさか中継] 見回りに失敗しました', e);
       }
     }
     await next();
   });
 
   // ---------- 遊ぶ
+  app.get('/api/meta', (c) => c.json({ host: new URL(deps.publicOrigin).host, invite: !!ctx.inviteCodes?.length, feedbackChoices: ctx.words.feedbackChoices }));
   app.get('/api/today', async (c) => c.json(await getToday(ctx, playerId(c, true))));
+  app.post('/api/invite', async (c) => {
+    await limit(c);
+    const b = await c.req.json<{ code: string }>();
+    await redeemInvite(ctx, playerId(c, true)!, String(b.code ?? ''));
+    return c.json({ ok: true });
+  });
   app.post('/api/bet', async (c) => {
     await limit(c);
     const body = await c.req.json<{ odaiId: number; option: number; stake: number; reason?: string | null }>();
     await placeBet(ctx, await who(c), { odaiId: Number(body.odaiId), option: Number(body.option), stake: Number(body.stake), reason: body.reason ?? null });
     return c.json(await getToday(ctx, playerId(c, false)));
   });
-  app.get('/api/meta', (c) => c.json({ host: new URL(deps.publicOrigin).host }));
+  app.post('/api/report', async (c) => {
+    await limit(c);
+    const b = await c.req.json<{ odaiId: number; option: number; evidence: string }>();
+    await submitReport(ctx, await who(c), Number(b.odaiId), Number(b.option), String(b.evidence ?? ''));
+    return c.json(await getToday(ctx, playerId(c, false)));
+  });
   app.get('/api/result/:id', async (c) => c.json(await getResult(ctx, Number(c.req.param('id')), playerId(c, false))));
-  app.get('/api/verify/:id', async (c) => c.json(await getVerify(ctx, Number(c.req.param('id')))));
-  app.get('/api/diary', async (c) => c.json(await getDiary(ctx)));
+  app.get('/api/trends', async (c) => c.json(await getTrends(ctx)));
   app.get('/api/rank', async (c) => c.json(await getRank(ctx, playerId(c, false))));
   app.post('/api/nameplate', async (c) => {
     await limit(c);
     const b = await c.req.json<{ prefix: number; core: number }>();
     return c.json({ name: await makeNameplate(ctx, playerId(c, true)!, Number(b.prefix), Number(b.core)) });
+  });
+  app.post('/api/feedback', async (c) => {
+    await limit(c);
+    const b = await c.req.json<{ choices: string[]; text: string; odaiId?: number | null }>();
+    await submitFeedback(ctx, playerId(c, true)!, Array.isArray(b.choices) ? b.choices.map(String) : [], String(b.text ?? ''), b.odaiId ? Number(b.odaiId) : null);
+    return c.json({ ok: true });
+  });
+  app.post('/api/event', async (c) => {
+    await limit(c);
+    const b = await c.req.json<{ kind: string; odaiId?: number | null }>();
+    await logEvent(ctx, playerId(c, true)!, String(b.kind), b.odaiId ? Number(b.odaiId) : null);
+    return c.json({ ok: true });
   });
 
   // ---------- ルーム
@@ -190,10 +221,10 @@ export function createApp(deps: AppDeps) {
   app.get('/api/box', async (c) => c.json(await listBox(ctx, playerId(c, false))));
   app.post('/api/box', async (c) => {
     await limit(c);
-    const b = await c.req.json<{ title: string; options: string[]; judgeMethod: string; resultAt: string; genre: string }>();
+    const b = await c.req.json<{ title: string; options: string[]; judgeMethod: string; resultAt: string; genre: string; newsId?: number | null }>();
     return c.json(await submitBox(ctx, playerId(c, true)!, {
       title: String(b.title ?? ''), options: Array.isArray(b.options) ? b.options.map(String) : [], judgeMethod: String(b.judgeMethod ?? ''),
-      resultAt: String(b.resultAt ?? ''), genre: String(b.genre ?? ''),
+      resultAt: String(b.resultAt ?? ''), genre: String(b.genre ?? ''), newsId: b.newsId ? Number(b.newsId) : null,
     }));
   });
   app.post('/api/box/:id/vote', async (c) => {
@@ -212,6 +243,10 @@ export function createApp(deps: AppDeps) {
     requireAdmin(c);
     return c.json(await getAdmin(ctx));
   });
+  app.get('/api/admin/metrics', async (c) => {
+    requireAdmin(c);
+    return c.json(await getMetrics(ctx));
+  });
   app.post('/api/admin/tick', async (c) => {
     requireAdmin(c);
     return c.json(await tick(ctx));
@@ -223,16 +258,27 @@ export function createApp(deps: AppDeps) {
     deps.shiftClock(Number(b.addMs));
     return c.json({ now: new Date(ctx.now()).toISOString(), ...(await tick(ctx)) });
   });
-  app.post('/api/admin/judge/:id', async (c) => {
+  app.post('/api/admin/odai', async (c) => {
+    requireAdmin(c);
+    const b = await c.req.json<{ date: string; templateId: string; values: Record<string, string>; closeAt?: string; eventLabel?: string }>();
+    return c.json({ id: await createOdai(ctx, { date: String(b.date), templateId: String(b.templateId), values: b.values ?? {}, closeAt: b.closeAt, eventLabel: b.eventLabel }) });
+  });
+  app.post('/api/admin/confirm/:id', async (c) => {
     requireAdmin(c);
     const b = await c.req.json<{ outcome: number; note: string }>();
-    await judgeSpecial(ctx, Number(c.req.param('id')), Number(b.outcome), String(b.note ?? ''));
+    await confirmResult(ctx, Number(c.req.param('id')), Number(b.outcome), String(b.note ?? ''));
+    return c.json({ ok: true });
+  });
+  app.post('/api/admin/void/:id', async (c) => {
+    requireAdmin(c);
+    const b = await c.req.json<{ note: string }>();
+    await voidOdai(ctx, Number(c.req.param('id')), String(b.note ?? ''));
     return c.json({ ok: true });
   });
   app.post('/api/admin/adopt/:id', async (c) => {
     requireAdmin(c);
-    const b = await c.req.json<{ date: string }>();
-    return c.json({ odaiId: await adoptBox(ctx, Number(c.req.param('id')), String(b.date)) });
+    const b = await c.req.json<{ date: string; closeAt: string; eventLabel: string }>();
+    return c.json({ odaiId: await adoptBox(ctx, Number(c.req.param('id')), String(b.date), String(b.closeAt), String(b.eventLabel ?? '')) });
   });
   app.post('/api/admin/box/:id/:action', async (c) => {
     requireAdmin(c);
@@ -240,6 +286,11 @@ export function createApp(deps: AppDeps) {
     if (action !== 'restore' && action !== 'reject') throw new GameError('操作が正しくありません');
     await moderateBox(ctx, Number(c.req.param('id')), action);
     return c.json({ ok: true });
+  });
+  app.post('/api/admin/news', async (c) => {
+    requireAdmin(c);
+    if (!deps.fetchNews) throw new GameError('ニュースの取り込み先が設定されていません（content/news-sources.json）', 400);
+    return c.json(await importNews(ctx, await deps.fetchNews()));
   });
 
   // ---------- シェア画像（お題×結果の種類ごとに1枚。個人の情報は入れない）
@@ -254,21 +305,15 @@ export function createApp(deps: AppDeps) {
     if (settled && !allowedKinds(res, o.outcome).has(kind)) throw new GameError('画像が見つかりません', 404);
     const card = renderCard(
       {
-        odaiNo: o.id,
-        title: settled ? o.result_title : o.title,
-        kind: settled ? kind : 'invite',
-        humanCount: res?.human_count ?? 0,
-        hitCount: res?.hit_count ?? 0,
-        scene: { scene: o.scene, resident: o.resident, icon: null, fuse: true },
-        author: o.kind === 'special' ? o.author_name : null,
-        url: new URL(deps.publicOrigin).host,
+        odaiNo: o.id, category: o.category ?? '', title: settled ? o.result_title : o.title, kind: settled ? kind : 'invite',
+        humanCount: res?.human_count ?? 0, hitCount: res?.hit_count ?? 0,
+        scene: { kind: (o.scene ?? 'tv') as SceneKind, fuse: true },
+        closeText: settled ? null : closeText(o.close_at), author: o.author_name, url: new URL(deps.publicOrigin).host,
       },
       SPRITES,
     );
-    const png = await encodePng(card, PALETTES.yoru!.colors, deps.deflate);
-    return new Response(png, {
-      headers: { 'content-type': 'image/png', 'cache-control': settled ? 'public, max-age=604800, immutable' : 'public, max-age=600' },
-    });
+    const png = await encodePng(card, PALETTES[THEME]!.colors, deps.deflate);
+    return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': settled ? 'public, max-age=604800, immutable' : 'public, max-age=600' } });
   });
 
   // ---------- シェアの着地ページ（OGP のメタタグを入れた index.html）
@@ -279,12 +324,12 @@ export function createApp(deps: AppDeps) {
     const res = await ctx.db.get<{ human_count: number; hit_count: number; option_counts: string }>('SELECT human_count, hit_count, option_counts FROM odai_result WHERE odai_id = ?', id);
     const allowed = allowedKinds(o?.status === 'settled' ? res : undefined, o?.outcome ?? null);
     const kind: CardKind = allowed.has(asked) ? asked : allowed.has('atari') ? 'atari' : [...allowed][0]!;
-    let title = 'まさか村 あしたの一番勝負';
-    let desc = 'ドット絵の村の住人が、あした何をやらかすか。全員で同じお題に賭けて、当てた人が少ないほど高配当。登録なし・1日1回。';
+    let title = 'まさか中継 テレビとニュースの端っこに賭ける';
+    let desc = 'ヒーローインタビューの第一声、決め台詞の回数、沿道に映る秒数。どうでもいい一瞬に全員で賭けて、当てた人が少ないほど高配当。登録なし・換金なし。';
     if (o && o.status !== 'scheduled') {
-      title = `${BADGE[kind]}｜まさか村 #${o.id}`;
-      const [a, b] = res ? cardLines({ kind, humanCount: res.human_count, hitCount: res.hit_count }) : ['', ''];
-      desc = `${o.status === 'settled' ? o.result_title : o.title} ${a}${b}。毎晩21時に結果発表。`;
+      title = `${BADGE[kind]}｜まさか中継 #${o.id}`;
+      const [a, b] = res && o.status === 'settled' ? cardLines({ kind, humanCount: res.human_count, hitCount: res.hit_count, closeText: null }) : [closeText(o.close_at), ''];
+      desc = `${o.status === 'settled' ? o.result_title : o.title} ${a}${b}`;
     }
     const img = `${deps.publicOrigin}/og/${id}/${kind}.png`;
     const meta = [
@@ -298,7 +343,7 @@ export function createApp(deps: AppDeps) {
       `<meta name="twitter:card" content="summary_large_image">`,
       `<meta name="description" content="${escapeHtml(desc)}">`,
     ].join('\n    ');
-    // 置き換えは関数で渡す（文字列で渡すと、お題の文の $' などが特別な意味になる。レビュー指摘8）
+    // 置き換えは関数で渡す（お題の文の $' などを特別な意味にしない）
     const html = (await deps.indexHtml()).replace('<!--OGP-->', () => meta).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
     return c.html(html);
   });
