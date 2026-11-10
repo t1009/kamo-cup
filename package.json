@@ -1,9 +1,9 @@
 {
-  "name": "masaka-mura",
+  "name": "masaka-chukei",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "まさか村 - ドット絵の村の住人があした何をやらかすかに、全員で賭ける1日1題の予想ゲーム",
+  "description": "まさか中継 - テレビとニュースのどうでもいい一瞬に、全員で賭ける予想ゲーム",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

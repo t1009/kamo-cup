@@ -1,44 +1,45 @@
 /**
- * まさか村の画面（Vite でまとめる素の TypeScript）。
- * 今日のお題 → 賭ける → 結果発表 → シェアカード の流れと、ルーターを持つ。
+ * まさか中継の画面（Vite でまとめる素の TypeScript）。
+ * きょうのお題 → 賭ける → 締切 → 報告・確定 → 結果発表 → シェアカード の流れと、ルーターを持つ。
  */
 import './style.css';
 import { SPRITES } from '../generated/art.ts';
-import { spriteToSvg } from '../pixel/svg.ts';
-import { COLORS, RESULT_LABEL, api, applyPalette, esc, jpDate, mount, now, px, remain, scene, syncClock, toast } from './ui.ts';
+import { COLORS, RESULT_LABEL, api, applyPalette, categoryIcon, esc, jpDate, jpTime, mount, now, px, remain, scene, syncClock, toast, track } from './ui.ts';
 import { pages } from './pages.ts';
 
 applyPalette();
 
 // ---------------------------------------------------------------- 型（API の応答）
 
-interface Option { label: string; icon: string; burnt?: boolean; fx?: string | null; reveal?: string }
-interface Npc { resident: string; option: number; comment: string; hit?: boolean }
+export interface DuoPick { who: 'kuma' | 'kitsune'; option: number; comment: string; hit?: boolean }
+interface OdaiBase {
+  id: number; date: string; title: string; resultTitle: string; options: string[]; category: string | null; scene: string | null;
+  template: string | null; eventLabel: string | null; judgeRule: string | null; authorName: string | null; npcPicks: DuoPick[];
+  publishAt: string; fogAt: string; closeAt: string; status: string;
+}
+interface OpenOdai extends OdaiBase {
+  participants: number; fog: boolean; odds: number[] | null; shares: number[] | null; trend: number[];
+  mine: null | { option: number; stake: number; reason: string | null };
+}
+interface JudgingOdai extends OdaiBase { mine: null | { option: number; stake: number }; reported: boolean; reports: number }
 interface Today {
-  odai: null | {
-    id: number; kind: 'village' | 'special'; date: string; title: string; options: Option[]; resident: string | null;
-    hint: { pop?: number; genre?: string }; npcPicks: Npc[]; authorName: string | null; judgeMethod: string | null;
-    fogAt: string; closeAt: string; commitHash: string | null; participants: number; fog: boolean;
-    odds: number[] | null; shares: number[] | null; mine: null | { option: number; stake: number; reason: string | null };
-  };
-  lastSettledId: number | null;
-  lastMine: null | { id: number; kind: string | null; net: number | null };
-  judging: Array<{ id: number; title: string }>;
-  reasons?: string[];
-  serverNow?: string;
+  open: OpenOdai[]; judging: JudgingOdai[]; recent: Array<{ id: number; title: string; status: string }>;
+  next: null | { date: string; publishAt: string; title: string };
+  me: { hasNameplate: boolean; name: string | null; needInvite: boolean };
+  reasons: string[]; serverNow: string;
 }
 export interface Mine {
   kind: string; label: string; headline: string; boast: string; topPercent: number | null; hitCount: number; humanCount: number;
   option: number; stake: number; payout: number; net: number; streak: { days: number; holders: number } | null;
 }
-export interface Result {
-  id: number; status: string; kind: 'village' | 'special'; date: string; title: string; resultTitle: string; resident: string | null; scene: string | null;
-  options: Option[]; outcome: number; optionCounts: number[]; finalOdds: number[]; humanCount: number; hitCount: number; multiplier: number;
-  leastPopular: boolean; npcPicks: Npc[]; authorName: string | null; judgeMethod: string | null; judgeNote: string | null;
-  diary: Array<{ resident: string; text: string }>; commitHash: string | null; mine: Mine | null; closeAt?: string;
-}
+type NextOdai = null | { id: number; title: string; close_at: string };
+export type Result =
+  | (OdaiBase & { status: 'settled'; outcome: number; answer: string; optionCounts: number[]; finalOdds: number[]; humanCount: number; hitCount: number;
+      multiplier: number; leastPopular: boolean; judgeNote: string | null; reportCount: number; mine: Mine | null; next: NextOdai })
+  | (OdaiBase & { status: 'void'; judgeNote: string | null; next: NextOdai })
+  | (OdaiBase & { status: 'open' | 'closed' | 'settling'; next: NextOdai });
 
-const NAMES: Record<string, string> = { mochiko: 'モチ子', hatopon: 'ハトポン', genji: 'ゲン爺', mikezo: 'ミケ蔵', masakaeru: 'マサカエル' };
+export const DUO: Record<'kuma' | 'kitsune', string> = { kuma: '本命のクマ', kitsune: '大穴のキツネ' };
 
 // ---------------------------------------------------------------- ルーター
 
@@ -55,14 +56,13 @@ const routes: Array<[RegExp, Page, string]> = [
   [/^\/$/, home, 'today'],
   [/^\/r\/(\d+)$/, result, 'today'],
   [/^\/card\/(\d+)$/, card, 'today'],
-  [/^\/diary$/, pages.diary, 'diary'],
-  [/^\/folk\/([a-z]+)$/, pages.folk, 'diary'],
+  [/^\/trends$/, pages.trends, 'trends'],
   [/^\/rank$/, pages.rank, 'rank'],
   [/^\/room$/, pages.rooms, 'room'],
   [/^\/room\/([a-z0-9]+)$/, pages.room, 'room'],
   [/^\/box$/, pages.box, 'box'],
-  [/^\/verify\/(\d+)$/, pages.verify, 'today'],
   [/^\/help$/, pages.help, 'today'],
+  [/^\/feedback$/, pages.feedback, 'today'],
   [/^\/admin$/, pages.admin, ''],
 ];
 
@@ -77,12 +77,12 @@ export async function route(): Promise<void> {
     try {
       await page(m.slice(1));
     } catch (e) {
-      mount(`<div class="frame"><h2>うまく表示できませんでした</h2><p>${esc((e as Error).message)}</p><p><a href="/" data-link>今日のお題へ</a></p></div>`);
+      mount(`${topBar('')}<div class="frame"><h2>うまく表示できませんでした</h2><p>${esc((e as Error).message)}</p><p><a href="/" data-link>きょうのお題へ</a></p></div>`);
     }
     return;
   }
   renderNav('');
-  mount(`<div class="frame"><h2>ページが見つかりません</h2><p><a href="/" data-link>今日のお題へ</a></p></div>`);
+  mount(`${topBar('')}<div class="frame"><h2>ページが見つかりません</h2><p><a href="/" data-link>きょうのお題へ</a></p></div>`);
 }
 
 export function go(path: string): void {
@@ -100,133 +100,142 @@ window.addEventListener('popstate', () => void route());
 
 function renderNav(tab: string): void {
   const items: Array<[string, string, string, string]> = [
-    ['today', '/', '今日', px('masakaeru', 2)],
-    ['diary', '/diary', '日誌', px('icon-nisshi', 2, { on: 'dark' })],
-    ['rank', '/rank', '順位', px('donguri', 3)],
+    ['today', '/', 'きょう', px('onair', 1)],
+    ['trends', '/trends', '傾向', px('icon-sei', 2, { on: 'dark' })],
+    ['rank', '/rank', '順位', px('icon-juni', 2)],
     ['room', '/room', 'ルーム', px('icon-heya', 2, { on: 'dark' })],
-    ['box', '/box', 'お題箱', px('fuseda', 1)],
+    ['box', '/box', 'お題箱', px('icon-fukidashi', 2, { on: 'dark' })],
   ];
   document.getElementById('nav')!.innerHTML = items
-    .map(([k, href, label, icon]) => `<a href="${href}" data-link class="${k === tab ? 'on' : ''}">${icon}${label}</a>`)
+    .map(([k, href, label, icon]) => `<a href="${href}" data-link class="${k === tab ? 'on' : ''}"><span class="ni">${icon}</span>${label}</a>`)
     .join('');
 }
 
-/** ドット絵をしきつめる背景（CSS の background-image）。 */
-function tile(id: string, scale: number): string {
-  const s = SPRITES[id]!;
-  const svg = spriteToSvg(s, COLORS, scale);
-  return `background-image:url('data:image/svg+xml,${encodeURIComponent(svg)}');background-size:${s.rows[0]!.length * scale}px ${s.rows.length * scale}px`;
-}
-
 export function topBar(right: string): string {
-  return `<header class="top"><a class="logo dot" href="/" data-link>${px('tsuki', 3)}まさか村</a><div class="acorns dot">${right}</div></header>`;
+  return `<header class="top"><a class="logo dot" href="/" data-link>まさか中継</a><div class="pt dot">${right}</div></header>`;
 }
 
-function stage(say: string, bounce = false): string {
-  return `<section class="stage" style="${tile('hoshi', 4)}">
-    <div class="curtain l" style="${tile('maku', 4)}"></div><div class="curtain r" style="${tile('maku', 4)}"></div>
-    <div class="valance" style="${tile('maku', 3)}"></div><div class="boards"></div>
-    <div class="lanterns">${px('chochin', 3)}${px('chochin', 3)}</div>
-    <div class="host ${bounce ? 'bounce' : ''}">${px('masakaeru', 6)}</div>
-    <div class="bubble">${say}</div>
-  </section>`;
+/** 放送ブース（本命のクマと大穴のキツネ）と、下に流れるテロップ。 */
+export function booth(telop: string): string {
+  const lights = [[20, 14], [80, 30], [150, 10], [250, 40], [310, 18], [205, 26]].map(([l, t]) => `<i style="left:${l}px;top:${t}px"></i>`).join('');
+  return `<section class="booth" aria-label="放送ブース">
+      <div class="win">${lights}</div>
+      <div class="lamp">${px('onair', 3)}</div>
+      <div class="kuma">${px('kuma', 4)}</div><div class="kitsune">${px('kitsune', 4, { flip: true })}</div>
+      <div class="m1">${px('maiku', 2)}</div><div class="m2">${px('maiku', 2, { flip: true })}</div>
+      <div class="desk"></div>
+      <span class="ntag dot l">本命のクマ</span><span class="ntag dot r">大穴のキツネ</span>
+    </section>
+    <div class="telop"><span>${telop}</span></div>`;
 }
 
-// ---------------------------------------------------------------- 今日のお題
+// ---------------------------------------------------------------- きょうのお題
 
-/** 選択肢の絵の倍率（16ドットの住人は3倍、小物は4〜5倍で、だいたい同じ大きさにそろえる）。 */
-function iconScale(id: string): number {
-  const w = SPRITES[id]?.rows[0]?.length ?? 8;
-  return w >= 14 ? 3 : w >= 10 ? 4 : 5;
+/** 解説の2人の予想。 */
+function duoPanel(o: { npcPicks: DuoPick[]; options: string[] }, showHit = false): string {
+  if (!o.npcPicks.length) return '';
+  return `<section class="panel"><h2>解説の2人の予想<span class="muted">（人数には入りません）</span></h2>${o.npcPicks
+    .map((n) => `<div class="who">${px(n.who, 2, { flip: n.who === 'kitsune' })}<span>${DUO[n.who]} →<b>${esc(o.options[n.option])}</b>${showHit ? (n.hit ? '<span class="hit">的中</span>' : '<span class="muted">はずれ</span>') : `「${esc(n.comment)}」`}</span></div>`)
+    .join('')}</section>`;
+}
+
+/** 傾向の1行（これまでの回数）。 */
+function trendLine(o: OpenOdai): string {
+  const total = o.trend.reduce((a, b) => a + b, 0);
+  if (!total) return `<div class="trend">傾向：このお題はまだ記録がありません。<a href="/trends" data-link>ほかの傾向</a></div>`;
+  return `<div class="trend">傾向（これまで${total}回）：${o.options.map((op, i) => `${esc(op)} ${Math.round(((o.trend[i] ?? 0) / total) * 100)}%`).join(' ／ ')}</div>`;
+}
+
+function openBlock(o: OpenOdai, reasons: string[]): string {
+  const mine = o.mine;
+  const rows = o.options
+    .map((op, i) => {
+      const pc = o.fog ? '霧' : o.participants ? `${Math.round((o.shares?.[i] ?? 0) * 100)}%` : '-';
+      const odds = o.odds ? `${o.odds[i]!.toFixed(1)}倍` : '？倍';
+      return `<button class="row" data-opt="${i}" aria-pressed="${mine?.option === i}" ${mine ? 'disabled' : ''}><span class="lbl">${esc(op)}</span><span class="pc">${pc}</span><span class="odds">${odds}</span></button>`;
+    })
+    .join('');
+  const head = `<section class="q">
+      <div class="k dot">${categoryIcon(o.category)}${esc(o.category ?? '')} #${o.id}　出題 ${esc(o.authorName && o.authorName !== '運営' ? `${o.authorName}さん` : '運営')}</div>
+      <h1>${esc(o.title)}</h1>
+      <div class="ev">${o.eventLabel ? `${esc(o.eventLabel)} ／ ` : ''}参加 ${o.participants}人</div>
+      ${o.judgeRule ? `<details class="rule"><summary>数え方・判定のきまり</summary><div>${esc(o.judgeRule)}</div></details>` : ''}
+    </section>
+    <div class="led dot" data-board="${o.id}">${rows}</div>
+    ${o.fog ? `<div class="trend fogline">${px('icon-kiri', 2, { on: 'dark' })}締切1時間前から霧。オッズは結果発表で明かします</div>` : trendLine(o)}`;
+  const tail = `<div class="dl">締切 ${jpTime(o.closeAt)}　<b class="dot" data-remain="${o.closeAt}">--:--:--</b></div>${duoPanel(o)}`;
+  if (mine) {
+    return `${head}
+      <section class="ticket"><h2>あなたの予想</h2>
+        <div class="big">${esc(o.options[mine.option])}<span class="dot">${mine.stake} pt</span></div>
+        ${mine.reason ? `<div class="small">理由「${esc(mine.reason)}」</div>` : ''}
+        <div class="small">締切のあと、確定したら結果が出ます。</div></section>
+      <div class="btns"><a class="btn yellow dot" href="/card/${o.id}" data-link>${px('icon-share', 2)}予想カード</a><a class="btn dot" href="/room" data-link>${px('icon-heya', 2, { on: 'dark' })}友だちと</a></div>
+      ${tail}`;
+  }
+  return `${head}
+    <section class="frame bet" data-bet="${o.id}">
+      <div class="stake-row"><span>賭ける pt</span><span class="stake-n dot" data-stake>100 pt</span></div>
+      <div class="meter" data-meter>${Array.from({ length: 10 }, (_, i) => `<button data-a="${i}" aria-label="${(i + 1) * 10}pt" class="on"></button>`).join('')}</div>
+      <div class="chips"><span class="small">理由（えらばなくてもよい）</span>${reasons.slice(0, 8).map((r) => `<button class="chip" data-r="${esc(r)}" aria-pressed="false">${esc(r)}</button>`).join('')}</div>
+    </section>
+    <button class="go dot" data-go="${o.id}" disabled>えらんでから賭ける</button>
+    ${tail}`;
+}
+
+function judgingBlock(j: JudgingOdai, me: Today['me']): string {
+  const form = j.reported
+    ? '<div class="small">報告ありがとうございます。運営が記録を確かめて確定します。</div>'
+    : me.hasNameplate
+      ? `<label class="f">見た答え<select class="f" data-rep-opt="${j.id}">${j.options.map((op, i) => `<option value="${i}">${esc(op)}</option>`).join('')}</select></label>
+         <label class="f">根拠（見た記録と、その場所や時刻）<input class="f" data-rep-ev="${j.id}" maxlength="300" placeholder="例：球団の公式動画 0:03「いやー」"></label>
+         <button class="btn yellow" style="margin-top:10px;width:100%" data-rep="${j.id}">報告する</button>`
+      : `<div class="small">報告できるのは名札のある人だけです。<a href="/rank" data-link>名札を作る</a></div>`;
+  return `<section class="frame judging"><h2>${categoryIcon(j.category)}判定中 #${j.id}</h2>
+    <div class="jt">${esc(j.title)}</div>
+    ${j.mine ? `<div class="small">あなたの予想：<b>${esc(j.options[j.mine.option])}</b>（${j.mine.stake} pt）</div>` : ''}
+    <div class="small">報告 ${j.reports}件。運営が公開の記録で確かめて確定します。</div>
+    ${j.judgeRule ? `<details class="rule"><summary>数え方・判定のきまり</summary><div>${esc(j.judgeRule)}</div></details>` : ''}
+    ${form}</section>`;
 }
 
 async function home(): Promise<void> {
   const t = await api<Today>('/api/today');
   syncClock(t.serverNow);
-  const o = t.odai;
-  if (!o) {
-    mount(`${topBar('')}${stage('ただいま次のお題を準備中ですぞ。少々お待ちを！')}`);
-    return;
-  }
-  let picked: number | null = null;
-  let stake = 100;
-  let reason: string | null = null;
-  const mine = o.mine;
-  const resident = o.resident ? NAMES[o.resident] : null;
-  const say = mine
-    ? `賭け札、受け取りました。<br><b>結果は今夜21時！</b>`
-    : o.fog
-      ? `霧が出てきましたな。<br>ここから先は<b>オッズも見えませんぞ</b>。`
-      : o.kind === 'special'
-        ? `今夜は<b>日曜特番！</b><br>村の外の、どうでもいい現実に賭けますぞ。`
-        : `さあ今夜も<b>あしたの一番勝負！</b><br>${esc(resident ?? '')}さん、どう出ますかな。`;
-
-  const optHtml = (i: number) => {
-    const op = o.options[i]!;
-    const share = o.shares?.[i] ?? 0;
-    const acorns = o.shares ? Math.max(share > 0 ? 1 : 0, Math.round(share * 10)) : 0;
-    const pile = o.fog
-      ? `<span class="fog">${px('icon-kiri', 2, { on: 'dark' })}霧で見えない</span>`
-      : `${Array.from({ length: acorns }, () => px('donguri', 2)).join('')}<span class="pct">${o.participants ? Math.round(share * 100) + '%' : 'まだ誰も'}</span>`;
-    const odds = o.odds ? `${o.odds[i]!.toFixed(1)}<small>倍</small>` : '？<small>倍</small>';
-    const icon = op.icon === 'fuseda' ? `<span class="dot" style="font-size:22px">${'ABCD'[i]}</span>` : px(op.icon, iconScale(op.icon), { on: op.icon === 'osara' || op.icon === 'mizu' ? 'cream' : undefined });
-    return `<button class="opt" data-opt="${i}" aria-pressed="${mine?.option === i}" ${mine ? 'disabled' : ''}>
-      ${icon}<span><span class="name">${esc(op.label)}</span><span class="pile">${pile}</span></span><span class="odds dot">${odds}</span></button>`;
-  };
-
-  const betBlock = mine
-    ? `<section class="frame ticket">
-        <h2>あなたの賭け札</h2>
-        <div class="big">${o.options[mine.option]!.icon === 'fuseda' ? '' : px(o.options[mine.option]!.icon, 4)}${esc(o.options[mine.option]!.label)}<span class="dot" style="margin-left:auto">${px('donguri', 3)} ${mine.stake}</span></div>
-        ${mine.reason ? `<div class="small">理屈ふだ「${esc(mine.reason)}」</div>` : ''}
-        <div class="small" style="margin-top:8px">結果発表まで</div><div class="count dot" data-remain="${o.closeAt}">--:--:--</div>
-      </section>
-      <div class="btns"><a class="btn" href="#" data-ics>${px('icon-tokei', 2, { on: 'dark' })}21時を予定に入れる</a><a class="btn" href="/room" data-link>${px('icon-heya', 2, { on: 'dark' })}友だちと遊ぶ</a></div>`
-    : `<section class="frame bet">
-        <div class="stake-row"><span>賭けるどんぐり</span><span class="stake-n dot" data-stake>100</span></div>
-        <div class="acorn-row" data-acorns>${Array.from({ length: 10 }, (_, i) => `<button data-a="${i}" aria-label="${(i + 1) * 10}個">${px('donguri', 3)}</button>`).join('')}</div>
-        <div class="chips" data-reasons><span class="small" style="align-self:center">理屈ふだ（えらばなくてもよい）</span>${(t.reasons ?? []).slice(0, 6).map((r) => `<button class="chip" data-r="${esc(r)}" aria-pressed="false">${esc(r)}</button>`).join('')}</div>
-      </section>
-      <button class="go dot" data-go disabled>えらんでから賭ける</button>`;
-
-  const npc = o.npcPicks.length
-    ? `<section class="frame"><h2>住人パネラーの予想（人数には入りません）</h2>${o.npcPicks
-        .map((n) => `<div class="npc">${px(n.resident, 2)}<div>${esc(NAMES[n.resident] ?? n.resident)} → <b>${esc(o.options[n.option]?.label)}</b>「${esc(n.comment)}」</div></div>`)
-        .join('')}</section>`
+  const first = t.open[0];
+  const telop = !first
+    ? t.next
+      ? `次のお題は <b>${jpTime(t.next.publishAt)}</b> に公開`
+      : 'ただいま次のお題を準備中です'
+    : first.mine
+      ? `予想を受け付けました。<b>締切 ${jpTime(first.closeAt)}</b>`
+      : first.fog
+        ? '<b>霧が出ました</b>。ここからはオッズが見えません'
+        : `<b>${esc(first.category ?? '')}</b>のお題、受付中。当てた人が少ないほど高配当`;
+  const ptLeft = first?.mine ? 100 - first.mine.stake : 100;
+  const invite = t.me.needInvite
+    ? `<section class="frame invite"><h2>${px('icon-tokei', 2, { on: 'dark' })}お試し運用中です</h2>
+        <div class="small">いまは招待コードを持っている人だけが賭けられます。お題と結果はだれでも見られます。</div>
+        <input class="f" data-code maxlength="40" placeholder="招待コード"><button class="btn yellow" style="margin-top:8px;width:100%" data-invite>コードを入れる</button></section>`
     : '';
-
-  const last = t.lastSettledId
-    ? `<section class="frame"><h2>前回の結果</h2><a href="/r/${t.lastSettledId}" data-link class="btn" style="width:100%">#${t.lastSettledId} の結果発表を見る${
-        t.lastMine?.kind ? `<span class="tag">${esc(RESULT_LABEL[t.lastMine.kind] ?? '')}</span>` : ''
-      }</a>${t.judging.map((j) => `<div class="small" style="margin-top:8px">#${j.id}「${esc(j.title)}」は判定待ちです</div>`).join('')}</section>`
+  const recent = t.recent.length
+    ? `<section class="frame"><h2>最近の結果</h2>${t.recent.map((r) => `<a class="line-link" href="/r/${r.id}" data-link>#${r.id} ${esc(r.title)}<span class="tag">${r.status === 'void' ? '無効' : '結果'}</span></a>`).join('')}</section>`
     : '';
-
-  const hint = o.kind === 'village'
-    ? `<span>${px('kemuri', 2, { on: 'cream' })}あしたの村の天気：降水確率 ${o.hint.pop ?? '-'}%</span><span>参加 ${o.participants}人</span>`
-    : `<span>判定：${esc(o.judgeMethod)}</span><span>参加 ${o.participants}人</span>`;
-
   const app = mount(`
-    ${topBar(mine ? `${px('donguri', 3)}${100 - mine.stake}` : `${px('donguri', 3)}100`)}
-    ${stage(say, !mine)}
-    <section class="frame odai">
-      <div class="no dot">#${o.id}　${jpDate(o.date)}　出題 ${esc(o.authorName ?? 'マサカエル')}${o.kind === 'special' ? 'さん' : ''}</div>
-      <h1>${esc(o.title)}</h1>
-      <div class="hint">${hint}</div>
-    </section>
-    <div class="opts">${o.options.map((_, i) => optHtml(i)).join('')}</div>
-    ${betBlock}
-    <div class="deadline">${px('icon-tokei', 2, { on: 'dark' })}<span>締切 21:00 まで あと <span class="dot" data-remain="${o.closeAt}">--:--:--</span>${o.fog ? '' : ' ／ 20:00 から霧'}</span></div>
-    ${npc}
-    ${last}
-    <section class="frame"><h2>この結果は、もう決まっています</h2><div class="small">${
-      o.commitHash ? `村のしくみが決めた結果を、ハッシュで先に公開しています。<br><span class="dot" style="word-break:break-all;font-size:11px">${esc(o.commitHash)}</span><br>発表のあと、同じ計算で確かめられます。` : '日曜特番は、運営が上の判定方法で結果を確かめ、根拠を結果画面に載せます。'
-    }</div><div class="small" style="margin-top:6px"><a href="/help" data-link>遊び方・きまり</a></div></section>
+    ${topBar(`${ptLeft} pt`)}
+    ${booth(telop)}
+    ${invite}
+    ${t.open.map((o) => openBlock(o, t.reasons)).join('<div class="sep"></div>')}
+    ${t.judging.map((j) => judgingBlock(j, t.me)).join('')}
+    ${!t.open.length ? `<section class="frame small">いま受付中のお題はありません。${t.next ? `次は ${jpDate(t.next.date)} のお題（${jpTime(t.next.publishAt)} 公開）です。` : ''}</section>` : ''}
+    ${recent}
+    <div class="btns"><a class="btn dot" href="/help" data-link>遊び方</a><a class="btn dot" href="/feedback" data-link>感想を送る</a></div>
   `);
 
   const tickRemain = () => {
     app.querySelectorAll<HTMLElement>('[data-remain]').forEach((el) => {
       const left = Date.parse(el.dataset.remain!) - now();
-      el.textContent = remain(left);
+      el.textContent = left > 0 ? `あと ${remain(left)}` : '締切';
       if (left <= 0 && !el.dataset.done) {
         el.dataset.done = '1';
         later(4000, () => void route());
@@ -236,72 +245,84 @@ async function home(): Promise<void> {
   tickRemain();
   every(1000, tickRemain);
 
-  if (mine) {
-    app.querySelector('[data-ics]')?.addEventListener('click', (e) => {
-      e.preventDefault();
-      const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//masaka-mura//JA', 'BEGIN:VEVENT', `UID:masaka-21@${location.host}`,
-        'DTSTART;TZID=Asia/Tokyo:20261110T210000', 'DURATION:PT5M', 'RRULE:FREQ=DAILY', 'SUMMARY:まさか村 結果発表とあしたの一番勝負', `URL:${location.origin}/`,
-        'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
-      a.download = 'masaka-mura.ics';
-      a.click();
-    });
-    return;
-  }
-
-  const goBtn = app.querySelector<HTMLButtonElement>('[data-go]')!;
-  const refresh = () => {
-    app.querySelectorAll<HTMLButtonElement>('[data-opt]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.opt) === picked)));
-    app.querySelector('[data-stake]')!.textContent = String(stake);
-    app.querySelectorAll<HTMLElement>('[data-a]').forEach((b) => {
-      b.innerHTML = px('donguri', 3, { gray: Number(b.dataset.a) >= stake / 10 });
-    });
-    goBtn.disabled = picked === null;
-    // 答えの名前が長くても途中で折れないよう、2行に分ける
-    goBtn.innerHTML = picked === null ? 'えらんでから賭ける' : `<small>「${esc(o.options[picked]!.label)}」に</small>${stake}個 賭ける`;
-  };
-  app.querySelectorAll<HTMLButtonElement>('[data-opt]').forEach((b) =>
-    b.addEventListener('click', () => {
-      picked = Number(b.dataset.opt);
-      refresh();
-    }),
-  );
-  app.querySelectorAll<HTMLButtonElement>('[data-a]').forEach((b) =>
-    b.addEventListener('click', () => {
-      stake = (Number(b.dataset.a) + 1) * 10;
-      refresh();
-    }),
-  );
-  app.querySelectorAll<HTMLButtonElement>('[data-r]').forEach((b) =>
-    b.addEventListener('click', () => {
-      reason = reason === b.dataset.r ? null : b.dataset.r!;
-      app.querySelectorAll<HTMLButtonElement>('[data-r]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.r === reason)));
-    }),
-  );
-  goBtn.addEventListener('click', async () => {
-    if (picked === null) return;
-    goBtn.disabled = true;
+  app.querySelector('[data-invite]')?.addEventListener('click', async () => {
     try {
-      await api('/api/bet', { odaiId: o.id, option: picked, stake, reason });
-      toast('賭け札を受け取りました');
+      await api('/api/invite', { code: app.querySelector<HTMLInputElement>('[data-code]')!.value });
+      toast('ようこそ。賭けられるようになりました');
       await home();
     } catch (e) {
       toast((e as Error).message);
-      goBtn.disabled = false;
     }
   });
-  refresh();
+
+  app.querySelectorAll<HTMLButtonElement>('[data-rep]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const id = Number(b.dataset.rep);
+      try {
+        await api('/api/report', {
+          odaiId: id,
+          option: Number(app.querySelector<HTMLSelectElement>(`[data-rep-opt="${id}"]`)!.value),
+          evidence: app.querySelector<HTMLInputElement>(`[data-rep-ev="${id}"]`)!.value,
+        });
+        toast('報告を受け付けました');
+        await home();
+      } catch (e) {
+        toast((e as Error).message);
+      }
+    }),
+  );
+
+  for (const o of t.open) {
+    if (o.mine) continue;
+    let picked: number | null = null;
+    let stake = 100;
+    let reason: string | null = null;
+    const board = app.querySelector<HTMLElement>(`[data-board="${o.id}"]`)!;
+    const bet = app.querySelector<HTMLElement>(`[data-bet="${o.id}"]`)!;
+    const goBtn = app.querySelector<HTMLButtonElement>(`[data-go="${o.id}"]`)!;
+    const refresh = () => {
+      board.querySelectorAll<HTMLButtonElement>('[data-opt]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.opt) === picked)));
+      bet.querySelector('[data-stake]')!.textContent = `${stake} pt`;
+      bet.querySelectorAll<HTMLElement>('[data-a]').forEach((b) => b.classList.toggle('on', Number(b.dataset.a) < stake / 10));
+      goBtn.disabled = picked === null;
+      // 答えの名前が長くても途中で折れないよう、2行に分ける
+      goBtn.innerHTML = picked === null ? 'えらんでから賭ける' : `<small>「${esc(o.options[picked])}」に</small>${stake} pt 賭ける`;
+    };
+    board.querySelectorAll<HTMLButtonElement>('[data-opt]').forEach((b) =>
+      b.addEventListener('click', () => {
+        picked = Number(b.dataset.opt);
+        refresh();
+      }),
+    );
+    bet.querySelectorAll<HTMLButtonElement>('[data-a]').forEach((b) =>
+      b.addEventListener('click', () => {
+        stake = (Number(b.dataset.a) + 1) * 10;
+        refresh();
+      }),
+    );
+    bet.querySelectorAll<HTMLButtonElement>('[data-r]').forEach((b) =>
+      b.addEventListener('click', () => {
+        reason = reason === b.dataset.r ? null : b.dataset.r!;
+        bet.querySelectorAll<HTMLButtonElement>('[data-r]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.r === reason)));
+      }),
+    );
+    goBtn.addEventListener('click', async () => {
+      if (picked === null) return;
+      goBtn.disabled = true;
+      try {
+        await api('/api/bet', { odaiId: o.id, option: picked, stake, reason });
+        toast('予想を受け付けました');
+        await home();
+      } catch (e) {
+        toast((e as Error).message);
+        goBtn.disabled = false;
+      }
+    });
+    refresh();
+  }
 }
 
 // ---------------------------------------------------------------- 結果発表
-
-function sceneSpec(r: Result, fuse: boolean) {
-  const op = r.options[r.outcome];
-  return r.kind === 'special'
-    ? { scene: 'special', resident: null, icon: null, fuse }
-    : { scene: r.scene, resident: r.resident, icon: op?.icon ?? null, burnt: op?.burnt, fx: op?.fx ?? null, fuse };
-}
 
 /** 結果の場面の倍率（画面幅に収まる最大の整数倍。4〜7倍）。 */
 function sceneScale(): number {
@@ -310,25 +331,31 @@ function sceneScale(): number {
 
 async function result([id]: string[]): Promise<void> {
   const r = await api<Result>(`/api/result/${id}`);
+  const nextLink = r.next ? `<a class="btn dot" href="/" data-link>次のお題へ</a>` : `<a class="btn dot" href="/" data-link>きょうのお題へ</a>`;
+  if (r.status === 'void') {
+    mount(`${topBar('')}${booth('このお題は<b>無効</b>になりました')}
+      <section class="frame"><h2>#${r.id} ${esc(r.title)}</h2><div class="small">理由：${esc(r.judgeNote)}<br>賭けた pt は全員にそのまま返しました。連続的中も途切れません。</div></section>
+      <div class="btns">${nextLink}<a class="btn dot" href="/help" data-link>きまり</a></div>`);
+    return;
+  }
   if (r.status !== 'settled') {
-    mount(`${topBar('')}${stage(`#${esc(r.id)}「${esc(r.title)}」は、いま<b>判定待ち</b>ですぞ。<br>結果が出たら、ここでお知らせします。`)}
-      <div class="btns"><a class="btn" href="/" data-link>今日のお題へ</a></div>`);
+    mount(`${topBar('')}${booth(r.status === 'open' ? 'このお題は<b>受付中</b>です' : 'ただいま<b>判定中</b>です')}
+      <section class="frame"><h2>#${r.id} ${esc(r.title)}</h2><div class="small">${r.status === 'open' ? `締切は ${jpTime(r.closeAt)} です。` : '名札のある人の報告をもとに、運営が公開の記録で確かめて確定します。確定したら、ここに結果が出ます。'}</div></section>
+      <div class="btns"><a class="btn yellow dot" href="/" data-link>${r.status === 'open' ? '予想する' : 'きょうのお題へ'}</a><a class="btn dot" href="/help" data-link>きまり</a></div>`);
     return;
   }
   const m = r.mine;
-  const win = r.options[r.outcome]!;
-  const reveal = win.reveal ?? `答えは……「${win.label}」！`;
   const badgeGray = !m || m.kind === 'hazure' || m.kind === 'zenmetsu';
   const final = r.options
-    .map((op, i) => `<tr class="${i === r.outcome ? 'win' : ''}"><td>${op.icon === 'fuseda' ? '' : px(op.icon, 2, { burnt: i === r.outcome && op.burnt, on: op.icon === 'osara' || op.icon === 'mizu' ? 'cream' : undefined })}</td>
-      <td>${esc(op.label)}${i === r.outcome ? '（当たり）' : ''}</td><td class="r">${r.optionCounts[i]}人</td><td class="r dot">${(r.finalOdds[i] ?? 0).toFixed(1)}倍</td></tr>`)
+    .map((op, i) => `<tr class="${i === r.outcome ? 'win' : ''}"><td>${esc(op)}${i === r.outcome ? '（当たり）' : ''}</td><td class="r">${r.optionCounts[i]}人</td><td class="r dot">${(r.finalOdds[i] ?? 0).toFixed(1)}倍</td></tr>`)
     .join('');
   const kindLabel = m ? RESULT_LABEL[m.kind] ?? '' : '見物';
+  const scale = sceneScale();
   const app = mount(`
-    ${topBar(m ? `${px('donguri', 3)}${m.payout + (100 - m.stake)}` : '')}
-    <div class="res-head dot">${px('chochin', 3)}結果発表 #${r.id}${px('chochin', 3)}</div>
-    <div class="scene-box" data-scene>${scene(sceneSpec(r, true), sceneScale())}<div class="mist" data-mist>${px('icon-kiri', 4, { on: 'dark' })}霧が晴れていきます…</div></div>
-    <div class="say step wait" data-s="1">${px('masakaeru', 3)}<div>${esc(r.resultTitle)}<br><b>${esc(reveal)}</b></div></div>
+    ${topBar(m ? `${m.payout + (100 - m.stake)} pt` : '')}
+    <div class="res-head dot">${px('onair', 2)}結果発表 #${r.id}</div>
+    <div class="scene-box" data-scene>${scene(r.scene, true, r.answer, scale)}</div>
+    <div class="say step wait" data-s="1">${esc(r.resultTitle)}<br><b>答えは……「${esc(r.answer)}」！</b></div>
     <div class="center step wait" data-s="2"><div class="badge dot ${badgeGray ? 'gray' : ''}">${esc(kindLabel)}</div></div>
     <div class="boast step wait" data-s="2">${
       m ? (() => {
@@ -338,62 +365,77 @@ async function result([id]: string[]): Promise<void> {
         : `当てたのは<em class="dot">${r.humanCount}人中 ${r.hitCount}人</em>`
     }</div>
     <div class="step wait" data-s="3">
-      ${m ? `<section class="frame"><div class="stake-row"><span>${esc(r.options[m.option]!.label)}に ${m.stake} →</span><span class="stake-n dot">${m.payout}<small style="font-size:13px">どんぐり</small></span></div>
-        <div class="small">${m.net >= 0 ? `+${m.net}` : m.net} ／ ${m.topPercent ? `上位 ${m.topPercent}%` : ''}${m.streak && m.streak.days >= 2 ? ` ／ ${m.streak.days}日連続で的中中` : ''}</div></section>` : `<section class="frame small">このお題には賭けていません。<a href="/" data-link>今日のお題</a>で遊べます。</section>`}
-      <div class="btns">${m ? `<a class="btn yellow dot" href="/card/${r.id}" data-link>${px('icon-share', 2)}カードにする</a>` : `<a class="btn yellow dot" href="/card/${r.id}" data-link>${px('icon-share', 2)}みんなに見せる</a>`}<a class="btn dot" href="/" data-link>あしたのお題へ</a></div>
+      ${m ? `<section class="frame"><div class="stake-row"><span>${esc(r.options[m.option])}に ${m.stake} pt →</span><span class="stake-n dot">${m.payout} pt</span></div>
+        <div class="small">${m.net >= 0 ? `+${m.net}` : m.net}${m.topPercent ? ` ／ 上位 ${m.topPercent}%` : ''}${m.streak && m.streak.days >= 2 ? ` ／ ${m.streak.days}回連続で的中中` : ''}</div></section>` : `<section class="frame small">このお題には賭けていません。<a href="/" data-link>きょうのお題</a>で遊べます。</section>`}
+      <div class="btns"><a class="btn yellow dot" href="/card/${r.id}" data-link>${px('icon-share', 2)}${m ? 'カードにする' : 'みんなに見せる'}</a>${nextLink}</div>
+      ${duoPanel({ npcPicks: r.npcPicks, options: r.options }, true)}
       <section class="frame"><h2>霧が晴れて、最終オッズ</h2><table class="final">${final}</table>
         <div class="small" style="margin-top:6px">参加 ${r.humanCount}人。同じ回線から別々の答えに賭けた札は、人数に数えていません。</div></section>
-      ${r.npcPicks.length ? `<section class="frame"><h2>住人パネラーの答え合わせ</h2>${r.npcPicks.map((n) => `<div class="npc">${px(n.resident, 2)}<div>${esc(NAMES[n.resident] ?? '')} → ${esc(r.options[n.option]?.label)} ${n.hit ? '<span class="hit">的中</span>' : '<span class="muted">はずれ</span>'}</div></div>`).join('')}</section>` : ''}
-      ${r.diary.length ? `<section class="frame"><h2>この日の村の日誌</h2>${r.diary.map((d) => `<div class="diary-line">${px(d.resident, 2)}<span>${esc(d.text)}</span></div>`).join('')}<div class="small" style="margin-top:6px"><a href="/diary" data-link>日誌をさかのぼる</a></div></section>` : ''}
-      ${r.kind === 'special' ? `<section class="frame"><h2>判定の根拠</h2><div class="small">判定方法：${esc(r.judgeMethod)}<br>確かめた結果：${esc(r.judgeNote)}</div></section>` : `<section class="frame small">この結果は出題のときに決まっていました。<a href="/verify/${r.id}" data-link>自分で確かめる</a></section>`}
+      <section class="frame"><h2>確定の根拠</h2><div class="small">${r.judgeRule ? `きまり：${esc(r.judgeRule)}<br>` : ''}運営が確かめた記録：${esc(r.judgeNote)}<br>名札のある人からの報告 ${r.reportCount}件</div></section>
+      <div class="btns"><a class="btn dot" href="/trends" data-link>${px('icon-sei', 2, { on: 'dark' })}傾向を見る</a><a class="btn dot" href="/feedback?odai=${r.id}" data-link>感想を送る</a></div>
     </div>`);
 
   const steps = [
     () => {
-      app.querySelector('[data-scene]')!.innerHTML = scene(sceneSpec(r, false), sceneScale()) + '<div class="mist" data-mist style="opacity:0"></div>';
+      app.querySelector('[data-scene]')!.innerHTML = scene(r.scene, false, r.answer, scale);
     },
     () => app.querySelectorAll('[data-s="1"]').forEach((e) => e.classList.remove('wait')),
     () => app.querySelectorAll('[data-s="2"]').forEach((e) => e.classList.remove('wait')),
     () => app.querySelectorAll('[data-s="3"]').forEach((e) => e.classList.remove('wait')),
   ];
-  const seen = sessionStorage.getItem(`seen-${r.id}`);
-  if (seen) steps.forEach((f) => f());
-  else {
-    steps.forEach((f, i) => later(900 + i * 900, f));
+  let seen = false;
+  try {
+    seen = !!sessionStorage.getItem(`seen-${r.id}`);
     sessionStorage.setItem(`seen-${r.id}`, '1');
+  } catch {
+    seen = true;
   }
+  if (seen) steps.forEach((f) => f());
+  else steps.forEach((f, i) => later(900 + i * 900, f));
 }
 
-// ---------------------------------------------------------------- シェアカード
+// ---------------------------------------------------------------- シェアカード（結果のカードと、締切前の予想カード）
 
 async function card([id]: string[]): Promise<void> {
   const r = await api<Result>(`/api/result/${id}`);
-  if (r.status !== 'settled') return void go(`/r/${id}`);
+  if (r.status === 'void') return void go(`/r/${id}`);
+  const settled = r.status === 'settled' ? r : null;
+  const today = settled ? null : await api<Today>('/api/today');
+  const myPick = today?.open.find((o) => o.id === r.id)?.mine ?? today?.judging.find((o) => o.id === r.id)?.mine ?? null;
   const rank = await api<{ me: null | { title: string; name: string | null } }>('/api/rank').catch(() => ({ me: null }));
   // カードの足もとに書く URL は、公開時のドメイン（サーバーの設定）にそろえる
   const meta = await api<{ host: string }>('/api/meta').catch(() => ({ host: location.host }));
-  const m = r.mine;
-  const kind = (m?.kind ?? (r.hitCount === 0 ? 'zenmetsu' : 'atari')) as 'hitori' | 'masaka' | 'atari' | 'hazure' | 'zenmetsu';
+  const m = settled?.mine ?? null;
+  const kind = settled ? ((m?.kind ?? (settled.hitCount === 0 ? 'zenmetsu' : 'atari')) as 'hitori' | 'masaka' | 'atari' | 'hazure' | 'zenmetsu') : 'invite';
   const shareUrl = `${location.origin}/s/${r.id}/${kind}`;
-  const extra = m ? [[rank.me?.name, rank.me?.title].filter(Boolean).join(' '), m.topPercent ? `上位 ${m.topPercent}%` : ''].filter(Boolean).join(' ／ ') : '';
-  const text = [`まさか村 #${r.id}【${m ? RESULT_LABEL[m.kind] : '結果発表'}】`, r.resultTitle, m ? m.boast : `当てたのは ${r.humanCount}人中 ${r.hitCount}人`, extra].filter(Boolean).join('\n');
+  const who = [rank.me?.name, rank.me?.title].filter(Boolean).join(' ');
+  let extra: string;
+  let text: string;
+  if (settled) {
+    extra = m ? [who, m.topPercent ? `上位 ${m.topPercent}%` : ''].filter(Boolean).join(' ／ ') : '';
+    text = [`まさか中継 #${r.id}【${m ? RESULT_LABEL[m.kind] : '結果発表'}】`, r.resultTitle, m ? m.boast : `当てたのは ${settled.humanCount}人中 ${settled.hitCount}人`, extra].filter(Boolean).join('\n');
+  } else {
+    extra = myPick ? `私は「${r.options[myPick.option]}」に賭けた` : '';
+    text = [`まさか中継 #${r.id}【予想】`, r.title, myPick ? `私は「${r.options[myPick.option]}」に ${myPick.stake}pt。あなたなら？` : 'あなたなら？', `締切 ${jpTime(r.closeAt)}`].join('\n');
+  }
 
   const app = mount(`
     ${topBar('')}
-    <div class="res-head dot">シェアカード #${r.id}</div>
-    <div class="tabs"><button class="tab dot" data-fuse="1" aria-pressed="true">答えを伏せる</button><button class="tab dot" data-fuse="0" aria-pressed="false">答えを見せる</button></div>
+    <div class="res-head dot">${settled ? `シェアカード #${r.id}` : `予想カード #${r.id}`}</div>
+    ${settled ? `<div class="tabs"><button class="tab dot" data-fuse="1" aria-pressed="true">答えを伏せる</button><button class="tab dot" data-fuse="0" aria-pressed="false">答えを見せる</button></div>` : ''}
     <div class="card-prev" data-prev><div class="boot">カードを描いています…</div></div>
-    <div class="small center" style="margin:0 16px">まだ結果を見ていない人のために、はじめは答えを伏せた札にしています。カードをタップすると原寸で開きます。</div>
+    <div class="small center" style="margin:0 16px">${settled ? 'まだ結果を見ていない人のために、はじめは答えを伏せた札にしています。' : '締切の前に「あなたならどれ？」と誘うカードです。答えはまだだれも知りません。'}</div>
     <div class="btns">
       <button class="btn yellow dot" data-share>${px('icon-share', 2)}共有する</button>
-      <a class="btn dot" target="_blank" rel="noopener" href="https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}">X に投稿</a>
-      <a class="btn dot" target="_blank" rel="noopener" href="https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(shareUrl)}">LINE で送る</a>
+      <a class="btn dot" data-ev="share_x" target="_blank" rel="noopener" href="https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}">X に投稿</a>
+      <a class="btn dot" data-ev="share_line" target="_blank" rel="noopener" href="https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(shareUrl)}">LINE で送る</a>
       <button class="btn dot" data-save>画像を保存</button>
     </div>
     <section class="frame"><h2>投稿する文（コピーして使えます）</h2><textarea class="share-text" readonly>${esc(text + '\n' + shareUrl)}</textarea>
       <button class="btn" data-copy style="margin-top:8px;width:100%">文とリンクをコピー</button>
       <div class="small" style="margin-top:6px">リンクを貼ると、答えを伏せたカードの絵が表示されます。</div></section>
-    <div class="btns"><a class="btn" href="/r/${r.id}" data-link>結果にもどる</a><a class="btn" href="/" data-link>今日のお題へ</a></div>`);
+    <div class="btns"><a class="btn" href="${settled ? `/r/${r.id}` : '/'}" data-link>${settled ? '結果にもどる' : 'きょうのお題へ'}</a><a class="btn" href="/room" data-link>友だちと遊ぶ</a></div>`);
+  track(settled ? 'card_view' : 'prediction_card', r.id);
 
   const { renderCard } = await import('../pixel/card.ts');
   const { encodePng } = await import('../pixel/raster.ts');
@@ -401,17 +443,18 @@ async function card([id]: string[]): Promise<void> {
   const draw = async (fuse: boolean) => {
     const raster = renderCard(
       {
-        odaiNo: r.id, title: r.resultTitle, kind, humanCount: r.humanCount, hitCount: r.hitCount,
-        scene: sceneSpec(r, fuse), author: r.kind === 'special' ? r.authorName : null,
-        answerText: r.kind === 'special' && !fuse ? r.options[r.outcome]!.label : null,
-        extra: extra ? [extra] : [], url: meta.host,
+        odaiNo: r.id, category: r.category ?? '', title: settled ? r.resultTitle : r.title, kind,
+        humanCount: settled?.humanCount ?? 0, hitCount: settled?.hitCount ?? 0,
+        scene: { kind: (r.scene ?? 'tv') as 'tv', fuse }, answerText: settled?.answer ?? null,
+        closeText: settled ? null : `締切 ${jpTime(r.closeAt)}`,
+        author: r.authorName, extra: extra ? [extra] : [], url: meta.host,
       },
       SPRITES,
     );
     const png = await encodePng(raster, COLORS);
     blob = new Blob([png], { type: 'image/png' });
     const url = URL.createObjectURL(blob);
-    app.querySelector('[data-prev]')!.innerHTML = `<a href="${url}" target="_blank" rel="noopener" title="原寸で開く"><img src="${url}" alt="シェアカード #${r.id}" width="1200" height="630"></a>`;
+    app.querySelector('[data-prev]')!.innerHTML = `<a href="${url}" target="_blank" rel="noopener" title="原寸で開く"><img src="${url}" alt="${settled ? 'シェアカード' : '予想カード'} #${r.id}" width="1200" height="630"></a>`;
   };
   await draw(true);
   app.querySelectorAll<HTMLButtonElement>('[data-fuse]').forEach((b) =>
@@ -420,18 +463,22 @@ async function card([id]: string[]): Promise<void> {
       void draw(b.dataset.fuse === '1');
     }),
   );
+  app.querySelectorAll<HTMLElement>('[data-ev]').forEach((a) => a.addEventListener('click', () => track(a.dataset.ev!, r.id)));
   app.querySelector('[data-save]')!.addEventListener('click', () => {
     if (!blob) return;
+    track('save_image', r.id);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `masaka-mura-${r.id}.png`;
+    a.download = `masaka-chukei-${r.id}.png`;
     a.click();
   });
   app.querySelector('[data-copy]')!.addEventListener('click', async () => {
+    track('copy', r.id);
     await navigator.clipboard.writeText(`${text}\n${shareUrl}`).then(() => toast('コピーしました'), () => toast('コピーできませんでした'));
   });
   app.querySelector('[data-share]')!.addEventListener('click', async () => {
-    const file = blob ? new File([blob], `masaka-mura-${r.id}.png`, { type: 'image/png' }) : null;
+    track('share_native', r.id);
+    const file = blob ? new File([blob], `masaka-chukei-${r.id}.png`, { type: 'image/png' }) : null;
     const data: ShareData = { text, url: shareUrl };
     if (file && navigator.canShare?.({ files: [file] })) data.files = [file];
     if (navigator.share) await navigator.share(data).catch(() => undefined);
@@ -441,5 +488,16 @@ async function card([id]: string[]): Promise<void> {
     }
   });
 }
+
+/** シェアの着地ページ（/s/番号/種類）。来た数を記録して、結果か、受付中ならきょうのお題へ回す。 */
+async function landing([id]: string[]): Promise<void> {
+  const n = Number(id);
+  track('landing', n);
+  const r = await api<Result>(`/api/result/${n}`).catch(() => null);
+  const to = r && (r.status === 'settled' || r.status === 'void' || r.status === 'closed') ? `/r/${n}` : '/';
+  history.replaceState(null, '', to);
+  await route();
+}
+routes.push([/^\/s\/(\d+)\/[a-z]+$/, landing, 'today']);
 
 void route();

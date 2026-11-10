@@ -198,6 +198,7 @@ export async function createOdai(ctx: GameCtx, input: CreateOdaiInput): Promise<
   if (!Number.isFinite(close)) throw new GameError('締切を入れてください（出来事が始まる直前）');
   if (close <= publish + 60 * 60 * 1000) throw new GameError('締切は公開（前夜21時）より1時間以上あとにしてください');
   if (close > publish + 2 * DAY_MS) throw new GameError('締切は公開から48時間以内にしてください');
+  if (close <= ctx.now()) throw new GameError('締切がもう過ぎています', 410);
   const picks = duoPicks(filled.options, t.prior, await trendCounts(ctx, t.id));
   const row = {
     kind: 'real', date: input.date, title: filled.title, result_title: filled.resultTitle,
@@ -241,7 +242,8 @@ export async function ensureSchedule(ctx: GameCtx): Promise<void> {
     try {
       await createOdai(ctx, { date, templateId: t.id, values: {}, authorName: '運営' });
     } catch (e) {
-      if (!(e instanceof GameError && e.status === 409)) throw e;
+      // 409: 同時に作られた／410: 締切がもう過ぎた日（昼に起動したときの、きょうの分）
+      if (!(e instanceof GameError && (e.status === 409 || e.status === 410))) throw e;
     }
   }
 }

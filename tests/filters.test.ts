@@ -113,7 +113,7 @@ describe('シェア画像の文字と描画', () => {
   });
 
   it('カードの二つ名の行は、右端からはみ出さない', () => {
-    const r = renderCard({ odaiNo: 8, category: '第一声', title: '日本シリーズ第3戦のヒーローインタビュー、最初のひとことは？', kind: 'masaka', humanCount: 41, hitCount: 3, scene: { kind: 'interview' }, answerText: 'それ以外', extra: ['三丁目のうっかり者 どんぐり長者 ／ 上位 3%／私は「それ以外」に賭けた'], url: 'masaka-chukei.example' }, SPRITES);
+    const r = renderCard({ odaiNo: 8, category: '第一声', title: '日本シリーズ第3戦のヒーローインタビュー、最初のひとことは？', kind: 'masaka', humanCount: 41, hitCount: 3, scene: { kind: 'interview' }, answerText: 'それ以外', extra: ['三丁目のうっかり者 高視聴率 ／ 上位 3%／私は「それ以外」に賭けた'], url: 'masaka-chukei.example' }, SPRITES);
     // 外枠（右から28〜36px）より内側の、文字の列（右から36〜64px）に cream の画素がない
     const cream = 4;
     let touched = 0;

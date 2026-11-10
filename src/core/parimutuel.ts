@@ -1,8 +1,8 @@
 /**
- * パリミュチュエル方式の得点計算（まさか村の中心のしくみ）。
+ * パリミュチュエル方式の得点計算（まさか中継の中心のしくみ）。
  *
- * - 全員の賭け札（どんぐり）を1つの山にまとめ、当たった選択肢に賭けた人で、賭けた量に応じて分け合う。
- * - 運営（マサカエル）は各選択肢に「呼び水」を置ける。呼び水を配当の山に含めるかは設定で切り替える。
+ * - 全員の賭け札（pt）を1つの山にまとめ、当たった選択肢に賭けた人で、賭けた量に応じて分け合う。
+ * - 運営は各選択肢に「呼び水」を置ける。呼び水を配当の山に含めるかは設定で切り替える。
  * - 運営の手数料は取らない。
  *
  * ここの関数は副作用のない純粋関数にしておき、サーバー・ブラウザ・シミュレーションで同じものを使う。
@@ -17,7 +17,7 @@ export interface Wager {
   playerId: string;
   /** 選んだ選択肢の番号（0 始まり）。 */
   option: number;
-  /** 賭けたどんぐりの数。 */
+  /** 賭けたptの数。 */
   stake: number;
   /** 人間か NPC か。 */
   kind: BettorKind;
@@ -33,7 +33,7 @@ export interface Wager {
 export interface PoolConfig {
   /** 選択肢の数（2〜4）。 */
   optionCount: number;
-  /** 運営が各選択肢に置く呼び水のどんぐり。 */
+  /** 運営が各選択肢に置く呼び水のpt。 */
   seedPerOption: number;
   /** 呼び水を配当の山に含めるか。 */
   seedPaysOut: boolean;
@@ -52,7 +52,7 @@ export const DEFAULT_POOL_CONFIG: PoolConfig = {
   npcInPool: false,
 };
 
-/** 1日に配るどんぐりの数。 */
+/** 1日に配るptの数。 */
 export const DAILY_ACORNS = 100;
 /** 1枚の札の最小・最大の賭け数。 */
 export const MIN_STAKE = 10;
@@ -75,7 +75,7 @@ export function isCountable(w: Wager): boolean {
  * 選択肢ごとの山の大きさ（呼び水を含む）を返す。
  * @param cfg 山の設定
  * @param wagers 賭け札
- * @returns 選択肢ごとのどんぐりの合計
+ * @returns 選択肢ごとのptの合計
  */
 export function optionTotals(cfg: PoolConfig, wagers: readonly Wager[]): number[] {
   const totals = new Array<number>(cfg.optionCount).fill(cfg.seedPerOption);
@@ -120,7 +120,7 @@ export interface WagerResult {
   kind: BettorKind;
   countable: boolean;
   hit: boolean;
-  /** 返ってきたどんぐり（外れは 0）。 */
+  /** 返ってきたpt（外れは 0）。 */
   payout: number;
   /** その日の得点 = payout - stake。 */
   net: number;
@@ -129,7 +129,7 @@ export interface WagerResult {
 /** 1つのお題の精算結果。 */
 export interface Settlement {
   winningOption: number;
-  /** 当たった札1どんぐりあたりの倍率（当たりがいなければ 0）。 */
+  /** 当たった札1ptあたりの倍率（当たりがいなければ 0）。 */
   multiplier: number;
   /** 数えられる人間の参加者数。 */
   humanCount: number;
@@ -148,10 +148,10 @@ export interface Settlement {
 /**
  * 結果が出たお題を精算する。
  *
- * 当たり1どんぐりあたりの倍率 = 配当の山 ÷ 当たった選択肢の山。
+ * 当たり1ptあたりの倍率 = 配当の山 ÷ 当たった選択肢の山。
  * - seedPaysOut が true のとき、配当の山にも当たりの山にも呼び水を含める。運営の当たり分は消える。
  * - false のとき、呼び水は表示用で、配当は参加者の札だけで計算する。
- * 返すどんぐりは切り捨ての整数。当たった人の配当は賭けた量を下回らない（倍率は必ず 1 以上）。
+ * 返すptは切り捨ての整数。当たった人の配当は賭けた量を下回らない（倍率は必ず 1 以上）。
  *
  * @param cfg 山の設定
  * @param wagers 賭け札
@@ -212,10 +212,10 @@ export function settle(cfg: PoolConfig, wagers: readonly Wager[], winningOption:
  * @returns 問題なければ null、問題があれば理由
  */
 export function validateStake(stake: number): string | null {
-  if (!Number.isInteger(stake)) return '賭けるどんぐりは整数にしてください';
-  if (stake < MIN_STAKE) return `どんぐりは${MIN_STAKE}個以上賭けてください`;
-  if (stake > MAX_STAKE) return `どんぐりは${MAX_STAKE}個までです`;
-  if (stake % 10 !== 0) return 'どんぐりは10個単位で賭けてください';
+  if (!Number.isInteger(stake)) return '賭ける pt は整数にしてください';
+  if (stake < MIN_STAKE) return `${MIN_STAKE}pt 以上賭けてください`;
+  if (stake > MAX_STAKE) return `賭けられるのは ${MAX_STAKE}pt までです`;
+  if (stake % 10 !== 0) return '10pt 単位で賭けてください';
   return null;
 }
 

@@ -58,5 +58,5 @@ import { buildScene } from '../pixel/scenes.ts';\n` +
 );
 await build({ entryPoints: [entry], bundle: true, format: 'iife', outfile: join(root, 'design/shared/art.js'), logLevel: 'error' });
 // ファビコンはマサカエルのドット絵から作る
-writeFileSync(join(root, 'src/web/public/favicon.svg'), spriteToSvg(sprites.masakaeru!, palettes.themes.yoru!.colors, 1, { title: 'まさか村' }));
+writeFileSync(join(root, 'src/web/public/favicon.svg'), spriteToSvg(sprites.kuma!, palettes.themes.jikkyo!.colors, 1, { title: 'まさか中継' }));
 process.stdout.write(`ドット絵 ${Object.keys(sprites).length} 枚、パレット ${Object.keys(palettes.themes).length} 種を書き出しました\n`);

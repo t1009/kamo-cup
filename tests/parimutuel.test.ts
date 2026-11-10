@@ -173,7 +173,7 @@ describe('珍しさの判定', () => {
   it('連続的中の見出しは、少数の人だけが持っているときに出す', () => {
     const wagers = Array.from({ length: 20 }, (_, i) => h(`p${i}`, i < 12 ? 0 : 1, 100));
     const s = settle(noSeed, wagers, 0);
-    expect(summarize(s, 'p0', { days: 5, holders: 3 })?.boast).toBe('5日連続で当てているのは 20人中 3人だけ');
+    expect(summarize(s, 'p0', { days: 5, holders: 3 })?.boast).toBe('5回連続で当てているのは 20人中 3人だけ');
     expect(summarize(s, 'p0', { days: 5, holders: 11 })?.boast).toMatch(/^当てた 上位/);
     expect(summarize(s, 'p0', { days: 2, holders: 1 })?.boast).toMatch(/^当てた 上位/);
   });

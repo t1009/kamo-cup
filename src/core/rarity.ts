@@ -137,7 +137,7 @@ export function summarize(s: Settlement, playerId: string, streak: StreakInfo | 
     usableStreak.days >= MIN_STREAK_FOR_HEADLINE &&
     usableStreak.holders <= MAX_STREAK_HOLDERS_FOR_HEADLINE
   ) {
-    boast = `${usableStreak.days}日連続で当てているのは ${humanCount}人中 ${usableStreak.holders}人だけ`;
+    boast = `${usableStreak.days}回連続で当てているのは ${humanCount}人中 ${usableStreak.holders}人だけ`;
   } else if (kind === 'masaka') {
     boast = `いちばん人気のない答えを当てた ${humanCount}人中 ${hitCount}人`;
   } else if (kind === 'atari') {

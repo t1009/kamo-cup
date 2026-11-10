@@ -1,0 +1,17 @@
+{
+  "name": "メダル",
+  "note": "順位のタブのアイコン。2本のリボンと丸いメダル（星の刻印）。",
+  "legend": { ".": null, "k": "ink", "r": "red", "s": "sky", "y": "yellow", "o": "orange" },
+  "rows": [
+    "kk.....kk.",
+    "krk...ksk.",
+    ".krk.ksk..",
+    "..kkkkk...",
+    ".kyyyyyk..",
+    "kyyyoyyyk.",
+    "kyyoooyyk.",
+    "kyyyoyyyk.",
+    ".koooook..",
+    "..kkkkk..."
+  ]
+}
