@@ -1,0 +1,17 @@
+{
+  "name": "吹き出し",
+  "note": "第一声のお題のアイコン。",
+  "legend": { ".": null, "k": "ink", "w": "white" },
+  "rows": [
+    ".kkkkkkk..",
+    "kwwwwwwwk.",
+    "kwkwkwkwk.",
+    "kwwwwwwwk.",
+    ".kkwkkkk..",
+    "..kwk.....",
+    "..kk......",
+    "..........",
+    "..........",
+    ".........."
+  ]
+}

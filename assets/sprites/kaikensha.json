@@ -1,0 +1,23 @@
+{
+  "name": "会見で話す人",
+  "note": "特定の人に似せない、スーツの人。口を開けて話している。",
+  "legend": { ".": null, "k": "ink", "n": "night", "c": "cream", "w": "white", "r": "red", "s": "stone" },
+  "rows": [
+    ".....kkkkkk.....",
+    "....knnnnnnk....",
+    "...knnnnnnnnk...",
+    "...kncccccccnk..",
+    "...kcckccckcck..",
+    "...kccccccccck..",
+    "....kcccrrccck..",
+    ".....kccccck....",
+    "...kkkkwwkkkkk..",
+    "..knnnnwrwnnnnk.",
+    ".knnnnnwrwnnnnnk",
+    ".knnnnnwrwnnnnnk",
+    ".knnnnnwwwnnnnnk",
+    ".knnnnnnnnnnnnnk",
+    ".knnnnnnnnnnnnnk",
+    ".kkkkkkkkkkkkkkk"
+  ]
+}

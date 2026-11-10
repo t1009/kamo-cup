@@ -51,9 +51,10 @@ writeFileSync(
 const entry = join(root, 'src/generated/_design-entry.ts');
 writeFileSync(
   entry,
-  `import { spriteToSvg, spriteRects, spriteSize, sceneToSvg, silhouette } from '../pixel/svg.ts';\n` +
+  `import { spriteToSvg, spriteRects, spriteSize, sceneToSvg, silhouette } from '../pixel/svg.ts';
+import { buildScene } from '../pixel/scenes.ts';\n` +
     `import { PALETTES, SPRITES } from './art.ts';\n` +
-    `(globalThis as any).ART = { PALETTES, SPRITES, spriteToSvg, spriteRects, spriteSize, sceneToSvg, silhouette };\n`,
+    `(globalThis as any).ART = { PALETTES, SPRITES, spriteToSvg, spriteRects, spriteSize, sceneToSvg, silhouette, buildScene };\n`,
 );
 await build({ entryPoints: [entry], bundle: true, format: 'iife', outfile: join(root, 'design/shared/art.js'), logLevel: 'error' });
 // ファビコンはマサカエルのドット絵から作る

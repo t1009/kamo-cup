@@ -1,0 +1,15 @@
+{
+  "name": "ON AIR ランプ",
+  "legend": { ".": null, "k": "ink", "r": "red", "w": "white" },
+  "rows": [
+    "kkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+    "krrrrrrrrrrrrrrrrrrrrrrrrrrrk",
+    "krrwwrrwrrwrrrrrwwrrwwwrwwwrk",
+    "krwrrwrwwrwrrrrwrrwrrwrrwrrwk",
+    "krwrrwrwrwwrrrrwwwwrrwrrwwwrk",
+    "krwrrwrwrrwrrrrwrrwrrwrrwrwrk",
+    "krrwwrrwrrwrrrrwrrwrwwwrwrrwk",
+    "krrrrrrrrrrrrrrrrrrrrrrrrrrrk",
+    "kkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+  ]
+}

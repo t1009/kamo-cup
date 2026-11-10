@@ -1,0 +1,23 @@
+{
+  "name": "大穴派のキツネ",
+  "note": "解説の2人の1人。いちばん少ない答え（大穴）を予想する。緑の上着と黄色の蝶ネクタイ。",
+  "legend": { ".": null, "k": "ink", "o": "orange", "w": "white", "m": "moss", "y": "yellow" },
+  "rows": [
+    ".kk..........kk.",
+    ".kok........kok.",
+    ".kowk......kwok.",
+    ".koowkkkkkkwook.",
+    ".koooooooooooook",
+    ".kokkoooooookkok",
+    ".kwwooooooooowwk",
+    "..kwwwwkkwwwwk..",
+    "...kwwwwwwwwk...",
+    "....kkkkkkkk....",
+    "..kmmmwyywmmmk..",
+    ".kmmmmyyyymmmmk.",
+    ".kmmmmmwwmmmmmk.",
+    ".kmmmmmwwmmmmmk.",
+    ".kmmmmmwwmmmmmk.",
+    ".kkkkkkkkkkkkkk."
+  ]
+}

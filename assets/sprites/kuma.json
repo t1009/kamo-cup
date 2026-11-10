@@ -1,0 +1,23 @@
+{
+  "name": "本命派のクマ",
+  "note": "解説の2人の1人。いちばん多い答え（本命）を予想する。紺の上着と赤いネクタイ。",
+  "legend": { ".": null, "k": "ink", "b": "wood", "c": "cream", "s": "sea", "w": "white", "r": "red" },
+  "rows": [
+    "..kkk......kkk..",
+    ".kbbbk....kbbbk.",
+    ".kbcbkkkkkkbcbk.",
+    "..kbbbbbbbbbbk..",
+    ".kbbbbbbbbbbbbk.",
+    ".kbbkbbbbbbkbbk.",
+    ".kbbbbccccbbbbk.",
+    ".kbbbcckkccbbbk.",
+    ".kbbbbccccbbbbk.",
+    "..kbbbbbbbbbbk..",
+    "...kkkkkkkkkk...",
+    "..kssswrrwsssk..",
+    ".ksssswrrwssssk.",
+    ".ksssssrrsssssk.",
+    ".ksssssrrsssssk.",
+    ".kkkkkkkkkkkkkk."
+  ]
+}

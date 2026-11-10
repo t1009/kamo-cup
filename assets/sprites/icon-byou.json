@@ -1,0 +1,17 @@
+{
+  "name": "ストップウォッチ",
+  "note": "秒数のお題のアイコン。",
+  "legend": { ".": null, "k": "ink", "w": "white", "r": "red" },
+  "rows": [
+    "...kkk....",
+    "....k..k..",
+    "..kkkkk...",
+    ".kwwkwwk..",
+    "kwwwkwwwk.",
+    "kwwwkkrwk.",
+    "kwwwwwwwk.",
+    ".kwwwwwk..",
+    "..kkkkk...",
+    ".........."
+  ]
+}

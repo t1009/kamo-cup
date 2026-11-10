@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第2回 デザイン案A 深夜の実況席</title>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--white); font-family: 'Zen Kaku Gothic New', sans-serif; }
+  .wall { display: flex; gap: 32px; padding: 32px; align-items: flex-start; flex-wrap: wrap; }
+  body.only .wall { padding: 0; gap: 0; }
+  svg { image-rendering: pixelated; display: block; }
+  .px { display: inline-block; line-height: 0; }
+  .dot { font-family: 'DotGothic16', monospace; }
+  .f { box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink); }
+  .phone { width: 390px; min-height: 844px; background: var(--night); position: relative; overflow: hidden; }
+  body.only .phone { width: 100vw; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: var(--ink); }
+  .logo { font-size: 21px; color: var(--yellow); }
+  .pt { font-size: 17px; color: var(--cream); }
+  .booth { position: relative; height: 196px; background: var(--dusk); border-bottom: 4px solid var(--ink); }
+  .booth .win { position: absolute; left: 16px; right: 16px; top: 12px; height: 70px; background: var(--night); box-shadow: inset 0 0 0 4px var(--ink); }
+  .booth .win i { position: absolute; width: 4px; height: 4px; background: var(--yellow); }
+  .booth .lamp { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); }
+  .booth .desk { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; background: var(--wood); border-top: 4px solid var(--ink); box-shadow: inset 0 4px 0 0 var(--bark); }
+  .booth .kuma { position: absolute; left: 46px; bottom: 34px; } .booth .kitsune { position: absolute; right: 46px; bottom: 34px; }
+  .booth .m1 { position: absolute; left: 118px; bottom: 30px; } .booth .m2 { position: absolute; right: 118px; bottom: 30px; }
+  .tag { position: absolute; bottom: 8px; font-size: 12px; background: var(--ink); color: var(--yellow); padding: 1px 6px; }
+  .q { margin: 16px; padding: 12px 14px; background: var(--night); box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink), inset 0 -4px 0 0 var(--dusk); }
+  .q .k { font-size: 12px; color: var(--yellow); display: flex; gap: 6px; align-items: center; }
+  .q h1 { margin: 6px 0; font-size: 20px; line-height: 1.45; }
+  .q .ev { font-size: 13px; color: var(--cream); }
+  .led { margin: 16px; background: var(--ink); padding: 8px; box-shadow: 0 -4px 0 0 var(--dusk), 0 4px 0 0 var(--dusk), -4px 0 0 0 var(--dusk), 4px 0 0 0 var(--dusk); }
+  .led .row { display: grid; grid-template-columns: 1fr 64px 70px; align-items: center; gap: 8px; padding: 8px 6px; border-bottom: 2px dashed var(--dusk); color: var(--yellow); }
+  .led .row:last-child { border-bottom: 0; }
+  .led .row.on { background: var(--yellow); color: var(--ink); }
+  .led .lbl { font-size: 16px; color: var(--white); }
+  .led .row.on .lbl { color: var(--ink); }
+  .led .odds { font-size: 22px; text-align: right; }
+  .led .pc { font-size: 13px; text-align: right; }
+  .trend { margin: 0 16px; font-size: 12px; color: var(--stone); }
+  .go { display: block; width: calc(100% - 32px); margin: 16px; padding: 12px; border: 0; background: var(--red); color: var(--white); font-size: 18px; box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink), inset 0 -5px 0 0 var(--bark); }
+  .go small { display: block; font-size: 13px; }
+  .dl { text-align: center; font-size: 13px; color: var(--cream); }
+  .dl b { color: var(--yellow); font-size: 18px; }
+  .panel { margin: 16px; padding: 10px 12px; background: var(--night); font-size: 13px; box-shadow: inset 0 0 0 3px var(--dusk); }
+  .panel .who { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: center; margin: 4px 0; }
+  .panel b { color: var(--yellow); }
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--ink); padding: 8px 0 10px; font-size: 11px; color: var(--stone); text-align: center; }
+  .nav .on { color: var(--yellow); }
+  .res-h { text-align: center; padding: 14px 0 4px; font-size: 20px; color: var(--yellow); }
+  .scene { display: flex; justify-content: center; margin: 6px 0; }
+  .badge { display: inline-block; padding: 6px 16px; background: var(--yellow); color: var(--red); font-size: 30px; box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink), inset 0 -5px 0 0 var(--orange); }
+  .c { text-align: center; }
+  .big { font-size: 24px; color: var(--yellow); }
+  .card { width: 1200px; height: 630px; position: relative; overflow: hidden; background: var(--night); }
+  .card .in { position: absolute; inset: 28px; background: var(--dusk); box-shadow: inset 0 0 0 8px var(--ink); display: grid; grid-template-columns: 520px 1fr; gap: 36px; align-items: center; padding: 0 44px; }
+</style>
+</head>
+<body data-theme="jikkyo">
+<div class="wall">
+
+<section class="phone" id="home" data-screen>
+  <div class="top"><span class="logo dot">まさか中継</span><span class="pt dot">100 pt</span></div>
+  <div class="booth">
+    <div class="win"><i style="left:20px;top:14px"></i><i style="left:80px;top:30px"></i><i style="left:150px;top:10px"></i><i style="left:250px;top:40px"></i><i style="left:310px;top:18px"></i></div>
+    <div class="lamp"><i data-sprite="onair" data-scale="3"></i></div>
+    <div class="kuma"><i data-sprite="kuma" data-scale="4"></i></div>
+    <div class="kitsune"><i data-sprite="kitsune" data-scale="4"></i></div>
+    <div class="m1"><i data-sprite="maiku" data-scale="2"></i></div><div class="m2"><i data-sprite="maiku" data-scale="2"></i></div>
+    <div class="desk"></div>
+    <span class="tag dot" style="left:40px">本命のクマ</span><span class="tag dot" style="right:40px">大穴のキツネ</span>
+  </div>
+  <div class="q">
+    <div class="k dot"><i data-sprite="icon-fukidashi" data-scale="2" data-on="dark"></i>第一声 #12　出題 運営</div>
+    <h1>あしたのヒーローインタビュー、最初のひとことは？</h1>
+    <div class="ev">プロ野球 日本シリーズ第3戦（11/12 18:00 試合開始）／ 参加 312人</div>
+  </div>
+  <div class="led dot">
+    <div class="row"><span class="lbl">「最高です」系</span><span class="pc">52%</span><span class="odds">1.8倍</span></div>
+    <div class="row on"><span class="lbl">「ありがとう」系</span><span class="pc">35%</span><span class="odds">2.7倍</span></div>
+    <div class="row"><span class="lbl">それ以外</span><span class="pc">13%</span><span class="odds">6.9倍</span></div>
+  </div>
+  <div class="trend">傾向（これまで38回）：最高です系 47% ／ ありがとう系 34% ／ それ以外 19%</div>
+  <button class="go dot"><small>「ありがとう」系に</small>80 pt 賭ける</button>
+  <div class="dl">締切は試合開始まで　<b class="dot">あと 2:12:45</b></div>
+  <div class="panel">
+    <div class="who"><i data-sprite="kuma" data-scale="2"></i><span>クマ →<b>「最高です」系</b>「38回中18回がこれ。本命で」</span></div>
+    <div class="who"><i data-sprite="kitsune" data-scale="2"></i><span>キツネ →<b>それ以外</b>「日本シリーズは何かが起きる」</span></div>
+  </div>
+  <nav class="nav dot"><span class="on">きょう</span><span>傾向</span><span>順位</span><span>ルーム</span><span>お題箱</span></nav>
+</section>
+
+<section class="phone" id="result" data-screen>
+  <div class="top"><span class="logo dot">まさか中継</span><span class="pt dot">652 pt</span></div>
+  <div class="res-h dot">結果発表 #12</div>
+  <div class="scene"><div data-scene2="interview" data-scale="7" data-text="いやー"></div></div>
+  <div class="c" style="margin:10px 16px 0;font-size:15px">あしたのヒーローインタビュー、最初のひとことは？<br><b style="color:var(--yellow)">第一声は……「いやー」！（それ以外）</b></div>
+  <div class="c" style="margin-top:12px"><span class="badge dot">まさか当て</span></div>
+  <div class="c" style="margin-top:10px">いちばん人気のない答えを当てた<div class="big dot">312人中 41人</div></div>
+  <div class="panel">確定の根拠：球団の公式動画（試合後インタビュー 0:03）　報告 27件（名札あり）<br>大穴のキツネ：的中 ／ 本命のクマ：はずれ</div>
+  <nav class="nav dot"><span class="on">きょう</span><span>傾向</span><span>順位</span><span>ルーム</span><span>お題箱</span></nav>
+</section>
+
+<section class="card" id="card" data-screen>
+  <div class="in">
+    <div data-scene2="interview" data-scale="10" data-fuse></div>
+    <div>
+      <div class="dot" style="font-size:24px;color:var(--yellow)">まさか中継 #12 第一声</div>
+      <div style="font-size:30px;font-weight:700;margin:8px 0 18px">ヒーローインタビュー、<br>最初のひとことは？</div>
+      <span class="badge dot" style="font-size:50px">まさか当て</span>
+      <div style="font-size:26px;margin-top:20px">いちばん人気のない答えを当てた<div class="big dot" style="font-size:44px">312人中 41人</div></div>
+    </div>
+  </div>
+</section>
+
+</div>
+<script src="../shared/art.js"></script>
+<script src="../shared/ui.js"></script>
+<script src="../shared/ui2.js"></script>
+</body>
+</html>

@@ -16,8 +16,12 @@
 <script src="shared/art.js"></script>
 <script>
   const out = document.getElementById('out');
-  const scale = Number(new URLSearchParams(location.search).get('scale') || 6);
+  const q = new URLSearchParams(location.search);
+  const scale = Number(q.get('scale') || 6);
+  const onlyThemes = q.get('themes') ? q.get('themes').split(',') : null;
+  const onlyIds = q.get('ids') ? q.get('ids').split(',') : null;
   for (const [tid, t] of Object.entries(ART.PALETTES)) {
+    if (onlyThemes && !onlyThemes.includes(tid)) continue;
     const h = document.createElement('h2');
     h.textContent = t.name;
     h.style.background = t.colors.white;
@@ -26,6 +30,7 @@
     row.className = 'theme';
     row.style.background = t.colors.cream;
     for (const [id, s] of Object.entries(ART.SPRITES)) {
+      if (onlyIds && !onlyIds.includes(id)) continue;
       const c = document.createElement('div');
       c.className = 'cell';
       c.innerHTML = ART.spriteToSvg(s, t.colors, scale) + id;

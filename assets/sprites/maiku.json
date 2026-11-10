@@ -1,0 +1,22 @@
+{
+  "name": "スタンドマイク",
+  "legend": { ".": null, "k": "ink", "s": "stone", "w": "white" },
+  "rows": [
+    "..kkkk..",
+    ".kwsssk.",
+    ".kssssk.",
+    ".kssssk.",
+    "..kkkk..",
+    "...kk...",
+    "...kk...",
+    "...kk...",
+    "...kk...",
+    "...kk...",
+    "...kk...",
+    "...kk...",
+    "...kk...",
+    "...kk...",
+    ".kkkkkk.",
+    "kkkkkkkk"
+  ]
+}

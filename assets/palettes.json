@@ -1,6 +1,23 @@
 {
   "$comment": "まさか村のパレット（デザイントークン）。色はここ1か所でだけ定義する。キーはすべての案で共通の16色の役割。ドット絵の legend はこのキーを指す。",
-  "keys": ["ink", "night", "dusk", "stone", "cream", "white", "red", "rose", "orange", "yellow", "leaf", "moss", "sky", "sea", "bark", "wood"],
+  "keys": [
+    "ink",
+    "night",
+    "dusk",
+    "stone",
+    "cream",
+    "white",
+    "red",
+    "rose",
+    "orange",
+    "yellow",
+    "leaf",
+    "moss",
+    "sky",
+    "sea",
+    "bark",
+    "wood"
+  ],
   "themes": {
     "yoru": {
       "name": "案A 夜の寄席",
@@ -63,6 +80,69 @@
         "sea": "#5c90d2",
         "bark": "#9b6b53",
         "wood": "#d9a87d"
+      }
+    },
+    "jikkyo": {
+      "name": "第2回 案A 深夜の実況席",
+      "colors": {
+        "ink": "#14141f",
+        "night": "#1e2140",
+        "dusk": "#363b6b",
+        "stone": "#8a8fae",
+        "cream": "#f3ead2",
+        "white": "#fbfaf4",
+        "red": "#e0453a",
+        "rose": "#f39a8f",
+        "orange": "#f08c2e",
+        "yellow": "#ffc94a",
+        "leaf": "#62b85a",
+        "moss": "#2f7d55",
+        "sky": "#6fb2e6",
+        "sea": "#2f5596",
+        "bark": "#6b3f2a",
+        "wood": "#b8794a"
+      }
+    },
+    "chanoma": {
+      "name": "第2回 案B お茶の間",
+      "colors": {
+        "ink": "#2a1d18",
+        "night": "#4a3328",
+        "dusk": "#7a5b48",
+        "stone": "#bfa98f",
+        "cream": "#f6e7cc",
+        "white": "#fffaf0",
+        "red": "#c8432f",
+        "rose": "#eba08a",
+        "orange": "#e08a35",
+        "yellow": "#f2c14e",
+        "leaf": "#8bb05a",
+        "moss": "#4d7a3e",
+        "sky": "#8fc3cf",
+        "sea": "#3f6f8a",
+        "bark": "#6a4128",
+        "wood": "#b3794a"
+      }
+    },
+    "telop": {
+      "name": "第2回 案C 速報テロップ",
+      "colors": {
+        "ink": "#111111",
+        "night": "#1b2a5c",
+        "dusk": "#3a4f9a",
+        "stone": "#9aa3b5",
+        "cream": "#f2f2ea",
+        "white": "#ffffff",
+        "red": "#e8262d",
+        "rose": "#ff9aa0",
+        "orange": "#ff8a1e",
+        "yellow": "#ffe11a",
+        "leaf": "#3fbf4f",
+        "moss": "#1e7f3a",
+        "sky": "#4fb6ff",
+        "sea": "#1f5fd1",
+        "bark": "#5a3a22",
+        "wood": "#a8743f"
       }
     }
   }

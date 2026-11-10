@@ -1,0 +1,19 @@
+{
+  "name": "走る人",
+  "note": "駅伝の選手（どこにでもいる選手）。たすき（赤）をかけている。",
+  "legend": { ".": null, "k": "ink", "c": "cream", "w": "white", "r": "red", "s": "sea" },
+  "rows": [
+    "...kkk....",
+    "..kccck...",
+    "..kccck...",
+    "...kkk....",
+    "..kwrwk...",
+    ".kwwrwwk..",
+    "kck.wrk.k.",
+    "...kssk.ck",
+    "..ks..sk..",
+    ".kc...kc..",
+    ".kk....kk.",
+    ".........."
+  ]
+}

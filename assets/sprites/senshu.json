@@ -1,0 +1,30 @@
+{
+  "name": "インタビューの選手",
+  "note": "特定の選手・球団に似せない、どこにでもいる選手。口を開けて話している。",
+  "legend": {
+    ".": null,
+    "k": "ink",
+    "s": "sea",
+    "c": "cream",
+    "w": "white",
+    "r": "red"
+  },
+  "rows": [
+    ".....kkkkk......",
+    "....kssssssk....",
+    "...kkkkkkkkkk...",
+    "....kcccccck....",
+    "....kckcckck....",
+    "....kcccccck....",
+    "....kccrrcck....",
+    ".....kkkkkk.....",
+    "...kwwwwwwwwk...",
+    "..kwwwwwwwwwwk..",
+    "..kwkwwwwwwkwk..",
+    "..kwkwwwwwwkwk..",
+    "..kckwwwwwwkck..",
+    "...kkwwwwwwkk...",
+    "....kwwkkwwk....",
+    "....kkk..kkk...."
+  ]
+}

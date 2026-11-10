@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第2回 デザイン案C 速報テロップ</title>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--stone); color: var(--ink); font-family: 'Zen Kaku Gothic New', sans-serif; }
+  .wall { display: flex; gap: 32px; padding: 32px; align-items: flex-start; flex-wrap: wrap; }
+  body.only .wall { padding: 0; gap: 0; }
+  svg { image-rendering: pixelated; display: block; }
+  .dot { font-family: 'DotGothic16', monospace; }
+  .phone { width: 390px; min-height: 844px; background: var(--white); position: relative; overflow: hidden; }
+  body.only .phone { width: 100vw; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: var(--white); border-bottom: 4px solid var(--ink); }
+  .logo { font-size: 22px; font-weight: 900; } .logo b { color: var(--red); }
+  .sokuho { display: flex; align-items: stretch; background: var(--ink); color: var(--white); font-size: 13px; }
+  .sokuho .l { background: var(--red); padding: 6px 10px; font-size: 15px; }
+  .sokuho .t { padding: 6px 10px; white-space: nowrap; overflow: hidden; }
+  .stage { position: relative; background: var(--sky); height: 210px; overflow: hidden; }
+  .stage .grid { position: absolute; inset: 0; background-color: var(--sky); }
+  .wipe { position: absolute; right: 10px; top: 10px; background: var(--white); padding: 4px; box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink); display: flex; gap: 2px; }
+  .telop { position: absolute; left: 0; right: 0; bottom: 16px; }
+  .telop .cat { display: inline-block; margin-left: 12px; background: var(--yellow); color: var(--ink); padding: 2px 10px; font-size: 13px; }
+  .telop h1 { margin: 0; background: var(--sea); color: var(--white); padding: 10px 14px; font-size: 21px; font-weight: 900; line-height: 1.4; text-shadow: 2px 2px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink); border-top: 4px solid var(--ink); border-bottom: 4px solid var(--ink); }
+  .ev { font-size: 12px; padding: 6px 12px; background: var(--cream); border-bottom: 2px solid var(--ink); }
+  .panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px; }
+  .pn { color: var(--white); text-align: center; padding: 10px 4px; box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink); }
+  .pn .n { font-size: 26px; } .pn .l { font-size: 14px; font-weight: 900; min-height: 40px; display: flex; align-items: center; justify-content: center; } .pn .o { font-size: 20px; background: var(--ink); margin: 6px 6px 0; }
+  .pn.on { outline: 6px solid var(--yellow); outline-offset: 2px; }
+  .go { display: block; width: calc(100% - 24px); margin: 14px 12px 0; padding: 12px; border: 0; background: var(--red); color: var(--white); font-size: 18px; box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink); }
+  .go small { display: block; font-size: 13px; }
+  .dl { text-align: center; font-size: 13px; margin-top: 8px; } .dl b { font-size: 18px; color: var(--red); }
+  .trend { margin: 12px; font-size: 12px; background: var(--cream); padding: 8px; border-left: 6px solid var(--sea); }
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--ink); color: var(--white); padding: 8px 0 10px; font-size: 11px; text-align: center; }
+  .nav .on { color: var(--yellow); }
+  .badge { display: inline-block; padding: 6px 16px; background: var(--red); color: var(--white); font-size: 30px; box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink); }
+  .c { text-align: center; }
+  .card { width: 1200px; height: 630px; position: relative; overflow: hidden; background: var(--white); }
+  .card .bar { position: absolute; left: 0; right: 0; top: 0; height: 64px; background: var(--ink); color: var(--white); display: flex; align-items: center; font-size: 30px; }
+  .card .bar .l { background: var(--red); height: 100%; display: flex; align-items: center; padding: 0 24px; }
+</style>
+</head>
+<body data-theme="telop">
+<div class="wall">
+
+<section class="phone" id="home" data-screen>
+  <div class="top"><span class="logo">まさか<b>中継</b></span><span class="dot" style="font-size:17px">100 pt</span></div>
+  <div class="sokuho dot"><span class="l">予想</span><span class="t">締切まで 2:12:45 ／ 312人が参加中 ／ 大穴のキツネは「それ以外」</span></div>
+  <div class="stage">
+    <div class="grid" data-bg-sprite="kumo" data-bg-scale="4"></div>
+    <div class="wipe"><i data-sprite="kuma" data-scale="3"></i><i data-sprite="kitsune" data-scale="3"></i></div>
+    <div class="telop"><span class="cat dot">第一声 #12</span><h1>あしたのヒーローインタビュー、最初のひとことは？</h1></div>
+  </div>
+  <div class="ev">プロ野球 日本シリーズ第3戦（11/12 18:00 試合開始）　出題 運営</div>
+  <div class="panels dot">
+    <div class="pn" style="background:var(--red)"><div class="n">1</div><div class="l">「最高です」系</div><div class="o">1.8倍</div></div>
+    <div class="pn on" style="background:var(--sea)"><div class="n">2</div><div class="l">「ありがとう」系</div><div class="o">2.7倍</div></div>
+    <div class="pn" style="background:var(--moss)"><div class="n">3</div><div class="l">それ以外</div><div class="o">6.9倍</div></div>
+  </div>
+  <button class="go dot"><small>2「ありがとう」系に</small>80 pt 賭ける</button>
+  <div class="dl">締切は試合開始まで <b class="dot">あと 2:12:45</b></div>
+  <div class="trend">傾向（これまで38回）：最高です系 47% ／ ありがとう系 34% ／ それ以外 19%<br>本命のクマ：1「38回中18回がこれ」　大穴のキツネ：3「何かが起きる」</div>
+  <nav class="nav dot"><span class="on">きょう</span><span>傾向</span><span>順位</span><span>ルーム</span><span>お題箱</span></nav>
+</section>
+
+<section class="phone" id="result" data-screen>
+  <div class="top"><span class="logo">まさか<b>中継</b></span><span class="dot" style="font-size:17px">652 pt</span></div>
+  <div class="sokuho dot"><span class="l">結果</span><span class="t">#12 第一声の結果が確定しました</span></div>
+  <div class="c" style="padding:10px 0;background:var(--sky)"><div data-scene2="interview" data-scale="7" data-text="いやー" style="box-shadow:0 0 0 4px var(--ink)"></div></div>
+  <div style="background:var(--sea);color:var(--white);padding:10px 14px;font-weight:900;font-size:19px;border-top:4px solid var(--ink);border-bottom:4px solid var(--ink)">第一声は「いやー」（3 それ以外）</div>
+  <div class="c" style="margin-top:14px"><span class="badge dot">まさか当て</span></div>
+  <div class="c dot" style="margin-top:10px;font-size:22px">312人中 41人</div>
+  <nav class="nav dot"><span class="on">きょう</span><span>傾向</span><span>順位</span><span>ルーム</span><span>お題箱</span></nav>
+</section>
+
+<section class="card" id="card" data-screen>
+  <div class="bar dot"><span class="l">まさか中継</span><span style="padding:0 20px">#12 第一声の結果</span></div>
+  <div style="position:absolute;left:50px;top:110px"><div data-scene2="interview" data-scale="10" data-fuse style="box-shadow:0 0 0 6px var(--ink)"></div></div>
+  <div style="position:absolute;left:600px;top:120px;right:50px">
+    <div style="font-size:30px;font-weight:900">ヒーローインタビュー、最初のひとことは？</div>
+    <div style="margin:18px 0"><span class="badge dot" style="font-size:50px">まさか当て</span></div>
+    <div style="font-size:24px;font-weight:700">いちばん人気のない答えを当てた</div>
+    <div class="dot" style="font-size:46px;color:var(--red)">312人中 41人</div>
+  </div>
+  <div style="position:absolute;left:0;right:0;bottom:0;background:var(--sea);color:var(--white);padding:12px 50px;font-size:22px" class="dot">masaka-chukei.example</div>
+</section>
+
+</div>
+<script src="../shared/art.js"></script>
+<script src="../shared/ui.js"></script>
+<script src="../shared/ui2.js"></script>
+</body>
+</html>
