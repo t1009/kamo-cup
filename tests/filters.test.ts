@@ -12,10 +12,10 @@ import { deflateSync, inflateSync } from 'node:zlib';
 const words = wordsJson as unknown as WordLists;
 const NOW = Date.parse('2026-11-10T12:00:00+09:00');
 const good = {
-  title: '日曜の正午、福岡の気温の小数点以下は？',
+  title: '月曜の正午、福岡の気温の小数点以下は？',
   options: ['0〜3', '4〜6', '7〜9'],
-  judgeMethod: '気象庁のアメダス「福岡」の日曜12時の気温を見る',
-  resultAt: '2026-11-15T12:10:00+09:00',
+  judgeMethod: '気象庁のアメダス「福岡」の月曜12時の気温を見る',
+  resultAt: '2026-11-16T12:10:00+09:00',
   genre: '天気',
 };
 
@@ -43,7 +43,7 @@ describe('お題箱のふるい', () => {
   });
 
   it('似たお題は重複として落とす', () => {
-    const r = screenBox(good, ['日曜の正午、福岡の気温の小数点以下はいくつ？'], words, NOW);
+    const r = screenBox(good, ['月曜の正午、福岡の気温の小数点以下はいくつ？'], words, NOW);
     expect(r).toEqual({ ok: false, reason: '似たお題がすでにあります' });
     expect(screenBox(good, ['ハトポンは何回転ぶ？'], words, NOW).ok).toBe(true);
   });

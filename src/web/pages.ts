@@ -138,9 +138,9 @@ async function box(): Promise<void> {
     <section class="frame"><h2>良いお題の5か条</h2><ol class="guide"><li>結果が読めない（予報やニュースで分からない）</li><li>すぐ結果が出る（8日以内）</li><li>判定が一目で分かる（何を見るか書ける）</li><li>誰も傷つかない（実在の人・事件・災害・政治・宗教・企業の評判はだめ）</li><li>想像するだけで笑える</li></ol></section>
     <section class="frame"><h2>投票受付中</h2><ul class="list">${items}</ul></section>
     <section class="frame"><h2>お題を出す（名札が必要）</h2>
-      <label class="f">お題<input class="f" data-f="title" maxlength="60" placeholder="日曜の正午、福岡の気温の小数点以下は？"></label>
+      <label class="f">お題<input class="f" data-f="title" maxlength="60" placeholder="月曜の正午、福岡の気温の小数点以下は？"></label>
       ${[0, 1, 2, 3].map((n) => `<label class="f">選択肢${n + 1}${n >= 2 ? '（なくてもよい）' : ''}<input class="f" data-f="o${n}" maxlength="16"></label>`).join('')}
-      <label class="f">判定方法（何を見て結果を決めるか）<input class="f" data-f="judge" maxlength="120" placeholder="気象庁のアメダス「福岡」の日曜12時の気温を見る"></label>
+      <label class="f">判定方法（何を見て結果を決めるか）<input class="f" data-f="judge" maxlength="120" placeholder="気象庁のアメダス「福岡」の月曜12時の気温を見る"></label>
       <label class="f">結果が出る日時<input class="f" type="datetime-local" data-f="at"></label>
       <label class="f">ジャンル<select class="f" data-f="genre">${b.genres.map((g) => `<option>${esc(g)}</option>`).join('')}</select></label>
       <button class="btn yellow dot" style="width:100%;margin-top:14px" data-submit>お題箱に入れる</button><div class="err" data-err></div></section>`);
@@ -239,7 +239,7 @@ async function admin(): Promise<void> {
       <input class="f" data-note="${j.id}" placeholder="根拠（見たページや数値）"><button class="btn yellow" style="margin-top:6px" data-judge="${j.id}">この結果で精算する</button></div>`).join('') : '<div class="small">ありません</div>'}</section>
     <section class="frame"><h2>お題箱から採用（直近の特番のジャンル：${esc(a.recentGenres.join('、') || 'なし')}）</h2>
       <label class="f">採用する日曜<select class="f" data-sun>${a.sundays.map((s) => `<option value="${s.date}">${esc(s.date)}（いまは「${esc(s.title)}」）</option>`).join('')}</select></label>
-      <ul class="list">${a.box.map((b) => `<li><b>${esc(b.title)}</b> <span class="tag">${esc(b.genre)}</span> ${b.votes}票<div class="small">${esc(b.judgeMethod)}</div><button class="btn" data-adopt="${b.id}" ${a.recentGenres.slice(0, 1).includes(b.genre) ? 'title="先週と同じジャンルです"' : ''}>採用する</button></li>`).join('') || '<li class="small">候補なし（作り置きのお題が出ます）</li>'}</ul></section>
+      <ul class="list">${a.box.map((b) => `<li><b>${esc(b.title)}</b> <span class="tag">${esc(b.genre)}</span> ${b.votes}票<div class="small">${esc(b.judgeMethod)}<br>結果が出る日時：${esc(new Date(b.resultAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }))}（特番の締切 21時より後であること）</div><button class="btn" data-adopt="${b.id}" ${a.recentGenres.slice(0, 1).includes(b.genre) ? 'title="先週と同じジャンルです"' : ''}>採用する</button></li>`).join('') || '<li class="small">候補なし（作り置きのお題が出ます）</li>'}</ul></section>
     <section class="frame"><h2>通報で隠れたお題</h2>${a.hidden.map((h) => `<div>${esc(h.title)}（通報${h.reports}）<button class="btn" data-mod="${h.id}" data-act="restore">戻す</button><button class="btn" data-mod="${h.id}" data-act="reject">却下</button></div>`).join('') || '<div class="small">ありません</div>'}</section>
     <section class="frame"><h2>時間（開発用・ALLOW_CLOCK=1 のときだけ）</h2><button class="btn" data-tick>見回りを今すぐ</button> <button class="btn" data-clock="3600000">1時間進める</button> <button class="btn" data-clock="86400000">1日進める</button><div class="small" data-now></div></section>`);
   const run = (sel: string, fn: (el: HTMLElement) => Promise<unknown>) =>

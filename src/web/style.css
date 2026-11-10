@@ -53,7 +53,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 
 /* 選択肢 */
 .opts { margin: 20px 16px 0; display: grid; gap: 14px; }
-.opt { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; width: 100%; text-align: left; border: 0;
+.opt { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; width: 100%; text-align: left; border: 0;
   background: var(--dusk); color: var(--white);
   box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink), inset 0 -4px 0 0 var(--night); }
 .opt[aria-pressed="true"] { background: var(--yellow); color: var(--ink);
@@ -62,7 +62,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .opt > .px { justify-self: center; }
 .opt .odds { font-size: 22px; text-align: right; white-space: nowrap; }
 .opt .odds small { font-size: 12px; }
-.pile { display: flex; align-items: center; gap: 1px; min-height: 18px; margin-top: 2px; font-size: 12px; }
+.pile { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; min-height: 18px; margin-top: 2px; font-size: 12px; }
 .pile .pct { margin-left: 6px; }
 .fog { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--cream); }
 .opt[aria-pressed="true"] .fog { color: var(--ink); }
@@ -108,6 +108,13 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .badge.gray { background: var(--stone); color: var(--ink); box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink), inset 0 -5px 0 0 var(--dusk); }
 .boast { margin: 12px 20px 0; font-size: 17px; line-height: 1.6; text-align: center; }
 .boast em { font-style: normal; color: var(--yellow); font-size: 24px; display: block; }
+.boast em.long { font-size: 19px; }
+@media (max-width: 360px) {
+  .bubble { font-size: 13px; left: 140px; right: 10px; }
+  .btns { gap: 10px; }
+  .btns .btn { font-size: 14px; padding: 10px 6px; gap: 4px; }
+}
+.btns .btn { white-space: nowrap; }
 .step { transition: opacity .4s steps(3); }
 .step.wait { opacity: 0; }
 table.final { width: 100%; border-collapse: collapse; font-size: 14px; }

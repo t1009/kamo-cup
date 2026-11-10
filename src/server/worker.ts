@@ -32,22 +32,32 @@ function makeCtx(env: Env): GameCtx {
   };
 }
 
+// アプリは隔離環境（isolate）ごとに1回だけ作る（リクエストのたびに作ると、回数制限の記録が毎回消える。レビュー指摘2）
+let cached: { env: Env; app: Hono } | null = null;
+function appFor(env: Env, origin: string): Hono {
+  if (cached && cached.env === env) return cached.app;
+  const app = new Hono();
+  app.route(
+    '/',
+    createApp({
+      ctx: makeCtx(env),
+      adminToken: env.ADMIN_TOKEN,
+      salt: env.HASH_SALT,
+      publicOrigin: env.PUBLIC_ORIGIN,
+      deflate: deflateWithStream,
+      indexHtml: async () => (await env.ASSETS.fetch(new URL('/index.html', origin).toString())).text(),
+      getIp: (c) => c.req.header('cf-connecting-ip') ?? '0.0.0.0',
+      // 時間を進めるのは Cron だけにする（同時に作り置き・精算が走らないように。レビュー指摘2）
+      tickOnRequest: false,
+    }),
+  );
+  cached = { env, app };
+  return app;
+}
+
 export default {
   async fetch(req: Request, env: Env, execCtx: unknown): Promise<Response> {
-    const app = new Hono();
-    app.route(
-      '/',
-      createApp({
-        ctx: makeCtx(env),
-        adminToken: env.ADMIN_TOKEN,
-        salt: env.HASH_SALT,
-        publicOrigin: env.PUBLIC_ORIGIN,
-        deflate: deflateWithStream,
-        indexHtml: async () => (await env.ASSETS.fetch(new URL('/index.html', req.url).toString())).text(),
-        getIp: (c) => c.req.header('cf-connecting-ip') ?? '0.0.0.0',
-      }),
-    );
-    return app.fetch(req, env, execCtx as never);
+    return appFor(env, req.url).fetch(req, env, execCtx as never);
   },
   async scheduled(_event: unknown, env: Env): Promise<void> {
     await tick(makeCtx(env));

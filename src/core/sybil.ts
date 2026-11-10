@@ -5,9 +5,17 @@
  * - 同じ端末ID、または同じ「回線のまとまり＋ブラウザの特徴」から、同じお題の別の選択肢に賭けた札は、
  *   全選択肢を押さえて珍しさを偽造している疑いがある。そのまとまりの札をすべて数えない。
  * - 携帯回線では無関係な人が同じIPを共有するので、IPだけではまとめない（ブラウザの特徴と組み合わせる）。
+ *   さらに、同じキーの人が NETWORK_GROUP_MAX 人を超えるときは、回線のキーではまとめない。
  * - 札そのものは有効で、配当も受け取れる。本人には外したことを見せない。
  */
 import type { Wager } from './parimutuel.ts';
+
+/**
+ * 回線のキーでまとめるのは、そのキーを使う人がこの人数以下のときだけ。
+ * 携帯回線では無関係な人が同じ IP と同じ機種を使うことがあり、全員をまとめて外すと、普通の人が人数・順位から消えてしまう。
+ * 端末ID が同じ札は、人数に関係なく常にまとめる。
+ */
+export const NETWORK_GROUP_MAX = 4;
 
 /** 複数アカウント判定に使う、札ごとの手がかり。 */
 export interface WagerSignal {
@@ -49,11 +57,17 @@ export function findSuspiciousPlayers(wagers: readonly Wager[], signals: readonl
     if (ra !== rb) parent.set(ra, rb);
   };
 
+  // 回線のキーを共有する人数。多すぎるキーは携帯回線などの共有とみなし、回線だけではまとめない（レビュー指摘4）
+  const netCount = new Map<string, number>();
+  for (const s of signals) if (optionOf.has(s.playerId)) netCount.set(s.networkKey, (netCount.get(s.networkKey) ?? 0) + 1);
+
   const byKey = new Map<string, string>();
   for (const s of signals) {
     if (!optionOf.has(s.playerId)) continue;
     if (!parent.has(s.playerId)) parent.set(s.playerId, s.playerId);
-    for (const key of [`d:${s.deviceId}`, `n:${s.networkKey}`]) {
+    const keys = [`d:${s.deviceId}`];
+    if ((netCount.get(s.networkKey) ?? 0) <= NETWORK_GROUP_MAX) keys.push(`n:${s.networkKey}`);
+    for (const key of keys) {
       const first = byKey.get(key);
       if (first === undefined) byKey.set(key, s.playerId);
       else union(first, s.playerId);

@@ -50,11 +50,23 @@ function deviceId(): string {
   }
 }
 
+/**
+ * ブラウザの特徴（画面の大きさ・倍率・時間帯・CPU の数）。個人は特定しない。
+ * 同じ回線の無関係な人どうしを見分けるための手がかりにだけ使う（サーバーではハッシュにして保存）。
+ */
+function clientHint(): string {
+  try {
+    return [screen.width, screen.height, devicePixelRatio, Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.hardwareConcurrency ?? 0].join('x');
+  } catch {
+    return '';
+  }
+}
+
 /** API を呼ぶ。失敗したら、サーバーの文言でエラーにする。 */
 export async function api<T>(path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   const res = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { 'content-type': 'application/json', 'x-device': deviceId(), ...headers },
+    headers: { 'content-type': 'application/json', 'x-device': deviceId(), 'x-client': clientHint(), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: 'same-origin',
   });

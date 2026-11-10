@@ -29,6 +29,8 @@ export interface StockItem {
   options: string[];
   judge: string;
   author: string;
+  /** 締切（日曜21時）から結果が出るまでの時間。1〜24（締切より前に結果が分かるお題は出さない）。 */
+  resultAfterCloseHours: number;
 }
 
 export interface Words extends WordLists {
@@ -67,6 +69,8 @@ export class GameError extends Error {
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
+/** 精算中のまま、これ以上たったら止まったとみなす（レビュー指摘10）。 */
+const SETTLE_STUCK_MS = 10 * 60 * 1000;
 const ms = (s: string) => Date.parse(s);
 
 /** DB のお題の行。 */
@@ -225,7 +229,7 @@ async function createOdai(ctx: GameCtx, date: string): Promise<void> {
 
 async function insertOdai(ctx: GameCtx, r: Omit<OdaiRow, 'status' | 'judge_note' | 'settled_at'>): Promise<void> {
   await ctx.db.run(
-    `INSERT INTO odai (id, kind, date, title, result_title, options, resident, template, scene, hint, npc_picks,
+    `INSERT OR IGNORE INTO odai (id, kind, date, title, result_title, options, resident, template, scene, hint, npc_picks,
       author_name, judge_method, box_id, publish_at, fog_at, close_at, status, commit_hash, seed, outcome, secret)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)`,
     r.id, r.kind, r.date, r.title, r.result_title, r.options, r.resident, r.template, r.scene, r.hint, r.npc_picks,
@@ -243,6 +247,11 @@ async function insertOdai(ctx: GameCtx, r: Omit<OdaiRow, 'status' | 'judge_note'
 export async function tick(ctx: GameCtx): Promise<{ settled: number[]; judging: number[] }> {
   await ensureSchedule(ctx);
   const now = iso(ctx.now());
+  // 精算の途中で止まった（10分以上「精算中」のまま）お題を元に戻す。精算は1回のバッチなので、途中までの書き込みは残らない
+  await ctx.db.run(
+    "UPDATE odai SET status = CASE kind WHEN 'village' THEN 'open' ELSE 'judging' END, settled_at = NULL WHERE status = 'settling' AND settled_at < ?",
+    iso(ctx.now() - SETTLE_STUCK_MS),
+  );
   await ctx.db.run("UPDATE odai SET status = 'open' WHERE status = 'scheduled' AND publish_at <= ?", now);
   const due = await ctx.db.all<OdaiRow>("SELECT * FROM odai WHERE status = 'open' AND close_at <= ? ORDER BY close_at", now);
   const settled: number[] = [];
@@ -285,12 +294,17 @@ export async function placeBet(ctx: GameCtx, who: Who, input: BetInput): Promise
   if (reason !== null && !ctx.words.reasons.includes(reason)) throw new GameError('理屈ふだが正しくありません');
 
   await ensurePlayer(ctx, who.playerId);
+  // 判定から書き込みまでの間に締切・精算が始まっても札が入らないよう、受付中であることを書き込みの条件にする（レビュー指摘9）
   const r = await ctx.db.run(
     `INSERT OR IGNORE INTO bet (odai_id, player_id, option, stake, reason, device_id, network_key, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    o.id, who.playerId, input.option, input.stake, reason, who.deviceId, who.networkKey, iso(now),
+     SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM odai WHERE id = ? AND status = 'open' AND close_at > ?)`,
+    o.id, who.playerId, input.option, input.stake, reason, who.deviceId, who.networkKey, iso(now), o.id, iso(now),
   );
-  if (r.changes === 0) throw new GameError('このお題にはもう賭けています（1日1回まで）', 409);
+  if (r.changes === 0) {
+    const mine = await ctx.db.get('SELECT 1 AS x FROM bet WHERE odai_id = ? AND player_id = ?', o.id, who.playerId);
+    if (mine) throw new GameError('このお題にはもう賭けています（1日1回まで）', 409);
+    throw new GameError('このお題の受付は終わりました');
+  }
 }
 
 // ---------------------------------------------------------------- 精算
@@ -322,12 +336,12 @@ export async function settleOdai(ctx: GameCtx, odaiId: number, outcome: number, 
   const options = JSON.parse(o.options) as OptionView[];
   if (!Number.isInteger(outcome) || outcome < 0 || outcome >= options.length) throw new GameError('結果が正しくありません');
   // 同時に2か所から精算しないよう、先に「精算中」にできた側だけが進む
-  const claim = await ctx.db.run("UPDATE odai SET status = 'settling' WHERE id = ? AND status = ?", odaiId, o.status);
+  const claim = await ctx.db.run("UPDATE odai SET status = 'settling', settled_at = ? WHERE id = ? AND status = ?", iso(ctx.now()), odaiId, o.status);
   if (claim.changes !== 1) return;
   try {
     await settleClaimed(ctx, o, options, outcome, judgeNote);
   } catch (e) {
-    await ctx.db.run('UPDATE odai SET status = ? WHERE id = ?', o.status, odaiId);
+    await ctx.db.run('UPDATE odai SET status = ?, settled_at = NULL WHERE id = ?', o.status, odaiId);
     throw e;
   }
 }
@@ -344,13 +358,12 @@ async function settleClaimed(ctx: GameCtx, o: OdaiRow, options: OptionView[], ou
   // 連続的中（村のお題だけで数える。日曜特番は判定の時刻がずれるので数えない）
   const village = o.kind === 'village';
   const players = new Map<string, { streak: number; best_streak: number }>();
-  if (bets.length > 0) {
-    const rows = await ctx.db.all<{ id: string; streak: number; best_streak: number }>(
-      `SELECT id, streak, best_streak FROM player WHERE id IN (${bets.map(() => '?').join(',')})`,
-      ...bets.map((b) => b.player_id),
-    );
-    for (const r of rows) players.set(r.id, r);
-  }
+  // D1 は1つのクエリに変数を100個までしか渡せないので、人数ぶんの IN (?, ?, …) にしない（レビュー指摘1）
+  const rows = await ctx.db.all<{ id: string; streak: number; best_streak: number }>(
+    'SELECT p.id, p.streak, p.best_streak FROM player p JOIN bet b ON b.player_id = p.id WHERE b.odai_id = ?',
+    odaiId,
+  );
+  for (const r of rows) players.set(r.id, r);
   const newStreak = new Map<string, number>();
   for (const r of s.results) {
     const cur = players.get(r.playerId)?.streak ?? 0;
@@ -371,7 +384,7 @@ async function settleClaimed(ctx: GameCtx, o: OdaiRow, options: OptionView[], ou
     const st = newStreak.get(r.playerId) ?? 0;
     stmts.push({
       sql: 'UPDATE bet SET countable = ?, payout = ?, net = ?, kind = ?, streak = ? WHERE odai_id = ? AND player_id = ?',
-      params: [r.countable ? 1 : 0, r.payout, r.net, kind, st, odaiId, r.playerId],
+      params: [r.countable ? 1 : 0, r.payout, r.net, kind, village ? st : null, odaiId, r.playerId],
     });
     stmts.push({
       sql: 'UPDATE player SET days_played = days_played + 1, streak = ?, best_streak = MAX(best_streak, ?) WHERE id = ?',
@@ -704,12 +717,13 @@ export async function voteBox(ctx: GameCtx, who: Who, boxId: number): Promise<vo
   await ctx.db.run('INSERT OR IGNORE INTO box_vote (box_id, player_id, network_key, created_at) VALUES (?, ?, ?, ?)', boxId, who.playerId, who.networkKey, iso(ctx.now()));
 }
 
-/** 通報。3件たまったら自動で隠し、運営の確認待ちにする。 */
-export async function reportBox(ctx: GameCtx, playerId: string, boxId: number): Promise<void> {
-  await ensurePlayer(ctx, playerId);
-  const r = await ctx.db.run('INSERT OR IGNORE INTO box_report (box_id, player_id) VALUES (?, ?)', boxId, playerId);
+/** 通報。別々の回線のまとまりから3件たまったら自動で隠し、運営の確認待ちにする。 */
+export async function reportBox(ctx: GameCtx, who: Who, boxId: number): Promise<void> {
+  await ensurePlayer(ctx, who.playerId);
+  const r = await ctx.db.run('INSERT OR IGNORE INTO box_report (box_id, player_id, network_key) VALUES (?, ?, ?)', boxId, who.playerId, who.networkKey);
   if (r.changes === 0) return;
-  await ctx.db.run('UPDATE box SET reports = reports + 1 WHERE id = ?', boxId);
+  // 同じ回線のまとまりからの通報は1件に数える（クッキーを変えた連打で隠せないように。レビュー指摘6）
+  await ctx.db.run('UPDATE box SET reports = (SELECT COUNT(DISTINCT network_key) FROM box_report WHERE box_id = ?) WHERE id = ?', boxId, boxId);
   await ctx.db.run("UPDATE box SET status = 'hidden' WHERE id = ? AND reports >= 3 AND status = 'visible'", boxId);
 }
 
@@ -726,10 +740,13 @@ export async function judgeSpecial(ctx: GameCtx, odaiId: number, outcome: number
 
 /** お題箱のお題を、先の日曜特番に採用する（まだ公開前の日曜だけ）。 */
 export async function adoptBox(ctx: GameCtx, boxId: number, date: string): Promise<number> {
-  const b = await ctx.db.get<{ id: number; title: string; options: string; judge_method: string; genre: string; author_name: string; status: string }>('SELECT * FROM box WHERE id = ?', boxId);
+  const b = await ctx.db.get<{ id: number; title: string; options: string; judge_method: string; genre: string; author_name: string; status: string; result_at: string }>('SELECT * FROM box WHERE id = ?', boxId);
   if (!b || b.status !== 'visible') throw new GameError('採用できるお題が見つかりません', 404);
   const o = await ctx.db.get<OdaiRow>('SELECT * FROM odai WHERE date = ?', date);
   if (!o || o.kind !== 'special' || o.status !== 'scheduled') throw new GameError('公開前の日曜特番の日を選んでください');
+  // 締切より前に結果が分かるお題を出すと、答えを知ったうえで賭けられてしまう（レビュー指摘5）
+  if (!(ms(b.result_at) > ms(o.close_at))) throw new GameError('このお題は、結果が出る日時が特番の締切（21時）より前です。結果が締切のあとに出るお題を選んでください');
+  if (ms(b.result_at) - ms(o.close_at) > 8 * DAY_MS) throw new GameError('このお題は、結果が出るまで締切から8日を超えます');
   const options = (JSON.parse(b.options) as string[]).map((label) => ({ label, icon: 'fuseda' }));
   await ctx.db.batch([
     {
@@ -760,5 +777,13 @@ export async function getAdmin(ctx: GameCtx) {
 
 /** 隠したお題箱の投稿を戻す／却下する。 */
 export async function moderateBox(ctx: GameCtx, boxId: number, action: 'restore' | 'reject'): Promise<void> {
-  await ctx.db.run('UPDATE box SET status = ? WHERE id = ?', action === 'restore' ? 'visible' : 'rejected', boxId);
+  if (action === 'reject') {
+    await ctx.db.run("UPDATE box SET status = 'rejected' WHERE id = ?", boxId);
+    return;
+  }
+  // 戻すときは、それまでの通報を消して数を0にする（すぐまた隠れないように。レビュー指摘6）
+  await ctx.db.batch([
+    { sql: 'DELETE FROM box_report WHERE box_id = ?', params: [boxId] },
+    { sql: "UPDATE box SET status = 'visible', reports = 0 WHERE id = ?", params: [boxId] },
+  ]);
 }

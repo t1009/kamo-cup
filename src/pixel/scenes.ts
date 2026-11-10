@@ -85,10 +85,10 @@ export function buildScene(spec: SceneSpec, sprites: Record<string, Sprite>): { 
   const layers: SceneLayer[] = background(spec.scene);
 
   if (spec.scene === 'bakery') layers.push({ sprite: S('kamado'), x: 31, y: 11 });
-  if (spec.scene === 'road') layers.push({ sprite: S('ki'), x: 18, y: 6 });
+  if (spec.scene === 'road') layers.push({ sprite: S('ki'), x: -3, y: 6 });
   if (spec.scene === 'village') {
-    layers.push({ sprite: S('ie'), x: 26, y: 8 });
-    layers.push({ sprite: S('ki'), x: 15, y: 12 });
+    // 答えの小物を置く x 24〜40 には背景の物を置かない
+    layers.push({ sprite: S('ki'), x: 42, y: 12 });
   }
 
   const hero = spec.resident ? S(spec.resident) : S('masakaeru');

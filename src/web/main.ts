@@ -154,7 +154,7 @@ async function home(): Promise<void> {
   const mine = o.mine;
   const resident = o.resident ? NAMES[o.resident] : null;
   const say = mine
-    ? `賭け札、たしかに受け取りました。<br><b>結果発表は今夜21時！</b>`
+    ? `賭け札、たしかに受け取りました。<br><b>結果は今夜21時！</b>`
     : o.fog
       ? `霧が出てきましたな。<br>ここから先は<b>オッズも見えませんぞ</b>。`
       : o.kind === 'special'
@@ -302,6 +302,11 @@ function sceneSpec(r: Result, fuse: boolean) {
     : { scene: r.scene, resident: r.resident, icon: op?.icon ?? null, burnt: op?.burnt, fx: op?.fx ?? null, fuse };
 }
 
+/** 結果の場面の倍率（画面幅に収まる最大の整数倍。4〜7倍）。 */
+function sceneScale(): number {
+  return Math.max(4, Math.min(7, Math.floor((Math.min(window.innerWidth, 480) - 32) / 48)));
+}
+
 async function result([id]: string[]): Promise<void> {
   const r = await api<Result>(`/api/result/${id}`);
   if (r.status !== 'settled') {
@@ -321,11 +326,14 @@ async function result([id]: string[]): Promise<void> {
   const app = mount(`
     ${topBar(m ? `${px('donguri', 3)}${m.payout + (100 - m.stake)}` : '')}
     <div class="res-head dot">${px('chochin', 3)}結果発表 #${r.id}${px('chochin', 3)}</div>
-    <div class="scene-box" data-scene>${scene(sceneSpec(r, true), 7)}<div class="mist" data-mist>${px('icon-kiri', 4, { on: 'dark' })}霧が晴れていきます…</div></div>
+    <div class="scene-box" data-scene>${scene(sceneSpec(r, true), sceneScale())}<div class="mist" data-mist>${px('icon-kiri', 4, { on: 'dark' })}霧が晴れていきます…</div></div>
     <div class="say step wait" data-s="1">${px('masakaeru', 3)}<div>${esc(r.resultTitle)}<br><b>${esc(reveal)}</b></div></div>
     <div class="center step wait" data-s="2"><div class="badge dot ${badgeGray ? 'gray' : ''}">${esc(kindLabel)}</div></div>
     <div class="boast step wait" data-s="2">${
-      m ? `${esc(m.boast.replace(/[0-9,]+人中.*$/, ''))}<em class="dot">${esc((/[0-9,]+人中.*$/.exec(m.boast) ?? [m.headline])[0])}</em>`
+      m ? (() => {
+          const big = (/[0-9,]+人中.*$/.exec(m.boast) ?? [m.headline])[0];
+          return `${esc(m.boast.replace(/[0-9,]+人中.*$/, ''))}<em class="dot ${big.length > 11 ? 'long' : ''}">${esc(big)}</em>`;
+        })()
         : `当てたのは<em class="dot">${r.humanCount}人中 ${r.hitCount}人</em>`
     }</div>
     <div class="step wait" data-s="3">
@@ -341,7 +349,7 @@ async function result([id]: string[]): Promise<void> {
 
   const steps = [
     () => {
-      app.querySelector('[data-scene]')!.innerHTML = scene(sceneSpec(r, false), 7) + '<div class="mist" data-mist style="opacity:0"></div>';
+      app.querySelector('[data-scene]')!.innerHTML = scene(sceneSpec(r, false), sceneScale()) + '<div class="mist" data-mist style="opacity:0"></div>';
     },
     () => app.querySelectorAll('[data-s="1"]').forEach((e) => e.classList.remove('wait')),
     () => app.querySelectorAll('[data-s="2"]').forEach((e) => e.classList.remove('wait')),

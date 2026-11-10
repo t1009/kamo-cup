@@ -3,17 +3,18 @@
  * 「お題に挑む → 回答 → 締切 → 集計 → 結果表示 → シェア」を本物の画面で通し、各画面のスクリーンショットを撮る。
  *
  * 使い方: npm run build してから npm run test:e2e
- * スクリーンショット: docs/images/app/
+ * スクリーンショット: docs/images/app/（E2E_WIDTH・E2E_SHOTS で幅と保存先を変えられる）
  */
 import { chromium, request, type Page } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
-const PORT = 8799;
+const PORT = Number(process.env.E2E_PORT ?? 8799);
 const BASE = `http://localhost:${PORT}`;
 const TOKEN = 'e2e-token';
-const SHOTS = 'docs/images/app';
+const SHOTS = process.env.E2E_SHOTS ?? 'docs/images/app';
+const WIDTH = Number(process.env.E2E_WIDTH ?? 390);
 // 試験の「今」を 2026-11-17（火）12:00 にそろえる（実際の時刻に左右されないように）
 const offset = Date.parse('2026-11-17T12:00:00+09:00') - Date.now();
 
@@ -56,7 +57,7 @@ try {
   await waitServer();
   step('サーバー起動');
   const browser = await chromium.launch({ channel: 'msedge' });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'e2e-main-player', locale: 'ja-JP' });
+  const ctx = await browser.newContext({ viewport: { width: WIDTH, height: 844 }, userAgent: 'e2e-main-player', locale: 'ja-JP' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('fonts.g') && errors.push(m.text()));

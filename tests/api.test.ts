@@ -74,7 +74,9 @@ describe('API', () => {
     expect(res.humanCount).toBe(12);
     expect(res.mine.headline).toBe('当てたのは 12人中 4人');
 
-    for (const kind of ['masaka', 'atari', 'hazure', 'hitori', 'zenmetsu', 'invite']) {
+    // 12人が3択に4人ずつ: 名乗れるのは「的中」「はずれ」だけ（レビュー指摘7）
+    for (const kind of ['hitori', 'masaka', 'zenmetsu']) expect((await app.request(`/og/${today.odai.id}/${kind}.png`)).status).toBe(404);
+    for (const kind of ['atari', 'hazure']) {
       const png = await app.request(`/og/${today.odai.id}/${kind}.png`);
       expect(png.status).toBe(200);
       expect(png.headers.get('content-type')).toBe('image/png');
@@ -104,7 +106,7 @@ describe('API', () => {
     const { app } = setup();
     const b = browser(app);
     await b('/api/nameplate', { prefix: 0, core: 0 });
-    const res = await b('/api/box', { title: '<script>日曜の正午の福岡の気温は？</script>', options: ['A', 'B', 'C'], judgeMethod: '気象庁のアメダス福岡の正午の値を見る', resultAt: '2026-11-15T03:00:00Z', genre: '天気' });
+    const res = await b('/api/box', { title: '<script>月曜の正午の福岡の気温は？</script>', options: ['A', 'B', 'C'], judgeMethod: '気象庁のアメダス福岡の正午の値を見る', resultAt: '2026-11-15T03:00:00Z', genre: '天気' });
     expect(res.headers.get('content-type')).toContain('application/json');
   });
 });

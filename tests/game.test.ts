@@ -245,10 +245,10 @@ describe('仲間内ルーム', () => {
 
 describe('お題箱', () => {
   const good = {
-    title: '日曜の正午、福岡の気温の小数点以下は？',
+    title: '月曜の正午、福岡の気温の小数点以下は？',
     options: ['0〜3', '4〜6', '7〜9'],
-    judgeMethod: '気象庁のアメダス「福岡」の日曜12時の気温を見る',
-    resultAt: '2026-11-15T12:10:00+09:00',
+    judgeMethod: '気象庁のアメダス「福岡」の月曜12時の気温を見る',
+    resultAt: '2026-11-16T12:10:00+09:00',
     genre: '天気',
   };
 
@@ -285,7 +285,7 @@ describe('お題箱', () => {
     await tick(ctx);
     await makeNameplate(ctx, 'a', 1, 1);
     const { id } = await submitBox(ctx, 'a', good);
-    for (const p of ['x', 'y', 'y', 'z']) await reportBox(ctx, p, id);
+    for (const p of ['x', 'y', 'y', 'z']) await reportBox(ctx, who(p), id);
     expect((await listBox(ctx, null)).items).toEqual([]);
     expect((await getAdmin(ctx)).hidden.map((h) => h.id)).toEqual([id]);
   });

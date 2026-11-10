@@ -31,6 +31,7 @@ import {
 } from './game.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { renderCard, BADGE, cardLines, type CardKind } from '../pixel/card.ts';
+import { isLeastPopular, MASAKA_MAX_SHARE, MIN_PARTICIPANTS_FOR_TITLE } from '../core/rarity.ts';
 import { encodePng, type Deflate } from '../pixel/raster.ts';
 import { PALETTES, SPRITES } from '../generated/art.ts';
 
@@ -47,6 +48,8 @@ export interface AppDeps {
   getIp: (c: Context) => string;
   /** 開発用: 時計を進める（本番では undefined）。 */
   shiftClock?: (ms: number) => void;
+  /** アクセスのたびに見回るか（既定 true）。Workers では Cron に任せるので false（レビュー指摘2）。 */
+  tickOnRequest?: boolean;
 }
 
 const COOKIE = 'mm_pid';
@@ -54,8 +57,31 @@ const CARD_KINDS: CardKind[] = ['hitori', 'masaka', 'atari', 'hazure', 'zenmetsu
 
 /** IP の範囲（IPv4 は /24、IPv6 は /64）。 */
 export function ipPrefix(ip: string): string {
-  if (ip.includes(':')) return ip.split(':').slice(0, 4).join(':');
-  return ip.split('.').slice(0, 3).join('.');
+  const v4 = /(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip); // 203.0.113.9 と ::ffff:203.0.113.9 の両方
+  if (v4) return v4[1]!.split('.').slice(0, 3).join('.');
+  if (!ip.includes(':')) return ip;
+  // :: を省略なしの8つの組に広げてから、先頭の4つ（/64）を取る
+  const [head = '', tail = ''] = ip.split('::');
+  const h = head ? head.split(':') : [];
+  const tl = ip.includes('::') ? (tail ? tail.split(':') : []) : [];
+  const groups = ip.includes('::') ? [...h, ...Array<string>(Math.max(0, 8 - h.length - tl.length)).fill('0'), ...tl] : h;
+  return groups.slice(0, 4).map((g) => parseInt(g || '0', 16).toString(16)).join(':');
+}
+
+/**
+ * シェアの種類が、実際の結果で名乗れるものかを確かめる（レビュー指摘7）。
+ * 名乗れない種類なら、名乗れる代わりの種類を返す（着地ページ用）。
+ */
+export function allowedKinds(res: { human_count: number; hit_count: number; option_counts: string } | undefined, outcome: number | null): Set<CardKind> {
+  if (!res || outcome === null) return new Set(['invite']);
+  if (res.hit_count === 0) return new Set(['zenmetsu']);
+  const kinds = new Set<CardKind>(['atari', 'hazure']);
+  const counts = JSON.parse(res.option_counts) as number[];
+  if (res.human_count >= MIN_PARTICIPANTS_FOR_TITLE) {
+    if (res.hit_count === 1) kinds.add('hitori');
+    if (isLeastPopular(counts, outcome) && res.hit_count / res.human_count <= MASAKA_MAX_SHARE) kinds.add('masaka');
+  }
+  return kinds;
 }
 
 function escapeHtml(s: string): string {
@@ -83,7 +109,9 @@ export function createApp(deps: AppDeps) {
   const who = async (c: Context): Promise<Who> => {
     const pid = playerId(c, true)!;
     const device = (c.req.header('x-device') ?? '').slice(0, 64).replace(/[^0-9a-zA-Z-]/g, '') || `nodev-${pid}`;
-    const fp = [ipPrefix(deps.getIp(c)), c.req.header('user-agent') ?? '', c.req.header('accept-language') ?? '', deps.salt].join('|');
+    // 画面の大きさ・時間帯などのブラウザの特徴（x-client）も混ぜ、同じ回線の無関係な人どうしがぶつかりにくくする
+    const client = (c.req.header('x-client') ?? '').slice(0, 120);
+    const fp = [ipPrefix(deps.getIp(c)), c.req.header('user-agent') ?? '', c.req.header('accept-language') ?? '', client, deps.salt].join('|');
     return { playerId: pid, deviceId: device, networkKey: (await sha256Hex(fp)).slice(0, 32) };
   };
 
@@ -112,9 +140,14 @@ export function createApp(deps: AppDeps) {
   let lastTick = 0;
   app.use('/api/*', async (_c, next) => {
     const now = ctx.now();
-    if (now - lastTick > 15_000) {
+    if (deps.tickOnRequest !== false && now - lastTick > 15_000) {
       lastTick = now;
-      await tick(ctx);
+      try {
+        await tick(ctx);
+      } catch (e) {
+        // 見回りの失敗で API 全体を止めない（レビュー指摘1）。次の見回りでやり直す
+        console.error('[まさか村] 見回りに失敗しました', e);
+      }
     }
     await next();
   });
@@ -167,7 +200,7 @@ export function createApp(deps: AppDeps) {
   });
   app.post('/api/box/:id/report', async (c) => {
     await limit(c);
-    await reportBox(ctx, playerId(c, true)!, Number(c.req.param('id')));
+    await reportBox(ctx, await who(c), Number(c.req.param('id')));
     return c.json({ ok: true });
   });
 
@@ -213,8 +246,9 @@ export function createApp(deps: AppDeps) {
     if (!CARD_KINDS.includes(kind)) throw new GameError('画像が見つかりません', 404);
     const o = await ctx.db.get<OdaiRow>('SELECT * FROM odai WHERE id = ?', id);
     if (!o || o.status === 'scheduled') throw new GameError('画像が見つかりません', 404);
-    const res = await ctx.db.get<{ human_count: number; hit_count: number }>('SELECT human_count, hit_count FROM odai_result WHERE odai_id = ?', id);
+    const res = await ctx.db.get<{ human_count: number; hit_count: number; option_counts: string }>('SELECT human_count, hit_count, option_counts FROM odai_result WHERE odai_id = ?', id);
     const settled = o.status === 'settled' && res;
+    if (settled && !allowedKinds(res, o.outcome).has(kind)) throw new GameError('画像が見つかりません', 404);
     const card = renderCard(
       {
         odaiNo: o.id,
@@ -237,9 +271,11 @@ export function createApp(deps: AppDeps) {
   // ---------- シェアの着地ページ（OGP のメタタグを入れた index.html）
   app.get('/s/:id/:kind', async (c) => {
     const id = Number(c.req.param('id'));
-    const kind = (CARD_KINDS.includes(c.req.param('kind') as CardKind) ? c.req.param('kind') : 'invite') as CardKind;
+    const asked = (CARD_KINDS.includes(c.req.param('kind') as CardKind) ? c.req.param('kind') : 'invite') as CardKind;
     const o = await ctx.db.get<OdaiRow>('SELECT * FROM odai WHERE id = ?', id);
-    const res = await ctx.db.get<{ human_count: number; hit_count: number }>('SELECT human_count, hit_count FROM odai_result WHERE odai_id = ?', id);
+    const res = await ctx.db.get<{ human_count: number; hit_count: number; option_counts: string }>('SELECT human_count, hit_count, option_counts FROM odai_result WHERE odai_id = ?', id);
+    const allowed = allowedKinds(o?.status === 'settled' ? res : undefined, o?.outcome ?? null);
+    const kind: CardKind = allowed.has(asked) ? asked : allowed.has('atari') ? 'atari' : [...allowed][0]!;
     let title = 'まさか村 あしたの一番勝負';
     let desc = 'ドット絵の村の住人が、あした何をやらかすか。全員で同じお題に賭けて、当てた人が少ないほど高配当。登録なし・1日1回。';
     if (o && o.status !== 'scheduled') {
@@ -259,7 +295,8 @@ export function createApp(deps: AppDeps) {
       `<meta name="twitter:card" content="summary_large_image">`,
       `<meta name="description" content="${escapeHtml(desc)}">`,
     ].join('\n    ');
-    const html = (await deps.indexHtml()).replace('<!--OGP-->', meta).replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`);
+    // 置き換えは関数で渡す（文字列で渡すと、お題の文の $' などが特別な意味になる。レビュー指摘8）
+    const html = (await deps.indexHtml()).replace('<!--OGP-->', () => meta).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
     return c.html(html);
   });
 
