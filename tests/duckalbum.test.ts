@@ -1,0 +1,47 @@
+/**
+ * カモ図鑑と連続日数のテスト。
+ */
+import { describe, expect, it } from 'vitest';
+import { addRaised, addSeen, emptyAlbum, parseAlbum, streak, type AlbumEntry } from '../src/core/duckalbum.ts';
+
+const entry = (date: string, eggNo = 0, look = 5): AlbumEntry => ({ date, eggNo, look, name: 'ガー子', head: '決勝 2着', topPercent: 12, title: '名カモ', strip: '3-1-2-1-2' });
+
+describe('カモ図鑑', () => {
+  it('出会った見た目は重ならずに増え、新しい分が分かる', () => {
+    const a = addSeen(emptyAlbum(), [1, 2, 3, 3]);
+    expect(a.fresh).toEqual([1, 2, 3]);
+    const b = addSeen(a.album, [3, 4]);
+    expect(b.fresh).toEqual([4]);
+    expect(b.album.seen).toEqual([1, 2, 3, 4]);
+  });
+
+  it('育てたカモは同じ卵を2回足さず、今日の卵だけが遊んだ日になる', () => {
+    let a = addRaised(emptyAlbum(), entry('2026-11-12'));
+    a = addRaised(a, entry('2026-11-12'));
+    a = addRaised(a, entry('2026-11-12', 1, 9));
+    expect(a.raised).toHaveLength(2);
+    expect(a.days).toEqual(['2026-11-12']);
+    expect(a.seen).toEqual([5, 9]);
+  });
+
+  it('壊れた保存は、読める分だけ読む', () => {
+    expect(parseAlbum(null)).toEqual(emptyAlbum());
+    const a = parseAlbum({ days: ['2026-11-12', 'x', 3], seen: [1, 1, -2, 5000, 7.5], raised: [entry('2026-11-12'), { name: 1 }] });
+    expect(a.days).toEqual(['2026-11-12']);
+    expect(a.seen).toEqual([1, 7]);
+    expect(a.raised).toHaveLength(1);
+  });
+});
+
+describe('連続日数', () => {
+  it('今日まで、またはまだ今日遊んでいなければ昨日までの連続を数える', () => {
+    const days = ['2026-11-09', '2026-11-10', '2026-11-11'];
+    expect(streak(days, '2026-11-11')).toEqual({ count: 3, playedToday: true });
+    expect(streak(days, '2026-11-12')).toEqual({ count: 3, playedToday: false });
+    expect(streak(days, '2026-11-13')).toEqual({ count: 0, playedToday: false });
+  });
+
+  it('月をまたいでも続く', () => {
+    expect(streak(['2026-10-31', '2026-11-01'], '2026-11-01').count).toBe(2);
+  });
+});

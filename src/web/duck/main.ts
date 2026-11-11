@@ -14,6 +14,7 @@ import {
   type Career, type Course, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
+import { addRaised, addSeen, emptyAlbum, parseAlbum, streak, LOOK_TOTAL, type Album } from '../../core/duckalbum.ts';
 import wordsJson from '../../../content/words.json';
 import { duckSvg, lookName } from './look.ts';
 import { VIEW_H, playRace } from './race-view.ts';
@@ -48,6 +49,24 @@ let career: Career | null = null;
 let eggNo = 0;
 let fast = false;
 let stop: (() => void) | null = null;
+
+/** カモ図鑑を端末から読む（読めなければ空）。 */
+function loadAlbum(): Album {
+  try {
+    const raw = localStorage.getItem('kamo_album');
+    return raw ? parseAlbum(JSON.parse(raw) as unknown) : emptyAlbum();
+  } catch {
+    return emptyAlbum();
+  }
+}
+/** カモ図鑑を端末に保存する（保存できなくても遊べる）。 */
+function saveAlbum(a: Album): void {
+  try {
+    localStorage.setItem('kamo_album', JSON.stringify(a));
+  } catch {
+    /* 保存できない端末（プライベートブラウズなど）では、その場かぎり */
+  }
+}
 
 const laneChip = (lane: number) => `<span class="lane l${lane} dot">${lane}</span>`;
 const duck = (look: number, lane: number, scale: number, frame: 'run1' | 'swim1' | 'fly1' = 'run1') => `<span class="px">${duckSvg(look, lane, frame, COLORS, scale)}</span>`;
@@ -89,6 +108,11 @@ function eggScreen(): void {
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>卵をタップして割ろう</div>
     <div class="center small egg-line">${eggNo ? 'おかわりの卵は、あなただけの卵（順位には入りません）' : '今日の卵は全員おなじ。能力は隠れています'}</div>
+    ${(() => {
+      const al = loadAlbum();
+      const st = streak(al.days, date);
+      return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}連続 <b>${st.count}日</b>${st.count > 0 && !st.playedToday ? '（今日で続く）' : ''}</span><span class="dot">カモ図鑑 <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
+    })()}
     <div class="btns"><button class="btn dot" data-demo>レースだけ見る</button><button class="btn dot" data-next-day>別の日の卵</button></div>
     <details class="frame tips"><summary class="dot">遊び方とコツ</summary>
       <div class="small">未勝利戦（${MAIDEN_LIMIT}戦まで）→ 予選 → 準決勝（上位2着が勝ち上がり）→ 決勝 → 引退カード。1ゲーム約3分。</div>
@@ -110,6 +134,7 @@ function eggScreen(): void {
     introScreen();
   });
   app.querySelector('[data-demo]')!.addEventListener('click', () => demoRace());
+  app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
   app.querySelector('[data-next-day]')!.addEventListener('click', () => {
     date = nextDay(date);
     eggNo = 0;
@@ -443,6 +468,13 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const before = rc.motivation ?? c?.motivation ?? 0;
   const after = motivationAfterRace(before, place, up);
   const happy = place === 1 || up;
+  // 一緒に走ったカモを図鑑に入れる（新しく出会った数を見せる）
+  let albumLine = '';
+  if (!demo) {
+    const { album, fresh } = addSeen(loadAlbum(), field.map((e) => e.look));
+    saveAlbum(album);
+    if (fresh.length) albumLine = `<div class="small album-new">カモ図鑑 +${fresh.length}（${album.seen.length}/${LOOK_TOTAL}）</div>`;
+  }
   // このレースで見えた性格（実況で触れられたもの＋調教のようす）
   const seenTraits = [...new Set<Quirk>([
     ...result.events.filter((e) => e.i === me && e.trait).map((e) => e.trait!),
@@ -460,7 +492,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     ${demo ? '' : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${duck(c!.look, 0, 4, happy ? 'fly1' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}着</div>
         <div class="dot hero-line">${happy ? (up ? '勝ち上がり！' : 'やったー！') : `1着まで あと ${gap.toFixed(1)}秒`}</div>
-        ${beat > 0 ? `<div class="small">ほかの人のカモに <b class="hit">${beat}羽</b> 勝った</div>` : ''}
+        ${beat > 0 ? `<div class="small">ほかの人のカモに <b class="hit">${beat}羽</b> 勝った</div>` : ''}${albumLine}
         <div class="mot-row">やる気 ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : 'DOWN'}</span>` : ''}</div></div></div>`}
     <section class="frame"><h2>着順と区間タイム（秒）　${esc(rc.course.name)} ${weatherTag(rc.weather)}</h2>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${SECTION_LABEL[s]}</td>`).join('')}</tr>${rows.join('')}</table>
@@ -586,6 +618,12 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const title = rarityTitle(topPercent);
     const beatAll = c.races.reduce((a, x) => a + (x.beat ?? 0), 0);
     const losers = backers !== null && lastPlace !== 1 ? backers : null;
+    const before = loadAlbum();
+    const wasStreak = streak(before.days, c.date);
+    const album = addRaised(before, { date: c.date, eggNo: c.eggNo, look: c.look, name: c.name, head, topPercent, title, strip });
+    saveAlbum(album);
+    const nowStreak = streak(album.days, c.date);
+    const streakUp = today && !wasStreak.playedToday;
     const shareText = [`KAMO CUP ${jpDay(c.date)}の${today ? '卵' : 'おかわりの卵'}`, `${c.name}：${head}`, `戦績 ${strip}`, `同じ卵の中で上位${topPercent}%（${title}）　読み当て ${readHits}/3`, '#KAMOCUP'].join('\n');
     const url = `${location.origin}/duck.html`;
     const traitsHtml = [c.ability.quirk, ...(c.ability.quirk2 ? [c.ability.quirk2] : [])].map((q) => `<b>${QUIRK_NAME[q]}</b>　${esc(QUIRK_LABEL[q].replace(QUIRK_NAME[q], '').replace(/^（|）$/g, ''))}`).join('<br>');
@@ -593,6 +631,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <div class="res-head dot">引退カード</div>
       <section class="retire card-img"><div data-prev class="boot">カードを描いています…</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>シェアする</button><button class="btn dot" data-save>画像を保存</button><button class="btn dot" data-copy>文をコピー</button></div>
+      ${streakUp ? `<div class="streak-up dot">連続 <b>${nowStreak.count}日</b>${nowStreak.count >= 2 ? '　続いています！' : '　明日も来ると、連続2日'}</div>` : ''}
       <section class="frame small center">${duck(c.look, 0, 2)}${esc(c.name)}は、ほかの人のカモに <b class="hit">${beatAll}羽</b> 勝ちました${losers !== null ? `。決勝であなたのカモに賭けた見物人 ${losers}人が、カモになりました` : ''}</section>
       <section class="frame"><h2>答え合わせ（隠れていた能力）${today ? '<span class="muted">（シェアには載りません）</span>' : ''}</h2>${bars}
         <div class="small">${reveal.map(esc).join('<br>')}</div><div class="small traits-ans">${traitsHtml}</div></section>
@@ -638,6 +677,23 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
 }
 
 // ---------------------------------------------------------------- デモ（レースだけ）
+
+// ---------------------------------------------------------------- カモ図鑑
+
+/** カモ図鑑。出会った見た目を番号順に並べ、育てたカモには印をつける。下に育てたカモの記録。 */
+function albumScreen(): void {
+  const al = loadAlbum();
+  const raisedLooks = new Set(al.raised.map((e) => e.look));
+  const st = streak(al.days, date);
+  const seen = [...al.seen].sort((a, b) => a - b);
+  mount(`
+    <div class="res-head dot">カモ図鑑 ${al.seen.length}/${LOOK_TOTAL}</div>
+    <section class="frame small center">連続 <b class="hit">${st.count}日</b>　育てたカモ ${al.raised.length}羽<br><span class="muted">一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ</span></section>
+    <section class="frame"><div class="album-grid">${seen.length ? seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(3, '0')} ${esc(lookName(l) || 'ふつう')}">${duck(l, 0, 2)}</span>`).join('') : '<div class="small muted">まだいません。卵をかえして走らせましょう</div>'}</div></section>
+    ${al.raised.length ? `<section class="frame"><h2>育てたカモ</h2><table class="album-list">${[...al.raised].reverse().slice(0, 30).map((e) => `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${jpDay(e.date)}${e.eggNo ? ' おかわり' : ''}　${esc(e.strip)}</div></td><td class="r small">${esc(e.head)}<div class="owner">上位${e.topPercent}% ${esc(e.title)}</div></td></tr>`).join('')}</table></section>` : ''}
+    <div class="btns"><button class="btn dot" data-back>卵にもどる</button></div>`);
+  app.querySelector('[data-back]')!.addEventListener('click', () => eggScreen());
+}
 
 function demoRace(): void {
   const key = `demo-${Math.floor(Math.random() * 1e9)}`;

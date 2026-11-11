@@ -151,6 +151,15 @@ try {
   await shot('d12-retire');
   await page.screenshot({ path: `${OUT}/d12-retire-full.png`, fullPage: true });
   say('引退カード');
+  // おかわりの卵の画面（連続日数と図鑑の入口）→ 図鑑
+  await page.click('[data-again]');
+  await page.waitForSelector('[data-album]');
+  await shot('d13-egg-again');
+  await page.click('[data-album]');
+  await page.waitForSelector('.album-grid');
+  await shot('d14-album');
+  await page.screenshot({ path: `${OUT}/d14-album-full.png`, fullPage: true });
+  say('図鑑');
 
   await ctx.close();
 

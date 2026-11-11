@@ -176,3 +176,17 @@ details.tips summary { cursor: pointer; font-size: 15px; color: var(--yellow); l
 details.tips summary::before { content: '＋ '; }
 details.tips[open] summary::before { content: '－ '; }
 details.tips[open] summary { margin-bottom: 8px; }
+/* 卵の画面の、連続日数と図鑑への入口 */
+.album-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 12px 16px 0; width: calc(100% - 32px); padding: 10px 12px; font: inherit; font-size: 14px;
+  color: var(--cream); background: var(--ink); border: 2px solid var(--dusk); cursor: pointer; }
+.album-bar b { color: var(--yellow); font-weight: 400; }
+.album-bar .px { vertical-align: middle; margin-right: 4px; }
+.album-new { color: var(--sky); margin-top: 2px; }
+.streak-up { margin: 10px 16px 0; text-align: center; font-size: 18px; color: var(--cream); }
+.streak-up b { color: var(--yellow); font-weight: 400; font-size: 24px; }
+/* 図鑑 */
+.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; }
+.album-cell { display: flex; justify-content: center; align-items: center; height: 40px; background: var(--ink); border: 2px solid var(--ink); }
+.album-cell.mine { border-color: var(--yellow); }
+table.album-list { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.album-list td { padding: 4px; border-bottom: 2px solid var(--dusk); vertical-align: middle; }
