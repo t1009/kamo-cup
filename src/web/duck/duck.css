@@ -114,7 +114,7 @@ table.splits td.best { color: var(--yellow); }
 .grade.g0, .fit.f0 { color: var(--stone); }
 .fit { font-size: 15px; }
 .chip.rec { box-shadow: inset 0 0 0 2px var(--yellow); position: relative; }
-.chip.rec::after { content: 'おすすめ'; position: absolute; top: -10px; right: -6px; font-size: 10px; padding: 0 4px; background: var(--yellow); color: var(--ink); }
+.chip[data-tag]::after { content: attr(data-tag); position: absolute; top: -10px; right: -6px; font-size: 10px; padding: 0 4px; background: var(--yellow); color: var(--ink); }
 .train-hint { margin-top: 10px; color: var(--cream); }
 .train-hint b { color: var(--yellow); }
 .tips .guide b { color: var(--yellow); }
@@ -194,3 +194,10 @@ table.album-list td { padding: 4px; border-bottom: 2px solid var(--dusk); vertic
 .top .top-r { display: flex; align-items: center; gap: 10px; }
 .snd { display: flex; align-items: center; gap: 4px; padding: 4px 8px; font: inherit; font-size: 12px; color: var(--cream); background: transparent; border: 2px solid var(--dusk); cursor: pointer; }
 .snd[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
+/* 調教の「読める」とエサの「すねる」の札 */
+.chip.explore { box-shadow: inset 0 0 0 2px var(--sky); position: relative; }
+.chip.explore::after { background: var(--sky); }
+.chip.risk { position: relative; }
+.chip.risk::after { background: var(--red); color: var(--white); }
+.train-hint b.ex { color: var(--sky); }
+.chip[data-tag] { position: relative; }

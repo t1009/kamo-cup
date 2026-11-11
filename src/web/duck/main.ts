@@ -274,16 +274,45 @@ function paddock(): void {
     app.querySelector('[data-mot]')!.innerHTML = motivationTag(mot) + (mot !== c.motivation ? `<span class="mot-change ${mot > c.motivation ? 'up' : 'down'} dot">${mot > c.motivation ? 'UP!' : 'DOWN'}</span>` : '');
     if (r.notes.length) app.querySelector('[data-mot-note]')!.textContent = r.notes.join('。');
   };
+  // エサの札（分かっている好物と、続けたときにすねる確率）
+  const lovedFoods = new Set(c.races.filter((x) => x.food && x.clues?.loveSection).map((x) => x.food!));
+  const foodStreak = (f: Food) => {
+    let n = 0;
+    for (let k = foodHistory.length - 1; k >= 0 && foodHistory[k] === f; k--) n++;
+    return n;
+  };
+  app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => {
+    const f = b.dataset.f as Food;
+    const st = foodStreak(f);
+    const tag = st >= 2 ? `すねる${st >= 3 ? 7 : 4}割` : lovedFoods.has(f) ? '好物' : '';
+    if (tag) b.dataset.tag = tag;
+    b.classList.toggle('risk', st >= 2);
+    b.classList.toggle('rec', !st && lovedFoods.has(f));
+  });
   const refresh = () => {
     if (option) {
+      // 調教は「今日のレースに効く」か「まだ分からない区間を読む」かを選ぶ（答えを1つにしない）
       const rec = recommendedTraining(option.course);
-      app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => b.classList.toggle('rec', !!rec && b.dataset.t === rec && b.dataset.t !== lastTraining));
+      // まだ調教していない区間（調教の手ごたえで、得意・苦手がいちばんはっきり分かる）
+      const trainedBefore = new Set(c.races.map((x) => x.training));
+      const unread = first ? [] : SECTIONS.filter((x) => !trainedBefore.has(x) && x !== rec);
+      app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => {
+        const t = b.dataset.t as Training;
+        const tag = rec && t === rec ? '効く' : (unread as string[]).includes(t) ? '読める' : '';
+        b.classList.toggle('rec', tag === '効く');
+        b.classList.toggle('explore', tag === '読める');
+        if (tag) b.dataset.tag = tag;
+        else delete b.dataset.tag;
+      });
       const hint = app.querySelector('[data-train-hint]')!;
-      if (!rec) hint.innerHTML = '3つの区間が同じ長さ。どの調教でも効き目は同じ';
+      const lines: string[] = [];
+      if (!rec) lines.push('3つの区間が同じ長さ。今日の効き目はどれも同じ');
       else {
         const len = option.course.segments.filter((g) => g.kind === rec).reduce((a, g) => a + g.len, 0);
-        hint.innerHTML = `おすすめ <b>${TRAINING_LABEL[rec]}</b>（${SECTION_LABEL[rec]}がいちばん長い ${len}m）${rec === lastTraining ? '<br>ただし前と同じ調教だと、やる気が下がる' : ''}`;
+        lines.push(`<b>効く</b> ${TRAINING_LABEL[rec]}（${SECTION_LABEL[rec]}がいちばん長い ${len}m）${rec === lastTraining ? '。ただし前と同じなので、やる気が下がる' : ''}`);
       }
+      if (unread.length) lines.push(`<b class="ex">読める</b> ${unread.map((x) => TRAINING_LABEL[x]).join('・')}（${unread.map((x) => SECTION_LABEL[x]).join('・')}はまだ調教していない。手ごたえで得意・苦手がはっきり分かり、次のレース選びに効く）`);
+      hint.innerHTML = lines.join('<br>');
     }
     const ready = option && training && food && trained && fed;
     goBtn.disabled = !ready;
