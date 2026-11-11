@@ -753,6 +753,27 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
 }
 
 /** 1レースを走らせて、自分の着順と区間タイムを返す（試算・テスト用）。 */
+/**
+ * 今日の決勝（みんなのカモ）。日付だけで決まり、その日の全員が同じレースを予想して見られる。
+ * 未勝利で終わった人も、いちばんの見せ場（決勝と賭け）に参加できるようにするため。本番では、その日の勝ち上がりのカモで組む。
+ */
+export function dailyFinal(date: string): { field: Entrant[]; option: RaceOption } {
+  const key = `final:${date}`;
+  const c: Career = { ...newCareer(date, key), stage: 'kessho' };
+  const option = raceOptions(c, key)[0]!;
+  const { field } = nextField(c, key, 'rest', option);
+  const r = rng(option.seed ^ 0x1b873593);
+  const owner = () => OWNER_PREFIX[Math.floor(r() * OWNER_PREFIX.length)]! + OWNER_CORE[Math.floor(r() * OWNER_CORE.length)]!;
+  return {
+    option,
+    field: field.map((e) => {
+      // 自分の席だった1羽も、決勝の強さのほかの人のカモにする
+      if (!e.isPlayer) return e.owner ? e : { ...e, owner: owner() };
+      return { ...e, isPlayer: false, ability: makeAbility(r, OPPONENT_LEVEL.kessho), owner: owner(), tactic: TACTICS[Math.floor(r() * TACTICS.length)]! };
+    }),
+  };
+}
+
 export function runOnce(c: Career, playerKey: string, training: Training, option?: RaceOption, record = false, tactic: Tactic = 'jizai') {
   const { field, option: opt } = nextField(c, playerKey, training, option, 0, tactic);
   const result = simulateRace(field, opt.seed, opt.course, opt.weather, record);

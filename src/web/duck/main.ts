@@ -8,7 +8,7 @@ import '../style.css';
 import './duck.css';
 import { COLORS, applyPalette, esc, px } from '../ui.ts';
 import {
-  advance, crowdBets, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
+  advance, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, MAIDEN_LIMIT, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
   type Career, type Course, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
@@ -130,7 +130,7 @@ function eggScreen(): void {
       const st = streak(al.days, date);
       return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}連続 <b>${st.count}日</b>${st.count > 0 && !st.playedToday ? '（今日で続く）' : ''}</span><span class="dot">カモ図鑑 <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
     })()}
-    <div class="btns"><button class="btn dot" data-demo>レースだけ見る</button><button class="btn dot" data-next-day>別の日の卵</button></div>
+    <div class="btns"><button class="btn dot" data-final>今日の決勝を予想</button><button class="btn dot" data-next-day>別の日の卵</button></div>
     <details class="frame tips"><summary class="dot">遊び方とコツ</summary>
       <div class="small">未勝利戦（${MAIDEN_LIMIT}戦まで）→ 予選 → 準決勝（上位2着が勝ち上がり）→ 決勝 → 引退カード。1ゲーム約3分。</div>
       <ol class="guide"><li><b>得意な区間が長いコース</b>を選ぶ（読みメモの「合いそう」を見る）</li>
@@ -151,7 +151,7 @@ function eggScreen(): void {
     career = next;
     introScreen();
   });
-  app.querySelector('[data-demo]')!.addEventListener('click', () => demoRace());
+  app.querySelector('[data-final]')!.addEventListener('click', () => finalScreen());
   app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
   app.querySelector('[data-next-day]')!.addEventListener('click', () => {
     date = nextDay(date);
@@ -550,20 +550,19 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         <div class="dot hero-line">${happy ? (up ? '勝ち上がり！' : 'やったー！') : `1着まで あと ${gap.toFixed(1)}秒`}</div>
         ${beat > 0 ? `<div class="small">ほかの人のカモに <b class="hit">${beat}羽</b> 勝った</div>` : ''}${albumLine}
         <div class="mot-row">やる気 ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : 'DOWN'}</span>` : ''}</div></div></div>`}
+    ${demo ? betText : ''}
     <section class="frame"><h2>着順と区間タイム（秒）　${esc(rc.course.name)} ${weatherTag(rc.weather)}</h2>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${SECTION_LABEL[s]}</td>`).join('')}</tr>${rows.join('')}</table>
-      <div class="small muted">黄色はその区間でいちばん速かったカモ。あなたのカモがどこで速いかが、能力を読む手がかりです。</div></section>
+      <div class="small muted">黄色はその区間でいちばん速かったカモ。${demo ? '' : 'あなたのカモがどこで速いかが、能力を読む手がかりです。'}</div></section>
     ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}ふりかえり</h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(l)}</div>`).join('') || '<div class="small">目立った区間はありませんでした。別のコースや天気も試してみましょう。</div>'}
       <div class="small muted">ここで分かったことは、読みメモに書きこまれます。</div></section>` : ''}
-    ${betText}
-    <div class="go-dock"><button class="go dot" data-next>${demo ? 'もう1レース' : '次へ'}</button></div>
-    ${demo ? '<div class="btns"><button class="btn dot" data-home>卵にもどる</button></div>' : ''}`);
-  app.querySelector('[data-home]')?.addEventListener('click', () => eggScreen());
+    ${demo ? '' : betText}
+    <div class="go-dock"><button class="go dot" data-next>${demo ? '卵にもどる' : '次へ'}</button></div>`);
   app.querySelector('[data-next]')!.addEventListener('click', (ev) => {
     const btn = ev.currentTarget as HTMLButtonElement;
     if (btn.dataset.done) return;
     btn.dataset.done = '1';
-    if (demo || !c) return demoRace();
+    if (demo || !c) return eggScreen();
     const clues: Clues = { feel: rc.feel ?? null, loveSection: rc.loveSection ?? null, sectionRanks: sectionRanks(result, me, rc.course), weather: rc.weather, place, traits: seenTraits };
     career = advance(c, {
       stage: c.stage, place, training: rc.training ?? 'rest', splits: result.splits[me]!, course: rc.course.id, weather: rc.weather, food: rc.food ?? undefined, clues,
@@ -693,6 +692,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         <div class="small">${reveal.map(esc).join('<br>')}</div><div class="small traits-ans">${traitsHtml}</div></section>
       <section class="frame small">賞金 ${c.prize} pt ＋ 珍しさ ${pt} pt（上位${topPercent}%）${today ? '' : '。おかわりの卵は順位と pt には入りません'}。比べる相手は、同じ卵をでたらめに育てた${TRIALS.toLocaleString()}羽（試作）。本番では、その日に同じ卵を育てた全員と比べます。</section>
       <div class="go-dock"><button class="go dot" data-again>もう1つ（おかわり）</button></div>
+      <div class="btns"><button class="btn dot" data-final>今日の決勝を予想する</button></div>
       <div class="small muted center" style="margin:6px 16px 0">おかわりの卵は毎回ちがう卵です。本番では広告を見て遊べ、順位と pt には入りません。</div>`);
     // カードの画像（1200×630。シェアと保存に使う）
     let blob: Blob | null = null;
@@ -725,6 +725,11 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       a.click();
     });
     app.querySelector('[data-copy]')!.addEventListener('click', () => void navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined));
+    app.querySelector('[data-final]')!.addEventListener('click', () => {
+      eggNo = c.eggNo + 1;
+      career = null;
+      finalScreen();
+    }, { once: true });
     app.querySelector('[data-again]')!.addEventListener('click', () => {
       eggNo = c.eggNo + 1;
       career = null;
@@ -752,13 +757,40 @@ function albumScreen(): void {
   app.querySelector('[data-back]')!.addEventListener('click', () => eggScreen());
 }
 
-function demoRace(): void {
-  const key = `demo-${Math.floor(Math.random() * 1e9)}`;
-  const tmp = newCareer(date, key);
-  const option = raceOptions(tmp, key)[Math.floor(Math.random() * 3)]!;
-  const { field } = nextField({ ...tmp, stage: 'junkessho' }, key, 'rest', option);
-  const f = field.map((e) => ({ ...e, isPlayer: false, name: e.isPlayer ? 'ゲスト' : e.name }));
-  raceScreen(f, simulateRace(f, option.seed, option.course, option.weather, true), { title: 'レースだけ見る', course: option.course, weather: option.weather, training: null, food: null, marks: [], bet: null, odds: null, crowd: null });
+/**
+ * 今日の決勝（みんなのカモ）を予想して見る。未勝利で終わった人も、いちばんの見せ場に参加できる。
+ * その日の全員が同じレースなので、「当てたのは〇人」が比べられる。
+ */
+function finalScreen(): void {
+  const { field, option } = dailyFinal(date);
+  const marks = newspaperMarks(field, option.seed + 7, option.course);
+  const bets = crowdBets(marks, option.seed + 11);
+  const odds = parimutuelOdds(bets.stakes);
+  let bet: number | null = null;
+  mount(`
+    <div class="res-head dot">${jpDay(date)}の決勝</div>
+    <section class="frame small center">その日の、みんなのカモの決勝。1羽を選んで 100pt を賭けます。<br>当てた人が少ないほど高配当</section>
+    <section class="frame"><h2>${esc(option.course.name)} ${weatherTag(option.weather)}</h2>${courseBar(option.course)}
+      <div class="opts-list bet-list">${field.map((e, i) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="false">
+        <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
+        <span><b>${esc(e.name)}</b><span class="owner">${esc(e.owner ?? '')}さんのカモ・${TACTIC_LABEL[e.tactic ?? 'jizai']}</span></span>
+        <span class="mark dot">${marks[i] || ''}</span><span class="odds dot">${odds[i]!.toFixed(1)}倍</span></button>`).join('')}</div>
+      <div class="small muted">印は記者の予想、倍率は見物人300人（試作の仮の人たち）の賭けから。</div></section>
+    <div class="go-dock"><button class="go dot" data-start disabled>1羽選ぶとスタート</button></div>`);
+  const go = app.querySelector<HTMLButtonElement>('[data-start]')!;
+  app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', () => {
+    bet = Number(b.dataset.b);
+    app.querySelectorAll('[data-b]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    go.disabled = false;
+    go.textContent = `${bet}番に賭けてスタート`;
+  }));
+  go.addEventListener('click', () => {
+    if (bet === null || go.dataset.done) return;
+    go.dataset.done = '1';
+    raceScreen(field, simulateRace(field, option.seed, option.course, option.weather, true), {
+      title: `${jpDay(date)}の決勝`, course: option.course, weather: option.weather, training: null, food: null, marks, bet, odds, crowd: bets.counts,
+    });
+  });
 }
 
 eggScreen();

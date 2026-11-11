@@ -201,3 +201,9 @@ table.album-list td { padding: 4px; border-bottom: 2px solid var(--dusk); vertic
 .chip.risk::after { background: var(--red); color: var(--white); }
 .train-hint b.ex { color: var(--sky); }
 .chip[data-tag] { position: relative; }
+/* 今日の決勝の出走表（1行がボタン） */
+.bet-row { display: grid; grid-template-columns: auto 1fr 26px 60px; align-items: center; gap: 6px; text-align: left; }
+.bet-row .br-duck { display: flex; align-items: center; gap: 4px; }
+.bet-row .owner { display: block; font-size: 10px; color: var(--stone); }
+.bet-row .mark { font-size: 18px; color: var(--yellow); text-align: center; }
+.bet-row .odds { text-align: right; color: var(--cream); }

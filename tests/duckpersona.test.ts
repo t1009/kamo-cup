@@ -144,3 +144,15 @@ describe('引退カード', () => {
     expect(missingChars(words.join(''))).toEqual([]);
   });
 });
+
+describe('今日の決勝（みんなのカモ）', () => {
+  it('日付だけで決まり、6羽すべてがほかの人のカモ', async () => {
+    const { dailyFinal } = await import('../src/core/duckrace.ts');
+    const a = dailyFinal('2026-11-12');
+    const b = dailyFinal('2026-11-12');
+    expect(b).toEqual(a);
+    expect(a.field).toHaveLength(6);
+    expect(a.field.every((e) => !e.isPlayer && !!e.owner)).toBe(true);
+    expect(dailyFinal('2026-11-13').field.map((e) => e.name)).not.toEqual(a.field.map((e) => e.name));
+  });
+});

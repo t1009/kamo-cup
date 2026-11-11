@@ -163,6 +163,17 @@ try {
   await shot('d14-album');
   await page.screenshot({ path: `${OUT}/d14-album-full.png`, fullPage: true });
   say('図鑑');
+  // 今日の決勝（みんなのカモ）を予想して見る
+  await page.click('[data-back]');
+  await page.click('[data-final]');
+  await page.click('[data-b="2"]');
+  await shot('d15-final');
+  await page.click('[data-start]');
+  await page.waitForSelector('canvas');
+  await page.click('[data-skip]');
+  await page.waitForSelector('.splits');
+  await page.screenshot({ path: `${OUT}/d15b-final-result.png`, fullPage: true });
+  say('今日の決勝');
 
   await ctx.close();
 
@@ -170,7 +181,9 @@ try {
   const ctx2 = await browser.newContext({ viewport: { width: 640, height: 900 }, deviceScaleFactor: 1, locale: 'ja-JP' });
   const p2 = await ctx2.newPage();
   await p2.goto(`${BASE}/duck.html?date=2026-11-14`);
-  await p2.click('[data-demo]');
+  await p2.click('[data-final]');
+  await p2.click('[data-b="3"]');
+  await p2.click('[data-start]');
   await p2.waitForSelector('canvas');
   for (const [ms, name] of [[2500, 'r1'], [3000, 'r2'], [3000, 'r3'], [3000, 'r4'], [2500, 'r5']] as const) {
     await p2.waitForTimeout(ms);
