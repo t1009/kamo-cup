@@ -3,7 +3,7 @@
  * 自分のカモの得意をまとめる。使うのは画面に出た情報だけ（調教の手ごたえ・区間ごとの順位・エサの反応・天気ごとの着順）。
  * 隠れた能力そのものは見ない。
  */
-import { SECTIONS, SECTION_LABEL, WEATHERS, WEATHER_LABEL, type Course, type Entrant, type RaceOption, type RaceResult, type Section, type Weather } from './duckrace.ts';
+import { QUIRKS, SECTIONS, SECTION_LABEL, WEATHERS, WEATHER_LABEL, type Course, type Entrant, type Quirk, type RaceOption, type Tactic, type RaceResult, type Section, type Weather } from './duckrace.ts';
 
 export type Grade = '◎' | '○' | '△' | '？';
 
@@ -17,11 +17,15 @@ export interface Clues {
   sectionRanks?: number[];
   weather?: Weather;
   place?: number;
+  /** 実況や調教のひとことで見えた性格。 */
+  traits?: Quirk[];
 }
 
 export interface Memo {
   sections: Record<Section, { grade: Grade; notes: string[] }>;
   weather: Record<Weather, { grade: Grade; places: number[] }>;
+  /** 見えた性格と、見えた回数（多い順）。 */
+  traits: Array<{ trait: Quirk; count: number }>;
 }
 
 const VALUE: Record<Grade, number> = { '◎': 1, '○': 0.5, '△': -0.5, '？': 0 };
@@ -65,10 +69,30 @@ export function readMemo(history: readonly Clues[]): Memo {
   }
   const sections = {} as Memo['sections'];
   for (const s of SECTIONS) sections[s] = { grade: grade(score[s]), notes: notes[s].slice(-3) };
-  return { sections, weather };
+  const counts = new Map<Quirk, number>();
+  for (const h of history) for (const q of h.traits ?? []) counts.set(q, (counts.get(q) ?? 0) + 1);
+  const traits = QUIRKS.filter((q) => counts.has(q)).map((q) => ({ trait: q, count: counts.get(q)! })).sort((a, b) => b.count - a.count);
+  return { sections, weather, traits };
 }
 
 export type Fit = { label: '合いそう' | 'ふつう' | '合わなさそう' | 'まだ分からない'; mark: '◎' | '○' | '△' | '？'; why: string };
+
+/**
+ * 作戦の目安（トーナメント）。出走表のほかのカモの先行の数と、読みメモで見えた性格から。
+ * 先行が多いと競り合ってばてるので差し、先行がいなければ先行、1羽なら性格しだい。
+ */
+export function tacticAdvice(field: Entrant[], memo: Memo): { pick: Tactic; text: string } {
+  const others = field.filter((e) => !e.isPlayer && e.tactic === 'senko').length;
+  const seen = new Set(memo.traits.map((t) => t.trait));
+  if (others >= 2) return { pick: 'sashi', text: `ほかに先行が${others}羽。前で競り合ってばてそうなので、「差し」が届きそう` };
+  if (others === 0) {
+    if (seen.has('nonbiri')) return { pick: 'jizai', text: '先行がいないが、のんびり屋はスタートが遅い。「自在」が無難' };
+    return { pick: 'senko', text: 'ほかに先行がいない。「先行」で前に出れば、競り合わずに押し切れそう' };
+  }
+  if (seen.has('oikomi')) return { pick: 'sashi', text: '先行は1羽。追いこみの性格が見えているので「差し」が合いそう' };
+  if (seen.has('ochoshi')) return { pick: 'senko', text: '先行は1羽。お調子者は先頭で乗るので「先行」もあり' };
+  return { pick: 'jizai', text: '先行は1羽。差がつきにくいので「自在」が無難（性格が見えると読みやすい）' };
+}
 
 /** 読みメモから見た、レースの合いそう度（区間の長さで重みをつける）。 */
 export function optionFit(memo: Memo, o: RaceOption): Fit {

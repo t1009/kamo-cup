@@ -1,0 +1,146 @@
+/**
+ * KAMO CUP の性格・作戦・ゴースト・引退カードのテスト。
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  makeAbility, newCareer, nextField, raceOptions, rarityTitle, revealLines, rng, simulateRace, traitChoices, traitHint, COURSES, QUIRKS, QUIRK_NAME, STAGE_LABEL,
+  type Ability, type Entrant, type Tactic,
+} from '../src/core/duckrace.ts';
+import { readMemo, tacticAdvice } from '../src/core/duckmemo.ts';
+import { renderKamoCard, KAMO_CARD_H, KAMO_CARD_W } from '../src/pixel/kamo-card.ts';
+import { missingChars } from '../src/pixel/text.ts';
+
+/** 能力のそろった6羽（作戦の効き目だけを比べるため）。 */
+function field(tactics: Tactic[], seed: number): Entrant[] {
+  return tactics.map((t, i) => {
+    const ability: Ability = { ...makeAbility(rng(seed * 7 + i), 1), run: 5, swim: 5, fly: 5, stamina: 5, quirk: 'majime', quirk2: undefined };
+    return { name: `カモ${i}`, lane: i + 1, ability, cond: 0, look: i, isPlayer: i === 0, tactic: t };
+  });
+}
+
+/** 自分（0番）の平均着順。 */
+function avgPlace(tactics: Tactic[]): number {
+  let sum = 0;
+  const N = 400;
+  for (let k = 0; k < N; k++) {
+    const course = COURSES[k % COURSES.length]!;
+    const res = simulateRace(field(tactics, k), 1000 + k, course, 'hare');
+    sum += res.order.indexOf(0) + 1;
+  }
+  return sum / N;
+}
+
+describe('性格', () => {
+  it('どのカモも、ちがう性格を2つ持つ', () => {
+    for (let d = 10; d < 30; d++) {
+      const c = newCareer(`2026-11-${d}`, 'x', d % 3);
+      expect(QUIRKS).toContain(c.ability.quirk);
+      expect(c.ability.quirk2).toBeDefined();
+      expect(c.ability.quirk2).not.toBe(c.ability.quirk);
+    }
+  });
+
+  it('調教のひとことは、そのカモの性格のどちらか', () => {
+    const c = newCareer('2026-11-12', 'x');
+    let seen = 0;
+    for (let s = 0; s < 200; s++) {
+      const h = traitHint(c.ability, s);
+      if (!h) continue;
+      seen++;
+      expect([c.ability.quirk, c.ability.quirk2]).toContain(h.trait);
+      expect(h.text.length).toBeGreaterThan(0);
+    }
+    // 4割ほどで出る
+    expect(seen).toBeGreaterThan(50);
+    expect(seen).toBeLessThan(110);
+  });
+
+  it('読み当ての性格は4択で、本当の性格が1つだけ入る', () => {
+    for (let d = 10; d < 30; d++) {
+      const a = newCareer(`2026-11-${d}`, 'y').ability;
+      const ch = traitChoices(a, d);
+      expect(new Set(ch).size).toBe(4);
+      expect(ch).toContain(a.quirk);
+      expect(ch.filter((q) => q === a.quirk || q === a.quirk2)).toHaveLength(1);
+    }
+  });
+
+  it('読みメモは、見えた性格を回数の多い順に並べる', () => {
+    const memo = readMemo([{ traits: ['oikomi'] }, { traits: ['majime', 'oikomi'] }, {}]);
+    expect(memo.traits).toEqual([{ trait: 'oikomi', count: 2 }, { trait: 'majime', count: 1 }]);
+  });
+
+  it('答え合わせに、2つの性格の名前が出る', () => {
+    const a = newCareer('2026-11-12', 'z').ability;
+    const last = revealLines(a).at(-1)!;
+    expect(last).toContain(QUIRK_NAME[a.quirk]);
+    expect(last).toContain(QUIRK_NAME[a.quirk2!]);
+  });
+});
+
+describe('作戦', () => {
+  it('先行がほかにいなければ先行が得、先行だらけなら差しが得', () => {
+    const lonelySenko = avgPlace(['senko', 'jizai', 'jizai', 'jizai', 'jizai', 'jizai']);
+    const lonelyJizai = avgPlace(['jizai', 'jizai', 'jizai', 'jizai', 'jizai', 'jizai']);
+    expect(lonelySenko).toBeLessThan(lonelyJizai);
+    const crowdSenko = avgPlace(['senko', 'senko', 'senko', 'senko', 'jizai', 'jizai']);
+    const crowdSashi = avgPlace(['sashi', 'senko', 'senko', 'senko', 'jizai', 'jizai']);
+    expect(crowdSashi).toBeLessThan(crowdSenko - 0.5);
+  });
+
+  it('未勝利戦では作戦はなく、トーナメントでは相手にも作戦がつく', () => {
+    const c = newCareer('2026-11-12', 'k');
+    const opt = raceOptions(c, 'k')[0]!;
+    expect(nextField(c, 'k', 'run', opt, 0, 'senko').field.every((e) => e.tactic === 'jizai')).toBe(true);
+    const t = { ...c, stage: 'junkessho' as const };
+    const f = nextField(t, 'k', 'run', raceOptions(t, 'k')[0]!, 0, 'senko').field;
+    expect(f.find((e) => e.isPlayer)!.tactic).toBe('senko');
+    expect(f.some((e) => !e.isPlayer && e.tactic !== undefined)).toBe(true);
+  });
+
+  it('自分の作戦を変えても、相手の作戦と持ち主は変わらない', () => {
+    const c = { ...newCareer('2026-11-12', 'k'), stage: 'yosen' as const };
+    const opt = raceOptions(c, 'k')[0]!;
+    const pick = (t: Tactic) => nextField(c, 'k', 'run', opt, 0, t).field.filter((e) => !e.isPlayer).map((e) => [e.tactic, e.owner, e.ability.run]);
+    expect(pick('sashi')).toEqual(pick('senko'));
+  });
+
+  it('作戦の目安は、ほかの先行の数で変わる', () => {
+    const memo = readMemo([]);
+    const mk = (n: number) => field(['jizai', ...Array.from({ length: 5 }, (_, i): Tactic => (i < n ? 'senko' : 'jizai'))], 1);
+    expect(tacticAdvice(mk(0), memo).pick).toBe('senko');
+    expect(tacticAdvice(mk(3), memo).pick).toBe('sashi');
+  });
+});
+
+describe('ゴースト（ほかの人のカモ）', () => {
+  it('相手のカモの多くに持ち主がつく', () => {
+    let owned = 0;
+    let all = 0;
+    for (let i = 0; i < 40; i++) {
+      const c = newCareer('2026-11-12', `g${i}`);
+      for (const e of nextField(c, `g${i}`, 'run').field.filter((x) => !x.isPlayer)) {
+        all++;
+        if (e.owner) owned++;
+      }
+    }
+    expect(owned / all).toBeGreaterThan(0.65);
+    expect(owned / all).toBeLessThan(0.95);
+  });
+});
+
+describe('引退カード', () => {
+  it('1200×630 で描け、使う文字はすべてドット文字の表にある', () => {
+    const r = renderKamoCard({
+      name: 'ガー子', look: 123, lookName: '水玉', dayLabel: '11月12日の卵', head: '決勝 2着', tone: 'good',
+      races: [{ stage: 'maiden', place: 3 }, { stage: 'maiden', place: 1 }, { stage: 'yosen', place: 2 }, { stage: 'junkessho', place: 1 }, { stage: 'kessho', place: 2 }],
+      topPercent: 4, trials: 1500, title: rarityTitle(4), readHits: 2, readOf: 3, losers: 37,
+    });
+    expect([r.w, r.h]).toEqual([KAMO_CARD_W, KAMO_CARD_H]);
+    const words = [
+      '同じ卵の1,500羽の中で', '上位 100%', '戦績', '読み当て 3/3', '見物人999人がカモになった', 'ふつうのカモ', '#KAMOCUP', '未予準決', '月日のおかわり卵',
+      '未勝利のまま引退', '決勝 1着', 'で敗退', ...Object.values(STAGE_LABEL), ...[0.5, 3, 10, 30, 80].map(rarityTitle),
+    ];
+    expect(missingChars(words.join(''))).toEqual([]);
+  });
+});

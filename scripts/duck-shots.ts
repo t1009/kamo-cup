@@ -90,6 +90,7 @@ try {
   say('1レース目');
 
   // 現役生活を最後まで（2倍速、結果へ飛ばしながら）
+  let tacticShot = false;
   const foods = ['pan', 'pan', 'pan', 'aona', 'sakana', 'pan', 'pan', 'aona'];
   for (let k = 0; k < 14; k++) {
     if (await page.$('.retire, [data-progress]')) break;
@@ -102,6 +103,7 @@ try {
     if (await page.$('[data-qs]')) {
       await page.click('[data-qs="swim"]');
       await page.click('[data-qw="ame"]');
+      await page.click('[data-qt]');
       await shot('d12a-quiz');
       await page.click('[data-answer]');
       break;
@@ -124,6 +126,13 @@ try {
       await prepare(['run', 'swim', 'fly', 'rest'][k % 4]!, foods[k % foods.length]!);
     }
     if (k === 0 && (await page.$('.result-hero'))) await shot('d10c-result-hero');
+    // トーナメントの作戦（最初の1回だけ撮る）
+    if (!tacticShot && (await page.$('[data-tac]'))) {
+      tacticShot = true;
+      await page.click('[data-tac="sashi"]');
+      await page.locator('[data-tac]').first().scrollIntoViewIfNeeded();
+      await shot('d11d-tactic');
+    }
     if (await page.$('[data-b]')) {
       await shot('d11-final-bet');
       await page.click('[data-b="1"]');
@@ -137,7 +146,7 @@ try {
   }
   await page.waitForTimeout(800);
   await shot('d12b-progress');
-  await page.waitForSelector('.retire', { timeout: 60000 });
+  await page.waitForSelector('.card-png', { timeout: 60000 });
   await page.waitForTimeout(300);
   await shot('d12-retire');
   await page.screenshot({ path: `${OUT}/d12-retire-full.png`, fullPage: true });

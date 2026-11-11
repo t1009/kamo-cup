@@ -17,14 +17,42 @@ export type Weather = 'hare' | 'ame' | 'kaze';
 export const WEATHERS: readonly Weather[] = ['hare', 'ame', 'kaze'];
 export const WEATHER_LABEL: Record<Weather, string> = { hare: '晴れ', ame: '雨', kaze: '風' };
 
-export type Quirk = 'kuishinbo' | 'nebosuke' | 'oikomi' | 'maigo' | 'majime';
-export const QUIRKS: readonly Quirk[] = ['kuishinbo', 'nebosuke', 'oikomi', 'maigo', 'majime'];
+/** 性格（12種類。1羽に2つ）。レースの走り・実況・調教のひとことに出る。 */
+export type Quirk = 'kuishinbo' | 'nebosuke' | 'oikomi' | 'maigo' | 'majime' | 'makezugirai' | 'ochoshi' | 'sabishigari' | 'medachi' | 'kowagari' | 'nonbiri' | 'kimagure';
+export const QUIRKS: readonly Quirk[] = ['kuishinbo', 'nebosuke', 'oikomi', 'maigo', 'majime', 'makezugirai', 'ochoshi', 'sabishigari', 'medachi', 'kowagari', 'nonbiri', 'kimagure'];
+/** 性格の名前。 */
+export const QUIRK_NAME: Record<Quirk, string> = {
+  kuishinbo: 'くいしんぼう', nebosuke: 'ねぼすけ', oikomi: '追いこみ', maigo: 'まいご', majime: 'まじめ', makezugirai: '負けずぎらい',
+  ochoshi: 'お調子者', sabishigari: '寂しがり', medachi: '目立ちたがり', kowagari: 'こわがり', nonbiri: 'のんびり屋', kimagure: '気まぐれ',
+};
 export const QUIRK_LABEL: Record<Quirk, string> = {
-  kuishinbo: 'くいしんぼう（水でパンくずに寄り道する）',
-  nebosuke: 'ねぼすけ（スタートで出遅れる）',
+  kuishinbo: 'くいしんぼう（水でパンくずに寄り道する。エサは何でも喜ぶ）',
+  nebosuke: 'ねぼすけ（スタートで出遅れる。晴れの日は特に）',
   oikomi: '追いこみ（最後の区間で後ろから伸びる）',
   maigo: 'まいご（空で迷うことがある）',
   majime: 'まじめ（ムラが少ない）',
+  makezugirai: '負けずぎらい（抜かれると火がついて伸びる）',
+  ochoshi: 'お調子者（先頭だと速いが、後ろだとしょげる）',
+  sabishigari: '寂しがり（群れの中だと速いが、ひとりだと元気がない）',
+  medachi: '目立ちたがり（観客のいる陸で張り切る）',
+  kowagari: 'こわがり（風の日と、空へ飛び立つときに足がすくむ）',
+  nonbiri: 'のんびり屋（出だしは遅いが、最後に伸びる）',
+  kimagure: '気まぐれ（日によって、ごきげんだったり、むっつりだったり）',
+};
+
+/** 性格を持っているか（1羽に2つ）。 */
+export function hasTrait(a: Ability, q: Quirk): boolean {
+  return a.quirk === q || a.quirk2 === q;
+}
+
+/** 作戦（トーナメントで選ぶ）。カモの持久力と性格で、合う作戦が変わる。 */
+export type Tactic = 'senko' | 'sashi' | 'jizai';
+export const TACTICS: readonly Tactic[] = ['senko', 'sashi', 'jizai'];
+export const TACTIC_LABEL: Record<Tactic, string> = { senko: '先行', sashi: '差し', jizai: '自在' };
+export const TACTIC_NOTE: Record<Tactic, string> = {
+  senko: '前半に飛ばして押し切る。ほかに先行が多いと競り合って、最後にばてる',
+  sashi: '前半は控えて、最後に伸びる。先行が多いレースほど届く',
+  jizai: '流れに任せる（得も損もない）',
 };
 
 /** 隠れた能力（画面には出さない）。適性は 1〜10。 */
@@ -34,7 +62,10 @@ export interface Ability {
   fly: number;
   /** 最後の区間のばてにくさ（1〜10）。 */
   stamina: number;
+  /** 性格（1つ目）。 */
   quirk: Quirk;
+  /** 性格（2つ目）。 */
+  quirk2?: Quirk;
   /** 得意な天気（その天気だと少し速い）。 */
   weather: Weather;
   /** 好物のエサ（得意な区間と結びつくのは6割。答えそのものにはしない）。省略時は得意な区間のエサ。 */
@@ -51,6 +82,10 @@ export interface Entrant {
   /** 見た目の番号（0〜999）。 */
   look: number;
   isPlayer?: boolean;
+  /** 作戦（省略は自在）。 */
+  tactic?: Tactic;
+  /** 持ち主（ほかの人のカモの記録＝ゴースト。試作では架空）。 */
+  owner?: string;
 }
 
 /** コースの区間。 */
@@ -105,9 +140,12 @@ export interface RaceEvent {
   tick: number;
   who: 'kuma' | 'kitsune';
   text: string;
+  /** 誰の話か（出走表の添字）と、どの性格が見えたか（読みメモに使う）。 */
+  i?: number;
+  trait?: Quirk;
 }
 
-export type EffectKind = 'zzz' | 'pan' | 'maigo' | 'slip' | 'gust';
+export type EffectKind = 'zzz' | 'pan' | 'maigo' | 'slip' | 'gust' | 'fire' | 'sweat' | 'note';
 
 export interface RaceResult {
   /** 毎 tick の位置（record のときだけ）。[tick][出走表の順] */
@@ -160,10 +198,17 @@ export function makeAbility(r: () => number, level: number, fixedSum?: number): 
     swim: apt[1]!,
     fly: apt[2]!,
     stamina: fixedSum ? 5 + Math.floor(r() * 2) : Math.max(1, Math.min(10, 3 + Math.floor(r() * 5) + Math.round(level * 2))),
-    quirk: QUIRKS[Math.floor(r() * QUIRKS.length)]!,
+    ...pickTraits(r),
     weather: WEATHERS[Math.floor(r() * WEATHERS.length)]!,
     fav: pickFav(r, apt),
   };
+}
+
+/** 性格を2つ選ぶ（同じものは選ばない）。 */
+function pickTraits(r: () => number): { quirk: Quirk; quirk2: Quirk } {
+  const q1 = QUIRKS[Math.floor(r() * QUIRKS.length)]!;
+  const rest = QUIRKS.filter((q) => q !== q1);
+  return { quirk: q1, quirk2: rest[Math.floor(r() * rest.length)]! };
 }
 
 /** 好物を決める（6割は得意な区間のエサ、4割はほかの2つのどちらか）。 */
@@ -206,7 +251,19 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   const effects: RaceResult['effects'] = [];
   const track: number[][] = [];
   const name = (i: number) => `${entrants[i]!.lane}番 ${entrants[i]!.name}`;
-  const say = (tick: number, who: 'kuma' | 'kitsune', text: string) => events.push({ tick, who, text });
+  const say = (tick: number, who: 'kuma' | 'kitsune', text: string, i?: number, trait?: Quirk) => events.push({ tick, who, text, i, trait });
+  const talked = new Set<string>();
+  /** 性格の実況は、1羽1性格につき1回まで。 */
+  const sayTrait = (tick: number, who: 'kuma' | 'kitsune', i: number, trait: Quirk, text: string) => {
+    const key = `${i}:${trait}`;
+    if (talked.has(key)) return;
+    talked.add(key);
+    say(tick, who, `${name(i)}、${text}`, i, trait);
+  };
+  const fireUntil = new Array<number>(n).fill(-1);
+  const senkoCount = entrants.filter((e) => e.tactic === 'senko').length;
+  // 気まぐれは、レースごとの機嫌（種で決まる）
+  const whim = entrants.map((e) => (hasTrait(e.ability, 'kimagure') ? (r() - 0.5) * 0.18 : 0));
   const rankOf = () => {
     const idx = [...pos.keys()].sort((a, b) => pos[b]! - pos[a]!);
     const rank = new Array<number>(n);
@@ -217,11 +274,18 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   say(0, 'kuma', `${course.name}、天気は${WEATHER_LABEL[weather]}。6羽そろって、よーい……スタート！`);
   // スタートの出来事（ねぼすけ。晴れの日はうとうとしやすい）
   entrants.forEach((e, i) => {
-    if (e.ability.quirk === 'nebosuke' && r() < (weather === 'hare' ? 0.65 : 0.45)) {
+    if (hasTrait(e.ability, 'nebosuke') && r() < (weather === 'hare' ? 0.65 : 0.45)) {
       slowUntil[i] = 22;
       slowRate[i] = 0.4;
       effects.push({ i, kind: 'zzz', from: 0, to: 22 });
-      say(3, 'kitsune', `${name(i)}、出遅れた！ ${weather === 'hare' ? 'ぽかぽか陽気でうとうと？' : 'まだ寝ぼけてる？'}`);
+      sayTrait(3, 'kitsune', i, 'nebosuke', `出遅れた！ ${weather === 'hare' ? 'ぽかぽか陽気でうとうと？' : 'まだ寝ぼけてる？'}`);
+    }
+    if (whim[i]! > 0.04) sayTrait(6, 'kuma', i, 'kimagure', '今日はなんだかごきげん！');
+    if (whim[i]! < -0.04) sayTrait(6, 'kitsune', i, 'kimagure', '今日はむっつり。気分が乗らない？');
+    if (hasTrait(e.ability, 'nonbiri')) sayTrait(8, 'kuma', i, 'nonbiri', 'マイペースなスタート');
+    if (hasTrait(e.ability, 'kowagari') && weather === 'kaze') {
+      effects.push({ i, kind: 'sweat', from: 4, to: 20 });
+      sayTrait(5, 'kitsune', i, 'kowagari', '風にびくびくしている……');
     }
   });
   // 得意な天気のカモは、ときどき実況がそれとなく触れる（読む手がかり）
@@ -249,11 +313,44 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       if (weather === 'ame' && sec === 'swim') v += 0.05;
       if (weather === 'kaze' && sec === 'fly') v += 0.1;
       if (a.weather === weather) v += 0.09;
-      v += (r() - 0.5) * (a.quirk === 'majime' ? 0.18 : 0.36);
+      v += (r() - 0.5) * (hasTrait(a, 'majime') ? 0.18 : 0.36);
+      v += whim[i]!;
+      // 作戦: 先行は前半に飛ばし、最後にばてる。ほかにも先行がいると競り合って、もっとばてる。
+      // 差しは前半を控えて最後に伸びる。先行が多いほど前がばてるので、よく届く（出走表の作戦を読む遊び）
+      const prog = pos[i]! / RACE_LEN;
+      const rivals = senkoCount - (e.tactic === 'senko' ? 1 : 0);
+      if (e.tactic === 'senko') v += prog < 0.5 ? 0.14 - 0.03 * rivals : prog > 0.67 ? -(0.24 - 0.02 * a.stamina) - 0.06 * rivals : 0;
+      if (e.tactic === 'sashi') v += prog < 0.5 ? -0.08 : prog > 0.67 ? 0.1 + 0.04 * Math.min(3, rivals) : 0;
+      // 性格
+      if (hasTrait(a, 'ochoshi')) v += rankNow[i] === 0 ? 0.1 : rankNow[i]! >= 4 ? -0.06 : 0;
+      if (hasTrait(a, 'medachi') && sec === 'run') v += 0.08;
+      if (hasTrait(a, 'nonbiri')) v += prog < 0.3 ? -0.08 : prog > 0.67 ? 0.08 : 0;
+      if (hasTrait(a, 'kowagari') && weather === 'kaze') v -= 0.08;
+      if (hasTrait(a, 'sabishigari')) {
+        const near = Math.min(...pos.map((p, j) => (j === i ? Infinity : Math.abs(p - pos[i]!))));
+        v += near <= 3 ? 0.06 : near > 8 ? -0.06 : 0;
+        if (near > 12 && t > 30) {
+          if (!talked.has(`${i}:sabishigari`)) effects.push({ i, kind: 'sweat', from: t, to: t + 12 });
+          sayTrait(t, 'kitsune', i, 'sabishigari', 'ひとりぼっちで元気がない……');
+        }
+      }
+      if (t < fireUntil[i]!) v += 0.25;
       if (t < slowUntil[i]!) v *= slowRate[i]!;
       if (t < stopUntil[i]!) v = 0.15;
       if (t < boostUntil[i]!) v += 0.5;
-      if (a.quirk === 'oikomi' && pos[i]! >= bounds[bounds.length - 2]! && rankNow[i]! >= 2) v += 0.12;
+      if (hasTrait(a, 'oikomi') && pos[i]! >= bounds[bounds.length - 2]! && rankNow[i]! >= 2) {
+        v += 0.12;
+        if (rankNow[i]! <= 3) sayTrait(t, 'kuma', i, 'oikomi', '後ろから一気に追いこんでくる！');
+      }
+      if (hasTrait(a, 'medachi') && sec === 'run' && t > 12 && t % 40 === i * 3) {
+        if (!talked.has(`${i}:medachi`)) effects.push({ i, kind: 'note', from: t, to: t + 12 });
+        sayTrait(t, 'kuma', i, 'medachi', '観客に手を振って張り切っている！');
+      }
+      if (hasTrait(a, 'ochoshi') && rankNow[i] === 0 && t > 20) {
+        if (!talked.has(`${i}:ochoshi`)) effects.push({ i, kind: 'note', from: t, to: t + 12 });
+        sayTrait(t, 'kuma', i, 'ochoshi', '先頭に立ってノリノリ！');
+      }
+      if (hasTrait(a, 'majime') && t === 60) sayTrait(t, 'kuma', i, 'majime', 'いつもどおりの、安定した走り');
       const before = pos[i]!;
       pos[i] = before + Math.max(0.1, v);
       // 区間の境目
@@ -266,16 +363,22 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
           return;
         }
         const next = course.segments[s + 1]!.kind;
-        if (next === 'swim' && a.quirk === 'kuishinbo' && r() < 0.45) {
+        if (next === 'swim' && hasTrait(a, 'kuishinbo') && r() < 0.45) {
           stopUntil[i] = t + 16;
           effects.push({ i, kind: 'pan', from: t, to: t + 16 });
-          say(t, 'kitsune', `${name(i)}、パンくずに一直線！ くいしんぼうですね`);
+          sayTrait(t, 'kitsune', i, 'kuishinbo', 'パンくずに一直線！');
         }
-        if (next === 'fly' && a.quirk === 'maigo' && r() < 0.35) {
+        if (next === 'fly' && hasTrait(a, 'maigo') && r() < 0.35) {
           slowUntil[i] = t + 15;
           slowRate[i] = 0.35;
           effects.push({ i, kind: 'maigo', from: t, to: t + 15 });
-          say(t + 2, 'kitsune', `${name(i)}、空でくるくる……迷子になってる！`);
+          sayTrait(t + 2, 'kitsune', i, 'maigo', '空でくるくる……迷子になってる！');
+        }
+        if (next === 'fly' && hasTrait(a, 'kowagari') && r() < 0.6) {
+          slowUntil[i] = t + 8;
+          slowRate[i] = 0.5;
+          effects.push({ i, kind: 'sweat', from: t, to: t + 10 });
+          sayTrait(t + 1, 'kitsune', i, 'kowagari', '飛び立つのをためらった……');
         }
       });
       // 天気のハプニング（1レースに1回まで）
@@ -288,7 +391,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       }
       if (weather === 'kaze' && !gustDone && sec === 'fly' && r() < 0.015) {
         gustDone = true;
-        const lucky = a.weather === 'kaze' || r() < 0.4;
+        const lucky = !hasTrait(a, 'kowagari') && (a.weather === 'kaze' || r() < 0.4);
         if (lucky) boostUntil[i] = t + 12;
         else {
           slowUntil[i] = t + 12;
@@ -300,6 +403,15 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
     }
     // 先頭の入れ替わり
     const rank = rankOf();
+    // 負けずぎらい: 抜かれたら火がつく
+    for (let i = 0; i < n; i++) {
+      if (finish[i] !== Infinity || t < 15 || !hasTrait(entrants[i]!.ability, 'makezugirai')) continue;
+      if (rank[i]! > rankNow[i]! && t >= fireUntil[i]!) {
+        fireUntil[i] = t + 10;
+        effects.push({ i, kind: 'fire', from: t, to: t + 10 });
+        sayTrait(t, 'kuma', i, 'makezugirai', '抜かれて火がついた！');
+      }
+    }
     const lead = rank.indexOf(0);
     if (lead !== leader && t - lastLeaderTalk > 28 && t > 8) {
       say(t, 'kuma', `${name(lead)}が先頭に立った！`);
@@ -396,7 +508,8 @@ export function parimutuelOdds(stakes: readonly number[]): number[] {
 
 export type Stage = 'maiden' | 'yosen' | 'junkessho' | 'kessho' | 'retired';
 export const STAGE_LABEL: Record<Stage, string> = { maiden: '未勝利戦', yosen: 'トーナメント予選', junkessho: '準決勝', kessho: '決勝', retired: '引退' };
-export const MAIDEN_LIMIT = 5;
+/** 未勝利戦の数（持ち主の判断で 5 → 3。1ゲーム3分に収めるため）。 */
+export const MAIDEN_LIMIT = 3;
 
 export type Training = 'run' | 'swim' | 'fly' | 'rest';
 export const TRAINING_LABEL: Record<Training, string> = { run: '走りこみ', swim: '泳ぎこみ', fly: '飛びこみ', rest: 'ひと休み' };
@@ -414,6 +527,10 @@ export interface RaceRecord {
   clues?: Clues;
   /** 走ったときのやる気。 */
   motivation?: Motivation;
+  /** 作戦（トーナメント）。 */
+  tactic?: Tactic;
+  /** 勝ったほかの人のカモ（ゴースト）の数。 */
+  beat?: number;
 }
 
 export interface Career {
@@ -433,6 +550,10 @@ export interface Career {
   /** いまのやる気。 */
   motivation: Motivation;
 }
+
+/** ゴーストの持ち主の名前（試作では架空。本番は名札の名前）。 */
+const OWNER_PREFIX = ['三丁目の', 'お茶の間の', '深夜の', '最前列の', 'こたつの', 'ソファの', '駅前の', '屋上の'];
+const OWNER_CORE = ['たぬき', 'のっぽ', 'ちびすけ', '視聴者', '物知り', 'うっかり者', 'はりきり屋', '見物人', '早起き', '夜ふかし'];
 
 /** デフォルトの名前（名前は自分で付けられる。src/core/duckname.ts）。 */
 export const DUCK_NAMES = ['ガー子', 'ポチャ丸', 'ヨチヨチ', 'ペタ', 'ミズキ', 'ソラマメ', 'ハネ太', 'ドンブラ', 'スイ', 'ピョコ', 'モフ', 'クワ蔵',
@@ -482,6 +603,21 @@ export function trainingFeel(a: Ability, t: Training, seed: number): { mark: '�
   return { mark: '△', text: `${lab}は、いまひとつ……` };
 }
 
+/** 調教中に性格がのぞくひとこと（4割ほどで出る。読みメモの性格の手がかり）。 */
+const TRAIT_HINT: Record<Quirk, string> = {
+  kuishinbo: '練習の合間も、ずっと何か食べている', nebosuke: '練習の始まりに、まだあくびをしている', oikomi: '練習の終わりほど元気になる',
+  maigo: '練習コースを、ときどき逆に回っている', majime: '言われたとおり、きっちり練習する', makezugirai: '並んで走る相手がいると、目の色が変わる',
+  ochoshi: 'ほめると、張り切りすぎる', sabishigari: 'ひとりで練習すると、元気がない', medachi: '見物人がいると、張り切る',
+  kowagari: '高いところで、足がすくむ', nonbiri: '練習の始まりは、のんびり', kimagure: '日によって、やる気がまるでちがう',
+};
+
+export function traitHint(a: Ability, seed: number): { trait: Quirk; text: string } | null {
+  const r = rng(seed ^ 0x27d4eb2d);
+  if (r() >= 0.4) return null;
+  const q = r() < 0.5 || !a.quirk2 ? a.quirk : a.quirk2;
+  return { trait: q, text: TRAIT_HINT[q] };
+}
+
 /** エサ。好物だとやる気が上がり、同じエサが続くとすねて下がる（好物は得意な区間と6割結びつく）。 */
 export type Food = 'pan' | 'sakana' | 'aona';
 export const FOOD_LABEL: Record<Food, string> = { pan: 'パン', sakana: '小魚', aona: '青菜' };
@@ -498,7 +634,7 @@ export type FoodMood = 'love' | 'normal' | 'sulk';
 export function feed(a: Ability, f: Food, history: readonly Food[] = [], seed = 0): { cond: number; love: boolean; mood: FoodMood; text: string; hint: Section | null } {
   const best = SECTIONS.reduce((x, s) => (a[s] > a[x] ? s : x), 'run' as Section);
   const fav = a.fav ?? (Object.keys(FOOD_SECTION) as Food[]).find((x) => FOOD_SECTION[x] === best)!;
-  const love = a.quirk === 'kuishinbo' || f === fav;
+  const love = hasTrait(a, 'kuishinbo') || f === fav;
   let streak = 0;
   for (let k = history.length - 1; k >= 0 && history[k] === f; k--) streak++;
   const sulkRate = streak >= 3 ? 0.7 : streak >= 2 ? 0.4 : 0;
@@ -506,7 +642,7 @@ export function feed(a: Ability, f: Food, history: readonly Food[] = [], seed = 
     return { cond: -0.02, love, mood: 'sulk', text: `また${FOOD_LABEL[f]}？ ぷいっとそっぽを向いた……`, hint: null };
   }
   return love
-    ? { cond: 0.06, love, mood: 'love', text: a.quirk === 'kuishinbo' ? `${FOOD_LABEL[f]}をぺろり！ 何でもよく食べる` : `${FOOD_LABEL[f]}が大好物みたい！`, hint: a.quirk === 'kuishinbo' ? null : FOOD_SECTION[f] }
+    ? { cond: 0.06, love, mood: 'love', text: hasTrait(a, 'kuishinbo') ? `${FOOD_LABEL[f]}をぺろり！ 何でもよく食べる` : `${FOOD_LABEL[f]}が大好物みたい！`, hint: hasTrait(a, 'kuishinbo') ? null : FOOD_SECTION[f] }
     : { cond: 0.02, love, mood: 'normal', text: `${FOOD_LABEL[f]}をもぐもぐ`, hint: null };
 }
 
@@ -584,17 +720,20 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
 /**
  * レースの出走表（自分のカモ＋CPU のカモ5羽）。本番では、同じ時刻にエントリーした人のカモで埋め、足りない分だけ CPU にする。
  */
-export function nextField(c: Career, playerKey: string, training: Training, option?: RaceOption, extraCond = 0): { field: Entrant[]; option: RaceOption } {
+export function nextField(c: Career, playerKey: string, training: Training, option?: RaceOption, extraCond = 0, tactic: Tactic = 'jizai'): { field: Entrant[]; option: RaceOption } {
   const opt = option ?? raceOptions(c, playerKey)[0]!;
   const r = rng(opt.seed);
   const level = OPPONENT_LEVEL[c.stage === 'retired' ? 'kessho' : c.stage];
   const playerLane = 1 + Math.floor(r() * 6);
   const nameRng = rng(opt.seed ^ 0x5bd1e995);
+  // 相手の作戦と持ち主は別の乱数（能力の並びを変えないため）
+  const extraRng = rng(opt.seed ^ 0x2545f491);
+  const tournament = c.stage !== 'maiden';
   const used = new Set<string>([c.name]);
   const field: Entrant[] = [];
   for (let lane = 1; lane <= 6; lane++) {
     if (lane === playerLane) {
-      field.push({ name: c.name, lane, ability: train(c.ability, training), cond: (training === 'rest' ? 0.06 : (r() - 0.5) * 0.06) + extraCond, look: c.look, isPlayer: true });
+      field.push({ name: c.name, lane, ability: train(c.ability, training), cond: (training === 'rest' ? 0.06 : (r() - 0.5) * 0.06) + extraCond, look: c.look, isPlayer: true, tactic: tournament ? tactic : 'jizai' });
       continue;
     }
     // 能力・調子・見た目を先に引き、名前は別の乱数で選ぶ（自分のカモの名前で、相手の強さが変わらないように）
@@ -604,14 +743,17 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
     let nm = DUCK_NAMES[Math.floor(nameRng() * DUCK_NAMES.length)]!;
     while (used.has(nm)) nm = DUCK_NAMES[Math.floor(nameRng() * DUCK_NAMES.length)]!;
     used.add(nm);
-    field.push({ name: nm, lane, ability, cond, look });
+    const t = tournament ? TACTICS[Math.floor(extraRng() * TACTICS.length)]! : 'jizai';
+    // ほかの人のカモの記録（ゴースト）。2割は持ち主のいない CPU
+    const owner = extraRng() < 0.8 ? OWNER_PREFIX[Math.floor(extraRng() * OWNER_PREFIX.length)]! + OWNER_CORE[Math.floor(extraRng() * OWNER_CORE.length)]! : undefined;
+    field.push({ name: nm, lane, ability, cond, look, tactic: t, owner });
   }
   return { field, option: opt };
 }
 
 /** 1レースを走らせて、自分の着順と区間タイムを返す（試算・テスト用）。 */
-export function runOnce(c: Career, playerKey: string, training: Training, option?: RaceOption, record = false) {
-  const { field, option: opt } = nextField(c, playerKey, training, option);
+export function runOnce(c: Career, playerKey: string, training: Training, option?: RaceOption, record = false, tactic: Tactic = 'jizai') {
+  const { field, option: opt } = nextField(c, playerKey, training, option, 0, tactic);
   const result = simulateRace(field, opt.seed, opt.course, opt.weather, record);
   const me = field.findIndex((e) => e.isPlayer);
   return { field, option: opt, result, me, place: result.order.indexOf(me) + 1 };
@@ -699,7 +841,8 @@ export function ghostsBetter(c: Career, k0: number, k1: number): number {
       const last = g.races.length ? g.races[g.races.length - 1]!.training : null;
       const mot = motivationPrep(g.motivation, t, last, feed(g.ability, f, foods, Math.floor(r() * 1e9)).mood).m;
       foods.push(f);
-      const { field } = nextField(g, key, t, opt, mot * MOTIVATION_SPEED);
+      const tac = g.stage === 'maiden' ? 'jizai' : TACTICS[Math.floor(r() * TACTICS.length)]!;
+      const { field } = nextField(g, key, t, opt, mot * MOTIVATION_SPEED, tac);
       const res = simulateRace(field, opt.seed, opt.course, opt.weather);
       const me = field.findIndex((e) => e.isPlayer);
       g = advance(g, { stage: g.stage, place: res.order.indexOf(me) + 1, training: t, splits: res.splits[me]!, food: f, motivation: mot });
@@ -714,11 +857,33 @@ export function rarityPoints(topPercent: number): number {
   return topPercent <= 1 ? 300 : topPercent <= 5 ? 150 : topPercent <= 20 ? 60 : 20;
 }
 
+/** 同じ卵の中の順位の二つ名（引退カードに載せる）。 */
+export function rarityTitle(topPercent: number): string {
+  return topPercent <= 1 ? 'まぼろしのカモ' : topPercent <= 5 ? '伝説のカモ' : topPercent <= 15 ? '名カモ' : topPercent <= 40 ? 'いいカモ' : 'のびしろのカモ';
+}
+
+/** 読み当ての「性格」の選択肢（本当の性格1つと、ちがう性格3つ。並びは種で決まる）。 */
+export function traitChoices(a: Ability, seed: number): Quirk[] {
+  const r = rng(seed ^ 0x6c8e9cf5);
+  const others = QUIRKS.filter((q) => q !== a.quirk && q !== a.quirk2);
+  const pick: Quirk[] = [a.quirk];
+  while (pick.length < 4) {
+    const q = others[Math.floor(r() * others.length)]!;
+    if (!pick.includes(q)) pick.push(q);
+  }
+  for (let i = pick.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [pick[i], pick[j]] = [pick[j]!, pick[i]!];
+  }
+  return pick;
+}
+
 /** 引退の答え合わせのひとこと（「実は水が得意でした」）。 */
 export function revealLines(a: Ability): string[] {
+  const traits = [a.quirk, ...(a.quirk2 ? [a.quirk2] : [])].map((q) => QUIRK_NAME[q]).join('・');
   const best = SECTIONS.reduce((x, s) => (a[s] > a[x] ? s : x), 'run' as Section);
   const worst = SECTIONS.reduce((x, s) => (a[s] < a[x] ? s : x), 'run' as Section);
-  return [`実は${SECTION_LABEL[best]}が得意でした`, `${SECTION_LABEL[worst]}は苦手でした`, `実は${WEATHER_LABEL[a.weather]}の日が得意でした`];
+  return [`実は${SECTION_LABEL[best]}が得意でした`, `${SECTION_LABEL[worst]}は苦手でした`, `実は${WEATHER_LABEL[a.weather]}の日が得意でした`, `性格は${traits}でした`];
 }
 
 /** 見た目の番号を部品に分ける（体の色・頭の模様・かぶりもの）。 */

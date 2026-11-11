@@ -119,6 +119,28 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     put(x, y + 4, 'yellow');
   };
 
+  /** 小さな絵を「1」の画素だけ置く。 */
+  const bits = (rows: string[], x: number, y: number, k: string) =>
+    rows.forEach((row, yy) => [...row].forEach((b, xx) => b === '1' && put(x + xx, y + yy, k)));
+  /** 火（負けずぎらいに火がついた）。2コマでゆらぐ。 */
+  const flame = (x: number, y: number, t: number) => {
+    const f = Math.floor(t / 2) % 2;
+    bits(f ? ['010', '011', '111', '111'] : ['100', '110', '111', '111'], x, y, 'red');
+    bits(['000', '000', '010', '010'], x, y, 'orange');
+    put(x + 1, y + 3, 'yellow');
+  };
+  /** 汗のしずく（寂しがり・こわがり）。 */
+  const sweat = (x: number, y: number, t: number) => {
+    const dy = Math.floor(t / 3) % 3;
+    bits(['01', '11', '11'], x, y + dy, 'sky');
+    put(x, y + dy + 1, 'white');
+  };
+  /** 音符（お調子者・目立ちたがりがノッている）。 */
+  const note = (x: number, y: number, t: number) => {
+    const dy = Math.floor(t / 4) % 2;
+    bits(['0011', '0101', '0100', '0100', '1100', '1100'], x, y - dy, 'yellow');
+  };
+
   /** 景色（1列ずつ）。区間の種類で描き分ける。 */
   const column = (sx: number, wx: number, kind: Section, t: number) => {
     if (kind === 'run') {
@@ -270,6 +292,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         }
         if (ef.kind === 'maigo') question(x + 6 + (Math.floor(t * 3) % 3) - 1, y + 1);
         if (ef.kind === 'slip' || ef.kind === 'gust') bang(x + 8, y - 2);
+        if (ef.kind === 'fire') flame(x + 2, y + 9, t);
+        if (ef.kind === 'sweat') sweat(x + 14, y - 1, t);
+        if (ef.kind === 'note') note(x + 12, y - 5, t);
       }
     }
     // 画面の左に外れたカモは、枠の色の矢印で知らせる（自分のカモは点滅）

@@ -97,7 +97,7 @@ describe('現役生活', () => {
     expect(raceOptions({ ...c, stage: 'yosen' }, 'a')).toHaveLength(1);
   });
 
-  it('未勝利戦は5戦まで。勝てなければ引退、勝てばトーナメント', () => {
+  it('未勝利戦は3戦まで。勝てなければ引退、勝てばトーナメント', () => {
     for (let i = 0; i < 40; i++) {
       const c = play(`p${i}`);
       const maiden = c.races.filter((r) => r.stage === 'maiden');

@@ -2,11 +2,12 @@
  * KAMO CUP の「腕の差」を測る（開発用）。同じ卵を、選び方の違う3人に育てさせて比べる。
  * - でたらめ: レース・調教・エサをでたらめに選ぶ
  * - 調教だけ上手: レースはでたらめ。調教は選んだコースでいちばん長い区間、エサは好物（続けすぎない）
- * - 読みきった人: 本当の得意を知っていて、得意な区間が長いコース・得意な天気を選び、いちばん長い区間を調教し、好物をあげる
+ * - 読みきった人: 本当の得意を知っていて、得意な区間が長いコース・得意な天気を選び、いちばん長い区間を調教し、好物をあげる。
+ *   トーナメントの作戦は、性格と持久力から選ぶ（でたらめ・調教だけ上手は、作戦をでたらめに選ぶ）
  * 使い方: tsx scripts/duck-skill.ts
  */
 import {
-  advance, feed, motivationPrep, newCareer, raceOptions, MOTIVATION_SPEED, OPPONENT_LEVEL, SECTIONS, type Ability, type Career, type Food, type RaceOption, type Section, type Training,
+  advance, feed, hasTrait, motivationPrep, newCareer, raceOptions, MOTIVATION_SPEED, OPPONENT_LEVEL, SECTIONS, TACTICS, type Ability, type Career, type Food, type RaceOption, type Section, type Tactic, type Training,
 } from '../src/core/duckrace.ts';
 
 // 相手の強さを試すとき: LEVELS=0.8,0.9,1,1.1 tsx scripts/duck-skill.ts
@@ -19,6 +20,13 @@ const dates = ['2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-
 type Strategy = 'random' | 'train' | 'oracle';
 const FOODS: Food[] = ['pan', 'sakana', 'aona'];
 const FOOD_SECTION: Record<Food, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
+
+/** 読みきった人の作戦。出走表のほかの先行の数と、性格から選ぶ（src/core/duckmemo.ts の tacticAdvice と同じ考え方）。 */
+function bestTactic(a: Ability, otherSenko: number): Tactic {
+  if (otherSenko >= 2) return 'sashi';
+  if (otherSenko === 0) return hasTrait(a, 'nonbiri') ? 'jizai' : 'senko';
+  return hasTrait(a, 'oikomi') ? 'sashi' : hasTrait(a, 'ochoshi') ? 'senko' : 'jizai';
+}
 
 /** コースと天気の、そのカモへの合い方（本当の能力で計算）。 */
 function fit(a: Ability, o: RaceOption): number {
@@ -59,15 +67,17 @@ function play(date: string, key: string, st: Strategy): Career {
     foods.push(f);
     const last = c.races.length ? c.races[c.races.length - 1]!.training : null;
     const mot = motivationPrep(c.motivation, t, last, mood).m;
-    const one = runWith(c, key, t, opt, mot * MOTIVATION_SPEED);
+    const others = nextField(c, key, t, opt).field.filter((e) => !e.isPlayer && e.tactic === 'senko').length;
+    const tac: Tactic = c.stage === 'maiden' ? 'jizai' : st === 'oracle' ? bestTactic(c.ability, others) : TACTICS[Math.floor(rand() * 3)]!;
+    const one = runWith(c, key, t, opt, mot * MOTIVATION_SPEED, tac);
     c = advance(c, { stage: c.stage, place: one.place, training: t, splits: one.splits, food: f, motivation: mot });
   }
   return c;
 }
 
 import { nextField, simulateRace } from '../src/core/duckrace.ts';
-function runWith(c: Career, key: string, t: Training, opt: RaceOption, cond: number) {
-  const { field } = nextField(c, key, t, opt, cond);
+function runWith(c: Career, key: string, t: Training, opt: RaceOption, cond: number, tac: Tactic) {
+  const { field } = nextField(c, key, t, opt, cond, tac);
   const res = simulateRace(field, opt.seed, opt.course, opt.weather);
   const me = field.findIndex((e) => e.isPlayer);
   return { place: res.order.indexOf(me) + 1, splits: res.splits[me]! };
