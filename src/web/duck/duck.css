@@ -98,3 +98,8 @@ table.splits td.best { color: var(--yellow); }
 /* 卵を割る */
 .egg-box canvas { image-rendering: pixelated; cursor: pointer; }
 .hatch-hint { color: var(--yellow); font-size: 18px; min-height: 28px; }
+
+/* KAMO CUP のロゴ（ドット絵の画像。拡大しない） */
+.kc-logo { display: block; image-rendering: pixelated; }
+.kc-title { display: flex; justify-content: center; margin: 14px 0 0; }
+.kc-title img { display: block; image-rendering: pixelated; }

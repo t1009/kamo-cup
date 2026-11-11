@@ -1,5 +1,5 @@
 /**
- * カモのレースの試作（サーバーなしで動く）。1ゲーム約3分。
+ * KAMO CUP（カモカップ）の試作。カモのレース（サーバーなしで動く）。1ゲーム約3分。
  * 今日の卵 → かえる（名前をつける）→ レースを選ぶ（未勝利戦は3つから）→ 調教（アニメと手ごたえ）→ エサ（アニメと反応）→ 出走
  * → 未勝利戦は5戦まで → 勝てばトーナメント（上位2着が勝ち上がり）→ 決勝は予想して賭ける → 引退カード（答え合わせ）。
  */
@@ -55,7 +55,7 @@ function scaleFor(): number {
 function mount(html: string): void {
   stop?.();
   stop = null;
-  app.innerHTML = `<header class="top"><span class="logo dot">まさか中継 カモ杯</span><span class="pt dot">試作</span></header>${html}`;
+  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="164" height="42"><span class="pt dot">試作</span></header>${html}`;
   window.scrollTo(0, 0);
 }
 function nextDay(d: string): string {
@@ -68,6 +68,7 @@ function nextDay(d: string): string {
 
 function eggScreen(): void {
   mount(`
+    <div class="kc-title"><img src="/kamo-cup-title.png" alt="KAMO CUP カモカップ"></div>
     <div class="res-head dot">${jpDay(date)}の卵</div>
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>卵をタップして割ろう</div>
@@ -385,7 +386,7 @@ function retireScreen(backers: number | null, lastPlace: number): void {
     mount(`
       <div class="res-head dot">引退カード</div>
       <section class="retire">
-        <div class="rc-top dot"><span>まさか中継 カモ杯</span><span>${jpDay(c.date)}の卵</span></div>
+        <div class="rc-top dot"><span>KAMO CUP</span><span>${jpDay(c.date)}の卵</span></div>
         <div class="rc-main">${duck(c.look, 0, 5)}<div><div class="dot name">${esc(c.name)}</div><div class="small">#${String(c.look).padStart(3, '0')} ${esc(lookName(c.look) || 'ふつう')}</div>
           <div class="badge dot small-badge ${c.endReason === 'mishori' ? 'gray' : ''}">${esc(head)}</div></div></div>
         ${stripHtml(c)}

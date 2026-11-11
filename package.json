@@ -10,10 +10,11 @@
     "sim": "tsx sim/run.ts",
     "sprites": "tsx scripts/build-sprites.ts",
     "glyphs": "tsx scripts/build-glyphs.ts",
-    "build": "npm run sprites && vite build",
+    "build": "npm run sprites && tsx scripts/build-logo.ts && vite build",
     "start": "tsx src/server/node.ts",
     "dev": "vite",
-    "test:e2e": "tsx tests/e2e/flow.ts"
+    "test:e2e": "tsx tests/e2e/flow.ts",
+    "logo": "tsx scripts/build-logo.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
