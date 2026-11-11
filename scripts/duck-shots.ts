@@ -61,7 +61,14 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
   await shot('d01-egg');
-  await page.click('[data-hatch]');
+  for (let k = 0; k < 3; k++) await page.click('[data-egg]');
+  await shot('d01b-egg-crack');
+  for (let k = 0; k < 4 && !(await page.$('.intro')); k++) {
+    await page.click('[data-egg]').catch(() => undefined);
+    await page.waitForTimeout(150);
+  }
+  await page.waitForTimeout(400);
+  await shot('d01c-hatched');
   await page.waitForSelector('.intro');
   await shot('d02-intro');
   await page.click('[data-go]');

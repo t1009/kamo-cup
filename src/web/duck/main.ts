@@ -16,6 +16,7 @@ import wordsJson from '../../../content/words.json';
 import { duckSvg, lookName } from './look.ts';
 import { VIEW_W, VIEW_H, playRace } from './race-view.ts';
 import { MINI_H, MINI_W, playMini } from './mini.ts';
+import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 
 applyPalette();
 const app = document.getElementById('app')!;
@@ -68,19 +69,23 @@ function nextDay(d: string): string {
 function eggScreen(): void {
   mount(`
     <div class="res-head dot">${jpDay(date)}の卵</div>
-    <div class="egg-box"><span class="egg">${px('tamago', 8)}</span></div>
+    <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
+    <div class="center dot hatch-hint" data-hint>卵をタップして割ろう</div>
     <section class="frame small">今日の卵は、<b>全員に同じもの</b>が配られます。かえったカモの能力は見えません。
       調教の手ごたえ・エサの好み・区間タイム・実況から読んで、得意なコースと天気で未勝利脱出をねらってください。引退するときに答え合わせがあります。</section>
-    <button class="go dot" data-hatch>卵をかえす</button>
     <div class="btns"><button class="btn dot" data-demo>レースだけ見る</button><button class="btn dot" data-next-day>別の日の卵</button></div>
     <section class="frame small">流れ：未勝利戦（5戦まで。勝てなければ引退）→ トーナメント予選 → 準決勝（上位2着が勝ち上がり）→ 決勝（全員が予想して賭ける）→ 引退カード。
       1ゲームは約3分。順位と pt に入るのは、その日の1つ目の卵だけです（2つ目からは「おかわり」。本番では広告を見て遊べ、順位には入りません）。</section>`);
-  app.querySelector('[data-hatch]')!.addEventListener('click', () => {
-    (app.querySelector('.egg') as HTMLElement).classList.add('crack');
-    setTimeout(() => {
-      career = newCareer(date, KEY);
-      introScreen();
-    }, 900);
+  // 何回で割れるかは、その日の卵で決まる（4〜6回）
+  const next = newCareer(date, KEY);
+  const taps = 4 + (next.look % 3);
+  const hint = app.querySelector<HTMLElement>('[data-hint]')!;
+  const say = ['コツン', 'ピシッ', 'ゆらゆら', 'パキッ', 'もうすこし'];
+  stop = startHatch(app.querySelector('[data-egg]') as HTMLCanvasElement, COLORS, next.look, taps, (left) => {
+    hint.textContent = left === 0 ? 'かえった！' : say[(taps - left - 1) % say.length]!;
+  }, () => {
+    career = next;
+    introScreen();
   });
   app.querySelector('[data-demo]')!.addEventListener('click', () => demoRace());
   app.querySelector('[data-next-day]')!.addEventListener('click', () => {
