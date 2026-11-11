@@ -82,9 +82,9 @@ try {
   for (const [ms, name] of [[1200, 'd04-race-start'], [3000, 'd05-race-a'], [3000, 'd06-race-b'], [3000, 'd07-race-c'], [3000, 'd08-race-d'], [3000, 'd09-race-finish']] as const) {
     await page.waitForTimeout(ms);
     await shot(name);
-    if (await page.$('.splits')) break;
+    if (await page.$('[data-next]')) break;
   }
-  await page.waitForSelector('.splits', { timeout: 30000 });
+  await page.waitForSelector('[data-next]', { timeout: 30000 });
   await shot('d10-result');
   if (await page.$('.review')) {
     await page.locator('.review').scrollIntoViewIfNeeded();
@@ -144,7 +144,7 @@ try {
       await page.click('[data-start]');
       await page.waitForSelector('canvas');
       await page.click('[data-skip]');
-      await page.waitForSelector('.splits');
+      await page.waitForSelector('[data-next]');
     }
   }
   await page.waitForTimeout(800);
@@ -171,7 +171,7 @@ try {
   await page.click('[data-start]');
   await page.waitForSelector('canvas');
   await page.click('[data-skip]');
-  await page.waitForSelector('.splits');
+  await page.waitForSelector('[data-next]');
   await page.screenshot({ path: `${OUT}/d15b-final-result.png`, fullPage: true });
   say('今日の決勝');
 

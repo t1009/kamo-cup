@@ -207,3 +207,8 @@ table.album-list td { padding: 4px; border-bottom: 2px solid var(--dusk); vertic
 .bet-row .owner { display: block; font-size: 10px; color: var(--stone); }
 .bet-row .mark { font-size: 18px; color: var(--yellow); text-align: center; }
 .bet-row .odds { text-align: right; color: var(--cream); }
+/* 結果の区間タイムの表は、たたんでおく（ふりかえりを先に読む） */
+details.splits-box summary { cursor: pointer; font-size: 14px; color: var(--cream); list-style: none; }
+details.splits-box summary::before { content: '＋ '; color: var(--yellow); }
+details.splits-box[open] summary::before { content: '－ '; }
+details.splits-box[open] summary { margin-bottom: 8px; }

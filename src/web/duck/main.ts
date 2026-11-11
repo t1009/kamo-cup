@@ -551,11 +551,10 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         ${beat > 0 ? `<div class="small">ほかの人のカモに <b class="hit">${beat}羽</b> 勝った</div>` : ''}${albumLine}
         <div class="mot-row">やる気 ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : 'DOWN'}</span>` : ''}</div></div></div>`}
     ${demo ? betText : ''}
-    <section class="frame"><h2>着順と区間タイム（秒）　${esc(rc.course.name)} ${weatherTag(rc.weather)}</h2>
+    ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}ふりかえり <span class="small muted">→ 読みメモへ</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(l)}</div>`).join('') || '<div class="small">目立った区間はなし。別のコースや天気も試そう</div>'}</section>` : ''}
+    <details class="frame splits-box" ${demo ? 'open' : ''}><summary class="dot">着順と区間タイム（秒）　${esc(rc.course.name)} ${weatherTag(rc.weather)}</summary>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${SECTION_LABEL[s]}</td>`).join('')}</tr>${rows.join('')}</table>
-      <div class="small muted">黄色はその区間でいちばん速かったカモ。${demo ? '' : 'あなたのカモがどこで速いかが、能力を読む手がかりです。'}</div></section>
-    ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}ふりかえり</h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(l)}</div>`).join('') || '<div class="small">目立った区間はありませんでした。別のコースや天気も試してみましょう。</div>'}
-      <div class="small muted">ここで分かったことは、読みメモに書きこまれます。</div></section>` : ''}
+      <div class="small muted">黄色は区間でいちばん速かったカモ</div></details>
     ${demo ? '' : betText}
     <div class="go-dock"><button class="go dot" data-next>${demo ? '卵にもどる' : '次へ'}</button></div>`);
   app.querySelector('[data-next]')!.addEventListener('click', (ev) => {
