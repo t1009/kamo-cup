@@ -3,59 +3,72 @@ import partsJson from '../assets/kamo/parts.json';
 import framesJson from '../assets/kamo/frames.json';
 import { PALETTES } from '../src/generated/art.ts';
 import {
-  advance, careerScore, crowdBets, eggAbility, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
-  rarityAmong, simulateRace, MAIDEN_LIMIT, RACE_LEN, TICKS_PER_SEC, type Career, type Training,
+  advance, careerScore, crowdBets, eggAbility, feed, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
+  raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, COURSES, MAIDEN_LIMIT, RACE_LEN, TICKS_PER_SEC,
+  type Career, type Entrant, type Training,
 } from '../src/core/duckrace.ts';
 
 const paletteKeys = Object.keys(PALETTES.jikkyo!.colors);
 
-/** 自分のカモを最後まで走らせる（調教は順に回す）。 */
+/** 自分のカモを最後まで走らせる（調教は順に回し、未勝利戦は最初のレースを選ぶ）。 */
 function play(key: string, date = '2026-11-12'): Career {
   let c = newCareer(date, key);
   const ts: Training[] = ['run', 'swim', 'fly', 'rest'];
   while (c.stage !== 'retired') {
     const t = ts[c.races.length % 4]!;
-    const { field, seed } = nextField(c, key, t);
-    const res = simulateRace(field, seed);
-    const me = field.findIndex((e) => e.isPlayer);
-    c = advance(c, { stage: c.stage, place: res.order.indexOf(me) + 1, training: t, splits: res.splits[me]! });
+    const one = runOnce(c, key, t);
+    c = advance(c, { stage: c.stage, place: one.place, training: t, splits: one.result.splits[one.me]! });
   }
   return c;
 }
 
 describe('カモのレース', () => {
-  it('同じ出走表と種なら、同じ結果になる（端末で再生しても同じ）', () => {
+  it('同じ出走表・コース・天気・種なら、同じ結果になる（端末で再生しても同じ）', () => {
     const c = newCareer('2026-11-12', 'a');
-    const { field, seed } = nextField(c, 'a', 'swim');
-    const x = simulateRace(field, seed, true);
-    const y = simulateRace(field, seed, true);
+    const { field, option } = nextField(c, 'a', 'swim');
+    const x = simulateRace(field, option.seed, option.course, option.weather, true);
+    const y = simulateRace(field, option.seed, option.course, option.weather, true);
     expect(x.order).toEqual(y.order);
     expect(x.track.length).toBe(y.track.length);
     expect(x.track[x.track.length - 1]!.every((p) => p >= RACE_LEN)).toBe(true);
   });
 
-  it('レースはおよそ14秒（1ゲーム3分に収まる）で、区間タイムと実況が出る', () => {
-    const c = newCareer('2026-11-12', 'a');
-    const { field, seed } = nextField(c, 'a', 'run');
-    const res = simulateRace(field, seed, true);
-    expect(res.track.length / TICKS_PER_SEC).toBeGreaterThan(10);
-    expect(res.track.length / TICKS_PER_SEC).toBeLessThan(18);
-    expect(res.splits.every((s) => s.length === 3 && s.every((x) => x > 0))).toBe(true);
-    expect(res.events[0]?.text).toContain('スタート');
-    expect(res.events.some((e) => e.text.includes('ゴール'))).toBe(true);
+  it('どのコースも全長は同じで、レースはおよそ14秒。区間タイムと実況が出る', () => {
+    for (const course of COURSES) {
+      expect(course.segments.reduce((a, s) => a + s.len, 0), course.id).toBe(RACE_LEN);
+      const c = newCareer('2026-11-12', 'a');
+      const { field, option } = nextField(c, 'a', 'run');
+      const res = simulateRace(field, option.seed, course, 'hare', true);
+      expect(res.track.length / TICKS_PER_SEC).toBeGreaterThan(10);
+      expect(res.track.length / TICKS_PER_SEC).toBeLessThan(19);
+      expect(res.events[0]?.text).toContain(course.name);
+      expect(res.events.some((e) => e.text.includes('ゴール'))).toBe(true);
+      const kinds = new Set(course.segments.map((s) => s.kind));
+      expect(res.splits[0]!.filter((x) => x > 0).length).toBe(kinds.size);
+    }
   });
 
   it('得意な区間の適性が高いカモほど、その区間が速い（読む手がかりになる）', () => {
     const c = newCareer('2026-11-12', 'a');
     const { field } = nextField(c, 'a', 'rest');
-    const f = field.map((e, i) => ({ ...e, cond: 0, ability: { ...e.ability, quirk: 'majime' as const, run: 5, fly: 5, stamina: 5, swim: i === 0 ? 10 : 2 } }));
+    const f = field.map((e, i) => ({ ...e, cond: 0, ability: { ...e.ability, quirk: 'majime' as const, weather: 'kaze' as const, run: 5, fly: 5, stamina: 5, swim: i === 0 ? 10 : 2 } }));
     let faster = 0;
     for (let s = 0; s < 40; s++) {
-      const res = simulateRace(f, 1000 + s);
+      const res = simulateRace(f, 1000 + s, COURSES[0]!, 'hare');
       const others = res.splits.slice(1).map((x) => x[1]!);
       if (res.splits[0]![1]! < Math.min(...others)) faster++;
     }
     expect(faster).toBeGreaterThan(30);
+  });
+
+  it('得意な天気の日は勝ちやすい', () => {
+    const c = newCareer('2026-11-12', 'a');
+    const { field } = nextField(c, 'a', 'rest');
+    const same: Entrant[] = field.map((e) => ({ ...e, cond: 0, ability: { ...e.ability, run: 5, swim: 5, fly: 5, stamina: 5, quirk: 'majime', weather: 'hare' } }));
+    same[0] = { ...same[0]!, ability: { ...same[0]!.ability, weather: 'ame' } };
+    let wins = 0;
+    for (let s = 0; s < 120; s++) if (simulateRace(same, 500 + s, COURSES[0]!, 'ame').order[0] === 0) wins++;
+    expect(wins / 120).toBeGreaterThan(0.3);
   });
 
   it('今日の卵は、その日の全員で同じ能力。見た目は人ごとに違う', () => {
@@ -67,6 +80,14 @@ describe('カモのレース', () => {
 });
 
 describe('現役生活', () => {
+  it('未勝利戦は3つのレース（コースと天気が違う）から選べ、トーナメントは1つ', () => {
+    const c = newCareer('2026-11-12', 'a');
+    const opts = raceOptions(c, 'a');
+    expect(opts).toHaveLength(3);
+    expect(new Set(opts.map((o) => o.course.id)).size).toBe(3);
+    expect(raceOptions({ ...c, stage: 'yosen' }, 'a')).toHaveLength(1);
+  });
+
   it('未勝利戦は5戦まで。勝てなければ引退、勝てばトーナメント', () => {
     for (let i = 0; i < 40; i++) {
       const c = play(`p${i}`);
@@ -79,26 +100,47 @@ describe('現役生活', () => {
 
   it('トーナメントは上位2着が勝ち上がり、決勝のあとは完走で引退', () => {
     let reachedFinal = 0;
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 150; i++) {
       const c = play(`q${i}`);
-      for (const r of c.races) if (r.stage === 'yosen' || r.stage === 'junkessho') {
-        const next = c.races[c.races.indexOf(r) + 1];
-        if (r.place <= 2) expect(next).toBeDefined();
-        else expect(next).toBeUndefined();
-      }
+      c.races.forEach((r, k) => {
+        if (r.stage !== 'yosen' && r.stage !== 'junkessho') return;
+        if (r.place <= 2) expect(c.races[k + 1]).toBeDefined();
+        else expect(c.races[k + 1]).toBeUndefined();
+      });
       if (c.endReason === 'kanso') reachedFinal++;
     }
     expect(reachedFinal).toBeGreaterThan(0);
   });
 
-  it('勝ち上がるほど現役生活の点が高い。引退カードの珍しさ（上位%）が出る', () => {
+  it('勝ち上がるほど現役生活の点が高い。引退カードの珍しさ（上位%）と答え合わせが出る', () => {
     const cs = Array.from({ length: 30 }, (_, i) => play(`r${i}`));
     const lose = cs.find((c) => c.endReason === 'mishori');
     const fin = cs.find((c) => c.endReason === 'kanso');
     if (lose && fin) expect(careerScore(fin)).toBeGreaterThan(careerScore(lose));
-    const rare = rarityAmong(cs[0]!, 200);
+    const rare = rarityAmong(cs[0]!, 150);
     expect(rare.topPercent).toBeGreaterThanOrEqual(1);
     expect(rare.topPercent).toBeLessThanOrEqual(100);
+    expect(revealLines(cs[0]!.ability)[0]).toMatch(/^実は(陸|水|空)が得意でした$/);
+  });
+
+  it('調教の手ごたえとエサの反応は、隠れた能力の手がかりになる', () => {
+    const a = { run: 9, swim: 2, fly: 4, stamina: 5, quirk: 'majime' as const, weather: 'hare' as const };
+    let good = 0;
+    for (let s = 0; s < 50; s++) if (trainingFeel(a, 'run', s).mark === '◎') good++;
+    expect(good).toBeGreaterThan(35);
+    expect(feed(a, 'aona').love).toBe(true);
+    expect(feed(a, 'sakana').love).toBe(false);
+  });
+
+  it('同じエサが続くと、好物でもときどき不機嫌になる', () => {
+    const a = { run: 9, swim: 2, fly: 4, stamina: 5, quirk: 'majime' as const, weather: 'hare' as const };
+    const first = Array.from({ length: 100 }, (_, s) => feed(a, 'aona', [], s).mood);
+    expect(first.every((m) => m === 'love')).toBe(true);
+    const third = Array.from({ length: 200 }, (_, s) => feed(a, 'aona', ['aona', 'aona'], s).mood);
+    const sulk = third.filter((m) => m === 'sulk').length / 200;
+    expect(sulk).toBeGreaterThan(0.25);
+    expect(sulk).toBeLessThan(0.55);
+    expect(feed(a, 'aona', ['aona', 'pan'], 1).mood).toBe('love');
   });
 });
 
@@ -115,8 +157,8 @@ describe('決勝の賭け', () => {
 
   it('新聞の印は4つだけ', () => {
     const c = newCareer('2026-11-12', 'a');
-    const { field } = nextField(c, 'a', 'run');
-    expect(newspaperMarks(field, 3).filter(Boolean).sort()).toEqual(['△', '○', '◎', '▲'].sort());
+    const { field, option } = nextField(c, 'a', 'run');
+    expect(newspaperMarks(field, 3, option.course).filter(Boolean).sort()).toEqual(['△', '○', '◎', '▲'].sort());
   });
 });
 

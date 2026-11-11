@@ -30,6 +30,32 @@ try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
+  /** 出走前の手順（レースを選ぶ → 調教 → エサ）。アニメが終わるのを待つ。 */
+  const prepare = async (t: string, f: string, shots = false) => {
+    await page.waitForSelector('[data-t]');
+    if (await page.$('[data-o="1"]')) await page.click('[data-o="1"]');
+    if (shots) await shot('d03-race-pick');
+    await page.click(`[data-t="${t}"]`);
+    if (shots) {
+      await page.waitForTimeout(700);
+      await page.locator('[data-mini-train]').scrollIntoViewIfNeeded();
+      await shot('d03b-training-anim');
+    }
+    await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 8000 });
+    if (shots) await shot('d03c-training-feel');
+    await page.click(`[data-f="${f}"]`);
+    if (shots) {
+      await page.waitForTimeout(1200);
+      await page.locator('[data-mini-food]').scrollIntoViewIfNeeded();
+      await shot('d03d-food-anim');
+    }
+    await page.waitForSelector('[data-feel-food] .feel-mark', { timeout: 8000 });
+    await page.waitForSelector('[data-start]:not([disabled])');
+    if (shots) {
+      await page.locator('.entries').scrollIntoViewIfNeeded();
+      await shot('d03e-entries');
+    }
+  };
 
   await page.goto(`${BASE}/duck.html?date=2026-11-12`);
   await page.evaluate(() => document.fonts.ready);
@@ -39,14 +65,12 @@ try {
   await page.waitForSelector('.intro');
   await shot('d02-intro');
   await page.click('[data-go]');
-  await page.waitForSelector('.entries');
-  await page.click('[data-t="swim"]');
-  await shot('d03-paddock');
+  await prepare('swim', 'sakana', true);
   await page.click('[data-start]');
   await page.waitForSelector('canvas');
   // レースの途中（実時間で撮る）
-  for (const [ms, name] of [[1500, 'd04-race-start'], [5500, 'd05-race-land'], [9000, 'd06-race-water'], [13500, 'd07-race-water2'], [17500, 'd08-race-sky'], [21500, 'd09-race-finish']] as const) {
-    await page.waitForTimeout(ms - (name === 'd04-race-start' ? 0 : 0));
+  for (const [ms, name] of [[1200, 'd04-race-start'], [3000, 'd05-race-a'], [3000, 'd06-race-b'], [3000, 'd07-race-c'], [3000, 'd08-race-d'], [3000, 'd09-race-finish']] as const) {
+    await page.waitForTimeout(ms);
     await shot(name);
     if (await page.$('.splits')) break;
   }
@@ -55,6 +79,7 @@ try {
   say('1レース目');
 
   // 現役生活を最後まで（2倍速、結果へ飛ばしながら）
+  const foods = ['pan', 'pan', 'pan', 'aona', 'sakana', 'pan', 'pan', 'aona'];
   for (let k = 0; k < 12; k++) {
     if (await page.$('.retire')) break;
     const next = await page.$('[data-next]');
@@ -64,7 +89,7 @@ try {
     }
     if (await page.$('[data-go]')) {
       await page.click('[data-go]');
-      await page.waitForSelector('.entries');
+      await prepare(['run', 'swim', 'fly', 'rest'][k % 4]!, foods[k % foods.length]!);
     }
     if (await page.$('[data-b]')) {
       await shot('d11-final-bet');
@@ -91,7 +116,7 @@ try {
   await p2.goto(`${BASE}/duck.html?date=2026-11-14`);
   await p2.click('[data-demo]');
   await p2.waitForSelector('canvas');
-  for (const [ms, name] of [[4000, 'r1-land'], [5000, 'r2-water'], [5000, 'r3-water2'], [4500, 'r4-sky'], [4000, 'r5-finish']] as const) {
+  for (const [ms, name] of [[2500, 'r1'], [3000, 'r2'], [3000, 'r3'], [3000, 'r4'], [2500, 'r5']] as const) {
     await p2.waitForTimeout(ms);
     const c = await p2.$('.race-wrap');
     await c?.screenshot({ path: `${OUT}/${name}.png` });

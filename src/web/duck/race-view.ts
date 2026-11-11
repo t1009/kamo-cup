@@ -1,10 +1,11 @@
 /**
  * カモのレースを canvas で再生する（中継の絵）。192×112 ドットに描き、表示は整数倍に拡大する。
- * 陸・水・空の3つの景色、先頭を追うカメラ、水しぶき・羽・土ぼこり、くせの演出（zzz・パンくず・まいご）、
- * ゴール前のスロー、僅差の写真判定。
+ * - コースの区間（陸・水・空）の並びと長さに合わせて景色を変える。境目には岸・水しぶき・羽。
+ * - 天気: 晴れは太陽、雨は雨粒と暗い空、風は飛ぶ木の葉。
+ * - 先頭を追うカメラ、画面の外のカモの矢印、自分のカモの▼、くせと天気のハプニングの絵、ゴール前のスロー、写真判定、紙吹雪。
  */
-import type { Entrant, RaceEvent, RaceResult } from '../../core/duckrace.ts';
-import { RACE_LEN, SECTION_LEN, TICKS_PER_SEC } from '../../core/duckrace.ts';
+import type { Course, Entrant, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
+import { RACE_LEN, TICKS_PER_SEC, boundaries, kindAt } from '../../core/duckrace.ts';
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
 
@@ -12,18 +13,20 @@ export const VIEW_W = 192;
 export const VIEW_H = 112;
 const LANE_TOP = 16;
 const LANE_H = 16;
-/** 1区間の長さあたりのドット数。 */
+/** 距離1あたりのドット数。 */
 const PX = 4;
 const START_X = 40;
 const FINISH_X = START_X + RACE_LEN * PX;
 
-/** 粒（水しぶき・羽・土ぼこり）。x は世界の座標。 */
+/** 粒（水しぶき・羽・土ぼこり・紙吹雪）。x は世界の座標。 */
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; color: string }
 
 export interface PlayOptions {
   canvas: HTMLCanvasElement;
   field: readonly Entrant[];
   result: RaceResult;
+  course: Course;
+  weather: Weather;
   colors: Record<string, string>;
   /** 再生の速さ（1 = 実時間）。 */
   speed?: () => number;
@@ -48,13 +51,20 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   ctx.imageSmoothingEnabled = false;
   const C = o.colors;
   const { track, finish, events, effects } = o.result;
+  const course = o.course;
+  const bounds = boundaries(course);
   const n = o.field.length;
   const lastTick = track.length - 1;
   const firstFinish = Math.min(...finish);
   const sorted = [...finish].sort((a, b) => a - b);
   const photo = sorted[1]! - sorted[0]! < 0.6;
   const particles: Particle[] = [];
-  const crossed = o.field.map(() => [false, false]);
+  const crossed = o.field.map(() => bounds.map(() => false));
+  const rain = o.weather === 'ame';
+  const wind = o.weather === 'kaze';
+  // 雨の日は空を暗く（色の入れ替えだけ。新しい色は使わない）
+  const skyTop = rain ? 'dusk' : 'sea';
+  const skyBody = rain ? 'stone' : 'sky';
   let tick = 0;
   let cam = 0;
   let evIdx = 0;
@@ -63,7 +73,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   let pausedUntil = 0;
   let photoShown = false;
   let ended = false;
-  let dustClock = 0;
+  let clock = 0;
   let confetti = false;
 
   /** その時点の位置（ゴールしたあとも少し進ませる）。 */
@@ -85,84 +95,95 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     ctx.fillStyle = C[k]!;
     ctx.fillRect(x, y, w, h);
   };
+  const drawSprite = (s: { legend: Record<string, string | null>; rows: string[] }, x: number, y: number) => {
+    s.rows.forEach((row, yy) => [...row].forEach((ch, xx) => {
+      const k = s.legend[ch];
+      if (k) put(x + xx, y + yy, k);
+    }));
+  };
+  /** 小さな「？」（3×5）。 */
+  const question = (x: number, y: number) => {
+    ['111', '001', '010', '000', '010'].forEach((row, yy) => [...row].forEach((b, xx) => b === '1' && put(x + xx, y + yy, 'white')));
+  };
+  /** 小さな「！」（1×5）。 */
+  const bang = (x: number, y: number) => {
+    rect(x, y, 1, 3, 'yellow');
+    put(x, y + 4, 'yellow');
+  };
 
-  /** 景色（1列ずつ）。 */
+  /** 景色（1列ずつ）。区間の種類で描き分ける。 */
+  const column = (sx: number, wx: number, kind: Section, t: number) => {
+    if (kind === 'run') {
+      // 陸: 空・遠くの丘・観客・柵・土の走路
+      rect(sx, 0, 1, 16, skyBody);
+      const hill = 5 + Math.round(3 * Math.sin((cam * 0.3 + sx) / 11) + 2 * Math.sin((cam * 0.3 + sx) / 4.3));
+      rect(sx, 16 - hill, 1, hill, 'moss');
+      const cx = Math.floor(wx / 3);
+      if (hash2(cx, 5) > 0.35 && wx % 3 !== 2) {
+        const hop = hash2(cx, 6) > 0.8 && Math.floor(t / 4 + cx) % 2 === 0 ? 1 : 0;
+        put(sx, LANE_TOP - 7 - hop, ['rose', 'cream', 'yellow', 'white', 'orange', 'stone'][Math.floor(hash2(cx, 7) * 6)]!);
+        put(sx, LANE_TOP - 6 - hop, rain ? 'sea' : ['red', 'sea', 'moss', 'night', 'orange'][Math.floor(hash2(cx, 8) * 5)]!);
+      }
+      if (wx % 8 === 0) rect(sx, LANE_TOP - 4, 1, 4, 'bark');
+      put(sx, LANE_TOP - 3, 'bark');
+      rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, rain ? 'bark' : 'wood');
+      for (let k = 1; k < 6; k++) put(sx, LANE_TOP + k * LANE_H, rain ? 'night' : 'bark');
+      for (let y = LANE_TOP + 1; y < VIEW_H; y += 3) if (hash2(wx, y) > 0.93) put(sx, y, rain ? 'sea' : 'bark');
+    } else if (kind === 'swim') {
+      // 水: 空・葦・池・コースロープの浮き・蓮の葉
+      rect(sx, 0, 1, 16, skyBody);
+      const reed = hash2(Math.floor(cam * 0.6 + sx), 2);
+      if (reed > 0.55) rect(sx, 16 - Math.floor(3 + reed * 8), 1, Math.floor(3 + reed * 8), reed > 0.8 ? 'leaf' : 'moss');
+      rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'sea');
+      for (let y = LANE_TOP + 2; y < VIEW_H; y += 2) if ((wx + y * 5 + Math.floor(t * 3)) % (rain ? 9 : 23) === 0) put(sx, y, rain ? 'white' : 'sky');
+      for (let k = 1; k < 6; k++) put(sx, LANE_TOP + k * LANE_H, (wx >> 2) % 2 ? 'red' : 'white');
+      for (let k = 0; k < 6; k++) {
+        if (hash2(Math.floor(wx / 9), 20 + k) > 0.9) {
+          const off = wx % 9;
+          if (off < 5) put(sx, LANE_TOP + k * LANE_H + 13 + (off === 0 || off === 4 ? 1 : 0), off === 2 ? 'moss' : 'leaf');
+          if (off > 0 && off < 4) put(sx, LANE_TOP + k * LANE_H + 14, 'leaf');
+        }
+      }
+    } else {
+      // 空: 上は濃い空、白い点線
+      rect(sx, 0, 1, VIEW_H, skyBody);
+      rect(sx, 0, 1, 6, skyTop);
+      for (let k = 1; k < 6; k++) if (wx % 6 < 2) put(sx, LANE_TOP + k * LANE_H, 'white');
+    }
+  };
+
   const drawWorld = (t: number) => {
     for (let sx = 0; sx < VIEW_W; sx++) {
       const wx = Math.round(cam) + sx;
       const p = (wx - START_X) / PX;
-      if (p < SECTION_LEN) {
-        // 陸: 空・遠くの丘・柵・土の走路
-        rect(sx, 0, 1, 16, 'sky');
-        const hill = 5 + Math.round(3 * Math.sin((cam * 0.3 + sx) / 11) + 2 * Math.sin((cam * 0.3 + sx) / 4.3));
-        rect(sx, 16 - hill, 1, hill, 'moss');
-        if (hash2(Math.floor((cam * 0.3 + sx) / 3), 1) > 0.86) put(sx, 16 - hill - 1, 'leaf');
-        rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'wood');
-        // 柵の向こうの観客（頭が並ぶ。ときどき跳ねる）
-        const cx = Math.floor(wx / 3);
-        if (hash2(cx, 5) > 0.35) {
-          const hop = hash2(cx, 6) > 0.8 && Math.floor(t / 4 + cx) % 2 === 0 ? 1 : 0;
-          const head = ['rose', 'cream', 'yellow', 'white', 'orange', 'stone'][Math.floor(hash2(cx, 7) * 6)]!;
-          if (wx % 3 !== 2) {
-            put(sx, LANE_TOP - 7 - hop, head);
-            put(sx, LANE_TOP - 6 - hop, ['red', 'sea', 'moss', 'night', 'orange'][Math.floor(hash2(cx, 8) * 5)]!);
-          }
-        }
-        if (wx % 8 === 0) rect(sx, LANE_TOP - 4, 1, 4, 'bark');
-        put(sx, LANE_TOP - 3, 'bark');
-        for (let k = 1; k < 6; k++) put(sx, LANE_TOP + k * LANE_H, 'bark');
-        for (let y = LANE_TOP + 1; y < VIEW_H; y += 3) if (hash2(wx, y) > 0.93) put(sx, y, 'bark');
-        if (Math.abs(wx - START_X) < 1) rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'white');
-      } else if (p < SECTION_LEN * 2) {
-        // 水: 空・葦・池・コースロープの浮き
-        rect(sx, 0, 1, 16, 'sky');
-        const rx = Math.floor(cam * 0.6 + sx);
-        const reed = hash2(rx, 2);
-        if (reed > 0.55) rect(sx, 16 - Math.floor(3 + reed * 8), 1, Math.floor(3 + reed * 8), reed > 0.8 ? 'leaf' : 'moss');
-        rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'sea');
-        for (let y = LANE_TOP + 2; y < VIEW_H; y += 2) if ((wx + y * 5 + Math.floor(t * 3)) % 23 === 0) put(sx, y, 'sky');
-        for (let k = 1; k < 6; k++) put(sx, LANE_TOP + k * LANE_H, (wx >> 2) % 2 ? 'red' : 'white');
-        // 蓮の葉（枠の端のほうにだけ浮かべる）
-        for (let k = 0; k < 6; k++) {
-          const lx = Math.floor(wx / 9);
-          if (hash2(lx, 20 + k) > 0.9) {
-            const off = wx % 9;
-            if (off < 5) put(sx, LANE_TOP + k * LANE_H + 13 + (off === 0 || off === 4 ? 1 : 0), off === 2 ? 'moss' : 'leaf');
-            if (off > 0 && off < 4) put(sx, LANE_TOP + k * LANE_H + 14, 'leaf');
-          }
-        }
-        if (p < SECTION_LEN + 0.75) rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'cream');
-      } else {
-        // 空: 上は濃い空、雲、白い点線
-        rect(sx, 0, 1, VIEW_H, 'sky');
-        rect(sx, 0, 1, 6, 'sea');
-        for (let k = 1; k < 6; k++) if (wx % 6 < 2) put(sx, LANE_TOP + k * LANE_H, 'white');
-        if (p < SECTION_LEN * 2 + 0.75) for (let y = LANE_TOP; y < VIEW_H; y += 2) put(sx, y, 'white');
+      const kind = kindAt(course, Math.max(0, Math.min(RACE_LEN - 0.01, p)));
+      column(sx, wx, kind, t);
+      // 区間の境目（岸・水面）
+      for (const b of bounds.slice(0, -1)) {
+        if (Math.abs(p - b) < 0.5) for (let y = LANE_TOP; y < VIEW_H; y += 1) put(sx, y, (y >> 1) % 2 ? 'cream' : 'white');
       }
+      if (Math.abs(wx - START_X) < 1) rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'white');
       // ゴール（市松模様）
       if (wx >= FINISH_X && wx < FINISH_X + 3) {
-        for (let y = LANE_TOP; y < VIEW_H; y += 2) put(sx, y + (((wx - FINISH_X) % 2) ? 1 : 0), 'ink');
-        for (let y = LANE_TOP; y < VIEW_H; y += 2) put(sx, y + (((wx - FINISH_X) % 2) ? 0 : 1), 'white');
+        for (let y = LANE_TOP; y < VIEW_H; y += 2) put(sx, y + ((wx - FINISH_X) % 2 ? 1 : 0), 'ink');
+        for (let y = LANE_TOP; y < VIEW_H; y += 2) put(sx, y + ((wx - FINISH_X) % 2 ? 0 : 1), 'white');
       }
       if (wx === FINISH_X + 1) rect(sx, 0, 1, LANE_TOP, 'ink');
     }
-    // 空の区間の雲（ゆっくり流れる）
+    // 空の区間の雲（地面より遅く流す＝奥にあるように見せる）
     const kumo = SPRITES.kumo;
     if (kumo) {
-      for (let c = 0; c < 14; c++) {
-        const wx = START_X + SECTION_LEN * 2 * PX + c * 41 + Math.floor(hash2(c, 9) * 20);
-        // 地面より遅く流す（奥にあるように見せる）
-        const skyCam = START_X + SECTION_LEN * 2 * PX - 128;
-        const sx = Math.round(wx - cam + (cam - skyCam) * 0.35);
-        const y = LANE_TOP + Math.floor(hash2(c, 3) * (VIEW_H - LANE_TOP - 8));
-        const under = (Math.round(cam) + sx - START_X) / PX;
-        if (sx > -20 && sx < VIEW_W && under > SECTION_LEN * 2 + 2) drawSprite(kumo, sx, y);
+      for (let c = 0; c < 40; c++) {
+        const wx = START_X + c * 31 + Math.floor(hash2(c, 9) * 20);
+        const sx = Math.round(wx - cam * (wind ? 0.55 : 0.7) - t * (wind ? 0.8 : 0));
+        if (sx < -20 || sx > VIEW_W) continue;
+        const under = (Math.round(cam) + sx + 8 - START_X) / PX;
+        if (under < 0 || under > RACE_LEN || kindAt(course, under) !== 'fly') continue;
+        drawSprite(kumo, sx, LANE_TOP + Math.floor(hash2(c, 3) * (VIEW_H - LANE_TOP - 8)));
       }
     }
-    // 空の区間の太陽（画面に止まって見える＝とても遠い）
-    const taiyou = SPRITES.taiyou;
-    const skyStart = START_X + SECTION_LEN * 2 * PX;
-    if (taiyou && cam + VIEW_W > skyStart + 40) drawSprite(taiyou, Math.max(VIEW_W - 20, Math.round(skyStart + 140 - cam)), 2);
+    // 晴れの太陽
+    if (o.weather === 'hare' && SPRITES.taiyou) drawSprite(SPRITES.taiyou, VIEW_W - 16, 2);
     // ゴールの旗
     const fx = FINISH_X + 1 - Math.round(cam);
     if (fx > -6 && fx < VIEW_W) {
@@ -171,49 +192,66 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     }
   };
 
-  const drawSprite = (s: { legend: Record<string, string | null>; rows: string[] }, x: number, y: number) => {
-    s.rows.forEach((row, yy) => [...row].forEach((ch, xx) => {
-      const k = s.legend[ch];
-      if (k) put(x + xx, y + yy, k);
-    }));
-  };
-
-  /** 小さな「？」（3×5）。 */
-  const question = (x: number, y: number) => {
-    const g = ['111', '001', '010', '000', '010'];
-    g.forEach((row, yy) => [...row].forEach((b, xx) => b === '1' && put(x + xx, y + yy, 'white')));
+  /** 雨粒・風の木の葉（画面の前に重ねる）。 */
+  const drawWeather = (t: number) => {
+    if (rain) {
+      for (let k = 0; k < 70; k++) {
+        const x = Math.floor((hash2(k, 40) * VIEW_W + t * 5 - cam * 0.2)) % VIEW_W;
+        const y = Math.floor(hash2(k, 41) * VIEW_H + t * 9) % VIEW_H;
+        const xx = (x + VIEW_W) % VIEW_W;
+        put(xx, y, 'white');
+        put(xx - 1, y - 1, 'sky');
+      }
+    }
+    if (wind) {
+      for (let k = 0; k < 14; k++) {
+        const x = (Math.floor(hash2(k, 50) * VIEW_W * 2 - t * 6) % VIEW_W + VIEW_W) % VIEW_W;
+        const y = Math.floor(hash2(k, 51) * VIEW_H + Math.sin(t / 3 + k) * 3);
+        put(x, y, k % 2 ? 'leaf' : 'orange');
+        put(x + 1, y, k % 2 ? 'moss' : 'yellow');
+      }
+    }
   };
 
   const drawDucks = (t: number) => {
     const ps = o.field.map((_, i) => posAt(i, t));
-    // 手前（下の枠）ほどあとに描く
     for (let i = 0; i < n; i++) {
       const e = o.field[i]!;
       const p = ps[i]!;
       const x = Math.round(START_X + p * PX - cam) - 14;
       let y = LANE_TOP + (e.lane - 1) * LANE_H - 1;
-      const sec = p < SECTION_LEN ? 'run' : p < SECTION_LEN * 2 ? 'swim' : 'fly';
+      const sec = kindAt(course, Math.min(RACE_LEN - 0.01, p));
       const beat = Math.floor(t * (sec === 'fly' ? 4 : sec === 'run' ? 3 : 1.5) + i) % 2;
       const frame = `${sec}${beat + 1}` as Frame;
       if (sec === 'swim') y += 2;
       if (sec === 'fly') y += beat ? -1 : 0;
-      ctx.drawImage(duckCanvas(e.look, e.lane, frame, C), x, y);
-      // 区間の境目の水しぶき・羽
-      for (let s = 0; s < 2; s++) {
-        if (!crossed[i]![s] && p >= SECTION_LEN * (s + 1)) {
-          crossed[i]![s] = true;
-          for (let k = 0; k < (s === 0 ? 10 : 6); k++) {
-            particles.push({
-              x: x + 10 + cam, y: y + 12, vx: (hash2(i * 7 + k, s) - 0.6) * 1.6, vy: -0.6 - hash2(k, i) * 1.4, life: 18 + k,
-              color: s === 0 ? (k % 3 ? 'white' : 'sky') : (k % 2 ? 'white' : 'cream'),
-            });
-          }
+      // 突風・スリップは少し揺らす
+      const shake = effects.some((ef) => ef.i === i && (ef.kind === 'gust' || ef.kind === 'slip') && t >= ef.from && t <= ef.to) ? (Math.floor(t * 6) % 2) - 0.5 : 0;
+      ctx.drawImage(duckCanvas(e.look, e.lane, frame, C), x + Math.round(shake * 2), y);
+      // 自分のカモの目印（上下に揺れる黄色い▼）
+      if (e.isPlayer) {
+        const ay = y - 6 + (Math.floor(t * 3) % 2);
+        const ax = x + 9;
+        rect(ax - 3, ay - 1, 7, 1, 'ink');
+        for (let k = 0; k < 3; k++) {
+          rect(ax - 3 + k, ay + k, 7 - k * 2, 1, 'yellow');
+          put(ax - 3 + k - 1, ay + k, 'ink');
+          put(ax + 3 - k + 1, ay + k, 'ink');
         }
+        put(ax, ay + 3, 'ink');
       }
-      if (sec === 'run' && p > 1 && p < SECTION_LEN - 2 && dustClock % 4 === i % 4) {
-        particles.push({ x: x + 2 + cam, y: y + 14, vx: -0.4, vy: -0.15, life: 10, color: 'stone' });
-      }
-      // くせの演出
+      // 区間の境目の水しぶき・羽・土ぼこり
+      bounds.slice(0, -1).forEach((b, s) => {
+        if (crossed[i]![s] || p < b) return;
+        crossed[i]![s] = true;
+        const next = course.segments[s + 1]!.kind;
+        const colors = next === 'swim' ? ['white', 'sky', 'white'] : next === 'fly' ? ['white', 'cream'] : ['stone', 'wood'];
+        for (let k = 0; k < (next === 'swim' ? 10 : 7); k++) {
+          particles.push({ x: x + 10 + cam, y: y + 12, vx: (hash2(i * 7 + k, s) - 0.6) * 1.6, vy: -0.6 - hash2(k, i) * 1.4, life: 18 + k, color: colors[k % colors.length]! });
+        }
+      });
+      if (sec === 'run' && p > 1 && clock % 4 === i % 4) particles.push({ x: x + 2 + cam, y: y + 14, vx: -0.4, vy: -0.15, life: 10, color: rain ? 'sea' : 'stone' });
+      // くせ・天気の演出
       for (const ef of effects) {
         if (ef.i !== i || t < ef.from || t > ef.to) continue;
         if (ef.kind === 'zzz' && SPRITES.zzz) drawSprite(SPRITES.zzz, x + 12, y - 4 - (Math.floor(t * 2) % 2));
@@ -223,9 +261,10 @@ export function playRace(o: PlayOptions): { stop: () => void } {
           put(x + 16, y + 13, 'wood');
         }
         if (ef.kind === 'maigo') question(x + 6 + (Math.floor(t * 3) % 3) - 1, y + 1);
+        if (ef.kind === 'slip' || ef.kind === 'gust') bang(x + 8, y - 2);
       }
     }
-    // 画面の左に外れたカモは、枠の色の矢印で知らせる
+    // 画面の左に外れたカモは、枠の色の矢印で知らせる（自分のカモは点滅）
     for (let i = 0; i < n; i++) {
       const x = Math.round(START_X + ps[i]! * PX - cam) - 14;
       if (x > -12) continue;
@@ -235,7 +274,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       for (let k = 0; k < 4; k++) rect(1 + k, y + 3 - k, 1, k * 2 + 1, col);
       rect(0, y - 1, 6, 1, 'ink');
       rect(0, y + 7, 6, 1, 'ink');
-      if (e.isPlayer && Math.floor(t * 2) % 2 === 0) rect(6, y + 1, 1, 5, 'white');
+      if (e.isPlayer && Math.floor(t * 2) % 2 === 0) rect(6, y + 1, 1, 5, 'yellow');
     }
     return ps;
   };
@@ -275,7 +314,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     const leaderP = Math.max(...ps);
     const target = Math.max(0, Math.min(FINISH_X + 60 - VIEW_W, START_X + leaderP * PX - 128));
     cam += (target - cam) * 0.2;
-    dustClock++;
+    clock++;
     drawWorld(tick);
     drawDucks(tick);
     if (!confetti && tick >= firstFinish) {
@@ -286,6 +325,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       }
     }
     drawParticles();
+    drawWeather(tick);
     const order = [...ps.keys()].sort((a, b) => {
       const fa = finish[a]! <= tick ? finish[a]! : Infinity;
       const fb = finish[b]! <= tick ? finish[b]! : Infinity;

@@ -3,7 +3,7 @@
  * 未勝利で引退する割合・決勝に出る割合・優勝の割合・平均の戦数・1レースの長さを出す。
  * 使い方: tsx scripts/duck-balance.ts [相手の強さ maiden,yosen,junkessho,kessho]
  */
-import { advance, newCareer, nextField, simulateRace, OPPONENT_LEVEL, type Training } from '../src/core/duckrace.ts';
+import { advance, newCareer, raceOptions, runOnce, OPPONENT_LEVEL, TICKS_PER_SEC, type Training } from '../src/core/duckrace.ts';
 
 const arg = process.argv[2];
 if (arg) {
@@ -26,15 +26,16 @@ for (const date of dates) {
     let k = 0;
     while (c.stage !== 'retired') {
       const t = ts[(i + k++) % 4]!;
-      const { field, seed } = nextField(c, `p${i}`, t);
       const rec = i < 30;
-      const res = simulateRace(field, seed, rec);
+      const opts = raceOptions(c, `p${i}`);
+      const one = runOnce(c, `p${i}`, t, opts[(i + k) % opts.length], rec);
+      const res = one.result;
       if (rec) {
         ticks += res.track.length;
         recorded++;
       }
-      const me = field.findIndex((e) => e.isPlayer);
-      const place = res.order.indexOf(me) + 1;
+      const me = one.me;
+      const place = one.place;
       if (c.stage === 'kessho') {
         final++;
         if (place === 1) win++;
@@ -46,7 +47,7 @@ for (const date of dates) {
   }
   const egg = newCareer(date, 'x').ability;
   process.stdout.write(
-    `${date} 卵(陸${egg.run} 水${egg.swim} 空${egg.fly} 持久${egg.stamina} ${egg.quirk})  未勝利で引退 ${pc(mishori)}  決勝 ${pc(final)}  優勝 ${pc(win)}  平均 ${(races / N).toFixed(1)}戦  1レース ${(ticks / recorded / 10).toFixed(1)}秒\n`,
+    `${date} 卵(陸${egg.run} 水${egg.swim} 空${egg.fly} 持久${egg.stamina} ${egg.quirk} ${egg.weather})  未勝利で引退 ${pc(mishori)}  決勝 ${pc(final)}  優勝 ${pc(win)}  平均 ${(races / N).toFixed(1)}戦  1レース ${(ticks / recorded / TICKS_PER_SEC).toFixed(1)}秒\n`,
   );
   total.mishori += mishori;
   total.final += final;
