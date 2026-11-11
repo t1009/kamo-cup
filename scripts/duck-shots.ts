@@ -61,6 +61,9 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
   await shot('d01-egg');
+  // 音をありにして最後まで遊ぶ（鳴らす処理でエラーが出ないことも確かめる）
+  await page.click('[data-sound]');
+  await page.locator('.top').screenshot({ path: `${OUT}/d01d-sound-on.png` });
   for (let k = 0; k < 3; k++) await page.click('[data-egg]');
   await shot('d01b-egg-crack');
   for (let k = 0; k < 4 && !(await page.$('.intro')); k++) {

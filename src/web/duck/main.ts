@@ -20,10 +20,16 @@ import { duckSvg, lookName } from './look.ts';
 import { VIEW_H, playRace } from './race-view.ts';
 import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
+import { play as sfx, soundOn, toggleSound } from './sound.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, sectionRanks, tacticAdvice, type Clues, type Grade } from '../../core/duckmemo.ts';
 
 applyPalette();
 const app = document.getElementById('app')!;
+// ボタンを押したときの小さな音（音のボタンそのものは除く。消音なら鳴らない）
+app.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest('button');
+  if (b && !b.disabled && !b.hasAttribute('data-sound')) sfx('select');
+});
 
 /** 試作で使う「あなた」の鍵（端末に保存。消えてもよい）。 */
 function playerKey(): string {
@@ -87,10 +93,21 @@ function raceView(): { scale: number; width: number } {
 function miniScale(): number {
   return window.innerWidth < 360 ? 2 : 3;
 }
+/** 音のボタンの中身（ドット絵のスピーカーと文字）。 */
+function soundIcon(): string {
+  return `${px(soundOn() ? 'icon-oto' : 'icon-oto-nashi', 2)}<span class="dot">${soundOn() ? '音あり' : '音なし'}</span>`;
+}
+
 function mount(html: string): void {
   stop?.();
   stop = null;
-  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="pt dot">試作</span></header>${html}`;
+  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="音" aria-pressed="${soundOn()}">${soundIcon()}</button><span class="pt dot">試作</span></span></header>${html}`;
+  const sb = app.querySelector<HTMLButtonElement>('[data-sound]')!;
+  sb.addEventListener('click', () => {
+    const now = toggleSound();
+    sb.setAttribute('aria-pressed', String(now));
+    sb.innerHTML = soundIcon();
+  });
   window.scrollTo(0, 0);
 }
 function nextDay(d: string): string {
@@ -129,6 +146,7 @@ function eggScreen(): void {
   const say = ['コツン', 'ピシッ', 'ゆらゆら', 'パキッ', 'もうすこし'];
   stop = startHatch(app.querySelector('[data-egg]') as HTMLCanvasElement, COLORS, next.look, taps, (left) => {
     hint.textContent = left === 0 ? 'かえった！' : say[(taps - left - 1) % say.length]!;
+    sfx(left === 0 ? 'hatch' : 'tap');
   }, () => {
     career = next;
     introScreen();
@@ -335,6 +353,7 @@ function paddock(): void {
         traitSeen = th?.trait ?? null;
         feelEl.innerHTML = `<span class="feel-mark stars dot m${f.mark === '◎' ? 1 : f.mark === '○' ? 2 : 3}">${t === 'rest' ? 'zzz' : stars}</span><span>${esc(f.text)}${t === 'rest' ? '' : `<br><span class="spark dot">＋ ${SECTION_LABEL[t]}が少し身についた</span>`}${th ? `<br><span class="peek">性格のかけら：${esc(th.text)}</span>` : ''}</span>`;
         trained = true;
+        sfx('reward');
         showMot();
         refresh();
       });
@@ -359,6 +378,7 @@ function paddock(): void {
         const effect = r.mood === 'love' ? '＋ やる気が上がった' : r.mood === 'sulk' ? '－ やる気が下がった' : 'おなかいっぱい';
         feelEl.innerHTML = `<span class="feel-mark dot m${r.mood === 'love' ? 1 : r.mood === 'sulk' ? 3 : 2}">${mark}</span><span>${esc(r.text)}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span></span>`;
         fed = true;
+        sfx(r.mood === 'sulk' ? 'sulk' : 'reward');
         showMot();
         refresh();
       });
@@ -424,11 +444,17 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     onEvent: (e) => {
       lines.unshift(`<div class="line">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${esc(e.text)}</span></div>`);
       talk.innerHTML = lines.slice(0, 3).join('');
+      if (e.tick > 0) sfx('talk');
     },
     onPhoto: (on) => app.querySelector('[data-photo]')?.classList.toggle('hide', !on),
-    onEnd: () => setTimeout(done, 1200),
+    onEnd: () => {
+      const meIdx = field.findIndex((x) => x.isPlayer);
+      sfx(meIdx >= 0 && result.order[0] === meIdx ? 'win' : 'finish');
+      setTimeout(done, 1200);
+    },
   });
   stop = play.stop;
+  sfx('start');
   app.querySelector('[data-speed]')!.addEventListener('click', (ev) => {
     fast = !fast;
     (ev.target as HTMLElement).textContent = fast ? 'ふつうの速さ' : '2倍で見る';
@@ -468,6 +494,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const before = rc.motivation ?? c?.motivation ?? 0;
   const after = motivationAfterRace(before, place, up);
   const happy = place === 1 || up;
+  if (up) sfx('levelup');
   // 一緒に走ったカモを図鑑に入れる（新しく出会った数を見せる）
   let albumLine = '';
   if (!demo) {
@@ -651,6 +678,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       blob = new Blob([await encodePng(raster, COLORS)], { type: 'image/png' });
       const src = URL.createObjectURL(blob);
       const prev = app.querySelector('[data-prev]');
+      sfx('card');
       if (prev) prev.outerHTML = `<a href="${src}" target="_blank" rel="noopener" title="原寸で開く"><img class="card-png" src="${src}" alt="${esc(c.name)}の引退カード" width="1200" height="630"></a>`;
     })();
     app.querySelector('[data-share]')!.addEventListener('click', async () => {

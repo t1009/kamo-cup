@@ -190,3 +190,7 @@ details.tips[open] summary { margin-bottom: 8px; }
 .album-cell.mine { border-color: var(--yellow); }
 table.album-list { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.album-list td { padding: 4px; border-bottom: 2px solid var(--dusk); vertical-align: middle; }
+/* 見出しの音のボタン */
+.top .top-r { display: flex; align-items: center; gap: 10px; }
+.snd { display: flex; align-items: center; gap: 4px; padding: 4px 8px; font: inherit; font-size: 12px; color: var(--cream); background: transparent; border: 2px solid var(--dusk); cursor: pointer; }
+.snd[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
