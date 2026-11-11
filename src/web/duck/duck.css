@@ -167,3 +167,12 @@ table.splits td.best { color: var(--yellow); }
 .card-png { display: block; width: 100%; height: auto; image-rendering: auto; }
 .traits-ans { margin-top: 6px; line-height: 1.6; }
 .traits-ans b { color: var(--yellow); font-weight: 400; }
+/* はじめての出走の案内 */
+.first-guide { margin-top: 8px; font-size: 15px; line-height: 1.6; }
+.first-guide b { color: var(--yellow); font-weight: 400; }
+/* 卵の画面: ひとことと、たたんだ遊び方 */
+.egg-line { margin: 4px 16px 0; color: var(--cream); }
+details.tips summary { cursor: pointer; font-size: 15px; color: var(--yellow); list-style: none; }
+details.tips summary::before { content: '＋ '; }
+details.tips[open] summary::before { content: '－ '; }
+details.tips[open] summary { margin-bottom: 8px; }

@@ -88,14 +88,16 @@ function eggScreen(): void {
     <div class="res-head dot">${jpDay(date)}の${eggNo ? `おかわりの卵（${eggNo + 1}個目）` : '卵'}</div>
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>卵をタップして割ろう</div>
-    <section class="frame small">${eggNo ? 'おかわりの卵は、<b>あなただけの毎回ちがう卵</b>です（順位と pt には入りません）。' : '今日の卵は、<b>全員に同じもの</b>が配られます。'}かえったカモの能力は見えません。走らせながら読みましょう。</section>
-    <section class="frame tips"><h2>勝つためのコツ</h2>
+    <div class="center small egg-line">${eggNo ? 'おかわりの卵は、あなただけの卵（順位には入りません）' : '今日の卵は全員おなじ。能力は隠れています'}</div>
+    <div class="btns"><button class="btn dot" data-demo>レースだけ見る</button><button class="btn dot" data-next-day>別の日の卵</button></div>
+    <details class="frame tips"><summary class="dot">遊び方とコツ</summary>
+      <div class="small">未勝利戦（${MAIDEN_LIMIT}戦まで）→ 予選 → 準決勝（上位2着が勝ち上がり）→ 決勝 → 引退カード。1ゲーム約3分。</div>
       <ol class="guide"><li><b>得意な区間が長いコース</b>を選ぶ（読みメモの「合いそう」を見る）</li>
         <li>調教は、そのコースで<b>いちばん長い区間</b>が効きやすい</li>
-        <li><b>好物</b>をあげると調子が上がる。ただし同じエサが続くと、すねることも</li></ol></section>
-    <div class="btns"><button class="btn dot" data-demo>レースだけ見る</button><button class="btn dot" data-next-day>別の日の卵</button></div>
-    <section class="frame small">流れ：未勝利戦（5戦まで。勝てなければ引退）→ トーナメント予選 → 準決勝（上位2着が勝ち上がり）→ 決勝（全員が予想して賭ける）→ 引退カード。
-      1ゲームは約3分。順位と pt に入るのは、その日の1つ目の卵だけです（2つ目からは「おかわり」。本番では広告を見て遊べ、順位には入りません）。</section>`);
+        <li><b>好物</b>でやる気が上がる。同じエサが続くとすねる</li>
+        <li>トーナメントでは出走表の<b>作戦</b>を見る。先行が多いと「差し」が届く</li>
+        <li>実況と調教のようすに<b>性格</b>が出る。引退の前に当てよう</li></ol>
+      <div class="small muted">順位と pt に入るのは、その日の1つ目の卵だけ（本番では、おかわりは広告を見て遊べる）。</div></details>`);
   // 何回で割れるかは、その日の卵で決まる（4〜6回）
   const next = newCareer(date, KEY, eggNo);
   const taps = 4 + (next.look % 3);
@@ -122,11 +124,11 @@ function introScreen(): void {
     <div class="intro">${duck(c.look, 0, 8)}</div>
     <section class="frame"><h2>名前をつける</h2>
       <div class="name-row"><input class="f dot" data-name maxlength="${DUCK_NAME_MAX}" value="${esc(c.name)}" aria-label="カモの名前"><button class="btn mini" data-suggest>ほかの案</button></div>
-      <div class="small muted">ひらがな・カタカナ・漢字で${DUCK_NAME_MAX}文字まで。出走表・決勝・シェアカードに出ます。そのままでもかまいません。</div>
+      <div class="small muted">${DUCK_NAME_MAX}文字まで（かな・漢字）。そのままでもOK</div>
       <div class="err" data-err></div></section>
     <div class="center">
       <div class="small">見た目 #${String(c.look).padStart(3, '0')}　${esc(lookName(c.look) || 'ふつう')}</div>
-      <div class="small muted">見た目は1000種類。人ごとに違い、強さとは関係しません。</div></div>
+      <div class="small muted">見た目は1000種類（強さとは関係なし）</div></div>
     <button class="go dot" data-go>未勝利戦へ</button>`);
   const input = app.querySelector<HTMLInputElement>('[data-name]')!;
   let k = DUCK_NAMES.indexOf(c.name);
@@ -182,34 +184,40 @@ function paddock(): void {
   let tactic: Tactic = 'jizai';
   const GRADE_WORD: Record<Grade, string> = { '◎': '得意', '○': 'ふつう', '△': '苦手', '？': '？' };
   const gradeChip = (g: Grade) => `<span class="grade g${g === '◎' ? 1 : g === '○' ? 2 : g === '△' ? 3 : 0} dot">${GRADE_WORD[g]}</span>`;
+  // 最初のレースは、読むものがまだないので、読みメモとレースの合いそう度を出さず、選ぶのは調教とエサだけ
+  const first = c.races.length === 0;
+  const waitText = opts.length > 1 ? 'レース・調教・エサを選ぶと出走' : '調教とエサを選ぶと出走';
   mount(`
     <div class="res-head dot">${esc(stageTitle(c))}</div>
-    <section class="frame"><h2>${duck(c.look, 0, 2)}${esc(c.name)} のこれまで</h2>${stripHtml(c)}
-      <div class="mot-row">やる気 <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note>好物・ひと休み・勝つと上がる。同じ調教や、すねると下がる</span></div>
-      <div class="small muted">${c.races.length + 1}レース目　賞金 ${c.prize} pt${foodHistory.length ? `　これまでのエサ：${foodHistory.map((f) => FOOD_LABEL[f]).join('・')}` : ''}${lastTraining ? `　前の調教：${TRAINING_LABEL[lastTraining]}` : ''}</div></section>
-    <section class="frame memo"><h2>読みメモ（見えた手がかりから自動で書きます）</h2>
+    ${first ? `<section class="frame first-run"><h2>${duck(c.look, 0, 2)}${esc(c.name)}、はじめての出走</h2>
+      <div class="mot-row">やる気 <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note></span></div>
+      <div class="first-guide">調教とエサを選んで、<b>出走！</b>　走りを見れば、得意なことが分かってきます</div></section>`
+    : `<section class="frame"><h2>${duck(c.look, 0, 2)}${esc(c.name)} のこれまで</h2>${stripHtml(c)}
+      <div class="mot-row">やる気 <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note>好物・休み・勝利で上がる</span></div>
+      <div class="small muted">${c.races.length + 1}レース目　賞金 ${c.prize} pt${foodHistory.length ? `　エサ：${foodHistory.map((f) => FOOD_LABEL[f]).join('・')}` : ''}${lastTraining ? `　前の調教：${TRAINING_LABEL[lastTraining]}` : ''}</div></section>`}
+    ${first ? '' : `<section class="frame memo"><h2>読みメモ（見えた手がかりから自動で書きます）</h2>
       <div class="memo-row">${SECTIONS.map((s) => `<span class="memo-cell"><span class="dot">${SECTION_LABEL[s]}</span>${gradeChip(memo.sections[s].grade)}</span>`).join('')}
         ${(['hare', 'ame', 'kaze'] as Weather[]).map((w) => `<span class="memo-cell"><span class="dot">${WEATHER_LABEL[w]}</span>${gradeChip(memo.weather[w].grade)}</span>`).join('')}</div>
       <div class="memo-traits"><span class="dot">性格</span>${memo.traits.length ? memo.traits.map((t) => `<span class="tag yellow">${QUIRK_NAME[t.trait]}${t.count > 1 ? ` ×${t.count}` : ''}</span>`).join('') : '<span class="small muted">まだ見えていない（実況と調教のようすに出ます）</span>'}</div>
-      <div class="small muted">${SECTIONS.flatMap((s) => memo.sections[s].notes.slice(-1)).join('／') || 'まだ手がかりがありません。まずは走らせて、区間の順位と調教の手ごたえを見ましょう。'}</div></section>
+      <div class="small muted">${SECTIONS.flatMap((s) => memo.sections[s].notes.slice(-1)).join('／') || 'まだ手がかりがありません。区間の順位と調教の手ごたえを見ましょう。'}</div></section>`}
     <section class="frame step-box"><h2><span class="stepno dot">1</span>${opts.length > 1 ? '出るレースを選ぶ' : 'このレースに出ます'}</h2>
       <div class="opts-list">${opts.map((o, i) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">
-        <span class="ro-head"><b>${esc(o.course.name)}</b>${weatherTag(o.weather)}</span>${courseBar(o.course)}${(() => {
+        <span class="ro-head"><b>${esc(o.course.name)}</b>${weatherTag(o.weather)}</span>${courseBar(o.course)}${first ? '' : (() => {
           const fit = optionFit(memo, o);
           return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${fit.label}</span><span class="small muted">${esc(o.course.note)}。${esc(fit.why)}</span>`;
         })()}</button>`).join('')}</div></section>
     <section class="frame step-box"><h2><span class="stepno dot">2</span>調教（1つ選ぶ）</h2>
       <div class="train">${(['run', 'swim', 'fly', 'rest'] as Training[]).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${TRAINING_LABEL[t]}</button>`).join('')}</div>
-      <div class="small train-hint" data-train-hint>先にレースを選ぶと、おすすめの調教が出ます。</div>
+      <div class="small train-hint" data-train-hint>レースを選ぶと、おすすめが出ます</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-train></div></section>
     <section class="frame step-box"><h2><span class="stepno dot">3</span>エサをあげる</h2>
       <div class="train">${(['pan', 'sakana', 'aona'] as Food[]).map((f) => `<button class="chip big" data-f="${f}" aria-pressed="false" ${option ? '' : 'disabled'}>${FOOD_LABEL[f]}</button>`).join('')}</div>
-      <div class="small muted">好みの傾向：パンは空、小魚は水、青菜は陸が得意なカモに好まれやすい（例外もある）。同じエサが続くと、すねることも。</div>
+      <div class="small muted">パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる</div>
       <div class="mini-box hide" data-mini-food><canvas data-c-food style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-food></div></section>
     <div data-field></div>
-    <div class="go-dock"><button class="go dot" data-start disabled>3つ選ぶと出走できます</button></div>`);
+    <div class="go-dock"><button class="go dot" data-start disabled>${waitText}</button></div>`);
   const goBtn = app.querySelector<HTMLButtonElement>('[data-start]')!;
   let fieldInfo: { field: Entrant[]; option: RaceOption; marks: string[]; odds: number[] | null; crowd: number[] | null } | null = null;
   let betLane: number | null = null;
@@ -228,15 +236,15 @@ function paddock(): void {
       const rec = recommendedTraining(option.course);
       app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => b.classList.toggle('rec', !!rec && b.dataset.t === rec && b.dataset.t !== lastTraining));
       const hint = app.querySelector('[data-train-hint]')!;
-      if (!rec) hint.innerHTML = 'このコースは3つの区間が同じ長さ。どの調教でも効き目は同じなので、やる気と相談しましょう。';
+      if (!rec) hint.innerHTML = '3つの区間が同じ長さ。どの調教でも効き目は同じ';
       else {
         const len = option.course.segments.filter((g) => g.kind === rec).reduce((a, g) => a + g.len, 0);
-        hint.innerHTML = `おすすめは<b>${TRAINING_LABEL[rec]}</b>。このコースは${SECTION_LABEL[rec]}がいちばん長い（${len}m）ので、鍛えた分がいちばん効きます。${rec === lastTraining ? '<br>ただし前と同じ調教なので、やる気が下がります。' : ''}`;
+        hint.innerHTML = `おすすめ <b>${TRAINING_LABEL[rec]}</b>（${SECTION_LABEL[rec]}がいちばん長い ${len}m）${rec === lastTraining ? '<br>ただし前と同じ調教だと、やる気が下がる' : ''}`;
       }
     }
     const ready = option && training && food && trained && fed;
     goBtn.disabled = !ready;
-    goBtn.textContent = ready ? '出走！' : '3つ選ぶと出走できます';
+    goBtn.textContent = ready ? '出走！' : waitText;
     if (!option || !training) {
       app.querySelector('[data-field]')!.innerHTML = '';
       return;
@@ -253,7 +261,7 @@ function paddock(): void {
         <table class="entries">${field.map((e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td>
           <td>${esc(e.name)}${e.isPlayer ? '<span class="tag yellow">あなた</span>' : ''}<div class="owner">${e.isPlayer ? 'あなたのカモ' : e.owner ? `${esc(e.owner)}さんのカモ` : 'CPU のカモ'}</div></td>
           ${tournament ? `<td class="tac dot ${e.tactic === 'senko' ? 'senko' : ''}">${TACTIC_LABEL[e.tactic ?? 'jizai']}</td>` : ''}<td class="mark dot">${marks[i] || ''}</td>${odds ? `<td class="r dot">${odds[i]!.toFixed(1)}倍</td>` : ''}</tr>`).join('')}</table>
-        <div class="small muted">相手は、ほかの人が育てたカモの走り（ゴースト。試作では持ち主の名前は架空）。印は新聞の記者の予想（性格と得意な天気までは知らない）。${final ? '倍率は見物人300人（試作の仮の人たち）の賭けから。' : ''}</div></section>
+        <div class="small muted">相手は、ほかの人が育てたカモの走り（試作では持ち主は架空）。印は記者の予想。${final ? '倍率は見物人300人（試作の仮の人たち）の賭けから。' : ''}</div></section>
       ${tournament ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>作戦</h2>
         <div class="train">${TACTICS.map((t) => `<button class="chip big" data-tac="${t}" aria-pressed="${t === tactic}">${TACTIC_LABEL[t]}</button>`).join('')}</div>
         <div class="small">${esc(TACTIC_LABEL[tactic])}：${esc(TACTIC_NOTE[tactic])}</div>

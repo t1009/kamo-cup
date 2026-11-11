@@ -704,7 +704,8 @@ export interface RaceOption {
  */
 export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   const no = c.races.length;
-  const count = c.stage === 'maiden' ? 3 : 1;
+  // 最初のレースは、まだ何も読めないので選ばせない（1つだけ。初めての人が迷わず走らせられる）
+  const count = c.stage === 'maiden' && no > 0 ? 3 : 1;
   const r = rng(hashSeed(`opts:${playerKey}:${c.date}:${no}`));
   const used = new Set<string>();
   const out: RaceOption[] = [];

@@ -89,8 +89,10 @@ describe('カモのレース', () => {
 });
 
 describe('現役生活', () => {
-  it('未勝利戦は3つのレース（コースと天気が違う）から選べ、トーナメントは1つ', () => {
-    const c = newCareer('2026-11-12', 'a');
+  it('未勝利戦は2戦目から3つのレース（コースと天気が違う）から選べる。最初とトーナメントは1つ', () => {
+    const c0 = newCareer('2026-11-12', 'a');
+    expect(raceOptions(c0, 'a')).toHaveLength(1);
+    const c: Career = { ...c0, races: [{ stage: 'maiden', place: 3, training: 'run', splits: [1, 1, 1] }] };
     const opts = raceOptions(c, 'a');
     expect(opts).toHaveLength(3);
     expect(new Set(opts.map((o) => o.course.id)).size).toBe(3);
