@@ -26,7 +26,7 @@ try {
     await new Promise((r) => setTimeout(r, 500));
   }
   const browser = await chromium.launch({ channel: 'msedge' });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP' });
+  const ctx = await browser.newContext({ viewport: { width: Number(process.env.DUCK_W ?? 390), height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
@@ -91,15 +91,27 @@ try {
 
   // 現役生活を最後まで（2倍速、結果へ飛ばしながら）
   const foods = ['pan', 'pan', 'pan', 'aona', 'sakana', 'pan', 'pan', 'aona'];
-  for (let k = 0; k < 12; k++) {
-    if (await page.$('.retire')) break;
+  for (let k = 0; k < 14; k++) {
+    if (await page.$('.retire, [data-progress]')) break;
     const next = await page.$('[data-next]');
     if (next) {
       await next.click();
       await page.waitForTimeout(300);
     }
+    // 引退の前の読み当て
+    if (await page.$('[data-qs]')) {
+      await page.click('[data-qs="swim"]');
+      await page.click('[data-qw="ame"]');
+      await shot('d12a-quiz');
+      await page.click('[data-answer]');
+      break;
+    }
+    // 勝ち上がりの画面（勝ち上がったときだけ出る）
     if (await page.$('[data-go]')) {
+      await shot('d11c-stage-up');
       await page.click('[data-go]');
+    }
+    if (await page.$('[data-t]')) {
       if (k === 0) {
         // 2レース目の出走前（読みメモが埋まり、レースの合いそう度が出る）
         await page.waitForSelector('.memo');
@@ -111,6 +123,7 @@ try {
       }
       await prepare(['run', 'swim', 'fly', 'rest'][k % 4]!, foods[k % foods.length]!);
     }
+    if (k === 0 && (await page.$('.result-hero'))) await shot('d10c-result-hero');
     if (await page.$('[data-b]')) {
       await shot('d11-final-bet');
       await page.click('[data-b="1"]');
@@ -122,7 +135,9 @@ try {
       await page.waitForSelector('.splits');
     }
   }
-  await page.waitForSelector('.retire', { timeout: 30000 });
+  await page.waitForTimeout(800);
+  await shot('d12b-progress');
+  await page.waitForSelector('.retire', { timeout: 60000 });
   await page.waitForTimeout(300);
   await shot('d12-retire');
   await page.screenshot({ path: `${OUT}/d12-retire-full.png`, fullPage: true });

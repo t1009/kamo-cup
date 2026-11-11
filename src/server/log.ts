@@ -1,0 +1,20 @@
+/**
+ * ロガー。サーバーの記録はすべてここを通して出す（console を直接使わない）。
+ * 時刻と重さ（info・warn・error）を付けて1行で出す。Workers でも Node でも動く。
+ */
+type Level = 'info' | 'warn' | 'error';
+
+function write(level: Level, msg: string, err?: unknown): void {
+  const line = `${new Date().toISOString()} [${level}] ${msg}`;
+  const detail = err instanceof Error ? ` ${err.stack ?? err.message}` : err !== undefined ? ` ${String(err)}` : '';
+  // ここだけが console を使う場所（出力先の差し替えはこの関数で行う）
+  if (level === 'error') console.error(line + detail);
+  else if (level === 'warn') console.warn(line + detail);
+  else console.info(line + detail);
+}
+
+export const log = {
+  info: (msg: string) => write('info', msg),
+  warn: (msg: string, err?: unknown) => write('warn', msg, err),
+  error: (msg: string, err?: unknown) => write('error', msg, err),
+};

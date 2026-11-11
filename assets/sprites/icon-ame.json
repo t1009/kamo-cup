@@ -1,0 +1,17 @@
+{
+  "name": "雨",
+  "note": "天気のアイコン（雲と雨つぶ）。風のアイコンと見分けられるようにする。",
+  "legend": { ".": null, "k": "ink", "w": "white", "s": "sky" },
+  "rows": [
+    "....kkkk....",
+    "..kkwwwwk...",
+    ".kwwwwwwwkk.",
+    "kwwwwwwwwwwk",
+    "kwwwwwwwwwwk",
+    ".kkkkkkkkkk.",
+    "..s..s..s...",
+    ".s..s..s....",
+    "...s..s..s..",
+    "..s..s..s..."
+  ]
+}

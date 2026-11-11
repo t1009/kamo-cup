@@ -36,6 +36,7 @@ import {
   type OdaiRow,
   type Who,
 } from './game.ts';
+import { log } from './log.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { isLeastPopular, MASAKA_MAX_SHARE, MIN_PARTICIPANTS_FOR_TITLE } from '../core/rarity.ts';
 import { renderCard, BADGE, cardLines, type CardKind } from '../pixel/card.ts';
@@ -144,7 +145,7 @@ export function createApp(deps: AppDeps) {
 
   app.onError((err, c) => {
     if (err instanceof GameError) return c.json({ error: err.message }, err.status as 400);
-    console.error(err);
+    log.error('思わぬ失敗', err);
     return c.json({ error: 'うまくいきませんでした。時間をおいてもう一度どうぞ' }, 500);
   });
 
@@ -156,7 +157,7 @@ export function createApp(deps: AppDeps) {
       try {
         await tick(ctx);
       } catch (e) {
-        console.error('[まさか中継] 見回りに失敗しました', e);
+        log.error('見回りに失敗しました', e);
       }
     }
     await next();

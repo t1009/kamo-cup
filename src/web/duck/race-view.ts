@@ -9,6 +9,7 @@ import { RACE_LEN, TICKS_PER_SEC, boundaries, kindAt } from '../../core/duckrace
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
 
+/** 既定の横幅（ドット）。画面が狭いときは width で変える（どのスマホでも2倍以上で映すため）。 */
 export const VIEW_W = 192;
 export const VIEW_H = 112;
 const LANE_TOP = 16;
@@ -28,9 +29,13 @@ export interface PlayOptions {
   course: Course;
   weather: Weather;
   colors: Record<string, string>;
+  /** 絵の横幅（ドット）。省略すると VIEW_W。 */
+  width?: number;
   /** 再生の速さ（1 = 実時間）。 */
   speed?: () => number;
   onOrder?: (order: number[], leaderPos: number) => void;
+  /** 先頭の位置（毎フレーム。進み具合の目印用）。 */
+  onLeader?: (leaderPos: number) => void;
   onEvent?: (e: RaceEvent) => void;
   onPhoto?: (on: boolean) => void;
   onEnd?: () => void;
@@ -46,7 +51,8 @@ function hash2(x: number, y: number): number {
 /** 再生を始める。止めるには返り値の stop()。 */
 export function playRace(o: PlayOptions): { stop: () => void } {
   const ctx = o.canvas.getContext('2d')!;
-  o.canvas.width = VIEW_W;
+  const W = o.width ?? VIEW_W;
+  o.canvas.width = W;
   o.canvas.height = VIEW_H;
   ctx.imageSmoothingEnabled = false;
   const C = o.colors;
@@ -75,6 +81,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   let ended = false;
   let clock = 0;
   let confetti = false;
+  let photoTimer = 0;
+  let lastOrder = '';
 
   /** その時点の位置（ゴールしたあとも少し進ませる）。 */
   const posAt = (i: number, t: number): number => {
@@ -153,7 +161,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   };
 
   const drawWorld = (t: number) => {
-    for (let sx = 0; sx < VIEW_W; sx++) {
+    for (let sx = 0; sx < W; sx++) {
       const wx = Math.round(cam) + sx;
       const p = (wx - START_X) / PX;
       const kind = kindAt(course, Math.max(0, Math.min(RACE_LEN - 0.01, p)));
@@ -176,17 +184,17 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       for (let c = 0; c < 40; c++) {
         const wx = START_X + c * 31 + Math.floor(hash2(c, 9) * 20);
         const sx = Math.round(wx - cam * (wind ? 0.55 : 0.7) - t * (wind ? 0.8 : 0));
-        if (sx < -20 || sx > VIEW_W) continue;
+        if (sx < -20 || sx > W) continue;
         const under = (Math.round(cam) + sx + 8 - START_X) / PX;
         if (under < 0 || under > RACE_LEN || kindAt(course, under) !== 'fly') continue;
         drawSprite(kumo, sx, LANE_TOP + Math.floor(hash2(c, 3) * (VIEW_H - LANE_TOP - 8)));
       }
     }
     // 晴れの太陽
-    if (o.weather === 'hare' && SPRITES.taiyou) drawSprite(SPRITES.taiyou, VIEW_W - 16, 2);
+    if (o.weather === 'hare' && SPRITES.taiyou) drawSprite(SPRITES.taiyou, W - 16, 2);
     // ゴールの旗
     const fx = FINISH_X + 1 - Math.round(cam);
-    if (fx > -6 && fx < VIEW_W) {
+    if (fx > -6 && fx < W) {
       rect(fx + 1, 1, 5, 4, 'red');
       rect(fx + 1, 3, 5, 1, 'white');
     }
@@ -196,16 +204,16 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const drawWeather = (t: number) => {
     if (rain) {
       for (let k = 0; k < 70; k++) {
-        const x = Math.floor((hash2(k, 40) * VIEW_W + t * 5 - cam * 0.2)) % VIEW_W;
+        const x = Math.floor((hash2(k, 40) * W + t * 5 - cam * 0.2)) % W;
         const y = Math.floor(hash2(k, 41) * VIEW_H + t * 9) % VIEW_H;
-        const xx = (x + VIEW_W) % VIEW_W;
+        const xx = (x + W) % W;
         put(xx, y, 'white');
         put(xx - 1, y - 1, 'sky');
       }
     }
     if (wind) {
       for (let k = 0; k < 14; k++) {
-        const x = (Math.floor(hash2(k, 50) * VIEW_W * 2 - t * 6) % VIEW_W + VIEW_W) % VIEW_W;
+        const x = (Math.floor(hash2(k, 50) * W * 2 - t * 6) % W + W) % W;
         const y = Math.floor(hash2(k, 51) * VIEW_H + Math.sin(t / 3 + k) * 3);
         put(x, y, k % 2 ? 'leaf' : 'orange');
         put(x + 1, y, k % 2 ? 'moss' : 'yellow');
@@ -307,12 +315,12 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         tick = firstFinish;
         pausedUntil = now + 1600;
         o.onPhoto?.(true);
-        setTimeout(() => o.onPhoto?.(false), 1600);
+        photoTimer = window.setTimeout(() => o.onPhoto?.(false), 1600);
       }
     }
     const ps = o.field.map((_, i) => posAt(i, tick));
     const leaderP = Math.max(...ps);
-    const target = Math.max(0, Math.min(FINISH_X + 60 - VIEW_W, START_X + leaderP * PX - 128));
+    const target = Math.max(0, Math.min(FINISH_X + 60 - W, START_X + leaderP * PX - Math.round(W * 0.66)));
     cam += (target - cam) * 0.2;
     clock++;
     drawWorld(tick);
@@ -332,7 +340,13 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       if (fa !== fb) return fa - fb;
       return ps[b]! - ps[a]!;
     });
-    o.onOrder?.(order, leaderP);
+    // 順位の欄は、順位が変わったときだけ書き直す（毎フレーム作り直すとスマホで重い）
+    const key = order.join(',');
+    if (key !== lastOrder) {
+      lastOrder = key;
+      o.onOrder?.(order, leaderP);
+    }
+    o.onLeader?.(leaderP);
     while (evIdx < events.length && events[evIdx]!.tick <= tick) o.onEvent?.(events[evIdx++]!);
     if (!ended && tick >= Math.max(...finish) + 6) {
       ended = true;
@@ -341,5 +355,10 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     if (!ended || tick < Math.max(...finish) + 30) raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
-  return { stop: () => cancelAnimationFrame(raf) };
+  return {
+    stop: () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(photoTimer);
+    },
+  };
 }

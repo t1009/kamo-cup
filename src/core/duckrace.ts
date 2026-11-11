@@ -37,6 +37,8 @@ export interface Ability {
   quirk: Quirk;
   /** 得意な天気（その天気だと少し速い）。 */
   weather: Weather;
+  /** 好物のエサ（得意な区間と結びつくのは6割。答えそのものにはしない）。省略時は得意な区間のエサ。 */
+  fav?: Food;
 }
 
 export interface Entrant {
@@ -160,7 +162,17 @@ export function makeAbility(r: () => number, level: number, fixedSum?: number): 
     stamina: fixedSum ? 5 + Math.floor(r() * 2) : Math.max(1, Math.min(10, 3 + Math.floor(r() * 5) + Math.round(level * 2))),
     quirk: QUIRKS[Math.floor(r() * QUIRKS.length)]!,
     weather: WEATHERS[Math.floor(r() * WEATHERS.length)]!,
+    fav: pickFav(r, apt),
   };
+}
+
+/** 好物を決める（6割は得意な区間のエサ、4割はほかの2つのどちらか）。 */
+function pickFav(r: () => number, apt: number[]): Food {
+  const best = (['run', 'swim', 'fly'] as const)[apt.indexOf(Math.max(...apt))]!;
+  const match = (Object.keys(FOOD_SECTION) as Food[]).find((f) => FOOD_SECTION[f] === best)!;
+  if (r() < 0.6) return match;
+  const others = (Object.keys(FOOD_SECTION) as Food[]).filter((f) => f !== match);
+  return others[Math.floor(r() * others.length)]!;
 }
 
 /** 卵の区間の適性の合計。 */
@@ -310,6 +322,8 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         rankAtBound.push(now);
         const prev = rankAtBound[s]!;
         const lab = SECTION_LABEL[course.segments[s]!.kind];
+        // 1区間目は、スタートの並び（＝枠の順）と比べても意味がないので言わない
+        if (s === 0) continue;
         for (let i = 0; i < n; i++) {
           const gain = prev[i]! - now[i]!;
           if (gain >= 2) say(t, 'kuma', `${name(i)}、${lab}で${gain}羽抜いた！ ${lab}が得意なのかも`);
@@ -468,10 +482,10 @@ export function trainingFeel(a: Ability, t: Training, seed: number): { mark: '�
   return { mark: '△', text: `${lab}は、いまひとつ……` };
 }
 
-/** エサ。好物だと調子が大きく上がる（好物は得意な区間と結びつく）。 */
+/** エサ。好物だとやる気が上がり、同じエサが続くとすねて下がる（好物は得意な区間と6割結びつく）。 */
 export type Food = 'pan' | 'sakana' | 'aona';
 export const FOOD_LABEL: Record<Food, string> = { pan: 'パン', sakana: '小魚', aona: '青菜' };
-const FOOD_SECTION: Record<Food, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
+export const FOOD_SECTION: Record<Food, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
 
 export type FoodMood = 'love' | 'normal' | 'sulk';
 
@@ -483,7 +497,8 @@ export type FoodMood = 'love' | 'normal' | 'sulk';
  */
 export function feed(a: Ability, f: Food, history: readonly Food[] = [], seed = 0): { cond: number; love: boolean; mood: FoodMood; text: string; hint: Section | null } {
   const best = SECTIONS.reduce((x, s) => (a[s] > a[x] ? s : x), 'run' as Section);
-  const love = a.quirk === 'kuishinbo' || FOOD_SECTION[f] === best;
+  const fav = a.fav ?? (Object.keys(FOOD_SECTION) as Food[]).find((x) => FOOD_SECTION[x] === best)!;
+  const love = a.quirk === 'kuishinbo' || f === fav;
   let streak = 0;
   for (let k = history.length - 1; k >= 0 && history[k] === f; k--) streak++;
   const sulkRate = streak >= 3 ? 0.7 : streak >= 2 ? 0.4 : 0;
@@ -574,6 +589,7 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
   const r = rng(opt.seed);
   const level = OPPONENT_LEVEL[c.stage === 'retired' ? 'kessho' : c.stage];
   const playerLane = 1 + Math.floor(r() * 6);
+  const nameRng = rng(opt.seed ^ 0x5bd1e995);
   const used = new Set<string>([c.name]);
   const field: Entrant[] = [];
   for (let lane = 1; lane <= 6; lane++) {
@@ -581,10 +597,14 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
       field.push({ name: c.name, lane, ability: train(c.ability, training), cond: (training === 'rest' ? 0.06 : (r() - 0.5) * 0.06) + extraCond, look: c.look, isPlayer: true });
       continue;
     }
-    let nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
-    while (used.has(nm)) nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
+    // 能力・調子・見た目を先に引き、名前は別の乱数で選ぶ（自分のカモの名前で、相手の強さが変わらないように）
+    const ability = makeAbility(r, level);
+    const cond = (r() - 0.5) * 0.1;
+    const look = Math.floor(r() * 1000);
+    let nm = DUCK_NAMES[Math.floor(nameRng() * DUCK_NAMES.length)]!;
+    while (used.has(nm)) nm = DUCK_NAMES[Math.floor(nameRng() * DUCK_NAMES.length)]!;
     used.add(nm);
-    field.push({ name: nm, lane, ability: makeAbility(r, level), cond: (r() - 0.5) * 0.1, look: Math.floor(r() * 1000) });
+    field.push({ name: nm, lane, ability, cond, look });
   }
   return { field, option: opt };
 }
@@ -649,22 +669,44 @@ export function careerScore(c: Career): number {
  * 本番では、その日に同じ卵を育てた全員と比べる。
  */
 export function rarityAmong(c: Career, trials = 1500): { topPercent: number; trials: number } {
+  const better = ghostsBetter(c, 0, trials);
+  return { topPercent: topPercentOf(better, trials), trials };
+}
+
+/** 上位何%か（同じ点は自分より上に数えない）。 */
+export function topPercentOf(better: number, trials: number): number {
+  return Math.max(1, Math.ceil(((better + 1) / (trials + 1)) * 100));
+}
+
+/**
+ * 同じ卵の別のカモ（k0 番目から k1 番目の手前まで）のうち、自分より上だった数。
+ * 画面が固まらないよう、画面側はこれを少しずつ呼ぶ。
+ */
+export function ghostsBetter(c: Career, k0: number, k1: number): number {
   const mine = careerScore(c);
   let better = 0;
   const choices: Training[] = ['run', 'swim', 'fly', 'rest'];
-  for (let k = 0; k < trials; k++) {
+  for (let k = k0; k < k1; k++) {
     const key = `ghost-${k}`;
     let g: Career = { ...newCareer(c.date, key), ability: c.egg, egg: c.egg };
     const r = rng(hashSeed(`ghost:${c.date}:${k}`));
+    const foods: Food[] = [];
     while (g.stage !== 'retired') {
       const t = choices[Math.floor(r() * 4)]!;
+      const f = (['pan', 'sakana', 'aona'] as Food[])[Math.floor(r() * 3)]!;
       const opts = raceOptions(g, key);
-      const one = runOnce(g, key, t, opts[Math.floor(r() * opts.length)]);
-      g = advance(g, { stage: g.stage, place: one.place, training: t, splits: one.result.splits[one.me]! });
+      const opt = opts[Math.floor(r() * opts.length)]!;
+      const last = g.races.length ? g.races[g.races.length - 1]!.training : null;
+      const mot = motivationPrep(g.motivation, t, last, feed(g.ability, f, foods, Math.floor(r() * 1e9)).mood).m;
+      foods.push(f);
+      const { field } = nextField(g, key, t, opt, mot * MOTIVATION_SPEED);
+      const res = simulateRace(field, opt.seed, opt.course, opt.weather);
+      const me = field.findIndex((e) => e.isPlayer);
+      g = advance(g, { stage: g.stage, place: res.order.indexOf(me) + 1, training: t, splits: res.splits[me]!, food: f, motivation: mot });
     }
     if (careerScore(g) > mine) better++;
   }
-  return { topPercent: Math.max(1, Math.ceil(((better + 1) / (trials + 1)) * 100)), trials };
+  return better;
 }
 
 /** 引退カードの珍しさに応じた pt。 */

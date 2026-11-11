@@ -12,6 +12,7 @@ import { Hono } from 'hono';
 import { createApp } from './app.ts';
 import { openNodeDb } from './db-node.ts';
 import { importNews, tick, type GameCtx, type Words } from './game.ts';
+import { log } from './log.ts';
 import type { Template } from '../core/templates.ts';
 
 const root = resolve(dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
@@ -36,8 +37,8 @@ const publicOrigin = env.PUBLIC_ORIGIN ?? `http://localhost:${port}`;
 const adminToken = env.ADMIN_TOKEN ?? '';
 const salt = env.HASH_SALT ?? '';
 const allowClock = env.ALLOW_CLOCK === '1';
-if (!adminToken) console.warn('[まさか中継] ADMIN_TOKEN が未設定です。管理画面は使えません（.env.example を参照）');
-if (!salt) console.warn('[まさか中継] HASH_SALT が未設定です。本番では必ず設定してください');
+if (!adminToken) log.warn('ADMIN_TOKEN が未設定です。管理画面は使えません（.env.example を参照）');
+if (!salt) log.warn('HASH_SALT が未設定です。本番では必ず設定してください');
 
 if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
 const db = openNodeDb(dbPath, join(root, 'migrations'));
@@ -66,7 +67,7 @@ async function fetchNews(): Promise<Array<{ source: string; xml: string }>> {
         : await (await fetch(s.url, { headers: { 'user-agent': 'masaka-chukei-news-seed' } })).text();
       out.push({ source: s.name, xml });
     } catch (e) {
-      console.error(`[まさか中継] ニュースを取れませんでした: ${s.name}`, e);
+      log.error(`ニュースを取れませんでした: ${s.name}`, e);
     }
   }
   return out;
@@ -107,15 +108,15 @@ app.get('*', async (c) => {
 
 await tick(ctx);
 setInterval(() => {
-  tick(ctx).catch((e) => console.error('[まさか中継] 見回りに失敗しました', e));
+  tick(ctx).catch((e) => log.error('見回りに失敗しました', e));
 }, 30_000);
 // ニュースの種は6時間ごとに取り込む
 if (sources.length) {
-  const pull = () => fetchNews().then((f) => importNews(ctx, f)).catch((e) => console.error('[まさか中継] ニュースの取り込みに失敗しました', e));
+  const pull = () => fetchNews().then((f) => importNews(ctx, f)).catch((e) => log.error('ニュースの取り込みに失敗しました', e));
   void pull();
   setInterval(pull, 6 * 60 * 60 * 1000);
 }
 
 serve({ fetch: app.fetch, port }, (info) => {
-  console.log(`[まさか中継] http://localhost:${info.port} で起動しました（DB: ${dbPath}）`);
+  log.info(`http://localhost:${info.port} で起動しました（DB: ${dbPath}）`);
 });

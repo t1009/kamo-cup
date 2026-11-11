@@ -37,14 +37,18 @@ export function readMemo(history: readonly Clues[]): Memo {
       notes[h.feel.section].push(`${no}の調教の手ごたえ ${h.feel.mark}`);
     }
     if (h.loveSection) {
-      score[h.loveSection].push(1);
-      notes[h.loveSection].push(`${no}、好物に大喜び`);
+      // 好物と得意な区間は6割しか結びつかないので、弱い手がかりとして数える
+      score[h.loveSection].push(0.5);
+      notes[h.loveSection].push(`${no}、好物に大喜び（弱い手がかり）`);
     }
     (h.sectionRanks ?? []).forEach((rank, i) => {
       if (!rank) return;
       const s = SECTIONS[i]!;
-      score[s].push(rank <= 2 ? 1.2 : rank <= 4 ? 0 : -1.2);
-      notes[s].push(`${no}、${SECTION_LABEL[s]}の区間は6羽中${rank}番目`);
+      // 調教した区間はその日だけ速くなっているので、半分の重みで数える（自分で自分を補強しないように）
+      const trained = h.feel?.section === s;
+      const v = rank <= 2 ? 1.2 : rank <= 4 ? 0 : -1.2;
+      score[s].push(trained ? v * 0.5 : v);
+      notes[s].push(`${no}、${SECTION_LABEL[s]}の区間は6羽中${rank}番目${trained ? '（調教した区間）' : ''}`);
     });
   });
   const grade = (xs: number[]): Grade => {
@@ -56,7 +60,8 @@ export function readMemo(history: readonly Clues[]): Memo {
   for (const w of WEATHERS) {
     const places = history.filter((h) => h.weather === w && h.place).map((h) => h.place!);
     const avg = places.length ? places.reduce((a, b) => a + b, 0) / places.length : 0;
-    weather[w] = { grade: !places.length ? '？' : avg <= 2 ? '◎' : avg <= 4 ? '○' : '△', places };
+    // 天気は1戦では決めない（運の1戦で外れると、メモそのものが信用されなくなる）
+    weather[w] = { grade: places.length < 2 ? '？' : avg <= 2 ? '◎' : avg <= 4 ? '○' : '△', places };
   }
   const sections = {} as Memo['sections'];
   for (const s of SECTIONS) sections[s] = { grade: grade(score[s]), notes: notes[s].slice(-3) };

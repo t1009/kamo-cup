@@ -38,6 +38,7 @@ export function startHatch(canvas: HTMLCanvasElement, colors: Record<string, str
   let broken = false;
   let brokenAt = 0;
   let raf = 0;
+  let hatchTimer = 0;
   const pieces: Piece[] = [];
   const put = (x: number, y: number, k: string) => {
     ctx.fillStyle = colors[k]!;
@@ -99,7 +100,7 @@ export function startHatch(canvas: HTMLCanvasElement, colors: Record<string, str
       }
       canvas.removeEventListener('click', tap);
       onTap(0);
-      setTimeout(onHatched, 1300);
+      hatchTimer = window.setTimeout(onHatched, 1300);
       return;
     }
     onTap(taps - count);
@@ -108,6 +109,7 @@ export function startHatch(canvas: HTMLCanvasElement, colors: Record<string, str
   raf = requestAnimationFrame(draw);
   return () => {
     cancelAnimationFrame(raf);
+    clearTimeout(hatchTimer);
     canvas.removeEventListener('click', tap);
   };
 }

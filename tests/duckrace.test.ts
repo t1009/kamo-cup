@@ -71,6 +71,15 @@ describe('カモのレース', () => {
     expect(wins / 120).toBeGreaterThan(0.3);
   });
 
+  it('自分のカモの名前を変えても、相手のカモの強さは変わらない（名前で弱い相手を探せない）', () => {
+    const c = newCareer('2026-11-12', 'a');
+    const x = nextField(c, 'a', 'run').field.filter((e) => !e.isPlayer).map((e) => e.ability);
+    for (const name of ['ガー子', 'ポチャ丸', 'たろう']) {
+      const y = nextField({ ...c, name }, 'a', 'run').field.filter((e) => !e.isPlayer).map((e) => e.ability);
+      expect(y).toEqual(x);
+    }
+  });
+
   it('今日の卵は、その日の全員で同じ能力。見た目は人ごとに違う', () => {
     expect(newCareer('2026-11-12', 'a').ability).toEqual(newCareer('2026-11-12', 'b').ability);
     expect(eggAbility('2026-11-12')).not.toEqual(eggAbility('2026-11-13'));
@@ -130,6 +139,9 @@ describe('現役生活', () => {
     expect(good).toBeGreaterThan(35);
     expect(feed(a, 'aona').love).toBe(true);
     expect(feed(a, 'sakana').love).toBe(false);
+    // 好物が決まっていれば、得意な区間とは別でもよい
+    expect(feed({ ...a, fav: 'pan' }, 'pan').love).toBe(true);
+    expect(feed({ ...a, fav: 'pan' }, 'aona').love).toBe(false);
   });
 
   it('同じエサが続くと、好物でもときどき不機嫌になる', () => {

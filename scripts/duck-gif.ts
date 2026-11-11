@@ -52,7 +52,8 @@ try {
     await new Promise((r) => setTimeout(r, 500));
   }
   const browser = await chromium.launch({ channel: 'msedge' });
-  const page = await browser.newPage({ viewport: { width: 420, height: 800 } });
+  // 画面幅 384 で、レースの絵の横幅がちょうど 192 ドットになる
+  const page = await browser.newPage({ viewport: { width: 384, height: 800 } });
   for (let n = 0; n < COUNT; n++) {
     await page.goto(`${BASE}/duck.html?date=2026-11-${12 + n}`);
     await page.click('[data-demo]');

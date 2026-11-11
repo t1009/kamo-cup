@@ -13,10 +13,16 @@ describe('読みメモ', () => {
     expect(optionFit(m, { course: ike, weather: 'hare', seed: 1 }).label).toBe('まだ分からない');
   });
 
+  it('天気は1戦では決めない', () => {
+    expect(readMemo([{ weather: 'ame', place: 1 }]).weather.ame.grade).toBe('？');
+  });
+
   it('調教の手ごたえ・区間の順位・好物から、得意と苦手をまとめる', () => {
     const m = readMemo([
       { feel: { section: 'swim', mark: '◎' }, sectionRanks: [5, 1, 4], weather: 'ame', place: 2 },
       { loveSection: 'swim', sectionRanks: [6, 2, 0], weather: 'hare', place: 5 },
+      { sectionRanks: [5, 1, 3], weather: 'ame', place: 1 },
+      { sectionRanks: [6, 2, 4], weather: 'hare', place: 6 },
     ]);
     expect(m.sections.swim.grade).toBe('◎');
     expect(m.sections.run.grade).toBe('△');
