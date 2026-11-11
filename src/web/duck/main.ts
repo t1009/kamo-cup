@@ -16,7 +16,7 @@ import {
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
 import { addRaised, addSeen, emptyAlbum, parseAlbum, streak, LOOK_TOTAL, type Album } from '../../core/duckalbum.ts';
 import wordsJson from '../../../content/words.json';
-import { duckSvg, lookName } from './look.ts';
+import { duckSvg, lookName, type Frame } from './look.ts';
 import { VIEW_H, playRace } from './race-view.ts';
 import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
@@ -75,7 +75,7 @@ function saveAlbum(a: Album): void {
 }
 
 const laneChip = (lane: number) => `<span class="lane l${lane} dot">${lane}</span>`;
-const duck = (look: number, lane: number, scale: number, frame: 'run1' | 'swim1' | 'fly1' = 'run1') => `<span class="px">${duckSvg(look, lane, frame, COLORS, scale)}</span>`;
+const duck = (look: number, lane: number, scale: number, frame: Frame = 'run1') => `<span class="px">${duckSvg(look, lane, frame, COLORS, scale)}</span>`;
 const jpDay = (d: string) => `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`;
 const WEATHER_ICON: Record<Weather, string> = { hare: 'taiyou', ame: 'icon-ame', kaze: 'icon-kaze' };
 const weatherTag = (w: Weather) => `<span class="wtag ${w} dot">${px(WEATHER_ICON[w], 1)}${WEATHER_LABEL[w]}</span>`;
@@ -545,7 +545,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   ];
   mount(`
     <div class="res-head dot">${esc(rc.title)} 結果</div>
-    ${demo ? '' : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${duck(c!.look, 0, 4, happy ? 'fly1' : 'run1')}</span>
+    ${demo ? '' : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${duck(c!.look, 0, 4, happy ? 'joy' : place >= 5 ? 'sad' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}着</div>
         <div class="dot hero-line">${happy ? (up ? '勝ち上がり！' : 'やったー！') : `1着まで あと ${gap.toFixed(1)}秒`}</div>
         ${beat > 0 ? `<div class="small">ほかの人のカモに <b class="hit">${beat}羽</b> 勝った</div>` : ''}${albumLine}
@@ -581,7 +581,7 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
   const motLine = c.motivation !== before ? `<div class="mot-row center">やる気 ${motivationTag(before)} → ${motivationTag(c.motivation)}</div><div class="small center">${c.motivation > before ? '勝って、やる気が上がった' : '負けが大きくて、やる気が下がった'}</div>` : `<div class="mot-row center">やる気 ${motivationTag(c.motivation)}</div>`;
   mount(`
     <div class="res-head dot">${up ? '勝ち上がり！' : '次のレースへ'}</div>
-    <div class="intro">${duck(c.look, 0, 6, up ? 'fly1' : 'run1')}</div>
+    <div class="intro">${duck(c.look, 0, 6, up ? 'joy' : 'run1')}</div>
     <section class="frame small center">${up ? `${place}着で<b>${STAGE_LABEL[c.stage]}</b>へ。賞金 ${c.prize} pt` : `${place}着。未勝利戦はあと ${MAIDEN_LIMIT - c.races.length} 戦。得意そうなコースと天気を選んでみましょう`}</section>
     <section class="frame">${motLine}</section>
     <button class="go dot" data-go>${STAGE_LABEL[c.stage]}へ</button>`);

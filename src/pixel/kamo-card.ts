@@ -78,7 +78,7 @@ export function renderKamoCard(d: KamoCardData): Raster {
   r.rect(PX, PY + 40, PW, 8, 'bark');
   // カモ（足が台の上にのるように、絵のいちばん下の行を台の上の縁にそろえる）
   const S = 18;
-  const grid = duckGrid(d.look, 0, d.tone === 'bad' ? 'run1' : 'fly1');
+  const grid = duckGrid(d.look, 0, d.tone === 'bad' ? 'sad' : 'joy');
   const feet = grid.reduce((last, row, yy) => (row.some((k) => k) ? yy : last), 15);
   const dx = SX + Math.round((SW - 16 * S) / 2);
   const dy = PY - (feet + 1) * S;

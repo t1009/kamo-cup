@@ -6,7 +6,7 @@ import framesJson from '../../../assets/kamo/frames.json';
 import partsJson from '../../../assets/kamo/parts.json';
 import { lookParts } from '../../core/duckrace.ts';
 
-export type Frame = 'run1' | 'run2' | 'swim1' | 'swim2' | 'fly1' | 'fly2';
+export type Frame = 'run1' | 'run2' | 'swim1' | 'swim2' | 'fly1' | 'fly2' | 'joy' | 'sad';
 
 interface Overlay { id: string; name: string; legend: Record<string, string>; rows: string[] }
 interface Parts { bodies: Array<{ id: string; name: string; color: string }>; heads: Overlay[]; hats: Overlay[] }

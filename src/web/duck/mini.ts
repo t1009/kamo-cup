@@ -81,7 +81,9 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
       rect(0, 0, MINI_W, MINI_H, 'cream');
       rect(0, 46, MINI_W, 18, 'wood');
       const sulk = kind.mood === 'sulk' && t > 0.7;
-      duck(beat && t > 0.6 && !sulk ? 'run2' : 'run1', 16, 14, 2, sulk);
+      // 好物なら最後に喜び、すねたら、しょんぼりしてそっぽを向く
+      const f: Frame = kind.mood === 'love' && t > 0.9 ? 'joy' : sulk ? 'sad' : beat && t > 0.6 ? 'run2' : 'run1';
+      duck(f, 16, 14, 2, sulk);
       // エサが落ちてきて、くちばしの前へ
       const fy = Math.min(42, 4 + t * 70);
       const fx = 52;
