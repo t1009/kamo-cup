@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { optionFit, raceReview, readMemo, recommendedTraining, sectionRanks } from '../src/core/duckmemo.ts';
+import { COURSES, newCareer, nextField, simulateRace } from '../src/core/duckrace.ts';
+
+const ike = COURSES.find((c) => c.id === 'ike')!;
+const yosui = COURSES.find((c) => c.id === 'yosui')!;
+const saka = COURSES.find((c) => c.id === 'saka')!;
+
+describe('読みメモ', () => {
+  it('手がかりがないうちは「？」', () => {
+    const m = readMemo([]);
+    expect(m.sections.swim.grade).toBe('？');
+    expect(optionFit(m, { course: ike, weather: 'hare', seed: 1 }).label).toBe('まだ分からない');
+  });
+
+  it('調教の手ごたえ・区間の順位・好物から、得意と苦手をまとめる', () => {
+    const m = readMemo([
+      { feel: { section: 'swim', mark: '◎' }, sectionRanks: [5, 1, 4], weather: 'ame', place: 2 },
+      { loveSection: 'swim', sectionRanks: [6, 2, 0], weather: 'hare', place: 5 },
+    ]);
+    expect(m.sections.swim.grade).toBe('◎');
+    expect(m.sections.run.grade).toBe('△');
+    expect(m.weather.ame.grade).toBe('◎');
+    expect(m.weather.hare.grade).toBe('△');
+    expect(m.sections.swim.notes.length).toBeGreaterThan(0);
+  });
+
+  it('水が得意なら、水の長いコースが「合いそう」、陸の長いコースは「合わなさそう」', () => {
+    const m = readMemo([
+      { feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] },
+      { sectionRanks: [5, 1, 5] },
+    ]);
+    expect(optionFit(m, { course: yosui, weather: 'hare', seed: 1 }).label).toBe('合いそう');
+    expect(optionFit(m, { course: saka, weather: 'hare', seed: 1 }).label).toBe('合わなさそう');
+  });
+
+  it('おすすめの調教は、そのコースでいちばん長い区間', () => {
+    expect(recommendedTraining(yosui)).toBe('swim');
+    expect(recommendedTraining(saka)).toBe('run');
+    expect(recommendedTraining(ike)).toBeNull();
+  });
+});
+
+describe('ふりかえり', () => {
+  it('区間ごとの順位を6羽の中で出し、得意・苦手と調教のヒントを言葉にする', () => {
+    const c = newCareer('2026-11-12', 'a');
+    const { field, option } = nextField(c, 'a', 'fly', { course: yosui, weather: 'ame', seed: 99 });
+    const res = simulateRace(field, option.seed, yosui, 'ame');
+    const me = field.findIndex((e) => e.isPlayer);
+    const ranks = sectionRanks(res, me, yosui);
+    expect(ranks.every((r) => r >= 1 && r <= 6)).toBe(true);
+    const lines = raceReview(field, res, me, yosui, 'ame', 'fly');
+    expect(lines.some((l) => l.includes('いちばん長い水を調教すると'))).toBe(true);
+  });
+});

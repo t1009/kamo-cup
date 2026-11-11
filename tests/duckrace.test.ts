@@ -4,7 +4,7 @@ import framesJson from '../assets/kamo/frames.json';
 import { PALETTES } from '../src/generated/art.ts';
 import {
   advance, careerScore, crowdBets, eggAbility, feed, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
-  raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, COURSES, MAIDEN_LIMIT, RACE_LEN, TICKS_PER_SEC,
+  raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, motivationPrep, motivationAfterRace, COURSES, MAIDEN_LIMIT, RACE_LEN, TICKS_PER_SEC,
   type Career, type Entrant, type Training,
 } from '../src/core/duckrace.ts';
 
@@ -141,6 +141,25 @@ describe('現役生活', () => {
     expect(sulk).toBeGreaterThan(0.25);
     expect(sulk).toBeLessThan(0.55);
     expect(feed(a, 'aona', ['aona', 'pan'], 1).mood).toBe('love');
+  });
+});
+
+describe('やる気', () => {
+  it('ひと休みと好物で上がり、同じ調教とすねると下がる。-2〜+2 に収まる', () => {
+    expect(motivationPrep(0, 'rest', 'run', 'love').m).toBe(2);
+    expect(motivationPrep(0, 'run', 'run', 'sulk').m).toBe(-2);
+    expect(motivationPrep(2, 'rest', null, 'love').m).toBe(2);
+    expect(motivationPrep(0, 'swim', 'run', 'normal').m).toBe(0);
+  });
+
+  it('勝つと上がり、5着以下で下がる。現役生活に引き継がれる', () => {
+    expect(motivationAfterRace(0, 1, false).m).toBe(1);
+    expect(motivationAfterRace(0, 2, true).m).toBe(1);
+    expect(motivationAfterRace(0, 6, false).m).toBe(-1);
+    expect(motivationAfterRace(0, 3, false).m).toBe(0);
+    const c = newCareer('2026-11-12', 'a');
+    const next = advance(c, { stage: 'maiden', place: 6, training: 'run', splits: [1, 1, 1], motivation: 1 });
+    expect(next.motivation).toBe(0);
   });
 });
 

@@ -83,6 +83,10 @@ try {
   }
   await page.waitForSelector('.splits', { timeout: 30000 });
   await shot('d10-result');
+  if (await page.$('.review')) {
+    await page.locator('.review').scrollIntoViewIfNeeded();
+    await shot('d10b-review');
+  }
   say('1レース目');
 
   // 現役生活を最後まで（2倍速、結果へ飛ばしながら）
@@ -96,6 +100,15 @@ try {
     }
     if (await page.$('[data-go]')) {
       await page.click('[data-go]');
+      if (k === 0) {
+        // 2レース目の出走前（読みメモが埋まり、レースの合いそう度が出る）
+        await page.waitForSelector('.memo');
+        await page.locator('.memo').scrollIntoViewIfNeeded();
+        await shot('d11a-memo');
+        if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
+        await page.locator('[data-train-hint]').scrollIntoViewIfNeeded();
+        await shot('d11b-train-hint');
+      }
       await prepare(['run', 'swim', 'fly', 'rest'][k % 4]!, foods[k % foods.length]!);
     }
     if (await page.$('[data-b]')) {

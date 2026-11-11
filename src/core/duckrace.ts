@@ -7,6 +7,8 @@
  * - 見た目（1000種類）は強さと関係しない。
  */
 
+import type { Clues } from './duckmemo.ts';
+
 export type Section = 'run' | 'swim' | 'fly';
 export const SECTIONS: readonly Section[] = ['run', 'swim', 'fly'];
 export const SECTION_LABEL: Record<Section, string> = { run: '陸', swim: '水', fly: '空' };
@@ -394,10 +396,18 @@ export interface RaceRecord {
   weather?: Weather;
   /** そのレースの前にあげたエサ（飽きの判定に使う）。 */
   food?: Food;
+  /** 画面に見えた手がかり（読みメモに使う）。 */
+  clues?: Clues;
+  /** 走ったときのやる気。 */
+  motivation?: Motivation;
 }
 
 export interface Career {
   date: string;
+  /** その日の何個目の卵か（0 = 今日の卵。全員同じで、順位と pt に入る。1 以上は「おかわり」で毎回ちがう卵）。 */
+  eggNo: number;
+  /** かえったときの能力（育つ前。珍しさの比べに使う）。 */
+  egg: Ability;
   name: string;
   look: number;
   ability: Ability;
@@ -406,6 +416,8 @@ export interface Career {
   prize: number;
   /** 引退の理由。 */
   endReason: 'mishori' | 'haitai' | 'kanso' | null;
+  /** いまのやる気。 */
+  motivation: Motivation;
 }
 
 /** デフォルトの名前（名前は自分で付けられる。src/core/duckname.ts）。 */
@@ -417,11 +429,16 @@ export function lookFor(playerKey: string, date: string): number {
   return hashSeed(`look:${playerKey}:${date}`) % 1000;
 }
 
-/** 新しい現役生活（今日の卵がかえる）。 */
-export function newCareer(date: string, playerKey: string): Career {
+/**
+ * 新しい現役生活（卵がかえる）。
+ * @param eggNo 0 = 今日の卵（全員同じ）。1 以上はおかわり（その人だけの、毎回ちがう卵。順位と pt には入らない）
+ */
+export function newCareer(date: string, playerKey: string, eggNo = 0): Career {
+  const tag = eggNo ? `${date}#${eggNo}` : date;
+  const ability = eggNo ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM) : eggAbility(date);
   return {
-    date, name: DUCK_NAMES[hashSeed(`name:${playerKey}:${date}`) % DUCK_NAMES.length]!, look: lookFor(playerKey, date),
-    ability: eggAbility(date), stage: 'maiden', races: [], prize: 0, endReason: null,
+    date, eggNo, egg: ability, name: DUCK_NAMES[hashSeed(`name:${playerKey}:${tag}`) % DUCK_NAMES.length]!, look: lookFor(playerKey, tag),
+    ability, stage: 'maiden', races: [], prize: 0, endReason: null, motivation: 0,
   };
 }
 
@@ -431,10 +448,14 @@ export function train(a: Ability, t: Training): Ability {
   return { ...a, [t]: Math.min(10, a[t] + 1) };
 }
 
-/** 調教で育つ分（ずっと残る。0.5 ずつ）。 */
+/** 調教で育つ分（ずっと残る）。走った数で差がつきすぎないよう小さくする。 */
+export const GROW_PER_TRAINING = 0.25;
+/** 勝ち上がったときに、全部の区間が伸びる分（自信がつく。早く勝ち上がっても損をしないように）。 */
+export const GROW_ON_STAGE_UP = 0.5;
+
 export function grow(a: Ability, t: Training): Ability {
   if (t === 'rest') return { ...a };
-  return { ...a, [t]: Math.min(10, a[t] + 0.5) };
+  return { ...a, [t]: Math.min(10, a[t] + GROW_PER_TRAINING) };
 }
 
 /** 調教の手ごたえ（◎○△）。隠れた能力に、見る目のぶれを足したもの（ご褒美であり、読む手がかり）。 */
@@ -460,22 +481,65 @@ export type FoodMood = 'love' | 'normal' | 'sulk';
  * @param history これまでにあげたエサ（古い順）
  * @param seed 不機嫌になるかのくじの種
  */
-export function feed(a: Ability, f: Food, history: readonly Food[] = [], seed = 0): { cond: number; love: boolean; mood: FoodMood; text: string } {
+export function feed(a: Ability, f: Food, history: readonly Food[] = [], seed = 0): { cond: number; love: boolean; mood: FoodMood; text: string; hint: Section | null } {
   const best = SECTIONS.reduce((x, s) => (a[s] > a[x] ? s : x), 'run' as Section);
   const love = a.quirk === 'kuishinbo' || FOOD_SECTION[f] === best;
   let streak = 0;
   for (let k = history.length - 1; k >= 0 && history[k] === f; k--) streak++;
   const sulkRate = streak >= 3 ? 0.7 : streak >= 2 ? 0.4 : 0;
   if (sulkRate > 0 && rng(seed)() < sulkRate) {
-    return { cond: -0.02, love, mood: 'sulk', text: `また${FOOD_LABEL[f]}？ ぷいっとそっぽを向いた……` };
+    return { cond: -0.02, love, mood: 'sulk', text: `また${FOOD_LABEL[f]}？ ぷいっとそっぽを向いた……`, hint: null };
   }
   return love
-    ? { cond: 0.06, love, mood: 'love', text: a.quirk === 'kuishinbo' ? `${FOOD_LABEL[f]}をぺろり！ 何でもよく食べる` : `${FOOD_LABEL[f]}が大好物みたい！` }
-    : { cond: 0.02, love, mood: 'normal', text: `${FOOD_LABEL[f]}をもぐもぐ` };
+    ? { cond: 0.06, love, mood: 'love', text: a.quirk === 'kuishinbo' ? `${FOOD_LABEL[f]}をぺろり！ 何でもよく食べる` : `${FOOD_LABEL[f]}が大好物みたい！`, hint: a.quirk === 'kuishinbo' ? null : FOOD_SECTION[f] }
+    : { cond: 0.02, love, mood: 'normal', text: `${FOOD_LABEL[f]}をもぐもぐ`, hint: null };
+}
+
+// ---------------------------------------------------------------- やる気（見えるパラメータ）
+
+/** やる気（-2 絶不調 〜 +2 絶好調）。画面に出し、走りの速さに少し効く。 */
+export type Motivation = -2 | -1 | 0 | 1 | 2;
+export const MOTIVATION_LABEL: Record<Motivation, string> = { 2: '絶好調', 1: '好調', 0: 'ふつう', [-1]: '不調', [-2]: '絶不調' } as Record<Motivation, string>;
+/** やる気1段あたりの速さ（区間の適性1つ分が 0.09）。 */
+export const MOTIVATION_SPEED = 0.035;
+
+export function clampMotivation(m: number): Motivation {
+  return Math.max(-2, Math.min(2, Math.round(m))) as Motivation;
+}
+
+/**
+ * 出走前のやる気の変化（調教とエサ）。
+ * ひと休みで上がり、同じ調教が続くとあきて下がる。好物で上がり、すねると下がる。
+ */
+export function motivationPrep(m: Motivation, training: Training | null, lastTraining: Training | null, mood: FoodMood | null): { m: Motivation; notes: string[] } {
+  let v: number = m;
+  const notes: string[] = [];
+  if (training === 'rest') {
+    v++;
+    notes.push('ひと休みで、やる気が上がった');
+  } else if (training && training === lastTraining) {
+    v--;
+    notes.push('同じ調教が続いて、あきてきた');
+  }
+  if (mood === 'love') {
+    v++;
+    notes.push('好物で、やる気が上がった');
+  } else if (mood === 'sulk') {
+    v--;
+    notes.push('すねて、やる気が下がった');
+  }
+  return { m: clampMotivation(v), notes };
+}
+
+/** レースのあとのやる気の変化（勝つ・勝ち上がると上がり、5着以下だと下がる）。 */
+export function motivationAfterRace(m: Motivation, place: number, stageUp: boolean): { m: Motivation; note: string | null } {
+  if (place === 1 || stageUp) return { m: clampMotivation(m + 1), note: '勝って、やる気が上がった' };
+  if (place >= 5) return { m: clampMotivation(m - 1), note: '負けが大きくて、やる気が下がった' };
+  return { m, note: null };
 }
 
 /** 段階ごとの相手の強さ（makeAbility の level）。 */
-export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.55, yosen: 0.7, junkessho: 0.85, kessho: 0.95 };
+export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.9, yosen: 1.1, junkessho: 1.35, kessho: 1.6 };
 
 /** 出走できるレース（コース・天気・種）。 */
 export interface RaceOption {
@@ -558,7 +622,13 @@ export function advance(c: Career, rec: RaceRecord): Career {
     stage = 'retired';
     endReason = 'kanso';
   }
-  return { ...c, races, stage, prize, endReason, ability: grow(c.ability, rec.training) };
+  let ability = grow(c.ability, rec.training);
+  if (stage !== c.stage && stage !== 'retired') {
+    ability = { ...ability, run: Math.min(10, ability.run + GROW_ON_STAGE_UP), swim: Math.min(10, ability.swim + GROW_ON_STAGE_UP), fly: Math.min(10, ability.fly + GROW_ON_STAGE_UP) };
+  }
+  const stageUp = stage !== c.stage && stage !== 'retired';
+  const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp).m;
+  return { ...c, races, stage, prize, endReason, ability, motivation };
 }
 
 /** 現役生活の点（珍しさの比べ用）。どこまで勝ち上がったか＋着順。 */
@@ -584,7 +654,7 @@ export function rarityAmong(c: Career, trials = 1500): { topPercent: number; tri
   const choices: Training[] = ['run', 'swim', 'fly', 'rest'];
   for (let k = 0; k < trials; k++) {
     const key = `ghost-${k}`;
-    let g = newCareer(c.date, key);
+    let g: Career = { ...newCareer(c.date, key), ability: c.egg, egg: c.egg };
     const r = rng(hashSeed(`ghost:${c.date}:${k}`));
     while (g.stage !== 'retired') {
       const t = choices[Math.floor(r() * 4)]!;

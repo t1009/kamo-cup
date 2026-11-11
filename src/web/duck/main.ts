@@ -8,8 +8,8 @@ import './duck.css';
 import { COLORS, applyPalette, esc, px } from '../ui.ts';
 import {
   advance, crowdBets, feed, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityAmong, rarityPoints, revealLines,
-  simulateRace, trainingFeel, DUCK_NAMES, FOOD_LABEL, MAIDEN_LIMIT, QUIRK_LABEL, SECTION_LABEL, SECTIONS, STAGE_LABEL, TRAINING_LABEL, WEATHER_LABEL,
-  type Career, type Course, type Entrant, type Food, type RaceOption, type RaceResult, type Training, type Weather,
+  simulateRace, trainingFeel, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, FOOD_LABEL, MAIDEN_LIMIT, QUIRK_LABEL, SECTION_LABEL, SECTIONS, STAGE_LABEL, TRAINING_LABEL, WEATHER_LABEL,
+  type Career, type Course, type Entrant, type Food, type FoodMood, type Motivation, type RaceOption, type RaceResult, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
 import wordsJson from '../../../content/words.json';
@@ -17,6 +17,7 @@ import { duckSvg, lookName } from './look.ts';
 import { VIEW_W, VIEW_H, playRace } from './race-view.ts';
 import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
+import { optionFit, raceReview, readMemo, recommendedTraining, sectionRanks, type Clues, type Grade } from '../../core/duckmemo.ts';
 
 applyPalette();
 const app = document.getElementById('app')!;
@@ -37,6 +38,8 @@ function playerKey(): string {
 const KEY = playerKey();
 let date = new URLSearchParams(location.search).get('date') ?? '2026-11-12';
 let career: Career | null = null;
+/** その日の何個目の卵か（0 = 今日の卵、1 以上はおかわり）。 */
+let eggNo = 0;
 let fast = false;
 let stop: (() => void) | null = null;
 
@@ -69,16 +72,19 @@ function nextDay(d: string): string {
 function eggScreen(): void {
   mount(`
     <div class="kc-title"><img src="/kamo-cup-title.png" alt="KAMO CUP カモカップ"></div>
-    <div class="res-head dot">${jpDay(date)}の卵</div>
+    <div class="res-head dot">${jpDay(date)}の${eggNo ? `おかわりの卵（${eggNo + 1}個目）` : '卵'}</div>
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>卵をタップして割ろう</div>
-    <section class="frame small">今日の卵は、<b>全員に同じもの</b>が配られます。かえったカモの能力は見えません。
-      調教の手ごたえ・エサの好み・区間タイム・実況から読んで、得意なコースと天気で未勝利脱出をねらってください。引退するときに答え合わせがあります。</section>
+    <section class="frame small">${eggNo ? 'おかわりの卵は、<b>あなただけの毎回ちがう卵</b>です（順位と pt には入りません）。' : '今日の卵は、<b>全員に同じもの</b>が配られます。'}かえったカモの能力は見えません。走らせながら読みましょう。</section>
+    <section class="frame tips"><h2>勝つためのコツ</h2>
+      <ol class="guide"><li><b>得意な区間が長いコース</b>を選ぶ（読みメモの「合いそう」を見る）</li>
+        <li>調教は、そのコースで<b>いちばん長い区間</b>が効きやすい</li>
+        <li><b>好物</b>をあげると調子が上がる。ただし同じエサが続くと、すねることも</li></ol></section>
     <div class="btns"><button class="btn dot" data-demo>レースだけ見る</button><button class="btn dot" data-next-day>別の日の卵</button></div>
     <section class="frame small">流れ：未勝利戦（5戦まで。勝てなければ引退）→ トーナメント予選 → 準決勝（上位2着が勝ち上がり）→ 決勝（全員が予想して賭ける）→ 引退カード。
       1ゲームは約3分。順位と pt に入るのは、その日の1つ目の卵だけです（2つ目からは「おかわり」。本番では広告を見て遊べ、順位には入りません）。</section>`);
   // 何回で割れるかは、その日の卵で決まる（4〜6回）
-  const next = newCareer(date, KEY);
+  const next = newCareer(date, KEY, eggNo);
   const taps = 4 + (next.look % 3);
   const hint = app.querySelector<HTMLElement>('[data-hint]')!;
   const say = ['コツン', 'ピシッ', 'ゆらゆら', 'パキッ', 'もうすこし'];
@@ -91,6 +97,7 @@ function eggScreen(): void {
   app.querySelector('[data-demo]')!.addEventListener('click', () => demoRace());
   app.querySelector('[data-next-day]')!.addEventListener('click', () => {
     date = nextDay(date);
+    eggNo = 0;
     eggScreen();
   });
 }
@@ -128,6 +135,12 @@ function introScreen(): void {
 
 // ---------------------------------------------------------------- 出走前（レースを選ぶ → 調教 → エサ → 出走表）
 
+/** やる気の札（5段階。顔のかわりに色と矢印）。 */
+function motivationTag(m: Motivation): string {
+  const arrow = m >= 2 ? '↑↑' : m === 1 ? '↑' : m === 0 ? '→' : m === -1 ? '↓' : '↓↓';
+  return `<span class="mot m${m + 2} dot">${arrow} ${MOTIVATION_LABEL[m]}</span>`;
+}
+
 function stripHtml(c: Career): string {
   const cells = c.races.map((r) => `<span class="cell p${Math.min(r.place, 4)} dot" title="${STAGE_LABEL[r.stage]}">${r.place}</span>`);
   return `<div class="strip">${cells.join('') || '<span class="muted small">まだ走っていません</span>'}</div>`;
@@ -145,16 +158,31 @@ function paddock(): void {
   let option: RaceOption | null = opts.length === 1 ? opts[0]! : null;
   let training: Training | null = null;
   let food: Food | null = null;
-  let extraCond = 0;
+  let mood: FoodMood | null = null;
+  let mot: Motivation = c.motivation;
+  const lastTraining = c.races.length ? c.races[c.races.length - 1]!.training : null;
+  const memo = readMemo(c.races.map((r) => r.clues ?? {}));
+  let feel: Clues['feel'] = null;
+  let loveSection: Clues['loveSection'] = null;
+  const gradeChip = (g: Grade) => `<span class="grade g${g === '◎' ? 1 : g === '○' ? 2 : g === '△' ? 3 : 0} dot">${g}</span>`;
   mount(`
     <div class="res-head dot">${esc(stageTitle(c))}</div>
     <section class="frame"><h2>${duck(c.look, 0, 2)}${esc(c.name)} のこれまで</h2>${stripHtml(c)}
-      <div class="small muted">${c.races.length + 1}レース目　賞金 ${c.prize} pt${foodHistory.length ? `　これまでのエサ：${foodHistory.map((f) => FOOD_LABEL[f]).join('・')}` : ''}</div></section>
+      <div class="mot-row">やる気 <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note>好物・ひと休み・勝つと上がる。同じ調教や、すねると下がる</span></div>
+      <div class="small muted">${c.races.length + 1}レース目　賞金 ${c.prize} pt${foodHistory.length ? `　これまでのエサ：${foodHistory.map((f) => FOOD_LABEL[f]).join('・')}` : ''}${lastTraining ? `　前の調教：${TRAINING_LABEL[lastTraining]}` : ''}</div></section>
+    <section class="frame memo"><h2>読みメモ（見えた手がかりから自動で書きます）</h2>
+      <div class="memo-row">${SECTIONS.map((s) => `<span class="memo-cell"><span class="dot">${SECTION_LABEL[s]}</span>${gradeChip(memo.sections[s].grade)}</span>`).join('')}
+        ${(['hare', 'ame', 'kaze'] as Weather[]).map((w) => `<span class="memo-cell"><span class="dot">${WEATHER_LABEL[w]}</span>${gradeChip(memo.weather[w].grade)}</span>`).join('')}</div>
+      <div class="small muted">${SECTIONS.flatMap((s) => memo.sections[s].notes.slice(-1)).join('／') || 'まだ手がかりがありません。まずは走らせて、区間の順位と調教の手ごたえを見ましょう。'}</div></section>
     <section class="frame step-box"><h2><span class="stepno dot">1</span>${opts.length > 1 ? '出るレースを選ぶ' : 'このレースに出ます'}</h2>
       <div class="opts-list">${opts.map((o, i) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">
-        <span class="ro-head"><b>${esc(o.course.name)}</b>${weatherTag(o.weather)}</span>${courseBar(o.course)}<span class="small muted">${esc(o.course.note)}</span></button>`).join('')}</div></section>
+        <span class="ro-head"><b>${esc(o.course.name)}</b>${weatherTag(o.weather)}</span>${courseBar(o.course)}${(() => {
+          const fit = optionFit(memo, o);
+          return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${fit.mark} ${fit.label}</span><span class="small muted">${esc(o.course.note)}。${esc(fit.why)}</span>`;
+        })()}</button>`).join('')}</div></section>
     <section class="frame step-box"><h2><span class="stepno dot">2</span>調教（1つ選ぶ）</h2>
       <div class="train">${(['run', 'swim', 'fly', 'rest'] as Training[]).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false">${TRAINING_LABEL[t]}</button>`).join('')}</div>
+      <div class="small train-hint" data-train-hint>レースを選ぶと、おすすめの調教が出ます。</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * 3}px;height:${MINI_H * 3}px"></canvas></div>
       <div class="feel" data-feel-train></div></section>
     <section class="frame step-box"><h2><span class="stepno dot">3</span>エサをあげる</h2>
@@ -162,22 +190,39 @@ function paddock(): void {
       <div class="mini-box hide" data-mini-food><canvas data-c-food style="width:${MINI_W * 3}px;height:${MINI_H * 3}px"></canvas></div>
       <div class="feel" data-feel-food></div></section>
     <div data-field></div>
-    <button class="go dot" data-start disabled>レース・調教・エサを選ぶと出走できます</button>`);
+    <button class="go dot" data-start disabled>3つ選ぶと出走できます</button>`);
   const goBtn = app.querySelector<HTMLButtonElement>('[data-start]')!;
   let fieldInfo: { field: Entrant[]; option: RaceOption; marks: string[]; odds: number[] | null; crowd: number[] | null } | null = null;
   let betLane: number | null = null;
   let trained = false;
   let fed = false;
 
+  /** やる気を出し直す（調教とエサが決まったら）。 */
+  const showMot = () => {
+    const r = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null);
+    mot = r.m;
+    app.querySelector('[data-mot]')!.innerHTML = motivationTag(mot) + (mot !== c.motivation ? `<span class="mot-change ${mot > c.motivation ? 'up' : 'down'} dot">${mot > c.motivation ? 'UP!' : 'DOWN'}</span>` : '');
+    if (r.notes.length) app.querySelector('[data-mot-note]')!.textContent = r.notes.join('。');
+  };
   const refresh = () => {
+    if (option) {
+      const rec = recommendedTraining(option.course);
+      app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => b.classList.toggle('rec', !!rec && b.dataset.t === rec && b.dataset.t !== lastTraining));
+      const hint = app.querySelector('[data-train-hint]')!;
+      if (!rec) hint.innerHTML = 'このコースは3つの区間が同じ長さ。どの調教でも効き目は同じなので、やる気と相談しましょう。';
+      else {
+        const len = option.course.segments.filter((g) => g.kind === rec).reduce((a, g) => a + g.len, 0);
+        hint.innerHTML = `おすすめは<b>${TRAINING_LABEL[rec]}</b>。このコースは${SECTION_LABEL[rec]}がいちばん長い（${len}m）ので、鍛えた分がいちばん効きます。${rec === lastTraining ? '<br>ただし前と同じ調教なので、やる気が下がります。' : ''}`;
+      }
+    }
     const ready = option && training && food && trained && fed;
     goBtn.disabled = !ready;
-    goBtn.textContent = ready ? '出走！' : 'レース・調教・エサを選ぶと出走できます';
+    goBtn.textContent = ready ? '出走！' : '3つ選ぶと出走できます';
     if (!option || !training) {
       app.querySelector('[data-field]')!.innerHTML = '';
       return;
     }
-    const { field } = nextField(c, KEY, training, option, extraCond);
+    const { field } = nextField(c, KEY, training, option, mot * MOTIVATION_SPEED);
     const marks = newspaperMarks(field, option.seed + 7, option.course);
     const final = c.stage === 'kessho';
     const bets = final ? crowdBets(marks, option.seed + 11) : null;
@@ -218,8 +263,10 @@ function paddock(): void {
       app.querySelector<HTMLElement>('[data-mini-train]')!.classList.remove('hide');
       playMini(app.querySelector('[data-c-train]') as HTMLCanvasElement, { type: 'train', t }, c.look, COLORS, () => {
         const f = trainingFeel(c.ability, t, hashFor(c, 'train'));
+        feel = t === 'rest' ? null : { section: t, mark: f.mark };
         feelEl.innerHTML = `<span class="feel-mark dot m${f.mark === '◎' ? 1 : f.mark === '○' ? 2 : 3}">${f.mark}</span><span>${esc(f.text)}${t === 'rest' ? '' : `<br><span class="spark dot">＋ ${SECTION_LABEL[t]}が少し身についた</span>`}</span>`;
         trained = true;
+        showMot();
         refresh();
       });
       refresh();
@@ -234,14 +281,16 @@ function paddock(): void {
         x.disabled = x !== b;
       });
       const r = feed(c.ability, f, foodHistory, hashFor(c, 'food'));
-      extraCond = r.cond;
+      mood = r.mood;
+      loveSection = r.hint;
       const feelEl = app.querySelector<HTMLElement>('[data-feel-food]')!;
       app.querySelector<HTMLElement>('[data-mini-food]')!.classList.remove('hide');
       playMini(app.querySelector('[data-c-food]') as HTMLCanvasElement, { type: 'food', f, mood: r.mood }, c.look, COLORS, () => {
         const mark = r.mood === 'love' ? '♥' : r.mood === 'sulk' ? '×' : '○';
-        const effect = r.mood === 'love' ? '＋ 調子がぐんと上がった' : r.mood === 'sulk' ? '－ 調子が少し下がった' : '＋ 調子が少し上がった';
+        const effect = r.mood === 'love' ? '＋ やる気が上がった' : r.mood === 'sulk' ? '－ やる気が下がった' : 'おなかいっぱい';
         feelEl.innerHTML = `<span class="feel-mark dot m${r.mood === 'love' ? 1 : r.mood === 'sulk' ? 3 : 2}">${mark}</span><span>${esc(r.text)}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span></span>`;
         fed = true;
+        showMot();
         refresh();
       });
       refresh();
@@ -250,7 +299,7 @@ function paddock(): void {
     if (!fieldInfo || !training || !food) return;
     const o = fieldInfo.option;
     const result = simulateRace(fieldInfo.field, o.seed, o.course, o.weather, true);
-    raceScreen(fieldInfo.field, result, { title: stageTitle(c), course: o.course, weather: o.weather, training, food, marks: fieldInfo.marks, bet: betLane, odds: fieldInfo.odds, crowd: fieldInfo.crowd });
+    raceScreen(fieldInfo.field, result, { title: stageTitle(c), course: o.course, weather: o.weather, training, food, marks: fieldInfo.marks, bet: betLane, odds: fieldInfo.odds, crowd: fieldInfo.crowd, feel, loveSection, motivation: mot });
   });
   refresh();
 }
@@ -264,7 +313,10 @@ function hashFor(c: Career, what: string): number {
 
 // ---------------------------------------------------------------- レース
 
-interface RaceCtx { title: string; course: Course; weather: Weather; training: Training | null; food: Food | null; marks: string[]; bet: number | null; odds: number[] | null; crowd: number[] | null }
+interface RaceCtx {
+  title: string; course: Course; weather: Weather; training: Training | null; food: Food | null; marks: string[]; bet: number | null; odds: number[] | null; crowd: number[] | null;
+  feel?: Clues['feel']; loveSection?: Clues['loveSection']; motivation?: Motivation;
+}
 
 function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const scale = scaleFor();
@@ -344,26 +396,31 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     <section class="frame"><h2>着順と区間タイム（秒）　${esc(rc.course.name)} ${weatherTag(rc.weather)}</h2>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${SECTION_LABEL[s]}</td>`).join('')}</tr>${rows.join('')}</table>
       <div class="small muted">黄色はその区間でいちばん速かったカモ。あなたのカモがどこで速いかが、能力を読む手がかりです。</div></section>
+    ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}ふりかえり</h2>${raceReview(field, result, me, rc.course, rc.weather, rc.training).map((l) => `<div class="small">・${esc(l)}</div>`).join('') || '<div class="small">目立った区間はありませんでした。別のコースや天気も試してみましょう。</div>'}
+      <div class="small muted">ここで分かったことは、読みメモに書きこまれます。</div></section>` : ''}
     ${betText}
     <button class="go dot" data-next>${demo ? 'もう1レース' : '次へ'}</button>
     ${demo ? '<div class="btns"><button class="btn dot" data-home>卵にもどる</button></div>' : ''}`);
   app.querySelector('[data-home]')?.addEventListener('click', () => eggScreen());
   app.querySelector('[data-next]')!.addEventListener('click', () => {
     if (demo || !c) return demoRace();
-    career = advance(c, { stage: c.stage, place, training: rc.training ?? 'rest', splits: result.splits[me]!, course: rc.course.id, weather: rc.weather, food: rc.food ?? undefined });
+    const clues: Clues = { feel: rc.feel ?? null, loveSection: rc.loveSection ?? null, sectionRanks: sectionRanks(result, me, rc.course), weather: rc.weather, place };
+    career = advance(c, { stage: c.stage, place, training: rc.training ?? 'rest', splits: result.splits[me]!, course: rc.course.id, weather: rc.weather, food: rc.food ?? undefined, clues, motivation: rc.motivation ?? c.motivation });
     if (career.stage === 'retired') retireScreen(rc.crowd && me >= 0 ? rc.crowd[me]! : null, place);
-    else stageScreen(c.stage, place);
+    else stageScreen(c.stage, place, rc.motivation ?? c.motivation);
   });
 }
 
 /** 勝ち上がり・負けの合間の画面。 */
-function stageScreen(prev: string, place: number): void {
+function stageScreen(prev: string, place: number, before: Motivation): void {
   const c = career!;
   const up = c.stage !== prev;
+  const motLine = c.motivation !== before ? `<div class="mot-row center">やる気 ${motivationTag(before)} → ${motivationTag(c.motivation)}</div><div class="small center">${c.motivation > before ? '勝って、やる気が上がった' : '負けが大きくて、やる気が下がった'}</div>` : `<div class="mot-row center">やる気 ${motivationTag(c.motivation)}</div>`;
   mount(`
     <div class="res-head dot">${up ? '勝ち上がり！' : '次のレースへ'}</div>
     <div class="intro">${duck(c.look, 0, 6, up ? 'fly1' : 'run1')}</div>
     <section class="frame small center">${up ? `${place}着で<b>${STAGE_LABEL[c.stage]}</b>へ。賞金 ${c.prize} pt` : `${place}着。未勝利戦はあと ${MAIDEN_LIMIT - c.races.length} 戦。得意そうなコースと天気を選んでみましょう`}</section>
+    <section class="frame">${motLine}</section>
     <button class="go dot" data-go>${STAGE_LABEL[c.stage]}へ</button>`);
   app.querySelector('[data-go]')!.addEventListener('click', () => paddock());
 }
@@ -398,9 +455,9 @@ function retireScreen(backers: number | null, lastPlace: number): void {
         <div class="small">${reveal.map(esc).join('<br>')}<br>くせ：${esc(QUIRK_LABEL[c.ability.quirk])}</div></section>
       <section class="frame small">賞金 ${c.prize} pt ＋ 珍しさ ${pt} pt（上位${rare.topPercent}%）。試作の比べる相手は、同じ卵をでたらめに育てた1,500羽。本番では、その日に同じ卵を育てた全員と比べます。</section>
       <button class="go dot" data-again>もう1つ（おかわり）</button>
-      <div class="small muted center" style="margin:6px 16px 0">試作では次の日の卵を出します。本番の「おかわり」をどの卵にするかは検討中です。</div>`);
+      <div class="small muted center" style="margin:6px 16px 0">おかわりの卵は毎回ちがう卵です。本番では広告を見て遊べ、順位と pt には入りません。</div>`);
     app.querySelector('[data-again]')!.addEventListener('click', () => {
-      date = nextDay(c.date);
+      eggNo = c.eggNo + 1;
       career = null;
       eggScreen();
     });

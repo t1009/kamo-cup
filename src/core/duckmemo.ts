@@ -1,0 +1,124 @@
+/**
+ * 読みメモ（KAMO CUP）。プレイヤーが「どうすればうまくいくか」を分かるように、これまでに見えた手がかりから
+ * 自分のカモの得意をまとめる。使うのは画面に出た情報だけ（調教の手ごたえ・区間ごとの順位・エサの反応・天気ごとの着順）。
+ * 隠れた能力そのものは見ない。
+ */
+import { SECTIONS, SECTION_LABEL, WEATHERS, WEATHER_LABEL, type Course, type Entrant, type RaceOption, type RaceResult, type Section, type Weather } from './duckrace.ts';
+
+export type Grade = '◎' | '○' | '△' | '？';
+
+/** 1レースで見えた手がかり（RaceRecord に入れて持ち歩く）。 */
+export interface Clues {
+  /** 調教した区間と手ごたえ。 */
+  feel?: { section: Section; mark: '◎' | '○' | '△' } | null;
+  /** 好物だったエサが結びつく区間（好物でなければ null）。 */
+  loveSection?: Section | null;
+  /** 区間の種類ごとの、6羽中の順位（コースにない区間は 0）。 */
+  sectionRanks?: number[];
+  weather?: Weather;
+  place?: number;
+}
+
+export interface Memo {
+  sections: Record<Section, { grade: Grade; notes: string[] }>;
+  weather: Record<Weather, { grade: Grade; places: number[] }>;
+}
+
+const VALUE: Record<Grade, number> = { '◎': 1, '○': 0.5, '△': -0.5, '？': 0 };
+
+/** これまでの手がかりから、読みメモを作る。 */
+export function readMemo(history: readonly Clues[]): Memo {
+  const score: Record<Section, number[]> = { run: [], swim: [], fly: [] };
+  const notes: Record<Section, string[]> = { run: [], swim: [], fly: [] };
+  history.forEach((h, k) => {
+    const no = `${k + 1}戦目`;
+    if (h.feel) {
+      score[h.feel.section].push(h.feel.mark === '◎' ? 1.5 : h.feel.mark === '○' ? 0.3 : -1.2);
+      notes[h.feel.section].push(`${no}の調教の手ごたえ ${h.feel.mark}`);
+    }
+    if (h.loveSection) {
+      score[h.loveSection].push(1);
+      notes[h.loveSection].push(`${no}、好物に大喜び`);
+    }
+    (h.sectionRanks ?? []).forEach((rank, i) => {
+      if (!rank) return;
+      const s = SECTIONS[i]!;
+      score[s].push(rank <= 2 ? 1.2 : rank <= 4 ? 0 : -1.2);
+      notes[s].push(`${no}、${SECTION_LABEL[s]}の区間は6羽中${rank}番目`);
+    });
+  });
+  const grade = (xs: number[]): Grade => {
+    if (!xs.length) return '？';
+    const avg = xs.reduce((a, b) => a + b, 0) / xs.length;
+    return avg >= 0.7 ? '◎' : avg >= -0.2 ? '○' : '△';
+  };
+  const weather = {} as Memo['weather'];
+  for (const w of WEATHERS) {
+    const places = history.filter((h) => h.weather === w && h.place).map((h) => h.place!);
+    const avg = places.length ? places.reduce((a, b) => a + b, 0) / places.length : 0;
+    weather[w] = { grade: !places.length ? '？' : avg <= 2 ? '◎' : avg <= 4 ? '○' : '△', places };
+  }
+  const sections = {} as Memo['sections'];
+  for (const s of SECTIONS) sections[s] = { grade: grade(score[s]), notes: notes[s].slice(-3) };
+  return { sections, weather };
+}
+
+export type Fit = { label: '合いそう' | 'ふつう' | '合わなさそう' | 'まだ分からない'; mark: '◎' | '○' | '△' | '？'; why: string };
+
+/** 読みメモから見た、レースの合いそう度（区間の長さで重みをつける）。 */
+export function optionFit(memo: Memo, o: RaceOption): Fit {
+  let known = 0;
+  let sum = 0;
+  for (const g of o.course.segments) {
+    const gr = memo.sections[g.kind].grade;
+    if (gr === '？') continue;
+    known += g.len;
+    sum += VALUE[gr] * g.len;
+  }
+  const w = memo.weather[o.weather].grade;
+  const weatherBonus = w === '？' ? 0 : VALUE[w] * 0.4;
+  if (known < 100 && w === '？') return { label: 'まだ分からない', mark: '？', why: 'まだ手がかりが少ない' };
+  const v = (known ? sum / known : 0) * (known / 300) + weatherBonus;
+  const longest = recommendedTraining(o.course);
+  const why = `${longest ? `いちばん長いのは${SECTION_LABEL[longest]}（メモ ${memo.sections[longest].grade}）` : '3つの区間が同じ長さ'}、${WEATHER_LABEL[o.weather]}（メモ ${w}）`;
+  if (v >= 0.35) return { label: '合いそう', mark: '◎', why };
+  if (v >= 0) return { label: 'ふつう', mark: '○', why };
+  return { label: '合わなさそう', mark: '△', why };
+}
+
+/** コースでいちばん長い区間（調教のおすすめ。当日の効果は区間の長さに比例して効く）。同じ長さで並ぶときは null。 */
+export function recommendedTraining(course: Course): Section | null {
+  const max = Math.max(...course.segments.map((g) => g.len));
+  const top = course.segments.filter((g) => g.len === max);
+  return top.length === 1 ? top[0]!.kind : null;
+}
+
+/** 区間の種類ごとの、そのカモの順位（6羽中。コースにない区間は 0）。 */
+export function sectionRanks(result: RaceResult, me: number, course: Course): number[] {
+  return SECTIONS.map((s, i) => {
+    if (!course.segments.some((g) => g.kind === s)) return 0;
+    const mine = result.splits[me]![i]!;
+    return 1 + result.splits.filter((x, j) => j !== me && x[i]! < mine).length;
+  });
+}
+
+/** レースのふりかえり（クマとキツネのひとこと）。結果から読めることを言葉にする。 */
+export function raceReview(field: readonly Entrant[], result: RaceResult, me: number, course: Course, weather: Weather, trained: Section | 'rest' | null): string[] {
+  const ranks = sectionRanks(result, me, course);
+  const lines: string[] = [];
+  const place = result.order.indexOf(me) + 1;
+  SECTIONS.forEach((s, i) => {
+    const r = ranks[i]!;
+    if (!r) return;
+    if (r <= 2) lines.push(`${SECTION_LABEL[s]}の区間は6羽中${r}番目の速さ。${SECTION_LABEL[s]}が得意かも`);
+    else if (r >= 5) lines.push(`${SECTION_LABEL[s]}の区間は6羽中${r}番目。${SECTION_LABEL[s]}は苦手かも`);
+  });
+  if (trained && trained !== 'rest') {
+    const len = course.segments.filter((g) => g.kind === trained).reduce((a, g) => a + g.len, 0);
+    const longest = recommendedTraining(course);
+    if (longest && trained !== longest) lines.push(`調教した${SECTION_LABEL[trained]}は${len}m。いちばん長い${SECTION_LABEL[longest]}を調教すると、もっと効いたかも`);
+  }
+  if (place <= 2) lines.push(`${WEATHER_LABEL[weather]}の日に${place}着。${WEATHER_LABEL[weather]}の日は得意かも`);
+  void field;
+  return lines.slice(0, 4);
+}
