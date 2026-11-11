@@ -1,0 +1,108 @@
+/**
+ * カモ杯の試作を動かして、画面とレースの途中を撮る（確認用）。
+ * 使い方: npm run build してから tsx scripts/duck-shots.ts [出力先]
+ */
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+
+const OUT = process.argv[2] ?? 'docs/sample/duck';
+const PORT = 8796;
+const BASE = `http://localhost:${PORT}`;
+mkdirSync(OUT, { recursive: true });
+const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
+  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: 'x' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+const say = (m: string) => process.stdout.write(`- ${m}\n`);
+const errors: string[] = [];
+try {
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(`${BASE}/duck.html`)).ok) break;
+    } catch {
+      /* 起動中 */
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  const browser = await chromium.launch({ channel: 'msedge' });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
+
+  await page.goto(`${BASE}/duck.html?date=2026-11-12`);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(400);
+  await shot('d01-egg');
+  await page.click('[data-hatch]');
+  await page.waitForSelector('.intro');
+  await shot('d02-intro');
+  await page.click('[data-go]');
+  await page.waitForSelector('.entries');
+  await page.click('[data-t="swim"]');
+  await shot('d03-paddock');
+  await page.click('[data-start]');
+  await page.waitForSelector('canvas');
+  // レースの途中（実時間で撮る）
+  for (const [ms, name] of [[1500, 'd04-race-start'], [5500, 'd05-race-land'], [9000, 'd06-race-water'], [13500, 'd07-race-water2'], [17500, 'd08-race-sky'], [21500, 'd09-race-finish']] as const) {
+    await page.waitForTimeout(ms - (name === 'd04-race-start' ? 0 : 0));
+    await shot(name);
+    if (await page.$('.splits')) break;
+  }
+  await page.waitForSelector('.splits', { timeout: 30000 });
+  await shot('d10-result');
+  say('1レース目');
+
+  // 現役生活を最後まで（2倍速、結果へ飛ばしながら）
+  for (let k = 0; k < 12; k++) {
+    if (await page.$('.retire')) break;
+    const next = await page.$('[data-next]');
+    if (next) {
+      await next.click();
+      await page.waitForTimeout(300);
+    }
+    if (await page.$('[data-go]')) {
+      await page.click('[data-go]');
+      await page.waitForSelector('.entries');
+    }
+    if (await page.$('[data-b]')) {
+      await shot('d11-final-bet');
+      await page.click('[data-b="1"]');
+    }
+    if (await page.$('[data-start]')) {
+      await page.click('[data-start]');
+      await page.waitForSelector('canvas');
+      await page.click('[data-skip]');
+      await page.waitForSelector('.splits');
+    }
+  }
+  await page.waitForSelector('.retire', { timeout: 30000 });
+  await page.waitForTimeout(300);
+  await shot('d12-retire');
+  await page.screenshot({ path: `${OUT}/d12-retire-full.png`, fullPage: true });
+  say('引退カード');
+
+  await ctx.close();
+
+  // レースだけを大きく撮る（デスクトップ幅・3倍）
+  const ctx2 = await browser.newContext({ viewport: { width: 640, height: 900 }, deviceScaleFactor: 1, locale: 'ja-JP' });
+  const p2 = await ctx2.newPage();
+  await p2.goto(`${BASE}/duck.html?date=2026-11-14`);
+  await p2.click('[data-demo]');
+  await p2.waitForSelector('canvas');
+  for (const [ms, name] of [[4000, 'r1-land'], [5000, 'r2-water'], [5000, 'r3-water2'], [4500, 'r4-sky'], [4000, 'r5-finish']] as const) {
+    await p2.waitForTimeout(ms);
+    const c = await p2.$('.race-wrap');
+    await c?.screenshot({ path: `${OUT}/${name}.png` });
+  }
+  await browser.close();
+  if (errors.length) throw new Error(`画面のエラー: ${errors.join('\n')}`);
+  say('完了');
+} catch (e) {
+  process.stderr.write(`${(e as Error).stack}\n`);
+  process.exitCode = 1;
+} finally {
+  server.kill();
+  process.exit();
+}

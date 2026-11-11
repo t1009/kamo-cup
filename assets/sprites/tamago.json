@@ -1,0 +1,20 @@
+{
+  "name": "今日の卵",
+  "note": "カモの卵。毎日1つ、全員に同じ卵が配られる（かえるまでは模様だけ）。",
+  "legend": { ".": null, "k": "ink", "c": "cream", "w": "white", "b": "wood" },
+  "rows": [
+    "....kkkk....",
+    "...kwwcck...",
+    "..kwwcccck..",
+    "..kwccbccck.",
+    ".kccccccccck",
+    ".kccbccccbck",
+    ".kccccccccck",
+    ".kccccccbcck",
+    ".kcbccccccck",
+    "..kccccccck.",
+    "..kccccccck.",
+    "...kccccck..",
+    "....kkkkk..."
+  ]
+}
