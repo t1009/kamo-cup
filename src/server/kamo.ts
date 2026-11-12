@@ -2,7 +2,7 @@
  * KAMO CUP のサーバー側。画面から届いた手順（TurnChoice の列）を、同じ鍵と種で再現して結果を決め、保存する（D068）。
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
-import { careerScore, newCareer, type Career } from '../core/duckrace.ts';
+import { careerScore, newCareer, topPercentOf, type Career } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -92,6 +92,31 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   const row = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
   if (!row) throw new GameError('保存できませんでした。もう一度どうぞ', 500);
   return row;
+}
+
+/** 本物のプレイヤーだけで順位を出せる人数（これより少ないうちは、画面がゴーストで補う。CLAUDE.md の「30人で最低ライン」）。 */
+export const MIN_REAL_FOR_RANK = 30;
+
+export interface Rank {
+  /** その日の今日の卵（1つ目）を引退まで育てた人数。 */
+  total: number;
+  /** 自分より点の高かった人数。 */
+  better: number;
+  /** 上位〇%（total が MIN_REAL_FOR_RANK 未満なら null。画面がゴーストで補う）。 */
+  topPercent: number | null;
+}
+
+/** 同じ卵（その日の1つ目の卵）を育てた全員の中での順位。おかわりの卵は順位に入らない（null）。 */
+export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'date' | 'egg_no' | 'score'>): Promise<Rank | null> {
+  if (row.egg_no !== 0) return null;
+  const r = await ctx.db.get<{ total: number; better: number }>(
+    'SELECT COUNT(*) AS total, SUM(CASE WHEN score > ? THEN 1 ELSE 0 END) AS better FROM kamo_run WHERE date = ? AND egg_no = 0',
+    row.score, row.date,
+  );
+  const total = Number(r?.total ?? 0);
+  const better = Number(r?.better ?? 0);
+  // 自分を除いた人数と比べる（topPercentOf は「自分を足した人数」で割る）
+  return { total, better, topPercent: total >= MIN_REAL_FOR_RANK ? topPercentOf(better, total - 1) : null };
 }
 
 /** 記録を1件読む（シェアの着地ページ・OGP 用。プレイヤーの番号は外に出さない）。 */

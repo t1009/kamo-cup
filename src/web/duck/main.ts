@@ -665,11 +665,19 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const el = app.querySelector('[data-progress]');
     if (el) el.textContent = `同じ卵から生まれた ${TRIALS.toLocaleString()}羽と比べています… ${k.toLocaleString()}羽`;
     if (k < TRIALS) setTimeout(step, 0);
-    else showCard(topPercentOf(better, TRIALS));
+    else {
+      const ghostTop = topPercentOf(better, TRIALS);
+      void saved.then((r) => {
+        if (!alive) return;
+        // 本物のプレイヤーが30人以上なら、その中の順位。足りなければ、ゴースト1,500羽の中の順位
+        if (r && r.topPercent !== null) showCard(r.topPercent, r.total, true, r);
+        else showCard(ghostTop, TRIALS, false, r);
+      });
+    }
   };
   setTimeout(step, 0);
 
-  const showCard = (topPercent: number) => {
+  const showCard = (topPercent: number, trials: number, real: boolean, rec: Saved | null) => {
     const pt = rarityPoints(topPercent);
     const head = c.endReason === 'mishori' ? '未勝利のまま引退' : c.endReason === 'haitai' ? `${STAGE_LABEL[c.races[c.races.length - 1]!.stage]}で敗退` : `決勝 ${lastPlace}着`;
     const bars = (['run', 'swim', 'fly', 'stamina'] as const).map((key) => {
@@ -701,15 +709,15 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <section class="frame small center">${duck(c.look, 0, 2)}${esc(c.name)}は、ほかの人のカモに <b class="hit">${beatAll}羽</b> 勝ちました${losers !== null ? `。決勝であなたのカモに賭けた見物人 ${losers}人が、カモになりました` : ''}</section>
       <section class="frame"><h2>答え合わせ（隠れていた能力）${today ? '<span class="muted">（シェアには載りません）</span>' : ''}</h2>${bars}
         <div class="small">${reveal.map(esc).join('<br>')}</div><div class="small traits-ans">${traitsHtml}</div></section>
-      <section class="frame small">賞金 ${c.prize} pt ＋ 珍しさ ${pt} pt（上位${topPercent}%）${today ? '' : '。おかわりの卵は順位と pt には入りません'}。比べる相手は、同じ卵をでたらめに育てた${TRIALS.toLocaleString()}羽（試作）。本番では、その日に同じ卵を育てた全員と比べます。</section>
+      <section class="frame small">賞金 ${c.prize} pt ＋ 珍しさ ${pt} pt（上位${topPercent}%）${today ? '' : '。おかわりの卵は順位と pt には入りません'}。${real ? `比べる相手は、今日この卵を育てた${trials.toLocaleString()}人のカモ。` : `今日この卵を育てた人がまだ${rec ? rec.total : 0}人なので、同じ卵をでたらめに育てた${trials.toLocaleString()}羽と比べています（30人を超えると、本物の順位になります）。`}</section>
       <div class="go-dock"><button class="go dot" data-again>もう1つ（おかわり）</button></div>
       <div class="btns"><button class="btn dot" data-final>今日の決勝を予想する</button></div>
       <div class="small muted center" style="margin:6px 16px 0">おかわりの卵は毎回ちがう卵です。本番では広告を見て遊べ、順位と pt には入りません。</div>`);
     // サーバーへの記録（送れたら番号を出す。送れなくても、カードとシェアはそのまま使える）
-    void saved.then((id) => {
+    {
       const el = app.querySelector('[data-saved]');
-      if (el) el.textContent = id ? `記録しました（No.${id}）` : online ? '記録できませんでした（カードとシェアはそのまま使えます）' : 'オフラインのため、この端末だけの記録です';
-    });
+      if (el) el.textContent = rec ? `記録しました（No.${rec.id}）` : online ? '記録できませんでした（カードとシェアはそのまま使えます）' : 'オフラインのため、この端末だけの記録です';
+    }
     // カードの画像（1200×630。シェアと保存に使う）
     let blob: Blob | null = null;
     const fileName = `kamo-cup-${c.date}-${c.eggNo}.png`;
@@ -718,7 +726,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       const raster = renderKamoCard({
         name: c.name, look: c.look, lookName: lookName(c.look), dayLabel: `${jpDay(c.date)}の${today ? '卵' : 'おかわり'}`, head,
         tone: c.endReason === 'mishori' ? 'bad' : c.endReason === 'haitai' ? 'good' : lastPlace === 1 ? 'win' : 'good',
-        races: c.races.map((x) => ({ stage: x.stage, place: x.place })), topPercent, trials: TRIALS, title, readHits, readOf: 3, losers,
+        races: c.races.map((x) => ({ stage: x.stage, place: x.place })), topPercent, trials, title, readHits, readOf: 3, losers,
       });
       blob = new Blob([await encodePng(raster, COLORS)], { type: 'image/png' });
       const src = URL.createObjectURL(blob);
@@ -830,20 +838,33 @@ async function boot(): Promise<void> {
   eggScreen();
 }
 
+/** サーバーに保存できた記録（番号と、同じ卵の全員の中の順位。人数が少ないうちは topPercent は null）。 */
+interface Saved {
+  id: number;
+  total: number;
+  topPercent: number | null;
+}
+
 /**
  * 引退したカモの手順をサーバーに送る（サーバーが再現して結果を決め、保存する）。
  * @returns 保存された記録の番号（送れなければ null）
  */
-async function submitRun(c: Career): Promise<number | null> {
+async function submitRun(c: Career): Promise<Saved | null> {
   if (!online || !quizLog || turnLog.length === 0) return null;
   try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 4000);
     const res = await fetch('/api/kamo/run', {
-      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
       body: JSON.stringify({ date: c.date, eggNo: c.eggNo, name: c.name, turns: turnLog, quiz: quizLog }),
     });
+    clearTimeout(timer);
     if (!res.ok) return null;
-    const row = (await res.json()) as { id?: unknown };
-    return typeof row.id === 'number' ? row.id : null;
+    const row = (await res.json()) as { id?: unknown; rank?: { total?: unknown; topPercent?: unknown } | null };
+    if (typeof row.id !== 'number') return null;
+    const total = typeof row.rank?.total === 'number' ? row.rank.total : 0;
+    const top = typeof row.rank?.topPercent === 'number' ? row.rank.topPercent : null;
+    return { id: row.id, total, topPercent: top };
   } catch {
     return null;
   }

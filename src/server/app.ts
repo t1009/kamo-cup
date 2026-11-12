@@ -37,7 +37,7 @@ import {
   type Who,
 } from './game.ts';
 import { log } from './log.ts';
-import { getRun, jstDate, kamoKey, submitRun } from './kamo.ts';
+import { getRun, jstDate, kamoKey, rankOf, submitRun } from './kamo.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { isLeastPopular, MASAKA_MAX_SHARE, MIN_PARTICIPANTS_FOR_TITLE } from '../core/rarity.ts';
 import { renderCard, BADGE, cardLines, type CardKind } from '../pixel/card.ts';
@@ -315,12 +315,12 @@ export function createApp(deps: AppDeps) {
     const w = await who(c);
     const row = await submitRun(ctx, w, await kamoKey(deps.salt, w.playerId), body);
     const { player_id: _p, ...pub } = row;
-    return c.json(pub);
+    return c.json({ ...pub, rank: await rankOf(ctx, row) });
   });
   app.get('/api/kamo/run/:id', async (c) => {
     const run = await getRun(ctx, Number(c.req.param('id')));
     if (!run) throw new GameError('その記録は見つかりません', 404);
-    return c.json(run);
+    return c.json({ ...run, rank: await rankOf(ctx, run) });
   });
 
   // ---------- シェア画像（お題×結果の種類ごとに1枚。個人の情報は入れない）

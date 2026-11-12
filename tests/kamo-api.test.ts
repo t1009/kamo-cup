@@ -106,3 +106,55 @@ describe('KAMO CUP のサーバー', () => {
     expect((await b('/api/kamo/run', undefined, 'not json')).status).toBe(400);
   });
 });
+
+describe('同じ卵の全員の中の順位（R3）', () => {
+  /** ほかの人の記録を、点だけ決めて入れる。 */
+  async function others(ctx: ReturnType<typeof setup>['ctx'], date: string, scores: number[]) {
+    for (const [i, sc] of scores.entries()) {
+      await ctx.db.run(
+        `INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at)
+         VALUES (?, 'n', ?, 0, 'カモ', 1, ?, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-13T00:00:00Z')`, `p${i}`, date, sc);
+    }
+  }
+
+  it('30人に届かないうちは topPercent を出さない（画面がゴーストで補う）', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    await others(s.ctx, today, [1, 2, 3]);
+    const { turns } = playLocally(key, today);
+    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).json()) as { rank: { total: number; topPercent: number | null } };
+    expect(row.rank.total).toBe(4);
+    expect(row.rank.topPercent).toBeNull();
+  });
+
+  it('30人以上なら、本物の人数の中の上位%を返す', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    const { c, turns } = playLocally(key, today);
+    const mine = careerScore(c);
+    // 自分より上が10人、下が29人
+    await others(s.ctx, today, [...Array<number>(10).fill(mine + 50), ...Array<number>(29).fill(mine - 50)]);
+    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).json()) as { id: number; rank: { total: number; better: number; topPercent: number } };
+    expect(row.rank).toEqual({ total: 40, better: 10, topPercent: 28 });
+    // あとから読んでも、そのときの順位が出る
+    const pub = (await (await b(`/api/kamo/run/${row.id}`)).json()) as { rank: { total: number } };
+    expect(pub.rank.total).toBe(40);
+  });
+
+  it('おかわりの卵は順位に入らない', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    let c: Career = { ...newCareer(today, key, 2), name: 'ガー子' };
+    const turns: TurnChoice[] = [];
+    for (let k = 0; c.stage !== 'retired'; k++) {
+      const t: TurnChoice = { option: 0, training: 'rest', food: 'aona', ...(c.stage !== 'maiden' ? { tactic: 'jizai' as const } : {}) };
+      turns.push(t);
+      c = playTurn(c, key, t).career;
+    }
+    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 2, name: 'ガー子', turns, quiz: QUIZ })).json()) as { rank: unknown };
+    expect(row.rank).toBeNull();
+  });
+});
