@@ -57,7 +57,7 @@ try {
     }
   };
 
-  await page.goto(`${BASE}/duck.html?date=2026-11-12`);
+  await page.goto(`${BASE}/duck.html?date=2026-11-12${process.env.DUCK_LANG ? `&lang=${process.env.DUCK_LANG}` : ""}`);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
   await shot('d01-egg');
