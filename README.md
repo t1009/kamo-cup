@@ -1,3 +1,33 @@
+# KAMO CUP（カモカップ）
+
+今日の卵は、全員おなじ。隠れた得意を読んで、カモを決勝へ。1ゲーム約3分、登録なしのブラウザゲーム（ドット絵）。
+
+## 動かす
+
+```powershell
+npm install
+npm run build
+npm start            # http://localhost:8787/duck.html （.env の KAMO_HOME=1 ならトップページ）
+```
+
+## テスト
+
+```powershell
+npm test                 # 自動テスト
+npm run typecheck        # 型検査
+npm run test:e2e:kamo    # 画面の通しテスト（npm run build のあと。Edge を使う）
+```
+
+## 資料
+
+- 企画: [docs/concept.md](docs/concept.md)、設計: [docs/design.md](docs/design.md)、サーバー代: [docs/cost.md](docs/cost.md)、マネタイズ: [docs/monetization.md](docs/monetization.md)
+- リリースまでの作業表: [docs/release-plan.md](docs/release-plan.md)、公開の手順: [docs/deploy-kamo.md](docs/deploy-kamo.md)、次にやること: [docs/next.md](docs/next.md)
+- 決めたこと: [docs/decisions.md](docs/decisions.md)、良いゲームの特徴とのずれ: [docs/good-game.md](docs/good-game.md)
+
+---
+
+以下は第2版（まさか中継）。KAMO CUP の公開では使わないが、残しておく。
+
 # まさか中継【仮】 テレビとニュースの端っこに賭ける
 
 ヒーローインタビューの第一声、会見の最初のひとこと、決め台詞の回数、あしたの気温の小数点。
