@@ -3,6 +3,7 @@
  */
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
+import { secureHeaders } from 'hono/secure-headers';
 import {
   GameError,
   adoptBox,
@@ -61,6 +62,8 @@ export interface AppDeps {
   /** KAMO CUP の運営者の名前と問い合わせ先（規約・プライバシーのページに出す。環境変数 KAMO_OPERATOR・KAMO_CONTACT）。 */
   kamoOperator?: string;
   kamoContact?: string;
+  /** true なら、トップページ（/）で KAMO CUP を開く（KAMO CUP を公開するとき。環境変数 KAMO_HOME=1）。 */
+  kamoHome?: boolean;
   /** 接続元の IP。 */
   getIp: (c: Context) => string;
   /** 開発用: 時計を進める（本番では undefined）。 */
@@ -150,6 +153,9 @@ export function createApp(deps: AppDeps) {
     const auth = c.req.header('authorization') ?? '';
     if (!deps.adminToken || auth !== `Bearer ${deps.adminToken}`) throw new GameError('管理用のトークンが違います', 401);
   };
+
+  // 安全のためのヘッダー（OGP の画像は SNS から読まれるので、取得元の制限はかけない）
+  app.use('*', secureHeaders({ crossOriginResourcePolicy: false, crossOriginEmbedderPolicy: false }));
 
   app.onError((err, c) => {
     if (err instanceof GameError) return c.json({ error: err.message }, err.status as 400);
@@ -363,11 +369,10 @@ export function createApp(deps: AppDeps) {
     const png = await encodePng(renderKamoCard(cardDataOf(run, lookName(run.look))), PALETTES[THEME]!.colors, deps.deflate);
     return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800, immutable' } });
   });
-  /** シェアの着地ページ（KAMO CUP の画面に、引退カードの OGP を差し込む）。 */
-  app.get('/k/:id', async (c) => {
+  /** KAMO CUP の画面に OGP を差し込んで返す（id があれば、その引退カードの OGP）。 */
+  const kamoPage = async (c: Context, id: number | null) => {
     if (!deps.duckHtml) throw new GameError('見つかりません', 404);
-    const id = Number(c.req.param('id'));
-    const run = await getRun(ctx, id);
+    const run = id === null ? null : await getRun(ctx, id);
     let title = 'KAMO CUP カモカップ';
     let desc = '今日の卵は全員おなじ。隠れた得意を読んで、カモを決勝へ。1ゲーム3分、登録なし。';
     let img = `${deps.publicOrigin}/kamo-cup-title.png`;
@@ -383,13 +388,17 @@ export function createApp(deps: AppDeps) {
       `<meta property="og:image" content="${escapeHtml(img)}">`,
       ...(run ? ['<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">'] : []),
       '<meta property="og:type" content="website">',
-      `<meta property="og:url" content="${escapeHtml(`${deps.publicOrigin}/k/${id}`)}">`,
+      `<meta property="og:url" content="${escapeHtml(id === null ? `${deps.publicOrigin}/` : `${deps.publicOrigin}/k/${id}`)}">`,
       `<meta name="twitter:card" content="${run ? 'summary_large_image' : 'summary'}">`,
       `<meta name="description" content="${escapeHtml(desc)}">`,
     ].join('\n    ');
     const html = (await deps.duckHtml()).replace('<!--OGP-->', () => meta).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
     return c.html(html);
-  });
+  };
+  /** シェアの着地ページ（KAMO CUP の画面に、引退カードの OGP を差し込む）。 */
+  app.get('/k/:id', async (c) => kamoPage(c, Number(c.req.param('id'))));
+  /** KAMO CUP を公開するときは、トップページも KAMO CUP。 */
+  if (deps.kamoHome) app.get('/', async (c) => kamoPage(c, null));
 
   // ---------- シェア画像（お題×結果の種類ごとに1枚。個人の情報は入れない）
   app.get('/og/:id/:file', async (c) => {

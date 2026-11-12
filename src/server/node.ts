@@ -89,6 +89,7 @@ app.route(
     duckHtml: async () => readFileSync(join(dist, 'duck.html'), 'utf8'),
     kamoOperator: env.KAMO_OPERATOR,
     kamoContact: env.KAMO_CONTACT,
+    kamoHome: env.KAMO_HOME === '1',
     getIp: (c) => {
       try {
         return getConnInfo(c).remote.address ?? '0.0.0.0';

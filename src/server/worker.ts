@@ -22,6 +22,8 @@ interface Env {
   /** KAMO CUP の運営者の名前と問い合わせ先（規約・プライバシーのページに出す）。 */
   KAMO_OPERATOR?: string;
   KAMO_CONTACT?: string;
+  /** "1" なら、トップページで KAMO CUP を開く。 */
+  KAMO_HOME?: string;
   /** お試し運用の招待コード（カンマ区切り。Secrets で入れる）。 */
   INVITE_CODES?: string;
 }
@@ -68,6 +70,7 @@ function appFor(env: Env, origin: string): Hono {
       duckHtml: async () => (await env.ASSETS.fetch(new URL('/duck.html', origin).toString())).text(),
       kamoOperator: env.KAMO_OPERATOR,
       kamoContact: env.KAMO_CONTACT,
+      kamoHome: env.KAMO_HOME === '1',
       getIp: (c) => c.req.header('cf-connecting-ip') ?? '0.0.0.0',
       // 時間を進めるのは Cron だけにする（同時に作り置き・精算が走らないように。レビュー指摘2）
       tickOnRequest: false,

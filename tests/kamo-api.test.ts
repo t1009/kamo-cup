@@ -297,3 +297,28 @@ describe('図鑑・連続日数・引き継ぎ（R6）', () => {
     expect((await browser(s.app)('/api/kamo/transfer/redeem', { code: c2 })).status).toBe(400);
   });
 });
+
+describe('本番の設定（R12）', () => {
+  it('KAMO_HOME のとき、トップページで KAMO CUP を開き、安全のためのヘッダーが付く', async () => {
+    const { ctx } = makeCtx(START);
+    const app = createApp({
+      ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example', kamoHome: true,
+      deflate: async (raw) => new Uint8Array(deflateSync(raw)),
+      indexHtml: async () => '<html><head><title>まさか中継</title></head></html>',
+      duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+      getIp: () => '203.0.113.5',
+    });
+    const res = await app.request('/');
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('og:url" content="https://kamo.example/"');
+    expect(html).not.toContain('まさか中継');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('x-frame-options')).toBeTruthy();
+  });
+
+  it('KAMO_HOME でなければ、トップページはサーバーの外（静的ファイル）に任せる', async () => {
+    const s = setup();
+    expect((await s.app.request('/')).status).toBe(404);
+  });
+});

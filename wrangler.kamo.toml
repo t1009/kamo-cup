@@ -1,0 +1,31 @@
+# KAMO CUP を Cloudflare Workers で公開するための設定（デプロイは持ち主が行う。手順は docs/deploy-kamo.md）。
+# 使い方: npx wrangler deploy --config wrangler.kamo.toml
+# 秘密の値（ADMIN_TOKEN, HASH_SALT）はここに書かず、`npx wrangler secret put <名前> --config wrangler.kamo.toml` で入れる。
+name = "kamo-cup"
+main = "src/server/worker.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+# 公開する URL（OGP の絶対 URL に使う）。ドメインを決めたら置き換える
+PUBLIC_ORIGIN = "https://kamo-cup.example"
+# トップページ（/）で KAMO CUP を開く
+KAMO_HOME = "1"
+# 規約・プライバシーに出す運営者と問い合わせ先（公開前に入れる）
+KAMO_OPERATOR = ""
+KAMO_CONTACT = ""
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# サーバーで返すもの（API・OGP 画像・シェアの着地ページ・トップページ）
+run_worker_first = ["/", "/api/*", "/og/*", "/k/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kamo-cup"
+# `npx wrangler d1 create kamo-cup` で表示される ID に置き換える
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# KAMO CUP は時間で動く処理がないので、Cron は使わない（今日の決勝の締切は、見に来たときに時刻で判断する）
