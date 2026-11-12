@@ -11,7 +11,7 @@ const PORT = 8796;
 const BASE = `http://localhost:${PORT}`;
 mkdirSync(OUT, { recursive: true });
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
-  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: 'x' },
+  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: 'x', ALLOW_CLOCK: '1' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
@@ -178,9 +178,20 @@ try {
   // 今日の決勝（みんなのカモ）を予想して見る
   await page.click('[data-back]');
   await page.click('[data-final]');
-  await page.click('[data-b="2"]');
-  await shot('d15-final');
-  await page.click('[data-start]');
+  await page.waitForSelector('[data-b]');
+  if (!(await page.$('[data-see]'))) {
+    // 締切の前: 予想する → サーバーの時計を締切のあとへ進める → もう一度ひらいて、結果のレースを見る
+    await page.click('[data-b="2"]');
+    await page.waitForSelector('text=2番を予想中');
+    await shot('d15-final');
+    const f = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closeAt: string };
+    await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Date.parse(f.closeAt) - Date.now() + 60_000 }) });
+    await page.click('[data-back]');
+    await page.click('[data-final]');
+  }
+  await page.waitForSelector('[data-see]');
+  await shot('d15a-final-closed');
+  await page.click('[data-see]');
   await page.waitForSelector('canvas');
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');
@@ -192,6 +203,8 @@ try {
   // レースだけを大きく撮る（デスクトップ幅・3倍）
   const ctx2 = await browser.newContext({ viewport: { width: 640, height: 900 }, deviceScaleFactor: 1, locale: 'ja-JP' });
   const p2 = await ctx2.newPage();
+  // サーバーにつながらないときの練習の決勝（すぐにレースが見られる）
+  await p2.route('**/api/kamo/**', (r) => r.abort());
   await p2.goto(`${BASE}/duck.html?date=2026-11-14`);
   await p2.click('[data-final]');
   await p2.click('[data-b="3"]');

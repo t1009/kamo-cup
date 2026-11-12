@@ -163,7 +163,7 @@ function eggScreen(): void {
     quizLog = null;
     introScreen();
   });
-  app.querySelector('[data-final]')!.addEventListener('click', () => finalScreen());
+  app.querySelector('[data-final]')!.addEventListener('click', () => void finalScreen());
   app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
   app.querySelector('[data-next-day]')!.addEventListener('click', () => {
     date = nextDay(date);
@@ -449,6 +449,8 @@ interface RaceCtx {
   feel?: Clues['feel']; loveSection?: Clues['loveSection']; motivation?: Motivation;
   /** 選んだ作戦（トーナメント）と、調教で見えた性格。 */
   tactic?: Tactic; traitSeen?: Quirk | null;
+  /** 予想した人たちの呼び名（既定は「見物人」。今日の決勝では「予想した」本物の人数）。 */
+  crowdName?: string;
   /** 自分のレースなら、コアの playTurn の結果（記録を足したカモを含む）。 */
   outcome?: TurnOutcome;
 }
@@ -527,7 +529,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     const meCrowd = me >= 0 ? rc.crowd[me]! : 0;
     betText = `<section class="frame"><h2>決勝の予想</h2><div class="small">
       ${rc.bet === null ? '予想はしませんでした。' : rc.bet === winner.lane ? `<b class="hit">的中！</b> ${winner.lane}番に100pt → ${Math.floor(100 * rc.odds[winIdx]!)}pt` : `はずれ（${rc.bet}番）。`}<br>
-      見物人300人のうち、当てたのは ${rc.crowd[winIdx]}人。${losers}人がカモになりました。<br>
+      ${rc.crowdName ?? '見物人'}${rc.crowd.reduce((a, b) => a + b, 0)}人のうち、当てたのは ${rc.crowd[winIdx]}人。${losers}人がカモになりました。<br>
       ${me >= 0 && place !== 1 && meCrowd > 0 ? `あなたのカモに賭けた ${meCrowd}人も、カモになりました。` : ''}${me >= 0 && place === 1 ? `あなたのカモに賭けた ${meCrowd}人が当てました。` : ''}</div></section>`;
   }
   const c = career;
@@ -758,7 +760,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     app.querySelector('[data-final]')!.addEventListener('click', () => {
       eggNo = c.eggNo + 1;
       career = null;
-      finalScreen();
+      void finalScreen();
     }, { once: true });
     app.querySelector('[data-again]')!.addEventListener('click', () => {
       eggNo = c.eggNo + 1;
@@ -787,11 +789,88 @@ function albumScreen(): void {
   app.querySelector('[data-back]')!.addEventListener('click', () => eggScreen());
 }
 
+/** サーバーから届く今日の決勝の様子（src/server/kamo.ts の FinalView）。 */
+interface FinalView {
+  date: string;
+  closeAt: string;
+  closed: boolean;
+  counts: number[];
+  odds: number[];
+  mine: number | null;
+  seed: number | null;
+  winnerLane: number | null;
+}
+
+function isFinalView(x: unknown): x is FinalView {
+  const o = x as FinalView | null;
+  return !!o && typeof o.date === 'string' && typeof o.closed === 'boolean' && Array.isArray(o.counts) && Array.isArray(o.odds);
+}
+
 /**
- * 今日の決勝（みんなのカモ）を予想して見る。未勝利で終わった人も、いちばんの見せ場に参加できる。
- * その日の全員が同じレースなので、「当てたのは〇人」が比べられる。
+ * 今日の決勝（みんなのカモ）。未勝利で終わった人も、いちばんの見せ場に参加できる。
+ * サーバーにつながれば、締切（21時）まで1人1つ予想し、締切のあとに全員で同じレースを見る（種は締切まで秘密）。
+ * つながらなければ、端末だけの練習（仮の見物人300人）で、すぐにレースを見る。
  */
-function finalScreen(): void {
+async function finalScreen(): Promise<void> {
+  if (!online) return finalPractice();
+  mount('<div class="boot">今日の決勝をひらいています…</div>');
+  let v: unknown = null;
+  try {
+    const res = await fetch('/api/kamo/final', { credentials: 'same-origin' });
+    if (res.ok) v = await res.json();
+  } catch {
+    v = null;
+  }
+  if (!isFinalView(v)) return finalPractice();
+  finalLive(v);
+}
+
+/** 本物の予想（サーバー）。 */
+function finalLive(v: FinalView): void {
+  const { field, option } = dailyFinal(v.date);
+  const marks = newspaperMarks(field, option.seed + 7, option.course);
+  const total = v.counts.reduce((a, b) => a + b, 0);
+  const close = new Date(Date.parse(v.closeAt) + 9 * 3600e3);
+  const closeLabel = `${close.getUTCHours()}:${String(close.getUTCMinutes()).padStart(2, '0')}`;
+  mount(`
+    <div class="res-head dot">${jpDay(v.date)}の決勝</div>
+    <section class="frame small center">${v.closed
+      ? `予想は締め切りました（${total}人が予想）。全員で同じレースを見ます`
+      : `みんなのカモの決勝。1羽を選んで 100pt を賭けます（1人1つ、締切までは変えられます）。<br>締切 <b>${closeLabel}</b>。結果は締切のあと、全員で同じレースを見ます`}</section>
+    <section class="frame"><h2>${esc(option.course.name)} ${weatherTag(option.weather)}</h2>${courseBar(option.course)}
+      <div class="opts-list bet-list">${field.map((e, i) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="${v.mine === e.lane}" ${v.closed ? 'disabled' : ''}>
+        <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
+        <span><b>${esc(e.name)}</b><span class="owner">${esc(e.owner ?? '')}さんのカモ・${TACTIC_LABEL[e.tactic ?? 'jizai']}・予想 ${v.counts[i] ?? 0}人</span></span>
+        <span class="mark dot">${marks[i] || ''}</span><span class="odds dot">${(v.odds[i] ?? 1).toFixed(1)}倍</span></button>`).join('')}</div>
+      <div class="small muted">印は記者の予想、倍率は予想した人の数から（当てた人が少ないほど高い）。</div></section>
+    ${v.closed && v.seed !== null
+      ? '<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>'
+      : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}番を予想中。卵にもどる` : '1羽選ぶと予想できます'}</button></div>`}`);
+  app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', async () => {
+    if (v.closed) return;
+    app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = true));
+    try {
+      const res = await fetch('/api/kamo/final/bet', {
+        method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ date: v.date, lane: Number(b.dataset.b) }),
+      });
+      const next: unknown = await res.json();
+      if (res.ok && isFinalView(next)) return finalLive(next);
+    } catch {
+      /* 下で戻す */
+    }
+    app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = false));
+  }));
+  app.querySelector('[data-back]')?.addEventListener('click', () => eggScreen());
+  app.querySelector('[data-see]')?.addEventListener('click', () => {
+    raceScreen(field, simulateRace(field, v.seed!, option.course, option.weather, true), {
+      title: `${jpDay(v.date)}の決勝`, course: option.course, weather: option.weather, training: null, food: null, marks, bet: v.mine, odds: v.odds, crowd: v.counts, crowdName: '予想した',
+    });
+  }, { once: true });
+}
+
+/** 端末だけの練習（サーバーにつながらないとき。仮の見物人300人）。 */
+function finalPractice(): void {
   const { field, option } = dailyFinal(date);
   const marks = newspaperMarks(field, option.seed + 7, option.course);
   const bets = crowdBets(marks, option.seed + 11);
@@ -805,7 +884,7 @@ function finalScreen(): void {
         <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
         <span><b>${esc(e.name)}</b><span class="owner">${esc(e.owner ?? '')}さんのカモ・${TACTIC_LABEL[e.tactic ?? 'jizai']}</span></span>
         <span class="mark dot">${marks[i] || ''}</span><span class="odds dot">${odds[i]!.toFixed(1)}倍</span></button>`).join('')}</div>
-      <div class="small muted">印は記者の予想、倍率は見物人300人（試作の仮の人たち）の賭けから。</div></section>
+      <div class="small muted">サーバーにつながらないので、練習です（倍率は仮の見物人300人から）。</div></section>
     <div class="go-dock"><button class="go dot" data-start disabled>1羽選ぶとスタート</button></div>`);
   const go = app.querySelector<HTMLButtonElement>('[data-start]')!;
   app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', () => {

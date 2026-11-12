@@ -2,7 +2,7 @@
  * KAMO CUP のサーバー側。画面から届いた手順（TurnChoice の列）を、同じ鍵と種で再現して結果を決め、保存する（D068）。
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
-import { careerScore, ghostsBetter, newCareer, rarityTitle, topPercentOf, type Career, type Stage } from '../core/duckrace.ts';
+import { careerScore, dailyFinal, ghostsBetter, newCareer, parimutuelOdds, rarityTitle, simulateRace, topPercentOf, type Career, type Stage } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -154,4 +154,69 @@ export async function getRun(ctx: GameCtx, id: number): Promise<Omit<RunRow, 'pl
   if (!row) return null;
   const { player_id: _p, ...rest } = row;
   return rest;
+}
+
+// ---------------------------------------------------------------- 今日の決勝（R5）
+
+/** 今日の決勝の締切（日本時間の21時。CLAUDE.md「締切は夜の決まった時刻にそろえる」）。 */
+export const FINAL_CLOSE_HOUR_JST = 21;
+
+/** その日の決勝の締切の時刻（ミリ秒）。 */
+export function finalCloseAt(date: string): number {
+  return Date.parse(`${date}T${String(FINAL_CLOSE_HOUR_JST).padStart(2, '0')}:00:00+09:00`);
+}
+
+/**
+ * 決勝のレースの種。締切までは秘密（秘密の塩から作る）。締切のあとに公開し、全員が同じレースを再生する。
+ * 出走表は日付で決まって公開だが、種がないと結果は計算できない（賭ける前に結果を知るずるを防ぐ）。
+ */
+export async function finalSeed(salt: string, date: string): Promise<number> {
+  return parseInt((await sha256Hex(`final:${salt}:${date}`)).slice(0, 8), 16);
+}
+
+export interface FinalView {
+  date: string;
+  closeAt: string;
+  closed: boolean;
+  /** 枠ごとの予想した人数（本物）。 */
+  counts: number[];
+  /** 倍率（パリミュチュエル。各枠に呼び水 FINAL_SEED を置く）。 */
+  odds: number[];
+  /** 自分の予想（なければ null）。 */
+  mine: number | null;
+  /** 締切のあとだけ: レースの種と、1着の枠。 */
+  seed: number | null;
+  winnerLane: number | null;
+}
+
+/** 今日の決勝の様子（締切の前は人数と倍率まで、締切のあとは種と結果も）。 */
+export async function getFinal(ctx: GameCtx, salt: string, playerId: string | null, date: string): Promise<FinalView> {
+  const { field, option } = dailyFinal(date);
+  const rows = await ctx.db.all<{ lane: number; n: number }>('SELECT lane, COUNT(*) AS n FROM kamo_bet WHERE date = ? GROUP BY lane', date);
+  const counts = field.map((e) => Number(rows.find((r) => r.lane === e.lane)?.n ?? 0));
+  const mineRow = playerId ? await ctx.db.get<{ lane: number }>('SELECT lane FROM kamo_bet WHERE player_id = ? AND date = ?', playerId, date) : undefined;
+  const close = finalCloseAt(date);
+  const closed = ctx.now() >= close;
+  let seed: number | null = null;
+  let winnerLane: number | null = null;
+  if (closed) {
+    seed = await finalSeed(salt, date);
+    const res = simulateRace(field, seed, option.course, option.weather);
+    winnerLane = field[res.order[0]!]!.lane;
+  }
+  return { date, closeAt: new Date(close).toISOString(), closed, counts, odds: parimutuelOdds(counts.map((n) => n * 100)), mine: mineRow?.lane ?? null, seed, winnerLane };
+}
+
+/** 今日の決勝に予想する（締切まで、1人1つ。出し直すと置きかわる）。 */
+export async function placeFinalBet(ctx: GameCtx, who: Who, raw: unknown): Promise<void> {
+  if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
+  const { date, lane } = raw as { date?: unknown; lane?: unknown };
+  if (typeof date !== 'string' || date !== jstDate(ctx.now())) throw new GameError('今日の決勝にだけ予想できます');
+  if (ctx.now() >= finalCloseAt(date)) throw new GameError('今日の決勝の予想は締め切りました');
+  if (!Number.isInteger(lane) || (lane as number) < 1 || (lane as number) > 6) throw new GameError('枠の番号が読めません');
+  await ctx.db.run(
+    `INSERT INTO kamo_bet (player_id, date, lane, network_key, created_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (player_id, date) DO UPDATE SET lane = excluded.lane, created_at = excluded.created_at`,
+    who.playerId, date, lane as number, who.networkKey, new Date(ctx.now()).toISOString(),
+  );
 }

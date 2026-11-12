@@ -37,7 +37,7 @@ import {
   type Who,
 } from './game.ts';
 import { log } from './log.ts';
-import { cardDataOf, getRun, jstDate, kamoKey, rankOf, submitRun } from './kamo.ts';
+import { cardDataOf, getFinal, getRun, jstDate, kamoKey, placeFinalBet, rankOf, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -327,6 +327,14 @@ export function createApp(deps: AppDeps) {
     return c.json({ ...run, rank: await rankOf(ctx, run) });
   });
 
+  /** 今日の決勝（締切の前は人数と倍率、締切のあとはレースの種と結果）。 */
+  app.get('/api/kamo/final', async (c) => c.json(await getFinal(ctx, deps.salt, playerId(c, false), jstDate(ctx.now()))));
+  app.post('/api/kamo/final/bet', async (c) => {
+    await limit(c);
+    const w = await who(c);
+    await placeFinalBet(ctx, w, await c.req.json().catch(() => null));
+    return c.json(await getFinal(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
+  });
   /** 引退カードの画像（OGP。引退したときの数字で描くので、ずっと同じ絵）。 */
   app.get('/og/k/:file', async (c) => {
     const id = Number(c.req.param('file').replace(/\.png$/, ''));

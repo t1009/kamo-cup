@@ -193,3 +193,50 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     expect((await b('/og/k/999.png')).status).toBe(404);
   });
 });
+
+describe('今日の決勝（R5）', () => {
+  type Final = { closed: boolean; counts: number[]; odds: number[]; mine: number | null; seed: number | null; winnerLane: number | null; closeAt: string };
+
+  it('締切（21時）までは種を隠し、予想は1人1つ（出し直すと置きかわる）', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    const b = browser(s.app, '198.51.100.7');
+    const f0 = (await (await a('/api/kamo/final')).json()) as Final;
+    expect(f0.closed).toBe(false);
+    expect(f0.seed).toBeNull();
+    expect(f0.winnerLane).toBeNull();
+    expect(f0.closeAt).toBe('2026-11-13T12:00:00.000Z');
+    let f = (await (await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 2 })).json()) as Final;
+    expect(f.mine).toBe(2);
+    f = (await (await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 5 })).json()) as Final;
+    expect(f.mine).toBe(5);
+    f = (await (await b('/api/kamo/final/bet', { date: '2026-11-13', lane: 5 })).json()) as Final;
+    expect(f.counts).toEqual([0, 0, 0, 0, 2, 0]);
+    // 予想の多い枠ほど倍率が低い
+    expect(f.odds[4]).toBeLessThan(f.odds[0]!);
+  });
+
+  it('締切のあとは予想できず、種と1着が公開される（だれが見ても同じ）', async () => {
+    const s = setup();
+    const a = browser(s.app);
+    await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 3 });
+    s.clock.set('2026-11-13T21:00:00+09:00');
+    expect((await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 1 })).status).toBe(400);
+    const f = (await (await a('/api/kamo/final')).json()) as Final;
+    expect(f.closed).toBe(true);
+    expect(typeof f.seed).toBe('number');
+    expect(f.winnerLane).toBeGreaterThanOrEqual(1);
+    expect(f.mine).toBe(3);
+    const g = (await (await browser(s.app, '192.0.2.9')('/api/kamo/final')).json()) as Final;
+    expect(g.seed).toBe(f.seed);
+    expect(g.mine).toBeNull();
+  });
+
+  it('おかしな予想ははねる（ほかの日・枠の番号）', async () => {
+    const s = setup();
+    const a = browser(s.app);
+    expect((await a('/api/kamo/final/bet', { date: '2026-11-12', lane: 1 })).status).toBe(400);
+    expect((await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 7 })).status).toBe(400);
+    expect((await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 'x' })).status).toBe(400);
+  });
+});
