@@ -30,5 +30,6 @@ try {
   await page.waitForSelector('.res-head');
   const after = await page.textContent('.res-head');
   process.stdout.write(`before reload: ${before}\nafter reload: ${after}\nerrors: ${errs.length}\n`);
+  if (before !== after || errs.length) process.exitCode = 1;
   await b.close();
 } finally { server.kill(); }
