@@ -8,7 +8,7 @@ import '../style.css';
 import './duck.css';
 import { COLORS, applyPalette, esc, px } from '../ui.ts';
 import {
-  advance, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
+  crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, MAIDEN_LIMIT, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
   type Career, type Course, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
@@ -24,7 +24,7 @@ import { play as sfx, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { playTurn, quizHits, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
-import { optionFit, raceReview, readMemo, recommendedTraining, sectionRanks, tacticAdvice, type Clues, type Grade } from '../../core/duckmemo.ts';
+import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade } from '../../core/duckmemo.ts';
 
 applyPalette();
 const app = document.getElementById('app')!;
@@ -186,7 +186,7 @@ function openPage(kind: PageKind): void {
 function mount(html: string): void {
   stop?.();
   stop = null;
-  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="音" aria-pressed="${soundOn()}">${soundIcon()}</button><span class="pt dot">試作</span></span></header>${html}
+  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="音" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? '<span class="pt dot">試作</span>' : ''}</span></header>${html}
     <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${PAGE_TITLE[k]}</button>`).join('')}</footer>`;
   app.querySelectorAll<HTMLButtonElement>('[data-page]').forEach((b) => b.addEventListener('click', () => openPage(b.dataset.page as PageKind)));
   const sb = app.querySelector<HTMLButtonElement>('[data-sound]')!;
@@ -217,7 +217,7 @@ function eggScreen(): void {
       const st = streak(al.days, date);
       return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}連続 <b>${st.count}日</b>${st.count > 0 && !st.playedToday ? '（今日で続く）' : ''}</span><span class="dot">カモ図鑑 <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
     })()}
-    <div class="btns"><button class="btn dot" data-final>今日の決勝を予想</button><button class="btn dot" data-next-day>別の日の卵</button></div>
+    <div class="btns"><button class="btn dot" data-final>今日の決勝を予想</button>${dateParam ? '<button class="btn dot" data-next-day>別の日の卵</button>' : ''}</div>
     <details class="frame tips"><summary class="dot">遊び方とコツ</summary>
       <div class="small">未勝利戦（${MAIDEN_LIMIT}戦まで）→ 予選 → 準決勝（上位2着が勝ち上がり）→ 決勝 → 引退カード。1ゲーム約3分。</div>
       <ol class="guide"><li><b>得意な区間が長いコース</b>を選ぶ（読みメモの「合いそう」を見る）</li>
@@ -242,7 +242,7 @@ function eggScreen(): void {
   });
   app.querySelector('[data-final]')!.addEventListener('click', () => void finalScreen());
   app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
-  app.querySelector('[data-next-day]')!.addEventListener('click', () => {
+  app.querySelector('[data-next-day]')?.addEventListener('click', () => {
     date = nextDay(date);
     eggNo = 0;
     eggScreen();
@@ -1072,6 +1072,7 @@ async function boot(): Promise<void> {
   }
   if (k) return landingScreen(Number(k[1]));
   if (resume()) return;
+  eggNo = loadAlbum().raised.filter((e) => e.date === date).reduce((n, e) => Math.max(n, e.eggNo + 1), 0);
   eggScreen();
 }
 

@@ -109,7 +109,10 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   const real = await rankOf(ctx, row);
   const rank = real && real.topPercent !== null
     ? { top: real.topPercent, trials: real.total, kind: 'real' }
-    : { top: topPercentOf(ghostsBetter(career, 0, GHOST_TRIALS), GHOST_TRIALS), trials: GHOST_TRIALS, kind: 'ghost' };
+    : row.egg_no === 0
+      ? { top: topPercentOf(ghostsBetter(career, 0, GHOST_TRIALS), GHOST_TRIALS), trials: GHOST_TRIALS, kind: 'ghost' }
+      // おかわりの卵は順位に入らず、いくつでも遊べるので、軽いゴースト（300羽・約0.7秒）で比べる（サーバー代を抑える）
+      : { top: topPercentOf(ghostsBetter(career, 0, GHOST_TRIALS_EXTRA), GHOST_TRIALS_EXTRA), trials: GHOST_TRIALS_EXTRA, kind: 'ghost' };
   await ctx.db.run('UPDATE kamo_run SET top_percent = ?, trials = ?, rank_kind = ? WHERE id = ?', rank.top, rank.trials, rank.kind, row.id);
   return { ...row, top_percent: rank.top, trials: rank.trials, rank_kind: rank.kind };
 }
@@ -121,6 +124,8 @@ export const RUNS_PER_NETWORK_PER_DAY = 200;
 
 /** ゴーストの数（画面の試作と同じ1,500羽。サーバーでは1羽あたり約1.7ミリ秒。本物が30人に届くまでの日だけ計算する）。 */
 export const GHOST_TRIALS = 1500;
+/** おかわりの卵のゴーストの数。 */
+export const GHOST_TRIALS_EXTRA = 300;
 
 /** 本物のプレイヤーだけで順位を出せる人数（これより少ないうちは、画面がゴーストで補う。CLAUDE.md の「30人で最低ライン」）。 */
 export const MIN_REAL_FOR_RANK = 30;

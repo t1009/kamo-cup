@@ -85,7 +85,17 @@ function appFor(env: Env, origin: string): Hono {
 }
 
 export default {
-  async fetch(req: Request, env: Env, execCtx: unknown): Promise<Response> {
+  async fetch(req: Request, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+    // 引退カードの OGP 画像は、描くのに約50ミリ秒かかる。SNS から何度も読まれるので、Cloudflare のキャッシュに入れる（絵は変わらない）
+    const url = new URL(req.url);
+    if (req.method === 'GET' && url.pathname.startsWith('/og/k/')) {
+      const cache = (globalThis as unknown as { caches: { default: { match(r: Request): Promise<Response | undefined>; put(r: Request, res: Response): Promise<void> } } }).caches.default;
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await appFor(env, req.url).fetch(req, env, execCtx as never);
+      if (res.ok) execCtx.waitUntil(cache.put(req, res.clone()));
+      return res;
+    }
     return appFor(env, req.url).fetch(req, env, execCtx as never);
   },
   async scheduled(_event: unknown, env: Env): Promise<void> {

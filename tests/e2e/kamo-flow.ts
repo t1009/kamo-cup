@@ -78,7 +78,10 @@ async function play(width: number): Promise<void> {
   const before = await page.textContent('.res-head');
   await page.reload();
   await page.waitForSelector('.res-head');
-  assert.equal(await page.textContent('.res-head'), before, '開き直したら続きから遊べない');
+  const after = await page.textContent('.res-head');
+  // 勝ち上がりの画面で開き直したときは、次のレースの出走前から
+  if (before === '勝ち上がり！') assert.match(after ?? '', /予選|準決勝|決勝/, '開き直したら続きから遊べない');
+  else assert.equal(after, before, '開き直したら続きから遊べない');
   say(`${width}px: 開き直して続きから`);
 
   // 引退まで
@@ -117,6 +120,12 @@ async function play(width: number): Promise<void> {
   await p2.waitForSelector('[data-egg]');
   await p2.close();
   say(`${width}px: シェアの着地ページから遊び始められる`);
+
+  // 今日の卵を遊んだあとに開き直すと、今日の卵ではなく、おかわりの卵から（同じ卵を2回遊ばない）
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-egg]');
+  assert.match((await page.textContent('.res-head')) ?? '', /おかわり/, '今日の卵をもう一度遊べてしまう');
+  say(`${width}px: 開き直すと、おかわりの卵から`);
 
   // 今日の決勝に予想
   await page.click('[data-final]');
