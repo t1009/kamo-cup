@@ -6,6 +6,7 @@ import { careerScore, dailyFinal, ghostsBetter, newCareer, parimutuelOdds, rarit
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { sha256Hex } from '../core/commit.ts';
+import type { Album } from '../core/duckalbum.ts';
 import { missingChars } from '../pixel/text.ts';
 import { GameError, type GameCtx, type Who } from './game.ts';
 
@@ -59,20 +60,23 @@ export interface RunRow {
 }
 
 /** 手順を再現して、引退までのカモを作る（形がおかしい・途中で終わっていない手順はエラー）。 */
-export function replayRun(key: string, input: RunInput, ng: readonly string[]): { career: Career; readHits: number } {
+export function replayRun(key: string, input: RunInput, ng: readonly string[]): { career: Career; readHits: number; looks: number[] } {
   const name = checkDuckName(String(input.name ?? ''), ng, missingChars);
   if (!name.ok) throw new GameError(name.reason);
   let c: Career = { ...newCareer(input.date, key, input.eggNo), name: name.name };
+  const looks = new Set<number>();
   if (!Array.isArray(input.turns) || input.turns.length === 0 || input.turns.length > MAX_TURNS) throw new GameError('レースの記録が読めません');
   for (const t of input.turns) {
     if (c.stage === 'retired') throw new GameError('レースの記録が多すぎます');
     if (!validChoice(c, key, t)) throw new GameError('レースの記録が読めません');
     const choice: TurnChoice = { option: t.option, training: t.training, food: t.food, ...(t.tactic ? { tactic: t.tactic } : {}) };
-    c = playTurn(c, key, choice).career;
+    const out = playTurn(c, key, choice);
+    for (const e of out.prep.field) looks.add(e.look);
+    c = out.career;
   }
   if (c.stage !== 'retired') throw new GameError('まだ引退していません');
   if (!validQuiz(input.quiz)) throw new GameError('読み当ての答えが読めません');
-  return { career: c, readHits: quizHits(c, input.quiz) };
+  return { career: c, readHits: quizHits(c, input.quiz), looks: [...looks] };
 }
 
 /** 引退したカモを受け取り、再現して保存する。同じ卵をもう一度送ったら、前の記録を返す（二重送信に強い）。 */
@@ -83,7 +87,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   if (!Number.isInteger(input.eggNo) || input.eggNo < 0 || input.eggNo > MAX_EGG_NO) throw new GameError('卵の番号が読めません');
   const before = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
   if (before) return before;
-  const { career, readHits } = replayRun(key, input, ctx.words.ng);
+  const { career, readHits, looks } = replayRun(key, input, ctx.words.ng);
   const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place })));
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
@@ -93,6 +97,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     who.playerId, who.networkKey, input.date, input.eggNo, career.name, career.look, careerScore(career), careerHead(career), career.endReason ?? 'mishori',
     strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt,
   );
+  // 図鑑: 一緒に走ったカモ（自分も含む）
+  await ctx.db.batch(looks.map((l) => ({ sql: 'INSERT OR IGNORE INTO kamo_seen (player_id, look) VALUES (?, ?)', params: [who.playerId, l] })));
   const row = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
   if (!row) throw new GameError('保存できませんでした。もう一度どうぞ', 500);
   // 引退したときの順位を決めて残す（本物が30人以上なら本物、足りなければゴースト。おかわりもゴーストで出す）
@@ -219,4 +225,46 @@ export async function placeFinalBet(ctx: GameCtx, who: Who, raw: unknown): Promi
      ON CONFLICT (player_id, date) DO UPDATE SET lane = excluded.lane, created_at = excluded.created_at`,
     who.playerId, date, lane as number, who.networkKey, new Date(ctx.now()).toISOString(),
   );
+}
+
+// ---------------------------------------------------------------- 図鑑・連続日数・引き継ぎ（R6）
+
+/** 図鑑（src/core/duckalbum.ts の Album と同じ形）。画面は端末の図鑑とあわせる。 */
+export async function getAlbum(ctx: GameCtx, playerId: string): Promise<Album> {
+  const runs = await ctx.db.all<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? ORDER BY id', playerId);
+  const seen = await ctx.db.all<{ look: number }>('SELECT look FROM kamo_seen WHERE player_id = ? ORDER BY look', playerId);
+  return {
+    days: [...new Set(runs.filter((r) => r.egg_no === 0).map((r) => r.date))].sort(),
+    raised: runs.map((r) => ({
+      date: r.date, eggNo: r.egg_no, look: r.look, name: r.name, head: r.head, topPercent: r.top_percent ?? 100, title: rarityTitle(r.top_percent ?? 100),
+      strip: (JSON.parse(r.strip) as Array<{ place: number }>).map((x) => x.place).join('-'),
+    })),
+    seen: seen.map((x) => x.look),
+  };
+}
+
+/** 引き継ぎコードの文字（見まちがえやすい 0 O 1 I L を除く）。 */
+const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+/** 引き継ぎコードを出す（24時間有効・1回だけ）。前に出したコードは消す。 */
+export async function issueTransfer(ctx: GameCtx, playerId: string): Promise<{ code: string; expiresAt: string }> {
+  const b = new Uint8Array(8);
+  crypto.getRandomValues(b);
+  const code = [...b].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
+  const expiresAt = new Date(ctx.now() + 24 * 3600e3).toISOString();
+  await ctx.db.batch([
+    { sql: 'DELETE FROM kamo_transfer WHERE player_id = ? OR expires_at < ?', params: [playerId, new Date(ctx.now()).toISOString()] },
+    { sql: 'INSERT INTO kamo_transfer (code, player_id, expires_at) VALUES (?, ?, ?)', params: [code, playerId, expiresAt] },
+  ]);
+  return { code, expiresAt };
+}
+
+/** 引き継ぎコードを使う。正しければ、そのプレイヤーの番号を返す（コードは消える）。 */
+export async function redeemTransfer(ctx: GameCtx, raw: unknown): Promise<string> {
+  const code = typeof raw === 'string' ? raw.toUpperCase().replace(/[^0-9A-Z]/g, '') : '';
+  if (code.length !== 8) throw new GameError('コードは8文字です');
+  const row = await ctx.db.get<{ player_id: string; expires_at: string }>('SELECT player_id, expires_at FROM kamo_transfer WHERE code = ?', code);
+  if (!row || row.expires_at < new Date(ctx.now()).toISOString()) throw new GameError('コードが見つからないか、期限が切れています');
+  await ctx.db.run('DELETE FROM kamo_transfer WHERE code = ?', code);
+  return row.player_id;
 }

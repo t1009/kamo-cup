@@ -45,3 +45,15 @@ describe('連続日数', () => {
     expect(streak(['2026-10-31', '2026-11-01'], '2026-11-01').count).toBe(2);
   });
 });
+
+describe('図鑑をあわせる（端末とサーバー）', () => {
+  it('日・育てたカモ・出会ったカモを、重ならずに足す', async () => {
+    const { mergeAlbum } = await import('../src/core/duckalbum.ts');
+    const a = { days: ['2026-11-12'], raised: [entry('2026-11-12')], seen: [1, 5] };
+    const b = { days: ['2026-11-13', '2026-11-12'], raised: [entry('2026-11-12'), entry('2026-11-13', 0, 9)], seen: [5, 9] };
+    const m = mergeAlbum(a, b);
+    expect(m.days).toEqual(['2026-11-12', '2026-11-13']);
+    expect(m.raised.map((e) => e.date)).toEqual(['2026-11-12', '2026-11-13']);
+    expect(m.seen.sort()).toEqual([1, 5, 9]);
+  });
+});

@@ -90,3 +90,11 @@ export function streak(days: string[], today: string): { count: number; playedTo
   }
   return { count, playedToday };
 }
+
+/** 2つの図鑑をあわせる（端末とサーバー。日・育てたカモ・出会ったカモのどれも、重ならずに足す）。 */
+export function mergeAlbum(a: Album, b: Album): Album {
+  const raised = [...a.raised];
+  for (const e of b.raised) if (!raised.some((x) => x.date === e.date && x.eggNo === e.eggNo)) raised.push(e);
+  raised.sort((x, y) => (x.date === y.date ? x.eggNo - y.eggNo : x.date < y.date ? -1 : 1));
+  return { days: [...new Set([...a.days, ...b.days])].sort(), raised, seen: [...new Set([...a.seen, ...b.seen])] };
+}

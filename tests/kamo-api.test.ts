@@ -240,3 +240,42 @@ describe('今日の決勝（R5）', () => {
     expect((await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 'x' })).status).toBe(400);
   });
 });
+
+describe('図鑑・連続日数・引き継ぎ（R6）', () => {
+  type Album = { days: string[]; raised: Array<{ name: string; strip: string }>; seen: number[] };
+
+  it('引退すると、遊んだ日・育てたカモ・一緒に走ったカモがサーバーに残る', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    const { c, turns } = playLocally(key, today);
+    await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ });
+    const al = (await (await b('/api/kamo/album')).json()) as Album;
+    expect(al.days).toEqual([today]);
+    expect(al.raised).toHaveLength(1);
+    expect(al.raised[0]!.strip).toBe(c.races.map((r) => r.place).join('-'));
+    // 1レース6羽（重なりあり）。自分のカモも入る
+    expect(al.seen.length).toBeGreaterThanOrEqual(6);
+    expect(al.seen).toContain(c.look);
+  });
+
+  it('引き継ぎコードで、別の端末が同じ人になる（コードは1回だけ・24時間）', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    const { key, today } = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
+    const { turns } = playLocally(key, today);
+    await a('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ });
+    const { code } = (await (await a('/api/kamo/transfer', {})).json()) as { code: string };
+    expect(code).toMatch(/^[2-9A-HJKMNP-Z]{8}$/);
+    const other = browser(s.app, '198.51.100.7');
+    const r = (await (await other('/api/kamo/transfer/redeem', { code: code.toLowerCase() })).json()) as { key: string };
+    expect(r.key).toBe(key);
+    expect(((await (await other('/api/kamo/album')).json()) as Album).raised).toHaveLength(1);
+    // 2回目は使えない
+    expect((await browser(s.app)('/api/kamo/transfer/redeem', { code })).status).toBe(400);
+    // 期限切れ
+    const { code: c2 } = (await (await a('/api/kamo/transfer', {})).json()) as { code: string };
+    s.clock.add(25 * 3600e3);
+    expect((await browser(s.app)('/api/kamo/transfer/redeem', { code: c2 })).status).toBe(400);
+  });
+});

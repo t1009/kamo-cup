@@ -37,7 +37,7 @@ import {
   type Who,
 } from './game.ts';
 import { log } from './log.ts';
-import { cardDataOf, getFinal, getRun, jstDate, kamoKey, placeFinalBet, rankOf, submitRun } from './kamo.ts';
+import { cardDataOf, getAlbum, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, rankOf, redeemTransfer, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -327,6 +327,24 @@ export function createApp(deps: AppDeps) {
     return c.json({ ...run, rank: await rankOf(ctx, run) });
   });
 
+  /** 図鑑と連続日数（サーバーに残っている分）。 */
+  app.get('/api/kamo/album', async (c) => {
+    const pid = playerId(c, false);
+    return c.json(pid ? await getAlbum(ctx, pid) : { days: [], raised: [], seen: [] });
+  });
+  /** 引き継ぎコードを出す（この端末の記録を、別の端末へ）。 */
+  app.post('/api/kamo/transfer', async (c) => {
+    await limit(c);
+    return c.json(await issueTransfer(ctx, playerId(c, true)!));
+  });
+  /** 引き継ぎコードを使う（この端末を、コードを出した端末と同じ人にする）。 */
+  app.post('/api/kamo/transfer/redeem', async (c) => {
+    await limit(c);
+    const body = (await c.req.json().catch(() => null)) as { code?: unknown } | null;
+    const pid = await redeemTransfer(ctx, body?.code);
+    setCookie(c, COOKIE, pid, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: 60 * 60 * 24 * 400, secure: deps.publicOrigin.startsWith('https') });
+    return c.json({ ok: true, key: await kamoKey(deps.salt, pid) });
+  });
   /** 今日の決勝（締切の前は人数と倍率、締切のあとはレースの種と結果）。 */
   app.get('/api/kamo/final', async (c) => c.json(await getFinal(ctx, deps.salt, playerId(c, false), jstDate(ctx.now()))));
   app.post('/api/kamo/final/bet', async (c) => {

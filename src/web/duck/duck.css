@@ -213,3 +213,7 @@ details.splits-box summary::before { content: '＋ '; color: var(--yellow); }
 details.splits-box[open] summary::before { content: '－ '; }
 details.splits-box[open] summary { margin-bottom: 8px; }
 .saved-line { margin: 6px 16px 0; }
+/* 引き継ぎコード */
+.code-out { font-size: 28px; letter-spacing: 4px; color: var(--yellow); text-align: center; margin: 8px 0; min-height: 0; }
+.code-out:empty { display: none; }
+.transfer .name-row { margin-top: 8px; }

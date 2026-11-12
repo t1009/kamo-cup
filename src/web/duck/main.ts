@@ -14,7 +14,7 @@ import {
   type Career, type Course, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
-import { addRaised, addSeen, emptyAlbum, parseAlbum, streak, LOOK_TOTAL, type Album } from '../../core/duckalbum.ts';
+import { addRaised, addSeen, emptyAlbum, mergeAlbum, parseAlbum, streak, LOOK_TOTAL, type Album } from '../../core/duckalbum.ts';
 import wordsJson from '../../../content/words.json';
 import { duckSvg, lookName, type Frame } from './look.ts';
 import { VIEW_H, playRace } from './race-view.ts';
@@ -785,8 +785,43 @@ function albumScreen(): void {
     <section class="frame small center">連続 <b class="hit">${st.count}日</b>　育てたカモ ${al.raised.length}羽<br><span class="muted">一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ</span></section>
     <section class="frame"><div class="album-grid">${seen.length ? seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(3, '0')} ${esc(lookName(l) || 'ふつう')}">${duck(l, 0, 2)}</span>`).join('') : '<div class="small muted">まだいません。卵をかえして走らせましょう</div>'}</div></section>
     ${al.raised.length ? `<section class="frame"><h2>育てたカモ</h2><table class="album-list">${[...al.raised].reverse().slice(0, 30).map((e) => `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${jpDay(e.date)}${e.eggNo ? ' おかわり' : ''}　${esc(e.strip)}</div></td><td class="r small">${esc(e.head)}<div class="owner">上位${e.topPercent}% ${esc(e.title)}</div></td></tr>`).join('')}</table></section>` : ''}
+    ${online ? `<section class="frame transfer"><h2>端末の引き継ぎ</h2>
+      <div class="small">別の端末で続けるときは、この端末でコードを出し、別の端末で入れます（24時間有効・1回だけ）。</div>
+      <div class="btns"><button class="btn dot" data-issue>コードを出す</button></div>
+      <div class="dot code-out" data-code></div>
+      <div class="name-row"><input class="f dot" data-redeem maxlength="9" placeholder="コード8文字" aria-label="引き継ぎコード" autocomplete="off"><button class="btn mini" data-use>入れる</button></div>
+      <div class="small" data-tmsg></div></section>` : ''}
     <div class="btns"><button class="btn dot" data-back>卵にもどる</button></div>`);
   app.querySelector('[data-back]')!.addEventListener('click', () => eggScreen());
+  const msg = (t: string) => {
+    const el = app.querySelector('[data-tmsg]');
+    if (el) el.textContent = t;
+  };
+  app.querySelector('[data-issue]')?.addEventListener('click', async () => {
+    try {
+      const res = await fetch('/api/kamo/transfer', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' });
+      const r = (await res.json()) as { code?: unknown; error?: unknown };
+      if (res.ok && typeof r.code === 'string') app.querySelector('[data-code]')!.textContent = `${r.code.slice(0, 4)} ${r.code.slice(4)}`;
+      else msg(typeof r.error === 'string' ? r.error : 'コードを出せませんでした');
+    } catch {
+      msg('通信できませんでした');
+    }
+  });
+  app.querySelector('[data-use]')?.addEventListener('click', async () => {
+    const code = app.querySelector<HTMLInputElement>('[data-redeem]')!.value;
+    try {
+      const res = await fetch('/api/kamo/transfer/redeem', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
+      const r = (await res.json()) as { key?: unknown; error?: unknown };
+      if (res.ok && typeof r.key === 'string') {
+        KEY = r.key;
+        await syncAlbum();
+        albumScreen();
+        msg('引き継ぎました');
+      } else msg(typeof r.error === 'string' ? r.error : '引き継げませんでした');
+    } catch {
+      msg('通信できませんでした');
+    }
+  });
 }
 
 /** サーバーから届く今日の決勝の様子（src/server/kamo.ts の FinalView）。 */
@@ -915,6 +950,7 @@ async function boot(): Promise<void> {
         KEY = me.key;
         online = true;
       }
+      if (online) await syncAlbum();
       if (!dateParam && typeof me.today === 'string' && /^d{4}-d{2}-d{2}$/.test(me.today)) date = me.today;
     }
   } catch {
@@ -923,6 +959,16 @@ async function boot(): Promise<void> {
   const k = /^\/k\/(\d+)$/.exec(location.pathname);
   if (k) return landingScreen(Number(k[1]));
   eggScreen();
+}
+
+/** サーバーの図鑑を、端末の図鑑にあわせる（通信できなければ何もしない）。 */
+async function syncAlbum(): Promise<void> {
+  try {
+    const res = await fetch('/api/kamo/album', { credentials: 'same-origin' });
+    if (res.ok) saveAlbum(mergeAlbum(loadAlbum(), parseAlbum(await res.json())));
+  } catch {
+    /* 端末の図鑑だけで続ける */
+  }
 }
 
 /** サーバーに保存できた記録（番号と、同じ卵の全員の中の順位。人数が少ないうちは topPercent は null）。 */
