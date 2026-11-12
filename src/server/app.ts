@@ -37,7 +37,7 @@ import {
   type Who,
 } from './game.ts';
 import { log } from './log.ts';
-import { cardDataOf, getAlbum, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, rankOf, redeemTransfer, submitRun } from './kamo.ts';
+import { cardDataOf, getAlbum, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -321,8 +321,7 @@ export function createApp(deps: AppDeps) {
     }
     const w = await who(c);
     const row = await submitRun(ctx, w, await kamoKey(deps.salt, w.playerId), body);
-    const { player_id: _p, ...pub } = row;
-    return c.json({ ...pub, rank: await rankOf(ctx, row) });
+    return c.json({ ...publicRun(row), rank: await rankOf(ctx, row) });
   });
   app.get('/api/kamo/run/:id', async (c) => {
     const run = await getRun(ctx, Number(c.req.param('id')));

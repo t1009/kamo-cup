@@ -110,11 +110,11 @@ describe('KAMO CUP のサーバー', () => {
 
 describe('同じ卵の全員の中の順位（R3）', () => {
   /** ほかの人の記録を、点だけ決めて入れる。 */
-  async function others(ctx: ReturnType<typeof setup>['ctx'], date: string, scores: number[]) {
+  async function others(ctx: ReturnType<typeof setup>['ctx'], date: string, scores: number[], net?: string) {
     for (const [i, sc] of scores.entries()) {
       await ctx.db.run(
         `INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at)
-         VALUES (?, 'n', ?, 0, 'カモ', 1, ?, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-13T00:00:00Z')`, `p${i}`, date, sc);
+         VALUES (?, ?, ?, 0, 'カモ', 1, ?, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-13T00:00:00Z')`, `p${i}`, net ?? `n${i}`, date, sc);
     }
   }
 
@@ -142,6 +142,20 @@ describe('同じ卵の全員の中の順位（R3）', () => {
     // あとから読んでも、そのときの順位が出る
     const pub = (await (await b(`/api/kamo/run/${row.id}`)).json()) as { rank: { total: number } };
     expect(pub.rank.total).toBe(40);
+  });
+
+  it('同じ回線のまとまりからは3人までしか数えない（低い点を足して順位を上げるずるを防ぐ）', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    const { c, turns } = playLocally(key, today);
+    // 同じ回線から、自分より低い点を50人分
+    await others(s.ctx, today, Array<number>(50).fill(careerScore(c) - 50), 'same-net');
+    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).json()) as { rank: { total: number }; network_key?: string; turns?: string };
+    expect(row.rank.total).toBe(4);
+    // 中の印（回線の符号・手順）は外に出さない
+    expect(row.network_key).toBeUndefined();
+    expect(row.turns).toBeUndefined();
   });
 
   it('おかわりの卵は順位に入らない', async () => {
@@ -212,8 +226,12 @@ describe('今日の決勝（R5）', () => {
     expect(f.mine).toBe(5);
     f = (await (await b('/api/kamo/final/bet', { date: '2026-11-13', lane: 5 })).json()) as Final;
     expect(f.counts).toEqual([0, 0, 0, 0, 2, 0]);
-    // 予想の多い枠ほど倍率が低い
-    expect(f.odds[4]).toBeLessThan(f.odds[0]!);
+    // 同じ回線から何人予想しても、数えるのは3人まで
+    for (let i = 0; i < 6; i++) await s.ctx.db.run("INSERT INTO kamo_bet (player_id, date, lane, network_key, created_at) VALUES (?, '2026-11-13', 1, 'one-net', '2026-11-13T01:00:00Z')", `x${i}`);
+    f = (await (await b('/api/kamo/final')).json()) as Final;
+    expect(f.counts[0]).toBe(3);
+    // 予想の多い枠ほど倍率が低い（1番3人・5番2人）
+    expect(f.odds[0]).toBeLessThan(f.odds[4]!);
   });
 
   it('締切のあとは予想できず、種と1着が公開される（だれが見ても同じ）', async () => {

@@ -41,6 +41,8 @@ export interface RunInput {
 export interface RunRow {
   id: number;
   player_id: string;
+  network_key: string;
+  turns: string;
   date: string;
   egg_no: number;
   name: string;
@@ -87,6 +89,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   if (!Number.isInteger(input.eggNo) || input.eggNo < 0 || input.eggNo > MAX_EGG_NO) throw new GameError('卵の番号が読めません');
   const before = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
   if (before) return before;
+  const used = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_run WHERE network_key = ? AND date = ?', who.networkKey, input.date);
+  if (Number(used?.n ?? 0) >= RUNS_PER_NETWORK_PER_DAY) throw new GameError('今日はこれ以上受け付けられません。また明日どうぞ', 429);
   const { career, readHits, looks } = replayRun(key, input, ctx.words.ng);
   const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place })));
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
@@ -110,6 +114,11 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   return { ...row, top_percent: rank.top, trials: rank.trials, rank_kind: rank.kind };
 }
 
+/** 同じ回線のまとまりから、順位と予想の人数に数える人数（家族で遊ぶ分は数える）。 */
+export const PER_NETWORK = 3;
+/** 同じ回線のまとまりから、1日に受け付ける引退の記録の数（荒らしで DB がふくらまないように）。 */
+export const RUNS_PER_NETWORK_PER_DAY = 200;
+
 /** ゴーストの数（画面の試作と同じ1,500羽。サーバーでは1羽あたり約1.7ミリ秒。本物が30人に届くまでの日だけ計算する）。 */
 export const GHOST_TRIALS = 1500;
 
@@ -126,20 +135,23 @@ export interface Rank {
 }
 
 /** 同じ卵（その日の1つ目の卵）を育てた全員の中での順位。おかわりの卵は順位に入らない（null）。 */
-export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'date' | 'egg_no' | 'score'>): Promise<Rank | null> {
+export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'egg_no' | 'score'>): Promise<Rank | null> {
   if (row.egg_no !== 0) return null;
-  const r = await ctx.db.get<{ total: number; better: number }>(
-    'SELECT COUNT(*) AS total, SUM(CASE WHEN score > ? THEN 1 ELSE 0 END) AS better FROM kamo_run WHERE date = ? AND egg_no = 0',
-    row.score, row.date,
+  // 同じ回線のまとまりからは、先に来た PER_NETWORK 人までを数える（クッキーを消して低い点を足し、自分の順位を上げるずるを防ぐ）
+  const r = await ctx.db.get<{ total: number; better: number; mine: number }>(
+    `WITH c AS (SELECT id, score, ROW_NUMBER() OVER (PARTITION BY network_key ORDER BY id) AS rn FROM kamo_run WHERE date = ? AND egg_no = 0)
+     SELECT COUNT(*) AS total, SUM(CASE WHEN score > ? THEN 1 ELSE 0 END) AS better, SUM(CASE WHEN id = ? THEN 1 ELSE 0 END) AS mine FROM c WHERE rn <= ?`,
+    row.date, row.score, row.id, PER_NETWORK,
   );
-  const total = Number(r?.total ?? 0);
+  // 自分が数の外でも、自分は人数に入れる
+  const total = Number(r?.total ?? 0) + (Number(r?.mine ?? 0) ? 0 : 1);
   const better = Number(r?.better ?? 0);
   // 自分を除いた人数と比べる（topPercentOf は「自分を足した人数」で割る）
   return { total, better, topPercent: total >= MIN_REAL_FOR_RANK ? topPercentOf(better, total - 1) : null };
 }
 
 /** 引退カードの絵に渡す中身（サーバーで OGP 画像を描くとき）。 */
-export function cardDataOf(run: Omit<RunRow, 'player_id'>, lookName: string): {
+export function cardDataOf(run: PublicRun, lookName: string): {
   name: string; look: number; lookName: string; dayLabel: string; head: string; tone: 'win' | 'good' | 'bad';
   races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null;
 } {
@@ -153,13 +165,19 @@ export function cardDataOf(run: Omit<RunRow, 'player_id'>, lookName: string): {
   };
 }
 
-/** 記録を1件読む（シェアの着地ページ・OGP 用。プレイヤーの番号は外に出さない）。 */
-export async function getRun(ctx: GameCtx, id: number): Promise<Omit<RunRow, 'player_id'> | null> {
+/** 外に出してよい記録（プレイヤーの番号・回線の符号・手順は出さない）。 */
+export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns'>;
+
+export function publicRun(row: RunRow): PublicRun {
+  const { player_id: _p, network_key: _n, turns: _t, ...rest } = row;
+  return rest;
+}
+
+/** 記録を1件読む（シェアの着地ページ・OGP 用）。 */
+export async function getRun(ctx: GameCtx, id: number): Promise<PublicRun | null> {
   if (!Number.isInteger(id) || id <= 0) return null;
   const row = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE id = ?', id);
-  if (!row) return null;
-  const { player_id: _p, ...rest } = row;
-  return rest;
+  return row ? publicRun(row) : null;
 }
 
 // ---------------------------------------------------------------- 今日の決勝（R5）
@@ -198,7 +216,11 @@ export interface FinalView {
 /** 今日の決勝の様子（締切の前は人数と倍率まで、締切のあとは種と結果も）。 */
 export async function getFinal(ctx: GameCtx, salt: string, playerId: string | null, date: string): Promise<FinalView> {
   const { field, option } = dailyFinal(date);
-  const rows = await ctx.db.all<{ lane: number; n: number }>('SELECT lane, COUNT(*) AS n FROM kamo_bet WHERE date = ? GROUP BY lane', date);
+  // 同じ回線のまとまりからは、先に予想した PER_NETWORK 人までを数える
+  const rows = await ctx.db.all<{ lane: number; n: number }>(
+    'WITH c AS (SELECT lane, ROW_NUMBER() OVER (PARTITION BY network_key ORDER BY created_at, player_id) AS rn FROM kamo_bet WHERE date = ?) SELECT lane, COUNT(*) AS n FROM c WHERE rn <= ? GROUP BY lane',
+    date, PER_NETWORK,
+  );
   const counts = field.map((e) => Number(rows.find((r) => r.lane === e.lane)?.n ?? 0));
   const mineRow = playerId ? await ctx.db.get<{ lane: number }>('SELECT lane FROM kamo_bet WHERE player_id = ? AND date = ?', playerId, date) : undefined;
   const close = finalCloseAt(date);
