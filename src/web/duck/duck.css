@@ -227,3 +227,5 @@ details.splits-box[open] summary { margin-bottom: 8px; }
 .sheet-text { font-size: 14px; line-height: 1.75; color: var(--cream); }
 .sheet-text h2 { font-size: 15px; color: var(--yellow); margin: 16px 0 4px; }
 .sheet-text p { margin: 4px 0; }
+/* 思わぬエラーの案内 */
+.crash { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--red); color: var(--white); font-size: 14px; }

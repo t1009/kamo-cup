@@ -70,6 +70,55 @@ let turnLog: TurnChoice[] = [];
 let quizLog: QuizAnswer | null = null;
 let stop: (() => void) | null = null;
 
+/** 遊んでいる途中のカモ（手順だけを残す。開き直したら、同じ手順で再現して続きから）。 */
+interface Progress {
+  date: string;
+  eggNo: number;
+  key: string;
+  name: string;
+  turns: TurnChoice[];
+}
+
+function saveProgress(): void {
+  try {
+    if (!career || career.stage === 'retired') localStorage.removeItem('kamo_progress');
+    else localStorage.setItem('kamo_progress', JSON.stringify({ date: career.date, eggNo: career.eggNo, key: KEY, name: career.name, turns: turnLog } satisfies Progress));
+  } catch {
+    /* 保存できない端末では、その場かぎり */
+  }
+}
+
+function loadProgress(): Progress | null {
+  try {
+    const raw = localStorage.getItem('kamo_progress');
+    if (!raw) return null;
+    const p = JSON.parse(raw) as Partial<Progress>;
+    if (typeof p.date !== 'string' || typeof p.eggNo !== 'number' || typeof p.key !== 'string' || typeof p.name !== 'string' || !Array.isArray(p.turns)) return null;
+    return p as Progress;
+  } catch {
+    return null;
+  }
+}
+
+/** 送れなかった引退の記録（次に開いたとき送り直す。サーバーは同じ卵を2回数えない）。 */
+function pendingRuns(): unknown[] {
+  try {
+    const v = JSON.parse(localStorage.getItem('kamo_pending') ?? '[]') as unknown;
+    return Array.isArray(v) ? v.slice(-5) : [];
+  } catch {
+    return [];
+  }
+}
+
+function setPendingRuns(list: unknown[]): void {
+  try {
+    if (list.length) localStorage.setItem('kamo_pending', JSON.stringify(list.slice(-5)));
+    else localStorage.removeItem('kamo_pending');
+  } catch {
+    /* 保存できない端末では、送り直さない */
+  }
+}
+
 /** カモ図鑑を端末から読む（読めなければ空）。 */
 function loadAlbum(): Album {
   try {
@@ -224,6 +273,7 @@ function introScreen(): void {
       return;
     }
     career = { ...c, name: res.name };
+    saveProgress();
     paddock();
   });
 }
@@ -604,6 +654,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     btn.dataset.done = '1';
     if (demo || !c || !rc.outcome) return eggScreen();
     career = rc.outcome.career;
+    saveProgress();
     if (career.stage === 'retired') quizScreen(rc.crowd && me >= 0 ? rc.crowd[me]! : null, place);
     else if (career.stage !== c.stage) stageScreen(c.stage, place, rc.motivation ?? c.motivation);
     else paddock();
@@ -984,8 +1035,42 @@ async function boot(): Promise<void> {
     /* サーバーなし・オフライン。端末だけで遊ぶ */
   }
   const k = /^\/k\/(\d+)$/.exec(location.pathname);
+  if (online) {
+    // 送れなかった記録を送り直す（届いたものと、もう受け付けない古いものは列から外す）
+    const left: unknown[] = [];
+    for (const x of pendingRuns()) {
+      try {
+        const res = await fetch('/api/kamo/run', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(x) });
+        if (res.status >= 500) left.push(x);
+      } catch {
+        left.push(x);
+      }
+    }
+    setPendingRuns(left);
+    if (left.length === 0) await syncAlbum();
+  }
   if (k) return landingScreen(Number(k[1]));
+  if (resume()) return;
   eggScreen();
+}
+
+/** 途中のカモがいれば、同じ手順で再現して続きから（同じ日・同じ鍵のときだけ）。 */
+function resume(): boolean {
+  const p = loadProgress();
+  if (!p || p.key !== KEY || p.date !== date) return false;
+  try {
+    let c: Career = { ...newCareer(p.date, KEY, p.eggNo), name: p.name };
+    for (const t of p.turns) c = playTurn(c, KEY, t).career;
+    eggNo = p.eggNo;
+    career = c;
+    turnLog = [...p.turns];
+    quizLog = null;
+    if (c.stage === 'retired') quizScreen(null, c.races[c.races.length - 1]?.place ?? 6);
+    else paddock();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** サーバーの図鑑を、端末の図鑑にあわせる（通信できなければ何もしない）。 */
@@ -1014,13 +1099,27 @@ interface Saved {
  * @returns 保存された記録の番号（送れなければ null）
  */
 async function submitRun(c: Career): Promise<Saved | null> {
-  if (!online || !quizLog || turnLog.length === 0) return null;
+  if (!quizLog || turnLog.length === 0) return null;
+  const payload = { date: c.date, eggNo: c.eggNo, name: c.name, turns: turnLog, quiz: quizLog };
+  // 引退したので、途中の保存は消す（送れなければ、送り直しの列に入れる）
+  try {
+    localStorage.removeItem('kamo_progress');
+  } catch {
+    /* なにもしない */
+  }
+  const r = online ? await postRun(payload) : null;
+  if (!r) setPendingRuns([...pendingRuns(), payload]);
+  return r;
+}
+
+/** 引退の記録を1つ送る（4秒で切る）。 */
+async function postRun(payload: unknown): Promise<Saved | null> {
   try {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 4000);
     const res = await fetch('/api/kamo/run', {
       method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
-      body: JSON.stringify({ date: c.date, eggNo: c.eggNo, name: c.name, turns: turnLog, quiz: quizLog }),
+      body: JSON.stringify(payload),
     });
     clearTimeout(timer);
     if (!res.ok) return null;
@@ -1054,5 +1153,18 @@ async function landingScreen(id: number): Promise<void> {
     eggScreen();
   }, { once: true });
 }
+
+/** 思わぬエラーのとき、画面の上に案内を出す（遊んでいた途中は、開き直すと続きから）。 */
+function showCrash(): void {
+  if (document.querySelector('.crash')) return;
+  const el = document.createElement('div');
+  el.className = 'crash';
+  el.setAttribute('role', 'alert');
+  el.innerHTML = '<span>うまく動きませんでした。開き直すと、続きから遊べます</span><button class="btn mini" data-reload>開き直す</button>';
+  document.body.appendChild(el);
+  el.querySelector('[data-reload]')!.addEventListener('click', () => location.reload());
+}
+window.addEventListener('error', showCrash);
+window.addEventListener('unhandledrejection', showCrash);
 
 void boot();
