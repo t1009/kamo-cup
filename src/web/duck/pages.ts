@@ -9,7 +9,8 @@ export type PageKind = 'how' | 'terms' | 'privacy';
 export const PAGE_TITLE: Record<PageKind, string> = { how: '遊び方', terms: '利用規約', privacy: 'プライバシー' };
 
 /** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。 */
-export function pageHtml(kind: PageKind, operator: string, contact: string): string {
+export function pageHtml(kind: PageKind, operator: string, contact: string, en = false): string {
+  if (en) return pageHtmlEn(kind, operator, contact);
   const who = operator || '（公開前に記入）';
   const ask = contact || '（公開前に記入）';
   switch (kind) {
@@ -87,5 +88,57 @@ export function pageHtml(kind: PageKind, operator: string, contact: string): str
         <h2>6. 変更</h2>
         <p>この方針は、必要に応じて変えることがあります。変えたときは、このページでお知らせします。</p>
         <p class="muted">運営: ${who}　／　問い合わせ: ${ask}</p>`;
+  }
+}
+
+/** 英語の版。規約とプライバシーは要約で、日本語の版を正とする。 */
+function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
+  const who = operator || '(to be filled in before launch)';
+  const ask = contact || '(to be filled in before launch)';
+  switch (kind) {
+    case 'how':
+      return `
+        <h2>A day of KAMO CUP</h2>
+        <ol class="guide">
+          <li>Tap today's egg to crack it. <b>Everyone gets the same egg each day.</b> Its abilities are hidden.</li>
+          <li>Name your duck and enter the maiden races. Win once within 3 races to reach the tournament.</li>
+          <li>Before each race, choose the race, training and food. In the tournament, also choose a tactic.</li>
+          <li>The top 2 advance through the qualifier and semifinal. Can you reach the final?</li>
+          <li>Before retiring, guess its best section, favorite weather and personality.</li>
+          <li>Your retirement card shows your rank among everyone who raised the same egg. No answers are shown, so share it freely.</li>
+        </ol>
+        <h2>Tips</h2>
+        <ol class="guide">
+          <li>Read section ranks and training feel. <b>Pick courses whose longest section suits your duck.</b></li>
+          <li>Training: "Boost" helps today's race, "Reveal" teaches you about an untrained section.</li>
+          <li>Favorite food raises motivation. The same food too often makes it sulk.</li>
+          <li>In the tournament, check the tactics in the field. <b>Many front-runners means a closer can win.</b></li>
+          <li>Commentary and training reveal its personality.</li>
+        </ol>
+        <h2>Today's final</h2>
+        <p>Bet once a day on everyone's final. Betting closes at 21:00 (Japan time), then everyone watches the same race. Fewer winners pay more.</p>
+        <h2>Extra eggs</h2>
+        <p>Eggs after your first one are unique to you and do not count for ranking or pt.</p>`;
+    case 'terms':
+      return `
+        <p class="muted">This is an English summary. The Japanese terms prevail.</p>
+        <h2>Points (pt)</h2>
+        <p><b>pt are only a game record. They cannot be bought, and cannot be exchanged for money, goods, prizes or other points, or given to others.</b></p>
+        <h2>Not allowed</h2>
+        <ul class="guide"><li>Bots, tampering with traffic, exploiting bugs</li><li>Using many devices or connections to move rankings or bet counts</li><li>Offensive names, real people or companies, or ads as duck names</li><li>Disrupting the service or other players</li></ul>
+        <h2>Other</h2>
+        <p>Duck names, looks, records and ranks may be shown to others. The service may show ads, may change or stop without notice, and is provided as is.</p>
+        <p class="muted">Operator: ${who} / Contact: ${ask}</p>`;
+    case 'privacy':
+      return `
+        <p class="muted">This is an English summary. The Japanese policy prevails.</p>
+        <p><b>We do not collect names, email addresses, phone numbers or other personal details.</b></p>
+        <h2>What we handle</h2>
+        <ul class="guide"><li>A random device ID (cookie)</li><li>A one-way code made from part of your IP address and browser, used only against abuse</li><li>Your game records (duck name, look, choices, results, ranks, bets)</li><li>Settings kept only on your device (sound, a copy of your duck book)</li></ul>
+        <h2>Use and sharing</h2>
+        <p>To decide and save results, show ranks and bet counts, prevent abuse, and improve the service with anonymous totals. We do not share data except as required by law. Ad partners may use their own cookies.</p>
+        <h2>Deletion</h2>
+        <p>Clearing cookies unlinks this device from your records. To delete server records, contact us.</p>
+        <p class="muted">Operator: ${who} / Contact: ${ask}</p>`;
   }
 }

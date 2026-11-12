@@ -28,3 +28,47 @@ describe('英語の辞書', () => {
     expect(jp).toEqual([]);
   });
 });
+
+describe('コアの文の英語（trx.ts）', () => {
+  const JP = /[ぁ-んァ-ン一-龥]/;
+
+  it('レースの実況・調教・エサ・読みメモ・ふりかえり・答え合わせが、日本語を残さず英語になる', async () => {
+    const { toEnglish } = await import('../src/web/duck/trx.ts');
+    const core = await import('../src/core/duckrace.ts');
+    const memo = await import('../src/core/duckmemo.ts');
+    const { playTurn, careerHead } = await import('../src/core/duckturn.ts');
+    const left = new Set<string>();
+    const check = (s: string) => {
+      const e = toEnglish(s);
+      if (JP.test(e)) left.add(`${s} → ${e}`);
+    };
+    for (let k = 0; k < 40; k++) {
+      const key = `en${k}`;
+      let c = core.newCareer('2026-11-13', key);
+      const history: Array<import('../src/core/duckmemo.ts').Clues> = [];
+      for (let r = 0; c.stage !== 'retired'; r++) {
+        const choice = { option: 0, training: (['run', 'swim', 'fly', 'rest'] as const)[(k + r) % 4]!, food: (['pan', 'sakana', 'aona'] as const)[r % 3]!, tactic: 'sashi' as const };
+        const out = playTurn(c, key, choice);
+        // 名前は日本語のままなので、英字の名前にして実況を作り直す
+        const field = out.prep.field.map((e, i) => ({ ...e, name: `Duck${i}` }));
+        const res = core.simulateRace(field, out.prep.option.seed, out.prep.option.course, out.prep.option.weather);
+        res.events.forEach((e) => check(e.text));
+        check(out.prep.feelText);
+        check(out.prep.foodText);
+        if (out.prep.trait) check(out.prep.trait.text);
+        out.prep.motivationNotes.forEach(check);
+        const me = field.findIndex((e) => e.isPlayer);
+        memo.raceReview(field, res, me, out.prep.option.course, out.prep.option.weather, choice.training).forEach(check);
+        history.push(out.career.races[out.career.races.length - 1]!.clues ?? {});
+        const m = memo.readMemo(history);
+        core.SECTIONS.forEach((s) => m.sections[s].notes.forEach(check));
+        core.raceOptions(out.career, key).forEach((o) => check(memo.optionFit(m, o).why));
+        check(memo.tacticAdvice(field, m).text);
+        c = out.career;
+      }
+      core.revealLines(c.ability).forEach(check);
+      check(careerHead(c));
+    }
+    expect([...left]).toEqual([]);
+  });
+});

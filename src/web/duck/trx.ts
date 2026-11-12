@@ -1,0 +1,74 @@
+/**
+ * コア（src/core/）が作る日本語の文を、英語の画面で訳す（R7）。コアはサーバーとも共用なので、文はコアでは変えない。
+ * まず辞書（strings-en.ts）にそのまま同じ文があるかを見て、なければ型（下の PATTERNS）に合わせて組み立て直す。
+ * どれにも合わなければ、日本語のまま出す（tests/i18n.test.ts で、出うる文を一通り確かめる）。
+ */
+import { EN } from './strings-en.ts';
+import { lang } from './i18n.ts';
+
+/** 名前（区間・天気・エサなど）を英語に。 */
+const L = (x: string): string => EN[x] ?? x;
+/** 「1番 ガー子」を「#1 ガー子」に。 */
+const who = (no: string, name: string): string => `#${no} ${name}`;
+const ordinal = (n: number): string => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+
+/** 文の型と、英語の組み立て方。上から順に試す。 */
+const PATTERNS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
+  // 実況
+  [/^(.+?)、天気は(.+?)。6羽そろって、よーい……スタート！$/, (m) => `${L(m[1]!)}, ${L(m[2]!).toLowerCase()}. Six ducks at the line… and they're off!`],
+  [/^(\d+)番 (.+?)が先頭に立った！$/, (m) => `${who(m[1]!, m[2]!)} takes the lead!`],
+  [/^先頭が(.+)$/, (m) => `The leader ${toEnglish(m[1]!)}`],
+  [/^突風！ (\d+)番 (.+?)、(.+)$/, (m) => `Gust! ${who(m[1]!, m[2]!)} ${toEnglish(m[3]!)}`],
+  [/^(\d+)番 (.+?)、(.+?)で(\d+)羽抜いた！ (.+?)が得意なのかも$/, (m) => `${who(m[1]!, m[2]!)} passes ${m[4]} on ${L(m[3]!).toLowerCase()}! Maybe strong there`],
+  [/^(\d+)番 (.+?)、(.+?)でずるずる後退……$/, (m) => `${who(m[1]!, m[2]!)} is fading on ${L(m[3]!).toLowerCase()}…`],
+  [/^(\d+)番 (.+?)、(.+)$/, (m) => `${who(m[1]!, m[2]!)} ${toEnglish(m[3]!)}`],
+  // 調教の手ごたえ
+  [/^(.+)の動きがいい！ 体が軽そう$/, (m) => `Great moves on ${L(m[1]!).toLowerCase()}! Light on its feet`],
+  [/^(.+)はまずまずの手ごたえ$/, (m) => `Decent feel on ${L(m[1]!).toLowerCase()}`],
+  [/^(.+)は、いまひとつ……$/, (m) => `${L(m[1]!)} feels so-so…`],
+  // エサ
+  [/^また(.+?)？ ぷいっとそっぽを向いた……$/, (m) => `${L(m[1]!)} again? It turns away in a huff…`],
+  [/^(.+?)をぺろり！ 何でもよく食べる$/, (m) => `Gobbled the ${L(m[1]!).toLowerCase()}! Eats anything`],
+  [/^(.+?)が大好物みたい！$/, (m) => `Loves ${L(m[1]!).toLowerCase()}!`],
+  [/^(.+?)をもぐもぐ$/, (m) => `Munching ${L(m[1]!).toLowerCase()}`],
+  // 読みメモ
+  [/^(\d+)戦目の調教の手ごたえ (.)$/, (m) => `Race ${m[1]}: training feel ${m[2]}`],
+  [/^(\d+)戦目、好物に大喜び（弱い手がかり）$/, (m) => `Race ${m[1]}: loved its food (weak clue)`],
+  [/^(\d+)戦目、(.+?)の区間は6羽中(\d)番目(（調教した区間）)?$/, (m) => `Race ${m[1]}: ${ordinal(Number(m[3]))} of 6 on ${L(m[2]!).toLowerCase()}${m[4] ? ' (trained section)' : ''}`],
+  // レースの合いそう度の理由
+  [/^いちばん長いのは(.+?)（メモ (.)）、(.+?)（メモ (.)）$/, (m) => `Longest: ${L(m[1]!).toLowerCase()} (note ${m[2]}), ${L(m[3]!).toLowerCase()} (note ${m[4]})`],
+  [/^3つの区間が同じ長さ、(.+?)（メモ (.)）$/, (m) => `All sections equal, ${L(m[1]!).toLowerCase()} (note ${m[2]})`],
+  // ふりかえり
+  [/^(.+?)の区間は6羽中(\d)番目の速さ。.+が得意かも$/, (m) => `${ordinal(Number(m[2]))} fastest of 6 on ${L(m[1]!).toLowerCase()}. Maybe strong there`],
+  [/^(.+?)の区間は6羽中(\d)番目。.+は苦手かも$/, (m) => `${ordinal(Number(m[2]))} of 6 on ${L(m[1]!).toLowerCase()}. Maybe weak there`],
+  [/^調教した(.+?)は(\d+)m。いちばん長い(.+?)を調教すると、もっと効いたかも$/, (m) => `You trained ${L(m[1]!).toLowerCase()} (${m[2]}m). Training ${L(m[3]!).toLowerCase()}, the longest, may help more`],
+  [/^(.+?)の日に(\d)着。.+の日は得意かも$/, (m) => `${ordinal(Number(m[2]))} on a ${L(m[1]!).toLowerCase()} day. Maybe likes that weather`],
+  // 作戦の目安
+  [/^ほかに先行が(\d+)羽。前で競り合ってばてそうなので、「差し」が届きそう$/, (m) => `${m[1]} other front-runners. They will fight and fade, so a closer should get there`],
+  // 答え合わせ
+  [/^実は(.+?)の日が得意でした$/, (m) => `It actually loved ${L(m[1]!).toLowerCase()} days`],
+  [/^実は(.+?)が得意でした$/, (m) => `It was actually strong on ${L(m[1]!).toLowerCase()}`],
+  [/^(.+?)は苦手でした$/, (m) => `It was weak on ${L(m[1]!).toLowerCase()}`],
+  [/^性格は(.+)でした$/, (m) => `Personality: ${m[1]!.split('・').map(L).join(' & ')}`],
+  // 見出し
+  [/^(.+)で敗退$/, (m) => `Out in the ${L(m[1]!).toLowerCase()}`],
+  [/^決勝 (\d)着$/, (m) => `Final: ${ordinal(Number(m[1]))}`],
+  // 名前のエラー
+  [/^「(.+)」はカードに描けない文字です$/, (m) => `"${m[1]}" cannot be drawn on the card`],
+];
+
+/** コアの文を今の言語にする。 */
+export function trx(s: string): string {
+  return lang === 'en' ? toEnglish(s) : s;
+}
+
+/** コアの文を英語にする（言語の設定によらない。テストでも使う）。 */
+export function toEnglish(s: string): string {
+  const exact = EN[s];
+  if (exact !== undefined) return exact;
+  for (const [re, f] of PATTERNS) {
+    const m = re.exec(s);
+    if (m) return f(m);
+  }
+  return s;
+}

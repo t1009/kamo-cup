@@ -58,7 +58,7 @@ table.splits td.best { color: var(--yellow); }
 .small-badge { font-size: 16px; padding: 4px 10px; margin-top: 6px; }
 .rc-rare { font-size: 16px; color: var(--white); margin-top: 6px; }
 .rc-rare b { color: var(--yellow); font-weight: 400; font-size: 20px; }
-.abar { display: grid; grid-template-columns: 36px 1fr 20px; gap: 8px; align-items: center; margin: 4px 0; font-size: 14px; }
+.abar { display: grid; grid-template-columns: 4.6em 1fr 20px; gap: 8px; align-items: center; margin: 4px 0; font-size: 14px; }
 .abar .track { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
 .abar .track i { height: 12px; background: var(--ink); box-shadow: inset 0 0 0 2px var(--dusk); }
 .abar .track i.on { background: var(--yellow); box-shadow: inset 0 -3px 0 0 var(--orange); }

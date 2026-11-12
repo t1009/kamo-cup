@@ -31,6 +31,13 @@ export function t(ja: string, vars?: Record<string, string | number>): string {
   return vars ? s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? '')) : s;
 }
 
+/** 英語の画面に残る全角の記号（訳の「かけら」のあいだ）を、英語の記号にする。 */
+export function enPunct(html: string): string {
+  if (lang !== 'en') return html;
+  return html.replace(/（/g, ' (').replace(/）/g, ')').replace(/、/g, ', ').replace(/。/g, '. ').replace(/・/g, ' · ')
+    .replace(/：/g, ': ').replace(/／/g, ' / ').replace(/　/g, '  ').replace(/「/g, '"').replace(/」/g, '"').replace(/？/g, '?').replace(/！/g, '!');
+}
+
 /** 言語を切り替えて、開き直す（遊んでいる途中は、続きから）。 */
 export function setLang(l: Lang): void {
   try {

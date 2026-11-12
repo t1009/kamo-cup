@@ -7,7 +7,8 @@
 import '../style.css';
 import './duck.css';
 import { COLORS, applyPalette, esc, px } from '../ui.ts';
-import { lang, setLang, t as tr } from './i18n.ts';
+import { enPunct, lang, setLang, t as tr } from './i18n.ts';
+import { trx } from './trx.ts';
 import {
   crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, MAIDEN_LIMIT, QUIRK_LABEL, QUIRK_NAME,
@@ -24,7 +25,7 @@ import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { play as sfx, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
-import { playTurn, quizHits, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
+import { careerHead, playTurn, quizHits, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade } from '../../core/duckmemo.ts';
 
 applyPalette();
@@ -143,6 +144,8 @@ function saveAlbum(a: Album): void {
 
 const laneChip = (lane: number) => `<span class="lane l${lane} dot">${lane}</span>`;
 const duck = (look: number, lane: number, scale: number, frame: Frame = 'run1') => `<span class="px">${duckSvg(look, lane, frame, COLORS, scale)}</span>`;
+/** 見た目の名前（部品の名前を「・」でつないだもの）を今の言語に。 */
+const lookLabel = (l: number): string => lookName(l).split('・').filter(Boolean).map((x) => tr(x)).join(lang === 'en' ? ', ' : '・');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** 日付の見せ方（日本語は「11月12日」、英語は「Nov 12」）。 */
 const jpDay = (d: string) => (lang === 'en' ? `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}` : `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`);
@@ -176,7 +179,7 @@ function openPage(kind: PageKind): void {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', tr(PAGE_TITLE[kind]));
   el.innerHTML = `<div class="sheet-body"><div class="sheet-head"><span class="dot">${tr(PAGE_TITLE[kind])}</span><button class="btn mini" data-close>${tr('閉じる')}</button></div>
-    <div class="sheet-text">${pageHtml(kind, esc(operator), esc(contact))}</div></div>`;
+    <div class="sheet-text">${pageHtml(kind, esc(operator), esc(contact), lang === 'en')}</div></div>`;
   document.body.appendChild(el);
   const close = () => el.remove();
   el.querySelector('[data-close]')!.addEventListener('click', close);
@@ -189,7 +192,7 @@ function openPage(kind: PageKind): void {
 function mount(html: string): void {
   stop?.();
   stop = null;
-  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="${tr('音')}" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${html}
+  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="${tr('音')}" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${enPunct(html)}
     <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button></footer>`;
   app.querySelector('[data-lang]')!.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
   app.querySelectorAll<HTMLButtonElement>('[data-page]').forEach((b) => b.addEventListener('click', () => openPage(b.dataset.page as PageKind)));
@@ -263,7 +266,7 @@ function introScreen(): void {
       <div class="small muted">${DUCK_NAME_MAX}${tr('文字まで（かな・漢字）。そのままでもOK')}</div>
       <div class="err" data-err></div></section>
     <div class="center">
-      <div class="small">${tr('見た目 #')}${String(c.look).padStart(3, '0')}　${esc(lookName(c.look) || tr('ふつう'))}</div>
+      <div class="small">${tr('見た目 #')}${String(c.look).padStart(3, '0')}　${esc(lookLabel(c.look) || tr('ふつう'))}</div>
       <div class="small muted">${tr('見た目は1000種類（強さとは関係なし）')}</div></div>
     <button class="go dot" data-go>${tr('未勝利戦へ')}</button>`);
   const input = app.querySelector<HTMLInputElement>('[data-name]')!;
@@ -276,7 +279,7 @@ function introScreen(): void {
     const { missingChars } = await import('../../pixel/text.ts');
     const res = checkDuckName(input.value, (wordsJson as { ng: string[] }).ng, missingChars);
     if (!res.ok) {
-      app.querySelector('[data-err]')!.textContent = tr(res.reason);
+      app.querySelector('[data-err]')!.textContent = trx(res.reason);
       return;
     }
     career = { ...c, name: res.name };
@@ -331,17 +334,17 @@ function paddock(): void {
       <div class="first-guide">${tr('調教とエサを選んで、')}<b>${tr('出走！')}</b>　${tr('走りを見れば、得意なことが分かってきます')}</div></section>`
     : `<section class="frame"><h2>${duck(c.look, 0, 2)}${esc(c.name)} ${tr('のこれまで')}</h2>${stripHtml(c)}
       <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note>${tr('好物・休み・勝利で上がる')}</span></div>
-      <div class="small muted">${c.races.length + 1}${tr('レース目　賞金')} ${c.prize} pt${foodHistory.length ? `　${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join('・')}` : ''}${lastTraining ? `　${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></section>`}
+      <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1}　Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `　${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join('・')}` : ''}${lastTraining ? `　${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></section>`}
     ${first ? '' : `<section class="frame memo"><h2>${tr('読みメモ（見えた手がかりから自動で書きます）')}</h2>
       <div class="memo-row">${SECTIONS.map((s) => `<span class="memo-cell"><span class="dot">${tr(SECTION_LABEL[s])}</span>${gradeChip(memo.sections[s].grade)}</span>`).join('')}
         ${(['hare', 'ame', 'kaze'] as Weather[]).map((w) => `<span class="memo-cell"><span class="dot">${tr(WEATHER_LABEL[w])}</span>${gradeChip(memo.weather[w].grade)}</span>`).join('')}</div>
       <div class="memo-traits"><span class="dot">${tr('性格')}</span>${memo.traits.length ? memo.traits.map((t) => `<span class="tag yellow">${tr(QUIRK_NAME[t.trait])}${t.count > 1 ? ` ×${t.count}` : ''}</span>`).join('') : tr('<span class="small muted">まだ見えていない（実況と調教のようすに出ます）</span>')}</div>
-      <div class="small muted">${SECTIONS.flatMap((s) => memo.sections[s].notes.slice(-1)).join('／') || tr('まだ手がかりがありません。区間の順位と調教の手ごたえを見ましょう。')}</div></section>`}
+      <div class="small muted">${SECTIONS.flatMap((s) => memo.sections[s].notes.slice(-1).map(trx)).join('／') || tr('まだ手がかりがありません。区間の順位と調教の手ごたえを見ましょう。')}</div></section>`}
     <section class="frame step-box"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
       <div class="opts-list">${opts.map((o, i) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">
         <span class="ro-head"><b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}</span>${courseBar(o.course)}${first ? '' : (() => {
           const fit = optionFit(memo, o);
-          return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}。${esc(fit.why)}</span>`;
+          return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}。${esc(trx(fit.why))}</span>`;
         })()}</button>`).join('')}</div></section>
     <section class="frame step-box"><h2><span class="stepno dot">2</span>${tr('調教（1つ選ぶ）')}</h2>
       <div class="train">${(['run', 'swim', 'fly', 'rest'] as Training[]).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}</button>`).join('')}</div>
@@ -366,7 +369,7 @@ function paddock(): void {
     const r = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null);
     mot = r.m;
     app.querySelector('[data-mot]')!.innerHTML = motivationTag(mot) + (mot !== c.motivation ? `<span class="mot-change ${mot > c.motivation ? 'up' : 'down'} dot">${mot > c.motivation ? 'UP!' : 'DOWN'}</span>` : '');
-    if (r.notes.length) app.querySelector('[data-mot-note]')!.textContent = r.notes.join('。');
+    if (r.notes.length) app.querySelector('[data-mot-note]')!.textContent = r.notes.map(trx).join(lang === 'en' ? '. ' : '。');
   };
   // エサの札（分かっている好物と、続けたときにすねる確率）
   const lovedFoods = new Set(c.races.filter((x) => x.food && x.clues?.loveSection).map((x) => x.food!));
@@ -406,7 +409,7 @@ function paddock(): void {
         lines.push(`<b>${tr('効く')}</b> ${tr(TRAINING_LABEL[rec])}（${tr(SECTION_LABEL[rec])}${tr('がいちばん長い')} ${len}m）${rec === lastTraining ? tr('。ただし前と同じなので、やる気が下がる') : ''}`);
       }
       if (unread.length) lines.push(`<b class="ex">${tr('読める')}</b> ${unread.map((x) => tr(TRAINING_LABEL[x])).join('・')}（${unread.map((x) => tr(SECTION_LABEL[x])).join('・')}${tr('はまだ調教していない。手ごたえで得意・苦手がはっきり分かり、次のレース選びに効く）')}`);
-      hint.innerHTML = lines.join('<br>');
+      hint.innerHTML = enPunct(lines.join('<br>'));
     }
     const ready = option && training && food && trained && fed;
     goBtn.disabled = !ready;
@@ -431,7 +434,7 @@ function paddock(): void {
       ${tournament ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
         <div class="train">${TACTICS.map((t) => `<button class="chip big" data-tac="${t}" aria-pressed="${t === tactic}">${tr(TACTIC_LABEL[t])}</button>`).join('')}</div>
         <div class="small">${esc(tr(TACTIC_LABEL[tactic]))}：${esc(tr(TACTIC_NOTE[tactic]))}</div>
-        <div class="small train-hint">${px('kuma', 1)}${esc(advice!.text)}</div></section>` : ''}
+        <div class="small train-hint">${px('kuma', 1)}${esc(trx(advice!.text))}</div></section>` : ''}
       ${final ? `<section class="frame bet"><h2>${tr('決勝を予想する')}</h2>
         <div class="train">${field.map((e) => `<button class="chip big" data-b="${e.lane}" aria-pressed="${betLane === e.lane}">${e.lane} ${esc(e.name)}</button>`).join('')}</div>
         <div class="small muted">${tr('当てた人が少ないほど高配当（100pt を賭ける）。')}</div></section>` : ''}`;
@@ -474,7 +477,7 @@ function paddock(): void {
         // ときどき、練習のようすに性格がのぞく（読みメモの性格の手がかり）
         const th = traitHint(c.ability, hashFor(c, 'trait'));
         traitSeen = th?.trait ?? null;
-        feelEl.innerHTML = `<span class="feel-mark stars dot m${f.mark === '◎' ? 1 : f.mark === '○' ? 2 : 3}">${t === 'rest' ? 'zzz' : stars}</span><span>${esc(f.text)}${t === 'rest' ? '' : `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[t])}${tr('が少し身についた')}</span>`}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(th.text)}</span>` : ''}</span>`;
+        feelEl.innerHTML = enPunct(`<span class="feel-mark stars dot m${f.mark === '◎' ? 1 : f.mark === '○' ? 2 : 3}">${t === 'rest' ? 'zzz' : stars}</span><span>${esc(trx(f.text))}${t === 'rest' ? '' : `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[t])}${tr('が少し身についた')}</span>`}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`);
         trained = true;
         sfx('reward');
         showMot();
@@ -499,7 +502,7 @@ function paddock(): void {
       playMini(app.querySelector('[data-c-food]') as HTMLCanvasElement, { type: 'food', f, mood: r.mood }, c.look, COLORS, () => {
         const mark = r.mood === 'love' ? px('heart', 4) : r.mood === 'sulk' ? '×' : '○';
         const effect = r.mood === 'love' ? tr('＋ やる気が上がった') : r.mood === 'sulk' ? tr('－ やる気が下がった') : tr('おなかいっぱい');
-        feelEl.innerHTML = `<span class="feel-mark dot m${r.mood === 'love' ? 1 : r.mood === 'sulk' ? 3 : 2}">${mark}</span><span>${esc(r.text)}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span></span>`;
+        feelEl.innerHTML = enPunct(`<span class="feel-mark dot m${r.mood === 'love' ? 1 : r.mood === 'sulk' ? 3 : 2}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span></span>`);
         fed = true;
         sfx(r.mood === 'sulk' ? 'sulk' : 'reward');
         showMot();
@@ -569,7 +572,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       marker.style.left = `${Math.min(100, (leaderPos / 300) * 100)}%`;
     },
     onEvent: (e) => {
-      lines.unshift(`<div class="line">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${esc(e.text)}</span></div>`);
+      lines.unshift(`<div class="line">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${esc(trx(e.text))}</span></div>`);
       talk.innerHTML = lines.slice(0, 3).join('');
       if (e.tick > 0) sfx('talk');
     },
@@ -649,7 +652,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         ${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${albumLine}
         <div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : 'DOWN'}</span>` : ''}</div></div></div>`}
     ${demo ? betText : ''}
-    ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(l)}</div>`).join('') || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</section>` : ''}
+    ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(trx(l))}</div>`).join('') || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</section>` : ''}
     <details class="frame splits-box" ${demo ? 'open' : ''}><summary class="dot">${tr('着順と区間タイム（秒）')}　${esc(tr(rc.course.name))} ${weatherTag(rc.weather)}</summary>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}</tr>${rows.join('')}</table>
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>
@@ -769,7 +772,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
 
   const showCard = (topPercent: number, trials: number, real: boolean, rec: Saved | null) => {
     const pt = rarityPoints(topPercent);
-    const head = c.endReason === 'mishori' ? tr('未勝利のまま引退') : c.endReason === 'haitai' ? `${tr(STAGE_LABEL[c.races[c.races.length - 1]!.stage])}${tr('で敗退')}` : `${tr('決勝')} ${lastPlace}${tr('着')}`;
+    // 見出しは、サーバーと同じ日本語の文（careerHead）を元にして、見せるときに訳す
+    const head = careerHead(c);
     const bars = (['run', 'swim', 'fly', 'stamina'] as const).map((key) => {
       const v = Math.round(c.ability[key]);
       const label = key === 'stamina' ? tr('持久') : tr(SECTION_LABEL[key]);
@@ -778,16 +782,17 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const reveal = revealLines(c.ability);
     const today = c.eggNo === 0;
     const strip = c.races.map((x) => x.place).join('-');
-    const title = rarityTitle(topPercent);
+    const titleJa = rarityTitle(topPercent);
+    const title = tr(titleJa);
     const beatAll = c.races.reduce((a, x) => a + (x.beat ?? 0), 0);
     const losers = backers !== null && lastPlace !== 1 ? backers : null;
     const before = loadAlbum();
     const wasStreak = streak(before.days, c.date);
-    const album = addRaised(before, { date: c.date, eggNo: c.eggNo, look: c.look, name: c.name, head, topPercent, title, strip });
+    const album = addRaised(before, { date: c.date, eggNo: c.eggNo, look: c.look, name: c.name, head, topPercent, title: titleJa, strip });
     saveAlbum(album);
     const nowStreak = streak(album.days, c.date);
     const streakUp = today && !wasStreak.playedToday;
-    const shareText = [`KAMO CUP ${jpDay(c.date)}${tr('の')}${today ? tr('卵') : tr('おかわりの卵')}`, `${c.name}：${head}`, `${tr('戦績')} ${strip}`, `${tr('同じ卵の中で上位')}${topPercent}%（${title}${tr('）　読み当て')} ${readHits}/3`, '#KAMOCUP'].join('\n');
+    const shareText = enPunct([`KAMO CUP ${jpDay(c.date)}${tr('の')}${today ? tr('卵') : tr('おかわりの卵')}`, `${c.name}：${trx(head)}`, `${tr('戦績')} ${strip}`, `${tr('同じ卵の中で上位')}${topPercent}%（${title}${tr('）　読み当て')} ${readHits}/3`, '#KAMOCUP'].join('\n'));
     // 記録できたら、引退カードの絵つきの着地ページ。できなければ遊ぶページ
     const url = rec ? `${location.origin}/k/${rec.id}` : `${location.origin}/duck.html`;
     const traitsHtml = [c.ability.quirk, ...(c.ability.quirk2 ? [c.ability.quirk2] : [])].map((q) => `<b>${tr(QUIRK_NAME[q])}</b>　${esc(tr(QUIRK_LABEL[q]).replace(tr(QUIRK_NAME[q]), '').replace(/^（|）$/g, ''))}`).join('<br>');
@@ -799,7 +804,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${nowStreak.count}${tr('日')}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
       <section class="frame small center">${duck(c.look, 0, 2)}${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}${losers !== null ? `${tr('。決勝であなたのカモに賭けた見物人')} ${losers}${tr('人が、カモになりました')}` : ''}</section>
       <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${today ? tr('<span class="muted">（シェアには載りません）</span>') : ''}</h2>${bars}
-        <div class="small">${reveal.map(esc).join('<br>')}</div><div class="small traits-ans">${traitsHtml}</div></section>
+        <div class="small">${reveal.map((x) => esc(trx(x))).join('<br>')}</div><div class="small traits-ans">${traitsHtml}</div></section>
       <section class="frame small">${tr('賞金')} ${c.prize} ${tr('pt ＋ 珍しさ')} ${pt} ${tr('pt（上位')}${topPercent}%）${today ? '' : tr('。おかわりの卵は順位と pt には入りません')}。${real ? `${tr('比べる相手は、今日この卵を育てた')}${trials.toLocaleString()}${tr('人のカモ。')}` : `${tr('今日この卵を育てた人がまだ')}${rec ? rec.total : 0}${tr('人なので、同じ卵をでたらめに育てた')}${trials.toLocaleString()}${tr('羽と比べています（30人を超えると、本物の順位になります）。')}`}</section>
       <div class="go-dock"><button class="go dot" data-again>${tr('もう1つ（おかわり）')}</button></div>
       <div class="btns"><button class="btn dot" data-final>${tr('今日の決勝を予想する')}</button></div>
@@ -815,7 +820,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     void (async () => {
       const [{ renderKamoCard }, { encodePng }] = await Promise.all([import('../../pixel/kamo-card.ts'), import('../../pixel/raster.ts')]);
       const raster = renderKamoCard({
-        name: c.name, look: c.look, lookName: lookName(c.look), dayLabel: `${jpDay(c.date)}${tr('の')}${today ? tr('卵') : tr('おかわり')}`, head,
+        name: c.name, look: c.look, lookName: lookLabel(c.look), en: lang === 'en', dayLabel: `${jpDay(c.date)}${tr('の')}${today ? tr('卵') : tr('おかわり')}`, head: trx(head),
         tone: c.endReason === 'mishori' ? 'bad' : c.endReason === 'haitai' ? 'good' : lastPlace === 1 ? 'win' : 'good',
         races: c.races.map((x) => ({ stage: x.stage, place: x.place })), topPercent, trials, title, readHits, readOf: 3, losers,
       });
@@ -883,8 +888,8 @@ function albumScreen(): void {
   mount(`
     <div class="res-head dot">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</div>
     <section class="frame small center">${tr('連続')} <b class="hit">${st.count}${tr('日')}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
-    <section class="frame"><div class="album-grid">${seen.length ? seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(3, '0')} ${esc(lookName(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('') : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</div></section>
-    ${al.raised.length ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${[...al.raised].reverse().slice(0, 30).map((e) => `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${jpDay(e.date)}${e.eggNo ? tr(' おかわり') : ''}　${esc(e.strip)}</div></td><td class="r small">${esc(e.head)}<div class="owner">${tr('上位')}${e.topPercent}% ${esc(e.title)}</div></td></tr>`).join('')}</table></section>` : ''}
+    <section class="frame"><div class="album-grid">${seen.length ? seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(3, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('') : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</div></section>
+    ${al.raised.length ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${[...al.raised].reverse().slice(0, 30).map((e) => `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${jpDay(e.date)}${e.eggNo ? tr(' おかわり') : ''}　${esc(e.strip)}</div></td><td class="r small">${esc(trx(e.head))}<div class="owner">${tr('上位')}${e.topPercent}% ${esc(tr(e.title))}</div></td></tr>`).join('')}</table></section>` : ''}
     ${online ? `<section class="frame transfer"><h2>${tr('端末の引き継ぎ')}</h2>
       <div class="small">${tr('別の端末で続けるときは、この端末でコードを出し、別の端末で入れます（24時間有効・1回だけ）。')}</div>
       <div class="btns"><button class="btn dot" data-issue>${tr('コードを出す')}</button></div>

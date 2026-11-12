@@ -1,7 +1,10 @@
 /**
  * KAMO CUP のサーバー（手順を再現して結果を決める。D068）のテスト。
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// サーバーがゴースト1,500羽と比べる（約2.5秒）ので、ほかのテストと並んで重いときも間に合うように
+vi.setConfig({ testTimeout: 30_000 });
 import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { makeCtx } from './helpers.ts';

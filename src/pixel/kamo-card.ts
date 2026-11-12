@@ -30,9 +30,12 @@ export interface KamoCardData {
   readOf: number;
   /** 決勝であなたのカモに賭けて外れた見物人の数（決勝に出ていなければ null）。 */
   losers: number | null;
+  /** 英語で描く（カードの決まり文句。名前・見出し・日付・二つ名は、呼ぶ側が訳して渡す）。 */
+  en?: boolean;
 }
 
 const STAGE_SHORT: Record<Stage, string> = { maiden: '未', yosen: '予', junkessho: '準', kessho: '決', retired: '' };
+const STAGE_SHORT_EN: Record<Stage, string> = { maiden: 'M', yosen: 'Q', junkessho: 'S', kessho: 'F', retired: '' };
 
 /** 文字を右寄せで書く。 */
 function drawRight(r: Raster, s: string, right: number, y: number, key: string, scale: number): void {
@@ -97,7 +100,7 @@ export function renderKamoCard(d: KamoCardData): Raster {
   const RX = 488;
   const RW = W - 56 - RX;
   drawText(r, d.name, RX, 132, 'white', 4);
-  drawText(r, d.lookName ? `${d.lookName}のカモ` : 'ふつうのカモ', RX, 206, 'stone', 2);
+  drawText(r, d.en ? d.lookName || 'Plain duck' : d.lookName ? `${d.lookName}のカモ` : 'ふつうのカモ', RX, 206, 'stone', 2);
   // 見出しの札
   const badge = d.tone === 'win' ? 'yellow' : d.tone === 'good' ? 'orange' : 'stone';
   const hw = textWidth(d.head) * 3 + 40;
@@ -108,19 +111,21 @@ export function renderKamoCard(d: KamoCardData): Raster {
   // 戦績（1レース1マス。1着は金、2着は銀色、ほかは灰）
   const BX = RX;
   const BY = 346;
-  drawText(r, '戦績', BX, BY + 16, 'cream', 2);
+  const recLabel = d.en ? 'Record' : '戦績';
+  drawText(r, recLabel, BX, BY + 16, 'cream', 2);
+  const boxX = BX + textWidth(recLabel) * 2 + 16;
   d.races.slice(0, 9).forEach((rc, k) => {
-    const x = BX + 80 + k * 64;
+    const x = boxX + k * 64;
     const col = rc.place === 1 ? 'yellow' : rc.place === 2 ? 'cream' : 'stone';
     r.rect(x, BY, 56, 56, 'ink');
     r.rect(x + 4, BY + 4, 48, 48, col);
     drawText(r, String(rc.place), x + 16, BY + 12, 'ink', 2);
-    drawText(r, STAGE_SHORT[rc.stage], x + 20, BY + 60, 'stone', 1);
+    drawText(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + 24, BY + 60, 'stone', 1);
   });
 
   // 同じ卵の中の順位（いちばん大きく）
-  const top = `上位 ${d.topPercent}%`;
-  drawText(r, `同じ卵の${d.trials.toLocaleString('en-US')}羽の中で`, RX, 438, 'cream', 2);
+  const top = d.en ? `Top ${d.topPercent}%` : `上位 ${d.topPercent}%`;
+  drawText(r, d.en ? `Among ${d.trials.toLocaleString('en-US')} ducks of this egg` : `同じ卵の${d.trials.toLocaleString('en-US')}羽の中で`, RX, 438, 'cream', 2);
   drawText(r, top, RX, 472, 'yellow', 5);
   const tx = RX + textWidth(top) * 5 + 24;
   if (tx + textWidth(d.title) * 2 + 24 <= RX + RW) {
@@ -129,7 +134,9 @@ export function renderKamoCard(d: KamoCardData): Raster {
   }
 
   // 下の行: 読み当て・カモになった見物人・ハッシュタグ
-  const foot = [`読み当て ${d.readHits}/${d.readOf}`, ...(d.losers !== null && d.losers > 0 ? [`見物人${d.losers}人がカモになった`] : [])].join('　');
+  const foot = d.en
+    ? [`Guesses ${d.readHits}/${d.readOf}`, ...(d.losers !== null && d.losers > 0 ? [`${d.losers} backers lost`] : [])].join('  ')
+    : [`読み当て ${d.readHits}/${d.readOf}`, ...(d.losers !== null && d.losers > 0 ? [`見物人${d.losers}人がカモになった`] : [])].join('　');
   drawText(r, foot, RX, 562, 'white', 2);
   return r;
 }
