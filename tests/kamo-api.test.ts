@@ -1,0 +1,108 @@
+/**
+ * KAMO CUP のサーバー（手順を再現して結果を決める。D068）のテスト。
+ */
+import { describe, expect, it } from 'vitest';
+import { deflateSync } from 'node:zlib';
+import { createApp } from '../src/server/app.ts';
+import { makeCtx } from './helpers.ts';
+import { careerScore, newCareer, raceOptions, type Career } from '../src/core/duckrace.ts';
+import { careerHead, playTurn, quizHits, type TurnChoice } from '../src/core/duckturn.ts';
+
+const START = '2026-11-13T10:00:00+09:00';
+
+function setup() {
+  const { ctx, clock } = makeCtx(START);
+  const app = createApp({
+    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    deflate: async (raw) => new Uint8Array(deflateSync(raw)),
+    indexHtml: async () => '<!doctype html><html><head><!--OGP--></head><body></body></html>',
+    getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
+  });
+  return { app, ctx, clock };
+}
+
+function browser(app: ReturnType<typeof setup>['app'], ip = '203.0.113.5') {
+  let cookie = '';
+  return async (path: string, body?: unknown, raw?: string) => {
+    const res = await app.request(path, {
+      method: body === undefined && raw === undefined ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', cookie, 'x-test-ip': ip },
+      body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0]!;
+    return res;
+  };
+}
+
+/** 画面と同じように、鍵を使って引退まで遊ぶ。 */
+function playLocally(key: string, date: string, name = 'ガー子'): { c: Career; turns: TurnChoice[] } {
+  let c: Career = { ...newCareer(date, key), name };
+  const turns: TurnChoice[] = [];
+  for (let k = 0; c.stage !== 'retired'; k++) {
+    const t: TurnChoice = { option: raceOptions(c, key).length - 1, training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!, food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) };
+    turns.push(t);
+    c = playTurn(c, key, t).career;
+  }
+  return { c, turns };
+}
+
+const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' } as const;
+
+describe('KAMO CUP のサーバー', () => {
+  it('鍵と今日の日付をくれる。同じ人には同じ鍵', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const a = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    expect(a.today).toBe('2026-11-13');
+    expect(a.key).toMatch(/^[0-9a-f]{16}$/);
+    const again = (await (await b('/api/kamo/me')).json()) as { key: string };
+    expect(again.key).toBe(a.key);
+    const other = (await (await browser(s.app)('/api/kamo/me')).json()) as { key: string };
+    expect(other.key).not.toBe(a.key);
+  });
+
+  it('送った手順をサーバーが再現し、画面と同じ結果を保存する', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    const { c, turns } = playLocally(key, today);
+    const res = await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ });
+    expect(res.status).toBe(200);
+    const row = (await res.json()) as { id: number; head: string; score: number; read_hits: number; player_id?: string };
+    expect(row.head).toBe(careerHead(c));
+    expect(row.score).toBeCloseTo(careerScore(c));
+    expect(row.read_hits).toBe(quizHits(c, QUIZ));
+    expect(row.player_id).toBeUndefined();
+    // 二重に送っても、同じ記録が返る
+    const again = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).json()) as { id: number };
+    expect(again.id).toBe(row.id);
+    const pub = (await (await b(`/api/kamo/run/${row.id}`)).json()) as { name: string; player_id?: string };
+    expect(pub.name).toBe('ガー子');
+    expect(pub.player_id).toBeUndefined();
+  });
+
+  it('ほかの人の鍵で遊んだ手順は、その人の結果にならない（鍵はサーバーが決める）', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { today } = (await (await b('/api/kamo/me')).json()) as { today: string };
+    const { c, turns } = playLocally('someone-elses-key', today);
+    const res = await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ });
+    // 再現すると途中で終わる・続かないなどでエラーになるか、結果が変わる
+    if (res.status === 200) expect(((await res.json()) as { score: number }).score).not.toBeCloseTo(careerScore(c), 6);
+    else expect(res.status).toBe(400);
+  });
+
+  it('おかしな中身ははねる（古い日付・引退していない・名前の NG・大きすぎる）', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    const { turns } = playLocally(key, today);
+    expect((await b('/api/kamo/run', { date: '2026-11-01', eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).status).toBe(400);
+    expect((await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns: turns.slice(0, 1), quiz: QUIZ })).status).toBe(400);
+    expect((await b('/api/kamo/run', { date: today, eggNo: 0, name: 'abc', turns, quiz: QUIZ })).status).toBe(400);
+    expect((await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: null })).status).toBe(400);
+    expect((await b('/api/kamo/run', undefined, '{"x":"' + 'a'.repeat(20_000) + '"}')).status).toBe(413);
+    expect((await b('/api/kamo/run', undefined, 'not json')).status).toBe(400);
+  });
+});

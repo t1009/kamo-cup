@@ -37,6 +37,7 @@ import {
   type Who,
 } from './game.ts';
 import { log } from './log.ts';
+import { getRun, jstDate, kamoKey, submitRun } from './kamo.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { isLeastPopular, MASAKA_MAX_SHARE, MIN_PARTICIPANTS_FOR_TITLE } from '../core/rarity.ts';
 import { renderCard, BADGE, cardLines, type CardKind } from '../pixel/card.ts';
@@ -292,6 +293,34 @@ export function createApp(deps: AppDeps) {
     requireAdmin(c);
     if (!deps.fetchNews) throw new GameError('ニュースの取り込み先が設定されていません（content/news-sources.json）', 400);
     return c.json(await importNews(ctx, await deps.fetchNews()));
+  });
+
+  // ---------- KAMO CUP（カモの育成レース）
+  /** あなたの鍵と、サーバーの今日の日付（日本時間）。 */
+  app.get('/api/kamo/me', async (c) => {
+    const pid = playerId(c, true)!;
+    return c.json({ key: await kamoKey(deps.salt, pid), today: jstDate(ctx.now()) });
+  });
+  /** 引退したカモの手順を送る。サーバーが再現して、結果を決めて保存する。 */
+  app.post('/api/kamo/run', async (c) => {
+    await limit(c);
+    const text = await c.req.text();
+    if (text.length > 16_000) throw new GameError('送られた中身が大きすぎます', 413);
+    let body: unknown = null;
+    try {
+      body = JSON.parse(text) as unknown;
+    } catch {
+      throw new GameError('送られた中身が読めません');
+    }
+    const w = await who(c);
+    const row = await submitRun(ctx, w, await kamoKey(deps.salt, w.playerId), body);
+    const { player_id: _p, ...pub } = row;
+    return c.json(pub);
+  });
+  app.get('/api/kamo/run/:id', async (c) => {
+    const run = await getRun(ctx, Number(c.req.param('id')));
+    if (!run) throw new GameError('その記録は見つかりません', 404);
+    return c.json(run);
   });
 
   // ---------- シェア画像（お題×結果の種類ごとに1枚。個人の情報は入れない）

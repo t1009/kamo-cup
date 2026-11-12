@@ -45,11 +45,16 @@ function playerKey(): string {
     return 'guest';
   }
 }
-const KEY = playerKey();
-/** 試作の日付（?date=YYYY-MM-DD。正しくなければ既定の日）。 */
+/** あなたの鍵。サーバーにつながれば、サーバーが決めた鍵に置きかえる（つながらなければ端末の鍵で遊べる）。 */
+let KEY = playerKey();
+/** サーバーに記録できるか（つながったときだけ）。 */
+let online = false;
+/** ?date= で日付を決めたか（開発用。サーバーの今日より優先する）。 */
+const dateParam = new URLSearchParams(location.search).get('date');
+/** 遊ぶ日付（?date=YYYY-MM-DD。なければサーバーの今日。どちらもなければ端末の今日）。 */
 let date = ((): string => {
-  const d = new URLSearchParams(location.search).get('date');
-  return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) ? d : '2026-11-12';
+  const d = dateParam;
+  return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) ? d : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 })();
 let career: Career | null = null;
 /** その日の何個目の卵か（0 = 今日の卵、1 以上はおかわり）。 */
@@ -642,6 +647,7 @@ function quizScreen(backers: number | null, lastPlace: number): void {
 function retireScreen(backers: number | null, lastPlace: number, readHits: number): void {
   const c = career!;
   const TRIALS = 1500;
+  const saved = submitRun(c);
   mount(`<div class="res-head dot">引退</div><div class="intro">${duck(c.look, 0, 6)}</div>
     <div class="boot" data-progress>同じ卵から生まれた ${TRIALS.toLocaleString()}羽と比べています…</div>`);
   // 画面が固まらないよう、少しずつ回して進み具合を見せる
@@ -690,6 +696,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <div class="res-head dot">引退カード</div>
       <section class="retire card-img"><div data-prev class="boot">カードを描いています…</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>シェアする</button><button class="btn dot" data-save>画像を保存</button><button class="btn dot" data-copy>文をコピー</button></div>
+      <div class="small muted center saved-line" data-saved></div>
       ${streakUp ? `<div class="streak-up dot">連続 <b>${nowStreak.count}日</b>${nowStreak.count >= 2 ? '　続いています！' : '　明日も来ると、連続2日'}</div>` : ''}
       <section class="frame small center">${duck(c.look, 0, 2)}${esc(c.name)}は、ほかの人のカモに <b class="hit">${beatAll}羽</b> 勝ちました${losers !== null ? `。決勝であなたのカモに賭けた見物人 ${losers}人が、カモになりました` : ''}</section>
       <section class="frame"><h2>答え合わせ（隠れていた能力）${today ? '<span class="muted">（シェアには載りません）</span>' : ''}</h2>${bars}
@@ -698,6 +705,11 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <div class="go-dock"><button class="go dot" data-again>もう1つ（おかわり）</button></div>
       <div class="btns"><button class="btn dot" data-final>今日の決勝を予想する</button></div>
       <div class="small muted center" style="margin:6px 16px 0">おかわりの卵は毎回ちがう卵です。本番では広告を見て遊べ、順位と pt には入りません。</div>`);
+    // サーバーへの記録（送れたら番号を出す。送れなくても、カードとシェアはそのまま使える）
+    void saved.then((id) => {
+      const el = app.querySelector('[data-saved]');
+      if (el) el.textContent = id ? `記録しました（No.${id}）` : online ? '記録できませんでした（カードとシェアはそのまま使えます）' : 'オフラインのため、この端末だけの記録です';
+    });
     // カードの画像（1200×630。シェアと保存に使う）
     let blob: Blob | null = null;
     const fileName = `kamo-cup-${c.date}-${c.eggNo}.png`;
@@ -797,4 +809,44 @@ function finalScreen(): void {
   });
 }
 
-eggScreen();
+/** サーバーに鍵と今日の日付を聞いてから始める（2秒で返事がなければ、端末だけで遊ぶ）。 */
+async function boot(): Promise<void> {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 2000);
+    const res = await fetch('/api/kamo/me', { signal: ctl.signal, credentials: 'same-origin' });
+    clearTimeout(timer);
+    if (res.ok) {
+      const me = (await res.json()) as { key?: unknown; today?: unknown };
+      if (typeof me.key === 'string' && /^[0-9a-f]{16}$/.test(me.key)) {
+        KEY = me.key;
+        online = true;
+      }
+      if (!dateParam && typeof me.today === 'string' && /^d{4}-d{2}-d{2}$/.test(me.today)) date = me.today;
+    }
+  } catch {
+    /* サーバーなし・オフライン。端末だけで遊ぶ */
+  }
+  eggScreen();
+}
+
+/**
+ * 引退したカモの手順をサーバーに送る（サーバーが再現して結果を決め、保存する）。
+ * @returns 保存された記録の番号（送れなければ null）
+ */
+async function submitRun(c: Career): Promise<number | null> {
+  if (!online || !quizLog || turnLog.length === 0) return null;
+  try {
+    const res = await fetch('/api/kamo/run', {
+      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ date: c.date, eggNo: c.eggNo, name: c.name, turns: turnLog, quiz: quizLog }),
+    });
+    if (!res.ok) return null;
+    const row = (await res.json()) as { id?: unknown };
+    return typeof row.id === 'number' ? row.id : null;
+  } catch {
+    return null;
+  }
+}
+
+void boot();

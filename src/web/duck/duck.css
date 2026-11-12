@@ -212,3 +212,4 @@ details.splits-box summary { cursor: pointer; font-size: 14px; color: var(--crea
 details.splits-box summary::before { content: '＋ '; color: var(--yellow); }
 details.splits-box[open] summary::before { content: '－ '; }
 details.splits-box[open] summary { margin-bottom: 8px; }
+.saved-line { margin: 6px 16px 0; }

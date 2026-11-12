@@ -4,7 +4,7 @@
  * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
  */
 import {
-  advance, feed, motivationPrep, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, TACTICS, WEATHERS,
+  advance, feed, motivationPrep, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
   type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
@@ -129,4 +129,12 @@ export function quizHits(c: Career, q: QuizAnswer): number {
   const a = c.ability;
   const best = SECTIONS.reduce((x, y) => (a[y] > a[x] ? y : x), 'run' as Section);
   return (q.section === best ? 1 : 0) + (q.weather === a.weather ? 1 : 0) + (q.trait === a.quirk || q.trait === a.quirk2 ? 1 : 0);
+}
+
+/** 引退の見出し（「未勝利のまま引退」「準決勝で敗退」「決勝 2着」）。 */
+export function careerHead(c: Career): string {
+  const last = c.races[c.races.length - 1];
+  if (c.endReason === 'mishori' || !last) return '未勝利のまま引退';
+  if (c.endReason === 'haitai') return `${STAGE_LABEL[last.stage]}で敗退`;
+  return `決勝 ${last.place}着`;
 }
