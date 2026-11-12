@@ -154,6 +154,18 @@ try {
   await shot('d12-retire');
   await page.screenshot({ path: `${OUT}/d12-retire-full.png`, fullPage: true });
   say('引退カード');
+  // シェアの着地ページ（記録の番号が出ていれば）
+  const savedText = (await page.textContent('[data-saved]')) ?? '';
+  const no = /No\.(\d+)/.exec(savedText)?.[1];
+  if (no) {
+    const p3 = await ctx.newPage();
+    await p3.goto(`${BASE}/k/${no}`);
+    await p3.waitForSelector('[data-play]');
+    await p3.waitForTimeout(500);
+    await p3.screenshot({ path: `${OUT}/d16-landing.png` });
+    await p3.close();
+    say('着地ページ');
+  }
   // おかわりの卵の画面（連続日数と図鑑の入口）→ 図鑑
   await page.click('[data-again]');
   await page.waitForSelector('[data-album]');

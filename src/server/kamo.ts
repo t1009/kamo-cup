@@ -2,7 +2,7 @@
  * KAMO CUP のサーバー側。画面から届いた手順（TurnChoice の列）を、同じ鍵と種で再現して結果を決め、保存する（D068）。
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
-import { careerScore, newCareer, topPercentOf, type Career } from '../core/duckrace.ts';
+import { careerScore, ghostsBetter, newCareer, rarityTitle, topPercentOf, type Career, type Stage } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -52,6 +52,10 @@ export interface RunRow {
   beat: number;
   prize: number;
   created_at: string;
+  /** 引退したときの上位〇%と、比べた数・相手（real は本物のプレイヤー、ghost はゴースト）。 */
+  top_percent: number | null;
+  trials: number | null;
+  rank_kind: string | null;
 }
 
 /** 手順を再現して、引退までのカモを作る（形がおかしい・途中で終わっていない手順はエラー）。 */
@@ -91,8 +95,17 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   );
   const row = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
   if (!row) throw new GameError('保存できませんでした。もう一度どうぞ', 500);
-  return row;
+  // 引退したときの順位を決めて残す（本物が30人以上なら本物、足りなければゴースト。おかわりもゴーストで出す）
+  const real = await rankOf(ctx, row);
+  const rank = real && real.topPercent !== null
+    ? { top: real.topPercent, trials: real.total, kind: 'real' }
+    : { top: topPercentOf(ghostsBetter(career, 0, GHOST_TRIALS), GHOST_TRIALS), trials: GHOST_TRIALS, kind: 'ghost' };
+  await ctx.db.run('UPDATE kamo_run SET top_percent = ?, trials = ?, rank_kind = ? WHERE id = ?', rank.top, rank.trials, rank.kind, row.id);
+  return { ...row, top_percent: rank.top, trials: rank.trials, rank_kind: rank.kind };
 }
+
+/** ゴーストの数（画面の試作と同じ1,500羽。サーバーでは1羽あたり約1.7ミリ秒。本物が30人に届くまでの日だけ計算する）。 */
+export const GHOST_TRIALS = 1500;
 
 /** 本物のプレイヤーだけで順位を出せる人数（これより少ないうちは、画面がゴーストで補う。CLAUDE.md の「30人で最低ライン」）。 */
 export const MIN_REAL_FOR_RANK = 30;
@@ -117,6 +130,21 @@ export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'date' | 'egg_no' |
   const better = Number(r?.better ?? 0);
   // 自分を除いた人数と比べる（topPercentOf は「自分を足した人数」で割る）
   return { total, better, topPercent: total >= MIN_REAL_FOR_RANK ? topPercentOf(better, total - 1) : null };
+}
+
+/** 引退カードの絵に渡す中身（サーバーで OGP 画像を描くとき）。 */
+export function cardDataOf(run: Omit<RunRow, 'player_id'>, lookName: string): {
+  name: string; look: number; lookName: string; dayLabel: string; head: string; tone: 'win' | 'good' | 'bad';
+  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null;
+} {
+  const races = JSON.parse(run.strip) as Array<{ stage: Stage; place: number }>;
+  const last = races[races.length - 1];
+  const tone = run.end_reason === 'mishori' ? 'bad' : run.end_reason === 'kanso' && last?.place === 1 ? 'win' : 'good';
+  const top = run.top_percent ?? 100;
+  return {
+    name: run.name, look: run.look, lookName, dayLabel: `${Number(run.date.slice(5, 7))}月${Number(run.date.slice(8, 10))}日の${run.egg_no ? 'おかわり' : '卵'}`,
+    head: run.head, tone, races, topPercent: top, trials: run.trials ?? GHOST_TRIALS, title: rarityTitle(top), readHits: run.read_hits, readOf: 3, losers: null,
+  };
 }
 
 /** 記録を1件読む（シェアの着地ページ・OGP 用。プレイヤーの番号は外に出さない）。 */

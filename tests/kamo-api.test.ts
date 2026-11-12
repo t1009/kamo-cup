@@ -16,6 +16,7 @@ function setup() {
     ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     indexHtml: async () => '<!doctype html><html><head><!--OGP--></head><body></body></html>',
+    duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
     getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
   });
   return { app, ctx, clock };
@@ -156,5 +157,39 @@ describe('同じ卵の全員の中の順位（R3）', () => {
     }
     const row = (await (await b('/api/kamo/run', { date: today, eggNo: 2, name: 'ガー子', turns, quiz: QUIZ })).json()) as { rank: unknown };
     expect(row.rank).toBeNull();
+  });
+});
+
+describe('シェアの着地ページと OGP 画像（R4）', () => {
+  it('引退したときの順位を残し、/k/番号 に OGP、/og/k/番号.png に絵を出す', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    const { turns } = playLocally(key, today, 'ポチャ丸');
+    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ポチャ丸', turns, quiz: QUIZ })).json()) as { id: number; top_percent: number; trials: number; rank_kind: string };
+    // 人が少ないので、ゴースト1,500羽と比べた順位が残る
+    expect(row.rank_kind).toBe('ghost');
+    expect(row.trials).toBe(1500);
+    expect(row.top_percent).toBeGreaterThanOrEqual(1);
+    const page = await b(`/k/${row.id}`);
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain(`https://kamo.example/og/k/${row.id}.png`);
+    expect(html).toContain('<title>ポチャ丸：');
+    expect(html).toContain(`上位${row.top_percent}%`);
+    const png = await b(`/og/k/${row.id}.png`);
+    expect(png.status).toBe(200);
+    expect(png.headers.get('content-type')).toBe('image/png');
+    const bytes = new Uint8Array(await png.arrayBuffer());
+    expect([...bytes.slice(1, 4)].map((x) => String.fromCharCode(x)).join('')).toBe('PNG');
+  }, 20000);
+
+  it('ない番号でも着地ページは開き（遊ぶ入口として）、絵は 404', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const page = await b('/k/999');
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('kamo-cup-title.png');
+    expect((await b('/og/k/999.png')).status).toBe(404);
   });
 });

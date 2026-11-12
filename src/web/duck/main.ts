@@ -657,8 +657,17 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
   stop = () => {
     alive = false;
   };
+  let shown = false;
+  const show = (top: number, trials: number, real: boolean, rec: Saved | null) => {
+    if (shown || !alive) return;
+    shown = true;
+    showCard(top, trials, real, rec);
+  };
+  void saved.then((r) => {
+    if (r) show(r.topPercent, r.trials, r.real, r);
+  });
   const step = () => {
-    if (!alive) return;
+    if (!alive || shown) return;
     const next = Math.min(TRIALS, k + 60);
     better += ghostsBetter(c, k, next);
     k = next;
@@ -667,12 +676,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     if (k < TRIALS) setTimeout(step, 0);
     else {
       const ghostTop = topPercentOf(better, TRIALS);
-      void saved.then((r) => {
-        if (!alive) return;
-        // 本物のプレイヤーが30人以上なら、その中の順位。足りなければ、ゴースト1,500羽の中の順位
-        if (r && r.topPercent !== null) showCard(r.topPercent, r.total, true, r);
-        else showCard(ghostTop, TRIALS, false, r);
-      });
+      // サーバーの返事（4秒で切る）を待ってから、手元のゴーストの順位で出す
+      void saved.then((r) => (r ? show(r.topPercent, r.trials, r.real, r) : show(ghostTop, TRIALS, false, null)));
     }
   };
   setTimeout(step, 0);
@@ -698,7 +703,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const nowStreak = streak(album.days, c.date);
     const streakUp = today && !wasStreak.playedToday;
     const shareText = [`KAMO CUP ${jpDay(c.date)}の${today ? '卵' : 'おかわりの卵'}`, `${c.name}：${head}`, `戦績 ${strip}`, `同じ卵の中で上位${topPercent}%（${title}）　読み当て ${readHits}/3`, '#KAMOCUP'].join('\n');
-    const url = `${location.origin}/duck.html`;
+    // 記録できたら、引退カードの絵つきの着地ページ。できなければ遊ぶページ
+    const url = rec ? `${location.origin}/k/${rec.id}` : `${location.origin}/duck.html`;
     const traitsHtml = [c.ability.quirk, ...(c.ability.quirk2 ? [c.ability.quirk2] : [])].map((q) => `<b>${QUIRK_NAME[q]}</b>　${esc(QUIRK_LABEL[q].replace(QUIRK_NAME[q], '').replace(/^（|）$/g, ''))}`).join('<br>');
     mount(`
       <div class="res-head dot">引退カード</div>
@@ -835,14 +841,20 @@ async function boot(): Promise<void> {
   } catch {
     /* サーバーなし・オフライン。端末だけで遊ぶ */
   }
+  const k = /^\/k\/(\d+)$/.exec(location.pathname);
+  if (k) return landingScreen(Number(k[1]));
   eggScreen();
 }
 
 /** サーバーに保存できた記録（番号と、同じ卵の全員の中の順位。人数が少ないうちは topPercent は null）。 */
 interface Saved {
   id: number;
+  /** その日の今日の卵を育てた人数。 */
   total: number;
-  topPercent: number | null;
+  /** サーバーが決めた上位〇%と、比べた数・相手（real は本物のプレイヤー、ghost はゴースト）。 */
+  topPercent: number;
+  trials: number;
+  real: boolean;
 }
 
 /**
@@ -860,14 +872,35 @@ async function submitRun(c: Career): Promise<Saved | null> {
     });
     clearTimeout(timer);
     if (!res.ok) return null;
-    const row = (await res.json()) as { id?: unknown; rank?: { total?: unknown; topPercent?: unknown } | null };
-    if (typeof row.id !== 'number') return null;
+    const row = (await res.json()) as { id?: unknown; rank?: { total?: unknown } | null; top_percent?: unknown; trials?: unknown; rank_kind?: unknown };
+    if (typeof row.id !== 'number' || typeof row.top_percent !== 'number' || typeof row.trials !== 'number') return null;
     const total = typeof row.rank?.total === 'number' ? row.rank.total : 0;
-    const top = typeof row.rank?.topPercent === 'number' ? row.rank.topPercent : null;
-    return { id: row.id, total, topPercent: top };
+    return { id: row.id, total, topPercent: row.top_percent, trials: row.trials, real: row.rank_kind === 'real' };
   } catch {
     return null;
   }
+}
+
+/** シェアの着地ページ（/k/番号）。その人の引退カードを見せて、今日の卵へ誘う。 */
+async function landingScreen(id: number): Promise<void> {
+  mount('<div class="boot">引退カードをひらいています…</div>');
+  let run: { name?: unknown; head?: unknown } | null = null;
+  try {
+    const res = await fetch(`/api/kamo/run/${id}`, { credentials: 'same-origin' });
+    if (res.ok) run = (await res.json()) as { name?: unknown; head?: unknown };
+  } catch {
+    run = null;
+  }
+  const name = typeof run?.name === 'string' ? run.name : '';
+  mount(`
+    <div class="res-head dot">${name ? `${esc(name)}の引退カード` : 'KAMO CUP'}</div>
+    ${run ? `<section class="retire card-img"><img class="card-png" src="/og/k/${id}.png" alt="${esc(name)}の引退カード" width="1200" height="630"></section>` : '<section class="frame small center">カードが見つかりませんでした</section>'}
+    <section class="frame small center">今日の卵は、全員おなじ。隠れた得意を読んで、カモを決勝へ。<br>1ゲーム約3分、登録なし。</section>
+    <div class="go-dock"><button class="go dot" data-play>今日の卵で遊ぶ</button></div>`);
+  app.querySelector('[data-play]')!.addEventListener('click', () => {
+    history.replaceState(null, '', '/duck.html');
+    eggScreen();
+  }, { once: true });
 }
 
 void boot();

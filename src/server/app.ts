@@ -37,7 +37,9 @@ import {
   type Who,
 } from './game.ts';
 import { log } from './log.ts';
-import { getRun, jstDate, kamoKey, rankOf, submitRun } from './kamo.ts';
+import { cardDataOf, getRun, jstDate, kamoKey, rankOf, submitRun } from './kamo.ts';
+import { renderKamoCard } from '../pixel/kamo-card.ts';
+import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { isLeastPopular, MASAKA_MAX_SHARE, MIN_PARTICIPANTS_FOR_TITLE } from '../core/rarity.ts';
 import { renderCard, BADGE, cardLines, type CardKind } from '../pixel/card.ts';
@@ -54,6 +56,8 @@ export interface AppDeps {
   deflate: Deflate;
   /** 画面の index.html の中身。 */
   indexHtml: () => Promise<string>;
+  /** KAMO CUP の画面（duck.html）の中身。シェアの着地ページに使う。 */
+  duckHtml?: () => Promise<string>;
   /** 接続元の IP。 */
   getIp: (c: Context) => string;
   /** 開発用: 時計を進める（本番では undefined）。 */
@@ -321,6 +325,42 @@ export function createApp(deps: AppDeps) {
     const run = await getRun(ctx, Number(c.req.param('id')));
     if (!run) throw new GameError('その記録は見つかりません', 404);
     return c.json({ ...run, rank: await rankOf(ctx, run) });
+  });
+
+  /** 引退カードの画像（OGP。引退したときの数字で描くので、ずっと同じ絵）。 */
+  app.get('/og/k/:file', async (c) => {
+    const id = Number(c.req.param('file').replace(/\.png$/, ''));
+    const run = await getRun(ctx, id);
+    if (!run) throw new GameError('画像が見つかりません', 404);
+    const png = await encodePng(renderKamoCard(cardDataOf(run, lookName(run.look))), PALETTES[THEME]!.colors, deps.deflate);
+    return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800, immutable' } });
+  });
+  /** シェアの着地ページ（KAMO CUP の画面に、引退カードの OGP を差し込む）。 */
+  app.get('/k/:id', async (c) => {
+    if (!deps.duckHtml) throw new GameError('見つかりません', 404);
+    const id = Number(c.req.param('id'));
+    const run = await getRun(ctx, id);
+    let title = 'KAMO CUP カモカップ';
+    let desc = '今日の卵は全員おなじ。隠れた得意を読んで、カモを決勝へ。1ゲーム3分、登録なし。';
+    let img = `${deps.publicOrigin}/kamo-cup-title.png`;
+    if (run) {
+      const d = cardDataOf(run, '');
+      title = `${run.name}：${run.head}｜KAMO CUP`;
+      desc = `同じ卵の${(d.trials).toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。今日の卵で、あなたも育ててみる？`;
+      img = `${deps.publicOrigin}/og/k/${run.id}.png`;
+    }
+    const meta = [
+      `<meta property="og:title" content="${escapeHtml(title)}">`,
+      `<meta property="og:description" content="${escapeHtml(desc)}">`,
+      `<meta property="og:image" content="${escapeHtml(img)}">`,
+      ...(run ? ['<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">'] : []),
+      '<meta property="og:type" content="website">',
+      `<meta property="og:url" content="${escapeHtml(`${deps.publicOrigin}/k/${id}`)}">`,
+      `<meta name="twitter:card" content="${run ? 'summary_large_image' : 'summary'}">`,
+      `<meta name="description" content="${escapeHtml(desc)}">`,
+    ].join('\n    ');
+    const html = (await deps.duckHtml()).replace('<!--OGP-->', () => meta).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
+    return c.html(html);
   });
 
   // ---------- シェア画像（お題×結果の種類ごとに1枚。個人の情報は入れない）

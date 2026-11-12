@@ -86,6 +86,7 @@ app.route(
     publicOrigin,
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     indexHtml,
+    duckHtml: async () => readFileSync(join(dist, 'duck.html'), 'utf8'),
     getIp: (c) => {
       try {
         return getConnInfo(c).remote.address ?? '0.0.0.0';

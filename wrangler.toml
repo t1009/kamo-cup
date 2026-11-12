@@ -12,7 +12,7 @@ MIN_RANK_DAYS = "14"
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*", "/og/*", "/s/*"]
+run_worker_first = ["/api/*", "/og/*", "/s/*", "/k/*"]
 
 [[d1_databases]]
 binding = "DB"

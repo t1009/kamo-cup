@@ -62,6 +62,7 @@ function appFor(env: Env, origin: string): Hono {
       publicOrigin: env.PUBLIC_ORIGIN,
       deflate: deflateWithStream,
       indexHtml: async () => (await env.ASSETS.fetch(new URL('/index.html', origin).toString())).text(),
+      duckHtml: async () => (await env.ASSETS.fetch(new URL('/duck.html', origin).toString())).text(),
       getIp: (c) => c.req.header('cf-connecting-ip') ?? '0.0.0.0',
       // 時間を進めるのは Cron だけにする（同時に作り置き・精算が走らないように。レビュー指摘2）
       tickOnRequest: false,
