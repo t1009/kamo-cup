@@ -21,6 +21,7 @@ import { VIEW_H, playRace } from './race-view.ts';
 import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { play as sfx, soundOn, toggleSound } from './sound.ts';
+import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { playTurn, quizHits, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, sectionRanks, tacticAdvice, type Clues, type Grade } from '../../core/duckmemo.ts';
 
@@ -49,6 +50,9 @@ function playerKey(): string {
 let KEY = playerKey();
 /** サーバーに記録できるか（つながったときだけ）。 */
 let online = false;
+/** 運営者の名前と問い合わせ先（サーバーの環境変数から。規約のページに出す）。 */
+let operator = '';
+let contact = '';
 /** ?date= で日付を決めたか（開発用。サーバーの今日より優先する）。 */
 const dateParam = new URLSearchParams(location.search).get('date');
 /** 遊ぶ日付（?date=YYYY-MM-DD。なければサーバーの今日。どちらもなければ端末の今日）。 */
@@ -108,10 +112,31 @@ function soundIcon(): string {
   return `${px(soundOn() ? 'icon-oto' : 'icon-oto-nashi', 2)}<span class="dot">${soundOn() ? '音あり' : '音なし'}</span>`;
 }
 
+/** 読みもののページを、いまの画面の上に重ねて開く（遊んでいる途中でも、閉じれば元にもどる）。 */
+function openPage(kind: PageKind): void {
+  document.querySelector('.sheet')?.remove();
+  const el = document.createElement('div');
+  el.className = 'sheet';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', PAGE_TITLE[kind]);
+  el.innerHTML = `<div class="sheet-body"><div class="sheet-head"><span class="dot">${PAGE_TITLE[kind]}</span><button class="btn mini" data-close>閉じる</button></div>
+    <div class="sheet-text">${pageHtml(kind, esc(operator), esc(contact))}</div></div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector('[data-close]')!.addEventListener('click', close);
+  el.addEventListener('click', (e) => {
+    if (e.target === el) close();
+  });
+  (el.querySelector('[data-close]') as HTMLButtonElement).focus();
+}
+
 function mount(html: string): void {
   stop?.();
   stop = null;
-  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="音" aria-pressed="${soundOn()}">${soundIcon()}</button><span class="pt dot">試作</span></span></header>${html}`;
+  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="音" aria-pressed="${soundOn()}">${soundIcon()}</button><span class="pt dot">試作</span></span></header>${html}
+    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${PAGE_TITLE[k]}</button>`).join('')}</footer>`;
+  app.querySelectorAll<HTMLButtonElement>('[data-page]').forEach((b) => b.addEventListener('click', () => openPage(b.dataset.page as PageKind)));
   const sb = app.querySelector<HTMLButtonElement>('[data-sound]')!;
   sb.addEventListener('click', () => {
     const now = toggleSound();
@@ -946,6 +971,8 @@ async function boot(): Promise<void> {
     clearTimeout(timer);
     if (res.ok) {
       const me = (await res.json()) as { key?: unknown; today?: unknown };
+      if (typeof (me as { operator?: unknown }).operator === 'string') operator = (me as { operator: string }).operator;
+      if (typeof (me as { contact?: unknown }).contact === 'string') contact = (me as { contact: string }).contact;
       if (typeof me.key === 'string' && /^[0-9a-f]{16}$/.test(me.key)) {
         KEY = me.key;
         online = true;

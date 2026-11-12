@@ -61,6 +61,14 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
   await shot('d01-egg');
+  // 読みもののページ（遊び方・利用規約）
+  await page.click('[data-page="how"]');
+  await page.waitForSelector('.sheet');
+  await shot('d00a-how');
+  await page.click('[data-close]');
+  await page.click('[data-page="terms"]');
+  await shot('d00b-terms');
+  await page.click('[data-close]');
   // 音をありにして最後まで遊ぶ（鳴らす処理でエラーが出ないことも確かめる）
   await page.click('[data-sound]');
   await page.locator('.top').screenshot({ path: `${OUT}/d01d-sound-on.png` });
