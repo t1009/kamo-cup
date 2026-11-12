@@ -229,3 +229,5 @@ details.splits-box[open] summary { margin-bottom: 8px; }
 .sheet-text p { margin: 4px 0; }
 /* 思わぬエラーの案内 */
 .crash { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--red); color: var(--white); font-size: 14px; }
+/* 広告の枠（仮） */
+.ad-box { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 180px; border: 4px dashed var(--stone); color: var(--stone); font-size: 18px; text-align: center; }

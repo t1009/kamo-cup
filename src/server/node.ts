@@ -90,6 +90,7 @@ app.route(
     kamoOperator: env.KAMO_OPERATOR,
     kamoContact: env.KAMO_CONTACT,
     kamoHome: env.KAMO_HOME === '1',
+    kamoAd: env.KAMO_AD,
     getIp: (c) => {
       try {
         return getConnInfo(c).remote.address ?? '0.0.0.0';

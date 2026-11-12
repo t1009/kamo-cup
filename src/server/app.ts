@@ -64,6 +64,8 @@ export interface AppDeps {
   kamoContact?: string;
   /** true なら、トップページ（/）で KAMO CUP を開く（KAMO CUP を公開するとき。環境変数 KAMO_HOME=1）。 */
   kamoHome?: boolean;
+  /** おかわりの卵の前の広告（off / placeholder。環境変数 KAMO_AD）。 */
+  kamoAd?: string;
   /** 接続元の IP。 */
   getIp: (c: Context) => string;
   /** 開発用: 時計を進める（本番では undefined）。 */
@@ -312,7 +314,7 @@ export function createApp(deps: AppDeps) {
   /** あなたの鍵と、サーバーの今日の日付（日本時間）。 */
   app.get('/api/kamo/me', async (c) => {
     const pid = playerId(c, true)!;
-    return c.json({ key: await kamoKey(deps.salt, pid), today: jstDate(ctx.now()), operator: deps.kamoOperator ?? '', contact: deps.kamoContact ?? '' });
+    return c.json({ key: await kamoKey(deps.salt, pid), today: jstDate(ctx.now()), operator: deps.kamoOperator ?? '', contact: deps.kamoContact ?? '', ad: deps.kamoAd === 'placeholder' ? 'placeholder' : 'off' });
   });
   /** 引退したカモの手順を送る。サーバーが再現して、結果を決めて保存する。 */
   app.post('/api/kamo/run', async (c) => {

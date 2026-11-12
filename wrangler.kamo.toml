@@ -13,6 +13,8 @@ KAMO_HOME = "1"
 # 規約・プライバシーに出す運営者と問い合わせ先（公開前に入れる）
 KAMO_OPERATOR = ""
 KAMO_CONTACT = ""
+# おかわりの卵の前の広告（off: 出さない／placeholder: 広告の枠だけ見せる。広告の会社と契約したら ads.ts を置きかえる）
+KAMO_AD = "off"
 
 [assets]
 directory = "./dist"

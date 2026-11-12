@@ -322,3 +322,16 @@ describe('本番の設定（R12）', () => {
     expect((await s.app.request('/')).status).toBe(404);
   });
 });
+
+describe('広告の差し込み口（R13）', () => {
+  it('既定は広告なし。設定すると画面に「枠を見せる」と伝える', async () => {
+    const s = setup();
+    expect(((await (await browser(s.app)('/api/kamo/me')).json()) as { ad: string }).ad).toBe('off');
+    const { ctx } = makeCtx(START);
+    const app = createApp({
+      ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example', kamoAd: 'placeholder',
+      deflate: async (raw) => new Uint8Array(deflateSync(raw)), indexHtml: async () => '', getIp: () => '203.0.113.5',
+    });
+    expect(((await (await app.request('/api/kamo/me')).json()) as { ad: string }).ad).toBe('placeholder');
+  });
+});

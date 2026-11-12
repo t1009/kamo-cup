@@ -22,6 +22,7 @@ import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { play as sfx, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
+import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { playTurn, quizHits, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, sectionRanks, tacticAdvice, type Clues, type Grade } from '../../core/duckmemo.ts';
 
@@ -53,6 +54,8 @@ let online = false;
 /** 運営者の名前と問い合わせ先（サーバーの環境変数から。規約のページに出す）。 */
 let operator = '';
 let contact = '';
+/** おかわりの卵の前の広告（サーバーの設定。既定は出さない）。 */
+let adMode: AdMode = 'off';
 /** ?date= で日付を決めたか（開発用。サーバーの今日より優先する）。 */
 const dateParam = new URLSearchParams(location.search).get('date');
 /** 遊ぶ日付（?date=YYYY-MM-DD。なければサーバーの今日。どちらもなければ端末の今日）。 */
@@ -841,12 +844,29 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     app.querySelector('[data-again]')!.addEventListener('click', () => {
       eggNo = c.eggNo + 1;
       career = null;
-      eggScreen();
+      if (adMode === 'off') eggScreen();
+      else adScreen(() => eggScreen());
     }, { once: true });
   };
 }
 
 // ---------------------------------------------------------------- デモ（レースだけ）
+
+/** おかわりの卵の前の広告（R13。今日の卵には出さない）。 */
+function adScreen(next: () => void): void {
+  mount(`
+    <div class="res-head dot">おかわりの卵</div>
+    <section class="frame small center">おかわりの卵は、広告を見ると割れます。順位と pt には入りません。</section>
+    <section class="frame" data-ad></section>
+    <div class="go-dock"><button class="go dot" data-skip-ad disabled>あと5秒</button></div>`);
+  const btn = app.querySelector<HTMLButtonElement>('[data-skip-ad]')!;
+  stop = showRewardedAd(app.querySelector('[data-ad]') as HTMLElement, (left) => {
+    btn.textContent = left > 0 ? `あと${left}秒` : 'おかわりの卵へ';
+  }, () => {
+    btn.disabled = false;
+  });
+  btn.addEventListener('click', () => next(), { once: true });
+}
 
 // ---------------------------------------------------------------- カモ図鑑
 
@@ -1023,6 +1043,7 @@ async function boot(): Promise<void> {
     if (res.ok) {
       const me = (await res.json()) as { key?: unknown; today?: unknown };
       if (typeof (me as { operator?: unknown }).operator === 'string') operator = (me as { operator: string }).operator;
+      adMode = parseAdMode((me as { ad?: unknown }).ad);
       if (typeof (me as { contact?: unknown }).contact === 'string') contact = (me as { contact: string }).contact;
       if (typeof me.key === 'string' && /^[0-9a-f]{16}$/.test(me.key)) {
         KEY = me.key;

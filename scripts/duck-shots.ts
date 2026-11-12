@@ -11,7 +11,7 @@ const PORT = 8796;
 const BASE = `http://localhost:${PORT}`;
 mkdirSync(OUT, { recursive: true });
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
-  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: 'x', ALLOW_CLOCK: '1' },
+  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: 'x', ALLOW_CLOCK: '1', KAMO_AD: 'placeholder' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
@@ -176,6 +176,12 @@ try {
   }
   // おかわりの卵の画面（連続日数と図鑑の入口）→ 図鑑
   await page.click('[data-again]');
+  // おかわりの卵の前の広告の枠（KAMO_AD=placeholder のとき）
+  if (await page.waitForSelector('[data-skip-ad]', { timeout: 3000 }).catch(() => null)) {
+    await shot('d13a-ad');
+    await page.waitForSelector('[data-skip-ad]:not([disabled])', { timeout: 10000 });
+    await page.click('[data-skip-ad]');
+  }
   await page.waitForSelector('[data-album]');
   await shot('d13-egg-again');
   await page.click('[data-album]');
