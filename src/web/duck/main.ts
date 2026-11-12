@@ -21,6 +21,7 @@ import { VIEW_H, playRace } from './race-view.ts';
 import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { play as sfx, soundOn, toggleSound } from './sound.ts';
+import { playTurn, quizHits, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, sectionRanks, tacticAdvice, type Clues, type Grade } from '../../core/duckmemo.ts';
 
 applyPalette();
@@ -54,6 +55,10 @@ let career: Career | null = null;
 /** その日の何個目の卵か（0 = 今日の卵、1 以上はおかわり）。 */
 let eggNo = 0;
 let fast = false;
+/** いまのカモの手順の記録（引退のとき、サーバーに送って再現してもらう）。 */
+let turnLog: TurnChoice[] = [];
+/** 読み当ての答え（同じく送る）。 */
+let quizLog: QuizAnswer | null = null;
 let stop: (() => void) | null = null;
 
 /** カモ図鑑を端末から読む（読めなければ空）。 */
@@ -149,6 +154,8 @@ function eggScreen(): void {
     sfx(left === 0 ? 'hatch' : 'tap');
   }, () => {
     career = next;
+    turnLog = [];
+    quizLog = null;
     introScreen();
   });
   app.querySelector('[data-final]')!.addEventListener('click', () => finalScreen());
@@ -417,17 +424,17 @@ function paddock(): void {
     if (!fieldInfo || !training || !food || goBtn.dataset.done) return;
     goBtn.dataset.done = '1';
     const o = fieldInfo.option;
-    const result = simulateRace(fieldInfo.field, o.seed, o.course, o.weather, true);
-    raceScreen(fieldInfo.field, result, { title: stageTitle(c), course: o.course, weather: o.weather, training, food, marks: fieldInfo.marks, bet: betLane, odds: fieldInfo.odds, crowd: fieldInfo.crowd, feel, loveSection, motivation: mot, tactic: tournament ? tactic : undefined, traitSeen });
+    const choice: TurnChoice = { option: opts.indexOf(o), training, food, ...(tournament ? { tactic } : {}) };
+    const out = playTurn(c, KEY, choice, true);
+    turnLog.push(choice);
+    raceScreen(out.prep.field, out.result, { outcome: out, title: stageTitle(c), course: o.course, weather: o.weather, training, food, marks: fieldInfo.marks, bet: betLane, odds: fieldInfo.odds, crowd: fieldInfo.crowd, feel, loveSection, motivation: mot, tactic: tournament ? tactic : undefined, traitSeen });
   });
   refresh();
 }
 
 /** その日のそのレースの、調教・エサのくじの種。 */
 function hashFor(c: Career, what: string): number {
-  let h = 0;
-  for (const ch of `${KEY}:${c.date}:${c.races.length}:${what}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return h;
+  return turnSeed(KEY, c, what);
 }
 
 // ---------------------------------------------------------------- レース
@@ -437,6 +444,8 @@ interface RaceCtx {
   feel?: Clues['feel']; loveSection?: Clues['loveSection']; motivation?: Motivation;
   /** 選んだ作戦（トーナメント）と、調教で見えた性格。 */
   tactic?: Tactic; traitSeen?: Quirk | null;
+  /** 自分のレースなら、コアの playTurn の結果（記録を足したカモを含む）。 */
+  outcome?: TurnOutcome;
 }
 
 function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
@@ -532,12 +541,12 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     if (fresh.length) albumLine = `<div class="small album-new">カモ図鑑 +${fresh.length}（${album.seen.length}/${LOOK_TOTAL}）</div>`;
   }
   // このレースで見えた性格（実況で触れられたもの＋調教のようす）
-  const seenTraits = [...new Set<Quirk>([
+  const seenTraits = rc.outcome ? rc.outcome.seenTraits : [...new Set<Quirk>([
     ...result.events.filter((e) => e.i === me && e.trait).map((e) => e.trait!),
     ...(rc.traitSeen ? [rc.traitSeen] : []),
   ])];
   // 勝ったほかの人のカモ（ゴースト）の数
-  const beat = me >= 0 ? result.order.slice(place).filter((i) => field[i]!.owner).length : 0;
+  const beat = rc.outcome ? rc.outcome.beat : me >= 0 ? result.order.slice(place).filter((i) => field[i]!.owner).length : 0;
   const senkoN = field.filter((e) => e.tactic === 'senko').length;
   const extraReview = [
     ...(rc.tactic ? [`作戦は「${TACTIC_LABEL[rc.tactic]}」。このレースの先行は${senkoN}羽${senkoN >= 3 ? '（前が競り合ってばてやすい）' : ''}`] : []),
@@ -561,12 +570,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     const btn = ev.currentTarget as HTMLButtonElement;
     if (btn.dataset.done) return;
     btn.dataset.done = '1';
-    if (demo || !c) return eggScreen();
-    const clues: Clues = { feel: rc.feel ?? null, loveSection: rc.loveSection ?? null, sectionRanks: sectionRanks(result, me, rc.course), weather: rc.weather, place, traits: seenTraits };
-    career = advance(c, {
-      stage: c.stage, place, training: rc.training ?? 'rest', splits: result.splits[me]!, course: rc.course.id, weather: rc.weather, food: rc.food ?? undefined, clues,
-      motivation: rc.motivation ?? c.motivation, tactic: rc.tactic, beat,
-    });
+    if (demo || !c || !rc.outcome) return eggScreen();
+    career = rc.outcome.career;
     if (career.stage === 'retired') quizScreen(rc.crowd && me >= 0 ? rc.crowd[me]! : null, place);
     else if (career.stage !== c.stage) stageScreen(c.stage, place, rc.motivation ?? c.motivation);
     else paddock();
@@ -628,8 +633,8 @@ function quizScreen(backers: number | null, lastPlace: number): void {
   }));
   go.addEventListener('click', () => {
     if (!sec || !wea || !trait) return;
-    const best = SECTIONS.reduce((x, y) => (c.ability[y] > c.ability[x] ? y : x), 'run' as Section);
-    const hits = (sec === best ? 1 : 0) + (wea === c.ability.weather ? 1 : 0) + (trait === c.ability.quirk || trait === c.ability.quirk2 ? 1 : 0);
+    quizLog = { section: sec, weather: wea, trait };
+    const hits = quizHits(c, quizLog);
     retireScreen(backers, lastPlace, hits);
   }, { once: true });
 }

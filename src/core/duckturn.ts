@@ -1,0 +1,132 @@
+/**
+ * KAMO CUP の1レース分の手順（レースを選ぶ → 調教 → エサ → 作戦 → 走る → 記録）を1つの関数にまとめる。
+ * 画面とサーバーは同じこの関数を使う。画面は選んだ手順（TurnChoice）だけをサーバーに送り、
+ * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
+ */
+import {
+  advance, feed, motivationPrep, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, TACTICS, WEATHERS,
+  type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
+} from './duckrace.ts';
+import { sectionRanks, type Clues } from './duckmemo.ts';
+
+export const TRAININGS: readonly Training[] = ['run', 'swim', 'fly', 'rest'];
+export const FOODS: readonly Food[] = Object.keys(FOOD_LABEL) as Food[];
+
+/** 1レースで選ぶもの。option は raceOptions の何番目か。作戦はトーナメントだけ。 */
+export interface TurnChoice {
+  option: number;
+  training: Training;
+  food: Food;
+  tactic?: Tactic;
+}
+
+/** その日のそのレースの、調教・エサ・読み当てのくじの種（プレイヤーの鍵・日付・何戦目かで決まる）。 */
+export function turnSeed(key: string, c: Career, what: string): number {
+  let h = 0;
+  for (const ch of `${key}:${c.date}:${c.races.length}:${what}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+
+/** 選んだ手順が正しい形か（サーバーで受け取ったものを確かめる）。 */
+export function validChoice(c: Career, key: string, x: unknown): x is TurnChoice {
+  if (!x || typeof x !== 'object') return false;
+  const o = x as Record<string, unknown>;
+  const n = raceOptions(c, key).length;
+  return Number.isInteger(o.option) && (o.option as number) >= 0 && (o.option as number) < n
+    && TRAININGS.includes(o.training as Training) && FOODS.includes(o.food as Food)
+    && (o.tactic === undefined || TACTICS.includes(o.tactic as Tactic));
+}
+
+/** 出走前に決まること（調教の手ごたえ・性格のかけら・エサの反応・やる気・出走表）。画面の途中の表示にも使う。 */
+export interface Prep {
+  option: RaceOption;
+  feel: { section: Section; mark: '◎' | '○' | '△' } | null;
+  feelText: string;
+  trait: { trait: Quirk; text: string } | null;
+  mood: FoodMood;
+  foodText: string;
+  loveSection: Section | null;
+  motivation: Motivation;
+  motivationNotes: string[];
+  field: Entrant[];
+}
+
+export function prepareTurn(c: Career, key: string, choice: TurnChoice): Prep {
+  const option = raceOptions(c, key)[choice.option]!;
+  const t = choice.training;
+  const f = trainingFeel(c.ability, t, turnSeed(key, c, 'train'));
+  const trait = traitHint(c.ability, turnSeed(key, c, 'trait'));
+  const foodHistory = c.races.map((r) => r.food).filter((x): x is Food => !!x);
+  const fed = feed(c.ability, choice.food, foodHistory, turnSeed(key, c, 'food'));
+  const lastTraining = c.races.length ? c.races[c.races.length - 1]!.training : null;
+  const mot = motivationPrep(c.motivation, t, lastTraining, fed.mood);
+  const tactic = c.stage === 'maiden' ? 'jizai' : choice.tactic ?? 'jizai';
+  const { field } = nextField(c, key, t, option, mot.m * MOTIVATION_SPEED, tactic);
+  return {
+    option,
+    feel: t === 'rest' ? null : { section: t, mark: f.mark },
+    feelText: f.text,
+    trait,
+    mood: fed.mood,
+    foodText: fed.text,
+    loveSection: fed.hint,
+    motivation: mot.m,
+    motivationNotes: mot.notes,
+    field,
+  };
+}
+
+export interface TurnOutcome {
+  prep: Prep;
+  result: RaceResult;
+  /** 出走表での自分の添字と、着順。 */
+  me: number;
+  place: number;
+  /** このレースで見えた性格（実況＋調教のかけら）。 */
+  seenTraits: Quirk[];
+  /** 勝ったほかの人のカモ（ゴースト）の数。 */
+  beat: number;
+  /** 走ったあとのカモ（勝ち上がり・引退も反映）。 */
+  career: Career;
+  stageUp: boolean;
+}
+
+/** 1レースを走らせて、記録を足したカモを返す。record はレースの絵のための位置の記録。 */
+export function playTurn(c: Career, key: string, choice: TurnChoice, record = false): TurnOutcome {
+  const prep = prepareTurn(c, key, choice);
+  const { option, field } = prep;
+  const result = simulateRace(field, option.seed, option.course, option.weather, record);
+  const me = field.findIndex((e) => e.isPlayer);
+  const place = result.order.indexOf(me) + 1;
+  const seenTraits = [...new Set<Quirk>([
+    ...result.events.filter((e) => e.i === me && e.trait).map((e) => e.trait!),
+    ...(prep.trait ? [prep.trait.trait] : []),
+  ])];
+  const beat = result.order.slice(place).filter((i) => field[i]!.owner).length;
+  const clues: Clues = { feel: prep.feel, loveSection: prep.loveSection, sectionRanks: sectionRanks(result, me, option.course), weather: option.weather, place, traits: seenTraits };
+  const career = advance(c, {
+    stage: c.stage, place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues,
+    motivation: prep.motivation, tactic: c.stage === 'maiden' ? undefined : choice.tactic ?? 'jizai', beat,
+  });
+  return { prep, result, me, place, seenTraits, beat, career, stageUp: career.stage !== c.stage && career.stage !== 'retired' };
+}
+
+/** 引退の前の読み当ての答え。 */
+export interface QuizAnswer {
+  section: Section;
+  weather: Weather;
+  trait: Quirk;
+}
+
+export function validQuiz(x: unknown): x is QuizAnswer {
+  if (!x || typeof x !== 'object') return false;
+  const o = x as Record<string, unknown>;
+  return SECTIONS.includes(o.section as Section) && WEATHERS.includes(o.weather as Weather) && typeof o.trait === 'string';
+}
+
+/** 読み当ての当たった数（0〜3）。 */
+export function quizHits(c: Career, q: QuizAnswer): number {
+  const a = c.ability;
+  const best = SECTIONS.reduce((x, y) => (a[y] > a[x] ? y : x), 'run' as Section);
+  return (q.section === best ? 1 : 0) + (q.weather === a.weather ? 1 : 0) + (q.trait === a.quirk || q.trait === a.quirk2 ? 1 : 0);
+}
