@@ -10,12 +10,13 @@ import { COLORS, applyPalette, esc, px } from '../ui.ts';
 import { enPunct, lang, setLang, t as tr } from './i18n.ts';
 import { trx } from './trx.ts';
 import {
-  crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
+  eggTeaser, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, MAIDEN_LIMIT, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
   type Career, type Course, type Entrant, type Rival, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
+import { nextDate, weekEvent } from '../../core/duckevent.ts';
 import { addRaised, addSeen, emptyAlbum, mergeAlbum, parseAlbum, streak, LOOK_TOTAL, type Album } from '../../core/duckalbum.ts';
 import wordsJson from '../../../content/words.json';
 import { duckSvg, lookName, type Frame } from './look.ts';
@@ -226,6 +227,7 @@ function eggScreen(): void {
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
     <div class="center small egg-line">${eggNo ? tr('おかわりの卵は、あなただけの卵（順位には入りません）') : tr('今日の卵は全員おなじ。能力は隠れています')}</div>
+    <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(weekEvent(date).name)}</b><span class="small">${tr(weekEvent(date).note)}</span></div>
     ${(() => {
       const al = loadAlbum();
       const st = streak(al.days, date);
@@ -890,6 +892,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
+      <section class="frame small tomorrow"><h2>${tr('明日の予告')}</h2>${tr('明日の卵：')}<b>${tr(eggTeaser(nextDate(c.date)))}</b>${weekEvent(nextDate(c.date)).id !== weekEvent(c.date).id ? `<br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextDate(c.date)).name)}</b>` : ''}</section>
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${nowStreak.count}${tr('日')}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
       <section class="frame small center">${duck(c.look, 0, 2)}${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}${losers !== null ? `${tr('。決勝であなたのカモに賭けた見物人')} ${losers}${tr('人が、カモになりました')}` : ''}</section>
       <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${today ? tr('<span class="muted">（シェアには載りません）</span>') : ''}</h2>${bars}

@@ -9,6 +9,7 @@
 
 import type { Clues } from './duckmemo.ts';
 
+import { weekEvent } from './duckevent.ts';
 export type Section = 'run' | 'swim' | 'fly';
 export const SECTIONS: readonly Section[] = ['run', 'swim', 'fly'];
 export const SECTION_LABEL: Record<Section, string> = { run: '陸', swim: '水', fly: '空' };
@@ -707,13 +708,19 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   // 最初のレースは、まだ何も読めないので選ばせない（1つだけ。初めての人が迷わず走らせられる）
   const count = c.stage === 'maiden' && no > 0 ? 3 : 1;
   const r = rng(hashSeed(`opts:${playerKey}:${c.date}:${no}`));
+  // 今週のイベント: その天気・コースが半分ほどの確率で出る（src/core/duckevent.ts）
+  const ev = weekEvent(c.date);
   const used = new Set<string>();
   const out: RaceOption[] = [];
   for (let k = 0; k < count; k++) {
-    let course = COURSES[Math.floor(r() * COURSES.length)]!;
+    const favored = (ev.courses ?? []).filter((id) => !used.has(id));
+    const pickFavored = r() < 0.5 && favored.length > 0;
+    let course = pickFavored ? COURSES.find((x) => x.id === favored[Math.floor(r() * favored.length)])! : COURSES[Math.floor(r() * COURSES.length)]!;
     while (used.has(course.id)) course = COURSES[Math.floor(r() * COURSES.length)]!;
     used.add(course.id);
-    out.push({ course, weather: WEATHERS[Math.floor(r() * WEATHERS.length)]!, seed: hashSeed(`race:${playerKey}:${c.date}:${no}:${k}`) });
+    const w = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
+    const weather = ev.weather && r() < 0.5 ? ev.weather : w;
+    out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${c.date}:${no}:${k}`) });
   }
   return out;
 }
@@ -899,6 +906,18 @@ export function ghostsBetter(c: Career, k0: number, k1: number): number {
 /** 引退カードの珍しさに応じた pt。 */
 export function rarityPoints(topPercent: number): number {
   return topPercent <= 1 ? 300 : topPercent <= 5 ? 150 : topPercent <= 20 ? 60 : 20;
+}
+
+/** 明日の卵の予告（その卵の性格が、それとなく分かるひとこと。読み当ての手がかりになる）。 */
+const TEASER: Record<Quirk, string> = {
+  kuishinbo: '卵の中から、もぐもぐ音がする', nebosuke: '卵の中から、いびきが聞こえる', oikomi: 'あとになるほど、卵がよく揺れる',
+  maigo: '卵が、ときどき逆向きに転がる', majime: '卵が、毎朝同じ時間に動く', makezugirai: 'となりの卵に負けじと揺れる',
+  ochoshi: 'ほめると、卵が跳ねる', sabishigari: 'ひとりにすると、卵が静かになる', medachi: '人が見ていると、卵がつやつやする',
+  kowagari: '高い棚に置くと、卵がふるえる', nonbiri: '卵が、ゆっくりゆっくり温まる', kimagure: '卵の機嫌が、日によってちがう',
+};
+
+export function eggTeaser(date: string): string {
+  return TEASER[eggAbility(date).quirk];
 }
 
 /** 同じ卵の中の順位の二つ名（引退カードに載せる）。 */

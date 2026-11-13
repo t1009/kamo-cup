@@ -57,7 +57,8 @@ try {
     }
   };
 
-  await page.goto(`${BASE}/duck.html?date=2026-11-12${process.env.DUCK_LANG ? `&lang=${process.env.DUCK_LANG}` : ""}`);
+  // 日付はサーバーの今日（記録とシェアの着地ページまで通すため）
+  await page.goto(`${BASE}/duck.html${process.env.DUCK_LANG ? `?lang=${process.env.DUCK_LANG}` : ''}`);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
   await shot('d01-egg');

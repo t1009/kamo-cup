@@ -1,0 +1,48 @@
+/**
+ * KAMO CUP の「今週のイベント」と「明日の卵の予告」。
+ * イベントは週（月曜はじまり・日本時間）ごとに自動で入れ替わり、運営の手間はいらない。中身はレースの天気・コースの出やすさだけを変える
+ * （強さ・順位の決まりは変えない）。画面とサーバーは同じこの計算を使うので、レースの再現はそろう。
+ */
+import type { Weather } from './duckrace.ts';
+
+export interface WeekEvent {
+  id: string;
+  name: string;
+  note: string;
+  /** この天気が出やすい。 */
+  weather?: Weather;
+  /** このコース（の id）が出やすい。 */
+  courses?: string[];
+}
+
+/** イベントの順番（上から1週ずつ回る）。足すときは末尾に。 */
+export const EVENTS: readonly WeekEvent[] = [
+  { id: 'ame', name: '雨の週', note: '雨のレースが多い週。雨が得意なカモの出番', weather: 'ame' },
+  { id: 'sora', name: '空まつり', note: '屋上から飛び立つコースが多い週', courses: ['okujo'] },
+  { id: 'kaze', name: '風の週', note: '風のレースが多い週。突風に気をつけて', weather: 'kaze' },
+  { id: 'mizu', name: '水あそび週間', note: '用水路と川下りのコースが多い週', courses: ['yosui', 'kawa'] },
+  { id: 'hare', name: '晴れの週', note: '晴れのレースが多い週。ねぼすけは要注意', weather: 'hare' },
+  { id: 'saka', name: '坂の町ウィーク', note: '坂の町コースが多い週。陸が得意なカモの出番', courses: ['saka'] },
+];
+
+/** 日付（YYYY-MM-DD）から、その週の月曜の日付。 */
+export function weekStart(date: string): string {
+  const t = new Date(`${date}T00:00:00Z`);
+  const dow = (t.getUTCDay() + 6) % 7; // 月曜が0
+  t.setUTCDate(t.getUTCDate() - dow);
+  return t.toISOString().slice(0, 10);
+}
+
+/** その日のイベント（週ごと）。 */
+export function weekEvent(date: string): WeekEvent {
+  const weeks = Math.floor((Date.parse(`${weekStart(date)}T00:00:00Z`) - Date.parse('2026-11-09T00:00:00Z')) / (7 * 86400e3));
+  const n = EVENTS.length;
+  return EVENTS[((weeks % n) + n) % n]!;
+}
+
+/** 次の日の日付。 */
+export function nextDate(date: string): string {
+  const t = new Date(`${date}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + 1);
+  return t.toISOString().slice(0, 10);
+}

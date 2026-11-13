@@ -238,3 +238,9 @@ details.splits-box[open] summary { margin-bottom: 8px; }
 .matching tr.found td { animation: found 0.4s steps(2) 1; }
 @keyframes bob { 50% { transform: translateY(-2px); } }
 @keyframes found { 0% { background: var(--yellow); } 100% { background: transparent; } }
+
+/* 今週のイベント */
+.event-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 10px 16px 0; padding: 8px 10px; border: 2px solid var(--yellow); color: var(--cream); }
+.event-bar .ev-tag { background: var(--yellow); color: var(--ink); padding: 0 6px; font-size: 12px; }
+.event-bar b { color: var(--yellow); font-weight: 400; }
+.tomorrow b { color: var(--yellow); font-weight: 400; }
