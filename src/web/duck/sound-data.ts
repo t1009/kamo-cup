@@ -54,3 +54,46 @@ export function noteFreq(name: string): number {
 export function sfxLength(s: Sfx): number {
   return s.notes.reduce((a, [, d]) => a + d, 0);
 }
+
+// ---------------------------------------------------------------- BGM（音楽）
+
+/**
+ * BGM の楽譜。1つの曲は、旋律（矩形波）とベース（三角波）の2つの声。
+ * 書き方は「音:長さ」をすき間で並べる（長さは8分音符を1とする。「-」は休み。「|」は小節の区切りで、読みとばす）。
+ * どちらの声も、長さの合計を同じにする（ループの長さがそろうように。テストで確かめる）。曲はオリジナル。
+ */
+export interface Bgm {
+  /** 1分あたりの4分音符の数。 */
+  tempo: number;
+  /** 音量（効果音より小さく）。 */
+  vol: number;
+  melody: string;
+  bass: string;
+}
+
+export const BGM = {
+  /** 卵・出走前・結果・図鑑（のんびり、ハ長調）。 */
+  home: {
+    tempo: 104,
+    vol: 0.5,
+    melody: 'E5:2 G5:2 A5:2 G5:2 | E5:2 D5:2 C5:4 | D5:2 E5:2 G5:2 E5:2 | D5:6 -:2 | E5:2 G5:2 A5:2 C6:2 | B5:2 A5:2 G5:4 | A5:2 G5:2 E5:2 D5:2 | C5:6 -:2',
+    bass: 'C3:4 G3:4 | A2:4 E3:4 | F2:4 C3:4 | G2:4 D3:4 | C3:4 G3:4 | E3:4 B2:4 | F2:4 G2:4 | C3:4 G2:4',
+  },
+  /** レース（速く、はずむ）。 */
+  race: {
+    tempo: 152,
+    vol: 0.45,
+    melody: 'C5:1 C5:1 G5:2 E5:1 G5:1 C6:2 | B5:1 A5:1 G5:2 E5:2 G5:2 | A5:1 A5:1 F5:2 A5:1 C6:1 F5:2 | G5:2 D5:2 G5:2 B5:2 | C6:1 B5:1 A5:2 G5:1 A5:1 G5:2 | E5:2 F5:2 G5:4 | A5:1 G5:1 F5:2 E5:1 F5:1 D5:2 | C5:4 G4:2 C5:2',
+    bass: 'C3:1 C4:1 C3:1 C4:1 C3:1 C4:1 C3:1 C4:1 | G2:1 G3:1 G2:1 G3:1 G2:1 G3:1 G2:1 G3:1 | F2:1 F3:1 F2:1 F3:1 F2:1 F3:1 F2:1 F3:1 | G2:1 G3:1 G2:1 G3:1 G2:1 G3:1 G2:1 G3:1 | A2:1 A3:1 A2:1 A3:1 A2:1 A3:1 A2:1 A3:1 | C3:1 C4:1 C3:1 C4:1 C3:1 C4:1 C3:1 C4:1 | F2:1 F3:1 F2:1 F3:1 G2:1 G3:1 G2:1 G3:1 | C3:1 C4:1 C3:1 C4:1 C3:2 -:2',
+  },
+} satisfies Record<string, Bgm>;
+
+export type BgmName = keyof typeof BGM;
+
+/** 楽譜の文字を [音, 長さ] の並びにする。 */
+export function parseScore(score: string): Array<[string, number]> {
+  return score.split(/\s+/).filter((x) => x && x !== '|').map((tok) => {
+    const [n, d] = tok.split(':');
+    return [n ?? '-', Number(d ?? 1)];
+  });
+}

@@ -179,7 +179,7 @@ export const EN: Record<string, string> = {
   '1ゲーム約3分、登録なし。': 'About 3 minutes per game, no sign-up.', 今日の卵で遊ぶ: "Play today's egg",
   '<span>うまく動きませんでした。開き直すと、続きから遊べます</span><button class="btn mini" data-reload>開き直す</button>': '<span>Something went wrong. Reload to continue where you left off</span><button class="btn mini" data-reload>Reload</button>',
   '<span class="pt dot">試作</span>': '<span class="pt dot">Preview</span>',
-  閉じる: 'Close', 音: 'Sound', 音あり: 'Sound on', 音なし: 'Sound off',
+  閉じる: 'Close', 音: 'Sound', 音あり: 'Sound on', 音なし: 'Sound off', 効果音: 'SE', 音楽も: 'SE + music',
   上位: 'Top ',
 
   // ---- コアの文（実況・調教・エサ・やる気・性格のかけら・作戦の目安・名前のエラー。trx.ts）

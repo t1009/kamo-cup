@@ -24,3 +24,20 @@ describe('効果音の譜面', () => {
     }
   });
 });
+
+describe('BGM の楽譜', () => {
+  it('どの曲も、旋律とベースの長さがそろい、音がすべて読める', async () => {
+    const { BGM, parseScore, noteFreq } = await import('../src/web/duck/sound-data.ts');
+    for (const [name, b] of Object.entries(BGM)) {
+      const m = parseScore(b.melody);
+      const bass = parseScore(b.bass);
+      const len = (xs: Array<[string, number]>) => xs.reduce((a, [, d]) => a + d, 0);
+      expect(len(m), name).toBe(len(bass));
+      expect(len(m) % 8, name).toBe(0);
+      for (const [n, d] of [...m, ...bass]) {
+        if (n !== '-') expect(noteFreq(n), `${name} ${n}`).toBeGreaterThan(0);
+        expect(d).toBeGreaterThan(0);
+      }
+    }
+  });
+});

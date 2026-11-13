@@ -22,7 +22,7 @@ import { duckSvg, lookName, type Frame } from './look.ts';
 import { VIEW_H, playRace } from './race-view.ts';
 import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
-import { play as sfx, soundOn, toggleSound } from './sound.ts';
+import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { careerHead, playTurn, quizHits, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
@@ -167,7 +167,8 @@ function miniScale(): number {
 }
 /** 音のボタンの中身（ドット絵のスピーカーと文字）。 */
 function soundIcon(): string {
-  return `${px(soundOn() ? 'icon-oto' : 'icon-oto-nashi', 2)}<span class="dot">${soundOn() ? tr('音あり') : tr('音なし')}</span>`;
+  const m = soundMode();
+  return `${px(m === 'off' ? 'icon-oto-nashi' : 'icon-oto', 2)}<span class="dot">${m === 'all' ? tr('音楽も') : m === 'se' ? tr('効果音') : tr('音なし')}</span>`;
 }
 
 /** 読みもののページを、いまの画面の上に重ねて開く（遊んでいる途中でも、閉じれば元にもどる）。 */
@@ -189,9 +190,10 @@ function openPage(kind: PageKind): void {
   (el.querySelector('[data-close]') as HTMLButtonElement).focus();
 }
 
-function mount(html: string): void {
+function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop?.();
   stop = null;
+  bgm(music);
   app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="${tr('音')}" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${enPunct(html)}
     <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button></footer>`;
   app.querySelector('[data-lang]')!.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
@@ -199,7 +201,7 @@ function mount(html: string): void {
   const sb = app.querySelector<HTMLButtonElement>('[data-sound]')!;
   sb.addEventListener('click', () => {
     const now = toggleSound();
-    sb.setAttribute('aria-pressed', String(now));
+    sb.setAttribute('aria-pressed', String(now !== 'off'));
     sb.innerHTML = soundIcon();
   });
   window.scrollTo(0, 0);
@@ -551,7 +553,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     <div class="race-wrap"><canvas data-canvas style="width:${width * scale}px;height:${VIEW_H * scale}px"></canvas>
       <div class="photo dot hide" data-photo>${tr('写真判定')}</div></div>
     <div class="talk" data-talk></div>
-    <div class="btns"><button class="btn dot" data-speed>${fast ? tr('ふつうの速さ') : tr('2倍で見る')}</button><button class="btn dot" data-skip>${tr('結果へ')}</button></div>`);
+    <div class="btns"><button class="btn dot" data-speed>${fast ? tr('ふつうの速さ') : tr('2倍で見る')}</button><button class="btn dot" data-skip>${tr('結果へ')}</button></div>`, 'race');
   const talk = app.querySelector<HTMLElement>('[data-talk]')!;
   const orderEl = app.querySelector<HTMLElement>('[data-order]')!;
   const marker = app.querySelector<HTMLElement>('[data-marker]')!;
@@ -1059,7 +1061,7 @@ async function boot(): Promise<void> {
         online = true;
       }
       if (online) await syncAlbum();
-      if (!dateParam && typeof me.today === 'string' && /^d{4}-d{2}-d{2}$/.test(me.today)) date = me.today;
+      if (!dateParam && typeof me.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(me.today)) date = me.today;
     }
   } catch {
     /* サーバーなし・オフライン。端末だけで遊ぶ */

@@ -70,6 +70,8 @@ try {
   await shot('d00b-terms');
   await page.click('[data-close]');
   // 音をありにして最後まで遊ぶ（鳴らす処理でエラーが出ないことも確かめる）
+  // 音のボタン: 音なし → 効果音 → 音楽も（音楽をつけたまま最後まで遊ぶ）
+  await page.click('[data-sound]');
   await page.click('[data-sound]');
   await page.locator('.top').screenshot({ path: `${OUT}/d01d-sound-on.png` });
   for (let k = 0; k < 3; k++) await page.click('[data-egg]');

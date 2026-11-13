@@ -53,6 +53,10 @@ async function play(width: number): Promise<void> {
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('response', async (r) => {
+    if (r.url().includes('/api/kamo/run') && r.request().method() === 'POST' && !r.ok()) process.stdout.write(`  記録の返事: ${r.status()} ${await r.text().catch(() => '')}
+`);
+  });
 
   // 卵を割る
   await page.goto(`${BASE}/duck.html`);

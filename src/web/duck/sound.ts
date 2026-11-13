@@ -1,33 +1,47 @@
 /**
- * 効果音を鳴らす（Web Audio で合成）。最初は消音。音のボタンで鳴らすと、その端末で覚える。
+ * 効果音と BGM を鳴らす（Web Audio で合成）。最初は消音。音のボタンは「音なし → 効果音 → 音楽も」の順に切り替わり、その端末で覚える。
  * ブラウザは操作のあとでないと音を出せないので、AudioContext は最初に鳴らすときに作る。
  */
-import { SFX, noteFreq, type SfxName } from './sound-data.ts';
+import { BGM, SFX, noteFreq, parseScore, type BgmName, type SfxName } from './sound-data.ts';
+
+/** 音の出し方（off: 出さない、se: 効果音だけ、all: 効果音と BGM）。 */
+export type SoundMode = 'off' | 'se' | 'all';
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
-let on = ((): boolean => {
+let mode: SoundMode = ((): SoundMode => {
   try {
-    return localStorage.getItem('kamo_sound') === '1';
+    const v = localStorage.getItem('kamo_sound');
+    // 前の版は '1' が「音あり」（効果音だけ）
+    return v === '2' ? 'all' : v === '1' ? 'se' : 'off';
   } catch {
-    return false;
+    return 'off';
   }
 })();
+/** いま鳴らしたい曲（音楽を止めていても覚えておき、音楽をつけたらすぐ鳴らす）。 */
+let wanted: BgmName | null = null;
 
-export function soundOn(): boolean {
-  return on;
+export function soundMode(): SoundMode {
+  return mode;
 }
 
-/** 音のあり・なしを切り替える（ボタンを押したときに呼ぶ）。 */
-export function toggleSound(): boolean {
-  on = !on;
+/** 音を出すか（効果音）。 */
+export function soundOn(): boolean {
+  return mode !== 'off';
+}
+
+/** 音のボタン: 音なし → 効果音 → 音楽も → 音なし。 */
+export function toggleSound(): SoundMode {
+  mode = mode === 'off' ? 'se' : mode === 'se' ? 'all' : 'off';
   try {
-    localStorage.setItem('kamo_sound', on ? '1' : '0');
+    localStorage.setItem('kamo_sound', mode === 'all' ? '2' : mode === 'se' ? '1' : '0');
   } catch {
     /* 覚えられなくても、その場では切り替わる */
   }
-  if (on) play('select');
-  return on;
+  if (mode !== 'off') play('select');
+  if (mode === 'all' && wanted) startBgm(wanted);
+  else stopBgm();
+  return mode;
 }
 
 function audio(): AudioContext | null {
@@ -58,7 +72,7 @@ function noiseBuffer(ac: AudioContext): AudioBuffer {
 
 /** 効果音を鳴らす（消音なら何もしない）。 */
 export function play(name: SfxName): void {
-  if (!on) return;
+  if (mode === 'off') return;
   const ac = audio();
   if (!ac) return;
   const s = SFX[name];
@@ -89,4 +103,77 @@ export function play(name: SfxName): void {
     }
     t += dur;
   }
+}
+
+// ---------------------------------------------------------------- BGM
+
+/** 鳴っている曲の予定（少し先までの音を、細かく予約していく）。 */
+let current: { name: BgmName; timer: number; master: GainNode } | null = null;
+
+/** 画面ごとに、鳴らしたい曲を伝える（同じ曲なら続けて鳴らす。音楽が止まっていれば覚えるだけ）。 */
+export function bgm(name: BgmName | null): void {
+  wanted = name;
+  if (mode !== 'all' || !name) return stopBgm();
+  if (current?.name === name) return;
+  startBgm(name);
+}
+
+function stopBgm(): void {
+  if (!current) return;
+  window.clearInterval(current.timer);
+  const ac = ctx;
+  // ぷつっと切らず、すっと消す
+  if (ac) current.master.gain.setTargetAtTime(0, ac.currentTime, 0.05);
+  const m = current.master;
+  window.setTimeout(() => m.disconnect(), 400);
+  current = null;
+}
+
+function startBgm(name: BgmName): void {
+  stopBgm();
+  const ac = audio();
+  if (!ac) return;
+  const song = BGM[name];
+  const master = ac.createGain();
+  master.gain.value = song.vol * 0.06;
+  master.connect(ac.destination);
+  const unit = 60 / song.tempo / 2; // 8分音符の秒数
+  const voices = [
+    { notes: parseScore(song.melody), wave: 'square' as OscillatorType, vol: 1, k: 0, at: ac.currentTime + 0.05 },
+    { notes: parseScore(song.bass), wave: 'triangle' as OscillatorType, vol: 1.6, k: 0, at: ac.currentTime + 0.05 },
+  ];
+  const tick = () => {
+    for (const v of voices) {
+      while (v.at < ac.currentTime + 0.25) {
+        const [note, len] = v.notes[v.k]!;
+        const dur = len * unit;
+        const f = noteFreq(note);
+        if (note !== '-' && f > 0) {
+          const g = ac.createGain();
+          g.gain.setValueAtTime(v.vol, v.at);
+          g.gain.setValueAtTime(v.vol, v.at + dur * 0.8);
+          g.gain.linearRampToValueAtTime(0, v.at + dur * 0.95);
+          g.connect(master);
+          const o = ac.createOscillator();
+          o.type = v.wave;
+          o.frequency.setValueAtTime(f, v.at);
+          o.connect(g);
+          o.start(v.at);
+          o.stop(v.at + dur);
+        }
+        v.at += dur;
+        v.k = (v.k + 1) % v.notes.length;
+      }
+    }
+  };
+  tick();
+  current = { name, timer: window.setInterval(tick, 60), master };
+}
+
+// 画面を隠したら（ほかのタブ・ホーム画面）、音楽を止める。もどったら続きから鳴らす
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopBgm();
+    else if (mode === 'all' && wanted) startBgm(wanted);
+  });
 }
