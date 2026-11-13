@@ -106,7 +106,8 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
     ...(prep.trait ? [prep.trait.trait] : []),
   ])];
   const beat = result.order.slice(place).filter((i) => field[i]!.owner).length;
-  const clues: Clues = { feel: prep.feel, loveSection: prep.loveSection, sectionRanks: sectionRanks(result, me, option.course), weather: option.weather, place, traits: seenTraits };
+  const seenStats = result.events.filter((e) => e.i === me && e.stat && e.dir).map((e) => ({ stat: e.stat!, dir: e.dir! }));
+  const clues: Clues = { feel: prep.feel, loveSection: prep.loveSection, sectionRanks: sectionRanks(result, me, option.course), weather: option.weather, place, traits: seenTraits, stats: seenStats };
   const career = advance(c, {
     stage: c.stage, place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues,
     motivation: prep.motivation, tactic: c.stage === 'maiden' ? undefined : choice.tactic ?? 'jizai', beat,

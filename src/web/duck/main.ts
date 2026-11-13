@@ -12,7 +12,7 @@ import { trx } from './trx.ts';
 import {
   eggTeaser, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, MAIDEN_LIMIT, QUIRK_LABEL, QUIRK_NAME,
-  SECTION_LABEL, SECTIONS, STAGE_LABEL, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
+  SECTION_LABEL, SECTIONS, STAGE_LABEL, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
   type Career, type Course, type Entrant, type Rival, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
@@ -381,6 +381,7 @@ function paddock(): void {
     ${first ? '' : `<section class="frame memo"><h2>${tr('読みメモ（見えた手がかりから自動で書きます）')}</h2>
       <div class="memo-row">${SECTIONS.map((s) => `<span class="memo-cell"><span class="dot">${tr(SECTION_LABEL[s])}</span>${gradeChip(memo.sections[s].grade)}</span>`).join('')}
         ${(['hare', 'ame', 'kaze'] as Weather[]).map((w) => `<span class="memo-cell"><span class="dot">${tr(WEATHER_LABEL[w])}</span>${gradeChip(memo.weather[w].grade)}</span>`).join('')}</div>
+      <div class="memo-stats">${STATS.map((s) => { const v = memo.stats[s]; return `<span class="memo-cell"><span class="dot">${tr(STAT_NAME[s])}</span><span class="grade g${v === 0 ? 0 : 2} dot">${v === 0 ? '？' : tr(STAT_ENDS[s][v < 0 ? 0 : 1])}</span></span>`; }).join('')}</div>
       <div class="memo-traits"><span class="dot">${tr('性格')}</span>${memo.traits.length ? memo.traits.map((t) => `<span class="tag yellow">${tr(QUIRK_NAME[t.trait])}${t.count > 1 ? ` ×${t.count}` : ''}</span>`).join('') : tr('<span class="small muted">まだ見えていない（実況と調教のようすに出ます）</span>')}</div>
       <div class="small muted">${SECTIONS.flatMap((s) => memo.sections[s].notes.slice(-1).map(trx)).join('／') || tr('まだ手がかりがありません。区間の順位と調教の手ごたえを見ましょう。')}</div></section>`}
     <section class="frame step-box"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
@@ -908,7 +909,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${nowStreak.count}${tr('日')}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
       <section class="frame small center">${duck(c.look, 0, 2)}${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}${losers !== null ? `${tr('。決勝であなたのカモに賭けた見物人')} ${losers}${tr('人が、カモになりました')}` : ''}</section>
       <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${today ? tr('<span class="muted">（シェアには載りません）</span>') : ''}</h2>${bars}
-        <div class="small">${reveal.map((x) => esc(trx(x))).join('<br>')}</div><div class="small traits-ans">${traitsHtml}</div></section>
+        <div class="small">${reveal.map((x) => esc(trx(x))).join('<br>')}</div><div class="small traits-ans">${traitsHtml}</div>
+        <div class="stat-ans"><div class="small muted">${tr('気質（生まれつき。両はしに得と損がある）')}</div>${STATS.map((s) => `<div class="sbar"><span class="dot">${tr(STAT_NAME[s])}</span><span class="small end">${tr(STAT_ENDS[s][0])}</span><span class="strack">${[-2, -1, 0, 1, 2].map((x) => `<i class="${x === statOf(c.ability, s) ? 'on' : ''}"></i>`).join('')}</span><span class="small end">${tr(STAT_ENDS[s][1])}</span></div>`).join('')}</div></section>
       <section class="frame small">${tr('賞金')} ${c.prize} ${tr('pt ＋ 珍しさ')} ${pt} ${tr('pt（上位')}${topPercent}%）${today ? '' : tr('。おかわりの卵は順位と pt には入りません')}。${real ? `${tr('比べる相手は、今日この卵を育てた')}${trials.toLocaleString()}${tr('人のカモ。')}` : `${tr('今日この卵を育てた人がまだ')}${rec ? rec.total : 0}${tr('人なので、同じ卵をでたらめに育てた')}${trials.toLocaleString()}${tr('羽と比べています（30人を超えると、本物の順位になります）。')}`}</section>
       <div class="go-dock"><button class="go dot" data-again>${tr('もう1つ（おかわり）')}</button></div>
       <div class="btns"><button class="btn dot" data-final>${tr('今日の決勝を予想する')}</button></div>
@@ -1396,7 +1398,8 @@ async function submitRun(c: Career): Promise<Saved | null> {
 async function postRun(payload: unknown): Promise<Saved | null> {
   try {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 4000);
+    // サーバーは、人が少ない日はゴースト1,500羽と比べる（数秒かかる）ので、10秒まで待つ
+    const timer = setTimeout(() => ctl.abort(), 10000);
     const res = await fetch('/api/kamo/run', {
       method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
       body: JSON.stringify(payload),

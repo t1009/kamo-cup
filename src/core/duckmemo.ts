@@ -3,7 +3,7 @@
  * 自分のカモの得意をまとめる。使うのは画面に出た情報だけ（調教の手ごたえ・区間ごとの順位・エサの反応・天気ごとの着順）。
  * 隠れた能力そのものは見ない。
  */
-import { QUIRKS, SECTIONS, SECTION_LABEL, WEATHERS, WEATHER_LABEL, type Course, type Entrant, type Quirk, type RaceOption, type Tactic, type RaceResult, type Section, type Weather } from './duckrace.ts';
+import { STATS, QUIRKS, SECTIONS, SECTION_LABEL, WEATHERS, WEATHER_LABEL, type Course, type Entrant, type Quirk, type RaceOption, type Stat, type Tactic, type RaceResult, type Section, type Weather } from './duckrace.ts';
 
 export type Grade = '◎' | '○' | '△' | '？';
 
@@ -19,6 +19,8 @@ export interface Clues {
   place?: number;
   /** 実況や調教のひとことで見えた性格。 */
   traits?: Quirk[];
+  /** 実況で見えた気質（-1 は左の端、+1 は右の端）。 */
+  stats?: Array<{ stat: Stat; dir: 1 | -1 }>;
 }
 
 export interface Memo {
@@ -26,6 +28,8 @@ export interface Memo {
   weather: Record<Weather, { grade: Grade; places: number[] }>;
   /** 見えた性格と、見えた回数（多い順）。 */
   traits: Array<{ trait: Quirk; count: number }>;
+  /** 気質の手がかりの合計（マイナスは左の端寄り、プラスは右の端寄り、0 は分からない）。 */
+  stats: Record<Stat, number>;
 }
 
 const VALUE: Record<Grade, number> = { '◎': 1, '○': 0.5, '△': -0.5, '？': 0 };
@@ -72,7 +76,9 @@ export function readMemo(history: readonly Clues[]): Memo {
   const counts = new Map<Quirk, number>();
   for (const h of history) for (const q of h.traits ?? []) counts.set(q, (counts.get(q) ?? 0) + 1);
   const traits = QUIRKS.filter((q) => counts.has(q)).map((q) => ({ trait: q, count: counts.get(q)! })).sort((a, b) => b.count - a.count);
-  return { sections, weather, traits };
+  const stats = Object.fromEntries(STATS.map((s) => [s, 0])) as Record<Stat, number>;
+  for (const h of history) for (const x of h.stats ?? []) stats[x.stat] += x.dir;
+  return { sections, weather, traits, stats };
 }
 
 export type Fit = { label: '合いそう' | 'ふつう' | '合わなさそう' | 'まだ分からない'; mark: '◎' | '○' | '△' | '？'; why: string };

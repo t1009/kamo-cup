@@ -57,7 +57,29 @@ export const TACTIC_NOTE: Record<Tactic, string> = {
 };
 
 /** 隠れた能力（画面には出さない）。適性は 1〜10。 */
+/**
+ * 気質（生まれつき。-2〜+2 の5段階、0 は得も損もない）。どれも両端にメリットとデメリットがある。
+ * - weight 体重: かるい（空で速い／風にあおられる）↔ おもい（突風と競り合いに強い／空で遅い）
+ * - temper 気性: おっとり（最後まで脚が残る・すねにくい／出遅れる）↔ 気が強い（スタートが速い／最後にばてる・すねやすい）
+ * - wits 賢さ: 素直（作戦の得は小さいが、まっすぐ走りきる）↔ 賢い（作戦の得が大きく損が小さい・ハプニングを避ける／リードすると手を抜く・スタートで様子を見る）
+ * - grit 我慢強さ: せっかち（加速が速い／競り合いで力尽きる）↔ がまん強い（ゴール前の競り合いで粘る／加速が遅い）
+ */
+export type Stat = 'weight' | 'temper' | 'wits' | 'grit';
+export const STATS: readonly Stat[] = ['weight', 'temper', 'wits', 'grit'];
+export const STAT_NAME: Record<Stat, string> = { weight: '体重', temper: '気性', wits: '賢さ', grit: '我慢強さ' };
+/** 気質の両端の呼び名（-2 の側, +2 の側）。 */
+export const STAT_ENDS: Record<Stat, [string, string]> = { weight: ['かるい', 'おもい'], temper: ['おっとり', '気が強い'], wits: ['素直', '賢い'], grit: ['せっかち', 'がまん強い'] };
+/** 気質の値（記録されていない古いカモは 0）。 */
+export function statOf(a: Ability, s: Stat): number {
+  return a[s] ?? 0;
+}
+
 export interface Ability {
+  /** 気質（-2〜+2。STATS を参照）。 */
+  weight?: number;
+  temper?: number;
+  wits?: number;
+  grit?: number;
   run: number;
   swim: number;
   fly: number;
@@ -148,6 +170,9 @@ export interface RaceEvent {
   /** 誰の話か（出走表の添字）と、どの性格が見えたか（読みメモに使う）。 */
   i?: number;
   trait?: Quirk;
+  /** どの気質が、どちらの端に見えたか（-1 は左の端、+1 は右の端）。 */
+  stat?: Stat;
+  dir?: 1 | -1;
 }
 
 export type EffectKind = 'zzz' | 'pan' | 'maigo' | 'slip' | 'gust' | 'fire' | 'sweat' | 'note';
@@ -206,6 +231,11 @@ export function makeAbility(r: () => number, level: number, fixedSum?: number): 
     ...pickTraits(r),
     weather: WEATHERS[Math.floor(r() * WEATHERS.length)]!,
     fav: pickFav(r, apt),
+    // 気質は最後に引く（前からある能力の値は変えない）
+    weight: Math.floor(r() * 5) - 2,
+    temper: Math.floor(r() * 5) - 2,
+    wits: Math.floor(r() * 5) - 2,
+    grit: Math.floor(r() * 5) - 2,
   };
 }
 
@@ -266,6 +296,23 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
     say(tick, who, `${name(i)}、${text}`, i, trait);
   };
   const fireUntil = new Array<number>(n).fill(-1);
+  /** いちばん近いカモとの距離（配列を作らずに数える。毎 tick 呼ぶので速さのため）。running ならゴールしたカモは数えない。 */
+  const nearest = (i: number, running: boolean): number => {
+    let best = Infinity;
+    for (let j = 0; j < n; j++) {
+      if (j === i || (running && finish[j] !== Infinity)) continue;
+      const d = Math.abs(pos[j]! - pos[i]!);
+      if (d < best) best = d;
+    }
+    return best;
+  };
+  /** 気質の実況は、自分のカモだけに、1レース1気質につき1回まで（読む手がかり。実況が混まないように）。 */
+  const sayStat = (tick: number, who: 'kuma' | 'kitsune', i: number, stat: Stat, dir: 1 | -1, text: string) => {
+    const key = `${i}:s:${stat}`;
+    if (!entrants[i]!.isPlayer || talked.has(key)) return;
+    talked.add(key);
+    events.push({ tick, who, text: `${name(i)}、${text}`, i, stat, dir });
+  };
   const senkoCount = entrants.filter((e) => e.tactic === 'senko').length;
   // 気まぐれは、レースごとの機嫌（種で決まる）
   const whim = entrants.map((e) => (hasTrait(e.ability, 'kimagure') ? (r() - 0.5) * 0.18 : 0));
@@ -324,15 +371,57 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       // 差しは前半を控えて最後に伸びる。先行が多いほど前がばてるので、よく届く（出走表の作戦を読む遊び）
       const prog = pos[i]! / RACE_LEN;
       const rivals = senkoCount - (e.tactic === 'senko' ? 1 : 0);
-      if (e.tactic === 'senko') v += prog < 0.5 ? 0.14 - 0.03 * rivals : prog > 0.67 ? -(0.24 - 0.02 * a.stamina) - 0.06 * rivals : 0;
-      if (e.tactic === 'sashi') v += prog < 0.5 ? -0.08 : prog > 0.67 ? 0.1 + 0.04 * Math.min(3, rivals) : 0;
+      const W = statOf(a, 'weight');
+      const K = statOf(a, 'temper');
+      const S = statOf(a, 'wits');
+      const G = statOf(a, 'grit');
+      let td = 0;
+      if (e.tactic === 'senko') td = prog < 0.5 ? 0.14 - 0.03 * rivals : prog > 0.67 ? -(0.24 - 0.02 * a.stamina) - 0.06 * rivals : 0;
+      if (e.tactic === 'sashi') td = prog < 0.5 ? -0.08 : prog > 0.67 ? 0.1 + 0.04 * Math.min(3, rivals) : 0;
+      // 賢いほど作戦をうまく使う（得は大きく、損は小さく）。素直なほど作戦の得は小さい
+      v += td > 0 ? td * (1 + 0.2 * S) : td * (1 - 0.1 * S);
+      // 賢いカモは、2位を大きく離して先頭に立つと手を抜く（素直なカモは最後まで全力）
+      if (S > 0 && rankNow[i] === 0 && prog > 0.3) {
+        let second = -Infinity;
+        for (let j = 0; j < n; j++) if (j !== i && pos[j]! > second) second = pos[j]!;
+        if (pos[i]! - second > 3) {
+          v -= 0.03 * S;
+          sayStat(t, 'kitsune', i, 'wits', 1, 'リードしたら、手を抜いた？');
+        }
+      }
+      // 気質（どれも両端に得と損がある）
+      if (sec === 'fly') v -= 0.025 * W; // かるいと空で速い、おもいと遅い
+      if (weather === 'kaze') v += 0.015 * W; // 風の日は、かるいとあおられる
+      if (prog < 0.15) v += 0.03 * K - 0.02 * G - 0.012 * S; // 気が強いと飛び出す。がまん強いと加速が遅い。賢いと様子を見る
+      if (prog > 0.67) v -= 0.025 * K; // 気が強いと最後にばてる
+      if (prog > 0.6) {
+        const near = nearest(i, true);
+        if (near <= 2) {
+          v += 0.03 * G + 0.01 * W; // 競り合い: がまん強いと粘る。おもいと押し負けない
+          if (G >= 1) sayStat(t, 'kuma', i, 'grit', 1, '競り合いで粘る！');
+          if (G <= -1) sayStat(t, 'kitsune', i, 'grit', -1, '競り合いで、力尽きた……');
+        }
+      }
+      // 気質の手がかり（自分のカモだけ）
+      if (t === 6) {
+        if (K >= 1) sayStat(t, 'kuma', i, 'temper', 1, '気合十分の飛び出し！');
+        if (K <= -1) sayStat(t, 'kitsune', i, 'temper', -1, 'おっとりしたスタート');
+      }
+      if (t === 12) {
+        if (S >= 1) sayStat(t, 'kuma', i, 'wits', 1, e.tactic && e.tactic !== 'jizai' ? '作戦どおりの、かしこい走り' : 'まわりをよく見て走っている');
+        if (S <= -1) sayStat(t, 'kitsune', i, 'wits', -1, e.tactic && e.tactic !== 'jizai' ? '作戦を忘れて、まっすぐ走っている' : 'わき目もふらず、まっしぐら');
+      }
+      if (sec === 'fly' && W <= -1) sayStat(t, 'kuma', i, 'weight', -1, '体が軽くて、空ですいすい！');
+      if (sec === 'fly' && W >= 1) sayStat(t, 'kitsune', i, 'weight', 1, '体が重くて、なかなか高く飛べない');
+      if (prog > 0.85 && K >= 1 && rankNow[i]! >= 2) sayStat(t, 'kitsune', i, 'temper', 1, '飛ばしすぎて、脚が残っていない？');
+      if (prog > 0.85 && K <= -1 && rankNow[i]! <= 2) sayStat(t, 'kuma', i, 'temper', -1, '最後まで脚を残している！');
       // 性格
       if (hasTrait(a, 'ochoshi')) v += rankNow[i] === 0 ? 0.1 : rankNow[i]! >= 4 ? -0.06 : 0;
       if (hasTrait(a, 'medachi') && sec === 'run') v += 0.08;
       if (hasTrait(a, 'nonbiri')) v += prog < 0.3 ? -0.08 : prog > 0.67 ? 0.08 : 0;
       if (hasTrait(a, 'kowagari') && weather === 'kaze') v -= 0.08;
       if (hasTrait(a, 'sabishigari')) {
-        const near = Math.min(...pos.map((p, j) => (j === i ? Infinity : Math.abs(p - pos[i]!))));
+        const near = nearest(i, false);
         v += near <= 3 ? 0.06 : near > 8 ? -0.06 : 0;
         if (near > 12 && t > 30) {
           if (!talked.has(`${i}:sabishigari`)) effects.push({ i, kind: 'sweat', from: t, to: t + 12 });
@@ -373,13 +462,13 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
           effects.push({ i, kind: 'pan', from: t, to: t + 16 });
           sayTrait(t, 'kitsune', i, 'kuishinbo', 'パンくずに一直線！');
         }
-        if (next === 'fly' && hasTrait(a, 'maigo') && r() < 0.35) {
+        if (next === 'fly' && hasTrait(a, 'maigo') && r() < 0.35 * (1 - 0.2 * statOf(a, 'wits'))) {
           slowUntil[i] = t + 15;
           slowRate[i] = 0.35;
           effects.push({ i, kind: 'maigo', from: t, to: t + 15 });
           sayTrait(t + 2, 'kitsune', i, 'maigo', '空でくるくる……迷子になってる！');
         }
-        if (next === 'fly' && hasTrait(a, 'kowagari') && r() < 0.6) {
+        if (next === 'fly' && hasTrait(a, 'kowagari') && r() < 0.6 * (1 - 0.15 * statOf(a, 'wits'))) {
           slowUntil[i] = t + 8;
           slowRate[i] = 0.5;
           effects.push({ i, kind: 'sweat', from: t, to: t + 10 });
@@ -396,12 +485,15 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       }
       if (weather === 'kaze' && !gustDone && sec === 'fly' && r() < 0.015) {
         gustDone = true;
-        const lucky = !hasTrait(a, 'kowagari') && (a.weather === 'kaze' || r() < 0.4);
+        const lucky = !hasTrait(a, 'kowagari') && (a.weather === 'kaze' || r() < 0.4 + 0.1 * statOf(a, 'wits'));
         if (lucky) boostUntil[i] = t + 12;
         else {
           slowUntil[i] = t + 12;
-          slowRate[i] = 0.3;
+          // おもいほど、押し戻されても止まりにくい
+          slowRate[i] = 0.3 + 0.08 * statOf(a, 'weight');
         }
+        if (!lucky && statOf(a, 'weight') <= -1) sayStat(t + 1, 'kitsune', i, 'weight', -1, '軽くて、風にあおられた！');
+        if (statOf(a, 'weight') >= 1) sayStat(t + 1, 'kuma', i, 'weight', 1, 'どっしりしていて、突風にもぶれない');
         effects.push({ i, kind: 'gust', from: t, to: t + 12 });
         say(t, lucky ? 'kuma' : 'kitsune', `突風！ ${name(i)}、${lucky ? '風に乗ってぐんぐん前へ！' : '押し戻された！'}`);
       }
@@ -642,7 +734,8 @@ export function feed(a: Ability, f: Food, history: readonly Food[] = [], seed = 
   const love = hasTrait(a, 'kuishinbo') || f === fav;
   let streak = 0;
   for (let k = history.length - 1; k >= 0 && history[k] === f; k--) streak++;
-  const sulkRate = streak >= 3 ? 0.7 : streak >= 2 ? 0.4 : 0;
+  // 気が強いとすねやすく、おっとりだとすねにくい
+  const sulkRate = streak >= 3 ? 0.7 + 0.05 * statOf(a, 'temper') : streak >= 2 ? 0.4 + 0.05 * statOf(a, 'temper') : 0;
   if (sulkRate > 0 && rng(seed)() < sulkRate) {
     return { cond: -0.02, love, mood: 'sulk', text: `また${FOOD_LABEL[f]}？ ぷいっとそっぽを向いた……`, hint: null };
   }
@@ -959,6 +1052,12 @@ export function revealLines(a: Ability): string[] {
   const best = SECTIONS.reduce((x, s) => (a[s] > a[x] ? s : x), 'run' as Section);
   const worst = SECTIONS.reduce((x, s) => (a[s] < a[x] ? s : x), 'run' as Section);
   return [`実は${SECTION_LABEL[best]}が得意でした`, `${SECTION_LABEL[worst]}は苦手でした`, `実は${WEATHER_LABEL[a.weather]}の日が得意でした`, `性格は${traits}でした`];
+}
+
+/** 気質の答え（「体重: おもい寄り」）。0 は「ふつう」。 */
+export function statLabel(a: Ability, s: Stat): string {
+  const v = statOf(a, s);
+  return v === 0 ? 'ふつう' : `${STAT_ENDS[s][v < 0 ? 0 : 1]}${Math.abs(v) >= 2 ? '' : '寄り'}`;
 }
 
 /** 見た目の番号を部品に分ける（体の色・頭の模様・かぶりもの）。 */
