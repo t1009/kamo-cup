@@ -15,6 +15,8 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
   stdio: 'ignore',
 });
 const NAMES = ['モモ', 'タロウ', 'ハナ', 'ソラ', 'コロ'];
+/** 1人目のクッキー（あとで、その人として卵の画面を開き「留守のあいだに」を撮る）。 */
+let firstCookie = '';
 try {
   for (let i = 0; i < 60; i++) {
     try {
@@ -43,6 +45,7 @@ try {
       c = playTurn(c, me.key, t, false, m.rivals).career;
     }
     await call('/api/kamo/run', { date: me.today, eggNo: 0, name, turns, quiz: { section: 'run', weather: 'hare', trait: 'majime' } });
+    if (!firstCookie) firstCookie = cookie;
   }
   // 6人目が画面で遊ぶ
   const browser = await chromium.launch({ channel: 'msedge' });
@@ -67,8 +70,17 @@ try {
   await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
   await page.locator('.entries').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'docs/sample/duck/d17-match.png' });
+  // 1人目として卵の画面を開く（ほかの4人のレースで走った成績が届く）
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP' });
+  const [k, v] = firstCookie.split('=');
+  await ctx2.addCookies([{ name: k!, value: v!, url: BASE }]);
+  const p2 = await ctx2.newPage();
+  await p2.goto(`${BASE}/duck.html`);
+  await p2.waitForSelector('.news', { timeout: 10000 });
+  await p2.locator('.news').scrollIntoViewIfNeeded();
+  await p2.screenshot({ path: 'docs/sample/duck/d18-news.png' });
   await browser.close();
-  process.stdout.write('docs/sample/duck/d17-match.png\n');
+  process.stdout.write('docs/sample/duck/d17-match.png, d18-news.png\n');
 } finally {
   server.kill();
 }

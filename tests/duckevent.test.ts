@@ -17,7 +17,7 @@ describe('今週のイベント', () => {
   });
 
   it('イベントの天気・コースが、ほかより出やすい', () => {
-    // 雨の週（2026-11-09 の週）と、空まつり（その次の週）
+    // 雨の週（2026-11-09 の週）と、空まつり（その次の週）。寄せるのは3つのうち1つ目だけ（ふだんは雨 1/3、1つのコース 1/5）
     const count = (date: string, hit: (o: ReturnType<typeof raceOptions>[number]) => boolean) => {
       let n = 0;
       let all = 0;
@@ -31,9 +31,9 @@ describe('今週のイベント', () => {
       return n / all;
     };
     expect(weekEvent('2026-11-12').weather).toBe('ame');
-    expect(count('2026-11-12', (o) => o.weather === 'ame')).toBeGreaterThan(0.55);
+    expect(count('2026-11-12', (o) => o.weather === 'ame')).toBeGreaterThan(0.4);
     expect(weekEvent('2026-11-19').courses).toEqual(['okujo']);
-    expect(count('2026-11-19', (o) => o.course.id === 'okujo')).toBeGreaterThan(0.3);
+    expect(count('2026-11-19', (o) => o.course.id === 'okujo')).toBeGreaterThan(0.26);
   });
 
   it('イベントと予告の文は、すべて英語の辞書にある', () => {

@@ -74,6 +74,8 @@ export interface Ability {
 }
 
 export interface Entrant {
+  /** 宿敵のカモ（自動マッチングで、あなたがいちばん負けている人のカモ）。 */
+  nemesis?: boolean;
   name: string;
   /** 枠番（1〜6）。 */
   lane: number;
@@ -714,12 +716,14 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   const out: RaceOption[] = [];
   for (let k = 0; k < count; k++) {
     const favored = (ev.courses ?? []).filter((id) => !used.has(id));
-    const pickFavored = r() < 0.5 && favored.length > 0;
+    // イベントの天気・コースに寄せるのは、未勝利戦で3つから選ぶときの1つ目だけ（選びがいを残し、トーナメントの天気は変えない。腕の差が縮まないように）
+    const lean = r() < 0.5 && k === 0 && count > 1;
+    const pickFavored = lean && favored.length > 0;
     let course = pickFavored ? COURSES.find((x) => x.id === favored[Math.floor(r() * favored.length)])! : COURSES[Math.floor(r() * COURSES.length)]!;
     while (used.has(course.id)) course = COURSES[Math.floor(r() * COURSES.length)]!;
     used.add(course.id);
     const w = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
-    const weather = ev.weather && r() < 0.5 ? ev.weather : w;
+    const weather = ev.weather && lean ? ev.weather : w;
     out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${c.date}:${no}:${k}`) });
   }
   return out;
@@ -737,6 +741,10 @@ export interface Rival {
   tactic: Tactic;
   /** 持ち主の呼び名（プレイヤーの番号から作る。本名は持たない）。 */
   owner: string;
+  /** ゴーストの番号（留守のあいだの成績に使う）。 */
+  gid?: number;
+  /** あなたの宿敵のカモ。 */
+  nemesis?: boolean;
 }
 
 /** プレイヤーの番号などから、持ち主の呼び名を作る（「三丁目のたぬき」）。 */
@@ -775,7 +783,7 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
     const t = tournament ? TACTICS[Math.floor(extraRng() * TACTICS.length)]! : 'jizai';
     // 自動マッチングで選ばれたほかの人のカモがいれば、その枠はその人のカモ。いなければ CPU（持ち主なし）
     const rv = rivals[k++];
-    if (rv) field.push({ name: rv.name, lane, ability: rv.ability, cond: rv.cond, look: rv.look, tactic: tournament ? rv.tactic : 'jizai', owner: rv.owner });
+    if (rv) field.push({ name: rv.name, lane, ability: rv.ability, cond: rv.cond, look: rv.look, tactic: tournament ? rv.tactic : 'jizai', owner: rv.owner, ...(rv.nemesis ? { nemesis: true } : {}) });
     else field.push({ name: nm, lane, ability, cond, look, tactic: t });
   }
   return { field, option: opt };

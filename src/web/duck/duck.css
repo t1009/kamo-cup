@@ -244,3 +244,21 @@ details.splits-box[open] summary { margin-bottom: 8px; }
 .event-bar .ev-tag { background: var(--yellow); color: var(--ink); padding: 0 6px; font-size: 12px; }
 .event-bar b { color: var(--yellow); font-weight: 400; }
 .tomorrow b { color: var(--yellow); font-weight: 400; }
+/* きのうの殿堂 */
+.hall { margin: 12px 16px 0; padding: 8px 10px; background: var(--ink); border: 2px solid var(--orange); }
+.hall-title { color: var(--orange); font-size: 14px; margin-bottom: 4px; }
+.hall-row { display: grid; grid-template-columns: 22px auto 1fr; gap: 8px; align-items: center; font-size: 14px; color: var(--cream); }
+.hall-row b { font-weight: 400; color: var(--white); }
+.hall-row .owner { display: block; font-size: 11px; color: var(--stone); }
+.hall-rank { text-align: center; color: var(--ink); background: var(--stone); }
+.hall-rank.r1 { background: var(--yellow); }
+.hall-rank.r2 { background: var(--cream); }
+
+/* 留守のあいだに・宿敵 */
+.news { margin: 12px 16px 0; padding: 8px 10px; background: var(--ink); border: 2px solid var(--sky); color: var(--cream); font-size: 14px; }
+.news-title { color: var(--sky); font-size: 14px; margin-bottom: 2px; }
+.news-row b { color: var(--yellow); font-weight: 400; }
+.nemesis-line { margin-top: 4px; }
+.tag.red { border-color: var(--red); color: var(--white); background: var(--red); }
+.nemesis-win { color: var(--yellow); font-size: 18px; }
+.nemesis-lose { color: var(--rose); font-size: 16px; }

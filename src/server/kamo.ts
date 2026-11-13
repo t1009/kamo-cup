@@ -71,12 +71,20 @@ export interface GhostOut {
   rival: Omit<Rival, 'owner'>;
 }
 
-export function replayRun(key: string, input: RunInput, ng: readonly string[], matches: MatchMap = new Map()): { career: Career; readHits: number; looks: number[]; ghosts: GhostOut[] } {
+/** 再現したとき、ゴーストと走った結果（ゴーストの番号・ゴーストの着順・自分の着順）。 */
+export interface Faced {
+  gid: number;
+  ghostPlace: number;
+  myPlace: number;
+}
+
+export function replayRun(key: string, input: RunInput, ng: readonly string[], matches: MatchMap = new Map()): { career: Career; readHits: number; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
   const name = checkDuckName(String(input.name ?? ''), ng, missingChars);
   if (!name.ok) throw new GameError(name.reason);
   let c: Career = { ...newCareer(input.date, key, input.eggNo), name: name.name };
   const looks = new Set<number>();
   const ghosts: GhostOut[] = [];
+  const faced: Faced[] = [];
   if (!Array.isArray(input.turns) || input.turns.length === 0 || input.turns.length > MAX_TURNS) throw new GameError('レースの記録が読めません');
   for (const [raceNo, t] of input.turns.entries()) {
     if (c.stage === 'retired') throw new GameError('レースの記録が多すぎます');
@@ -93,12 +101,18 @@ export function replayRun(key: string, input: RunInput, ng: readonly string[], m
     const out = playTurn(c, key, choice, false, rivals);
     for (const e of out.prep.field) looks.add(e.look);
     const me = out.prep.field[out.me]!;
+    // 自分以外の枠に、先頭から rivals が入っている（nextField）。その着順を残す
+    const others = out.prep.field.map((e, i) => ({ e, i })).filter((x) => !x.e.isPlayer);
+    rivals.forEach((rv, k) => {
+      const o = others[k];
+      if (rv.gid && o) faced.push({ gid: rv.gid, ghostPlace: out.result.order.indexOf(o.i) + 1, myPlace: out.place });
+    });
     ghosts.push({ stage, rival: { name: me.name, look: me.look, ability: me.ability, cond: me.cond, tactic: me.tactic ?? 'jizai' } });
     c = out.career;
   }
   if (c.stage !== 'retired') throw new GameError('まだ引退していません');
   if (!validQuiz(input.quiz)) throw new GameError('読み当ての答えが読めません');
-  return { career: c, readHits: quizHits(c, input.quiz), looks: [...looks], ghosts };
+  return { career: c, readHits: quizHits(c, input.quiz), looks: [...looks], ghosts, faced };
 }
 
 /** 引退したカモを受け取り、再現して保存する。同じ卵をもう一度送ったら、前の記録を返す（二重送信に強い）。 */
@@ -113,7 +127,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   if (Number(used?.n ?? 0) >= RUNS_PER_NETWORK_PER_DAY) throw new GameError('今日はこれ以上受け付けられません。また明日どうぞ', 429);
   const rows = await ctx.db.all<{ id: number; race_no: number; rivals: string }>('SELECT id, race_no, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
   const matches: MatchMap = new Map(rows.map((r) => [r.id, { raceNo: r.race_no, rivals: JSON.parse(r.rivals) as Rival[] }]));
-  const { career, readHits, looks, ghosts } = replayRun(key, input, ctx.words.ng, matches);
+  const { career, readHits, looks, ghosts, faced } = replayRun(key, input, ctx.words.ng, matches);
   const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place })));
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
@@ -129,6 +143,23 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     sql: 'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
     params: [input.date, g.stage, who.playerId, JSON.stringify({ ...g.rival, owner: nick }), createdAt],
   })));
+  // 留守のあいだの成績と、人どうしの勝ち負け（ゴーストの持ち主ごと）
+  if (faced.length) {
+    const owners = new Map<number, string>();
+    for (const f of faced) {
+      const g = await ctx.db.get<{ owner_player_id: string; rival: string }>('SELECT owner_player_id, rival FROM kamo_ghost WHERE id = ?', f.gid);
+      if (g) owners.set(f.gid, g.owner_player_id);
+      const ownerId = owners.get(f.gid);
+      if (!ownerId || ownerId === who.playerId) continue;
+      const gname = g ? (JSON.parse(g.rival) as { name: string }).name : '';
+      const won = f.myPlace < f.ghostPlace;
+      await ctx.db.batch([
+        { sql: 'INSERT INTO kamo_ghost_log (owner_player_id, date, ghost_name, place, racer_player_id, racer_place, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', params: [ownerId, input.date, gname, f.ghostPlace, who.playerId, f.myPlace, createdAt] },
+        { sql: 'INSERT INTO kamo_versus (player_id, other_id, wins, losses, last_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (player_id, other_id) DO UPDATE SET wins = wins + excluded.wins, losses = losses + excluded.losses, last_at = excluded.last_at', params: [who.playerId, ownerId, won ? 1 : 0, won ? 0 : 1, createdAt] },
+        { sql: 'INSERT INTO kamo_versus (player_id, other_id, wins, losses, last_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (player_id, other_id) DO UPDATE SET wins = wins + excluded.wins, losses = losses + excluded.losses, last_at = excluded.last_at', params: [ownerId, who.playerId, won ? 0 : 1, won ? 1 : 0, createdAt] },
+      ]);
+    }
+  }
   // 図鑑: 一緒に走ったカモ（自分も含む）
   await ctx.db.batch(looks.map((l) => ({ sql: 'INSERT OR IGNORE INTO kamo_seen (player_id, look) VALUES (?, ?)', params: [who.playerId, l] })));
   const row = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
@@ -346,8 +377,8 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   if (before) return { id: before.id, rivals: JSON.parse(before.rivals) as Rival[] };
   // 候補: 同じ段・自分以外・ここ3日。今日の分を先に、新しい順
   const since = jstDate(Date.parse(date + 'T12:00:00+09:00') - 3 * 24 * 3600e3);
-  const pool = await ctx.db.all<{ owner_player_id: string; rival: string }>(
-    'SELECT owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? ORDER BY (date = ?) DESC, id DESC LIMIT 60',
+  const pool = await ctx.db.all<{ id: number; owner_player_id: string; rival: string }>(
+    'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? ORDER BY (date = ?) DESC, id DESC LIMIT 60',
     stage as string, who.playerId, since, date,
   );
   // 同じ人のカモは1羽まで。候補の中からでたらめに選ぶ
@@ -361,7 +392,18 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     const j = Math.floor(Math.random() * (i + 1));
     [distinct[i], distinct[j]] = [distinct[j]!, distinct[i]!];
   }
-  const rivals = distinct.slice(0, RIVALS_PER_RACE).map((g) => JSON.parse(g.rival) as Rival);
+  // 宿敵（いちばん負けている人）のカモが同じ段にいれば、先に入れる
+  const nem = await nemesisOf(ctx, who.playerId);
+  if (nem) {
+    const ng = await ctx.db.get<{ id: number; owner_player_id: string; rival: string }>(
+      'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id = ? AND date >= ? ORDER BY id DESC LIMIT 1', stage as string, nem.otherId, since);
+    if (ng) {
+      const at = distinct.findIndex((g) => g.owner_player_id === ng.owner_player_id);
+      if (at >= 0) distinct.splice(at, 1);
+      distinct.unshift(ng);
+    }
+  }
+  const rivals = distinct.slice(0, RIVALS_PER_RACE).map((g) => ({ ...(JSON.parse(g.rival) as Rival), gid: g.id, ...(nem && g.owner_player_id === nem.otherId ? { nemesis: true } : {}) }));
   await ctx.db.run(
     'INSERT OR IGNORE INTO kamo_match (player_id, date, egg_no, race_no, stage, rivals, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     who.playerId, date, eggNo as number, raceNo as number, stage as string, JSON.stringify(rivals), new Date(ctx.now()).toISOString(),
@@ -369,4 +411,55 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   const row = await find();
   if (!row) throw new GameError('相手を決められませんでした', 500);
   return { id: row.id, rivals: JSON.parse(row.rivals) as Rival[] };
+}
+
+// ---------------------------------------------------------------- 殿堂（D081）
+
+export interface HallEntry {
+  name: string;
+  look: number;
+  head: string;
+  owner: string;
+  topPercent: number | null;
+}
+
+/** きのうの殿堂: きのうの今日の卵で、点のいちばん高かったカモ3羽（同じ点なら先に引退したほう）。 */
+export async function getHall(ctx: GameCtx): Promise<{ date: string; entries: HallEntry[] }> {
+  const date = jstDate(ctx.now() - 24 * 3600e3);
+  const rows = await ctx.db.all<RunRow>('SELECT * FROM kamo_run WHERE date = ? AND egg_no = 0 ORDER BY score DESC, id ASC LIMIT 3', date);
+  return { date, entries: rows.map((r) => ({ name: r.name, look: r.look, head: r.head, owner: ownerNickname(r.player_id), topPercent: r.top_percent })) };
+}
+
+// ---------------------------------------------------------------- 留守のあいだの成績・宿敵（D082）
+
+/** 宿敵: いちばん負けている人（2敗以上で、負けが勝ちより多い人。同じなら最近の人）。 */
+export async function nemesisOf(ctx: GameCtx, playerId: string): Promise<{ otherId: string; nick: string; wins: number; losses: number } | null> {
+  const r = await ctx.db.get<{ other_id: string; wins: number; losses: number }>(
+    'SELECT other_id, wins, losses FROM kamo_versus WHERE player_id = ? AND losses >= 2 AND losses > wins ORDER BY losses DESC, last_at DESC LIMIT 1', playerId);
+  return r ? { otherId: r.other_id, nick: ownerNickname(r.other_id), wins: Number(r.wins), losses: Number(r.losses) } : null;
+}
+
+export interface News {
+  /** この番号より新しい記録まで見た（画面は次から since にこれを渡す）。 */
+  lastId: number;
+  races: number;
+  wins: number;
+  podium: number;
+  recent: Array<{ ghostName: string; place: number; racer: string; racerPlace: number }>;
+  nemesis: { nick: string; wins: number; losses: number } | null;
+}
+
+/** 留守のあいだに、あなたのカモがほかの人のレースで走った成績（since より新しい分）と、宿敵。 */
+export async function getNews(ctx: GameCtx, playerId: string, since: number): Promise<News> {
+  const rows = await ctx.db.all<{ id: number; ghost_name: string; place: number; racer_player_id: string; racer_place: number }>(
+    'SELECT id, ghost_name, place, racer_player_id, racer_place FROM kamo_ghost_log WHERE owner_player_id = ? AND id > ? ORDER BY id DESC LIMIT 200', playerId, since);
+  const nem = await nemesisOf(ctx, playerId);
+  return {
+    lastId: rows.length ? rows[0]!.id : since,
+    races: rows.length,
+    wins: rows.filter((r) => r.place === 1).length,
+    podium: rows.filter((r) => r.place <= 3).length,
+    recent: rows.slice(0, 5).map((r) => ({ ghostName: r.ghost_name, place: r.place, racer: ownerNickname(r.racer_player_id), racerPlace: r.racer_place })),
+    nemesis: nem ? { nick: nem.nick, wins: nem.wins, losses: nem.losses } : null,
+  };
 }

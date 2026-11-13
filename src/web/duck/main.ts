@@ -226,6 +226,8 @@ function eggScreen(): void {
     <div class="res-head dot">${jpDay(date)}${tr('の')}${eggNo ? `${tr('おかわりの卵（')}${eggNo + 1}${tr('個目）')}` : tr('卵')}</div>
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
+    <div data-news></div>
+    <div data-hall></div>
     <div class="center small egg-line">${eggNo ? tr('おかわりの卵は、あなただけの卵（順位には入りません）') : tr('今日の卵は全員おなじ。能力は隠れています')}</div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(weekEvent(date).name)}</b><span class="small">${tr(weekEvent(date).note)}</span></div>
     ${(() => {
@@ -259,6 +261,8 @@ function eggScreen(): void {
   });
   app.querySelector('[data-final]')!.addEventListener('click', () => void finalScreen());
   app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
+  void showHall();
+  void showNews();
   app.querySelector('[data-next-day]')?.addEventListener('click', () => {
     date = nextDay(date);
     eggNo = 0;
@@ -474,7 +478,7 @@ function paddock(): void {
     app.querySelector('[data-field]')!.innerHTML = `
       <section class="frame"><h2><span class="stepno dot">4</span>${tr('出走表')}　${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>
         <table class="entries">${field.map((e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td>
-          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
+          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
           ${tournament ? `<td class="tac dot ${e.tactic === 'senko' ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${marks[i] || ''}</td>${odds ? `<td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`).join('')}</table>
         <div class="small muted">${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。印は記者の予想。')}${final ? tr('倍率は見物人300人（試作の仮の人たち）の賭けから。') : ''}</div></section>
       ${tournament ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
@@ -597,7 +601,7 @@ function paddock(): void {
       const row = app.querySelector<HTMLElement>(`[data-lane="${e.lane}"]`);
       if (!row) return window.clearInterval(dots);
       row.className = 'found';
-      row.innerHTML = enPunct(`<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>`);
+      row.innerHTML = enPunct(`<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>`);
       sfx('talk');
     }
     window.clearInterval(dots);
@@ -723,6 +727,12 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     saveAlbum(album);
     if (fresh.length) albumLine = `<div class="small album-new">${tr('カモ図鑑 +')}${fresh.length}（${album.seen.length}/${LOOK_TOTAL}）</div>`;
   }
+  // 宿敵がいたレースなら、勝ち負けを大きく出す
+  const nemIdx = field.findIndex((e) => e.nemesis);
+  const nemesisLine = me >= 0 && nemIdx >= 0
+    ? (result.order.indexOf(me) < result.order.indexOf(nemIdx) ? `<div class="dot nemesis-win">${tr('宿敵に勝った！')}</div>` : `<div class="dot nemesis-lose">${tr('宿敵に負けた…')}</div>`)
+    : '';
+  if (nemIdx >= 0 && me >= 0 && result.order.indexOf(me) < result.order.indexOf(nemIdx)) sfx('levelup');
   // このレースで見えた性格（実況で触れられたもの＋調教のようす）
   const seenTraits = rc.outcome ? rc.outcome.seenTraits : [...new Set<Quirk>([
     ...result.events.filter((e) => e.i === me && e.trait).map((e) => e.trait!),
@@ -740,7 +750,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     ${demo ? '' : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${duck(c!.look, 0, 4, happy ? 'joy' : place >= 5 ? 'sad' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
         <div class="dot hero-line">${happy ? (up ? tr('勝ち上がり！') : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
-        ${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${albumLine}
+        ${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${albumLine}
         <div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : 'DOWN'}</span>` : ''}</div></div></div>`}
     ${demo ? betText : ''}
     ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(trx(l))}</div>`).join('') || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</section>` : ''}
@@ -1194,6 +1204,51 @@ function resume(): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** 留守のあいだに、あなたのカモがほかの人のレースで走った成績と、宿敵（前に見たところから先だけ）。 */
+async function showNews(): Promise<void> {
+  if (!online) return;
+  let seen = 0;
+  try {
+    seen = Number(localStorage.getItem('kamo_news_seen') ?? 0) || 0;
+  } catch {
+    seen = 0;
+  }
+  try {
+    const res = await fetch(`/api/kamo/news?since=${seen}`, { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const n = (await res.json()) as { lastId: number; races: number; wins: number; recent: Array<{ ghostName: string; place: number; racer: string }>; nemesis: { nick: string; wins: number; losses: number } | null };
+    const box = app.querySelector('[data-news]');
+    if (!box || (!n.races && !n.nemesis)) return;
+    box.innerHTML = enPunct(`<section class="news">${n.races ? `<div class="news-title dot">${tr('留守のあいだに')}</div>
+      <div>${tr('あなたのカモは、ほかの人のレースで {n}回走り、1着 {w}回', { n: n.races, w: n.wins })}</div>
+      ${n.recent.slice(0, 3).map((r) => `<div class="small news-row">・${esc(r.racer)}${tr('さんのレースで')} ${esc(r.ghostName)} <b>${r.place}${tr('着')}</b></div>`).join('')}` : ''}
+      ${n.nemesis ? `<div class="small nemesis-line"><span class="tag red">${tr('宿敵')}</span>${esc(n.nemesis.nick)}${tr('さん')}（${n.nemesis.wins}${tr('勝')}${n.nemesis.losses}${tr('敗')}）</div>` : ''}</section>`);
+    if (n.races) sfx('reward');
+    try {
+      localStorage.setItem('kamo_news_seen', String(n.lastId));
+    } catch {
+      /* 次も同じものが出るだけ */
+    }
+  } catch {
+    /* 出さない */
+  }
+}
+
+/** きのうの殿堂（トップ3）を卵の画面に差しこむ（サーバーにつながらなければ出さない）。 */
+async function showHall(): Promise<void> {
+  if (!online) return;
+  try {
+    const res = await fetch('/api/kamo/hall', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const h = (await res.json()) as { entries?: Array<{ name: string; look: number; head: string; owner: string }> };
+    const box = app.querySelector('[data-hall]');
+    if (!box || !h.entries?.length) return;
+    box.innerHTML = enPunct(`<section class="hall"><div class="hall-title dot">${tr('きのうの殿堂')}</div>${h.entries.map((e, i) => `<div class="hall-row"><span class="hall-rank dot r${i + 1}">${i + 1}</span>${duck(Number(e.look) || 0, 0, 2, i === 0 ? 'joy' : 'run1')}<span><b>${esc(String(e.name))}</b><span class="owner">${esc(String(e.owner))}${tr('さんのカモ')}・${esc(trx(String(e.head)))}</span></span></div>`).join('')}</section>`);
+  } catch {
+    /* 出さない */
   }
 }
 

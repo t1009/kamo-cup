@@ -38,7 +38,7 @@ import {
   type Who,
 } from './game.ts';
 import { log } from './log.ts';
-import { cardDataOf, createMatch, getAlbum, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
+import { cardDataOf, createMatch, getAlbum, getHall, getNews, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -337,6 +337,14 @@ export function createApp(deps: AppDeps) {
     return c.json({ ...run, rank: await rankOf(ctx, run) });
   });
 
+  /** 留守のあいだの成績と宿敵（since より新しい分）。 */
+  app.get('/api/kamo/news', async (c) => {
+    const pid = playerId(c, false);
+    const since = Math.max(0, Math.floor(Number(c.req.query('since') ?? 0)) || 0);
+    return c.json(pid ? await getNews(ctx, pid, since) : { lastId: since, races: 0, wins: 0, podium: 0, recent: [], nemesis: null });
+  });
+  /** きのうの殿堂（トップ3）。 */
+  app.get('/api/kamo/hall', async (c) => c.json(await getHall(ctx)));
   /** 自動マッチング: 1レースの相手（ほかの人のカモ）を決める。 */
   app.post('/api/kamo/match', async (c) => {
     await limit(c);

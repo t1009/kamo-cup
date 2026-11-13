@@ -272,6 +272,7 @@ export const EN: Record<string, string> = {
 
   // ---- 今週のイベント・明日の予告
   '今週のイベント': 'This week\'s event',
+  'きのうの殿堂': 'Yesterday\'s Hall of Fame',
   '明日の予告': 'Tomorrow\'s preview',
   '明日の卵：': 'Tomorrow\'s egg: ',
   '来週のイベント：': 'Next week\'s event: ',
@@ -299,4 +300,15 @@ export const EN: Record<string, string> = {
   '高い棚に置くと、卵がふるえる': 'It trembles on a high shelf',
   '卵が、ゆっくりゆっくり温まる': 'It warms up very slowly',
   '卵の機嫌が、日によってちがう': 'Its mood changes day to day',
+
+  // ---- 留守のあいだの成績・宿敵
+  '留守のあいだに': 'While you were away',
+  'あなたのカモは、ほかの人のレースで {n}回走り、1着 {w}回': 'Your ducks ran {n} races for other players and won {w}',
+  'さんのレースで': '\'s race:',
+  '宿敵': 'Nemesis',
+  'さん': '',
+  '勝': 'W ',
+  '敗': 'L',
+  '宿敵に勝った！': 'Beat your nemesis!',
+  '宿敵に負けた…': 'Lost to your nemesis…',
 };
