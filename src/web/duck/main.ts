@@ -235,7 +235,7 @@ function eggScreen(): void {
       const st = streak(al.days, date);
       return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${st.count}${tr('日')}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
     })()}
-    <div class="btns"><button class="btn dot" data-final>${tr('今日の決勝を予想')}</button>${online ? `<button class="btn dot" data-week>${tr('週間カップ')}</button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
+    <div class="btns"><button class="btn dot" data-final>${tr('今日の決勝を予想')}</button>${online ? `<button class="btn dot" data-week>${tr('週間カップ')}</button><button class="btn dot" data-league>${tr('仲間')}</button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
       <div class="small">${tr('未勝利戦（')}${MAIDEN_LIMIT}${tr('戦まで）→ 予選 → 準決勝（上位2着が勝ち上がり）→ 決勝 → 引退カード。1ゲーム約3分。')}</div>
       <ol class="guide"><li><b>${tr('得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
@@ -264,6 +264,7 @@ function eggScreen(): void {
   void showHall();
   void showNews();
   app.querySelector('[data-week]')?.addEventListener('click', () => void weekScreen());
+  app.querySelector('[data-league]')?.addEventListener('click', () => void leagueScreen());
   app.querySelector('[data-next-day]')?.addEventListener('click', () => {
     date = nextDay(date);
     eggNo = 0;
@@ -479,7 +480,7 @@ function paddock(): void {
     app.querySelector('[data-field]')!.innerHTML = `
       <section class="frame"><h2><span class="stepno dot">4</span>${tr('出走表')}　${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>
         <table class="entries">${field.map((e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td>
-          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
+          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.mate ? `<span class="tag sky">${tr('仲間')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
           ${tournament ? `<td class="tac dot ${e.tactic === 'senko' ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${marks[i] || ''}</td>${odds ? `<td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`).join('')}</table>
         <div class="small muted">${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。印は記者の予想。')}${final ? tr('倍率は見物人300人（試作の仮の人たち）の賭けから。') : ''}</div></section>
       ${tournament ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
@@ -602,7 +603,7 @@ function paddock(): void {
       const row = app.querySelector<HTMLElement>(`[data-lane="${e.lane}"]`);
       if (!row) return window.clearInterval(dots);
       row.className = 'found';
-      row.innerHTML = enPunct(`<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>`);
+      row.innerHTML = enPunct(`<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.mate ? `<span class="tag sky">${tr('仲間')}</span>` : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>`);
       sfx('talk');
     }
     window.clearInterval(dots);
@@ -1183,6 +1184,8 @@ async function boot(): Promise<void> {
     if (left.length === 0) await syncAlbum();
   }
   if (k) return landingScreen(Number(k[1]));
+  const inv = new URLSearchParams(location.search).get('league');
+  if (online && inv && /^[0-9A-Za-z]{6}$/.test(inv)) return leagueJoinScreen(inv);
   if (resume()) return;
   eggNo = loadAlbum().raised.filter((e) => e.date === date).reduce((n, e) => Math.max(n, e.eggNo + 1), 0);
   eggScreen();
@@ -1206,6 +1209,80 @@ function resume(): boolean {
   } catch {
     return false;
   }
+}
+
+/** 仲間内リーグの画面: 自分のリーグと、今日の卵の仲間の中の順位。リーグを作る・招待する。 */
+async function leagueScreen(): Promise<void> {
+  mount(`<div class="boot">${tr('仲間のリーグをひらいています…')}</div>`);
+  type Row = { nick: string; duck: string | null; head: string | null; topPercent: number | null; me: boolean };
+  type League = { code: string; name: string; members: number; rows: Row[] };
+  let leagues: League[] = [];
+  try {
+    const res = await fetch('/api/kamo/league', { credentials: 'same-origin' });
+    if (res.ok) leagues = (await res.json()) as League[];
+  } catch {
+    leagues = [];
+  }
+  const invite = (code: string) => `${location.origin}/duck.html?league=${code}`;
+  mount(`
+    <div class="res-head dot">${tr('仲間')}</div>
+    <section class="frame small center">${tr('仲間と今日の卵の順位を比べます。仲間のカモは、あなたのレースに入りやすくなります')}</section>
+    ${leagues.map((lg) => `<section class="frame league"><h2>${esc(lg.name)} <span class="small muted">${lg.members}${tr('人')}</span></h2>
+      <table class="final">${lg.rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="dot">${r.duck ? i + 1 : '-'}</td><td>${esc(r.nick)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}<div class="owner">${r.duck ? `${esc(r.duck)}・${esc(trx(r.head ?? ''))}` : tr('今日はまだ')}</div></td><td class="r dot">${r.topPercent !== null ? `${tr('上位')}${r.topPercent}%` : ''}</td></tr>`).join('')}</table>
+      <div class="btns"><button class="btn dot" data-invite="${lg.code}">${tr('仲間を招待')}</button></div></section>`).join('')}
+    <section class="frame"><h2>${tr('リーグを作る')}</h2>
+      <div class="name-row"><input class="f dot" data-lname maxlength="8" placeholder="${tr('リーグの名前（かな・漢字）')}" aria-label="${tr('リーグの名前')}"><button class="btn mini" data-lcreate>${tr('作る')}</button></div>
+      <div class="small" data-lmsg></div></section>
+    <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
+  app.querySelector('[data-back]')!.addEventListener('click', () => eggScreen());
+  app.querySelectorAll<HTMLButtonElement>('[data-invite]').forEach((b) => b.addEventListener('click', async () => {
+    const url = invite(b.dataset.invite!);
+    const text = tr('KAMO CUP の仲間のリーグに入って、今日の卵で勝負しよう');
+    if (navigator.share) await navigator.share({ text, url }).catch(() => undefined);
+    else {
+      await navigator.clipboard.writeText(`${text}\n${url}`).catch(() => undefined);
+      b.textContent = tr('リンクをコピーしました');
+    }
+  }));
+  app.querySelector('[data-lcreate]')!.addEventListener('click', async () => {
+    const name = app.querySelector<HTMLInputElement>('[data-lname]')!.value || 'なかま';
+    try {
+      const res = await fetch('/api/kamo/league', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+      const r = (await res.json()) as { code?: unknown; error?: unknown };
+      if (res.ok && typeof r.code === 'string') return void leagueScreen();
+      app.querySelector('[data-lmsg]')!.textContent = typeof r.error === 'string' ? trx(r.error) : tr('作れませんでした');
+    } catch {
+      app.querySelector('[data-lmsg]')!.textContent = tr('通信できませんでした');
+    }
+  });
+}
+
+/** 招待リンクで来たとき: リーグに入るかどうか。 */
+function leagueJoinScreen(code: string): void {
+  mount(`
+    <div class="res-head dot">${tr('仲間のリーグに招待されました')}</div>
+    <section class="frame small center">${tr('入ると、仲間と今日の卵の順位を比べられます。仲間のカモは、あなたのレースに入りやすくなります')}</section>
+    <div class="go-dock"><button class="go dot" data-join>${tr('入る')}</button></div>
+    <div class="btns"><button class="btn dot" data-skipjoin>${tr('入らずに遊ぶ')}</button></div>
+    <div class="small center" data-jmsg></div>`);
+  const clean = () => history.replaceState(null, '', '/duck.html');
+  app.querySelector('[data-skipjoin]')!.addEventListener('click', () => {
+    clean();
+    eggScreen();
+  });
+  app.querySelector('[data-join]')!.addEventListener('click', async () => {
+    try {
+      const res = await fetch(`/api/kamo/league/${encodeURIComponent(code)}/join`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' });
+      const r = (await res.json()) as { error?: unknown };
+      if (res.ok) {
+        clean();
+        return void leagueScreen();
+      }
+      app.querySelector('[data-jmsg]')!.textContent = typeof r.error === 'string' ? trx(r.error) : tr('入れませんでした');
+    } catch {
+      app.querySelector('[data-jmsg]')!.textContent = tr('通信できませんでした');
+    }
+  });
 }
 
 /** 週間カップ: 今週の毎日の今日の卵の「賞金＋珍しさ pt」の合計の順位。 */

@@ -471,3 +471,39 @@ describe('週間カップ（D083）', () => {
     expect(w.rows.map((r) => [r.pts, r.days])).toEqual([[800, 1], [570, 2]]);
   });
 });
+
+describe('仲間内リーグ（D084）', () => {
+  type Rival = import('../src/core/duckrace.ts').Rival;
+  type League = { code: string; name: string; members: number; rows: Array<{ duck: string | null; me: boolean }> };
+
+  it('リーグを作って招待コードで入ると、今日の卵の仲間の順位が見え、仲間のカモがマッチングで先に入る', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    const b = browser(s.app, '198.51.100.7');
+    const c3 = browser(s.app, '192.0.2.9');
+    const { code } = (await (await a('/api/kamo/league', { name: 'カモ部' })).json()) as { code: string };
+    expect(code).toMatch(/^[2-9A-HJKMNP-Z]{6}$/);
+    expect((await b(`/api/kamo/league/${code.toLowerCase()}/join`, {})).status).toBe(200);
+    // 名前の NG・ない番号
+    expect((await a('/api/kamo/league', { name: 'abc' })).status).toBe(400);
+    expect((await b('/api/kamo/league/ZZZZZZ/join', {})).status).toBe(404);
+
+    // A さんと C さん（仲間ではない）が引退する
+    for (const [br, name] of [[a, 'エー子'], [c3, 'シー助']] as const) {
+      const m = (await (await br('/api/kamo/me')).json()) as { key: string; today: string };
+      const p = playLocally(m.key, m.today, name);
+      await br('/api/kamo/run', { date: m.today, eggNo: 0, name, turns: p.turns, quiz: QUIZ });
+    }
+    const la = (await (await a('/api/kamo/league')).json()) as League[];
+    expect(la[0]!.name).toBe('カモ部');
+    expect(la[0]!.members).toBe(2);
+    expect(la[0]!.rows.map((r) => [r.duck, r.me])).toEqual([['エー子', true], [null, false]]);
+
+    // B さんのマッチング: 仲間の A さんのカモが先頭で、仲間の印つき
+    const mb = (await (await b('/api/kamo/me')).json()) as { today: string };
+    const m = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as { rivals: Rival[] };
+    expect(m.rivals[0]!.name).toBe('エー子');
+    expect(m.rivals[0]!.mate).toBe(true);
+    expect(m.rivals.find((r) => r.name === 'シー助')?.mate).toBeUndefined();
+  });
+});

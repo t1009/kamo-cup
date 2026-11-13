@@ -76,6 +76,8 @@ export interface Ability {
 export interface Entrant {
   /** 宿敵のカモ（自動マッチングで、あなたがいちばん負けている人のカモ）。 */
   nemesis?: boolean;
+  /** 仲間（同じリーグの人）のカモ。 */
+  mate?: boolean;
   name: string;
   /** 枠番（1〜6）。 */
   lane: number;
@@ -745,6 +747,8 @@ export interface Rival {
   gid?: number;
   /** あなたの宿敵のカモ。 */
   nemesis?: boolean;
+  /** 仲間（同じリーグの人）のカモ。 */
+  mate?: boolean;
 }
 
 /** プレイヤーの番号などから、持ち主の呼び名を作る（「三丁目のたぬき」）。 */
@@ -783,7 +787,7 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
     const t = tournament ? TACTICS[Math.floor(extraRng() * TACTICS.length)]! : 'jizai';
     // 自動マッチングで選ばれたほかの人のカモがいれば、その枠はその人のカモ。いなければ CPU（持ち主なし）
     const rv = rivals[k++];
-    if (rv) field.push({ name: rv.name, lane, ability: rv.ability, cond: rv.cond, look: rv.look, tactic: tournament ? rv.tactic : 'jizai', owner: rv.owner, ...(rv.nemesis ? { nemesis: true } : {}) });
+    if (rv) field.push({ name: rv.name, lane, ability: rv.ability, cond: rv.cond, look: rv.look, tactic: tournament ? rv.tactic : 'jizai', owner: rv.owner, ...(rv.nemesis ? { nemesis: true } : {}), ...(rv.mate ? { mate: true } : {}) });
     else field.push({ name: nm, lane, ability, cond, look, tactic: t });
   }
   return { field, option: opt };

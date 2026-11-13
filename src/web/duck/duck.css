@@ -266,3 +266,7 @@ details.splits-box[open] summary { margin-bottom: 8px; }
 /* 週間カップ */
 .week-table td { padding: 6px 4px; }
 .week-table .tag { margin-left: 4px; }
+
+/* 仲間内リーグ */
+.tag.sky { border-color: var(--sky); color: var(--ink); background: var(--sky); }
+.league h2 .muted { font-size: 12px; }
