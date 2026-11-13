@@ -311,4 +311,11 @@ export const EN: Record<string, string> = {
   '敗': 'L',
   '宿敵に勝った！': 'Beat your nemesis!',
   '宿敵に負けた…': 'Lost to your nemesis…',
+
+  // ---- 週間カップ
+  '週間カップ': 'Weekly Cup',
+  '週間カップをひらいています…': 'Opening the Weekly Cup…',
+  '皆勤': 'Every day',
+  '今週は、まだだれも引退していません': 'No one has retired a duck this week yet',
+  '今週の毎日、その日の1つ目の卵の「賞金＋珍しさ pt」の合計。月曜にリセット': 'Sum of prize + rarity pt from your first egg each day this week. Resets on Monday',
 };

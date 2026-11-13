@@ -79,6 +79,10 @@ try {
   await p2.waitForSelector('.news', { timeout: 10000 });
   await p2.locator('.news').scrollIntoViewIfNeeded();
   await p2.screenshot({ path: 'docs/sample/duck/d18-news.png' });
+  // 週間カップ
+  await p2.click('[data-week]');
+  await p2.waitForSelector('.week-table', { timeout: 10000 });
+  await p2.screenshot({ path: 'docs/sample/duck/d19-week.png' });
   await browser.close();
   process.stdout.write('docs/sample/duck/d17-match.png, d18-news.png\n');
 } finally {

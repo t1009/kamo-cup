@@ -453,3 +453,21 @@ describe('留守のあいだの成績と宿敵（D082）', () => {
     expect(m2.rivals[0]!.name).toBe('エー子');
   });
 });
+
+describe('週間カップ（D083）', () => {
+  it('今週（月曜はじまり）の今日の卵の「賞金＋珍しさ pt」の合計で並べ、先週とおかわりは入らない', async () => {
+    const s = setup();
+    const ins = (pid: string, date: string, egg: number, prize: number, top: number) => s.ctx.db.run(
+      `INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, top_percent)
+       VALUES (?, 'n', ?, ?, 'カモ', 1, 1, '決勝 1着', 'kanso', '[]', 0, 0, ?, '[]', '2026-11-13T00:00:00Z', ?)`, pid, date, egg, prize, top);
+    // 今週は 2026-11-09（月）〜15（日）
+    await ins('p1', '2026-11-09', 0, 100, 50); // 100 + 20
+    await ins('p1', '2026-11-13', 0, 300, 3); // 300 + 150
+    await ins('p2', '2026-11-12', 0, 500, 1); // 500 + 300
+    await ins('p2', '2026-11-12', 1, 900, 1); // おかわりは入らない
+    await ins('p3', '2026-11-08', 0, 999, 1); // 先週は入らない
+    const w = (await (await browser(s.app)('/api/kamo/week')).json()) as { week: string; rows: Array<{ pts: number; days: number }> };
+    expect(w.week).toBe('2026-11-09');
+    expect(w.rows.map((r) => [r.pts, r.days])).toEqual([[800, 1], [570, 2]]);
+  });
+});

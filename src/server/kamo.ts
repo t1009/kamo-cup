@@ -2,7 +2,8 @@
  * KAMO CUP のサーバー側。画面から届いた手順（TurnChoice の列）を、同じ鍵と種で再現して結果を決め、保存する（D068）。
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
-import { careerScore, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityTitle, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
+import { weekStart } from '../core/duckevent.ts';
+import { careerScore, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -462,4 +463,35 @@ export async function getNews(ctx: GameCtx, playerId: string, since: number): Pr
     recent: rows.slice(0, 5).map((r) => ({ ghostName: r.ghost_name, place: r.place, racer: ownerNickname(r.racer_player_id), racerPlace: r.racer_place })),
     nemesis: nem ? { nick: nem.nick, wins: nem.wins, losses: nem.losses } : null,
   };
+}
+
+// ---------------------------------------------------------------- 週間カップ（D083）
+
+export interface WeekRow {
+  nick: string;
+  pts: number;
+  days: number;
+  me: boolean;
+}
+
+/**
+ * 週間カップ: その週（月曜はじまり）の、毎日の今日の卵（1つ目）の「賞金＋珍しさ pt」の合計で並べる。
+ * 上位20人と、自分の順位（20位より下でも）。7日とも遊んだ人は「皆勤」。
+ */
+export async function getWeek(ctx: GameCtx, playerId: string | null, date: string): Promise<{ week: string; rows: WeekRow[]; mine: (WeekRow & { rank: number }) | null }> {
+  const week = weekStart(date);
+  const end = jstDate(Date.parse(week + 'T12:00:00+09:00') + 6 * 24 * 3600e3);
+  const runs = await ctx.db.all<{ player_id: string; prize: number; top_percent: number | null }>(
+    'SELECT player_id, prize, top_percent FROM kamo_run WHERE egg_no = 0 AND date >= ? AND date <= ?', week, end);
+  const sum = new Map<string, { pts: number; days: number }>();
+  for (const r of runs) {
+    const s = sum.get(r.player_id) ?? { pts: 0, days: 0 };
+    s.pts += Number(r.prize) + rarityPoints(r.top_percent ?? 100);
+    s.days += 1;
+    sum.set(r.player_id, s);
+  }
+  const all = [...sum.entries()].sort((a, b) => b[1].pts - a[1].pts || b[1].days - a[1].days);
+  const toRow = ([id, s]: [string, { pts: number; days: number }]): WeekRow => ({ nick: ownerNickname(id), pts: s.pts, days: s.days, me: id === playerId });
+  const at = playerId ? all.findIndex(([id]) => id === playerId) : -1;
+  return { week, rows: all.slice(0, 20).map(toRow), mine: at >= 0 ? { ...toRow(all[at]!), rank: at + 1 } : null };
 }

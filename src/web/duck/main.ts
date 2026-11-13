@@ -235,7 +235,7 @@ function eggScreen(): void {
       const st = streak(al.days, date);
       return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${st.count}${tr('日')}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
     })()}
-    <div class="btns"><button class="btn dot" data-final>${tr('今日の決勝を予想')}</button>${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
+    <div class="btns"><button class="btn dot" data-final>${tr('今日の決勝を予想')}</button>${online ? `<button class="btn dot" data-week>${tr('週間カップ')}</button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
       <div class="small">${tr('未勝利戦（')}${MAIDEN_LIMIT}${tr('戦まで）→ 予選 → 準決勝（上位2着が勝ち上がり）→ 決勝 → 引退カード。1ゲーム約3分。')}</div>
       <ol class="guide"><li><b>${tr('得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
@@ -263,6 +263,7 @@ function eggScreen(): void {
   app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
   void showHall();
   void showNews();
+  app.querySelector('[data-week]')?.addEventListener('click', () => void weekScreen());
   app.querySelector('[data-next-day]')?.addEventListener('click', () => {
     date = nextDay(date);
     eggNo = 0;
@@ -1205,6 +1206,29 @@ function resume(): boolean {
   } catch {
     return false;
   }
+}
+
+/** 週間カップ: 今週の毎日の今日の卵の「賞金＋珍しさ pt」の合計の順位。 */
+async function weekScreen(): Promise<void> {
+  mount(`<div class="boot">${tr('週間カップをひらいています…')}</div>`);
+  type Row = { nick: string; pts: number; days: number; me: boolean };
+  type WeekData = { week: string; rows: Row[]; mine: (Row & { rank: number }) | null };
+  let w: WeekData | null = null;
+  try {
+    const res = await fetch('/api/kamo/week', { credentials: 'same-origin' });
+    if (res.ok) w = (await res.json()) as WeekData;
+  } catch {
+    w = null;
+  }
+  const ev = weekEvent(date);
+  const row = (r: Row, rank: number) => `<tr class="${r.me ? 'me' : ''}"><td class="dot">${rank}</td><td>${esc(r.nick)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}${r.days >= 7 ? `<span class="tag">${tr('皆勤')}</span>` : ''}</td><td class="r dot">${r.pts} pt</td><td class="r small">${r.days}${tr('日')}</td></tr>`;
+  mount(`
+    <div class="res-head dot">${tr('週間カップ')}</div>
+    <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div>
+    <section class="frame">${w && w.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > 20 ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table>` : `<div class="small muted">${tr('今週は、まだだれも引退していません')}</div>`}
+      <div class="small muted">${tr('今週の毎日、その日の1つ目の卵の「賞金＋珍しさ pt」の合計。月曜にリセット')}</div></section>
+    <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
+  app.querySelector('[data-back]')!.addEventListener('click', () => eggScreen());
 }
 
 /** 留守のあいだに、あなたのカモがほかの人のレースで走った成績と、宿敵（前に見たところから先だけ）。 */

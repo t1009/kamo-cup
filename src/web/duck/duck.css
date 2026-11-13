@@ -262,3 +262,7 @@ details.splits-box[open] summary { margin-bottom: 8px; }
 .tag.red { border-color: var(--red); color: var(--white); background: var(--red); }
 .nemesis-win { color: var(--yellow); font-size: 18px; }
 .nemesis-lose { color: var(--rose); font-size: 16px; }
+
+/* 週間カップ */
+.week-table td { padding: 6px 4px; }
+.week-table .tag { margin-left: 4px; }
