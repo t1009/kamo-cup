@@ -56,6 +56,14 @@ try {
   await page.click('[data-t="swim"]');
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
   await page.click('[data-f="sakana"]');
+  // マッチング中 → 1羽ずつ見つかる → そろった → 出走表
+  await page.waitForSelector('.matching', { timeout: 10000 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'docs/sample/duck/d17a-matching.png' });
+  await page.waitForSelector('.matching tr.found:nth-of-type(3), .matching tr.found ~ tr.found ~ tr.found', { timeout: 10000 }).catch(() => undefined);
+  await page.screenshot({ path: 'docs/sample/duck/d17b-found.png' });
+  await page.waitForSelector('text=そろいました！', { timeout: 10000 });
+  await page.screenshot({ path: 'docs/sample/duck/d17c-ready.png' });
   await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
   await page.locator('.entries').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'docs/sample/duck/d17-match.png' });

@@ -339,9 +339,11 @@ async function fetchMatch(c: Career): Promise<{ id: number; rivals: Rival[] } | 
 function paddock(): void {
   const c = career!;
   const opts = raceOptions(c, KEY);
-  // 自動マッチング（相手が決まるまで、出走表と出走のボタンは待つ）
+  // 自動マッチング: 開いたらすぐサーバーに相手を聞いておき、出走表を初めて出すときに「マッチング中」の演出で見せる
   let match: { id: number; rivals: Rival[] } | null = null;
-  let matched = !online;
+  let matched = false;
+  let revealing = false;
+  const matchP = fetchMatch(c);
   const foodHistory = c.races.map((r) => r.food).filter((f): f is Food => !!f);
   let option: RaceOption | null = opts.length === 1 ? opts[0]! : null;
   let training: Training | null = null;
@@ -446,9 +448,18 @@ function paddock(): void {
     }
     const ready = option && training && food && trained && fed && matched;
     goBtn.disabled = !ready;
-    goBtn.textContent = ready ? tr('出走！') : option && training && food && trained && fed && !matched ? tr('相手を探しています…') : waitText;
+    goBtn.textContent = ready ? tr('出走！') : option && training && food && trained && fed && !matched ? tr('マッチング中') : waitText;
     if (!option || !training) {
       app.querySelector('[data-field]')!.innerHTML = '';
+      return;
+    }
+    if (!matched) {
+      // 調教とエサが済んでから、マッチングの演出を見せる（その前は出走表を出さない）
+      if (!trained || !fed) {
+        app.querySelector('[data-field]')!.innerHTML = '';
+        return;
+      }
+      if (!revealing) void revealMatch(option, training);
       return;
     }
     const { field } = nextField(c, KEY, training, option, mot * MOTIVATION_SPEED, tactic, match?.rivals ?? []);
@@ -554,13 +565,49 @@ function paddock(): void {
     raceScreen(out.prep.field, out.result, { outcome: out, title: stageTitle(c), course: o.course, weather: o.weather, training, food, marks: fieldInfo.marks, bet: betLane, odds: fieldInfo.odds, crowd: fieldInfo.crowd, feel, loveSection, motivation: mot, tactic: tournament ? tactic : undefined, traitSeen });
   });
   refresh();
-  // 自動マッチング: 相手が決まったら、出走表を作り直す
-  if (!matched) {
-    void fetchMatch(c).then((m) => {
-      match = m;
-      matched = true;
-      if (app.contains(goBtn)) refresh();
-    });
+  /**
+   * マッチングの演出: 6つの枠に自分と「？」の影を並べ、相手が見つかったら1羽ずつ見せる（最低1.2秒は見せる）。
+   * 終わったら、ふつうの出走表にする。
+   */
+  async function revealMatch(o: RaceOption, tr0: Training): Promise<void> {
+    revealing = true;
+    const box = app.querySelector<HTMLElement>('[data-field]')!;
+    // 枠の並び（自分の枠は相手によらず決まる）
+    const base = nextField(c, KEY, tr0, o, mot * MOTIVATION_SPEED, tactic).field;
+    box.innerHTML = enPunct(`<section class="frame matching"><h2><span class="stepno dot">4</span>${tr('出走表')}　<span class="dot match-title" data-mtitle>${tr('マッチング中')}</span></h2>
+      <table class="entries">${base.map((e) => `<tr class="${e.isPlayer ? 'me' : 'waiting'}" data-lane="${e.lane}"><td>${laneChip(e.lane)}</td>
+        <td>${e.isPlayer ? duck(e.look, e.lane, 2) : `<span class="shadow">${duck(0, e.lane, 2)}</span>`}</td>
+        <td>${e.isPlayer ? `${esc(e.name)}<span class="tag yellow">${tr('あなた')}</span>` : `<span class="muted">${tr('探しています…')}</span>`}</td></tr>`).join('')}</table>
+      <div class="small muted" data-msum>${tr('同じ段を走った、ほかの人のカモを探しています')}</div></section>`);
+    box.scrollIntoView({ block: 'center' });
+    const dots = window.setInterval(() => {
+      const el = app.querySelector('[data-mtitle]');
+      if (el) el.textContent = tr('マッチング中') + '.'.repeat((Math.floor(Date.now() / 300) % 3) + 1);
+    }, 300);
+    const [m] = await Promise.all([matchP, new Promise((r) => setTimeout(r, 1200))]);
+    if (!app.contains(box)) return window.clearInterval(dots);
+    match = m;
+    const field = nextField(c, KEY, tr0, o, mot * MOTIVATION_SPEED, tactic, m?.rivals ?? []).field;
+    // 1羽ずつ見せる
+    for (const e of field) {
+      if (e.isPlayer) continue;
+      await new Promise((r) => setTimeout(r, 260));
+      const row = app.querySelector<HTMLElement>(`[data-lane="${e.lane}"]`);
+      if (!row) return window.clearInterval(dots);
+      row.className = 'found';
+      row.innerHTML = enPunct(`<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>`);
+      sfx('talk');
+    }
+    window.clearInterval(dots);
+    const n = field.filter((e) => e.owner).length;
+    const title = app.querySelector('[data-mtitle]');
+    if (title) title.textContent = tr('そろいました！');
+    const sum = app.querySelector('[data-msum]');
+    if (sum) sum.textContent = enPunct(n === field.length - 1 ? tr('ほかの人のカモが {n}羽。全員そろいました', { n }) : n ? tr('ほかの人のカモが {n}羽。足りない枠は CPU', { n }) : tr('いまは、ほかの人のカモがいません。CPU と走ります'));
+    sfx('reward');
+    await new Promise((r) => setTimeout(r, 700));
+    matched = true;
+    if (app.contains(goBtn)) refresh();
   }
 }
 
