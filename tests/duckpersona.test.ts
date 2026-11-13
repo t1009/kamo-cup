@@ -113,19 +113,24 @@ describe('作戦', () => {
   });
 });
 
-describe('ゴースト（ほかの人のカモ）', () => {
-  it('相手のカモの多くに持ち主がつく', () => {
-    let owned = 0;
-    let all = 0;
-    for (let i = 0; i < 40; i++) {
-      const c = newCareer('2026-11-12', `g${i}`);
-      for (const e of nextField(c, `g${i}`, 'run').field.filter((x) => !x.isPlayer)) {
-        all++;
-        if (e.owner) owned++;
-      }
-    }
-    expect(owned / all).toBeGreaterThan(0.65);
-    expect(owned / all).toBeLessThan(0.95);
+describe('自動マッチング（ほかの人のカモ）', () => {
+  it('相手がいなければ、全員 CPU（持ち主なし。架空の持ち主は付けない）', () => {
+    const c = newCareer('2026-11-12', 'g1');
+    expect(nextField(c, 'g1', 'run').field.filter((x) => !x.isPlayer).every((e) => !e.owner)).toBe(true);
+  });
+
+  it('選ばれた相手は自分以外の枠に先頭から入り、足りない枠は CPU。自分の枠と能力は変わらない', async () => {
+    const { ownerNickname } = await import('../src/core/duckrace.ts');
+    const c = { ...newCareer('2026-11-12', 'g2'), stage: 'yosen' as const };
+    const opt = raceOptions(c, 'g2')[0]!;
+    const rv = { name: 'ほかのカモ', look: 7, ability: { ...makeAbility(rng(1), 1), quirk: 'majime' as const }, cond: 0.01, tactic: 'senko' as const, owner: ownerNickname('p9') };
+    const a = nextField(c, 'g2', 'run', opt, 0, 'jizai');
+    const b = nextField(c, 'g2', 'run', opt, 0, 'jizai', [rv, rv]);
+    const others = b.field.filter((e) => !e.isPlayer);
+    expect(others.filter((e) => e.owner === rv.owner)).toHaveLength(2);
+    expect(others.filter((e) => !e.owner)).toHaveLength(3);
+    expect(b.field.find((e) => e.isPlayer)).toEqual(a.field.find((e) => e.isPlayer));
+    expect(ownerNickname('p9')).toBe(ownerNickname('p9'));
   });
 });
 

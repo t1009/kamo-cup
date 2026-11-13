@@ -13,7 +13,7 @@ import {
   crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, MAIDEN_LIMIT, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
-  type Career, type Course, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
+  type Career, type Course, type Entrant, type Rival, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
 import { addRaised, addSeen, emptyAlbum, mergeAlbum, parseAlbum, streak, LOOK_TOTAL, type Album } from '../../core/duckalbum.ts';
@@ -82,12 +82,17 @@ interface Progress {
   key: string;
   name: string;
   turns: TurnChoice[];
+  /** 自動マッチングの番号 → 相手。 */
+  rivals?: Record<string, Rival[]>;
 }
+
+/** 自動マッチングで決まった相手（番号ごと。進み具合と一緒に残す）。 */
+let rivalLog: Record<string, Rival[]> = {};
 
 function saveProgress(): void {
   try {
     if (!career || career.stage === 'retired') localStorage.removeItem('kamo_progress');
-    else localStorage.setItem('kamo_progress', JSON.stringify({ date: career.date, eggNo: career.eggNo, key: KEY, name: career.name, turns: turnLog } satisfies Progress));
+    else localStorage.setItem('kamo_progress', JSON.stringify({ date: career.date, eggNo: career.eggNo, key: KEY, name: career.name, turns: turnLog, rivals: rivalLog } satisfies Progress));
   } catch {
     /* 保存できない端末では、その場かぎり */
   }
@@ -246,6 +251,7 @@ function eggScreen(): void {
   }, () => {
     career = next;
     turnLog = [];
+    rivalLog = {};
     quizLog = null;
     introScreen();
   });
@@ -308,9 +314,34 @@ function stageTitle(c: Career): string {
   return c.stage === 'maiden' ? `${tr('未勝利戦')} ${no}${tr('戦目（')}${MAIDEN_LIMIT}${tr('戦まで）')}` : tr(STAGE_LABEL[c.stage]);
 }
 
+/**
+ * 自動マッチング: このレースの相手を、サーバーに決めてもらう（同じ段を走ったほかの人のカモ）。
+ * サーバーにつながらない・3秒で返事がないときは、相手なし（CPU だけ）。
+ */
+async function fetchMatch(c: Career): Promise<{ id: number; rivals: Rival[] } | null> {
+  if (!online) return null;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 3000);
+    const res = await fetch('/api/kamo/match', {
+      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
+      body: JSON.stringify({ date: c.date, eggNo: c.eggNo, raceNo: c.races.length, stage: c.stage }),
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const m = (await res.json()) as { id?: unknown; rivals?: unknown };
+    return typeof m.id === 'number' && Array.isArray(m.rivals) ? { id: m.id, rivals: m.rivals as Rival[] } : null;
+  } catch {
+    return null;
+  }
+}
+
 function paddock(): void {
   const c = career!;
   const opts = raceOptions(c, KEY);
+  // 自動マッチング（相手が決まるまで、出走表と出走のボタンは待つ）
+  let match: { id: number; rivals: Rival[] } | null = null;
+  let matched = !online;
   const foodHistory = c.races.map((r) => r.food).filter((f): f is Food => !!f);
   let option: RaceOption | null = opts.length === 1 ? opts[0]! : null;
   let training: Training | null = null;
@@ -413,14 +444,14 @@ function paddock(): void {
       if (unread.length) lines.push(`<b class="ex">${tr('読める')}</b> ${unread.map((x) => tr(TRAINING_LABEL[x])).join('・')}（${unread.map((x) => tr(SECTION_LABEL[x])).join('・')}${tr('はまだ調教していない。手ごたえで得意・苦手がはっきり分かり、次のレース選びに効く）')}`);
       hint.innerHTML = enPunct(lines.join('<br>'));
     }
-    const ready = option && training && food && trained && fed;
+    const ready = option && training && food && trained && fed && matched;
     goBtn.disabled = !ready;
-    goBtn.textContent = ready ? tr('出走！') : waitText;
+    goBtn.textContent = ready ? tr('出走！') : option && training && food && trained && fed && !matched ? tr('相手を探しています…') : waitText;
     if (!option || !training) {
       app.querySelector('[data-field]')!.innerHTML = '';
       return;
     }
-    const { field } = nextField(c, KEY, training, option, mot * MOTIVATION_SPEED, tactic);
+    const { field } = nextField(c, KEY, training, option, mot * MOTIVATION_SPEED, tactic, match?.rivals ?? []);
     const marks = newspaperMarks(field, option.seed + 7, option.course);
     const final = c.stage === 'kessho';
     const bets = final ? crowdBets(marks, option.seed + 11) : null;
@@ -432,7 +463,7 @@ function paddock(): void {
         <table class="entries">${field.map((e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td>
           <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
           ${tournament ? `<td class="tac dot ${e.tactic === 'senko' ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${marks[i] || ''}</td>${odds ? `<td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`).join('')}</table>
-        <div class="small muted">${tr('相手は、ほかの人が育てたカモの走り（試作では持ち主は架空）。印は記者の予想。')}${final ? tr('倍率は見物人300人（試作の仮の人たち）の賭けから。') : ''}</div></section>
+        <div class="small muted">${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。印は記者の予想。')}${final ? tr('倍率は見物人300人（試作の仮の人たち）の賭けから。') : ''}</div></section>
       ${tournament ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
         <div class="train">${TACTICS.map((t) => `<button class="chip big" data-tac="${t}" aria-pressed="${t === tactic}">${tr(TACTIC_LABEL[t])}</button>`).join('')}</div>
         <div class="small">${esc(tr(TACTIC_LABEL[tactic]))}：${esc(tr(TACTIC_NOTE[tactic]))}</div>
@@ -516,12 +547,21 @@ function paddock(): void {
     if (!fieldInfo || !training || !food || goBtn.dataset.done) return;
     goBtn.dataset.done = '1';
     const o = fieldInfo.option;
-    const choice: TurnChoice = { option: opts.indexOf(o), training, food, ...(tournament ? { tactic } : {}) };
-    const out = playTurn(c, KEY, choice, true);
+    const choice: TurnChoice = { option: opts.indexOf(o), training, food, ...(tournament ? { tactic } : {}), ...(match ? { match: match.id } : {}) };
+    if (match) rivalLog[String(match.id)] = match.rivals;
+    const out = playTurn(c, KEY, choice, true, match?.rivals ?? []);
     turnLog.push(choice);
     raceScreen(out.prep.field, out.result, { outcome: out, title: stageTitle(c), course: o.course, weather: o.weather, training, food, marks: fieldInfo.marks, bet: betLane, odds: fieldInfo.odds, crowd: fieldInfo.crowd, feel, loveSection, motivation: mot, tactic: tournament ? tactic : undefined, traitSeen });
   });
   refresh();
+  // 自動マッチング: 相手が決まったら、出走表を作り直す
+  if (!matched) {
+    void fetchMatch(c).then((m) => {
+      match = m;
+      matched = true;
+      if (app.contains(goBtn)) refresh();
+    });
+  }
 }
 
 /** その日のそのレースの、調教・エサのくじの種。 */
@@ -1093,7 +1133,8 @@ function resume(): boolean {
   if (!p || p.key !== KEY || p.date !== date) return false;
   try {
     let c: Career = { ...newCareer(p.date, KEY, p.eggNo), name: p.name };
-    for (const t of p.turns) c = playTurn(c, KEY, t).career;
+    rivalLog = p.rivals ?? {};
+    for (const t of p.turns) c = playTurn(c, KEY, t, false, t.match ? rivalLog[String(t.match)] ?? [] : []).career;
     eggNo = p.eggNo;
     career = c;
     turnLog = [...p.turns];

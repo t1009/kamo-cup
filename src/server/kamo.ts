@@ -2,7 +2,7 @@
  * KAMO CUP のサーバー側。画面から届いた手順（TurnChoice の列）を、同じ鍵と種で再現して結果を決め、保存する（D068）。
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
-import { careerScore, dailyFinal, ghostsBetter, newCareer, parimutuelOdds, rarityTitle, simulateRace, topPercentOf, type Career, type Stage } from '../core/duckrace.ts';
+import { careerScore, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityTitle, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -62,23 +62,43 @@ export interface RunRow {
 }
 
 /** 手順を再現して、引退までのカモを作る（形がおかしい・途中で終わっていない手順はエラー）。 */
-export function replayRun(key: string, input: RunInput, ng: readonly string[]): { career: Career; readHits: number; looks: number[] } {
+/** 自動マッチングで決めた相手（番号 → 何レース目か・相手）。 */
+export type MatchMap = Map<number, { raceNo: number; rivals: Rival[] }>;
+
+/** 再現したとき、1レースごとの自分のカモ（ほかの人の相手として残す）。 */
+export interface GhostOut {
+  stage: Stage;
+  rival: Omit<Rival, 'owner'>;
+}
+
+export function replayRun(key: string, input: RunInput, ng: readonly string[], matches: MatchMap = new Map()): { career: Career; readHits: number; looks: number[]; ghosts: GhostOut[] } {
   const name = checkDuckName(String(input.name ?? ''), ng, missingChars);
   if (!name.ok) throw new GameError(name.reason);
   let c: Career = { ...newCareer(input.date, key, input.eggNo), name: name.name };
   const looks = new Set<number>();
+  const ghosts: GhostOut[] = [];
   if (!Array.isArray(input.turns) || input.turns.length === 0 || input.turns.length > MAX_TURNS) throw new GameError('レースの記録が読めません');
-  for (const t of input.turns) {
+  for (const [raceNo, t] of input.turns.entries()) {
     if (c.stage === 'retired') throw new GameError('レースの記録が多すぎます');
     if (!validChoice(c, key, t)) throw new GameError('レースの記録が読めません');
     const choice: TurnChoice = { option: t.option, training: t.training, food: t.food, ...(t.tactic ? { tactic: t.tactic } : {}) };
-    const out = playTurn(c, key, choice);
+    // 自動マッチングの相手（このプレイヤーの、このレースのものだけ）
+    let rivals: Rival[] = [];
+    if (t.match !== undefined) {
+      const m = matches.get(t.match);
+      if (!m || m.raceNo !== raceNo) throw new GameError('レースの相手の記録が見つかりません');
+      rivals = m.rivals;
+    }
+    const stage = c.stage;
+    const out = playTurn(c, key, choice, false, rivals);
     for (const e of out.prep.field) looks.add(e.look);
+    const me = out.prep.field[out.me]!;
+    ghosts.push({ stage, rival: { name: me.name, look: me.look, ability: me.ability, cond: me.cond, tactic: me.tactic ?? 'jizai' } });
     c = out.career;
   }
   if (c.stage !== 'retired') throw new GameError('まだ引退していません');
   if (!validQuiz(input.quiz)) throw new GameError('読み当ての答えが読めません');
-  return { career: c, readHits: quizHits(c, input.quiz), looks: [...looks] };
+  return { career: c, readHits: quizHits(c, input.quiz), looks: [...looks], ghosts };
 }
 
 /** 引退したカモを受け取り、再現して保存する。同じ卵をもう一度送ったら、前の記録を返す（二重送信に強い）。 */
@@ -91,7 +111,9 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   if (before) return before;
   const used = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_run WHERE network_key = ? AND date = ?', who.networkKey, input.date);
   if (Number(used?.n ?? 0) >= RUNS_PER_NETWORK_PER_DAY) throw new GameError('今日はこれ以上受け付けられません。また明日どうぞ', 429);
-  const { career, readHits, looks } = replayRun(key, input, ctx.words.ng);
+  const rows = await ctx.db.all<{ id: number; race_no: number; rivals: string }>('SELECT id, race_no, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
+  const matches: MatchMap = new Map(rows.map((r) => [r.id, { raceNo: r.race_no, rivals: JSON.parse(r.rivals) as Rival[] }]));
+  const { career, readHits, looks, ghosts } = replayRun(key, input, ctx.words.ng, matches);
   const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place })));
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
@@ -101,6 +123,12 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     who.playerId, who.networkKey, input.date, input.eggNo, career.name, career.look, careerScore(career), careerHead(career), career.endReason ?? 'mishori',
     strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt,
   );
+  // 自動マッチング: 走ったカモを、ほかの人の相手として残す（持ち主の呼び名はプレイヤーの番号から作る）
+  const nick = ownerNickname(who.playerId);
+  await ctx.db.batch(ghosts.map((g) => ({
+    sql: 'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
+    params: [input.date, g.stage, who.playerId, JSON.stringify({ ...g.rival, owner: nick }), createdAt],
+  })));
   // 図鑑: 一緒に走ったカモ（自分も含む）
   await ctx.db.batch(looks.map((l) => ({ sql: 'INSERT OR IGNORE INTO kamo_seen (player_id, look) VALUES (?, ?)', params: [who.playerId, l] })));
   const row = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
@@ -294,4 +322,51 @@ export async function redeemTransfer(ctx: GameCtx, raw: unknown): Promise<string
   if (!row || row.expires_at < new Date(ctx.now()).toISOString()) throw new GameError('コードが見つからないか、期限が切れています');
   await ctx.db.run('DELETE FROM kamo_transfer WHERE code = ?', code);
   return row.player_id;
+}
+
+// ---------------------------------------------------------------- 自動マッチング（D078）
+
+/** 1レースの相手の数（6羽のうち自分以外）。 */
+const RIVALS_PER_RACE = 5;
+const STAGES_FOR_MATCH: Stage[] = ['maiden', 'yosen', 'junkessho', 'kessho'];
+
+/**
+ * 1レースの相手を決める。同じ段を走ったほかの人のカモを、今日の分から優先して最大5羽。足りない枠は画面とサーバーの両方で CPU が埋める。
+ * 同じプレイヤー・同じ卵・同じレースには、一度決めた相手をそのまま返す（引き直して弱い相手を探せないように）。
+ */
+export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise<{ id: number; rivals: Rival[] }> {
+  if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
+  const { date, eggNo, raceNo, stage } = raw as { date?: unknown; eggNo?: unknown; raceNo?: unknown; stage?: unknown };
+  if (typeof date !== 'string' || !acceptableDates(ctx.now()).includes(date)) throw new GameError('この日の卵は、もう受け付けていません');
+  if (!Number.isInteger(eggNo) || (eggNo as number) < 0 || (eggNo as number) > MAX_EGG_NO) throw new GameError('卵の番号が読めません');
+  if (!Number.isInteger(raceNo) || (raceNo as number) < 0 || (raceNo as number) >= MAX_TURNS) throw new GameError('レースの番号が読めません');
+  if (!STAGES_FOR_MATCH.includes(stage as Stage)) throw new GameError('段が読めません');
+  const find = () => ctx.db.get<{ id: number; rivals: string }>('SELECT id, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = ? AND race_no = ?', who.playerId, date, eggNo as number, raceNo as number);
+  const before = await find();
+  if (before) return { id: before.id, rivals: JSON.parse(before.rivals) as Rival[] };
+  // 候補: 同じ段・自分以外・ここ3日。今日の分を先に、新しい順
+  const since = jstDate(Date.parse(date + 'T12:00:00+09:00') - 3 * 24 * 3600e3);
+  const pool = await ctx.db.all<{ owner_player_id: string; rival: string }>(
+    'SELECT owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? ORDER BY (date = ?) DESC, id DESC LIMIT 60',
+    stage as string, who.playerId, since, date,
+  );
+  // 同じ人のカモは1羽まで。候補の中からでたらめに選ぶ
+  const seen = new Set<string>();
+  const distinct = pool.filter((g) => {
+    if (seen.has(g.owner_player_id)) return false;
+    seen.add(g.owner_player_id);
+    return true;
+  });
+  for (let i = distinct.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [distinct[i], distinct[j]] = [distinct[j]!, distinct[i]!];
+  }
+  const rivals = distinct.slice(0, RIVALS_PER_RACE).map((g) => JSON.parse(g.rival) as Rival);
+  await ctx.db.run(
+    'INSERT OR IGNORE INTO kamo_match (player_id, date, egg_no, race_no, stage, rivals, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    who.playerId, date, eggNo as number, raceNo as number, stage as string, JSON.stringify(rivals), new Date(ctx.now()).toISOString(),
+  );
+  const row = await find();
+  if (!row) throw new GameError('相手を決められませんでした', 500);
+  return { id: row.id, rivals: JSON.parse(row.rivals) as Rival[] };
 }

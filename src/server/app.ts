@@ -38,7 +38,7 @@ import {
   type Who,
 } from './game.ts';
 import { log } from './log.ts';
-import { cardDataOf, getAlbum, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
+import { cardDataOf, createMatch, getAlbum, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -337,6 +337,11 @@ export function createApp(deps: AppDeps) {
     return c.json({ ...run, rank: await rankOf(ctx, run) });
   });
 
+  /** 自動マッチング: 1レースの相手（ほかの人のカモ）を決める。 */
+  app.post('/api/kamo/match', async (c) => {
+    await limit(c);
+    return c.json(await createMatch(ctx, await who(c), await c.req.json().catch(() => null)));
+  });
   /** 図鑑と連続日数（サーバーに残っている分）。 */
   app.get('/api/kamo/album', async (c) => {
     const pid = playerId(c, false);

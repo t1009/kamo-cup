@@ -338,3 +338,56 @@ describe('広告の差し込み口（R13）', () => {
     expect(((await (await app.request('/api/kamo/me')).json()) as { ad: string }).ad).toBe('placeholder');
   });
 });
+
+describe('自動マッチング（D078）', () => {
+  type Rival = import('../src/core/duckrace.ts').Rival;
+  type Match = { id: number; rivals: Rival[] };
+
+  it('ほかの人が走ったカモと組まれ、一度決めた相手は変わらない。その相手で走った手順をサーバーが同じように再現する', async () => {
+    const s = setup();
+    // A さんが引退まで遊ぶ（A さんのカモが、ほかの人の相手として残る）
+    const a = browser(s.app, '203.0.113.5');
+    const ma = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
+    const pa = playLocally(ma.key, ma.today, 'エー子');
+    await a('/api/kamo/run', { date: ma.today, eggNo: 0, name: 'エー子', turns: pa.turns, quiz: QUIZ });
+
+    // B さん: 1レース目の相手を決めてもらう
+    const b = browser(s.app, '198.51.100.7');
+    const mb = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    const m1 = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as Match;
+    expect(m1.rivals.length).toBe(1);
+    expect(m1.rivals[0]!.name).toBe('エー子');
+    expect(m1.rivals[0]!.owner).toBeTruthy();
+    // もう一度聞いても同じ相手（引き直せない）
+    const again = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as Match;
+    expect(again).toEqual(m1);
+
+    // B さんが、1レース目はその相手で、2レース目からは CPU だけで遊ぶ
+    let c: Career = { ...newCareer(mb.today, mb.key), name: 'ビー太' };
+    const turns: TurnChoice[] = [];
+    for (let k = 0; c.stage !== 'retired'; k++) {
+      const t: TurnChoice = { option: 0, training: 'swim', food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}), ...(k === 0 ? { match: m1.id } : {}) };
+      const out = playTurn(c, mb.key, t, false, k === 0 ? m1.rivals : []);
+      if (k === 0) expect(out.prep.field.some((e) => e.name === 'エー子' && e.owner)).toBe(true);
+      turns.push(t);
+      c = out.career;
+    }
+    const row = (await (await b('/api/kamo/run', { date: mb.today, eggNo: 0, name: 'ビー太', turns, quiz: QUIZ })).json()) as { score: number; head: string };
+    expect(row.score).toBeCloseTo(careerScore(c));
+    expect(row.head).toBe(careerHead(c));
+  });
+
+  it('ほかの人の相手の番号や、ちがうレースの番号では再現しない', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    const ma = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
+    const ms = (await (await a('/api/kamo/match', { date: ma.today, eggNo: 0, raceNo: 1, stage: 'maiden' })).json()) as Match;
+    const { turns } = playLocally(ma.key, ma.today);
+    // 1レース目に、2レース目の相手の番号をつける
+    const bad = turns.map((t, k) => (k === 0 ? { ...t, match: ms.id } : t));
+    expect((await a('/api/kamo/run', { date: ma.today, eggNo: 0, name: 'ガー子', turns: bad, quiz: QUIZ })).status).toBe(400);
+    // おかしな段・レースの番号
+    expect((await a('/api/kamo/match', { date: ma.today, eggNo: 0, raceNo: 0, stage: 'retired' })).status).toBe(400);
+    expect((await a('/api/kamo/match', { date: ma.today, eggNo: 0, raceNo: 99, stage: 'maiden' })).status).toBe(400);
+  });
+});

@@ -721,7 +721,27 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
 /**
  * レースの出走表（自分のカモ＋CPU のカモ5羽）。本番では、同じ時刻にエントリーした人のカモで埋め、足りない分だけ CPU にする。
  */
-export function nextField(c: Career, playerKey: string, training: Training, option?: RaceOption, extraCond = 0, tactic: Tactic = 'jizai'): { field: Entrant[]; option: RaceOption } {
+/** 自動マッチングで選ばれた、ほかの人のカモ（その人が同じ段で走ったときの記録）。 */
+export interface Rival {
+  name: string;
+  look: number;
+  ability: Ability;
+  cond: number;
+  tactic: Tactic;
+  /** 持ち主の呼び名（プレイヤーの番号から作る。本名は持たない）。 */
+  owner: string;
+}
+
+/** プレイヤーの番号などから、持ち主の呼び名を作る（「三丁目のたぬき」）。 */
+export function ownerNickname(seed: string): string {
+  const r = rng(hashSeed(`owner:${seed}`));
+  return OWNER_PREFIX[Math.floor(r() * OWNER_PREFIX.length)]! + OWNER_CORE[Math.floor(r() * OWNER_CORE.length)]!;
+}
+
+/**
+ * 出走表を作る。rivals（自動マッチングで選ばれたほかの人のカモ）があれば、自分以外の枠に先頭から入れ、足りない枠は CPU で埋める。
+ */
+export function nextField(c: Career, playerKey: string, training: Training, option?: RaceOption, extraCond = 0, tactic: Tactic = 'jizai', rivals: readonly Rival[] = []): { field: Entrant[]; option: RaceOption } {
   const opt = option ?? raceOptions(c, playerKey)[0]!;
   const r = rng(opt.seed);
   const level = OPPONENT_LEVEL[c.stage === 'retired' ? 'kessho' : c.stage];
@@ -732,6 +752,7 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
   const tournament = c.stage !== 'maiden';
   const used = new Set<string>([c.name]);
   const field: Entrant[] = [];
+  let k = 0;
   for (let lane = 1; lane <= 6; lane++) {
     if (lane === playerLane) {
       field.push({ name: c.name, lane, ability: train(c.ability, training), cond: (training === 'rest' ? 0.06 : (r() - 0.5) * 0.06) + extraCond, look: c.look, isPlayer: true, tactic: tournament ? tactic : 'jizai' });
@@ -745,9 +766,10 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
     while (used.has(nm)) nm = DUCK_NAMES[Math.floor(nameRng() * DUCK_NAMES.length)]!;
     used.add(nm);
     const t = tournament ? TACTICS[Math.floor(extraRng() * TACTICS.length)]! : 'jizai';
-    // ほかの人のカモの記録（ゴースト）。2割は持ち主のいない CPU
-    const owner = extraRng() < 0.8 ? OWNER_PREFIX[Math.floor(extraRng() * OWNER_PREFIX.length)]! + OWNER_CORE[Math.floor(extraRng() * OWNER_CORE.length)]! : undefined;
-    field.push({ name: nm, lane, ability, cond, look, tactic: t, owner });
+    // 自動マッチングで選ばれたほかの人のカモがいれば、その枠はその人のカモ。いなければ CPU（持ち主なし）
+    const rv = rivals[k++];
+    if (rv) field.push({ name: rv.name, lane, ability: rv.ability, cond: rv.cond, look: rv.look, tactic: tournament ? rv.tactic : 'jizai', owner: rv.owner });
+    else field.push({ name: nm, lane, ability, cond, look, tactic: t });
   }
   return { field, option: opt };
 }

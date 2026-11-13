@@ -4,7 +4,7 @@
  * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
  */
 import {
-  advance, feed, motivationPrep, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
+  advance, feed, motivationPrep, type Rival, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
   type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
@@ -18,6 +18,8 @@ export interface TurnChoice {
   training: Training;
   food: Food;
   tactic?: Tactic;
+  /** 自動マッチングの番号（サーバーが選んだ相手で走ったとき）。 */
+  match?: number;
 }
 
 /** その日のそのレースの、調教・エサ・読み当てのくじの種（プレイヤーの鍵・日付・何戦目かで決まる）。 */
@@ -34,7 +36,8 @@ export function validChoice(c: Career, key: string, x: unknown): x is TurnChoice
   const n = raceOptions(c, key).length;
   return Number.isInteger(o.option) && (o.option as number) >= 0 && (o.option as number) < n
     && TRAININGS.includes(o.training as Training) && FOODS.includes(o.food as Food)
-    && (o.tactic === undefined || TACTICS.includes(o.tactic as Tactic));
+    && (o.tactic === undefined || TACTICS.includes(o.tactic as Tactic))
+    && (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0));
 }
 
 /** 出走前に決まること（調教の手ごたえ・性格のかけら・エサの反応・やる気・出走表）。画面の途中の表示にも使う。 */
@@ -51,7 +54,7 @@ export interface Prep {
   field: Entrant[];
 }
 
-export function prepareTurn(c: Career, key: string, choice: TurnChoice): Prep {
+export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: readonly Rival[] = []): Prep {
   const option = raceOptions(c, key)[choice.option]!;
   const t = choice.training;
   const f = trainingFeel(c.ability, t, turnSeed(key, c, 'train'));
@@ -61,7 +64,7 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice): Prep {
   const lastTraining = c.races.length ? c.races[c.races.length - 1]!.training : null;
   const mot = motivationPrep(c.motivation, t, lastTraining, fed.mood);
   const tactic = c.stage === 'maiden' ? 'jizai' : choice.tactic ?? 'jizai';
-  const { field } = nextField(c, key, t, option, mot.m * MOTIVATION_SPEED, tactic);
+  const { field } = nextField(c, key, t, option, mot.m * MOTIVATION_SPEED, tactic, rivals);
   return {
     option,
     feel: t === 'rest' ? null : { section: t, mark: f.mark },
@@ -92,8 +95,8 @@ export interface TurnOutcome {
 }
 
 /** 1レースを走らせて、記録を足したカモを返す。record はレースの絵のための位置の記録。 */
-export function playTurn(c: Career, key: string, choice: TurnChoice, record = false): TurnOutcome {
-  const prep = prepareTurn(c, key, choice);
+export function playTurn(c: Career, key: string, choice: TurnChoice, record = false, rivals: readonly Rival[] = []): TurnOutcome {
+  const prep = prepareTurn(c, key, choice, rivals);
   const { option, field } = prep;
   const result = simulateRace(field, option.seed, option.course, option.weather, record);
   const me = field.findIndex((e) => e.isPlayer);
