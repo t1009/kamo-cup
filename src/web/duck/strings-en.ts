@@ -33,7 +33,7 @@ export const EN: Record<string, string> = {
   公園の池コース: 'Park Pond', 田んぼの用水路コース: 'Rice Canal', 川下りコース: 'River Run', 屋上から飛び立つコース: 'Rooftop Launch', 坂の町コース: 'Hill Town',
   '陸・水・空が同じ長さ': 'Land, water and sky are equal', 水が長い: 'Long water', 水から始まる: 'Starts in water', 空から始まる: 'Starts in the sky', 陸が長い: 'Long land',
   合いそう: 'Good fit', 合わなさそう: 'Poor fit', まだ分からない: 'Unknown',
-  まぼろしのカモ: 'Mythical duck', 伝説のカモ: 'Legendary duck', 名カモ: 'Star duck', いいカモ: 'Good duck', のびしろのカモ: 'Duck with potential',
+  まぼろしのカモ: 'Mythical duck', 伝説のカモ: 'Legendary duck', 名カモ: 'Star duck', いいカモ: 'Sitting duck', のびしろのカモ: 'Duck with potential',
   名前を入れてください: 'Enter a name',
 
   // ---- 卵・名前
@@ -94,7 +94,8 @@ export const EN: Record<string, string> = {
   'の日の着順：': ' days, places: ',
   'まだ分からない：': 'Not known yet: ',
   '（走るうちに見えてきます）': ' (they show up as you race)',
-  手がかりをくわしく見る: 'See all clues', '：': ': ',
+  手がかりをくわしく見る: 'See all clues', '　読み当て': '  Guesses ',
+  '順位は、勝ち上がった段 → 決勝の着順 → 勝ち上がりの早さ → 平均の着順、の順で、同じ卵を育てた全員と比べます': 'Rank: how far you got, then your place in the final, how fast you won your way up, and your average place, against everyone who raised the same egg', '：': ': ',
   'の手がかりが1つ（もう1つで確か）': ' — one clue so far (one more to be sure)',
   '<span class="small muted">まだ見えていない（実況と調教のようすに出ます）</span>': '<span class="small muted">Not seen yet (shows in commentary and training)</span>',
   'まだ手がかりがありません。区間の順位と調教の手ごたえを見ましょう。': 'No clues yet. Watch section ranks and how training feels.',
@@ -130,8 +131,8 @@ export const EN: Record<string, string> = {
   // ---- レース・結果
   写真判定: 'Photo finish', ふつうの速さ: 'Normal speed', '2倍で見る': '2x speed', 結果へ: 'Skip to result',
   決勝の予想: 'Final bet', '予想はしませんでした。': 'You did not bet.', '的中！': 'Hit!', '番に100pt →': ': 100pt →', 'はずれ（': 'Miss (#', '番）。': ').',
-  見物人: 'Spectators: ', 予想した: 'Picked: ', '人のうち、当てたのは': ' — winners: ', '人。': '. ', 人がカモになりました: ' became the duck (lost).', '人がカモになりました。': ' got duped.',
-  あなたのカモに賭けた: 'Of those who backed your duck, ', '人も、カモになりました。': ' lost too.', '人が当てました。': ' won.',
+  見物人: 'Spectators: ', 予想した: 'Picked: ', '人のうち、当てたのは': ' — winners: ', '人。': '. ', '人は外れました。': ' missed.', '人がカモになりました。': ' got duped.',
+  あなたのカモを選んだ: 'Fans who picked your duck: ', '人は、泣きました。': ' (they cried).', '人が当てました。': ' won.',
   'カモ図鑑 +': 'Duck book +',
   '作戦は「': 'Tactic: "', '」。このレースの先行は': '". Front-runners in this race: ', 羽: '', '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
@@ -155,7 +156,7 @@ export const EN: Record<string, string> = {
   シェアする: 'Share', 画像を保存: 'Save image', 文をコピー: 'Copy text',
   '　続いています！': ' — keep it up!', '　明日も来ると、連続2日': ' — come back tomorrow to make it 2',
   'は、ほかの人のカモに': " beat other players' ducks: ", 勝ちました: '',
-  '。決勝であなたのカモに賭けた見物人': '. Spectators who backed your duck in the final: ', 決勝であなたのカモに賭けた見物人: 'Spectators who backed your duck in the final: ', '。': '. ', '人が、カモになりました': ' lost',
+  '。決勝であなたのカモに賭けた見物人': '. Spectators who backed your duck in the final: ', 決勝であなたのカモを選んだ見物人: 'Spectators who picked your duck in the final: ', '人が、泣きました': ' cried', '。': '. ', '人が、カモになりました': ' lost',
   '答え合わせ（隠れていた能力）': 'Answers (hidden abilities)', '<span class="muted">（シェアには載りません）</span>': '<span class="muted">(not shown when shared)</span>',
   賞金: 'Prize ', 'pt ＋ 珍しさ': 'pt + rarity ', 'pt（上位': 'pt (top ', '。おかわりの卵は順位と pt には入りません': '. Extra eggs are not ranked and earn no pt',
   '比べる相手は、今日この卵を育てた': 'Compared with ', 人のカモ: ' players who raised this egg today', '人のカモ。': ' players who raised this egg today.',

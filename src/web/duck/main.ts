@@ -793,8 +793,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     const meCrowd = me >= 0 ? rc.crowd[me]! : 0;
     betText = `<section class="frame"><h2>${tr('決勝の予想')}</h2><div class="small">
       ${rc.bet === null ? tr('予想はしませんでした。') : rc.bet === winner.lane ? `<b class="hit">${tr('的中！')}</b> ${winner.lane}${tr('番に100pt →')} ${Math.floor(100 * rc.odds[winIdx]!)}pt` : `${tr('はずれ（')}${rc.bet}${tr('番）。')}`}<br>
-      ${rc.crowdName ?? tr('見物人')}${rc.crowd.reduce((a, b) => a + b, 0)}${tr('人のうち、当てたのは')} ${rc.crowd[winIdx]}${tr('人。')}${losers}${tr('人がカモになりました。')}<br>
-      ${me >= 0 && place !== 1 && meCrowd > 0 ? `${tr('あなたのカモに賭けた')} ${meCrowd}${tr('人も、カモになりました。')}` : ''}${me >= 0 && place === 1 ? `${tr('あなたのカモに賭けた')} ${meCrowd}${tr('人が当てました。')}` : ''}</div></section>`;
+      ${rc.crowdName ?? tr('見物人')}${rc.crowd.reduce((a, b) => a + b, 0)}${tr('人のうち、当てたのは')} ${rc.crowd[winIdx]}${tr('人。')}${losers}${tr('人は外れました。')}<br>
+      ${me >= 0 && place !== 1 && meCrowd > 0 ? `${tr('あなたのカモを選んだ')} ${meCrowd}${tr('人は、泣きました。')}` : ''}${me >= 0 && place === 1 ? `${tr('あなたのカモを選んだ')} ${meCrowd}${tr('人が当てました。')}` : ''}</div></section>`;
   }
   const c = career;
   const demo = !c || me < 0;
@@ -981,7 +981,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     saveAlbum(album);
     const nowStreak = streak(album.days, c.date);
     const streakUp = today && !wasStreak.playedToday;
-    const shareText = enPunct([`KAMO CUP ${jpDay(c.date)}${tr('の')}${today ? tr('卵') : tr('おかわりの卵')}`, `${c.name}：${trx(head)}`, `${tr('戦績')} ${strip}`, `${tr('同じ卵の中で上位')}${topPercent}%（${title}${tr('）　読み当て')} ${readHits}/3`, '#KAMOCUP'].join('\n'));
+    const shareText = enPunct([`KAMO CUP ${jpDay(c.date)}${tr('の')}${today ? tr('卵') : tr('おかわりの卵')}`, `${c.name}：${trx(head)}`, `${tr('戦績')} ${strip}`, `${tr('同じ卵の中で上位')}${topPercent}%（${title}）${readHits >= 2 ? `${tr('　読み当て')} ${readHits}/3` : ''}`, '#KAMOCUP'].join('\n'));
     // 記録できたら、引退カードの絵つきの着地ページ。できなければ遊ぶページ
     const url = rec ? `${location.origin}/k/${rec.id}` : `${location.origin}/duck.html`;
     const traitsHtml = [c.ability.quirk, ...(c.ability.quirk2 ? [c.ability.quirk2] : [])].map((q) => `<b>${tr(QUIRK_NAME[q])}</b>　${esc(tr(QUIRK_LABEL[q]).replace(tr(QUIRK_NAME[q]), '').replace(/^（|）$/g, ''))}`).join('<br>');
@@ -990,9 +990,10 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
+      <div class="small muted center">${tr('順位は、勝ち上がった段 → 決勝の着順 → 勝ち上がりの早さ → 平均の着順、の順で、同じ卵を育てた全員と比べます')}</div>
       <section class="frame small tomorrow"><h2>${tr('明日の予告')}</h2>${tr('明日の卵：')}<b>${tr(eggTeaser(nextDate(c.date)))}</b>${weekEvent(nextDate(c.date)).id !== weekEvent(c.date).id ? `<br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextDate(c.date)).name)}</b>` : ''}</section>
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${dayCount(nowStreak.count)}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
-      ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${duck(c.look, 0, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('決勝であなたのカモに賭けた見物人')} ${losers}${tr('人が、カモになりました')}` : ''}</section>` : ''}
+      ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${duck(c.look, 0, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('決勝であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
       <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${today ? tr('<span class="muted">（シェアには載りません）</span>') : ''}</h2>${bars}
         <div class="small">${reveal.map((x) => esc(trx(x))).join('<br>')}</div><div class="small traits-ans">${traitsHtml}</div>${(c.waza ?? []).length ? `<div class="waza-row"><span class="dot">${tr('わざ')}</span>${wazaChips(c.waza ?? [])}</div>` : ''}
         <div class="stat-ans"><div class="small muted">${tr('気質（生まれつき。両はしに得と損がある）')}</div>${STATS.map((s) => `<div class="sbar"><span class="dot">${tr(STAT_NAME[s])}</span><span class="small end">${tr(STAT_ENDS[s][0])}</span><span class="strack">${[-2, -1, 0, 1, 2].map((x) => `<i class="${x === statOf(c.ability, s) ? 'on' : ''}"></i>`).join('')}</span><span class="small end">${tr(STAT_ENDS[s][1])}</span></div>`).join('')}</div></section>

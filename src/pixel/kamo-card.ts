@@ -143,7 +143,7 @@ export function renderKamoCard(d: KamoCardData): Raster {
     r.rect(x, BY, 56, 56, 'ink');
     r.rect(x + 4, BY + 4, 48, 48, col);
     drawText(r, String(rc.place), x + 16, BY + 12, 'ink', 2);
-    drawText(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + 24, BY + 60, 'stone', 1);
+    drawText(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + 12, BY + 58, 'stone', 2);
   });
 
   // 同じ卵の中の順位（いちばん大きく）
@@ -156,10 +156,10 @@ export function renderKamoCard(d: KamoCardData): Raster {
     drawText(r, d.title, tx + 12, 498, 'white', 2);
   }
 
-  // 下の行: 読み当て・カモになった見物人・ハッシュタグ
+  // 下の行: 読み当て（2つ以上当てたときだけ。外したのを見せたくない人が多い）・応援して外れた見物人
   const foot = d.en
-    ? [`Guesses ${d.readHits}/${d.readOf}`, ...(d.losers !== null && d.losers > 0 ? [`${d.losers} backers lost`] : [])].join('  ')
-    : [`読み当て ${d.readHits}/${d.readOf}`, ...(d.losers !== null && d.losers > 0 ? [`見物人${d.losers}人がカモになった`] : [])].join('　');
+    ? [...(d.readHits >= 2 ? [`Guesses ${d.readHits}/${d.readOf}`] : []), ...(d.losers !== null && d.losers > 0 ? [`${d.losers} fans cried`] : [])].join('  ')
+    : [...(d.readHits >= 2 ? [`読み当て ${d.readHits}/${d.readOf}`] : []), ...(d.losers !== null && d.losers > 0 ? [`応援した見物人${d.losers}人が泣いた`] : [])].join('　');
   drawText(r, foot, RX, 562, 'white', 2);
   // 自力読み（ヒントなし）の印: 見た目の名前の行の右はしに小さな札
   if (d.nohint) {

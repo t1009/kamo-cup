@@ -1110,7 +1110,7 @@ export function ghostsBetter(c: Career, k0: number, k1: number): number {
 
 /** 引退カードの珍しさに応じた pt。 */
 export function rarityPoints(topPercent: number): number {
-  return topPercent <= 1 ? 300 : topPercent <= 5 ? 150 : topPercent <= 20 ? 60 : 20;
+  return topPercent <= 1 ? 300 : topPercent <= 3 ? 150 : topPercent <= 10 ? 60 : 20;
 }
 
 /** 明日の卵の予告（その卵の性格が、それとなく分かるひとこと。読み当ての手がかりになる）。 */
@@ -1127,7 +1127,7 @@ export function eggTeaser(date: string): string {
 
 /** 同じ卵の中の順位の二つ名（引退カードに載せる）。 */
 export function rarityTitle(topPercent: number): string {
-  return topPercent <= 1 ? 'まぼろしのカモ' : topPercent <= 5 ? '伝説のカモ' : topPercent <= 15 ? '名カモ' : topPercent <= 40 ? 'いいカモ' : 'のびしろのカモ';
+  return topPercent <= 1 ? 'まぼろしのカモ' : topPercent <= 3 ? '伝説のカモ' : topPercent <= 10 ? '名カモ' : topPercent <= 30 ? 'いいカモ' : 'のびしろのカモ';
 }
 
 /** 読み当ての「性格」の選択肢（本当の性格1つと、ちがう性格3つ。並びは種で決まる）。 */
