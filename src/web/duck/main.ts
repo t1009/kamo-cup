@@ -426,7 +426,6 @@ function wazaRow(c: Career): string {
 
 /** 悪いくせの札（赤。D113）。押すと効き目が見える（title）。 */
 const kuseChips = (ks: readonly Kuse[]) => ks.map((k) => `<span class="tag kuse" title="${esc(tr(KUSE_NOTE[k]))}">${esc(tr(KUSE_NAME[k]))}</span>`).join('');
-const kuseEffect = (k: Kuse) => { const n = tr(KUSE_NOTE[k]); const i = n.indexOf('→'); return i < 0 ? n : n.slice(i + 1).trim(); };
 
 /** 見た目の名前（部品の名前を「・」でつないだもの）を今の言語に。 */
 const lookLabel = (l: number): string => lookName(l).split('・').filter(Boolean).map((x) => tr(x)).join(lang === 'en' ? ', ' : '・');
@@ -621,6 +620,7 @@ function introScreen(): void {
     <div class="center">
       <div class="small">${tr('見た目 #')}${String(c.look).padStart(3, '0')}　${esc(lookLabel(c.look) || tr('ふつう'))}</div>
       <div class="small muted">${tr('見た目は1000種類（強さとは関係なし）')}</div></div>
+    ${(c.kuse ?? []).length ? `<section class="frame small kuse-box"><h2>${tr('生まれつきのくせ')}</h2>${(c.kuse ?? []).map((k) => `<div>${kuseChips([k])}　${esc(tr(KUSE_NOTE[k]))}</div>`).join('')}<div class="muted">${tr('くせがあるぶん、得意な区間が速い（くせ1つで +1）。くせが出る場面を避けるのが腕の見せどころ')}</div></section>` : ''}
     <button class="go dot" data-go>${c.eggNo === 0 ? tr('今日の1戦へ') : tr('未勝利戦へ')}</button>`);
   const input = app.querySelector<HTMLInputElement>('[data-name]')!;
   let k = DUCK_NAMES.indexOf(c.name);
@@ -1207,10 +1207,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   }
   // このレースで覚えたわざ
   const learned = rc.outcome?.career.races[rc.outcome.career.races.length - 1]?.learned ?? [];
-  const lastR = rc.outcome?.career.races[rc.outcome.career.races.length - 1];
-  const kuseLine = (lastR?.gotKuse ? `<div class="kuse-new"><span class="dot">${tr('くせがついた…')}</span><div class="small"><b>${esc(tr(KUSE_NAME[lastR.gotKuse]))}</b>　${esc(kuseEffect(lastR.gotKuse))}<br>${tr('1着をとると消えます')}</div></div>` : '')
-    + (lastR?.fixedKuse ? `<div class="waza-new"><span class="dot">${tr('くせを直した！')}</span><div class="small"><b>${esc(tr(KUSE_NAME[lastR.fixedKuse]))}</b></div></div>` : '');
-  const learnedLine = (learned.length ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>　${esc(wazaEffect(w))}</div>`).join('')}</div>` : '') + kuseLine;
+  const learnedLine = learned.length ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>　${esc(wazaEffect(w))}</div>`).join('')}</div>` : '';
   if (learned.length) sfx('levelup');
   // 宿敵がいたレースなら、勝ち負けを大きく出す
   const nemIdx = field.findIndex((e) => e.nemesis);

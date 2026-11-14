@@ -54,6 +54,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>L を勝つと重賞。毎日 G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。G1 で1着なら優勝。G1 までたどり着くのは、ひとにぎりです。</li>
           <li>出走前に、レースを選び、調教し、エサをあげる。L からは作戦も選ぶ。</li>
           <li>週の途中から始めたら、参加する前の日の1戦は広告なしで走れます。参加してから休んだ日の1戦は、広告を見ると取り戻せます。広告で明日の1戦を今日走ることもできます（どれも、走れるのは週に7戦まで）。</li>
+          <li>カモによっては、生まれつきの「くせ」（赤）があります（出遅れぐせ・雨ぎらいなど）。くせがあるぶん、得意な区間が速くなっています。くせが出る場面（雨ぎらいなら雨のレース）を避けるのがコツ。わざ（青）はレースと調教で覚えます。</li>
           <li>引退カードには、その週の走りから「ひとこと」が付きます（シルバーコレクター、最終戦で初勝利など）。</li>
           <li>7戦のあと（優勝したらそこで）、引退の前に「読み当て」。得意な区間・天気・性格を当てる。</li>
           <li>引退カードで、同じ卵の中の順位が出ます。答えは載らないので、そのままシェアできます。今週の順位は、1戦ごとに入れかわります。</li>
@@ -171,6 +172,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Win the L and you reach graded races: each day pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once). Win the G1 to be champion. Only a few ducks ever reach it.</li>
           <li>Before each race, choose the race, training and food. From L on, also choose a tactic.</li>
           <li>Started mid-week? Races from days before you joined need no ad. Missed a day after joining? Watch an ad to make up that race. You can also run tomorrow's race today after an ad. Either way, the week has 7 races at most.</li>
+          <li>Some ducks are born with habits (red), like Slow starter or Hates rain. In exchange, their best section is faster. Avoid the moments a habit shows (rain races for Hates rain). Skills (blue) are learned through races and training.</li>
           <li>Your retirement card gets a short tag from your week (Silver collector, First win in the last race, and so on).</li>
           <li>After 7 races (or when you win the final), guess its best section, favorite weather and personality before it retires.</li>
           <li>Your retirement card shows your rank among everyone who raised the same egg. No answers are shown, so share it freely. The weekly standings change after every race.</li>

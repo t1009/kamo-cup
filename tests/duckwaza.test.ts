@@ -2,7 +2,7 @@
  * わざ（遊んでいる途中で覚える特技）のテスト。
  */
 import { describe, expect, it } from 'vitest';
-import { advance, bestSection, COURSES, nextField, type Kuse, KOTSU_BY_TRAINING, kotsuFrom, learnWaza, makeAbility, newCareer, raceOptions, rng, simulateRace, WAZA, WAZA_MAX, WAZA_NAME, WAZA_NOTE, type Ability, type Career, type Entrant, type RaceRecord, type Waza } from '../src/core/duckrace.ts';
+import { advance, bestSection, COURSES, eggKuse, nextField, withKuseBonus, type Kuse, KOTSU_BY_TRAINING, kotsuFrom, learnWaza, makeAbility, newCareer, raceOptions, rng, simulateRace, WAZA, WAZA_MAX, WAZA_NAME, WAZA_NOTE, type Ability, type Career, type Entrant, type RaceRecord, type Waza } from '../src/core/duckrace.ts';
 import { playTurn, prepareTurn, trainKotsu, type TurnChoice } from '../src/core/duckturn.ts';
 import { missingChars } from '../src/pixel/text.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
@@ -163,30 +163,29 @@ describe('わざの効き目', () => {
     expect(WAZA.flatMap((w) => [WAZA_NAME[w], WAZA_NOTE[w]]).filter((x) => !(x in EN))).toEqual([]);
   });
 
-  it('悪いくせ（D113）: 負け方でつき（2つまで）、1着で古いほうから消え、レースで少し遅くなる', () => {
-    const base = newCareer('2026-11-09', 'kuse');
-    const rec = (place: number, extra: Partial<RaceRecord> = {}): RaceRecord => ({ stage: 'maiden', place, training: 'run', splits: [0, 0, 0, 0], course: 'pond', weather: 'hare', ...extra });
-    // 2戦続けて最下位なら「気おくれ」がつきうる（半分ほどの確率なので、いくつかのカモで試す）
-    let got = 0;
-    for (let k = 0; k < 40; k++) {
-      const c0 = { ...base, look: k };
-      const c1 = advance(c0, rec(6));
-      const c2 = advance(c1, rec(6));
-      if (c2.kuse?.includes('kiokure')) {
-        got++;
-        expect(c2.races[1]!.gotKuse).toBe('kiokure');
-        // 1着で消える
-        const c3 = advance(c2, rec(1));
-        expect(c3.kuse).toEqual([]);
-        expect(c3.races[2]!.fixedKuse).toBe('kiokure');
-      }
+  it('くせ（D115）: 生まれつき（今週の卵は全員おなじ）。くせ1つにつき得意な区間が +1。レースで増えも減りもせず、くせが出る場面では少し遅い', () => {
+    // 今週の卵は、人がちがっても同じくせ・同じ能力
+    expect(newCareer('2026-11-09', 'p1').kuse).toEqual(newCareer('2026-11-09', 'p2').kuse);
+    expect(newCareer('2026-11-09', 'p1').ability).toEqual(newCareer('2026-11-09', 'p2').ability);
+    // くせの数は 0〜2。あれば、その分だけ能力の合計が多い（10が上限）
+    const counts = [0, 0, 0];
+    for (let d = 0; d < 300; d++) {
+      const k = eggKuse(`s${d}`);
+      counts[k.length]!++;
+      expect(new Set(k).size).toBe(k.length);
     }
-    expect(got).toBeGreaterThan(5);
-    expect(got).toBeLessThan(35);
-    // 2つまで
-    let c: Career = { ...base, kuse: ['deokure', 'amegirai'] };
-    c = advance(c, rec(6, { firstRank: 1, lastRank: 6 }));
-    expect(c.kuse).toHaveLength(2);
+    expect(counts[0]).toBeGreaterThan(90);
+    expect(counts[1]).toBeGreaterThan(80);
+    expect(counts[2]).toBeGreaterThan(20);
+    const ab = { run: 6, swim: 4, fly: 5, stamina: 5 } as Ability;
+    const up = withKuseBonus(ab, ['deokure', 'yosomi']);
+    expect([up.run, up.fly, up.swim]).toEqual([7, 6, 4]);
+    // レースでは増えも減りもしない
+    const base = newCareer('2026-11-09', 'kuse');
+    const rec = (place: number): RaceRecord => ({ stage: 'maiden', place, training: 'run', splits: [0, 0, 0, 0], course: 'pond', weather: 'hare' });
+    let c: Career = { ...base, kuse: ['kiokure'] };
+    c = advance(advance(advance(c, rec(6)), rec(6)), rec(1));
+    expect(c.kuse).toEqual(['kiokure']);
     // くせのあるカモは、同じ出走表で少し遅い（でたらめな相手と何度も走らせて、平均の着順で比べる）
     let worse = 0;
     let same = 0;

@@ -667,4 +667,12 @@ export const EN: Record<string, string> = {
   'G2 勝ち': 'G2 winner',
   // 音の素材のクレジット（D114）
   '音楽：魔王魂　効果音：効果音ラボ': 'Music: MaouDamashii / Sound effects: Soundeffect-lab',
+  // 生まれつきのくせ（D115）
+  '生まれつきのくせ': 'Born with habits',
+  'くせがあるぶん、得意な区間が速い（くせ1つで +1）。くせが出る場面を避けるのが腕の見せどころ': 'Habits come with extra speed in its best section (+1 per habit). Avoiding the moments a habit shows is where skill comes in',
+  '出だしが遅い': 'Slow out of the start',
+  '最後の区間で遅い': 'Slow in the last section',
+  '雨の日に遅い（晴れと風なら関係ない）': 'Slow on rainy days (fine in sun or wind)',
+  'ほかのカモに並ばれると縮こまる': 'Shrinks when another duck draws level',
+  'ときどきよそ見をして遅れる': 'Sometimes looks away and loses ground',
 };

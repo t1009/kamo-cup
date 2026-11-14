@@ -394,3 +394,5 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .kuse-new .dot { color: var(--red); }
 /* 音の素材のクレジット（D114。魔王魂は表記が必要） */
 .kc-foot .credit { flex-basis: 100%; text-align: center; font-size: 11px; color: var(--stone); }
+.kuse-box h2 { margin-bottom: 4px; }
+.kuse-box .tag.kuse { margin-left: 0; }

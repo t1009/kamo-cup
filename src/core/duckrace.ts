@@ -84,23 +84,49 @@ export const WAZA_NOTE: Record<Waza, string> = {
 };
 
 /**
- * 悪いくせ（D113。持ち主の「赤い特殊能力・青い特殊能力がついたりしないか」。青はわざ、赤はくせ）。
- * レースの出来事でつき（半分ほどの確率。2つまで）、1着をとると古いほうから1つ消える。効き目は、わざの反対で、場面ごとに少し遅い。
+ * くせ（赤。D113・D115。持ち主の「くせは最初からでいい。くせがあるカモは、その分能力が高い」）。青はわざ。
+ * 生まれつき（卵で決まる。今週の卵なら全員おなじ）。0〜2つ。くせ1つにつき、得意な区間（2つめは2番目に得意な区間）が +1。
+ * レースでは場面ごとに少し遅い。でたらめにレースを選ぶと、くせの損と能力の得はだいたい同じ。くせが出る場面を避けられれば得をする（読みの腕）。
+ * 消えない（レースで増えも減りもしない）。
  */
 export type Kuse = 'deokure' | 'batekuse' | 'amegirai' | 'kiokure' | 'yosomi';
 export const KUSE: readonly Kuse[] = ['deokure', 'batekuse', 'amegirai', 'kiokure', 'yosomi'];
 export const KUSE_MAX = 2;
 export const KUSE_NAME: Record<Kuse, string> = { deokure: '出遅れぐせ', batekuse: 'ばてぐせ', amegirai: '雨ぎらい', kiokure: '気おくれ', yosomi: 'よそ見ぐせ' };
-/** くせの「つき方 → 効き目」。 */
+/** くせの効き目。 */
 export const KUSE_NOTE: Record<Kuse, string> = {
-  deokure: '最初の区間で5番手以下のまま負けた → 出だしが遅い',
-  batekuse: '最初の区間は2番手以内なのに、最後の区間で5番手以下 → 最後の区間で遅い',
-  amegirai: '雨のレースで5着以下（雨が得意でないカモ）→ 雨の日に遅い',
-  kiokure: '2戦続けて最下位 → ほかのカモに並ばれると縮こまる',
-  yosomi: 'やる気がどん底のまま走った → ときどきよそ見をして遅れる',
+  deokure: '出だしが遅い',
+  batekuse: '最後の区間で遅い',
+  amegirai: '雨の日に遅い（晴れと風なら関係ない）',
+  kiokure: 'ほかのカモに並ばれると縮こまる',
+  yosomi: 'ときどきよそ見をして遅れる',
 };
-/** くせの効き目（1 tick あたりの速さを引く）。わざのよく合ったときより小さい。 */
-export const KUSE_HIT = 0.035;
+/** くせの効き目の強さ（1 tick あたりの速さを引く。くせごとの倍率はレースの中に）。scripts で、能力の +1 とだいたい同じになるように合わせた。 */
+export const KUSE_HIT = 0.1;
+/** くせ1つで上がる能力。 */
+export const KUSE_BONUS = 1;
+
+/** 生まれつきのくせ（卵の種で決まる。なし45%・1つ40%・2つ15%）。 */
+export function eggKuse(seed: string): Kuse[] {
+  const r = rng(hashSeed(`kuse:${seed}`));
+  const x = r();
+  const n = x < 0.45 ? 0 : x < 0.85 ? 1 : 2;
+  const pool = [...KUSE];
+  const out: Kuse[] = [];
+  while (out.length < n) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]!);
+  return out;
+}
+
+/** くせの分だけ能力を上げる（1つめは得意な区間、2つめは2番目に得意な区間を +1。10まで）。 */
+export function withKuseBonus(a: Ability, kuse: readonly Kuse[]): Ability {
+  const order = [...SECTIONS].sort((x, y) => a[y] - a[x]);
+  const out = { ...a };
+  kuse.forEach((_, k) => {
+    const sec = order[Math.min(k, order.length - 1)]!;
+    out[sec] = Math.min(10, out[sec] + KUSE_BONUS);
+  });
+  return out;
+}
 
 /** わざを覚えるのに要るコツの数。 */
 export const KOTSU_NEED = 2;
@@ -524,12 +550,12 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       // 悪いくせ（D113。場面ごとに少し遅い）
       const ks = e.kuse;
       if (ks) {
-        if (ks.includes('deokure') && prog < 0.15) v -= KUSE_HIT;
+        if (ks.includes('deokure') && prog < 0.15) v -= KUSE_HIT * 1.6;
         if (ks.includes('batekuse') && prog > 0.67) v -= KUSE_HIT;
         if (ks.includes('amegirai') && weather === 'ame') v -= KUSE_HIT * 0.6;
         if (ks.includes('kiokure') && nearest(i, true) <= 1) v -= KUSE_HIT;
         // よそ見は、ときどき（乱数を使わず、時刻と枠で決める。ほかのカモの走りを変えない）
-        if (ks.includes('yosomi') && (t * 37 + i * 101) % 97 < 8) v -= KUSE_HIT * 2;
+        if (ks.includes('yosomi') && (t * 37 + i * 101) % 97 < 8) v -= KUSE_HIT * 3.2;
       }
       // 気質の手がかり（自分のカモだけ）
       if (t === 6) {
@@ -809,9 +835,6 @@ export interface RaceRecord {
   /** 最初と最後の区間の、6羽の中の順位（くせのつき方に使う。D113）。 */
   firstRank?: number;
   lastRank?: number;
-  /** このレースでついたくせ・消えたくせ。 */
-  gotKuse?: Kuse;
-  fixedKuse?: Kuse;
   /** このレースで覚えたわざ。 */
   learned?: Waza[];
 }
@@ -838,7 +861,7 @@ export interface Career {
   kotsu?: Partial<Record<Waza, number>>;
   /** お守り（おかわりの卵の道具。未勝利戦のあいだ調子が少しよい。D103）。 */
   charm?: boolean;
-  /** ついている悪いくせ（D113）。 */
+  /** 生まれつきのくせ（D115）。 */
   kuse?: Kuse[];
   /** 重賞でためた収得賞金（G1_LINE で G1 へ。D112）。 */
   earn?: number;
@@ -865,9 +888,12 @@ export function lookFor(playerKey: string, date: string): number {
  */
 export function newCareer(date: string, playerKey: string, eggNo = 0): Career {
   const tag = eggNo ? `${date}#${eggNo}` : date;
-  const ability = eggNo ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM) : eggAbility(date);
+  const base = eggNo ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM) : eggAbility(date);
+  // 生まれつきのくせ（D115。今週の卵は日付だけで決まるので全員おなじ）と、その分の能力
+  const kuse = eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : date);
+  const ability = withKuseBonus(base, kuse);
   return {
-    date, eggNo, egg: ability, name: DUCK_NAMES[hashSeed(`name:${playerKey}:${tag}`) % DUCK_NAMES.length]!, look: lookFor(playerKey, tag),
+    date, eggNo, egg: ability, kuse, name: DUCK_NAMES[hashSeed(`name:${playerKey}:${tag}`) % DUCK_NAMES.length]!, look: lookFor(playerKey, tag),
     ability, stage: 'maiden', races: [], prize: 0, endReason: null, motivation: 0, waza: [],
   };
 }
@@ -1188,18 +1214,6 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       stage = 'retired';
     }
   }
-  // 悪いくせ: 1着で古いほうから1つ消え、負け方によっては1つつく（D113）
-  let kuse = [...(c.kuse ?? [])];
-  let gotKuse: Kuse | undefined;
-  let fixedKuse: Kuse | undefined;
-  if (rec.place === 1 && kuse.length) fixedKuse = kuse.shift();
-  else {
-    const k = kuseFrom(c, rec);
-    if (k) {
-      kuse = [...kuse, k];
-      gotKuse = k;
-    }
-  }
   let ability = grow(c.ability, rec.training);
   if (stage !== c.stage && stage !== 'retired') {
     ability = { ...ability, run: Math.min(10, ability.run + GROW_ON_STAGE_UP), swim: Math.min(10, ability.swim + GROW_ON_STAGE_UP), fly: Math.min(10, ability.fly + GROW_ON_STAGE_UP) };
@@ -1207,26 +1221,8 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const stageUp = stage !== c.stage && stage !== 'retired';
   const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp).m;
   const learned = canLearn ? learnWaza(c, rec) : [];
-  const last = { ...rec, ...(learned.length ? { learned } : {}), ...(gotKuse ? { gotKuse } : {}), ...(fixedKuse ? { fixedKuse } : {}) };
-  return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak, kuse };
-}
-
-/** このレースの負け方でつく悪いくせ（つかなければ null）。当てはまるものの中から、半分ほどの確率で1つ（2つまで。持っているものはつかない）。 */
-export function kuseFrom(c: Career, rec: RaceRecord): Kuse | null {
-  const have = new Set(c.kuse ?? []);
-  if (rec.place === 1 || have.size >= KUSE_MAX) return null;
-  const prev = c.races[c.races.length - 1];
-  const ok: Record<Kuse, boolean> = {
-    deokure: (rec.firstRank ?? 0) >= 5 && rec.place >= 4,
-    batekuse: (rec.firstRank ?? 6) <= 2 && (rec.lastRank ?? 0) >= 5,
-    amegirai: rec.weather === 'ame' && rec.place >= 5 && c.ability.weather !== 'ame',
-    kiokure: rec.place >= 6 && (prev?.place ?? 0) >= 6,
-    yosomi: (rec.motivation ?? 0) <= -2,
-  };
-  const can = KUSE.filter((k) => ok[k] && !have.has(k));
-  if (!can.length) return null;
-  const r = rng(hashSeed(`kuse:${c.date}:${c.look}:${c.eggNo}:${c.races.length}`));
-  return r() < 0.5 ? can[Math.floor(r() * can.length)]! : null;
+  const last = { ...rec, ...(learned.length ? { learned } : {}) };
+  return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak };
 }
 
 /** シーズンを、走った分のところで終える（週が終わって7戦走れなかったとき）。 */
