@@ -665,4 +665,6 @@ export const EN: Record<string, string> = {
   'やる気がどん底のまま走った → ときどきよそ見をして遅れる': 'Raced at rock-bottom motivation -> sometimes looks away and loses ground',
   'G3 勝ち': 'G3 winner',
   'G2 勝ち': 'G2 winner',
+  // 音の素材のクレジット（D114）
+  '音楽：魔王魂　効果音：効果音ラボ': 'Music: MaouDamashii / Sound effects: Soundeffect-lab',
 };

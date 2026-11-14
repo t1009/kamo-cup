@@ -39,6 +39,8 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>今週の卵は全員おなじなので、そのまま順位で勝負できます。仲間の画面に、今週のクラスと戦数が出ます。21時の「今日の決勝」の予想も、みんなで</li>
         </ol>
         <p>広告は、「おかわり」「休んだ日の1戦を取り戻す」「明日の1戦を今日走る」を押したときだけ出ます。配信中に広告を出したくないときは、毎日の1戦だけで遊んでください。</p>
+        <h2>音楽・効果音</h2>
+        <p>音楽：魔王魂（https://maou.audio/）。効果音：効果音ラボ（https://soundeffect-lab.info/）。配信や動画で流してかまいません（音の素材だけを取り出して配ることはできません）。</p>
         <h2>配信モード</h2>
         <p>画面を広く、字とレースの絵を大きくします（パソコンの配信向け）。この端末で覚えます。</p>
         <div class="btns"><button class="btn dot" data-stream-toggle>配信モードを切りかえる</button></div>`;
@@ -154,6 +156,8 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Everyone gets the same egg this week, so you can compete on rank right away. The friends screen shows each duck's class and races</li>
         </ol>
         <p>Ads only show when you press "Extra", "Make up a missed race" or "Run tomorrow's race today". If you don't want ads on stream, just play the daily race.</p>
+        <h2>Music and sound effects</h2>
+        <p>Music: MaouDamashii (https://maou.audio/). Sound effects: Soundeffect-lab (https://soundeffect-lab.info/). You can play them on streams and in videos (but you may not extract and share the sound files themselves).</p>
         <h2>Stream mode</h2>
         <p>A wider screen with bigger text and race view (for PC streaming). Saved on this device.</p>
         <div class="btns"><button class="btn dot" data-stream-toggle>Toggle stream mode</button></div>`;
