@@ -38,6 +38,7 @@ import {
   type Who,
 } from './game.ts';
 import { log } from './log.ts';
+import { countEvent, countReport } from './kamocount.ts';
 import { cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, getWeek, joinLeague, myLeagues, setLeagueNick, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
@@ -264,6 +265,11 @@ export function createApp(deps: AppDeps) {
     requireAdmin(c);
     return c.json(await getMetrics(ctx));
   });
+  /** KAMO CUP の日ごとの人数（どこでやめているか）。?days=14 */
+  app.get('/api/admin/kamo/counts', async (c) => {
+    requireAdmin(c);
+    return c.json(await countReport(ctx, jstDate(ctx.now()), Number(c.req.query('days') ?? 14)));
+  });
   app.post('/api/admin/tick', async (c) => {
     requireAdmin(c);
     return c.json(await tick(ctx));
@@ -359,6 +365,11 @@ export function createApp(deps: AppDeps) {
   app.post('/api/kamo/league/:code/nick', async (c) => {
     await limit(c);
     return c.json(await setLeagueNick(ctx, playerId(c, true)!, c.req.param('code'), await c.req.json().catch(() => null)));
+  });
+  /** どこでやめているかを数える（決まった名前の出来事だけ。1人1日1回）。 */
+  app.post('/api/kamo/ev', async (c) => {
+    await limit(c);
+    return c.json(await countEvent(ctx, playerId(c, true)!, jstDate(ctx.now()), await c.req.json().catch(() => null)));
   });
   /** 週間カップ（今週の順位）。 */
   app.get('/api/kamo/week', async (c) => c.json(await getWeek(ctx, playerId(c, false), jstDate(ctx.now()))));

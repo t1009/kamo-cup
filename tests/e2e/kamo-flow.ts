@@ -52,7 +52,7 @@ async function play(width: number): Promise<void> {
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
   const page = await ctx.newPage();
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   page.on('response', async (r) => {
     if (r.url().includes('/api/kamo/run') && r.request().method() === 'POST' && !r.ok()) process.stdout.write(`  記録の返事: ${r.status()} ${await r.text().catch(() => '')}
 `);
@@ -116,7 +116,7 @@ async function play(width: number): Promise<void> {
   const png = await fetch(`${BASE}/og/k/${no}.png`);
   assert.equal(png.headers.get('content-type'), 'image/png');
   const p2 = await ctx.newPage();
-  p2.on('pageerror', (e) => errors.push(e.message));
+  p2.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   await p2.goto(`${BASE}/k/${no}`);
   await p2.waitForSelector('[data-play]');
   await noOverflow(p2, `着地ページ（${width}px）`);
@@ -163,6 +163,13 @@ try {
   }
   await play(390);
   await play(320);
+  // どこでやめているかの人数（D099）: 2人が卵を割り、2戦目に出て、引退し、着地ページから遊んだ
+  {
+    const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=1`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as Array<{ counts: Record<string, number> }>;
+    const n = rep[0]!.counts;
+    for (const k of ['open', 'hatch', 'race1', 'race2', 'retire', 'land', 'land_play']) assert.ok((n[k] ?? 0) >= 1, `人数が数えられていない: ${k}`);
+    say(`人数: ${JSON.stringify(n)}`);
+  }
   // 締切のあと: 全員で同じ結果のレースを見る
   const f = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closeAt: string };
   await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Date.parse(f.closeAt) - Date.now() - offset + 60_000 }) });

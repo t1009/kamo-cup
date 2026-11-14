@@ -1,0 +1,28 @@
+/**
+ * KAMO CUP の「どこでやめているか」を表で見る（運営用。D099）。
+ * 使い方（PowerShell）:
+ *   $env:KAMO_URL = 'https://（公開した URL）'; $env:ADMIN_TOKEN = '（.env の ADMIN_TOKEN）'; npx tsx scripts/kamo-counts.ts 14
+ * 引数は日数（既定 14）。トークンはコードに書かず、環境変数で渡す。
+ */
+import { log } from '../src/server/log.ts';
+
+const base = process.env.KAMO_URL ?? 'http://localhost:8787';
+const token = process.env.ADMIN_TOKEN;
+const days = Number(process.argv[2] ?? 14);
+if (!token) {
+  log.error('ADMIN_TOKEN を環境変数で渡してください');
+  process.exit(1);
+}
+const res = await fetch(`${base}/api/admin/kamo/counts?days=${days}`, { headers: { authorization: `Bearer ${token}` } });
+if (!res.ok) {
+  log.error(`読めませんでした（${res.status}）`);
+  process.exit(1);
+}
+const rows = (await res.json()) as Array<{ date: string; counts: Record<string, number>; rates: Record<string, number | null> }>;
+const cols = ['open', 'land', 'land_play', 'hatch', 'race1', 'race2', 'retire', 'share', 'again', 'final_pick', 'league_join'];
+const rateCols = Object.keys(rows[0]?.rates ?? {});
+const pad = (s: string, n: number) => s.padStart(n);
+process.stdout.write(`日付        ${cols.map((c) => pad(c, 11)).join('')}\n`);
+for (const r of rows) process.stdout.write(`${r.date}  ${cols.map((c) => pad(String(r.counts[c] ?? 0), 11)).join('')}\n`);
+process.stdout.write(`\n日付        ${rateCols.map((c) => pad(c, 12)).join('')}\n`);
+for (const r of rows) process.stdout.write(`${r.date}  ${rateCols.map((c) => pad(r.rates[c] === null ? '-' : `${r.rates[c]}%`, 12)).join('')}\n`);

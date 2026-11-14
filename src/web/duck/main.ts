@@ -314,6 +314,7 @@ function eggScreen(): void {
     turnLog = [];
     rivalLog = {};
     quizLog = null;
+    count(eggNo ? 'again' : 'hatch');
     introScreen();
   });
   app.querySelector('[data-final]')!.addEventListener('click', () => void finalScreen());
@@ -642,6 +643,7 @@ function paddock(): void {
     const o = fieldInfo.option;
     const choice: TurnChoice = { option: opts.indexOf(o), training, food, ...(tournament ? { tactic } : {}), ...(match ? { match: match.id } : {}), ...(hints ? {} : { nohint: true }) };
     if (match) rivalLog[String(match.id)] = match.rivals;
+    if (c.races.length === 1 && c.eggNo === 0) count('race2');
     const out = playTurn(c, KEY, choice, true, match?.rivals ?? []);
     turnLog.push(choice);
     raceScreen(out.prep.field, out.result, { outcome: out, title: stageTitle(c), course: o.course, weather: o.weather, training, food, marks: fieldInfo.marks, bet: betLane, odds: fieldInfo.odds, crowd: fieldInfo.crowd, feel, loveSection, motivation: mot, tactic: tournament ? tactic : undefined, traitSeen });
@@ -701,6 +703,18 @@ const TACTIC_PLAIN: Record<Tactic, string> = { senko: '前の方で粘る', sash
 function markLegend(): string {
   const item = (m: string, w: string) => `<span class="ml"><b>${m}</b>${tr(w)}</span>`;
   return `<span class="mark-legend">${tr('記者の予想の印：')}${item('◎', 'いちばん強そう')}${item('○', '2番手')}${item('▲', '3番手')}${item('△', '穴')}</span><br>`;
+}
+
+/**
+ * どこでやめているかを数える出来事を送る（D099。返事は待たない。送れなくても遊びは止めない）。
+ * 1人1日1回だけ数えるので、何度呼んでもよい。
+ */
+function count(name: 'open' | 'land' | 'land_play' | 'hatch' | 'race1' | 'race2' | 'retire' | 'share' | 'again' | 'final_pick' | 'league_join'): void {
+  try {
+    void fetch('/api/kamo/ev', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }), keepalive: true }).catch(() => undefined);
+  } catch {
+    /* 数えられなくても遊びは続ける */
+  }
 }
 
 /** レースの再生の速さ（1 で計算どおり。少しゆっくり見せて、追い上げや競り合いを見やすくする。D098）。 */
@@ -812,6 +826,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
 // ---------------------------------------------------------------- 結果
 
 function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
+  if (career && career.races.length === 1 && career.eggNo === 0) count('race1');
   const me = field.findIndex((e) => e.isPlayer);
   const place = me >= 0 ? result.order.indexOf(me) + 1 : 0;
   const kinds = SECTIONS.filter((s) => rc.course.segments.some((g) => g.kind === s));
@@ -1062,6 +1077,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       if (prev) prev.outerHTML = `<a href="${src}" target="_blank" rel="noopener" title="${tr('原寸で開く')}"><img class="card-png" src="${src}" alt="${esc(c.name)}${tr('の引退カード')}" width="1200" height="630"></a>`;
     })();
     app.querySelector('[data-share]')!.addEventListener('click', async () => {
+      count('share');
       const data: ShareData = { text: shareText, url };
       const file = blob ? new File([blob], fileName, { type: 'image/png' }) : null;
       if (file && navigator.canShare?.({ files: [file] })) data.files = [file];
@@ -1069,15 +1085,18 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       else await navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined);
     });
     app.querySelector('[data-save]')!.addEventListener('click', () => {
+      count('share');
       if (!blob) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = fileName;
       a.click();
     });
+    app.querySelector('[data-copy]')!.addEventListener('click', () => count('share'));
     app.querySelector('[data-copy]')!.addEventListener('click', () => void navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined));
     // 縦長の画像（インスタのストーリー・TikTok 用）。押したときに描き、共有できる端末は共有の画面、できなければ保存
     app.querySelector('[data-tall]')!.addEventListener('click', async () => {
+      count('share');
       if (!cardData) return;
       const [{ renderKamoCardTall }, { encodePng }] = await Promise.all([import('../../pixel/kamo-card.ts'), import('../../pixel/raster.ts')]);
       const tall = new Blob([await encodePng(renderKamoCardTall(cardData), COLORS)], { type: 'image/png' });
@@ -1241,7 +1260,10 @@ function finalLive(v: FinalView): void {
         body: JSON.stringify({ date: v.date, lane: Number(b.dataset.b) }),
       });
       const next: unknown = await res.json();
-      if (res.ok && isFinalView(next)) return finalLive(next);
+      if (res.ok && isFinalView(next)) {
+        count('final_pick');
+        return finalLive(next);
+      }
     } catch {
       /* 下で戻す */
     }
@@ -1300,6 +1322,7 @@ async function boot(): Promise<void> {
     const res = await fetch('/api/kamo/me', { signal: ctl.signal, credentials: 'same-origin' });
     clearTimeout(timer);
     if (res.ok) {
+      count('open');
       const me = (await res.json()) as { key?: unknown; today?: unknown };
       if (typeof (me as { operator?: unknown }).operator === 'string') operator = (me as { operator: string }).operator;
       adMode = parseAdMode((me as { ad?: unknown }).ad);
@@ -1437,6 +1460,7 @@ function leagueJoinScreen(code: string): void {
       const res = await fetch(`/api/kamo/league/${encodeURIComponent(code)}/join`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' });
       const r = (await res.json()) as { error?: unknown };
       if (res.ok) {
+        count('league_join');
         clean();
         return void leagueScreen();
       }
@@ -1542,6 +1566,7 @@ interface Saved {
  */
 async function submitRun(c: Career): Promise<Saved | null> {
   if (!quizLog || turnLog.length === 0) return null;
+  if (c.eggNo === 0) count('retire');
   const payload = { date: c.date, eggNo: c.eggNo, name: c.name, turns: turnLog, quiz: quizLog, lang };
   // 引退したので、途中の保存は消す（送れなければ、送り直しの列に入れる）
   try {
@@ -1577,6 +1602,7 @@ async function postRun(payload: unknown): Promise<Saved | null> {
 
 /** シェアの着地ページ（/k/番号）。その人の引退カードを見せて、今日の卵へ誘う。 */
 async function landingScreen(id: number): Promise<void> {
+  count('land');
   mount(tr('<div class="boot">引退カードをひらいています…</div>'));
   let run: { name?: unknown; head?: unknown } | null = null;
   try {
@@ -1592,6 +1618,7 @@ async function landingScreen(id: number): Promise<void> {
     <section class="frame small center">${tr('今日の卵は、全員おなじ。隠れた得意を読んで、カモを決勝へ。')}<br>${tr('1ゲーム約3分、登録なし。')}</section>
     <div class="go-dock"><button class="go dot" data-play>${tr('今日の卵で遊ぶ')}</button></div>`);
   app.querySelector('[data-play]')!.addEventListener('click', () => {
+    count('land_play');
     history.replaceState(null, '', '/duck.html');
     eggScreen();
   }, { once: true });

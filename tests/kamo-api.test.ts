@@ -231,6 +231,34 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     expect([...bytes.slice(1, 4)].map((x) => String.fromCharCode(x)).join('')).toBe('PNG');
   }, 20000);
 
+  it('どこでやめているかを、1人1日1回の人数で数え、管理用に割合つきで返す（決まった名前だけ）', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    const b = browser(s.app, '198.51.100.7');
+    for (const br of [a, b]) {
+      await br('/api/kamo/me');
+      expect((await br('/api/kamo/ev', { name: 'hatch' })).status).toBe(200);
+    }
+    // 同じ人の2回目は数えない。2人のうち1人だけが2戦目へ
+    await a('/api/kamo/ev', { name: 'hatch' });
+    await a('/api/kamo/ev', { name: 'race1' });
+    await b('/api/kamo/ev', { name: 'race1' });
+    await a('/api/kamo/ev', { name: 'race2' });
+    // 決まっていない名前ははねる
+    expect((await a('/api/kamo/ev', { name: 'secret' })).status).toBe(400);
+    // 管理のトークンがないと見られない
+    expect((await a('/api/admin/kamo/counts')).status).toBe(401);
+    const res = await s.app.request('/api/admin/kamo/counts?days=2', { headers: { authorization: 'Bearer x' } });
+    expect(res.status).toBe(200);
+    const rep = (await res.json()) as Array<{ date: string; counts: Record<string, number>; rates: Record<string, number | null> }>;
+    expect(rep).toHaveLength(2);
+    expect(rep[0]!.counts.hatch).toBe(2);
+    expect(rep[0]!.counts.race1).toBe(2);
+    expect(rep[0]!.counts.race2).toBe(1);
+    expect(rep[0]!.rates['1戦目→2戦目']).toBe(50);
+    expect(rep[1]!.counts.hatch).toBe(0);
+  });
+
   it('英語で遊んだ人のシェアは、着地ページの説明もカードの絵も英語。英字の名前でも描ける', async () => {
     const s = setup();
     const b = browser(s.app);
