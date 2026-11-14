@@ -703,6 +703,9 @@ function markLegend(): string {
   return `<span class="mark-legend">${tr('記者の予想の印：')}${item('◎', 'いちばん強そう')}${item('○', '2番手')}${item('▲', '3番手')}${item('△', '穴')}</span><br>`;
 }
 
+/** レースの再生の速さ（1 で計算どおり。少しゆっくり見せて、追い上げや競り合いを見やすくする。D098）。 */
+const RACE_PLAY_SPEED = 0.8;
+
 /** 読みメモの判定を、言葉の札にする。 */
 const gradeHtml = (g: Grade) => `<span class="grade g${g === '◎' ? 1 : g === '○' ? 2 : g === '△' ? 3 : 0} dot">${g === '◎' ? tr('得意') : g === '○' ? tr('ふつう') : g === '△' ? tr('苦手') : '？'}</span>`;
 
@@ -778,7 +781,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   };
   const play = playRace({
     canvas: app.querySelector('[data-canvas]') as HTMLCanvasElement,
-    field, result, course: rc.course, weather: rc.weather, colors: COLORS, width, speed: () => (fast ? 2 : 1),
+    field, result, course: rc.course, weather: rc.weather, colors: COLORS, width, speed: () => (fast ? RACE_PLAY_SPEED * 2 : RACE_PLAY_SPEED),
     onOrder: (order) => {
       orderEl.innerHTML = order.map((i) => `<span class="ochip ${field[i]!.isPlayer ? 'mine' : ''}">${laneChip(field[i]!.lane)}${field[i]!.isPlayer ? tr('<span class="you dot">あなた</span>') : ''}</span>`).join('');
     },

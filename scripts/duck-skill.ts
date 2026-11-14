@@ -8,7 +8,7 @@
  * 使い方: tsx scripts/duck-skill.ts
  */
 import {
-  hasTrait, newCareer, nextField, raceOptions, OPPONENT_LEVEL, SECTIONS, TACTICS, type Ability, type Career, type Food, type RaceOption, type Section, type Tactic, type Training,
+  bestSection, hasTrait, newCareer, nextField, raceOptions, OPPONENT_LEVEL, SECTIONS, TACTICS, type Ability, type Career, type Food, type RaceOption, type Section, type Tactic, type Training,
 } from '../src/core/duckrace.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 
@@ -30,9 +30,20 @@ function bestTactic(a: Ability, otherSenko: number): Tactic {
   return hasTrait(a, 'oikomi') ? 'sashi' : hasTrait(a, 'ochoshi') ? 'senko' : 'jizai';
 }
 
-/** コースと天気の、そのカモへの合い方（本当の能力で計算）。 */
-function fit(a: Ability, o: RaceOption): number {
-  return o.course.segments.reduce((s, g) => s + a[g.kind] * g.len, 0) / 100 + (o.weather === a.weather ? 1.5 : 0);
+/**
+ * コースと天気の、そのカモへの合い方（本当の能力で計算）。覚えたわざが活きる場面（得意な天気の雨・風、得意な区間が最後・最初）も足す（D098）。
+ */
+function fit(c: Career, o: RaceOption): number {
+  const a = c.ability;
+  const w = c.waza ?? [];
+  const best = bestSection(a);
+  const segs = o.course.segments;
+  let x = segs.reduce((s, g) => s + a[g.kind] * g.len, 0) / 100 + (o.weather === a.weather ? 1.5 : 0);
+  if (w.includes('amekosha') && o.weather === 'ame' && a.weather === 'ame') x += 1;
+  if (w.includes('kazeyomi') && o.weather === 'kaze' && a.weather === 'kaze') x += 1;
+  if (w.includes('suashi') && segs[segs.length - 1]!.kind === best) x += 1;
+  if (w.includes('dash') && segs[0]!.kind === best) x += 0.7;
+  return x;
 }
 
 function longest(o: RaceOption): Section {
@@ -55,7 +66,7 @@ function play(date: string, key: string, st: Strategy): Career {
       t = (['run', 'swim', 'fly', 'rest'] as Training[])[Math.floor(rand() * 4)]!;
       f = FOODS[Math.floor(rand() * 3)]!;
     } else {
-      opt = st === 'oracle' ? opts.reduce((x, o) => (fit(c.ability, o) > fit(c.ability, x) ? o : x)) : opts[Math.floor(rand() * opts.length)]!;
+      opt = st === 'oracle' ? opts.reduce((x, o) => (fit(c, o) > fit(c, x) ? o : x)) : opts[Math.floor(rand() * opts.length)]!;
       // いちばん長い区間を調教する（当日の効果は区間の長さに比例して効く）。上手な人は、やる気が下がっていたら休ませる
       t = longest(opt);
       const last = c.races.length ? c.races[c.races.length - 1]!.training : null;
@@ -67,7 +78,7 @@ function play(date: string, key: string, st: Strategy): Career {
     }
     foods.push(f);
     const others = nextField(c, key, t, opt).field.filter((e) => !e.isPlayer && e.tactic === 'senko').length;
-    const tac: Tactic = st === 'oracle' ? bestTactic(c.ability, others) : TACTICS[Math.floor(rand() * 3)]!;
+    const tac: Tactic = st === 'oracle' && !process.env.RT ? bestTactic(c.ability, others) : TACTICS[Math.floor(rand() * 3)]!;
     c = playTurn(c, key, { option: opts.indexOf(opt), training: t, food: f, ...(c.stage !== 'maiden' ? { tactic: tac } : {}) }).career;
   }
   return c;

@@ -315,6 +315,18 @@ const ENTER_TALK: Record<Section, string> = { run: '陸に上がった！ ここ
  * レースを走らせる。
  * @param record 再生用に毎 tick の位置を残すか（大量に回すときは false）
  */
+/** わざの効き目: 合わない場面と、カモに合った場面（D098）。 */
+export const WAZA_BASE = 0.015;
+export const WAZA_FIT = 0.07;
+/** 風よけ（すぐ前にカモがいるとき）の速さ。差しは大きめ。 */
+export const DRAFT = 0.04;
+export const DRAFT_SASHI = 0.07;
+
+/** いちばん得意な区間（同じなら 陸・水・空 の順で先のもの）。 */
+export function bestSection(a: Ability): Section {
+  return SECTIONS.reduce((x, k) => (a[k] > a[x] ? k : x), SECTIONS[0]!);
+}
+
 export function simulateRace(entrants: readonly Entrant[], seed: number, course: Course, weather: Weather, record = false): RaceResult {
   const r = rng(seed);
   const n = entrants.length;
@@ -391,6 +403,8 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
 
   let leader = -1;
   let lastLeaderTalk = -99;
+  let chaseTalked = false;
+  const backAt: Array<number | undefined> = [];
   const rankAtBound: number[][] = [rankOf()];
   const talkedBound = bounds.map(() => false);
   let slipDone = false;
@@ -403,7 +417,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       const e = entrants[i]!;
       const a = e.ability;
       const sec = kindAt(course, pos[i]!);
-      let v = 1 + 0.09 * a[sec] + e.cond;
+      let v = 1 + 0.11 * a[sec] + e.cond;
       if (sec === lastKind && pos[i]! >= bounds[bounds.length - 2]!) v *= 0.88 + 0.025 * a.stamina;
       // 天気
       if (weather === 'ame' && sec === 'run') v -= 0.1;
@@ -421,8 +435,8 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       const S = statOf(a, 'wits');
       const G = statOf(a, 'grit');
       let td = 0;
-      if (e.tactic === 'senko') td = prog < 0.5 ? 0.14 - 0.03 * rivals : prog > 0.67 ? -(0.24 - 0.02 * a.stamina) - 0.06 * rivals : 0;
-      if (e.tactic === 'sashi') td = prog < 0.5 ? -0.08 : prog > 0.67 ? 0.1 + 0.04 * Math.min(3, rivals) : 0;
+      if (e.tactic === 'senko') td = prog < 0.5 ? 0.16 - 0.04 * rivals : prog > 0.67 ? -(0.26 - 0.02 * a.stamina) - 0.08 * rivals : 0;
+      if (e.tactic === 'sashi') td = prog < 0.5 ? -0.09 : prog > 0.67 ? 0.11 + 0.05 * Math.min(3, rivals) : 0;
       // 賢いほど作戦をうまく使う（得は大きく、損は小さく）。素直なほど作戦の得は小さい
       v += td > 0 ? td * (1 + 0.2 * S) : td * (1 - 0.1 * S);
       // 賢いカモは、2位を大きく離して先頭に立つと手を抜く（素直なカモは最後まで全力）
@@ -433,6 +447,12 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
           v -= 0.03 * S;
           sayStat(t, 'kitsune', i, 'wits', 1, 'リードしたら、手を抜いた？');
         }
+      }
+      // すぐ前にカモがいると、風よけになって少し楽に走れる（集団がばらけにくく、最後まで勝負が残る。差しはうまく使う。D098）
+      if (prog > 0.1) {
+        let ahead = Infinity;
+        for (let j = 0; j < n; j++) if (j !== i && finish[j] === Infinity && pos[j]! > pos[i]!) ahead = Math.min(ahead, pos[j]! - pos[i]!);
+        if (ahead >= 1 && ahead <= 6) v += e.tactic === 'sashi' ? DRAFT_SASHI : DRAFT;
       }
       // 気質（どれも両端に得と損がある）
       if (sec === 'fly') v -= 0.025 * W; // かるいと空で速い、おもいと遅い
@@ -448,15 +468,18 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         }
       }
       // わざ（場面ごとに少し速い）
+      // わざは、カモに合った場面ほどよく効く（読めた人ほど、合うコース・天気を選べるので活きる。D098）
       const wz = e.waza;
       if (wz) {
-        if (wz.includes('amekosha') && weather === 'ame') v += 0.04;
-        if (wz.includes('kazeyomi') && weather === 'kaze') v += 0.04;
-        if (wz.includes('suashi') && prog > 0.67) v += 0.04;
-        if (wz.includes('dash') && prog < 0.15) v += 0.05;
-        if (wz.includes('idaten') && sec === 'run') v += 0.03;
-        if (wz.includes('mizukaki') && sec === 'swim') v += 0.03;
-        if (wz.includes('tsubasa') && sec === 'fly') v += 0.03;
+        const best = bestSection(a);
+        if (wz.includes('amekosha') && weather === 'ame') v += a.weather === 'ame' ? WAZA_FIT : WAZA_BASE;
+        if (wz.includes('kazeyomi') && weather === 'kaze') v += a.weather === 'kaze' ? WAZA_FIT : WAZA_BASE;
+        if (wz.includes('suashi') && prog > 0.67) v += lastKind === best ? WAZA_FIT : WAZA_BASE;
+        if (wz.includes('dash') && prog < 0.15) v += course.segments[0]!.kind === best ? WAZA_FIT : WAZA_BASE;
+        // 名人のわざは、その区間の得意の強さに比べて効く（得意 5 で 0、10 で +0.05）
+        if (wz.includes('idaten') && sec === 'run') v += Math.max(0, 0.01 * (a.run - 5));
+        if (wz.includes('mizukaki') && sec === 'swim') v += Math.max(0, 0.01 * (a.swim - 5));
+        if (wz.includes('tsubasa') && sec === 'fly') v += Math.max(0, 0.01 * (a.fly - 5));
         if (wz.includes('serikachi') && prog > 0.6 && nearest(i, true) <= 2) v += 0.04;
       }
       // 気質の手がかり（自分のカモだけ）
@@ -572,6 +595,19 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       lastLeaderTalk = t;
     }
     leader = lead;
+    // 追い上げ（中盤に4番手以下だったカモが、終盤に2番手以内へ。1レース1回。得意な区間なら、そう言う。読みの手がかりにもなる）
+    if (!chaseTalked && finish.every((f) => f === Infinity)) {
+      for (let i = 0; i < n; i++) {
+        const p = pos[i]! / RACE_LEN;
+        if (p > 0.5 && backAt[i] === undefined) backAt[i] = rank[i]!;
+        if (p > 0.7 && (backAt[i] ?? 0) >= 3 && rank[i]! <= 1) {
+          chaseTalked = true;
+          const k = kindAt(course, pos[i]!);
+          say(t, 'kuma', entrants[i]!.ability[k] >= 7 ? `${name(i)}、得意の${SECTION_LABEL[k]}で、うしろから追い上げてきた！` : `${name(i)}、うしろから追い上げてきた！`);
+          break;
+        }
+      }
+    }
     // 区間の切り替わり（先頭が境目を越えたとき）
     bounds.slice(0, -1).forEach((line, s) => {
       if (!talkedBound[s] && pos[lead]! >= line) {

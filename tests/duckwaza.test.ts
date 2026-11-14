@@ -2,7 +2,7 @@
  * わざ（遊んでいる途中で覚える特技）のテスト。
  */
 import { describe, expect, it } from 'vitest';
-import { COURSES, KOTSU_BY_TRAINING, kotsuFrom, learnWaza, makeAbility, newCareer, raceOptions, rng, simulateRace, WAZA, WAZA_MAX, WAZA_NAME, WAZA_NOTE, type Ability, type Career, type Entrant, type RaceRecord, type Waza } from '../src/core/duckrace.ts';
+import { bestSection, COURSES, KOTSU_BY_TRAINING, kotsuFrom, learnWaza, makeAbility, newCareer, raceOptions, rng, simulateRace, WAZA, WAZA_MAX, WAZA_NAME, WAZA_NOTE, type Ability, type Career, type Entrant, type RaceRecord, type Waza } from '../src/core/duckrace.ts';
 import { playTurn, prepareTurn, trainKotsu, type TurnChoice } from '../src/core/duckturn.ts';
 import { missingChars } from '../src/pixel/text.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
@@ -130,19 +130,31 @@ describe('調教のコツ', () => {
 });
 
 describe('わざの効き目', () => {
-  it('雨巧者は雨の日に着順がよくなる', () => {
-    const avg = (waza: Waza[]) => {
+  it('雨巧者は、雨が得意なカモほどよく効く（読めた人ほど活きる。D098）', () => {
+    // 全員の天気の得意を晴れにそろえ、自分のカモだけ「雨が得意か」を変える
+    const avg = (waza: Waza[], fav: 'ame' | 'hare') => {
       let sum = 0;
       for (let k = 0; k < 400; k++) {
         const f: Entrant[] = Array.from({ length: 6 }, (_, i) => {
-          const ability: Ability = { ...makeAbility(rng(k * 7 + i), 1), run: 5, swim: 5, fly: 5, stamina: 5, quirk: 'majime', quirk2: undefined, weight: 0, temper: 0, wits: 0, grit: 0 };
+          // 雨が得意な自分のカモは、そのぶん区間の力を1つ下げて、ほかと並ぶようにする
+          const lv = i === 0 && fav === 'ame' ? 4 : 5;
+          const ability: Ability = { ...makeAbility(rng(k * 7 + i), 1), run: lv, swim: lv, fly: lv, stamina: 5, quirk: 'majime', quirk2: undefined, weight: 0, temper: 0, wits: 0, grit: 0, weather: i === 0 ? fav : 'hare' };
           return { name: `カモ${i}`, lane: i + 1, ability, cond: 0, look: i, isPlayer: i === 0, ...(i === 0 ? { waza } : {}) };
         });
         sum += simulateRace(f, 300 + k, COURSES[0]!, 'ame').order.indexOf(0) + 1;
       }
       return sum / 400;
     };
-    expect(avg(['amekosha'])).toBeLessThan(avg([]) - 0.3);
+    const gainFit = avg([], 'ame') - avg(['amekosha'], 'ame');
+    const gainOff = avg([], 'hare') - avg(['amekosha'], 'hare');
+    expect(gainFit).toBeGreaterThan(0.3);
+    expect(gainFit).toBeGreaterThan(gainOff * 2);
+  });
+
+  it('いちばん得意な区間（同じなら陸・水・空の順）', () => {
+    const base = makeAbility(rng(1), 1);
+    expect(bestSection({ ...base, run: 4, swim: 8, fly: 6 })).toBe('swim');
+    expect(bestSection({ ...base, run: 7, swim: 7, fly: 3 })).toBe('run');
   });
 
   it('わざの名前と説明は、引退カードのドット文字で描け、英語の辞書にもある', () => {
