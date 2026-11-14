@@ -64,7 +64,7 @@ export const EN: Record<string, string> = {
   '順位と pt に入るのは、その日の1つ目の卵だけ（本番では、おかわりは広告を見て遊べる）。': 'Only your first egg of the day counts for ranking and pt (extra eggs can be played after an ad).',
   コツン: 'Tap', ピシッ: 'Crack', ゆらゆら: 'Wobble', パキッ: 'Snap', もうすこし: 'Almost', 'かえった！': 'Hatched!',
   名前をつける: 'Name your duck', カモの名前: 'Duck name', ほかの案: 'Suggest',
-  '文字まで（かな・漢字）。そのままでもOK': ' characters max (Japanese kana/kanji). The default is fine too',
+  '文字まで（かな・漢字・英字）。そのままでもOK': ' characters max (letters or Japanese). The default is fine too',
   '見た目 #': 'Look #',
   '見た目は1000種類（強さとは関係なし）': '1000 looks (no effect on strength)',
   未勝利戦へ: 'To the maiden race',
@@ -250,7 +250,7 @@ export const EN: Record<string, string> = {
   '先行は1羽。お調子者は先頭で乗るので「先行」もあり': 'One front-runner. A show-off loves the lead, so Front works too',
   '先行は1羽。差がつきにくいので「自在」が無難（性格が見えると読みやすい）': 'One front-runner. Little difference, so Flexible is safe (personality clues help)',
   'まだ手がかりが少ない': 'Few clues yet',
-  'ひらがな・カタカナ・漢字だけで付けてください（数字や記号は使えません）': 'Use only Japanese kana or kanji (no numbers or symbols)',
+  'ひらがな・カタカナ・漢字・英字だけで付けてください（数字や記号は使えません）': 'Use only letters or Japanese kana/kanji (no numbers, spaces or symbols)',
   'その名前は使えません': 'That name is not allowed',
 
   // ---- 見た目の部品の名前
@@ -339,7 +339,7 @@ export const EN: Record<string, string> = {
   '今日はまだ': 'Not yet today',
   '仲間を招待': 'Invite friends',
   'リーグを作る': 'Create a league',
-  'リーグの名前（かな・漢字）': 'League name (Japanese)',
+  'リーグの名前（かな・漢字・英字）': 'League name (letters or Japanese)',
   'リーグの名前': 'League name',
   '作る': 'Create',
   '作れませんでした': 'Could not create',

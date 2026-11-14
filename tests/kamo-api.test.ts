@@ -134,7 +134,7 @@ describe('KAMO CUP のサーバー', () => {
     const { turns } = playLocally(key, today);
     expect((await b('/api/kamo/run', { date: '2026-11-01', eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).status).toBe(400);
     expect((await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns: turns.slice(0, 1), quiz: QUIZ })).status).toBe(400);
-    expect((await b('/api/kamo/run', { date: today, eggNo: 0, name: 'abc', turns, quiz: QUIZ })).status).toBe(400);
+    expect((await b('/api/kamo/run', { date: today, eggNo: 0, name: 'abc1', turns, quiz: QUIZ })).status).toBe(400);
     expect((await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: null })).status).toBe(400);
     expect((await b('/api/kamo/run', undefined, '{"x":"' + 'a'.repeat(20_000) + '"}')).status).toBe(413);
     expect((await b('/api/kamo/run', undefined, 'not json')).status).toBe(400);
@@ -229,6 +229,25 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     expect(png.headers.get('content-type')).toBe('image/png');
     const bytes = new Uint8Array(await png.arrayBuffer());
     expect([...bytes.slice(1, 4)].map((x) => String.fromCharCode(x)).join('')).toBe('PNG');
+  }, 20000);
+
+  it('英語で遊んだ人のシェアは、着地ページの説明もカードの絵も英語。英字の名前でも描ける', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    const { turns } = playLocally(key, today, 'Gary');
+    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'Gary', turns, quiz: QUIZ, lang: 'en' })).json()) as { id: number; lang: string; top_percent: number };
+    expect(row.lang).toBe('en');
+    const html = await (await b(`/k/${row.id}`)).text();
+    expect(html).toContain('<title>Gary: ');
+    expect(html).toContain(`Top ${row.top_percent}%`);
+    expect((await b(`/og/k/${row.id}.png`)).status).toBe(200);
+    // 言語を送らなければ日本語
+    const b2 = browser(s.app, '198.51.100.7');
+    const me2 = (await (await b2('/api/kamo/me')).json()) as { key: string; today: string };
+    const p2 = playLocally(me2.key, me2.today, 'ガー子');
+    const row2 = (await (await b2('/api/kamo/run', { date: me2.today, eggNo: 0, name: 'ガー子', turns: p2.turns, quiz: QUIZ, lang: 'xx' })).json()) as { lang: string };
+    expect(row2.lang).toBe('ja');
   }, 20000);
 
   it('ない番号でも着地ページは開き（遊ぶ入口として）、絵は 404', async () => {
@@ -515,7 +534,7 @@ describe('仲間内リーグ（D084）', () => {
     expect(code).toMatch(/^[2-9A-HJKMNP-Z]{6}$/);
     expect((await b(`/api/kamo/league/${code.toLowerCase()}/join`, {})).status).toBe(200);
     // 名前の NG・ない番号
-    expect((await a('/api/kamo/league', { name: 'abc' })).status).toBe(400);
+    expect((await a('/api/kamo/league', { name: 'abc1' })).status).toBe(400);
     expect((await b('/api/kamo/league/ZZZZZZ/join', {})).status).toBe(404);
 
     // A さんと C さん（仲間ではない）が引退する

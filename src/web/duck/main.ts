@@ -336,7 +336,7 @@ function introScreen(): void {
     <div class="intro">${duck(c.look, 0, 8)}</div>
     <section class="frame"><h2>${tr('名前をつける')}</h2>
       <div class="name-row"><input class="f dot" data-name maxlength="${DUCK_NAME_MAX}" value="${esc(c.name)}" aria-label="${tr('カモの名前')}"><button class="btn mini" data-suggest>${tr('ほかの案')}</button></div>
-      <div class="small muted">${DUCK_NAME_MAX}${tr('文字まで（かな・漢字）。そのままでもOK')}</div>
+      <div class="small muted">${DUCK_NAME_MAX}${tr('文字まで（かな・漢字・英字）。そのままでもOK')}</div>
       <div class="err" data-err></div></section>
     <div class="center">
       <div class="small">${tr('見た目 #')}${String(c.look).padStart(3, '0')}　${esc(lookLabel(c.look) || tr('ふつう'))}</div>
@@ -1377,7 +1377,7 @@ async function leagueScreen(): Promise<void> {
       <div class="small" data-nmsg="${lg.code}">${tr('このリーグの順位表だけに出ます（英字・数字も使えます）')}</div>
       <div class="btns"><button class="btn dot" data-invite="${lg.code}">${tr('仲間を招待')}</button></div></section>`).join('')}
     <section class="frame"><h2>${tr('リーグを作る')}</h2>
-      <div class="name-row"><input class="f dot" data-lname maxlength="8" placeholder="${tr('リーグの名前（かな・漢字）')}" aria-label="${tr('リーグの名前')}"><button class="btn mini" data-lcreate>${tr('作る')}</button></div>
+      <div class="name-row"><input class="f dot" data-lname maxlength="8" placeholder="${tr('リーグの名前（かな・漢字・英字）')}" aria-label="${tr('リーグの名前')}"><button class="btn mini" data-lcreate>${tr('作る')}</button></div>
       <div class="small" data-lmsg></div></section>
     <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
   app.querySelector('[data-back]')!.addEventListener('click', () => eggScreen());
@@ -1539,7 +1539,7 @@ interface Saved {
  */
 async function submitRun(c: Career): Promise<Saved | null> {
   if (!quizLog || turnLog.length === 0) return null;
-  const payload = { date: c.date, eggNo: c.eggNo, name: c.name, turns: turnLog, quiz: quizLog };
+  const payload = { date: c.date, eggNo: c.eggNo, name: c.name, turns: turnLog, quiz: quizLog, lang };
   // 引退したので、途中の保存は消す（送れなければ、送り直しの列に入れる）
   try {
     localStorage.removeItem('kamo_progress');

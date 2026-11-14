@@ -6,6 +6,8 @@ import { weekStart } from '../core/duckevent.ts';
 import { careerScore, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice } from '../core/duckturn.ts';
 import { checkDuckName, checkNick } from '../core/duckname.ts';
+import { EN } from '../web/duck/strings-en.ts';
+import { toEnglish } from '../web/duck/trx.ts';
 import { sha256Hex } from '../core/commit.ts';
 import type { Album } from '../core/duckalbum.ts';
 import { missingChars } from '../pixel/text.ts';
@@ -32,6 +34,8 @@ export function acceptableDates(now: number): string[] {
 }
 
 export interface RunInput {
+  /** 画面の言語（'en' のときだけ英語のカードにする）。 */
+  lang?: unknown;
   date: string;
   eggNo: number;
   name: string;
@@ -64,6 +68,8 @@ export interface RunRow {
   waza: string | null;
   /** ヒントを出さずに育てた（1）。 */
   nohint: number;
+  /** 引退したときの画面の言語。 */
+  lang: string;
 }
 
 /** 手順を再現して、引退までのカモを作る（形がおかしい・途中で終わっていない手順はエラー）。 */
@@ -137,12 +143,13 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
   await ctx.db.run(
-    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza, nohint)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza, nohint, lang)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     who.playerId, who.networkKey, input.date, input.eggNo, career.name, career.look, careerScore(career), careerHead(career), career.endReason ?? 'mishori',
     strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt, JSON.stringify(career.waza ?? []),
     // すべてのレースをヒントなしで選んだときだけ（画面の申告。結果には関係しない飾りの印）
     input.turns.every((t) => t.nohint === true) ? 1 : 0,
+    input.lang === 'en' ? 'en' : 'ja',
   );
   // 自動マッチング: 走ったカモを、ほかの人の相手として残す（持ち主の呼び名はプレイヤーの番号から作る）
   const nick = ownerNickname(who.playerId);
@@ -224,19 +231,27 @@ export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'eg
 /** 引退カードの絵に渡す中身（サーバーで OGP 画像を描くとき）。 */
 export function cardDataOf(run: PublicRun, lookName: string): {
   name: string; look: number; lookName: string; dayLabel: string; head: string; tone: 'win' | 'good' | 'bad';
-  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[]; nohint: boolean;
+  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[]; nohint: boolean; en: boolean;
 } {
   const races = JSON.parse(run.strip) as Array<{ stage: Stage; place: number }>;
   const last = races[races.length - 1];
   const tone = run.end_reason === 'mishori' ? 'bad' : run.end_reason === 'kanso' && last?.place === 1 ? 'win' : 'good';
   const top = run.top_percent ?? 100;
+  const en = run.lang === 'en';
+  const m = Number(run.date.slice(5, 7));
+  const day = Number(run.date.slice(8, 10));
+  const tx = (s: string) => (en ? toEnglish(s) : s);
   return {
-    name: run.name, look: run.look, lookName, dayLabel: `${Number(run.date.slice(5, 7))}月${Number(run.date.slice(8, 10))}日の${run.egg_no ? 'おかわり' : '卵'}`,
-    head: run.head, tone, races, topPercent: top, trials: run.trials ?? GHOST_TRIALS, title: rarityTitle(top), readHits: run.read_hits, readOf: 3, losers: null,
-    waza: (JSON.parse(run.waza ?? '[]') as Waza[]).filter((w) => w in WAZA_NAME).map((w) => WAZA_NAME[w]),
+    name: run.name, look: run.look, en,
+    lookName: en ? lookName.split('・').filter(Boolean).map((x) => EN[x] ?? x).join(', ') : lookName,
+    dayLabel: en ? `${MONTHS_EN[m - 1]} ${day}${EN['の'] ?? ' '}${EN[run.egg_no ? 'おかわり' : '卵'] ?? ''}` : `${m}月${day}日の${run.egg_no ? 'おかわり' : '卵'}`,
+    head: tx(run.head), tone, races, topPercent: top, trials: run.trials ?? GHOST_TRIALS, title: tx(rarityTitle(top)), readHits: run.read_hits, readOf: 3, losers: null,
+    waza: (JSON.parse(run.waza ?? '[]') as Waza[]).filter((w) => w in WAZA_NAME).map((w) => tx(WAZA_NAME[w])),
     nohint: run.nohint === 1,
   };
 }
+
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** 外に出してよい記録（プレイヤーの番号・回線の符号・手順は出さない）。 */
 export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns'>;

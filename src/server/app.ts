@@ -412,8 +412,10 @@ export function createApp(deps: AppDeps) {
     let img = `${deps.publicOrigin}/kamo-cup-title.png`;
     if (run) {
       const d = cardDataOf(run, '');
-      title = `${run.name}：${run.head}｜KAMO CUP`;
-      desc = `同じ卵の${(d.trials).toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。今日の卵で、あなたも育ててみる？`;
+      title = d.en ? `${run.name}: ${d.head} | KAMO CUP` : `${run.name}：${run.head}｜KAMO CUP`;
+      desc = d.en
+        ? `Top ${d.topPercent}% (${d.title}) among ${d.trials.toLocaleString('en-US')} ducks of the same egg. Everyone gets the same egg today. Want to raise one?`
+        : `同じ卵の${(d.trials).toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。今日の卵で、あなたも育ててみる？`;
       img = `${deps.publicOrigin}/og/k/${run.id}.png`;
     }
     const meta = [

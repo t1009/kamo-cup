@@ -16,14 +16,18 @@ describe('カモの名前', () => {
     expect(check(' しろ まる ')).toEqual({ ok: true, name: 'しろまる' });
     expect(check('大穴号')).toEqual({ ok: true, name: '大穴号' });
     expect(check('ガーガー丸々')).toEqual({ ok: true, name: 'ガーガー丸々' });
+    // 英字の名前もよい（英語で遊ぶ人のため。カードのドット文字に英字がある）
+    expect(check('Gary')).toEqual({ ok: true, name: 'Gary' });
+    expect(check('Goldie')).toEqual({ ok: true, name: 'Goldie' });
   });
 
   it.each([
     ['', '入れて'],
     ['あいうえおかきくけ', '8文字'],
-    ['duck', 'ひらがな'],
+    ['duck_1', 'ひらがな'],
     ['かも123', 'ひらがな'],
-    ['見てhttp', 'ひらがな'],
+    ['見てhttp', '使えません'],
+    ['Fuckduck', '使えません'],
     ['かも♪', 'ひらがな'],
     ['バカモ', '使えません'],
     ['ｂａｋａ', 'ひらがな'],
