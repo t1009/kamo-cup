@@ -991,8 +991,7 @@ export function runOnce(c: Career, playerKey: string, training: Training, option
   return { field, option: opt, result, me, place: result.order.indexOf(me) + 1 };
 }
 
-/** 着順を受けて、次の段階へ進める。 */
-/** このレースで覚えるわざ（まだ覚えていないもので、空きのある分だけ。並びは WAZA の順）。 */
+/** このレースで覚えるわざ（1レースに1つまで。まだ覚えていないもので、場面が重なったら WAZA の順で先のもの）。 */
 export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
   const have = new Set(c.waza ?? []);
   const room = WAZA_MAX - have.size;
@@ -1011,10 +1010,17 @@ export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
     oobutai: rec.stage === 'kessho',
     okiagari: !!prev && prev.place >= 5 && rec.place <= 2,
   };
-  return WAZA.filter((w) => ok[w] && !have.has(w)).slice(0, room);
+  return WAZA.filter((w) => ok[w] && !have.has(w)).slice(0, Math.min(room, WAZA_PER_RACE));
 }
 
-export function advance(c: Career, rec: RaceRecord): Career {
+/** 1レースで覚えるわざの数の上限（一度に何個も覚えると、ありがたみがない）。 */
+export const WAZA_PER_RACE = 1;
+
+/**
+ * 着順を受けて、次の段階へ進める。
+ * @param canLearn レースの出来事でわざを覚えてよいか（調教のコツで、このレースのわざをもう覚えたときは false）
+ */
+export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const races = [...c.races, rec];
   let { stage, prize, endReason } = c;
   if (stage === 'maiden') {
@@ -1044,7 +1050,7 @@ export function advance(c: Career, rec: RaceRecord): Career {
   }
   const stageUp = stage !== c.stage && stage !== 'retired';
   const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp).m;
-  const learned = learnWaza(c, rec);
+  const learned = canLearn ? learnWaza(c, rec) : [];
   const last = { ...rec, ...(learned.length ? { learned } : {}) };
   return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned] };
 }

@@ -150,7 +150,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
     stage: c.stage, place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues,
     motivation: prep.motivation, tactic: c.stage === 'maiden' ? undefined : choice.tactic ?? 'jizai', beat,
     margin, firstBest: rankOfKind(segs[0]!.kind) === 1, lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
-  });
+  }, !prep.learnedNow);
   // 調教のコツで覚えたわざも、このレースで覚えたわざとして記録に残す
   let career = raced;
   if (prep.learnedNow) {

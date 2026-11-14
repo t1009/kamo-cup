@@ -4,11 +4,13 @@
  * - 調教だけ上手: レースはでたらめ。調教は選んだコースでいちばん長い区間、エサは好物（続けすぎない）
  * - 読みきった人: 本当の得意を知っていて、得意な区間が長いコース・得意な天気を選び、いちばん長い区間を調教し、好物をあげる。
  *   トーナメントの作戦は、性格と持久力から選ぶ（でたらめ・調教だけ上手は、作戦をでたらめに選ぶ）
+ * レースは本番と同じ playTurn で走らせる（調教のコツ・わざ・やる気・エサの反応もふくむ）。
  * 使い方: tsx scripts/duck-skill.ts
  */
 import {
-  advance, feed, hasTrait, motivationPrep, newCareer, raceOptions, MOTIVATION_SPEED, OPPONENT_LEVEL, SECTIONS, TACTICS, type Ability, type Career, type Food, type RaceOption, type Section, type Tactic, type Training,
+  hasTrait, newCareer, nextField, raceOptions, OPPONENT_LEVEL, SECTIONS, TACTICS, type Ability, type Career, type Food, type RaceOption, type Section, type Tactic, type Training,
 } from '../src/core/duckrace.ts';
+import { playTurn } from '../src/core/duckturn.ts';
 
 // 相手の強さを試すとき: LEVELS=0.8,0.9,1,1.1 tsx scripts/duck-skill.ts
 if (process.env.LEVELS) {
@@ -63,24 +65,12 @@ function play(date: string, key: string, st: Strategy): Career {
       const last2 = foods.slice(-2);
       f = last2.length === 2 && last2.every((x) => x === fav) ? FOODS.find((x) => x !== fav)! : fav;
     }
-    const mood = feed(c.ability, f, foods, Math.floor(rand() * 1e9)).mood;
     foods.push(f);
-    const last = c.races.length ? c.races[c.races.length - 1]!.training : null;
-    const mot = motivationPrep(c.motivation, t, last, mood).m;
     const others = nextField(c, key, t, opt).field.filter((e) => !e.isPlayer && e.tactic === 'senko').length;
-    const tac: Tactic = c.stage === 'maiden' ? 'jizai' : st === 'oracle' ? bestTactic(c.ability, others) : TACTICS[Math.floor(rand() * 3)]!;
-    const one = runWith(c, key, t, opt, mot * MOTIVATION_SPEED, tac);
-    c = advance(c, { stage: c.stage, place: one.place, training: t, splits: one.splits, food: f, motivation: mot });
+    const tac: Tactic = st === 'oracle' ? bestTactic(c.ability, others) : TACTICS[Math.floor(rand() * 3)]!;
+    c = playTurn(c, key, { option: opts.indexOf(opt), training: t, food: f, ...(c.stage !== 'maiden' ? { tactic: tac } : {}) }).career;
   }
   return c;
-}
-
-import { nextField, simulateRace } from '../src/core/duckrace.ts';
-function runWith(c: Career, key: string, t: Training, opt: RaceOption, cond: number, tac: Tactic) {
-  const { field } = nextField(c, key, t, opt, cond, tac);
-  const res = simulateRace(field, opt.seed, opt.course, opt.weather);
-  const me = field.findIndex((e) => e.isPlayer);
-  return { place: res.order.indexOf(me) + 1, splits: res.splits[me]! };
 }
 
 const row = (label: string, st: Strategy) => {

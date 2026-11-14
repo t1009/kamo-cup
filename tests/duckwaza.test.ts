@@ -17,7 +17,8 @@ describe('わざの覚え方', () => {
     expect(learnWaza(c, rec({ weather: 'ame', place: 4 }))).toEqual([]);
     expect(learnWaza(c, rec({ place: 1, margin: 0.3 }))).toEqual(['serikachi']);
     expect(learnWaza(c, rec({ place: 1, margin: 1.2 }))).toEqual([]);
-    expect(learnWaza(c, rec({ firstBest: true, lastBest: true }))).toEqual(['suashi', 'dash']);
+    // 場面が重なっても、1レースに1つまで
+    expect(learnWaza(c, rec({ firstBest: true, lastBest: true }))).toEqual(['suashi']);
     // 名人のわざは、レースの出来事では覚えない（調教のコツで覚える）
     expect(learnWaza({ ...c, races: [rec({ training: 'swim' })] }, rec({ training: 'swim' }))).toEqual([]);
     expect(learnWaza({ ...c, races: [rec({ place: 6 })] }, rec({ place: 2 }))).toEqual(['okiagari']);
@@ -97,7 +98,8 @@ describe('調教のコツ', () => {
       expect(prep.field.find((e) => e.isPlayer)!.waza).toContain(w);
       const out = playTurn(primed, key, choice);
       expect(out.career.waza).toContain(w);
-      expect(out.career.races[out.career.races.length - 1]!.learned?.[0]).toBe(w);
+      // コツで覚えたレースでは、出来事のわざは覚えない（1レースに1つまで）
+      expect(out.career.races[out.career.races.length - 1]!.learned).toEqual([w]);
       return;
     }
     throw new Error('コツがそろう鍵が見つからない');
