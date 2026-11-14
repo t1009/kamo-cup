@@ -433,6 +433,21 @@ describe('広告の差し込み口（R13）', () => {
 });
 
 describe('自動マッチング（D078）', () => {
+  it('G1 のカモが足りなければ、重賞のカモ（代わりのカモ）で埋める。同じクラスのカモがいれば先に入る（D116）', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const me = (await (await b('/api/kamo/me')).json()) as { today: string };
+    const week = weekStart(me.today);
+    const ghost = (owner: string, stage: string, name: string) => s.ctx.db.run('INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
+      week, stage, owner, JSON.stringify({ name, look: 1, ability: { run: 5, swim: 5, fly: 5, stamina: 5, quirk: 'majime', weather: 'hare' }, cond: 0, tactic: 'jizai', owner: 'x' }), '2026-11-10T00:00:00Z');
+    await ghost('g1owner', 'kessho', 'ジーワン');
+    for (let i = 0; i < 6; i++) await ghost(`gr${i}`, 'junkessho', `ジュウショウ${i}`);
+    const m = (await (await b('/api/kamo/match', { date: week, eggNo: 0, raceNo: 5, stage: 'kessho' })).json()) as { rivals: Array<{ name: string }> };
+    expect(m.rivals).toHaveLength(5);
+    expect(m.rivals[0]!.name).toBe('ジーワン');
+    expect(m.rivals.slice(1).every((r) => r.name.startsWith('ジュウショウ'))).toBe(true);
+  });
+
   type Rival = import('../src/core/duckrace.ts').Rival;
   type Match = { id: number; rivals: Rival[] };
 

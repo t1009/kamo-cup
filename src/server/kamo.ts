@@ -465,17 +465,33 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? ORDER BY (date = ?) DESC, id DESC LIMIT 60',
     stage as string, who.playerId, since, date,
   );
-  // 同じ人のカモは1羽まで。候補の中からでたらめに選ぶ
+  // 同じクラスのカモが足りなければ、1つ下のクラスのカモ（代わりのカモ）と、先週の同じクラスのカモも候補に（D116。G1 は人が少ないので）
+  const primary = new Set(pool.map((g) => g.id));
+  if (new Set(pool.map((g) => g.owner_player_id)).size < RIVALS_PER_RACE) {
+    const lower = ({ yosen: 'maiden', junkessho: 'yosen', kessho: 'junkessho' } as Partial<Record<Stage, Stage>>)[stage as Stage];
+    const older = jstDate(Date.parse(date + 'T12:00:00+09:00') - 14 * 24 * 3600e3);
+    pool.push(...await ctx.db.all<{ id: number; owner_player_id: string; rival: string }>(
+      'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? AND date < ? ORDER BY id DESC LIMIT 30', stage as string, who.playerId, older, since));
+    if (lower) pool.push(...await ctx.db.all<{ id: number; owner_player_id: string; rival: string }>(
+      'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? ORDER BY id DESC LIMIT 30', lower, who.playerId, since));
+  }
+  // 同じ人のカモは1羽まで。候補の中からでたらめに選ぶ（同じクラスの今週の分を先に入れてある）
   const seen = new Set<string>();
   const distinct = pool.filter((g) => {
     if (seen.has(g.owner_player_id)) return false;
     seen.add(g.owner_player_id);
     return true;
   });
-  for (let i = distinct.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [distinct[i], distinct[j]] = [distinct[j]!, distinct[i]!];
-  }
+  // 同じクラスの今週のカモを先に（その中はでたらめ）、足りない分を代わりのカモで（その中もでたらめ）
+  const shuffle = <T,>(xs: T[]): T[] => {
+    for (let i = xs.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [xs[i], xs[j]] = [xs[j]!, xs[i]!];
+    }
+    return xs;
+  };
+  const ordered = [...shuffle(distinct.filter((g) => primary.has(g.id))), ...shuffle(distinct.filter((g) => !primary.has(g.id)))];
+  distinct.splice(0, distinct.length, ...ordered);
   // 仲間（同じリーグの人）のカモが同じ段にいれば、2羽まで先に入れる
   const mates = new Set(await leagueMates(ctx, who.playerId));
   if (mates.size) {

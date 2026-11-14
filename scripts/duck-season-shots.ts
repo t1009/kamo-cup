@@ -21,28 +21,33 @@ const LANG = process.env.DUCK_LANG ? `?lang=${process.env.DUCK_LANG}` : '';
 mkdirSync(OUT, { recursive: true });
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
 
-/** 遊び方（画面でも同じ手順を押す）: 2戦目からは、いちばん合いそうなレースのかわりに k 番目、調教とエサは決まった順、作戦は差し。 */
-function choiceAt(c: Career, key: string, k: number): TurnChoice {
+/** 1戦の手順（何番目のレース・調教・エサ）。画面でも同じものを押す。作戦は差し。 */
+interface Step { o: number; t: 'run' | 'swim' | 'fly' | 'rest'; f: 'pan' | 'sakana' | 'aona' }
+const TS = ['run', 'swim', 'fly', 'rest'] as const;
+const FS = ['pan', 'sakana', 'aona'] as const;
+function choiceAt(c: Career, key: string, st: Step): TurnChoice {
   const n = raceOptions(c, key).length;
-  return { option: k % n, training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!, food: (['pan', 'sakana', 'aona'] as const)[k % 3]!, ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) };
+  return { option: st.o % n, training: st.t, food: st.f, ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) };
 }
 
 /** 決勝まで行く（できれば優勝する）プレイヤーの番号を探す。 */
-function findPlayer(week: string): { pid: string; champion: boolean; stages: string[] } {
-  let best: { pid: string; champion: boolean; stages: string[] } | null = null;
-  for (let i = 0; i < 4000; i++) {
+function findPlayer(week: string): { pid: string; champion: boolean; stages: string[]; steps: Step[] } {
+  // 今週の卵とレース表は全員おなじ（D116）なので、人だけでなく手順もでたらめに変えて探す
+  let best: { pid: string; champion: boolean; stages: string[]; steps: Step[] } | null = null;
+  for (let i = 0; i < 6000; i++) {
     const pid = randomBytes(16).toString('hex');
     const key = createHash('sha256').update(`kamo:${SALT}:${pid}`).digest('hex').slice(0, 16);
+    const steps: Step[] = Array.from({ length: 7 }, () => ({ o: Math.floor(Math.random() * 3), t: TS[Math.floor(Math.random() * 4)]!, f: FS[Math.floor(Math.random() * 3)]! }));
     let c: Career = { ...newCareer(week, key, 0), name: NAME };
     const stages: string[] = [];
     for (let k = 0; c.stage !== 'retired'; k++) {
       stages.push(c.stage);
-      c = playTurn(c, key, choiceAt(c, key, k)).career;
+      c = playTurn(c, key, choiceAt(c, key, steps[k]!)).career;
     }
     const final = stages.includes('kessho');
     const champion = c.endReason === 'kanso';
-    if (champion) return { pid, champion, stages };
-    if (final && !best) best = { pid, champion, stages };
+    if (champion) return { pid, champion, stages, steps };
+    if (final && !best) best = { pid, champion, stages, steps };
   }
   if (!best) throw new Error('決勝まで行くカモが見つかりませんでした');
   return best;
@@ -54,7 +59,7 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
 });
 
 /** 出走前の手順を押して走り、結果まで。 */
-async function race(p: Page, k: number, shot: (n: string) => Promise<unknown>, taken: Set<string>): Promise<void> {
+async function race(p: Page, st: Step, shot: (n: string) => Promise<unknown>, taken: Set<string>): Promise<void> {
   await p.waitForSelector('[data-t]');
   const opt = await p.$$('[data-o]');
   // 重賞のレース選び（G3 と G2。D112）
@@ -62,10 +67,10 @@ async function race(p: Page, k: number, shot: (n: string) => Promise<unknown>, t
     await p.locator('.opts-list').scrollIntoViewIfNeeded();
     await shot('d11i-grade-pick');
   }
-  if (opt.length > 1) await p.click(`[data-o="${k % opt.length}"]`);
-  await p.click(`[data-t="${['run', 'swim', 'fly', 'rest'][k % 4]}"]`);
+  if (opt.length > 1) await p.click(`[data-o="${st.o % opt.length}"]`);
+  await p.click(`[data-t="${st.t}"]`);
   await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
-  await p.click(`[data-f="${['pan', 'sakana', 'aona'][k % 3]}"]`);
+  await p.click(`[data-f="${st.f}"]`);
   await p.waitForSelector('[data-feel-food] .feel-mark', { timeout: 10000 });
   // 作戦と決勝の予想の欄は、出走表ができてから出る
   await p.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
@@ -128,7 +133,7 @@ try {
     await p.waitForTimeout(200);
     if (await p.$('[data-qs]')) break;
     if (await p.$('[data-t]')) {
-      await race(p, k++, shot, taken);
+      await race(p, found.steps[k++]!, shot, taken);
       continue;
     }
     if (await p.$('[data-next]')) {

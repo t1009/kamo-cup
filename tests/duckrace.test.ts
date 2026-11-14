@@ -65,7 +65,8 @@ describe('カモのレース', () => {
   it('得意な天気の日は勝ちやすい', () => {
     const c = newCareer('2026-11-12', 'a');
     const { field } = nextField(c, 'a', 'rest');
-    const same: Entrant[] = field.map((e) => ({ ...e, cond: 0, ability: { ...e.ability, run: 5, swim: 5, fly: 5, stamina: 5, quirk: 'majime', weather: 'hare' } }));
+    // くせ・わざ・気質・作戦はそろえて、天気の得意だけを比べる
+    const same: Entrant[] = field.map((e) => ({ ...e, cond: 0, kuse: undefined, waza: undefined, tactic: 'jizai', ability: { run: 5, swim: 5, fly: 5, stamina: 5, quirk: 'majime', weather: 'hare', weight: 0, temper: 0, wits: 0, grit: 0 } }));
     same[0] = { ...same[0]!, ability: { ...same[0]!.ability, weather: 'ame' } };
     let wins = 0;
     for (let s = 0; s < 120; s++) if (simulateRace(same, 500 + s, COURSES[0]!, 'ame').order[0] === 0) wins++;

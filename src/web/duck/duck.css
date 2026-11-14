@@ -396,3 +396,8 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .kc-foot .credit { flex-basis: 100%; text-align: center; font-size: 11px; color: var(--stone); }
 .kuse-box h2 { margin-bottom: 4px; }
 .kuse-box .tag.kuse { margin-left: 0; }
+/* レース名（D116） */
+.race-name { display: block; color: var(--yellow); font-size: 15px; margin-bottom: 4px; }
+.race-name-won { color: var(--yellow); }
+.tag.grade.yosen { border-color: var(--cream); }
+.tag.grade.kessho { background: var(--red); border-color: var(--red); color: var(--white); }

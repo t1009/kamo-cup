@@ -675,4 +675,6 @@ export const EN: Record<string, string> = {
   '雨の日に遅い（晴れと風なら関係ない）': 'Slow on rainy days (fine in sun or wind)',
   'ほかのカモに並ばれると縮こまる': 'Shrinks when another duck draws level',
   'ときどきよそ見をして遅れる': 'Sometimes looks away and loses ground',
+  // レース名（D116）
+  '勝ったレース': 'Won:',
 };

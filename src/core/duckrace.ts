@@ -832,6 +832,8 @@ export interface RaceRecord {
   /** 最初・最後の区間のタイムがいちばん速かったか。 */
   firstBest?: boolean;
   lastBest?: boolean;
+  /** レース名の番号（D116。raceTitle で名前にする）。 */
+  title?: number;
   /** 最初と最後の区間の、6羽の中の順位（くせのつき方に使う。D113）。 */
   firstRank?: number;
   lastRank?: number;
@@ -1021,6 +1023,32 @@ export interface RaceOption {
   seed: number;
   /** 重賞のレースの格（G3 = junkessho・G2 = g2。D112）。重賞のほかはない。 */
   grade?: 'junkessho' | 'g2';
+  /** レース名の番号（L・重賞の「〇〇ステークス」「〇〇賞」「〇〇記念」の〇〇。RACE_PREFIX の番号。D116）。G1 は「KAMO CUP」。 */
+  title?: number;
+}
+
+/** レース名の前半（独自の名前。実在のレース名は使わない。日本語・英語）。 */
+export const RACE_PREFIX: ReadonlyArray<readonly [string, string]> = [
+  ['さざなみ', 'Ripple'], ['せせらぎ', 'Brook'], ['水辺', 'Waterside'], ['青葉', 'Green Leaf'], ['朝もや', 'Morning Mist'], ['ひだまり', 'Sunny Spot'],
+  ['白さぎ', 'Egret'], ['かもめ', 'Seagull'], ['はす池', 'Lotus Pond'], ['どんぐり', 'Acorn'], ['夕やけ', 'Sunset'], ['川べり', 'Riverside'],
+  ['つゆ草', 'Dayflower'], ['ねぎ畑', 'Leek Field'], ['ぼたん雪', 'Snowflake'], ['春風', 'Spring Breeze'], ['いわし雲', 'Mackerel Sky'], ['水たまり', 'Puddle'],
+  ['あめんぼ', 'Water Strider'], ['風車', 'Windmill'], ['灯台', 'Lighthouse'], ['かえで', 'Maple'], ['すいれん', 'Water Lily'], ['ほたる', 'Firefly'],
+];
+/** レース名の後半（格で決まる。名前を見れば格が分かる）。 */
+export const RACE_SUFFIX: Record<'yosen' | 'junkessho' | 'g2', readonly [string, string]> = { yosen: ['ステークス', 'Stakes'], junkessho: ['賞', 'Prize'], g2: ['記念', 'Memorial'] };
+/** G1 のレース名。 */
+export const G1_NAME = 'KAMO CUP';
+
+/**
+ * レース名（未勝利戦は名前なし。D116）。
+ * @param stage そのレースの格（L = yosen・G3 = junkessho・G2 = g2・G1 = kessho）
+ */
+export function raceTitle(stage: Stage, title: number | undefined, en = false): string | null {
+  if (stage === 'kessho') return G1_NAME;
+  if ((stage !== 'yosen' && stage !== 'junkessho' && stage !== 'g2') || title === undefined) return null;
+  const p = RACE_PREFIX[title % RACE_PREFIX.length]!;
+  const s = RACE_SUFFIX[stage];
+  return en ? `${p[1]} ${s[1]}` : `${p[0]}${s[0]}`;
 }
 
 /**
@@ -1031,7 +1059,10 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   // 最初のレースは、まだ何も読めないので選ばせない（1つだけ。初めての人が迷わず走らせられる）
   // 2戦目からは、決勝のほかは3つから選べる（得意なコースと天気をねらう）。決勝は1つに決まっている
   const count = no > 0 && c.stage !== 'kessho' ? 3 : 1;
-  const r = rng(hashSeed(`opts:${playerKey}:${c.date}:${no}`));
+  // 今週の卵は、同じクラスの同じ戦目なら全員おなじレース表（D116。「今日の G2」が話題にできる。マッチングはクラスで組むので、相手の候補は分かれない）
+  // おかわりの卵は、その人だけのレース表
+  const card = c.eggNo === 0 ? `card:${c.date}:${c.stage}:${no}` : `opts:${playerKey}:${c.date}:${no}`;
+  const r = rng(hashSeed(card));
   // 今週のイベント: その天気・コースが半分ほどの確率で出る（src/core/duckevent.ts）
   const ev = weekEvent(c.date);
   const used = new Set<string>();
@@ -1049,12 +1080,23 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     used.add(course.id);
     const w = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
     const weather = ev.weather && lean ? ev.weather : w;
-    out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${c.date}:${no}:${k}`) });
+    out.push({ course, weather, seed: hashSeed(`race:${card}:${k}`) });
   }
   // 重賞: 3つのうち1つが G2（相手が強く、勝てば G1 にすぐ届く）、ほかは G3（D112）
   if (c.stage === 'junkessho') {
-    const g2 = Math.floor(rng(hashSeed(`grade:${playerKey}:${c.date}:${no}`))() * out.length);
+    const g2 = Math.floor(rng(hashSeed(`grade:${card}`))() * out.length);
     out.forEach((o, k) => (o.grade = k === g2 ? 'g2' : 'junkessho'));
+  }
+  // レース名（L・重賞。同じ表の中で重ならない。D116）
+  if (c.stage === 'yosen' || c.stage === 'junkessho') {
+    const nr = rng(hashSeed(`title:${card}`));
+    const used2 = new Set<number>();
+    for (const o of out) {
+      let t = Math.floor(nr() * RACE_PREFIX.length);
+      while (used2.has(t)) t = (t + 1) % RACE_PREFIX.length;
+      used2.add(t);
+      o.title = t;
+    }
   }
   return out;
 }

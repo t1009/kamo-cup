@@ -27,11 +27,18 @@ describe('playTurn', () => {
     expect(c.stage).toBe('retired');
   });
 
-  it('鍵がちがえば、レースの相手とくじがちがう', () => {
-    const c = newCareer('2026-11-13', 'k1');
+  it('今週の卵は、同じクラス・同じ戦目なら全員おなじレース表（D116）。おかわりの卵は、鍵がちがえばレースの相手とくじがちがう', () => {
+    const c = newCareer('2026-11-09', 'k1');
+    const later: Career = { ...c, stage: 'yosen', races: [{ stage: 'maiden', place: 1, training: 'run', splits: [1, 1, 1] }] };
+    expect(raceOptions(later, 'k1')).toEqual(raceOptions(later, 'k2'));
+    expect(raceOptions(later, 'k1').every((o) => o.title !== undefined)).toBe(true);
     const x = playTurn(c, 'k1', { option: 0, training: 'run', food: 'pan' });
     const y = playTurn(c, 'k2', { option: 0, training: 'run', food: 'pan' });
-    expect(x.prep.field.map((e) => e.name)).not.toEqual(y.prep.field.map((e) => e.name));
+    expect(x.prep.field.map((e) => e.name)).toEqual(y.prep.field.map((e) => e.name));
+    const p = newCareer('2026-11-13', 'k1', 1);
+    const px = playTurn(p, 'k1', { option: 0, training: 'run', food: 'pan' });
+    const py = playTurn(p, 'k2', { option: 0, training: 'run', food: 'pan' });
+    expect(px.prep.field.map((e) => e.name)).not.toEqual(py.prep.field.map((e) => e.name));
   });
 
   it('出走前の表示（prepareTurn）と、走ったときの出走表が同じ', () => {

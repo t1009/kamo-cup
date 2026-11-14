@@ -22,7 +22,8 @@ describe('今週のイベント', () => {
       let n = 0;
       let all = 0;
       for (let i = 0; i < 300; i++) {
-        const c: Career = { ...newCareer(date, `p${i}`), races: [{ stage: 'maiden', place: 3, training: 'run', splits: [1, 1, 1] }] };
+        // 今週の卵のレース表は全員おなじ（D116）なので、その人だけの表になるおかわりの卵で数える
+        const c: Career = { ...newCareer(date, `p${i}`, 1), races: [{ stage: 'maiden', place: 3, training: 'run', splits: [1, 1, 1] }] };
         for (const o of raceOptions(c, `p${i}`)) {
           all++;
           if (hit(o)) n++;
