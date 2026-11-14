@@ -64,6 +64,25 @@ export const TACTIC_NOTE: Record<Tactic, string> = {
  * - wits 賢さ: 素直（作戦の得は小さいが、まっすぐ走りきる）↔ 賢い（作戦の得が大きく損が小さい・ハプニングを避ける／リードすると手を抜く・スタートで様子を見る）
  * - grit 我慢強さ: せっかち（加速が速い／競り合いで力尽きる）↔ がまん強い（ゴール前の競り合いで粘る／加速が遅い）
  */
+/**
+ * わざ（遊んでいる途中で覚える、目に見える特技。最大4つ）。レースの出来事で覚え、特定の場面でだけ少し速くなる。
+ * 隠れた能力（読む遊び）とは別に、覚えたその場がごほうびになる。引退カードにも載るので、同じ卵でも人ごとに違うカードになる。
+ */
+export type Waza = 'amekosha' | 'kazeyomi' | 'suashi' | 'dash' | 'serikachi' | 'idaten' | 'mizukaki' | 'tsubasa' | 'oobutai' | 'okiagari';
+export const WAZA: readonly Waza[] = ['amekosha', 'kazeyomi', 'suashi', 'dash', 'serikachi', 'idaten', 'mizukaki', 'tsubasa', 'oobutai', 'okiagari'];
+export const WAZA_MAX = 4;
+export const WAZA_NAME: Record<Waza, string> = {
+  amekosha: '雨巧者', kazeyomi: '風よみ', suashi: '末脚', dash: 'スタートダッシュ', serikachi: '競り勝ち',
+  idaten: '走り名人', mizukaki: '水かき名人', tsubasa: '翼名人', oobutai: '大舞台', okiagari: 'おきあがり',
+};
+/** わざの「覚え方 → 効き目」。 */
+export const WAZA_NOTE: Record<Waza, string> = {
+  amekosha: '雨のレースで3着以内 → 雨の日に速い', kazeyomi: '風のレースで3着以内 → 風の日に速く、突風を味方にする',
+  suashi: '最後の区間がいちばん速かった → 最後の区間で伸びる', dash: '最初の区間がいちばん速かった → 出だしが速い',
+  serikachi: '0.4秒差以内で1着 → ゴール前の競り合いで粘る', idaten: '走りこみを2回 → 陸で少し速い', mizukaki: '泳ぎこみを2回 → 水で少し速い',
+  tsubasa: '飛びこみを2回 → 空で少し速い', oobutai: '決勝に出た → 決勝で少し速い', okiagari: '5着以下の次に2着以内 → 前のレースで負けていると速い',
+};
+
 export type Stat = 'weight' | 'temper' | 'wits' | 'grit';
 export const STATS: readonly Stat[] = ['weight', 'temper', 'wits', 'grit'];
 export const STAT_NAME: Record<Stat, string> = { weight: '体重', temper: '気性', wits: '賢さ', grit: '我慢強さ' };
@@ -98,6 +117,8 @@ export interface Ability {
 export interface Entrant {
   /** 宿敵のカモ（自動マッチングで、あなたがいちばん負けている人のカモ）。 */
   nemesis?: boolean;
+  /** 覚えているわざ。 */
+  waza?: Waza[];
   /** 仲間（同じリーグの人）のカモ。 */
   mate?: boolean;
   name: string;
@@ -402,6 +423,18 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
           if (G <= -1) sayStat(t, 'kitsune', i, 'grit', -1, '競り合いで、力尽きた……');
         }
       }
+      // わざ（場面ごとに少し速い）
+      const wz = e.waza;
+      if (wz) {
+        if (wz.includes('amekosha') && weather === 'ame') v += 0.04;
+        if (wz.includes('kazeyomi') && weather === 'kaze') v += 0.04;
+        if (wz.includes('suashi') && prog > 0.67) v += 0.04;
+        if (wz.includes('dash') && prog < 0.15) v += 0.05;
+        if (wz.includes('idaten') && sec === 'run') v += 0.03;
+        if (wz.includes('mizukaki') && sec === 'swim') v += 0.03;
+        if (wz.includes('tsubasa') && sec === 'fly') v += 0.03;
+        if (wz.includes('serikachi') && prog > 0.6 && nearest(i, true) <= 2) v += 0.04;
+      }
       // 気質の手がかり（自分のカモだけ）
       if (t === 6) {
         if (K >= 1) sayStat(t, 'kuma', i, 'temper', 1, '気合十分の飛び出し！');
@@ -485,7 +518,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       }
       if (weather === 'kaze' && !gustDone && sec === 'fly' && r() < 0.015) {
         gustDone = true;
-        const lucky = !hasTrait(a, 'kowagari') && (a.weather === 'kaze' || r() < 0.4 + 0.1 * statOf(a, 'wits'));
+        const lucky = !!e.waza?.includes('kazeyomi') || (!hasTrait(a, 'kowagari') && (a.weather === 'kaze' || r() < 0.4 + 0.1 * statOf(a, 'wits')));
         if (lucky) boostUntil[i] = t + 12;
         else {
           slowUntil[i] = t + 12;
@@ -628,6 +661,13 @@ export interface RaceRecord {
   tactic?: Tactic;
   /** 勝ったほかの人のカモ（ゴースト）の数。 */
   beat?: number;
+  /** 1着なら2着との差、そうでなければ1着との差（秒）。わざの覚え方に使う。 */
+  margin?: number;
+  /** 最初・最後の区間のタイムがいちばん速かったか。 */
+  firstBest?: boolean;
+  lastBest?: boolean;
+  /** このレースで覚えたわざ。 */
+  learned?: Waza[];
 }
 
 export interface Career {
@@ -646,6 +686,8 @@ export interface Career {
   endReason: 'mishori' | 'haitai' | 'kanso' | null;
   /** いまのやる気。 */
   motivation: Motivation;
+  /** 覚えたわざ（最大4つ。古い記録にはない）。 */
+  waza?: Waza[];
 }
 
 /** ゴーストの持ち主の名前（試作では架空。本番は名札の名前）。 */
@@ -670,7 +712,7 @@ export function newCareer(date: string, playerKey: string, eggNo = 0): Career {
   const ability = eggNo ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM) : eggAbility(date);
   return {
     date, eggNo, egg: ability, name: DUCK_NAMES[hashSeed(`name:${playerKey}:${tag}`) % DUCK_NAMES.length]!, look: lookFor(playerKey, tag),
-    ability, stage: 'maiden', races: [], prize: 0, endReason: null, motivation: 0,
+    ability, stage: 'maiden', races: [], prize: 0, endReason: null, motivation: 0, waza: [],
   };
 }
 
@@ -842,6 +884,8 @@ export interface Rival {
   nemesis?: boolean;
   /** 仲間（同じリーグの人）のカモ。 */
   mate?: boolean;
+  /** 覚えていたわざ。 */
+  waza?: Waza[];
 }
 
 /** プレイヤーの番号などから、持ち主の呼び名を作る（「三丁目のたぬき」）。 */
@@ -867,7 +911,10 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
   let k = 0;
   for (let lane = 1; lane <= 6; lane++) {
     if (lane === playerLane) {
-      field.push({ name: c.name, lane, ability: train(c.ability, training), cond: (training === 'rest' ? 0.06 : (r() - 0.5) * 0.06) + extraCond, look: c.look, isPlayer: true, tactic: tournament ? tactic : 'jizai' });
+      const wz = c.waza ?? [];
+      const lastPlace = c.races.length ? c.races[c.races.length - 1]!.place : 0;
+      const wazaCond = (wz.includes('oobutai') && c.stage === 'kessho' ? 0.04 : 0) + (wz.includes('okiagari') && lastPlace >= 5 ? 0.04 : 0);
+      field.push({ name: c.name, lane, ability: train(c.ability, training), cond: (training === 'rest' ? 0.06 : (r() - 0.5) * 0.06) + extraCond + wazaCond, look: c.look, isPlayer: true, tactic: tournament ? tactic : 'jizai', ...(wz.length ? { waza: [...wz] } : {}) });
       continue;
     }
     // 能力・調子・見た目を先に引き、名前は別の乱数で選ぶ（自分のカモの名前で、相手の強さが変わらないように）
@@ -880,7 +927,7 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
     const t = tournament ? TACTICS[Math.floor(extraRng() * TACTICS.length)]! : 'jizai';
     // 自動マッチングで選ばれたほかの人のカモがいれば、その枠はその人のカモ。いなければ CPU（持ち主なし）
     const rv = rivals[k++];
-    if (rv) field.push({ name: rv.name, lane, ability: rv.ability, cond: rv.cond, look: rv.look, tactic: tournament ? rv.tactic : 'jizai', owner: rv.owner, ...(rv.nemesis ? { nemesis: true } : {}), ...(rv.mate ? { mate: true } : {}) });
+    if (rv) field.push({ name: rv.name, lane, ability: rv.ability, cond: rv.cond, look: rv.look, tactic: tournament ? rv.tactic : 'jizai', owner: rv.owner, ...(rv.nemesis ? { nemesis: true } : {}), ...(rv.mate ? { mate: true } : {}), ...(rv.waza?.length ? { waza: rv.waza } : {}) });
     else field.push({ name: nm, lane, ability, cond, look, tactic: t });
   }
   return { field, option: opt };
@@ -916,6 +963,28 @@ export function runOnce(c: Career, playerKey: string, training: Training, option
 }
 
 /** 着順を受けて、次の段階へ進める。 */
+/** このレースで覚えるわざ（まだ覚えていないもので、空きのある分だけ。並びは WAZA の順）。 */
+export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
+  const have = new Set(c.waza ?? []);
+  const room = WAZA_MAX - have.size;
+  if (room <= 0) return [];
+  const trained = [...c.races, rec].map((r) => r.training);
+  const prev = c.races[c.races.length - 1];
+  const ok: Record<Waza, boolean> = {
+    amekosha: rec.weather === 'ame' && rec.place <= 3,
+    kazeyomi: rec.weather === 'kaze' && rec.place <= 3,
+    suashi: rec.lastBest === true,
+    dash: rec.firstBest === true,
+    serikachi: rec.place === 1 && rec.margin !== undefined && rec.margin <= 0.4,
+    idaten: trained.filter((t) => t === 'run').length >= 2,
+    mizukaki: trained.filter((t) => t === 'swim').length >= 2,
+    tsubasa: trained.filter((t) => t === 'fly').length >= 2,
+    oobutai: rec.stage === 'kessho',
+    okiagari: !!prev && prev.place >= 5 && rec.place <= 2,
+  };
+  return WAZA.filter((w) => ok[w] && !have.has(w)).slice(0, room);
+}
+
 export function advance(c: Career, rec: RaceRecord): Career {
   const races = [...c.races, rec];
   let { stage, prize, endReason } = c;
@@ -946,7 +1015,9 @@ export function advance(c: Career, rec: RaceRecord): Career {
   }
   const stageUp = stage !== c.stage && stage !== 'retired';
   const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp).m;
-  return { ...c, races, stage, prize, endReason, ability, motivation };
+  const learned = learnWaza(c, rec);
+  const last = { ...rec, ...(learned.length ? { learned } : {}) };
+  return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned] };
 }
 
 /** 現役生活の点（珍しさの比べ用）。どこまで勝ち上がったか＋着順。 */

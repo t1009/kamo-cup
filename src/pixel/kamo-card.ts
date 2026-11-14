@@ -32,6 +32,8 @@ export interface KamoCardData {
   losers: number | null;
   /** 英語で描く（カードの決まり文句。名前・見出し・日付・二つ名は、呼ぶ側が訳して渡す）。 */
   en?: boolean;
+  /** 覚えていたわざの名前（呼ぶ側が訳して渡す）。 */
+  waza?: string[];
 }
 
 const STAGE_SHORT: Record<Stage, string> = { maiden: '未', yosen: '予', junkessho: '準', kessho: '決', retired: '' };
@@ -86,6 +88,25 @@ export function renderKamoCard(d: KamoCardData): Raster {
   const dx = SX + Math.round((SW - 16 * S) / 2);
   const dy = PY - (feet + 1) * S;
   grid.forEach((row, yy) => row.forEach((k, xx) => k && r.rect(dx + xx * S, dy + yy * S, S, S, k)));
+  // 覚えていたわざ（舞台の下の草の上に）
+  if (d.waza?.length) {
+    // 2倍の大きさで、入るだけ1行に詰め、はみ出す分は次の行へ（読みやすさを優先）
+    const sep = d.en ? ', ' : '・';
+    const head = d.en ? 'Skills: ' : 'わざ ';
+    const lines: string[] = [];
+    let cur = head;
+    for (const w of d.waza) {
+      const next = cur === head ? cur + w : cur + sep + w;
+      if (textWidth(next) * 2 > SW - 24 && cur !== head) {
+        lines.push(cur);
+        cur = '　' + w;
+      } else cur = next;
+    }
+    lines.push(cur);
+    const h = lines.length * 34 + 6;
+    r.rect(SX, SY + SH - 8 - h, SW, h, 'ink');
+    lines.forEach((l, k) => drawText(r, l, SX + 12, SY + SH - 8 - h + 4 + k * 34, 'yellow', 2));
+  }
   // 勝ったときは紙ふぶき
   if (d.tone !== 'bad') {
     const cols = ['yellow', 'rose', 'sky', 'leaf', 'white'];

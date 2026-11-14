@@ -89,12 +89,24 @@ describe('KAMO CUP のサーバー', () => {
   it('ほかの人の鍵で遊んだ手順は、その人の結果にならない（鍵はサーバーが決める）', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { today } = (await (await b('/api/kamo/me')).json()) as { today: string };
-    const { c, turns } = playLocally('someone-elses-key', today);
+    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    const { turns } = playLocally('someone-elses-key', today);
     const res = await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ });
-    // 再現すると途中で終わる・続かないなどでエラーになるか、結果が変わる
-    if (res.status === 200) expect(((await res.json()) as { score: number }).score).not.toBeCloseTo(careerScore(c), 6);
-    else expect(res.status).toBe(400);
+    // サーバーは、送った人の鍵（サーバーが決めた鍵）で再現する。途中で終わる・続くなどで合わなければエラー
+    let mine: Career | null = { ...newCareer(today, key), name: 'ガー子' };
+    try {
+      for (const t of turns) {
+        if (mine.stage === 'retired') throw new Error('多すぎる');
+        mine = playTurn(mine, key, t).career;
+      }
+      if (mine.stage !== 'retired') throw new Error('引退していない');
+    } catch {
+      mine = null;
+    }
+    if (mine) {
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { score: number }).score).toBeCloseTo(careerScore(mine), 6);
+    } else expect(res.status).toBe(400);
   });
 
   it('おかしな中身ははねる（古い日付・引退していない・名前の NG・大きすぎる）', async () => {

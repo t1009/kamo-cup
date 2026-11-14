@@ -4,7 +4,7 @@
  * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
  */
 import {
-  advance, feed, motivationPrep, type Rival, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
+  advance, feed, motivationPrep, TICKS_PER_SEC, type Rival, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
   type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
@@ -108,9 +108,16 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
   const beat = result.order.slice(place).filter((i) => field[i]!.owner).length;
   const seenStats = result.events.filter((e) => e.i === me && e.stat && e.dir).map((e) => ({ stat: e.stat!, dir: e.dir! }));
   const clues: Clues = { feel: prep.feel, loveSection: prep.loveSection, sectionRanks: sectionRanks(result, me, option.course), weather: option.weather, place, traits: seenTraits, stats: seenStats };
+  // わざの覚え方に使う: 着差（秒）と、最初・最後の区間のタイムがいちばん速かったか
+  const winner = result.order[0]!;
+  const margin = (place === 1 ? result.finish[result.order[1]!]! - result.finish[me]! : result.finish[me]! - result.finish[winner]!) / TICKS_PER_SEC;
+  const ranks = sectionRanks(result, me, option.course);
+  const segs = option.course.segments;
+  const rankOfKind = (k: Section) => ranks[SECTIONS.indexOf(k)]!;
   const career = advance(c, {
     stage: c.stage, place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues,
     motivation: prep.motivation, tactic: c.stage === 'maiden' ? undefined : choice.tactic ?? 'jizai', beat,
+    margin, firstBest: rankOfKind(segs[0]!.kind) === 1, lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
   });
   return { prep, result, me, place, seenTraits, beat, career, stageUp: career.stage !== c.stage && career.stage !== 'retired' };
 }

@@ -3,7 +3,7 @@
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
 import { weekStart } from '../core/duckevent.ts';
-import { careerScore, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
+import { careerScore, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -60,6 +60,8 @@ export interface RunRow {
   top_percent: number | null;
   trials: number | null;
   rank_kind: string | null;
+  /** 覚えていたわざ（Waza の配列の JSON）。 */
+  waza: string | null;
 }
 
 /** 手順を再現して、引退までのカモを作る（形がおかしい・途中で終わっていない手順はエラー）。 */
@@ -108,7 +110,7 @@ export function replayRun(key: string, input: RunInput, ng: readonly string[], m
       const o = others[k];
       if (rv.gid && o) faced.push({ gid: rv.gid, ghostPlace: out.result.order.indexOf(o.i) + 1, myPlace: out.place });
     });
-    ghosts.push({ stage, rival: { name: me.name, look: me.look, ability: me.ability, cond: me.cond, tactic: me.tactic ?? 'jizai' } });
+    ghosts.push({ stage, rival: { name: me.name, look: me.look, ability: me.ability, cond: me.cond, tactic: me.tactic ?? 'jizai', ...(me.waza?.length ? { waza: me.waza } : {}) } });
     c = out.career;
   }
   if (c.stage !== 'retired') throw new GameError('まだ引退していません');
@@ -133,10 +135,10 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
   await ctx.db.run(
-    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     who.playerId, who.networkKey, input.date, input.eggNo, career.name, career.look, careerScore(career), careerHead(career), career.endReason ?? 'mishori',
-    strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt,
+    strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt, JSON.stringify(career.waza ?? []),
   );
   // 自動マッチング: 走ったカモを、ほかの人の相手として残す（持ち主の呼び名はプレイヤーの番号から作る）
   const nick = ownerNickname(who.playerId);
@@ -218,7 +220,7 @@ export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'eg
 /** 引退カードの絵に渡す中身（サーバーで OGP 画像を描くとき）。 */
 export function cardDataOf(run: PublicRun, lookName: string): {
   name: string; look: number; lookName: string; dayLabel: string; head: string; tone: 'win' | 'good' | 'bad';
-  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null;
+  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[];
 } {
   const races = JSON.parse(run.strip) as Array<{ stage: Stage; place: number }>;
   const last = races[races.length - 1];
@@ -227,6 +229,7 @@ export function cardDataOf(run: PublicRun, lookName: string): {
   return {
     name: run.name, look: run.look, lookName, dayLabel: `${Number(run.date.slice(5, 7))}月${Number(run.date.slice(8, 10))}日の${run.egg_no ? 'おかわり' : '卵'}`,
     head: run.head, tone, races, topPercent: top, trials: run.trials ?? GHOST_TRIALS, title: rarityTitle(top), readHits: run.read_hits, readOf: 3, losers: null,
+    waza: (JSON.parse(run.waza ?? '[]') as Waza[]).filter((w) => w in WAZA_NAME).map((w) => WAZA_NAME[w]),
   };
 }
 
