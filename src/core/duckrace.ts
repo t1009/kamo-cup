@@ -720,9 +720,20 @@ export function parimutuelOdds(stakes: readonly number[]): number[] {
 // ---------------------------------------------------------------- 現役生活（未勝利戦 → トーナメント → 引退）
 
 export type Stage = 'maiden' | 'yosen' | 'junkessho' | 'kessho' | 'retired';
-export const STAGE_LABEL: Record<Stage, string> = { maiden: '未勝利戦', yosen: 'トーナメント予選', junkessho: '準決勝', kessho: '決勝', retired: '引退' };
+export const STAGE_LABEL: Record<Stage, string> = { maiden: '未勝利戦', yosen: '条件戦', junkessho: 'オープン', kessho: '決勝', retired: '引退' };
 /** 未勝利戦の数（持ち主の判断で 5 → 3。1ゲーム3分に収めるため）。 */
 export const MAIDEN_LIMIT = 3;
+/**
+ * 1シーズンのレースの数（D106。1週間・1日1戦。持ち主の「1シーズンを1週間・7戦にして毎日来る習慣に」）。負けても引退せず、7戦を走る。
+ * 未勝利戦・条件戦は1着、オープンは2着以内で上のクラスへ。決勝は1着で優勝（そこでシーズン終わり）。
+ */
+export const SEASON_RACES = 7;
+/** クラスの順（上がるほど相手が強い）。 */
+export const CLASS_ORDER: readonly Exclude<Stage, 'retired'>[] = ['maiden', 'yosen', 'junkessho', 'kessho'];
+/** そのクラスで上に上がれる着順（決勝は優勝の着順）。 */
+export const PROMOTE_PLACE: Record<Exclude<Stage, 'retired'>, number> = { maiden: 1, yosen: 1, junkessho: 1, kessho: 1 };
+/** 着順ごとの賞金（クラスごと。1着・2着・3着。それより下は0）。上のクラスへ上がったときと優勝は別に足す。 */
+export const PLACE_PRIZE: Record<Exclude<Stage, 'retired'>, readonly number[]> = { maiden: [100, 20, 10], yosen: [150, 40, 20], junkessho: [250, 120, 40], kessho: [1000, 400, 200] };
 
 export type Training = 'run' | 'swim' | 'fly' | 'rest';
 export const TRAINING_LABEL: Record<Training, string> = { run: '走りこみ', swim: '泳ぎこみ', fly: '飛びこみ', rest: 'ひと休み' };
@@ -917,7 +928,7 @@ export function motivationAfterRace(m: Motivation, place: number, stageUp: boole
 }
 
 /** 段階ごとの相手の強さ（makeAbility の level）。 */
-export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.9, yosen: 1.1, junkessho: 1.35, kessho: 1.6 };
+export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.95, yosen: 1.3, junkessho: 1.7, kessho: 2.4 };
 
 /** 出走できるレース（コース・天気・種）。 */
 export interface RaceOption {
@@ -932,7 +943,8 @@ export interface RaceOption {
 export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   const no = c.races.length;
   // 最初のレースは、まだ何も読めないので選ばせない（1つだけ。初めての人が迷わず走らせられる）
-  const count = c.stage === 'maiden' && no > 0 ? 3 : 1;
+  // 2戦目からは、決勝のほかは3つから選べる（得意なコースと天気をねらう）。決勝は1つに決まっている
+  const count = no > 0 && c.stage !== 'kessho' ? 3 : 1;
   const r = rng(hashSeed(`opts:${playerKey}:${c.date}:${no}`));
   // 今週のイベント: その天気・コースが半分ほどの確率で出る（src/core/duckevent.ts）
   const ev = weekEvent(c.date);
@@ -1084,26 +1096,19 @@ export const WAZA_PER_RACE = 1;
 export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const races = [...c.races, rec];
   let { stage, prize, endReason } = c;
-  if (stage === 'maiden') {
-    if (rec.place === 1) {
-      stage = 'yosen';
-      prize += 100;
-    } else if (races.length >= MAIDEN_LIMIT) {
+  // シーズン制（D106）: 着順の賞金を足し、上がれる着順なら上のクラスへ。決勝の1着は優勝でシーズン終わり。8戦走ったら終わり
+  if (stage !== 'retired') {
+    prize += PLACE_PRIZE[stage][rec.place - 1] ?? 0;
+    if (stage === 'kessho' && rec.place === 1) {
       stage = 'retired';
-      endReason = 'mishori';
+      endReason = 'kanso';
+    } else if (stage !== 'kessho' && rec.place <= PROMOTE_PLACE[stage]) {
+      stage = CLASS_ORDER[CLASS_ORDER.indexOf(stage) + 1]!;
     }
-  } else if (stage === 'yosen' || stage === 'junkessho') {
-    if (rec.place <= 2) {
-      prize += stage === 'yosen' ? 150 : 250;
-      stage = stage === 'yosen' ? 'junkessho' : 'kessho';
-    } else {
+    if (stage !== 'retired' && races.length >= SEASON_RACES) {
+      endReason = stage === 'maiden' ? 'mishori' : 'haitai';
       stage = 'retired';
-      endReason = 'haitai';
     }
-  } else if (stage === 'kessho') {
-    prize += [1000, 400, 200, 100, 100, 100][rec.place - 1] ?? 100;
-    stage = 'retired';
-    endReason = 'kanso';
   }
   let ability = grow(c.ability, rec.training);
   if (stage !== c.stage && stage !== 'retired') {
@@ -1116,17 +1121,28 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned] };
 }
 
+/** シーズンを、走った分のところで終える（週が終わって7戦走れなかったとき）。 */
+export function closeSeason(c: Career): Career {
+  if (c.stage === 'retired') return c;
+  return { ...c, stage: 'retired', endReason: c.stage === 'maiden' ? 'mishori' : 'haitai' };
+}
+
 /** 現役生活の点（珍しさの比べ用）。どこまで勝ち上がったか＋着順。 */
 export function careerScore(c: Career): number {
+  // シーズン制（D106）: どこまで上がれたか → 優勝 → 決勝のいちばんよい着順 → いちばん上のクラスに何戦目で着いたか（早いほどよい）→ 平均の着順
   const reached = { maiden: 0, yosen: 1, junkessho: 2, kessho: 3, retired: 0 };
-  let stageIdx = 0;
-  for (const r of c.races) stageIdx = Math.max(stageIdx, reached[r.stage]);
+  let top = 0;
+  for (const r of c.races) top = Math.max(top, reached[r.stage]);
+  // 上のクラスへ上がった次のレースが走れなかった（8戦目で上がった）ときも、上がったことは数える
   const last = c.races[c.races.length - 1];
-  const finalBonus = last && last.stage === 'kessho' ? 7 - last.place : 0;
-  const maidenRuns = c.races.filter((r) => r.stage === 'maiden').length;
-  const maidenWon = c.races.some((r) => r.stage === 'maiden' && r.place === 1);
+  if (last && last.stage !== 'kessho' && last.place <= PROMOTE_PLACE[last.stage as Exclude<Stage, 'retired'>]) top = Math.max(top, reached[last.stage] + 1);
+  const champion = c.races.some((r) => r.stage === 'kessho' && r.place === 1);
+  const finals = c.races.filter((r) => r.stage === 'kessho').map((r) => r.place);
+  const bestFinal = finals.length ? Math.min(...finals) : 7;
+  const firstTop = c.races.findIndex((r) => reached[r.stage] === top);
+  const early = firstTop >= 0 ? SEASON_RACES - firstTop : 0;
   const avgPlace = c.races.reduce((a, r) => a + r.place, 0) / Math.max(1, c.races.length);
-  return stageIdx * 100 + finalBonus * 10 + (maidenWon ? 6 - maidenRuns : 0) * 2 + (6 - avgPlace);
+  return top * 100 + (champion ? 60 : 0) + (7 - bestFinal) * 6 + early * 2 + (6 - avgPlace) * 0.2;
 }
 
 /**

@@ -186,6 +186,10 @@ export function quizHits(c: Career, q: QuizAnswer): number {
 export function careerHead(c: Career): string {
   const last = c.races[c.races.length - 1];
   if (c.endReason === 'mishori' || !last) return '未勝利のまま引退';
-  if (c.endReason === 'haitai') return `${STAGE_LABEL[last.stage]}で敗退`;
-  return `決勝 ${last.place}着`;
+  if (c.endReason === 'kanso') return '決勝 1着';
+  // シーズン（8戦）を走りきった: 決勝に出ていれば、いちばんよい着順。出ていなければ、いちばん上のクラス
+  const finals = c.races.filter((r) => r.stage === 'kessho').map((r) => r.place);
+  if (finals.length) return `決勝 ${Math.min(...finals)}着`;
+  const top = [...c.races].reverse().find((r) => r.stage !== 'maiden') ?? last;
+  return `${STAGE_LABEL[top.stage]}で引退`;
 }

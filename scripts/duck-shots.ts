@@ -138,7 +138,7 @@ try {
   let kotsuRowShot = false;
   const kotsuShot = new Set<string>();
   const foods = ['pan', 'pan', 'pan', 'aona', 'sakana', 'pan', 'pan', 'aona'];
-  for (let k = 0; k < 14; k++) {
+  for (let k = 0; k < 40; k++) {
     if (await page.$('.retire, [data-progress]')) break;
     const next = await page.$('[data-next]');
     if (next) {
@@ -158,6 +158,27 @@ try {
     if (await page.$('[data-go]')) {
       await shot('d11c-stage-up');
       await page.click('[data-go]');
+    }
+    // 今週のシーズンの画面（D106）: 今日の1戦・休んだ日の取り戻し（広告）・明日の前倒し（広告）
+    if (await page.waitForSelector('.season-cal', { timeout: 1500 }).catch(() => null)) {
+      if (!taken.has('d17-season')) {
+        await page.waitForTimeout(300);
+        await shot('d17-season');
+        await page.screenshot({ path: `${OUT}/d17-season-full.png`, fullPage: true });
+      }
+      if (await page.$('[data-quiz]')) {
+        await page.click('[data-quiz]');
+        continue;
+      }
+      const b = (await page.$('[data-run]')) ? '[data-run]' : (await page.$('[data-catchup]')) ? '[data-catchup]' : (await page.$('[data-advance]')) ? '[data-advance]' : null;
+      if (!b) break;
+      await page.click(b);
+      if (await page.waitForSelector('[data-skip-ad]', { timeout: 1500 }).catch(() => null)) {
+        if (!taken.has('d17b-season-ad')) await shot('d17b-season-ad');
+        await page.waitForSelector('[data-skip-ad]:not([disabled])', { timeout: 10000 });
+        await page.click('[data-skip-ad]');
+      }
+      await page.waitForSelector('[data-t]');
     }
     if (await page.$('[data-t]')) {
       if (k === 0) {
@@ -257,6 +278,14 @@ try {
   await shot('d22-shop');
   await page.screenshot({ path: `${OUT}/d22-shop-full.png`, fullPage: true });
   await page.click('[data-back]');
+  // 終わった今週のシーズンと、今週の順位
+  await page.waitForSelector('.season-cal');
+  await page.waitForTimeout(300);
+  await shot('d17c-season-done');
+  await page.click('[data-week]');
+  await page.waitForSelector('.week-table, .frame .muted');
+  await shot('d18-week');
+  await page.click('[data-back]');
   await page.waitForSelector('[data-album]');
   await page.click('[data-album]');
   await page.waitForSelector('.album-grid');
@@ -306,7 +335,7 @@ try {
   await browser.close();
   if (errors.length) throw new Error(`画面のエラー: ${errors.join('\n')}`);
   // 勝ち上がらなかった回は、トーナメントの画面が撮れない（古い画像が残るので、知らせる）
-  const missed = ['d11c-stage-up', 'd11d-tactic', 'd11-final-bet', 'd11e-kotsu', 'd11f-kotsu-row'].filter((n) => !taken.has(n));
+  const missed = ['d17-season', 'd17b-season-ad', 'd11c-stage-up', 'd11d-tactic', 'd11-final-bet', 'd11e-kotsu', 'd11f-kotsu-row'].filter((n) => !taken.has(n));
   if (missed.length) say(`撮れなかった画面（前の画像のまま）: ${missed.join(' ')}`);
   say('完了');
 } catch (e) {

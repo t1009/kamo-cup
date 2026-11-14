@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import partsJson from '../assets/kamo/parts.json';
 import framesJson from '../assets/kamo/frames.json';
 import { PALETTES } from '../src/generated/art.ts';
-import {
+import { CLASS_ORDER, SEASON_RACES,
   advance, careerScore, crowdBets, eggAbility, feed, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
   raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, motivationPrep, motivationAfterRace, COURSES, MAIDEN_LIMIT, RACE_LEN, TICKS_PER_SEC,
   type Career, type Entrant, type Training,
@@ -89,38 +89,36 @@ describe('カモのレース', () => {
 });
 
 describe('現役生活', () => {
-  it('未勝利戦は2戦目から3つのレース（コースと天気が違う）から選べる。最初とトーナメントは1つ', () => {
+  it('2戦目からは3つのレース（コースと天気が違う）から選べる。最初と決勝は1つ', () => {
     const c0 = newCareer('2026-11-12', 'a');
     expect(raceOptions(c0, 'a')).toHaveLength(1);
     const c: Career = { ...c0, races: [{ stage: 'maiden', place: 3, training: 'run', splits: [1, 1, 1] }] };
     const opts = raceOptions(c, 'a');
     expect(opts).toHaveLength(3);
     expect(new Set(opts.map((o) => o.course.id)).size).toBe(3);
-    expect(raceOptions({ ...c, stage: 'yosen' }, 'a')).toHaveLength(1);
+    expect(raceOptions({ ...c, stage: 'yosen' }, 'a')).toHaveLength(3);
+    expect(raceOptions({ ...c, stage: 'kessho' }, 'a')).toHaveLength(1);
   });
 
-  it('未勝利戦は3戦まで。勝てなければ引退、勝てばトーナメント', () => {
-    for (let i = 0; i < 40; i++) {
-      const c = play(`p${i}`);
-      const maiden = c.races.filter((r) => r.stage === 'maiden');
-      expect(maiden.length).toBeLessThanOrEqual(MAIDEN_LIMIT);
-      if (c.endReason === 'mishori') expect(maiden.every((r) => r.place > 1)).toBe(true);
-      else expect(maiden[maiden.length - 1]!.place).toBe(1);
-    }
-  });
-
-  it('トーナメントは上位2着が勝ち上がり、決勝のあとは完走で引退', () => {
-    let reachedFinal = 0;
+  it('シーズンは7戦（D106）。負けても引退せず、1着で上のクラスへ。決勝の1着は優勝でそこで終わり', () => {
+    let champions = 0;
     for (let i = 0; i < 150; i++) {
       const c = play(`q${i}`);
+      expect(c.races.length).toBeLessThanOrEqual(SEASON_RACES);
+      const won = c.endReason === 'kanso';
+      if (won) champions++;
+      else expect(c.races).toHaveLength(SEASON_RACES);
       c.races.forEach((r, k) => {
-        if (r.stage !== 'yosen' && r.stage !== 'junkessho') return;
-        if (r.place <= 2) expect(c.races[k + 1]).toBeDefined();
-        else expect(c.races[k + 1]).toBeUndefined();
+        const next = c.races[k + 1];
+        if (!next) return;
+        const order = CLASS_ORDER.indexOf(r.stage as 'maiden');
+        // 1着なら次は1つ上のクラス、それ以外は同じクラス
+        expect(CLASS_ORDER.indexOf(next.stage as 'maiden')).toBe(r.place === 1 && r.stage !== 'kessho' ? order + 1 : order);
       });
-      if (c.endReason === 'kanso') reachedFinal++;
+      if (c.endReason === 'mishori') expect(c.races.every((r) => r.stage === 'maiden' && r.place > 1)).toBe(true);
     }
-    expect(reachedFinal).toBeGreaterThan(0);
+    // 優勝はめったにない（でたらめに遊ぶと数%）
+    expect(champions).toBeLessThan(15);
   });
 
   it('勝ち上がるほど現役生活の点が高い。引退カードの珍しさ（上位%）と答え合わせが出る', () => {

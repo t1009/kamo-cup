@@ -95,8 +95,8 @@ export interface KamoCardData {
   stage?: string;
 }
 
-const STAGE_SHORT: Record<Stage, string> = { maiden: '未', yosen: '予', junkessho: '準', kessho: '決', retired: '' };
-const STAGE_SHORT_EN: Record<Stage, string> = { maiden: 'R', yosen: 'Q', junkessho: 'S', kessho: 'F', retired: '' };
+const STAGE_SHORT: Record<Stage, string> = { maiden: '未', yosen: '条', junkessho: 'オ', kessho: '決', retired: '' };
+const STAGE_SHORT_EN: Record<Stage, string> = { maiden: 'R', yosen: 'C', junkessho: 'O', kessho: 'F', retired: '' };
 
 /** 文字を右寄せで書く。 */
 function drawRight(r: Raster, s: string, right: number, y: number, key: string, scale: number): void {
@@ -238,7 +238,7 @@ function drawCenter(r: Raster, s: string, cx: number, y: number, key: string, sc
 
 /**
  * 縦長の引退カード（1080×1920。インスタのストーリーや TikTok 用）。載せるものは横のカードと同じ（答えは載せない）。
- * 上から: ロゴと日付 → 舞台とカモ → わざ → 名前・見出し → 戦績 → 上位%と二つ名 → 読み当て・見物人 → 「今日の卵は全員おなじ」。
+ * 上から: ロゴと日付 → 舞台とカモ → わざ → 名前・見出し → 戦績 → 上位%と二つ名 → 読み当て・見物人 → 「今週の卵は全員おなじ」。
  */
 export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   const W = KAMO_TALL_W;
@@ -356,6 +356,6 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
 
   // いちばん下: 誘いのひとこと
   r.rect(28 + 4, H - 28 - 4 - 104, W - 64, 104, 'ink');
-  drawCenter(r, d.en ? 'Same egg for everyone today  #KAMOCUP' : '今日の卵は、全員おなじ　#KAMOCUP', CX, H - 28 - 4 - 104 + 32, 'cream', 3);
+  drawCenter(r, d.en ? 'Same egg for everyone this week  #KAMOCUP' : '今週の卵は、全員おなじ　#KAMOCUP', CX, H - 28 - 4 - 104 + 32, 'cream', 3);
   return r;
 }

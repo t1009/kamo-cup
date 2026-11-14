@@ -1,6 +1,7 @@
 /**
  * KAMO CUP の画面の通しテスト（Playwright + Windows の Edge）。R11。
- * 卵を割る → 名前 → 出走前 → レース → 結果 → … → 読み当て → 引退カード（サーバーに記録）→ シェアの着地ページ → 遊び始める
+ * 今週の卵を割る → 名前 → 今日の1戦 → 今週の画面（開き直して続き）→ 休んだ日の取り戻し・明日の前倒し・日を進めて7戦まで
+ * → 読み当て → 引退カード（サーバーに記録）→ シェアの着地ページ → 遊び始める → おかわりの卵
  * → 今日の決勝に予想 → 締切のあとに結果のレース → 途中で開き直して続きから、を本物の画面で通す。
  * 390px と 320px の両方で、どの画面も横にはみ出さないこと、画面のエラーが出ないことを確かめる。
  *
@@ -75,28 +76,52 @@ async function play(width: number): Promise<void> {
   await page.fill('[data-name]', 'テスト丸');
   await page.click('[data-go]');
 
-  // 1戦目のあと、開き直して続きから
+  // 今日の1戦（1日1戦。D106）。走ったら今週の画面で「また明日」
   await runOneRace(page, 0, width);
   await page.click('[data-next]');
-  await page.waitForTimeout(300);
-  const before = await page.textContent('.res-head');
+  if (await page.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await page.click('[data-go]');
+  await page.waitForSelector('.season-cal');
+  await noOverflow(page, `今週のシーズン（${width}px）`);
+  // 開き直しても、サーバーに残った手順から続き（1戦走ったところ）
   await page.reload();
-  await page.waitForSelector('.res-head');
-  const after = await page.textContent('.res-head');
-  // 勝ち上がりの画面で開き直したときは、次のレースの出走前から
-  if (before === '勝ち上がり！') assert.match(after ?? '', /予選|準決勝|決勝/, '開き直したら続きから遊べない');
-  else assert.equal(after, before, '開き直したら続きから遊べない');
-  say(`${width}px: 開き直して続きから`);
+  await page.waitForSelector('.season-cal');
+  assert.equal((await page.$$('.season-box .strip .cell')).length, 1, '開き直したら続きから遊べない');
+  say(`${width}px: 1戦目のあと、開き直して続きから`);
 
-  // 引退まで
-  for (let k = 1; k < 12; k++) {
+  // 休んだ日の取り戻し・明日の前倒し（広告を出さない設定ではすぐ走れる）。今日の分がなくなったら1日進める
+  let races = 1;
+  let shifted = 0;
+  for (let k = 0; k < 40; k++) {
+    await page.waitForTimeout(150);
     if (await page.$('[data-qs]')) break;
-    if (await page.$('[data-go]')) await page.click('[data-go]');
-    if (await page.$('[data-qs]')) break;
-    await runOneRace(page, k, width);
-    await page.click('[data-next]');
-    await page.waitForTimeout(200);
+    if (await page.$('[data-quiz]')) {
+      await page.click('[data-quiz]');
+      continue;
+    }
+    if (await page.$('[data-go]')) {
+      await page.click('[data-go]');
+      continue;
+    }
+    if (await page.$('[data-next]')) {
+      await page.click('[data-next]');
+      continue;
+    }
+    if (!(await page.$('.season-cal'))) continue;
+    const btn = (await page.$('[data-run]')) ? '[data-run]' : (await page.$('[data-catchup]')) ? '[data-catchup]' : (await page.$('[data-advance]')) ? '[data-advance]' : null;
+    if (btn) {
+      await page.click(btn);
+      await runOneRace(page, races++, width);
+      await page.click('[data-next]');
+      continue;
+    }
+    // 今日はもう走れない: 時計を1日進めて開き直す（週をまたがない）
+    assert.ok(shifted < 2, '走れる1戦がないのに、シーズンが終わらない');
+    await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ addMs: 86400e3 }) });
+    shifted++;
+    await page.reload();
+    await page.waitForSelector('.season-cal');
   }
+  say(`${width}px: 取り戻し・前倒しで ${races} 戦（時計を ${shifted} 日進めた）`);
   await page.waitForSelector('[data-qs]');
   await noOverflow(page, `読み当て（${width}px）`);
   await page.click('[data-qs="swim"]');
@@ -121,15 +146,21 @@ async function play(width: number): Promise<void> {
   await p2.waitForSelector('[data-play]');
   await noOverflow(p2, `着地ページ（${width}px）`);
   await p2.click('[data-play]');
-  await p2.waitForSelector('[data-egg]');
+  await p2.waitForSelector('.season-cal, [data-egg]');
   await p2.close();
   say(`${width}px: シェアの着地ページから遊び始められる`);
 
-  // 今日の卵を遊んだあとに開き直すと、今日の卵ではなく、おかわりの卵から（同じ卵を2回遊ばない）
+  // シーズンを終えたあとに開き直すと、今週の卵ではなく、終わったシーズン（引退カードへのリンク）とおかわり
   await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('.season-cal');
+  assert.ok(await page.$(`a.go[href="/k/${no}"]`), '終わったシーズンから引退カードへ行けない');
+  assert.ok(!(await page.$('[data-run]')), '今週の卵をもう一度遊べてしまう');
+  await page.click('[data-again]');
   await page.waitForSelector('[data-egg]');
-  assert.match((await page.textContent('.res-head')) ?? '', /おかわり/, '今日の卵をもう一度遊べてしまう');
-  say(`${width}px: 開き直すと、おかわりの卵から`);
+  assert.match((await page.textContent('.res-head')) ?? '', /おかわり/, 'おかわりの卵にならない');
+  await page.click('[data-home]');
+  await page.waitForSelector('.season-cal');
+  say(`${width}px: シーズンのあとは、引退カードへのリンクとおかわりの卵`);
 
   // 今日の決勝に予想
   await page.click('[data-final]');

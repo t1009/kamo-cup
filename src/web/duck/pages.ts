@@ -36,35 +36,36 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>卵の画面の「仲間」から、リーグを作る（200人まで入れます）</li>
           <li>「仲間を招待」のリンクを、配信のコメント欄や概要欄に貼る</li>
           <li>リスナーは、リーグの中だけの呼び名を付けられます（英字・数字も使えます）</li>
-          <li>今日の卵は全員おなじなので、そのまま順位で勝負できます。21時の「今日の決勝」の予想も、みんなで</li>
+          <li>今週の卵は全員おなじなので、そのまま順位で勝負できます。仲間の画面に、今週のクラスと戦数が出ます。21時の「今日の決勝」の予想も、みんなで</li>
         </ol>
-        <p>おかわりの卵の広告は、「おかわり」を押したときだけ出ます。配信中に広告を出したくないときは、今日の卵だけで遊んでください。</p>
+        <p>広告は、「おかわり」「休んだ日の1戦を取り戻す」「明日の1戦を今日走る」を押したときだけ出ます。配信中に広告を出したくないときは、毎日の1戦だけで遊んでください。</p>
         <h2>配信モード</h2>
         <p>画面を広く、字とレースの絵を大きくします（パソコンの配信向け）。この端末で覚えます。</p>
         <div class="btns"><button class="btn dot" data-stream-toggle>配信モードを切りかえる</button></div>`;
     case 'how':
       return `
-        <h2>1日の流れ</h2>
+        <h2>1週間の流れ</h2>
         <ol class="guide">
-          <li>今日の卵をタップして割る。<b>卵の能力は、その日の全員で同じ</b>です。能力は隠れています。</li>
-          <li>名前をつけて、未勝利戦へ。3戦のうちに1回勝てば、トーナメントへ。</li>
-          <li>出走前に、レースを選び、調教し、エサをあげる。トーナメントでは作戦も選ぶ。</li>
-          <li>予選・準決勝は上位2着が勝ち上がり。決勝まで行けるかな。</li>
-          <li>引退の前に「読み当て」。得意な区間・天気・性格を当てる。</li>
-          <li>引退カードで、同じ卵の中の順位が出ます。答えは載らないので、そのままシェアできます。</li>
+          <li>週のはじめに、今週の卵をタップして割る。<b>卵の能力は、その週の全員で同じ</b>です。能力は隠れています。</li>
+          <li><b>1日1戦</b>。7戦で1週間のシーズンです。</li>
+          <li>1着で上のクラスへ（未勝利戦 → 条件戦 → オープン → 決勝）。決勝で1着なら優勝。決勝までたどり着くのは、ひとにぎりです。</li>
+          <li>出走前に、レースを選び、調教し、エサをあげる。条件戦からは作戦も選ぶ。</li>
+          <li>休んだ日の1戦は、広告を見ると取り戻せます。広告で明日の1戦を今日走ることもできます（どちらも、走れるのは週に7戦まで）。</li>
+          <li>7戦のあと（優勝したらそこで）、引退の前に「読み当て」。得意な区間・天気・性格を当てる。</li>
+          <li>引退カードで、同じ卵の中の順位が出ます。答えは載らないので、そのままシェアできます。今週の順位は、1戦ごとに入れかわります。</li>
         </ol>
         <h2>うまくなるコツ</h2>
         <ol class="guide">
           <li>区間の順位と調教の手ごたえから、得意な区間を読む。<b>得意な区間が長いコース</b>を選ぶ。</li>
           <li>調教は「効く（今日のレースに効く）」か「読める（まだ分からない区間を知る）」かを選ぶ。</li>
           <li>好物でやる気が上がる。同じエサが続くとすねる。</li>
-          <li>トーナメントでは出走表の作戦を見る。<b>先行が多いと前がばてて「差し」が届く</b>。</li>
+          <li>条件戦からは出走表の作戦を見る。<b>先行が多いと前がばてて「差し」が届く</b>。</li>
           <li>実況と調教のようすに、性格が出る。</li>
         </ol>
         <h2>今日の決勝</h2>
         <p>みんなのカモの決勝に、1日1つ予想できます。締切は21時。結果は締切のあと、全員で同じレースを見ます。当てた人が少ないほど高配当です。</p>
         <h2>おかわりの卵</h2>
-        <p>2つ目からの卵は、あなただけの毎回ちがう卵です。順位と pt には入りません。</p>`;
+        <p>練習の卵です。あなただけの毎回ちがう卵で、7戦を続けて走れます。広告を見て遊べ、順位と pt には入りません。お店の道具は、おかわりの卵だけに使えます。</p>`;
     case 'terms':
       return `
         <p>この規約は、KAMO CUP（以下「本サービス」）を使うときの決まりです。本サービスを使った人は、この規約に同意したものとします。</p>
@@ -143,35 +144,36 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Make a league from "Friends" on the egg screen (up to 200 people)</li>
           <li>Paste the invite link in your chat or description</li>
           <li>Viewers can set a nickname just for the league (letters and numbers OK)</li>
-          <li>Everyone gets the same egg, so you can compete on rank right away</li>
+          <li>Everyone gets the same egg this week, so you can compete on rank right away. The friends screen shows each duck's class and races</li>
         </ol>
-        <p>The ad only shows when you press "Extra egg". If you don't want ads on stream, play only today's egg.</p>
+        <p>Ads only show when you press "Extra", "Make up a missed race" or "Run tomorrow's race today". If you don't want ads on stream, just play the daily race.</p>
         <h2>Stream mode</h2>
         <p>A wider screen with bigger text and race view (for PC streaming). Saved on this device.</p>
         <div class="btns"><button class="btn dot" data-stream-toggle>Toggle stream mode</button></div>`;
     case 'how':
       return `
-        <h2>A day of KAMO CUP</h2>
+        <h2>A week of KAMO CUP</h2>
         <ol class="guide">
-          <li>Tap today's egg to crack it. <b>Everyone gets the same egg each day.</b> Its abilities are hidden.</li>
-          <li>Name your duck and enter the rookie races. Win once within 3 races to reach the tournament.</li>
-          <li>Before each race, choose the race, training and food. In the tournament, also choose a tactic.</li>
-          <li>The top 2 advance through the qualifier and semifinal. Can you reach the final?</li>
-          <li>Before retiring, guess its best section, favorite weather and personality.</li>
-          <li>Your retirement card shows your rank among everyone who raised the same egg. No answers are shown, so share it freely.</li>
+          <li>At the start of the week, tap this week's egg to crack it. <b>Everyone gets the same egg each week.</b> Its abilities are hidden.</li>
+          <li><b>One race a day.</b> A season is 7 races over one week.</li>
+          <li>Win to move up a class (Rookie race, Class race, Open race, Final). Win the final to be champion. Only a few ducks ever reach the final.</li>
+          <li>Before each race, choose the race, training and food. From class races on, also choose a tactic.</li>
+          <li>Missed a day? Watch an ad to make up that race. You can also run tomorrow's race today after an ad. Either way, the week has 7 races at most.</li>
+          <li>After 7 races (or when you win the final), guess its best section, favorite weather and personality before it retires.</li>
+          <li>Your retirement card shows your rank among everyone who raised the same egg. No answers are shown, so share it freely. The weekly standings change after every race.</li>
         </ol>
         <h2>Tips</h2>
         <ol class="guide">
           <li>Read section ranks and training feel. <b>Pick courses whose longest section suits your duck.</b></li>
           <li>Training: "Boost" helps today's race, "Reveal" teaches you about an untrained section.</li>
           <li>Favorite food raises motivation. The same food too often makes it sulk.</li>
-          <li>In the tournament, check the tactics in the field. <b>Many front-runners means a closer can win.</b></li>
+          <li>From class races on, check the tactics in the field. <b>Many front-runners means a closer can win.</b></li>
           <li>Commentary and training reveal its personality.</li>
         </ol>
         <h2>Today's final</h2>
         <p>Pick a winner once a day in everyone's final. Picks close at 21:00 (Japan time), then everyone watches the same race. Fewer winners pay more.</p>
         <h2>Extra eggs</h2>
-        <p>Eggs after your first one are unique to you and do not count for ranking or pt.</p>`;
+        <p>Practice eggs. Each one is unique to you, and you can run all 7 races in a row. They are played after an ad and do not count for ranking or pt. Shop items work on extra eggs only.</p>`;
     case 'terms':
       return `
         <p class="muted">This is an English summary. The Japanese terms prevail.</p>

@@ -8,8 +8,10 @@ import { secureHeaders } from 'hono/secure-headers';
 import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
+import { getSeason, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
+import { weekStart } from '../core/duckevent.ts';
 import { buyDeco, equipDeco, settleFinals, shareReward, useItem, walletView } from './kamowallet.ts';
-import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, getWeek, joinLeague, myLeagues, setLeagueNick, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
+import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -199,9 +201,22 @@ export function createApp(deps: AppDeps) {
     await limit(c);
     return c.json(await countEvent(ctx, playerId(c, true)!, jstDate(ctx.now()), await c.req.json().catch(() => null)));
   });
-  /** 週間カップ（今週の順位）。 */
-  app.get('/api/kamo/week', async (c) => c.json(await getWeek(ctx, playerId(c, false), jstDate(ctx.now()))));
-  /** きのうの殿堂（トップ3）。 */
+  /** 今週のシーズン（1週間7戦。D106）: ようす・1戦の枠を取る・1戦を残す・週の順位。 */
+  app.get('/api/kamo/season', async (c) => {
+    const pid = playerId(c, true)!;
+    return c.json(await getSeason(ctx, pid));
+  });
+  app.post('/api/kamo/season/slot', async (c) => {
+    await limit(c);
+    return c.json(await takeSlot(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
+  });
+  app.post('/api/kamo/season/turn', async (c) => {
+    await limit(c);
+    const w = await who(c);
+    return c.json(await postTurn(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
+  });
+  app.get('/api/kamo/week', async (c) => c.json(await seasonStandings(ctx, playerId(c, false), weekStart(jstDate(ctx.now())))));
+  /** 先週の殿堂（シーズンのトップ3）。 */
   app.get('/api/kamo/hall', async (c) => c.json(await getHall(ctx)));
   /** 自動マッチング: 1レースの相手（ほかの人のカモ）を決める。 */
   app.post('/api/kamo/match', async (c) => {
@@ -249,14 +264,14 @@ export function createApp(deps: AppDeps) {
   const kamoPage = async (c: Context, id: number | null) => {
     const run = id === null ? null : await getRun(ctx, id);
     let title = 'KAMO CUP カモカップ';
-    let desc = '今日の卵は全員おなじ。隠れた得意を読んで、カモを決勝へ。1ゲーム3分、登録なし。';
+    let desc = '今週の卵は全員おなじ。隠れた得意を読んで、1日1戦・7戦で決勝の1着をめざす。登録なし。';
     let img = `${deps.publicOrigin}/kamo-cup-title.png`;
     if (run) {
       const d = cardDataOf(run, '');
       title = d.en ? `${run.name}: ${d.head} | KAMO CUP` : `${run.name}：${run.head}｜KAMO CUP`;
       desc = d.en
         ? `Top ${d.topPercent}% (${d.title}) among ${d.trials.toLocaleString('en-US')} ducks of the same egg. Everyone gets the same egg today. Want to raise one?`
-        : `同じ卵の${(d.trials).toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。今日の卵で、あなたも育ててみる？`;
+        : `同じ卵の${(d.trials).toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。今週の卵で、あなたも育ててみる？`;
       img = `${deps.publicOrigin}/og/k/${run.id}.png`;
     }
     const meta = [

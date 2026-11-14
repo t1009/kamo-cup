@@ -12,6 +12,7 @@ import { careerScore, newCareer, raceOptions, type Career } from '../src/core/du
 import { applyStartItems } from '../src/core/duckshop.ts';
 import { credit } from '../src/server/kamowallet.ts';
 import { careerHead, playTurn, quizHits, type TurnChoice } from '../src/core/duckturn.ts';
+import { weekStart } from '../src/core/duckevent.ts';
 
 const START = '2026-11-13T10:00:00+09:00';
 
@@ -54,6 +55,33 @@ function playLocally(key: string, date: string, name = 'ガー子'): { c: Career
 
 const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' } as const;
 
+const sundayOf = (week: string) => new Date(Date.parse(`${week}T00:00:00Z`) + 6 * 86400e3).toISOString().slice(0, 10);
+
+/**
+ * 今週のシーズン（D106）を、画面と同じように1戦ずつ走る（時計を日曜にして、今日の1戦と、休んだ6日分を取り戻して走る）。
+ * 時計は元に戻す。最後に、引退の記録を送る run() を返す。
+ */
+async function season(
+  s: ReturnType<typeof setup>,
+  b: ReturnType<typeof browser>,
+  opt: { name?: string; play?: (key: string, week: string) => { c: Career; turns: TurnChoice[] }; map?: (t: TurnChoice, k: number) => TurnChoice } = {},
+) {
+  const me = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+  const week = weekStart(me.today);
+  const name = opt.name ?? 'ガー子';
+  const p = opt.play ? opt.play(me.key, week) : playLocally(me.key, week, name);
+  const turns = opt.map ? p.turns.map(opt.map) : p.turns;
+  const saved = s.clock.t;
+  s.clock.set(`${sundayOf(week)}T10:00:00+09:00`);
+  for (const [k, t] of turns.entries()) {
+    await b('/api/kamo/season/slot', { kind: k === 0 ? 'free' : 'catchup' });
+    if ((await b('/api/kamo/season/turn', { week, name, turn: t })).status !== 200) break;
+  }
+  s.clock.t = saved;
+  const run = (extra: Record<string, unknown> = {}) => b('/api/kamo/run', { date: week, eggNo: 0, name, turns, quiz: QUIZ, ...extra });
+  return { ...me, week, c: p.c, turns, run };
+}
+
 describe('KAMO CUP のサーバー', () => {
   it('鍵と今日の日付をくれる。同じ人には同じ鍵', async () => {
     const s = setup();
@@ -70,9 +98,8 @@ describe('KAMO CUP のサーバー', () => {
   it('送った手順をサーバーが再現し、画面と同じ結果を保存する', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const { c, turns } = playLocally(key, today);
-    const res = await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ });
+    const { c, run } = await season(s, b);
+    const res = await run();
     expect(res.status).toBe(200);
     const row = (await res.json()) as { id: number; head: string; score: number; read_hits: number; player_id?: string };
     expect(row.head).toBe(careerHead(c));
@@ -80,7 +107,7 @@ describe('KAMO CUP のサーバー', () => {
     expect(row.read_hits).toBe(quizHits(c, QUIZ));
     expect(row.player_id).toBeUndefined();
     // 二重に送っても、同じ記録が返る
-    const again = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).json()) as { id: number };
+    const again = (await (await run()).json()) as { id: number };
     expect(again.id).toBe(row.id);
     const pub = (await (await b(`/api/kamo/run/${row.id}`)).json()) as { name: string; player_id?: string };
     expect(pub.name).toBe('ガー子');
@@ -90,29 +117,24 @@ describe('KAMO CUP のサーバー', () => {
   it('すべてのレースをヒントなしで選んだときだけ「自力読み」が残る（結果は同じ）', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const { c, turns } = playLocally(key, today);
-    const all = turns.map((t) => ({ ...t, nohint: true }));
-    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns: all, quiz: QUIZ })).json()) as { nohint: number; score: number };
+    const { c, run } = await season(s, b, { map: (t) => ({ ...t, nohint: true }) });
+    const row = (await (await run()).json()) as { nohint: number; score: number };
     expect(row.nohint).toBe(1);
     expect(row.score).toBeCloseTo(careerScore(c));
     // 1つでもヒントありのレースがあれば付かない（別の人で確かめる）
     const b2 = browser(s.app);
-    const me2 = (await (await b2('/api/kamo/me')).json()) as { key: string; today: string };
-    const p2 = playLocally(me2.key, me2.today);
-    const mixed = p2.turns.map((t, k) => (k === 0 ? t : { ...t, nohint: true }));
-    const row2 = (await (await b2('/api/kamo/run', { date: me2.today, eggNo: 0, name: 'ガー子', turns: mixed, quiz: QUIZ })).json()) as { nohint: number };
+    const p2 = await season(s, b2, { map: (t, k) => (k === 0 ? t : { ...t, nohint: true }) });
+    const row2 = (await (await p2.run()).json()) as { nohint: number };
     expect(row2.nohint).toBe(0);
   });
 
   it('ほかの人の鍵で遊んだ手順は、その人の結果にならない（鍵はサーバーが決める）', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const { turns } = playLocally('someone-elses-key', today);
-    const res = await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ });
+    const { key, week, turns, run } = await season(s, b, { play: (_k, w) => playLocally('someone-elses-key', w) });
+    const res = await run();
     // サーバーは、送った人の鍵（サーバーが決めた鍵）で再現する。途中で終わる・続くなどで合わなければエラー
-    let mine: Career | null = { ...newCareer(today, key), name: 'ガー子' };
+    let mine: Career | null = { ...newCareer(week, key), name: 'ガー子' };
     try {
       for (const t of turns) {
         if (mine.stage === 'retired') throw new Error('多すぎる');
@@ -131,12 +153,11 @@ describe('KAMO CUP のサーバー', () => {
   it('おかしな中身ははねる（古い日付・引退していない・名前の NG・大きすぎる）', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const { turns } = playLocally(key, today);
-    expect((await b('/api/kamo/run', { date: '2026-11-01', eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).status).toBe(400);
-    expect((await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns: turns.slice(0, 1), quiz: QUIZ })).status).toBe(400);
-    expect((await b('/api/kamo/run', { date: today, eggNo: 0, name: 'abc1', turns, quiz: QUIZ })).status).toBe(400);
-    expect((await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: null })).status).toBe(400);
+    const { turns, run } = await season(s, b);
+    expect((await run({ date: '2026-10-26' })).status).toBe(400);
+    expect((await run({ turns: turns.slice(0, 1) })).status).toBe(400);
+    expect((await run({ name: 'abc1' })).status).toBe(400);
+    expect((await run({ quiz: null })).status).toBe(400);
     expect((await b('/api/kamo/run', undefined, '{"x":"' + 'a'.repeat(20_000) + '"}')).status).toBe(413);
     expect((await b('/api/kamo/run', undefined, 'not json')).status).toBe(400);
   });
@@ -155,10 +176,9 @@ describe('同じ卵の全員の中の順位（R3）', () => {
   it('30人に届かないうちは topPercent を出さない（画面がゴーストで補う）', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    await others(s.ctx, today, [1, 2, 3]);
-    const { turns } = playLocally(key, today);
-    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).json()) as { rank: { total: number; topPercent: number | null } };
+    await others(s.ctx, '2026-11-09', [1, 2, 3]);
+    const { run } = await season(s, b);
+    const row = (await (await run()).json()) as { rank: { total: number; topPercent: number | null } };
     expect(row.rank.total).toBe(4);
     expect(row.rank.topPercent).toBeNull();
   });
@@ -166,12 +186,11 @@ describe('同じ卵の全員の中の順位（R3）', () => {
   it('30人以上なら、本物の人数の中の上位%を返す', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const { c, turns } = playLocally(key, today);
+    const { c, week, run } = await season(s, b);
     const mine = careerScore(c);
     // 自分より上が10人、下が29人
-    await others(s.ctx, today, [...Array<number>(10).fill(mine + 50), ...Array<number>(29).fill(mine - 50)]);
-    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).json()) as { id: number; rank: { total: number; better: number; topPercent: number } };
+    await others(s.ctx, week, [...Array<number>(10).fill(mine + 50), ...Array<number>(29).fill(mine - 50)]);
+    const row = (await (await run()).json()) as { id: number; rank: { total: number; better: number; topPercent: number } };
     expect(row.rank).toEqual({ total: 40, better: 10, topPercent: 28 });
     // あとから読んでも、そのときの順位が出る
     const pub = (await (await b(`/api/kamo/run/${row.id}`)).json()) as { rank: { total: number } };
@@ -181,11 +200,10 @@ describe('同じ卵の全員の中の順位（R3）', () => {
   it('同じ回線のまとまりからは3人までしか数えない（低い点を足して順位を上げるずるを防ぐ）', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const { c, turns } = playLocally(key, today);
+    const { c, week, run } = await season(s, b);
     // 同じ回線から、自分より低い点を50人分
-    await others(s.ctx, today, Array<number>(50).fill(careerScore(c) - 50), 'same-net');
-    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).json()) as { rank: { total: number }; network_key?: string; turns?: string };
+    await others(s.ctx, week, Array<number>(50).fill(careerScore(c) - 50), 'same-net');
+    const row = (await (await run()).json()) as { rank: { total: number }; network_key?: string; turns?: string };
     expect(row.rank.total).toBe(4);
     // 中の印（回線の符号・手順）は外に出さない
     expect(row.network_key).toBeUndefined();
@@ -212,9 +230,8 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
   it('引退したときの順位を残し、/k/番号 に OGP、/og/k/番号.png に絵を出す', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const { turns } = playLocally(key, today, 'ポチャ丸');
-    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ポチャ丸', turns, quiz: QUIZ })).json()) as { id: number; top_percent: number; trials: number; rank_kind: string };
+    const { run } = await season(s, b, { name: 'ポチャ丸' });
+    const row = (await (await run()).json()) as { id: number; top_percent: number; trials: number; rank_kind: string };
     // 人が少ないので、ゴースト1,500羽と比べた順位が残る
     expect(row.rank_kind).toBe('ghost');
     expect(row.trials).toBe(1500);
@@ -263,9 +280,8 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
   it('英語で遊んだ人のシェアは、着地ページの説明もカードの絵も英語。英字の名前でも描ける', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const { turns } = playLocally(key, today, 'Gary');
-    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'Gary', turns, quiz: QUIZ, lang: 'en' })).json()) as { id: number; lang: string; top_percent: number };
+    const { run } = await season(s, b, { name: 'Gary' });
+    const row = (await (await run({ lang: 'en' })).json()) as { id: number; lang: string; top_percent: number };
     expect(row.lang).toBe('en');
     const html = await (await b(`/k/${row.id}`)).text();
     expect(html).toContain('<title>Gary: ');
@@ -273,9 +289,8 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     expect((await b(`/og/k/${row.id}.png`)).status).toBe(200);
     // 言語を送らなければ日本語
     const b2 = browser(s.app, '198.51.100.7');
-    const me2 = (await (await b2('/api/kamo/me')).json()) as { key: string; today: string };
-    const p2 = playLocally(me2.key, me2.today, 'ガー子');
-    const row2 = (await (await b2('/api/kamo/run', { date: me2.today, eggNo: 0, name: 'ガー子', turns: p2.turns, quiz: QUIZ, lang: 'xx' })).json()) as { lang: string };
+    const p2 = await season(s, b2);
+    const row2 = (await (await p2.run({ lang: 'xx' })).json()) as { lang: string };
     expect(row2.lang).toBe('ja');
   }, 20000);
 
@@ -346,11 +361,11 @@ describe('図鑑・連続日数・引き継ぎ（R6）', () => {
   it('引退すると、遊んだ日・育てたカモ・一緒に走ったカモがサーバーに残る', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const { c, turns } = playLocally(key, today);
-    await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ });
+    const { c, week, run } = await season(s, b);
+    await run();
     const al = (await (await b('/api/kamo/album')).json()) as Album;
-    expect(al.days).toEqual([today]);
+    // シーズンの1戦を走った日（この試しでは、日曜にまとめて7戦）
+    expect(al.days).toEqual([sundayOf(week)]);
     expect(al.raised).toHaveLength(1);
     expect(al.raised[0]!.strip).toBe(c.races.map((r) => r.place).join('-'));
     // 1レース6羽（重なりあり）。自分のカモも入る
@@ -361,9 +376,8 @@ describe('図鑑・連続日数・引き継ぎ（R6）', () => {
   it('引き継ぎコードで、別の端末が同じ人になる（コードは1回だけ・24時間）', async () => {
     const s = setup();
     const a = browser(s.app, '203.0.113.5');
-    const { key, today } = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
-    const { turns } = playLocally(key, today);
-    await a('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ });
+    const { key, run } = await season(s, a);
+    await run();
     const { code } = (await (await a('/api/kamo/transfer', {})).json()) as { code: string };
     expect(code).toMatch(/^[2-9A-HJKMNP-Z]{8}$/);
     const other = browser(s.app, '198.51.100.7');
@@ -426,32 +440,37 @@ describe('自動マッチング（D078）', () => {
     const s = setup();
     // A さんが引退まで遊ぶ（A さんのカモが、ほかの人の相手として残る）
     const a = browser(s.app, '203.0.113.5');
-    const ma = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
-    const pa = playLocally(ma.key, ma.today, 'エー子');
-    await a('/api/kamo/run', { date: ma.today, eggNo: 0, name: 'エー子', turns: pa.turns, quiz: QUIZ });
+    await (await season(s, a, { name: 'エー子' })).run();
 
     // B さん: 1レース目の相手を決めてもらう
     const b = browser(s.app, '198.51.100.7');
     const mb = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const m1 = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as Match;
+    const week = weekStart(mb.today);
+    const m1 = (await (await b('/api/kamo/match', { date: week, eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as Match;
     expect(m1.rivals.length).toBe(1);
     expect(m1.rivals[0]!.name).toBe('エー子');
     expect(m1.rivals[0]!.owner).toBeTruthy();
     // もう一度聞いても同じ相手（引き直せない）
-    const again = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as Match;
+    const again = (await (await b('/api/kamo/match', { date: week, eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as Match;
     expect(again).toEqual(m1);
 
     // B さんが、1レース目はその相手で、2レース目からは CPU だけで遊ぶ
-    let c: Career = { ...newCareer(mb.today, mb.key), name: 'ビー太' };
-    const turns: TurnChoice[] = [];
-    for (let k = 0; c.stage !== 'retired'; k++) {
-      const t: TurnChoice = { option: 0, training: 'swim', food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}), ...(k === 0 ? { match: m1.id } : {}) };
-      const out = playTurn(c, mb.key, t, false, k === 0 ? m1.rivals : []);
-      if (k === 0) expect(out.prep.field.some((e) => e.name === 'エー子' && e.owner)).toBe(true);
-      turns.push(t);
-      c = out.career;
-    }
-    const row = (await (await b('/api/kamo/run', { date: mb.today, eggNo: 0, name: 'ビー太', turns, quiz: QUIZ })).json()) as { score: number; head: string };
+    const { c, run } = await season(s, b, {
+      name: 'ビー太',
+      play: (key, w) => {
+        let c: Career = { ...newCareer(w, key), name: 'ビー太' };
+        const turns: TurnChoice[] = [];
+        for (let k = 0; c.stage !== 'retired'; k++) {
+          const t: TurnChoice = { option: 0, training: 'swim', food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}), ...(k === 0 ? { match: m1.id } : {}) };
+          const out = playTurn(c, key, t, false, k === 0 ? m1.rivals : []);
+          if (k === 0) expect(out.prep.field.some((e) => e.name === 'エー子' && e.owner)).toBe(true);
+          turns.push(t);
+          c = out.career;
+        }
+        return { c, turns };
+      },
+    });
+    const row = (await (await run()).json()) as { score: number; head: string };
     expect(row.score).toBeCloseTo(careerScore(c));
     expect(row.head).toBe(careerHead(c));
   });
@@ -460,30 +479,31 @@ describe('自動マッチング（D078）', () => {
     const s = setup();
     const a = browser(s.app, '203.0.113.5');
     const ma = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
-    const ms = (await (await a('/api/kamo/match', { date: ma.today, eggNo: 0, raceNo: 1, stage: 'maiden' })).json()) as Match;
-    const { turns } = playLocally(ma.key, ma.today);
-    // 1レース目に、2レース目の相手の番号をつける
-    const bad = turns.map((t, k) => (k === 0 ? { ...t, match: ms.id } : t));
-    expect((await a('/api/kamo/run', { date: ma.today, eggNo: 0, name: 'ガー子', turns: bad, quiz: QUIZ })).status).toBe(400);
+    const week = weekStart(ma.today);
+    const ms = (await (await a('/api/kamo/match', { date: week, eggNo: 0, raceNo: 1, stage: 'maiden' })).json()) as Match;
+    // 1レース目に、2レース目の相手の番号をつける（1戦目から受け付けない）
+    const { turns, run } = await season(s, a, { map: (t, k) => (k === 0 ? { ...t, match: ms.id } : t) });
+    expect(turns[0]!.match).toBe(ms.id);
+    expect((await run()).status).toBe(400);
     // おかしな段・レースの番号
-    expect((await a('/api/kamo/match', { date: ma.today, eggNo: 0, raceNo: 0, stage: 'retired' })).status).toBe(400);
-    expect((await a('/api/kamo/match', { date: ma.today, eggNo: 0, raceNo: 99, stage: 'maiden' })).status).toBe(400);
+    expect((await a('/api/kamo/match', { date: week, eggNo: 0, raceNo: 0, stage: 'retired' })).status).toBe(400);
+    expect((await a('/api/kamo/match', { date: week, eggNo: 0, raceNo: 99, stage: 'maiden' })).status).toBe(400);
   });
 });
 
-describe('きのうの殿堂（D081）', () => {
-  it('きのうの今日の卵で、点の高い3羽を、持ち主の呼び名つきで返す', async () => {
+describe('先週の殿堂（D081・D106）', () => {
+  it('先週のシーズンで、点の高い3羽を、持ち主の呼び名つきで返す', async () => {
     const s = setup();
     for (const [i, sc] of [10, 300, 250, 120, 300].entries()) {
       await s.ctx.db.run(
         `INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, top_percent)
-         VALUES (?, 'n', '2026-11-12', 0, ?, 1, ?, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-12T10:00:00Z', 5)`, `p${i}`, `カモ${i}`, sc);
+         VALUES (?, 'n', '2026-11-02', 0, ?, 1, ?, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-08T10:00:00Z', 5)`, `p${i}`, `カモ${i}`, sc);
     }
     // おかわりは入らない
     await s.ctx.db.run(`INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at)
-      VALUES ('px', 'n', '2026-11-12', 1, 'おかわり', 1, 999, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-12T10:00:00Z')`);
+      VALUES ('px', 'n', '2026-11-02', 1, 'おかわり', 1, 999, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-02T10:00:00Z')`);
     const h = (await (await browser(s.app)('/api/kamo/hall')).json()) as { date: string; entries: Array<{ name: string; owner: string }> };
-    expect(h.date).toBe('2026-11-12');
+    expect(h.date).toBe('2026-11-02');
     expect(h.entries.map((e) => e.name)).toEqual(['カモ1', 'カモ4', 'カモ2']);
     expect(h.entries[0]!.owner).toBeTruthy();
   });
@@ -497,24 +517,27 @@ describe('留守のあいだの成績と宿敵（D082）', () => {
   it('ほかの人のレースで走った自分のカモの結果が、次に開いたときに届く。宿敵のカモは先に組まれる', async () => {
     const s = setup();
     const a = browser(s.app, '203.0.113.5');
-    const ma = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
-    const pa = playLocally(ma.key, ma.today, 'エー子');
-    await a('/api/kamo/run', { date: ma.today, eggNo: 0, name: 'エー子', turns: pa.turns, quiz: QUIZ });
+    await (await season(s, a, { name: 'エー子' })).run();
     expect(((await (await a('/api/kamo/news')).json()) as News).races).toBe(0);
 
     // B さんが、A さんのカモと1レース目を走って引退する
     const b = browser(s.app, '198.51.100.7');
     const mb = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const m1 = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as Match;
+    const m1 = (await (await b('/api/kamo/match', { date: weekStart(mb.today), eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as Match;
     expect(m1.rivals[0]!.gid).toBeGreaterThan(0);
-    let c: Career = { ...newCareer(mb.today, mb.key), name: 'ビー太' };
-    const turns: TurnChoice[] = [];
-    for (let k = 0; c.stage !== 'retired'; k++) {
-      const t: TurnChoice = { option: 0, training: 'run', food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'jizai' as const } : {}), ...(k === 0 ? { match: m1.id } : {}) };
-      turns.push(t);
-      c = playTurn(c, mb.key, t, false, k === 0 ? m1.rivals : []).career;
-    }
-    await b('/api/kamo/run', { date: mb.today, eggNo: 0, name: 'ビー太', turns, quiz: QUIZ });
+    await (await season(s, b, {
+      name: 'ビー太',
+      play: (key, w) => {
+        let c: Career = { ...newCareer(w, key), name: 'ビー太' };
+        const turns: TurnChoice[] = [];
+        for (let k = 0; c.stage !== 'retired'; k++) {
+          const t: TurnChoice = { option: 0, training: 'run', food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'jizai' as const } : {}), ...(k === 0 ? { match: m1.id } : {}) };
+          turns.push(t);
+          c = playTurn(c, key, t, false, k === 0 ? m1.rivals : []).career;
+        }
+        return { c, turns };
+      },
+    })).run();
 
     // A さんに「留守のあいだに1レース」が届き、見たところから先だけが次に届く
     const n1 = (await (await a('/api/kamo/news')).json()) as News;
@@ -524,7 +547,7 @@ describe('留守のあいだの成績と宿敵（D082）', () => {
     expect(((await (await a(`/api/kamo/news?since=${n1.lastId}`)).json()) as News).races).toBe(0);
 
     // B さんが A さんに何度も負けていれば、A さんが宿敵になり、次のマッチングで先に組まれる
-    await s.ctx.db.run("UPDATE kamo_versus SET losses = 5, wins = 0 WHERE player_id = (SELECT player_id FROM kamo_run WHERE name = 'ビー太')");
+    await s.ctx.db.run("UPDATE kamo_versus SET losses = 5, wins = 0 WHERE player_id = (SELECT player_id FROM kamo_season WHERE name = 'ビー太')");
     const nb = (await (await b('/api/kamo/news')).json()) as News;
     expect(nb.nemesis?.losses).toBe(5);
     const m2 = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 1, raceNo: 0, stage: 'maiden' })).json()) as Match;
@@ -533,21 +556,46 @@ describe('留守のあいだの成績と宿敵（D082）', () => {
   });
 });
 
-describe('週間カップ（D083）', () => {
-  it('今週（月曜はじまり）の今日の卵の「賞金＋珍しさ pt」の合計で並べ、先週とおかわりは入らない', async () => {
+describe('今週のシーズンの順位（D083・D106）', () => {
+  it('今週のシーズン（1戦ごとに残る）を点の順に並べ、先週は入らない', async () => {
     const s = setup();
-    const ins = (pid: string, date: string, egg: number, prize: number, top: number) => s.ctx.db.run(
-      `INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, top_percent)
-       VALUES (?, 'n', ?, ?, 'カモ', 1, 1, '決勝 1着', 'kanso', '[]', 0, 0, ?, '[]', '2026-11-13T00:00:00Z', ?)`, pid, date, egg, prize, top);
+    const ins = (pid: string, week: string, stage: string, races: number, score: number) => s.ctx.db.run(
+      `INSERT INTO kamo_season (player_id, week, name, turns, stage, races, prize, score, updated_at) VALUES (?, ?, 'カモ', '[]', ?, ?, 0, ?, '2026-11-13T00:00:00Z')`, pid, week, stage, races, score);
     // 今週は 2026-11-09（月）〜15（日）
-    await ins('p1', '2026-11-09', 0, 100, 50); // 100 + 20
-    await ins('p1', '2026-11-13', 0, 300, 3); // 300 + 150
-    await ins('p2', '2026-11-12', 0, 500, 1); // 500 + 300
-    await ins('p2', '2026-11-12', 1, 900, 1); // おかわりは入らない
-    await ins('p3', '2026-11-08', 0, 999, 1); // 先週は入らない
-    const w = (await (await browser(s.app)('/api/kamo/week')).json()) as { week: string; rows: Array<{ pts: number; days: number }> };
+    await ins('p1', '2026-11-09', 'yosen', 3, 110);
+    await ins('p2', '2026-11-09', 'junkessho', 4, 210);
+    await ins('p3', '2026-11-02', 'kessho', 7, 999); // 先週は入らない
+    const w = (await (await browser(s.app)('/api/kamo/week')).json()) as { week: string; rows: Array<{ stage: string; races: number }> };
     expect(w.week).toBe('2026-11-09');
-    expect(w.rows.map((r) => [r.pts, r.days])).toEqual([[800, 1], [570, 2]]);
+    expect(w.rows.map((r) => [r.stage, r.races])).toEqual([['オープン', 4], ['条件戦', 3]]);
+  });
+
+  it('1日1戦。休んだ日は広告で取り戻せ、広告で明日の1戦を前倒しできる（合計7戦まで）', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const me = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    type V = { day: number; owed: number; todayFree: boolean; missed: number; advance: boolean; races: number };
+    // 金曜（週の5日目）: 今日の1戦は無料、休んだ4日は広告で取り戻せる
+    let v = (await (await b('/api/kamo/season')).json()) as V;
+    expect([v.day, v.todayFree, v.missed, v.advance]).toEqual([4, true, 4, false]);
+    expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
+    // 走る前に次の枠は取れない
+    expect((await b('/api/kamo/season/slot', { kind: 'catchup' })).status).toBe(400);
+    const week = weekStart(me.today);
+    const p = playLocally(me.key, week);
+    v = (await (await b('/api/kamo/season/turn', { week, name: 'ガー子', turn: p.turns[0] })).json()) as V;
+    expect([v.races, v.owed, v.todayFree, v.advance]).toEqual([1, 0, false, true]);
+    // 今日の2戦目は無料では走れない。広告で明日の分を前倒し
+    expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(400);
+    expect((await b('/api/kamo/season/slot', { kind: 'advance' })).status).toBe(200);
+    v = (await (await b('/api/kamo/season/turn', { week, name: 'ガー子', turn: p.turns[1] })).json()) as V;
+    expect([v.races, v.advance]).toEqual([2, false]);
+    // 枠がないのに送ってもはねる
+    expect((await b('/api/kamo/season/turn', { week, name: 'ガー子', turn: p.turns[2] })).status).toBe(400);
+    // 休んだ日の分を広告で取り戻す
+    expect((await b('/api/kamo/season/slot', { kind: 'catchup' })).status).toBe(200);
+    v = (await (await b('/api/kamo/season/turn', { week, name: 'ガー子', turn: p.turns[2] })).json()) as V;
+    expect([v.races, v.missed]).toEqual([3, 3]);
   });
 });
 
@@ -568,11 +616,7 @@ describe('仲間内リーグ（D084）', () => {
     expect((await b('/api/kamo/league/ZZZZZZ/join', {})).status).toBe(404);
 
     // A さんと C さん（仲間ではない）が引退する
-    for (const [br, name] of [[a, 'エー子'], [c3, 'シー助']] as const) {
-      const m = (await (await br('/api/kamo/me')).json()) as { key: string; today: string };
-      const p = playLocally(m.key, m.today, name);
-      await br('/api/kamo/run', { date: m.today, eggNo: 0, name, turns: p.turns, quiz: QUIZ });
-    }
+    for (const [br, name] of [[a, 'エー子'], [c3, 'シー助']] as const) await (await season(s, br, { name })).run();
     const la = (await (await a('/api/kamo/league')).json()) as League[];
     expect(la[0]!.name).toBe('カモ部');
     expect(la[0]!.members).toBe(2);
@@ -580,7 +624,7 @@ describe('仲間内リーグ（D084）', () => {
 
     // B さんのマッチング: 仲間の A さんのカモが先頭で、仲間の印つき
     const mb = (await (await b('/api/kamo/me')).json()) as { today: string };
-    const m = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as { rivals: Rival[] };
+    const m = (await (await b('/api/kamo/match', { date: weekStart(mb.today), eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as { rivals: Rival[] };
     expect(m.rivals[0]!.name).toBe('エー子');
     expect(m.rivals[0]!.mate).toBe(true);
     expect(m.rivals.find((r) => r.name === 'シー助')?.mate).toBeUndefined();
@@ -619,10 +663,9 @@ describe('pt の使い道（D103）', () => {
   it('引退すると賞金と珍しさ pt が入る（同じ記録は2回足さない）', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    const { turns } = playLocally(key, today);
-    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).json()) as { prize: number; top_percent: number };
-    await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ });
+    const { run } = await season(s, b);
+    const row = (await (await run()).json()) as { prize: number; top_percent: number };
+    await run();
     const w = (await (await b('/api/kamo/wallet')).json()) as W;
     expect(w.pt).toBeGreaterThanOrEqual(row.prize + 20);
     expect(w.recent.filter((r) => r.kind === 'run')).toHaveLength(1);
@@ -631,7 +674,7 @@ describe('pt の使い道（D103）', () => {
   it('pt 専用の飾りを買うと減り、つけた飾りが引退カード（シェアの絵）に残る。足りなければ買えない', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    await b('/api/kamo/me');
     expect((await b('/api/kamo/shop/buy', { id: 'frame-kin' })).status).toBe(400);
     // pt を持たせる（帳面に直接）
     await credit(s.ctx, await pidOf(s, b), 'test', '1', 2000);
@@ -641,8 +684,7 @@ describe('pt の使い道（D103）', () => {
     expect(w1.equip.frame).toBe('frame-kin');
     expect((await b('/api/kamo/shop/buy', { id: 'frame-kin' })).status).toBe(400);
     expect((await b('/api/kamo/shop/equip', { slot: 'stage', id: 'stage-yuki' })).status).toBe(400);
-    const { turns } = playLocally(key, today);
-    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns, quiz: QUIZ })).json()) as { id: number; deco: string };
+    const row = (await (await (await season(s, b)).run()).json()) as { id: number; deco: string };
     expect(JSON.parse(row.deco)).toEqual({ frame: 'frame-kin' });
     expect((await b(`/og/k/${row.id}.png`)).status).toBe(200);
     // はずせる

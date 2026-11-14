@@ -61,11 +61,15 @@ export function addSeen(a: Album, looks: number[]): { album: Album; fresh: numbe
   return { album: { ...a, seen: [...a.seen, ...fresh] }, fresh };
 }
 
-/** 引退したカモを足す。今日の卵なら、遊んだ日にも数える（同じ卵を2回足さない）。 */
+/** 引退したカモを足す（同じ卵を2回足さない）。遊んだ日は addDay で数える（シーズンは1日1戦。D106）。 */
 export function addRaised(a: Album, e: AlbumEntry): Album {
   if (a.raised.some((x) => x.date === e.date && x.eggNo === e.eggNo)) return a;
-  const days = e.eggNo === 0 && !a.days.includes(e.date) ? [...a.days, e.date].sort() : a.days;
-  return { days, raised: [...a.raised, e], seen: a.seen.includes(e.look) ? a.seen : [...a.seen, e.look] };
+  return { days: a.days, raised: [...a.raised, e], seen: a.seen.includes(e.look) ? a.seen : [...a.seen, e.look] };
+}
+
+/** 遊んだ日を足す（シーズンの1戦を走った日・おかわりを引退させた日）。 */
+export function addDay(a: Album, d: string): Album {
+  return a.days.includes(d) ? a : { ...a, days: [...a.days, d].sort() };
 }
 
 /** 日付を1日ずらす（YYYY-MM-DD）。 */

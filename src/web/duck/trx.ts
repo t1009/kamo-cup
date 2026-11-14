@@ -55,6 +55,7 @@ const PATTERNS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
   [/^性格は(.+)でした$/, (m) => `Personality: ${m[1]!.split('・').map(L).join(' & ')}`],
   // 見出し
   [/^(.+)で敗退$/, (m) => `Out in the ${L(m[1]!).toLowerCase()}`],
+  [/^(.+)で引退$/, (m) => `Retired in the ${L(m[1]!).toLowerCase()}`],
   [/^決勝 (\d)着$/, (m) => `Final: ${ordinal(Number(m[1]))}`],
   // 名前のエラー
   [/^「(.+)」はカードに描けない文字です$/, (m) => `"${m[1]}" cannot be drawn on the card`],
