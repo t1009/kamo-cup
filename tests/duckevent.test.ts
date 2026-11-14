@@ -36,6 +36,20 @@ describe('今週のイベント', () => {
     expect(count('2026-11-19', (o) => o.course.id === 'okujo')).toBeGreaterThan(0.26);
   });
 
+  it('どの週・どの鍵でも、選べるレースは3つとも別のコースで、欠けない（イベントのコース寄せで落ちない）', () => {
+    // 6週分のイベントを1周、各週 200 の鍵で
+    for (let w = 0; w < EVENTS.length; w++) {
+      const d = new Date(Date.parse('2026-11-10T00:00:00Z') + w * 7 * 86400e3).toISOString().slice(0, 10);
+      for (let i = 0; i < 200; i++) {
+        const c: Career = { ...newCareer(d, `q${i}`), races: [{ stage: 'maiden', place: 3, training: 'run', splits: [1, 1, 1] }] };
+        const opts = raceOptions(c, `q${i}`);
+        expect(opts).toHaveLength(3);
+        expect(opts.every((o) => !!o.course?.id)).toBe(true);
+        expect(new Set(opts.map((o) => o.course.id)).size).toBe(3);
+      }
+    }
+  });
+
   it('イベントと予告の文は、すべて英語の辞書にある', () => {
     const words = [...EVENTS.flatMap((e) => [e.name, e.note])];
     for (let d = 0; d < 60; d++) words.push(eggTeaser(nextDate(`2026-11-${String(10 + (d % 20)).padStart(2, '0')}`)));

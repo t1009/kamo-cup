@@ -4,7 +4,7 @@
  * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
  */
 import {
-  advance, feed, motivationPrep, TICKS_PER_SEC, type Rival, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
+  advance, feed, kotsuFrom, motivationPrep, KOTSU_NEED, TICKS_PER_SEC, type Rival, type Waza, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
   type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
@@ -52,6 +52,31 @@ export interface Prep {
   motivation: Motivation;
   motivationNotes: string[];
   field: Entrant[];
+  /** 調教でつかんだコツ（とその数）と、コツがそろって覚えたわざ。 */
+  kotsu: { waza: Waza; count: number } | null;
+  learnedNow: Waza | null;
+  /** コツとわざを足したカモ（このレースは、これで走る）。 */
+  ready: Career;
+}
+
+/** 調教でつかんだコツ（あれば）と、それを足したカモ。画面とサーバーで同じものを使う。 */
+export interface KotsuStep {
+  kotsu: { waza: Waza; count: number } | null;
+  learnedNow: Waza | null;
+  ready: Career;
+}
+
+/** 調教のコツを足す。同じわざのコツが KOTSU_NEED つそろったら、そのわざを覚える。 */
+export function trainKotsu(c: Career, key: string, t: Training, mark: '◎' | '○' | '△'): KotsuStep {
+  const kw = kotsuFrom(c, t, mark, turnSeed(key, c, 'kotsu'));
+  if (!kw) return { kotsu: null, learnedNow: null, ready: c };
+  const count = (c.kotsu?.[kw] ?? 0) + 1;
+  if (count >= KOTSU_NEED) {
+    const rest: Partial<Record<Waza, number>> = { ...(c.kotsu ?? {}) };
+    delete rest[kw];
+    return { kotsu: { waza: kw, count }, learnedNow: kw, ready: { ...c, waza: [...(c.waza ?? []), kw], kotsu: rest } };
+  }
+  return { kotsu: { waza: kw, count }, learnedNow: null, ready: { ...c, kotsu: { ...(c.kotsu ?? {}), [kw]: count } } };
 }
 
 export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: readonly Rival[] = []): Prep {
@@ -64,7 +89,9 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   const lastTraining = c.races.length ? c.races[c.races.length - 1]!.training : null;
   const mot = motivationPrep(c.motivation, t, lastTraining, fed.mood);
   const tactic = c.stage === 'maiden' ? 'jizai' : choice.tactic ?? 'jizai';
-  const { field } = nextField(c, key, t, option, mot.m * MOTIVATION_SPEED, tactic, rivals);
+  // 調教のコツ: そろえば、その場でわざを覚えて、このレースから効く
+  const { ready, kotsu, learnedNow } = trainKotsu(c, key, t, f.mark);
+  const { field } = nextField(ready, key, t, option, mot.m * MOTIVATION_SPEED, tactic, rivals);
   return {
     option,
     feel: t === 'rest' ? null : { section: t, mark: f.mark },
@@ -76,6 +103,9 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
     motivation: mot.m,
     motivationNotes: mot.notes,
     field,
+    kotsu,
+    learnedNow,
+    ready,
   };
 }
 
@@ -114,11 +144,19 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
   const ranks = sectionRanks(result, me, option.course);
   const segs = option.course.segments;
   const rankOfKind = (k: Section) => ranks[SECTIONS.indexOf(k)]!;
-  const career = advance(c, {
+  const raced = advance(prep.ready, {
     stage: c.stage, place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues,
     motivation: prep.motivation, tactic: c.stage === 'maiden' ? undefined : choice.tactic ?? 'jizai', beat,
     margin, firstBest: rankOfKind(segs[0]!.kind) === 1, lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
   });
+  // 調教のコツで覚えたわざも、このレースで覚えたわざとして記録に残す
+  let career = raced;
+  if (prep.learnedNow) {
+    const races = [...raced.races];
+    const last = races[races.length - 1]!;
+    races[races.length - 1] = { ...last, learned: [prep.learnedNow, ...(last.learned ?? [])] };
+    career = { ...raced, races };
+  }
   return { prep, result, me, place, seenTraits, beat, career, stageUp: career.stage !== c.stage && career.stage !== 'retired' };
 }
 

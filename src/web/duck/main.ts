@@ -12,7 +12,7 @@ import { trx } from './trx.ts';
 import {
   eggTeaser, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, MAIDEN_LIMIT, QUIRK_LABEL, QUIRK_NAME,
-  SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
+  SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, KOTSU_NEED, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
   type Career, type Course, type Entrant, type Rival, type Waza, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
@@ -26,7 +26,7 @@ import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
-import { careerHead, playTurn, quizHits, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
+import { careerHead, playTurn, quizHits, trainKotsu, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade } from '../../core/duckmemo.ts';
 
 applyPalette();
@@ -152,6 +152,17 @@ const laneChip = (lane: number) => `<span class="lane l${lane} dot">${lane}</spa
 const duck = (look: number, lane: number, scale: number, frame: Frame = 'run1') => `<span class="px">${duckSvg(look, lane, frame, COLORS, scale)}</span>`;
 /** わざの札（名前。押さえると覚え方と効き目）。 */
 const wazaChips = (ws: readonly Waza[]) => ws.map((w) => `<span class="tag waza" title="${esc(tr(WAZA_NOTE[w]))}">${esc(tr(WAZA_NAME[w]))}</span>`).join('');
+/** わざの効き目だけ（説明の「→」より後ろ）。 */
+const wazaEffect = (w: Waza) => { const n = tr(WAZA_NOTE[w]); const k = n.indexOf('→'); return k < 0 ? n : n.slice(k + 1).trim(); };
+/** コツの数を、2つの点で見せる（つかんだ分だけ明るい）。 */
+const kotsuPips = (n: number) => Array.from({ length: KOTSU_NEED }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('');
+/** 下見所のわざの行: 覚えたわざと、つかみかけのコツ。 */
+function wazaRow(c: Career): string {
+  const ws = c.waza ?? [];
+  const ks = (Object.entries(c.kotsu ?? {}) as Array<[Waza, number]>).filter(([, n]) => n > 0);
+  return `<span class="dot">${tr('わざ')}</span>${ws.length ? wazaChips(ws) : ks.length ? '' : `<span class="small muted">${tr('まだない（調教のコツやレースの出来事で覚えます）')}</span>`}<span class="small muted">${ws.length}/${WAZA_MAX}</span>`
+    + ks.map(([w, n]) => `<span class="tag kotsu" title="${esc(tr(WAZA_NOTE[w]))}">${tr('コツ')} ${esc(tr(WAZA_NAME[w]))}<span class="kotsu-pips">${kotsuPips(n)}</span></span>`).join('');
+}
 
 /** 見た目の名前（部品の名前を「・」でつないだもの）を今の言語に。 */
 const lookLabel = (l: number): string => lookName(l).split('・').filter(Boolean).map((x) => tr(x)).join(lang === 'en' ? ', ' : '・');
@@ -354,6 +365,8 @@ function paddock(): void {
   let match: { id: number; rivals: Rival[] } | null = null;
   let matched = false;
   let revealing = false;
+  // 調教のコツを足したカモ（コツがそろえば、そのわざがこのレースから効く）
+  let cr: Career = c;
   const matchP = fetchMatch(c);
   const foodHistory = c.races.map((r) => r.food).filter((f): f is Food => !!f);
   let option: RaceOption | null = opts.length === 1 ? opts[0]! : null;
@@ -380,7 +393,7 @@ function paddock(): void {
       <div class="first-guide">${tr('調教とエサを選んで、')}<b>${tr('出走！')}</b>　${tr('走りを見れば、得意なことが分かってきます')}</div></section>`
     : `<section class="frame"><h2>${duck(c.look, 0, 2)}${esc(c.name)} ${tr('のこれまで')}</h2>${stripHtml(c)}
       <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note>${tr('好物・休み・勝利で上がる')}</span></div>
-      <div class="waza-row"><span class="dot">${tr('わざ')}</span>${(c.waza ?? []).length ? wazaChips(c.waza ?? []) : `<span class="small muted">${tr('まだない（レースの出来事で覚えます）')}</span>`}<span class="small muted">${(c.waza ?? []).length}/${WAZA_MAX}</span></div>
+      <div class="waza-row" data-waza-row>${wazaRow(c)}</div>
       <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1}　Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `　${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join('・')}` : ''}${lastTraining ? `　${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></section>`}
     ${first ? '' : `<section class="frame memo"><h2>${tr('読みメモ（見えた手がかりから自動で書きます）')}</h2>
       <div class="memo-row">${SECTIONS.map((s) => `<span class="memo-cell"><span class="dot">${tr(SECTION_LABEL[s])}</span>${gradeChip(memo.sections[s].grade)}</span>`).join('')}
@@ -475,7 +488,7 @@ function paddock(): void {
       if (!revealing) void revealMatch(option, training);
       return;
     }
-    const { field } = nextField(c, KEY, training, option, mot * MOTIVATION_SPEED, tactic, match?.rivals ?? []);
+    const { field } = nextField(cr, KEY, training, option, mot * MOTIVATION_SPEED, tactic, match?.rivals ?? []);
     const marks = newspaperMarks(field, option.seed + 7, option.course);
     const final = c.stage === 'kessho';
     const bets = final ? crowdBets(marks, option.seed + 11) : null;
@@ -535,8 +548,19 @@ function paddock(): void {
         const th = traitHint(c.ability, hashFor(c, 'trait'));
         traitSeen = th?.trait ?? null;
         feelEl.innerHTML = enPunct(`<span class="feel-mark stars dot m${f.mark === '◎' ? 1 : f.mark === '○' ? 2 : 3}">${t === 'rest' ? 'zzz' : stars}</span><span>${esc(trx(f.text))}${t === 'rest' ? '' : `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[t])}${tr('が少し身についた')}</span>`}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`);
+        // 調教のコツ（2つそろうと、わざを覚える）
+        const ks = trainKotsu(c, KEY, t, f.mark);
+        cr = ks.ready;
+        if (ks.kotsu) {
+          const name = esc(tr(WAZA_NAME[ks.kotsu.waza]));
+          feelEl.insertAdjacentHTML('beforeend', enPunct(ks.learnedNow
+            ? `<div class="kotsu learned"><span class="dot">${tr('わざを覚えた！')}</span> <b>${name}</b><div class="small">${esc(wazaEffect(ks.kotsu.waza))}${tr('（このレースから効く）')}</div></div>`
+            : `<div class="kotsu"><span class="dot">${tr('コツをつかんだ！')}</span> <b>${name}</b> <span class="kotsu-pips">${kotsuPips(ks.kotsu.count)}</span><div class="small muted">${tr('同じコツをもう1つつかむと覚える')}</div></div>`));
+          const row = app.querySelector('[data-waza-row]');
+          if (row) row.innerHTML = wazaRow(cr);
+        }
         trained = true;
-        sfx('reward');
+        sfx(ks.learnedNow ? 'levelup' : 'reward');
         showMot();
         refresh();
       });
@@ -586,7 +610,7 @@ function paddock(): void {
     revealing = true;
     const box = app.querySelector<HTMLElement>('[data-field]')!;
     // 枠の並び（自分の枠は相手によらず決まる）
-    const base = nextField(c, KEY, tr0, o, mot * MOTIVATION_SPEED, tactic).field;
+    const base = nextField(cr, KEY, tr0, o, mot * MOTIVATION_SPEED, tactic).field;
     box.innerHTML = enPunct(`<section class="frame matching"><h2><span class="stepno dot">4</span>${tr('出走表')}　<span class="dot match-title" data-mtitle>${tr('マッチング中')}</span></h2>
       <table class="entries">${base.map((e) => `<tr class="${e.isPlayer ? 'me' : 'waiting'}" data-lane="${e.lane}"><td>${laneChip(e.lane)}</td>
         <td>${e.isPlayer ? duck(e.look, e.lane, 2) : `<span class="shadow">${duck(0, e.lane, 2)}</span>`}</td>
@@ -600,7 +624,7 @@ function paddock(): void {
     const [m] = await Promise.all([matchP, new Promise((r) => setTimeout(r, 1200))]);
     if (!app.contains(box)) return window.clearInterval(dots);
     match = m;
-    const field = nextField(c, KEY, tr0, o, mot * MOTIVATION_SPEED, tactic, m?.rivals ?? []).field;
+    const field = nextField(cr, KEY, tr0, o, mot * MOTIVATION_SPEED, tactic, m?.rivals ?? []).field;
     // 1羽ずつ見せる
     for (const e of field) {
       if (e.isPlayer) continue;
@@ -736,7 +760,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   }
   // このレースで覚えたわざ
   const learned = rc.outcome?.career.races[rc.outcome.career.races.length - 1]?.learned ?? [];
-  const learnedLine = learned.length ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>　${esc(tr(WAZA_NOTE[w]))}</div>`).join('')}</div>` : '';
+  const learnedLine = learned.length ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>　${esc(wazaEffect(w))}</div>`).join('')}</div>` : '';
   if (learned.length) sfx('levelup');
   // 宿敵がいたレースなら、勝ち負けを大きく出す
   const nemIdx = field.findIndex((e) => e.nemesis);

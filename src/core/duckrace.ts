@@ -79,9 +79,33 @@ export const WAZA_NAME: Record<Waza, string> = {
 export const WAZA_NOTE: Record<Waza, string> = {
   amekosha: '雨のレースで3着以内 → 雨の日に速い', kazeyomi: '風のレースで3着以内 → 風の日に速く、突風を味方にする',
   suashi: '最後の区間がいちばん速かった → 最後の区間で伸びる', dash: '最初の区間がいちばん速かった → 出だしが速い',
-  serikachi: '0.4秒差以内で1着 → ゴール前の競り合いで粘る', idaten: '走りこみを2回 → 陸で少し速い', mizukaki: '泳ぎこみを2回 → 水で少し速い',
-  tsubasa: '飛びこみを2回 → 空で少し速い', oobutai: '決勝に出た → 決勝で少し速い', okiagari: '5着以下の次に2着以内 → 前のレースで負けていると速い',
+  serikachi: '0.4秒差以内で1着 → ゴール前の競り合いで粘る', idaten: '走りこみのコツ → 陸で少し速い', mizukaki: '泳ぎこみのコツ → 水で少し速い',
+  tsubasa: '飛びこみのコツ → 空で少し速い', oobutai: '決勝に出た → 決勝で少し速い', okiagari: '5着以下の次に2着以内 → 前のレースで負けていると速い',
 };
+
+/** わざを覚えるのに要るコツの数。 */
+export const KOTSU_NEED = 2;
+/** 調教ごとに、コツがつかめるわざ。 */
+export const KOTSU_BY_TRAINING: Record<Training, readonly Waza[]> = {
+  run: ['idaten', 'dash', 'suashi'], swim: ['mizukaki', 'amekosha'], fly: ['tsubasa', 'kazeyomi'], rest: ['serikachi', 'okiagari', 'oobutai'],
+};
+
+/**
+ * 調教でつかむコツ（つかめなければ null）。手ごたえが ◎ だと8割、○ だと5割半、△ だと3割、ひと休みは4割。
+ * まだ覚えていないわざから選び、つかみかけのコツがあればそれを先に。わざが4つそろっていれば、つかまない。
+ */
+export function kotsuFrom(c: Career, t: Training, mark: '◎' | '○' | '△', seed: number): Waza | null {
+  const have = new Set(c.waza ?? []);
+  if (have.size >= WAZA_MAX) return null;
+  const r = rng(seed ^ 0x3c6ef372);
+  const p = t === 'rest' ? 0.4 : mark === '◎' ? 0.8 : mark === '○' ? 0.55 : 0.3;
+  if (r() >= p) return null;
+  const cand = KOTSU_BY_TRAINING[t].filter((w) => !have.has(w));
+  // つかみかけのコツがあれば、そちらを先に（同じ調教を続けると、わざになる）
+  const started = cand.filter((w) => (c.kotsu?.[w] ?? 0) > 0);
+  const pool = started.length ? started : cand;
+  return pool.length ? pool[Math.floor(r() * pool.length)]! : null;
+}
 
 export type Stat = 'weight' | 'temper' | 'wits' | 'grit';
 export const STATS: readonly Stat[] = ['weight', 'temper', 'wits', 'grit'];
@@ -688,6 +712,8 @@ export interface Career {
   motivation: Motivation;
   /** 覚えたわざ（最大4つ。古い記録にはない）。 */
   waza?: Waza[];
+  /** わざのコツ（KOTSU_NEED つで覚える）。 */
+  kotsu?: Partial<Record<Waza, number>>;
 }
 
 /** ゴーストの持ち主の名前（試作では架空。本番は名札の名前）。 */
@@ -856,7 +882,10 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     // イベントの天気・コースに寄せるのは、未勝利戦で3つから選ぶときの1つ目だけ（選びがいを残し、トーナメントの天気は変えない。腕の差が縮まないように）
     const lean = r() < 0.5 && k === 0 && count > 1;
     const pickFavored = lean && favored.length > 0;
-    let course = pickFavored ? COURSES.find((x) => x.id === favored[Math.floor(r() * favored.length)])! : COURSES[Math.floor(r() * COURSES.length)]!;
+    // 乱数は先に1回だけ引く（find の中で引くと、比べるたびに別の数になり、どれにも当たらないことがある）
+    const pick = r();
+    const favoredCourse = pickFavored ? COURSES.find((x) => x.id === favored[Math.floor(pick * favored.length)]) : undefined;
+    let course = favoredCourse ?? COURSES[Math.floor(pick * COURSES.length)]!;
     while (used.has(course.id)) course = COURSES[Math.floor(r() * COURSES.length)]!;
     used.add(course.id);
     const w = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
@@ -968,7 +997,6 @@ export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
   const have = new Set(c.waza ?? []);
   const room = WAZA_MAX - have.size;
   if (room <= 0) return [];
-  const trained = [...c.races, rec].map((r) => r.training);
   const prev = c.races[c.races.length - 1];
   const ok: Record<Waza, boolean> = {
     amekosha: rec.weather === 'ame' && rec.place <= 3,
@@ -976,9 +1004,10 @@ export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
     suashi: rec.lastBest === true,
     dash: rec.firstBest === true,
     serikachi: rec.place === 1 && rec.margin !== undefined && rec.margin <= 0.4,
-    idaten: trained.filter((t) => t === 'run').length >= 2,
-    mizukaki: trained.filter((t) => t === 'swim').length >= 2,
-    tsubasa: trained.filter((t) => t === 'fly').length >= 2,
+    // 名人のわざは、調教のコツで覚える（kotsuFrom）
+    idaten: false,
+    mizukaki: false,
+    tsubasa: false,
     oobutai: rec.stage === 'kessho',
     okiagari: !!prev && prev.place >= 5 && rec.place <= 2,
   };

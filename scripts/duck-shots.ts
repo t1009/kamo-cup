@@ -28,7 +28,7 @@ try {
   const browser = await chromium.launch({ channel: 'msedge' });
   const ctx = await browser.newContext({ viewport: { width: Number(process.env.DUCK_W ?? 390), height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP' });
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
   /** 出走前の手順（レースを選ぶ → 調教 → エサ）。アニメが終わるのを待つ。 */
   const prepare = async (t: string, f: string, shots = false) => {
@@ -105,6 +105,8 @@ try {
 
   // 現役生活を最後まで（2倍速、結果へ飛ばしながら）
   let tacticShot = false;
+  let kotsuRowShot = false;
+  const kotsuShot = new Set<string>();
   const foods = ['pan', 'pan', 'pan', 'aona', 'sakana', 'pan', 'pan', 'aona'];
   for (let k = 0; k < 14; k++) {
     if (await page.$('.retire, [data-progress]')) break;
@@ -137,7 +139,24 @@ try {
         await page.locator('[data-train-hint]').scrollIntoViewIfNeeded();
         await shot('d11b-train-hint');
       }
-      await prepare(['run', 'swim', 'fly', 'rest'][k % 4]!, foods[k % foods.length]!);
+      // コツのつかみかけ（下見所のわざの行。出たときだけ撮る）
+      if (!kotsuRowShot && (await page.$('.tag.kotsu'))) {
+        kotsuRowShot = true;
+        await page.locator('[data-waza-row]').scrollIntoViewIfNeeded();
+        await shot('d11f-kotsu-row');
+      }
+      // 同じ調教を続けると、コツがそろいやすい（見本のため、走りこみを続ける）
+      await prepare(k < 3 ? 'run' : ['run', 'swim', 'fly', 'rest'][k % 4]!, foods[k % foods.length]!);
+      // 調教のコツ（出たときだけ撮る）
+      if (!kotsuShot.has('learned') && (await page.$('div.kotsu.learned'))) {
+        kotsuShot.add('learned');
+        await page.locator('[data-feel-train]').scrollIntoViewIfNeeded();
+        await shot('d11e-kotsu-learned');
+      } else if (!kotsuShot.has('got') && (await page.$('div.kotsu'))) {
+        kotsuShot.add('got');
+        await page.locator('[data-feel-train]').scrollIntoViewIfNeeded();
+        await shot('d11e-kotsu');
+      }
     }
     if (k === 0 && (await page.$('.result-hero'))) await shot('d10c-result-hero');
     // トーナメントの作戦（最初の1回だけ撮る）

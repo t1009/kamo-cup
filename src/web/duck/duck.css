@@ -288,3 +288,14 @@ details.splits-box[open] summary { margin-bottom: 8px; }
 .waza-new { margin-top: 4px; padding: 4px 8px; border: 2px solid var(--orange); color: var(--cream); }
 .waza-new > .dot { color: var(--orange); font-size: 16px; }
 .waza-new b { color: var(--yellow); font-weight: 400; }
+/* 調教のコツ（2つそろうと、わざを覚える） */
+div.kotsu { margin-top: 6px; padding: 4px 8px; border: 2px dashed var(--orange); color: var(--cream); }
+.kotsu > .dot { color: var(--orange); }
+div.kotsu.learned { border-style: solid; background: var(--ink); }
+.kotsu.learned > .dot { color: var(--yellow); }
+.kotsu b { color: var(--yellow); font-weight: 400; }
+.kotsu-pips { display: inline-flex; gap: 2px; margin-left: 4px; vertical-align: middle; }
+.kotsu-pips i { display: inline-block; width: 6px; height: 6px; border: 1px solid var(--orange); }
+.kotsu-pips i.on { background: var(--orange); }
+.tag.kotsu { border: 2px dashed var(--orange); color: var(--cream); background: transparent; margin-left: 6px; }
+.feel > div.kotsu { grid-column: 1 / -1; margin-top: 0; }

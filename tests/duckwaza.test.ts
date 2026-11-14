@@ -2,8 +2,8 @@
  * わざ（遊んでいる途中で覚える特技）のテスト。
  */
 import { describe, expect, it } from 'vitest';
-import { COURSES, learnWaza, makeAbility, newCareer, raceOptions, rng, simulateRace, WAZA, WAZA_MAX, WAZA_NAME, WAZA_NOTE, type Ability, type Career, type Entrant, type RaceRecord, type Waza } from '../src/core/duckrace.ts';
-import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
+import { COURSES, KOTSU_BY_TRAINING, kotsuFrom, learnWaza, makeAbility, newCareer, raceOptions, rng, simulateRace, WAZA, WAZA_MAX, WAZA_NAME, WAZA_NOTE, type Ability, type Career, type Entrant, type RaceRecord, type Waza } from '../src/core/duckrace.ts';
+import { playTurn, prepareTurn, trainKotsu, type TurnChoice } from '../src/core/duckturn.ts';
 import { missingChars } from '../src/pixel/text.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
 
@@ -18,7 +18,8 @@ describe('わざの覚え方', () => {
     expect(learnWaza(c, rec({ place: 1, margin: 0.3 }))).toEqual(['serikachi']);
     expect(learnWaza(c, rec({ place: 1, margin: 1.2 }))).toEqual([]);
     expect(learnWaza(c, rec({ firstBest: true, lastBest: true }))).toEqual(['suashi', 'dash']);
-    expect(learnWaza({ ...c, races: [rec({ training: 'swim' })] }, rec({ training: 'swim' }))).toEqual(['mizukaki']);
+    // 名人のわざは、レースの出来事では覚えない（調教のコツで覚える）
+    expect(learnWaza({ ...c, races: [rec({ training: 'swim' })] }, rec({ training: 'swim' }))).toEqual([]);
     expect(learnWaza({ ...c, races: [rec({ place: 6 })] }, rec({ place: 2 }))).toEqual(['okiagari']);
     expect(learnWaza(c, rec({ stage: 'kessho' }))).toEqual(['oobutai']);
   });
@@ -45,6 +46,84 @@ describe('わざの覚え方', () => {
       got += cc.waza!.length;
     }
     expect(got).toBeGreaterThan(20);
+  });
+});
+
+describe('調教のコツ', () => {
+  const c = newCareer('2026-11-14', 'k');
+
+  it('手ごたえがよいほどコツをつかみやすく、調教に合ったわざのコツになる', () => {
+    const rate = (mark: '◎' | '○' | '△') => {
+      let n = 0;
+      for (let k = 0; k < 2000; k++) {
+        const w = kotsuFrom(c, 'swim', mark, k * 7919);
+        if (w) {
+          expect(KOTSU_BY_TRAINING.swim).toContain(w);
+          n++;
+        }
+      }
+      return n / 2000;
+    };
+    expect(rate('◎')).toBeGreaterThan(0.75);
+    expect(rate('◎')).toBeLessThan(0.85);
+    expect(rate('○')).toBeGreaterThan(rate('△'));
+    expect(rate('△')).toBeGreaterThan(0.25);
+  });
+
+  it('覚えたわざのコツはつかまず、4つそろったらつかまない', () => {
+    const swimDone: Career = { ...c, waza: ['mizukaki', 'amekosha'] };
+    for (let k = 0; k < 200; k++) expect(kotsuFrom(swimDone, 'swim', '◎', k)).toBeNull();
+    const full: Career = { ...c, waza: ['dash', 'suashi', 'oobutai', 'okiagari'] };
+    for (let k = 0; k < 200; k++) expect(kotsuFrom(full, 'run', '◎', k)).toBeNull();
+  });
+
+  it('同じコツが2つそろうと、その場で覚えて、このレースの出走表に載る', () => {
+    // コツが1つあるカモに、同じわざのコツが出る鍵を探す
+    for (let k = 0; k < 400; k++) {
+      const key = `kt${k}`;
+      const base = newCareer('2026-11-14', key);
+      const step0 = trainKotsu(base, key, 'run', '◎');
+      if (!step0.kotsu) continue;
+      const w = step0.kotsu.waza;
+      const primed: Career = { ...base, kotsu: { [w]: 1 } };
+      const step = trainKotsu(primed, key, 'run', '◎');
+      expect(step.learnedNow).toBe(w);
+      expect(step.ready.waza).toEqual([w]);
+      expect(step.ready.kotsu?.[w]).toBeUndefined();
+      // 出走表と記録にも載る
+      const choice: TurnChoice = { option: 0, training: 'run', food: 'pan' };
+      const prep = prepareTurn(primed, key, choice);
+      if (prep.learnedNow !== w) continue; // 手ごたえが ◎ でなかった鍵は飛ばす
+      expect(prep.field.find((e) => e.isPlayer)!.waza).toContain(w);
+      const out = playTurn(primed, key, choice);
+      expect(out.career.waza).toContain(w);
+      expect(out.career.races[out.career.races.length - 1]!.learned?.[0]).toBe(w);
+      return;
+    }
+    throw new Error('コツがそろう鍵が見つからない');
+  });
+
+  it('同じ調教を続けるとコツでわざを覚えやすく、毎回ちがう調教だと覚えにくい', () => {
+    // 卵は日ごとに同じなので、日付を変えて60羽
+    const careers = (pick: (r: number) => 'run' | 'swim' | 'fly' | 'rest') => {
+      let got = 0;
+      for (let k = 0; k < 60; k++) {
+        const key = `kb${k}`;
+        let cc = newCareer(new Date(Date.parse('2026-01-01T00:00:00Z') + k * 5 * 86400e3).toISOString().slice(0, 10), key);
+        let learned = false;
+        for (let r = 0; cc.stage !== 'retired'; r++) {
+          const out = playTurn(cc, key, { option: 0, training: pick(r), food: (['pan', 'sakana', 'aona'] as const)[r % 3]!, ...(cc.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) });
+          if (out.prep.learnedNow) learned = true;
+          cc = out.career;
+        }
+        if (learned) got++;
+      }
+      return got / 60;
+    };
+    const focus = careers(() => 'swim');
+    const mixed = careers((r) => (['run', 'swim', 'fly', 'rest'] as const)[r % 4]!);
+    expect(focus).toBeGreaterThan(0.3);
+    expect(mixed).toBeLessThan(focus / 3);
   });
 });
 
