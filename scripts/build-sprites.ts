@@ -1,14 +1,12 @@
 /**
  * assets/ のドット絵とパレットを検証し、画面から使える形に書き出す。
  * - src/generated/art.ts … アプリ用（TypeScript から import）
- * - design/shared/art.js  … 静的なデザイン案用（file:// で開ける classic script）
  *
  * 使い方: npm run sprites
  */
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { build } from 'esbuild';
-import { spriteToSvg, validateSprite, type Sprite } from '../src/pixel/svg.ts';
+import { validateSprite, type Sprite } from '../src/pixel/svg.ts';
 
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const palettes = JSON.parse(readFileSync(join(root, 'assets/palettes.json'), 'utf8')) as {
@@ -47,16 +45,4 @@ writeFileSync(
     `export const SPRITES: Record<string, Sprite> = ${JSON.stringify(sprites)};\n`,
 );
 
-// デザイン案用: 描画関数とデータを1つの classic script にまとめる
-const entry = join(root, 'src/generated/_design-entry.ts');
-writeFileSync(
-  entry,
-  `import { spriteToSvg, spriteRects, spriteSize, sceneToSvg, silhouette } from '../pixel/svg.ts';
-import { buildScene } from '../pixel/scenes.ts';\n` +
-    `import { PALETTES, SPRITES } from './art.ts';\n` +
-    `(globalThis as any).ART = { PALETTES, SPRITES, spriteToSvg, spriteRects, spriteSize, sceneToSvg, silhouette, buildScene };\n`,
-);
-await build({ entryPoints: [entry], bundle: true, format: 'iife', outfile: join(root, 'design/shared/art.js'), logLevel: 'error' });
-// ファビコンはマサカエルのドット絵から作る
-writeFileSync(join(root, 'src/web/public/favicon.svg'), spriteToSvg(sprites.kuma!, palettes.themes.jikkyo!.colors, 1, { title: 'まさか中継' }));
 process.stdout.write(`ドット絵 ${Object.keys(sprites).length} 枚、パレット ${Object.keys(palettes.themes).length} 種を書き出しました\n`);

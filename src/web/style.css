@@ -1,4 +1,4 @@
-/* まさか中継（第2回 デザイン案A「深夜の実況席」）。色はすべて assets/palettes.json から入る CSS 変数を使う。 */
+/* KAMO CUP の画面の土台（色はすべて assets/palettes.json から入る CSS 変数を使う）。KAMO CUP だけの見た目は duck/duck.css 。 */
 :root { --u: 4px; color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { margin: 0; }

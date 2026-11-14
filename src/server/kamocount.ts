@@ -3,8 +3,8 @@
  * 画面が決まった名前の出来事を送り、サーバーは「その日にその出来事をした人の数」だけを足す（1人1日1回）。
  * 何を選んだか・どの画面を何秒見たかなどは残さない。1人1日1回を見分けるための端末の番号は、3日たったら消す。
  */
-import type { GameCtx } from './game.ts';
-import { GameError } from './game.ts';
+import type { GameCtx } from './ctx.ts';
+import { GameError } from './ctx.ts';
 
 /** 数える出来事（この順で、ひとつ前からどれだけ残ったかを見る）。 */
 export const COUNT_EVENTS = [

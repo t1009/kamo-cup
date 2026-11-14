@@ -1,6 +1,0 @@
-{
-  "$comment": "ニュースの種の取り込み先（D047）。RSS 2.0 か Atom。公開前に、各サイトの利用規約で商用利用・機械的な取得が認められているかを持ち主が確かめ、enabled を true にする。file: で始まるものはフォルダの中のファイル（見本）。",
-  "sources": [
-    { "name": "見本のニュース（架空）", "url": "file:content/news-sample.xml", "enabled": true }
-  ]
-}

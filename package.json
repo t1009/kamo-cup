@@ -1,20 +1,18 @@
 {
-  "name": "masaka-chukei",
+  "name": "kamo-cup",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "まさか中継 - テレビとニュースのどうでもいい一瞬に、全員で賭ける予想ゲーム",
+  "description": "KAMO CUP（カモカップ） - 今日の卵は全員おなじ。隠れた得意を読んでカモを決勝へ導く、無料のブラウザゲーム",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "sim": "tsx sim/run.ts",
     "sprites": "tsx scripts/build-sprites.ts",
     "glyphs": "tsx scripts/build-glyphs.ts",
     "build": "npm run sprites && tsx scripts/build-logo.ts && vite build",
     "start": "tsx src/server/node.ts",
     "dev": "vite",
-    "test:e2e": "tsx tests/e2e/flow.ts",
-    "test:e2e:kamo": "tsx tests/e2e/kamo-flow.ts",
+    "test:e2e": "tsx tests/e2e/kamo-flow.ts",
     "logo": "tsx scripts/build-logo.ts"
   },
   "devDependencies": {

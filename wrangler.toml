@@ -1,26 +1,31 @@
-# Cloudflare Workers の設定（本番用）。デプロイ手順は docs/next.md。
-# 秘密の値（ADMIN_TOKEN, HASH_SALT）はここに書かず、`npx wrangler secret put` で入れる。
-name = "masaka-chukei"
+# KAMO CUP を Cloudflare Workers で公開するための設定（デプロイは持ち主が行う。手順は docs/deploy-kamo.md）。
+# 使い方: npx wrangler deploy
+# 秘密の値（ADMIN_TOKEN, HASH_SALT）はここに書かず、`npx wrangler secret put <名前>` で入れる。
+name = "kamo-cup"
 main = "src/server/worker.ts"
 compatibility_date = "2026-11-01"
 
 [vars]
-PUBLIC_ORIGIN = "https://masaka-chukei.example"
-MIN_RANK_DAYS = "14"
+# 公開する URL（OGP の絶対 URL に使う）。ドメインを決めたら置き換える
+PUBLIC_ORIGIN = "https://kamo-cup.example"
+# 規約・プライバシーに出す運営者と問い合わせ先（公開前に入れる）
+KAMO_OPERATOR = ""
+KAMO_CONTACT = ""
+# おかわりの卵の前の広告（off: 出さない／placeholder: 広告の枠だけ見せる。広告の会社と契約したら ads.ts を置きかえる）
+KAMO_AD = "off"
 
 [assets]
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*", "/og/*", "/s/*", "/k/*"]
+# サーバーで返すもの（API・OGP 画像・シェアの着地ページ・トップページ）
+run_worker_first = ["/", "/api/*", "/og/*", "/k/*"]
 
 [[d1_databases]]
 binding = "DB"
-database_name = "masaka-chukei"
-# `npx wrangler d1 create masaka-chukei` で表示される ID に置き換える
+database_name = "kamo-cup"
+# `npx wrangler d1 create kamo-cup` で表示される ID に置き換える
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
-# 締切はお題ごとに違うので、10分ごとに見回る（公開・締切の切り替え。21時の公開もこれで行う）
-[triggers]
-crons = ["*/10 * * * *"]
+# KAMO CUP は時間で動く処理がないので、Cron は使わない（今日の決勝の締切は、見に来たときに時刻で判断する）

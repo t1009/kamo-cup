@@ -5,7 +5,14 @@
  * - NGワード（content/words.json の ng）を含まない
  * 本番では、通報が3件たまった名前はデフォルトの名前に戻す。
  */
-import { normalizeText } from '../server/filters.ts';
+
+/** 比べやすいように、空白や記号を取り、全角英数を半角・小文字にする（NG ワードの照合用）。 */
+export function normalizeText(s: string): string {
+  return s
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s、。，．,.!！?？「」『』（）()・…ー〜~\-]/g, '');
+}
 
 export const DUCK_NAME_MAX = 8;
 const ALLOWED = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}A-Za-zー々・〜]+$/u;

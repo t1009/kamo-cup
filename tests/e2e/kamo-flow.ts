@@ -4,7 +4,7 @@
  * → 今日の決勝に予想 → 締切のあとに結果のレース → 途中で開き直して続きから、を本物の画面で通す。
  * 390px と 320px の両方で、どの画面も横にはみ出さないこと、画面のエラーが出ないことを確かめる。
  *
- * 使い方: npm run build してから npm run test:e2e:kamo
+ * 使い方: npm run build してから npm run test:e2e
  */
 import { chromium, type Page } from 'playwright';
 import { spawn } from 'node:child_process';

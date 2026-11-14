@@ -1,0 +1,17 @@
+-- 前の企画（お題の予想ゲーム）の表を消す。KAMO CUP だけにした（D105）。前の企画のコードは git の履歴に残っている
+DROP TABLE IF EXISTS box_report;
+DROP TABLE IF EXISTS box_vote;
+DROP TABLE IF EXISTS box;
+DROP TABLE IF EXISTS room_member;
+DROP TABLE IF EXISTS room;
+DROP TABLE IF EXISTS report;
+DROP TABLE IF EXISTS author_point;
+DROP TABLE IF EXISTS feedback;
+DROP TABLE IF EXISTS event_log;
+DROP TABLE IF EXISTS news_seed;
+DROP TABLE IF EXISTS diary;
+DROP TABLE IF EXISTS season_score;
+DROP TABLE IF EXISTS odai_result;
+DROP TABLE IF EXISTS bet;
+DROP TABLE IF EXISTS odai;
+DROP TABLE IF EXISTS player;

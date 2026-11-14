@@ -20,7 +20,6 @@ function setup() {
   const app = createApp({
     ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-    indexHtml: async () => '<!doctype html><html><head><!--OGP--></head><body></body></html>',
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
     getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
   });
@@ -381,27 +380,28 @@ describe('図鑑・連続日数・引き継ぎ（R6）', () => {
 });
 
 describe('本番の設定（R12）', () => {
-  it('KAMO_HOME のとき、トップページで KAMO CUP を開き、安全のためのヘッダーが付く', async () => {
-    const { ctx } = makeCtx(START);
-    const app = createApp({
-      ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example', kamoHome: true,
-      deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-      indexHtml: async () => '<html><head><title>まさか中継</title></head></html>',
-      duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
-      getIp: () => '203.0.113.5',
-    });
-    const res = await app.request('/');
+  it('トップページで KAMO CUP を開き（OGP つき）、安全のためのヘッダーが付く', async () => {
+    const s = setup();
+    const res = await s.app.request('/');
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain('og:url" content="https://kamo.example/"');
-    expect(html).not.toContain('まさか中継');
+    expect(html).toContain('<title>KAMO CUP カモカップ</title>');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('x-frame-options')).toBeTruthy();
   });
 
-  it('KAMO_HOME でなければ、トップページはサーバーの外（静的ファイル）に任せる', async () => {
+  it('知らない API は 404（古いお題の API はもうない）', async () => {
     const s = setup();
-    expect((await s.app.request('/')).status).toBe(404);
+    expect((await s.app.request('/api/today')).status).toBe(404);
+    expect((await s.app.request('/s/1/invite')).status).toBe(404);
+  });
+
+  it('回線のまとまり: IPv6 の省略形と、IPv4 を IPv6 で表した形も正しくまとめる', async () => {
+    const { ipPrefix } = await import('../src/server/app.ts');
+    expect(ipPrefix('203.0.113.77')).toBe('203.0.113');
+    expect(ipPrefix('::ffff:203.0.113.77')).toBe('203.0.113');
+    expect(ipPrefix('2001:db8::1')).toBe(ipPrefix('2001:db8:0:0:abcd::9'));
   });
 });
 
@@ -412,7 +412,7 @@ describe('広告の差し込み口（R13）', () => {
     const { ctx } = makeCtx(START);
     const app = createApp({
       ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example', kamoAd: 'placeholder',
-      deflate: async (raw) => new Uint8Array(deflateSync(raw)), indexHtml: async () => '', getIp: () => '203.0.113.5',
+      deflate: async (raw) => new Uint8Array(deflateSync(raw)), duckHtml: async () => '', getIp: () => '203.0.113.5',
     });
     expect(((await (await app.request('/api/kamo/me')).json()) as { ad: string }).ad).toBe('placeholder');
   });

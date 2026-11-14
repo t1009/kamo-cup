@@ -1,4 +1,4 @@
--- まさか村 最初のテーブル（D1 とローカルの SQLite で共通）
+-- 前の企画（お題の予想ゲーム）の最初のテーブル。KAMO CUP では使わず、0017 で消す（D105）
 
 CREATE TABLE odai (
   id INTEGER PRIMARY KEY,

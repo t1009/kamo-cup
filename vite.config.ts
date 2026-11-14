@@ -10,8 +10,8 @@ export default defineConfig({
     outDir: '../../dist',
     emptyOutDir: true,
     assetsInlineLimit: 0,
-    // index.html（まさか中継）と duck.html（カモ杯の試作）
-    rollupOptions: { input: { main: resolve(root, 'index.html'), duck: resolve(root, 'duck.html') } },
+    // KAMO CUP の画面（duck.html）
+    rollupOptions: { input: { duck: resolve(root, 'duck.html') } },
   },
-  server: { proxy: { '/api': 'http://localhost:8787', '/og': 'http://localhost:8787', '/s': 'http://localhost:8787' } },
+  server: { proxy: { '/api': 'http://localhost:8787', '/og': 'http://localhost:8787', '/k': 'http://localhost:8787' } },
 });

@@ -4,8 +4,8 @@
  * 出るもの: pt 専用の飾り（カードの枠・舞台の背景）、おかわりの卵の道具（1つの卵に1つ）。
  * pt は売らない・換金しない・ほかの人に渡せない。予想そのものは無料（外れても減らない）。
  */
-import type { GameCtx } from './game.ts';
-import { GameError } from './game.ts';
+import type { GameCtx } from './ctx.ts';
+import { GameError } from './ctx.ts';
 import { DECOS, ITEMS, isItem, SHARE_PT, type DecoSlot, type ItemId } from '../core/duckshop.ts';
 import { dailyFinal } from '../core/duckrace.ts';
 

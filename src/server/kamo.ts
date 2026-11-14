@@ -13,7 +13,7 @@ import { toEnglish } from '../web/duck/trx.ts';
 import { sha256Hex } from '../core/commit.ts';
 import type { Album } from '../core/duckalbum.ts';
 import { missingChars } from '../pixel/text.ts';
-import { GameError, type GameCtx, type Who } from './game.ts';
+import { GameError, type GameCtx, type Who } from './ctx.ts';
 
 /** 1羽の手順の数の上限（未勝利戦3＋予選・準決勝・決勝の3。余裕を見て12）。 */
 const MAX_TURNS = 12;
