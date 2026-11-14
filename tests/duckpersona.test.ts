@@ -57,13 +57,13 @@ describe('性格', () => {
     expect(seen).toBeLessThan(110);
   });
 
-  it('読み当ての性格は4択で、本当の性格が1つだけ入る', () => {
+  it('読み当ての性格は4択で、本当の性格（2つあれば2つとも）が入る', () => {
     for (let d = 10; d < 30; d++) {
       const a = newCareer(`2026-11-${d}`, 'y').ability;
       const ch = traitChoices(a, d);
       expect(new Set(ch).size).toBe(4);
       expect(ch).toContain(a.quirk);
-      expect(ch.filter((q) => q === a.quirk || q === a.quirk2)).toHaveLength(1);
+      expect(ch.filter((q) => q === a.quirk || q === a.quirk2)).toHaveLength(a.quirk2 ? 2 : 1);
     }
   });
 

@@ -26,9 +26,10 @@ export const LIVE_MAX = 6;
 /** いっせいレースの pt（1着。4羽以上なら2着にも。2つ以上の回線の人がいたときだけ。1日に pt が入るのは LIVE_PT_PER_DAY 回まで）。 */
 export const LIVE_PT = [30, 10] as const;
 export const LIVE_PT_PER_DAY = 5;
-/** 挑戦状を作れる数（1日）と、挑める日数。 */
+/** 挑戦状を作れる数（1日）と、挑める日数・1人が挑める回数（負けたら手順を変えて、もう一度。勝ったら終わり）。 */
 export const DUEL_PER_DAY = 10;
 export const DUEL_DAYS = 7;
+export const DUEL_TRIES = 3;
 
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
@@ -89,7 +90,7 @@ export interface DuelView {
   wins: number;
   losses: number;
   /** 自分が挑んだ結果。 */
-  myTry: { place: number; ownerPlace: number } | null;
+  myTry: { place: number; ownerPlace: number; tries: number; left: number } | null;
 }
 
 interface DuelRow { code: string; player_id: string; week: string; name: string; look: number; stage: string; seed: number; entrant: string | null; created_at: string }
@@ -107,8 +108,8 @@ const duelExpired = (ctx: GameCtx, row: DuelRow) => ctx.now() - Date.parse(row.c
 export async function getDuel(ctx: GameCtx, playerId: string | null, code: unknown): Promise<DuelView> {
   const row = await duelRow(ctx, code);
   if (!row.entrant && row.player_id !== playerId) throw new GameError('挑戦状が見つかりません', 404);
-  const tries = await ctx.db.all<{ player_id: string; name: string; place: number; owner_place: number }>(
-    'SELECT player_id, name, place, owner_place FROM kamo_duel_try WHERE code = ? ORDER BY created_at DESC', row.code);
+  const tries = await ctx.db.all<{ player_id: string; name: string; place: number; owner_place: number; tries: number }>(
+    'SELECT player_id, name, place, owner_place, tries FROM kamo_duel_try WHERE code = ? ORDER BY created_at DESC', row.code);
   const { course, weather } = versusCourse(Number(row.seed));
   const mine = tries.find((t) => t.player_id === playerId);
   const won = (t: { place: number; owner_place: number }) => Number(t.owner_place) < Number(t.place);
@@ -124,7 +125,7 @@ export async function getDuel(ctx: GameCtx, playerId: string | null, code: unkno
     tries: tries.slice(0, 20).map((t) => ({ nick: ownerNickname(t.player_id), duck: t.name, won: won(t) })),
     wins: tries.filter(won).length,
     losses: tries.filter((t) => !won(t)).length,
-    myTry: mine ? { place: Number(mine.place), ownerPlace: Number(mine.owner_place) } : null,
+    myTry: mine ? { place: Number(mine.place), ownerPlace: Number(mine.owner_place), tries: Number(mine.tries), left: won(mine) ? DUEL_TRIES - Number(mine.tries) : 0 } : null,
   };
 }
 
@@ -172,13 +173,15 @@ export interface VersusResult {
   place: number;
 }
 
-/** 挑戦状に挑む（1人1回）。 */
-export async function runDuel(ctx: GameCtx, who: Who, key: string, code: unknown, raw: unknown): Promise<VersusResult & { ownerAt: number; ownerPlace: number }> {
+/** 挑戦状に挑む（負けたら、手順を変えて DUEL_TRIES 回まで。勝ったら終わり）。 */
+export async function runDuel(ctx: GameCtx, who: Who, key: string, code: unknown, raw: unknown): Promise<VersusResult & { ownerAt: number; ownerPlace: number; left: number }> {
   const row = await duelRow(ctx, code);
   if (!row.entrant) throw new GameError('挑戦状が見つかりません', 404);
   if (row.player_id === who.playerId) throw new GameError('自分の挑戦状には挑めません');
   if (duelExpired(ctx, row)) throw new GameError('この挑戦状は期限が切れました');
-  if (await ctx.db.get('SELECT 1 FROM kamo_duel_try WHERE code = ? AND player_id = ?', row.code, who.playerId)) throw new GameError('この挑戦状には、もう挑みました');
+  const before = await ctx.db.get<{ place: number; owner_place: number; tries: number }>('SELECT place, owner_place, tries FROM kamo_duel_try WHERE code = ? AND player_id = ?', row.code, who.playerId);
+  if (before && Number(before.place) < Number(before.owner_place)) throw new GameError('この挑戦状には、もう勝ちました');
+  if (before && Number(before.tries) >= DUEL_TRIES) throw new GameError(`この挑戦状には、もう${DUEL_TRIES}回挑みました`);
   const o = raw && typeof raw === 'object' ? (raw as { prep?: unknown; name?: unknown }) : {};
   if (!validVersusPrep(o.prep)) throw new GameError('手順が読めません');
   const c = await myDuck(ctx, who, key, o.name);
@@ -190,10 +193,13 @@ export async function runDuel(ctx: GameCtx, who: Who, key: string, code: unknown
   const result = simulateRace(field, seed, course, weather);
   const place = result.order.indexOf(at[1]!) + 1;
   const ownerPlace = result.order.indexOf(at[0]!) + 1;
-  const r = await ctx.db.run('INSERT OR IGNORE INTO kamo_duel_try (code, player_id, name, place, owner_place, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    row.code, who.playerId, c.name, place, ownerPlace, new Date(ctx.now()).toISOString());
+  const at2 = new Date(ctx.now()).toISOString();
+  const r = before
+    ? await ctx.db.run('UPDATE kamo_duel_try SET name = ?, place = ?, owner_place = ?, tries = tries + 1, created_at = ? WHERE code = ? AND player_id = ? AND tries = ?', c.name, place, ownerPlace, at2, row.code, who.playerId, Number(before.tries))
+    : await ctx.db.run('INSERT OR IGNORE INTO kamo_duel_try (code, player_id, name, place, owner_place, tries, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)', row.code, who.playerId, c.name, place, ownerPlace, at2);
   if (r.changes > 0) await recordVersus(ctx, who.playerId, row.player_id, place < ownerPlace);
-  return { field: fieldFor(field, at[1]!), seed, course: course.id, weather, order: result.order, me: at[1]!, place, ownerAt: at[0]!, ownerPlace };
+  const tries = (before ? Number(before.tries) : 0) + 1;
+  return { field: fieldFor(field, at[1]!), seed, course: course.id, weather, order: result.order, me: at[1]!, place, ownerAt: at[0]!, ownerPlace, left: place < ownerPlace ? 0 : DUEL_TRIES - tries };
 }
 
 /** 自分が出した挑戦状（新しい順に5通）と、挑んだ人の結果。 */

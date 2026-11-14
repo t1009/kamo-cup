@@ -1217,7 +1217,8 @@ export function rarityTitle(topPercent: number): string {
 export function traitChoices(a: Ability, seed: number): Quirk[] {
   const r = rng(seed ^ 0x6c8e9cf5);
   const others = QUIRKS.filter((q) => q !== a.quirk && q !== a.quirk2);
-  const pick: Quirk[] = [a.quirk];
+  // 性格が2つあるカモは、2つとも入れる（どちらを選んでも当たり。読みメモに出た性格が選べないことがないように）
+  const pick: Quirk[] = [a.quirk, ...(a.quirk2 ? [a.quirk2] : [])];
   while (pick.length < 4) {
     const q = others[Math.floor(r() * others.length)]!;
     if (!pick.includes(q)) pick.push(q);

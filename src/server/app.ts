@@ -325,7 +325,7 @@ export function createApp(deps: AppDeps) {
   /** 挑戦状の着地ページ（D107。OGP の文に、だれのどのカモからの挑戦状かを出す）。 */
   app.get('/c/:code', async (c) => {
     const d = await getDuel(ctx, null, c.req.param('code')).catch(() => null);
-    const title = d ? `${d.owner}さんからの挑戦状｜KAMO CUP` : 'KAMO CUP カモカップ';
+    const title = d ? `カモ「${d.duck.name}」からの挑戦状｜KAMO CUP` : 'KAMO CUP カモカップ';
     const desc = d ? `カモ「${d.duck.name}」（${d.duck.stage}）に勝てる？ 登録なし、1分で勝負。` : '今週の卵は全員おなじ。登録なし。';
     const meta = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,

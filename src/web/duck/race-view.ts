@@ -245,6 +245,19 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     }
   };
 
+  /** 自分のカモのレーンを、黄色い破線で上下からはさむ（カモが重なっても、どのレーンが自分か分かる）。 */
+  const drawMyLane = () => {
+    if (meIdx < 0) return;
+    const lane = o.field[meIdx]!.lane;
+    const top = LANE_TOP + (lane - 1) * LANE_H;
+    const off = Math.floor(cam) % 6;
+    for (let x = 0; x < W; x++) {
+      if ((x + off) % 6 >= 4) continue;
+      put(x, top, 'yellow');
+      put(x, top + LANE_H, 'yellow');
+    }
+  };
+
   const drawDucks = (t: number) => {
     const ps = o.field.map((_, i) => posAt(i, t));
     for (let i = 0; i < n; i++) {
@@ -260,17 +273,17 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       // 突風・スリップは少し揺らす
       const shake = effects.some((ef) => ef.i === i && (ef.kind === 'gust' || ef.kind === 'slip') && t >= ef.from && t <= ef.to) ? (Math.floor(t * 6) % 2) - 0.5 : 0;
       ctx.drawImage(duckCanvas(e.look, e.lane, frame, C), x + Math.round(shake * 2), y);
-      // 自分のカモの目印（上下に揺れる黄色い▼）
+      // 自分のカモの目印（上下に揺れる黄色い▼。ふちを黒で囲み、どの背景でも見える大きさ）
       if (e.isPlayer) {
-        const ay = y - 6 + (Math.floor(t * 3) % 2);
+        const ay = y - 7 + (Math.floor(t * 3) % 2);
         const ax = x + 9;
-        rect(ax - 3, ay - 1, 7, 1, 'ink');
-        for (let k = 0; k < 3; k++) {
-          rect(ax - 3 + k, ay + k, 7 - k * 2, 1, 'yellow');
-          put(ax - 3 + k - 1, ay + k, 'ink');
-          put(ax + 3 - k + 1, ay + k, 'ink');
+        rect(ax - 5, ay - 1, 11, 1, 'ink');
+        for (let k = 0; k < 5; k++) {
+          rect(ax - 4 + k, ay + k, 9 - k * 2, 1, 'yellow');
+          put(ax - 5 + k, ay + k, 'ink');
+          put(ax + 5 - k, ay + k, 'ink');
         }
-        put(ax, ay + 3, 'ink');
+        put(ax, ay + 5, 'ink');
       }
       // 区間の境目の水しぶき・羽・土ぼこり
       bounds.slice(0, -1).forEach((b, s) => {
@@ -354,6 +367,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     cam += (target - cam) * 0.2;
     clock++;
     drawWorld(tick);
+    drawMyLane();
     drawDucks(tick);
     if (!confetti && tick >= firstFinish) {
       confetti = true;

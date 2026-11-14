@@ -33,6 +33,8 @@ export interface SeasonView {
   missed: number;
   /** 明日の枠を前倒しできる（広告）。 */
   advance: boolean;
+  /** 今週はじめて遊んだ日（月曜が0。まだなら今日）。それより前の日は「参加する前」として見せる。 */
+  joined: number;
   /** シーズンが終わった（7戦走ったか優勝した）。 */
   finished: boolean;
   /** 引退の記録の番号（読み当てまで済んでいれば）。 */
@@ -84,6 +86,8 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
   const finished = row?.stage === 'retired' || turns.length >= SEASON_RACES;
   const run = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = 0', playerId, week);
   const missed = [...Array(day).keys()].filter((k) => !used.has(k)).length;
+  const played = await ctx.db.all<{ date: string }>('SELECT date FROM kamo_day WHERE player_id = ? AND date >= ? AND date <= ?', playerId, week, today);
+  const joined = played.length ? Math.min(...played.map((d) => dayOfWeek(d.date))) : day;
   // 先週のシーズン（引退の記録にしていないもの）
   const lw = weekBefore(week);
   const lastRow = await ctx.db.get<{ name: string; turns: string }>('SELECT name, turns FROM kamo_season WHERE player_id = ? AND week = ?', playerId, lw);
@@ -99,6 +103,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     todayFree: !finished && !used.has(day),
     missed: finished ? 0 : missed,
     advance: !finished && day < 6 && used.has(day) && !used.has(day + 1),
+    joined,
     finished,
     runId: run?.id ?? null,
     last: lastRow && !lastRun ? { week: lw, name: lastRow.name, turns: JSON.parse(lastRow.turns) as TurnChoice[], matches: (await matchesOf(ctx, playerId, lw)).obj } : null,

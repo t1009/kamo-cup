@@ -37,7 +37,7 @@ function browser(app: ReturnType<typeof setup>['app'], ip: string) {
   };
 }
 
-type Duel = { code: string; ready: boolean; mine: boolean; wins: number; losses: number; tries: Array<{ won: boolean }>; myTry: { place: number; ownerPlace: number } | null; duck: { name: string } };
+type Duel = { code: string; ready: boolean; mine: boolean; wins: number; losses: number; tries: Array<{ won: boolean }>; myTry: { place: number; ownerPlace: number; tries: number; left: number } | null; duck: { name: string } };
 type Race = { field: Entrant[]; seed: number; course: string; weather: 'hare' | 'ame' | 'kaze'; order: number[]; me: number; place: number };
 type Live = { id: number; status: string; members: Array<{ me: boolean; ready: boolean }>; race: (Race & { pt: number }) | null };
 
@@ -66,7 +66,7 @@ describe('対戦のコア（D107）', () => {
 });
 
 describe('挑戦状（D107）', () => {
-  it('作って手順を決めると、ほかの人が1回だけ挑め、挑戦した人に結果が届く', async () => {
+  it('作って手順を決めると、ほかの人が挑め（負けたら3回まで）、挑戦した人に結果が届く', async () => {
     const s = setup();
     const a = browser(s.app, '203.0.113.5');
     const b = browser(s.app, '198.51.100.7');
@@ -84,7 +84,7 @@ describe('挑戦状（D107）', () => {
     expect((await a(`/api/kamo/duel/${code}/set`, { prep: PREP })).status).toBe(400);
     // 着地ページの OGP に、だれのどのカモからの挑戦状かが出る
     const html = await (await s.app.request(`/c/${code}`)).text();
-    expect(html).toContain('さんからの挑戦状');
+    expect(html).toContain('」からの挑戦状');
     expect(html).toContain('ガー子');
     // 自分の挑戦状には挑めない
     expect((await a(`/api/kamo/duel/${code}/run`, { prep: PREP })).status).toBe(400);
@@ -97,13 +97,28 @@ describe('挑戦状（D107）', () => {
     expect(r.json.field.filter((e) => e.owner).length).toBe(2);
     expect(r.json.place).not.toBe(r.json.ownerPlace);
     expect(sameRace(r.json)).toBe(true);
-    // 2回目は挑めない。結果は、挑んだ人にも挑戦した人にも見える
-    expect((await b(`/api/kamo/duel/${code}/run`, { prep: PREP, name: 'ポチャ丸' })).status).toBe(400);
-    expect((await b<Duel>(`/api/kamo/duel/${code}`)).json.myTry).toEqual({ place: r.json.place, ownerPlace: r.json.ownerPlace });
+    // 勝ったら終わり。負けたら、手順を変えて3回まで（D108）。結果は、挑んだ人にも挑戦した人にも見える
+    const preps = [{ training: 'run', food: 'pan', tactic: 'senko' }, { training: 'fly', food: 'aona', tactic: 'jizai' }] as const;
+    let last = r.json;
+    let tries = 1;
+    for (const p of preps) {
+      const again = await b<Race & { ownerPlace: number; left: number }>(`/api/kamo/duel/${code}/run`, { prep: p, name: 'ポチャ丸' });
+      if (last.place < last.ownerPlace || tries >= 3) {
+        expect(again.status).toBe(400);
+        break;
+      }
+      expect(again.status).toBe(200);
+      tries++;
+      last = again.json;
+    }
+    expect((await b(`/api/kamo/duel/${code}/run`, { prep: PREP, name: 'ポチャ丸' })).status).toBe(last.place < last.ownerPlace || tries >= 3 ? 400 : 200);
+    const my = (await b<Duel>(`/api/kamo/duel/${code}`)).json.myTry!;
+    expect(my.place).toBeGreaterThan(0);
+    expect(my.tries).toBeLessThanOrEqual(3);
     const mine = await a<Duel[]>('/api/kamo/duels');
     expect(mine.json).toHaveLength(1);
     expect(mine.json[0]!.wins + mine.json[0]!.losses).toBe(1);
-    expect(mine.json[0]!.tries[0]!.won).toBe(r.json.ownerPlace < r.json.place);
+    expect(mine.json[0]!.tries[0]!.won).toBe(my.ownerPlace < my.place);
     // 7日たつと挑めない
     const c = browser(s.app, '192.0.2.9');
     await c('/api/kamo/me');

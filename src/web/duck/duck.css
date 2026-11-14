@@ -374,3 +374,4 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .live-clock { font-size: 20px; color: var(--yellow); margin-bottom: 4px; }
 .live-members td { vertical-align: middle; }
 .vs-box [data-duels] { margin-top: 10px; }
+.sday.pre { background: var(--night); color: var(--dusk); box-shadow: inset 0 0 0 2px var(--dusk); }
