@@ -49,7 +49,7 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
   };
 
   const draw = (now: number) => {
-    const ms = now - start;
+    const ms = Math.max(0, now - start); // 最初のコマの時刻が start より前になることがある
     const t = ms / 1000;
     const beat = Math.floor(t * 6) % 2;
     if (kind.type === 'train') {

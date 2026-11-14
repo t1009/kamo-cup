@@ -89,7 +89,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const posAt = (i: number, t: number): number => {
     const f = finish[i]!;
     if (t > f) return RACE_LEN + (t - f) * 1.1;
-    const t0 = Math.min(lastTick, Math.floor(t));
+    // 最初のコマの時刻が、用意した時刻より少し前になることがある（t が負になる）。0 より前は 0 として読む（まれに画面が止まっていた原因）
+    const t0 = Math.max(0, Math.min(lastTick, Math.floor(t)));
     const t1 = Math.min(lastTick, t0 + 1);
     const a = track[t0]![i]!;
     const b = track[t1]![i]!;
@@ -329,7 +330,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   };
 
   const frame = (now: number) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
     if (now >= pausedUntil) {
       const leaderP = Math.max(...o.field.map((_, i) => posAt(i, tick)));
