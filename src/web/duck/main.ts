@@ -27,6 +27,7 @@ import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
+import { applyStartItems, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
 import { careerHead, playTurn, quizHits, trainKotsu, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade, type Memo } from '../../core/duckmemo.ts';
@@ -87,6 +88,29 @@ interface Progress {
   turns: TurnChoice[];
   /** 自動マッチングの番号 → 相手。 */
   rivals?: Record<string, Rival[]>;
+  /** おかわりの卵で使った道具。 */
+  items?: ItemId[];
+}
+
+/** pt の財布（サーバーから。つながらないときは null）。D103 */
+interface Wallet {
+  pt: number;
+  owned: string[];
+  equip: { frame?: string; stage?: string };
+  recent: Array<{ kind: string; ref: string; amount: number; note: string | null; at: string }>;
+}
+let wallet: Wallet | null = null;
+/** このおかわりの卵で使った道具（割る前に選ぶ）。 */
+let usedItems: ItemId[] = [];
+
+/** 財布を読みなおす（今日の決勝の的中も、ここでサーバーが足す）。 */
+async function refreshWallet(): Promise<void> {
+  try {
+    const res = await fetch('/api/kamo/wallet', { credentials: 'same-origin' });
+    if (res.ok) wallet = (await res.json()) as Wallet;
+  } catch {
+    /* つながらなければ前のまま */
+  }
 }
 
 /** 自動マッチングで決まった相手（番号ごと。進み具合と一緒に残す）。 */
@@ -112,7 +136,7 @@ function setHints(on: boolean): void {
 function saveProgress(): void {
   try {
     if (!career || career.stage === 'retired') localStorage.removeItem('kamo_progress');
-    else localStorage.setItem('kamo_progress', JSON.stringify({ date: career.date, eggNo: career.eggNo, key: KEY, name: career.name, turns: turnLog, rivals: rivalLog } satisfies Progress));
+    else localStorage.setItem('kamo_progress', JSON.stringify({ date: career.date, eggNo: career.eggNo, key: KEY, name: career.name, turns: turnLog, rivals: rivalLog, items: usedItems } satisfies Progress));
   } catch {
     /* 保存できない端末では、その場かぎり */
   }
@@ -284,6 +308,7 @@ function eggScreen(): void {
     <div class="res-head dot">${jpDay(date)}${tr('の')}${eggNo ? `${tr('おかわりの卵（')}${eggNo + 1}${tr('個目）')}` : tr('卵')}</div>
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
+    ${eggNo && online ? `<section class="frame items-box"><h2>${tr('道具を使う（1つまで・おかわりの卵だけ）')}</h2><div class="train" data-items>${ITEMS.map((it) => `<button class="chip" data-item="${it.id}" aria-pressed="${usedItems.includes(it.id)}" ${usedItems.length ? 'disabled' : ''}>${tr(it.name)} <span class="small">${it.price}pt</span></button>`).join('')}</div><div class="small" data-item-msg>${usedItems.length ? `${tr(ITEMS.find((x) => x.id === usedItems[0])!.name)}${tr('を使いました。卵を割ると効きます')}` : tr('割る前に選ぶ。pt を使います')}</div></section>` : ''}
     <div data-news></div>
     <div data-hall></div>
     <div class="center small egg-line">${eggNo ? tr('おかわりの卵は、あなただけの卵（順位には入りません）') : tr('今日の卵は全員おなじ。能力は隠れています')}</div>
@@ -293,7 +318,7 @@ function eggScreen(): void {
       const st = streak(al.days, date);
       return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
     })()}
-    <div class="btns"><button class="btn dot" data-final>${tr('今日の決勝を予想')}</button>${online ? `<button class="btn dot" data-week>${tr('週間カップ')}</button><button class="btn dot" data-league>${tr('仲間')}</button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
+    <div class="btns"><button class="btn dot" data-final>${tr('今日の決勝を予想')}</button>${online ? `<button class="btn dot" data-week>${tr('週間カップ')}</button><button class="btn dot" data-league>${tr('仲間')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt}pt` : ''}</span></button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
       <div class="small">${tr('未勝利戦（')}${MAIDEN_LIMIT}${tr('戦まで）→ 予選 → 準決勝（上位2着が勝ち上がり）→ 決勝 → 引退カード。1ゲーム約3分。')}</div>
       <ol class="guide"><li><b>${tr('得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
@@ -311,7 +336,8 @@ function eggScreen(): void {
     hint.textContent = left === 0 ? tr('かえった！') : say[(taps - left - 1) % say.length]!;
     sfx(left === 0 ? 'hatch' : 'tap');
   }, () => {
-    career = next;
+    // おかわりの卵の道具は、割ったときに効く（サーバーも同じ道具で再現する）
+    career = applyStartItems(next, eggNo ? usedItems : [], KEY);
     turnLog = [];
     rivalLog = {};
     quizLog = null;
@@ -324,6 +350,36 @@ function eggScreen(): void {
   void showNews();
   app.querySelector('[data-week]')?.addEventListener('click', () => void weekScreen());
   app.querySelector('[data-league]')?.addEventListener('click', () => void leagueScreen());
+  app.querySelector('[data-shop]')?.addEventListener('click', () => void shopScreen());
+  if (online) void refreshWallet().then(() => {
+    const el = app.querySelector('[data-pt]');
+    if (el && wallet) el.textContent = `${wallet.pt}pt`;
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((b) => b.addEventListener('click', async () => {
+    if (usedItems.length) return;
+    const msg = app.querySelector('[data-item-msg]')!;
+    const id = b.dataset.item as ItemId;
+    try {
+      const res = await fetch('/api/kamo/item/use', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date, eggNo, item: id }) });
+      const r = (await res.json()) as { pt?: unknown; error?: unknown };
+      if (!res.ok) {
+        msg.textContent = typeof r.error === 'string' ? trx(r.error) : tr('使えませんでした');
+        return;
+      }
+      usedItems = [id];
+      if (wallet && typeof r.pt === 'number') wallet.pt = r.pt;
+      app.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((x) => {
+        x.disabled = true;
+        x.setAttribute('aria-pressed', String(x === b));
+      });
+      msg.textContent = `${tr(ITEMS.find((x) => x.id === id)!.name)}${tr('を使いました。卵を割ると効きます')}`;
+      const el = app.querySelector('[data-pt]');
+      if (el && wallet) el.textContent = `${wallet.pt}pt`;
+      sfx('reward');
+    } catch {
+      msg.textContent = tr('通信できませんでした');
+    }
+  }));
   app.querySelector('[data-next-day]')?.addEventListener('click', () => {
     date = nextDay(date);
     eggNo = 0;
@@ -1090,7 +1146,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       cardData = {
         name: c.name, look: c.look, lookName: lookLabel(c.look), en: lang === 'en', dayLabel: `${jpDay(c.date)}${tr('の')}${today ? tr('卵') : tr('おかわり')}`, head: trx(head),
         tone: c.endReason === 'mishori' ? 'bad' : c.endReason === 'haitai' ? 'good' : lastPlace === 1 ? 'win' : 'good',
-        races: c.races.map((x) => ({ stage: x.stage, place: x.place })), topPercent, trials, title, readHits, readOf: 3, losers, waza: (c.waza ?? []).map((w) => tr(WAZA_NAME[w])), nohint: turnLog.length > 0 && turnLog.every((t) => t.nohint === true),
+        races: c.races.map((x) => ({ stage: x.stage, place: x.place })), topPercent, trials, title, readHits, readOf: 3, losers, waza: (c.waza ?? []).map((w) => tr(WAZA_NAME[w])), nohint: turnLog.length > 0 && turnLog.every((t) => t.nohint === true), ...(wallet?.equip.frame ? { frame: wallet.equip.frame } : {}), ...(wallet?.equip.stage ? { stage: wallet.equip.stage } : {}),
       };
       blob = new Blob([await encodePng(renderKamoCard(cardData), COLORS)], { type: 'image/png' });
       const src = URL.createObjectURL(blob);
@@ -1134,11 +1190,13 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     });
     app.querySelector('[data-final]')!.addEventListener('click', () => {
       eggNo = c.eggNo + 1;
+      usedItems = [];
       career = null;
       void finalScreen();
     }, { once: true });
     app.querySelector('[data-again]')!.addEventListener('click', () => {
       eggNo = c.eggNo + 1;
+      usedItems = [];
       career = null;
       if (adMode === 'off') eggScreen();
       else adScreen(() => eggScreen());
@@ -1389,7 +1447,8 @@ function resume(): boolean {
   const p = loadProgress();
   if (!p || p.key !== KEY || p.date !== date) return false;
   try {
-    let c: Career = { ...newCareer(p.date, KEY, p.eggNo), name: p.name };
+    usedItems = (p.items ?? []).filter(isItem);
+    let c: Career = applyStartItems({ ...newCareer(p.date, KEY, p.eggNo), name: p.name }, usedItems, KEY);
     rivalLog = p.rivals ?? {};
     for (const t of p.turns) c = playTurn(c, KEY, t, false, t.match ? rivalLog[String(t.match)] ?? [] : []).career;
     eggNo = p.eggNo;
@@ -1464,6 +1523,66 @@ async function leagueScreen(): Promise<void> {
       app.querySelector('[data-lmsg]')!.textContent = tr('通信できませんでした');
     }
   });
+}
+
+/**
+ * お店（D103）: pt 専用のカードの飾り（買う・つける・はずす）と、おかわりの卵の道具の説明、最近の出し入れ。
+ * pt は売り買いできず、ほかの人にも渡せない。
+ */
+async function shopScreen(fresh = true): Promise<void> {
+  if (fresh) {
+    mount(`<div class="boot">${tr('お店をひらいています…')}</div>`);
+    await refreshWallet();
+  }
+  const back = () => eggScreen();
+  if (!wallet) {
+    mount(`<div class="res-head dot">${tr('お店')}</div><section class="frame small center">${tr('通信できませんでした')}</section><div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
+    app.querySelector('[data-back]')!.addEventListener('click', back);
+    return;
+  }
+  const w = wallet;
+  const swatch = (colors: readonly string[]) => colors.map((c) => `<i class="sw" style="background:var(--${c})"></i>`).join('');
+  const colorsOf = (id: string): string[] => (FRAME_COLORS[id] ? [FRAME_COLORS[id]!.outer, FRAME_COLORS[id]!.inner] : STAGE_STYLES[id] ? [STAGE_STYLES[id]!.sky, ...STAGE_STYLES[id]!.dots.slice(0, 2)] : []);
+  const kindLabel = (r: Wallet['recent'][number]) => r.kind === 'run' ? `${tr('引退の賞金・珍しさ pt')}（${esc(r.note ?? '')}）`
+    : r.kind === 'final' ? `${tr('今日の決勝の的中')}（${r.ref}）`
+      : r.kind === 'buy' ? `${esc(tr(r.note ?? ''))}${tr('を買った')}`
+        : r.kind === 'item' ? `${esc(tr(ITEMS.find((x) => x.id === r.note)?.name ?? ''))}${tr('を使った')}` : esc(r.kind);
+  mount(enPunct(`
+    <div class="res-head dot">${tr('お店')}</div>
+    <section class="frame center"><div class="dot shop-pt">${w.pt} pt</div>
+      <div class="small">${tr('pt は、引退の賞金・珍しさ pt と、今日の決勝の的中でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません')}</div></section>
+    <section class="frame"><h2>${tr('カードの飾り（pt 専用）')}</h2><div class="small muted">${tr('つけた飾りは、引退カードとシェアの絵に描かれます')}</div>
+      <div class="shop-list">${DECOS.map((d) => {
+        const own = w.owned.includes(d.id);
+        const on = w.equip[d.slot] === d.id;
+        const btn = !own ? `<button class="btn mini" data-buy="${d.id}" ${w.pt < d.price ? 'disabled' : ''}>${d.price}pt ${tr('で買う')}</button>`
+          : on ? `<button class="btn mini" data-unequip="${d.slot}">${tr('はずす')}</button>` : `<button class="btn mini" data-equip="${d.id}" data-slot="${d.slot}">${tr('つける')}</button>`;
+        return `<div class="shop-row"><span class="sws">${swatch(colorsOf(d.id))}</span><span><b>${tr(d.name)}</b>${on ? `<span class="tag yellow">${tr('つけている')}</span>` : ''}<span class="small muted block">${tr(d.note)}</span></span>${btn}</div>`;
+      }).join('')}</div><div class="small" data-shop-msg></div></section>
+    <section class="frame"><h2>${tr('おかわりの卵の道具')}</h2><div class="small muted">${tr('おかわりの卵を割る前に、卵の画面で1つ使えます（今日の卵には使えません。順位は全員おなじ条件のまま）')}</div>
+      <div class="shop-list">${ITEMS.map((it) => `<div class="shop-row"><span></span><span><b>${tr(it.name)}</b><span class="small muted block">${tr(it.note)}</span></span><span class="dot">${it.price}pt</span></div>`).join('')}</div></section>
+    ${w.recent.length ? `<section class="frame small"><h2>${tr('最近の出し入れ')}</h2>${w.recent.map((r) => `<div class="pt-row"><span>${kindLabel(r)}</span><b class="${r.amount > 0 ? 'hit' : ''}">${r.amount > 0 ? '+' : ''}${r.amount}pt</b></div>`).join('')}</section>` : ''}
+    <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`));
+  app.querySelector('[data-back]')!.addEventListener('click', back);
+  const post = async (path: string, body: unknown) => {
+    const msg = app.querySelector('[data-shop-msg]')!;
+    try {
+      const res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const r = (await res.json()) as Wallet & { error?: unknown };
+      if (!res.ok) {
+        msg.textContent = typeof r.error === 'string' ? trx(r.error) : tr('できませんでした');
+        return;
+      }
+      wallet = r;
+      sfx('reward');
+      void shopScreen(false);
+    } catch {
+      msg.textContent = tr('通信できませんでした');
+    }
+  };
+  app.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => b.addEventListener('click', () => void post('/api/kamo/shop/buy', { id: b.dataset.buy })));
+  app.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach((b) => b.addEventListener('click', () => void post('/api/kamo/shop/equip', { slot: b.dataset.slot, id: b.dataset.equip })));
+  app.querySelectorAll<HTMLButtonElement>('[data-unequip]').forEach((b) => b.addEventListener('click', () => void post('/api/kamo/shop/equip', { slot: b.dataset.unequip, id: null })));
 }
 
 /** 招待リンクで来たとき: リーグに入るかどうか。 */

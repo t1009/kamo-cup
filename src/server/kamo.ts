@@ -6,6 +6,8 @@ import { weekStart } from '../core/duckevent.ts';
 import { careerScore, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice } from '../core/duckturn.ts';
 import { checkDuckName, checkNick } from '../core/duckname.ts';
+import { applyStartItems, FRAME_COLORS, STAGE_STYLES, type ItemId } from '../core/duckshop.ts';
+import { credit, equipOf, itemsFor } from './kamowallet.ts';
 import { EN } from '../web/duck/strings-en.ts';
 import { toEnglish } from '../web/duck/trx.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -70,6 +72,8 @@ export interface RunRow {
   nohint: number;
   /** 引退したときの画面の言語。 */
   lang: string;
+  /** 引退したときにつけていた飾り（JSON。枠・背景）。 */
+  deco: string | null;
 }
 
 /** 手順を再現して、引退までのカモを作る（形がおかしい・途中で終わっていない手順はエラー）。 */
@@ -89,10 +93,11 @@ export interface Faced {
   myPlace: number;
 }
 
-export function replayRun(key: string, input: RunInput, ng: readonly string[], matches: MatchMap = new Map()): { career: Career; readHits: number; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
+export function replayRun(key: string, input: RunInput, ng: readonly string[], matches: MatchMap = new Map(), items: readonly ItemId[] = []): { career: Career; readHits: number; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
   const name = checkDuckName(String(input.name ?? ''), ng, missingChars);
   if (!name.ok) throw new GameError(name.reason);
-  let c: Career = { ...newCareer(input.date, key, input.eggNo), name: name.name };
+  // おかわりの卵の道具（サーバーの帳面にあるものだけ。今日の卵には何もしない）
+  let c: Career = applyStartItems({ ...newCareer(input.date, key, input.eggNo), name: name.name }, items, key);
   const looks = new Set<number>();
   const ghosts: GhostOut[] = [];
   const faced: Faced[] = [];
@@ -138,18 +143,21 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   if (Number(used?.n ?? 0) >= RUNS_PER_NETWORK_PER_DAY) throw new GameError('今日はこれ以上受け付けられません。また明日どうぞ', 429);
   const rows = await ctx.db.all<{ id: number; race_no: number; rivals: string }>('SELECT id, race_no, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
   const matches: MatchMap = new Map(rows.map((r) => [r.id, { raceNo: r.race_no, rivals: JSON.parse(r.rivals) as Rival[] }]));
-  const { career, readHits, looks, ghosts, faced } = replayRun(key, input, ctx.words.ng, matches);
+  const items = await itemsFor(ctx, who.playerId, input.date, input.eggNo);
+  const { career, readHits, looks, ghosts, faced } = replayRun(key, input, ctx.words.ng, matches, items);
+  const deco = await equipOf(ctx, who.playerId);
   const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place })));
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
   await ctx.db.run(
-    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza, nohint, lang)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza, nohint, lang, deco)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     who.playerId, who.networkKey, input.date, input.eggNo, career.name, career.look, careerScore(career), careerHead(career), career.endReason ?? 'mishori',
     strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt, JSON.stringify(career.waza ?? []),
     // すべてのレースをヒントなしで選んだときだけ（画面の申告。結果には関係しない飾りの印）
     input.turns.every((t) => t.nohint === true) ? 1 : 0,
     input.lang === 'en' ? 'en' : 'ja',
+    Object.keys(deco).length ? JSON.stringify(deco) : null,
   );
   // 自動マッチング: 走ったカモを、ほかの人の相手として残す（持ち主の呼び名はプレイヤーの番号から作る）
   const nick = ownerNickname(who.playerId);
@@ -187,6 +195,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
       // おかわりの卵は順位に入らず、いくつでも遊べるので、軽いゴースト（300羽・約0.7秒）で比べる（サーバー代を抑える）
       : { top: topPercentOf(ghostsBetter(career, 0, GHOST_TRIALS_EXTRA), GHOST_TRIALS_EXTRA), trials: GHOST_TRIALS_EXTRA, kind: 'ghost' };
   await ctx.db.run('UPDATE kamo_run SET top_percent = ?, trials = ?, rank_kind = ? WHERE id = ?', rank.top, rank.trials, rank.kind, row.id);
+  // pt: 賞金と、今日の卵なら珍しさ pt（記録ごとに1回だけ。D103）
+  await credit(ctx, who.playerId, 'run', String(row.id), Number(row.prize) + (row.egg_no === 0 ? rarityPoints(rank.top) : 0), row.name);
   return { ...row, top_percent: rank.top, trials: rank.trials, rank_kind: rank.kind };
 }
 
@@ -231,7 +241,7 @@ export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'eg
 /** 引退カードの絵に渡す中身（サーバーで OGP 画像を描くとき）。 */
 export function cardDataOf(run: PublicRun, lookName: string): {
   name: string; look: number; lookName: string; dayLabel: string; head: string; tone: 'win' | 'good' | 'bad';
-  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[]; nohint: boolean; en: boolean;
+  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[]; nohint: boolean; en: boolean; frame?: string; stage?: string;
 } {
   const races = JSON.parse(run.strip) as Array<{ stage: Stage; place: number }>;
   const last = races[races.length - 1];
@@ -248,7 +258,19 @@ export function cardDataOf(run: PublicRun, lookName: string): {
     head: tx(run.head), tone, races, topPercent: top, trials: run.trials ?? GHOST_TRIALS, title: tx(rarityTitle(top)), readHits: run.read_hits, readOf: 3, losers: null,
     waza: (JSON.parse(run.waza ?? '[]') as Waza[]).filter((w) => w in WAZA_NAME).map((w) => tx(WAZA_NAME[w])),
     nohint: run.nohint === 1,
+    ...decoOf(run.deco),
   };
+}
+
+/** 記録の飾り（JSON）から、カードの枠と背景。知らない名前は捨てる。 */
+function decoOf(raw: string | null): { frame?: string; stage?: string } {
+  if (!raw) return {};
+  try {
+    const d = JSON.parse(raw) as { frame?: unknown; stage?: unknown };
+    return { ...(typeof d.frame === 'string' && d.frame in FRAME_COLORS ? { frame: d.frame } : {}), ...(typeof d.stage === 'string' && d.stage in STAGE_STYLES ? { stage: d.stage } : {}) };
+  } catch {
+    return {};
+  }
 }
 
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

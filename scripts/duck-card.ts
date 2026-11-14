@@ -18,7 +18,7 @@ const cards: Array<[string, KamoCardData]> = [
   ['win', {
     ...base, name: 'ポチャ丸', look: 505, lookName: lookName(505), dayLabel: '11月12日の卵', head: '決勝 1着', tone: 'win',
     races: [{ stage: 'maiden', place: 2 }, { stage: 'maiden', place: 1 }, { stage: 'yosen', place: 1 }, { stage: 'junkessho', place: 2 }, { stage: 'kessho', place: 1 }],
-    topPercent: 1, title: rarityTitle(1), readHits: 3, losers: null, waza: ['雨巧者', 'ラストスパート', '大舞台'], nohint: true,
+    topPercent: 1, title: rarityTitle(1), readHits: 3, losers: null, waza: ['雨巧者', 'ラストスパート', '大舞台'], nohint: true, frame: 'frame-kin', stage: 'stage-hoshi',
   }],
   ['good', {
     ...base, name: 'ガー子', look: 110, lookName: lookName(110), dayLabel: '11月12日の卵', head: '決勝 4着', tone: 'good',
@@ -28,7 +28,7 @@ const cards: Array<[string, KamoCardData]> = [
   ['bad', {
     ...base, name: 'もちお', look: 37, lookName: lookName(37), dayLabel: '11月12日のおかわり', head: '未勝利のまま引退', tone: 'bad',
     races: [{ stage: 'maiden', place: 5 }, { stage: 'maiden', place: 3 }, { stage: 'maiden', place: 2 }],
-    topPercent: 58, title: rarityTitle(58), readHits: 1, losers: null,
+    topPercent: 58, title: rarityTitle(58), readHits: 1, losers: null, frame: 'frame-sakura', stage: 'stage-yuki',
   }],
 ];
 mkdirSync('docs/sample/duck', { recursive: true });

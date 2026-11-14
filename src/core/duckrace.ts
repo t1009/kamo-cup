@@ -320,6 +320,8 @@ export const WAZA_BASE = 0.015;
 export const WAZA_FIT = 0.07;
 /** 風よけ（すぐ前にカモがいるとき）の速さ。差しは大きめ。 */
 export const DRAFT = 0.04;
+/** お守り（おかわりの卵の道具）の、未勝利戦での調子のよさ（D103）。 */
+export const CHARM_COND = 0.04;
 /**
  * 作戦の形（D100。競馬のように差しが決まる）: 先行は前半に飛ばして前に出て、最後の直線でばてる。ほかの先行が多いほど、よけいにばてる。
  * 差しは前半を後ろで控え、最後の直線（残り35%）で一気に伸びる。先行が多い（ペースが速い）ほど、よく伸びる。
@@ -771,6 +773,8 @@ export interface Career {
   waza?: Waza[];
   /** わざのコツ（KOTSU_NEED つで覚える）。 */
   kotsu?: Partial<Record<Waza, number>>;
+  /** お守り（おかわりの卵の道具。未勝利戦のあいだ調子が少しよい。D103）。 */
+  charm?: boolean;
 }
 
 /** ゴーストの持ち主の名前（試作では架空。本番は名札の名前）。 */
@@ -1000,7 +1004,7 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
       const wz = c.waza ?? [];
       const lastPlace = c.races.length ? c.races[c.races.length - 1]!.place : 0;
       const wazaCond = (wz.includes('oobutai') && c.stage === 'kessho' ? 0.04 : 0) + (wz.includes('okiagari') && lastPlace >= 5 ? 0.04 : 0);
-      field.push({ name: c.name, lane, ability: train(c.ability, training), cond: (training === 'rest' ? 0.06 : (r() - 0.5) * 0.06) + extraCond + wazaCond, look: c.look, isPlayer: true, tactic: tournament ? tactic : 'jizai', ...(wz.length ? { waza: [...wz] } : {}) });
+      field.push({ name: c.name, lane, ability: train(c.ability, training), cond: (training === 'rest' ? 0.06 : (r() - 0.5) * 0.06) + extraCond + wazaCond + (c.charm && c.stage === 'maiden' ? CHARM_COND : 0), look: c.look, isPlayer: true, tactic: tournament ? tactic : 'jizai', ...(wz.length ? { waza: [...wz] } : {}) });
       continue;
     }
     // 能力・調子・見た目を先に引き、名前は別の乱数で選ぶ（自分のカモの名前で、相手の強さが変わらないように）

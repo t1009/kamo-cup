@@ -39,7 +39,8 @@ import {
 } from './game.ts';
 import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
-import { cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, getWeek, joinLeague, myLeagues, setLeagueNick, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
+import { buyDeco, equipDeco, settleFinals, useItem, walletView } from './kamowallet.ts';
+import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, getWeek, joinLeague, myLeagues, setLeagueNick, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -365,6 +366,26 @@ export function createApp(deps: AppDeps) {
   app.post('/api/kamo/league/:code/nick', async (c) => {
     await limit(c);
     return c.json(await setLeagueNick(ctx, playerId(c, true)!, c.req.param('code'), await c.req.json().catch(() => null)));
+  });
+  /** pt の財布（決勝の的中もここで足す）・pt 専用の飾りを買う／つける・おかわりの卵の道具を使う（D103）。 */
+  app.get('/api/kamo/wallet', async (c) => {
+    const pid = playerId(c, false);
+    if (!pid) return c.json({ pt: 0, owned: [], equip: {}, recent: [] });
+    const today = jstDate(ctx.now());
+    await settleFinals(ctx, pid, today, (d) => getFinal(ctx, deps.salt, pid, d));
+    return c.json(await walletView(ctx, pid));
+  });
+  app.post('/api/kamo/shop/buy', async (c) => {
+    await limit(c);
+    return c.json(await buyDeco(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
+  });
+  app.post('/api/kamo/shop/equip', async (c) => {
+    await limit(c);
+    return c.json(await equipDeco(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
+  });
+  app.post('/api/kamo/item/use', async (c) => {
+    await limit(c);
+    return c.json(await useItem(ctx, playerId(c, true)!, acceptableDates(ctx.now()), await c.req.json().catch(() => null)));
   });
   /** どこでやめているかを数える（決まった名前の出来事だけ。1人1日1回）。 */
   app.post('/api/kamo/ev', async (c) => {

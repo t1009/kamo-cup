@@ -246,6 +246,18 @@ try {
   }
   await page.waitForSelector('[data-album]');
   await shot('d13-egg-again');
+  // おかわりの卵の道具と、お店（D103）
+  if (await page.$('[data-items]')) {
+    await page.locator('[data-items]').scrollIntoViewIfNeeded();
+    await shot('d13b-items');
+  }
+  await page.click('[data-shop]');
+  await page.waitForSelector('.shop-pt');
+  await page.waitForTimeout(200);
+  await shot('d22-shop');
+  await page.screenshot({ path: `${OUT}/d22-shop-full.png`, fullPage: true });
+  await page.click('[data-back]');
+  await page.waitForSelector('[data-album]');
   await page.click('[data-album]');
   await page.waitForSelector('.album-grid');
   await shot('d14-album');

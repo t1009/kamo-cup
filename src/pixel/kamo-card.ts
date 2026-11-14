@@ -6,7 +6,27 @@ import { Raster } from './raster.ts';
 import { drawText, textWidth } from './text.ts';
 import { drawWordmark } from './logo.ts';
 import { duckGrid } from '../web/duck/look.ts';
-import type { Stage } from '../core/duckrace.ts';
+import { rng, type Stage } from '../core/duckrace.ts';
+import { FRAME_COLORS, STAGE_STYLES } from '../core/duckshop.ts';
+
+/** 飾りの枠の色（なければふつうの色）。 */
+function frameColors(d: KamoCardData): { outer: string; inner: string } {
+  return (d.frame && FRAME_COLORS[d.frame]) || { outer: 'cream', inner: 'dusk' };
+}
+
+/** 舞台の背景（空の色・観客席の点の色）と、雪・星の点をまくか。 */
+function stageStyle(d: KamoCardData): { sky: string; dots: readonly string[]; sprinkle: string | null } {
+  const st = d.stage ? STAGE_STYLES[d.stage] : undefined;
+  if (!st) return { sky: 'dusk', dots: ['rose', 'sky', 'cream', 'leaf'], sprinkle: null };
+  return { sky: st.sky, dots: st.dots, sprinkle: d.stage === 'stage-yuki' ? 'white' : d.stage === 'stage-hoshi' ? 'yellow' : null };
+}
+
+/** 雪・星の点を、舞台の上の方にまく（種で決まる位置）。 */
+function sprinkle(r: Raster, x: number, y: number, w: number, h: number, color: string, size: number): void {
+  // 決まった並びの乱数で、筋にならないようにまく
+  const next = rng(0x9e3779b9);
+  for (let k = 0; k < 28; k++) r.rect(x + Math.floor(next() * (w - size)), y + Math.floor(next() * h), size, size, color);
+}
 
 export const KAMO_CARD_W = 1200;
 export const KAMO_CARD_H = 630;
@@ -36,6 +56,9 @@ export interface KamoCardData {
   waza?: string[];
   /** ヒントを出さずに育てた（「自力読み」の印）。 */
   nohint?: boolean;
+  /** pt 専用の飾り: カードの枠と舞台の背景（src/core/duckshop.ts の id）。 */
+  frame?: string;
+  stage?: string;
 }
 
 const STAGE_SHORT: Record<Stage, string> = { maiden: '未', yosen: '予', junkessho: '準', kessho: '決', retired: '' };
@@ -52,8 +75,9 @@ export function renderKamoCard(d: KamoCardData): Raster {
   const H = KAMO_CARD_H;
   const r = new Raster(W, H, 'night');
   // 外の枠（角を欠いた太い枠を2重に）
-  r.frame(12, 12, W - 24, H - 24, 8, 'cream');
-  r.frame(28, 28, W - 56, H - 56, 4, 'dusk');
+  const fc = frameColors(d);
+  r.frame(12, 12, W - 24, H - 24, 8, fc.outer);
+  r.frame(28, 28, W - 56, H - 56, 4, fc.inner);
 
   // 上の帯: ロゴと日付
   drawWordmark(r, 'KAMO CUP', 52, 46, { scale: 3, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 3, shadow: 'red', shadowOffset: 3, highlight: 'white', bold: true });
@@ -65,12 +89,14 @@ export function renderKamoCard(d: KamoCardData): Raster {
   const SY = 132;
   const SW = 400;
   const SH = 432;
-  r.rect(SX, SY, SW, SH, 'dusk');
+  const ss = stageStyle(d);
+  r.rect(SX, SY, SW, SH, ss.sky);
+  if (ss.sprinkle) sprinkle(r, SX + 8, SY + 80, SW - 16, 160, ss.sprinkle, 8);
   // 遠くの観客席（2段の点）
   for (let k = 0; k < (SW - 16) / 16; k++) {
     const x = SX + 8 + k * 16;
-    r.rect(x, SY + 24 + (k % 2) * 6, 8, 8, ['rose', 'sky', 'cream', 'leaf'][k % 4]!);
-    r.rect(x + 8, SY + 52 + (k % 2) * 6, 8, 8, ['yellow', 'rose', 'sky', 'cream'][k % 4]!);
+    r.rect(x, SY + 24 + (k % 2) * 6, 8, 8, ss.dots[k % 4]!);
+    r.rect(x + 8, SY + 52 + (k % 2) * 6, 8, 8, ss.dots[(k + 1) % 4]!);
   }
   // 地面
   r.rect(SX, SY + SH - 96, SW, 96, 'moss');
@@ -188,8 +214,9 @@ export function renderKamoCardTall(d: KamoCardData): Raster {
   const H = KAMO_TALL_H;
   const CX = W / 2;
   const r = new Raster(W, H, 'night');
-  r.frame(12, 12, W - 24, H - 24, 8, 'cream');
-  r.frame(28, 28, W - 56, H - 56, 4, 'dusk');
+  const fc = frameColors(d);
+  r.frame(12, 12, W - 24, H - 24, 8, fc.outer);
+  r.frame(28, 28, W - 56, H - 56, 4, fc.inner);
 
   // ロゴと日付
   drawWordmark(r, 'KAMO CUP', 84, 72, { scale: 5, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 4, shadow: 'red', shadowOffset: 4, highlight: 'white', bold: true });
@@ -200,11 +227,13 @@ export function renderKamoCardTall(d: KamoCardData): Raster {
   const SY = 220;
   const SW = W - 168;
   const SH = 600;
-  r.rect(SX, SY, SW, SH, 'dusk');
+  const ss = stageStyle(d);
+  r.rect(SX, SY, SW, SH, ss.sky);
+  if (ss.sprinkle) sprinkle(r, SX + 12, SY + 110, SW - 24, 240, ss.sprinkle, 12);
   for (let k = 0; k < (SW - 36) / 24; k++) {
     const x = SX + 12 + k * 24;
-    r.rect(x, SY + 32 + (k % 2) * 8, 12, 12, ['rose', 'sky', 'cream', 'leaf'][k % 4]!);
-    r.rect(x + 12, SY + 72 + (k % 2) * 8, 12, 12, ['yellow', 'rose', 'sky', 'cream'][k % 4]!);
+    r.rect(x, SY + 32 + (k % 2) * 8, 12, 12, ss.dots[k % 4]!);
+    r.rect(x + 12, SY + 72 + (k % 2) * 8, 12, 12, ss.dots[(k + 1) % 4]!);
   }
   r.rect(SX, SY + SH - 150, SW, 150, 'moss');
   r.rect(SX, SY + SH - 150, SW, 12, 'leaf');
