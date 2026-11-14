@@ -312,3 +312,4 @@ div.kotsu.learned { border-style: solid; background: var(--ink); }
 .memo-more summary { cursor: pointer; color: var(--sky); }
 .memo-notes { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
 .memo-notes li { margin: 2px 0; }
+.rank-note { margin: 4px 16px 0; }

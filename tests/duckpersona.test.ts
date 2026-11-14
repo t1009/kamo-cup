@@ -7,7 +7,7 @@ import {
   type Ability, type Entrant, type Tactic,
 } from '../src/core/duckrace.ts';
 import { readMemo, tacticAdvice } from '../src/core/duckmemo.ts';
-import { renderKamoCard, KAMO_CARD_H, KAMO_CARD_W } from '../src/pixel/kamo-card.ts';
+import { renderKamoCard, renderKamoCardTall, KAMO_CARD_H, KAMO_CARD_W, KAMO_TALL_H, KAMO_TALL_W } from '../src/pixel/kamo-card.ts';
 import { missingChars } from '../src/pixel/text.ts';
 
 /** 能力のそろった6羽（作戦の効き目だけを比べるため）。 */
@@ -143,10 +143,23 @@ describe('引退カード', () => {
     });
     expect([r.w, r.h]).toEqual([KAMO_CARD_W, KAMO_CARD_H]);
     const words = [
-      '同じ卵の1,500羽の中で', '上位 100%', '戦績', '読み当て 3/3', '見物人999人がカモになった', 'ふつうのカモ', '#KAMOCUP', '未予準決', '月日のおかわり卵',
+      '同じ卵の1,500羽の中で', '上位 100%', '戦績', '読み当て 3/3', '応援した見物人999人が泣いた', '自力読み', '今日の卵は、全員おなじ　', 'ふつうのカモ', '#KAMOCUP', '未予準決', '月日のおかわり卵',
       '未勝利のまま引退', '決勝 1着', 'で敗退', ...Object.values(STAGE_LABEL), ...[0.5, 3, 10, 30, 80].map(rarityTitle),
     ];
     expect(missingChars(words.join(''))).toEqual([]);
+  });
+
+  it('縦長（1080×1920）でも描け、9戦・長い名前・わざ4つ・英語でもはみ出して落ちない', () => {
+    const base = {
+      look: 999, lookName: 'こげ茶・ちょびひげ・王冠', dayLabel: '11月12日のおかわり', head: '未勝利のまま引退', tone: 'bad' as const,
+      races: Array.from({ length: 9 }, (_, k) => ({ stage: (k < 3 ? 'maiden' : k < 5 ? 'yosen' : k < 7 ? 'junkessho' : 'kessho') as 'maiden', place: (k % 6) + 1 })),
+      topPercent: 100, trials: 1500, title: rarityTitle(100), readHits: 3, readOf: 3, losers: 999, nohint: true,
+      waza: ['雨巧者', '風よみ', 'スタートダッシュ', '競り勝ち'],
+    };
+    const ja = renderKamoCardTall({ ...base, name: 'ながいなまえのカモ' });
+    expect([ja.w, ja.h]).toEqual([KAMO_TALL_W, KAMO_TALL_H]);
+    const en = renderKamoCardTall({ ...base, name: 'ながいなまえのカモ', en: true, lookName: 'Brown', title: 'Late bloomer', waza: ['Rain lover', 'Wind reader', 'Quick start', 'Close finisher'] });
+    expect([en.w, en.h]).toEqual([KAMO_TALL_W, KAMO_TALL_H]);
   });
 });
 

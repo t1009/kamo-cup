@@ -1,12 +1,12 @@
 /**
  * KAMO CUP の引退カードの見本を3枚描き出す（開発用。持ち主が見て判断するための見本）。
- * docs/sample/duck/card-win.png / card-good.png / card-bad.png
+ * docs/sample/duck/card-win.png / card-good.png / card-bad.png と、縦長の card-tall-win.png / card-tall-bad.png
  * 使い方: tsx scripts/duck-card.ts
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { encodePng } from '../src/pixel/raster.ts';
-import { renderKamoCard, type KamoCardData } from '../src/pixel/kamo-card.ts';
+import { renderKamoCard, renderKamoCardTall, type KamoCardData } from '../src/pixel/kamo-card.ts';
 import { PALETTES } from '../src/generated/art.ts';
 import { rarityTitle } from '../src/core/duckrace.ts';
 import { lookName } from '../src/web/duck/look.ts';
@@ -33,4 +33,5 @@ const cards: Array<[string, KamoCardData]> = [
 ];
 mkdirSync('docs/sample/duck', { recursive: true });
 for (const [name, d] of cards) writeFileSync(`docs/sample/duck/card-${name}.png`, await encodePng(renderKamoCard(d), colors, deflate));
+for (const [name, d] of cards.filter(([n]) => n !== 'good')) writeFileSync(`docs/sample/duck/card-tall-${name}.png`, await encodePng(renderKamoCardTall(d), colors, deflate));
 process.stdout.write(`引退カード: ${cards.map(([n]) => `docs/sample/duck/card-${n}.png`).join(' ')}\n`);

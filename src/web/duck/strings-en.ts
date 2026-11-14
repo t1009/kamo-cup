@@ -94,7 +94,7 @@ export const EN: Record<string, string> = {
   'の日の着順：': ' days, places: ',
   'まだ分からない：': 'Not known yet: ',
   '（走るうちに見えてきます）': ' (they show up as you race)',
-  手がかりをくわしく見る: 'See all clues', '　読み当て': '  Guesses ',
+  手がかりをくわしく見る: 'See all clues', '縦の画像（ストーリー用）': 'Tall image (Stories)', '　読み当て': '  Guesses ',
   '順位は、勝ち上がった段 → 決勝の着順 → 勝ち上がりの早さ → 平均の着順、の順で、同じ卵を育てた全員と比べます': 'Rank: how far you got, then your place in the final, how fast you won your way up, and your average place, against everyone who raised the same egg', '：': ': ',
   'の手がかりが1つ（もう1つで確か）': ' — one clue so far (one more to be sure)',
   '<span class="small muted">まだ見えていない（実況と調教のようすに出ます）</span>': '<span class="small muted">Not seen yet (shows in commentary and training)</span>',

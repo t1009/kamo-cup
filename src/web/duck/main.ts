@@ -27,6 +27,7 @@ import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { careerHead, playTurn, quizHits, trainKotsu, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
+import type { KamoCardData } from '../../pixel/kamo-card.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade, type Memo } from '../../core/duckmemo.ts';
 
 applyPalette();
@@ -988,9 +989,9 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     mount(`
       <div class="res-head dot">${tr('引退カード')}</div>
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
-      <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button></div>
+      <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
-      <div class="small muted center">${tr('順位は、勝ち上がった段 → 決勝の着順 → 勝ち上がりの早さ → 平均の着順、の順で、同じ卵を育てた全員と比べます')}</div>
+      <div class="small muted center rank-note">${tr('順位は、勝ち上がった段 → 決勝の着順 → 勝ち上がりの早さ → 平均の着順、の順で、同じ卵を育てた全員と比べます')}</div>
       <section class="frame small tomorrow"><h2>${tr('明日の予告')}</h2>${tr('明日の卵：')}<b>${tr(eggTeaser(nextDate(c.date)))}</b>${weekEvent(nextDate(c.date)).id !== weekEvent(c.date).id ? `<br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextDate(c.date)).name)}</b>` : ''}</section>
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${dayCount(nowStreak.count)}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
       ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${duck(c.look, 0, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('決勝であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
@@ -1008,15 +1009,16 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     }
     // カードの画像（1200×630。シェアと保存に使う）
     let blob: Blob | null = null;
+    let cardData: KamoCardData | null = null;
     const fileName = `kamo-cup-${c.date}-${c.eggNo}.png`;
     void (async () => {
       const [{ renderKamoCard }, { encodePng }] = await Promise.all([import('../../pixel/kamo-card.ts'), import('../../pixel/raster.ts')]);
-      const raster = renderKamoCard({
+      cardData = {
         name: c.name, look: c.look, lookName: lookLabel(c.look), en: lang === 'en', dayLabel: `${jpDay(c.date)}${tr('の')}${today ? tr('卵') : tr('おかわり')}`, head: trx(head),
         tone: c.endReason === 'mishori' ? 'bad' : c.endReason === 'haitai' ? 'good' : lastPlace === 1 ? 'win' : 'good',
         races: c.races.map((x) => ({ stage: x.stage, place: x.place })), topPercent, trials, title, readHits, readOf: 3, losers, waza: (c.waza ?? []).map((w) => tr(WAZA_NAME[w])), nohint: turnLog.length > 0 && turnLog.every((t) => t.nohint === true),
-      });
-      blob = new Blob([await encodePng(raster, COLORS)], { type: 'image/png' });
+      };
+      blob = new Blob([await encodePng(renderKamoCard(cardData), COLORS)], { type: 'image/png' });
       const src = URL.createObjectURL(blob);
       const prev = app.querySelector('[data-prev]');
       sfx('card');
@@ -1037,6 +1039,21 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       a.click();
     });
     app.querySelector('[data-copy]')!.addEventListener('click', () => void navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined));
+    // 縦長の画像（インスタのストーリー・TikTok 用）。押したときに描き、共有できる端末は共有の画面、できなければ保存
+    app.querySelector('[data-tall]')!.addEventListener('click', async () => {
+      if (!cardData) return;
+      const [{ renderKamoCardTall }, { encodePng }] = await Promise.all([import('../../pixel/kamo-card.ts'), import('../../pixel/raster.ts')]);
+      const tall = new Blob([await encodePng(renderKamoCardTall(cardData), COLORS)], { type: 'image/png' });
+      const file = new File([tall], fileName.replace('.png', '-tall.png'), { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] }).catch(() => undefined);
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(tall);
+      a.download = file.name;
+      a.click();
+    });
     app.querySelector('[data-final]')!.addEventListener('click', () => {
       eggNo = c.eggNo + 1;
       career = null;
