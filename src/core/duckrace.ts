@@ -72,7 +72,7 @@ export type Waza = 'amekosha' | 'kazeyomi' | 'suashi' | 'dash' | 'serikachi' | '
 export const WAZA: readonly Waza[] = ['amekosha', 'kazeyomi', 'suashi', 'dash', 'serikachi', 'idaten', 'mizukaki', 'tsubasa', 'oobutai', 'okiagari'];
 export const WAZA_MAX = 4;
 export const WAZA_NAME: Record<Waza, string> = {
-  amekosha: '雨巧者', kazeyomi: '風よみ', suashi: '末脚', dash: 'スタートダッシュ', serikachi: '競り勝ち',
+  amekosha: '雨巧者', kazeyomi: '風よみ', suashi: 'ラストスパート', dash: 'スタートダッシュ', serikachi: '競り勝ち',
   idaten: '走り名人', mizukaki: '水かき名人', tsubasa: '翼名人', oobutai: '大舞台', okiagari: 'おきあがり',
 };
 /** わざの「覚え方 → 効き目」。 */

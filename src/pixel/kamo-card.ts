@@ -39,7 +39,7 @@ export interface KamoCardData {
 }
 
 const STAGE_SHORT: Record<Stage, string> = { maiden: '未', yosen: '予', junkessho: '準', kessho: '決', retired: '' };
-const STAGE_SHORT_EN: Record<Stage, string> = { maiden: 'M', yosen: 'Q', junkessho: 'S', kessho: 'F', retired: '' };
+const STAGE_SHORT_EN: Record<Stage, string> = { maiden: 'R', yosen: 'Q', junkessho: 'S', kessho: 'F', retired: '' };
 
 /** 文字を右寄せで書く。 */
 function drawRight(r: Raster, s: string, right: number, y: number, key: string, scale: number): void {

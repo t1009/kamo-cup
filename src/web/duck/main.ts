@@ -514,9 +514,9 @@ function paddock(): void {
         <table class="entries">${field.map((e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td>
           <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.mate ? `<span class="tag sky">${tr('仲間')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
           ${tournament ? `<td class="tac dot ${e.tactic === 'senko' ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${marks[i] || ''}</td>${odds ? `<td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`).join('')}</table>
-        <div class="small muted">${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。印は記者の予想。')}${final ? tr('倍率は見物人300人（試作の仮の人たち）の賭けから。') : ''}</div></section>
+        <div class="small muted">${markLegend()}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${final ? tr('倍率は見物人300人（試作の仮の人たち）の賭けから。') : ''}</div></section>
       ${tournament ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
-        <div class="train">${TACTICS.map((t) => `<button class="chip big" data-tac="${t}" aria-pressed="${t === tactic}">${tr(TACTIC_LABEL[t])}</button>`).join('')}</div>
+        <div class="train">${TACTICS.map((t) => `<button class="chip big tac-btn" data-tac="${t}" aria-pressed="${t === tactic}">${tr(TACTIC_LABEL[t])}<span class="tac-plain">${tr(TACTIC_PLAIN[t])}</span></button>`).join('')}</div>
         <div class="small">${esc(tr(TACTIC_LABEL[tactic]))}：${esc(tr(TACTIC_NOTE[tactic]))}</div>
         ${advice ? `<div class="small train-hint">${px('kuma', 1)}${esc(trx(advice.text))}</div>` : ''}</section>` : ''}
       ${final ? `<section class="frame bet"><h2>${tr('決勝を予想する')}</h2>
@@ -669,6 +669,15 @@ function paddock(): void {
 }
 
 /** その日のそのレースの、調教・エサのくじの種。 */
+/** 作戦の、ふつうの言葉（競馬の言葉が分からない人向け）。 */
+const TACTIC_PLAIN: Record<Tactic, string> = { senko: '前の方で粘る', sashi: '後ろから追いこむ', jizai: 'おまかせ' };
+
+/** 出走表の印の意味（1行）。 */
+function markLegend(): string {
+  const item = (m: string, w: string) => `<span class="ml"><b>${m}</b>${tr(w)}</span>`;
+  return `<span class="mark-legend">${tr('記者の予想の印：')}${item('◎', 'いちばん強そう')}${item('○', '2番手')}${item('▲', '3番手')}${item('△', '穴')}</span><br>`;
+}
+
 /** 読みメモの判定を、言葉の札にする。 */
 const gradeHtml = (g: Grade) => `<span class="grade g${g === '◎' ? 1 : g === '○' ? 2 : g === '△' ? 3 : 0} dot">${g === '◎' ? tr('得意') : g === '○' ? tr('ふつう') : g === '△' ? tr('苦手') : '？'}</span>`;
 
@@ -1191,7 +1200,7 @@ function finalLive(v: FinalView): void {
         <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
         <span><b>${esc(e.name)}</b><span class="owner">${esc(e.owner ?? '')}${tr('さんのカモ・')}${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}${tr('・予想')} ${v.counts[i] ?? 0}${tr('人')}</span></span>
         <span class="mark dot">${marks[i] || ''}</span><span class="odds dot">${(v.odds[i] ?? 1).toFixed(1)}${tr('倍')}</span></button>`).join('')}</div>
-      <div class="small muted">${tr('印は記者の予想、倍率は予想した人の数から（当てた人が少ないほど高い）。')}</div></section>
+      <div class="small muted">${markLegend()}${tr('倍率は予想した人の数から（当てた人が少ないほど高い）。')}</div></section>
     ${v.closed && v.seed !== null
       ? tr('<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>')
       : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}`);

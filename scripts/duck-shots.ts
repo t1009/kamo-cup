@@ -16,6 +16,8 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
 });
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
 const errors: string[] = [];
+/** この回に撮った画面の名前。 */
+const taken = new Set<string>();
 try {
   for (let i = 0; i < 60; i++) {
     try {
@@ -29,7 +31,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: Number(process.env.DUCK_W ?? 390), height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
-  const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
+  const shot = (name: string) => { taken.add(name); return page.screenshot({ path: `${OUT}/${name}.png` }); };
   /** 出走前の手順（レースを選ぶ → 調教 → エサ）。アニメが終わるのを待つ。 */
   const prepare = async (t: string, f: string, shots = false) => {
     await page.waitForSelector('[data-t]');
@@ -263,6 +265,9 @@ try {
   }
   await browser.close();
   if (errors.length) throw new Error(`画面のエラー: ${errors.join('\n')}`);
+  // 勝ち上がらなかった回は、トーナメントの画面が撮れない（古い画像が残るので、知らせる）
+  const missed = ['d11c-stage-up', 'd11d-tactic', 'd11-final-bet', 'd11e-kotsu', 'd11f-kotsu-row'].filter((n) => !taken.has(n));
+  if (missed.length) say(`撮れなかった画面（前の画像のまま）: ${missed.join(' ')}`);
   say('完了');
 } catch (e) {
   process.stderr.write(`${(e as Error).stack}\n`);

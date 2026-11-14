@@ -313,3 +313,9 @@ div.kotsu.learned { border-style: solid; background: var(--ink); }
 .memo-notes { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
 .memo-notes li { margin: 2px 0; }
 .rank-note { margin: 4px 16px 0; }
+/* 作戦のボタンの、ふつうの言葉（D094） */
+.tac-btn { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.25; }
+.tac-plain { font-size: 11px; color: var(--cream); }
+.tac-btn[aria-pressed="true"] .tac-plain { color: var(--ink); }
+.mark-legend b { color: var(--yellow); font-weight: 400; }
+.mark-legend .ml { white-space: nowrap; margin-right: 10px; }
