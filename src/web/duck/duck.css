@@ -299,3 +299,16 @@ div.kotsu.learned { border-style: solid; background: var(--ink); }
 .kotsu-pips i.on { background: var(--orange); }
 .tag.kotsu { border: 2px dashed var(--orange); color: var(--cream); background: transparent; margin-left: 6px; }
 .feel > div.kotsu { grid-column: 1 / -1; margin-top: 0; }
+/* 読みやすさ（疑似ユーザーの声 D091）: 小さい灰色の文を少し大きく、明るく */
+#app .small, #app .muted { font-size: 14px; }
+.entries .owner { font-size: 12px; }
+/* ヒントの切りかえ */
+.hint-toggle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 16px 0; }
+.hint-toggle .chip { font-size: 13px; padding: 4px 10px; }
+.hint-toggle .chip[aria-pressed="true"] { background: var(--yellow); color: var(--ink); }
+/* 読みメモ（分かったものだけ） */
+.memo-unknown { margin-top: 6px; color: var(--cream); }
+.memo-more { margin-top: 6px; }
+.memo-more summary { cursor: pointer; color: var(--sky); }
+.memo-notes { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
+.memo-notes li { margin: 2px 0; }

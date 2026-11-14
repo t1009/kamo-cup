@@ -27,7 +27,7 @@ import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { careerHead, playTurn, quizHits, trainKotsu, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
-import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade } from '../../core/duckmemo.ts';
+import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade, type Memo } from '../../core/duckmemo.ts';
 
 applyPalette();
 const app = document.getElementById('app')!;
@@ -89,6 +89,23 @@ interface Progress {
 
 /** 自動マッチングで決まった相手（番号ごと。進み具合と一緒に残す）。 */
 let rivalLog: Record<string, Rival[]> = {};
+
+/** ヒント（調教の「効く・読める」、レースの合いそう度、読みメモの判定、クマの作戦の助言）を出すか。端末ごとに覚える。 */
+function hintsOn(): boolean {
+  try {
+    return localStorage.getItem('kamo_hints') !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function setHints(on: boolean): void {
+  try {
+    localStorage.setItem('kamo_hints', on ? 'on' : 'off');
+  } catch {
+    /* 保存できない端末では、その場かぎり */
+  }
+}
 
 function saveProgress(): void {
   try {
@@ -160,7 +177,7 @@ const kotsuPips = (n: number) => Array.from({ length: KOTSU_NEED }, (_, k) => `<
 function wazaRow(c: Career): string {
   const ws = c.waza ?? [];
   const ks = (Object.entries(c.kotsu ?? {}) as Array<[Waza, number]>).filter(([, n]) => n > 0);
-  return `<span class="dot">${tr('わざ')}</span>${ws.length ? wazaChips(ws) : ks.length ? '' : `<span class="small muted">${tr('まだない（調教のコツやレースの出来事で覚えます）')}</span>`}<span class="small muted">${ws.length}/${WAZA_MAX}</span>`
+  return `<span class="dot">${tr('わざ')}</span><span class="small muted">${ws.length}/${WAZA_MAX}</span>${ws.length ? wazaChips(ws) : ks.length ? '' : `<span class="small muted">${tr('まだない（調教のコツやレースの出来事で覚えます）')}</span>`}`
     + ks.map(([w, n]) => `<span class="tag kotsu" title="${esc(tr(WAZA_NOTE[w]))}">${tr('コツ')} ${esc(tr(WAZA_NAME[w]))}<span class="kotsu-pips">${kotsuPips(n)}</span></span>`).join('');
 }
 
@@ -381,13 +398,13 @@ function paddock(): void {
   let traitSeen: Quirk | null = null;
   const tournament = c.stage !== 'maiden';
   let tactic: Tactic = 'jizai';
-  const GRADE_WORD: Record<Grade, string> = { '◎': tr('得意'), '○': tr('ふつう'), '△': tr('苦手'), '？': '？' };
-  const gradeChip = (g: Grade) => `<span class="grade g${g === '◎' ? 1 : g === '○' ? 2 : g === '△' ? 3 : 0} dot">${GRADE_WORD[g]}</span>`;
   // 最初のレースは、読むものがまだないので、読みメモとレースの合いそう度を出さず、選ぶのは調教とエサだけ
   const first = c.races.length === 0;
+  const hints = hintsOn();
   const waitText = opts.length > 1 ? tr('レース・調教・エサを選ぶと出走') : tr('調教とエサを選ぶと出走');
   mount(`
     <div class="res-head dot">${esc(stageTitle(c))}</div>
+    <div class="hint-toggle"><button class="chip" data-hints aria-pressed="${!hints}">${hints ? tr('ヒントあり') : tr('ヒントなし（自分で読む）')}</button><span class="small muted">${hints ? tr('押すと、おすすめを消して自分で読む') : tr('引退カードに「自力読み」の印がつく')}</span></div>
     ${first ? `<section class="frame first-run"><h2>${duck(c.look, 0, 2)}${esc(c.name)}${tr('、はじめての出走')}</h2>
       <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note></span></div>
       <div class="first-guide">${tr('調教とエサを選んで、')}<b>${tr('出走！')}</b>　${tr('走りを見れば、得意なことが分かってきます')}</div></section>`
@@ -395,15 +412,10 @@ function paddock(): void {
       <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note>${tr('好物・休み・勝利で上がる')}</span></div>
       <div class="waza-row" data-waza-row>${wazaRow(c)}</div>
       <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1}　Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `　${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join('・')}` : ''}${lastTraining ? `　${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></section>`}
-    ${first ? '' : `<section class="frame memo"><h2>${tr('読みメモ（見えた手がかりから自動で書きます）')}</h2>
-      <div class="memo-row">${SECTIONS.map((s) => `<span class="memo-cell"><span class="dot">${tr(SECTION_LABEL[s])}</span>${gradeChip(memo.sections[s].grade)}</span>`).join('')}
-        ${(['hare', 'ame', 'kaze'] as Weather[]).map((w) => `<span class="memo-cell"><span class="dot">${tr(WEATHER_LABEL[w])}</span>${gradeChip(memo.weather[w].grade)}</span>`).join('')}</div>
-      <div class="memo-stats">${STATS.map((s) => { const v = memo.stats[s]; return `<span class="memo-cell"><span class="dot">${tr(STAT_NAME[s])}</span><span class="grade g${v === 0 ? 0 : 2} dot">${v === 0 ? '？' : tr(STAT_ENDS[s][v < 0 ? 0 : 1])}</span></span>`; }).join('')}</div>
-      <div class="memo-traits"><span class="dot">${tr('性格')}</span>${memo.traits.length ? memo.traits.map((t) => `<span class="tag yellow">${tr(QUIRK_NAME[t.trait])}${t.count > 1 ? ` ×${t.count}` : ''}</span>`).join('') : tr('<span class="small muted">まだ見えていない（実況と調教のようすに出ます）</span>')}</div>
-      <div class="small muted">${SECTIONS.flatMap((s) => memo.sections[s].notes.slice(-1).map(trx)).join('／') || tr('まだ手がかりがありません。区間の順位と調教の手ごたえを見ましょう。')}</div></section>`}
+    ${first ? '' : memoHtml(memo, hints)}
     <section class="frame step-box"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
       <div class="opts-list">${opts.map((o, i) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">
-        <span class="ro-head"><b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}</span>${courseBar(o.course)}${first ? '' : (() => {
+        <span class="ro-head"><b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}</span>${courseBar(o.course)}${first ? '' : !hints ? `<span class="small muted">${esc(tr(o.course.note))}</span>` : (() => {
           const fit = optionFit(memo, o);
           return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}。${esc(trx(fit.why))}</span>`;
         })()}</button>`).join('')}</div></section>
@@ -414,7 +426,7 @@ function paddock(): void {
       <div class="feel" data-feel-train></div></section>
     <section class="frame step-box"><h2><span class="stepno dot">3</span>${tr('エサをあげる')}</h2>
       <div class="train">${(['pan', 'sakana', 'aona'] as Food[]).map((f) => `<button class="chip big" data-f="${f}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(FOOD_LABEL[f])}</button>`).join('')}</div>
-      <div class="small muted">${tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
+      <div class="small">${tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
       <div class="mini-box hide" data-mini-food><canvas data-c-food style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-food></div></section>
     <div data-field></div>
@@ -450,10 +462,10 @@ function paddock(): void {
   const refresh = () => {
     if (option) {
       // 調教は「今日のレースに効く」か「まだ分からない区間を読む」かを選ぶ（答えを1つにしない）
-      const rec = recommendedTraining(option.course);
+      const rec = hints ? recommendedTraining(option.course) : null;
       // まだ調教していない区間（調教の手ごたえで、得意・苦手がいちばんはっきり分かる）
       const trainedBefore = new Set(c.races.map((x) => x.training));
-      const unread = first ? [] : SECTIONS.filter((x) => !trainedBefore.has(x) && x !== rec);
+      const unread = first || !hints ? [] : SECTIONS.filter((x) => !trainedBefore.has(x) && x !== rec);
       app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => {
         const t = b.dataset.t as Training;
         const tag = rec && t === rec ? tr('効く') : (unread as string[]).includes(t) ? tr('読める') : '';
@@ -464,7 +476,8 @@ function paddock(): void {
       });
       const hint = app.querySelector('[data-train-hint]')!;
       const lines: string[] = [];
-      if (!rec) lines.push(tr('3つの区間が同じ長さ。今日の効き目はどれも同じ'));
+      if (!hints) lines.push(tr('ヒントなし。コースの帯と読みメモを見て、自分で選ぶ'));
+      else if (!rec) lines.push(tr('3つの区間が同じ長さ。今日の効き目はどれも同じ'));
       else {
         const len = option.course.segments.filter((g) => g.kind === rec).reduce((a, g) => a + g.len, 0);
         lines.push(`<b>${tr('効く')}</b> ${tr(TRAINING_LABEL[rec])}（${tr(SECTION_LABEL[rec])}${tr('がいちばん長い')} ${len}m）${rec === lastTraining ? tr('。ただし前と同じなので、やる気が下がる') : ''}`);
@@ -494,7 +507,7 @@ function paddock(): void {
     const bets = final ? crowdBets(marks, option.seed + 11) : null;
     const odds = bets ? parimutuelOdds(bets.stakes) : null;
     fieldInfo = { field, option, marks, odds, crowd: bets?.counts ?? null };
-    const advice = tournament ? tacticAdvice(field, memo) : null;
+    const advice = tournament && hints ? tacticAdvice(field, memo) : null;
     app.querySelector('[data-field]')!.innerHTML = `
       <section class="frame"><h2><span class="stepno dot">4</span>${tr('出走表')}　${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>
         <table class="entries">${field.map((e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td>
@@ -504,7 +517,7 @@ function paddock(): void {
       ${tournament ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
         <div class="train">${TACTICS.map((t) => `<button class="chip big" data-tac="${t}" aria-pressed="${t === tactic}">${tr(TACTIC_LABEL[t])}</button>`).join('')}</div>
         <div class="small">${esc(tr(TACTIC_LABEL[tactic]))}：${esc(tr(TACTIC_NOTE[tactic]))}</div>
-        <div class="small train-hint">${px('kuma', 1)}${esc(trx(advice!.text))}</div></section>` : ''}
+        ${advice ? `<div class="small train-hint">${px('kuma', 1)}${esc(trx(advice.text))}</div>` : ''}</section>` : ''}
       ${final ? `<section class="frame bet"><h2>${tr('決勝を予想する')}</h2>
         <div class="train">${field.map((e) => `<button class="chip big" data-b="${e.lane}" aria-pressed="${betLane === e.lane}">${e.lane} ${esc(e.name)}</button>`).join('')}</div>
         <div class="small muted">${tr('当てた人が少ないほど高配当（100pt を賭ける）。')}</div></section>` : ''}`;
@@ -534,6 +547,7 @@ function paddock(): void {
       if (training) return;
       const t = b.dataset.t as Training;
       training = t;
+      app.querySelector<HTMLButtonElement>('[data-hints]')!.disabled = true;
       app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((x) => {
         x.setAttribute('aria-pressed', String(x === b));
         x.disabled = x !== b;
@@ -591,11 +605,16 @@ function paddock(): void {
       });
       refresh();
     }));
+  app.querySelector<HTMLButtonElement>('[data-hints]')!.addEventListener('click', () => {
+    if (training || food) return;
+    setHints(!hints);
+    paddock();
+  });
   goBtn.addEventListener('click', () => {
     if (!fieldInfo || !training || !food || goBtn.dataset.done) return;
     goBtn.dataset.done = '1';
     const o = fieldInfo.option;
-    const choice: TurnChoice = { option: opts.indexOf(o), training, food, ...(tournament ? { tactic } : {}), ...(match ? { match: match.id } : {}) };
+    const choice: TurnChoice = { option: opts.indexOf(o), training, food, ...(tournament ? { tactic } : {}), ...(match ? { match: match.id } : {}), ...(hints ? {} : { nohint: true }) };
     if (match) rivalLog[String(match.id)] = match.rivals;
     const out = playTurn(c, KEY, choice, true, match?.rivals ?? []);
     turnLog.push(choice);
@@ -649,6 +668,35 @@ function paddock(): void {
 }
 
 /** その日のそのレースの、調教・エサのくじの種。 */
+/** 読みメモの判定を、言葉の札にする。 */
+const gradeHtml = (g: Grade) => `<span class="grade g${g === '◎' ? 1 : g === '○' ? 2 : g === '△' ? 3 : 0} dot">${g === '◎' ? tr('得意') : g === '○' ? tr('ふつう') : g === '△' ? tr('苦手') : '？'}</span>`;
+
+/**
+ * 読みメモ。分かったものだけマスで見せ、まだ分からないものは1行にまとめる（最初から10マス並べない）。
+ * ヒントなしのときは、判定（得意・苦手）を書かず、見えた手がかりだけを並べる。
+ */
+function memoHtml(memo: Memo, hints: boolean): string {
+  const ws = ['hare', 'ame', 'kaze'] as Weather[];
+  const traitsRow = memo.traits.length ? `<div class="memo-traits"><span class="dot">${tr('性格')}</span>${memo.traits.map((t) => `<span class="tag yellow">${tr(QUIRK_NAME[t.trait])}${t.count > 1 ? ` ×${t.count}` : ''}</span>`).join('')}</div>` : '';
+  // 気質は、手がかりが2つそろってからマスに出す（1つだけのものは、くわしく見るの中に）
+  const knownStats = STATS.filter((s) => Math.abs(memo.stats[s]) >= 2);
+  const faintStats = STATS.filter((s) => memo.stats[s] !== 0 && Math.abs(memo.stats[s]) < 2);
+  const statsRow = knownStats.length ? `<div class="memo-stats">${knownStats.map((s) => `<span class="memo-cell"><span class="dot">${tr(STAT_NAME[s])}</span><span class="grade g2 dot">${tr(STAT_ENDS[s][memo.stats[s] < 0 ? 0 : 1])}</span></span>`).join('')}</div>` : '';
+  const notes = [...SECTIONS.flatMap((s) => memo.sections[s].notes.map(trx)), ...ws.filter((w) => memo.weather[w].places.length).map((w) => `${tr(WEATHER_LABEL[w])}${tr('の日の着順：')}${memo.weather[w].places.join('・')}`),
+    ...faintStats.map((s) => `${tr(STAT_NAME[s])}${tr('：')}${tr(STAT_ENDS[s][memo.stats[s] < 0 ? 0 : 1])}${tr('の手がかりが1つ（もう1つで確か）')}`)];
+  if (!hints) {
+    return `<section class="frame memo"><h2>${tr('読みメモ（ヒントなし：見えた手がかりだけ）')}</h2>
+      ${notes.length ? `<ul class="memo-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : `<div class="small">${tr('まだ手がかりがありません。区間の順位と調教の手ごたえを見ましょう。')}</div>`}${statsRow}${traitsRow}</section>`;
+  }
+  const knownW = ws.filter((w) => memo.weather[w].grade !== '？');
+  const unknown = [...ws.filter((w) => !knownW.includes(w)).map((w) => tr(WEATHER_LABEL[w])), ...STATS.filter((s) => !knownStats.includes(s)).map((s) => tr(STAT_NAME[s])), ...(memo.traits.length ? [] : [tr('性格')])];
+  return `<section class="frame memo"><h2>${tr('読みメモ（見えた手がかりから自動で書きます）')}</h2>
+    <div class="memo-row">${SECTIONS.map((s) => `<span class="memo-cell"><span class="dot">${tr(SECTION_LABEL[s])}</span>${gradeHtml(memo.sections[s].grade)}</span>`).join('')}${knownW.map((w) => `<span class="memo-cell"><span class="dot">${tr(WEATHER_LABEL[w])}</span>${gradeHtml(memo.weather[w].grade)}</span>`).join('')}</div>
+    ${statsRow}${traitsRow}
+    ${unknown.length ? `<div class="small memo-unknown">${tr('まだ分からない：')}${unknown.join(lang === 'en' ? ', ' : '・')}${tr('（走るうちに見えてきます）')}</div>` : ''}
+    ${notes.length ? `<details class="memo-more"><summary class="small">${tr('手がかりをくわしく見る')}</summary><ul class="memo-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}</section>`;
+}
+
 /** 日数（英語は 1 day / 2 days）。 */
 function dayCount(n: number): string {
   return lang === 'en' ? `${n} day${n === 1 ? '' : 's'}` : `${n}日`;
@@ -965,7 +1013,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       const raster = renderKamoCard({
         name: c.name, look: c.look, lookName: lookLabel(c.look), en: lang === 'en', dayLabel: `${jpDay(c.date)}${tr('の')}${today ? tr('卵') : tr('おかわり')}`, head: trx(head),
         tone: c.endReason === 'mishori' ? 'bad' : c.endReason === 'haitai' ? 'good' : lastPlace === 1 ? 'win' : 'good',
-        races: c.races.map((x) => ({ stage: x.stage, place: x.place })), topPercent, trials, title, readHits, readOf: 3, losers, waza: (c.waza ?? []).map((w) => tr(WAZA_NAME[w])),
+        races: c.races.map((x) => ({ stage: x.stage, place: x.place })), topPercent, trials, title, readHits, readOf: 3, losers, waza: (c.waza ?? []).map((w) => tr(WAZA_NAME[w])), nohint: turnLog.length > 0 && turnLog.every((t) => t.nohint === true),
       });
       blob = new Blob([await encodePng(raster, COLORS)], { type: 'image/png' });
       const src = URL.createObjectURL(blob);

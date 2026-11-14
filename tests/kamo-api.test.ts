@@ -86,6 +86,24 @@ describe('KAMO CUP のサーバー', () => {
     expect(pub.player_id).toBeUndefined();
   });
 
+  it('すべてのレースをヒントなしで選んだときだけ「自力読み」が残る（結果は同じ）', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    const { c, turns } = playLocally(key, today);
+    const all = turns.map((t) => ({ ...t, nohint: true }));
+    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 0, name: 'ガー子', turns: all, quiz: QUIZ })).json()) as { nohint: number; score: number };
+    expect(row.nohint).toBe(1);
+    expect(row.score).toBeCloseTo(careerScore(c));
+    // 1つでもヒントありのレースがあれば付かない（別の人で確かめる）
+    const b2 = browser(s.app);
+    const me2 = (await (await b2('/api/kamo/me')).json()) as { key: string; today: string };
+    const p2 = playLocally(me2.key, me2.today);
+    const mixed = p2.turns.map((t, k) => (k === 0 ? t : { ...t, nohint: true }));
+    const row2 = (await (await b2('/api/kamo/run', { date: me2.today, eggNo: 0, name: 'ガー子', turns: mixed, quiz: QUIZ })).json()) as { nohint: number };
+    expect(row2.nohint).toBe(0);
+  });
+
   it('ほかの人の鍵で遊んだ手順は、その人の結果にならない（鍵はサーバーが決める）', async () => {
     const s = setup();
     const b = browser(s.app);

@@ -62,6 +62,8 @@ export interface RunRow {
   rank_kind: string | null;
   /** 覚えていたわざ（Waza の配列の JSON）。 */
   waza: string | null;
+  /** ヒントを出さずに育てた（1）。 */
+  nohint: number;
 }
 
 /** 手順を再現して、引退までのカモを作る（形がおかしい・途中で終わっていない手順はエラー）。 */
@@ -135,10 +137,12 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
   await ctx.db.run(
-    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza, nohint)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     who.playerId, who.networkKey, input.date, input.eggNo, career.name, career.look, careerScore(career), careerHead(career), career.endReason ?? 'mishori',
     strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt, JSON.stringify(career.waza ?? []),
+    // すべてのレースをヒントなしで選んだときだけ（画面の申告。結果には関係しない飾りの印）
+    input.turns.every((t) => t.nohint === true) ? 1 : 0,
   );
   // 自動マッチング: 走ったカモを、ほかの人の相手として残す（持ち主の呼び名はプレイヤーの番号から作る）
   const nick = ownerNickname(who.playerId);
@@ -220,7 +224,7 @@ export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'eg
 /** 引退カードの絵に渡す中身（サーバーで OGP 画像を描くとき）。 */
 export function cardDataOf(run: PublicRun, lookName: string): {
   name: string; look: number; lookName: string; dayLabel: string; head: string; tone: 'win' | 'good' | 'bad';
-  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[];
+  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[]; nohint: boolean;
 } {
   const races = JSON.parse(run.strip) as Array<{ stage: Stage; place: number }>;
   const last = races[races.length - 1];
@@ -230,6 +234,7 @@ export function cardDataOf(run: PublicRun, lookName: string): {
     name: run.name, look: run.look, lookName, dayLabel: `${Number(run.date.slice(5, 7))}月${Number(run.date.slice(8, 10))}日の${run.egg_no ? 'おかわり' : '卵'}`,
     head: run.head, tone, races, topPercent: top, trials: run.trials ?? GHOST_TRIALS, title: rarityTitle(top), readHits: run.read_hits, readOf: 3, losers: null,
     waza: (JSON.parse(run.waza ?? '[]') as Waza[]).filter((w) => w in WAZA_NAME).map((w) => WAZA_NAME[w]),
+    nohint: run.nohint === 1,
   };
 }
 

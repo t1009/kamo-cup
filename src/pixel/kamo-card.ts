@@ -34,6 +34,8 @@ export interface KamoCardData {
   en?: boolean;
   /** 覚えていたわざの名前（呼ぶ側が訳して渡す）。 */
   waza?: string[];
+  /** ヒントを出さずに育てた（「自力読み」の印）。 */
+  nohint?: boolean;
 }
 
 const STAGE_SHORT: Record<Stage, string> = { maiden: '未', yosen: '予', junkessho: '準', kessho: '決', retired: '' };
@@ -159,5 +161,12 @@ export function renderKamoCard(d: KamoCardData): Raster {
     ? [`Guesses ${d.readHits}/${d.readOf}`, ...(d.losers !== null && d.losers > 0 ? [`${d.losers} backers lost`] : [])].join('  ')
     : [`読み当て ${d.readHits}/${d.readOf}`, ...(d.losers !== null && d.losers > 0 ? [`見物人${d.losers}人がカモになった`] : [])].join('　');
   drawText(r, foot, RX, 562, 'white', 2);
+  // 自力読み（ヒントなし）の印: 見た目の名前の行の右はしに小さな札
+  if (d.nohint) {
+    const lab = d.en ? 'NO HINTS' : '自力読み';
+    const bw = textWidth(lab) * 2 + 20;
+    r.rect(W - 56 - bw, 200, bw, 36, 'yellow');
+    drawText(r, lab, W - 56 - bw + 10, 204, 'ink', 2);
+  }
   return r;
 }

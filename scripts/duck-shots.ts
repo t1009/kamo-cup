@@ -138,6 +138,16 @@ try {
         if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
         await page.locator('[data-train-hint]').scrollIntoViewIfNeeded();
         await shot('d11b-train-hint');
+        // ヒントなしに切りかえた画面（撮ったら、ヒントありに戻す）
+        await page.click('[data-hints]');
+        await page.waitForSelector('[data-hints][aria-pressed="true"]');
+        await page.locator('.memo').scrollIntoViewIfNeeded();
+        await shot('d11g-nohint-memo');
+        if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
+        await page.locator('[data-train-hint]').scrollIntoViewIfNeeded();
+        await shot('d11h-nohint-train');
+        await page.click('[data-hints]');
+        await page.waitForSelector('[data-hints][aria-pressed="false"]');
       }
       // コツのつかみかけ（下見所のわざの行。出たときだけ撮る）
       if (!kotsuRowShot && (await page.$('.tag.kotsu'))) {
