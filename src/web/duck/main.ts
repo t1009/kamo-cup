@@ -10,7 +10,7 @@ import { COLORS, applyPalette, esc, px } from '../ui.ts';
 import { enPunct, lang, setLang, t as tr } from './i18n.ts';
 import { trx } from './trx.ts';
 import {
-  eggTeaser, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
+  eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, MAIDEN_LIMIT, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, KOTSU_NEED, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
   type Career, type Course, type Entrant, type Rival, type Waza, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
@@ -26,6 +26,7 @@ import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
+import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { careerHead, playTurn, quizHits, trainKotsu, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade, type Memo } from '../../core/duckmemo.ts';
@@ -545,7 +546,8 @@ function paddock(): void {
         <div class="train">${TACTICS.map((t) => `<button class="chip big tac-btn" data-tac="${t}" aria-pressed="${t === tactic}">${tr(TACTIC_LABEL[t])}<span class="tac-plain">${tr(TACTIC_PLAIN[t])}</span></button>`).join('')}</div>
         <div class="small">${esc(tr(TACTIC_LABEL[tactic]))}：${esc(tr(TACTIC_NOTE[tactic]))}</div>
         ${advice ? `<div class="small train-hint">${px('kuma', 1)}${esc(trx(advice.text))}</div>` : ''}</section>` : ''}
-      ${final ? `<section class="frame bet"><h2>${tr('決勝を予想する')}</h2>
+      ${final ? `<section class="frame bet"><h2>${tr('決勝を予想する')}</h2>${formGuide(field)}
+        <div class="final-forms">${field.map((e) => `<div class="ff"><span class="dot">${laneChip(e.lane)} ${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}</span>${e.isPlayer ? '' : formHtml(pastRuns(e, `${c.date}:${c.eggNo}:${c.races.length}`), e)}</div>`).join('')}</div>
         <div class="train">${field.map((e) => `<button class="chip big" data-b="${e.lane}" aria-pressed="${betLane === e.lane}">${e.lane} ${esc(e.name)}</button>`).join('')}</div>
         <div class="small muted">${tr('当てた人が少ないほど高配当（100pt を賭ける）。')}</div></section>` : ''}`;
     app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) =>
@@ -696,6 +698,26 @@ function paddock(): void {
 }
 
 /** その日のそのレースの、調教・エサのくじの種。 */
+/**
+ * 馬柱（近走3走）。1走1行で「坂の町・雨 3着　陸1 空5 水2」。区間の順位が1〜2番目なら黄色（得意そう）、5〜6番目なら灰色。
+ */
+function formHtml(runs: readonly PastRun[], e: Entrant): string {
+  const cell = (s: Section, n: number) => `<span class="fk ${n <= 2 ? 'good' : n >= 5 ? 'bad' : ''}">${tr(SECTION_LABEL[s])}${n}</span>`;
+  const lines = runs.map((p) => {
+    const c = COURSES.find((x) => x.id === p.courseId)!;
+    return `<span class="fl"><span class="fc">${tr(COURSE_SHORT[p.courseId] ?? '')}・${tr(WEATHER_LABEL[p.weather])}</span><b class="fp">${p.place}${tr('着')}</b>${SECTIONS.filter((k) => c.segments.some((g) => g.kind === k)).map((k) => cell(k, p.ranks[k] ?? 6)).join('')}</span>`;
+  });
+  const wz = e.waza?.length ? `<span class="fl fw">${tr('わざ')} ${e.waza.map((w) => esc(tr(WAZA_NAME[w]))).join('・')}</span>` : '';
+  return `<span class="form">${lines.join('')}${wz}</span>`;
+}
+
+/** 馬柱の読み方（決勝の予想の上に1回）。先行の数も書く。 */
+function formGuide(field: readonly Entrant[]): string {
+  const senko = field.filter((x) => x.tactic === 'senko').length;
+  const pace = senko >= 3 ? tr('先行が多い。前がばてて、差しが届きそう') : senko === 1 ? tr('先行は1羽だけ。逃げ切りに注意') : senko === 0 ? tr('先行がいない。差しは届きにくい') : tr('先行は2羽。展開は五分');
+  return `<div class="small form-guide">${tr('近走（馬柱）は、区間ごとの順位。')}<span class="fk good">${tr('黄色')}</span>${tr('は得意そうな区間。今日のコースの長い区間と天気に合うカモを探そう')}<br>${tr('ペース：')}${pace}（${tr('先行')} ${senko}${tr('羽')}）</div>`;
+}
+
 /** 作戦の、ふつうの言葉（競馬の言葉が分からない人向け）。 */
 const TACTIC_PLAIN: Record<Tactic, string> = { senko: '前の方で粘る', sashi: '後ろから追いこむ', jizai: 'おまかせ' };
 
@@ -1234,6 +1256,7 @@ async function finalScreen(): Promise<void> {
 function finalLive(v: FinalView): void {
   const { field, option } = dailyFinal(v.date);
   const marks = newspaperMarks(field, option.seed + 7, option.course);
+  const forms = field.map((e) => pastRuns(e, v.date));
   const total = v.counts.reduce((a, b) => a + b, 0);
   const close = new Date(Date.parse(v.closeAt) + 9 * 3600e3);
   const closeLabel = `${close.getUTCHours()}:${String(close.getUTCMinutes()).padStart(2, '0')}`;
@@ -1242,11 +1265,11 @@ function finalLive(v: FinalView): void {
     <section class="frame small center">${v.closed
       ? `${tr('予想は締め切りました（')}${total}${tr('人が予想）。全員で同じレースを見ます')}`
       : `${tr('みんなのカモの決勝。1羽を選んで 100pt を賭けます（1人1つ、締切までは変えられます）。')}<br>${tr('締切')} <b>${closeLabel}</b>${tr('。結果は締切のあと、全員で同じレースを見ます')}`}</section>
-    <section class="frame"><h2>${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>${courseBar(option.course)}
+    <section class="frame"><h2>${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>${courseBar(option.course)}${formGuide(field)}
       <div class="opts-list bet-list">${field.map((e, i) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="${v.mine === e.lane}" ${v.closed ? 'disabled' : ''}>
         <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
         <span><b>${esc(e.name)}</b><span class="owner">${esc(e.owner ?? '')}${tr('さんのカモ・')}${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}${tr('・予想')} ${v.counts[i] ?? 0}${tr('人')}</span></span>
-        <span class="mark dot">${marks[i] || ''}</span><span class="odds dot">${(v.odds[i] ?? 1).toFixed(1)}${tr('倍')}</span></button>`).join('')}</div>
+        <span class="mark dot">${marks[i] || ''}</span><span class="odds dot">${(v.odds[i] ?? 1).toFixed(1)}${tr('倍')}</span>${formHtml(forms[i]!, e)}</button>`).join('')}</div>
       <div class="small muted">${markLegend()}${tr('倍率は予想した人の数から（当てた人が少ないほど高い）。')}</div></section>
     ${v.closed && v.seed !== null
       ? tr('<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>')
@@ -1281,17 +1304,18 @@ function finalLive(v: FinalView): void {
 function finalPractice(): void {
   const { field, option } = dailyFinal(date);
   const marks = newspaperMarks(field, option.seed + 7, option.course);
+  const forms = field.map((e) => pastRuns(e, date));
   const bets = crowdBets(marks, option.seed + 11);
   const odds = parimutuelOdds(bets.stakes);
   let bet: number | null = null;
   mount(`
     <div class="res-head dot">${jpDay(date)}${tr('の決勝')}</div>
     <section class="frame small center">${tr('その日の、みんなのカモの決勝。1羽を選んで 100pt を賭けます。')}<br>${tr('当てた人が少ないほど高配当')}</section>
-    <section class="frame"><h2>${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>${courseBar(option.course)}
+    <section class="frame"><h2>${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>${courseBar(option.course)}${formGuide(field)}
       <div class="opts-list bet-list">${field.map((e, i) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="false">
         <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
         <span><b>${esc(e.name)}</b><span class="owner">${esc(e.owner ?? '')}${tr('さんのカモ・')}${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</span></span>
-        <span class="mark dot">${marks[i] || ''}</span><span class="odds dot">${odds[i]!.toFixed(1)}${tr('倍')}</span></button>`).join('')}</div>
+        <span class="mark dot">${marks[i] || ''}</span><span class="odds dot">${odds[i]!.toFixed(1)}${tr('倍')}</span>${formHtml(forms[i]!, e)}</button>`).join('')}</div>
       <div class="small muted">${tr('サーバーにつながらないので、練習です（倍率は仮の見物人300人から）。')}</div></section>
     <div class="go-dock"><button class="go dot" data-start disabled>${tr('1羽選ぶとスタート')}</button></div>`);
   const go = app.querySelector<HTMLButtonElement>('[data-start]')!;
