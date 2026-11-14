@@ -567,7 +567,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       }
     }
     const lead = rank.indexOf(0);
-    if (lead !== leader && t - lastLeaderTalk > 28 && t > 8) {
+    if (lead !== leader && t - lastLeaderTalk > 28 && t > 8 && finish.every((f) => f === Infinity)) {
       say(t, 'kuma', `${name(lead)}が先頭に立った！`);
       lastLeaderTalk = t;
     }

@@ -247,7 +247,7 @@ function eggScreen(): void {
     ${(() => {
       const al = loadAlbum();
       const st = streak(al.days, date);
-      return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${st.count}${tr('日')}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
+      return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
     })()}
     <div class="btns"><button class="btn dot" data-final>${tr('今日の決勝を予想')}</button>${online ? `<button class="btn dot" data-week>${tr('週間カップ')}</button><button class="btn dot" data-league>${tr('仲間')}</button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
@@ -649,6 +649,11 @@ function paddock(): void {
 }
 
 /** その日のそのレースの、調教・エサのくじの種。 */
+/** 日数（英語は 1 day / 2 days）。 */
+function dayCount(n: number): string {
+  return lang === 'en' ? `${n} day${n === 1 ? '' : 's'}` : `${n}日`;
+}
+
 function hashFor(c: Career, what: string): number {
   return turnSeed(KEY, c, what);
 }
@@ -938,8 +943,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
       <section class="frame small tomorrow"><h2>${tr('明日の予告')}</h2>${tr('明日の卵：')}<b>${tr(eggTeaser(nextDate(c.date)))}</b>${weekEvent(nextDate(c.date)).id !== weekEvent(c.date).id ? `<br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextDate(c.date)).name)}</b>` : ''}</section>
-      ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${nowStreak.count}${tr('日')}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
-      <section class="frame small center">${duck(c.look, 0, 2)}${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}${losers !== null ? `${tr('。決勝であなたのカモに賭けた見物人')} ${losers}${tr('人が、カモになりました')}` : ''}</section>
+      ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${dayCount(nowStreak.count)}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
+      ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${duck(c.look, 0, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('決勝であなたのカモに賭けた見物人')} ${losers}${tr('人が、カモになりました')}` : ''}</section>` : ''}
       <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${today ? tr('<span class="muted">（シェアには載りません）</span>') : ''}</h2>${bars}
         <div class="small">${reveal.map((x) => esc(trx(x))).join('<br>')}</div><div class="small traits-ans">${traitsHtml}</div>${(c.waza ?? []).length ? `<div class="waza-row"><span class="dot">${tr('わざ')}</span>${wazaChips(c.waza ?? [])}</div>` : ''}
         <div class="stat-ans"><div class="small muted">${tr('気質（生まれつき。両はしに得と損がある）')}</div>${STATS.map((s) => `<div class="sbar"><span class="dot">${tr(STAT_NAME[s])}</span><span class="small end">${tr(STAT_ENDS[s][0])}</span><span class="strack">${[-2, -1, 0, 1, 2].map((x) => `<i class="${x === statOf(c.ability, s) ? 'on' : ''}"></i>`).join('')}</span><span class="small end">${tr(STAT_ENDS[s][1])}</span></div>`).join('')}</div></section>
@@ -1025,7 +1030,7 @@ function albumScreen(): void {
   const seen = [...al.seen].sort((a, b) => a - b);
   mount(`
     <div class="res-head dot">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</div>
-    <section class="frame small center">${tr('連続')} <b class="hit">${st.count}${tr('日')}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
+    <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
     <section class="frame"><div class="album-grid">${seen.length ? seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(3, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('') : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</div></section>
     ${al.raised.length ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${[...al.raised].reverse().slice(0, 30).map((e) => `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${jpDay(e.date)}${e.eggNo ? tr(' おかわり') : ''}　${esc(e.strip)}</div></td><td class="r small">${esc(trx(e.head))}<div class="owner">${tr('上位')}${e.topPercent}% ${esc(tr(e.title))}</div></td></tr>`).join('')}</table></section>` : ''}
     ${online ? `<section class="frame transfer"><h2>${tr('端末の引き継ぎ')}</h2>
@@ -1332,7 +1337,7 @@ async function weekScreen(): Promise<void> {
     w = null;
   }
   const ev = weekEvent(date);
-  const row = (r: Row, rank: number) => `<tr class="${r.me ? 'me' : ''}"><td class="dot">${rank}</td><td>${esc(r.nick)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}${r.days >= 7 ? `<span class="tag">${tr('皆勤')}</span>` : ''}</td><td class="r dot">${r.pts} pt</td><td class="r small">${r.days}${tr('日')}</td></tr>`;
+  const row = (r: Row, rank: number) => `<tr class="${r.me ? 'me' : ''}"><td class="dot">${rank}</td><td>${esc(r.nick)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}${r.days >= 7 ? `<span class="tag">${tr('皆勤')}</span>` : ''}</td><td class="r dot">${r.pts} pt</td><td class="r small">${dayCount(r.days)}</td></tr>`;
   mount(`
     <div class="res-head dot">${tr('週間カップ')}</div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div>
