@@ -8,7 +8,7 @@
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
-import { careerScore, ownerNickname, SEASON_RACES, STAGE_LABEL, type Rival, type Stage } from '../core/duckrace.ts';
+import { careerScore, ownerNickname, SEASON_RACES, STAGE_LABEL, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import type { TurnChoice } from '../core/duckturn.ts';
 import { jstDate, recordRaces, replayTurns } from './kamo.ts';
 
@@ -58,6 +58,18 @@ async function matchesOf(ctx: GameCtx, playerId: string, week: string): Promise<
   const obj: Record<string, Rival[]> = {};
   for (const [id, m] of map) obj[String(id)] = m.rivals;
   return { map, obj };
+}
+
+/**
+ * 今週のカモ（シーズンを走った手順から作りなおす）。まだ1戦も走っていなければ null。対戦（D107）に使う。
+ * @param key その人の鍵（サーバーが決めたもの）
+ */
+export async function seasonDuck(ctx: GameCtx, playerId: string, key: string): Promise<Career | null> {
+  const week = weekStart(jstDate(ctx.now()));
+  const row = await ctx.db.get<{ name: string; turns: string }>('SELECT name, turns FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
+  if (!row) return null;
+  const { map } = await matchesOf(ctx, playerId, week);
+  return replayTurns(key, { date: week, eggNo: 0, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[] }, ctx.words.ng, map).career;
 }
 
 /** シーズンのようす。 */

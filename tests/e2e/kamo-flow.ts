@@ -182,6 +182,95 @@ async function play(width: number): Promise<void> {
   await browser.close();
 }
 
+/** 卵を割って名前をつけ、今日の1戦を走って、今週の画面まで（対戦の試験の下ごしらえ）。 */
+async function hatchAndRun(page: Page, name: string, width: number): Promise<void> {
+  await page.waitForSelector('[data-egg]');
+  for (let i = 0; i < 10 && !(await page.$('[data-name]')); i++) {
+    await page.click('[data-egg]').catch(() => undefined);
+    await page.waitForTimeout(150);
+  }
+  await page.fill('[data-name]', name);
+  await page.click('[data-go]');
+}
+
+/** 人と人の対戦（D107）: 挑戦状を作って別の人が受ける、2人でいっせいレース。 */
+async function versus(width: number): Promise<void> {
+  const browser = await chromium.launch({ channel: 'msedge' });
+  const errors: string[] = [];
+  const open = async () => {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+    return page;
+  };
+  const a = await open();
+  const b = await open();
+  // A: 卵を割って今日の1戦を走り、挑戦状を作る
+  await a.goto(`${BASE}/duck.html`);
+  await hatchAndRun(a, 'カモエー', width);
+  await runOneRace(a, 0, width);
+  await a.click('[data-next]');
+  if (await a.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await a.click('[data-go]');
+  await a.waitForSelector('[data-duel-new]');
+  await a.click('[data-duel-new]');
+  await a.waitForSelector('[data-vt]');
+  await noOverflow(a, `挑戦状を作る（${width}px）`);
+  await a.click('[data-vt="swim"]');
+  await a.click('[data-vc="sashi"]');
+  await a.click('[data-go]');
+  await a.waitForSelector('.duel-link');
+  await noOverflow(a, `挑戦状を送る（${width}px）`);
+  const link = ((await a.textContent('.duel-link')) ?? '').trim();
+  assert.match(link, /\/c\/[0-9A-Z]{6}$/, `挑戦状のリンクが出ない: ${link}`);
+  say(`${width}px: 挑戦状を作った（${link.replace(BASE, '')}）`);
+  // B: リンクから来て、卵を割って受けて立つ
+  await b.goto(link.replace(/^https?:\/\/[^/]+/, BASE));
+  await b.waitForSelector('[data-hatch]');
+  await noOverflow(b, `挑戦状の着地（${width}px）`);
+  await b.click('[data-hatch]');
+  await hatchAndRun(b, 'カモビー', width);
+  await b.waitForSelector('[data-vt]');
+  await b.click('[data-vf="sakana"]');
+  await b.click('[data-go]');
+  await b.waitForSelector('canvas');
+  await b.click('[data-skip]');
+  await b.waitForSelector('.res-head');
+  assert.match((await b.textContent('.res-head')) ?? '', /挑戦状に(勝った|負けた)/, '挑戦状の結果が出ない');
+  await noOverflow(b, `挑戦状の結果（${width}px）`);
+  // そのまま今日の1戦へ
+  await b.click('[data-back]');
+  await runOneRace(b, 0, width);
+  await b.click('[data-next]');
+  if (await b.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await b.click('[data-go]');
+  await b.waitForSelector('[data-live]');
+  say(`${width}px: リンクから卵を割って挑戦状を受け、そのまま今日の1戦へ`);
+  // A の画面に、挑戦状の結果
+  await a.click('[data-back]');
+  await a.waitForSelector('.duel-row');
+  // 2人でいっせいレース（人を待つ30秒は、サーバーの時計を進めて飛ばす）
+  await a.click('[data-live]');
+  await a.waitForSelector('[data-ready]');
+  await b.click('[data-live]');
+  await b.waitForSelector('[data-ready]');
+  await a.waitForFunction(() => document.querySelectorAll('.live-members tr').length === 2, undefined, { timeout: 5000 });
+  await noOverflow(a, `いっせいレースの部屋（${width}px）`);
+  await a.click('[data-vt="run"]');
+  await a.click('[data-ready]');
+  await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ addMs: 31_000 }) });
+  await b.waitForSelector('text=手順を決める時間', { timeout: 5000 });
+  await b.click('[data-ready]');
+  for (const p of [a, b]) {
+    await p.waitForSelector('canvas', { timeout: 10000 });
+    await p.click('[data-skip]');
+    await p.waitForSelector('.res-head');
+    assert.match((await p.textContent('.res-head')) ?? '', /いっせいレース/, 'いっせいレースの結果が出ない');
+  }
+  await noOverflow(a, `いっせいレースの結果（${width}px）`);
+  say(`${width}px: 2人でいっせいレース`);
+  assert.deepEqual(errors, [], '画面のエラー（対戦）');
+  await browser.close();
+}
+
 let failed = false;
 try {
   for (let i = 0; i < 60; i++) {
@@ -194,6 +283,8 @@ try {
   }
   await play(390);
   await play(320);
+  await versus(390);
+  await versus(320);
   // どこでやめているかの人数（D099）: 2人が卵を割り、2戦目に出て、引退し、着地ページから遊んだ
   {
     const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=1`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as Array<{ counts: Record<string, number> }>;

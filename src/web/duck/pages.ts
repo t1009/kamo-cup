@@ -62,6 +62,10 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>条件戦からは出走表の作戦を見る。<b>先行が多いと前がばてて「差し」が届く</b>。</li>
           <li>実況と調教のようすに、性格が出る。</li>
         </ol>
+        <h2>対戦（人のカモと）</h2>
+        <p>今週のカモで、人と勝負できます。シーズンの戦績と順位には入りません。</p>
+        <ul class="guide"><li><b>いっせいレース</b>: そのとき開いている人どうしで、同じ時間に手順を選んで、いっせいに走ります（人のカモだけ。2〜6羽）。</li>
+          <li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送ります。受けた人は1回だけ、1対1で挑めます（7日まで）。</li></ul>
         <h2>今日の決勝</h2>
         <p>みんなのカモの決勝に、1日1つ予想できます。締切は21時。結果は締切のあと、全員で同じレースを見ます。当てた人が少ないほど高配当です。</p>
         <h2>おかわりの卵</h2>
@@ -170,6 +174,10 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>From class races on, check the tactics in the field. <b>Many front-runners means a closer can win.</b></li>
           <li>Commentary and training reveal its personality.</li>
         </ol>
+        <h2>Versus (other players' ducks)</h2>
+        <p>Race this week's duck against other people. Versus races do not count for your season or ranking.</p>
+        <ul class="guide"><li><b>Live race</b>: with whoever is online, everyone chooses at the same time and races together (players only, 2 to 6 ducks).</li>
+          <li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person can race it once, one on one (for 7 days).</li></ul>
         <h2>Today's final</h2>
         <p>Pick a winner once a day in everyone's final. Picks close at 21:00 (Japan time), then everyone watches the same race. Fewer winners pay more.</p>
         <h2>Extra eggs</h2>

@@ -19,6 +19,8 @@ export const COUNT_EVENTS = [
   'again', // おかわりの卵を始めた
   'final_pick', // 今日の決勝を予想した
   'league_join', // 招待リンクからリーグに入った
+  'duel_run', // 挑戦状に挑んだ（D107）
+  'live_join', // いっせいレースに入った（D107）
 ] as const;
 export type CountEvent = (typeof COUNT_EVENTS)[number];
 

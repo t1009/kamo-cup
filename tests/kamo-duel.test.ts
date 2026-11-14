@@ -1,0 +1,190 @@
+/**
+ * 人と人の対戦（D107）のテスト: 挑戦状と、いっせいレース。
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { deflateSync } from 'node:zlib';
+import { createApp } from '../src/server/app.ts';
+import { makeCtx } from './helpers.ts';
+import { COURSES, newCareer, simulateRace, type Entrant } from '../src/core/duckrace.ts';
+import { DEFAULT_PREP, versusEntrant, versusField } from '../src/core/duckversus.ts';
+import { LIVE_LOBBY_MS, LIVE_PREP_MS } from '../src/server/kamoduel.ts';
+
+vi.setConfig({ testTimeout: 30_000 });
+
+function setup() {
+  const { ctx, clock } = makeCtx('2026-11-13T10:00:00+09:00');
+  const app = createApp({
+    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    deflate: async (raw) => new Uint8Array(deflateSync(raw)),
+    duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+    getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
+  });
+  return { app, ctx, clock };
+}
+
+function browser(app: ReturnType<typeof setup>['app'], ip: string) {
+  let cookie = '';
+  return async <T = Record<string, unknown>>(path: string, body?: unknown): Promise<{ status: number; json: T }> => {
+    const res = await app.request(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', cookie, 'x-test-ip': ip },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0]!;
+    const text = await res.text();
+    return { status: res.status, json: (text.startsWith('{') || text.startsWith('[') ? JSON.parse(text) : {}) as T };
+  };
+}
+
+type Duel = { code: string; ready: boolean; mine: boolean; wins: number; losses: number; tries: Array<{ won: boolean }>; myTry: { place: number; ownerPlace: number } | null; duck: { name: string } };
+type Race = { field: Entrant[]; seed: number; course: string; weather: 'hare' | 'ame' | 'kaze'; order: number[]; me: number; place: number };
+type Live = { id: number; status: string; members: Array<{ me: boolean; ready: boolean }>; race: (Race & { pt: number }) | null };
+
+const PREP = { training: 'run', food: 'sakana', tactic: 'sashi' } as const;
+
+/** 画面と同じように、返った出走表と種でレースを作りなおし、サーバーの着順と同じになるか。 */
+function sameRace(r: Race): boolean {
+  const course = COURSES.find((c) => c.id === r.course)!;
+  return JSON.stringify(simulateRace(r.field, r.seed, course, r.weather).order) === JSON.stringify(r.order);
+}
+
+describe('対戦のコア（D107）', () => {
+  it('出走表は人のカモだけ（CPU なし）。枠は種で決まり、同じ種なら同じ出走表', () => {
+    const a = versusEntrant({ ...newCareer('2026-11-09', 'k1'), name: 'ガー子' }, 'k1', DEFAULT_PREP, 'たぬき');
+    const b = versusEntrant({ ...newCareer('2026-11-09', 'k2'), name: 'ポチャ丸' }, 'k2', { training: 'swim', food: 'aona', tactic: 'senko' }, 'きつね');
+    expect(b.tactic).toBe('senko');
+    expect(a.isPlayer).toBeUndefined();
+    const x = versusField([a, b], 42);
+    expect(x.field).toHaveLength(2);
+    expect(x.field[0]!.lane).toBeLessThan(x.field[1]!.lane);
+    expect(x.field[x.at[0]!]!.name).toBe('ガー子');
+    expect(x.field[x.at[1]!]!.name).toBe('ポチャ丸');
+    expect(x.field.filter((e) => e.owner).length).toBe(2);
+    expect(versusField([a, b], 42)).toEqual(x);
+  });
+});
+
+describe('挑戦状（D107）', () => {
+  it('作って手順を決めると、ほかの人が1回だけ挑め、挑戦した人に結果が届く', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    const b = browser(s.app, '198.51.100.7');
+    await a('/api/kamo/me');
+    await b('/api/kamo/me');
+    // 名前のないカモでは作れない（シーズンをまだ走っていない人は、名前を送る）
+    expect((await a('/api/kamo/duel', {})).status).toBe(400);
+    const made = await a<Duel>('/api/kamo/duel', { name: 'ガー子' });
+    expect(made.status).toBe(200);
+    const code = made.json.code;
+    expect(made.json.ready).toBe(false);
+    // 手順を決める前は、ほかの人には見えない
+    expect((await b(`/api/kamo/duel/${code}`)).status).toBe(404);
+    expect((await a<Duel>(`/api/kamo/duel/${code}/set`, { prep: PREP })).json.ready).toBe(true);
+    expect((await a(`/api/kamo/duel/${code}/set`, { prep: PREP })).status).toBe(400);
+    // 着地ページの OGP に、だれのどのカモからの挑戦状かが出る
+    const html = await (await s.app.request(`/c/${code}`)).text();
+    expect(html).toContain('さんからの挑戦状');
+    expect(html).toContain('ガー子');
+    // 自分の挑戦状には挑めない
+    expect((await a(`/api/kamo/duel/${code}/run`, { prep: PREP })).status).toBe(400);
+    const view = await b<Duel>(`/api/kamo/duel/${code}`);
+    expect(view.json.mine).toBe(false);
+    expect(view.json.duck.name).toBe('ガー子');
+    const r = await b<Race & { ownerPlace: number }>(`/api/kamo/duel/${code}/run`, { prep: { training: 'swim', food: 'pan', tactic: 'senko' }, name: 'ポチャ丸' });
+    expect(r.status).toBe(200);
+    expect(r.json.field[r.json.me]!.isPlayer).toBe(true);
+    expect(r.json.field.filter((e) => e.owner).length).toBe(2);
+    expect(r.json.place).not.toBe(r.json.ownerPlace);
+    expect(sameRace(r.json)).toBe(true);
+    // 2回目は挑めない。結果は、挑んだ人にも挑戦した人にも見える
+    expect((await b(`/api/kamo/duel/${code}/run`, { prep: PREP, name: 'ポチャ丸' })).status).toBe(400);
+    expect((await b<Duel>(`/api/kamo/duel/${code}`)).json.myTry).toEqual({ place: r.json.place, ownerPlace: r.json.ownerPlace });
+    const mine = await a<Duel[]>('/api/kamo/duels');
+    expect(mine.json).toHaveLength(1);
+    expect(mine.json[0]!.wins + mine.json[0]!.losses).toBe(1);
+    expect(mine.json[0]!.tries[0]!.won).toBe(r.json.ownerPlace < r.json.place);
+    // 7日たつと挑めない
+    const c = browser(s.app, '192.0.2.9');
+    await c('/api/kamo/me');
+    s.clock.t += 8 * 86400e3;
+    expect((await c(`/api/kamo/duel/${code}/run`, { prep: PREP, name: 'ハネ太' })).status).toBe(400);
+  });
+});
+
+describe('いっせいレース（D107）', () => {
+  it('同じ時間に入った人は同じ部屋。全員が手順を決めると走り、全員に同じレース。1着・2着に pt', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    const b = browser(s.app, '198.51.100.7');
+    await a('/api/kamo/me');
+    await b('/api/kamo/me');
+    const ja = await a<Live>('/api/kamo/live/join', { name: 'ガー子' });
+    expect(ja.json.status).toBe('lobby');
+    const jb = await b<Live>('/api/kamo/live/join', { name: 'ポチャ丸' });
+    expect(jb.json.id).toBe(ja.json.id);
+    expect(jb.json.members).toHaveLength(2);
+    // 待っている人数
+    expect((await a<{ waiting: number }>('/api/kamo/live/waiting')).json.waiting).toBe(2);
+    // ほかの人の部屋は読めない
+    const c = browser(s.app, '192.0.2.9');
+    await c('/api/kamo/me');
+    expect((await c(`/api/kamo/live/${ja.json.id}`)).status).toBe(404);
+    // 人を待つ時間が過ぎると、手順を選ぶ時間に
+    s.clock.t += LIVE_LOBBY_MS + 1;
+    expect((await a<Live>(`/api/kamo/live/${ja.json.id}`)).json.status).toBe('prep');
+    await a(`/api/kamo/live/${ja.json.id}/prep`, { prep: PREP });
+    const mid = await b<Live>(`/api/kamo/live/${ja.json.id}`);
+    expect(mid.json.status).toBe('prep');
+    expect(mid.json.members.filter((m) => m.ready)).toHaveLength(1);
+    const done = await b<Live>(`/api/kamo/live/${ja.json.id}/prep`, { prep: { training: 'fly', food: 'aona', tactic: 'senko' } });
+    expect(done.json.status).toBe('done');
+    const ra = (await a<Live>(`/api/kamo/live/${ja.json.id}`)).json.race!;
+    const rb = done.json.race!;
+    expect(ra.order).toEqual(rb.order);
+    expect(ra.me).not.toBe(rb.me);
+    expect(sameRace(ra) && sameRace(rb)).toBe(true);
+    // 出走表は2人のカモだけ。2つの回線の人がいたので、1着の人に pt（2着に入るのは4羽以上のとき）
+    expect(ra.field).toHaveLength(2);
+    expect([ra.place, rb.place].sort()).toEqual([1, 2]);
+    for (const r of [ra, rb]) expect(r.pt).toBe(r.place === 1 ? 30 : 0);
+    // 走り終わったら、次に入ると新しい部屋
+    expect((await a<Live>('/api/kamo/live/join', { name: 'ガー子' })).json.id).not.toBe(ja.json.id);
+  });
+
+  it('相手が来なければ「相手なし」。手順を選ぶ時間が過ぎたら、選ばなかった人は休ませて走る', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    await a('/api/kamo/me');
+    const solo = await a<Live>('/api/kamo/live/join', { name: 'ガー子' });
+    s.clock.t += LIVE_LOBBY_MS + 1;
+    expect((await a<Live>(`/api/kamo/live/${solo.json.id}`)).json.status).toBe('solo');
+    // 2人入って、どちらも選ばないまま時間切れ
+    const b = browser(s.app, '198.51.100.7');
+    await b('/api/kamo/me');
+    const r1 = await a<Live>('/api/kamo/live/join', { name: 'ガー子' });
+    await b<Live>('/api/kamo/live/join', { name: 'ポチャ丸' });
+    s.clock.t += LIVE_LOBBY_MS + LIVE_PREP_MS + 2;
+    const v = await b<Live>(`/api/kamo/live/${r1.json.id}`);
+    expect(v.json.status).toBe('done');
+    expect(v.json.race!.field.filter((e) => e.owner)).toHaveLength(2);
+    // 締切のあとは手順を変えられない
+    expect((await a(`/api/kamo/live/${r1.json.id}/prep`, { prep: PREP })).status).toBe(400);
+  });
+
+  it('同じ回線だけの部屋では pt は入らない（自分で2つ開いて pt を集めるずるを防ぐ）', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    const b = browser(s.app, '203.0.113.5');
+    await a('/api/kamo/me');
+    await b('/api/kamo/me');
+    const r = await a<Live>('/api/kamo/live/join', { name: 'ガー子' });
+    await b('/api/kamo/live/join', { name: 'ポチャ丸' });
+    s.clock.t += LIVE_LOBBY_MS + 1;
+    await a(`/api/kamo/live/${r.json.id}/prep`, { prep: PREP });
+    await b(`/api/kamo/live/${r.json.id}/prep`, { prep: PREP });
+    const v = await a<Live>(`/api/kamo/live/${r.json.id}`);
+    expect(v.json.status).toBe('done');
+    expect(v.json.race!.pt).toBe(0);
+  });
+});

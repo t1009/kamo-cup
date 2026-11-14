@@ -9,6 +9,7 @@ import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
 import { getSeason, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
+import { createDuel, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, prepLive, runDuel, setDuel } from './kamoduel.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { buyDeco, equipDeco, settleFinals, shareReward, useItem, walletView } from './kamowallet.ts';
 import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
@@ -216,6 +217,38 @@ export function createApp(deps: AppDeps) {
     return c.json(await postTurn(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
   });
   app.get('/api/kamo/week', async (c) => c.json(await seasonStandings(ctx, playerId(c, false), weekStart(jstDate(ctx.now())))));
+  /** 人と人の対戦（D107）: 挑戦状（作る・手順を決める・読む・挑む・自分の挑戦状の結果）。 */
+  app.post('/api/kamo/duel', async (c) => {
+    await limit(c);
+    const w = await who(c);
+    return c.json(await createDuel(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
+  });
+  app.get('/api/kamo/duels', async (c) => c.json(await myDuels(ctx, playerId(c, true)!)));
+  app.get('/api/kamo/duel/:code', async (c) => c.json(await getDuel(ctx, playerId(c, false), c.req.param('code'))));
+  app.post('/api/kamo/duel/:code/set', async (c) => {
+    await limit(c);
+    const w = await who(c);
+    return c.json(await setDuel(ctx, w, await kamoKey(deps.salt, w.playerId), c.req.param('code'), await c.req.json().catch(() => null)));
+  });
+  app.post('/api/kamo/duel/:code/run', async (c) => {
+    await limit(c);
+    const w = await who(c);
+    return c.json(await runDuel(ctx, w, await kamoKey(deps.salt, w.playerId), c.req.param('code'), await c.req.json().catch(() => null)));
+  });
+  /** いっせいレース（D107）: 入る・読む（1〜2秒ごと。回数の制限はかけない）・手順を決める・抜ける・待っている人数。 */
+  app.post('/api/kamo/live/join', async (c) => {
+    await limit(c);
+    const w = await who(c);
+    return c.json(await joinLive(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
+  });
+  app.get('/api/kamo/live/waiting', async (c) => c.json(await liveWaiting(ctx)));
+  app.get('/api/kamo/live/:id', async (c) => c.json(await getLive(ctx, playerId(c, true)!, c.req.param('id'))));
+  app.post('/api/kamo/live/:id/prep', async (c) => {
+    await limit(c);
+    const w = await who(c);
+    return c.json(await prepLive(ctx, w, await kamoKey(deps.salt, w.playerId), c.req.param('id'), await c.req.json().catch(() => null)));
+  });
+  app.post('/api/kamo/live/:id/leave', async (c) => c.json(await leaveLive(ctx, await who(c), c.req.param('id'))));
   /** 先週の殿堂（シーズンのトップ3）。 */
   app.get('/api/kamo/hall', async (c) => c.json(await getHall(ctx)));
   /** 自動マッチング: 1レースの相手（ほかの人のカモ）を決める。 */
@@ -289,6 +322,23 @@ export function createApp(deps: AppDeps) {
   };
   /** シェアの着地ページ（画面に、引退カードの OGP を差し込む）。 */
   app.get('/k/:id', async (c) => kamoPage(c, Number(c.req.param('id'))));
+  /** 挑戦状の着地ページ（D107。OGP の文に、だれのどのカモからの挑戦状かを出す）。 */
+  app.get('/c/:code', async (c) => {
+    const d = await getDuel(ctx, null, c.req.param('code')).catch(() => null);
+    const title = d ? `${d.owner}さんからの挑戦状｜KAMO CUP` : 'KAMO CUP カモカップ';
+    const desc = d ? `カモ「${d.duck.name}」（${d.duck.stage}）に勝てる？ 登録なし、1分で勝負。` : '今週の卵は全員おなじ。登録なし。';
+    const meta = [
+      `<meta property="og:title" content="${escapeHtml(title)}">`,
+      `<meta property="og:description" content="${escapeHtml(desc)}">`,
+      `<meta property="og:image" content="${escapeHtml(`${deps.publicOrigin}/kamo-cup-title.png`)}">`,
+      '<meta property="og:type" content="website">',
+      `<meta property="og:url" content="${escapeHtml(`${deps.publicOrigin}/c/${d?.code ?? ''}`)}">`,
+      '<meta name="twitter:card" content="summary">',
+      `<meta name="description" content="${escapeHtml(desc)}">`,
+    ].join('\n    ');
+    const html = (await deps.duckHtml()).replace('<!--OGP-->', () => meta).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
+    return c.html(html);
+  });
   /** トップページ。 */
   app.get('/', async (c) => kamoPage(c, null));
 
