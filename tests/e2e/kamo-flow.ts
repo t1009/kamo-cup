@@ -68,10 +68,10 @@ async function play(width: number): Promise<void> {
   }
   await page.waitForSelector('[data-name]');
   await noOverflow(page, `名前（${width}px）`);
-  // 名前の NG（英字）ははねる
-  await page.fill('[data-name]', 'abc');
+  // 名前の NG（数字や記号）ははねる（英字だけの名前は D097 から使える）
+  await page.fill('[data-name]', 'abc123');
   await page.click('[data-go]');
-  await page.waitForSelector('[data-err]:not(:empty)', { timeout: 5000 }).catch(() => assert.fail('英字の名前がはねられない'));
+  await page.waitForSelector('[data-err]:not(:empty)', { timeout: 5000 }).catch(() => assert.fail('数字の入った名前がはねられない'));
   await page.fill('[data-name]', 'テスト丸');
   await page.click('[data-go]');
 
