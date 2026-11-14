@@ -96,8 +96,7 @@ export function tacticAdvice(field: Entrant[], memo: Memo): { pick: Tactic; text
     return { pick: 'senko', text: 'ほかに先行がいない。「先行」で前に出れば、競り合わずに押し切れそう' };
   }
   if (seen.has('oikomi')) return { pick: 'sashi', text: '先行は1羽。追いこみの性格が見えているので「差し」が合いそう' };
-  if (seen.has('ochoshi')) return { pick: 'senko', text: '先行は1羽。お調子者は先頭で乗るので「先行」もあり' };
-  return { pick: 'jizai', text: '先行は1羽。差がつきにくいので「自在」が無難（性格が見えると読みやすい）' };
+  return { pick: 'senko', text: '先行は1羽だけ。差しが届くほどペースは上がらないので、並んで「先行」が合いそう' };
 }
 
 /** 読みメモから見た、レースの合いそう度（区間の長さで重みをつける）。 */

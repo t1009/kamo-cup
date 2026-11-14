@@ -19,6 +19,7 @@ const PATTERNS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
   [/^(\d+)番 (.+?)が先頭に立った！$/, (m) => `${who(m[1]!, m[2]!)} takes the lead!`],
   [/^(\d+)番 (.+?)、得意の(陸|水|空)で、うしろから追い上げてきた！$/, (m) => `${who(m[1]!, m[2]!)} surges from behind on its strong ${L(m[3]!).toLowerCase()}!`],
   [/^(\d+)番 (.+?)、うしろから追い上げてきた！$/, (m) => `${who(m[1]!, m[2]!)} surges from behind!`],
+  [/^(\d+)番 (.+?)、外から一気に差してきた！$/, (m) => `${who(m[1]!, m[2]!)} sweeps past on the outside!`],
   [/^先頭が(.+)$/, (m) => `The leader ${toEnglish(m[1]!)}`],
   [/^突風！ (\d+)番 (.+?)、(.+)$/, (m) => `Gust! ${who(m[1]!, m[2]!)} ${toEnglish(m[3]!)}`],
   [/^(\d+)番 (.+?)、(.+?)で(\d+)羽抜いた！ (.+?)が得意なのかも$/, (m) => `${who(m[1]!, m[2]!)} passes ${m[4]} on ${L(m[3]!).toLowerCase()}! Maybe strong there`],

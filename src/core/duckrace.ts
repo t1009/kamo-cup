@@ -320,6 +320,21 @@ export const WAZA_BASE = 0.015;
 export const WAZA_FIT = 0.07;
 /** 風よけ（すぐ前にカモがいるとき）の速さ。差しは大きめ。 */
 export const DRAFT = 0.04;
+/**
+ * 作戦の形（D100。競馬のように差しが決まる）: 先行は前半に飛ばして前に出て、最後の直線でばてる。ほかの先行が多いほど、よけいにばてる。
+ * 差しは前半を後ろで控え、最後の直線（残り35%）で一気に伸びる。先行が多い（ペースが速い）ほど、よく伸びる。
+ * 先行が1羽だけなら逃げ切りやすく、いなければ差しは届かない（前残り）。
+ */
+export const SENKO_PUSH = 0.5;
+export const SENKO_EARLY = 0.35;
+export const SENKO_FADE = 0.35;
+export const SENKO_FADE_PER = 0.12;
+export const SASHI_WAIT = 0.55;
+export const SASHI_EARLY = 0.3;
+export const SASHI_KICK = 0.5;
+export const SASHI_KICK_PER = 0.15;
+/** 最後の直線の始まり（距離の割合）。 */
+export const STRETCH = 0.65;
 export const DRAFT_SASHI = 0.07;
 
 /** いちばん得意な区間（同じなら 陸・水・空 の順で先のもの）。 */
@@ -404,6 +419,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   let leader = -1;
   let lastLeaderTalk = -99;
   let chaseTalked = false;
+  let paceTalked = false;
   const backAt: Array<number | undefined> = [];
   const rankAtBound: number[][] = [rankOf()];
   const talkedBound = bounds.map(() => false);
@@ -435,8 +451,8 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       const S = statOf(a, 'wits');
       const G = statOf(a, 'grit');
       let td = 0;
-      if (e.tactic === 'senko') td = prog < 0.5 ? 0.16 - 0.04 * rivals : prog > 0.67 ? -(0.26 - 0.02 * a.stamina) - 0.08 * rivals : 0;
-      if (e.tactic === 'sashi') td = prog < 0.5 ? -0.09 : prog > 0.67 ? 0.11 + 0.05 * Math.min(3, rivals) : 0;
+      if (e.tactic === 'senko') td = prog < SENKO_PUSH ? SENKO_EARLY - 0.04 * rivals : prog > STRETCH ? -(SENKO_FADE - 0.02 * a.stamina) - SENKO_FADE_PER * rivals : 0;
+      if (e.tactic === 'sashi') td = prog < SASHI_WAIT ? -SASHI_EARLY : prog > STRETCH ? SASHI_KICK + SASHI_KICK_PER * Math.min(3, rivals) : 0;
       // 賢いほど作戦をうまく使う（得は大きく、損は小さく）。素直なほど作戦の得は小さい
       v += td > 0 ? td * (1 + 0.2 * S) : td * (1 - 0.1 * S);
       // 賢いカモは、2位を大きく離して先頭に立つと手を抜く（素直なカモは最後まで全力）
@@ -595,6 +611,11 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       lastLeaderTalk = t;
     }
     leader = lead;
+    // 最後の直線: 先行が多いと、前がばてる（差しの出番）
+    if (!paceTalked && senkoCount >= 2 && Math.max(...pos) >= RACE_LEN * STRETCH && finish.every((f) => f === Infinity)) {
+      paceTalked = true;
+      say(t, 'kitsune', `先行勢、苦しくなってきた！ 最後の直線！`);
+    }
     // 追い上げ（中盤に4番手以下だったカモが、終盤に2番手以内へ。1レース1回。得意な区間なら、そう言う。読みの手がかりにもなる）
     if (!chaseTalked && finish.every((f) => f === Infinity)) {
       for (let i = 0; i < n; i++) {
@@ -603,7 +624,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         if (p > 0.7 && (backAt[i] ?? 0) >= 3 && rank[i]! <= 1) {
           chaseTalked = true;
           const k = kindAt(course, pos[i]!);
-          say(t, 'kuma', entrants[i]!.ability[k] >= 7 ? `${name(i)}、得意の${SECTION_LABEL[k]}で、うしろから追い上げてきた！` : `${name(i)}、うしろから追い上げてきた！`);
+          say(t, 'kuma', entrants[i]!.tactic === 'sashi' ? `${name(i)}、外から一気に差してきた！` : entrants[i]!.ability[k] >= 7 ? `${name(i)}、得意の${SECTION_LABEL[k]}で、うしろから追い上げてきた！` : `${name(i)}、うしろから追い上げてきた！`);
           break;
         }
       }

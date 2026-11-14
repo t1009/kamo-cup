@@ -27,7 +27,7 @@ const FOOD_SECTION: Record<Food, Section> = { pan: 'fly', sakana: 'swim', aona: 
 function bestTactic(a: Ability, otherSenko: number): Tactic {
   if (otherSenko >= 2) return 'sashi';
   if (otherSenko === 0) return hasTrait(a, 'nonbiri') ? 'jizai' : 'senko';
-  return hasTrait(a, 'oikomi') ? 'sashi' : hasTrait(a, 'ochoshi') ? 'senko' : 'jizai';
+  return hasTrait(a, 'oikomi') ? 'sashi' : 'senko';
 }
 
 /**
@@ -78,7 +78,7 @@ function play(date: string, key: string, st: Strategy): Career {
     }
     foods.push(f);
     const others = nextField(c, key, t, opt).field.filter((e) => !e.isPlayer && e.tactic === 'senko').length;
-    const tac: Tactic = st === 'oracle' && !process.env.RT ? bestTactic(c.ability, others) : TACTICS[Math.floor(rand() * 3)]!;
+    const tac: Tactic = st === 'oracle' ? bestTactic(c.ability, others) : TACTICS[Math.floor(rand() * 3)]!;
     c = playTurn(c, key, { option: opts.indexOf(opt), training: t, food: f, ...(c.stage !== 'maiden' ? { tactic: tac } : {}) }).career;
   }
   return c;

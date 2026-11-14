@@ -73,6 +73,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const skyBody = rain ? 'stone' : 'sky';
   let tick = 0;
   let cam = 0;
+  const meIdx = o.field.findIndex((e) => e.isPlayer);
   let evIdx = 0;
   let last = performance.now();
   let raf = 0;
@@ -345,7 +346,10 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     }
     const ps = o.field.map((_, i) => posAt(i, tick));
     const leaderP = Math.max(...ps);
-    const target = Math.max(0, Math.min(FINISH_X + 60 - W, START_X + leaderP * PX - Math.round(W * 0.66)));
+    // ふだんは先頭を右寄りに映す。自分のカモが後ろで見えなくなりそうなら、自分のカモが左はしに残るまで下がる（差しで控えているときも見える。D100）
+    let want = START_X + leaderP * PX - Math.round(W * 0.66);
+    if (meIdx >= 0) want = Math.min(want, START_X + ps[meIdx]! * PX - Math.round(W * 0.24));
+    const target = Math.max(0, Math.min(FINISH_X + 60 - W, want));
     cam += (target - cam) * 0.2;
     clock++;
     drawWorld(tick);
