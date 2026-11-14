@@ -7,6 +7,8 @@ import {
   type Ability, type Entrant, type Tactic,
 } from '../src/core/duckrace.ts';
 import { readMemo, tacticAdvice } from '../src/core/duckmemo.ts';
+import { kamoCardGif } from '../src/pixel/kamo-card-gif.ts';
+import { PALETTES } from '../src/generated/art.ts';
 import { renderKamoCard, renderKamoCardTall, KAMO_CARD_H, KAMO_CARD_W, KAMO_TALL_H, KAMO_TALL_W } from '../src/pixel/kamo-card.ts';
 import { missingChars } from '../src/pixel/text.ts';
 
@@ -160,6 +162,17 @@ describe('引退カード', () => {
     expect([ja.w, ja.h]).toEqual([KAMO_TALL_W, KAMO_TALL_H]);
     const en = renderKamoCardTall({ ...base, name: 'ながいなまえのカモ', en: true, lookName: 'Brown', title: 'Late bloomer', waza: ['Rain lover', 'Wind reader', 'Quick start', 'Close finisher'] });
     expect([en.w, en.h]).toEqual([KAMO_TALL_W, KAMO_TALL_H]);
+  });
+
+  it('動くカード（GIF）が作れ、コマごとにカモが動く（D104）', () => {
+    const d = { name: 'ガー子', look: 505, lookName: '', dayLabel: '11月12日の卵', head: '決勝 1着', tone: 'win' as const, races: [{ stage: 'kessho' as const, place: 1 }], topPercent: 1, trials: 1500, title: rarityTitle(1), readHits: 3, readOf: 3, losers: null, stage: 'stage-yuki' };
+    const g = kamoCardGif(d, PALETTES.jikkyo!.colors);
+    expect(String.fromCharCode(...g.slice(0, 6))).toBe('GIF89a');
+    expect(g.length).toBeLessThan(400 * 1024);
+    // 1コマ目と2コマ目は、舞台の部分がちがう
+    const a0 = renderKamoCard(d, 0).data;
+    const a1 = renderKamoCard(d, 1).data;
+    expect(a0.some((v, i) => v !== a1[i])).toBe(true);
   });
 });
 

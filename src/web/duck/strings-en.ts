@@ -94,7 +94,7 @@ export const EN: Record<string, string> = {
   'の日の着順：': ' days, places: ',
   'まだ分からない：': 'Not known yet: ',
   '（走るうちに見えてきます）': ' (they show up as you race)',
-  手がかりをくわしく見る: 'See all clues',
+  手がかりをくわしく見る: 'See all clues', 'シェアのお礼': 'Thanks for sharing', 'シェアのお礼は、今日はもう受け取りました（1日1回）': 'You already got today\'s share bonus (once a day)', カードをシェアすると: 'Share your card for', '1日1回': 'once a day', '作っています…': 'Making it…',
   '道具を使う（1つまで・おかわりの卵だけ）': 'Use an item (one per extra egg)', 'を使いました。卵を割ると効きます': ' used. It works when the egg hatches',
   '割る前に選ぶ。pt を使います': 'Choose before cracking. Costs pt', お店: 'Shop', 使えませんでした: 'Could not use it', 'お店をひらいています…': 'Opening the shop…',
   '引退の賞金・珍しさ pt': 'Retirement prize + rarity pt', 今日の決勝の的中: "Today's final: hit", を買った: ' bought', を使った: ' used',

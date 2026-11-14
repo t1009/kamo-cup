@@ -673,6 +673,20 @@ describe('pt の使い道（D103）', () => {
     expect(row.head).toBe(careerHead(c));
   }, 20000);
 
+  it('カードをシェアしたお礼は1日1回（D104）', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    await b('/api/kamo/me');
+    const r1 = (await (await b('/api/kamo/share', {})).json()) as { got: boolean; pt: number };
+    expect(r1.got).toBe(true);
+    expect(r1.pt).toBe(50);
+    const r2 = (await (await b('/api/kamo/share', {})).json()) as { got: boolean; pt: number };
+    expect(r2.got).toBe(false);
+    expect(r2.pt).toBe(50);
+    s.clock.set('2026-11-14T09:00:00+09:00');
+    expect(((await (await b('/api/kamo/share', {})).json()) as { got: boolean }).got).toBe(true);
+  });
+
   it('今日の決勝を当てると、締切のあとに 100pt × 倍率 が入る（外れは0。予想は無料）', async () => {
     const s = setup();
     const ips = ['203.0.113.5', '198.51.100.7', '192.0.2.9', '203.0.113.77', '198.51.100.88', '192.0.2.99'];

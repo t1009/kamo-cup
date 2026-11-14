@@ -5,7 +5,7 @@
 import { Raster } from './raster.ts';
 import { drawText, textWidth } from './text.ts';
 import { drawWordmark } from './logo.ts';
-import { duckGrid } from '../web/duck/look.ts';
+import { duckGrid, type Frame } from '../web/duck/look.ts';
 import { rng, type Stage } from '../core/duckrace.ts';
 import { FRAME_COLORS, STAGE_STYLES } from '../core/duckshop.ts';
 
@@ -21,11 +21,45 @@ function stageStyle(d: KamoCardData): { sky: string; dots: readonly string[]; sp
   return { sky: st.sky, dots: st.dots, sprinkle: d.stage === 'stage-yuki' ? 'white' : d.stage === 'stage-hoshi' ? 'yellow' : null };
 }
 
-/** 雪・星の点を、舞台の上の方にまく（種で決まる位置）。 */
-function sprinkle(r: Raster, x: number, y: number, w: number, h: number, color: string, size: number): void {
+/** 動くカードのコマ数（0.12秒ずつ、約1秒で1周）。 */
+export const CARD_ANIM_FRAMES = 8;
+
+/**
+ * コマごとのカモのようす。勝ち・勝ち上がりは羽ばたいて跳ね、未勝利はしょんぼり左右にゆれる（単位は絵の1ブロック）。
+ */
+function duckPose(tone: KamoCardData['tone'], f: number): { frame: Frame; lift: number; sway: number } {
+  const k = f % CARD_ANIM_FRAMES;
+  if (tone === 'bad') return { frame: 'sad', lift: 0, sway: [0, 0, 1, 1, 0, 0, -1, -1][k]! };
+  if (tone === 'win') return { frame: k % 2 ? 'fly1' : 'joy', lift: [0, 1, 2, 1, 0, 1, 2, 1][k]!, sway: 0 };
+  return { frame: 'joy', lift: [0, 0, 1, 1, 0, 0, 1, 1][k]!, sway: 0 };
+}
+
+/** カモを、足が台の上の縁にのるように描く（跳ねる分だけ上へ）。 */
+function drawDuck(r: Raster, d: KamoCardData, f: number, cx: number, PY: number, S: number, top: number): void {
+  const pose = duckPose(d.tone, f);
+  const grid = duckGrid(d.look, 0, pose.frame);
+  const feet = grid.reduce((last, row, yy) => (row.some((k) => k) ? yy : last), 15);
+  const head = grid.findIndex((row) => row.some((k) => k));
+  const dx = cx - 8 * S + pose.sway * S;
+  // 跳ねても、舞台の上のはし（top）より上には出ない
+  const lift = Math.max(0, Math.min(pose.lift, Math.floor((PY - (feet + 1) * S + head * S - top) / S)));
+  const dy = PY - (feet + 1 + lift) * S;
+  grid.forEach((row, yy) => row.forEach((k, xx) => k && r.rect(dx + xx * S, dy + yy * S, S, S, k)));
+}
+
+/**
+ * 雪・星の点を、舞台の上の方にまく（種で決まる位置）。雪はコマごとに落ち、星は半分ずつまたたく。
+ */
+function sprinkle(r: Raster, x: number, y: number, w: number, h: number, color: string, size: number, f = 0, kind: 'fall' | 'twinkle' = 'fall'): void {
   // 決まった並びの乱数で、筋にならないようにまく
   const next = rng(0x9e3779b9);
-  for (let k = 0; k < 28; k++) r.rect(x + Math.floor(next() * (w - size)), y + Math.floor(next() * h), size, size, color);
+  const step = h / CARD_ANIM_FRAMES;
+  for (let k = 0; k < 28; k++) {
+    const px = x + Math.floor(next() * (w - size));
+    const py = Math.floor(next() * h);
+    if (kind === 'twinkle' && (k + f) % 2) continue;
+    r.rect(px, y + (kind === 'fall' ? Math.floor(py + f * step) % h : py), size, size, color);
+  }
 }
 
 export const KAMO_CARD_W = 1200;
@@ -70,7 +104,7 @@ function drawRight(r: Raster, s: string, right: number, y: number, key: string, 
 }
 
 /** 引退カードを描く。 */
-export function renderKamoCard(d: KamoCardData): Raster {
+export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   const W = KAMO_CARD_W;
   const H = KAMO_CARD_H;
   const r = new Raster(W, H, 'night');
@@ -91,7 +125,7 @@ export function renderKamoCard(d: KamoCardData): Raster {
   const SH = 432;
   const ss = stageStyle(d);
   r.rect(SX, SY, SW, SH, ss.sky);
-  if (ss.sprinkle) sprinkle(r, SX + 8, SY + 80, SW - 16, 160, ss.sprinkle, 8);
+  if (ss.sprinkle) sprinkle(r, SX + 8, SY + 80, SW - 16, 160, ss.sprinkle, 8, f, d.stage === 'stage-hoshi' ? 'twinkle' : 'fall');
   // 遠くの観客席（2段の点）
   for (let k = 0; k < (SW - 16) / 16; k++) {
     const x = SX + 8 + k * 16;
@@ -111,11 +145,7 @@ export function renderKamoCard(d: KamoCardData): Raster {
   r.rect(PX, PY + 40, PW, 8, 'bark');
   // カモ（足が台の上にのるように、絵のいちばん下の行を台の上の縁にそろえる）
   const S = 18;
-  const grid = duckGrid(d.look, 0, d.tone === 'bad' ? 'sad' : 'joy');
-  const feet = grid.reduce((last, row, yy) => (row.some((k) => k) ? yy : last), 15);
-  const dx = SX + Math.round((SW - 16 * S) / 2);
-  const dy = PY - (feet + 1) * S;
-  grid.forEach((row, yy) => row.forEach((k, xx) => k && r.rect(dx + xx * S, dy + yy * S, S, S, k)));
+  drawDuck(r, d, f, SX + Math.round(SW / 2), PY, S, SY + 8);
   // 覚えていたわざ（舞台の下の草の上に）
   if (d.waza?.length) {
     // 2倍の大きさで、入るだけ1行に詰め、はみ出す分は次の行へ（読みやすさを優先）
@@ -140,7 +170,8 @@ export function renderKamoCard(d: KamoCardData): Raster {
     const cols = ['yellow', 'rose', 'sky', 'leaf', 'white'];
     for (let k = 0; k < 22; k++) {
       const x = SX + 12 + ((k * 97) % (SW - 24));
-      const y = SY + 96 + ((k * 53) % 120);
+      // 紙ふぶきは、コマごとに少しずつ落ちる（8コマで1周）
+      const y = SY + 96 + (((k * 53) + f * 15) % 120);
       r.rect(x, y, 8, k % 3 ? 8 : 16, cols[k % cols.length]!);
     }
   }
@@ -209,7 +240,7 @@ function drawCenter(r: Raster, s: string, cx: number, y: number, key: string, sc
  * 縦長の引退カード（1080×1920。インスタのストーリーや TikTok 用）。載せるものは横のカードと同じ（答えは載せない）。
  * 上から: ロゴと日付 → 舞台とカモ → わざ → 名前・見出し → 戦績 → 上位%と二つ名 → 読み当て・見物人 → 「今日の卵は全員おなじ」。
  */
-export function renderKamoCardTall(d: KamoCardData): Raster {
+export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   const W = KAMO_TALL_W;
   const H = KAMO_TALL_H;
   const CX = W / 2;
@@ -229,7 +260,7 @@ export function renderKamoCardTall(d: KamoCardData): Raster {
   const SH = 600;
   const ss = stageStyle(d);
   r.rect(SX, SY, SW, SH, ss.sky);
-  if (ss.sprinkle) sprinkle(r, SX + 12, SY + 110, SW - 24, 240, ss.sprinkle, 12);
+  if (ss.sprinkle) sprinkle(r, SX + 12, SY + 110, SW - 24, 240, ss.sprinkle, 12, f, d.stage === 'stage-hoshi' ? 'twinkle' : 'fall');
   for (let k = 0; k < (SW - 36) / 24; k++) {
     const x = SX + 12 + k * 24;
     r.rect(x, SY + 32 + (k % 2) * 8, 12, 12, ss.dots[k % 4]!);
@@ -245,16 +276,12 @@ export function renderKamoCardTall(d: KamoCardData): Raster {
   r.rect(PX, PY, PW, 12, d.tone === 'win' ? 'yellow' : d.tone === 'good' ? 'red' : 'bark');
   r.rect(PX, PY + 60, PW, 12, 'bark');
   const S = 24;
-  const grid = duckGrid(d.look, 0, d.tone === 'bad' ? 'sad' : 'joy');
-  const feet = grid.reduce((last, row, yy) => (row.some((k) => k) ? yy : last), 15);
-  const dx = SX + Math.round((SW - 16 * S) / 2);
-  const dy = PY - (feet + 1) * S;
-  grid.forEach((row, yy) => row.forEach((k, xx) => k && r.rect(dx + xx * S, dy + yy * S, S, S, k)));
+  drawDuck(r, d, f, SX + Math.round(SW / 2), PY, S, SY + 12);
   if (d.tone !== 'bad') {
     const cols = ['yellow', 'rose', 'sky', 'leaf', 'white'];
     for (let k = 0; k < 20; k++) {
       const x = SX + 18 + ((k * 97) % (SW - 36));
-      const y = SY + 120 + ((k * 71) % 260);
+      const y = SY + 120 + (((k * 71) + f * 32) % 256);
       r.rect(x, y, 12, k % 3 ? 12 : 24, cols[k % cols.length]!);
     }
   }

@@ -41,6 +41,9 @@ export const STAGE_STYLES: Record<string, { sky: string; dots: readonly string[]
   'stage-yuki': { sky: 'dusk', dots: ['white', 'white', 'cream', 'sky'] },
 };
 
+/** カードをシェアしたときのお礼（1日1回。D104）。 */
+export const SHARE_PT = 50;
+
 /** おかわりの卵で使える道具。 */
 export type ItemId = 'gochiso' | 'omamori' | 'kotsu';
 

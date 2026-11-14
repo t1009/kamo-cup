@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { encodePng } from '../src/pixel/raster.ts';
 import { renderKamoCard, renderKamoCardTall, type KamoCardData } from '../src/pixel/kamo-card.ts';
+import { kamoCardGif } from '../src/pixel/kamo-card-gif.ts';
 import { PALETTES } from '../src/generated/art.ts';
 import { rarityTitle } from '../src/core/duckrace.ts';
 import { lookName } from '../src/web/duck/look.ts';
@@ -35,3 +36,14 @@ mkdirSync('docs/sample/duck', { recursive: true });
 for (const [name, d] of cards) writeFileSync(`docs/sample/duck/card-${name}.png`, await encodePng(renderKamoCard(d), colors, deflate));
 for (const [name, d] of cards.filter(([n]) => n !== 'good')) writeFileSync(`docs/sample/duck/card-tall-${name}.png`, await encodePng(renderKamoCardTall(d), colors, deflate));
 process.stdout.write(`引退カード: ${cards.map(([n]) => `docs/sample/duck/card-${n}.png`).join(' ')}\n`);
+// 動くカード（GIF。D104）
+for (const [name, d] of cards.filter(([n]) => n !== 'good')) {
+  const t = Date.now();
+  const g = kamoCardGif(d, colors);
+  writeFileSync(`docs/sample/duck/card-${name}.gif`, g);
+  const t2 = Date.now();
+  const gt = kamoCardGif(d, colors, true);
+  writeFileSync(`docs/sample/duck/card-tall-${name}.gif`, gt);
+  process.stdout.write(`動くカード ${name}: 横 ${Math.round(g.length / 1024)}KB（${t2 - t}ms） 縦 ${Math.round(gt.length / 1024)}KB（${Date.now() - t2}ms）
+`);
+}

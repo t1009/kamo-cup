@@ -6,7 +6,7 @@
  */
 import type { GameCtx } from './game.ts';
 import { GameError } from './game.ts';
-import { DECOS, ITEMS, isItem, type DecoSlot, type ItemId } from '../core/duckshop.ts';
+import { DECOS, ITEMS, isItem, SHARE_PT, type DecoSlot, type ItemId } from '../core/duckshop.ts';
 import { dailyFinal } from '../core/duckrace.ts';
 
 /** 決勝の的中を見に行く日数（それより前の予想は、もう足さない）。 */
@@ -60,6 +60,12 @@ export async function settleFinals(ctx: GameCtx, playerId: string, today: string
     const idx = dailyFinal(b.date).field.findIndex((e) => e.lane === b.lane);
     await credit(ctx, playerId, 'final', b.date, won ? Math.floor(100 * (res.odds[idx] ?? 1)) : 0, won ? `${b.lane}` : null);
   }
+}
+
+/** カードをシェアしたお礼（1日1回）。足したら got: true。 */
+export async function shareReward(ctx: GameCtx, playerId: string, today: string): Promise<{ got: boolean; amount: number; pt: number }> {
+  const got = await credit(ctx, playerId, 'share', today, SHARE_PT, null);
+  return { got, amount: SHARE_PT, pt: await balance(ctx, playerId) };
 }
 
 /** 財布（pt・持っている飾り・つけている飾り・最近の出し入れ）。 */

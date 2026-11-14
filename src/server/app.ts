@@ -39,7 +39,7 @@ import {
 } from './game.ts';
 import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
-import { buyDeco, equipDeco, settleFinals, useItem, walletView } from './kamowallet.ts';
+import { buyDeco, equipDeco, settleFinals, shareReward, useItem, walletView } from './kamowallet.ts';
 import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, getWeek, joinLeague, myLeagues, setLeagueNick, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
@@ -382,6 +382,10 @@ export function createApp(deps: AppDeps) {
   app.post('/api/kamo/shop/equip', async (c) => {
     await limit(c);
     return c.json(await equipDeco(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
+  });
+  app.post('/api/kamo/share', async (c) => {
+    await limit(c);
+    return c.json(await shareReward(ctx, playerId(c, true)!, jstDate(ctx.now())));
   });
   app.post('/api/kamo/item/use', async (c) => {
     await limit(c);

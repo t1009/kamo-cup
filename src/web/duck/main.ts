@@ -27,7 +27,7 @@ import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
-import { applyStartItems, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
+import { applyStartItems, SHARE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
 import { careerHead, playTurn, quizHits, trainKotsu, turnSeed, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade, type Memo } from '../../core/duckmemo.ts';
@@ -1120,6 +1120,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <div class="res-head dot">${tr('引退カード')}</div>
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
+      ${online ? `<div class="small center share-reward" data-share-reward>${tr('カードをシェアすると')} ${SHARE_PT}pt（${tr('1日1回')}）</div>` : ''}
       <div class="small muted center saved-line" data-saved></div>
       <div class="small muted center rank-note">${tr('順位は、勝ち上がった段 → 決勝の着順 → 勝ち上がりの早さ → 平均の着順、の順で、同じ卵を育てた全員と比べます')}</div>
       <section class="frame small tomorrow"><h2>${tr('明日の予告')}</h2>${tr('明日の卵：')}<b>${tr(eggTeaser(nextDate(c.date)))}</b>${weekEvent(nextDate(c.date)).id !== weekEvent(c.date).id ? `<br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextDate(c.date)).name)}</b>` : ''}</section>
@@ -1139,8 +1140,10 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     }
     // カードの画像（1200×630。シェアと保存に使う）
     let blob: Blob | null = null;
+    /** 動くカード（GIF。D104）。できたら、共有と保存はこちらを使う。 */
+    let gif: Blob | null = null;
     let cardData: KamoCardData | null = null;
-    const fileName = `kamo-cup-${c.date}-${c.eggNo}.png`;
+    const fileName = `kamo-cup-${c.date}-${c.eggNo}`;
     void (async () => {
       const [{ renderKamoCard }, { encodePng }] = await Promise.all([import('../../pixel/kamo-card.ts'), import('../../pixel/raster.ts')]);
       cardData = {
@@ -1149,45 +1152,90 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         races: c.races.map((x) => ({ stage: x.stage, place: x.place })), topPercent, trials, title, readHits, readOf: 3, losers, waza: (c.waza ?? []).map((w) => tr(WAZA_NAME[w])), nohint: turnLog.length > 0 && turnLog.every((t) => t.nohint === true), ...(wallet?.equip.frame ? { frame: wallet.equip.frame } : {}), ...(wallet?.equip.stage ? { stage: wallet.equip.stage } : {}),
       };
       blob = new Blob([await encodePng(renderKamoCard(cardData), COLORS)], { type: 'image/png' });
-      const src = URL.createObjectURL(blob);
       const prev = app.querySelector('[data-prev]');
       sfx('card');
-      if (prev) prev.outerHTML = `<a href="${src}" target="_blank" rel="noopener" title="${tr('原寸で開く')}"><img class="card-png" src="${src}" alt="${esc(c.name)}${tr('の引退カード')}" width="1200" height="630"></a>`;
+      if (prev) prev.outerHTML = `<a data-card-link href="${URL.createObjectURL(blob)}" target="_blank" rel="noopener" title="${tr('原寸で開く')}"><img class="card-png" data-card-img src="${URL.createObjectURL(blob)}" alt="${esc(c.name)}${tr('の引退カード')}" width="1200" height="630"></a>`;
+      // 動くカードは、少し待ってから作る（先に止まったカードを見せる）
+      await new Promise((r) => setTimeout(r, 50));
+      const { kamoCardGif } = await import('../../pixel/kamo-card-gif.ts');
+      gif = new Blob([kamoCardGif(cardData, COLORS)], { type: 'image/gif' });
+      const src = URL.createObjectURL(gif);
+      const img = app.querySelector<HTMLImageElement>('[data-card-img]');
+      const link = app.querySelector<HTMLAnchorElement>('[data-card-link]');
+      if (img) img.src = src;
+      if (link) link.href = src;
     })();
+    /** 共有・保存するカードのファイル（動くカードができていれば GIF）。 */
+    const cardFile = (): File | null => (gif ? new File([gif], `${fileName}.gif`, { type: 'image/gif' }) : blob ? new File([blob], `${fileName}.png`, { type: 'image/png' }) : null);
+    const saveFile = (f: File) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(f);
+      a.download = f.name;
+      a.click();
+    };
     app.querySelector('[data-share]')!.addEventListener('click', async () => {
       count('share');
       const data: ShareData = { text: shareText, url };
-      const file = blob ? new File([blob], fileName, { type: 'image/png' }) : null;
+      const file = cardFile();
       if (file && navigator.canShare?.({ files: [file] })) data.files = [file];
-      if (navigator.share) await navigator.share(data).catch(() => undefined);
-      else await navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined);
+      if (navigator.share) {
+        // 共有の画面で送ったときだけ、シェアのお礼（送らずに閉じたら何もしない）
+        const ok = await navigator.share(data).then(() => true).catch(() => false);
+        if (ok) void shareReward();
+      } else {
+        await navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined);
+        void shareReward();
+      }
     });
     app.querySelector('[data-save]')!.addEventListener('click', () => {
       count('share');
-      if (!blob) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = fileName;
-      a.click();
+      const f = cardFile();
+      if (!f) return;
+      saveFile(f);
+      void shareReward();
     });
-    app.querySelector('[data-copy]')!.addEventListener('click', () => count('share'));
-    app.querySelector('[data-copy]')!.addEventListener('click', () => void navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined));
-    // 縦長の画像（インスタのストーリー・TikTok 用）。押したときに描き、共有できる端末は共有の画面、できなければ保存
-    app.querySelector('[data-tall]')!.addEventListener('click', async () => {
+    app.querySelector('[data-copy]')!.addEventListener('click', () => {
+      count('share');
+      void navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined);
+      void shareReward();
+    });
+    // 縦長の動くカード（インスタのストーリー・TikTok 用）。押したときに作り、共有できる端末は共有の画面、できなければ保存
+    app.querySelector('[data-tall]')!.addEventListener('click', async (ev) => {
       count('share');
       if (!cardData) return;
-      const [{ renderKamoCardTall }, { encodePng }] = await Promise.all([import('../../pixel/kamo-card.ts'), import('../../pixel/raster.ts')]);
-      const tall = new Blob([await encodePng(renderKamoCardTall(cardData), COLORS)], { type: 'image/png' });
-      const file = new File([tall], fileName.replace('.png', '-tall.png'), { type: 'image/png' });
+      const btn = ev.currentTarget as HTMLButtonElement;
+      const label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = tr('作っています…');
+      await new Promise((r) => setTimeout(r, 30));
+      const { kamoCardGif } = await import('../../pixel/kamo-card-gif.ts');
+      const file = new File([kamoCardGif(cardData, COLORS, true)], `${fileName}-tall.gif`, { type: 'image/gif' });
+      btn.disabled = false;
+      btn.textContent = label;
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file] }).catch(() => undefined);
+        const ok = await navigator.share({ files: [file] }).then(() => true).catch(() => false);
+        if (ok) void shareReward();
         return;
       }
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(tall);
-      a.download = file.name;
-      a.click();
+      saveFile(file);
+      void shareReward();
     });
+    /** シェアのお礼（1日1回、pt。サーバーが1日1回だけ足す）。 */
+    const shareReward = async () => {
+      try {
+        const res = await fetch('/api/kamo/share', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' });
+        const r = (await res.json()) as { got?: unknown; amount?: unknown; pt?: unknown };
+        const el = app.querySelector('[data-share-reward]');
+        if (!el) return;
+        if (r.got === true && typeof r.amount === 'number') {
+          el.innerHTML = `<b class="hit">${tr('シェアのお礼')} +${r.amount}pt</b>`;
+          sfx('reward');
+          if (wallet && typeof r.pt === 'number') wallet.pt = r.pt;
+        } else el.textContent = tr('シェアのお礼は、今日はもう受け取りました（1日1回）');
+      } catch {
+        /* つながらなければ何もしない */
+      }
+    };
     app.querySelector('[data-final]')!.addEventListener('click', () => {
       eggNo = c.eggNo + 1;
       usedItems = [];
