@@ -39,7 +39,7 @@ function browser(app: ReturnType<typeof setup>['app'], ip: string) {
 
 type Duel = { code: string; ready: boolean; mine: boolean; wins: number; losses: number; tries: Array<{ won: boolean }>; myTry: { place: number; ownerPlace: number; tries: number; left: number } | null; duck: { name: string } };
 type Race = { field: Entrant[]; seed: number; course: string; weather: 'hare' | 'ame' | 'kaze'; order: number[]; me: number; place: number };
-type Live = { id: number; status: string; members: Array<{ me: boolean; ready: boolean }>; race: (Race & { pt: number }) | null };
+type Live = { id: number; status: string; code: string | null; host: boolean; nextId: number | null; members: Array<{ me: boolean; ready: boolean }>; race: (Race & { pt: number; heats: number; overall: Array<{ me: boolean; time: number; heat: number }>; overallPlace: number }) | null };
 
 const PREP = { training: 'run', food: 'sakana', tactic: 'sashi' } as const;
 
@@ -201,5 +201,68 @@ describe('いっせいレース（D107）', () => {
     const v = await a<Live>(`/api/kamo/live/${r.json.id}`);
     expect(v.json.status).toBe('done');
     expect(v.json.race!.pt).toBe(0);
+  });
+});
+
+describe('仲間の部屋（D111）', () => {
+  it('主が部屋を作り、合言葉で仲間が入る。主がスタートし、全員が決めると走る。pt はない。主は同じ部屋の次のレースを作れる', async () => {
+    const s = setup();
+    const host = browser(s.app, '203.0.113.5');
+    const guest = browser(s.app, '198.51.100.7');
+    await host('/api/kamo/me');
+    await guest('/api/kamo/me');
+    const room = await host<Live>('/api/kamo/live/room', { name: 'ガー子' });
+    expect(room.json.code).toMatch(/^[0-9A-Z]{6}$/);
+    expect(room.json.host).toBe(true);
+    // だれでも入れる部屋の待ち人数には入らない
+    expect((await host<{ waiting: number }>('/api/kamo/live/waiting')).json.waiting).toBe(0);
+    // 1人ではスタートできない。主でない人もスタートできない
+    expect((await host(`/api/kamo/live/${room.json.id}/start`, { prepSec: 90 })).status).toBe(400);
+    const joined = await guest<Live>('/api/kamo/live/join', { name: 'ポチャ丸', code: room.json.code!.toLowerCase() });
+    expect(joined.json.id).toBe(room.json.id);
+    expect(joined.json.host).toBe(false);
+    expect((await guest(`/api/kamo/live/${room.json.id}/start`, {})).status).toBe(403);
+    // 主が決めないかぎり、時間がたっても始まらない（だれでも入れる部屋とちがう）
+    s.clock.t += LIVE_LOBBY_MS + 1;
+    expect((await guest<Live>(`/api/kamo/live/${room.json.id}`)).json.status).toBe('lobby');
+    const started = await host<Live>(`/api/kamo/live/${room.json.id}/start`, { prepSec: 90 });
+    expect(started.json.status).toBe('prep');
+    // スタートしたあとは、新しい人は入れない
+    const late = browser(s.app, '192.0.2.9');
+    await late('/api/kamo/me');
+    expect((await late('/api/kamo/live/join', { name: 'ハネ太', code: room.json.code })).status).toBe(400);
+    await host(`/api/kamo/live/${room.json.id}/prep`, { prep: PREP });
+    const done = await guest<Live>(`/api/kamo/live/${room.json.id}/prep`, { prep: PREP });
+    expect(done.json.status).toBe('done');
+    expect(done.json.race!.pt).toBe(0);
+    expect(done.json.race!.overall).toHaveLength(2);
+    // 次のレース: 主だけが作れ、前のレースから見える。仲間は合言葉で入りなおす
+    expect((await guest('/api/kamo/live/room', { code: room.json.code })).status).toBe(403);
+    const next = await host<Live>('/api/kamo/live/room', { code: room.json.code });
+    expect(next.json.id).not.toBe(room.json.id);
+    expect(next.json.code).toBe(room.json.code);
+    expect((await guest<Live>(`/api/kamo/live/${room.json.id}`)).json.nextId).toBe(next.json.id);
+    expect((await guest<Live>('/api/kamo/live/join', { code: room.json.code })).json.id).toBe(next.json.id);
+  });
+
+  it('8人なら4羽ずつの2組に分けて走り、全体の順位は同じコースのタイムの順', async () => {
+    const s = setup();
+    const bs = Array.from({ length: 8 }, (_, i) => browser(s.app, `198.51.100.${i + 1}`));
+    for (const b of bs) await b('/api/kamo/me');
+    const room = await bs[0]!<Live>('/api/kamo/live/room', { name: 'カモゼロ' });
+    for (const [i, b] of bs.slice(1).entries()) expect((await b<Live>('/api/kamo/live/join', { name: `カモ${'イニサンシゴロクナナ'.slice(i, i + 1)}`, code: room.json.code })).status).toBe(200);
+    await bs[0]!(`/api/kamo/live/${room.json.id}/start`, { prepSec: 40 });
+    s.clock.t += 41_000;
+    const v = await bs[3]!<Live>(`/api/kamo/live/${room.json.id}`);
+    expect(v.json.status).toBe('done');
+    const r = v.json.race!;
+    expect(r.heats).toBe(2);
+    expect(r.field).toHaveLength(4);
+    expect(sameRace(r)).toBe(true);
+    expect(r.overall).toHaveLength(8);
+    expect(r.overall.filter((x) => x.me)).toHaveLength(1);
+    const times = r.overall.map((x) => x.time);
+    expect([...times].sort((a, b) => a - b)).toEqual(times);
+    expect(new Set(r.overall.map((x) => x.heat))).toEqual(new Set([1, 2]));
   });
 });

@@ -267,6 +267,34 @@ async function versus(width: number): Promise<void> {
   }
   await noOverflow(a, `いっせいレースの結果（${width}px）`);
   say(`${width}px: 2人でいっせいレース`);
+  // 仲間の部屋（D111）: A が作り、B が招待リンクから入る。主の A がスタート
+  await a.click('[data-back]');
+  await a.waitForSelector('[data-room-new]');
+  await a.click('[data-room-new]');
+  await a.waitForSelector('.room-code');
+  const code = ((await a.textContent('.room-code')) ?? '').trim();
+  assert.match(code, /^[0-9A-Z]{6}$/, `部屋の合言葉が出ない: ${code}`);
+  await noOverflow(a, `仲間の部屋（${width}px）`);
+  await b.click('[data-back]');
+  await b.goto(`${BASE}/duck.html?room=${code}`);
+  await b.waitForSelector('.room-code');
+  await a.waitForSelector('[data-start-room]:not([disabled])', { timeout: 5000 });
+  await a.click('[data-psec="40"]');
+  await a.click('[data-start-room]');
+  for (const p of [a, b]) {
+    await p.waitForSelector('text=手順を決める時間', { timeout: 5000 });
+    await p.click('[data-ready]');
+  }
+  for (const p of [a, b]) {
+    await p.waitForSelector('canvas', { timeout: 10000 });
+    await p.click('[data-skip]');
+    await p.waitForSelector('.res-head');
+  }
+  // 主は同じ部屋の次のレースを作れる
+  await a.click('[data-again]');
+  await a.waitForSelector('[data-start-room]');
+  assert.equal(((await a.textContent('.room-code')) ?? '').trim(), code, '次のレースの合言葉が変わった');
+  say(`${width}px: 仲間の部屋（招待リンク・主がスタート・次のレース）`);
   assert.deepEqual(errors, [], '画面のエラー（対戦）');
   await browser.close();
 }

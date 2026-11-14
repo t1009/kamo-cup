@@ -50,7 +50,8 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li><b>1日1戦</b>。7戦で1週間のシーズンです。</li>
           <li>昇級ポイント（1着4・2着2・3着1）が4たまると上のクラスへ（未勝利戦 → L → G3 → G2 → G1）。1着ならすぐ上がり、2着・3着を重ねても上がれます。G1 で1着なら優勝。G1 までたどり着くのは、ひとにぎりです。</li>
           <li>出走前に、レースを選び、調教し、エサをあげる。L からは作戦も選ぶ。</li>
-          <li>休んだ日の1戦は、広告を見ると取り戻せます。広告で明日の1戦を今日走ることもできます（どちらも、走れるのは週に7戦まで）。</li>
+          <li>週の途中から始めたら、参加する前の日の1戦は広告なしで走れます。参加してから休んだ日の1戦は、広告を見ると取り戻せます。広告で明日の1戦を今日走ることもできます（どれも、走れるのは週に7戦まで）。</li>
+          <li>引退カードには、その週の走りから「ひとこと」が付きます（シルバーコレクター、最終戦で初勝利など）。</li>
           <li>7戦のあと（優勝したらそこで）、引退の前に「読み当て」。得意な区間・天気・性格を当てる。</li>
           <li>引退カードで、同じ卵の中の順位が出ます。答えは載らないので、そのままシェアできます。今週の順位は、1戦ごとに入れかわります。</li>
         </ol>
@@ -65,7 +66,8 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <h2>対戦（人のカモと）</h2>
         <p>今週のカモで、人と勝負できます。シーズンの戦績と順位には入りません。</p>
         <ul class="guide"><li><b>いっせいレース</b>: そのとき開いている人どうしで、同じ時間に手順を選んで、いっせいに走ります（人のカモだけ。2〜6羽）。</li>
-          <li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送ります。受けた人は1回だけ、1対1で挑めます（7日まで）。</li></ul>
+          <li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送ります。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）。</li>
+          <li><b>仲間の部屋</b>: 部屋を作って招待リンクを送ると、仲間だけで、いっせいに走れます（30人まで。6羽をこえたら組に分けて、同じコースのタイムで全体の順位）。主がスタートし、手順を選ぶ時間（40〜120秒）も決められます。配信のリスナーとも。</li></ul>
         <h2>今日の決勝</h2>
         <p>みんなのカモの決勝に、1日1つ予想できます。締切は21時。結果は締切のあと、全員で同じレースを見ます。当てた人が少ないほど高配当です。</p>
         <h2>おかわりの卵</h2>
@@ -162,7 +164,8 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li><b>One race a day.</b> A season is 7 races over one week.</li>
           <li>Earn promotion points (1st: 4, 2nd: 2, 3rd: 1). 4 points moves you up a class (Rookie race, L, G3, G2, G1). A win moves you up at once, and steady 2nds and 3rds get you there too. Win the G1 to be champion. Only a few ducks ever reach the G1.</li>
           <li>Before each race, choose the race, training and food. From L on, also choose a tactic.</li>
-          <li>Missed a day? Watch an ad to make up that race. You can also run tomorrow's race today after an ad. Either way, the week has 7 races at most.</li>
+          <li>Started mid-week? Races from days before you joined need no ad. Missed a day after joining? Watch an ad to make up that race. You can also run tomorrow's race today after an ad. Either way, the week has 7 races at most.</li>
+          <li>Your retirement card gets a short tag from your week (Silver collector, First win in the last race, and so on).</li>
           <li>After 7 races (or when you win the final), guess its best section, favorite weather and personality before it retires.</li>
           <li>Your retirement card shows your rank among everyone who raised the same egg. No answers are shown, so share it freely. The weekly standings change after every race.</li>
         </ol>
@@ -177,7 +180,8 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <h2>Versus (other players' ducks)</h2>
         <p>Race this week's duck against other people. Versus races do not count for your season or ranking.</p>
         <ul class="guide"><li><b>Live race</b>: with whoever is online, everyone chooses at the same time and races together (players only, 2 to 6 ducks).</li>
-          <li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person can race it once, one on one (for 7 days).</li></ul>
+          <li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries with a new plan if they lose; for 7 days).</li>
+          <li><b>Friends room</b>: make a room and send the invite link to race together with friends only (up to 30; over 6, ducks race in heats and are ranked overall by time on the same course). The host starts the race and sets the time to choose (40 to 120 seconds). Great with stream viewers.</li></ul>
         <h2>Today's final</h2>
         <p>Pick a winner once a day in everyone's final. Picks close at 21:00 (Japan time), then everyone watches the same race. Fewer winners pay more.</p>
         <h2>Extra eggs</h2>

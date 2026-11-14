@@ -74,7 +74,7 @@ async function season(
   const saved = s.clock.t;
   s.clock.set(`${sundayOf(week)}T10:00:00+09:00`);
   for (const [k, t] of turns.entries()) {
-    await b('/api/kamo/season/slot', { kind: k === 0 ? 'free' : 'catchup' });
+    await b('/api/kamo/season/slot', { kind: k === 0 ? 'free' : 'pre' });
     if ((await b('/api/kamo/season/turn', { week, name, turn: t })).status !== 200) break;
   }
   s.clock.t = saved;
@@ -570,14 +570,14 @@ describe('今週のシーズンの順位（D083・D106）', () => {
     expect(w.rows.map((r) => [r.stage, r.races])).toEqual([['G3', 4], ['L', 3]]);
   });
 
-  it('1日1戦。休んだ日は広告で取り戻せ、広告で明日の1戦を前倒しできる（合計7戦まで）', async () => {
+  it('1日1戦。参加する前の日は広告なし、参加してから休んだ日は広告で取り戻せ、広告で明日の1戦を前倒しできる（合計7戦まで。D110）', async () => {
     const s = setup();
     const b = browser(s.app);
     const me = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    type V = { day: number; owed: number; todayFree: boolean; missed: number; advance: boolean; races: number };
-    // 金曜（週の5日目）: 今日の1戦は無料、休んだ4日は広告で取り戻せる
+    type V = { day: number; owed: number; todayFree: boolean; preFree: number; missed: number; advance: boolean; races: number };
+    // 金曜（週の5日目）に始めた: 今日の1戦は無料、参加する前の4日も広告なしで走れる。休んだ日はまだない
     let v = (await (await b('/api/kamo/season')).json()) as V;
-    expect([v.day, v.todayFree, v.missed, v.advance]).toEqual([4, true, 4, false]);
+    expect([v.day, v.todayFree, v.preFree, v.missed, v.advance]).toEqual([4, true, 4, 0, false]);
     expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
     // 走る前に次の枠は取れない
     expect((await b('/api/kamo/season/slot', { kind: 'catchup' })).status).toBe(400);
@@ -592,10 +592,15 @@ describe('今週のシーズンの順位（D083・D106）', () => {
     expect([v.races, v.advance]).toEqual([2, false]);
     // 枠がないのに送ってもはねる
     expect((await b('/api/kamo/season/turn', { week, name: 'ガー子', turn: p.turns[2] })).status).toBe(400);
-    // 休んだ日の分を広告で取り戻す
-    expect((await b('/api/kamo/season/slot', { kind: 'catchup' })).status).toBe(200);
+    // 参加する前の日の分は、広告なしで（休んだ日ではないので catchup ではない）
+    expect((await b('/api/kamo/season/slot', { kind: 'catchup' })).status).toBe(400);
+    expect((await b('/api/kamo/season/slot', { kind: 'pre' })).status).toBe(200);
     v = (await (await b('/api/kamo/season/turn', { week, name: 'ガー子', turn: p.turns[2] })).json()) as V;
-    expect([v.races, v.missed]).toEqual([3, 3]);
+    expect([v.races, v.preFree, v.missed]).toEqual([3, 3, 0]);
+    // 日曜まで来なかった: 土曜（参加してから休んだ日）は広告で取り戻す。前倒しした土曜はもう走っているので、取り戻すのは無い
+    s.clock.set(`${sundayOf(week)}T10:00:00+09:00`);
+    v = (await (await b('/api/kamo/season')).json()) as V;
+    expect([v.day, v.preFree, v.missed]).toEqual([6, 3, 0]);
   });
 });
 

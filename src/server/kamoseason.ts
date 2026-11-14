@@ -2,6 +2,7 @@
  * KAMO CUP の1週間7戦のシーズン（D106）。
  * - 月曜に全員おなじ「今週の卵」。1日1戦（日本時間の日付ごとに1つの枠）。
  * - 休んだ日の枠は、広告を見ると1戦ずつ取り戻せる（持ち主の判断）。広告を見ると、明日の枠を今日使える（前倒し。合計は7戦のまま）。
+ * - 週の途中から始めた人の「参加する前の日」の枠は、広告なしで走れる（D110。持ち主が疑似ユーザーの声 第2回の候補①を選んだ）。
  * - 1戦ごとに、サーバーが手順を再現して残す（別の端末でも続きから。週の順位もここから出す）。
  * - 7戦走るか、決勝で優勝したらシーズン終わり。読み当てのあと、引退の記録（kamo_run、date は週の月曜）にする。
  */
@@ -29,7 +30,9 @@ export interface SeasonView {
   owed: number;
   /** 今日の枠が空いている（無料で1戦走れる）。 */
   todayFree: boolean;
-  /** 休んだ日の空いている枠の数（広告で取り戻せる）。 */
+  /** 参加する前の日の空いている枠の数（広告なしで走れる。D110）。 */
+  preFree: number;
+  /** 参加してから休んだ日の空いている枠の数（広告で取り戻せる）。 */
   missed: number;
   /** 明日の枠を前倒しできる（広告）。 */
   advance: boolean;
@@ -85,9 +88,10 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
   const used = new Set(slots.map((s) => s.slot));
   const finished = row?.stage === 'retired' || turns.length >= SEASON_RACES;
   const run = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = 0', playerId, week);
-  const missed = [...Array(day).keys()].filter((k) => !used.has(k)).length;
   const played = await ctx.db.all<{ date: string }>('SELECT date FROM kamo_day WHERE player_id = ? AND date >= ? AND date <= ?', playerId, week, today);
   const joined = played.length ? Math.min(...played.map((d) => dayOfWeek(d.date))) : day;
+  const preFree = [...Array(Math.min(joined, day)).keys()].filter((k) => !used.has(k)).length;
+  const missed = [...Array(day).keys()].filter((k) => k >= joined && !used.has(k)).length;
   // 先週のシーズン（引退の記録にしていないもの）
   const lw = weekBefore(week);
   const lastRow = await ctx.db.get<{ name: string; turns: string }>('SELECT name, turns FROM kamo_season WHERE player_id = ? AND week = ?', playerId, lw);
@@ -101,6 +105,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     slots: slots.map((s) => ({ slot: Number(s.slot), how: s.how })),
     owed: finished ? 0 : Math.max(0, slots.length - turns.length),
     todayFree: !finished && !used.has(day),
+    preFree: finished ? 0 : preFree,
     missed: finished ? 0 : missed,
     advance: !finished && day < 6 && used.has(day) && !used.has(day + 1),
     joined,
@@ -111,21 +116,22 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
 }
 
 /**
- * 1戦の枠を取る。kind: free（今日の枠）／catchup（休んだ日の枠。広告のあと）／advance（明日の枠を前倒し。広告のあと）。
+ * 1戦の枠を取る。kind: free（今日の枠）／pre（参加する前の日の枠。広告なし。D110）／catchup（休んだ日の枠。広告のあと）／advance（明日の枠を前倒し。広告のあと）。
  * まだ走っていない枠があれば、先にそれを走る。
  */
 export async function takeSlot(ctx: GameCtx, playerId: string, raw: unknown): Promise<SeasonView> {
   const kind = raw && typeof raw === 'object' ? (raw as { kind?: unknown }).kind : undefined;
-  if (kind !== 'free' && kind !== 'catchup' && kind !== 'advance') throw new GameError('枠の種類が読めません');
+  if (kind !== 'free' && kind !== 'pre' && kind !== 'catchup' && kind !== 'advance') throw new GameError('枠の種類が読めません');
   const v = await getSeason(ctx, playerId);
   if (v.finished) throw new GameError('今週のシーズンは終わりました');
   if (v.owed > 0) throw new GameError('まだ走っていない1戦があります');
   const used = new Set(v.slots.map((s) => s.slot));
   let slot: number | undefined;
   if (kind === 'free' && v.todayFree) slot = v.day;
-  if (kind === 'catchup') slot = [...Array(v.day).keys()].find((k) => !used.has(k));
+  if (kind === 'pre') slot = [...Array(Math.min(v.joined, v.day)).keys()].find((k) => !used.has(k));
+  if (kind === 'catchup') slot = [...Array(v.day).keys()].find((k) => k >= v.joined && !used.has(k));
   if (kind === 'advance' && v.advance) slot = v.day + 1;
-  if (slot === undefined) throw new GameError(kind === 'free' ? '今日の1戦は、もう走りました。また明日' : kind === 'catchup' ? '取り戻せる1戦はありません' : '明日の1戦は前倒しできません');
+  if (slot === undefined) throw new GameError(kind === 'free' ? '今日の1戦は、もう走りました。また明日' : kind === 'catchup' || kind === 'pre' ? '取り戻せる1戦はありません' : '明日の1戦は前倒しできません');
   await ctx.db.run('INSERT OR IGNORE INTO kamo_slot (player_id, week, slot, how, created_at) VALUES (?, ?, ?, ?, ?)', playerId, v.week, slot, kind, new Date(ctx.now()).toISOString());
   return getSeason(ctx, playerId);
 }

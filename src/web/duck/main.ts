@@ -88,6 +88,7 @@ interface SeasonView {
   slots: Array<{ slot: number; how: string }>;
   owed: number;
   todayFree: boolean;
+  preFree: number;
   missed: number;
   advance: boolean;
   joined: number;
@@ -170,8 +171,8 @@ function nextWeek(d: string): string {
 async function startSeasonRace(): Promise<void> {
   if (!season) season = await fetchSeason();
   if (season && season.owed > 0) return paddock();
-  if (season && season.todayFree) {
-    const err = await seasonPost('/api/kamo/season/slot', { kind: 'free' });
+  if (season && (season.todayFree || season.preFree > 0)) {
+    const err = await seasonPost('/api/kamo/season/slot', { kind: season.todayFree ? 'free' : 'pre' });
     if (!err) return paddock();
     return seasonHome(false, err);
   }
@@ -237,11 +238,11 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     ? v.runId
       ? `<a class="go dot" href="/k/${v.runId}">${tr('引退カードを見る')}</a>`
       : `<button class="go dot" data-quiz>${tr('読み当てと引退カードへ')}</button>`
-    : v.owed > 0 || v.todayFree
-      ? `<button class="go dot" data-run>${nextNo === SEASON_RACES ? tr('最終戦を走る') : tr('{n}戦目を走る', { n: nextNo })}</button>`
+    : v.owed > 0 || v.todayFree || v.preFree > 0
+      ? `<button class="go dot" data-run>${nextNo === SEASON_RACES ? tr('最終戦を走る') : tr('{n}戦目を走る', { n: nextNo })}${!v.todayFree && v.owed === 0 && v.preFree > 0 ? `<small>${tr('参加する前の日の1戦（広告なし。あと{n}戦）', { n: v.preFree })}</small>` : ''}</button>`
       : `<div class="go dot off">${tr('今日の1戦は走りました。また明日')}</div>`;
   const extra = done ? '' : [
-    v.missed > 0 && v.owed === 0 ? `<button class="btn dot" data-catchup>${([...Array(v.day).keys()].every((k) => k < v.joined || used.has(k)) ? tr('前の日の1戦を走る') : tr('休んだ日の1戦を取り戻す'))}${adMode === 'off' ? '' : tr('（広告）')}</button>` : '',
+    v.missed > 0 && v.owed === 0 ? `<button class="btn dot" data-catchup>${tr('休んだ日の1戦を取り戻す')}${adMode === 'off' ? '' : tr('（広告）')}</button>` : '',
     v.advance && v.owed === 0 ? `<button class="btn dot" data-advance>${tr('明日の1戦を今日走る')}${adMode === 'off' ? '' : tr('（広告）')}</button>` : '',
   ].join('');
   const champion = c.endReason === 'kanso';
@@ -255,13 +256,13 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
         <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
       ${stripHtml(c)}
       <div class="season-cal">${cal}</div>
-      <div class="small muted">${done ? tr('今週のシーズンは終わりました。来週の月曜に、新しい卵。') : tr('1日1戦。昇級ポイント（1着4・2着2・3着1）が4たまると上のクラスへ。G1 で1着なら優勝。7戦で終わり。')}${!done && v.missed > 0 && v.joined > 0 ? `<br>${tr('参加する前の日の1戦も、広告を見ると走れます')}` : ''}</div>
+      <div class="small muted">${done ? tr('今週のシーズンは終わりました。来週の月曜に、新しい卵。') : tr('1日1戦。昇級ポイント（1着4・2着2・3着1）が4たまると上のクラスへ。G1 で1着なら優勝。7戦で終わり。')}${!done && v.preFree > 0 ? `<br>${tr('参加する前の日の1戦は、広告なしで走れます')}` : ''}</div>
     </section>
     <div class="go-dock">${main}</div>
     ${extra ? `<div class="btns one">${extra}</div>` : ''}
     ${done ? `<section class="frame small tomorrow"><h2>${tr('来週の予告')}</h2>${tr('来週の卵：')}<b>${tr(eggTeaser(nextWeek(v.week)))}</b><br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextWeek(v.week)).name)}</b></section>` : ''}
     <section class="frame vs-box"><h2>${tr('対戦（人のカモと）')}</h2><div class="small" data-vs-wait>${tr('いっせいレース: 開いている人どうしで、同時に走ります')}</div>
-      <div class="btns tight"><button class="btn yellow dot" data-live>${tr('いっせいレース')}</button><button class="btn dot" data-duel-new>${tr('挑戦状を作る')}</button></div><div data-duels></div></section>
+      <div class="btns tight"><button class="btn yellow dot" data-live>${tr('いっせいレース')}</button><button class="btn dot" data-duel-new>${tr('挑戦状を作る')}</button><button class="btn dot" data-room-new>${tr('仲間と部屋を作る')}</button></div><div data-duels></div></section>
     <div data-news></div>
     <div data-hall></div>
     <button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${loadAlbum().seen.length}</b>/${LOOK_TOTAL}</span></button>
@@ -278,6 +279,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
   app.querySelector('[data-live]')!.addEventListener('click', () => void liveScreen(), { once: true });
   app.querySelector('[data-duel-new]')!.addEventListener('click', () => void duelNewScreen(), { once: true });
+  app.querySelector('[data-room-new]')!.addEventListener('click', () => void liveScreen({ kind: 'create' }), { once: true });
   void fillVsBox();
   void showHall();
   void showNews();
@@ -630,6 +632,11 @@ function introScreen(): void {
     }
     career = { ...c, name: res.name };
     saveProgress();
+    if (c.eggNo === 0 && pendingRoom) {
+      const code = pendingRoom;
+      pendingRoom = null;
+      return void liveScreen({ kind: 'join', code });
+    }
     if (c.eggNo === 0 && pendingDuel) {
       const code = pendingDuel;
       pendingDuel = null;
@@ -1568,12 +1575,17 @@ interface LiveView {
   prepUntil: number | null;
   course: string;
   weather: Weather;
-  members: Array<{ nick: string; duck: string; look: number; stage: string; ready: boolean; me: boolean }>;
-  race: (VersusRace & { pt: number }) | null;
+  code: string | null;
+  host: boolean;
+  members: Array<{ nick: string; duck: string; look: number; stage: string; ready: boolean; me: boolean; host: boolean }>;
+  race: (VersusRace & { pt: number; heats: number; overall: Array<{ nick: string; duck: string; look: number; time: number; heat: number; me: boolean }>; overallPlace: number }) | null;
+  nextId: number | null;
 }
 
 /** 卵を割ってから受ける挑戦状（リンクから来た人が、まだカモを持っていないとき）。 */
 let pendingDuel: string | null = null;
+/** 卵を割ってから入る仲間の部屋（招待リンクから来た人が、まだカモを持っていないとき。D111）。 */
+let pendingRoom: string | null = null;
 
 /** サーバーに読みにいく（うまくいかなければ、画面に出せる文を投げる）。 */
 async function api<T>(path: string, body?: unknown): Promise<T> {
@@ -1631,7 +1643,7 @@ function vsRace(r: VersusRace, title: string, after: (r: VersusRace) => void): v
 }
 
 /** 対戦の結果（人のカモの着順を大きく。区間のタイムは出さない）。 */
-function vsResultScreen(r: VersusRace, head: string, lines: string[], buttons: string, bind: () => void): void {
+function vsResultScreen(r: VersusRace, head: string, lines: string[], buttons: string, bind: () => void, extra = ''): void {
   const rows = r.order.map((i, k) => {
     const e = r.field[i]!;
     return `<tr class="${i === r.me ? 'me' : ''}"><td class="dot">${k + 1}</td><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${i === r.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${i === r.me ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td></tr>`;
@@ -1641,6 +1653,7 @@ function vsResultScreen(r: VersusRace, head: string, lines: string[], buttons: s
     <div class="intro">${duck(r.field[r.me]!.look, 0, 6, r.place === 1 ? 'joy' : 'run1')}</div>
     <section class="frame small center">${lines.join('<br>')}</section>
     <section class="frame"><table class="final">${rows}</table></section>
+    ${extra}
     <div class="btns">${buttons}</div>`);
   sfx(r.place === 1 ? 'win' : 'reward');
   bind();
@@ -1795,12 +1808,23 @@ async function duelScreen(code: string): Promise<void> {
   });
 }
 
-/** いっせいレース: 開いている人どうしで部屋に入り、同じ時間のうちに手順を選んで、いっせいに走る。 */
-async function liveScreen(): Promise<void> {
-  mount(`<div class="boot">${tr('いっせいレースの相手を探しています…')}</div>`);
+/** いっせいレースの入り方: だれでも入れる部屋（既定）／仲間の部屋を作る／同じ部屋の次のレースを作る（主）／合言葉で入る。 */
+type LiveEntry = { kind: 'public' } | { kind: 'create' } | { kind: 'next'; code: string } | { kind: 'join'; code: string };
+
+/** 仲間の部屋の招待リンク。 */
+const roomUrl = (code: string) => `${location.origin}/duck.html?room=${code}`;
+
+/**
+ * いっせいレース: 開いている人どうし（または仲間の部屋）で、同じ時間のうちに手順を選んで、いっせいに走る。
+ * 仲間の部屋（D111）は、招待リンクで入り、主がスタートする。6羽をこえたら組に分け、同じコース・天気のタイムで全体の順位。
+ */
+async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> {
+  mount(`<div class="boot">${entry.kind === 'public' ? tr('いっせいレースの相手を探しています…') : tr('部屋をひらいています…')}</div>`);
   let v: LiveView;
   try {
-    v = await api<LiveView>('/api/kamo/live/join', { name: myDuckName() });
+    v = entry.kind === 'create' ? await api<LiveView>('/api/kamo/live/room', { name: myDuckName() })
+      : entry.kind === 'next' ? await api<LiveView>('/api/kamo/live/room', { code: entry.code })
+        : await api<LiveView>('/api/kamo/live/join', { name: myDuckName() || undefined, ...(entry.kind === 'join' ? { code: entry.code } : {}) });
   } catch (e) {
     return seasonHome(false, (e as Error).message);
   }
@@ -1808,14 +1832,20 @@ async function liveScreen(): Promise<void> {
   const p: VersusPrep = { ...DEFAULT_PREP };
   const course = courseOf(v.course);
   let offset = v.now - Date.now();
+  let prepSec = 60;
+  const room = v.code;
   mount(`
-    <div class="res-head dot">${tr('いっせいレース')}</div>
+    <div class="res-head dot">${room ? tr('仲間の部屋') : tr('いっせいレース')}</div>
     <section class="frame small center"><div class="dot live-clock" data-clock></div><div data-phase></div></section>
+    ${room ? `<section class="frame small room-box"><div>${tr('合言葉')} <b class="dot room-code">${esc(room)}</b>　${tr('{n}人まで', { n: 30 })}</div>
+      <div class="duel-link dot">${esc(roomUrl(room))}</div>
+      <div class="btns tight"><button class="btn yellow dot" data-invite>${tr('仲間を招待')}</button><button class="btn dot" data-copy-room>${tr('リンクをコピー')}</button></div><div class="small center" data-copied></div>
+      <div data-host-box></div></section>` : ''}
     <section class="frame small"><div class="vs-course"><b>${esc(tr(course.name))}</b> ${weatherTag(v.weather)}</div>${courseBar(course)}
       <div data-members></div></section>
     ${vsPrepHtml(p)}
     <div class="go-dock"><button class="go dot" data-ready>${tr('この手順で決める')}</button></div><div class="small center err" data-err></div>
-    <div class="btns"><button class="btn dot" data-leave>${tr('やめる')}</button></div>`);
+    <div class="btns"><button class="btn dot" data-leave>${room && v.host ? tr('もどる') : tr('やめる')}</button></div>`);
   bindVsPrep(p, () => {
     const b = app.querySelector<HTMLButtonElement>('[data-ready]');
     if (b && !b.disabled) b.textContent = tr('この手順で決める');
@@ -1827,38 +1857,82 @@ async function liveScreen(): Promise<void> {
     window.clearInterval(timer);
   };
   stop = end;
+  // 主のスタートの欄（手順を選ぶ時間・スタート）
+  const hostBox = () => {
+    const box = app.querySelector('[data-host-box]');
+    if (!box) return;
+    if (!room || v.status !== 'lobby') {
+      box.innerHTML = '';
+      return;
+    }
+    if (!v.host) {
+      box.innerHTML = enPunct(`<div class="small muted">${tr('主がスタートするのを待っています')}</div>`);
+      return;
+    }
+    if (box.querySelector('[data-start-room]')) {
+      const b = box.querySelector<HTMLButtonElement>('[data-start-room]')!;
+      b.disabled = v.members.length < 2;
+      b.textContent = tr('スタート（{n}人）', { n: v.members.length });
+      return;
+    }
+    box.innerHTML = enPunct(`<div class="small">${tr('手順を選ぶ時間')}</div><div class="train">${[40, 60, 90, 120].map((s) => `<button class="chip" data-psec="${s}" aria-pressed="${s === prepSec}">${s}${tr('秒')}</button>`).join('')}</div>
+      <button class="go dot" data-start-room ${v.members.length < 2 ? 'disabled' : ''}>${tr('スタート（{n}人）', { n: v.members.length })}</button>`);
+    box.querySelectorAll<HTMLButtonElement>('[data-psec]').forEach((b) => b.addEventListener('click', () => {
+      prepSec = Number(b.dataset.psec);
+      box.querySelectorAll('[data-psec]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    }));
+    box.querySelector('[data-start-room]')!.addEventListener('click', async (ev) => {
+      const b = ev.currentTarget as HTMLButtonElement;
+      b.disabled = true;
+      try {
+        v = await api<LiveView>(`/api/kamo/live/${v.id}/start`, { prepSec });
+        sfx('start');
+        render();
+      } catch (e) {
+        app.querySelector('[data-err]')!.textContent = (e as Error).message;
+        b.disabled = false;
+      }
+    });
+  };
   const render = () => {
     const now = Date.now() + offset;
     const left = Math.max(0, Math.ceil(((v.status === 'lobby' ? v.lockAt : v.prepUntil ?? v.lockAt) - now) / 1000));
     const clock = app.querySelector('[data-clock]');
     const phase = app.querySelector('[data-phase]');
-    if (clock) clock.textContent = v.status === 'lobby' ? tr('人を待っています　あと{n}秒', { n: left }) : tr('手順を決める時間　あと{n}秒', { n: left });
-    if (phase) phase.textContent = v.status === 'lobby' ? tr('集まった人がそろったら、手順を決めていっせいに走ります。待っているあいだに決めてもOK') : tr('全員が決めるか、時間になったらスタート。決めなかったカモは休ませて走ります');
+    if (clock) clock.textContent = v.status === 'lobby' ? (room ? tr('仲間を待っています（{n}人）', { n: v.members.length }) : tr('人を待っています　あと{n}秒', { n: left })) : tr('手順を決める時間　あと{n}秒', { n: left });
+    if (phase) phase.textContent = v.status === 'lobby' ? (room ? tr('そろったら主がスタート。待っているあいだに手順を決めてもOK') : tr('集まった人がそろったら、手順を決めていっせいに走ります。待っているあいだに決めてもOK')) : tr('全員が決めるか、時間になったらスタート。決めなかったカモは休ませて走ります');
     const ms = app.querySelector('[data-members]');
-    if (ms) ms.innerHTML = enPunct(`<table class="final live-members">${v.members.map((m) => `<tr class="${m.me ? 'me' : ''}"><td>${duck(m.look, 0, 2)}</td><td>${esc(m.duck)}${m.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${esc(m.nick)}${tr('さん')}・${esc(trx(m.stage))}</div></td><td class="r small">${m.ready ? `<b class="hit">${tr('決めた')}</b>` : tr('考え中')}</td></tr>`).join('')}</table><div class="small muted">${tr('{n}羽（6羽まで。人のカモだけで走ります）', { n: v.members.length })}</div>`);
+    if (ms) ms.innerHTML = enPunct(`<table class="final live-members">${v.members.map((m) => `<tr class="${m.me ? 'me' : ''}"><td>${duck(m.look, 0, 2)}</td><td>${esc(m.duck)}${m.me ? tr('<span class="tag yellow">あなた</span>') : ''}${m.host ? `<span class="tag">${tr('主')}</span>` : ''}<div class="owner">${esc(m.nick)}${tr('さん')}・${esc(trx(m.stage))}</div></td><td class="r small">${m.ready ? `<b class="hit">${tr('決めた')}</b>` : tr('考え中')}</td></tr>`).join('')}</table><div class="small muted">${room ? tr('{n}人（6羽をこえたら組に分けて走り、同じコースのタイムで全体の順位）', { n: v.members.length }) : tr('{n}羽（6羽まで。人のカモだけで走ります）', { n: v.members.length })}</div>`);
+    hostBox();
   };
   const finish = () => {
     end();
     if (v.status === 'solo') {
       mount(`<div class="res-head dot">${tr('いっせいレース')}</div>
-        <section class="frame small center">${tr('いまは相手が見つかりませんでした。もう一度さがすか、挑戦状を友だちに送ってみましょう')}</section>
-        <div class="btns"><button class="btn yellow dot" data-again>${tr('もう一度さがす')}</button><button class="btn dot" data-new>${tr('挑戦状を作る')}</button><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
-      app.querySelector('[data-again]')!.addEventListener('click', () => void liveScreen());
+        <section class="frame small center">${room ? tr('部屋が閉じました') : tr('いまは相手が見つかりませんでした。もう一度さがすか、挑戦状を友だちに送ってみましょう')}</section>
+        <div class="btns"><button class="btn yellow dot" data-again>${room ? tr('仲間と部屋を作る') : tr('もう一度さがす')}</button><button class="btn dot" data-new>${tr('挑戦状を作る')}</button><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
+      app.querySelector('[data-again]')!.addEventListener('click', () => void liveScreen(room ? { kind: 'create' } : { kind: 'public' }));
       app.querySelector('[data-new]')!.addEventListener('click', () => void duelNewScreen());
       app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
       return;
     }
     const r = v.race!;
-    vsRace(r, tr('いっせいレース'), () => {
+    vsRace(r, room ? tr('仲間の部屋') : tr('いっせいレース'), () => {
       const humans = r.field.filter((e) => e.owner).length;
       const beat = r.order.slice(r.place).filter((i) => r.field[i]!.owner && i !== r.me).length;
-      vsResultScreen(r, r.place === 1 ? tr('いっせいレース 1着！') : `${tr('いっせいレース')} ${placeStr(r.place)}`,
-        [r.place === 1 ? tr('ほかの {n}羽に、ぜんぶ勝ちました', { n: humans - 1 }) : beat > 0 ? tr('ほかの {n}羽のうち、{b}羽に勝ちました', { n: humans - 1, b: beat }) : tr('あと一歩。手順を変えて、もう一度'), ...(r.pt > 0 ? [`<b class="hit">+${r.pt}pt</b>`] : [])],
-        `<button class="btn yellow dot" data-again>${tr('もう一度')}</button><button class="btn dot" data-back>${tr('今週のシーズンへ')}</button>`,
+      const many = r.heats > 1;
+      // 組が2つ以上なら、全体の順位（タイム順）を見せる
+      const overall = many ? `<section class="frame"><h2>${tr('全体の順位（{n}組・同じコースのタイム）', { n: r.heats })}</h2><table class="final">${r.overall.map((x, k) => `<tr class="${x.me ? 'me' : ''}"><td class="dot">${k + 1}</td><td>${duck(x.look, 0, 2)}</td><td>${esc(x.duck)}${x.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${esc(x.nick)}${tr('さん')}・${tr('{n}組', { n: x.heat })}</div></td><td class="r dot">${x.time.toFixed(1)}${tr('秒')}</td></tr>`).join('')}</table></section>` : '';
+      const head = many ? (r.overallPlace === 1 ? tr('全体 1位！') : tr('全体 {n}位', { n: r.overallPlace })) : r.place === 1 ? tr('いっせいレース 1着！') : `${tr('いっせいレース')} ${placeStr(r.place)}`;
+      const line = many ? tr('{n}人のうち {p}位（組の中では {q}）', { n: r.overall.length, p: r.overallPlace, q: placeStr(r.place) })
+        : r.place === 1 ? tr('ほかの {n}羽に、ぜんぶ勝ちました', { n: humans - 1 }) : beat > 0 ? tr('ほかの {n}羽のうち、{b}羽に勝ちました', { n: humans - 1, b: beat }) : tr('あと一歩。手順を変えて、もう一度');
+      const again = room ? (v.host ? tr('次のレース（同じ部屋）') : tr('次のレースへ')) : tr('もう一度');
+      vsResultScreen(r, head, [line, ...(r.pt > 0 ? [`<b class="hit">+${r.pt}pt</b>`] : [])],
+        `<button class="btn yellow dot" data-again>${again}</button><button class="btn dot" data-back>${tr('今週のシーズンへ')}</button>`,
         () => {
-          app.querySelector('[data-again]')!.addEventListener('click', () => void liveScreen());
+          app.querySelector('[data-again]')!.addEventListener('click', () => void liveScreen(room ? (v.host ? { kind: 'next', code: room } : { kind: 'join', code: room }) : { kind: 'public' }));
           app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
-        });
+        }, overall);
     });
   };
   const poll = async () => {
@@ -1885,11 +1959,33 @@ async function liveScreen(): Promise<void> {
     }
   };
   void loop();
+  if (room) {
+    const text = enPunct(tr('KAMO CUP の部屋で、いっせいにカモを走らせよう。合言葉 {code}', { code: room }));
+    app.querySelector('[data-invite]')?.addEventListener('click', async () => {
+      try {
+        if (navigator.share) await navigator.share({ title: 'KAMO CUP', text, url: roomUrl(room) });
+        else {
+          await navigator.clipboard.writeText(`${text}\n${roomUrl(room)}`);
+          app.querySelector('[data-copied]')!.textContent = tr('コピーしました');
+        }
+      } catch {
+        /* 閉じただけ */
+      }
+    });
+    app.querySelector('[data-copy-room]')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(`${text}\n${roomUrl(room)}`);
+        app.querySelector('[data-copied]')!.textContent = tr('コピーしました');
+      } catch {
+        app.querySelector('[data-copied]')!.textContent = roomUrl(room);
+      }
+    });
+  }
   app.querySelector<HTMLButtonElement>('[data-ready]')!.addEventListener('click', async (ev) => {
     const btn = ev.currentTarget as HTMLButtonElement;
     btn.disabled = true;
     try {
-      v = await api<LiveView>(`/api/kamo/live/${v.id}/prep`, { prep: p, name: myDuckName() });
+      v = await api<LiveView>(`/api/kamo/live/${v.id}/prep`, { prep: p, name: myDuckName() || undefined });
       btn.textContent = tr('決めました');
       app.querySelector('[data-err]')!.textContent = tr('選びなおすと、もう一度決められます');
       btn.disabled = false;
@@ -2121,6 +2217,17 @@ async function boot(): Promise<void> {
     if (left.length === 0) await syncAlbum();
   }
   if (k) return landingScreen(Number(k[1]));
+  const roomCode = new URLSearchParams(location.search).get('room');
+  if (online && roomCode && /^[0-9A-Za-z]{6}$/.test(roomCode)) {
+    history.replaceState(null, '', '/duck.html');
+    season = await fetchSeason();
+    if (season?.name && season.turns.length) career = seasonCareer(season);
+    if (season?.name || career) return liveScreen({ kind: 'join', code: roomCode.toUpperCase() });
+    // カモがまだいなければ、今週の卵を割って名前をつけてから
+    pendingRoom = roomCode.toUpperCase();
+    eggNo = 0;
+    return eggScreen();
+  }
   const dl = /^\/c\/([0-9A-Za-z]{6})$/.exec(location.pathname);
   if (dl) {
     if (online) {

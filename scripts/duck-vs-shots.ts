@@ -129,6 +129,20 @@ try {
   await a.waitForTimeout(300);
   await a.screenshot({ path: `${OUT}/v12-live-result.png`, fullPage: true });
   say('いっせいレース');
+  // 仲間の部屋（D111）
+  await a.click('[data-back]');
+  await a.waitForSelector('[data-room-new]');
+  await a.click('[data-room-new]');
+  await a.waitForSelector('.room-code');
+  const code = ((await a.textContent('.room-code')) ?? '').trim();
+  await b.click('[data-back]');
+  await b.goto(`${BASE}/duck.html?room=${code}${LANG ? `&${LANG.slice(1)}` : ''}`);
+  await b.waitForSelector('.room-code');
+  await a.waitForSelector('[data-start-room]:not([disabled])', { timeout: 5000 });
+  await a.waitForTimeout(600);
+  await a.screenshot({ path: `${OUT}/v13-room-lobby.png`, fullPage: true });
+  await b.screenshot({ path: `${OUT}/v14-room-guest.png` });
+  say('仲間の部屋');
   await browser.close();
   if (errors.length) throw new Error(`画面のエラー: ${errors.join('\n')}`);
   say('完了');

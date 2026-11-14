@@ -9,7 +9,7 @@ import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
 import { getSeason, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
-import { createDuel, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, prepLive, runDuel, setDuel } from './kamoduel.ts';
+import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, prepLive, runDuel, setDuel, startRoom } from './kamoduel.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { buyDeco, equipDeco, settleFinals, shareReward, useItem, walletView } from './kamowallet.ts';
 import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
@@ -242,6 +242,13 @@ export function createApp(deps: AppDeps) {
     return c.json(await joinLive(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
   });
   app.get('/api/kamo/live/waiting', async (c) => c.json(await liveWaiting(ctx)));
+  /** 仲間の部屋（D111）: 作る（code を渡すと同じ部屋の次のレース）・主がスタートする。入るのは /api/kamo/live/join に code を渡す。 */
+  app.post('/api/kamo/live/room', async (c) => {
+    await limit(c);
+    const w = await who(c);
+    return c.json(await createRoom(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
+  });
+  app.post('/api/kamo/live/:id/start', async (c) => c.json(await startRoom(ctx, await who(c), c.req.param('id'), await c.req.json().catch(() => null))));
   app.get('/api/kamo/live/:id', async (c) => c.json(await getLive(ctx, playerId(c, true)!, c.req.param('id'))));
   app.post('/api/kamo/live/:id/prep', async (c) => {
     await limit(c);
