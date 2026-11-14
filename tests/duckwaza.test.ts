@@ -2,7 +2,7 @@
  * わざ（遊んでいる途中で覚える特技）のテスト。
  */
 import { describe, expect, it } from 'vitest';
-import { bestSection, COURSES, KOTSU_BY_TRAINING, kotsuFrom, learnWaza, makeAbility, newCareer, raceOptions, rng, simulateRace, WAZA, WAZA_MAX, WAZA_NAME, WAZA_NOTE, type Ability, type Career, type Entrant, type RaceRecord, type Waza } from '../src/core/duckrace.ts';
+import { advance, bestSection, COURSES, nextField, type Kuse, KOTSU_BY_TRAINING, kotsuFrom, learnWaza, makeAbility, newCareer, raceOptions, rng, simulateRace, WAZA, WAZA_MAX, WAZA_NAME, WAZA_NOTE, type Ability, type Career, type Entrant, type RaceRecord, type Waza } from '../src/core/duckrace.ts';
 import { playTurn, prepareTurn, trainKotsu, type TurnChoice } from '../src/core/duckturn.ts';
 import { missingChars } from '../src/pixel/text.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
@@ -161,5 +161,48 @@ describe('わざの効き目', () => {
   it('わざの名前と説明は、引退カードのドット文字で描け、英語の辞書にもある', () => {
     expect(missingChars(WAZA.map((w) => WAZA_NAME[w]).join(''))).toEqual([]);
     expect(WAZA.flatMap((w) => [WAZA_NAME[w], WAZA_NOTE[w]]).filter((x) => !(x in EN))).toEqual([]);
+  });
+
+  it('悪いくせ（D113）: 負け方でつき（2つまで）、1着で古いほうから消え、レースで少し遅くなる', () => {
+    const base = newCareer('2026-11-09', 'kuse');
+    const rec = (place: number, extra: Partial<RaceRecord> = {}): RaceRecord => ({ stage: 'maiden', place, training: 'run', splits: [0, 0, 0, 0], course: 'pond', weather: 'hare', ...extra });
+    // 2戦続けて最下位なら「気おくれ」がつきうる（半分ほどの確率なので、いくつかのカモで試す）
+    let got = 0;
+    for (let k = 0; k < 40; k++) {
+      const c0 = { ...base, look: k };
+      const c1 = advance(c0, rec(6));
+      const c2 = advance(c1, rec(6));
+      if (c2.kuse?.includes('kiokure')) {
+        got++;
+        expect(c2.races[1]!.gotKuse).toBe('kiokure');
+        // 1着で消える
+        const c3 = advance(c2, rec(1));
+        expect(c3.kuse).toEqual([]);
+        expect(c3.races[2]!.fixedKuse).toBe('kiokure');
+      }
+    }
+    expect(got).toBeGreaterThan(5);
+    expect(got).toBeLessThan(35);
+    // 2つまで
+    let c: Career = { ...base, kuse: ['deokure', 'amegirai'] };
+    c = advance(c, rec(6, { firstRank: 1, lastRank: 6 }));
+    expect(c.kuse).toHaveLength(2);
+    // くせのあるカモは、同じ出走表で少し遅い（でたらめな相手と何度も走らせて、平均の着順で比べる）
+    let worse = 0;
+    let same = 0;
+    for (let s = 0; s < 120; s++) {
+      const field = nextField(base, `kf${s}`, 'rest').field;
+      const me = field.findIndex((e) => e.isPlayer);
+      const course = COURSES[s % COURSES.length]!;
+      const a = simulateRace(field, s, course, 'ame');
+      const b = simulateRace(field.map((e, i) => (i === me ? { ...e, kuse: ['deokure', 'amegirai'] as Kuse[] } : e)), s, course, 'ame');
+      const pa = a.order.indexOf(me);
+      const pb = b.order.indexOf(me);
+      if (pb > pa) worse++;
+      if (pb === pa) same++;
+    }
+    expect(worse).toBeGreaterThan(20);
+    // 展開（前のカモの後ろで風よけ）しだいで、遅いほうがうまくいくこともある。悪くなるほうがずっと多い
+    expect(worse).toBeGreaterThan((120 - worse - same) * 3);
   });
 });

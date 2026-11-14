@@ -384,3 +384,11 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .room-code { font-size: 20px; color: var(--yellow); letter-spacing: 2px; }
 .room-box [data-host-box] { margin-top: 8px; }
 .room-box [data-host-box] .go { width: 100%; margin: 8px 0 0; }
+/* 重賞の格の札（D112） */
+.tag.grade { margin-right: 6px; }
+.tag.grade.g2 { background: var(--yellow); color: var(--ink); }
+/* わざ（青）と悪いくせ（赤）。D113 */
+.tag.waza { border-color: var(--sky); color: var(--ink); background: var(--sky); }
+.tag.kuse { border-color: var(--red); color: var(--white); background: var(--red); margin-left: 6px; }
+.kuse-new { margin-top: 4px; color: var(--rose); }
+.kuse-new .dot { color: var(--red); }

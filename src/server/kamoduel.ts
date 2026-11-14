@@ -9,7 +9,7 @@
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
-import { newCareer, ownerNickname, simulateRace, STAGE_LABEL, TICKS_PER_SEC, type Career, type Entrant, type Stage, type Weather } from '../core/duckrace.ts';
+import { newCareer, ownerNickname, simulateRace, CLASS_LABEL, TICKS_PER_SEC, type Career, type Entrant, type Stage, type Weather } from '../core/duckrace.ts';
 import { DEFAULT_PREP, validVersusPrep, versusCourse, versusEntrant, versusField, type VersusPrep } from '../core/duckversus.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { missingChars } from '../pixel/text.ts';
@@ -34,7 +34,7 @@ export const DUEL_TRIES = 3;
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
 /** 段の言葉（引退していれば「引退」）。 */
-const stageLabel = (s: string) => STAGE_LABEL[s as Stage] ?? s;
+const stageLabel = (s: string) => CLASS_LABEL[s as Stage] ?? s;
 
 /** でたらめな種（部屋・挑戦状ごと）。 */
 function randomSeed(): number {

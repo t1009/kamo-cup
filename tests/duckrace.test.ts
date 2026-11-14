@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import partsJson from '../assets/kamo/parts.json';
 import framesJson from '../assets/kamo/frames.json';
 import { PALETTES } from '../src/generated/art.ts';
-import { CLASS_ORDER, SEASON_RACES,
+import { CLASS_ORDER, SEASON_RACES, classIndex,
   advance, careerScore, crowdBets, eggAbility, feed, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
   raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, motivationPrep, motivationAfterRace, COURSES, MAIDEN_LIMIT, RACE_LEN, TICKS_PER_SEC,
   type Career, type Entrant, type Training,
@@ -101,7 +101,7 @@ describe('現役生活', () => {
     expect(raceOptions({ ...c, stage: 'kessho' }, 'a')).toHaveLength(1);
   });
 
-  it('シーズンは7戦（D106）。負けても引退せず、昇級ポイント（1着4・2着2・3着1）が4たまると上のクラスへ（D109）。G1 の1着は優勝でそこで終わり', () => {
+  it('シーズンは7戦（D106）。未勝利戦・L は1着でだけ上がり、重賞は収得賞金3で G1 へ（D112）。G1 の1着は優勝でそこで終わり', () => {
     let champions = 0;
     for (let i = 0; i < 150; i++) {
       const c = play(`q${i}`);
@@ -109,33 +109,42 @@ describe('現役生活', () => {
       const won = c.endReason === 'kanso';
       if (won) champions++;
       else expect(c.races).toHaveLength(SEASON_RACES);
-      let pts = 0;
+      let earn = 0;
       c.races.forEach((r, k) => {
         const next = c.races[k + 1];
-        const order = CLASS_ORDER.indexOf(r.stage as 'maiden');
-        if (r.stage !== 'kessho') pts += [4, 2, 1][r.place - 1] ?? 0;
-        const up = r.stage !== 'kessho' && pts >= 4;
-        if (up) pts = 0;
-        // ポイントが4たまったら次は1つ上のクラス、それ以外は同じクラス（1着ならすぐ上がる）
-        if (next) expect(CLASS_ORDER.indexOf(next.stage as 'maiden')).toBe(up ? order + 1 : order);
-        if (r.place === 1 && r.stage !== 'kessho' && next) expect(CLASS_ORDER.indexOf(next.stage as 'maiden')).toBe(order + 1);
+        if (!next) return;
+        const cls = classIndex(r.stage);
+        let up = false;
+        if (r.stage === 'maiden' || r.stage === 'yosen') up = r.place === 1;
+        else if (r.stage === 'junkessho' || r.stage === 'g2') {
+          earn += (r.stage === 'g2' ? [3, 1] : [2, 1])[r.place - 1] ?? 0;
+          up = earn >= 3;
+        }
+        expect(classIndex(next.stage)).toBe(up ? cls + 1 : cls);
+        if (up && r.stage !== 'maiden' && r.stage !== 'yosen') earn = -99;
       });
       if (c.endReason === 'mishori') expect(c.races.every((r) => r.stage === 'maiden' && r.place > 1)).toBe(true);
     }
     // 優勝はめったにない（でたらめに遊ぶと数%）
     expect(champions).toBeLessThan(15);
   });
-  it('2着2回でも上がれる。7戦目で上がったときも、上がったクラスで数える（D109）', () => {
-    const base = newCareer('2026-11-09', 'pts');
-    const rec = (stage: 'maiden' | 'yosen', place: number) => ({ stage, place, training: 'run' as const, splits: [0, 0, 0, 0], course: 'pond', weather: 'hare' as const });
-    let c = advance(base, rec('maiden', 2));
-    expect([c.stage, c.pts]).toEqual(['maiden', 2]);
-    c = advance(c, rec('maiden', 2));
-    expect([c.stage, c.pts, c.peak]).toEqual(['yosen', 0, 1]);
-    c = advance(c, rec('yosen', 3));
-    expect([c.stage, c.pts]).toEqual(['yosen', 1]);
+
+  it('重賞は毎日 G3 と G2 から選び、G2 を勝てばすぐ G1。G3 は勝って、もう1つ2着以上で G1（D112）', () => {
+    const base = { ...newCareer('2026-11-09', 'grade'), stage: 'junkessho' as const };
+    const opts = raceOptions({ ...base, races: [{ stage: 'yosen', place: 1, training: 'run', splits: [0, 0, 0, 0] }] }, 'grade');
+    expect(opts.map((o) => o.grade).sort()).toEqual(['g2', 'junkessho', 'junkessho']);
+    const rec = (stage: 'junkessho' | 'g2' | 'maiden' | 'yosen', place: number) => ({ stage, place, training: 'run' as const, splits: [0, 0, 0, 0], course: 'pond', weather: 'hare' as const });
+    expect(advance(base, rec('g2', 1)).stage).toBe('kessho');
+    let c = advance(base, rec('junkessho', 1));
+    expect([c.stage, c.earn]).toEqual(['junkessho', 2]);
+    c = advance(c, rec('g2', 2));
+    expect([c.stage, c.earn]).toEqual(['kessho', 3]);
+    // 未勝利戦は2着を何度とっても上がれない
+    let m = newCareer('2026-11-09', 'maiden');
+    for (let k = 0; k < 3; k++) m = advance(m, rec('maiden', 2));
+    expect(m.stage).toBe('maiden');
     // 7戦目で上がると、シーズンは終わるが peak は上がる
-    let d = base;
+    let d = newCareer('2026-11-09', 'last');
     for (const p of [5, 5, 5, 5, 5, 5]) d = advance(d, rec('maiden', p));
     d = advance(d, rec('maiden', 1));
     expect([d.stage, d.peak]).toEqual(['retired', 1]);

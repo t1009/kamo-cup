@@ -83,6 +83,25 @@ export const WAZA_NOTE: Record<Waza, string> = {
   tsubasa: '飛びこみのコツ → 空で少し速い', oobutai: '決勝に出た → 決勝で少し速い', okiagari: '5着以下の次に2着以内 → 前のレースで負けていると速い',
 };
 
+/**
+ * 悪いくせ（D113。持ち主の「赤い特殊能力・青い特殊能力がついたりしないか」。青はわざ、赤はくせ）。
+ * レースの出来事でつき（半分ほどの確率。2つまで）、1着をとると古いほうから1つ消える。効き目は、わざの反対で、場面ごとに少し遅い。
+ */
+export type Kuse = 'deokure' | 'batekuse' | 'amegirai' | 'kiokure' | 'yosomi';
+export const KUSE: readonly Kuse[] = ['deokure', 'batekuse', 'amegirai', 'kiokure', 'yosomi'];
+export const KUSE_MAX = 2;
+export const KUSE_NAME: Record<Kuse, string> = { deokure: '出遅れぐせ', batekuse: 'ばてぐせ', amegirai: '雨ぎらい', kiokure: '気おくれ', yosomi: 'よそ見ぐせ' };
+/** くせの「つき方 → 効き目」。 */
+export const KUSE_NOTE: Record<Kuse, string> = {
+  deokure: '最初の区間で5番手以下のまま負けた → 出だしが遅い',
+  batekuse: '最初の区間は2番手以内なのに、最後の区間で5番手以下 → 最後の区間で遅い',
+  amegirai: '雨のレースで5着以下（雨が得意でないカモ）→ 雨の日に遅い',
+  kiokure: '2戦続けて最下位 → ほかのカモに並ばれると縮こまる',
+  yosomi: 'やる気がどん底のまま走った → ときどきよそ見をして遅れる',
+};
+/** くせの効き目（1 tick あたりの速さを引く）。わざのよく合ったときより小さい。 */
+export const KUSE_HIT = 0.035;
+
 /** わざを覚えるのに要るコツの数。 */
 export const KOTSU_NEED = 2;
 /** 調教ごとに、コツがつかめるわざ。 */
@@ -143,6 +162,8 @@ export interface Entrant {
   nemesis?: boolean;
   /** 覚えているわざ。 */
   waza?: Waza[];
+  /** ついている悪いくせ（D113）。 */
+  kuse?: Kuse[];
   /** 仲間（同じリーグの人）のカモ。 */
   mate?: boolean;
   name: string;
@@ -500,6 +521,16 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         if (wz.includes('tsubasa') && sec === 'fly') v += Math.max(0, 0.01 * (a.fly - 5));
         if (wz.includes('serikachi') && prog > 0.6 && nearest(i, true) <= 2) v += 0.04;
       }
+      // 悪いくせ（D113。場面ごとに少し遅い）
+      const ks = e.kuse;
+      if (ks) {
+        if (ks.includes('deokure') && prog < 0.15) v -= KUSE_HIT;
+        if (ks.includes('batekuse') && prog > 0.67) v -= KUSE_HIT;
+        if (ks.includes('amegirai') && weather === 'ame') v -= KUSE_HIT * 0.6;
+        if (ks.includes('kiokure') && nearest(i, true) <= 1) v -= KUSE_HIT;
+        // よそ見は、ときどき（乱数を使わず、時刻と枠で決める。ほかのカモの走りを変えない）
+        if (ks.includes('yosomi') && (t * 37 + i * 101) % 97 < 8) v -= KUSE_HIT * 2;
+      }
       // 気質の手がかり（自分のカモだけ）
       if (t === 6) {
         if (K >= 1) sayStat(t, 'kuma', i, 'temper', 1, '気合十分の飛び出し！');
@@ -729,21 +760,26 @@ export const STAGE_LABEL: Record<Stage, string> = { maiden: '未勝利戦', yose
 export const MAIDEN_LIMIT = 3;
 /**
  * 1シーズンのレースの数（D106。1週間・1日1戦。持ち主の「1シーズンを1週間・7戦にして毎日来る習慣に」）。負けても引退せず、7戦を走る。
- * 昇級ポイント（1着4・2着2・3着1）が4たまると上のクラスへ（D109）。G1 は1着で優勝（そこでシーズン終わり）。
+ * 未勝利戦と L は1着で上のクラスへ。重賞（G3・G2）は収得賞金が G1_LINE たまると G1 へ（D112）。G1 は1着で優勝（そこでシーズン終わり）。
  */
 export const SEASON_RACES = 7;
-/** クラスの順（上がるほど相手が強い）。 */
-export const CLASS_ORDER: readonly Exclude<Stage, 'retired'>[] = ['maiden', 'yosen', 'junkessho', 'g2', 'kessho'];
 /**
- * 昇級ポイント（D109。弱くても楽しく: 1着でなくても、2着・3着を重ねれば上がれる）。1着4・2着2・3着1。PROMOTE_PTS たまると上のクラスへ（0から数えなおす）。
- * 1着はすぐ昇級。2着2回、2着1回＋3着2回でも昇級。
+ * カモのクラスの順（D112。持ち主の「未勝利と L は勝たないと上がれない。G3 か G2 を勝てば、賞金上位が G1」）。
+ * 未勝利戦 → L → 重賞（毎日 G3 と G2 のレースから選ぶ）→ G1。g2 はクラスではなく、重賞の中のレースの格（記録の stage に残る）。
  */
-export const CLASS_PTS: readonly number[] = [4, 2, 1];
-export const PROMOTE_PTS = 4;
+export const CLASS_ORDER: readonly Exclude<Stage, 'retired'>[] = ['maiden', 'yosen', 'junkessho', 'kessho'];
+/** カモのクラスの名前（重賞のあいだは「重賞」。レースの格は STAGE_LABEL）。 */
+export const CLASS_LABEL: Record<Stage, string> = { maiden: '未勝利戦', yosen: 'L', junkessho: '重賞', g2: '重賞', kessho: 'G1', retired: '引退' };
+/**
+ * 重賞の収得賞金（G1 に出られるかを決める。1着・2着）。G1_LINE たまると G1 へ。
+ * G2 を勝てばすぐ G1。G3 なら、勝ったうえに、もう1つ2着以上（重賞を2つ勝つ、G3 1勝＋重賞2着1回）。
+ */
+export const GRADE_EARN: Record<'junkessho' | 'g2', readonly number[]> = { junkessho: [2, 1], g2: [3, 1] };
+export const G1_LINE = 3;
 /** 着順ごとの賞金（クラスごと。1着・2着・3着。それより下は0）。 */
 export const PLACE_PRIZE: Record<Exclude<Stage, 'retired'>, readonly number[]> = { maiden: [100, 30, 15], yosen: [150, 50, 25], junkessho: [250, 90, 45], g2: [400, 150, 70], kessho: [1000, 400, 200] };
-/** クラスの番号（未勝利戦 0 〜 G1 4）。 */
-export const classIndex = (s: Stage): number => (s === 'retired' ? -1 : CLASS_ORDER.indexOf(s));
+/** クラスの番号（未勝利戦 0・L 1・重賞 2・G1 3。G2 のレースも重賞の 2）。 */
+export const classIndex = (s: Stage): number => (s === 'retired' ? -1 : s === 'g2' ? 2 : CLASS_ORDER.indexOf(s));
 
 export type Training = 'run' | 'swim' | 'fly' | 'rest';
 export const TRAINING_LABEL: Record<Training, string> = { run: '走りこみ', swim: '泳ぎこみ', fly: '飛びこみ', rest: 'ひと休み' };
@@ -770,6 +806,12 @@ export interface RaceRecord {
   /** 最初・最後の区間のタイムがいちばん速かったか。 */
   firstBest?: boolean;
   lastBest?: boolean;
+  /** 最初と最後の区間の、6羽の中の順位（くせのつき方に使う。D113）。 */
+  firstRank?: number;
+  lastRank?: number;
+  /** このレースでついたくせ・消えたくせ。 */
+  gotKuse?: Kuse;
+  fixedKuse?: Kuse;
   /** このレースで覚えたわざ。 */
   learned?: Waza[];
 }
@@ -796,9 +838,11 @@ export interface Career {
   kotsu?: Partial<Record<Waza, number>>;
   /** お守り（おかわりの卵の道具。未勝利戦のあいだ調子が少しよい。D103）。 */
   charm?: boolean;
-  /** いまのクラスでためた昇級ポイント（D109）。 */
-  pts?: number;
-  /** いちばん上まで行ったクラスの番号（未勝利戦 0 〜 G1 4。D109）。 */
+  /** ついている悪いくせ（D113）。 */
+  kuse?: Kuse[];
+  /** 重賞でためた収得賞金（G1_LINE で G1 へ。D112）。 */
+  earn?: number;
+  /** いちばん上まで行ったクラスの番号（未勝利戦 0・L 1・重賞 2・G1 3。D109）。 */
   peak?: number;
 }
 
@@ -949,6 +993,8 @@ export interface RaceOption {
   course: Course;
   weather: Weather;
   seed: number;
+  /** 重賞のレースの格（G3 = junkessho・G2 = g2。D112）。重賞のほかはない。 */
+  grade?: 'junkessho' | 'g2';
 }
 
 /**
@@ -979,6 +1025,11 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     const weather = ev.weather && lean ? ev.weather : w;
     out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${c.date}:${no}:${k}`) });
   }
+  // 重賞: 3つのうち1つが G2（相手が強く、勝てば G1 にすぐ届く）、ほかは G3（D112）
+  if (c.stage === 'junkessho') {
+    const g2 = Math.floor(rng(hashSeed(`grade:${playerKey}:${c.date}:${no}`))() * out.length);
+    out.forEach((o, k) => (o.grade = k === g2 ? 'g2' : 'junkessho'));
+  }
   return out;
 }
 
@@ -1002,6 +1053,8 @@ export interface Rival {
   mate?: boolean;
   /** 覚えていたわざ。 */
   waza?: Waza[];
+  /** ついていた悪いくせ（D113）。 */
+  kuse?: Kuse[];
 }
 
 /** プレイヤーの番号などから、持ち主の呼び名を作る（「三丁目のたぬき」）。 */
@@ -1016,7 +1069,7 @@ export function ownerNickname(seed: string): string {
 export function nextField(c: Career, playerKey: string, training: Training, option?: RaceOption, extraCond = 0, tactic: Tactic = 'jizai', rivals: readonly Rival[] = []): { field: Entrant[]; option: RaceOption } {
   const opt = option ?? raceOptions(c, playerKey)[0]!;
   const r = rng(opt.seed);
-  const level = OPPONENT_LEVEL[c.stage === 'retired' ? 'kessho' : c.stage];
+  const level = OPPONENT_LEVEL[opt.grade ?? (c.stage === 'retired' ? 'kessho' : c.stage)];
   const playerLane = 1 + Math.floor(r() * 6);
   const nameRng = rng(opt.seed ^ 0x5bd1e995);
   // 相手の作戦と持ち主は別の乱数（能力の並びを変えないため）
@@ -1030,7 +1083,7 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
       const wz = c.waza ?? [];
       const lastPlace = c.races.length ? c.races[c.races.length - 1]!.place : 0;
       const wazaCond = (wz.includes('oobutai') && c.stage === 'kessho' ? 0.04 : 0) + (wz.includes('okiagari') && lastPlace >= 5 ? 0.04 : 0);
-      field.push({ name: c.name, lane, ability: train(c.ability, training), cond: (training === 'rest' ? 0.06 : (r() - 0.5) * 0.06) + extraCond + wazaCond + (c.charm && c.stage === 'maiden' ? CHARM_COND : 0), look: c.look, isPlayer: true, tactic: tournament ? tactic : 'jizai', ...(wz.length ? { waza: [...wz] } : {}) });
+      field.push({ name: c.name, lane, ability: train(c.ability, training), cond: (training === 'rest' ? 0.06 : (r() - 0.5) * 0.06) + extraCond + wazaCond + (c.charm && c.stage === 'maiden' ? CHARM_COND : 0), look: c.look, isPlayer: true, tactic: tournament ? tactic : 'jizai', ...(wz.length ? { waza: [...wz] } : {}), ...(c.kuse?.length ? { kuse: [...c.kuse] } : {}) });
       continue;
     }
     // 能力・調子・見た目を先に引き、名前は別の乱数で選ぶ（自分のカモの名前で、相手の強さが変わらないように）
@@ -1043,7 +1096,7 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
     const t = tournament ? TACTICS[Math.floor(extraRng() * TACTICS.length)]! : 'jizai';
     // 自動マッチングで選ばれたほかの人のカモがいれば、その枠はその人のカモ。いなければ CPU（持ち主なし）
     const rv = rivals[k++];
-    if (rv) field.push({ name: rv.name, lane, ability: rv.ability, cond: rv.cond, look: rv.look, tactic: tournament ? rv.tactic : 'jizai', owner: rv.owner, ...(rv.nemesis ? { nemesis: true } : {}), ...(rv.mate ? { mate: true } : {}), ...(rv.waza?.length ? { waza: rv.waza } : {}) });
+    if (rv) field.push({ name: rv.name, lane, ability: rv.ability, cond: rv.cond, look: rv.look, tactic: tournament ? rv.tactic : 'jizai', owner: rv.owner, ...(rv.nemesis ? { nemesis: true } : {}), ...(rv.mate ? { mate: true } : {}), ...(rv.waza?.length ? { waza: rv.waza } : {}), ...(rv.kuse?.length ? { kuse: rv.kuse } : {}) });
     else field.push({ name: nm, lane, ability, cond, look, tactic: t });
   }
   return { field, option: opt };
@@ -1110,25 +1163,41 @@ export const WAZA_PER_RACE = 1;
 export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const races = [...c.races, rec];
   let { stage, prize, endReason } = c;
-  let pts = c.pts ?? 0;
+  let earn = c.earn ?? 0;
   let peak = c.peak ?? 0;
-  // シーズン制（D106・D109）: 着順の賞金と昇級ポイントを足し、ポイントがたまったら上のクラスへ。G1 の1着は優勝でシーズン終わり。7戦走ったら終わり
+  // シーズン制（D106・D112）: 未勝利戦と L は1着で上のクラスへ。重賞は収得賞金がたまったら G1 へ。G1 の1着は優勝でシーズン終わり。7戦走ったら終わり
   if (stage !== 'retired') {
-    prize += PLACE_PRIZE[stage][rec.place - 1] ?? 0;
+    // そのレースの格（重賞なら G3 か G2）
+    const grade: Exclude<Stage, 'retired'> = stage === 'junkessho' && (rec.stage === 'g2' || rec.stage === 'junkessho') ? rec.stage : stage;
+    prize += PLACE_PRIZE[grade][rec.place - 1] ?? 0;
     if (stage === 'kessho' && rec.place === 1) {
       stage = 'retired';
       endReason = 'kanso';
-    } else if (stage !== 'kessho') {
-      pts += CLASS_PTS[rec.place - 1] ?? 0;
-      if (pts >= PROMOTE_PTS) {
-        stage = CLASS_ORDER[CLASS_ORDER.indexOf(stage) + 1]!;
-        pts = 0;
+    } else if ((stage === 'maiden' || stage === 'yosen') && rec.place === 1) {
+      stage = CLASS_ORDER[CLASS_ORDER.indexOf(stage) + 1]!;
+      peak = Math.max(peak, classIndex(stage));
+    } else if (stage === 'junkessho') {
+      earn += GRADE_EARN[grade as 'junkessho' | 'g2'][rec.place - 1] ?? 0;
+      if (earn >= G1_LINE) {
+        stage = 'kessho';
         peak = Math.max(peak, classIndex(stage));
       }
     }
     if (stage !== 'retired' && races.length >= SEASON_RACES) {
       endReason = stage === 'maiden' ? 'mishori' : 'haitai';
       stage = 'retired';
+    }
+  }
+  // 悪いくせ: 1着で古いほうから1つ消え、負け方によっては1つつく（D113）
+  let kuse = [...(c.kuse ?? [])];
+  let gotKuse: Kuse | undefined;
+  let fixedKuse: Kuse | undefined;
+  if (rec.place === 1 && kuse.length) fixedKuse = kuse.shift();
+  else {
+    const k = kuseFrom(c, rec);
+    if (k) {
+      kuse = [...kuse, k];
+      gotKuse = k;
     }
   }
   let ability = grow(c.ability, rec.training);
@@ -1138,8 +1207,26 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const stageUp = stage !== c.stage && stage !== 'retired';
   const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp).m;
   const learned = canLearn ? learnWaza(c, rec) : [];
-  const last = { ...rec, ...(learned.length ? { learned } : {}) };
-  return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], pts, peak };
+  const last = { ...rec, ...(learned.length ? { learned } : {}), ...(gotKuse ? { gotKuse } : {}), ...(fixedKuse ? { fixedKuse } : {}) };
+  return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak, kuse };
+}
+
+/** このレースの負け方でつく悪いくせ（つかなければ null）。当てはまるものの中から、半分ほどの確率で1つ（2つまで。持っているものはつかない）。 */
+export function kuseFrom(c: Career, rec: RaceRecord): Kuse | null {
+  const have = new Set(c.kuse ?? []);
+  if (rec.place === 1 || have.size >= KUSE_MAX) return null;
+  const prev = c.races[c.races.length - 1];
+  const ok: Record<Kuse, boolean> = {
+    deokure: (rec.firstRank ?? 0) >= 5 && rec.place >= 4,
+    batekuse: (rec.firstRank ?? 6) <= 2 && (rec.lastRank ?? 0) >= 5,
+    amegirai: rec.weather === 'ame' && rec.place >= 5 && c.ability.weather !== 'ame',
+    kiokure: rec.place >= 6 && (prev?.place ?? 0) >= 6,
+    yosomi: (rec.motivation ?? 0) <= -2,
+  };
+  const can = KUSE.filter((k) => ok[k] && !have.has(k));
+  if (!can.length) return null;
+  const r = rng(hashSeed(`kuse:${c.date}:${c.look}:${c.eggNo}:${c.races.length}`));
+  return r() < 0.5 ? can[Math.floor(r() * can.length)]! : null;
 }
 
 /** シーズンを、走った分のところで終える（週が終わって7戦走れなかったとき）。 */
@@ -1150,7 +1237,7 @@ export function closeSeason(c: Career): Career {
 
 /** 現役生活の点（珍しさの比べ用）。どこまで勝ち上がったか＋着順。 */
 export function careerScore(c: Career): number {
-  // シーズン制（D106・D109）: どこまで上がれたか → 優勝 → G1 のいちばんよい着順 → いちばん上のクラスに何戦目で着いたか（早いほどよい）→ そのクラスの昇級ポイント → 平均の着順
+  // シーズン制（D106・D112）: どこまで上がれたか → 優勝 → G1 のいちばんよい着順 → 重賞の収得賞金 → いちばん上のクラスに何戦目で着いたか（早いほどよい）→ 平均の着順
   // 7戦目で上がった（上のクラスを走れなかった）ときも、上がったことは数える（peak）
   let top = c.peak ?? 0;
   for (const r of c.races) top = Math.max(top, classIndex(r.stage));
@@ -1160,8 +1247,8 @@ export function careerScore(c: Career): number {
   const firstTop = c.races.findIndex((r) => classIndex(r.stage) === top);
   const early = firstTop >= 0 ? SEASON_RACES - firstTop : 0;
   const avgPlace = c.races.reduce((a, r) => a + r.place, 0) / Math.max(1, c.races.length);
-  const pts = c.stage === 'retired' || classIndex(c.stage) === top ? (c.pts ?? 0) : 0;
-  return top * 100 + (champion ? 60 : 0) + (7 - bestFinal) * 6 + early * 2 + pts * 2 + (6 - avgPlace) * 0.2;
+  const earn = top === 2 ? Math.min(G1_LINE, c.earn ?? 0) : 0;
+  return top * 100 + (champion ? 60 : 0) + (7 - bestFinal) * 6 + earn * 12 + early * 2 + (6 - avgPlace) * 0.2;
 }
 
 /**

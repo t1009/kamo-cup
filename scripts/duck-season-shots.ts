@@ -57,6 +57,11 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
 async function race(p: Page, k: number, shot: (n: string) => Promise<unknown>, taken: Set<string>): Promise<void> {
   await p.waitForSelector('[data-t]');
   const opt = await p.$$('[data-o]');
+  // 重賞のレース選び（G3 と G2。D112）
+  if (!taken.has('d11i-grade-pick') && (await p.$('.tag.grade'))) {
+    await p.locator('.opts-list').scrollIntoViewIfNeeded();
+    await shot('d11i-grade-pick');
+  }
   if (opt.length > 1) await p.click(`[data-o="${k % opt.length}"]`);
   await p.click(`[data-t="${['run', 'swim', 'fly', 'rest'][k % 4]}"]`);
   await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });

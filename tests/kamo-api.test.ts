@@ -567,7 +567,7 @@ describe('今週のシーズンの順位（D083・D106）', () => {
     await ins('p3', '2026-11-02', 'kessho', 7, 999); // 先週は入らない
     const w = (await (await browser(s.app)('/api/kamo/week')).json()) as { week: string; rows: Array<{ stage: string; races: number }> };
     expect(w.week).toBe('2026-11-09');
-    expect(w.rows.map((r) => [r.stage, r.races])).toEqual([['G3', 4], ['L', 3]]);
+    expect(w.rows.map((r) => [r.stage, r.races])).toEqual([['重賞', 4], ['L', 3]]);
   });
 
   it('1日1戦。参加する前の日は広告なし、参加してから休んだ日は広告で取り戻せ、広告で明日の1戦を前倒しできる（合計7戦まで。D110）', async () => {

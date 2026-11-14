@@ -48,7 +48,8 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ol class="guide">
           <li>週のはじめに、今週の卵をタップして割る。<b>卵の能力は、その週の全員で同じ</b>です。能力は隠れています。</li>
           <li><b>1日1戦</b>。7戦で1週間のシーズンです。</li>
-          <li>昇級ポイント（1着4・2着2・3着1）が4たまると上のクラスへ（未勝利戦 → L → G3 → G2 → G1）。1着ならすぐ上がり、2着・3着を重ねても上がれます。G1 で1着なら優勝。G1 までたどり着くのは、ひとにぎりです。</li>
+          <li>未勝利戦と L は、1着で上のクラスへ。勝てないまま7戦が終わることもあります（本物の競馬と同じ）。</li>
+          <li>L を勝つと重賞。毎日 G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。G1 で1着なら優勝。G1 までたどり着くのは、ひとにぎりです。</li>
           <li>出走前に、レースを選び、調教し、エサをあげる。L からは作戦も選ぶ。</li>
           <li>週の途中から始めたら、参加する前の日の1戦は広告なしで走れます。参加してから休んだ日の1戦は、広告を見ると取り戻せます。広告で明日の1戦を今日走ることもできます（どれも、走れるのは週に7戦まで）。</li>
           <li>引退カードには、その週の走りから「ひとこと」が付きます（シルバーコレクター、最終戦で初勝利など）。</li>
@@ -162,7 +163,8 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <ol class="guide">
           <li>At the start of the week, tap this week's egg to crack it. <b>Everyone gets the same egg each week.</b> Its abilities are hidden.</li>
           <li><b>One race a day.</b> A season is 7 races over one week.</li>
-          <li>Earn promotion points (1st: 4, 2nd: 2, 3rd: 1). 4 points moves you up a class (Rookie race, L, G3, G2, G1). A win moves you up at once, and steady 2nds and 3rds get you there too. Win the G1 to be champion. Only a few ducks ever reach the G1.</li>
+          <li>Rookie races and L: only a win moves you up. Some ducks never win in 7 races, just like real racing.</li>
+          <li>Win the L and you reach graded races: each day pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once). Win the G1 to be champion. Only a few ducks ever reach it.</li>
           <li>Before each race, choose the race, training and food. From L on, also choose a tactic.</li>
           <li>Started mid-week? Races from days before you joined need no ad. Missed a day after joining? Watch an ad to make up that race. You can also run tomorrow's race today after an ad. Either way, the week has 7 races at most.</li>
           <li>Your retirement card gets a short tag from your week (Silver collector, First win in the last race, and so on).</li>

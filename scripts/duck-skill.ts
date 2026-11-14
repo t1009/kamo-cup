@@ -90,7 +90,8 @@ const row = (label: string, st: Strategy) => {
   let win = 0;
   let maidenRuns = 0;
   let escaped = 0;
-  const tops = [0, 0, 0, 0, 0];
+  const tops = [0, 0, 0, 0];
+  let gradedWin = 0;
   for (const date of dates) {
     for (let i = 0; i < N; i++) {
       const c = play(date, `p${i}`, st);
@@ -101,12 +102,13 @@ const row = (label: string, st: Strategy) => {
       }
       if (c.races.some((r) => r.stage === 'kessho')) final++;
       tops[Math.max(c.peak ?? 0, ...c.races.map((r) => classIndex(r.stage)))]!++;
+      if (c.races.some((r) => (r.stage === 'junkessho' || r.stage === 'g2') && r.place === 1)) gradedWin++;
       if (c.races.some((r) => r.stage === 'kessho' && r.place === 1)) win++;
     }
   }
   const all = N * dates.length;
   const pc = (x: number) => `${((x / all) * 100).toFixed(1)}%`.padStart(6);
-  process.stdout.write(`${label.padEnd(10, '　')} 未勝利脱出 ${pc(all - mishori)}（平均 ${(maidenRuns / Math.max(1, escaped)).toFixed(1)}戦目）  G1 ${pc(final)}  優勝 ${pc(win)}  いちばん上 未${pc(tops[0]!)} L${pc(tops[1]!)} G3${pc(tops[2]!)} G2${pc(tops[3]!)} G1${pc(tops[4]!)}\n`);
+  process.stdout.write(`${label.padEnd(10, '　')} 未勝利脱出 ${pc(all - mishori)}（平均 ${(maidenRuns / Math.max(1, escaped)).toFixed(1)}戦目）  G1 ${pc(final)}  優勝 ${pc(win)}  重賞勝ち ${pc(gradedWin)}  いちばん上 未${pc(tops[0]!)} L${pc(tops[1]!)} 重賞${pc(tops[2]!)} G1${pc(tops[3]!)}\n`);
 };
 row('でたらめ', 'random');
 row('調教だけ上手', 'train');

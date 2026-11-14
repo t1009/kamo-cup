@@ -90,6 +90,8 @@ export interface KamoCardData {
   en?: boolean;
   /** 覚えていたわざの名前（呼ぶ側が訳して渡す）。 */
   waza?: string[];
+  /** ついていた悪いくせの名前（赤で出す。D113）。 */
+  kuse?: string[];
   /** ヒントを出さずに育てた（「自力読み」の印）。 */
   nohint?: boolean;
   /** pt 専用の飾り: カードの枠と舞台の背景（src/core/duckshop.ts の id）。 */
@@ -148,24 +150,30 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   // カモ（足が台の上にのるように、絵のいちばん下の行を台の上の縁にそろえる）
   const S = 18;
   drawDuck(r, d, f, SX + Math.round(SW / 2), PY, S, SY + 8);
-  // 覚えていたわざ（舞台の下の草の上に）
-  if (d.waza?.length) {
+  // 覚えていたわざ（黄）と悪いくせ（赤。D113）（舞台の下の草の上に）
+  if (d.waza?.length || d.kuse?.length) {
     // 2倍の大きさで、入るだけ1行に詰め、はみ出す分は次の行へ（読みやすさを優先）
     const sep = d.en ? ', ' : '・';
-    const head = d.en ? 'Skills: ' : 'わざ ';
-    const lines: string[] = [];
-    let cur = head;
-    for (const w of d.waza) {
-      const next = cur === head ? cur + w : cur + sep + w;
-      if (textWidth(next) * 2 > SW - 24 && cur !== head) {
-        lines.push(cur);
-        cur = '　' + w;
-      } else cur = next;
-    }
-    lines.push(cur);
+    const wrap = (head: string, items: readonly string[]): string[] => {
+      const lines: string[] = [];
+      let cur = head;
+      for (const w of items) {
+        const next = cur === head ? cur + w : cur + sep + w;
+        if (textWidth(next) * 2 > SW - 24 && cur !== head) {
+          lines.push(cur);
+          cur = '　' + w;
+        } else cur = next;
+      }
+      lines.push(cur);
+      return lines;
+    };
+    const lines: Array<[string, string]> = [
+      ...(d.waza?.length ? wrap(d.en ? 'Skills: ' : 'わざ ', d.waza).map((l) => [l, 'yellow'] as [string, string]) : []),
+      ...(d.kuse?.length ? wrap(d.en ? 'Habits: ' : 'くせ ', d.kuse).map((l) => [l, 'rose'] as [string, string]) : []),
+    ];
     const h = lines.length * 34 + 6;
     r.rect(SX, SY + SH - 8 - h, SW, h, 'ink');
-    lines.forEach((l, k) => drawText(r, l, SX + 12, SY + SH - 8 - h + 4 + k * 34, 'yellow', 2));
+    lines.forEach(([l, col], k) => drawText(r, l, SX + 12, SY + SH - 8 - h + 4 + k * 34, col, 2));
   }
   // 勝ったときは紙ふぶき
   if (d.tone !== 'bad') {

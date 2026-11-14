@@ -3,7 +3,7 @@
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
 import { weekStart } from '../core/duckevent.ts';
-import { careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
+import { careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, KUSE_NAME, type Kuse, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag } from '../core/duckturn.ts';
 import { checkDuckName, checkNick } from '../core/duckname.ts';
 import { applyStartItems, FRAME_COLORS, STAGE_STYLES, type ItemId } from '../core/duckshop.ts';
@@ -130,7 +130,7 @@ export function replayTurns(key: string, input: Pick<RunInput, 'date' | 'eggNo' 
       const o = others[k];
       if (rv.gid && o) faced.push({ gid: rv.gid, ghostPlace: out.result.order.indexOf(o.i) + 1, myPlace: out.place });
     });
-    ghosts.push({ stage, rival: { name: me.name, look: me.look, ability: me.ability, cond: me.cond, tactic: me.tactic ?? 'jizai', ...(me.waza?.length ? { waza: me.waza } : {}) } });
+    ghosts.push({ stage, rival: { name: me.name, look: me.look, ability: me.ability, cond: me.cond, tactic: me.tactic ?? 'jizai', ...(me.waza?.length ? { waza: me.waza } : {}), ...(me.kuse?.length ? { kuse: me.kuse } : {}) } });
     c = out.career;
   }
   return { career: c, looks: [...looks], ghosts, faced };
@@ -176,7 +176,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza, nohint, lang, deco)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     who.playerId, who.networkKey, input.date, input.eggNo, career.name, career.look, careerScore(career), careerHead(career), career.endReason ?? 'mishori',
-    strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt, JSON.stringify(career.waza ?? []),
+    strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt, JSON.stringify([...(career.waza ?? []), ...(career.kuse ?? []).map((k) => `kuse:${k}`)]),
     // すべてのレースをヒントなしで選んだときだけ（画面の申告。結果には関係しない飾りの印）
     input.turns.every((t) => t.nohint === true) ? 1 : 0,
     input.lang === 'en' ? 'en' : 'ja',
@@ -272,7 +272,7 @@ export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'eg
 /** 引退カードの絵に渡す中身（サーバーで OGP 画像を描くとき）。 */
 export function cardDataOf(run: PublicRun, lookName: string): {
   name: string; look: number; lookName: string; dayLabel: string; head: string; tone: 'win' | 'good' | 'bad';
-  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[]; nohint: boolean; en: boolean; frame?: string; stage?: string; tag: string | null;
+  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[]; kuse: string[]; nohint: boolean; en: boolean; frame?: string; stage?: string; tag: string | null;
 } {
   const races = JSON.parse(run.strip) as Array<{ stage: Stage; place: number }>;
   const last = races[races.length - 1];
@@ -292,7 +292,8 @@ export function cardDataOf(run: PublicRun, lookName: string): {
       return t && en ? toEnglish(t) : t;
     })(),
     head: tx(run.head), tone, races, topPercent: top, trials: run.trials ?? GHOST_TRIALS, title: tx(rarityTitle(top)), readHits: run.read_hits, readOf: 3, losers: null,
-    waza: (JSON.parse(run.waza ?? '[]') as Waza[]).filter((w) => w in WAZA_NAME).map((w) => tx(WAZA_NAME[w])),
+    waza: (JSON.parse(run.waza ?? '[]') as Array<Waza | `kuse:${Kuse}`>).filter((w): w is Waza => w in WAZA_NAME).map((w) => tx(WAZA_NAME[w])),
+    kuse: (JSON.parse(run.waza ?? '[]') as string[]).filter((w) => w.startsWith('kuse:')).map((w) => w.slice(5) as Kuse).filter((k) => k in KUSE_NAME).map((k) => tx(KUSE_NAME[k])),
     nohint: run.nohint === 1,
     ...decoOf(run.deco),
   };
