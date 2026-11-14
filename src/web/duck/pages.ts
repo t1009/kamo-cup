@@ -48,8 +48,8 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ol class="guide">
           <li>週のはじめに、今週の卵をタップして割る。<b>卵の能力は、その週の全員で同じ</b>です。能力は隠れています。</li>
           <li><b>1日1戦</b>。7戦で1週間のシーズンです。</li>
-          <li>1着で上のクラスへ（未勝利戦 → 条件戦 → オープン → 決勝）。決勝で1着なら優勝。決勝までたどり着くのは、ひとにぎりです。</li>
-          <li>出走前に、レースを選び、調教し、エサをあげる。条件戦からは作戦も選ぶ。</li>
+          <li>昇級ポイント（1着4・2着2・3着1）が4たまると上のクラスへ（未勝利戦 → L → G3 → G2 → G1）。1着ならすぐ上がり、2着・3着を重ねても上がれます。G1 で1着なら優勝。G1 までたどり着くのは、ひとにぎりです。</li>
+          <li>出走前に、レースを選び、調教し、エサをあげる。L からは作戦も選ぶ。</li>
           <li>休んだ日の1戦は、広告を見ると取り戻せます。広告で明日の1戦を今日走ることもできます（どちらも、走れるのは週に7戦まで）。</li>
           <li>7戦のあと（優勝したらそこで）、引退の前に「読み当て」。得意な区間・天気・性格を当てる。</li>
           <li>引退カードで、同じ卵の中の順位が出ます。答えは載らないので、そのままシェアできます。今週の順位は、1戦ごとに入れかわります。</li>
@@ -59,7 +59,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>区間の順位と調教の手ごたえから、得意な区間を読む。<b>得意な区間が長いコース</b>を選ぶ。</li>
           <li>調教は「効く（今日のレースに効く）」か「読める（まだ分からない区間を知る）」かを選ぶ。</li>
           <li>好物でやる気が上がる。同じエサが続くとすねる。</li>
-          <li>条件戦からは出走表の作戦を見る。<b>先行が多いと前がばてて「差し」が届く</b>。</li>
+          <li>L からは出走表の作戦を見る。<b>先行が多いと前がばてて「差し」が届く</b>。</li>
           <li>実況と調教のようすに、性格が出る。</li>
         </ol>
         <h2>対戦（人のカモと）</h2>
@@ -160,8 +160,8 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <ol class="guide">
           <li>At the start of the week, tap this week's egg to crack it. <b>Everyone gets the same egg each week.</b> Its abilities are hidden.</li>
           <li><b>One race a day.</b> A season is 7 races over one week.</li>
-          <li>Win to move up a class (Rookie race, Class race, Open race, Final). Win the final to be champion. Only a few ducks ever reach the final.</li>
-          <li>Before each race, choose the race, training and food. From class races on, also choose a tactic.</li>
+          <li>Earn promotion points (1st: 4, 2nd: 2, 3rd: 1). 4 points moves you up a class (Rookie race, L, G3, G2, G1). A win moves you up at once, and steady 2nds and 3rds get you there too. Win the G1 to be champion. Only a few ducks ever reach the G1.</li>
+          <li>Before each race, choose the race, training and food. From L on, also choose a tactic.</li>
           <li>Missed a day? Watch an ad to make up that race. You can also run tomorrow's race today after an ad. Either way, the week has 7 races at most.</li>
           <li>After 7 races (or when you win the final), guess its best section, favorite weather and personality before it retires.</li>
           <li>Your retirement card shows your rank among everyone who raised the same egg. No answers are shown, so share it freely. The weekly standings change after every race.</li>
@@ -171,7 +171,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Read section ranks and training feel. <b>Pick courses whose longest section suits your duck.</b></li>
           <li>Training: "Boost" helps today's race, "Reveal" teaches you about an untrained section.</li>
           <li>Favorite food raises motivation. The same food too often makes it sulk.</li>
-          <li>From class races on, check the tactics in the field. <b>Many front-runners means a closer can win.</b></li>
+          <li>From L on, check the tactics in the field. <b>Many front-runners means a closer can win.</b></li>
           <li>Commentary and training reveal its personality.</li>
         </ol>
         <h2>Versus (other players' ducks)</h2>

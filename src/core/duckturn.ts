@@ -4,8 +4,8 @@
  * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
  */
 import {
-  advance, feed, kotsuFrom, motivationPrep, KOTSU_NEED, TICKS_PER_SEC, type Rival, type Waza, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
-  type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
+  advance, classIndex, CLASS_ORDER, CLASS_PTS, PROMOTE_PTS, SEASON_RACES, feed, kotsuFrom, motivationPrep, KOTSU_NEED, TICKS_PER_SEC, type Rival, type Waza, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
+  type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Stage, type Tactic, type Training, type Weather,
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
 
@@ -182,14 +182,61 @@ export function quizHits(c: Career, q: QuizAnswer): number {
   return (q.section === best ? 1 : 0) + (q.weather === a.weather ? 1 : 0) + (q.trait === a.quirk || q.trait === a.quirk2 ? 1 : 0);
 }
 
-/** 引退の見出し（「未勝利のまま引退」「準決勝で敗退」「決勝 2着」）。 */
+/**
+ * 引退カードの「ひとこと」（D109。弱くても貼りたくなるように、その週の走りから1つ）。戦績（クラスと着順）だけで決まるので、サーバーの OGP の絵にも同じものが出る。
+ * 当てはまるものがなければ null。
+ */
+export function careerTag(races: ReadonlyArray<{ stage: Stage; place: number }>, endReason: Career['endReason']): string | null {
+  const places = races.map((r) => r.place);
+  const n = places.length;
+  if (!n) return null;
+  const wins = places.filter((p) => p === 1).length;
+  const count = (p: number) => places.filter((x) => x === p).length;
+  let streak = 0;
+  let best = 0;
+  for (const p of places) {
+    streak = p === 1 ? streak + 1 : 0;
+    best = Math.max(best, streak);
+  }
+  let debut = 0;
+  while (debut < n && places[debut] === 1) debut++;
+  // 最後のレースで上のクラスへ上がったか（着順から昇級ポイントを数えなおす）
+  let pts = 0;
+  let promotedLast = false;
+  races.forEach((r, k) => {
+    // クラスが変わったら0から
+    if (k > 0 && races[k - 1]!.stage !== r.stage) pts = 0;
+    if (r.stage === 'kessho' || r.stage === 'retired') return;
+    pts += CLASS_PTS[r.place - 1] ?? 0;
+    if (pts >= PROMOTE_PTS) {
+      pts = 0;
+      if (k === n - 1) promotedLast = true;
+    }
+  });
+  const last = races[n - 1]!;
+  if (endReason === 'kanso' && n <= 5) return `${n}戦で頂点`;
+  if (debut >= 2) return `デビュー${debut}連勝`;
+  if (best >= 3) return `${best}連勝`;
+  if (wins === 1 && last.place === 1 && n >= SEASON_RACES) return '最終戦で初勝利';
+  if (promotedLast && n >= SEASON_RACES && last.stage !== 'kessho') return `最終戦で${STAGE_LABEL[CLASS_ORDER[CLASS_ORDER.indexOf(last.stage as Exclude<Stage, 'retired'>) + 1]!]}へ`;
+  if (places.some((p, k) => p >= 6 && places[k + 1] === 1)) return '最下位から大逆転';
+  if (wins === 0 && count(2) >= 3) return 'シルバーコレクター';
+  if (wins === 0 && count(3) >= 3) return 'ブロンズコレクター';
+  if (wins === 0 && count(2) + count(3) >= 4) return '善戦マン';
+  if (count(6) >= 4) return 'しんがり職人';
+  if (places[0] === 1) return 'デビュー勝ち';
+  if (wins === 0 && places.every((p) => p >= 4)) return 'のびしろしかない';
+  return null;
+}
+
+/** 引退の見出し（「未勝利のまま引退」「G3まで」「G1 2着」「G1 優勝」。D109）。 */
 export function careerHead(c: Career): string {
   const last = c.races[c.races.length - 1];
   if (c.endReason === 'mishori' || !last) return '未勝利のまま引退';
-  if (c.endReason === 'kanso') return '決勝 1着';
-  // シーズン（8戦）を走りきった: 決勝に出ていれば、いちばんよい着順。出ていなければ、いちばん上のクラス
+  if (c.endReason === 'kanso') return 'G1 優勝';
+  // シーズン（7戦）を走りきった: G1 に出ていれば、いちばんよい着順。出ていなければ、いちばん上まで行ったクラス（7戦目で上がった分もふくむ）
   const finals = c.races.filter((r) => r.stage === 'kessho').map((r) => r.place);
-  if (finals.length) return `決勝 ${Math.min(...finals)}着`;
-  const top = [...c.races].reverse().find((r) => r.stage !== 'maiden') ?? last;
-  return `${STAGE_LABEL[top.stage]}で引退`;
+  if (finals.length) return `G1 ${Math.min(...finals)}着`;
+  const top = Math.max(c.peak ?? 0, ...c.races.map((r) => classIndex(r.stage)));
+  return `${STAGE_LABEL[CLASS_ORDER[top] ?? 'maiden']}まで`;
 }

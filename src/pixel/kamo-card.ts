@@ -72,8 +72,10 @@ export interface KamoCardData {
   lookName: string;
   /** 「11月12日の卵」「11月12日のおかわり」。 */
   dayLabel: string;
-  /** 見出し（「決勝 2着」「未勝利のまま引退」）。 */
+  /** 見出し（「G1 2着」「未勝利のまま引退」）。 */
   head: string;
+  /** ひとこと（「シルバーコレクター」「最終戦で初勝利」。D109）。あれば、見た目の名前のかわりに出す。 */
+  tag?: string | null;
   tone: 'win' | 'good' | 'bad';
   races: Array<{ stage: Stage; place: number }>;
   topPercent: number;
@@ -95,8 +97,8 @@ export interface KamoCardData {
   stage?: string;
 }
 
-const STAGE_SHORT: Record<Stage, string> = { maiden: '未', yosen: '条', junkessho: 'オ', kessho: '決', retired: '' };
-const STAGE_SHORT_EN: Record<Stage, string> = { maiden: 'R', yosen: 'C', junkessho: 'O', kessho: 'F', retired: '' };
+const STAGE_SHORT: Record<Stage, string> = { maiden: '未', yosen: 'L', junkessho: 'G3', g2: 'G2', kessho: 'G1', retired: '' };
+const STAGE_SHORT_EN: Record<Stage, string> = { maiden: 'R', yosen: 'L', junkessho: 'G3', g2: 'G2', kessho: 'G1', retired: '' };
 
 /** 文字を右寄せで書く。 */
 function drawRight(r: Raster, s: string, right: number, y: number, key: string, scale: number): void {
@@ -180,7 +182,8 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   const RX = 488;
   const RW = W - 56 - RX;
   drawText(r, d.name, RX, 132, 'white', 4);
-  drawText(r, d.en ? d.lookName || 'Plain duck' : d.lookName ? `${d.lookName}のカモ` : 'ふつうのカモ', RX, 206, 'stone', 2);
+  if (d.tag) drawText(r, d.tag, RX, 206, 'yellow', 2);
+  else drawText(r, d.en ? d.lookName || 'Plain duck' : d.lookName ? `${d.lookName}のカモ` : 'ふつうのカモ', RX, 206, 'stone', 2);
   // 見出しの札
   const badge = d.tone === 'win' ? 'yellow' : d.tone === 'good' ? 'orange' : 'stone';
   const hw = textWidth(d.head) * 3 + 40;
@@ -308,7 +311,8 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   let y = SY + SH + 40;
   drawCenter(r, d.name, CX, y, 'white', 6);
   y += 110;
-  drawCenter(r, d.en ? d.lookName || 'Plain duck' : d.lookName ? `${d.lookName}のカモ` : 'ふつうのカモ', CX, y, 'stone', 3);
+  if (d.tag) drawCenter(r, d.tag, CX, y, 'yellow', 3);
+  else drawCenter(r, d.en ? d.lookName || 'Plain duck' : d.lookName ? `${d.lookName}のカモ` : 'ふつうのカモ', CX, y, 'stone', 3);
   if (d.nohint) {
     y += 64;
     const lab = d.en ? 'NO HINTS' : '自力読み';

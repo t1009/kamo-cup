@@ -7,6 +7,7 @@ import { CLASS_ORDER, SEASON_RACES,
   raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, motivationPrep, motivationAfterRace, COURSES, MAIDEN_LIMIT, RACE_LEN, TICKS_PER_SEC,
   type Career, type Entrant, type Training,
 } from '../src/core/duckrace.ts';
+import { careerHead, careerTag } from '../src/core/duckturn.ts';
 
 const paletteKeys = Object.keys(PALETTES.jikkyo!.colors);
 
@@ -100,7 +101,7 @@ describe('現役生活', () => {
     expect(raceOptions({ ...c, stage: 'kessho' }, 'a')).toHaveLength(1);
   });
 
-  it('シーズンは7戦（D106）。負けても引退せず、1着で上のクラスへ。決勝の1着は優勝でそこで終わり', () => {
+  it('シーズンは7戦（D106）。負けても引退せず、昇級ポイント（1着4・2着2・3着1）が4たまると上のクラスへ（D109）。G1 の1着は優勝でそこで終わり', () => {
     let champions = 0;
     for (let i = 0; i < 150; i++) {
       const c = play(`q${i}`);
@@ -108,17 +109,48 @@ describe('現役生活', () => {
       const won = c.endReason === 'kanso';
       if (won) champions++;
       else expect(c.races).toHaveLength(SEASON_RACES);
+      let pts = 0;
       c.races.forEach((r, k) => {
         const next = c.races[k + 1];
-        if (!next) return;
         const order = CLASS_ORDER.indexOf(r.stage as 'maiden');
-        // 1着なら次は1つ上のクラス、それ以外は同じクラス
-        expect(CLASS_ORDER.indexOf(next.stage as 'maiden')).toBe(r.place === 1 && r.stage !== 'kessho' ? order + 1 : order);
+        if (r.stage !== 'kessho') pts += [4, 2, 1][r.place - 1] ?? 0;
+        const up = r.stage !== 'kessho' && pts >= 4;
+        if (up) pts = 0;
+        // ポイントが4たまったら次は1つ上のクラス、それ以外は同じクラス（1着ならすぐ上がる）
+        if (next) expect(CLASS_ORDER.indexOf(next.stage as 'maiden')).toBe(up ? order + 1 : order);
+        if (r.place === 1 && r.stage !== 'kessho' && next) expect(CLASS_ORDER.indexOf(next.stage as 'maiden')).toBe(order + 1);
       });
       if (c.endReason === 'mishori') expect(c.races.every((r) => r.stage === 'maiden' && r.place > 1)).toBe(true);
     }
     // 優勝はめったにない（でたらめに遊ぶと数%）
     expect(champions).toBeLessThan(15);
+  });
+  it('2着2回でも上がれる。7戦目で上がったときも、上がったクラスで数える（D109）', () => {
+    const base = newCareer('2026-11-09', 'pts');
+    const rec = (stage: 'maiden' | 'yosen', place: number) => ({ stage, place, training: 'run' as const, splits: [0, 0, 0, 0], course: 'pond', weather: 'hare' as const });
+    let c = advance(base, rec('maiden', 2));
+    expect([c.stage, c.pts]).toEqual(['maiden', 2]);
+    c = advance(c, rec('maiden', 2));
+    expect([c.stage, c.pts, c.peak]).toEqual(['yosen', 0, 1]);
+    c = advance(c, rec('yosen', 3));
+    expect([c.stage, c.pts]).toEqual(['yosen', 1]);
+    // 7戦目で上がると、シーズンは終わるが peak は上がる
+    let d = base;
+    for (const p of [5, 5, 5, 5, 5, 5]) d = advance(d, rec('maiden', p));
+    d = advance(d, rec('maiden', 1));
+    expect([d.stage, d.peak]).toEqual(['retired', 1]);
+    expect(careerHead(d)).toBe('Lまで');
+    expect(careerTag(d.races, d.endReason)).toBe('最終戦で初勝利');
+  });
+
+  it('ひとこと: 弱くても貼りたくなる言葉が、戦績から1つ出る（D109）', () => {
+    const r = (places: number[], stage: 'maiden' | 'yosen' = 'maiden') => places.map((place) => ({ stage, place }));
+    expect(careerTag(r([2, 4, 2, 5, 2, 6, 3]), 'mishori')).toBe('シルバーコレクター');
+    expect(careerTag(r([3, 4, 3, 5, 3, 6, 4]), 'mishori')).toBe('ブロンズコレクター');
+    expect(careerTag(r([6, 6, 6, 6, 5, 4, 5]), 'mishori')).toBe('しんがり職人');
+    expect(careerTag(r([4, 5, 4, 5, 4, 5, 4]), 'mishori')).toBe('のびしろしかない');
+    expect(careerTag([...r([6, 1]), ...r([3, 4, 5, 3, 5], 'yosen')], 'haitai')).toBe('最下位から大逆転');
+    expect(careerTag([{ stage: 'maiden', place: 1 }, { stage: 'yosen', place: 1 }, { stage: 'junkessho', place: 3 }], 'haitai')).toBe('デビュー2連勝');
   });
 
   it('勝ち上がるほど現役生活の点が高い。引退カードの珍しさ（上位%）と答え合わせが出る', () => {

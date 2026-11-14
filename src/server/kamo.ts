@@ -4,7 +4,7 @@
  */
 import { weekStart } from '../core/duckevent.ts';
 import { careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
-import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice } from '../core/duckturn.ts';
+import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag } from '../core/duckturn.ts';
 import { checkDuckName, checkNick } from '../core/duckname.ts';
 import { applyStartItems, FRAME_COLORS, STAGE_STYLES, type ItemId } from '../core/duckshop.ts';
 import { credit, equipOf, itemsFor } from './kamowallet.ts';
@@ -272,7 +272,7 @@ export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'eg
 /** 引退カードの絵に渡す中身（サーバーで OGP 画像を描くとき）。 */
 export function cardDataOf(run: PublicRun, lookName: string): {
   name: string; look: number; lookName: string; dayLabel: string; head: string; tone: 'win' | 'good' | 'bad';
-  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[]; nohint: boolean; en: boolean; frame?: string; stage?: string;
+  races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[]; nohint: boolean; en: boolean; frame?: string; stage?: string; tag: string | null;
 } {
   const races = JSON.parse(run.strip) as Array<{ stage: Stage; place: number }>;
   const last = races[races.length - 1];
@@ -285,7 +285,12 @@ export function cardDataOf(run: PublicRun, lookName: string): {
   return {
     name: run.name, look: run.look, en,
     lookName: en ? lookName.split('・').filter(Boolean).map((x) => EN[x] ?? x).join(', ') : lookName,
-    dayLabel: en ? `${MONTHS_EN[m - 1]} ${day}${EN['の'] ?? ' '}${EN[run.egg_no ? 'おかわり' : '卵'] ?? ''}` : `${m}月${day}日の${run.egg_no ? 'おかわり' : '卵'}`,
+    // 今週の卵は「〇月〇日の週」（D106。date は週の月曜）
+    dayLabel: en ? `${MONTHS_EN[m - 1]} ${day}${run.egg_no ? `${EN['の'] ?? ' '}${EN['おかわり'] ?? ''}` : EN['の週'] ?? ' week'}` : `${m}月${day}日の${run.egg_no ? 'おかわり' : '週'}`,
+    tag: (() => {
+      const t = careerTag(races, run.end_reason as Career['endReason']);
+      return t && en ? toEnglish(t) : t;
+    })(),
     head: tx(run.head), tone, races, topPercent: top, trials: run.trials ?? GHOST_TRIALS, title: tx(rarityTitle(top)), readHits: run.read_hits, readOf: 3, losers: null,
     waza: (JSON.parse(run.waza ?? '[]') as Waza[]).filter((w) => w in WAZA_NAME).map((w) => tx(WAZA_NAME[w])),
     nohint: run.nohint === 1,
@@ -436,7 +441,7 @@ export async function redeemTransfer(ctx: GameCtx, raw: unknown): Promise<string
 
 /** 1レースの相手の数（6羽のうち自分以外）。 */
 const RIVALS_PER_RACE = 5;
-const STAGES_FOR_MATCH: Stage[] = ['maiden', 'yosen', 'junkessho', 'kessho'];
+const STAGES_FOR_MATCH: Stage[] = ['maiden', 'yosen', 'junkessho', 'g2', 'kessho'];
 
 /**
  * 1レースの相手を決める。同じ段を走ったほかの人のカモを、今日の分から優先して最大5羽。足りない枠は画面とサーバーの両方で CPU が埋める。

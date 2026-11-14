@@ -8,14 +8,14 @@
  * 使い方: tsx scripts/duck-skill.ts
  */
 import {
-  bestSection, hasTrait, newCareer, nextField, raceOptions, OPPONENT_LEVEL, SECTIONS, TACTICS, type Ability, type Career, type Food, type RaceOption, type Section, type Tactic, type Training,
+  bestSection, classIndex, hasTrait, newCareer, nextField, raceOptions, OPPONENT_LEVEL, SECTIONS, TACTICS, type Ability, type Career, type Food, type RaceOption, type Section, type Tactic, type Training,
 } from '../src/core/duckrace.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 
 // 相手の強さを試すとき: LEVELS=0.8,0.9,1,1.1 tsx scripts/duck-skill.ts
 if (process.env.LEVELS) {
-  const [m, y, j, k] = process.env.LEVELS.split(',').map(Number);
-  Object.assign(OPPONENT_LEVEL, { maiden: m, yosen: y, junkessho: j, kessho: k });
+  const [m, y, j, g, k] = process.env.LEVELS.split(',').map(Number);
+  Object.assign(OPPONENT_LEVEL, { maiden: m, yosen: y, junkessho: j, g2: g, kessho: k });
 }
 const N = Number(process.env.N ?? 1000);
 const dates = ['2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17'];
@@ -90,6 +90,7 @@ const row = (label: string, st: Strategy) => {
   let win = 0;
   let maidenRuns = 0;
   let escaped = 0;
+  const tops = [0, 0, 0, 0, 0];
   for (const date of dates) {
     for (let i = 0; i < N; i++) {
       const c = play(date, `p${i}`, st);
@@ -99,12 +100,13 @@ const row = (label: string, st: Strategy) => {
         maidenRuns += c.races.filter((r) => r.stage === 'maiden').length;
       }
       if (c.races.some((r) => r.stage === 'kessho')) final++;
+      tops[Math.max(c.peak ?? 0, ...c.races.map((r) => classIndex(r.stage)))]!++;
       if (c.races.some((r) => r.stage === 'kessho' && r.place === 1)) win++;
     }
   }
   const all = N * dates.length;
   const pc = (x: number) => `${((x / all) * 100).toFixed(1)}%`.padStart(6);
-  process.stdout.write(`${label.padEnd(10, '　')} 未勝利脱出 ${pc(all - mishori)}（平均 ${(maidenRuns / Math.max(1, escaped)).toFixed(1)}戦目）  決勝 ${pc(final)}  優勝 ${pc(win)}\n`);
+  process.stdout.write(`${label.padEnd(10, '　')} 未勝利脱出 ${pc(all - mishori)}（平均 ${(maidenRuns / Math.max(1, escaped)).toFixed(1)}戦目）  G1 ${pc(final)}  優勝 ${pc(win)}  いちばん上 未${pc(tops[0]!)} L${pc(tops[1]!)} G3${pc(tops[2]!)} G2${pc(tops[3]!)} G1${pc(tops[4]!)}\n`);
 };
 row('でたらめ', 'random');
 row('調教だけ上手', 'train');

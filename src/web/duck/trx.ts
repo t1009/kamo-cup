@@ -56,6 +56,13 @@ const PATTERNS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
   // 見出し
   [/^(.+)で敗退$/, (m) => `Out in the ${L(m[1]!).toLowerCase()}`],
   [/^(.+)で引退$/, (m) => `Retired in the ${L(m[1]!).toLowerCase()}`],
+  [/^(L|G3|G2)まで$/, (m) => `Reached ${m[1]}`],
+  [/^G1 優勝$/, () => 'G1 champion'],
+  [/^(\d)戦で頂点$/, (m) => `Champion in ${m[1]} races`],
+  [/^デビュー(\d)連勝$/, (m) => `${m[1]} wins from debut`],
+  [/^(\d)連勝$/, (m) => `${m[1]} wins in a row`],
+  [/^最終戦で(L|G3|G2|G1)へ$/, (m) => `Up to ${m[1]} in the last race`],
+  [/^G1 (\d)着$/, (m) => `G1, ${ordinal(Number(m[1]))}`],
   [/^決勝 (\d)着$/, (m) => `Final: ${ordinal(Number(m[1]))}`],
   // 名前のエラー
   [/^「(.+)」はカードに描けない文字です$/, (m) => `"${m[1]}" cannot be drawn on the card`],

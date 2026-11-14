@@ -1,7 +1,7 @@
 /**
  * KAMO CUP（カモカップ）の試作。カモのレース（サーバーなしで動く）。1ゲーム約3分。
  * 今週の卵 → かえる（名前をつける）→ 1日1戦: レースを選ぶ → 調教（アニメと手ごたえ）→ エサ（アニメと反応）→ 出走 → 今週の画面
- * → 1着で上のクラス（未勝利戦 → 条件戦 → オープン → 決勝）→ 7戦か優勝で終わり → 読み当て → 引退カード（画像）。D106
+ * → 昇級ポイント（1着4・2着2・3着1）が4たまると上のクラス（未勝利戦 → L → G3 → G2 → G1。D109）→ 7戦か G1 優勝で終わり → 読み当て → 引退カード（画像）。D106
  * おかわりの卵（練習）は、7戦を続けて走れる。
  * 相手のカモは、ほかの人のカモの記録（ゴースト）として走る（試作では持ち主の名前は架空）。
  */
@@ -14,7 +14,7 @@ import {
   eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, KOTSU_NEED, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
-  closeSeason, SEASON_RACES,
+  closeSeason, classIndex, CLASS_ORDER, CLASS_PTS, PROMOTE_PTS, SEASON_RACES,
   type Career, type Course, type Entrant, type Rival, type Waza, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
@@ -30,7 +30,7 @@ import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { applyStartItems, SHARE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
-import { careerHead, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
+import { careerHead, careerTag, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { DEFAULT_PREP, type VersusPrep } from '../../core/duckversus.ts';
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade, type Memo } from '../../core/duckmemo.ts';
@@ -238,7 +238,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
       ? `<a class="go dot" href="/k/${v.runId}">${tr('引退カードを見る')}</a>`
       : `<button class="go dot" data-quiz>${tr('読み当てと引退カードへ')}</button>`
     : v.owed > 0 || v.todayFree
-      ? `<button class="go dot" data-run>${tr('{n}戦目を走る', { n: nextNo })}</button>`
+      ? `<button class="go dot" data-run>${nextNo === SEASON_RACES ? tr('最終戦を走る') : tr('{n}戦目を走る', { n: nextNo })}</button>`
       : `<div class="go dot off">${tr('今日の1戦は走りました。また明日')}</div>`;
   const extra = done ? '' : [
     v.missed > 0 && v.owed === 0 ? `<button class="btn dot" data-catchup>${([...Array(v.day).keys()].every((k) => k < v.joined || used.has(k)) ? tr('前の日の1戦を走る') : tr('休んだ日の1戦を取り戻す'))}${adMode === 'off' ? '' : tr('（広告）')}</button>` : '',
@@ -252,10 +252,10 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     <section class="frame season-box">
       <div class="season-duck">${duck(c.look, 0, 4, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b>
         <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(STAGE_LABEL[c.stage])}</span> <span class="small">${c.races.length}/${SEASON_RACES}${tr('戦')}・${tr('賞金')} ${c.prize} pt</span></div>
-        <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div></div></div>
+        <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
       ${stripHtml(c)}
       <div class="season-cal">${cal}</div>
-      <div class="small muted">${done ? tr('今週のシーズンは終わりました。来週の月曜に、新しい卵。') : tr('1日1戦。1着で上のクラスへ。決勝で1着なら優勝。7戦で終わり。')}${!done && v.missed > 0 && v.joined > 0 ? `<br>${tr('参加する前の日の1戦も、広告を見ると走れます')}` : ''}</div>
+      <div class="small muted">${done ? tr('今週のシーズンは終わりました。来週の月曜に、新しい卵。') : tr('1日1戦。昇級ポイント（1着4・2着2・3着1）が4たまると上のクラスへ。G1 で1着なら優勝。7戦で終わり。')}${!done && v.missed > 0 && v.joined > 0 ? `<br>${tr('参加する前の日の1戦も、広告を見ると走れます')}` : ''}</div>
     </section>
     <div class="go-dock">${main}</div>
     ${extra ? `<div class="btns one">${extra}</div>` : ''}
@@ -534,11 +534,11 @@ function eggScreen(): void {
     })()}
     <div class="btns"><button class="btn dot" data-final>${tr('今日の決勝を予想')}</button>${online ? `<button class="btn dot" data-week>${tr('今週の順位')}</button><button class="btn dot" data-league>${tr('仲間')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt}pt` : ''}</span></button>` : ''}${eggNo && online ? `<button class="btn dot" data-home>${tr('今週のシーズンへ')}</button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
-      <div class="small">${tr('1週間で7戦（1日1戦）。1着で上のクラスへ（未勝利戦 → 条件戦 → オープン → 決勝）。決勝で1着なら優勝。7戦のあと、読み当てと引退カード。')}</div>
+      <div class="small">${tr('1週間で7戦（1日1戦）。昇級ポイント（1着4・2着2・3着1）が4たまると上のクラスへ（未勝利戦 → L → G3 → G2 → G1）。G1 で1着なら優勝。7戦のあと、読み当てと引退カード。')}</div>
       <ol class="guide"><li><b>${tr('得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
         <li>${tr('調教は、そのコースで')}<b>${tr('いちばん長い区間')}</b>${tr('が効きやすい')}</li>
         <li><b>${tr('好物')}</b>${tr('でやる気が上がる。同じエサが続くとすねる')}</li>
-        <li>${tr('条件戦からは出走表の')}<b>${tr('作戦')}</b>${tr('を見る。先行が多いと「差し」が届く')}</li>
+        <li>${tr('L からは出走表の')}<b>${tr('作戦')}</b>${tr('を見る。先行が多いと「差し」が届く')}</li>
         <li>${tr('実況と調教のようすに')}<b>${tr('性格')}</b>${tr('が出る。引退の前に当てよう')}</li></ol>
       <div class="small muted">${tr('順位に入るのは今週の卵だけ。休んだ日の1戦は、広告を見ると取り戻せる。おかわり（練習）の卵は広告を見て遊べる。')}</div></details>`);
   // 何回で割れるかは、その日の卵で決まる（4〜6回）。今週の卵は週の月曜の日付
@@ -646,6 +646,19 @@ function introScreen(): void {
 function motivationTag(m: Motivation): string {
   const arrow = m >= 2 ? '↑↑' : m === 1 ? '↑' : m === 0 ? '→' : m === -1 ? '↓' : '↓↓';
   return `<span class="mot m${m + 2} dot">${arrow} ${tr(MOTIVATION_LABEL[m])}</span>`;
+}
+
+/**
+ * 昇級ポイントの表示（●●○○ あと2で G3 へ）。D109
+ * @param gained このレースで入った点（出さないときは null）
+ */
+function ptsHtml(c: Career, gained: number | null): string {
+  const stage = c.stage === 'retired' ? null : c.stage;
+  if (!stage || stage === 'kessho') return '';
+  const pts = Math.min(PROMOTE_PTS, c.pts ?? 0);
+  const next = CLASS_ORDER[classIndex(stage) + 1]!;
+  const pips = Array.from({ length: PROMOTE_PTS }, (_, k) => `<i class="${k < pts ? 'on' : ''}"></i>`).join('');
+  return `<div class="small pts-row"><span class="dot">${tr('昇級')}</span><span class="pips">${pips}</span>${gained !== null ? `<b class="${gained > 0 ? 'hit' : 'muted'}">+${gained}</b>` : ''}<span>${tr('あと{n}で {cls}', { n: PROMOTE_PTS - pts, cls: tr(STAGE_LABEL[next]) })}</span></div>`;
 }
 
 function stripHtml(c: Career): string {
@@ -1164,7 +1177,9 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   }
   const c = career;
   const demo = !c || me < 0;
-  const up = !demo && ((c.stage === 'maiden' && place === 1) || ((c.stage === 'yosen' || c.stage === 'junkessho') && place <= 2));
+  const up = !demo && !!rc.outcome && (rc.outcome.career.peak ?? 0) > (c.peak ?? 0);
+  // 昇級ポイント（D109）: 1着でなくても、このレースで何点たまり、あと何点で上がるか（どのレースにも意味がある）
+  const ptsLine = !demo && rc.outcome && c.stage !== 'kessho' && !up ? ptsHtml(rc.outcome.career, CLASS_PTS[place - 1] ?? 0) : '';
   const gap = me >= 0 && place > 1 ? (result.finish[me]! - result.finish[result.order[0]!]!) / TICKS_PER_SEC : 0;
   const before = rc.motivation ?? c?.motivation ?? 0;
   const after = motivationAfterRace(before, place, up);
@@ -1203,8 +1218,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     <div class="res-head dot">${esc(rc.title)} ${tr('結果')}</div>
     ${demo ? '' : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${duck(c!.look, 0, 4, happy ? 'joy' : place >= 5 ? 'sad' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
-        <div class="dot hero-line">${happy ? (up ? tr('勝ち上がり！') : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
-        ${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${learnedLine}${albumLine}
+        <div class="dot hero-line">${happy ? (up ? `${tr(STAGE_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}` : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
+        ${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${learnedLine}${albumLine}
         <div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : 'DOWN'}</span>` : ''}</div></div></div>`}
     ${demo ? betText : ''}
     ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(trx(l))}</div>`).join('') || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</section>` : ''}
@@ -1232,13 +1247,13 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
   const c = career!;
   const up = c.stage !== prev;
   const motLine = c.motivation !== before ? `<div class="mot-row center">${tr('やる気')} ${motivationTag(before)} → ${motivationTag(c.motivation)}</div><div class="small center">${c.motivation > before ? tr('勝って、やる気が上がった') : tr('負けが大きくて、やる気が下がった')}</div>` : `<div class="mot-row center">${tr('やる気')} ${motivationTag(c.motivation)}</div>`;
-  // デビュー戦で勝つと、残りの6戦をすべて上のクラスで走れる（早く上がるほど決勝に届きやすく、順位の点にも入る）
+  // デビュー戦で勝つと、残りの6戦をすべて上のクラスで走れる（早く上がるほど G1 に届きやすく、順位の点にも入る）
   const debut = up && prev === 'maiden' && c.races.length === 1;
   const left = SEASON_RACES - c.races.length;
   mount(`
     <div class="res-head dot">${debut ? tr('デビュー勝ち！') : up ? tr('勝ち上がり！') : tr('次のレースへ')}</div>
     <div class="intro">${duck(c.look, 0, 6, up ? 'joy' : 'run1')}</div>
-    <section class="frame small center">${up ? `${placeStr(place)}${tr('で')}<b>${tr(STAGE_LABEL[c.stage])}</b>${tr('へ。賞金')} ${c.prize} pt${left > 0 ? `<br>${tr('残り {n} 戦を、このクラスから走れます', { n: left })}` : ''}` : `${placeStr(place)}${tr('。')}${tr(STAGE_LABEL[c.stage])}${tr('のまま。あと')} ${left} ${tr('戦')}`}</section>
+    <section class="frame small center">${up ? `${placeStr(place)}${tr('で')}<b>${tr(STAGE_LABEL[c.stage])}</b>${tr('へ。賞金')} ${c.prize} pt${left > 0 ? `<br>${tr('残り {n} 戦を、このクラスから走れます', { n: left })}` : ''}` : `${placeStr(place)}${tr('。')}${tr(STAGE_LABEL[c.stage])}${tr('のまま。あと')} ${left} ${tr('戦')}${ptsHtml(c, CLASS_PTS[place - 1] ?? 0)}`}</section>
     <section class="frame">${motLine}</section>
     <button class="go dot" data-go>${c.eggNo === 0 ? tr('今週のようすへ') : `${tr(STAGE_LABEL[c.stage])}${tr('へ')}`}</button>`);
   app.querySelector('[data-go]')!.addEventListener('click', () => (c.eggNo === 0 ? void seasonHome() : paddock()), { once: true });
@@ -1333,6 +1348,9 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const pt = rarityPoints(topPercent);
     // 見出しは、サーバーと同じ日本語の文（careerHead）を元にして、見せるときに訳す
     const head = careerHead(c);
+    // ひとこと（D109。弱くても貼りたくなるように）
+    const tagJa = careerTag(c.races, c.endReason);
+    const tag = tagJa ? trx(tagJa) : null;
     const bars = (['run', 'swim', 'fly', 'stamina'] as const).map((key) => {
       const v = Math.round(c.ability[key]);
       const label = key === 'stamina' ? tr('持久') : tr(SECTION_LABEL[key]);
@@ -1352,7 +1370,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const nowStreak = streak(album.days, date);
     const streakUp = !wasStreak.playedToday;
     const dayName = today ? `${jpDay(c.date)}${tr('の週')}` : `${jpDay(c.date)}${tr('の')}${tr('おかわり')}`;
-    const shareText = enPunct([`KAMO CUP ${dayName}`, `${c.name}：${trx(head)}`, `${tr('戦績')} ${strip}`, `${tr('同じ卵の中で上位')}${topPercent}%（${title}）${readHits >= 2 ? `${tr('　読み当て')} ${readHits}/3` : ''}`, '#KAMOCUP'].join('\n'));
+    const shareText = enPunct([`KAMO CUP ${dayName}`, `${c.name}：${trx(head)}${tag ? `（${tag}）` : ''}`, `${tr('戦績')} ${strip}`, `${tr('同じ卵の中で上位')}${topPercent}%（${title}）${readHits >= 2 ? `${tr('　読み当て')} ${readHits}/3` : ''}`, '#KAMOCUP'].join('\n'));
     // 記録できたら、引退カードの絵つきの着地ページ。できなければ遊ぶページ
     const url = rec ? `${location.origin}/k/${rec.id}` : `${location.origin}/duck.html`;
     const traitsHtml = [c.ability.quirk, ...(c.ability.quirk2 ? [c.ability.quirk2] : [])].map((q) => `<b>${tr(QUIRK_NAME[q])}</b>　${esc(tr(QUIRK_LABEL[q]).replace(tr(QUIRK_NAME[q]), '').replace(/^（|）$/g, ''))}`).join('<br>');
@@ -1362,7 +1380,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
       ${online ? `<div class="small center share-reward" data-share-reward>${tr('カードをシェアすると')} ${SHARE_PT}pt（${tr('1日1回')}）</div>` : ''}
       <div class="small muted center saved-line" data-saved></div>
-      <div class="small muted center rank-note">${tr('順位は、勝ち上がった段 → 決勝の着順 → 勝ち上がりの早さ → 平均の着順、の順で、同じ卵を育てた全員と比べます')}</div>
+      <div class="small muted center rank-note">${tr('順位は、上がったクラス → G1 の着順 → 上がった早さ → 昇級ポイント → 平均の着順、の順で、同じ卵を育てた全員と比べます')}</div>
       <section class="frame small tomorrow"><h2>${tr('来週の予告')}</h2>${tr('来週の卵：')}<b>${tr(eggTeaser(weekStart(nextWeek(c.date))))}</b><br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextWeek(c.date)).name)}</b></section>
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${dayCount(nowStreak.count)}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
       ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${duck(c.look, 0, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('決勝であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
@@ -1387,6 +1405,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     void (async () => {
       const [{ renderKamoCard }, { encodePng }] = await Promise.all([import('../../pixel/kamo-card.ts'), import('../../pixel/raster.ts')]);
       cardData = {
+        tag,
         name: c.name, look: c.look, lookName: lookLabel(c.look), en: lang === 'en', dayLabel: dayName, head: trx(head),
         tone: c.endReason === 'mishori' ? 'bad' : c.endReason === 'haitai' ? 'good' : lastPlace === 1 ? 'win' : 'good',
         races: c.races.map((x) => ({ stage: x.stage, place: x.place })), topPercent, trials, title, readHits, readOf: 3, losers, waza: (c.waza ?? []).map((w) => tr(WAZA_NAME[w])), nohint: turnLog.length > 0 && turnLog.every((t) => t.nohint === true), ...(wallet?.equip.frame ? { frame: wallet.equip.frame } : {}), ...(wallet?.equip.stage ? { stage: wallet.equip.stage } : {}),
@@ -2306,7 +2325,7 @@ async function weekScreen(): Promise<void> {
     <div class="res-head dot">${tr('今週の順位')}</div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div>
     <section class="frame">${w && w.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > 20 ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今週走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今週は、まだだれも走っていません')}</div>`}
-      <div class="small muted">${tr('上がったクラス → 決勝の着順 → 上がった早さ の順。1戦ごとに入れかわり、月曜にリセット')}<br>${tr('引退カードの「上位〇%」は、同じ卵を引退まで育てた人が30人に届くまでは、同じ卵をでたらめに育てた1,500羽と比べた順位です')}</div></section>
+      <div class="small muted">${tr('上がったクラス → G1 の着順 → 上がった早さ → 昇級ポイント の順。1戦ごとに入れかわり、月曜にリセット')}<br>${tr('引退カードの「上位〇%」は、同じ卵を引退まで育てた人が30人に届くまでは、同じ卵をでたらめに育てた1,500羽と比べた順位です')}</div></section>
     <div class="btns"><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
 }
@@ -2432,7 +2451,7 @@ async function landingScreen(id: number): Promise<void> {
   mount(`
     <div class="res-head dot">${name ? `${esc(name)}${tr('の引退カード')}` : 'KAMO CUP'}</div>
     ${run ? `<section class="retire card-img"><img class="card-png" src="/og/k/${id}.png" alt="${esc(name)}${tr('の引退カード')}" width="1200" height="630"></section>` : tr('<section class="frame small center">カードが見つかりませんでした</section>')}
-    <section class="frame small center">${tr('今週の卵は、全員おなじ。1日1戦、7戦で決勝の1着をめざす。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
+    <section class="frame small center">${tr('今週の卵は、全員おなじ。1日1戦、7戦で未勝利から G1 をめざす。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
     <div class="go-dock"><button class="go dot" data-play>${tr('今週の卵で遊ぶ')}</button></div>`);
   app.querySelector('[data-play]')!.addEventListener('click', () => {
     count('land_play');

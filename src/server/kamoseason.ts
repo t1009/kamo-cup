@@ -8,7 +8,7 @@
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
-import { careerScore, ownerNickname, SEASON_RACES, STAGE_LABEL, type Career, type Rival, type Stage } from '../core/duckrace.ts';
+import { careerScore, ownerNickname, CLASS_ORDER, SEASON_RACES, STAGE_LABEL, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import type { TurnChoice } from '../core/duckturn.ts';
 import { jstDate, recordRaces, replayTurns } from './kamo.ts';
 
@@ -168,8 +168,8 @@ export async function postTurn(ctx: GameCtx, who: Who, key: string, raw: unknown
 export function seasonLabel(stage: string, score: number): string {
   if (stage !== 'retired') return STAGE_LABEL[stage as Stage] ?? stage;
   const top = Math.floor(score / 100);
-  if (top >= 3 && score - top * 100 >= 60) return '優勝';
-  return STAGE_LABEL[(['maiden', 'yosen', 'junkessho', 'kessho'] as const)[Math.min(3, top)]!];
+  if (top >= 4 && score - top * 100 >= 60) return '優勝';
+  return STAGE_LABEL[CLASS_ORDER[Math.min(4, Math.max(0, top))]!];
 }
 
 /** 週の順位の1行。 */
