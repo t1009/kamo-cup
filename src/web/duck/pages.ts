@@ -4,9 +4,9 @@
  * 運営者の名前と問い合わせ先は、サーバーの環境変数（KAMO_OPERATOR・KAMO_CONTACT）から差し込む（コードに書かない）。
  */
 
-export type PageKind = 'how' | 'terms' | 'privacy';
+export type PageKind = 'how' | 'stream' | 'terms' | 'privacy';
 
-export const PAGE_TITLE: Record<PageKind, string> = { how: '遊び方', terms: '利用規約', privacy: 'プライバシー' };
+export const PAGE_TITLE: Record<PageKind, string> = { how: '遊び方', stream: '配信・動画OK', terms: '利用規約', privacy: 'プライバシー' };
 
 /** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。 */
 export function pageHtml(kind: PageKind, operator: string, contact: string, en = false): string {
@@ -14,6 +14,34 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
   const who = operator || '（公開前に記入）';
   const ask = contact || '（公開前に記入）';
   switch (kind) {
+    case 'stream':
+      return `
+        <h2>配信・動画のきまり</h2>
+        <p><b>KAMO CUP は、申し込みなしで配信・動画にしてかまいません。</b>個人でも会社でも同じです。</p>
+        <ul class="guide">
+          <li>生配信、録画の動画、切り抜き、ショート動画：OK</li>
+          <li>配信や動画での収益化（広告・投げ銭・メンバーシップ）：OK</li>
+          <li>ゲームの BGM・効果音をそのまま流す：OK</li>
+          <li>引退カードの画像、画面のスクリーンショット：OK</li>
+          <li>概要欄などに「KAMO CUP」と URL を書いてもらえるとうれしいです（なくても大丈夫です）</li>
+        </ul>
+        <h2>やめてほしいこと</h2>
+        <ul class="guide">
+          <li>カモの名前やリーグの呼び名で、人を傷つけること</li>
+          <li>公式やほかの人になりすますこと</li>
+          <li>ゲームの絵や音を使ったグッズなどを売ること</li>
+        </ul>
+        <h2>リスナーと遊ぶ</h2>
+        <ol class="guide">
+          <li>卵の画面の「仲間」から、リーグを作る（200人まで入れます）</li>
+          <li>「仲間を招待」のリンクを、配信のコメント欄や概要欄に貼る</li>
+          <li>リスナーは、リーグの中だけの呼び名を付けられます（英字・数字も使えます）</li>
+          <li>今日の卵は全員おなじなので、そのまま順位で勝負できます。21時の「今日の決勝」の予想も、みんなで</li>
+        </ol>
+        <p>おかわりの卵の広告は、「おかわり」を押したときだけ出ます。配信中に広告を出したくないときは、今日の卵だけで遊んでください。</p>
+        <h2>配信モード</h2>
+        <p>画面を広く、字とレースの絵を大きくします（パソコンの配信向け）。この端末で覚えます。</p>
+        <div class="btns"><button class="btn dot" data-stream-toggle>配信モードを切りかえる</button></div>`;
     case 'how':
       return `
         <h2>1日の流れ</h2>
@@ -96,12 +124,36 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
   const who = operator || '(to be filled in before launch)';
   const ask = contact || '(to be filled in before launch)';
   switch (kind) {
+    case 'stream':
+      return `
+        <h2>Streaming and videos</h2>
+        <p><b>You may stream KAMO CUP or make videos of it without asking.</b></p>
+        <ul class="guide">
+          <li>Live streams, videos, clips and shorts: OK</li>
+          <li>Monetizing them (ads, tips, memberships): OK</li>
+          <li>Playing the game's music and sounds: OK</li>
+          <li>Retirement card images and screenshots: OK</li>
+          <li>A credit ("KAMO CUP" and the URL) is welcome but not required</li>
+        </ul>
+        <h2>Please don't</h2>
+        <ul class="guide"><li>Hurt people with duck names or league nicknames</li><li>Pretend to be the official account or someone else</li><li>Sell goods using the game's art or sounds</li></ul>
+        <h2>Play with your viewers</h2>
+        <ol class="guide">
+          <li>Make a league from "Friends" on the egg screen (up to 200 people)</li>
+          <li>Paste the invite link in your chat or description</li>
+          <li>Viewers can set a nickname just for the league (letters and numbers OK)</li>
+          <li>Everyone gets the same egg, so you can compete on rank right away</li>
+        </ol>
+        <p>The ad only shows when you press "Extra egg". If you don't want ads on stream, play only today's egg.</p>
+        <h2>Stream mode</h2>
+        <p>A wider screen with bigger text and race view (for PC streaming). Saved on this device.</p>
+        <div class="btns"><button class="btn dot" data-stream-toggle>Toggle stream mode</button></div>`;
     case 'how':
       return `
         <h2>A day of KAMO CUP</h2>
         <ol class="guide">
           <li>Tap today's egg to crack it. <b>Everyone gets the same egg each day.</b> Its abilities are hidden.</li>
-          <li>Name your duck and enter the maiden races. Win once within 3 races to reach the tournament.</li>
+          <li>Name your duck and enter the rookie races. Win once within 3 races to reach the tournament.</li>
           <li>Before each race, choose the race, training and food. In the tournament, also choose a tactic.</li>
           <li>The top 2 advance through the qualifier and semifinal. Can you reach the final?</li>
           <li>Before retiring, guess its best section, favorite weather and personality.</li>
@@ -116,7 +168,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Commentary and training reveal its personality.</li>
         </ol>
         <h2>Today's final</h2>
-        <p>Bet once a day on everyone's final. Betting closes at 21:00 (Japan time), then everyone watches the same race. Fewer winners pay more.</p>
+        <p>Pick a winner once a day in everyone's final. Picks close at 21:00 (Japan time), then everyone watches the same race. Fewer winners pay more.</p>
         <h2>Extra eggs</h2>
         <p>Eggs after your first one are unique to you and do not count for ranking or pt.</p>`;
     case 'terms':

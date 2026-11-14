@@ -319,3 +319,7 @@ div.kotsu.learned { border-style: solid; background: var(--ink); }
 .tac-btn[aria-pressed="true"] .tac-plain { color: var(--ink); }
 .mark-legend b { color: var(--yellow); font-weight: 400; }
 .mark-legend .ml { white-space: nowrap; margin-right: 10px; }
+/* 配信モード（D096）: 画面を広く、字を大きく。レースの絵は raceView() で3倍に */
+body.stream #app { max-width: 760px; }
+body.stream { font-size: 18px; }
+body.stream #app .small, body.stream #app .muted { font-size: 16px; }

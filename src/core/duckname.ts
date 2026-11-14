@@ -12,6 +12,25 @@ const ALLOWED = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々・
 
 export type NameCheck = { ok: true; name: string } | { ok: false; reason: string };
 
+/** 仲間内リーグでの呼び名の長さ。 */
+export const NICK_MAX = 12;
+const NICK_ALLOWED = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}A-Za-z0-9ー々_\-]+$/u;
+
+/**
+ * 仲間内リーグでの呼び名を確かめる（リーグの順位表だけに出る。カードには描かないので、英字と数字も使える）。
+ * 1〜12文字、URL や記号は入れられない、NG ワードを含まない。
+ */
+export function checkNick(raw: string, ng: readonly string[]): NameCheck {
+  const name = raw.trim().replace(/\s+/g, '');
+  const len = [...name].length;
+  if (len === 0) return { ok: false, reason: '呼び名を入れてください' };
+  if (len > NICK_MAX) return { ok: false, reason: `呼び名は${NICK_MAX}文字までです` };
+  if (!NICK_ALLOWED.test(name)) return { ok: false, reason: 'ひらがな・カタカナ・漢字・英字・数字だけで付けてください' };
+  const norm = normalizeText(name);
+  if (ng.some((w) => norm.includes(normalizeText(w)))) return { ok: false, reason: 'その呼び名は使えません' };
+  return { ok: true, name };
+}
+
 /**
  * 名前を確かめる。
  * @param ng NGワードの一覧

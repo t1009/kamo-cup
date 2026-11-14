@@ -536,4 +536,24 @@ describe('仲間内リーグ（D084）', () => {
     expect(m.rivals[0]!.mate).toBe(true);
     expect(m.rivals.find((r) => r.name === 'シー助')?.mate).toBeUndefined();
   });
+
+  it('リーグの中だけの呼び名を付けられる（英字もよい。NG・記号ははねる。入っていないリーグは変えられない）', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    const b = browser(s.app, '198.51.100.7');
+    const { code } = (await (await a('/api/kamo/league', { name: 'リスナー' })).json()) as { code: string };
+    type Nicked = { rows: Array<{ nick: string; me: boolean }> };
+    expect((await a(`/api/kamo/league/${code}/nick`, { nick: 'kamo_fan01' })).status).toBe(200);
+    const la = (await (await a('/api/kamo/league')).json()) as Nicked[];
+    expect(la[0]!.rows.find((r) => r.me)!.nick).toBe('kamo_fan01');
+    expect((await a(`/api/kamo/league/${code}/nick`, { nick: 'バカ' })).status).toBe(400);
+    expect((await a(`/api/kamo/league/${code}/nick`, { nick: 'http://x.example' })).status).toBe(400);
+    expect((await a(`/api/kamo/league/${code}/nick`, { nick: 'あ'.repeat(13) })).status).toBe(400);
+    // 入っていない人は変えられない
+    expect((await b(`/api/kamo/league/${code}/nick`, { nick: 'よこどり' })).status).toBe(404);
+    // 空にすると自動の呼び名に戻る
+    const back = (await (await a(`/api/kamo/league/${code}/nick`, { nick: '' })).json()) as { nick: string };
+    expect(back.nick).not.toBe('kamo_fan01');
+    expect(back.nick.length).toBeGreaterThan(0);
+  });
 });

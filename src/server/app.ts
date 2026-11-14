@@ -38,7 +38,7 @@ import {
   type Who,
 } from './game.ts';
 import { log } from './log.ts';
-import { cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, getWeek, joinLeague, myLeagues, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
+import { cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, getWeek, joinLeague, myLeagues, setLeagueNick, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -355,6 +355,10 @@ export function createApp(deps: AppDeps) {
   app.post('/api/kamo/league/:code/join', async (c) => {
     await limit(c);
     return c.json(await joinLeague(ctx, playerId(c, true)!, c.req.param('code')));
+  });
+  app.post('/api/kamo/league/:code/nick', async (c) => {
+    await limit(c);
+    return c.json(await setLeagueNick(ctx, playerId(c, true)!, c.req.param('code'), await c.req.json().catch(() => null)));
   });
   /** 週間カップ（今週の順位）。 */
   app.get('/api/kamo/week', async (c) => c.json(await getWeek(ctx, playerId(c, false), jstDate(ctx.now()))));

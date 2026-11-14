@@ -195,10 +195,31 @@ const courseBar = (c: Course, marker = false) =>
 
 /** レースの絵の倍率と横幅（ドット）。どのスマホでも2倍以上で映し、横幅で画面に合わせる。 */
 function raceView(): { scale: number; width: number } {
-  const w = Math.min(window.innerWidth, 480);
-  const scale = w >= 576 ? 3 : 2;
+  const w = Math.min(window.innerWidth, streamMode() ? 760 : 480);
+  const scale = streamMode() && w >= 720 ? 3 : 2;
   return { scale, width: Math.max(150, Math.min(240, Math.floor(w / scale))) };
 }
+/**
+ * 配信モード（配信の画面に映しやすいよう、画面を広く・字とレースの絵を大きくする）。?stream=1 か、配信のきまりのページのボタンで入る。端末ごとに覚える。
+ */
+function streamMode(): boolean {
+  try {
+    return localStorage.getItem('kamo_stream') === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setStreamMode(on: boolean): void {
+  try {
+    if (on) localStorage.setItem('kamo_stream', '1');
+    else localStorage.removeItem('kamo_stream');
+  } catch {
+    /* 保存できない端末では、その場かぎり */
+  }
+  document.body.classList.toggle('stream', on);
+}
+
 /** 調教とエサのアニメの倍率（狭い画面では2倍）。 */
 function miniScale(): number {
   return window.innerWidth < 360 ? 2 : 3;
@@ -222,6 +243,10 @@ function openPage(kind: PageKind): void {
   document.body.appendChild(el);
   const close = () => el.remove();
   el.querySelector('[data-close]')!.addEventListener('click', close);
+  el.querySelector('[data-stream-toggle]')?.addEventListener('click', () => {
+    setStreamMode(!streamMode());
+    close();
+  });
   el.addEventListener('click', (e) => {
     if (e.target === el) close();
   });
@@ -1262,6 +1287,10 @@ function finalPractice(): void {
 
 /** サーバーに鍵と今日の日付を聞いてから始める（2秒で返事がなければ、端末だけで遊ぶ）。 */
 async function boot(): Promise<void> {
+  // 配信モード（?stream=1 で入り、?stream=0 で出る）
+  const sp = new URLSearchParams(location.search).get('stream');
+  if (sp === '1' || sp === '0') setStreamMode(sp === '1');
+  else document.body.classList.toggle('stream', streamMode());
   try {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 2000);
@@ -1342,7 +1371,10 @@ async function leagueScreen(): Promise<void> {
     <div class="res-head dot">${tr('仲間')}</div>
     <section class="frame small center">${tr('仲間と今日の卵の順位を比べます。仲間のカモは、あなたのレースに入りやすくなります')}</section>
     ${leagues.map((lg) => `<section class="frame league"><h2>${esc(lg.name)} <span class="small muted">${lg.members}${tr('人')}</span></h2>
-      <table class="final">${lg.rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="dot">${r.duck ? i + 1 : '-'}</td><td>${esc(r.nick)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}<div class="owner">${r.duck ? `${esc(r.duck)}・${esc(trx(r.head ?? ''))}` : tr('今日はまだ')}</div></td><td class="r dot">${r.topPercent !== null ? `${tr('上位')}${r.topPercent}%` : ''}</td></tr>`).join('')}</table>
+      <table class="final">${lg.rows.map((r, i) => ({ r, i })).filter(({ r, i }) => i < 50 || r.me).map(({ r, i }) => `<tr class="${r.me ? 'me' : ''}"><td class="dot">${r.duck ? i + 1 : '-'}</td><td>${esc(r.nick)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}<div class="owner">${r.duck ? `${esc(r.duck)}・${esc(trx(r.head ?? ''))}` : tr('今日はまだ')}</div></td><td class="r dot">${r.topPercent !== null ? `${tr('上位')}${r.topPercent}%` : ''}</td></tr>`).join('')}</table>
+      ${lg.rows.length > 50 ? `<div class="small muted">${tr('上位50人と、あなたを出しています')}</div>` : ''}
+      <div class="name-row"><input class="f" data-nick="${lg.code}" maxlength="12" value="${esc(lg.rows.find((r) => r.me)?.nick ?? '')}" aria-label="${tr('このリーグでの呼び名')}"><button class="btn mini" data-nicksave="${lg.code}">${tr('呼び名を変える')}</button></div>
+      <div class="small" data-nmsg="${lg.code}">${tr('このリーグの順位表だけに出ます（英字・数字も使えます）')}</div>
       <div class="btns"><button class="btn dot" data-invite="${lg.code}">${tr('仲間を招待')}</button></div></section>`).join('')}
     <section class="frame"><h2>${tr('リーグを作る')}</h2>
       <div class="name-row"><input class="f dot" data-lname maxlength="8" placeholder="${tr('リーグの名前（かな・漢字）')}" aria-label="${tr('リーグの名前')}"><button class="btn mini" data-lcreate>${tr('作る')}</button></div>
@@ -1356,6 +1388,19 @@ async function leagueScreen(): Promise<void> {
     else {
       await navigator.clipboard.writeText(`${text}\n${url}`).catch(() => undefined);
       b.textContent = tr('リンクをコピーしました');
+    }
+  }));
+  app.querySelectorAll<HTMLButtonElement>('[data-nicksave]').forEach((b) => b.addEventListener('click', async () => {
+    const code = b.dataset.nicksave!;
+    const msg = app.querySelector(`[data-nmsg="${code}"]`)!;
+    const nick = app.querySelector<HTMLInputElement>(`[data-nick="${code}"]`)!.value;
+    try {
+      const res = await fetch(`/api/kamo/league/${encodeURIComponent(code)}/nick`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nick }) });
+      const r = (await res.json()) as { nick?: unknown; error?: unknown };
+      if (res.ok && typeof r.nick === 'string') return void leagueScreen();
+      msg.textContent = typeof r.error === 'string' ? trx(r.error) : tr('変えられませんでした');
+    } catch {
+      msg.textContent = tr('通信できませんでした');
     }
   }));
   app.querySelector('[data-lcreate]')!.addEventListener('click', async () => {

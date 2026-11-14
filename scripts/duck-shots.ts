@@ -72,6 +72,34 @@ try {
   await page.click('[data-page="terms"]');
   await shot('d00b-terms');
   await page.click('[data-close]');
+  await page.click('[data-page="stream"]');
+  await page.waitForSelector('[data-stream-toggle]');
+  await shot('d00c-stream');
+  // 配信モード（横長の画面で、レースの絵まで撮る。撮ったら戻す）
+  {
+    const wide = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale: 'ja-JP' });
+    const w = await wide.newPage();
+    w.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+    await w.goto(`${BASE}/duck.html?stream=1`);
+    await w.waitForSelector('[data-egg]');
+    for (let k = 0; k < 8 && !(await w.$('.intro')); k++) {
+      await w.click('[data-egg]').catch(() => undefined);
+      await w.waitForTimeout(150);
+    }
+    await w.waitForSelector('.intro');
+    await w.click('[data-go]');
+    await w.click('[data-t="run"]');
+    await w.waitForSelector('[data-feel-train] .feel-mark', { timeout: 8000 });
+    await w.click('[data-f="pan"]');
+    await w.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
+    await w.click('[data-start]');
+    await w.waitForSelector('canvas');
+    await w.waitForTimeout(4000);
+    await w.screenshot({ path: `${OUT}/d21-stream-race.png` });
+    taken.add('d21-stream-race');
+    await wide.close();
+  }
+  await page.click('[data-close]');
   // 音をありにして最後まで遊ぶ（鳴らす処理でエラーが出ないことも確かめる）
   // 音のボタン: 音なし → 効果音 → 音楽も（音楽をつけたまま最後まで遊ぶ）
   await page.click('[data-sound]');

@@ -5,7 +5,7 @@
 import { weekStart } from '../core/duckevent.ts';
 import { careerScore, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice } from '../core/duckturn.ts';
-import { checkDuckName } from '../core/duckname.ts';
+import { checkDuckName, checkNick } from '../core/duckname.ts';
 import { sha256Hex } from '../core/commit.ts';
 import type { Album } from '../core/duckalbum.ts';
 import { missingChars } from '../pixel/text.ts';
@@ -523,7 +523,8 @@ export async function getWeek(ctx: GameCtx, playerId: string | null, date: strin
 // ---------------------------------------------------------------- 仲間内リーグ（D084）
 
 /** 1つのリーグの人数の上限と、1人が入れるリーグの数の上限。 */
-const LEAGUE_MAX_MEMBERS = 30;
+/** リーグの人数（配信者のリスナーが入れるよう、200人まで）。 */
+const LEAGUE_MAX_MEMBERS = 200;
 const LEAGUES_PER_PLAYER = 5;
 
 export interface LeagueRow {
@@ -571,11 +572,27 @@ export async function joinLeague(ctx: GameCtx, playerId: string, raw: string): P
   const already = await ctx.db.get<{ code: string }>('SELECT code FROM kamo_league_member WHERE code = ? AND player_id = ?', code, playerId);
   if (already) return lg;
   const n = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_league_member WHERE code = ?', code);
-  if (Number(n?.n ?? 0) >= LEAGUE_MAX_MEMBERS) throw new GameError('このリーグは満員です（30人まで）');
+  if (Number(n?.n ?? 0) >= LEAGUE_MAX_MEMBERS) throw new GameError(`このリーグは満員です（${LEAGUE_MAX_MEMBERS}人まで）`);
   const mine = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_league_member WHERE player_id = ?', playerId);
   if (Number(mine?.n ?? 0) >= LEAGUES_PER_PLAYER) throw new GameError('入れるリーグは5つまでです');
   await ctx.db.run('INSERT OR IGNORE INTO kamo_league_member (code, player_id, joined_at) VALUES (?, ?, ?)', code, playerId, new Date(ctx.now()).toISOString());
   return lg;
+}
+
+/** リーグでの自分の呼び名を変える（空にすると、自動の呼び名に戻す）。 */
+export async function setLeagueNick(ctx: GameCtx, playerId: string, rawCode: string, raw: unknown): Promise<{ nick: string }> {
+  const code = rawCode.toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const me = await ctx.db.get<{ code: string }>('SELECT code FROM kamo_league_member WHERE code = ? AND player_id = ?', code, playerId);
+  if (!me) throw new GameError('そのリーグに入っていません', 404);
+  const text = raw && typeof raw === 'object' ? String((raw as { nick?: unknown }).nick ?? '') : '';
+  if (!text.trim()) {
+    await ctx.db.run('UPDATE kamo_league_member SET nick = NULL WHERE code = ? AND player_id = ?', code, playerId);
+    return { nick: ownerNickname(playerId) };
+  }
+  const chk = checkNick(text, ctx.words.ng);
+  if (!chk.ok) throw new GameError(chk.reason);
+  await ctx.db.run('UPDATE kamo_league_member SET nick = ? WHERE code = ? AND player_id = ?', chk.name, code, playerId);
+  return { nick: chk.name };
 }
 
 /** 自分のリーグと、それぞれの今日の順位。 */
@@ -584,7 +601,8 @@ export async function myLeagues(ctx: GameCtx, playerId: string, date: string): P
     'SELECT l.code, l.name FROM kamo_league l JOIN kamo_league_member m ON m.code = l.code WHERE m.player_id = ? ORDER BY m.joined_at', playerId);
   const out: LeagueView[] = [];
   for (const lg of leagues) {
-    const members = await ctx.db.all<{ player_id: string }>('SELECT player_id FROM kamo_league_member WHERE code = ?', lg.code);
+    const members = await ctx.db.all<{ player_id: string; nick: string | null }>('SELECT player_id, nick FROM kamo_league_member WHERE code = ?', lg.code);
+    const nickOf = new Map(members.map((m) => [m.player_id, m.nick ?? ownerNickname(m.player_id)]));
     const runs = await ctx.db.all<{ player_id: string; name: string; head: string; score: number; top_percent: number | null }>(
       `SELECT r.player_id, r.name, r.head, r.score, r.top_percent FROM kamo_run r JOIN kamo_league_member m ON m.player_id = r.player_id
        WHERE m.code = ? AND r.date = ? AND r.egg_no = 0 ORDER BY r.score DESC`, lg.code, date);
@@ -592,8 +610,8 @@ export async function myLeagues(ctx: GameCtx, playerId: string, date: string): P
     out.push({
       code: lg.code, name: lg.name, members: members.length,
       rows: [
-        ...runs.map((r) => ({ nick: ownerNickname(r.player_id), duck: r.name, head: r.head, topPercent: r.top_percent, me: r.player_id === playerId })),
-        ...members.filter((m) => !played.has(m.player_id)).map((m) => ({ nick: ownerNickname(m.player_id), duck: null, head: null, topPercent: null, me: m.player_id === playerId })),
+        ...runs.map((r) => ({ nick: nickOf.get(r.player_id) ?? ownerNickname(r.player_id), duck: r.name, head: r.head, topPercent: r.top_percent, me: r.player_id === playerId })),
+        ...members.filter((m) => !played.has(m.player_id)).map((m) => ({ nick: nickOf.get(m.player_id) ?? ownerNickname(m.player_id), duck: null, head: null, topPercent: null, me: m.player_id === playerId })),
       ],
     });
   }
