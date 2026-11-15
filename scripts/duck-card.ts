@@ -14,7 +14,7 @@ import { lookName } from '../src/web/duck/look.ts';
 
 const colors = PALETTES.jikkyo!.colors;
 const deflate = async (raw: Uint8Array<ArrayBuffer>) => new Uint8Array(deflateSync(raw));
-const base = { trials: 1500, readOf: 3 };
+const base = { trials: 500, readOf: 3 };
 const cards: Array<[string, KamoCardData]> = [
   ['win', {
     ...base, name: 'ポチャ丸', look: 505, lookName: lookName(505), dayLabel: '11月9日の週', head: '決勝 1着', tone: 'win',

@@ -827,7 +827,7 @@ function eggScreen(): void {
     ${!eggNo && online ? '<div data-parents></div>' : ''}
     <div data-news></div>
     <div data-hall></div>
-    <div class="center small egg-line">${eggNo ? tr('おかわりの卵は、あなただけの練習の卵（7戦を続けて走れる。順位には入りません）') : tr('今週の卵は一羽ずつちがう。1日1戦、7戦でどこまで行けるか')}</div>
+    <div class="center small egg-line">${eggNo ? tr('おかわりの卵は、あなただけの練習の卵（7戦を続けて走れる。順位には入りません）') : tr('お金を賭けない、ドット絵のカモ競馬')}<br>${tr('1日1戦、7戦で未勝利から G1 へ')}<div class="muted">${tr('毎晩21時 KAMO CUP（G1）')}<br>${tr('21時15分 ファイナルレース（未勝利）')}</div></div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(weekEvent(date).name)}</b><span class="small">${tr(weekEvent(date).note)}</span></div>
     ${(() => {
       const al = loadAlbum();
@@ -3216,7 +3216,7 @@ async function landingScreen(id: number): Promise<void> {
   mount(`
     <div class="res-head dot">${name ? `${esc(name)}${tr('の引退カード')}` : 'KAMO CUP'}</div>
     ${run ? `<section class="retire card-img"><img class="card-png" src="/og/k/${id}.png" alt="${esc(name)}${tr('の引退カード')}" width="1200" height="630"></section>` : tr('<section class="frame small center">カードが見つかりませんでした</section>')}
-    <section class="frame small center">${tr('今週の卵は一羽ずつちがう。1日1戦、7戦で未勝利から G1 をめざす。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
+    <section class="frame small center">${tr('お金を賭けない、ドット絵のカモ競馬。今週の卵を育てて、1日1戦で未勝利から G1 へ。')}<br>${tr('毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
     <div class="go-dock"><button class="go dot" data-play>${tr('今週の卵で遊ぶ')}</button></div>`);
   app.querySelector('[data-play]')!.addEventListener('click', () => {
     count('land_play');

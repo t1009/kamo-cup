@@ -374,14 +374,15 @@ export function createApp(deps: AppDeps) {
   const kamoPage = async (c: Context, id: number | null) => {
     const run = id === null ? null : await getRun(ctx, id);
     let title = 'KAMO CUP カモカップ';
-    let desc = '今週の卵は全員おなじ。隠れた得意を読んで、1日1戦・7戦で未勝利から G1 をめざす。登録なし。';
+    // 主な利用者は、競馬・ボートレース好きでお金は賭けたくない人（D132）
+    let desc = 'お金を賭けない、ドット絵のカモ競馬。今週の卵を育てて、1日1戦で未勝利から G1 へ。毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。登録なし。';
     let img = `${deps.publicOrigin}/kamo-cup-title.png`;
     if (run) {
       const d = cardDataOf(run, '');
       title = d.en ? `${run.name}: ${d.head} | KAMO CUP` : `${run.name}：${run.head}｜KAMO CUP`;
       desc = d.en
-        ? `Top ${d.topPercent}% (${d.title}) among ${d.trials.toLocaleString('en-US')} ducks of the same egg. Everyone gets the same egg today. Want to raise one?`
-        : `同じ卵の${(d.trials).toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。今週の卵で、あなたも育ててみる？`;
+        ? `Top ${d.topPercent}% (${d.title}) of ${d.trials.toLocaleString('en-US')} ducks. Duck racing in pixel art, no money involved. Want to raise one?`
+        : `${(d.trials).toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。お金を賭けない、ドット絵のカモ競馬。あなたも育ててみる？`;
       img = `${deps.publicOrigin}/og/k/${run.id}.png`;
     }
     const meta = [
@@ -435,7 +436,7 @@ export function createApp(deps: AppDeps) {
   app.get('/c/:code', async (c) => {
     const d = await getDuel(ctx, null, c.req.param('code')).catch(() => null);
     const title = d ? `カモ「${d.duck.name}」からの挑戦状｜KAMO CUP` : 'KAMO CUP カモカップ';
-    const desc = d ? `カモ「${d.duck.name}」（${d.duck.stage}）に勝てる？ 登録なし、1分で勝負。` : '今週の卵は全員おなじ。登録なし。';
+    const desc = d ? `カモ「${d.duck.name}」（${d.duck.stage}）に勝てる？ お金を賭けない、ドット絵のカモ競馬。登録なし、1分で勝負。` : 'お金を賭けない、ドット絵のカモ競馬。登録なし。';
     const meta = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(desc)}">`,

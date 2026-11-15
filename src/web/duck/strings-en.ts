@@ -751,4 +751,11 @@ export const EN: Record<string, string> = {
   '今夜のファイナルレースにだけ予想できます': "You can only pick in tonight's Final Race",
   '今夜のファイナルレースの予想は締め切りました': "Picks for tonight's Final Race are closed",
   'ファイナルレースの予想は、出走表が決まる20時50分からです': 'Final Race picks open at 20:50, when the field is set',
+  // 主な利用者に合わせた言葉（D132）
+  'お金を賭けない、ドット絵のカモ競馬。今週の卵を育てて、1日1戦で未勝利から G1 へ。': "Pixel-art duck racing, no money involved. Raise this week's egg and climb from maiden to G1, one race a day.",
+  '毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。': 'Every night: the players-only KAMO CUP at 21:00, and the Final Race for winless ducks at 21:15.',
+  'お金を賭けない、ドット絵のカモ競馬': 'Pixel-art duck racing, no money involved',
+  '1日1戦、7戦で未勝利から G1 へ': 'One race a day, 7 races from maiden to G1',
+  '毎晩21時 KAMO CUP（G1）': 'Nightly 21:00 KAMO CUP (G1)',
+  '21時15分 ファイナルレース（未勝利）': '21:15 Final Race (winless)',
 };
