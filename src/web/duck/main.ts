@@ -111,6 +111,8 @@ let season: SeasonView | null = null;
 let pendingLineage: Lineage | null = null;
 /** 親の保存（割れたときは、これが終わってから親を読み直す）。 */
 let parentsSaving: Promise<void> = Promise.resolve();
+/** 卵が割れはじめた（ここからは親を変えない。割れたときに読む親と、サーバーの親をそろえるため。D136）。 */
+let parentsLocked = false;
 
 /** シーズンのようすを読む（つながらなければ null）。 */
 async function fetchSeason(): Promise<SeasonView | null> {
@@ -407,7 +409,8 @@ async function fillCup(): Promise<void> {
 function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
   const course = COURSES.find((x) => x.id === m.course) ?? COURSES[0]!;
   if (m.heat === null) {
-    box.innerHTML = enPunct(`<section class="frame small center cup-box"><h2>KAMO CUP</h2>${tr('G1 に上がりました！ 明日の夜21時から、毎晩の KAMO CUP に出ます（その日の1戦が KAMO CUP）。')}</section>`);
+    // 日曜（週の最後の日）に上がったときは、今週の KAMO CUP はもうない（D136）
+    box.innerHTML = enPunct(`<section class="frame small center cup-box"><h2>KAMO CUP</h2>${season?.day === 6 ? tr('G1 に上がりました！ 今週は今日で終わりなので、KAMO CUP には出られません。G1 まで上がった記録は、引退カードに残ります。') : tr('G1 に上がりました！ 明日の夜21時から、毎晩の KAMO CUP に出ます（その日の1戦が KAMO CUP）。')}</section>`);
     return;
   }
   const title = m.kind === 'cup' ? `KAMO CUP ${heatLabel(m.heat)}` : tr('G1 メインレース');
@@ -863,13 +866,18 @@ function eggScreen(): void {
     };
     // 今週の卵: 親の保存が終わってから、サーバーが決めた親で作る（画面とサーバーで同じカモにする。D128）
     if (eggNo || !online) return done();
+    parentsLocked = true;
     void parentsSaving.then(() => api<{ lineage: Lineage | null }>('/api/kamo/parents')).then((d) => {
       pendingLineage = d.lineage;
     }).catch(() => undefined).finally(done);
   });
   app.querySelector('[data-final]')!.addEventListener('click', () => void finalScreen());
   app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
-  if (!eggNo && online) void fillParents();
+  if (!eggNo && online) {
+    // 親の欄を読むところから、割れたときに待つ（読み終わる前に割れても、画面とサーバーで同じ親になる。D136）
+    parentsLocked = false;
+    parentsSaving = fillParents();
+  }
   void showHall();
   void showNews();
   app.querySelector('[data-week]')?.addEventListener('click', () => void weekScreen());
@@ -964,15 +972,16 @@ async function fillParents(): Promise<void> {
       <div class="small err" data-par-err></div></section>`);
     box.querySelectorAll<HTMLButtonElement>('[data-par]').forEach((b) => b.addEventListener('click', () => {
       const [slot, id] = b.dataset.par!.split(':') as ['sire' | 'dam', string];
+      if (parentsLocked) return;
       sel = { ...sel, [slot]: id ? Number(id) : null };
       sfx('tap');
       render();
-      parentsSaving = save();
+      // 続けて押しても、送った順にサーバーに届くように、前の保存のあとに送る
+      parentsSaving = parentsSaving.then(save);
     }));
   };
   render();
-  parentsSaving = save();
-  await parentsSaving;
+  await save();
 }
 
 function introScreen(): void {
@@ -1570,7 +1579,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const ptsLine = !demo && rc.outcome && c.stage !== 'kessho' && !up ? ptsHtml(rc.outcome.career, c.stage === 'junkessho' ? (GRADE_EARN[lastRec?.stage === 'g2' ? 'g2' : 'junkessho'][place - 1] ?? 0) : null) : '';
   const gap = me >= 0 && place > 1 ? (result.finish[me]! - result.finish[result.order[0]!]!) / TICKS_PER_SEC : 0;
   const before = rc.motivation ?? c?.motivation ?? 0;
-  const after = motivationAfterRace(before, place, up);
+  const after = motivationAfterRace(before, place, up, field.length);
   const happy = place === 1 || up;
   if (up) sfx('levelup');
   // 一緒に走ったカモを図鑑に入れる（新しく出会った数を見せる）
@@ -2164,7 +2173,7 @@ async function duelScreen(code: string): Promise<void> {
   }
   if (v.mine) return duelShareScreen(v);
   const course = courseOf(v.course);
-  const head = `<div class="res-head dot">${tr('「{duck}」からの挑戦状', { duck: v.duck.name })}</div>
+  const head = `<div class="res-head dot">${tr('「{duck}」からの挑戦状', { duck: esc(v.duck.name) })}</div>
     <section class="frame small">${vsDuckRow(v.duck.name, v.duck.look, `${v.owner}${tr('さんのカモ')}・${trx(v.duck.stage)}`)}
       <div class="vs-course"><b>${esc(tr(course.name))}</b> ${weatherTag(v.weather)}</div>${courseBar(course)}</section>`;
   const last = v.myTry ? `${v.myTry.place < v.myTry.ownerPlace ? `<b class="hit">${tr('あなたの勝ち')}</b>` : tr('あなたの負け')}（${tr('あなた')} ${placeStr(v.myTry.place)}・${esc(v.duck.name)} ${placeStr(v.myTry.ownerPlace)}）` : '';
@@ -2610,9 +2619,23 @@ interface LastRaceView {
   weather: Weather;
 }
 
+/** 予想が通らなかったわけを、予想の欄の下に出す。 */
+function showBetError(msg: string): void {
+  let el = app.querySelector<HTMLElement>('[data-bet-err]');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'small err center';
+    el.dataset.betErr = '';
+    app.querySelector('.bet-list')?.after(el);
+  }
+  el.textContent = msg;
+}
+
 /** 今夜のファイナルレースの予想の画面を読む。 */
 async function lastBetScreen(): Promise<void> {
   mount(`${finalTabs('last')}${tr('<div class="boot">今夜の予想レースをひらいています…</div>')}`);
+  // 読みこみが止まっても、メインレースへ戻れるように（D136）
+  bindFinalTabs('last');
   let v: LastRaceView | null = null;
   try {
     const res = await fetch('/api/kamo/last/race', { credentials: 'same-origin' });
@@ -2620,6 +2643,7 @@ async function lastBetScreen(): Promise<void> {
   } catch {
     v = null;
   }
+  if (!app.querySelector('.final-tabs [data-tab="last"][aria-pressed="true"]')) return;
   if (!v) {
     mount(`${finalTabs('last')}<section class="frame small center">${tr('通信できませんでした')}</section><div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
     bindFinalTabs('last');
@@ -2668,8 +2692,11 @@ function lastBet(v: LastRaceView): void {
         count('final_pick');
         return lastBet((await res.json()) as LastRaceView);
       }
+      // 締切を過ぎた・出走表が決まる前など、サーバーの理由を見せる（D136）
+      const r = (await res.json().catch(() => null)) as { error?: unknown } | null;
+      showBetError(typeof r?.error === 'string' ? trx(r.error) : tr('うまくいきませんでした'));
     } catch {
-      /* 下で戻す */
+      showBetError(tr('通信できませんでした'));
     }
     app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = false));
   }));

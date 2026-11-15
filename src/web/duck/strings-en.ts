@@ -405,7 +405,7 @@ export const EN: Record<string, string> = {
   '泳ぎこみのコツ → 水で少し速い': 'Swim-drill knack → a bit faster in water',
   '飛びこみのコツ → 空で少し速い': 'Flight-drill knack → a bit faster in the sky',
   'G1 に出た → G1 で少し速い': 'Reached the G1 → a bit faster in the G1',
-  '5着以下の次に2着以内 → 前のレースで負けていると速い': 'Top 2 right after a 5th or worse → faster after a loss',
+  '大負けの次に2着以内 → 前のレースで負けていると速い': 'Top 2 right after a big loss → faster after a loss',
   'わざ': 'Skills',
   'まだない（調教のコツやレースの出来事で覚えます）': 'None yet (learned from drill knacks and race moments)',
   'コツをつかんだ！': 'Got a knack!',
@@ -758,4 +758,6 @@ export const EN: Record<string, string> = {
   '1日1戦、7戦で未勝利から G1 へ': 'One race a day, 7 races from maiden to G1',
   '毎晩21時 KAMO CUP（G1）': 'Nightly 21:00 KAMO CUP (G1)',
   '21時15分 ファイナルレース（未勝利）': '21:15 Final Race (winless)',
+  // セルフレビュー4（D136）
+  'G1 に上がりました！ 今週は今日で終わりなので、KAMO CUP には出られません。G1 まで上がった記録は、引退カードに残ります。': 'Promoted to G1! The week ends today, so there is no KAMO CUP for this duck. Reaching G1 stays on the retirement card.',
 };

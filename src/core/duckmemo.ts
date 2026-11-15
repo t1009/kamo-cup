@@ -69,8 +69,11 @@ export function readMemo(history: readonly Clues[]): Memo {
   };
   const weather = {} as Memo['weather'];
   for (const w of WEATHERS) {
-    const places = history.filter((h) => h.weather === w && h.place).map((h) => h.place!);
-    const avg = places.length ? places.reduce((a, b) => a + b, 0) / places.length : 0;
+    // 印は、着順を6羽のレースの物差しにそろえて決める（8羽・10羽のレースの5着は、6羽の5着ほど悪くない。D136）。見せる着順はそのまま
+    const runs = history.filter((h) => h.weather === w && h.place);
+    const places = runs.map((h) => h.place!);
+    const scaled = runs.map((h) => (h.size && h.size > 1 ? 1 + ((h.place! - 1) * 5) / (h.size - 1) : h.place!));
+    const avg = scaled.length ? scaled.reduce((a, b) => a + b, 0) / scaled.length : 0;
     // 天気は1戦では決めない（運の1戦で外れると、メモそのものが信用されなくなる）
     weather[w] = { grade: places.length < 2 ? '？' : avg <= 2 ? '◎' : avg <= 4 ? '○' : '△', places };
   }

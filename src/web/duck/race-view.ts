@@ -71,7 +71,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const n = o.field.length;
   // 6羽をこえるとき（毎晩21時の KAMO CUP は10羽まで。D125）は、レーンを細くして同じ高さに収める（少し重なって、団子で走る絵になる）
   const laneCount = Math.max(6, ...o.field.map((e) => e.lane));
-  const LANE_H = laneCount <= 6 ? LANE_H_BASE : Math.floor((VIEW_H - LANE_TOP) / laneCount);
+  // いちばん外のレーンのカモ（16ドット。水の区間では2ドット下がる）が、下で切れない高さにする（8羽で足が切れていた。D136）
+  const LANE_H = laneCount <= 6 ? LANE_H_BASE : Math.min(Math.floor((VIEW_H - LANE_TOP) / laneCount), Math.floor((VIEW_H - LANE_TOP - 17) / (laneCount - 1)));
   /** カーブでレーンが内へ寄る割合（いちばん強いところで、レーンの幅がこれだけ縮む）。 */
   const SQUEEZE = 0.22;
   /** そのレーン（1から。laneCount+1 は外のふち）の上のふちの高さ。カーブでは内（上）へ寄る。p はスタートからの距離。 */

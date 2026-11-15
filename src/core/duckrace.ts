@@ -80,7 +80,7 @@ export const WAZA_NOTE: Record<Waza, string> = {
   amekosha: '雨のレースで3着以内 → 雨の日に速い', kazeyomi: '風のレースで3着以内 → 風の日に速く、突風を味方にする',
   suashi: '最後の区間がいちばん速かった → 最後の区間で伸びる', dash: '最初の区間がいちばん速かった → 出だしが速い',
   serikachi: '0.4秒差以内で1着 → ゴール前の競り合いで粘る', idaten: '走りこみのコツ → 陸で少し速い', mizukaki: '泳ぎこみのコツ → 水で少し速い',
-  tsubasa: '飛びこみのコツ → 空で少し速い', oobutai: 'G1 に出た → G1 で少し速い', okiagari: '5着以下の次に2着以内 → 前のレースで負けていると速い',
+  tsubasa: '飛びこみのコツ → 空で少し速い', oobutai: 'G1 に出た → G1 で少し速い', okiagari: '大負けの次に2着以内 → 前のレースで負けていると速い',
 };
 
 /**
@@ -1134,10 +1134,18 @@ export function motivationPrep(m: Motivation, training: Training | null, lastTra
   return { m: clampMotivation(v), notes };
 }
 
-/** レースのあとのやる気の変化（勝つ・勝ち上がると上がり、5着以下だと下がる）。 */
-export function motivationAfterRace(m: Motivation, place: number, stageUp: boolean): { m: Motivation; note: string | null } {
+/**
+ * 大負け（そのレースの頭数の下から3分の1。6羽なら5着から、8羽なら6着から、10羽なら7着から。読みメモの rankBad と同じ切り方）。D136
+ * 頭数がクラスで変わった（D126）ので、「5着以下」と決め打ちしない。
+ */
+export function badPlace(place: number, size = 6): boolean {
+  return place > size - Math.ceil(size / 3);
+}
+
+/** レースのあとのやる気の変化（勝つ・勝ち上がると上がり、大負け（badPlace）だと下がる）。size はそのレースの頭数。 */
+export function motivationAfterRace(m: Motivation, place: number, stageUp: boolean, size = 6): { m: Motivation; note: string | null } {
   if (place === 1 || stageUp) return { m: clampMotivation(m + 1), note: '勝って、やる気が上がった' };
-  if (place >= 5) return { m: clampMotivation(m - 1), note: '負けが大きくて、やる気が下がった' };
+  if (badPlace(place, size)) return { m: clampMotivation(m - 1), note: '負けが大きくて、やる気が下がった' };
   return { m, note: null };
 }
 
@@ -1297,8 +1305,8 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
   for (let lane = 1; lane <= lanes; lane++) {
     if (lane === playerLane) {
       const wz = c.waza ?? [];
-      const lastPlace = c.races.length ? c.races[c.races.length - 1]!.place : 0;
-      const wazaCond = (wz.includes('oobutai') && c.stage === 'kessho' ? 0.04 : 0) + (wz.includes('okiagari') && lastPlace >= 5 ? 0.04 : 0);
+      const lastRace = c.races.length ? c.races[c.races.length - 1]! : null;
+      const wazaCond = (wz.includes('oobutai') && c.stage === 'kessho' ? 0.04 : 0) + (wz.includes('okiagari') && lastRace && badPlace(lastRace.place, lastRace.clues?.size) ? 0.04 : 0);
       field.push({ name: c.name, lane, ability: train(c.ability, training), cond: (training === 'rest' ? 0.06 : (r() - 0.5) * 0.06) + extraCond + wazaCond + (c.charm && c.stage === 'maiden' ? CHARM_COND : 0), look: c.look, isPlayer: true, tactic: tournament ? tactic : 'jizai', ...(wz.length ? { waza: [...wz] } : {}), ...(c.kuse?.length ? { kuse: [...c.kuse] } : {}) });
       continue;
     }
@@ -1365,7 +1373,7 @@ export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
     mizukaki: false,
     tsubasa: false,
     oobutai: rec.stage === 'kessho',
-    okiagari: !!prev && prev.place >= 5 && rec.place <= 2,
+    okiagari: !!prev && badPlace(prev.place, prev.clues?.size) && rec.place <= 2,
   };
   return WAZA.filter((w) => ok[w] && !have.has(w)).slice(0, Math.min(room, WAZA_PER_RACE));
 }
@@ -1414,7 +1422,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     ability = { ...ability, run: Math.min(10, ability.run + GROW_ON_STAGE_UP), swim: Math.min(10, ability.swim + GROW_ON_STAGE_UP), fly: Math.min(10, ability.fly + GROW_ON_STAGE_UP) };
   }
   const stageUp = stage !== c.stage && stage !== 'retired';
-  const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp).m;
+  const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp, rec.clues?.size).m;
   const learned = canLearn ? learnWaza(c, rec) : [];
   const last = { ...rec, ...(learned.length ? { learned } : {}) };
   return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak };

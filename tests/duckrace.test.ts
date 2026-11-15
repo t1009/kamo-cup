@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import partsJson from '../assets/kamo/parts.json';
 import framesJson from '../assets/kamo/frames.json';
 import { PALETTES } from '../src/generated/art.ts';
-import { CLASS_ORDER, SEASON_RACES, classIndex, RULES, RULES_LATEST, rulesFor,
+import { badPlace, CLASS_ORDER, SEASON_RACES, classIndex, RULES, RULES_LATEST, rulesFor,
   advance, careerScore, crowdBets, eggTeaser, feed, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
   raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, motivationPrep, motivationAfterRace, COURSES, RACE_LEN, TICKS_PER_SEC,
   type Career, type Entrant, type Training,
@@ -300,5 +300,13 @@ describe('オス・メス（D127）', () => {
     expect(duckGrid(m, 0, 'run1', false)[7]![2]).toBeNull();
     expect(lookName(m).startsWith('オス')).toBe(true);
     expect(lookName(f).startsWith('メス')).toBe(true);
+  });
+
+  it('大負けは頭数の下から3分の1（D136。6羽は5着から、8羽は6着から、10羽は7着から）', () => {
+    expect([4, 5].map((p) => badPlace(p, 6))).toEqual([false, true]);
+    expect([5, 6].map((p) => badPlace(p, 8))).toEqual([false, true]);
+    expect([6, 7].map((p) => badPlace(p, 10))).toEqual([false, true]);
+    expect(motivationAfterRace(0, 5, false, 10).m).toBe(0);
+    expect(motivationAfterRace(0, 5, false, 6).m).toBe(-1);
   });
 });
