@@ -36,7 +36,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>卵の画面の「仲間」から、リーグを作る（200人まで入れます）</li>
           <li>「仲間を招待」のリンクを、配信のコメント欄や概要欄に貼る</li>
           <li>リスナーは、リーグの中だけの呼び名を付けられます（英字・数字も使えます）</li>
-          <li>今週の卵は全員おなじ血筋（性格・くせ・能力の合計が同じ。得意な区間・天気・好物は一羽ずつちがう）なので、そのまま順位で勝負できます。自分のカモの得意は、自分で読みます。仲間の画面に、今週のクラスと戦数が出ます。21時の「今夜の予想レース」も、みんなで</li>
+          <li>今週の卵は一羽ずつちがいます（能力の合計は全員おなじ）。自分のカモの得意は、自分で読みます。レース表（コース・天気・レース名）は全員おなじなので、「今日の G2」の話ができます。仲間の画面に、今週のクラスと戦数が出ます。21時の「今夜の予想レース」も、みんなで</li>
         </ol>
         <p>広告は、「おかわり」「休んだ日の1戦を取り戻す」「明日の1戦を今日走る」を押したときだけ出ます。配信中に広告を出したくないときは、毎日の1戦だけで遊んでください。</p>
         <h2>音楽・効果音</h2>
@@ -48,7 +48,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
       return `
         <h2>1週間の流れ</h2>
         <ol class="guide">
-          <li>週のはじめに、今週の卵をタップして割る。<b>卵の血筋（性格・くせ・能力の合計）は、その週の全員で同じ</b>。得意な区間・天気・好物は一羽ずつちがい、隠れています。</li>
+          <li>週のはじめに、今週の卵をタップして割る。<b>卵は一羽ずつちがいます</b>（能力の合計は全員おなじ）。得意な区間・天気・好物・性格・くせは隠れています。</li>
           <li><b>1日1戦</b>。7戦で1週間のシーズンです。</li>
           <li>未勝利戦と L は、1着で上のクラスへ。勝てないまま7戦が終わることもあります（本物の競馬と同じ）。</li>
           <li>L を勝つと重賞。毎日 G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。G1 で1着なら優勝。G1 までたどり着くのは、ひとにぎりです。</li>
@@ -57,7 +57,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>カモによっては、生まれつきの「くせ」（赤）があります（出遅れぐせ・雨ぎらいなど）。くせがあるぶん、得意な区間が速くなっています。くせが出る場面（雨ぎらいなら雨のレース）を避けるのがコツ。わざ（青）はレースと調教で覚えます。</li>
           <li>引退カードには、その週の走りから「ひとこと」が付きます（シルバーコレクター、最終戦で初勝利など）。</li>
           <li>7戦のあと（優勝したらそこで）、引退の前に「読み当て」。得意な区間・天気・性格を当てる。</li>
-          <li>引退カードで、同じ卵の中の順位が出ます。答えは載らないので、そのままシェアできます。今週の順位は、1戦ごとに入れかわります。</li>
+          <li>引退カードで、今週の卵を育てた全員の中の順位が出ます。答えは載らないので、そのままシェアできます。今週の順位は、1戦ごとに入れかわります。</li>
         </ol>
         <h2>うまくなるコツ</h2>
         <ol class="guide">
@@ -155,7 +155,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Make a league from "Friends" on the egg screen (up to 200 people)</li>
           <li>Paste the invite link in your chat or description</li>
           <li>Viewers can set a nickname just for the league (letters and numbers OK)</li>
-          <li>Everyone gets an egg of the same line this week (same personality, quirks and total ability; each duck's strengths differ), so you can compete on rank right away. Read your own duck's strengths. The friends screen shows each duck's class and races</li>
+          <li>Every duck is different this week (everyone has the same total ability). Read your own duck's strengths. The race card (course, weather, race names) is the same for everyone, so you can talk about today's G2. The friends screen shows each duck's class and races</li>
         </ol>
         <p>Ads only show when you press "Extra", "Make up a missed race" or "Run tomorrow's race today". If you don't want ads on stream, just play the daily race.</p>
         <h2>Music and sound effects</h2>
@@ -167,7 +167,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
       return `
         <h2>A week of KAMO CUP</h2>
         <ol class="guide">
-          <li>At the start of the week, tap this week's egg to crack it. <b>Everyone's egg comes from the same line each week</b> (same personality, quirks and total ability). Each duck's best section, weather and favorite food differ and are hidden.</li>
+          <li>At the start of the week, tap this week's egg to crack it. <b>Every egg is different</b> (everyone has the same total ability). Best section, weather, favorite food, personality and quirks are hidden.</li>
           <li><b>One race a day.</b> A season is 7 races over one week.</li>
           <li>Rookie races and L: only a win moves you up. Some ducks never win in 7 races, just like real racing.</li>
           <li>Win the L and you reach graded races: each day pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once). Win the G1 to be champion. Only a few ducks ever reach it.</li>
@@ -176,7 +176,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Some ducks are born with habits (red), like Slow starter or Hates rain. In exchange, their best section is faster. Avoid the moments a habit shows (rain races for Hates rain). Skills (blue) are learned through races and training.</li>
           <li>Your retirement card gets a short tag from your week (Silver collector, First win in the last race, and so on).</li>
           <li>After 7 races (or when you win the final), guess its best section, favorite weather and personality before it retires.</li>
-          <li>Your retirement card shows your rank among everyone who raised the same egg. No answers are shown, so share it freely. The weekly standings change after every race.</li>
+          <li>Your retirement card shows your rank among everyone who raised this week's egg. No answers are shown, so share it freely. The weekly standings change after every race.</li>
         </ol>
         <h2>Tips</h2>
         <ol class="guide">

@@ -53,7 +53,7 @@ describe('今週のイベント', () => {
 
   it('イベントと予告の文は、すべて英語の辞書にある', () => {
     const words = [...EVENTS.flatMap((e) => [e.name, e.note])];
-    for (let d = 0; d < 60; d++) words.push(eggTeaser(nextDate(`2026-11-${String(10 + (d % 20)).padStart(2, '0')}`)));
+    for (let d = 0; d < 60; d++) words.push(eggTeaser(nextDate(`2026-11-${String(10 + (d % 20)).padStart(2, '0')}`), `p${d}`));
     expect(words.filter((w) => !(w in EN))).toEqual([]);
   });
 });

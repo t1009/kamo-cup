@@ -1,6 +1,6 @@
 /**
  * KAMO CUP の引退カード（1200×630）を画素の板に描く。シェア用の画像と、保存用の PNG に使う。
- * ネタばれ（隠れていた能力・性格）は載せない。載せるのは、名前・見た目・戦績・同じ卵の中の順位・読み当ての数だけ。
+ * ネタばれ（隠れていた能力・性格）は載せない。載せるのは、名前・見た目・戦績・今週の中の順位・読み当ての数だけ。
  */
 import { Raster } from './raster.ts';
 import { drawText, textWidth } from './text.ts';
@@ -214,9 +214,9 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
     drawText(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + 12, BY + 58, 'stone', 2);
   });
 
-  // 同じ卵の中の順位（いちばん大きく）
+  // 今週の中の順位（いちばん大きく。比べる相手は、今週の本物のプレイヤーか、30人に届かないうちはあなたの卵のゴースト。D122）
   const top = d.en ? `Top ${d.topPercent}%` : `上位 ${d.topPercent}%`;
-  drawText(r, d.en ? `Among ${d.trials.toLocaleString('en-US')} ducks of this egg` : `同じ卵の${d.trials.toLocaleString('en-US')}羽の中で`, RX, 438, 'cream', 2);
+  drawText(r, d.en ? `Among ${d.trials.toLocaleString('en-US')} ducks` : `${d.trials.toLocaleString('en-US')}羽の中で`, RX, 438, 'cream', 2);
   drawText(r, top, RX, 472, 'yellow', 5);
   const tx = RX + textWidth(top) * 5 + 24;
   if (tx + textWidth(d.title) * 2 + 24 <= RX + RW) {
@@ -352,7 +352,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
 
   // 上位%と二つ名（いちばん大きく）
   y += box + 56;
-  drawCenter(r, d.en ? `Among ${d.trials.toLocaleString('en-US')} ducks of this egg` : `同じ卵の${d.trials.toLocaleString('en-US')}羽の中で`, CX, y, 'cream', 3);
+  drawCenter(r, d.en ? `Among ${d.trials.toLocaleString('en-US')} ducks` : `${d.trials.toLocaleString('en-US')}羽の中で`, CX, y, 'cream', 3);
   y += 60;
   drawCenter(r, d.en ? `Top ${d.topPercent}%` : `上位 ${d.topPercent}%`, CX, y, 'yellow', 9);
   y += 160;

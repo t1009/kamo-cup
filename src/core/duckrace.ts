@@ -100,8 +100,8 @@ export const KUSE_NOTE: Record<Kuse, string> = {
   kiokure: 'ほかのカモに並ばれると縮こまる',
   yosomi: 'ときどきよそ見をして遅れる',
 };
-/** くせの効き目の強さ（1 tick あたりの速さを引く。くせごとの倍率はレースの中に）。scripts で、能力の +1 とだいたい同じになるように合わせた。 */
-export const KUSE_HIT = 0.1;
+/** くせの効き目の強さ（1 tick あたりの速さを引く。くせごとの倍率はレースの中に）。scripts で、能力の +1 とだいたい同じになるように合わせた（D122 で卵が一羽ずつになり、くせ0・1・2 の G1 がそろうよう 0.1 → 0.13）。 */
+export const KUSE_HIT = 0.13;
 /** くせ1つで上がる能力。 */
 export const KUSE_BONUS = 1;
 
@@ -305,21 +305,14 @@ export function hashSeed(s: string): number {
 }
 
 /**
- * 今週の卵の血筋の得意な区間への寄せ（D122）。scripts で合わせた: 得意な区間が血筋と同じになるのが半分ほど（寄せなければ3分の1、0.3 で6割強）。
- * 「今週の卵は水寄りらしい」は半分ほど当たるが、答えにはならない。
- */
-export const LEAN = 0.2;
-
-/**
  * 能力を作る。
  * @param level 0 = 弱い相手、1 = 強い相手
  * @param fixedSum 区間の適性の合計（卵は一定にして、当たり外れの日をつくりすぎない）
- * @param lean 寄せる区間（今週の卵の血筋の得意。その区間の重みを LEAN だけ足す。D122）
  */
-export function makeAbility(r: () => number, level: number, fixedSum?: number, lean?: Section): Ability {
+export function makeAbility(r: () => number, level: number, fixedSum?: number): Ability {
   const sum = fixedSum ?? 12 + level * 5 + Math.floor(r() * 4);
-  const w = [r() + 0.2, r() + 0.2, r() + 0.2];
-  if (lean) w[(['run', 'swim', 'fly'] as const).indexOf(lean)]! += LEAN;
+  const floor = fixedSum ? EGG_FLOOR : 0.2;
+  const w = [r() + floor, r() + floor, r() + floor];
   const ws = w[0]! + w[1]! + w[2]!;
   const apt = w.map((x) => Math.max(1, Math.min(10, Math.round((x / ws) * sum))));
   return {
@@ -354,24 +347,22 @@ function pickFav(r: () => number, apt: number[]): Food {
   return others[Math.floor(r() * others.length)]!;
 }
 
+/**
+ * 卵の区間の重みの下限（D122）。卵が一羽ずつになったので、とがった卵（例 9・3・3）が苦手な区間で大きく遅れて損をしないように 0.2 → 0.6。
+ * 区間の差が6以上の卵は 28% → 1%、平らな卵ととがった卵の G1 の差は 12 ポイント → 4 ポイントほど（scripts/duck-skill.ts）。CPU の相手は 0.2 のまま。
+ */
+export const EGG_FLOOR = 0.6;
+
 /** 卵の区間の適性の合計。 */
 export const EGG_SUM = 15;
 
-/** 今週の卵の血筋（全員おなじ。性格の1つ目と、得意な区間の寄り。予告もここから）。 */
-export function eggAbility(date: string): Ability {
-  return makeAbility(rng(hashSeed(`egg:${date}`)), 0, EGG_SUM);
-}
-
 /**
- * 今週の卵から生まれたあなたのカモ（D122。持ち主の「卵の能力は個体差を持たせたほうがいい。ある程度のランダム性が欲しい」）。
- * 全員おなじ: 性格の1つ目（予告で分かる）・くせ（newCareer）・区間の適性の合計。
- * 一羽ずつちがう: 区間の配分（血筋の得意に少し寄る）・持久力・得意な天気・好物・性格の2つ目・気質。
- * 先に遊んだ人の話を聞いてから走っても、答えそのものは分からない（待つほど得をしない）。
+ * 今週の卵から生まれたあなたのカモの能力（D122。持ち主の「卵の能力は個体差を持たせたほうがいい」「今週の卵を合わせる必要はない」）。
+ * 一羽ずつちがう（種は「週＋プレイヤーの鍵」なので、サーバーは同じカモを再現できる）。区間の適性の合計（EGG_SUM）は全員おなじなので、強さの総量はそろう。
+ * 全員でそろえるのはレース表（コース・天気・レース名・G2。D116）だけ。先に遊んだ人の話を聞いても、自分のカモの答えは分からない。
  */
 export function weekAbility(date: string, playerKey: string): Ability {
-  const egg = eggAbility(date);
-  const a = makeAbility(rng(hashSeed(`egg:${date}:${playerKey}`)), 0, EGG_SUM, bestSection(egg));
-  return { ...a, quirk: egg.quirk, quirk2: a.quirk2 !== egg.quirk ? a.quirk2 : a.quirk };
+  return makeAbility(rng(hashSeed(`egg:${date}:${playerKey}`)), 0, EGG_SUM);
 }
 
 /** 区間ごとの、境目を越えて入ったときの実況。 */
@@ -925,8 +916,8 @@ export function lookFor(playerKey: string, date: string): number {
 export function newCareer(date: string, playerKey: string, eggNo = 0): Career {
   const tag = eggNo ? `${date}#${eggNo}` : date;
   const base = eggNo ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM) : weekAbility(date, playerKey);
-  // 生まれつきのくせ（D115。今週の卵は日付だけで決まるので全員おなじ）と、その分の能力
-  const kuse = eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : date);
+  // 生まれつきのくせ（D115）と、その分の能力。今週の卵も一羽ずつ（D122）
+  const kuse = eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : `${date}:${playerKey}`);
   const ability = withKuseBonus(base, kuse);
   return {
     date, eggNo, egg: ability, kuse, name: DUCK_NAMES[hashSeed(`name:${playerKey}:${tag}`) % DUCK_NAMES.length]!, look: lookFor(playerKey, tag),
@@ -1326,7 +1317,7 @@ export function careerScore(c: Career): number {
 
 /**
  * 同じ卵から生まれた別のカモたち（育て方・レースの選び方はでたらめ）の現役生活を回し、自分が上位何%かを出す。
- * 本番では、その日に同じ卵を育てた全員と比べる。
+ * 本番では、30人に届けば、今週の卵を育てた全員と比べる（卵は一羽ずつちがう。D122）。
  */
 export function rarityAmong(c: Career, trials = 1500): { topPercent: number; trials: number } {
   const better = ghostsBetter(c, 0, trials);
@@ -1383,8 +1374,9 @@ const TEASER: Record<Quirk, string> = {
   kowagari: '高い棚に置くと、卵がふるえる', nonbiri: '卵が、ゆっくりゆっくり温まる', kimagure: '卵の機嫌が、日によってちがう',
 };
 
-export function eggTeaser(date: string): string {
-  return TEASER[eggAbility(date).quirk];
+/** あなたの、その週の卵の予告（卵は一羽ずつなので、予告も人ごと。D122）。 */
+export function eggTeaser(date: string, playerKey: string): string {
+  return TEASER[weekAbility(date, playerKey).quirk];
 }
 
 /** 同じ卵の中の順位の二つ名（引退カードに載せる）。 */
