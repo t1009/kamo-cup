@@ -3,7 +3,7 @@ import partsJson from '../assets/kamo/parts.json';
 import framesJson from '../assets/kamo/frames.json';
 import { PALETTES } from '../src/generated/art.ts';
 import { CLASS_ORDER, SEASON_RACES, classIndex, RULES, RULES_LATEST, rulesFor,
-  advance, careerScore, crowdBets, eggAbility, feed, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
+  advance, bestSection, careerScore, crowdBets, eggAbility, feed, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
   raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, motivationPrep, motivationAfterRace, COURSES, RACE_LEN, TICKS_PER_SEC,
   type Career, type Entrant, type Training,
 } from '../src/core/duckrace.ts';
@@ -82,8 +82,26 @@ describe('カモのレース', () => {
     }
   });
 
-  it('今日の卵は、その日の全員で同じ能力。見た目は人ごとに違う', () => {
-    expect(newCareer('2026-11-12', 'a').ability).toEqual(newCareer('2026-11-12', 'b').ability);
+  it('今週の卵は、血筋（性格の1つ目・くせ・区間の合計）が全員おなじで、中身は一羽ずつちがう（D122）。見た目も人ごと', () => {
+    const a = newCareer('2026-11-12', 'a');
+    const b = newCareer('2026-11-12', 'b');
+    expect(a.ability.quirk).toBe(b.ability.quirk);
+    expect(a.ability.quirk).toBe(eggAbility('2026-11-12').quirk);
+    expect(a.kuse).toEqual(b.kuse);
+    expect(a.egg.run + a.egg.swim + a.egg.fly).toBe(b.egg.run + b.egg.swim + b.egg.fly);
+    // 同じ人なら何度作っても同じ（サーバーが再現できる）
+    expect(newCareer('2026-11-12', 'a')).toEqual(a);
+    // 人がちがえば、中身はたいていちがう
+    const keys = Array.from({ length: 200 }, (_, i) => `p${i}`);
+    const pattern = (k: string) => { const x = newCareer('2026-11-12', k).ability; return `${x.run}-${x.swim}-${x.fly}-${x.weather}-${x.fav}`; };
+    expect(new Set(keys.map(pattern)).size).toBeGreaterThan(60);
+    // 得意な区間は血筋に寄る（半分ほど。寄せなければ3分の1）。答えにはならない（8割には届かない）
+    let same = 0;
+    for (const d of ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30']) {
+      for (const k of keys) if (bestSection(newCareer(d, k).egg) === bestSection(eggAbility(d))) same++;
+    }
+    expect(same / 1000).toBeGreaterThan(0.42);
+    expect(same / 1000).toBeLessThan(0.7);
     expect(eggAbility('2026-11-12')).not.toEqual(eggAbility('2026-11-13'));
     const looks = new Set(Array.from({ length: 200 }, (_, i) => lookFor(`p${i}`, '2026-11-12')));
     expect(looks.size).toBeGreaterThan(150);

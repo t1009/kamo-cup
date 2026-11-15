@@ -448,7 +448,7 @@ export const EN: Record<string, string> = {
   'おかわり（練習の卵）': 'Extra (practice egg)',
   'の週の卵': ' week egg',
   'おかわりの卵は、あなただけの練習の卵（7戦を続けて走れる。順位には入りません）': 'An extra egg is your own practice egg (run all 7 races in a row; not ranked)',
-  '今週の卵は全員おなじ。1日1戦、7戦でどこまで行けるか': 'Everyone gets the same egg this week. One race a day: how far can you go in 7?',
+  '今週の卵は全員おなじ血筋（得意は一羽ずつちがう）。1日1戦、7戦でどこまで行けるか': 'Everyone gets an egg of the same line this week (each duck differs). One race a day: how far can you go in 7?',
   '今週のシーズンへ': 'To this week\'s season',
   '順位に入るのは今週の卵だけ。休んだ日の1戦は、広告を見ると取り戻せる。おかわり（練習）の卵は広告を見て遊べる。': 'Only this week\'s egg is ranked. Watch an ad to make up a missed day. Extra (practice) eggs are played after an ad.',
   '今日の1戦へ': 'To today\'s race',
@@ -561,7 +561,7 @@ export const EN: Record<string, string> = {
   '昇級': 'Promotion',
   '最終戦を走る': 'Run the last race',
   'L からは出走表の': 'From L on, check the race card\'s ',
-  '今週の卵は、全員おなじ。1日1戦、7戦で未勝利から G1 をめざす。': 'Everyone gets the same egg this week. One race a day; climb from rookie races to the G1 in 7.',
+  '今週の卵は、全員おなじ血筋。1日1戦、7戦で未勝利から G1 をめざす。': 'Everyone gets an egg of the same line this week. One race a day; climb from rookie races to the G1 in 7.',
   // 参加する前の日は広告なし（D110）
   '参加する前の日の1戦（広告なし。あと{n}戦）': 'A race from before you joined (no ad; {n} left)',
   '参加する前の日の1戦は、広告なしで走れます': 'Races from days before you joined need no ad',

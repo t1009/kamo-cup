@@ -305,13 +305,21 @@ export function hashSeed(s: string): number {
 }
 
 /**
+ * 今週の卵の血筋の得意な区間への寄せ（D122）。scripts で合わせた: 得意な区間が血筋と同じになるのが半分ほど（寄せなければ3分の1、0.3 で6割強）。
+ * 「今週の卵は水寄りらしい」は半分ほど当たるが、答えにはならない。
+ */
+export const LEAN = 0.2;
+
+/**
  * 能力を作る。
  * @param level 0 = 弱い相手、1 = 強い相手
  * @param fixedSum 区間の適性の合計（卵は一定にして、当たり外れの日をつくりすぎない）
+ * @param lean 寄せる区間（今週の卵の血筋の得意。その区間の重みを LEAN だけ足す。D122）
  */
-export function makeAbility(r: () => number, level: number, fixedSum?: number): Ability {
+export function makeAbility(r: () => number, level: number, fixedSum?: number, lean?: Section): Ability {
   const sum = fixedSum ?? 12 + level * 5 + Math.floor(r() * 4);
   const w = [r() + 0.2, r() + 0.2, r() + 0.2];
+  if (lean) w[(['run', 'swim', 'fly'] as const).indexOf(lean)]! += LEAN;
   const ws = w[0]! + w[1]! + w[2]!;
   const apt = w.map((x) => Math.max(1, Math.min(10, Math.round((x / ws) * sum))));
   return {
@@ -349,9 +357,21 @@ function pickFav(r: () => number, apt: number[]): Food {
 /** 卵の区間の適性の合計。 */
 export const EGG_SUM = 15;
 
-/** 今日の卵（その日の全員に同じ能力）。 */
+/** 今週の卵の血筋（全員おなじ。性格の1つ目と、得意な区間の寄り。予告もここから）。 */
 export function eggAbility(date: string): Ability {
   return makeAbility(rng(hashSeed(`egg:${date}`)), 0, EGG_SUM);
+}
+
+/**
+ * 今週の卵から生まれたあなたのカモ（D122。持ち主の「卵の能力は個体差を持たせたほうがいい。ある程度のランダム性が欲しい」）。
+ * 全員おなじ: 性格の1つ目（予告で分かる）・くせ（newCareer）・区間の適性の合計。
+ * 一羽ずつちがう: 区間の配分（血筋の得意に少し寄る）・持久力・得意な天気・好物・性格の2つ目・気質。
+ * 先に遊んだ人の話を聞いてから走っても、答えそのものは分からない（待つほど得をしない）。
+ */
+export function weekAbility(date: string, playerKey: string): Ability {
+  const egg = eggAbility(date);
+  const a = makeAbility(rng(hashSeed(`egg:${date}:${playerKey}`)), 0, EGG_SUM, bestSection(egg));
+  return { ...a, quirk: egg.quirk, quirk2: a.quirk2 !== egg.quirk ? a.quirk2 : a.quirk };
 }
 
 /** 区間ごとの、境目を越えて入ったときの実況。 */
@@ -904,7 +924,7 @@ export function lookFor(playerKey: string, date: string): number {
  */
 export function newCareer(date: string, playerKey: string, eggNo = 0): Career {
   const tag = eggNo ? `${date}#${eggNo}` : date;
-  const base = eggNo ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM) : eggAbility(date);
+  const base = eggNo ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM) : weekAbility(date, playerKey);
   // 生まれつきのくせ（D115。今週の卵は日付だけで決まるので全員おなじ）と、その分の能力
   const kuse = eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : date);
   const ability = withKuseBonus(base, kuse);
