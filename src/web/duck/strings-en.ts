@@ -677,4 +677,8 @@ export const EN: Record<string, string> = {
   'ときどきよそ見をして遅れる': 'Sometimes looks away and loses ground',
   // レース名（D116）
   '勝ったレース': 'Won:',
+  // 決まりの版（D117）
+  '新しい版があります': 'A new version is out',
+  'ゲームの決まりが新しくなりました。開き直すと、続きから遊べます': 'The game rules were updated. Reload to continue where you left off',
+  '開き直す': 'Reload',
 };

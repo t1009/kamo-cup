@@ -790,6 +790,23 @@ export const MAIDEN_LIMIT = 3;
  */
 export const SEASON_RACES = 7;
 /**
+ * 決まりの版（D117）。公開したあとに決まりを変えるときは、新しい版を、次の月曜からの週に足す（週の途中のシーズンは、始めた週の版のまま再現する）。
+ * 画面とサーバーは、どちらも週（卵の日付）から版を決めるので、同じ結果になる。古い画面のまま新しい版の週になったら、画面が開き直しを頼む（/api/kamo/me の rules）。
+ * 新しい決まりのコードは `rulesOf(c) >= 2` のように版で分ける（古い版のコードは、その版の週がすべて終わるまで消さない）。
+ */
+export const RULES: ReadonlyArray<{ version: number; from: string }> = [{ version: 1, from: '2026-01-05' }];
+/** いちばん新しい版（この画面・サーバーが知っている版）。 */
+export const RULES_LATEST = RULES[RULES.length - 1]!.version;
+/** その日付（週の月曜・おかわりの卵の日）の決まりの版。 */
+export function rulesFor(date: string): number {
+  let v = 1;
+  for (const r of RULES) if (r.from <= date) v = r.version;
+  return v;
+}
+/** そのカモの決まりの版。 */
+export const rulesOf = (c: Pick<Career, 'date'>): number => rulesFor(c.date);
+
+/**
  * カモのクラスの順（D112。持ち主の「未勝利と L は勝たないと上がれない。G3 か G2 を勝てば、賞金上位が G1」）。
  * 未勝利戦 → L → 重賞（毎日 G3 と G2 のレースから選ぶ）→ G1。g2 はクラスではなく、重賞の中のレースの格（記録の stage に残る）。
  */
@@ -1080,7 +1097,8 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     used.add(course.id);
     const w = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
     const weather = ev.weather && lean ? ev.weather : w;
-    out.push({ course, weather, seed: hashSeed(`race:${card}:${k}`) });
+    // レースの種（展開と CPU の相手）は人ごと。コース・天気・レース名・G2 の位置だけ全員おなじにして、上位の人の手順をそっくりまねても同じ結果にならないようにする（D117）
+    out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${card}:${k}`) });
   }
   // 重賞: 3つのうち1つが G2（相手が強く、勝てば G1 にすぐ届く）、ほかは G3（D112）
   if (c.stage === 'junkessho') {

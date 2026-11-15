@@ -14,7 +14,7 @@ import {
   eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, KOTSU_NEED, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
-  closeSeason, classIndex, CLASS_LABEL, raceTitle, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES,
+  closeSeason, classIndex, CLASS_LABEL, raceTitle, RULES_LATEST, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES,
   type Career, type Course, type Entrant, type Rival, type Stage, type Waza, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
@@ -2205,6 +2205,9 @@ async function boot(): Promise<void> {
       const me = (await res.json()) as { key?: unknown; today?: unknown };
       if (typeof (me as { operator?: unknown }).operator === 'string') operator = (me as { operator: string }).operator;
       adMode = parseAdMode((me as { ad?: unknown }).ad);
+      // 決まりの版（D117）: サーバーのほうが新しければ、この画面は古い。開き直してもらう（古い決まりで走ると、サーバーではねられる）
+      const rules = (me as { rules?: unknown }).rules;
+      if (typeof rules === 'number' && rules > RULES_LATEST) return oldVersionScreen();
       if (typeof (me as { contact?: unknown }).contact === 'string') contact = (me as { contact: string }).contact;
       if (typeof me.key === 'string' && /^[0-9a-f]{16}$/.test(me.key)) {
         KEY = me.key;
@@ -2255,6 +2258,14 @@ async function boot(): Promise<void> {
   if (online && inv && /^[0-9A-Za-z]{6}$/.test(inv)) return leagueJoinScreen(inv);
   if (resume()) return;
   return goHome();
+}
+
+/** 画面が古いとき（サーバーの決まりのほうが新しい）。開き直してもらう。 */
+function oldVersionScreen(): void {
+  mount(`<div class="res-head dot">${tr('新しい版があります')}</div>
+    <section class="frame small center">${tr('ゲームの決まりが新しくなりました。開き直すと、続きから遊べます')}</section>
+    <div class="go-dock"><button class="go dot" data-reload>${tr('開き直す')}</button></div>`);
+  app.querySelector('[data-reload]')!.addEventListener('click', () => location.reload());
 }
 
 /** 途中のおかわりの卵がいれば、同じ手順で再現して続きから（同じ日・同じ鍵のときだけ。今週の卵はサーバーから続きを作る）。 */

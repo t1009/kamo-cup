@@ -51,6 +51,9 @@ export function dayOfWeek(today: string): number {
   return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${weekStart(today)}T00:00:00Z`)) / 86400e3);
 }
 
+/** 週が変わってから、前の週の1戦を受け付ける時間（D117）。 */
+export const WEEK_GRACE_MS = 10 * 60_000;
+
 /** 7日前の日付。 */
 function weekBefore(week: string): string {
   return new Date(Date.parse(`${week}T00:00:00Z`) - 7 * 86400e3).toISOString().slice(0, 10);
@@ -140,9 +143,12 @@ export async function takeSlot(ctx: GameCtx, playerId: string, raw: unknown): Pr
  * シーズンの1戦を残す（枠があるときだけ）。サーバーが今週の手順を再現して確かめ、ゴースト・図鑑・遊んだ日も残す。
  * @param key プレイヤーの鍵（サーバーが決めたもの）
  */
-export async function postTurn(ctx: GameCtx, who: Who, key: string, raw: unknown): Promise<SeasonView> {
+export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknown): Promise<SeasonView> {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const { week, name, turn } = raw as { week?: unknown; name?: unknown; turn?: unknown };
+  // 日曜の夜おそくに出走ボタンを押して、送るのが月曜 0時を過ぎたときも、WEEK_GRACE_MS のあいだは前の週の1戦として受け付ける（D117）
+  const late = week !== weekStart(jstDate(base.now())) && week === weekStart(jstDate(base.now() - WEEK_GRACE_MS));
+  const ctx: GameCtx = late ? { ...base, now: () => base.now() - WEEK_GRACE_MS } : base;
   const today = jstDate(ctx.now());
   if (week !== weekStart(today)) throw new GameError('今週のシーズンではありません。開き直してください');
   const v = await getSeason(ctx, who.playerId);

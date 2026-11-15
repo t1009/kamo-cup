@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import partsJson from '../assets/kamo/parts.json';
 import framesJson from '../assets/kamo/frames.json';
 import { PALETTES } from '../src/generated/art.ts';
-import { CLASS_ORDER, SEASON_RACES, classIndex,
+import { CLASS_ORDER, SEASON_RACES, classIndex, RULES, RULES_LATEST, rulesFor,
   advance, careerScore, crowdBets, eggAbility, feed, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
   raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, motivationPrep, motivationAfterRace, COURSES, MAIDEN_LIMIT, RACE_LEN, TICKS_PER_SEC,
   type Career, type Entrant, type Training,
@@ -161,6 +161,12 @@ describe('現役生活', () => {
     expect(careerTag(r([4, 5, 4, 5, 4, 5, 4]), 'mishori')).toBe('のびしろしかない');
     expect(careerTag([...r([6, 1]), ...r([3, 4, 5, 3, 5], 'yosen')], 'haitai')).toBe('最下位から大逆転');
     expect(careerTag([{ stage: 'maiden', place: 1 }, { stage: 'yosen', place: 1 }, { stage: 'junkessho', place: 3 }], 'haitai')).toBe('デビュー2連勝');
+  });
+  it('決まりの版は週（卵の日付）で決まる。新しい版は月曜から（D117）', () => {
+    expect(rulesFor('2026-11-09')).toBe(RULES_LATEST);
+    expect(RULES.every((r, k) => k === 0 || r.from > RULES[k - 1]!.from)).toBe(true);
+    // 新しい版を足すときは月曜から（週の途中のシーズンを変えない）
+    for (const r of RULES) expect(new Date(`${r.from}T00:00:00Z`).getUTCDay()).toBe(1);
   });
 
   it('勝ち上がるほど現役生活の点が高い。引退カードの珍しさ（上位%）と答え合わせが出る', () => {

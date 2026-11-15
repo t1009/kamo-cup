@@ -11,6 +11,7 @@ import { countEvent, countReport } from './kamocount.ts';
 import { getSeason, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
 import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, prepLive, runDuel, setDuel, startRoom } from './kamoduel.ts';
 import { weekStart } from '../core/duckevent.ts';
+import { RULES_LATEST } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, shareReward, useItem, walletView } from './kamowallet.ts';
 import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
@@ -127,7 +128,7 @@ export function createApp(deps: AppDeps) {
   /** あなたの鍵と、サーバーの今日の日付（日本時間）。 */
   app.get('/api/kamo/me', async (c) => {
     const pid = playerId(c, true)!;
-    return c.json({ key: await kamoKey(deps.salt, pid), today: jstDate(ctx.now()), operator: deps.kamoOperator ?? '', contact: deps.kamoContact ?? '', ad: deps.kamoAd === 'placeholder' ? 'placeholder' : 'off' });
+    return c.json({ key: await kamoKey(deps.salt, pid), today: jstDate(ctx.now()), operator: deps.kamoOperator ?? '', contact: deps.kamoContact ?? '', ad: deps.kamoAd === 'placeholder' ? 'placeholder' : 'off', rules: RULES_LATEST });
   });
   /** 引退したカモの手順を送る。サーバーが再現して、結果を決めて保存する。 */
   app.post('/api/kamo/run', async (c) => {

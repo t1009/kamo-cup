@@ -585,6 +585,26 @@ describe('今週のシーズンの順位（D083・D106）', () => {
     expect(w.rows.map((r) => [r.stage, r.races])).toEqual([['重賞', 4], ['L', 3]]);
   });
 
+  it('日曜の夜に出走して、送るのが月曜 0時を過ぎても、10分のあいだは前の週の1戦として受け付ける（D117）', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const me = (await (await b('/api/kamo/me')).json()) as { key: string; today: string; rules: number };
+    expect(me.rules).toBeGreaterThanOrEqual(1);
+    const week = weekStart(me.today);
+    const p = playLocally(me.key, week);
+    s.clock.set(`${sundayOf(week)}T23:58:00+09:00`);
+    expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
+    // 月曜 0:05 に届いた: 前の週の1戦として残る
+    s.clock.set(`${sundayOf(week)}T23:58:00+09:00`);
+    s.clock.t += 7 * 60_000;
+    const ok = await b('/api/kamo/season/turn', { week, name: 'ガー子', turn: p.turns[0] });
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { races: number }).races).toBe(1);
+    // 0:20 には、もう受け付けない
+    s.clock.t += 15 * 60_000;
+    expect((await b('/api/kamo/season/turn', { week, name: 'ガー子', turn: p.turns[1] })).status).toBe(400);
+  });
+
   it('1日1戦。参加する前の日は広告なし、参加してから休んだ日は広告で取り戻せ、広告で明日の1戦を前倒しできる（合計7戦まで。D110）', async () => {
     const s = setup();
     const b = browser(s.app);
