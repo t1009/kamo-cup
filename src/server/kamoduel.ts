@@ -52,7 +52,7 @@ async function myDuck(ctx: GameCtx, who: Who, key: string, name: unknown): Promi
   if (c) return c;
   const nm = checkDuckName(String(name ?? ''), ctx.words.ng, missingChars);
   if (!nm.ok) throw new GameError(nm.reason);
-  const week = weekStart(jstDate(ctx.now()));
+  const week = jstDate(ctx.now());
   return { ...newCareer(week, key, 0, await lineageOf(ctx, who.playerId, week)), name: nm.name };
 }
 

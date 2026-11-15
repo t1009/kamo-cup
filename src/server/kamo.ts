@@ -39,7 +39,8 @@ export function jstDate(ms: number): string {
 /** 受け付ける日付（今日と昨日。日付をまたいで遊んだ人のため）と、今週・先週のシーズン（月曜の日付。D106）。 */
 export function acceptableDates(now: number): string[] {
   const today = jstDate(now);
-  return [...new Set([today, jstDate(now - 24 * 3600e3), weekStart(today), weekStart(jstDate(now - 7 * 24 * 3600e3))])];
+  // 今日の卵（D147）: 今日と、前の日（日が変わって終わらなかったカモを、走った分で引退させる）
+  return [...new Set([today, jstDate(now - 24 * 3600e3)])];
 }
 
 
@@ -174,7 +175,8 @@ export function replayRun(key: string, input: RunInput, ng: readonly string[], m
  * 出走表の player_id は画面に出さない（自分の位置 me だけ渡す）。
  */
 export async function cupsOf(ctx: GameCtx, playerId: string, week: string): Promise<{ map: CupMap; obj: Record<string, FixedRace> }> {
-  const end = new Date(Date.parse(`${week}T00:00:00Z`) + 7 * 86400e3).toISOString().slice(0, 10);
+  // 今日の卵（D147）: その日の夜の組だけ
+  const end = new Date(Date.parse(`${week}T00:00:00Z`) + 86400e3).toISOString().slice(0, 10);
   const rows = await ctx.db.all<{ id: number; heat: number; kind: string; seed: number; course: string; weather: string; field: string; players: string }>(
     'SELECT id, heat, kind, seed, course, weather, field, players FROM kamo_cup_heat WHERE date >= ? AND date < ? AND players LIKE ?', week, end, `%"${playerId}"%`);
   const map: CupMap = new Map();
@@ -294,7 +296,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     const saved = await ctx.db.get<{ turns: string }>('SELECT turns FROM kamo_season WHERE player_id = ? AND week = ?', who.playerId, input.date);
     if (!saved || saved.turns !== JSON.stringify(input.turns)) throw new GameError('シーズンの記録が合いません。開き直してください');
   }
-  const partial = season && input.date < weekStart(jstDate(ctx.now()));
+  const partial = season && input.date < jstDate(ctx.now());
   const cups = season ? (await cupsOf(ctx, who.playerId, input.date)).map : input.eggNo > 0 ? (await practiceCupsOf(ctx, who.playerId, input.date)).map : new Map<number, FixedRace>();
   const lineage = season ? await lineageOf(ctx, who.playerId, input.date) : undefined;
   const { career, readHits, looks, ghosts, faced } = replayRun(key, input, ctx.words.ng, matches, items, partial, cups, lineage);
@@ -423,7 +425,8 @@ export function cardDataOf(run: PublicRun, lookName: string): {
     name: run.name, look: run.look, en,
     lookName: en ? lookName.split('・').filter(Boolean).map((x) => EN[x] ?? x).join(', ') : lookName,
     // 今週の卵は「〇月〇日の週」（D106。date は週の月曜）
-    dayLabel: en ? `${MONTHS_EN[m - 1]} ${day}${run.egg_no ? `${EN['の'] ?? ' '}${EN['おかわり'] ?? ''}` : EN['の週'] ?? ' week'}${(run.gen ?? 1) >= 2 ? ` · Gen ${run.gen}` : ''}` : `${m}月${day}日の${run.egg_no ? 'おかわり' : '週'}${(run.gen ?? 1) >= 2 ? `・${run.gen}代目` : ''}`,
+    // 今日の卵（D147）は「11月16日」、おかわりは「11月16日のおかわり」
+    dayLabel: en ? `${MONTHS_EN[m - 1]} ${day}${run.egg_no ? ' extra egg' : ''}${(run.gen ?? 1) >= 2 ? ` · Gen ${run.gen}` : ''}` : `${m}月${day}日${run.egg_no ? 'のおかわり' : ''}${(run.gen ?? 1) >= 2 ? `・${run.gen}代目` : ''}`,
     tag: (() => {
       const t = careerTag(races, run.end_reason as Career['endReason']);
       return t && en ? toEnglish(t) : t;
@@ -598,7 +601,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   if (before) return { id: before.id, rivals: JSON.parse(before.rivals) as Rival[] };
   // 候補: 同じ段・自分以外・ここ3日と今週。今日（今週）の分を先に、新しい順
   // ここ3日か今週（シーズンのゴーストは週の月曜の日付で残る）の、早いほうから
-  const since = [jstDate(Date.parse(date + 'T12:00:00+09:00') - 3 * 24 * 3600e3), weekStart(date)].sort()[0]!;
+  const since = jstDate(Date.parse(date + 'T12:00:00+09:00') - 3 * 24 * 3600e3);
   const pool = await ctx.db.all<{ id: number; owner_player_id: string; rival: string }>(
     'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? ORDER BY (date = ?) DESC, id DESC LIMIT 60',
     stage as string, who.playerId, since, date,
@@ -680,7 +683,8 @@ export interface HallEntry {
 /** 先週の殿堂: 先週のシーズン（週の月曜の日付）で、点のいちばん高かったカモ3羽（同じ点なら先に引退したほう）。 */
 export async function getHall(ctx: GameCtx): Promise<{ date: string; entries: HallEntry[] }> {
   // 先週のシーズン（月曜の日付）の上位3羽（D106）
-  const date = weekStart(jstDate(ctx.now() - 7 * 24 * 3600e3));
+  // 今日の卵（D147）: 前の日のカモの上位3羽
+  const date = jstDate(ctx.now() - 24 * 3600e3);
   const rows = await ctx.db.all<RunRow>('SELECT * FROM kamo_run WHERE date = ? AND egg_no = 0 ORDER BY score DESC, id ASC LIMIT 3', date);
   return { date, entries: rows.map((r) => ({ name: r.name, look: r.look, head: r.head, owner: ownerNickname(r.player_id), topPercent: r.top_percent })) };
 }
@@ -803,7 +807,7 @@ export async function myLeagues(ctx: GameCtx, playerId: string, date: string): P
     const members = await ctx.db.all<{ player_id: string; nick: string | null }>('SELECT player_id, nick FROM kamo_league_member WHERE code = ?', lg.code);
     const nickOf = new Map(members.map((m) => [m.player_id, m.nick ?? ownerNickname(m.player_id)]));
     // 今週のシーズン（1戦ごとに残る）の、仲間の中の順位。終わった人は引退の記録の上位%も出す（D106）
-    const week = weekStart(date);
+    const week = date;
     const runs = await ctx.db.all<{ player_id: string; name: string; stage: string; races: number; score: number; top_percent: number | null }>(
       `SELECT s.player_id, s.name, s.stage, s.races, s.score, r.top_percent FROM kamo_season s JOIN kamo_league_member m ON m.player_id = s.player_id
        LEFT JOIN kamo_run r ON r.player_id = s.player_id AND r.date = s.week AND r.egg_no = 0

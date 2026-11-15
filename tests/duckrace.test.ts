@@ -13,8 +13,8 @@ import { careerHead, careerTag } from '../src/core/duckturn.ts';
 const paletteKeys = Object.keys(PALETTES.jikkyo!.colors);
 
 /** 自分のカモを最後まで走らせる（調教は順に回し、未勝利戦は最初のレースを選ぶ）。 */
-function play(key: string, date = '2026-11-12'): Career {
-  let c = newCareer(date, key);
+function play(key: string, date = '2026-11-12', eggNo = 0): Career {
+  let c = newCareer(date, key, eggNo);
   const ts: Training[] = ['run', 'swim', 'fly', 'rest'];
   while (c.stage !== 'retired') {
     const t = ts[c.races.length % 4]!;
@@ -117,10 +117,10 @@ describe('現役生活', () => {
     expect(raceOptions({ ...c, stage: 'kessho' }, 'a')).toHaveLength(1);
   });
 
-  it('シーズンは7戦（D106）。未勝利戦・L は1着でだけ上がり、重賞は収得賞金3で G1 へ（D112）。G1 の1着は優勝でそこで終わり', () => {
+  it('おかわりの卵は7戦（D106）。未勝利戦・L は1着でだけ上がり、重賞は収得賞金3で G1 へ（D112）。G1 の1着は優勝でそこで終わり', () => {
     let champions = 0;
     for (let i = 0; i < 150; i++) {
-      const c = play(`q${i}`);
+      const c = play(`q${i}`, '2026-11-12', 1);
       expect(c.races.length).toBeLessThanOrEqual(SEASON_RACES);
       const won = c.endReason === 'kanso';
       if (won) champions++;
@@ -159,13 +159,42 @@ describe('現役生活', () => {
     let m = newCareer('2026-11-09', 'maiden');
     for (let k = 0; k < 3; k++) m = advance(m, rec('maiden', 2));
     expect(m.stage).toBe('maiden');
-    // 7戦目で上がると、シーズンは終わるが peak は上がる
-    let d = newCareer('2026-11-09', 'last');
+    // おかわりの卵: 7戦目で上がると、シーズンは終わるが peak は上がる
+    let d = newCareer('2026-11-09', 'last', 1);
     for (const p of [5, 5, 5, 5, 5, 5]) d = advance(d, rec('maiden', p));
     d = advance(d, rec('maiden', 1));
     expect([d.stage, d.peak]).toEqual(['retired', 1]);
     expect(careerHead(d)).toBe('Lまで');
     expect(careerTag(d.races, d.endReason)).toBe('最終戦で初勝利');
+  });
+
+  it('今日の卵の引退（D147）: 未勝利は7戦・L は4着以下3連続・重賞は4着以下2連続・G1 は1戦・10戦まで', () => {
+    const rec = (stage: 'junkessho' | 'g2' | 'maiden' | 'yosen' | 'kessho', place: number) => ({ stage, place, training: 'run' as const, splits: [0, 0, 0, 0], course: 'pond', weather: 'hare' as const });
+    const run = (stage: 'maiden' | 'yosen' | 'junkessho' | 'kessho', places: number[], recStage?: 'g2' | 'junkessho') => {
+      let c: Career = { ...newCareer('2026-11-16', 'day'), stage };
+      for (const p of places) c = advance(c, rec(recStage ?? stage, p));
+      return c;
+    };
+    // 未勝利: 7戦で引退
+    expect(run('maiden', [2, 3, 4, 5, 2, 3]).stage).toBe('maiden');
+    expect([run('maiden', [2, 3, 4, 5, 2, 3, 4]).stage, run('maiden', [2, 3, 4, 5, 2, 3, 4]).endReason]).toEqual(['retired', 'mishori']);
+    // L: 4着以下3連続で引退（3着に入ると数え直し）
+    expect(run('yosen', [4, 5, 3, 4, 6]).stage).toBe('yosen');
+    expect(run('yosen', [4, 5, 6]).stage).toBe('retired');
+    // 重賞: 4着以下2連続で引退（G3・G2 をまとめて数える）
+    expect(run('junkessho', [4, 3, 5]).stage).toBe('junkessho');
+    expect(run('junkessho', [4, 5]).stage).toBe('retired');
+    let g: Career = { ...newCareer('2026-11-16', 'day'), stage: 'junkessho' };
+    g = advance(g, rec('junkessho', 5));
+    g = advance(g, rec('g2', 4));
+    expect(g.stage).toBe('retired');
+    // G1: 負けたら引退、勝てば優勝
+    expect([run('kessho', [2]).stage, run('kessho', [2]).endReason]).toEqual(['retired', 'haitai']);
+    expect(run('kessho', [1]).endReason).toBe('kanso');
+    // L で3着以内を続ければ、10戦まで走れる
+    const long = run('yosen', [2, 3, 2, 3, 2, 3, 2, 3, 2]);
+    expect([long.races.length, long.stage]).toEqual([9, 'yosen']);
+    expect(advance(long, rec('yosen', 2)).stage).toBe('retired');
   });
 
   it('ひとこと: 弱くても貼りたくなる言葉が、戦績から1つ出る（D109）', () => {

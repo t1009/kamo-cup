@@ -1,6 +1,6 @@
 /**
  * 毎晩21時15分のファイナルレースのサーバー側（D130。持ち主の「高知の最終レースのようなファイナルレース」）。
- * - 出られるのは、まだ未勝利の今週のカモ（今日の1戦をまだ走っていないとき）。出るかは自分で決める（20時50分まで。やめられる）。
+ * - 出られるのは、まだ未勝利の今週のカモ（今日の1戦をまだ走っていないとき）。出るかは自分で決める（20時30分まで。やめられる）。
  *   申し込むと、その日の1戦がファイナルレースになる（ほかの1戦は走れない）。
  * - 出走表: 20時50分を過ぎて最初に呼ばれたときに、申し込んだカモを日付の種で混ぜて6羽までの組に分ける。
  *   人が足りない組は、前の日までのほかの人の未勝利のカモ（足りなければ CPU）で埋める。
@@ -72,17 +72,13 @@ export async function lastEntered(ctx: GameCtx, playerId: string, date: string):
 
 /**
  * 今夜のファイナルレースに出られるか（出られないなら、その理由）。
- * 未勝利の今週のカモで、シーズンが終わっておらず、今日の1戦をまだ走っておらず、走っていない1戦も残っていないこと。
+ * 未勝利の今日のカモで、まだ7戦を走りきっていないこと（D147。申し込むと、結果が出るまでほかの1戦は走れない）。
  */
 async function canEnter(ctx: GameCtx, salt: string, playerId: string, date: string): Promise<string | null> {
   if (ctx.now() >= cupPrepCloseAt(date)) return '今夜のファイナルレースの申し込みは締め切りました';
-  const week = weekStart(date);
-  const s = await seasonOf(ctx, salt, playerId, week);
-  if (!s) return '今週の卵で1戦走ってから出られます';
+  const s = await seasonOf(ctx, salt, playerId, date);
+  if (!s) return '今日の卵で1戦走ってから出られます';
   if (s.career.stage !== 'maiden' || s.turns.length >= SEASON_RACES) return 'ファイナルレースは未勝利のカモだけが出られます';
-  const slots = await ctx.db.all<{ slot: number }>('SELECT slot FROM kamo_slot WHERE player_id = ? AND week = ?', playerId, week);
-  if (slots.some((x) => Number(x.slot) === dayOfWeek(date))) return '今日の1戦は、もう走りました';
-  if (slots.length !== s.turns.length) return 'まだ走っていない1戦があります';
   return null;
 }
 
@@ -99,17 +95,16 @@ export async function enterLast(ctx: GameCtx, salt: string, playerId: string, ra
     `INSERT INTO kamo_last_entry (date, player_id, training, food, created_at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (date, player_id) DO UPDATE SET training = excluded.training, food = excluded.food, created_at = excluded.created_at`,
     date, playerId, p.training, p.food, new Date(ctx.now()).toISOString());
-  // 書いたあとで確かめなおす（同じ時に今日の1戦の枠を取った・出走表が先に決まった、なら取り消す。D135）
+  // 書いたあとで確かめなおす（出走表が先に決まった、なら取り消す。D135）
   if (already) return;
-  const slot = await ctx.db.get<{ n: number }>('SELECT 1 AS n FROM kamo_slot WHERE player_id = ? AND week = ? AND slot = ?', playerId, weekStart(date), dayOfWeek(date));
   const night = await ctx.db.get<{ n: number }>('SELECT 1 AS n FROM kamo_last_night WHERE date = ?', date);
-  if (slot || night) {
+  if (night) {
     await ctx.db.run('DELETE FROM kamo_last_entry WHERE date = ? AND player_id = ?', date, playerId);
-    throw new GameError(slot ? '今日の1戦は、もう走りました' : '今夜のファイナルレースの申し込みは締め切りました');
+    throw new GameError('今夜のファイナルレースの申し込みは締め切りました');
   }
 }
 
-/** 申し込みをやめる（20時50分まで。やめると、今日の1戦をいつもどおり走れる）。 */
+/** 申し込みをやめる（20時30分まで。やめると、今日の1戦をいつもどおり走れる）。 */
 export async function cancelLast(ctx: GameCtx, playerId: string): Promise<void> {
   const date = jstDate(ctx.now());
   if (ctx.now() >= cupPrepCloseAt(date)) throw new GameError('締切を過ぎたので、やめられません');
@@ -172,7 +167,7 @@ async function lastNightOf(ctx: GameCtx, date: string): Promise<LastNight | null
 
 /** 出走するカモを、今のシーズンから作る（未勝利のままのときだけ。申し込んだ調教とエサを足した1羽）。 */
 async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: string) {
-  const s = await seasonOf(ctx, salt, playerId, weekStart(date));
+  const s = await seasonOf(ctx, salt, playerId, date);
   if (!s || s.career.stage !== 'maiden') return null;
   const saved = await ctx.db.get<{ training: string; food: string }>('SELECT training, food FROM kamo_last_entry WHERE date = ? AND player_id = ?', date, playerId);
   if (!saved) return null;
@@ -191,8 +186,8 @@ async function heatSeed(salt: string, date: string, heat: number): Promise<numbe
 async function runHeat(ctx: GameCtx, salt: string, night: LastNight, heat: number): Promise<void> {
   const { date } = night;
   const seatsOf = night.heats[heat]!;
-  const week = weekStart(date);
-  const day = dayOfWeek(date);
+  const week = date;
+  const day = 0;
   // 1人の記録が再現できなくても（名前の NG 語が増えたなど）、その人だけ外して組は走らせる（全員の画面を止めない。D135）
   const humans = (await Promise.all(seatsOf.filter((s) => !s.startsWith('#')).map((p) => entrantOf(ctx, salt, date, p).catch((e: unknown) => {
     log.warn('ファイナルレース: 出走するカモを作れませんでした', { date, error: (e as Error).message });

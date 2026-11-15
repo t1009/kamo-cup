@@ -99,10 +99,8 @@ describe('ファイナルレース（D130）', () => {
       expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
       expect((await b('/api/kamo/season/turn', { week: WEEK, name: 'ガー子', turn: FIRST })).status).toBe(200);
     }
-    // 月曜の夜は、今日の1戦を走ったので申し込めない
-    expect(((await (await A('/api/kamo/last')).json()) as LastMine).canEnter).toBe(false);
-    // 火曜
-    s.clock.set(`${day(1)}T10:00:00+09:00`);
+    // 今日の卵（D147）: 1戦走ったあとでも、未勝利のうちは同じ日の夜のファイナルレースに申し込める
+    s.clock.set(`${WEEK}T10:00:00+09:00`);
     const m0 = (await (await A('/api/kamo/last')).json()) as LastMine;
     expect(m0.canEnter).toBe(true);
     // L に上がったカモ・まだ卵を割っていない人は申し込めない
@@ -127,7 +125,7 @@ describe('ファイナルレース（D130）', () => {
     expect(v.todayFree).toBe(true);
     await A('/api/kamo/last/entry', { training: 'swim', food: 'sakana' });
     // 20時55分: 締切。出走表は6羽（人が足りない分は CPU）。あとから申し込めない・やめられない
-    s.clock.set(`${day(1)}T20:55:00+09:00`);
+    s.clock.set(`${WEEK}T20:55:00+09:00`);
     const m2 = (await (await A('/api/kamo/last')).json()) as LastMine;
     expect(m2.closed).toBe(true);
     expect(m2.heats).toBe(1);
@@ -138,15 +136,15 @@ describe('ファイナルレース（D130）', () => {
     expect((m2.field.find((e) => e.me) as { note?: string }).note).toMatch(/^前走 [0-9]+着/);
     expect((await A('/api/kamo/last/cancel', {})).status).toBe(400);
     // 21時10分: まだ走らない
-    s.clock.set(`${day(1)}T21:10:00+09:00`);
+    s.clock.set(`${WEEK}T21:10:00+09:00`);
     v = (await (await A('/api/kamo/season')).json()) as Season;
     expect(v.races).toBe(1);
     // 21時20分: 走らせて、シーズンに2戦目として残る（枠は last）
-    s.clock.set(`${day(1)}T21:20:00+09:00`);
+    s.clock.set(`${WEEK}T21:20:00+09:00`);
     v = (await (await A('/api/kamo/season')).json()) as Season;
     expect(v.races).toBe(2);
     expect(v.lastEntry).toBe(false);
-    expect(v.slots.find((x) => x.slot === 1)?.how).toBe('last');
+    // 今日の卵（D147）: 1日の枠はなくなった
     const t = v.turns[1]!;
     expect(t.cup).toBeGreaterThan(0);
     expect(t.training).toBe('swim');
@@ -176,12 +174,13 @@ describe('ファイナルレース（D130）', () => {
     await A('/api/kamo/season');
     await A('/api/kamo/season/slot', { kind: 'free' });
     await A('/api/kamo/season/turn', { week: WEEK, name: 'ガー子', turn: FIRST });
-    s.clock.set(`${day(1)}T12:00:00+09:00`);
+    s.clock.set(`${WEEK}T12:00:00+09:00`);
     expect((await A('/api/kamo/last/entry', { training: 'fly', food: 'aona' })).status).toBe(200);
-    s.clock.set(`${day(2)}T08:00:00+09:00`);
-    const v = (await (await A('/api/kamo/season')).json()) as Season;
-    expect(v.races).toBe(2);
-    expect(v.slots.find((x) => x.slot === 1)?.how).toBe('last');
+    // 次の日に開くと、前の夜のファイナルレースが走っていて、前の日のカモ（last）に2戦目として残っている
+    s.clock.set(`${day(1)}T08:00:00+09:00`);
+    const v = (await (await A('/api/kamo/season')).json()) as Season & { last: { turns: TurnChoice[] } | null };
+    expect(v.last?.turns).toHaveLength(2);
+
   });
 
   it('予想（D131）: 申し込みのない夜も6羽のファイナルレースがある。20時50分から21時15分まで1人1つ、当たれば倍率ぶんの pt', async () => {
@@ -230,7 +229,7 @@ describe('ファイナルレース（D130）', () => {
       await x('/api/kamo/season/slot', { kind: 'free' });
       await x('/api/kamo/season/turn', { week: WEEK, name: 'ガー子', turn: FIRST });
     }
-    s.clock.set(`${day(1)}T12:00:00+09:00`);
+    s.clock.set(`${WEEK}T12:00:00+09:00`);
     expect((await A('/api/kamo/last/entry', { training: 'run', food: 'pan' })).status).toBe(200);
     expect((await B('/api/kamo/last/entry', { training: 'swim', food: 'pan' })).status).toBe(200);
     // A の記録が再現できなくなった（名前に描けない文字）
@@ -241,13 +240,13 @@ describe('ファイナルレース（D130）', () => {
     await C('/api/kamo/season');
     await C('/api/kamo/season/slot', { kind: 'free' });
     await C('/api/kamo/season/turn', { week: WEEK, name: 'ガー子', turn: FIRST });
-    s.clock.set(`${day(1)}T20:49:00+09:00`);
-    await s.ctx.db.run("INSERT INTO kamo_last_night (date, heats, fill, state, created_at) VALUES (?, '[[]]', '[]', 'open', ?)", day(1), new Date().toISOString());
+    s.clock.set(`${WEEK}T20:29:00+09:00`);
+    await s.ctx.db.run("INSERT INTO kamo_last_night (date, heats, fill, state, created_at) VALUES (?, '[[]]', '[]', 'open', ?)", WEEK, new Date().toISOString());
     expect((await C('/api/kamo/last/entry', { training: 'run', food: 'pan' })).status).toBe(400);
     expect((await B('/api/kamo/last/cancel', {})).status).toBe(400);
-    await s.ctx.db.run('DELETE FROM kamo_last_night WHERE date = ?', day(1));
+    await s.ctx.db.run('DELETE FROM kamo_last_night WHERE date = ?', WEEK);
     // 21時20分: B の画面はふつうに開け、B のファイナルレースは走っている
-    s.clock.set(`${day(1)}T21:20:00+09:00`);
+    s.clock.set(`${WEEK}T21:20:00+09:00`);
     const res = await B('/api/kamo/season');
     expect(res.status).toBe(200);
     expect(((await res.json()) as Season).races).toBe(2);

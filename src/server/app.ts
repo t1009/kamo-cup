@@ -304,13 +304,13 @@ export function createApp(deps: AppDeps) {
   /** 血統（D128）: 親にできるカモ（自分が育てた今週の卵）と、今週の卵の親を決める（1戦目を走るまで）。 */
   app.get('/api/kamo/parents', async (c) => {
     const pid = playerId(c, true)!;
-    const week = weekStart(jstDate(ctx.now()));
+    const week = jstDate(ctx.now());
     return c.json({ candidates: await parentCandidates(ctx, pid, week), studs: await studCandidates(ctx, pid, week), lineage: (await lineageOf(ctx, pid, week)) ?? null, chosen: !!(await ctx.db.get('SELECT 1 FROM kamo_lineage WHERE player_id = ? AND week = ?', pid, week)) });
   });
   app.post('/api/kamo/season/parents', async (c) => {
     await limit(c);
     const pid = playerId(c, true)!;
-    const lineage = await setLineage(ctx, pid, weekStart(jstDate(ctx.now())), await c.req.json().catch(() => null));
+    const lineage = await setLineage(ctx, pid, jstDate(ctx.now()), await c.req.json().catch(() => null));
     return c.json({ lineage: lineage ?? null });
   });
   app.post('/api/kamo/season/slot', async (c) => {
@@ -322,7 +322,7 @@ export function createApp(deps: AppDeps) {
     const w = await who(c);
     return c.json(await postTurn(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
   });
-  app.get('/api/kamo/week', async (c) => c.json(await seasonStandings(ctx, playerId(c, false), weekStart(jstDate(ctx.now())))));
+  app.get('/api/kamo/week', async (c) => c.json(await seasonStandings(ctx, playerId(c, false), jstDate(ctx.now()))));
   /** 人と人の対戦（D107）: 挑戦状（作る・手順を決める・読む・挑む・自分の挑戦状の結果）。 */
   app.post('/api/kamo/duel', async (c) => {
     await limit(c);

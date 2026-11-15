@@ -9,9 +9,9 @@
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
-import { cupOption, cupPrepCloseAt, eloUpdate, fillNote, formNote, heatName, planNight, MAIN_SIZE, RATING_START, type NightKind } from '../core/duckcup.ts';
+import { cupOption, cupPrepCloseAt, eloUpdate, fillNote, formNote, heatName, planNight, CUP_MIN, MAIN_SIZE, RATING_START, type NightKind } from '../core/duckcup.ts';
 import {
-  DUCK_NAMES, FOOD_SECTION, OPPONENT_LEVEL, SEASON_RACES, TACTICS, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace,
+  DAY_RACES_MAX, DUCK_NAMES, FOOD_SECTION, OPPONENT_LEVEL, TACTICS, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace,
   type Entrant, type Food, type Rival, type Tactic, type Training, type Weather,
 } from '../core/duckrace.ts';
 import { FOODS, TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
@@ -63,16 +63,13 @@ export interface CupEntry {
 export async function nightOf(ctx: GameCtx, date: string, create = true): Promise<Night | null> {
   const row = await ctx.db.get<{ kind: string; heats: string; fill: string; state: string }>('SELECT kind, heats, fill, state FROM kamo_cup_night WHERE date = ?', date);
   if (row) return { date, kind: row.kind as NightKind, heats: JSON.parse(row.heats) as string[][], fill: JSON.parse(row.fill) as Entrant[], state: row.state as Night['state'] };
-  if (!create || date !== jstDate(ctx.now())) return null;
-  const week = weekStart(date);
-  const day = dayOfWeek(date);
+  // 今日の卵（D147）: 出走表は20時30分（締切）に決める。それまでに G1 に上がった今日のカモが出る
+  if (!create || date !== jstDate(ctx.now()) || ctx.now() < cupPrepCloseAt(date)) return null;
+  const week = date;
   const seasons = await ctx.db.all<{ player_id: string; prize: number; races: number }>(
-    "SELECT player_id, prize, races FROM kamo_season WHERE week = ? AND stage = 'kessho' AND races < ?", week, SEASON_RACES);
+    "SELECT player_id, prize, races FROM kamo_season WHERE week = ? AND stage = 'kessho' AND races < ?", week, DAY_RACES_MAX);
   const seats = [];
   for (const s of seasons) {
-    const slots = await ctx.db.all<{ slot: number }>('SELECT slot FROM kamo_slot WHERE player_id = ? AND week = ?', s.player_id, week);
-    // 今日の枠をもう使った（今日 G1 に上がった）カモは、明日の夜から
-    if (slots.some((x) => Number(x.slot) === day) || slots.length !== Number(s.races)) continue;
     const r = await ctx.db.get<{ rating: number }>('SELECT rating FROM kamo_rating WHERE player_id = ?', s.player_id);
     seats.push({ playerId: s.player_id, rating: Number(r?.rating ?? RATING_START), prize: Number(s.prize) });
   }
@@ -115,8 +112,9 @@ export async function setCupPrep(ctx: GameCtx, playerId: string, raw: unknown): 
   const date = jstDate(ctx.now());
   const p = readPrep(raw);
   if (ctx.now() >= cupPrepCloseAt(date)) throw new GameError('今夜の KAMO CUP の締切を過ぎました');
-  const night = await nightOf(ctx, date);
-  if (!night || !night.heats.some((h) => h.includes(playerId))) throw new GameError('今夜は出走しません');
+  // 出走表は締切に決まるので、それまでは今日のカモが G1 にいれば決められる（D147）
+  const s = await ctx.db.get<{ stage: string }>('SELECT stage FROM kamo_season WHERE player_id = ? AND week = ?', playerId, date);
+  if (s?.stage !== 'kessho') throw new GameError('今夜は出走しません');
   await ctx.db.run(
     `INSERT INTO kamo_cup_prep (date, player_id, training, food, tactic, created_at) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (date, player_id) DO UPDATE SET training = excluded.training, food = excluded.food, tactic = excluded.tactic, created_at = excluded.created_at`,
@@ -125,7 +123,7 @@ export async function setCupPrep(ctx: GameCtx, playerId: string, raw: unknown): 
 
 /** 出走するカモを、今のシーズンから作る（手順を再現して、今夜の調教・エサ・作戦を足した1羽）。 */
 async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: string) {
-  const week = weekStart(date);
+  const week = date;
   const season = await ctx.db.get<{ name: string; turns: string }>('SELECT name, turns FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
   if (!season) return null;
   const key = await kamoKey(salt, playerId);
@@ -183,8 +181,8 @@ async function heatSeed(salt: string, date: string, heat: number): Promise<numbe
 async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): Promise<void> {
   const { date, kind } = night;
   const seatsOf = night.heats[heat]!;
-  const week = weekStart(date);
-  const day = dayOfWeek(date);
+  const week = date;
+  const day = 0;
   // 1人の記録が再現できなくても（名前の NG 語が増えたなど）、その人だけ外して組は走らせる（全員の画面を止めない。D135）
   const humans = (await Promise.all(seatsOf.filter((s) => !s.startsWith('#')).map((p) => entrantOf(ctx, salt, date, p).catch((e: unknown) => {
     log.warn('KAMO CUP: 出走するカモを作れませんでした', { date, error: (e as Error).message });
@@ -345,9 +343,11 @@ export async function heatView(ctx: GameCtx, date: string, heat: number, playerI
 export interface CupMine {
   date: string;
   kind: NightKind;
-  /** 組の数と、出る人数。 */
+  /** 組の数と、出る人数（出走表の前は、今のところ G1 にいる今日のカモの数）。 */
   heats: number;
   entrants: number;
+  /** 出走表が決まった（20時30分を過ぎた。D147）。 */
+  planned: boolean;
   /** 自分の組（出ないなら null）。 */
   heat: number | null;
   heatName: string | null;
@@ -368,13 +368,25 @@ export interface CupMine {
 /** 今夜の自分の KAMO CUP。 */
 export async function cupMine(ctx: GameCtx, salt: string, playerId: string): Promise<CupMine> {
   const date = jstDate(ctx.now());
-  const night = (await nightOf(ctx, date))!;
-  const heat = night.heats.findIndex((h) => h.includes(playerId));
-  const saved = await ctx.db.get<{ training: string; food: string; tactic: string }>('SELECT training, food, tactic FROM kamo_cup_prep WHERE date = ? AND player_id = ?', date, playerId);
+  const night = await nightOf(ctx, date);
   const { course, weather } = cupOption(date);
+  const saved0 = await ctx.db.get<{ training: string; food: string; tactic: string }>('SELECT training, food, tactic FROM kamo_cup_prep WHERE date = ? AND player_id = ?', date, playerId);
+  // 出走表の前（20時30分まで）: 今のところ G1 にいる今日のカモの数から、夜の形を見込む（D147）
+  if (!night) {
+    const n = Number((await ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM kamo_season WHERE week = ? AND stage = 'kessho'", date))?.n ?? 0);
+    const me = await ctx.db.get<{ stage: string }>('SELECT stage FROM kamo_season WHERE player_id = ? AND week = ?', playerId, date);
+    return {
+      date, kind: n >= CUP_MIN ? 'cup' : n > 0 ? 'main' : 'final', heats: 0, entrants: n, planned: false,
+      heat: me?.stage === 'kessho' ? 0 : null, heatName: null,
+      prepCloseAt: new Date(cupPrepCloseAt(date)).toISOString(), startAt: new Date(finalCloseAt(date)).toISOString(),
+      prepClosed: false, settled: false, prep: saved0 ? readPrep(saved0) : null, field: [], course: course.id, weather, result: null,
+    };
+  }
+  const heat = night.heats.findIndex((h) => h.includes(playerId));
+  const saved = saved0;
   const settled = night.state === 'settled';
   return {
-    date, kind: night.kind, heats: night.heats.length, entrants: night.heats.reduce((a, h) => a + h.filter((s) => !s.startsWith('#')).length, 0),
+    date, kind: night.kind, heats: night.heats.length, entrants: night.heats.reduce((a, h) => a + h.filter((s) => !s.startsWith('#')).length, 0), planned: true,
     heat: heat >= 0 ? heat : null, heatName: heat >= 0 ? heatName(night.kind, heat) : null,
     prepCloseAt: new Date(cupPrepCloseAt(date)).toISOString(), startAt: new Date(finalCloseAt(date)).toISOString(),
     prepClosed: ctx.now() >= cupPrepCloseAt(date), settled,
@@ -398,6 +410,9 @@ export interface MainView extends FinalView {
   weatherOf: Weather | null;
   /** その夜の組の数。 */
   heats: number;
+  /** 予想を受け付けている（今夜の出走表が決まる20時30分から。D147）。 */
+  open: boolean;
+  openAt: string;
 }
 
 /** 今夜のメインレースの様子（締切の前は出走表・人数・倍率、走らせたあとは結果も）。 */
@@ -405,7 +420,7 @@ export async function getMain(ctx: GameCtx, salt: string, playerId: string | nul
   const night = await nightOf(ctx, date);
   if (!night || night.kind === 'final') {
     const v = await getFinal(ctx, salt, playerId, date);
-    return { ...v, kind: 'final', heatName: null, entries: [], race: null, course: null, weatherOf: null, heats: 0 };
+    return { ...v, kind: 'final', heatName: null, entries: [], race: null, course: null, weatherOf: null, heats: 0, open: ctx.now() >= cupPrepCloseAt(date), openAt: new Date(cupPrepCloseAt(date)).toISOString() };
   }
   const seats = night.heats[0]!;
   const settledRace = night.state === 'settled' ? await heatView(ctx, date, 0, playerId) : null;
@@ -421,13 +436,15 @@ export async function getMain(ctx: GameCtx, salt: string, playerId: string | nul
     date, closeAt: new Date(close).toISOString(), closed: ctx.now() >= close, counts, odds: parimutuelOdds(counts.map((n) => n * 100)), mine: mineRow ? Number(mineRow.lane) : null,
     seed: settledRace?.seed ?? null, winnerLane: settledRace ? settledRace.field[settledRace.order[0]!]!.lane : null,
     kind: night.kind, heatName: heatName(night.kind, 0), entries: settledRace ? [] : await entriesOf(ctx, salt, night, 0, playerId), race: settledRace,
-    course: course.id, weatherOf: weather, heats: night.heats.length,
+    course: course.id, weatherOf: weather, heats: night.heats.length, open: true, openAt: new Date(cupPrepCloseAt(date)).toISOString(),
   };
 }
 
 /** 今夜のメインレースに予想する（締切まで、1人1つ）。人のカモの夜は、出走表の頭数まで。 */
 export async function placeMainBet(ctx: GameCtx, who: Who, raw: unknown): Promise<void> {
   const date = jstDate(ctx.now());
+  // 予想は、今夜の出走表が決まってから（D147。それまではどのレースになるか分からない）
+  if (ctx.now() < cupPrepCloseAt(date)) throw new GameError('今夜の予想は、出走表が決まる20時30分からです');
   const night = await nightOf(ctx, date);
   // 人のカモの夜は、メインレースの出走表の頭数まで（人が足りない夜の G1 は、足したカモもふくむ）
   const max = !night || night.kind === 'final' ? 6 : night.heats[0]!.length;

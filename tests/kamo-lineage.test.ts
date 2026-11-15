@@ -12,8 +12,9 @@ import { playTurn, type FixedRace, type TurnChoice } from '../src/core/duckturn.
 
 vi.setConfig({ testTimeout: 60_000 });
 
+// 今日の卵（D147）: 1日目のカモを、2日目の卵の親にする（名前は前のまま W1・W2）
 const W1 = '2026-11-09';
-const W2 = '2026-11-16';
+const W2 = '2026-11-10';
 const day = (week: string, k: number) => new Date(Date.parse(`${week}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
 
 function setup() {
@@ -43,15 +44,15 @@ function replay(key: string, week: string, v: Season): Career {
   return c;
 }
 
-/** 1週間を月曜から走って引退の記録まで（G1 に上がったら21時の G1）。 */
+/** その日の卵を朝から続けて走って、引退の記録まで（G1 に上がったら21時の G1）。 */
 async function playWeek(s: ReturnType<typeof setup>, b: ReturnType<typeof browser>, key: string, week: string): Promise<{ id: number; c: Career }> {
   let v = (await (await b('/api/kamo/season')).json()) as Season;
   let c = replay(key, week, v);
-  for (let k = 0; k < 7 && c.stage !== 'retired'; k++) {
-    s.clock.set(`${day(week, k)}T10:00:00+09:00`);
-    await b('/api/kamo/season');
-    if (c.stage === 'kessho') {
-      s.clock.set(`${day(week, k)}T21:05:00+09:00`);
+  s.clock.set(`${week}T10:00:00+09:00`);
+  for (let k = 0; k < 12 && c.stage !== 'retired'; k++) {
+    const v0 = (await (await b('/api/kamo/season')).json()) as Season & { g1Wait: boolean };
+    if (v0.g1Wait) {
+      s.clock.set(`${week}T21:05:00+09:00`);
     } else {
       const t: TurnChoice = { option: 0, training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!, food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) };
       expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
@@ -60,7 +61,7 @@ async function playWeek(s: ReturnType<typeof setup>, b: ReturnType<typeof browse
     v = (await (await b('/api/kamo/season')).json()) as Season;
     c = replay(key, week, v);
   }
-  s.clock.set(`${day(week, 6)}T23:00:00+09:00`);
+  s.clock.set(`${week}T23:00:00+09:00`);
   const res = await b('/api/kamo/run', { date: week, eggNo: 0, name: 'オヤガモ', turns: v.turns, quiz: { section: 'swim', weather: 'ame', trait: 'majime' } });
   expect(res.status).toBe(200);
   return { id: ((await res.json()) as { id: number }).id, c };

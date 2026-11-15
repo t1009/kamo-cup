@@ -14,8 +14,11 @@ export const CUP_MIN = 5;
 export const CUP_MAX = 10;
 /** 人が足りない夜のメインレース（G1）の頭数（前の日までの G1 のカモと CPU で埋める）。 */
 export const MAIN_SIZE = 6;
-/** 調教・エサ・作戦を決められる締切（日本時間）。発走は21時（kamo.ts の FINAL_CLOSE_HOUR_JST）。 */
-export const CUP_PREP_CLOSE = { hour: 20, minute: 50 } as const;
+/**
+ * 調教・エサ・作戦を決められる締切（日本時間）。発走は21時（kamo.ts の FINAL_CLOSE_HOUR_JST）。
+ * 今日の卵（D147）では、この時刻に今夜の出走表を決める（それまでに G1 に上がったカモが出る）。予想はここから。ファイナルレース・おかわりの組の申し込みも同じ締切。
+ */
+export const CUP_PREP_CLOSE = { hour: 20, minute: 30 } as const;
 /** レーティングのはじめの値と、1レースで動く大きさ。 */
 export const RATING_START = 1000;
 export const RATING_K = 32;

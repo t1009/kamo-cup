@@ -904,6 +904,24 @@ export const STAGE_LABEL: Record<Stage, string> = { maiden: '未勝利戦', yose
  */
 export const SEASON_RACES = 7;
 /**
+ * 今日の卵（1日で走る。D147）の引退の決まり（持ち主の「1日で7〜10戦」「重賞で4着以下を連続で取ったら引退」「L は4着以下を3連続で引退」）:
+ * 未勝利戦は7戦で勝てなければ引退。L は4着以下が3回続いたら、重賞（G3・G2）は2回続いたら引退（同じクラスの中で数え、上がったら数え直す）。
+ * G1 はその夜の KAMO CUP の1戦で終わり（勝てば優勝）。どのクラスでも1日 DAY_RACES_MAX 戦まで。おかわりの卵は今までどおり SEASON_RACES 戦。
+ */
+export const DAY_RACES_MAX = 10;
+/** 「大負け」の着順（この着順より下が続くと引退）。 */
+export const DAY_OUT_PLACE = 4;
+/** 引退までの連続の回数（L・重賞）。 */
+export const DAY_OUT_STREAK: Partial<Record<Stage, number>> = { yosen: 3, junkessho: 2 };
+
+/** 同じクラスの中で、最後から何回続けて DAY_OUT_PLACE 着以下か（重賞は G3・G2 をまとめて数える）。 */
+function outStreak(races: readonly Pick<RaceRecord, 'stage' | 'place'>[], stage: Stage): number {
+  const same = (s: Stage) => (stage === 'junkessho' ? s === 'junkessho' || s === 'g2' : s === stage);
+  let n = 0;
+  for (let k = races.length - 1; k >= 0 && same(races[k]!.stage) && races[k]!.place >= DAY_OUT_PLACE; k--) n++;
+  return n;
+}
+/**
  * 決まりの版（D117）。公開したあとに決まりを変えるときは、新しい版を、次の月曜からの週に足す（週の途中のシーズンは、始めた週の版のまま再現する）。
  * 画面とサーバーは、どちらも週（卵の日付）から版を決めるので、同じ結果になる。古い画面のまま新しい版の週になったら、画面が開き直しを頼む（/api/kamo/me の rules）。
  * 新しい決まりのコードは `rulesOf(c) >= 2` のように版で分ける（古い版のコードは、その版の週がすべて終わるまで消さない）。
@@ -1421,7 +1439,24 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
         peak = Math.max(peak, classIndex(stage));
       }
     }
-    if (stage !== 'retired' && races.length >= SEASON_RACES) {
+    if (c.eggNo === 0) {
+      // 今日の卵（D147）: G1 は夜の1戦で終わり／L・重賞は4着以下が続いたら引退／未勝利は7戦で引退／10戦まで
+      const streakNeed = DAY_OUT_STREAK[c.stage];
+      if (stage === 'kessho' && c.stage === 'kessho') {
+        // G1 で負けた（勝てば上で優勝になっている）
+        stage = 'retired';
+        endReason = 'haitai';
+      } else if (stage === c.stage && streakNeed && outStreak(races, c.stage) >= streakNeed) {
+        stage = 'retired';
+        endReason = 'haitai';
+      } else if (stage === 'maiden' && races.length >= SEASON_RACES) {
+        stage = 'retired';
+        endReason = 'mishori';
+      } else if (stage !== 'retired' && races.length >= DAY_RACES_MAX) {
+        endReason = stage === 'maiden' ? 'mishori' : 'haitai';
+        stage = 'retired';
+      }
+    } else if (stage !== 'retired' && races.length >= SEASON_RACES) {
       endReason = stage === 'maiden' ? 'mishori' : 'haitai';
       stage = 'retired';
     }
