@@ -547,6 +547,18 @@ async function lastFlow(width: number): Promise<void> {
   assert.equal(await page.locator('.last-box .cup-field tr').count(), 6, 'ファイナルレースの出走表が6羽でない');
   await noOverflow(page, `ファイナルレースの出走表（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/last-field-${width}.png`, fullPage: true });
+  // 今夜の予想レース → ファイナルレースの切りかえで予想する（D131）
+  await page.click('[data-final]');
+  await page.waitForSelector('[data-tab="last"]');
+  await page.click('[data-tab="last"]');
+  await page.waitForSelector('.bet-list [data-b]');
+  assert.equal(await page.locator('.bet-list [data-b]').count(), 6, 'ファイナルレースの予想が6羽でない');
+  await page.click('[data-b="2"]');
+  await page.waitForSelector('text=2番を予想中');
+  await noOverflow(page, `ファイナルレースの予想（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/last-bet-${width}.png`, fullPage: true });
+  await page.click('[data-tab="main"]');
+  await page.waitForSelector('.res-head');
   // 21時20分: 結果を見る
   {
     const now = await addClock(0);

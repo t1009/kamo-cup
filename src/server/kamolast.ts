@@ -7,17 +7,18 @@
  * - 21時15分を過ぎて最初に呼ばれたとき、すべての組を走らせ、各人のシーズンに1戦（TurnChoice の cup に組の番号）として残す。
  *   組は kamo_cup_heat に kind = last で残すので、画面とサーバーの再現は KAMO CUP と同じ仕組み（FixedRace）で動く。
  * - 1着なら L をとばして重賞へ（advance。記録の title が LAST_TITLE）。レーティングは動かさない。
+ * - どの夜もファイナルレースはある（申し込みが0羽の夜は、ほかの人の未勝利のカモと CPU の6羽）。予想は1組を、出走表が決まる20時50分から発走の21時15分まで（D131）。
  */
-import type { GameCtx } from './ctx.ts';
+import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { cupPrepCloseAt, lastHeatName, lastOption, lastStartAt, planLast, LAST_FILL_LEVEL, LAST_SIZE } from '../core/duckcup.ts';
-import { DUCK_NAMES, SEASON_RACES, TACTICS, careerScore, hashSeed, makeAbility, ownerNickname, rng, simulateRace, type Entrant, type Food, type Rival, type Training, type Weather } from '../core/duckrace.ts';
+import { DUCK_NAMES, SEASON_RACES, TACTICS, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace, type Entrant, type Food, type Rival, type Training, type Weather } from '../core/duckrace.ts';
 import { FOODS, TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
-import { cupsOf, jstDate, kamoKey, lineageOf, replayTurns } from './kamo.ts';
+import { cupsOf, jstDate, kamoKey, lineageOf, replayTurns, PER_NETWORK } from './kamo.ts';
 import { dayOfWeek, matchesOf } from './kamoseason.ts';
-import type { CupEntry } from './kamocup.ts';
+import { heatView, type CupEntry, type HeatView } from './kamocup.ts';
 import { log } from './log.ts';
 
 /** 組を残すときの heat の番号の始まり（KAMO CUP の組 0〜 と重ならないように）。 */
@@ -135,7 +136,8 @@ async function lastNightOf(ctx: GameCtx, date: string): Promise<LastNight | null
   if (row) return { date, heats: JSON.parse(row.heats) as string[][], fill: JSON.parse(row.fill) as Entrant[], state: row.state as LastNight['state'] };
   if (ctx.now() < cupPrepCloseAt(date)) return null;
   const entries = await ctx.db.all<{ player_id: string }>('SELECT player_id FROM kamo_last_entry WHERE date = ?', date);
-  const plan = planLast(date, entries.map((e) => e.player_id));
+  // 申し込みが0羽の夜も、ほかの人の未勝利のカモと CPU で1組（予想できるように。D131）
+  const plan = entries.length ? planLast(date, entries.map((e) => e.player_id)) : [[]];
   const need = plan.reduce((a, h) => a + (LAST_SIZE - h.length), 0);
   const fill = await fillLast(ctx, date, entries.map((e) => e.player_id), need);
   let at = 0;
@@ -183,7 +185,7 @@ async function runHeat(ctx: GameCtx, salt: string, night: LastNight, heat: numbe
   const no = LAST_HEAT_BASE + heat;
   let row = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_cup_heat WHERE date = ? AND heat = ?', date, no);
   if (!row) {
-    if (!humans.length) return;
+    // 人のカモが出られなくなっても、組は走らせる（予想があるので。枠番は出走表のまま）
     const seats: Array<{ pid: string | null; e: Entrant }> = [];
     for (const [i, s] of seatsOf.entries()) {
       if (s.startsWith('#')) {
@@ -310,4 +312,73 @@ export async function lastMine(ctx: GameCtx, salt: string, playerId: string): Pr
     field: night && heat >= 0 && !settled ? await entriesOf(ctx, salt, night, heat, playerId) : [],
     course: course.id, weather,
   };
+}
+
+// ---------------------------------------------------------------- ファイナルレースの予想（D131）
+
+/** 今夜のファイナルレースの予想の画面（1組。出走表が決まる前は人数だけ）。 */
+export interface LastRaceView {
+  date: string;
+  /** 出走表が決まった（20時50分を過ぎた）。予想はここから。 */
+  open: boolean;
+  openAt: string;
+  /** 予想の締切（発走の21時15分）。 */
+  closeAt: string;
+  closed: boolean;
+  /** 申し込んだ人のカモの数（出走表が決まる前は、今のところの数）。 */
+  entrants: number;
+  heats: number;
+  /** 1組の名前（「ファイナルレース」か「ファイナルレース 1組」）。 */
+  heatName: string;
+  /** 1組の出走表（走らせる前）。 */
+  entries: CupEntry[];
+  /** 枠ごとの予想した人数と倍率（枠番の順）。 */
+  counts: number[];
+  odds: number[];
+  mine: number | null;
+  /** 走らせたあとの1組（再現に使う）と、1着の枠。 */
+  race: HeatView | null;
+  winnerLane: number | null;
+  course: string;
+  weather: Weather;
+}
+
+/** 今夜（date）のファイナルレースの予想の様子。 */
+export async function getLastRace(ctx: GameCtx, salt: string, playerId: string | null, date: string): Promise<LastRaceView> {
+  const night = await lastNightOf(ctx, date);
+  const seats = night?.heats[0] ?? [];
+  const settled = night?.state === 'settled';
+  const race = settled ? await heatView(ctx, date, LAST_HEAT_BASE, playerId) : null;
+  const rows = await ctx.db.all<{ lane: number; n: number }>(
+    'WITH c AS (SELECT lane, ROW_NUMBER() OVER (PARTITION BY network_key ORDER BY created_at, player_id) AS rn FROM kamo_last_bet WHERE date = ?) SELECT lane, COUNT(*) AS n FROM c WHERE rn <= ? GROUP BY lane', date, PER_NETWORK);
+  const counts = Array.from({ length: seats.length }, (_, i) => Number(rows.find((r) => Number(r.lane) === i + 1)?.n ?? 0));
+  const mineRow = playerId ? await ctx.db.get<{ lane: number }>('SELECT lane FROM kamo_last_bet WHERE player_id = ? AND date = ?', playerId, date) : undefined;
+  const count = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_last_entry WHERE date = ?', date);
+  const { course, weather } = lastOption(date);
+  const heats = night?.heats.length ?? 0;
+  return {
+    date, open: !!night, openAt: new Date(cupPrepCloseAt(date)).toISOString(), closeAt: new Date(lastStartAt(date)).toISOString(), closed: ctx.now() >= lastStartAt(date),
+    entrants: night ? night.heats.reduce((a, h) => a + h.filter((s) => !s.startsWith('#')).length, 0) : Number(count?.n ?? 0),
+    heats, heatName: lastHeatName(0, heats),
+    entries: night && !settled ? await entriesOf(ctx, salt, night, 0, playerId ?? '') : [],
+    counts, odds: parimutuelOdds(counts.map((n) => n * 100)), mine: mineRow ? Number(mineRow.lane) : null,
+    race, winnerLane: race ? race.field[race.order[0]!]!.lane : null,
+    course: course.id, weather,
+  };
+}
+
+/** 今夜のファイナルレースに予想する（出走表が決まってから発走まで、1人1つ。出し直すと置きかわる）。 */
+export async function placeLastBet(ctx: GameCtx, who: Who, raw: unknown): Promise<void> {
+  if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
+  const { date, lane } = raw as { date?: unknown; lane?: unknown };
+  if (typeof date !== 'string' || date !== jstDate(ctx.now())) throw new GameError('今夜のファイナルレースにだけ予想できます');
+  if (ctx.now() >= lastStartAt(date)) throw new GameError('今夜のファイナルレースの予想は締め切りました');
+  const night = await lastNightOf(ctx, date);
+  if (!night) throw new GameError('ファイナルレースの予想は、出走表が決まる20時50分からです');
+  const max = night.heats[0]?.length ?? 0;
+  if (!Number.isInteger(lane) || (lane as number) < 1 || (lane as number) > max) throw new GameError('枠の番号が読めません');
+  await ctx.db.run(
+    `INSERT INTO kamo_last_bet (player_id, date, lane, network_key, created_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (player_id, date) DO UPDATE SET lane = excluded.lane, created_at = excluded.created_at`,
+    who.playerId, date, lane as number, who.networkKey, new Date(ctx.now()).toISOString());
 }

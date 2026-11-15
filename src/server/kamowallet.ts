@@ -41,22 +41,26 @@ export async function equipOf(ctx: GameCtx, playerId: string): Promise<Partial<R
   return out;
 }
 
+/** 予想の帳面（メインレースは kamo_bet、ファイナルレースは kamo_last_bet。D131）。pt の記帳の種類も同じ名前。 */
+const BET_TABLE = { final: 'kamo_bet', last: 'kamo_last_bet' } as const;
+
 /**
  * 締切の過ぎた今夜の予想レースの予想のうち、まだ足していない的中を足す。
- * @param resultOf その日の1着の枠と倍率（枠番の順）を返す（kamocup.ts の getMain から）
+ * @param resultOf その日の1着の枠と倍率（枠番の順）を返す（kamocup.ts の getMain、kamolast.ts の getLastRace から）
+ * @param which メインレース（final）かファイナルレース（last）か
  */
-export async function settleFinals(ctx: GameCtx, playerId: string, today: string, resultOf: (date: string) => Promise<{ closed: boolean; winnerLane: number | null; odds: number[] }>): Promise<void> {
+export async function settleFinals(ctx: GameCtx, playerId: string, today: string, resultOf: (date: string) => Promise<{ closed: boolean; winnerLane: number | null; odds: number[] }>, which: keyof typeof BET_TABLE = 'final'): Promise<void> {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - SETTLE_DAYS * 86400e3).toISOString().slice(0, 10);
   const bets = await ctx.db.all<{ date: string; lane: number }>(
-    `SELECT b.date, b.lane FROM kamo_bet b WHERE b.player_id = ? AND b.date >= ?
-     AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = b.player_id AND l.kind = 'final' AND l.ref = b.date)`, playerId, from);
+    `SELECT b.date, b.lane FROM ${BET_TABLE[which]} b WHERE b.player_id = ? AND b.date >= ?
+     AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = b.player_id AND l.kind = ? AND l.ref = b.date)`, playerId, from, which);
   for (const b of bets) {
     const res = await resultOf(b.date);
     if (!res.closed || res.winnerLane === null) continue;
     // 外れも0で記帳して、次から見に行かない
     const won = b.lane === res.winnerLane;
     // 倍率は枠番の順（みんなのカモの夜も、人のカモの夜も、1枠から。D125）
-    await credit(ctx, playerId, 'final', b.date, won ? Math.floor(100 * (res.odds[b.lane - 1] ?? 1)) : 0, won ? `${b.lane}` : null);
+    await credit(ctx, playerId, which, b.date, won ? Math.floor(100 * (res.odds[b.lane - 1] ?? 1)) : 0, won ? `${b.lane}` : null);
   }
 }
 

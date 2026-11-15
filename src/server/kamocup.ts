@@ -298,13 +298,13 @@ export interface HeatView {
 }
 
 /** 走らせた組を読む（自分の位置だけ付けて返す。ほかの人の player_id は出さない）。 */
-async function heatView(ctx: GameCtx, date: string, heat: number, playerId: string | null): Promise<HeatView | null> {
+export async function heatView(ctx: GameCtx, date: string, heat: number, playerId: string | null): Promise<HeatView | null> {
   const r = await ctx.db.get<{ id: number; kind: string; seed: number; course: string; weather: string; field: string; players: string; places: string }>(
     'SELECT id, kind, seed, course, weather, field, players, places FROM kamo_cup_heat WHERE date = ? AND heat = ?', date, heat);
   if (!r) return null;
   const players = JSON.parse(r.players) as Array<string | null>;
   return {
-    id: Number(r.id), heat, name: heatName(r.kind as NightKind, heat), field: JSON.parse(r.field) as Entrant[], seed: Number(r.seed), course: r.course, weather: r.weather as Weather,
+    id: Number(r.id), heat, name: r.kind === 'last' ? 'ファイナルレース' : heatName(r.kind as NightKind, heat), field: JSON.parse(r.field) as Entrant[], seed: Number(r.seed), course: r.course, weather: r.weather as Weather,
     order: JSON.parse(r.places) as number[], me: playerId ? players.indexOf(playerId) : -1,
   };
 }

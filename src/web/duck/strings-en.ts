@@ -740,4 +740,15 @@ export const EN: Record<string, string> = {
   '締切を過ぎたので、やめられません': 'Past the deadline, so you can no longer withdraw',
   '今夜のファイナルレースに申し込んでいます（やめると、いつもの1戦を走れます）': "You are entered in tonight's Final Race (withdraw to run a normal race)",
   '調教とエサが読めません': 'Could not read the training and food',
+  // ファイナルレースの予想（D131）
+  '21:00 メイン': '21:00 Main',
+  '21:15 ファイナル': '21:15 Final',
+  'ファイナルレースの予想の的中': 'Final Race pick hit',
+  '未勝利のカモたちの、夜のしめのレース。出走表は{t}に決まり、そこから発走の{s}まで予想できます。': 'The closing race of the night for winless ducks. The field is set at {t}, and you can pick until post time at {s}.',
+  '未勝利のカモたちの、夜のしめのレース。勝てば L をとばして重賞へ。': 'The closing race of the night for winless ducks. A win skips L and goes straight to graded races.',
+  '今夜は申し込みがなかったので、前の日までの未勝利のカモたちが走ります。': 'No entries tonight, so winless ducks from earlier days run.',
+  '今夜は{h}組で、1組を予想します。': '{h} groups tonight; you pick in Group 1.',
+  '今夜のファイナルレースにだけ予想できます': "You can only pick in tonight's Final Race",
+  '今夜のファイナルレースの予想は締め切りました': "Picks for tonight's Final Race are closed",
+  'ファイナルレースの予想は、出走表が決まる20時50分からです': 'Final Race picks open at 20:50, when the field is set',
 };

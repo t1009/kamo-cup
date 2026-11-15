@@ -2531,6 +2531,7 @@ function finalMain(v: MainView): void {
     : v.entries;
   const total = v.counts.reduce((a, b) => a + b, 0);
   mount(`
+    ${finalTabs('main')}
     <div class="res-head dot">${jpDay(v.date)}${tr('のメインレース')}</div>
     <section class="frame small center"><b>${esc(title)}</b><br>${v.closed
       ? `${tr('予想は締め切りました（')}${total}${tr('人が予想）。全員で同じレースを見ます')}`
@@ -2546,6 +2547,7 @@ function finalMain(v: MainView): void {
       : v.closed
         ? `<div class="go-dock"><button class="go dot" data-back>${tr('発走のしたくをしています。少しあとで開いてください')}</button></div>`
         : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}`);
+  bindFinalTabs('main');
   app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', async () => {
     if (v.closed) return;
     app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = true));
@@ -2573,6 +2575,116 @@ function finalMain(v: MainView): void {
   }, { once: true });
 }
 
+// ---------------------------------------------------------------- ファイナルレースの予想（D131）
+
+/** 今夜の予想レースの切りかえ（21時のメインレースと、21時15分のファイナルレース）。 */
+function finalTabs(active: 'main' | 'last'): string {
+  return `<div class="tabs final-tabs"><button class="tab dot" data-tab="main" aria-pressed="${active === 'main'}">${tr('21:00 メイン')}</button><button class="tab dot" data-tab="last" aria-pressed="${active === 'last'}">${tr('21:15 ファイナル')}</button></div>`;
+}
+
+/** 切りかえのボタンをつなぐ（今の画面のほうは押しても何もしない）。 */
+function bindFinalTabs(active: 'main' | 'last'): void {
+  app.querySelector(`[data-tab="${active === 'main' ? 'last' : 'main'}"]`)?.addEventListener('click', () => {
+    sfx('tap');
+    void (active === 'main' ? lastBetScreen() : finalScreen());
+  }, { once: true });
+}
+
+/** 今夜のファイナルレースの予想（src/server/kamolast.ts の LastRaceView）。 */
+interface LastRaceView {
+  date: string;
+  open: boolean;
+  openAt: string;
+  closeAt: string;
+  closed: boolean;
+  entrants: number;
+  heats: number;
+  heatName: string;
+  entries: CupEntry[];
+  counts: number[];
+  odds: number[];
+  mine: number | null;
+  race: { id: number; heat: number; field: Entrant[]; seed: number; course: string; weather: Weather; order: number[]; me: number } | null;
+  winnerLane: number | null;
+  course: string;
+  weather: Weather;
+}
+
+/** 今夜のファイナルレースの予想の画面を読む。 */
+async function lastBetScreen(): Promise<void> {
+  mount(`${finalTabs('last')}${tr('<div class="boot">今夜の予想レースをひらいています…</div>')}`);
+  let v: LastRaceView | null = null;
+  try {
+    const res = await fetch('/api/kamo/last/race', { credentials: 'same-origin' });
+    if (res.ok) v = (await res.json()) as LastRaceView;
+  } catch {
+    v = null;
+  }
+  if (!v) {
+    mount(`${finalTabs('last')}<section class="frame small center">${tr('通信できませんでした')}</section><div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
+    bindFinalTabs('last');
+    app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
+    return;
+  }
+  lastBet(v);
+}
+
+/** ファイナルレースの予想（出走表が決まる20時50分から、発走の21時15分まで。1人1つ）。 */
+function lastBet(v: LastRaceView): void {
+  const course = COURSES.find((x) => x.id === (v.race?.course ?? v.course)) ?? COURSES[0]!;
+  const weather = v.race?.weather ?? v.weather;
+  const title = trx(v.heatName);
+  const rows: CupEntry[] = v.race
+    ? v.race.field.map((e, i) => ({ lane: e.lane, name: e.name, look: e.look, owner: e.owner ?? '', me: i === v.race!.me, places: [] }))
+    : v.entries;
+  const total = v.counts.reduce((a, b) => a + b, 0);
+  const lead = !v.open
+    ? `${tr('未勝利のカモたちの、夜のしめのレース。出走表は{t}に決まり、そこから発走の{s}まで予想できます。', { t: jstTime(v.openAt), s: jstTime(v.closeAt) })}${v.entrants > 0 ? `<br>${tr('今のところ{n}羽が申し込んでいます', { n: v.entrants })}` : ''}`
+    : v.closed
+      ? `${tr('予想は締め切りました（')}${total}${tr('人が予想）。全員で同じレースを見ます')}`
+      : `${v.entrants > 0 ? tr('未勝利のカモたちの、夜のしめのレース。勝てば L をとばして重賞へ。') : tr('今夜は申し込みがなかったので、前の日までの未勝利のカモたちが走ります。')}${v.heats > 1 ? tr('今夜は{h}組で、1組を予想します。', { h: v.heats }) : ''}<br>${tr('1羽を選んで予想します（1人1つ、100pt 分。外れても減りません）。締切')} <b>${jstTime(v.closeAt)}</b>`;
+  mount(`
+    ${finalTabs('last')}
+    <div class="res-head dot">${jpDay(v.date)} ${esc(title)}</div>
+    <section class="frame small center"><b>${esc(title)}</b><br>${lead}</section>
+    ${v.open ? `<section class="frame"><h2>${esc(tr(course.name))} ${weatherTag(weather)}</h2>${courseBar(course)}
+      <div class="opts-list bet-list">${rows.map((e) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="${v.mine === e.lane}" ${v.closed ? 'disabled' : ''}>
+        <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
+        <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span></span>
+        <span class="mark dot"></span><span class="odds dot">${(v.odds[e.lane - 1] ?? 1).toFixed(1)}${tr('倍')}</span></button>`).join('')}</div>
+      <div class="small muted">${tr('倍率は予想した人の数から（当てた人が少ないほど高い）。')}${tr('能力と作戦は、発走まで秘密です。')}</div></section>` : `<section class="frame small center"><h2>${esc(tr(course.name))} ${weatherTag(weather)}</h2>${courseBar(course)}</section>`}
+    ${v.closed && v.race
+      ? tr('<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>')
+      : v.closed
+        ? `<div class="go-dock"><button class="go dot" data-back>${tr('発走のしたくをしています。少しあとで開いてください')}</button></div>`
+        : `<div class="go-dock"><button class="go dot" data-back>${!v.open ? tr('卵にもどる') : v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}`);
+  bindFinalTabs('last');
+  app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', async () => {
+    if (v.closed) return;
+    app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = true));
+    try {
+      const res = await fetch('/api/kamo/last/bet', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date: v.date, lane: Number(b.dataset.b) }) });
+      if (res.ok) {
+        count('final_pick');
+        return lastBet((await res.json()) as LastRaceView);
+      }
+    } catch {
+      /* 下で戻す */
+    }
+    app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = false));
+  }));
+  app.querySelector('[data-back]')?.addEventListener('click', () => void goHome());
+  app.querySelector('[data-see]')?.addEventListener('click', () => {
+    const r = v.race!;
+    // 予想の画面から見るときは、見物人として（自分のカモの記録は、今週の画面から見る）
+    const field = r.field.map((e) => ({ ...e, isPlayer: false }));
+    raceScreen(field, simulateRace(field, r.seed, course, r.weather, true), {
+      title, course, weather: r.weather, training: null, food: null, marks: [], bet: v.mine,
+      odds: field.map((e) => v.odds[e.lane - 1] ?? 1), crowd: field.map((e) => v.counts[e.lane - 1] ?? 0), crowdName: tr('予想した'),
+    });
+  }, { once: true });
+}
+
 /** 本物の予想（サーバー）。 */
 function finalLive(v: FinalView): void {
   const { field, option } = dailyFinal(v.date);
@@ -2582,6 +2694,7 @@ function finalLive(v: FinalView): void {
   const close = new Date(Date.parse(v.closeAt) + 9 * 3600e3);
   const closeLabel = `${close.getUTCHours()}:${String(close.getUTCMinutes()).padStart(2, '0')}`;
   mount(`
+    ${finalTabs('main')}
     <div class="res-head dot">${jpDay(v.date)}${tr('の予想レース')}</div>
     <section class="frame small center">${v.closed
       ? `${tr('予想は締め切りました（')}${total}${tr('人が予想）。全員で同じレースを見ます')}`
@@ -2595,6 +2708,7 @@ function finalLive(v: FinalView): void {
     ${v.closed && v.seed !== null
       ? tr('<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>')
       : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}`);
+  bindFinalTabs('main');
   app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', async () => {
     if (v.closed) return;
     app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = true));
@@ -2888,6 +3002,7 @@ async function shopScreen(fresh = true): Promise<void> {
   const colorsOf = (id: string): string[] => (FRAME_COLORS[id] ? [FRAME_COLORS[id]!.outer, FRAME_COLORS[id]!.inner] : STAGE_STYLES[id] ? [STAGE_STYLES[id]!.sky, ...STAGE_STYLES[id]!.dots.slice(0, 2)] : []);
   const kindLabel = (r: Wallet['recent'][number]) => r.kind === 'run' ? `${tr('引退の賞金・珍しさ pt')}（${esc(r.note ?? '')}）`
     : r.kind === 'final' ? `${tr('今夜の予想レースの的中')}（${r.ref}）`
+      : r.kind === 'last' ? `${tr('ファイナルレースの予想の的中')}（${r.ref}）`
       : r.kind === 'buy' ? `${esc(tr(r.note ?? ''))}${tr('を買った')}`
         : r.kind === 'item' ? `${esc(tr(ITEMS.find((x) => x.id === r.note)?.name ?? ''))}${tr('を使った')}` : esc(r.kind);
   mount(enPunct(`

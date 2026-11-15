@@ -11,7 +11,7 @@ import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
 import { getSeason, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
 import { cupMine, cupTick, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
-import { cancelLast, enterLast, lastMine } from './kamolast.ts';
+import { cancelLast, enterLast, getLastRace, lastMine, placeLastBet } from './kamolast.ts';
 import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, prepLive, runDuel, setDuel, startRoom } from './kamoduel.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { RULES_LATEST } from '../core/duckrace.ts';
@@ -190,6 +190,7 @@ export function createApp(deps: AppDeps) {
     if (!pid) return c.json({ pt: 0, owned: [], equip: {}, recent: [] });
     const today = jstDate(ctx.now());
     await settleFinals(ctx, pid, today, (d) => getMain(ctx, deps.salt, pid, d));
+    await settleFinals(ctx, pid, today, (d) => getLastRace(ctx, deps.salt, pid, d), 'last');
     return c.json(await walletView(ctx, pid));
   });
   app.post('/api/kamo/shop/buy', async (c) => {
@@ -242,6 +243,17 @@ export function createApp(deps: AppDeps) {
     const pid = playerId(c, true)!;
     await enterLast(ctx, deps.salt, pid, await c.req.json().catch(() => null));
     return c.json(await lastMine(ctx, deps.salt, pid));
+  });
+  /** ファイナルレースの予想（D131）: 1組の出走表・人数・倍率・結果と、予想する（20時50分から21時15分まで）。 */
+  app.get('/api/kamo/last/race', async (c) => {
+    await cupTick(ctx, deps.salt);
+    return c.json(await getLastRace(ctx, deps.salt, playerId(c, false), jstDate(ctx.now())));
+  });
+  app.post('/api/kamo/last/bet', async (c) => {
+    await limit(c);
+    const w = await who(c);
+    await placeLastBet(ctx, w, await c.req.json().catch(() => null));
+    return c.json(await getLastRace(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
   });
   app.post('/api/kamo/last/cancel', async (c) => {
     await limit(c);

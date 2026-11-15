@@ -174,4 +174,40 @@ describe('ファイナルレース（D130）', () => {
     expect(v.races).toBe(2);
     expect(v.slots.find((x) => x.slot === 1)?.how).toBe('last');
   });
+
+  it('予想（D131）: 申し込みのない夜も6羽のファイナルレースがある。20時50分から21時15分まで1人1つ、当たれば倍率ぶんの pt', async () => {
+    const s = setup();
+    const V = browser(s.app, 'e'.repeat(32));
+    s.clock.set(`${day(2)}T20:00:00+09:00`);
+    // 出走表が決まる前は予想できない
+    let r = (await (await V('/api/kamo/last/race')).json()) as { open: boolean; entries: unknown[] };
+    expect(r.open).toBe(false);
+    expect((await V('/api/kamo/last/bet', { date: day(2), lane: 1 })).status).toBe(400);
+    // 20時55分: 申し込みが0羽でも、6羽の出走表
+    s.clock.set(`${day(2)}T20:55:00+09:00`);
+    const open = (await (await V('/api/kamo/last/race')).json()) as { open: boolean; entrants: number; entries: Array<{ lane: number }>; counts: number[]; heatName: string };
+    expect(open.open).toBe(true);
+    expect(open.entrants).toBe(0);
+    expect(open.entries).toHaveLength(LAST_SIZE);
+    expect(open.heatName).toBe('ファイナルレース');
+    expect((await V('/api/kamo/last/bet', { date: day(2), lane: 7 })).status).toBe(400);
+    const bet = (await (await V('/api/kamo/last/bet', { date: day(2), lane: 3 })).json()) as { mine: number; counts: number[] };
+    expect(bet.mine).toBe(3);
+    expect(bet.counts[2]).toBe(1);
+    // 21時15分を過ぎたら締切。結果が出て、当たっていれば pt
+    s.clock.set(`${day(2)}T21:16:00+09:00`);
+    expect((await V('/api/kamo/last/bet', { date: day(2), lane: 2 })).status).toBe(400);
+    r = (await (await V('/api/kamo/last/race')).json()) as { open: boolean; entries: unknown[] };
+    const done = r as unknown as { closed: boolean; race: { field: unknown[]; order: number[] } | null; winnerLane: number | null; odds: number[] };
+    expect(done.closed).toBe(true);
+    expect(done.race?.field).toHaveLength(LAST_SIZE);
+    expect(done.winnerLane).not.toBeNull();
+    await V('/api/kamo/wallet');
+    const log = await s.ctx.db.get<{ amount: number }>("SELECT amount FROM kamo_pt_log WHERE player_id = ? AND kind = 'last' AND ref = ?", 'e'.repeat(32), day(2));
+    expect(log!.amount).toBe(done.winnerLane === 3 ? Math.floor(100 * done.odds[2]!) : 0);
+    // 二重に足さない
+    await V('/api/kamo/wallet');
+    const n = await s.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM kamo_pt_log WHERE player_id = ? AND kind = 'last'", 'e'.repeat(32));
+    expect(n!.n).toBe(1);
+  });
 });
