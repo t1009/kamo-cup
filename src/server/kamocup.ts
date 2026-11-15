@@ -19,6 +19,7 @@ import { sha256Hex } from '../core/commit.ts';
 import { cupsOf, finalCloseAt, getFinal, jstDate, kamoKey, lineageOf, placeFinalBet, replayTurns, PER_NETWORK, type FinalView } from './kamo.ts';
 import { dayOfWeek, matchesOf } from './kamoseason.ts';
 import { log } from './log.ts';
+import { STARS, starEntrant } from '../core/duckstars.ts';
 import { lastTick } from './kamolast.ts';
 
 /** その夜の出走表。 */
@@ -153,6 +154,14 @@ async function fillMain(ctx: GameCtx, date: string, humans: readonly string[], n
     const g = JSON.parse(r.rival) as Rival;
     out.push({ name: g.name, lane: 0, ability: g.ability, cond: g.cond, look: g.look, tactic: g.tactic, owner: g.owner, ...(g.waza?.length ? { waza: g.waza } : {}), ...(g.kuse?.length ? { kuse: g.kuse } : {}) });
   }
+  // 名物のカモ（G1 並み・特徴なし。D144）を、名無しの CPU より先に。夜ごとに並びを混ぜる
+  const stars = [...STARS];
+  const sr = rng(seed ^ 0x5bd1e995);
+  for (let i = stars.length - 1; i > 0; i--) {
+    const j = Math.floor(sr() * (i + 1));
+    [stars[i], stars[j]] = [stars[j]!, stars[i]!];
+  }
+  for (const st of stars) if (out.length < need) out.push(starEntrant(st));
   const r = rng(seed ^ 0x27d4eb2f);
   const used = new Set(out.map((e) => e.name));
   while (out.length < need) {
@@ -293,7 +302,7 @@ async function entriesOf(ctx: GameCtx, salt: string, night: Night, heat: number,
   for (const [i, s] of night.heats[heat]!.entries()) {
     if (s.startsWith('#')) {
       const f = night.fill[Number(s.slice(1))];
-      if (f) out.push({ lane: i + 1, name: f.name, look: f.look, owner: f.owner ?? '', me: false, places: [], note: fillNote(f.owner, false) });
+      if (f) out.push({ lane: i + 1, name: f.name, look: f.look, owner: f.owner ?? '', me: false, places: [], note: fillNote(f.owner, false, f.name) });
       continue;
     }
     const e = await entrantOf(ctx, salt, night.date, s).catch(() => null);

@@ -5,6 +5,7 @@
  * - 1〜(CUP_MIN-1) 人なら、人のカモに前の日までの G1 のカモ（足りなければ CPU）を足した G1（メインレース。KAMO CUP の名はつかない）。
  * - 0 人なら、これまでの「みんなのカモ」のレース（dailyFinal）がメインレース。
  */
+import { starByName } from './duckstars.ts';
 import { COURSES, LAST_RACE_TITLE, SECTIONS, SECTION_LABEL, WEATHERS, hashSeed, rng, type Course, type RaceRecord, type Weather } from './duckrace.ts';
 
 /** KAMO CUP を開く最低の人数（1組の最低の頭数でもある。「5羽中1着」くらいからが勝った手ごたえの出る線）。 */
@@ -181,8 +182,8 @@ export function formNote(races: readonly Pick<RaceRecord, 'place' | 'clues'>[]):
   return best < 0 ? `前走 ${last.place}着` : `前走 ${last.place}着・${SECTION_LABEL[SECTIONS[best]!]}の区間${ranks[best]}番`;
 }
 
-/** 人が足りない組を埋めたカモの短評（持ち主がいれば、ほかの人のカモ）。 */
-export function fillNote(owner: string | undefined, last: boolean): string {
-  if (!owner) return '';
+/** 人が足りない組を埋めたカモの短評（持ち主がいれば、ほかの人のカモ。名物のカモなら、その紹介。D144）。 */
+export function fillNote(owner: string | undefined, last: boolean, name = ''): string {
+  if (!owner) return starByName(name)?.note ?? '';
   return last ? 'ほかの人の未勝利のカモ' : 'ほかの人のカモ（前の夜まで）';
 }

@@ -802,7 +802,7 @@ export const EN: Record<string, string> = {
   '血統表（3代）': 'Pedigree (3 generations)',
   '父にできるのは、自分が育てたオスか、種牡馬（優勝したオス）だけです': 'The sire must be a male you raised, or a stud (a male champion)',
   '母にできるのは、自分が育てたメスのカモだけです': 'The dam must be a female you raised',
-  '育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。父には、ほかの人が育てた優勝したオス（種牡馬）も選べます。親の得意を知っているほど、読みやすい。': "Choosing ducks you raised as parents makes the egg likely to inherit their best section and weather (total strength is the same for everyone). For the sire you can also choose a male champion raised by someone else (a stud). The better you know the parents, the easier it is to read.",
+  '育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。父には、ほかの人が育てた優勝したオス（種牡馬）も選べます。名物のカモは何も受け継がず、名前と代だけ。親の得意を知っているほど、読みやすい。': "Choosing ducks you raised as parents makes the egg likely to inherit their best section and weather (total strength is the same for everyone). For the sire you can also choose a male champion raised by someone else (a stud). House ducks pass on nothing but the name and generation. The better you know the parents, the easier it is to read.",
   // 一緒に見る部屋（D143）
   '配信で一緒に見る部屋を作る': 'Make a watch-together room (for streams)',
   '一緒に見る部屋': 'Watch together',
@@ -821,4 +821,13 @@ export const EN: Record<string, string> = {
   'スタートを待っています…': 'Waiting for the start…',
   'ほかの画面で結果を先に見ないでね': "Please don't peek at the result on other screens",
   'その部屋は見つかりません': 'Room not found',
+  // 名物のカモ（D144）
+  'どの区間も同じように速い': 'Equally fast on every section',
+  '崩れない正統派': 'Steady and orthodox',
+  'いつも全力': 'Always flat out',
+  'G1 の常連': 'A G1 regular',
+  'だれにでも同じ走り': 'Runs the same against anyone',
+  '夜のレースの古株': 'A veteran of the night races',
+  '今夜の KAMO CUP は終わりました。明日の夜21時にまた出ます': "Tonight's KAMO CUP is over. Your duck runs again tomorrow at 21:00 JST",
+  '名物のカモ': 'House duck',
 };

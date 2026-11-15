@@ -5,6 +5,7 @@
 import { weekStart } from '../core/duckevent.ts';
 import { LAST_RACE_TITLE, careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, KUSE_NAME, type Kuse, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage, COURSES, type Entrant, type Weather, bestSection, genOf, sexOf, type Lineage, type Parent, type Section, type Sex } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
+import { STARS } from '../core/duckstars.ts';
 import { FIELD_SIZE } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName, checkNick } from '../core/duckname.ts';
@@ -198,11 +199,13 @@ export async function parentCandidates(ctx: GameCtx, playerId: string, week: str
 }
 
 /** 種牡馬（ほかの人が育てた、KAMO CUP・G1 で優勝したオスのカモ。新しい順に12羽）。父にだけ選べる。D142 */
-export async function studCandidates(ctx: GameCtx, playerId: string, week: string): Promise<Array<Parent & { sex: Sex; date: string; head: string; owner: string }>> {
+export async function studCandidates(ctx: GameCtx, playerId: string, week: string): Promise<Array<Parent & { sex: Sex; date: string; head: string; owner?: string; note?: string }>> {
   const rows = await ctx.db.all<{ id: number; player_id: string; name: string; look: number; best: string; weather: string; gen: number; date: string; head: string }>(
     "SELECT id, player_id, name, look, best, weather, gen, date, head FROM kamo_run WHERE player_id <> ? AND egg_no = 0 AND date < ? AND end_reason = 'kanso' AND best IS NOT NULL ORDER BY date DESC, id DESC LIMIT 60", playerId, week);
-  return rows.filter((r) => sexOf(Number(r.look)) === 'm').slice(0, 12)
-    .map((r) => ({ id: Number(r.id), name: r.name, look: Number(r.look), best: r.best as Section, weather: r.weather as Weather, gen: Number(r.gen), sex: 'm' as const, date: r.date, head: r.head, owner: ownerNickname(r.player_id) }));
+  // 名物のカモ（初日から選べる。何も受け継がない。D144）のあとに、ほかの人の優勝したオス
+  const stars = STARS.map((st) => ({ id: st.id, name: st.name, look: st.look, gen: 1, sex: 'm' as const, date: '', head: '', note: st.note }));
+  return [...stars, ...rows.filter((r) => sexOf(Number(r.look)) === 'm').slice(0, 12)
+    .map((r) => ({ id: Number(r.id), name: r.name, look: Number(r.look), best: r.best as Section, weather: r.weather as Weather, gen: Number(r.gen), sex: 'm' as const, date: r.date, head: r.head, owner: ownerNickname(r.player_id) }))];
 }
 
 /** 3代の血統表（今週の卵の父母と、その父母の名前）。D142 */
@@ -215,6 +218,8 @@ export async function pedigreeOf(ctx: GameCtx, lineage: Lineage | undefined): Pr
   const nameOf = async (id: number | null): Promise<string | undefined> => (id === null ? undefined : (await ctx.db.get<{ name: string }>('SELECT name FROM kamo_run WHERE id = ?', id))?.name);
   const one = async (p: Parent | undefined) => {
     if (!p) return undefined;
+    // 名物のカモには、親の記録がない
+    if (p.id < 0) return { name: p.name, look: p.look };
     const r = await ctx.db.get<{ sire: number | null; dam: number | null }>('SELECT sire, dam FROM kamo_run WHERE id = ?', p.id);
     const s = await nameOf(r?.sire ?? null);
     const d = await nameOf(r?.dam ?? null);
@@ -231,6 +236,9 @@ export async function lineageOf(ctx: GameCtx, playerId: string, week: string): P
   if (!row || (row.sire === null && row.dam === null)) return undefined;
   const one = async (id: number | null): Promise<Parent | undefined> => {
     if (id === null) return undefined;
+    // 名物のカモの種牡馬（D144）: 何も受け継がない（得意・天気なし）
+    const st = STARS.find((x) => x.id === id);
+    if (st) return { id: st.id, name: st.name, look: st.look, gen: 1 };
     // 父は種牡馬（ほかの人のカモ。D142）のこともあるので、記録の番号で読む（親を決めるときに、自分のカモか種牡馬かを確かめている）
     const r = await ctx.db.get<{ id: number; name: string; look: number; best: string | null; weather: string | null; gen: number }>('SELECT id, name, look, best, weather, gen FROM kamo_run WHERE id = ?', id);
     return r && r.best && r.weather ? { id: Number(r.id), name: r.name, look: Number(r.look), best: r.best as Section, weather: r.weather as Weather, gen: Number(r.gen) } : undefined;

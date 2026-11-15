@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { STARS, starAbility } from '../src/core/duckstars.ts';
 import partsJson from '../assets/kamo/parts.json';
 import framesJson from '../assets/kamo/frames.json';
 import { PALETTES } from '../src/generated/art.ts';
-import { badPlace, CLASS_ORDER, SEASON_RACES, classIndex, RULES, RULES_LATEST, rulesFor,
+import { badPlace, genOf, sexOf, CLASS_ORDER, SEASON_RACES, classIndex, RULES, RULES_LATEST, rulesFor,
   advance, careerScore, crowdBets, eggTeaser, feed, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
   raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, motivationPrep, motivationAfterRace, COURSES, RACE_LEN, TICKS_PER_SEC,
   type Career, type Entrant, type Training,
@@ -317,5 +318,22 @@ describe('オス・メス（D127）', () => {
     const sum = c.ability.run + c.ability.swim + c.ability.fly;
     const skew = base.map((e, i) => (i === me ? { ...e, ability: { ...e.ability, run: sum - 2, swim: 1, fly: 1, stamina: 10 } } : e));
     for (const course of COURSES) expect(newspaperMarks(skew, 77, course)).toEqual(newspaperMarks(base, 77, course));
+  });
+
+  it('名物のカモ（D144）: オスで、区間の得意は平ら・気質なし。種牡馬にしても何も受け継がない（親なしと同じ卵）', () => {
+    for (const st of STARS) {
+      expect(sexOf(st.look)).toBe('m');
+      const a = starAbility(st);
+      expect(a.run).toBe(a.swim);
+      expect(a.swim).toBe(a.fly);
+      expect([a.weight, a.temper, a.wits, a.grit]).toEqual([0, 0, 0, 0]);
+    }
+    const sire = { id: STARS[0]!.id, name: STARS[0]!.name, look: STARS[0]!.look, gen: 1 };
+    for (const key of ['s1', 's2', 's3']) {
+      const plain = newCareer('2026-11-16', key);
+      const child = newCareer('2026-11-16', key, 0, { sire });
+      expect(child.ability).toEqual(plain.ability);
+      expect(genOf({ sire })).toBe(2);
+    }
   });
 });

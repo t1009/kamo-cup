@@ -32,6 +32,7 @@ import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { applyStartItems, SHARE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
 import { careerHead, careerTag, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type FixedRace, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { LAST_TITLE, type NightKind } from '../../core/duckcup.ts';
+import { starByName } from '../../core/duckstars.ts';
 import { DEFAULT_PREP, type VersusPrep } from '../../core/duckversus.ts';
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade, type Memo } from '../../core/duckmemo.ts';
@@ -344,6 +345,8 @@ interface CupMine {
   field: CupEntry[];
   course: string;
   weather: Weather;
+  /** 走らせたあとの自分の組（見たかどうかを、組の番号で覚えている）。 */
+  result?: { id: number } | null;
 }
 
 /** 組の名前（本戦・2組…）。 */
@@ -419,13 +422,18 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
     return;
   }
   const title = m.kind === 'cup' ? `KAMO CUP ${heatLabel(m.heat)}` : tr('G1 メインレース');
+  // 結果を見たあとの夜は、明日の案内（まだ見ていなければ、結果を見るボタン。D144 で直した: 見たあとも同じボタンが出ていた）
+  if (m.settled && m.result && cupSeen(m.result.id)) {
+    box.innerHTML = enPunct(`<section class="frame small center cup-box"><h2>KAMO CUP</h2>${tr('今夜の KAMO CUP は終わりました。明日の夜21時にまた出ます')}</section>`);
+    return;
+  }
   if (m.settled) {
     box.innerHTML = `<div class="go-dock"><button class="go dot" data-cup-reload>${tr('今夜の結果が出ました')}</button></div>`;
     box.querySelector('[data-cup-reload]')!.addEventListener('click', () => void seasonHome(true), { once: true });
     return;
   }
   const sel: { training: Training | null; food: Food | null; tactic: Tactic | null } = { training: m.prep?.training ?? null, food: m.prep?.food ?? null, tactic: m.prep?.tactic ?? null };
-  const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}</div>${e.note ? `<div class="form-note">${esc(trx(e.note))}</div>` : ''}</td></tr>`).join('')}</table>`;
+  const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : starByName(e.name) ? tr('名物のカモ') : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}</div>${e.note ? `<div class="form-note">${esc(trx(e.note))}</div>` : ''}</td></tr>`).join('')}</table>`;
   const head = `<h2>${px('kuma', 2)}${tr('今夜21時')}　${esc(title)}</h2>
     <div class="small">${m.kind === 'cup' ? (m.heats === 1 ? tr('人のカモだけの G1。{n}羽で走ります（今夜は本戦だけ）。', { n: m.field.length }) : tr('人のカモだけの G1。{n}羽で走ります（今夜は{h}組。いちばん上の組が本戦）。', { n: m.field.length, h: m.heats })) : tr('今夜の G1 は、人のカモと、前の夜までの G1 のカモ（足りなければ CPU）で走るメインレース。人のカモが5羽そろう夜は KAMO CUP になります。')}</div>
     <div class="cup-course"><b>${esc(tr(course.name))}</b> ${weatherTag(m.weather)}</div>${courseBar(course)}${fieldHtml}`;
@@ -726,7 +734,7 @@ function renderLast(box: HTMLElement, m: LastMine, open: boolean, msg = ''): voi
   // 締切のあと: 出走表
   if (m.closed) {
     const p = m.prep;
-    const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}</div>${e.note ? `<div class="form-note">${esc(trx(e.note))}</div>` : ''}</td></tr>`).join('')}</table>`;
+    const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : starByName(e.name) ? tr('名物のカモ') : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}</div>${e.note ? `<div class="form-note">${esc(trx(e.note))}</div>` : ''}</td></tr>`).join('')}</table>`;
     box.innerHTML = enPunct(`<section class="frame last-box">${head}${fieldHtml}<div class="small">${p ? `${tr('調教')} ${tr(TRAINING_LABEL[p.training])}・${tr('エサ')} ${tr(FOOD_LABEL[p.food])}` : ''}${m.heats > 1 ? `<br>${tr('今夜は{h}組。どの組も1着なら重賞へ', { h: m.heats })}` : ''}</div></section>
       <div class="go-dock"><div class="go dot off">${tr('締め切りました。{t}に発走します', { t: jstTime(m.startAt) })}</div></div>`);
     return;
@@ -1133,7 +1141,7 @@ function eggScreen(): void {
 // ---------------------------------------------------------------- 血統（D128）
 
 /** 親にできるカモ（サーバーの parentCandidates）。 */
-interface ParentCand extends Parent { sex: 'm' | 'f'; date: string; head: string; owner?: string }
+interface ParentCand extends Parent { sex: 'm' | 'f'; date: string; head: string; owner?: string; note?: string }
 
 /** 3代の血統表（今週の画面。たためる。D142）。 */
 interface Pedigree { sire?: { name: string; look: number; sire?: string; dam?: string }; dam?: { name: string; look: number; sire?: string; dam?: string } }
@@ -1163,10 +1171,12 @@ async function fillParents(): Promise<void> {
   } catch {
     return;
   }
-  if (!app.contains(box) || (!data.candidates.length && !data.studs?.length)) return;
+  // 親を選ぶ欄は、自分のカモを1羽でも育てた人だけ（初めての人には出さない。種牡馬だけでは出さない）
+  if (!app.contains(box) || !data.candidates.length) return;
   let sel: { sire: number | null; dam: number | null } = { sire: data.lineage?.sire?.id ?? null, dam: data.lineage?.dam?.id ?? null };
   // まだ選んでいなければ、前回のカモを親にしておく（あとで変えられる）
-  if (!data.chosen) {
+  // 自分のカモがいなければ（種牡馬だけのとき）、はじめは親なし
+  if (!data.chosen && data.candidates.length) {
     const last = data.candidates[0]!;
     sel = last.sex === 'm' ? { sire: last.id, dam: null } : { sire: null, dam: last.id };
   }
@@ -1183,10 +1193,10 @@ async function fillParents(): Promise<void> {
     const row = (slot: 'sire' | 'dam', sex: 'm' | 'f') => {
       // 父は、自分のオスのあとに種牡馬（ほかの人の優勝したオス。D142）
       const list = [...data.candidates.filter((c) => c.sex === sex), ...(slot === 'sire' ? data.studs ?? [] : [])];
-      return `<div class="small dot">${slot === 'sire' ? tr('父（オス）') : tr('母（メス）')}</div><div class="par-list">${list.length ? [`<button class="chip" data-par="${slot}:" aria-pressed="${sel[slot] === null}">${tr('なし')}</button>`, ...list.map((c) => `<button class="chip par" data-par="${slot}:${c.id}" aria-pressed="${sel[slot] === c.id}">${duck(c.look, 0, 2)}<span>${esc(c.name)}${c.owner ? `<span class="tag yellow stud-tag">${tr('種牡馬')}</span>` : ''}<span class="owner">${c.owner ? `${esc(c.owner)}${tr('さんのカモ')}・` : ''}${jpDay(c.date)}${tr('の週')}・${esc(trx(c.head))}${c.gen >= 2 ? `・${tr('{n}代目', { n: c.gen })}` : ''}</span></span></button>`)].join('') : `<span class="small muted">${sex === 'm' ? tr('オスのカモをまだ育てていません') : tr('メスのカモをまだ育てていません')}</span>`}</div>`;
+      return `<div class="small dot">${slot === 'sire' ? tr('父（オス）') : tr('母（メス）')}</div><div class="par-list">${list.length ? [`<button class="chip" data-par="${slot}:" aria-pressed="${sel[slot] === null}">${tr('なし')}</button>`, ...list.map((c) => `<button class="chip par" data-par="${slot}:${c.id}" aria-pressed="${sel[slot] === c.id}">${duck(c.look, 0, 2)}<span>${esc(c.name)}${c.owner || c.note ? `<span class="tag yellow stud-tag">${tr('種牡馬')}</span>` : ''}<span class="owner">${c.note ? esc(trx(c.note)) : `${c.owner ? `${esc(c.owner)}${tr('さんのカモ')}・` : ''}${jpDay(c.date)}${tr('の週')}・${esc(trx(c.head))}${c.gen >= 2 ? `・${tr('{n}代目', { n: c.gen })}` : ''}`}</span></span></button>`)].join('') : `<span class="small muted">${sex === 'm' ? tr('オスのカモをまだ育てていません') : tr('メスのカモをまだ育てていません')}</span>`}</div>`;
     };
     box.innerHTML = enPunct(`<section class="frame parents-box"><h2>${tr('親を選ぶ（血統）')}</h2>
-      <div class="small">${tr('育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。父には、ほかの人が育てた優勝したオス（種牡馬）も選べます。親の得意を知っているほど、読みやすい。')}</div>
+      <div class="small">${tr('育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。父には、ほかの人が育てた優勝したオス（種牡馬）も選べます。名物のカモは何も受け継がず、名前と代だけ。親の得意を知っているほど、読みやすい。')}</div>
       ${row('sire', 'm')}${row('dam', 'f')}
       <div class="small err" data-par-err></div></section>`);
     box.querySelectorAll<HTMLButtonElement>('[data-par]').forEach((b) => b.addEventListener('click', () => {
@@ -2843,7 +2853,7 @@ function finalMain(v: MainView): void {
     <section class="frame"><h2>${esc(tr(course.name))} ${weatherTag(weather)}</h2>${courseBar(course)}
       <div class="opts-list bet-list">${rows.map((e) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="${v.mine === e.lane}" ${v.closed ? 'disabled' : ''}>
         <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
-        <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span>${e.note ? `<span class="form-note">${esc(trx(e.note))}</span>` : ''}</span>
+        <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : starByName(e.name) ? tr('名物のカモ') : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span>${e.note ? `<span class="form-note">${esc(trx(e.note))}</span>` : ''}</span>
         <span class="mark dot"></span><span class="odds dot">${total ? `${(v.odds[e.lane - 1] ?? 1).toFixed(1)}${tr('倍')}` : '—'}</span></button>`).join('')}</div>
       <div class="small muted">${total ? '' : `${tr('まだだれも予想していません。最初の予想で倍率が出ます。')}`}${tr('倍率は予想した人の数から（当てた人が少ないほど高い）。')}${tr('能力と作戦は、発走まで秘密です。')}${tr('短評は前走の着順と、いちばん速かった区間。')}</div></section>
     ${v.closed && v.race
@@ -2971,7 +2981,7 @@ function lastBet(v: LastRaceView): void {
     ${v.open ? `<section class="frame"><h2>${esc(tr(course.name))} ${weatherTag(weather)}</h2>${courseBar(course)}
       <div class="opts-list bet-list">${rows.map((e) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="${v.mine === e.lane}" ${v.closed ? 'disabled' : ''}>
         <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
-        <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span>${e.note ? `<span class="form-note">${esc(trx(e.note))}</span>` : ''}</span>
+        <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : starByName(e.name) ? tr('名物のカモ') : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span>${e.note ? `<span class="form-note">${esc(trx(e.note))}</span>` : ''}</span>
         <span class="mark dot"></span><span class="odds dot">${total ? `${(v.odds[e.lane - 1] ?? 1).toFixed(1)}${tr('倍')}` : '—'}</span></button>`).join('')}</div>
       <div class="small muted">${total ? '' : `${tr('まだだれも予想していません。最初の予想で倍率が出ます。')}`}${tr('倍率は予想した人の数から（当てた人が少ないほど高い）。')}${tr('能力と作戦は、発走まで秘密です。')}${tr('短評は前走の着順と、いちばん速かった区間。')}</div></section>` : `<section class="frame small center"><h2>${esc(tr(course.name))} ${weatherTag(weather)}</h2>${courseBar(course)}</section>`}
     ${v.closed && v.race

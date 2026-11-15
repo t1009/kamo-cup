@@ -306,7 +306,7 @@ async function entriesOf(ctx: GameCtx, salt: string, night: LastNight, heat: num
   for (const [i, s] of night.heats[heat]!.entries()) {
     if (s.startsWith('#')) {
       const f = night.fill[Number(s.slice(1))];
-      if (f) out.push({ lane: i + 1, name: f.name, look: f.look, owner: f.owner ?? '', me: false, places: [], note: fillNote(f.owner, true) });
+      if (f) out.push({ lane: i + 1, name: f.name, look: f.look, owner: f.owner ?? '', me: false, places: [], note: fillNote(f.owner, true, f.name) });
       continue;
     }
     const e = await entrantOf(ctx, salt, night.date, s).catch(() => null);

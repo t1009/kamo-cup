@@ -406,9 +406,9 @@ export const EGG_SUM = 15;
 export function weekAbility(date: string, playerKey: string, lineage?: Lineage): Ability {
   // 血統（D128）: 親の得意な区間に寄りやすく、得意な天気は PARENT_WEATHER の割合で親と同じ（母がいれば母、いなければ父）。強さの合計は同じ
   const parents = [lineage?.sire, lineage?.dam].filter((p): p is Parent => !!p);
-  const a = makeAbility(rng(hashSeed(`egg:${date}:${playerKey}`)), 0, EGG_SUM, parents.map((p) => p.best));
+  const a = makeAbility(rng(hashSeed(`egg:${date}:${playerKey}`)), 0, EGG_SUM, parents.flatMap((p) => (p.best ? [p.best] : [])));
   const wp = lineage?.dam ?? lineage?.sire;
-  if (wp && rng(hashSeed(`egg-weather:${date}:${playerKey}`))() < PARENT_WEATHER) return { ...a, weather: wp.weather };
+  if (wp?.weather && rng(hashSeed(`egg-weather:${date}:${playerKey}`))() < PARENT_WEATHER) return { ...a, weather: wp.weather };
   return a;
 }
 
@@ -421,9 +421,9 @@ export interface Parent {
   id: number;
   name: string;
   look: number;
-  /** 生まれつきいちばん得意だった区間と、得意な天気。 */
-  best: Section;
-  weather: Weather;
+  /** 生まれつきいちばん得意だった区間と、得意な天気（名物のカモの種牡馬は持たない＝何も受け継がない。D144）。 */
+  best?: Section;
+  weather?: Weather;
   /** 何代目か（親がいなければ1）。 */
   gen: number;
 }

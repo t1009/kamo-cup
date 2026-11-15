@@ -6,6 +6,7 @@ import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { kamoKey } from '../src/server/kamo.ts';
 import { makeCtx } from './helpers.ts';
+import { STARS } from '../src/core/duckstars.ts';
 import { bestSection, genOf, newCareer, raceOptions, sexOf, type Career, type Lineage, type Rival } from '../src/core/duckrace.ts';
 import { playTurn, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
 
@@ -165,6 +166,12 @@ describe('血統（D128）', () => {
     expect(list.studs.map((x) => x.id)).toContain(champ);
     expect(list.studs.map((x) => x.id)).not.toContain(loser);
     expect(list.studs.map((x) => x.id)).not.toContain(champF);
+    // 名物のカモ（D144）は初日から父に選べる。何も受け継がない（得意・天気なし）。母にはできない
+    expect(list.studs.map((x) => x.id)).toContain(STARS[0]!.id);
+    const star = (await (await b('/api/kamo/season/parents', { sire: STARS[0]!.id })).json()) as { lineage: Lineage };
+    expect(star.lineage.sire?.name).toBe(STARS[0]!.name);
+    expect(star.lineage.sire?.best).toBeUndefined();
+    expect((await b('/api/kamo/season/parents', { dam: STARS[0]!.id })).status).toBe(400);
     expect((await b('/api/kamo/season/parents', { dam: champ })).status).toBe(400);
     expect((await b('/api/kamo/season/parents', { sire: loser })).status).toBe(400);
     const set = (await (await b('/api/kamo/season/parents', { sire: champ })).json()) as { lineage: Lineage };
