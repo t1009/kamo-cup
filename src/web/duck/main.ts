@@ -1160,6 +1160,7 @@ function paddock(): void {
     <div data-field></div>
     <div class="go-dock"><button class="go dot" data-start disabled>${waitText}</button></div><div class="small center err" data-go-err></div>`);
   const goBtn = app.querySelector<HTMLButtonElement>('[data-start]')!;
+  app.querySelector<HTMLDetailsElement>('[data-memo]')?.addEventListener('toggle', (ev) => setMemoOpen((ev.currentTarget as HTMLDetailsElement).open));
   let fieldInfo: { field: Entrant[]; option: RaceOption; marks: string[]; odds: number[] | null; crowd: number[] | null } | null = null;
   let betLane: number | null = null;
   let trained = false;
@@ -1513,11 +1514,31 @@ function memoHtml(memo: Memo, hints: boolean): string {
   }
   const knownW = ws.filter((w) => memo.weather[w].grade !== '？');
   const unknown = [...ws.filter((w) => !knownW.includes(w)).map((w) => tr(WEATHER_LABEL[w])), ...STATS.filter((s) => !knownStats.includes(s)).map((s) => tr(STAT_NAME[s])), ...(memo.traits.length ? [] : [tr('性格')])];
-  return `<section class="frame memo"><h2>${tr('読みメモ（見えた手がかりから自動で書きます）')}</h2>
+  // たたんだときの1行（区間と、分かった天気の印だけ）。レースの「合いそう」にも同じ読みが出ているので、はじめはたたんでおく（D138）
+  const word = (g: Grade) => (g === '◎' ? tr('得意') : g === '○' ? tr('ふつう') : g === '△' ? tr('苦手') : '？');
+  const mini = [...SECTIONS.map((s) => `${tr(SECTION_LABEL[s])} ${word(memo.sections[s].grade)}`), ...knownW.map((w) => `${tr(WEATHER_LABEL[w])} ${word(memo.weather[w].grade)}`)].join(lang === 'en' ? ', ' : '・');
+  return `<details class="frame memo memo-fold" data-memo ${memoOpen() ? 'open' : ''}><summary><h2>${tr('読みメモ')}<span class="fold-mark dot" aria-hidden="true"></span></h2><div class="small memo-mini">${esc(mini)}</div></summary>
+    <div class="small muted memo-lead">${tr('見えた手がかりから自動で書きます')}</div>
     <div class="memo-row">${SECTIONS.map((s) => `<span class="memo-cell"><span class="dot">${tr(SECTION_LABEL[s])}</span>${gradeHtml(memo.sections[s].grade)}</span>`).join('')}${knownW.map((w) => `<span class="memo-cell"><span class="dot">${tr(WEATHER_LABEL[w])}</span>${gradeHtml(memo.weather[w].grade)}</span>`).join('')}</div>
     ${statsRow}${traitsRow}
     ${unknown.length ? `<div class="small memo-unknown">${tr('まだ分からない：')}${unknown.join(lang === 'en' ? ', ' : '・')}${tr('（走るうちに見えてきます）')}</div>` : ''}
-    ${notes.length ? `<details class="memo-more"><summary class="small">${tr('手がかりをくわしく見る')}</summary><ul class="memo-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}</section>`;
+    ${notes.length ? `<details class="memo-more"><summary class="small">${tr('手がかりをくわしく見る')}</summary><ul class="memo-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}</details>`;
+}
+
+/** 読みメモをひらいておくか（一度ひらいた人は、次からもひらいたまま。はじめはたたむ。D138）。 */
+function memoOpen(): boolean {
+  try {
+    return localStorage.getItem('kamo_memo_open') === '1';
+  } catch {
+    return false;
+  }
+}
+function setMemoOpen(open: boolean): void {
+  try {
+    localStorage.setItem('kamo_memo_open', open ? '1' : '0');
+  } catch {
+    /* 覚えられなくても遊べる */
+  }
 }
 
 /** 日数（英語は 1 day / 2 days）。 */

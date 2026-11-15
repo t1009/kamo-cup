@@ -772,4 +772,7 @@ export const EN: Record<string, string> = {
   '{x}を選ぶと出走': 'Choose {x} to start',
   'ようすを見ています…': 'Watching your duck…',
   '途中から参加した分。今日まとめて、あと{n}戦走れます': 'For the days before you joined: {n} more race(s) you can run today',
+  // 読みメモをたたむ（D138）
+  '読みメモ': 'Reading notes',
+  '見えた手がかりから自動で書きます': 'Written automatically from the clues you have seen',
 };
