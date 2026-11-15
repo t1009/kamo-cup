@@ -5,6 +5,7 @@
 import { weekStart } from '../core/duckevent.ts';
 import { careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, KUSE_NAME, type Kuse, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage, COURSES, type Entrant, type Weather } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
+import { FIELD_SIZE } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName, checkNick } from '../core/duckname.ts';
 import { applyStartItems, FRAME_COLORS, STAGE_STYLES, type ItemId } from '../core/duckshop.ts';
@@ -475,8 +476,8 @@ export async function redeemTransfer(ctx: GameCtx, raw: unknown): Promise<string
 
 // ---------------------------------------------------------------- 自動マッチング（D078）
 
-/** 1レースの相手の数（6羽のうち自分以外）。 */
-const RIVALS_PER_RACE = 5;
+/** 1レースの相手の数（自分のほかの枠。重賞は8羽、G1 は10羽。D126）。 */
+const rivalsFor = (stage: Stage): number => FIELD_SIZE[stage === 'retired' ? 'kessho' : stage] - 1;
 const STAGES_FOR_MATCH: Stage[] = ['maiden', 'yosen', 'junkessho', 'g2', 'kessho'];
 
 /**
@@ -502,7 +503,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   );
   // 同じクラスのカモが足りなければ、1つ下のクラスのカモ（代わりのカモ）と、先週の同じクラスのカモも候補に（D116。G1 は人が少ないので）
   const primary = new Set(pool.map((g) => g.id));
-  if (new Set(pool.map((g) => g.owner_player_id)).size < RIVALS_PER_RACE) {
+  if (new Set(pool.map((g) => g.owner_player_id)).size < rivalsFor(stage as Stage)) {
     const lower = ({ yosen: 'maiden', junkessho: 'yosen', kessho: 'junkessho' } as Partial<Record<Stage, Stage>>)[stage as Stage];
     const older = jstDate(Date.parse(date + 'T12:00:00+09:00') - 14 * 24 * 3600e3);
     pool.push(...await ctx.db.all<{ id: number; owner_player_id: string; rival: string }>(
@@ -554,7 +555,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
       distinct.unshift(ng);
     }
   }
-  const rivals = distinct.slice(0, RIVALS_PER_RACE).map((g) => ({ ...(JSON.parse(g.rival) as Rival), gid: g.id, ...(nem && g.owner_player_id === nem.otherId ? { nemesis: true } : {}), ...(mates.has(g.owner_player_id) ? { mate: true } : {}) }));
+  const rivals = distinct.slice(0, rivalsFor(stage as Stage)).map((g) => ({ ...(JSON.parse(g.rival) as Rival), gid: g.id, ...(nem && g.owner_player_id === nem.otherId ? { nemesis: true } : {}), ...(mates.has(g.owner_player_id) ? { mate: true } : {}) }));
   await ctx.db.run(
     'INSERT OR IGNORE INTO kamo_match (player_id, date, egg_no, race_no, stage, rivals, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     who.playerId, date, eggNo as number, raceNo as number, stage as string, JSON.stringify(rivals), new Date(ctx.now()).toISOString(),

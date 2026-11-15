@@ -1,5 +1,5 @@
 /**
- * カモのレース（試作）。6羽で、陸・水・空の区間がつながったコースを走る。
+ * カモのレース。陸・水・空の区間がつながったコースを走る（未勝利戦・L は6羽、重賞は8羽、G1 は10羽。D126）。
  * - 結果は「出走メンバー＋コース＋天気＋乱数の種」だけで決まる（サーバーは種と出走表を記録し、走る様子は端末で再生する想定）。
  * - 能力（区間の得意不得意・持久力・くせ・得意な天気）は画面に出さない。実況・区間タイム・新聞の印・調教の手ごたえから読み、
  *   引退のときに答え合わせをする（「実は水が得意でした」）。
@@ -861,7 +861,7 @@ export interface RaceRecord {
   lastBest?: boolean;
   /** レース名の番号（D116。raceTitle で名前にする）。 */
   title?: number;
-  /** 最初と最後の区間の、6羽の中の順位（くせのつき方に使う。D113）。 */
+  /** 最初と最後の区間の、そのレースの中の順位（くせのつき方に使う。D113）。 */
   firstRank?: number;
   lastRank?: number;
   /** このレースで覚えたわざ。 */
@@ -1044,8 +1044,14 @@ export function motivationAfterRace(m: Motivation, place: number, stageUp: boole
  * 段階ごとの相手の強さ（makeAbility の level）。
  * D124: 未勝利のまま引退を減らす（持ち主の「未勝利のまま引退はもっと減ったほうがいい」）。未勝利戦 0.95 → 0.72 で、でたらめでも未勝利脱出 55% → 77%。
  * 上がる人が増えた分、L から上を少し強くして、G1 と優勝の珍しさはそのまま（読みきった人の優勝 10% ほど、でたらめ 1% ほど。scripts/duck-skill.ts）。
+ * D126: 重賞を8羽・G1 を10羽にした分、重賞と G1 の相手を少し弱くして、G1 と優勝の割合を戻した（G3 1.55 → 1.47、G2 1.85 → 1.77、G1 2.65 → 2.45）。
  */
-export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.72, yosen: 1.35, junkessho: 1.55, g2: 1.85, kessho: 2.65 };
+export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.72, yosen: 1.35, junkessho: 1.47, g2: 1.77, kessho: 2.45 };
+
+/**
+ * クラスごとの頭数（D126。持ち主の「未勝利を6艇、重賞を8艇、G1 を10艇」）。G1 はふつう毎晩21時の KAMO CUP（人の組。src/core/duckcup.ts）で、ここはおかわりの卵の CPU の G1。
+ */
+export const FIELD_SIZE: Record<Exclude<Stage, 'retired'>, number> = { maiden: 6, yosen: 6, junkessho: 8, g2: 8, kessho: 10 };
 
 /** 出走できるレース（コース・天気・種）。 */
 export interface RaceOption {
@@ -1167,11 +1173,14 @@ export function ownerNickname(seed: string): string {
 /**
  * 出走表を作る。rivals（自動マッチングで選ばれたほかの人のカモ）があれば、自分以外の枠に先頭から入れ、足りない枠は CPU で埋める。
  */
-export function nextField(c: Career, playerKey: string, training: Training, option?: RaceOption, extraCond = 0, tactic: Tactic = 'jizai', rivals: readonly Rival[] = []): { field: Entrant[]; option: RaceOption } {
+export function nextField(c: Career, playerKey: string, training: Training, option?: RaceOption, extraCond = 0, tactic: Tactic = 'jizai', rivals: readonly Rival[] = [], size?: number): { field: Entrant[]; option: RaceOption } {
   const opt = option ?? raceOptions(c, playerKey)[0]!;
   const r = rng(opt.seed);
-  const level = OPPONENT_LEVEL[opt.grade ?? (c.stage === 'retired' ? 'kessho' : c.stage)];
-  const playerLane = 1 + Math.floor(r() * 6);
+  const grade = opt.grade ?? (c.stage === 'retired' ? 'kessho' : c.stage);
+  const level = OPPONENT_LEVEL[grade];
+  // 頭数はクラスごと（D126）。未勝利戦・L の6羽は、乱数の引き方も前と同じ
+  const lanes = size ?? FIELD_SIZE[grade];
+  const playerLane = 1 + Math.floor(r() * lanes);
   const nameRng = rng(opt.seed ^ 0x5bd1e995);
   // 相手の作戦と持ち主は別の乱数（能力の並びを変えないため）
   const extraRng = rng(opt.seed ^ 0x2545f491);
@@ -1179,7 +1188,7 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
   const used = new Set<string>([c.name]);
   const field: Entrant[] = [];
   let k = 0;
-  for (let lane = 1; lane <= 6; lane++) {
+  for (let lane = 1; lane <= lanes; lane++) {
     if (lane === playerLane) {
       const wz = c.waza ?? [];
       const lastPlace = c.races.length ? c.races[c.races.length - 1]!.place : 0;
@@ -1212,7 +1221,8 @@ export function dailyFinal(date: string): { field: Entrant[]; option: RaceOption
   const key = `final:${date}`;
   const c: Career = { ...newCareer(date, key), stage: 'kessho' };
   const option = raceOptions(c, key)[0]!;
-  const { field } = nextField(c, key, 'rest', option);
+  // みんなのカモの予想レースは6羽のまま（予想の枠は1〜6）
+  const { field } = nextField(c, key, 'rest', option, 0, 'jizai', [], 6);
   const r = rng(option.seed ^ 0x1b873593);
   const owner = () => OWNER_PREFIX[Math.floor(r() * OWNER_PREFIX.length)]! + OWNER_CORE[Math.floor(r() * OWNER_CORE.length)]!;
   return {

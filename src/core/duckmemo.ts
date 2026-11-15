@@ -13,8 +13,10 @@ export interface Clues {
   feel?: { section: Section; mark: '◎' | '○' | '△' } | null;
   /** 好物だったエサが結びつく区間（好物でなければ null）。 */
   loveSection?: Section | null;
-  /** 区間の種類ごとの、6羽中の順位（コースにない区間は 0）。 */
+  /** 区間の種類ごとの、そのレースの頭数の中での順位（コースにない区間は 0）。 */
   sectionRanks?: number[];
+  /** そのレースの頭数（重賞は8羽・G1 は10羽。D126。記録になければ6羽）。 */
+  size?: number;
   weather?: Weather;
   place?: number;
   /** 実況や調教のひとことで見えた性格。 */
@@ -54,9 +56,10 @@ export function readMemo(history: readonly Clues[]): Memo {
       const s = SECTIONS[i]!;
       // 調教した区間はその日だけ速くなっているので、半分の重みで数える（自分で自分を補強しないように）
       const trained = h.feel?.section === s;
-      const v = rank <= 2 ? 1.2 : rank <= 4 ? 0 : -1.2;
+      const n = h.size ?? 6;
+      const v = rankGood(rank, n) ? 1.2 : rankBad(rank, n) ? -1.2 : 0;
       score[s].push(trained ? v * 0.5 : v);
-      notes[s].push(`${no}、${SECTION_LABEL[s]}の区間は6羽中${rank}番目${trained ? '（調教した区間）' : ''}`);
+      notes[s].push(`${no}、${SECTION_LABEL[s]}の区間は${n}羽中${rank}番目${trained ? '（調教した区間）' : ''}`);
     });
   });
   const grade = (xs: number[]): Grade => {
@@ -127,7 +130,12 @@ export function recommendedTraining(course: Course): Section | null {
   return top.length === 1 ? top[0]!.kind : null;
 }
 
-/** 区間の種類ごとの、そのカモの順位（6羽中。コースにない区間は 0）。 */
+/** 区間の順位が「得意かも」の側か（上から3分の1。6羽なら2番目まで）。 */
+export const rankGood = (rank: number, n: number): boolean => rank <= Math.ceil(n / 3);
+/** 区間の順位が「苦手かも」の側か（下から3分の1。6羽なら5番目から）。 */
+export const rankBad = (rank: number, n: number): boolean => rank > n - Math.ceil(n / 3);
+
+/** 区間の種類ごとの、そのカモの順位（そのレースの頭数の中で。コースにない区間は 0）。 */
 export function sectionRanks(result: RaceResult, me: number, course: Course): number[] {
   return SECTIONS.map((s, i) => {
     if (!course.segments.some((g) => g.kind === s)) return 0;
@@ -144,8 +152,9 @@ export function raceReview(field: readonly Entrant[], result: RaceResult, me: nu
   SECTIONS.forEach((s, i) => {
     const r = ranks[i]!;
     if (!r) return;
-    if (r <= 2) lines.push(`${SECTION_LABEL[s]}の区間は6羽中${r}番目の速さ。${SECTION_LABEL[s]}が得意かも`);
-    else if (r >= 5) lines.push(`${SECTION_LABEL[s]}の区間は6羽中${r}番目。${SECTION_LABEL[s]}は苦手かも`);
+    const n = field.length;
+    if (rankGood(r, n)) lines.push(`${SECTION_LABEL[s]}の区間は${n}羽中${r}番目の速さ。${SECTION_LABEL[s]}が得意かも`);
+    else if (rankBad(r, n)) lines.push(`${SECTION_LABEL[s]}の区間は${n}羽中${r}番目。${SECTION_LABEL[s]}は苦手かも`);
   });
   if (trained && trained !== 'rest') {
     const len = course.segments.filter((g) => g.kind === trained).reduce((a, g) => a + g.len, 0);

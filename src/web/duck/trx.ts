@@ -38,13 +38,13 @@ const PATTERNS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
   // 読みメモ
   [/^(\d+)戦目の調教の手ごたえ (.)$/, (m) => `Race ${m[1]}: training feel ${m[2]}`],
   [/^(\d+)戦目、好物に大喜び（弱い手がかり）$/, (m) => `Race ${m[1]}: loved its food (weak clue)`],
-  [/^(\d+)戦目、(.+?)の区間は6羽中(\d)番目(（調教した区間）)?$/, (m) => `Race ${m[1]}: ${ordinal(Number(m[3]))} of 6 on ${L(m[2]!).toLowerCase()}${m[4] ? ' (trained section)' : ''}`],
+  [/^(\d+)戦目、(.+?)の区間は(\d+)羽中(\d+)番目(（調教した区間）)?$/, (m) => `Race ${m[1]}: ${ordinal(Number(m[4]))} of ${m[3]} on ${L(m[2]!).toLowerCase()}${m[5] ? ' (trained section)' : ''}`],
   // レースの合いそう度の理由
   [/^いちばん長いのは(.+?)（メモ (.)）、(.+?)（メモ (.)）$/, (m) => `Longest: ${L(m[1]!).toLowerCase()} (note ${m[2]}), ${L(m[3]!).toLowerCase()} (note ${m[4]})`],
   [/^3つの区間が同じ長さ、(.+?)（メモ (.)）$/, (m) => `All sections equal, ${L(m[1]!).toLowerCase()} (note ${m[2]})`],
   // ふりかえり
-  [/^(.+?)の区間は6羽中(\d)番目の速さ。.+が得意かも$/, (m) => `${m[2] === '1' ? 'Fastest' : `${ordinal(Number(m[2]))} fastest`} of 6 on ${L(m[1]!).toLowerCase()}. Maybe strong there`],
-  [/^(.+?)の区間は6羽中(\d)番目。.+は苦手かも$/, (m) => `${ordinal(Number(m[2]))} of 6 on ${L(m[1]!).toLowerCase()}. Maybe weak there`],
+  [/^(.+?)の区間は(\d+)羽中(\d+)番目の速さ。.+が得意かも$/, (m) => `${m[3] === '1' ? 'Fastest' : `${ordinal(Number(m[3]))} fastest`} of ${m[2]} on ${L(m[1]!).toLowerCase()}. Maybe strong there`],
+  [/^(.+?)の区間は(\d+)羽中(\d+)番目。.+は苦手かも$/, (m) => `${ordinal(Number(m[3]))} of ${m[2]} on ${L(m[1]!).toLowerCase()}. Maybe weak there`],
   [/^調教した(.+?)は(\d+)m。いちばん長い(.+?)を調教すると、もっと効いたかも$/, (m) => `You trained ${L(m[1]!).toLowerCase()} (${m[2]}m). Training ${L(m[3]!).toLowerCase()}, the longest, may help more`],
   [/^(.+?)の日に(\d)着。.+の日は得意かも$/, (m) => `${ordinal(Number(m[2]))} on a ${L(m[1]!).toLowerCase()} day. Maybe likes that weather`],
   // 作戦の目安

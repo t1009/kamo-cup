@@ -9,7 +9,7 @@ export interface PastRun {
   courseId: string;
   weather: Weather;
   place: number;
-  /** その区間の速さの順位（6羽中。コースにない区間はない）。 */
+  /** その区間の速さの順位（そのレースの頭数の中で。コースにない区間はない）。 */
   ranks: Partial<Record<Section, number>>;
 }
 

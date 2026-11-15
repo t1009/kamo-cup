@@ -163,7 +163,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
   ])];
   const beat = result.order.slice(place).filter((i) => field[i]!.owner).length;
   const seenStats = result.events.filter((e) => e.i === me && e.stat && e.dir).map((e) => ({ stat: e.stat!, dir: e.dir! }));
-  const clues: Clues = { feel: prep.feel, loveSection: prep.loveSection, sectionRanks: sectionRanks(result, me, option.course), weather: option.weather, place, traits: seenTraits, stats: seenStats };
+  const clues: Clues = { feel: prep.feel, loveSection: prep.loveSection, sectionRanks: sectionRanks(result, me, option.course), size: field.length, weather: option.weather, place, traits: seenTraits, stats: seenStats };
   // わざの覚え方に使う: 着差（秒）と、最初・最後の区間のタイムがいちばん速かったか
   const winner = result.order[0]!;
   const margin = (place === 1 ? result.finish[result.order[1]!]! - result.finish[me]! : result.finish[me]! - result.finish[winner]!) / TICKS_PER_SEC;

@@ -499,7 +499,8 @@ describe('自動マッチング（D078）', () => {
     await ghost('g1owner', 'kessho', 'ジーワン');
     for (let i = 0; i < 6; i++) await ghost(`gr${i}`, 'junkessho', `ジュウショウ${i}`);
     const m = (await (await b('/api/kamo/match', { date: week, eggNo: 0, raceNo: 5, stage: 'kessho' })).json()) as { rivals: Array<{ name: string }> };
-    expect(m.rivals).toHaveLength(5);
+    // G1 は10羽（相手は9羽まで。D126）。候補が7羽しかいないので7羽
+    expect(m.rivals).toHaveLength(7);
     expect(m.rivals[0]!.name).toBe('ジーワン');
     expect(m.rivals.slice(1).every((r) => r.name.startsWith('ジュウショウ'))).toBe(true);
   });
