@@ -654,4 +654,10 @@ export const EN: Record<string, string> = {
   '{0} とつなぎました。ほかの端末でも、同じボタンでこの記録をよびだせます': 'Linked with {0}. Use the same button on other devices to load these records',
   '{0} とつないだ記録をよびだしました': 'Loaded your records linked with {0}',
   'ログインできませんでした。もう一度おためしください': 'Could not sign in. Please try again',
+  // 記録を守る知らせ（D121）
+  'この記録を守る': 'Keep this record',
+  '{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます（名前・メールは受け取りません）。':
+    'Link {0} to keep your records even if you change devices or clear browser data (we never receive your name or email).',
+  'あとで': 'Later',
+  'このカードは、図鑑からいつでもひらけます。あとでつなぐときも図鑑から': 'You can open this card from the duck book anytime, and link from there later',
 };

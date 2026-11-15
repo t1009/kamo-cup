@@ -134,6 +134,11 @@ async function play(width: number): Promise<void> {
   const no = /No\.(\d+)/.exec(saved)?.[1];
   assert.ok(no, `サーバーに記録されていない: ${saved}`);
   say(`${width}px: 引退してサーバーに記録（No.${no}）`);
+  // 記録を守る知らせ（D121）: 初めての引退で1回だけ出て、「あとで」で消える
+  assert.equal(await page.locator('[data-guard] a.btn').getAttribute('href'), '/auth/google/start', '記録を守る知らせが出ない');
+  await page.screenshot({ path: `${process.env.E2E_SHOTS ?? '.'}/guard-${width}.png`, fullPage: true }).catch(() => undefined);
+  await page.click('[data-guard-later]');
+  assert.equal(await page.locator('[data-guard]').count(), 0, '「あとで」で知らせが消えない');
 
   // シェアの着地ページ（OGP と、サーバーで描いた絵）
   const html = await (await fetch(`${BASE}/k/${no}`)).text();

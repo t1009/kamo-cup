@@ -1406,6 +1406,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
       ${online ? `<div class="small center share-reward" data-share-reward>${tr('カードをシェアすると')} ${SHARE_PT}pt（${tr('1日1回')}）</div>` : ''}
       <div class="small muted center saved-line" data-saved></div>
+      ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= 10) : ''}
       <div class="small muted center rank-note">${tr('順位は、上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ → 平均の着順、の順で、同じ卵を育てた全員と比べます')}</div>
       <section class="frame small tomorrow"><h2>${tr('来週の予告')}</h2>${tr('来週の卵：')}<b>${tr(eggTeaser(weekStart(nextWeek(c.date))))}</b><br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextWeek(c.date)).name)}</b></section>
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${dayCount(nowStreak.count)}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
@@ -1417,6 +1418,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <div class="go-dock"><button class="go dot" data-home>${online ? tr('今週のようすへ') : tr('もう1つ（おかわり）')}</button></div>
       <div class="btns">${online ? `<button class="btn dot" data-again>${tr('おかわり（練習の卵）')}</button>` : ''}<button class="btn dot" data-final>${tr('今夜の予想レースへ')}</button></div>
       <div class="small muted center" style="margin:6px 16px 0">${tr('おかわりの卵は毎回ちがう練習の卵です。広告を見て遊べ、順位には入りません。')}</div>`);
+    app.querySelector('[data-guard-later]')?.addEventListener('click', () => app.querySelector('[data-guard]')?.remove());
     // サーバーへの記録（送れたら番号を出す。送れなくても、カードとシェアはそのまま使える）
     {
       const el = app.querySelector('[data-saved]');
@@ -2305,6 +2307,35 @@ async function boot(): Promise<void> {
   if (online && inv && /^[0-9A-Za-z]{6}$/.test(inv)) return leagueJoinScreen(inv);
   if (resume()) return;
   return goHome();
+}
+
+/**
+ * 記録を守る知らせ（D121）: ログインは任意のまま、記録をなくしたくなる場面で1回ずつだけ出す。
+ * first = 初めて引退カードが記録されたとき。big = G1 に出たか、育てたカモが10羽になったとき。
+ * まだつないでいなくて、ボタンを出せる提供元があるときだけ。出したら、その場面ではもう出さない（端末に覚える）。
+ */
+function guardNudge(big: boolean): string {
+  if (!online || !login.providers.length || login.linked.length) return '';
+  const done = (k: string): boolean => {
+    try {
+      return localStorage.getItem(`kamo_guard_${k}`) === '1';
+    } catch {
+      return true;
+    }
+  };
+  const which = !done('first') ? 'first' : big && !done('big') ? 'big' : null;
+  if (!which) return '';
+  try {
+    localStorage.setItem(`kamo_guard_${which}`, '1');
+    // 初めての知らせを大きな場面で出したなら、大きな場面の分もすんだことにする（2回つづけて出さない）
+    if (which === 'first' && big) localStorage.setItem('kamo_guard_big', '1');
+  } catch {
+    return '';
+  }
+  return `<section class="frame small guard-nudge" data-guard><h2>${tr('この記録を守る')}</h2>
+    <div>${tr('{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます（名前・メールは受け取りません）。').replace('{0}', login.providers.map((p) => PROVIDER_NAME[p] ?? p).join(tr(' か ')))}</div>
+    <div class="btns">${login.providers.map((p) => `<a class="btn dot" href="/auth/${p}/start">${tr('{0} とつなぐ').replace('{0}', PROVIDER_NAME[p] ?? p)}</a>`).join('')}<button class="btn dot" data-guard-later>${tr('あとで')}</button></div>
+    <div class="muted">${tr('このカードは、図鑑からいつでもひらけます。あとでつなぐときも図鑑から')}</div></section>`;
 }
 
 /** /api/kamo/me の login（使える提供元・つないでいる提供元）を読む。おかしな値は空に。 */

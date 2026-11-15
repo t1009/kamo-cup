@@ -413,3 +413,5 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .login-box .btns { margin: 12px 0 8px; }
 .login-box [data-amsg]:empty { display: none; }
 .login-box [data-amsg] { margin-top: 8px; }
+/* 記録を守る知らせ（引退カードの画面で1回ずつ。D121） */
+.guard-nudge .btns { margin: 12px 0 8px; }
