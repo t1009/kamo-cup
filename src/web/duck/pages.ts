@@ -55,6 +55,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>L を勝つと重賞。毎日 G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。G1 までたどり着くのは、ひとにぎりです。</li>
           <li><b>G1 は毎晩21時の KAMO CUP。</b>人のカモだけで走ります。G1 に上がった次の日から、その日の1戦が21時の KAMO CUP になります。調教・エサ・作戦は20時50分までに決め、決めなければおまかせで出走します（来られない夜も出ます）。1着なら優勝、負けたら次の夜にまた出ます（7戦まで）。</li>
           <li>出る人が多い夜は、腕前の近い人どうしで10羽までの組に分かれます。いちばん上の組が本戦で、本戦の1着だけが「KAMO CUP 優勝」。ほかの組の1着は「KAMO CUP 3組 優勝」のように残ります。出る人が少ない夜は、前の日までの G1 のカモも走る G1（メインレース）です。</li>
+          <li><b>未勝利のカモには、毎晩21時15分のファイナルレース。</b>未勝利のカモだけが出る、人どうしの夜のしめのレースです。出るかは自分で決め（20時50分まで。やめられます）、出るとその日の1戦がファイナルレースになります。<b>1着なら L をとばして重賞へ</b>。勝ちにくいかわりに、上がり幅が大きい一発勝負です。人が足りない夜は、ほかの人の未勝利のカモと CPU も走ります。</li>
           <li>出走前に、レースを選び、調教し、エサをあげる。L からは作戦も選ぶ。</li>
           <li>週の途中から始めたら、参加する前の日の1戦は広告なしで走れます。参加してから休んだ日の1戦は、広告を見ると取り戻せます。広告で明日の1戦を今日走ることもできます（どれも、走れるのは週に7戦まで）。</li>
           <li>カモによっては、生まれつきの「くせ」（赤）があります（出遅れぐせ・雨ぎらいなど）。くせがあるぶん、得意な区間が速くなっています。くせが出る場面（雨ぎらいなら雨のレース）を避けるのがコツ。わざ（青）はレースと調教で覚えます。</li>
@@ -178,6 +179,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Win the L and you reach graded races: each day pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once). Only a few ducks ever reach it.</li>
           <li><b>The G1 is the KAMO CUP, every night at 21:00</b>, with players' ducks only. From the day after you reach the G1, your race of the day is the 21:00 KAMO CUP. Set training, food and tactic by 20:50, or you enter on auto (you race even if you can't come). Win and you are the champion; lose and you race again the next night (up to 7 races).</li>
           <li>On busy nights, ducks are split into groups of up to 10 by skill. The top group is the Main, and only its winner is the "KAMO CUP champion"; other group winners are recorded like "KAMO CUP Group 3 champion". On quiet nights it is a G1 Main Race with ducks from earlier G1 nights.</li>
+          <li><b>Winless ducks get the nightly 21:15 Final Race.</b> It is the closing race of the night, for winless ducks only, against other players. You choose to enter (until 20:50; you can withdraw), and it becomes your race for the day. <b>Win it to skip L and go straight to graded races</b>: harder to win, but a big jump. On quiet nights, other players' winless ducks and CPU ducks fill the field.</li>
           <li>Before each race, choose the race, training and food. From L on, also choose a tactic.</li>
           <li>Started mid-week? Races from days before you joined need no ad. Missed a day after joining? Watch an ad to make up that race. You can also run tomorrow's race today after an ad. Either way, the week has 7 races at most.</li>
           <li>Some ducks are born with habits (red), like Slow starter or Hates rain. In exchange, their best section is faster. Avoid the moments a habit shows (rain races for Hates rain). Skills (blue) are learned through races and training.</li>

@@ -11,6 +11,7 @@ import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
 import { getSeason, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
 import { cupMine, cupTick, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
+import { cancelLast, enterLast, lastMine } from './kamolast.ts';
 import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, prepLive, runDuel, setDuel, startRoom } from './kamoduel.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { RULES_LATEST } from '../core/duckrace.ts';
@@ -229,6 +230,24 @@ export function createApp(deps: AppDeps) {
     const pid = playerId(c, true)!;
     await setCupPrep(ctx, pid, await c.req.json().catch(() => null));
     return c.json(await cupMine(ctx, deps.salt, pid));
+  });
+  /** 毎晩21時15分のファイナルレース（D130）: 今夜の自分の欄・申し込む（調教とエサ）・やめる。 */
+  app.get('/api/kamo/last', async (c) => {
+    const pid = playerId(c, true)!;
+    await cupTick(ctx, deps.salt);
+    return c.json(await lastMine(ctx, deps.salt, pid));
+  });
+  app.post('/api/kamo/last/entry', async (c) => {
+    await limit(c);
+    const pid = playerId(c, true)!;
+    await enterLast(ctx, deps.salt, pid, await c.req.json().catch(() => null));
+    return c.json(await lastMine(ctx, deps.salt, pid));
+  });
+  app.post('/api/kamo/last/cancel', async (c) => {
+    await limit(c);
+    const pid = playerId(c, true)!;
+    await cancelLast(ctx, pid);
+    return c.json(await lastMine(ctx, deps.salt, pid));
   });
   /** 血統（D128）: 親にできるカモ（自分が育てた今週の卵）と、今週の卵の親を決める（1戦目を走るまで）。 */
   app.get('/api/kamo/parents', async (c) => {

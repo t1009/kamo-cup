@@ -3,7 +3,7 @@
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
 import { weekStart } from '../core/duckevent.ts';
-import { careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, KUSE_NAME, type Kuse, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage, COURSES, type Entrant, type Weather, bestSection, genOf, sexOf, type Lineage, type Parent, type Section, type Sex } from '../core/duckrace.ts';
+import { LAST_RACE_TITLE, careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, KUSE_NAME, type Kuse, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage, COURSES, type Entrant, type Weather, bestSection, genOf, sexOf, type Lineage, type Parent, type Section, type Sex } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
 import { FIELD_SIZE } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
@@ -131,11 +131,12 @@ export function replayTurns(key: string, input: Pick<RunInput, 'date' | 'eggNo' 
       if (!m || m.raceNo !== raceNo) throw new GameError('レースの相手の記録が見つかりません');
       rivals = m.rivals;
     }
-    // 毎晩21時の G1（サーバーが走らせた組。D125）
+    // 毎晩21時の G1・21時15分のファイナルレース（サーバーが走らせた組。D125・D130）。ファイナルレースは未勝利のカモだけ
     let fixed: FixedRace | undefined;
     if (t.cup !== undefined) {
       fixed = cups.get(t.cup);
-      if (!fixed || c.stage !== 'kessho' || input.eggNo !== 0) throw new GameError('G1 の組の記録が見つかりません');
+      const want = fixed?.title === LAST_RACE_TITLE ? 'maiden' : 'kessho';
+      if (!fixed || c.stage !== want || input.eggNo !== 0) throw new GameError('G1 の組の記録が見つかりません');
     }
     const stage = c.stage;
     const out = playTurn(c, key, choice, false, rivals, fixed);
@@ -181,7 +182,7 @@ export async function cupsOf(ctx: GameCtx, playerId: string, week: string): Prom
     if (me < 0 || !course) continue;
     const fixed: FixedRace = {
       field: JSON.parse(r.field) as Entrant[], me, seed: Number(r.seed), course, weather: r.weather as Weather,
-      ...(r.kind === 'cup' ? { cup: Number(r.heat) } : { title: MAIN_TITLE }),
+      ...(r.kind === 'cup' ? { cup: Number(r.heat) } : { title: r.kind === 'last' ? LAST_RACE_TITLE : MAIN_TITLE }),
     };
     map.set(Number(r.id), fixed);
     obj[String(r.id)] = fixed;
@@ -256,7 +257,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   const lineage = season ? await lineageOf(ctx, who.playerId, input.date) : undefined;
   const { career, readHits, looks, ghosts, faced } = replayRun(key, input, ctx.words.ng, matches, items, partial, cups, lineage);
   const deco = await equipOf(ctx, who.playerId);
-  const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place })));
+  // ファイナルレース（D130）の1戦は title も残す（引退カードのひとこと「ファイナルで一発逆転」に使う）
+  const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place, ...(r.title === LAST_RACE_TITLE ? { title: r.title } : {}) })));
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
   await ctx.db.run(
@@ -367,7 +369,7 @@ export function cardDataOf(run: PublicRun, lookName: string): {
   name: string; look: number; lookName: string; dayLabel: string; head: string; tone: 'win' | 'good' | 'bad';
   races: Array<{ stage: Stage; place: number }>; topPercent: number; trials: number; title: string; readHits: number; readOf: number; losers: null; waza: string[]; kuse: string[]; nohint: boolean; en: boolean; frame?: string; stage?: string; tag: string | null;
 } {
-  const races = JSON.parse(run.strip) as Array<{ stage: Stage; place: number }>;
+  const races = JSON.parse(run.strip) as Array<{ stage: Stage; place: number; title?: number }>;
   const last = races[races.length - 1];
   const tone = run.end_reason === 'mishori' ? 'bad' : run.end_reason === 'kanso' && last?.place === 1 ? 'win' : 'good';
   const top = run.top_percent ?? 100;

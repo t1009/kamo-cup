@@ -1177,11 +1177,16 @@ export const RACE_SUFFIX: Record<'yosen' | 'junkessho' | 'g2', readonly [string,
 /** G1 のレース名。 */
 export const G1_NAME = 'KAMO CUP';
 
+/** ファイナルレース（D130）の記録のレース名の番号（src/core/duckcup.ts の LAST_TITLE と同じ。duckcup.ts がこのファイルを読むので、ここでは数で持つ）。 */
+export const LAST_RACE_TITLE = -2;
+
 /**
  * レース名（未勝利戦は名前なし。D116）。
  * @param stage そのレースの格（L = yosen・G3 = junkessho・G2 = g2・G1 = kessho）
  */
 export function raceTitle(stage: Stage, title: number | undefined, en = false): string | null {
+  // 毎晩21時15分のファイナルレース（title が -2。src/core/duckcup.ts の LAST_TITLE。D130）
+  if (title === LAST_RACE_TITLE) return en ? 'Final Race' : 'ファイナルレース';
   // G1: 人が足りない夜のメインレース（title が -1。src/core/duckcup.ts の MAIN_TITLE）のほかは KAMO CUP
   if (stage === 'kessho') return title === -1 ? (en ? 'Main Race' : 'メインレース') : G1_NAME;
   if ((stage !== 'yosen' && stage !== 'junkessho' && stage !== 'g2') || title === undefined) return null;
@@ -1385,6 +1390,10 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     if (stage === 'kessho' && rec.place === 1) {
       stage = 'retired';
       endReason = 'kanso';
+    } else if (stage === 'maiden' && rec.place === 1 && rec.title === LAST_RACE_TITLE) {
+      // ファイナルレース（D130）の1着は、L をとばして重賞へ（一発逆転）
+      stage = 'junkessho';
+      peak = Math.max(peak, classIndex(stage));
     } else if ((stage === 'maiden' || stage === 'yosen') && rec.place === 1) {
       stage = CLASS_ORDER[CLASS_ORDER.indexOf(stage) + 1]!;
       peak = Math.max(peak, classIndex(stage));

@@ -6,6 +6,7 @@
  * - 1戦ごとに、サーバーが手順を再現して残す（別の端末でも続きから。週の順位もここから出す）。
  * - 7戦走るか、決勝で優勝したらシーズン終わり。読み当てのあと、引退の記録（kamo_run、date は週の月曜）にする。
  * - G1 に上がったら、その日の1戦は毎晩21時の KAMO CUP（src/server/kamocup.ts。D125）。画面からは G1 を走れない（枠も取れない）。
+ * - 未勝利のカモが今夜のファイナルレースに申し込んだら、その日の1戦はファイナルレース（src/server/kamolast.ts。D130）。申し込んでいるあいだは枠を取れない。
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
@@ -14,6 +15,7 @@ import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, SEASON_RACES, typ
 import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
 import { cupsOf, jstDate, lineageOf, recordRaces, replayTurns } from './kamo.ts';
 import type { Lineage } from '../core/duckrace.ts';
+import { lastEntered } from './kamolast.ts';
 
 /** シーズンのようす（画面に返す）。 */
 export interface SeasonView {
@@ -42,6 +44,8 @@ export interface SeasonView {
   missed: number;
   /** 明日の枠を前倒しできる（広告）。 */
   advance: boolean;
+  /** 今夜のファイナルレースに申し込んでいる（そのあいだ、今日の1戦はファイナルレース。D130）。 */
+  lastEntry: boolean;
   /** 今週はじめて遊んだ日（月曜が0。まだなら今日）。それより前の日は「参加する前」として見せる。 */
   joined: number;
   /** シーズンが終わった（7戦走ったか優勝した）。 */
@@ -98,6 +102,9 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
   const finished = row?.stage === 'retired' || turns.length >= SEASON_RACES;
   // G1 に上がったら、その日の1戦は21時の KAMO CUP（D125）。画面から走る枠はない
   const g1 = row?.stage === 'kessho';
+  // ファイナルレースに申し込んでいるあいだは、ほかの1戦は走れない（D130）
+  const entered = await lastEntered(ctx, playerId, today);
+  const hold = g1 || entered;
   const run = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = 0', playerId, week);
   const played = await ctx.db.all<{ date: string }>('SELECT date FROM kamo_day WHERE player_id = ? AND date >= ? AND date <= ?', playerId, week, today);
   const joined = played.length ? Math.min(...played.map((d) => dayOfWeek(d.date))) : day;
@@ -117,10 +124,11 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     races: turns.length,
     slots: slots.map((s) => ({ slot: Number(s.slot), how: s.how })),
     owed: finished ? 0 : Math.max(0, slots.length - turns.length),
-    todayFree: !finished && !g1 && !used.has(day),
-    preFree: finished || g1 ? 0 : preFree,
-    missed: finished || g1 ? 0 : missed,
-    advance: !finished && !g1 && day < 6 && used.has(day) && !used.has(day + 1),
+    todayFree: !finished && !hold && !used.has(day),
+    preFree: finished || hold ? 0 : preFree,
+    missed: finished || hold ? 0 : missed,
+    advance: !finished && !hold && day < 6 && used.has(day) && !used.has(day + 1),
+    lastEntry: entered,
     joined,
     finished,
     runId: run?.id ?? null,
@@ -139,6 +147,7 @@ export async function takeSlot(ctx: GameCtx, playerId: string, raw: unknown): Pr
   if (v.finished) throw new GameError('今週のシーズンは終わりました');
   if (v.owed > 0) throw new GameError('まだ走っていない1戦があります');
   if (await isG1(ctx, playerId, v.week)) throw new GameError('G1 は毎晩21時の KAMO CUP で走ります');
+  if (v.lastEntry) throw new GameError('今夜のファイナルレースに申し込んでいます（やめると、いつもの1戦を走れます）');
   const used = new Set(v.slots.map((s) => s.slot));
   let slot: number | undefined;
   if (kind === 'free' && v.todayFree) slot = v.day;

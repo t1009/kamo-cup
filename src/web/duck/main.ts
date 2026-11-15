@@ -31,7 +31,7 @@ import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { applyStartItems, SHARE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
 import { careerHead, careerTag, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type FixedRace, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
-import { type NightKind } from '../../core/duckcup.ts';
+import { LAST_TITLE, type NightKind } from '../../core/duckcup.ts';
 import { DEFAULT_PREP, type VersusPrep } from '../../core/duckversus.ts';
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade, type Memo } from '../../core/duckmemo.ts';
@@ -99,6 +99,8 @@ interface SeasonView {
   preFree: number;
   missed: number;
   advance: boolean;
+  /** 今夜のファイナルレースに申し込んでいる（D130）。 */
+  lastEntry: boolean;
   joined: number;
   finished: boolean;
   runId: number | null;
@@ -242,7 +244,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     // 参加する前の日は「休」と出さない（休んだのではない。広告で走れるのは同じ）
     const pre = !how && k < Math.min(v.joined, v.day);
     const cls = how ? 'on' : pre ? 'pre' : k < v.day ? 'miss' : k === v.day ? 'today' : '';
-    const mark = how ? (how === 'catchup' ? tr('取') : how === 'advance' ? tr('前') : how === 'cup' ? 'G1' : '') : pre ? '' : k < v.day ? tr('休') : k === v.day ? tr('今日') : '';
+    const mark = how ? (how === 'catchup' ? tr('取') : how === 'advance' ? tr('前') : how === 'cup' ? 'G1' : how === 'last' ? tr('終') : '') : pre ? '' : k < v.day ? tr('休') : k === v.day ? tr('今日') : '';
     return `<div class="sday ${cls}"><span class="dot">${d}</span><span class="small">${mark}</span></div>`;
   }).join('');
   const nextNo = Math.min(SEASON_RACES, c.races.length + 1);
@@ -250,8 +252,12 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   const lastT = v.turns[v.turns.length - 1];
   const unseenCup = lastT?.cup !== undefined && !cupSeen(lastT.cup) && !!v.cups[String(lastT.cup)];
   const cupMode = !done && c.stage === 'kessho';
-  const main = unseenCup
-    ? `<button class="go dot" data-cup-watch>${v.cups[String(lastT!.cup)]!.cup !== undefined ? tr('KAMO CUP の結果を見る') : tr('G1 メインレースの結果を見る')}</button>`
+  // 今夜のファイナルレースに申し込んでいるあいだは、今日の1戦の代わりにその欄（D130）
+  const lastMode = !done && v.lastEntry && !unseenCup;
+  const lastInvite = !done && !lastMode && !unseenCup && c.stage === 'maiden' && v.todayFree && v.owed === 0;
+  const unseenFixed = unseenCup ? v.cups[String(lastT!.cup)]! : null;
+  const main = unseenFixed
+    ? `<button class="go dot" data-cup-watch>${unseenFixed.title === LAST_TITLE ? tr('ファイナルレースの結果を見る') : unseenFixed.cup !== undefined ? tr('KAMO CUP の結果を見る') : tr('G1 メインレースの結果を見る')}</button>`
     : done
     ? v.runId
       ? `<a class="go dot" href="/k/${v.runId}">${tr('引退カードを見る')}</a>`
@@ -277,8 +283,9 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
       <div class="season-cal">${cal}</div>
       <div class="small muted">${done ? tr('今週のシーズンは終わりました。来週の月曜に、新しい卵。') : c.stage === 'kessho' ? tr('G1 は毎晩21時の KAMO CUP。人のカモだけで走ります。1着なら優勝、負けたら次の夜にまた出ます（7戦まで）。') : tr('1日1戦。未勝利戦・L は1着で上のクラスへ。重賞（G3・G2）で賞金をためると G1 へ。G1 で1着なら優勝。7戦で終わり。')}${!done && v.preFree > 0 ? `<br>${tr('参加する前の日の1戦は、広告なしで走れます')}` : ''}</div>
     </section>
-    ${cupMode && !unseenCup ? '<div data-cup><div class="boot">…</div></div>' : `<div class="go-dock">${main}</div>`}
+    ${cupMode && !unseenCup ? '<div data-cup><div class="boot">…</div></div>' : lastMode ? '<div data-last><div class="boot">…</div></div>' : `<div class="go-dock">${main}</div>`}
     ${extra ? `<div class="btns one">${extra}</div>` : ''}
+    ${lastInvite ? '<div data-last></div>' : ''}
     ${done ? `<section class="frame small rest-box"><h2>${champion ? tr('優勝おめでとう！ 残りの日は') : tr('残りの日は')}</h2><div>${tr('{name}のまま、人のカモと対戦できます（シーズンの順位には入りません）', { name: esc(c.name) })}</div>
       <div class="btns tight"><button class="btn yellow dot" data-duel-new>${tr('挑戦状を作る')}</button><button class="btn dot" data-live>${tr('いっせいレース')}</button><button class="btn dot" data-room-new>${tr('招待レースを作る')}</button><button class="btn dot" data-again>${tr('おかわり（練習の卵）')}</button></div><div data-duels></div></section>` : ''}
     ${done ? `<section class="frame small tomorrow"><h2>${tr('来週の予告')}</h2>${tr('来週の卵：')}<b>${tr(eggTeaser(nextWeek(v.week), KEY))}</b><br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextWeek(v.week)).name)}</b></section>` : ''}
@@ -291,6 +298,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   app.querySelector('[data-run]')?.addEventListener('click', () => void startSeasonRace(), { once: true });
   app.querySelector('[data-cup-watch]')?.addEventListener('click', () => watchCup(v), { once: true });
   if (cupMode && !unseenCup) void fillCup();
+  if (lastMode || lastInvite) void fillLast();
   app.querySelector('[data-quiz]')?.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? 6), { once: true });
   app.querySelector('[data-catchup]')?.addEventListener('click', () => seasonAd('catchup'), { once: true });
   app.querySelector('[data-advance]')?.addEventListener('click', () => seasonAd('advance'), { once: true });
@@ -363,7 +371,7 @@ function watchCup(v: SeasonView): void {
   turnLog = [...v.turns];
   rivalLog = { ...v.matches };
   const out = playTurn(before, KEY, t, true, [], fixed);
-  const title = fixed.cup !== undefined ? `KAMO CUP ${heatLabel(fixed.cup)}` : tr('G1 メインレース');
+  const title = fixed.title === LAST_TITLE ? tr('ファイナルレース') : fixed.cup !== undefined ? `KAMO CUP ${heatLabel(fixed.cup)}` : tr('G1 メインレース');
   raceScreen(out.prep.field, out.result, {
     outcome: out, title, course: fixed.course, weather: fixed.weather, training: t.training, food: t.food, marks: [], bet: null, odds: null, crowd: null,
     feel: out.prep.feel, loveSection: out.prep.loveSection, motivation: out.prep.motivation, ...(t.tactic ? { tactic: t.tactic } : {}),
@@ -452,6 +460,127 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
       renderCup(box, m, tr('通信できませんでした'));
     }
   });
+}
+
+// ---------------------------------------------------------------- 毎晩21時15分のファイナルレース（D130）
+
+/** 今夜の自分のファイナルレース（src/server/kamolast.ts の LastMine）。 */
+interface LastMine {
+  date: string;
+  canEnter: boolean;
+  why: string | null;
+  entered: boolean;
+  prep: { training: Training; food: Food } | null;
+  entrants: number;
+  closeAt: string;
+  startAt: string;
+  closed: boolean;
+  settled: boolean;
+  heats: number;
+  heat: number | null;
+  heatName: string | null;
+  field: CupEntry[];
+  course: string;
+  weather: Weather;
+}
+
+/** 今週の画面の、今夜のファイナルレースの欄を読む（申し込んでいれば今日の1戦の代わり、まだなら誘いの欄）。 */
+async function fillLast(): Promise<void> {
+  const box = app.querySelector<HTMLElement>('[data-last]');
+  if (!box) return;
+  let m: LastMine | null = null;
+  try {
+    const res = await fetch('/api/kamo/last', { credentials: 'same-origin' });
+    if (res.ok) m = (await res.json()) as LastMine;
+  } catch {
+    m = null;
+  }
+  if (!app.contains(box)) return;
+  if (!m) {
+    box.innerHTML = season?.lastEntry ? `<div class="go-dock"><div class="go dot off">${tr('通信できませんでした')}</div></div>` : '';
+    return;
+  }
+  renderLast(box, m, false);
+}
+
+/**
+ * ファイナルレースの欄。
+ * @param open 誘いの欄で「出る」を押して、調教とエサを選んでいるところ
+ */
+function renderLast(box: HTMLElement, m: LastMine, open: boolean, msg = ''): void {
+  const course = COURSES.find((x) => x.id === m.course) ?? COURSES[0]!;
+  if (m.entered && m.settled) {
+    box.innerHTML = `<div class="go-dock"><button class="go dot" data-last-reload>${tr('今夜の結果が出ました')}</button></div>`;
+    box.querySelector('[data-last-reload]')!.addEventListener('click', () => void seasonHome(true), { once: true });
+    return;
+  }
+  // 申し込んでいなくて、出られない（今日の1戦を走った・締切を過ぎた）なら、欄を出さない
+  if (!m.entered && !m.canEnter) {
+    box.innerHTML = '';
+    return;
+  }
+  const head = `<h2>${px('kuma', 2)}${tr('今夜{t}', { t: jstTime(m.startAt) })}　${esc(m.heatName ? trx(m.heatName) : tr('ファイナルレース'))}</h2>
+    <div class="small">${tr('未勝利のカモだけが出る、人どうしの夜のしめのレース。<b>1着なら L をとばして重賞へ</b>。負けたら、いつもの未勝利戦の負けと同じです。')}</div>
+    <div class="cup-course"><b>${esc(tr(course.name))}</b> ${weatherTag(m.weather)}</div>${courseBar(course)}`;
+  // まだ申し込んでいない: 誘い（押すと、調教とエサを選ぶ）
+  if (!m.entered && !open) {
+    box.innerHTML = enPunct(`<section class="frame last-box">${head}
+      <div class="small muted">${tr('出ると、今日の1戦がファイナルレースになります（ほかの1戦は走れません。{t}まではやめられます）。', { t: jstTime(m.closeAt) })}${m.entrants > 0 ? `<br>${tr('今のところ{n}羽が申し込んでいます', { n: m.entrants })}` : ''}</div>
+      <div class="btns one"><button class="btn yellow dot" data-last-open>${tr('ファイナルレースに出る')}</button></div></section>`);
+    box.querySelector('[data-last-open]')!.addEventListener('click', () => {
+      sfx('tap');
+      renderLast(box, m, true);
+    }, { once: true });
+    return;
+  }
+  // 締切のあと: 出走表
+  if (m.closed) {
+    const p = m.prep;
+    const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}</div></td></tr>`).join('')}</table>`;
+    box.innerHTML = enPunct(`<section class="frame last-box">${head}${fieldHtml}<div class="small">${p ? `${tr('調教')} ${tr(TRAINING_LABEL[p.training])}・${tr('エサ')} ${tr(FOOD_LABEL[p.food])}` : ''}${m.heats > 1 ? `<br>${tr('今夜は{h}組。どの組も1着なら重賞へ', { h: m.heats })}` : ''}</div></section>
+      <div class="go-dock"><div class="go dot off">${tr('締め切りました。{t}に発走します', { t: jstTime(m.startAt) })}</div></div>`);
+    return;
+  }
+  // 調教とエサを選ぶ（申し込み・決めなおし・やめる）
+  const sel: { training: Training | null; food: Food | null } = { training: m.prep?.training ?? null, food: m.prep?.food ?? null };
+  const chips = (kind: 'lt' | 'lf', items: ReadonlyArray<{ id: string; label: string }>, now: string | null) =>
+    `<div class="train">${items.map((x) => `<button class="chip" data-${kind}="${x.id}" aria-pressed="${now === x.id}">${esc(x.label)}</button>`).join('')}</div>`;
+  box.innerHTML = enPunct(`<section class="frame last-box">${head}
+    <div class="cup-pick"><div class="small dot">${tr('調教')}</div>${chips('lt', TRAININGS.map((t) => ({ id: t, label: tr(TRAINING_LABEL[t]) })), sel.training)}
+      <div class="small dot">${tr('エサ')}</div>${chips('lf', FOODS.map((f) => ({ id: f, label: tr(FOOD_LABEL[f]) })), sel.food)}</div>
+    <div class="small muted">${m.entered ? tr('申し込みました。{t}まで変えられます', { t: jstTime(m.closeAt) }) : tr('出ると、今日の1戦がファイナルレースになります（{t}まではやめられます）', { t: jstTime(m.closeAt) })}${m.entrants > 0 ? `<br>${tr('今のところ{n}羽が申し込んでいます', { n: m.entrants })}` : ''}</div>
+    <div class="small err">${esc(msg)}</div>
+    ${m.entered ? `<div class="btns one"><button class="btn dot" data-last-cancel>${tr('申し込みをやめる')}</button></div>` : ''}</section>
+    <div class="go-dock"><button class="go dot" data-last-go disabled>${m.entered ? tr('決めなおす') : tr('これで申し込む')}</button></div>`);
+  const go = box.querySelector<HTMLButtonElement>('[data-last-go]')!;
+  const refresh = () => (go.disabled = !(sel.training && sel.food));
+  const bind = (attr: 'lt' | 'lf', set: (v: string) => void) => box.querySelectorAll<HTMLButtonElement>(`[data-${attr}]`).forEach((b) => b.addEventListener('click', () => {
+    set(b.dataset[attr]!);
+    box.querySelectorAll(`[data-${attr}]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    sfx('tap');
+    refresh();
+  }));
+  bind('lt', (v) => (sel.training = v as Training));
+  bind('lf', (v) => (sel.food = v as Food));
+  refresh();
+  /** 送って、今週の画面を読み直す（申し込むと今日の1戦が止まり、やめると戻るので）。 */
+  const send = async (path: string, body: unknown): Promise<void> => {
+    try {
+      const res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const r = (await res.json()) as LastMine & { error?: unknown };
+      if (!res.ok) return renderLast(box, m, open, typeof r.error === 'string' ? trx(r.error) : tr('うまくいきませんでした'));
+      sfx('tap');
+      await seasonHome(true);
+    } catch {
+      renderLast(box, m, open, tr('通信できませんでした'));
+    }
+  };
+  go.addEventListener('click', () => {
+    if (go.disabled) return;
+    go.disabled = true;
+    void send('/api/kamo/last/entry', sel);
+  });
+  box.querySelector('[data-last-cancel]')?.addEventListener('click', () => void send('/api/kamo/last/cancel', {}), { once: true });
 }
 
 /** いまのカモの手順の記録（引退のとき、サーバーに送って再現してもらう）。 */

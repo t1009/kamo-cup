@@ -19,6 +19,7 @@ import { sha256Hex } from '../core/commit.ts';
 import { cupsOf, finalCloseAt, getFinal, jstDate, kamoKey, lineageOf, placeFinalBet, replayTurns, PER_NETWORK, type FinalView } from './kamo.ts';
 import { dayOfWeek, matchesOf } from './kamoseason.ts';
 import { log } from './log.ts';
+import { lastTick } from './kamolast.ts';
 
 /** その夜の出走表。 */
 export interface Night {
@@ -262,6 +263,8 @@ export async function cupTick(ctx: GameCtx, salt: string): Promise<void> {
   await settleNight(ctx, salt, yesterday);
   await nightOf(ctx, today);
   await settleNight(ctx, salt, today);
+  // 21時15分のファイナルレース（D130）
+  await lastTick(ctx, salt);
 }
 
 /** 出走表に出す形にする（名前・見た目・持ち主・今週の着順）。 */

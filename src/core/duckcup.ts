@@ -5,7 +5,7 @@
  * - 1〜(CUP_MIN-1) 人なら、人のカモに前の日までの G1 のカモ（足りなければ CPU）を足した G1（メインレース。KAMO CUP の名はつかない）。
  * - 0 人なら、これまでの「みんなのカモ」のレース（dailyFinal）がメインレース。
  */
-import { COURSES, WEATHERS, hashSeed, rng, type Course, type Weather } from './duckrace.ts';
+import { COURSES, LAST_RACE_TITLE, WEATHERS, hashSeed, rng, type Course, type Weather } from './duckrace.ts';
 
 /** KAMO CUP を開く最低の人数（1組の最低の頭数でもある。「5羽中1着」くらいからが勝った手ごたえの出る線）。 */
 export const CUP_MIN = 5;
@@ -98,4 +98,67 @@ export function cupPrepCloseAt(date: string): number {
   const hh = String(CUP_PREP_CLOSE.hour).padStart(2, '0');
   const mm = String(CUP_PREP_CLOSE.minute).padStart(2, '0');
   return Date.parse(`${date}T${hh}:${mm}:00+09:00`);
+}
+
+// ---------------------------------------------------------------- 毎晩21時15分のファイナルレース（D130）
+/*
+ * 持ち主の「G1 だけじゃなくて、高知の最終レースのようなファイナルレースがあってもいい」。
+ * その夜のしめに、まだ未勝利の今週のカモだけが出る人どうしのレース（出るかは自分で決める。出ると、その日の1戦がファイナルレース）。
+ * 1着なら L をとばして重賞へ（一発逆転）。負けたら、いつもの未勝利戦の負けと同じ。
+ */
+
+/** ファイナルレースの1組の頭数（未勝利戦と同じ。人が足りなければ、ほかの人の未勝利のカモと CPU で埋める）。 */
+export const LAST_SIZE = 6;
+/** ファイナルレースの発走（日本時間）。出走の申し込みと調教・エサは KAMO CUP と同じ 20時50分（CUP_PREP_CLOSE）まで。 */
+export const LAST_START = { hour: 21, minute: 15 } as const;
+/** ファイナルレースの記録のレース名の番号（RaceRecord.title。raceTitle で「ファイナルレース」になる。advance で、1着なら重賞へ）。 */
+export const LAST_TITLE = LAST_RACE_TITLE;
+/**
+ * 人が足りない組を埋める CPU の強さ（makeAbility の level）。未勝利戦の CPU（0.72）より少し強く、
+ * 1羽だけで出ても、人が6羽そろった組と同じくらいの勝ちにくさ（6分の1前後）になるようにした（scripts/duck-final-race.ts。0.72 で 19.7%、0.76 で 15.1%、1.1 で 7.4%）。
+ */
+export const LAST_FILL_LEVEL = 0.75;
+
+/** ファイナルレースの発走の時刻（ミリ秒）。 */
+export function lastStartAt(date: string): number {
+  const hh = String(LAST_START.hour).padStart(2, '0');
+  const mm = String(LAST_START.minute).padStart(2, '0');
+  return Date.parse(`${date}T${hh}:${mm}:00+09:00`);
+}
+
+/** その夜のファイナルレースのコースと天気（日付だけで決まる。全部の組で同じ。KAMO CUP とは別に引く）。 */
+export function lastOption(date: string): { course: Course; weather: Weather } {
+  const r = rng(hashSeed(`last:${date}`));
+  return { course: COURSES[Math.floor(r() * COURSES.length)]!, weather: WEATHERS[Math.floor(r() * WEATHERS.length)]! };
+}
+
+/**
+ * ファイナルレースの組を決める。申し込んだ人を日付の種で混ぜ、LAST_SIZE 羽までの組に、できるだけ同じ頭数で分ける
+ * （未勝利どうしなので、レーティングでは分けない。どの組も1着なら重賞へ）。
+ * @returns 組ごとのプレイヤー（いちばん上の組が先頭）
+ */
+export function planLast(date: string, players: readonly string[]): string[][] {
+  const list = [...players].sort();
+  const r = rng(hashSeed(`lastplan:${date}`));
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [list[i], list[j]] = [list[j]!, list[i]!];
+  }
+  if (!list.length) return [];
+  const k = Math.ceil(list.length / LAST_SIZE);
+  const base = Math.floor(list.length / k);
+  const extra = list.length % k;
+  const heats: string[][] = [];
+  let at = 0;
+  for (let h = 0; h < k; h++) {
+    const size = base + (h < extra ? 1 : 0);
+    heats.push(list.slice(at, at + size));
+    at += size;
+  }
+  return heats;
+}
+
+/** ファイナルレースの組の名前（1組だけなら「ファイナルレース」、組があれば「ファイナルレース 2組」）。 */
+export function lastHeatName(heat: number, heats: number): string {
+  return heats <= 1 ? 'ファイナルレース' : `ファイナルレース ${heat + 1}組`;
 }

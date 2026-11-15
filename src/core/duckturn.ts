@@ -4,7 +4,7 @@
  * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
  */
 import {
-  advance, classIndex, CLASS_LABEL, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES, feed, kotsuFrom, motivationPrep, KOTSU_NEED, TICKS_PER_SEC, type Rival, type Waza, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
+  advance, classIndex, LAST_RACE_TITLE, CLASS_LABEL, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES, feed, kotsuFrom, motivationPrep, KOTSU_NEED, TICKS_PER_SEC, type Rival, type Waza, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
   type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Stage, type Tactic, type Training, type Weather,
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
@@ -212,7 +212,7 @@ export function quizHits(c: Career, q: QuizAnswer): number {
  * 引退カードの「ひとこと」（D109。弱くても貼りたくなるように、その週の走りから1つ）。戦績（クラスと着順）だけで決まるので、サーバーの OGP の絵にも同じものが出る。
  * 当てはまるものがなければ null。
  */
-export function careerTag(races: ReadonlyArray<{ stage: Stage; place: number }>, endReason: Career['endReason']): string | null {
+export function careerTag(races: ReadonlyArray<{ stage: Stage; place: number; title?: number }>, endReason: Career['endReason']): string | null {
   const places = races.map((r) => r.place);
   const n = places.length;
   if (!n) return null;
@@ -247,6 +247,8 @@ export function careerTag(races: ReadonlyArray<{ stage: Stage; place: number }>,
   });
   const last = races[n - 1]!;
   if (endReason === 'kanso' && n <= 5) return `${n}戦で頂点`;
+  // 毎晩のファイナルレース（D130）を勝って、L をとばして重賞へ
+  if (races.some((r) => r.title === LAST_RACE_TITLE && r.place === 1)) return 'ファイナルで一発逆転';
   if (debut >= 2) return `デビュー${debut}連勝`;
   if (best >= 3) return `${best}連勝`;
   if (wins === 1 && last.place === 1 && n >= SEASON_RACES) return '最終戦で初勝利';
