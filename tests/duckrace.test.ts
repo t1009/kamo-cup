@@ -276,3 +276,26 @@ describe('見た目の部品（1000種類）', () => {
     }
   });
 });
+
+describe('オス・メス（D127）', () => {
+  it('見た目の番号で決まり、半分ずつ。体の色によらない。オスはしっぽの上に巻き毛', async () => {
+    const { sexOf } = await import('../src/core/duckrace.ts');
+    const { duckGrid, lookName } = await import('../src/web/duck/look.ts');
+    const males = Array.from({ length: 1000 }, (_, l) => l).filter((l) => sexOf(l) === 'm');
+    expect(males.length).toBeGreaterThan(450);
+    expect(males.length).toBeLessThan(550);
+    for (let body = 0; body < 10; body++) {
+      const n = males.filter((l) => l % 10 === body).length;
+      expect(n).toBeGreaterThan(35);
+      expect(n).toBeLessThan(65);
+    }
+    const m = males[0]!;
+    const f = Array.from({ length: 1000 }, (_, l) => l).find((l) => sexOf(l) === 'f')!;
+    expect(duckGrid(m, 0, 'run1')[7]![2]).toBe('ink');
+    expect(duckGrid(f, 0, 'run1')[7]![2]).toBeNull();
+    // ロゴの絵では描かない
+    expect(duckGrid(m, 0, 'run1', false)[7]![2]).toBeNull();
+    expect(lookName(m).startsWith('オス')).toBe(true);
+    expect(lookName(f).startsWith('メス')).toBe(true);
+  });
+});

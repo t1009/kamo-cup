@@ -691,4 +691,7 @@ export const EN: Record<string, string> = {
   'KAMO CUP 優勝': 'KAMO CUP champion',
   '人のカモだけの G1。今夜は本戦だけです。': 'A G1 with players\' ducks only. Tonight there is just the Main.',
   '人のカモだけの G1。{n}羽で走ります（今夜は本戦だけ）。': 'A G1 with players\' ducks only. {n} ducks race (tonight: just the Main).',
+  // オス・メス（D127）
+  'オス': 'Male',
+  'メス': 'Female',
 };

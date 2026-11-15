@@ -46,7 +46,7 @@ function markWidth(text: string, scale: number): number {
   drawText(r, sub, sx, 17 * s + 30, 'cream', 2);
   // 両わきにカモ（王冠と、はちまき）
   const duck = (look: number, x: number, y: number, flip: boolean) =>
-    duckGrid(look, 0, 'run1').forEach((row, yy) => row.forEach((k, xx) => k && r.rect(x + (flip ? 15 - xx : xx) * 3, y + yy * 3, 3, 3, k)));
+    duckGrid(look, 0, 'run1', false).forEach((row, yy) => row.forEach((k, xx) => k && r.rect(x + (flip ? 15 - xx : xx) * 3, y + yy * 3, 3, 3, k)));
   duck(505, sx - 60, H - 52, false);
   duck(110, sx + sw + 12, H - 52, true);
   writeFileSync('src/web/public/kamo-cup-title.png', await encodePng(r, colors, deflate));
@@ -54,7 +54,7 @@ function markWidth(text: string, scale: number): number {
 
 // ファビコン（カモの頭のまわりを切り出す）
 {
-  const g = duckGrid(0, 0, 'run1');
+  const g = duckGrid(0, 0, 'run1', false);
   const rects: string[] = [];
   for (let y = 3; y < 11; y++) for (let x = 7; x < 16; x++) {
     const k = g[y]![x];

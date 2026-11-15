@@ -1427,6 +1427,14 @@ export function revealLines(a: Ability): string[] {
 }
 
 /** 見た目の番号を部品に分ける（体の色・頭の模様・かぶりもの）。 */
+/** オス・メス（D127）。見た目の番号で決まる（半分ずつ）。見た目と名前だけで、能力には関係しない。 */
+export type Sex = 'm' | 'f';
+export const SEX_LABEL: Record<Sex, string> = { m: 'オス', f: 'メス' };
+export function sexOf(look: number): Sex {
+  // かけ算のいちばん上のビット（下のビットだと、体の色＝番号の一の位で性別が決まってしまう）
+  return Math.imul(look + 1, 0x9e3779b1) >>> 31 === 0 ? 'm' : 'f';
+}
+
 export function lookParts(look: number): { body: number; head: number; hat: number } {
   return { body: look % 10, head: Math.floor(look / 10) % 10, hat: Math.floor(look / 100) % 10 };
 }

@@ -4,14 +4,14 @@
  */
 import framesJson from '../../../assets/kamo/frames.json';
 import partsJson from '../../../assets/kamo/parts.json';
-import { lookParts } from '../../core/duckrace.ts';
+import { lookParts, SEX_LABEL, sexOf } from '../../core/duckrace.ts';
 
 export type Frame = 'run1' | 'run2' | 'swim1' | 'swim2' | 'fly1' | 'fly2' | 'joy' | 'sad';
 
 interface Overlay { id: string; name: string; legend: Record<string, string>; rows: string[] }
 interface Parts { bodies: Array<{ id: string; name: string; color: string }>; heads: Overlay[]; hats: Overlay[] }
 const PARTS = partsJson as unknown as Parts;
-const FRAMES = framesJson as unknown as { legend: Record<string, string | null>; frames: Record<Frame, string[]> };
+const FRAMES = framesJson as unknown as { legend: Record<string, string | null>; frames: Record<Frame, string[]>; drake: Record<string, Array<[number, number]>> };
 
 /** 枠の色（1〜6は競艇と同じ 1白・2黒・3赤・4青・5黄・6緑。毎晩21時の KAMO CUP の10羽のために 7橙・8桃・9水色・10灰。D125）。 */
 export const LANE_COLOR = ['white', 'ink', 'red', 'sea', 'yellow', 'leaf', 'orange', 'rose', 'sky', 'stone'] as const;
@@ -19,12 +19,16 @@ export const LANE_COLOR = ['white', 'ink', 'red', 'sea', 'yellow', 'leaf', 'oran
 /** 見た目の名前（「クリーム・青首・王冠」）。 */
 export function lookName(look: number): string {
   const p = lookParts(look);
-  const names = [PARTS.bodies[p.body]!.name, PARTS.heads[p.head]!.name, PARTS.hats[p.hat]!.name].filter((x) => x !== 'ふつう' && x !== 'なし');
+  // 先頭はオス・メス（D127）
+  const names = [SEX_LABEL[sexOf(look)], PARTS.bodies[p.body]!.name, PARTS.heads[p.head]!.name, PARTS.hats[p.hat]!.name].filter((x) => x !== 'ふつう' && x !== 'なし');
   return names.join('・');
 }
 
-/** 16×16 の格子（パレットのキー、null は透明）を組み立てる。 */
-export function duckGrid(look: number, lane: number, frame: Frame): Array<Array<string | null>> {
+/**
+ * 16×16 の格子（パレットのキー、null は透明）を組み立てる。
+ * @param sex オスの巻き毛を描く（D127。ロゴの絵では描かない）
+ */
+export function duckGrid(look: number, lane: number, frame: Frame, sex = true): Array<Array<string | null>> {
   const p = lookParts(look);
   const body = PARTS.bodies[p.body]!.color;
   const zekken = lane >= 1 ? LANE_COLOR[lane - 1]! : body;
@@ -40,6 +44,8 @@ export function duckGrid(look: number, lane: number, frame: Frame): Array<Array<
       if (ch !== '.' && o.legend[ch]) grid[y]![x] = o.legend[ch]!;
     }));
   }
+  // オスは、しっぽの上に巻き毛（本物のマガモのオスにある、くるんと上がった羽）
+  if (sex && sexOf(look) === 'm') for (const [x, y] of FRAMES.drake[frame] ?? FRAMES.drake.default ?? []) grid[y]![x] = 'ink';
   return grid;
 }
 

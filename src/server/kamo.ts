@@ -214,7 +214,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     who.playerId, who.networkKey, input.date, input.eggNo, career.name, career.look, careerScore(career), careerHead(career), career.endReason ?? 'mishori',
     strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt, JSON.stringify([...(career.waza ?? []), ...(career.kuse ?? []).map((k) => `kuse:${k}`)]),
     // すべてのレースをヒントなしで選んだときだけ（画面の申告。結果には関係しない飾りの印）
-    input.turns.every((t) => t.nohint === true) ? 1 : 0,
+    // 21時の G1 の1戦（cup）はヒントを出さない画面で決めるので、印を問わない（D125）
+    input.turns.every((t) => t.cup !== undefined || t.nohint === true) ? 1 : 0,
     input.lang === 'en' ? 'en' : 'ja',
     Object.keys(deco).length ? JSON.stringify(deco) : null,
   );
