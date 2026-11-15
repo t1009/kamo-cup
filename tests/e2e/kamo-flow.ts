@@ -4,6 +4,7 @@
  * → 読み当て → 引退カード（サーバーに記録）→ シェアの着地ページ → 遊び始める → おかわりの卵
  * → 今夜の予想レースに予想 → 締切のあとに結果のレース → 次の日の卵で血統、を本物の画面で通す。
  * G1 に上がったら、毎晩21時の KAMO CUP（調教・エサ・作戦を決める → 時計を21時5分へ → 結果を見る）も通す（D125）。
+ * PWA（D148）: manifest とアイコン、Service Worker が画面を受け持つこと、通知のボタン、つながらないときも画面が開くこと。
  * 390px と 320px の両方で、どの画面も横にはみ出さないこと、画面のエラーが出ないことを確かめる。
  *
  * 使い方: npm run build してから npm run test:e2e
@@ -14,6 +15,7 @@ import assert from 'node:assert/strict';
 import { kamoKey } from '../../src/server/kamo.ts';
 import { newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
+import { toB64url } from '../../src/server/kamopush.ts';
 
 const PORT = Number(process.env.E2E_PORT ?? 8798);
 const BASE = `http://localhost:${PORT}`;
@@ -21,8 +23,13 @@ const TOKEN = 'e2e-token';
 // 試験の「今」を 2026-11-13（金）10:00 にそろえる（今夜の予想レースの締切 21時より前）
 const offset = Date.parse('2026-11-13T10:00:00+09:00') - Date.now();
 
+// 毎晩の通知（D148）の鍵（試験のたびに作る。外には送らない）
+const vapidPair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const VAPID_PUBLIC_KEY = toB64url(new Uint8Array(await crypto.subtle.exportKey('raw', vapidPair.publicKey)));
+const VAPID_PRIVATE_KEY = (await crypto.subtle.exportKey('jwk', vapidPair.privateKey)).d ?? '';
+
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
-  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: TOKEN, HASH_SALT: 'e2e', ALLOW_CLOCK: '1', PUBLIC_ORIGIN: BASE, CLOCK_OFFSET_MS: String(offset), RATE_LIMIT_PER_MIN: '1000', GOOGLE_CLIENT_ID: 'e2e-client', GOOGLE_CLIENT_SECRET: 'e2e-secret', LINE_CHANNEL_ID: '', LINE_CHANNEL_SECRET: '' },
+  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: TOKEN, HASH_SALT: 'e2e', ALLOW_CLOCK: '1', PUBLIC_ORIGIN: BASE, CLOCK_OFFSET_MS: String(offset), RATE_LIMIT_PER_MIN: '1000', GOOGLE_CLIENT_ID: 'e2e-client', GOOGLE_CLIENT_SECRET: 'e2e-secret', LINE_CHANNEL_ID: '', LINE_CHANNEL_SECRET: '', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT: 'mailto:e2e@example.com' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
@@ -683,6 +690,51 @@ async function extraFlow(width: number): Promise<void> {
   await browser.close();
 }
 
+/** PWA（D148）: manifest・アイコン・Service Worker・通知のボタン・つながらないときに開く画面。 */
+async function pwaFlow(width: number): Promise<void> {
+  const mf = await fetch(`${BASE}/manifest.webmanifest`);
+  assert.equal(mf.headers.get('content-type'), 'application/manifest+json', 'manifest の種類が違う');
+  const m = (await mf.json()) as { display: string; start_url: string; icons: Array<{ src: string; sizes: string; purpose: string }> };
+  assert.equal(m.display, 'standalone');
+  assert.ok(m.icons.some((i) => i.purpose === 'maskable'), 'maskable のアイコンがない');
+  for (const i of m.icons) assert.equal((await fetch(`${BASE}${i.src}`)).headers.get('content-type'), 'image/png', `アイコンがない: ${i.src}`);
+  assert.equal((await fetch(`${BASE}/kamo-apple-touch-icon.png`)).status, 200);
+  const browser = await chromium.launch({ channel: 'msedge' });
+  const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-egg]');
+  assert.equal(await page.locator('link[rel="manifest"]').count(), 1, 'manifest のリンクがない');
+  // Service Worker が入り、開き直すと画面を受け持つ
+  await page.evaluate('navigator.serviceWorker.ready.then(() => true)');
+  await page.reload();
+  await page.waitForSelector('[data-egg]');
+  assert.equal(await page.evaluate('!!navigator.serviceWorker.controller'), true, 'Service Worker が画面を受け持っていない');
+  // 卵を割って1戦: 今夜の番組に、通知のボタン
+  await hatchAndRun(page, 'ツウチ', width);
+  await runOneRace(page, 0, width);
+  await page.click('[data-next]');
+  if (await page.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await page.click('[data-go]');
+  await page.waitForSelector('.season-box');
+  await page.waitForSelector('[data-push-on]', { timeout: 10000 });
+  await noOverflow(page, `通知のボタン（${width}px）`);
+  if (process.env.E2E_SHOTS) {
+    await page.locator('.tonight').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.E2E_SHOTS}/pwa-push-${width}.png` });
+  }
+  // つながらなくても、しまっておいた画面が開く（端末だけで遊べる）
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForSelector('[data-egg], .intro, [data-t], .season-box, .res-head', { timeout: 15000 });
+  await noOverflow(page, `つながらないとき（${width}px）`);
+  await ctx.setOffline(false);
+  say(`${width}px: PWA（manifest・アイコン・Service Worker・通知のボタン・つながらなくても開く）`);
+  assert.deepEqual(errors, [], '画面のエラー（PWA）');
+  await browser.close();
+}
+
 let failed = false;
 try {
   for (let i = 0; i < 60; i++) {
@@ -693,7 +745,10 @@ try {
     }
     await new Promise((r) => setTimeout(r, 500));
   }
-  if (process.env.E2E_ONLY !== 'cup' && process.env.E2E_ONLY !== 'last') {
+  const pwaOnly = process.env.E2E_ONLY === 'pwa';
+  await pwaFlow(390);
+  await pwaFlow(320);
+  if (!pwaOnly && process.env.E2E_ONLY !== 'cup' && process.env.E2E_ONLY !== 'last') {
   await play(390);
   await play(320);
   await versus(390);
@@ -701,11 +756,11 @@ try {
   await loginUi(390);
   await loginUi(320);
   }
-  if (process.env.E2E_ONLY !== 'last') {
+  if (!pwaOnly && process.env.E2E_ONLY !== 'last') {
   await cupFlow(390, 10);
   await cupFlow(320, 6);
   }
-  if (process.env.E2E_ONLY !== 'last') {
+  if (!pwaOnly && process.env.E2E_ONLY !== 'last') {
   // どこでやめているかの人数（D099）: 2人が卵を割り、2戦目に出て、引退し、着地ページから遊んだ
   {
     const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=30`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as Array<{ counts: Record<string, number> }>;
@@ -724,10 +779,12 @@ try {
   say('締切のあと、今夜の予想レースの結果が出る');
   }
   // ファイナルレース（D130）とおかわりの組は時計を日ごとに進めるので、日ごとの人数を数えたあとに
+  if (!pwaOnly) {
   await lastFlow(390);
   await lastFlow(320);
   await extraFlow(390);
   await extraFlow(320);
+  }
   say('完了');
 } catch (e) {
   failed = true;

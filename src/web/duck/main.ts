@@ -9,6 +9,7 @@ import '../style.css';
 import './duck.css';
 import { COLORS, applyPalette, esc, px } from '../ui.ts';
 import { enPunct, lang, setLang, t as tr } from './i18n.ts';
+import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
 import { trx } from './trx.ts';
 import {
   FOOD_SECTION, eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
@@ -266,6 +267,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     ${done ? `<section class="frame small rest-box"><h2>${champion ? tr('優勝おめでとう！ 今日はこのあと') : tr('今日はこのあと')}</h2><div>${tr('{name}のまま、人のカモと対戦できます（今日の順位には入りません）', { name: esc(c.name) })}</div>
       <div class="btns tight"><button class="btn yellow dot" data-duel-new>${tr('挑戦状を作る')}</button><button class="btn dot" data-live>${tr('いっせいレース')}</button><button class="btn dot" data-room-new>${tr('招待レースを作る')}</button><button class="btn dot" data-again>${tr('おかわり（練習の卵）')}</button></div><div data-duels></div></section>` : ''}
     ${done ? `<section class="frame small tomorrow"><h2>${tr('明日の予告')}</h2>${tr('明日の卵：')}<b>${tr(eggTeaser(nextDay(v.week), KEY))}</b><br>${tr('{name}を親にすると、得意を受け継ぎやすくなります', { name: esc(c.name) })}</section>` : ''}
+    ${done ? '<div data-install></div>' : ''}
     <div data-tonight></div>
     ${done ? '' : `<section class="frame vs-box"><button class="btn dot vs-open" data-versus>${tr('対戦する（人のカモと）')}</button><div class="small muted" data-vs-wait></div><div data-duels></div></section>`}
     <div data-news></div>
@@ -278,6 +280,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   if (cupMode && !unseenCup) void fillCup();
   if (lastMode || lastInvite) void fillLast();
   void fillTonight();
+  fillInstall();
   app.querySelector('[data-quiz]')?.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? 6), { once: true });
   app.querySelector('[data-week]')!.addEventListener('click', () => void weekScreen());
   app.querySelector('[data-final]')!.addEventListener('click', () => void finalScreen());
@@ -473,12 +476,68 @@ async function fillTonight(): Promise<void> {
   box.innerHTML = enPunct(`<section class="frame small tonight"><h2>${tr('今夜の番組')}</h2>
     ${main ? `<div class="tn-row"><b class="dot">21:00</b>${esc(main)}</div>` : ''}${fin ? `<div class="tn-row"><b class="dot">21:15</b>${esc(fin)}</div>` : ''}
     <div class="btns tight"><button class="btn dot" data-tn-final>${tr('予想する')}</button><button class="btn dot" data-ics>${tr('カレンダーへ')}</button></div>
-    <div class="small muted">${tr('毎晩20時20分のお知らせを、スマホのカレンダーに入れます（毎日くり返し）')}</div></section>`);
+    <div class="small muted">${tr('毎晩20時20分のお知らせを、スマホのカレンダーに入れます（毎日くり返し）')}</div><div data-push-row></div></section>`);
   box.querySelector('[data-tn-final]')!.addEventListener('click', () => void finalScreen());
+  void fillPush(box.querySelector<HTMLElement>('[data-push-row]')!);
   box.querySelector('[data-ics]')!.addEventListener('click', () => {
     sfx('tap');
     downloadIcs();
   });
+}
+
+/** 今夜の番組の、毎晩20時20分ごろの通知の行（D148。使えないブラウザでは出さない）。 */
+async function fillPush(row: HTMLElement, state?: PushState, msg = ''): Promise<void> {
+  const st = state ?? (await pushState(lang));
+  if (!app.contains(row)) return;
+  const note = msg ? `<div class="small err">${esc(msg)}</div>` : '';
+  row.innerHTML = enPunct(
+    st === 'off' ? `<div class="btns one"><button class="btn yellow dot" data-push-on>${tr('20時20分に通知を受け取る')}</button></div>${note}`
+    : st === 'on' ? `<div class="small push-on">${px('kuma', 1)}${tr('毎晩20時20分ごろ、この端末に通知します')}</div><div class="btns one"><button class="btn dot" data-push-off>${tr('通知をやめる')}</button></div>${note}`
+    : st === 'need-install' ? `<div class="small muted">${tr('ホーム画面に置くと、20時20分の通知も受け取れます（共有ボタン →「ホーム画面に追加」）')}</div>`
+    : st === 'denied' ? `<div class="small muted">${tr('通知はブラウザの設定で止められています。受け取るときは、ブラウザの設定でこのサイトの通知を許可してください')}</div>`
+    : '');
+  row.querySelector('[data-push-on]')?.addEventListener('click', async (e) => {
+    (e.currentTarget as HTMLButtonElement).disabled = true;
+    sfx('tap');
+    try {
+      await fillPush(row, await pushOn(lang));
+    } catch {
+      await fillPush(row, 'off', tr('うまくいきませんでした'));
+    }
+  }, { once: true });
+  row.querySelector('[data-push-off]')?.addEventListener('click', async (e) => {
+    (e.currentTarget as HTMLButtonElement).disabled = true;
+    sfx('tap');
+    await fillPush(row, await pushOff().catch((): PushState => 'on'));
+  }, { once: true });
+}
+
+/** ホーム画面に置く案内（D148）。引退のあとの今日のカモの画面に1つ。置けない・置いた・あとでにした端末では出さない。 */
+function fillInstall(): void {
+  const box = app.querySelector<HTMLElement>('[data-install]');
+  if (!box) return;
+  const way = installWay();
+  // 合図が遅れて来たら、そのとき出す
+  whenInstallable(() => {
+    if (app.contains(box) && !box.innerHTML) fillInstall();
+  });
+  if (!way) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = enPunct(`<section class="frame small install-box"><div class="install-head">${duck(530, 0, 2, 'joy')}<h2>${tr('ホーム画面に置く')}</h2></div>
+    <div>${tr('アプリのように1回で開けます。20時20分の通知も受け取れます。')}</div>
+    ${way === 'ios' ? `<div class="small install-how">${tr(isIos() && /ipad/i.test(navigator.userAgent) ? '画面の上の共有ボタン → 「ホーム画面に追加」' : '画面の下の共有ボタン → 「ホーム画面に追加」')}</div>` : ''}
+    <div class="btns tight">${way === 'prompt' ? `<button class="btn yellow dot" data-install-go>${tr('置く')}</button>` : ''}<button class="btn dot" data-install-later>${tr('あとで')}</button></div></section>`);
+  box.querySelector('[data-install-go]')?.addEventListener('click', async () => {
+    sfx('tap');
+    await promptInstall().catch(() => false);
+    box.innerHTML = '';
+  }, { once: true });
+  box.querySelector('[data-install-later]')?.addEventListener('click', () => {
+    chooseLater();
+    box.innerHTML = '';
+  }, { once: true });
 }
 
 /** 毎晩20時30分（日本時間）のお知らせを、カレンダーのファイル（.ics）にして渡す。サーバーは使わない（月額を増やさない）。 */
@@ -784,7 +843,7 @@ interface LastMine {
   weather: Weather;
 }
 
-/** 今週の画面の、今夜のファイナルレースの欄を読む（申し込んでいれば今日の1戦の代わり、まだなら誘いの欄）。 */
+/** 今日のカモの画面の、今夜のファイナルレースの欄を読む（申し込んでいれば次の1戦の代わり、まだなら誘いの欄）。 */
 async function fillLast(): Promise<void> {
   const box = app.querySelector<HTMLElement>('[data-last]');
   if (!box) return;
@@ -814,7 +873,7 @@ function renderLast(box: HTMLElement, m: LastMine, open: boolean, msg = ''): voi
     box.querySelector('[data-last-reload]')!.addEventListener('click', () => void seasonHome(true), { once: true });
     return;
   }
-  // 申し込んでいなくて、出られない（今日の1戦を走った・締切を過ぎた）なら、欄を出さない
+  // 申し込んでいなくて、出られない（未勝利でない・7戦走った・締切を過ぎた）なら、欄を出さない
   if (!m.entered && !m.canEnter) {
     box.innerHTML = '';
     return;
@@ -825,7 +884,7 @@ function renderLast(box: HTMLElement, m: LastMine, open: boolean, msg = ''): voi
   // まだ申し込んでいない: 誘い（押すと、調教とエサを選ぶ）
   if (!m.entered && !open) {
     box.innerHTML = enPunct(`<section class="frame last-box">${head}
-      <div class="small muted">${tr('出ると、今日の1戦がファイナルレースになります（ほかの1戦は走れません。{t}まではやめられます）。', { t: jstTime(m.closeAt) })}${m.entrants > 0 ? `<br>${tr('今のところ{n}羽が申し込んでいます', { n: m.entrants })}` : ''}</div>
+      <div class="small muted">${tr('出ると、21時15分の結果が出るまで、次の1戦は走れません（{t}まではやめられます）。', { t: jstTime(m.closeAt) })}${m.entrants > 0 ? `<br>${tr('今のところ{n}羽が申し込んでいます', { n: m.entrants })}` : ''}</div>
       <div class="btns one"><button class="btn yellow dot" data-last-open>${tr('ファイナルレースに出る')}</button></div></section>`);
     box.querySelector('[data-last-open]')!.addEventListener('click', () => {
       sfx('tap');
@@ -848,7 +907,7 @@ function renderLast(box: HTMLElement, m: LastMine, open: boolean, msg = ''): voi
   box.innerHTML = enPunct(`<section class="frame last-box">${head}
     <div class="cup-pick"><div class="small dot">${tr('調教')}</div>${chips('lt', TRAININGS.map((t) => ({ id: t, label: tr(TRAINING_LABEL[t]) })), sel.training)}
       <div class="small dot">${tr('エサ')}</div>${chips('lf', FOODS.map((f) => ({ id: f, label: tr(FOOD_LABEL[f]) })), sel.food)}</div>
-    <div class="small muted">${m.entered ? tr('申し込みました。{t}まで変えられます', { t: jstTime(m.closeAt) }) : tr('出ると、今日の1戦がファイナルレースになります（{t}まではやめられます）', { t: jstTime(m.closeAt) })}${m.entrants > 0 ? `<br>${tr('今のところ{n}羽が申し込んでいます', { n: m.entrants })}` : ''}</div>
+    <div class="small muted">${m.entered ? tr('申し込みました。{t}まで変えられます', { t: jstTime(m.closeAt) }) : tr('出ると、結果が出るまで次の1戦は走れません（{t}まではやめられます）', { t: jstTime(m.closeAt) })}${m.entrants > 0 ? `<br>${tr('今のところ{n}羽が申し込んでいます', { n: m.entrants })}` : ''}</div>
     <div class="small err">${esc(msg)}</div>
     ${m.entered ? `<div class="btns one"><button class="btn dot" data-last-cancel>${tr('申し込みをやめる')}</button></div>` : ''}</section>
     <div class="go-dock"><button class="go dot" data-last-go disabled>${m.entered ? tr('決めなおす') : tr('これで申し込む')}</button></div>`);
@@ -863,7 +922,7 @@ function renderLast(box: HTMLElement, m: LastMine, open: boolean, msg = ''): voi
   bind('lt', (v) => (sel.training = v as Training));
   bind('lf', (v) => (sel.food = v as Food));
   refresh();
-  /** 送って、今週の画面を読み直す（申し込むと今日の1戦が止まり、やめると戻るので）。 */
+  /** 送って、今日のカモの画面を読み直す（申し込むと次の1戦が止まり、やめると戻るので）。 */
   const send = async (path: string, body: unknown): Promise<void> => {
     try {
       const res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -1350,7 +1409,7 @@ function introScreen(): void {
       <div class="small">${tr('見た目 #')}${String(c.look).padStart(3, '0')}　${esc(lookLabel(c.look) || tr('ふつう'))}</div>
       <div class="small muted">${tr('見た目は1000種類（強さとは関係なし）')}</div></div>
     ${(c.kuse ?? []).length ? `<section class="frame small kuse-box"><h2>${tr('生まれつきのくせ')}</h2>${(c.kuse ?? []).map((k) => `<div>${kuseChips([k])}　${esc(tr(KUSE_NOTE[k]))}</div>`).join('')}<div class="muted">${tr('くせがあるぶん、得意な区間が速い（くせ1つで +1）。くせが出る場面を避けるのが腕の見せどころ')}</div></section>` : ''}
-    <button class="go dot" data-go>${c.eggNo === 0 ? tr('今日の1戦へ') : tr('未勝利戦へ')}</button>`);
+    <button class="go dot" data-go>${c.eggNo === 0 ? tr('1戦目へ') : tr('未勝利戦へ')}</button>`);
   const input = app.querySelector<HTMLInputElement>('[data-name]')!;
   // ほかの案: 親の名前を受け継いだ案を先に、そのあとはふつうの名前
   const pool = [...inherited, ...DUCK_NAMES];
@@ -2204,7 +2263,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const streakUp = !wasStreak.playedToday;
     const dayName = (today ? `${jpDay(c.date)}` : `${jpDay(c.date)}${tr('の')}${tr('おかわり')}`) + (today && c.lineage ? (lang === 'en' ? ` · Gen ${genOf(c.lineage)}` : `・${genOf(c.lineage)}代目`) : '');
     const bestWin = [...c.races].filter((x) => x.place === 1 && titleOf(x.stage, x.title)).sort((x, y) => classIndex(y.stage) - classIndex(x.stage) || (y.stage === 'g2' ? 1 : 0) - (x.stage === 'g2' ? 1 : 0))[0];
-    const shareText = enPunct([`KAMO CUP ${dayName}`, `${c.name}：${trx(head)}${tag ? `（${tag}）` : ''}`, ...(bestWin ? [`${tr('勝ったレース')} ${titleWithGrade(bestWin.stage, bestWin.title)}`] : []), `${tr('戦績')} ${strip}`, `${tr('今週の上位')}${topPercent}%（${title}）${readHits >= 2 ? `${tr('　読み当て')} ${readHits}/3` : ''}`, '#KAMOCUP'].join('\n'));
+    const shareText = enPunct([`KAMO CUP ${dayName}`, `${c.name}：${trx(head)}${tag ? `（${tag}）` : ''}`, ...(bestWin ? [`${tr('勝ったレース')} ${titleWithGrade(bestWin.stage, bestWin.title)}`] : []), `${tr('戦績')} ${strip}`, `${tr('今日の上位')}${topPercent}%（${title}）${readHits >= 2 ? `${tr('　読み当て')} ${readHits}/3` : ''}`, '#KAMOCUP'].join('\n'));
     // 記録できたら、引退カードの絵つきの着地ページ。できなければ遊ぶページ
     const url = rec ? `${location.origin}/k/${rec.id}` : `${location.origin}/duck.html`;
     const traitsHtml = [c.ability.quirk, ...(c.ability.quirk2 ? [c.ability.quirk2] : [])].map((q) => `<b>${tr(QUIRK_NAME[q])}</b>　${esc(tr(QUIRK_LABEL[q]).replace(tr(QUIRK_NAME[q]), '').replace(/^（|）$/g, ''))}`).join('<br>');
@@ -2655,7 +2714,7 @@ async function duelScreen(code: string): Promise<void> {
         const won = r.place < r.ownerPlace;
         vsResultScreen(r, won ? tr('挑戦状に勝った！') : tr('挑戦状に負けた…'),
           [`${tr('あなた')} <b>${placeStr(r.place)}</b>・${esc(v.duck.name)}（${esc(v.owner)}${tr('さん')}）<b>${placeStr(r.ownerPlace)}</b>`, ...(r.left > 0 ? [tr('手順を変えて、もう一度（あと{n}回）', { n: r.left })] : [])],
-          `${r.left > 0 ? `<button class="btn yellow dot" data-retry>${tr('もう一度挑む')}</button>` : ''}<button class="btn ${r.left > 0 ? '' : 'yellow '}dot" data-new>${tr('自分も挑戦状を作る')}</button><button class="btn dot" data-back>${(season?.races ?? 0) === 0 ? tr('今日の1戦へ') : tr('今日のカモへ')}</button>`,
+          `${r.left > 0 ? `<button class="btn yellow dot" data-retry>${tr('もう一度挑む')}</button>` : ''}<button class="btn ${r.left > 0 ? '' : 'yellow '}dot" data-new>${tr('自分も挑戦状を作る')}</button><button class="btn dot" data-back>${(season?.races ?? 0) === 0 ? tr('1戦目へ') : tr('今日のカモへ')}</button>`,
           () => {
             app.querySelector('[data-retry]')?.addEventListener('click', () => void duelScreen(v.code));
             app.querySelector('[data-new]')!.addEventListener('click', () => void duelNewScreen());
@@ -3260,6 +3319,8 @@ function finalPractice(): void {
 
 /** サーバーに鍵と今日の日付を聞いてから始める（2秒で返事がなければ、端末だけで遊ぶ）。 */
 async function boot(): Promise<void> {
+  // PWA（D148）: Service Worker とホーム画面に置く合図。サーバーを待たずに始める
+  initPwa(lang);
   // 配信モード（?stream=1 で入り、?stream=0 で出る）
   const sp = new URLSearchParams(location.search).get('stream');
   if (sp === '1' || sp === '0') setStreamMode(sp === '1');
@@ -3587,7 +3648,7 @@ async function weekScreen(): Promise<void> {
   mount(`
     <div class="res-head dot">${tr('今日の順位')}</div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div>
-    <section class="frame">${w && w.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > 20 ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今週走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今週は、まだだれも走っていません')}</div>`}
+    <section class="frame">${w && w.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > 20 ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今日走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今日は、まだだれも走っていません')}</div>`}
       <div class="small muted">${tr('上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、毎日0時にリセット')}<br>${tr('引退カードの「上位〇%」は、今日の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です')}</div></section>
     <div class="btns"><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());

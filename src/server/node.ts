@@ -13,6 +13,7 @@ import { createApp } from './app.ts';
 import { openNodeDb } from './db-node.ts';
 import type { GameCtx, Words } from './ctx.ts';
 import { log } from './log.ts';
+import { pushBatchFrom, sendTonight, vapidFrom } from './kamopush.ts';
 
 const root = resolve(dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
 
@@ -49,6 +50,8 @@ const ctx: GameCtx = {
   now: () => Date.now() + offset,
 };
 
+const vapid = vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, publicOrigin);
+
 const dist = join(root, 'dist');
 const duckHtml = async () => readFileSync(join(dist, 'duck.html'), 'utf8');
 
@@ -65,6 +68,7 @@ app.route(
     kamoOperator: env.KAMO_OPERATOR,
     kamoContact: env.KAMO_CONTACT,
     kamoAd: env.KAMO_AD,
+    vapid,
     oauth: {
       ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),
       ...(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET ? { line: { clientId: env.LINE_CHANNEL_ID, clientSecret: env.LINE_CHANNEL_SECRET } } : {}),
@@ -86,6 +90,9 @@ app.get('*', async (c) => {
   if (!existsSync(join(dist, 'duck.html'))) return c.text('画面がまだ作られていません。npm run build を実行してください', 503);
   return c.html(await duckHtml());
 });
+
+// 毎晩の通知（D148）: 1分ごとに、送る時間（20時10分〜20時29分）なら送る。本番は Cloudflare の Cron
+if (vapid) setInterval(() => void sendTonight(ctx, vapid, fetch, { max: pushBatchFrom(env.KAMO_PUSH_BATCH) }).catch((e: unknown) => log.error('通知の送信で失敗', e)), 60_000).unref();
 
 serve({ fetch: app.fetch, port }, (info) => {
   log.info(`KAMO CUP: http://localhost:${info.port} で起動しました（DB: ${dbPath}）`);

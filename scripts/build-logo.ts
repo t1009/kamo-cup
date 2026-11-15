@@ -63,3 +63,49 @@ function markWidth(text: string, scale: number): number {
   writeFileSync('src/web/public/kamo-favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" shape-rendering="crispEdges"><title>KAMO CUP</title>${rects.join('')}</svg>`);
 }
 process.stdout.write('ロゴ: kamo-cup-header.png / kamo-cup-title.png / kamo-favicon.svg\n');
+
+// ホーム画面のアイコンと manifest（PWA。D148）: 王冠とほっぺのクリーム色のカモ1羽（16×16）を整数倍で、夜の色の上に置く
+{
+  const g = duckGrid(530, 0, 'run1', false);
+  // 絵のある範囲（上の空いた段を数えずに、真ん中に置く）
+  let x0 = 16, x1 = 0, y0 = 16, y1 = 0;
+  g.forEach((row, y) => row.forEach((k, x) => {
+    if (!k) return;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }));
+  const icon = async (file: string, size: number, scale: number) => {
+    const r = new Raster(size, size, 'night');
+    const ox = Math.floor((size - (x1 - x0 + 1) * scale) / 2) - x0 * scale;
+    // 地面の1段ぶん上に寄せる
+    const oy = Math.floor((size - (y1 - y0 + 2) * scale) / 2) - y0 * scale;
+    // 足もとの地面（カモが浮いて見えないように）
+    r.rect(0, oy + (y1 + 1) * scale - Math.floor(scale / 2), size, size, 'dusk');
+    g.forEach((row, y) => row.forEach((k, x) => k && r.rect(ox + x * scale, oy + y * scale, scale, scale, k)));
+    writeFileSync(`src/web/public/${file}`, await encodePng(r, colors, deflate));
+  };
+  await icon('kamo-icon-192.png', 192, 9);
+  await icon('kamo-icon-512.png', 512, 24);
+  // まわりを丸く切られても欠けないよう、真ん中の円の中に収める（maskable）
+  await icon('kamo-icon-maskable-512.png', 512, 18);
+  await icon('kamo-apple-touch-icon.png', 180, 8);
+  const manifest = {
+    name: 'KAMO CUP カモカップ',
+    short_name: 'KAMO CUP',
+    description: 'お金を賭けない、ドット絵のカモ競馬。毎日の卵を、その日のうちに未勝利から G1 へ。',
+    id: '/',
+    start_url: '/?from=home',
+    scope: '/',
+    display: 'standalone',
+    orientation: 'portrait',
+    lang: 'ja',
+    background_color: colors.night,
+    theme_color: '#14141f',
+    icons: [
+      { src: '/kamo-icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/kamo-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/kamo-icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  };
+  writeFileSync('src/web/public/manifest.webmanifest', `${JSON.stringify(manifest, null, 2)}\n`);
+  process.stdout.write('アイコン: kamo-icon-192.png / kamo-icon-512.png / kamo-icon-maskable-512.png / kamo-apple-touch-icon.png / manifest.webmanifest\n');
+}

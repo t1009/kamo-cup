@@ -1,6 +1,6 @@
 /**
  * KAMO CUP の Cloudflare Workers 用の入口（本番）。D1 に保存し、dist/ の画面は静的ファイルとして配る。
- * 設定は wrangler.toml と Secrets（ADMIN_TOKEN・HASH_SALT）。Cron は使わない（今夜の予想レースは、見たときに結果を出す）。
+ * 設定は wrangler.toml と Secrets（ADMIN_TOKEN・HASH_SALT・VAPID_PRIVATE_KEY）。レースは見たときに結果を出す。Cron は毎晩の通知だけ（D148）。
  */
 import { Hono } from 'hono';
 import { createApp } from './app.ts';
@@ -8,6 +8,7 @@ import { d1Db, type D1Like } from './db.ts';
 import type { GameCtx, Words } from './ctx.ts';
 import { deflateWithStream } from '../pixel/raster.ts';
 import wordsJson from '../../content/words.json';
+import { pushBatchFrom, sendTonight, vapidFrom } from './kamopush.ts';
 
 interface Env {
   DB: D1Like;
@@ -25,6 +26,12 @@ interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   LINE_CHANNEL_ID?: string;
   LINE_CHANNEL_SECRET?: string;
+  /** 毎晩の通知の鍵（公開鍵は vars、秘密鍵は Secrets。D148）。 */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+  /** 通知を1回に送る数（既定40。有料の Workers なら増やせる）。 */
+  KAMO_PUSH_BATCH?: string;
 }
 
 function makeCtx(env: Env): GameCtx {
@@ -48,6 +55,7 @@ function appFor(env: Env, origin: string): Hono {
       kamoOperator: env.KAMO_OPERATOR,
       kamoContact: env.KAMO_CONTACT,
       kamoAd: env.KAMO_AD,
+      vapid: vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN),
       oauth: {
         ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),
         ...(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET ? { line: { clientId: env.LINE_CHANNEL_ID, clientSecret: env.LINE_CHANNEL_SECRET } } : {}),
@@ -72,5 +80,9 @@ export default {
       return res;
     }
     return appFor(env, req.url).fetch(req, env, execCtx as never);
+  },
+  /** Cron（wrangler.toml の triggers。20時10分〜20時29分の1分ごと）: 今夜の通知を少しずつ送る。 */
+  async scheduled(_ev: unknown, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
+    execCtx.waitUntil(sendTonight(makeCtx(env), vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN), fetch, { max: pushBatchFrom(env.KAMO_PUSH_BATCH) }));
   },
 };

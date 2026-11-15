@@ -1,0 +1,33 @@
+{
+  "name": "KAMO CUP カモカップ",
+  "short_name": "KAMO CUP",
+  "description": "お金を賭けない、ドット絵のカモ競馬。毎日の卵を、その日のうちに未勝利から G1 へ。",
+  "id": "/",
+  "start_url": "/?from=home",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "ja",
+  "background_color": "#1e2140",
+  "theme_color": "#14141f",
+  "icons": [
+    {
+      "src": "/kamo-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/kamo-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/kamo-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

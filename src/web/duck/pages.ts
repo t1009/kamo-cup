@@ -123,6 +123,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>遊んだ記録（カモの名前・見た目・選んだ手順・戦績・順位・今夜の予想レースの予想）</li>
           <li>どこまで遊んだかの人数（卵を割った・2戦目に出た・シェアを押した、など決まった出来事だけを日ごとの人数で数えます。1人1日1回を見分けるための端末の番号は3日で消します）</li>
           <li>端末の中だけに保存するもの（音の設定・図鑑の写し）。サーバーには送りません</li>
+          <li>毎晩の通知を受け取ると決めたとき（任意）: ブラウザの会社が発行する通知の送り先（URL）と、表示の言葉。毎晩20時20分ごろの通知を送るためだけに使い、「通知をやめる」で消します。届かなくなった送り先も消します</li>
           <li>Google・LINE とつないだとき（任意）: そのアカウントの番号（提供元が決めた、あなたを見分ける番号）だけ。名前・メールアドレス・写真は受け取りません。ほかの端末で同じ記録をよびだすためだけに使います</li>
         </ul>
         <h2>2. 使う目的</h2>
@@ -224,7 +225,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <p class="muted">This is an English summary. The Japanese policy prevails.</p>
         <p><b>We do not collect names, email addresses, phone numbers or other personal details.</b></p>
         <h2>What we handle</h2>
-        <ul class="guide"><li>A random device ID (cookie)</li><li>A one-way code made from part of your IP address and browser, used only against abuse</li><li>Your game records (duck name, look, choices, results, ranks, bets)</li><li>Daily counts of how far people play (fixed events such as hatching an egg, reaching race 2 or pressing share; only the number of people per day is kept, and the device ID used to count each person once is deleted after 3 days)</li><li>Settings kept only on your device (sound, a copy of your duck book)</li><li>If you link Google or LINE (optional): only that account's ID number. We do not receive your name, email or photo. It is used only to load your records on other devices</li></ul>
+        <ul class="guide"><li>A random device ID (cookie)</li><li>A one-way code made from part of your IP address and browser, used only against abuse</li><li>Your game records (duck name, look, choices, results, ranks, bets)</li><li>Daily counts of how far people play (fixed events such as hatching an egg, reaching race 2 or pressing share; only the number of people per day is kept, and the device ID used to count each person once is deleted after 3 days)</li><li>Settings kept only on your device (sound, a copy of your duck book)</li><li>If you turn on the nightly reminder (optional): the notification address your browser's company issues, and your display language. Used only to send the reminder around 20:20 JST, and deleted when you stop reminders or it stops working</li><li>If you link Google or LINE (optional): only that account's ID number. We do not receive your name, email or photo. It is used only to load your records on other devices</li></ul>
         <h2>Use and sharing</h2>
         <p>To decide and save results, show ranks and bet counts, prevent abuse, and improve the service with anonymous totals. We do not share data except as required by law. Ad partners may use their own cookies.</p>
         <h2>Deletion</h2>

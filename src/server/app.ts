@@ -24,6 +24,7 @@ import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { encodePng, type Deflate } from '../pixel/raster.ts';
 import { PALETTES } from '../generated/art.ts';
+import { sendTonight, subscribePush, unsubscribePush, type Vapid } from './kamopush.ts';
 
 export interface AppDeps {
   ctx: GameCtx;
@@ -49,6 +50,8 @@ export interface AppDeps {
   oauth?: Partial<Record<Provider, OAuthKeys>>;
   /** テスト用: 外への通信（ログインのトークン窓口）を差しかえる。 */
   fetchFn?: typeof fetch;
+  /** 毎晩の通知の鍵（環境変数 VAPID_*。ないあいだは通知のボタンを出さない。D148）。 */
+  vapid?: Vapid;
 }
 
 const COOKIE = 'kc_pid';
@@ -218,7 +221,7 @@ export function createApp(deps: AppDeps) {
     await limit(c);
     return c.json(await countEvent(ctx, playerId(c, true)!, jstDate(ctx.now()), await c.req.json().catch(() => null)));
   });
-  /** 今週のシーズン（1週間7戦。D106）: ようす・1戦の枠を取る・1戦を残す・週の順位。 */
+  /** 今日の卵（D106・D147）: ようす・1戦を始める・1戦を残す・今日の順位。 */
   app.get('/api/kamo/season', async (c) => {
     const pid = playerId(c, true)!;
     await cupTick(ctx, deps.salt);
@@ -276,6 +279,24 @@ export function createApp(deps: AppDeps) {
     const pid = playerId(c, true)!;
     await cancelExtra(ctx, pid);
     return c.json(await extraMine(ctx, pid));
+  });
+  /** 毎晩20時20分ごろの通知（D148）: 鍵（ないなら null）・送り先を残す・やめる。 */
+  app.get('/api/kamo/push', (c) => c.json({ key: deps.vapid?.publicKey ?? null }));
+  app.post('/api/kamo/push/subscribe', async (c) => {
+    await limit(c);
+    if (!deps.vapid) throw new GameError('通知はまだ使えません', 404);
+    await subscribePush(ctx, playerId(c, true)!, await c.req.json().catch(() => null));
+    return c.json({ ok: true });
+  });
+  app.post('/api/kamo/push/unsubscribe', async (c) => {
+    await limit(c);
+    await unsubscribePush(ctx, playerId(c, true)!, await c.req.json().catch(() => null));
+    return c.json({ ok: true });
+  });
+  /** 管理用: 今夜の通知を今すぐ送る（送る時間でなくても。まだ送っていない人だけ）。 */
+  app.post('/api/admin/kamo/push/send', async (c) => {
+    requireAdmin(c);
+    return c.json(await sendTonight(ctx, deps.vapid, deps.fetchFn ?? fetch, { force: true }));
   });
   /** 一緒に見る部屋（D143）: 作る・様子・遅らせる秒数・スタート。部屋の中ではスタートまで結果を見せない。 */
   app.post('/api/kamo/watch', async (c) => {

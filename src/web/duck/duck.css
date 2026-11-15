@@ -481,3 +481,10 @@ body.big #app .form-note { font-size: 15px; }
 /* おかわりの組（D145） */
 .extra-offer { margin-top: 8px; }
 .extra-offer h2 { margin-bottom: 4px; }
+
+/* PWA（D148）: ホーム画面に置く欄と、通知の行 */
+.install-box .install-head { display: flex; gap: 8px; align-items: center; }
+.install-box .install-head h2 { margin: 0; }
+.install-box .install-how { margin-top: 6px; padding: 6px 8px; background: var(--night); color: var(--cream); box-shadow: inset 0 0 0 2px var(--ink); }
+.tonight .push-on { display: flex; gap: 6px; align-items: center; margin-top: 8px; color: var(--yellow); }
+.tonight [data-push-row] .btns { margin-top: 6px; }

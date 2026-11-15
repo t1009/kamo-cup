@@ -894,4 +894,22 @@ export const EN: Record<string, string> = {
   '今夜の出走表は{t}に決まります。その日に G1 まで上がった人のカモが走ります（いなければ、みんなのカモのレース）。予想はそこから21時まで。': "Tonight's field is set at {t}: players' ducks that reached G1 today run (or everyone's ducks if none). Picks are open from then until 21:00 JST.",
   '引退したカモたちの活躍': 'Your retired ducks',
   'あなたが育てたカモたちが、ゴーストとしてほかの人のレースで {n}回走り、1着 {w}回': "Ducks you raised ran {n} time(s) as ghosts in other players' races and won {w}",
+  // PWA（D148）
+  '20時20分に通知を受け取る': "Get a 20:20 JST reminder",
+  '毎晩20時20分ごろ、この端末に通知します': "This device gets a reminder around 20:20 JST every night",
+  '通知をやめる': "Stop reminders",
+  'ホーム画面に置くと、20時20分の通知も受け取れます（共有ボタン →「ホーム画面に追加」）': "Add it to your Home Screen to get the 20:20 JST reminder (Share button, then \"Add to Home Screen\")",
+  '通知はブラウザの設定で止められています。受け取るときは、ブラウザの設定でこのサイトの通知を許可してください': "Notifications are blocked in your browser settings. To get reminders, allow notifications for this site there.",
+  'ホーム画面に置く': "Add to Home Screen",
+  'アプリのように1回で開けます。20時20分の通知も受け取れます。': "Open it in one tap like an app, and get the 20:20 JST reminder.",
+  '画面の上の共有ボタン → 「ホーム画面に追加」': "Share button at the top, then \"Add to Home Screen\"",
+  '画面の下の共有ボタン → 「ホーム画面に追加」': "Share button at the bottom, then \"Add to Home Screen\"",
+  '置く': "Add",
+  // 今日の卵（D147）の言い方の残り
+  '出ると、21時15分の結果が出るまで、次の1戦は走れません（{t}まではやめられます）。': "Once entered, your duck can't run another race until the 21:15 JST result (you can withdraw until {t}).",
+  '出ると、結果が出るまで次の1戦は走れません（{t}まではやめられます）': "Once entered, your duck can't run another race until the result (you can withdraw until {t})",
+  '1戦目へ': "To race 1",
+  '今日の上位': "Today's top ",
+  '今日走っている人': "Racing today:",
+  '今日は、まだだれも走っていません': "Nobody has raced today yet",
 };

@@ -90,7 +90,7 @@ export async function enterExtra(ctx: GameCtx, salt: string, who: Who, raw: unkn
   if (!duck) throw new GameError('おかわりの組に出られるのは、G1 クラスのおかわりのカモだけです');
   // 今週の卵が今夜の KAMO CUP に出る人は、おかわりでは出ない（1人1晩1羽）
   const night = await nightOf(ctx, date);
-  if (night?.heats.some((h) => h.includes(who.playerId))) throw new GameError('今夜は今週の卵が G1 に出るので、おかわりの組には出られません');
+  if (night?.heats.some((h) => h.includes(who.playerId))) throw new GameError('今夜は今日の卵が G1 に出るので、おかわりの組には出られません');
   if (await ctx.db.get('SELECT 1 FROM kamo_extra_night WHERE date = ?', date)) throw new GameError('今夜のおかわりの組の申し込みは締め切りました（その場で CPU の G1 を走れます）');
   await ctx.db.run(
     `INSERT INTO kamo_extra_entry (date, player_id, egg_no, name, turns, training, food, tactic, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
