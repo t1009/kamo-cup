@@ -5,7 +5,7 @@
  * - 1〜(CUP_MIN-1) 人なら、人のカモに前の日までの G1 のカモ（足りなければ CPU）を足した G1（メインレース。KAMO CUP の名はつかない）。
  * - 0 人なら、これまでの「みんなのカモ」のレース（dailyFinal）がメインレース。
  */
-import { COURSES, LAST_RACE_TITLE, WEATHERS, hashSeed, rng, type Course, type Weather } from './duckrace.ts';
+import { COURSES, LAST_RACE_TITLE, SECTIONS, SECTION_LABEL, WEATHERS, hashSeed, rng, type Course, type RaceRecord, type Weather } from './duckrace.ts';
 
 /** KAMO CUP を開く最低の人数（1組の最低の頭数でもある。「5羽中1着」くらいからが勝った手ごたえの出る線）。 */
 export const CUP_MIN = 5;
@@ -161,4 +161,28 @@ export function planLast(date: string, players: readonly string[]): string[][] {
 /** ファイナルレースの組の名前（1組だけなら「ファイナルレース」、組があれば「ファイナルレース 2組」）。 */
 export function lastHeatName(heat: number, heats: number): string {
   return heats <= 1 ? 'ファイナルレース' : `ファイナルレース ${heat + 1}組`;
+}
+
+// ---------------------------------------------------------------- 出走表の短評（D141）
+
+/**
+ * 出走表の短評（予想の材料。持ち主が疑似ユーザーの声 第3回の候補1を選んだ）。人のカモは前走の着順と、前走でいちばん速かった区間。
+ * 例「前走 3着・水の区間1番」。前走の記録がなければ空。
+ * 前走の区間の順位は、走った人の画面にも出ている結果なので、隠れた能力の答えにはならない。
+ */
+export function formNote(races: readonly Pick<RaceRecord, 'place' | 'clues'>[]): string {
+  const last = races[races.length - 1];
+  if (!last) return '';
+  const ranks = last.clues?.sectionRanks ?? [];
+  let best = -1;
+  ranks.forEach((r, i) => {
+    if (r > 0 && (best < 0 || r < ranks[best]!)) best = i;
+  });
+  return best < 0 ? `前走 ${last.place}着` : `前走 ${last.place}着・${SECTION_LABEL[SECTIONS[best]!]}の区間${ranks[best]}番`;
+}
+
+/** 人が足りない組を埋めたカモの短評（持ち主がいれば、ほかの人のカモ）。 */
+export function fillNote(owner: string | undefined, last: boolean): string {
+  if (!owner) return '';
+  return last ? 'ほかの人の未勝利のカモ' : 'ほかの人のカモ（前の夜まで）';
 }

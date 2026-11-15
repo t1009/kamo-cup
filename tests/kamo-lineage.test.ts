@@ -140,4 +140,38 @@ describe('血統（D128）', () => {
     // 1戦目のあとは、親を変えられない
     expect((await b('/api/kamo/season/parents', {})).status).toBe(400);
   });
+
+  it('種牡馬（D142）: ほかの人の優勝したオスを父にできる。母にはできない。優勝していないカモはだめ。3代の血統表', async () => {
+    const s = setup();
+    const ins = async (pid: string, look: number, end: string, gen: number, sire: number | null) => {
+      const r = await s.ctx.db.run(
+        `INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, best, weather, gen, sire, dam)
+         VALUES (?, 'n', ?, 0, ?, ?, 0, ?, ?, '[]', 0, 0, 0, '[]', ?, 'swim', 'ame', ?, ?, NULL)`,
+        pid, W1, `カモ${look}`, look, end === 'kanso' ? 'KAMO CUP 優勝' : 'G1 3着', end, new Date().toISOString(), gen, sire);
+      return Number(r.lastId);
+    };
+    // オスとメスの見た目の番号を探す
+    let male = 0;
+    while (sexOf(male) !== 'm') male++;
+    let female = 0;
+    while (sexOf(female) !== 'f') female++;
+    const grand = await ins('c'.repeat(32), male, 'kanso', 1, null);
+    const champ = await ins('9'.repeat(32), male, 'kanso', 2, grand);
+    const loser = await ins('d'.repeat(32), male, 'haitai', 1, null);
+    const champF = await ins('8'.repeat(32), female, 'kanso', 1, null);
+    s.clock.set(`${W2}T09:00:00+09:00`);
+    const b = browser(s.app, 'e'.repeat(32));
+    const list = (await (await b('/api/kamo/parents')).json()) as { studs: Array<{ id: number; owner: string }> };
+    expect(list.studs.map((x) => x.id)).toContain(champ);
+    expect(list.studs.map((x) => x.id)).not.toContain(loser);
+    expect(list.studs.map((x) => x.id)).not.toContain(champF);
+    expect((await b('/api/kamo/season/parents', { dam: champ })).status).toBe(400);
+    expect((await b('/api/kamo/season/parents', { sire: loser })).status).toBe(400);
+    const set = (await (await b('/api/kamo/season/parents', { sire: champ })).json()) as { lineage: Lineage };
+    expect(set.lineage.sire?.id).toBe(champ);
+    expect(genOf(set.lineage)).toBe(3);
+    const v = (await (await b('/api/kamo/season')).json()) as { pedigree: { sire?: { name: string; sire?: string } } | null };
+    expect(v.pedigree?.sire?.name).toBe(`カモ${male}`);
+    expect(v.pedigree?.sire?.sire).toBe(`カモ${male}`);
+  });
 });

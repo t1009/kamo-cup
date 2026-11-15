@@ -9,7 +9,7 @@
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
-import { cupOption, cupPrepCloseAt, eloUpdate, heatName, planNight, MAIN_SIZE, RATING_START, type NightKind } from '../core/duckcup.ts';
+import { cupOption, cupPrepCloseAt, eloUpdate, fillNote, formNote, heatName, planNight, MAIN_SIZE, RATING_START, type NightKind } from '../core/duckcup.ts';
 import {
   DUCK_NAMES, FOOD_SECTION, OPPONENT_LEVEL, SEASON_RACES, TACTICS, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace,
   type Entrant, type Food, type Rival, type Tactic, type Training, type Weather,
@@ -50,6 +50,8 @@ export interface CupEntry {
   me: boolean;
   /** 今週の着順（走った順）。 */
   places: number[];
+  /** 短評（前走の着順と、いちばん速かった区間。D141）。 */
+  note: string;
 }
 
 /**
@@ -143,7 +145,7 @@ async function fillMain(ctx: GameCtx, date: string, humans: readonly string[], n
   const out: Entrant[] = [];
   if (need <= 0) return out;
   const rows = await ctx.db.all<{ owner_player_id: string; rival: string }>(
-    "SELECT owner_player_id, rival FROM kamo_ghost WHERE stage = 'kessho' AND created_at < ? ORDER BY id DESC LIMIT 80", new Date(Date.parse(`${date}T00:00:00+09:00`)).toISOString());
+    "SELECT owner_player_id, rival FROM kamo_ghost WHERE stage IN ('kessho', 'g2') AND created_at < ? ORDER BY CASE stage WHEN 'kessho' THEN 0 ELSE 1 END, id DESC LIMIT 120", new Date(Date.parse(`${date}T00:00:00+09:00`)).toISOString());
   const owners = new Set(humans);
   for (const r of rows) {
     if (out.length >= need || owners.has(r.owner_player_id)) continue;
@@ -291,12 +293,12 @@ async function entriesOf(ctx: GameCtx, salt: string, night: Night, heat: number,
   for (const [i, s] of night.heats[heat]!.entries()) {
     if (s.startsWith('#')) {
       const f = night.fill[Number(s.slice(1))];
-      if (f) out.push({ lane: i + 1, name: f.name, look: f.look, owner: f.owner ?? '', me: false, places: [] });
+      if (f) out.push({ lane: i + 1, name: f.name, look: f.look, owner: f.owner ?? '', me: false, places: [], note: fillNote(f.owner, false) });
       continue;
     }
     const e = await entrantOf(ctx, salt, night.date, s).catch(() => null);
     if (!e) continue;
-    out.push({ lane: i + 1, name: e.career.name, look: e.career.look, owner: ownerNickname(s), me: s === playerId, places: e.career.races.map((r) => r.place) });
+    out.push({ lane: i + 1, name: e.career.name, look: e.career.look, owner: ownerNickname(s), me: s === playerId, places: e.career.races.map((r) => r.place), note: formNote(e.career.races) });
   }
   return out;
 }

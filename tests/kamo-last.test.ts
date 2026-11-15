@@ -7,7 +7,7 @@ import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { kamoKey } from '../src/server/kamo.ts';
 import { makeCtx } from './helpers.ts';
-import { LAST_SIZE, LAST_TITLE, lastOption, planLast } from '../src/core/duckcup.ts';
+import { LAST_SIZE, LAST_TITLE, formNote, lastOption, planLast } from '../src/core/duckcup.ts';
 import { newCareer, raceTitle, type Career, type Rival } from '../src/core/duckrace.ts';
 import { careerTag, playTurn, prepareTurn, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
 
@@ -53,6 +53,13 @@ type Season = { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Rec
 type LastMine = { canEnter: boolean; why: string | null; entered: boolean; entrants: number; closed: boolean; settled: boolean; heats: number; heat: number | null; heatName: string | null; field: Array<{ lane: number; me: boolean; owner: string }> };
 
 describe('ファイナルレースの決まり（D130）', () => {
+  it('短評（D141）: 前走の着順と、いちばん速かった区間', () => {
+    expect(formNote([])).toBe('');
+    expect(formNote([{ place: 3, clues: { sectionRanks: [2, 1, 0] } }])).toBe('前走 3着・水の区間1番');
+    expect(formNote([{ place: 1, clues: { sectionRanks: [1, 3, 1] } }])).toBe('前走 1着・陸の区間1番');
+    expect(formNote([{ place: 5 }])).toBe('前走 5着');
+  });
+
   it('組は6羽まで、できるだけ同じ頭数。日付で決まり、同じ人は2回入らない', () => {
     const ps = Array.from({ length: 13 }, (_, i) => `p${i}`);
     const h = planLast('2026-11-10', ps);
@@ -127,6 +134,8 @@ describe('ファイナルレース（D130）', () => {
     expect(m2.heatName).toBe('ファイナルレース');
     expect(m2.field).toHaveLength(LAST_SIZE);
     expect(m2.field.filter((e) => e.me)).toHaveLength(1);
+    // 短評（D141）: 人のカモは前走の着順と区間
+    expect((m2.field.find((e) => e.me) as { note?: string }).note).toMatch(/^前走 [0-9]+着/);
     expect((await A('/api/kamo/last/cancel', {})).status).toBe(400);
     // 21時10分: まだ走らない
     s.clock.set(`${day(1)}T21:10:00+09:00`);

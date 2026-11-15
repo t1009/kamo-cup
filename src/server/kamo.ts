@@ -197,13 +197,42 @@ export async function parentCandidates(ctx: GameCtx, playerId: string, week: str
   return rows.map((r) => ({ id: Number(r.id), name: r.name, look: Number(r.look), best: r.best as Section, weather: r.weather as Weather, gen: Number(r.gen), sex: sexOf(Number(r.look)), date: r.date, head: r.head }));
 }
 
+/** 種牡馬（ほかの人が育てた、KAMO CUP・G1 で優勝したオスのカモ。新しい順に12羽）。父にだけ選べる。D142 */
+export async function studCandidates(ctx: GameCtx, playerId: string, week: string): Promise<Array<Parent & { sex: Sex; date: string; head: string; owner: string }>> {
+  const rows = await ctx.db.all<{ id: number; player_id: string; name: string; look: number; best: string; weather: string; gen: number; date: string; head: string }>(
+    "SELECT id, player_id, name, look, best, weather, gen, date, head FROM kamo_run WHERE player_id <> ? AND egg_no = 0 AND date < ? AND end_reason = 'kanso' AND best IS NOT NULL ORDER BY date DESC, id DESC LIMIT 60", playerId, week);
+  return rows.filter((r) => sexOf(Number(r.look)) === 'm').slice(0, 12)
+    .map((r) => ({ id: Number(r.id), name: r.name, look: Number(r.look), best: r.best as Section, weather: r.weather as Weather, gen: Number(r.gen), sex: 'm' as const, date: r.date, head: r.head, owner: ownerNickname(r.player_id) }));
+}
+
+/** 3代の血統表（今週の卵の父母と、その父母の名前）。D142 */
+export interface Pedigree {
+  sire?: { name: string; look: number; sire?: string; dam?: string };
+  dam?: { name: string; look: number; sire?: string; dam?: string };
+}
+export async function pedigreeOf(ctx: GameCtx, lineage: Lineage | undefined): Promise<Pedigree | null> {
+  if (!lineage) return null;
+  const nameOf = async (id: number | null): Promise<string | undefined> => (id === null ? undefined : (await ctx.db.get<{ name: string }>('SELECT name FROM kamo_run WHERE id = ?', id))?.name);
+  const one = async (p: Parent | undefined) => {
+    if (!p) return undefined;
+    const r = await ctx.db.get<{ sire: number | null; dam: number | null }>('SELECT sire, dam FROM kamo_run WHERE id = ?', p.id);
+    const s = await nameOf(r?.sire ?? null);
+    const d = await nameOf(r?.dam ?? null);
+    return { name: p.name, look: p.look, ...(s ? { sire: s } : {}), ...(d ? { dam: d } : {}) };
+  };
+  const sire = await one(lineage.sire);
+  const dam = await one(lineage.dam);
+  return { ...(sire ? { sire } : {}), ...(dam ? { dam } : {}) };
+}
+
 /** その週の今週の卵の親（選んでいなければ undefined）。D128 */
 export async function lineageOf(ctx: GameCtx, playerId: string, week: string): Promise<Lineage | undefined> {
   const row = await ctx.db.get<{ sire: number | null; dam: number | null }>('SELECT sire, dam FROM kamo_lineage WHERE player_id = ? AND week = ?', playerId, week);
   if (!row || (row.sire === null && row.dam === null)) return undefined;
   const one = async (id: number | null): Promise<Parent | undefined> => {
     if (id === null) return undefined;
-    const r = await ctx.db.get<{ id: number; name: string; look: number; best: string | null; weather: string | null; gen: number }>('SELECT id, name, look, best, weather, gen FROM kamo_run WHERE id = ? AND player_id = ?', id, playerId);
+    // 父は種牡馬（ほかの人のカモ。D142）のこともあるので、記録の番号で読む（親を決めるときに、自分のカモか種牡馬かを確かめている）
+    const r = await ctx.db.get<{ id: number; name: string; look: number; best: string | null; weather: string | null; gen: number }>('SELECT id, name, look, best, weather, gen FROM kamo_run WHERE id = ?', id);
     return r && r.best && r.weather ? { id: Number(r.id), name: r.name, look: Number(r.look), best: r.best as Section, weather: r.weather as Weather, gen: Number(r.gen) } : undefined;
   };
   const sire = await one(row.sire);
@@ -217,11 +246,13 @@ export async function setLineage(ctx: GameCtx, playerId: string, week: string, r
   const { sire, dam } = raw as { sire?: unknown; dam?: unknown };
   const started = await ctx.db.get<{ races: number }>('SELECT races FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
   if (started && Number(started.races) > 0) throw new GameError('1戦目を走ったあとは、親を変えられません');
-  const cands = await parentCandidates(ctx, playerId, week);
+  const own = await parentCandidates(ctx, playerId, week);
+  const studs = await studCandidates(ctx, playerId, week);
   const pick = (v: unknown, sex: Sex): number | null => {
     if (v === null || v === undefined) return null;
-    const c = cands.find((x) => x.id === v);
-    if (!c) throw new GameError('親にできるのは、自分が育てた今週の卵のカモだけです');
+    // 父は、自分のオスか種牡馬（ほかの人の優勝したオス）。母は自分のメスだけ（D142）
+    const c = [...own, ...(sex === 'm' ? studs : [])].find((x) => x.id === v);
+    if (!c) throw new GameError(sex === 'm' ? '父にできるのは、自分が育てたオスか、種牡馬（優勝したオス）だけです' : '母にできるのは、自分が育てたメスのカモだけです');
     if (c.sex !== sex) throw new GameError(sex === 'm' ? '父はオスのカモから選びます' : '母はメスのカモから選びます');
     return c.id;
   };

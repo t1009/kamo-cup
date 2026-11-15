@@ -12,7 +12,7 @@
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
-import { cupPrepCloseAt, lastHeatName, lastOption, lastStartAt, planLast, LAST_FILL_LEVEL, LAST_SIZE } from '../core/duckcup.ts';
+import { cupPrepCloseAt, fillNote, formNote, lastHeatName, lastOption, lastStartAt, planLast, LAST_FILL_LEVEL, LAST_SIZE } from '../core/duckcup.ts';
 import { DUCK_NAMES, SEASON_RACES, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace, type Entrant, type Food, type Rival, type Training, type Weather } from '../core/duckrace.ts';
 import { FOODS, TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -306,12 +306,12 @@ async function entriesOf(ctx: GameCtx, salt: string, night: LastNight, heat: num
   for (const [i, s] of night.heats[heat]!.entries()) {
     if (s.startsWith('#')) {
       const f = night.fill[Number(s.slice(1))];
-      if (f) out.push({ lane: i + 1, name: f.name, look: f.look, owner: f.owner ?? '', me: false, places: [] });
+      if (f) out.push({ lane: i + 1, name: f.name, look: f.look, owner: f.owner ?? '', me: false, places: [], note: fillNote(f.owner, true) });
       continue;
     }
     const e = await entrantOf(ctx, salt, night.date, s).catch(() => null);
     if (!e) continue;
-    out.push({ lane: i + 1, name: e.career.name, look: e.career.look, owner: ownerNickname(s), me: s === playerId, places: e.career.races.map((r) => r.place) });
+    out.push({ lane: i + 1, name: e.career.name, look: e.career.look, owner: ownerNickname(s), me: s === playerId, places: e.career.races.map((r) => r.place), note: formNote(e.career.races) });
   }
   return out;
 }

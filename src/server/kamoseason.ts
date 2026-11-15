@@ -13,7 +13,7 @@ import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, SEASON_RACES, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
-import { cupsOf, jstDate, lineageOf, recordRaces, replayTurns } from './kamo.ts';
+import { cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, replayTurns, type Pedigree } from './kamo.ts';
 import type { Lineage } from '../core/duckrace.ts';
 import { lastEntered } from './kamolast.ts';
 
@@ -31,6 +31,8 @@ export interface SeasonView {
   cups: Record<string, FixedRace>;
   /** 今週の卵の親（選んでいなければ null。D128）。 */
   lineage: Lineage | null;
+  /** 3代の血統表（親を選んでいなければ null。D142）。 */
+  pedigree: Pedigree | null;
   races: number;
   /** 使った枠（曜日と、どう使ったか）。 */
   slots: Array<{ slot: number; how: string }>;
@@ -121,6 +123,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     matches: (await matchesOf(ctx, playerId, week)).obj,
     cups: (await cupsOf(ctx, playerId, week)).obj,
     lineage: (await lineageOf(ctx, playerId, week)) ?? null,
+    pedigree: await pedigreeOf(ctx, await lineageOf(ctx, playerId, week)),
     races: turns.length,
     slots: slots.map((s) => ({ slot: Number(s.slot), how: s.how })),
     owed: finished ? 0 : Math.max(0, slots.length - turns.length),

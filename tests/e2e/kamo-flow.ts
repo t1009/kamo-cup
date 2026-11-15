@@ -586,7 +586,30 @@ async function lastFlow(width: number): Promise<void> {
   await page.waitForSelector('.season-cal');
   assert.match((await page.textContent('.season-cal')) ?? '', /終/, 'こよみにファイナルレースの印がない');
   say(`${width}px: 毎晩21時15分のファイナルレース（申し込む → 締切 → 結果）`);
-  assert.deepEqual(errors, [], '画面のエラー（ファイナルレース）');
+  // 一緒に見る部屋（D143）: 予想の画面から部屋を作る → 別の人がリンクで入る → 配信者のスタートで、見る人にもレースが始まる
+  await page.click('[data-final]');
+  await page.waitForSelector('[data-tab="last"]');
+  await page.click('[data-tab="last"]');
+  await page.waitForSelector('[data-watch-new]');
+  await page.click('[data-watch-new]');
+  await page.waitForSelector('.share-url');
+  await noOverflow(page, `一緒に見る部屋（${width}px）`);
+  const link = ((await page.textContent('.share-url')) ?? '').trim();
+  assert.match(link, /\?watch=[A-Z0-9]{6}$/, '部屋のリンクがない');
+  const viewerCtx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
+  const viewer = await viewerCtx.newPage();
+  viewer.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await viewer.goto(link.replace(/^https?:\/\/[^/]+/, BASE));
+  await viewer.waitForSelector('text=スタートを待っています');
+  assert.equal(await viewer.locator('canvas').count(), 0, 'スタートの前に、見る人にレースが出ている');
+  if (process.env.E2E_SHOTS) {
+    await page.screenshot({ path: `${process.env.E2E_SHOTS}/watch-host-${width}.png`, fullPage: true });
+    await viewer.screenshot({ path: `${process.env.E2E_SHOTS}/watch-viewer-${width}.png`, fullPage: true });
+  }
+  await page.click('[data-watch-start]');
+  await viewer.waitForSelector('canvas', { timeout: 15000 });
+  say(`${width}px: 一緒に見る部屋（作る → リンクで入る → スタートで、見る人にもレース）`);
+  assert.deepEqual(errors, [], '画面のエラー（ファイナルレース・一緒に見る部屋）');
   await browser.close();
 }
 

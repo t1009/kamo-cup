@@ -92,6 +92,8 @@ interface SeasonView {
   cups: Record<string, FixedRace>;
   /** 今週の卵の親（D128）。 */
   lineage: Lineage | null;
+  /** 3代の血統表（D142）。 */
+  pedigree?: Pedigree | null;
   races: number;
   slots: Array<{ slot: number; how: string }>;
   owed: number;
@@ -279,7 +281,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     <section class="frame season-box">
       <div class="season-duck">${duck(c.look, 0, 4, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>
         <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${c.races.length}/${SEASON_RACES}${tr('戦')}・${tr('賞金')} ${c.prize} pt</span></div>
-        ${c.lineage ? `<div class="small lineage">${lineageLine(c.lineage)}</div>` : ''}
+        ${c.lineage ? `<div class="small lineage">${lineageLine(c.lineage)}</div>` : ''}${v.pedigree ? pedigreeHtml(c.name, v.pedigree) : ''}
         <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
       ${stripHtml(c)}
       <div class="season-cal">${cal}</div>
@@ -291,6 +293,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     ${done ? `<section class="frame small rest-box"><h2>${champion ? tr('優勝おめでとう！ 残りの日は') : tr('残りの日は')}</h2><div>${tr('{name}のまま、人のカモと対戦できます（シーズンの順位には入りません）', { name: esc(c.name) })}</div>
       <div class="btns tight"><button class="btn yellow dot" data-duel-new>${tr('挑戦状を作る')}</button><button class="btn dot" data-live>${tr('いっせいレース')}</button><button class="btn dot" data-room-new>${tr('招待レースを作る')}</button><button class="btn dot" data-again>${tr('おかわり（練習の卵）')}</button></div><div data-duels></div></section>` : ''}
     ${done ? `<section class="frame small tomorrow"><h2>${tr('来週の予告')}</h2>${tr('来週の卵：')}<b>${tr(eggTeaser(nextWeek(v.week), KEY))}</b><br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextWeek(v.week)).name)}</b></section>` : ''}
+    ${done ? '' : '<div data-tonight></div>'}
     ${done ? '' : `<section class="frame vs-box"><button class="btn dot vs-open" data-versus>${tr('対戦する（人のカモと）')}</button><div class="small muted" data-vs-wait></div><div data-duels></div></section>`}
     <div data-news></div>
     <div data-hall></div>
@@ -301,6 +304,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   app.querySelector('[data-cup-watch]')?.addEventListener('click', () => watchCup(v), { once: true });
   if (cupMode && !unseenCup) void fillCup();
   if (lastMode || lastInvite) void fillLast();
+  if (!done) void fillTonight();
   app.querySelector('[data-quiz]')?.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? 6), { once: true });
   app.querySelector('[data-catchup]')?.addEventListener('click', () => seasonAd('catchup'), { once: true });
   app.querySelector('[data-advance]')?.addEventListener('click', () => seasonAd('advance'), { once: true });
@@ -324,7 +328,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
 // ---------------------------------------------------------------- 毎晩21時の KAMO CUP（D125）
 
 /** 今夜の自分の KAMO CUP（src/server/kamocup.ts の CupMine）。 */
-interface CupEntry { lane: number; name: string; look: number; owner: string; me: boolean; places: number[] }
+interface CupEntry { lane: number; name: string; look: number; owner: string; me: boolean; places: number[]; note?: string }
 interface CupMine {
   date: string;
   kind: NightKind;
@@ -421,7 +425,7 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
     return;
   }
   const sel: { training: Training | null; food: Food | null; tactic: Tactic | null } = { training: m.prep?.training ?? null, food: m.prep?.food ?? null, tactic: m.prep?.tactic ?? null };
-  const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}</div></td></tr>`).join('')}</table>`;
+  const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}</div>${e.note ? `<div class="form-note">${esc(trx(e.note))}</div>` : ''}</td></tr>`).join('')}</table>`;
   const head = `<h2>${px('kuma', 2)}${tr('今夜21時')}　${esc(title)}</h2>
     <div class="small">${m.kind === 'cup' ? (m.heats === 1 ? tr('人のカモだけの G1。{n}羽で走ります（今夜は本戦だけ）。', { n: m.field.length }) : tr('人のカモだけの G1。{n}羽で走ります（今夜は{h}組。いちばん上の組が本戦）。', { n: m.field.length, h: m.heats })) : tr('今夜の G1 は、人のカモと、前の夜までの G1 のカモ（足りなければ CPU）で走るメインレース。人のカモが5羽そろう夜は KAMO CUP になります。')}</div>
     <div class="cup-course"><b>${esc(tr(course.name))}</b> ${weatherTag(m.weather)}</div>${courseBar(course)}${fieldHtml}`;
@@ -464,6 +468,188 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
       renderCup(box, m, tr('通信できませんでした'));
     }
   });
+}
+
+// ---------------------------------------------------------------- 今夜の番組（D141。人数と、カレンダーに入れる）
+
+/** 今週の画面の「今夜の番組」: 21時のレースに出る人のカモの数・21時15分のファイナルレースの申し込みの数・カレンダーに入れるボタン。 */
+async function fillTonight(): Promise<void> {
+  const box = app.querySelector<HTMLElement>('[data-tonight]');
+  if (!box) return;
+  let cup: { kind: NightKind; entrants: number; heats: number } | null = null;
+  let last: { entrants: number; open: boolean } | null = null;
+  try {
+    const [a, b] = await Promise.all([fetch('/api/kamo/cup', { credentials: 'same-origin' }), fetch('/api/kamo/last/race', { credentials: 'same-origin' })]);
+    if (a.ok) cup = (await a.json()) as { kind: NightKind; entrants: number; heats: number };
+    if (b.ok) last = (await b.json()) as { entrants: number; open: boolean };
+  } catch {
+    /* 番組が読めなくても、カレンダーのボタンは出す */
+  }
+  if (!app.contains(box)) return;
+  const main = !cup ? '' : cup.kind === 'cup'
+    ? tr('KAMO CUP（人のカモ {n}羽・{h}組）', { n: cup.entrants, h: cup.heats })
+    : cup.kind === 'main' ? tr('G1 メインレース（人のカモ {n}羽）', { n: cup.entrants }) : tr('みんなのカモのレース');
+  const fin = !last ? '' : last.open ? (last.entrants ? tr('ファイナルレース（人のカモ {n}羽）', { n: last.entrants }) : tr('ファイナルレース（未勝利のカモたち）')) : tr('ファイナルレース（今のところ申し込み {n}羽）', { n: last.entrants });
+  box.innerHTML = enPunct(`<section class="frame small tonight"><h2>${tr('今夜の番組')}</h2>
+    ${main ? `<div class="tn-row"><b class="dot">21:00</b>${esc(main)}</div>` : ''}${fin ? `<div class="tn-row"><b class="dot">21:15</b>${esc(fin)}</div>` : ''}
+    <div class="btns tight"><button class="btn dot" data-tn-final>${tr('予想する')}</button><button class="btn dot" data-ics>${tr('カレンダーへ')}</button></div>
+    <div class="small muted">${tr('毎晩20時50分のお知らせを、スマホのカレンダーに入れます（毎日くり返し）')}</div></section>`);
+  box.querySelector('[data-tn-final]')!.addEventListener('click', () => void finalScreen());
+  box.querySelector('[data-ics]')!.addEventListener('click', () => {
+    sfx('tap');
+    downloadIcs();
+  });
+}
+
+/** 毎晩20時50分（日本時間）のお知らせを、カレンダーのファイル（.ics）にして渡す。サーバーは使わない（月額を増やさない）。 */
+function downloadIcs(): void {
+  const now = new Date();
+  const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const day = new Date(now.getTime() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+  const url = `${location.origin}/duck.html`;
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//KAMO CUP//JP', 'CALSCALE:GREGORIAN',
+    'BEGIN:VTIMEZONE', 'TZID:Asia/Tokyo', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:JST', 'END:STANDARD', 'END:VTIMEZONE',
+    'BEGIN:VEVENT', `UID:kamo-cup-night-${stamp}@kamo-cup`, `DTSTAMP:${stamp}`,
+    `DTSTART;TZID=Asia/Tokyo:${day}T205000`, 'DURATION:PT30M', 'RRULE:FREQ=DAILY',
+    `SUMMARY:${lang === 'en' ? 'KAMO CUP tonight (21:00 / 21:15 JST)' : 'KAMO CUP 今夜のレース（21時・21時15分）'}`,
+    `DESCRIPTION:${lang === 'en' ? 'Set your G1 plan by 20:50 and pick tonight\'s winners. ' : '20時50分までに G1 の調教を決めて、今夜の予想を。'}${url}`,
+    `URL:${url}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:KAMO CUP', 'TRIGGER:PT0M', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR',
+  ];
+  const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'kamo-cup.ics';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(a.href);
+    a.remove();
+  }, 1000);
+}
+
+// ---------------------------------------------------------------- 一緒に見る部屋（D143。配信でネタバレしない）
+
+/** 一緒に見る部屋の様子（src/server/kamowatch.ts の WatchView）。 */
+interface WatchView {
+  code: string;
+  date: string;
+  race: 'main' | 'last';
+  delay: number;
+  host: boolean;
+  ready: boolean;
+  startedAt: string | null;
+  now: string;
+  heat: { field: Entrant[]; seed: number; course: string; weather: Weather; order: number[] } | null;
+  finalSeed: number | null;
+  title: string | null;
+}
+
+const watchUrl = (code: string) => `${location.origin}/duck.html?watch=${code}`;
+
+/** 予想の画面の下の「一緒に見る部屋を作る」。 */
+function watchNewButton(race: 'main' | 'last'): string {
+  return `<div class="btns one watch-new"><button class="btn dot" data-watch-new="${race}">${tr('配信で一緒に見る部屋を作る')}</button></div>`;
+}
+function bindWatchNew(): void {
+  app.querySelector<HTMLButtonElement>('[data-watch-new]')?.addEventListener('click', async (ev) => {
+    const b = ev.currentTarget as HTMLButtonElement;
+    b.disabled = true;
+    try {
+      const v = await api<WatchView>('/api/kamo/watch', { race: b.dataset.watchNew });
+      watchScreen(v.code);
+    } catch (e) {
+      b.disabled = false;
+      b.textContent = (e as Error).message;
+    }
+  }, { once: true });
+}
+
+/** 一緒に見る部屋（作った人はリンク・遅らせる秒数・スタート。見る人はスタートを待つ）。 */
+function watchScreen(code: string): void {
+  let v: WatchView | null = null;
+  let played = false;
+  let timer = 0;
+  mount(`<div class="res-head dot">${tr('一緒に見る部屋')}</div><div data-watch><div class="boot">…</div></div>`);
+  const box = app.querySelector<HTMLElement>('[data-watch]')!;
+  const render = () => {
+    if (!v || !app.contains(box)) return;
+    const raceName = v.race === 'last' ? tr('21:15 ファイナルレース') : tr('21:00 メインレース');
+    const head = `<section class="frame small center"><b>${esc(raceName)}</b>${v.title && v.title !== 'ファイナルレース' && v.title !== 'メインレース' ? `<br>${esc(trx(v.title))}` : ''}<br>${jpDay(v.date)}</section>`;
+    if (v.startedAt) {
+      const startAt = Date.parse(v.startedAt) + (v.host ? 0 : v.delay * 1000);
+      const left = Math.ceil((startAt - (Date.now() + skew)) / 1000);
+      box.innerHTML = enPunct(`${head}<section class="frame center"><div class="dot watch-count">${left > 0 ? tr('あと {n} 秒で発走', { n: left }) : tr('発走！')}</div></section>`);
+      if (left <= 0 && !played) play();
+      return;
+    }
+    box.innerHTML = enPunct(`${head}
+      ${v.host ? `<section class="frame small"><h2>${tr('この部屋のリンク（コメント欄に貼る）')}</h2><div class="share-url dot">${esc(watchUrl(v.code))}</div>
+        <div class="btns tight"><button class="btn dot" data-watch-copy>${tr('リンクをコピー')}</button></div>
+        <div class="small">${tr('配信の遅れに合わせて、見る人の画面を遅らせる')}</div>
+        <div class="train">${[0, 5, 10].map((d) => `<button class="chip" data-watch-delay="${d}" aria-pressed="${v!.delay === d}">${d ? tr('{n}秒', { n: d }) : tr('遅らせない')}</button>`).join('')}</div></section>
+        <div class="go-dock"><button class="go dot" data-watch-start ${v.ready ? '' : 'disabled'}>${v.ready ? tr('スタート（全員で見る）') : tr('締切のあと、レースが走ってから押せます')}</button></div>`
+      : `<section class="frame small center">${tr('配信者がスタートを押すと、全員で同時にレースを見られます。この部屋では、スタートまで結果は出ません。')}${v.delay ? `<br>${tr('配信に合わせて {n} 秒遅れて始まります', { n: v.delay })}` : ''}</section>
+        <div class="go-dock"><div class="go dot off">${tr('スタートを待っています…')}</div></div>`}
+      <div class="small center muted">${tr('ほかの画面で結果を先に見ないでね')}</div>`);
+    box.querySelector('[data-watch-copy]')?.addEventListener('click', () => {
+      void navigator.clipboard?.writeText(watchUrl(v!.code)).catch(() => undefined);
+      sfx('tap');
+    });
+    box.querySelectorAll<HTMLButtonElement>('[data-watch-delay]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        v = await api<WatchView>(`/api/kamo/watch/${code}/delay`, { delay: Number(b.dataset.watchDelay) });
+        render();
+      } catch {
+        /* 次の読み直しで戻る */
+      }
+    }));
+    box.querySelector<HTMLButtonElement>('[data-watch-start]')?.addEventListener('click', async (ev) => {
+      (ev.currentTarget as HTMLButtonElement).disabled = true;
+      try {
+        v = await api<WatchView>(`/api/kamo/watch/${code}/start`, {});
+        render();
+      } catch {
+        /* 次の読み直しで戻る */
+      }
+    }, { once: true });
+  };
+  /** 画面の時計とサーバーの時計のずれ（全員が同じ時刻に始めるため）。 */
+  let skew = 0;
+  const poll = async () => {
+    if (!app.contains(box) || played) return;
+    try {
+      const res = await fetch(`/api/kamo/watch/${code}`, { credentials: 'same-origin' });
+      if (res.ok) {
+        v = (await res.json()) as WatchView;
+        skew = Date.parse(v.now) - Date.now();
+      } else if (!v) {
+        box.innerHTML = `<section class="frame small center">${tr('その部屋は見つかりません')}</section>`;
+        return;
+      }
+    } catch {
+      /* 通信できなければ、次にもう一度 */
+    }
+    render();
+    timer = window.setTimeout(() => void poll(), v?.startedAt ? 500 : 3000);
+  };
+  const play = () => {
+    if (!v || played) return;
+    played = true;
+    window.clearTimeout(timer);
+    const back = () => watchScreen(code);
+    if (v.heat) {
+      const course = COURSES.find((x) => x.id === v!.heat!.course) ?? COURSES[0]!;
+      const field = v.heat.field.map((e) => ({ ...e, isPlayer: false }));
+      raceScreen(field, simulateRace(field, v.heat.seed, course, v.heat.weather, true), { title: trx(v.title ?? ''), course, weather: v.heat.weather, training: null, food: null, marks: [], bet: null, odds: null, crowd: null, onDone: back });
+    } else if (v.finalSeed !== null) {
+      const { field, option } = dailyFinal(v.date);
+      raceScreen(field, simulateRace(field, v.finalSeed, option.course, option.weather, true), { title: tr('みんなのカモのレース'), course: option.course, weather: option.weather, training: null, food: null, marks: [], bet: null, odds: null, crowd: null, onDone: back });
+    }
+  };
+  void poll();
 }
 
 // ---------------------------------------------------------------- 毎晩21時15分のファイナルレース（D130）
@@ -540,7 +726,7 @@ function renderLast(box: HTMLElement, m: LastMine, open: boolean, msg = ''): voi
   // 締切のあと: 出走表
   if (m.closed) {
     const p = m.prep;
-    const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}</div></td></tr>`).join('')}</table>`;
+    const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}</div>${e.note ? `<div class="form-note">${esc(trx(e.note))}</div>` : ''}</td></tr>`).join('')}</table>`;
     box.innerHTML = enPunct(`<section class="frame last-box">${head}${fieldHtml}<div class="small">${p ? `${tr('調教')} ${tr(TRAINING_LABEL[p.training])}・${tr('エサ')} ${tr(FOOD_LABEL[p.food])}` : ''}${m.heats > 1 ? `<br>${tr('今夜は{h}組。どの組も1着なら重賞へ', { h: m.heats })}` : ''}</div></section>
       <div class="go-dock"><div class="go dot off">${tr('締め切りました。{t}に発走します', { t: jstTime(m.startAt) })}</div></div>`);
     return;
@@ -947,7 +1133,15 @@ function eggScreen(): void {
 // ---------------------------------------------------------------- 血統（D128）
 
 /** 親にできるカモ（サーバーの parentCandidates）。 */
-interface ParentCand extends Parent { sex: 'm' | 'f'; date: string; head: string }
+interface ParentCand extends Parent { sex: 'm' | 'f'; date: string; head: string; owner?: string }
+
+/** 3代の血統表（今週の画面。たためる。D142）。 */
+interface Pedigree { sire?: { name: string; look: number; sire?: string; dam?: string }; dam?: { name: string; look: number; sire?: string; dam?: string } }
+function pedigreeHtml(self: string, p: Pedigree): string {
+  const cell = (x: string | undefined, cls: string) => `<div class="pd ${cls}">${x ? esc(x) : '—'}</div>`;
+  const parent = (x: Pedigree['sire'], label: string) => `<div class="pd-row"><div class="pd p1">${x ? `${duck(x.look, 0, 1)}${esc(x.name)}` : '—'}<span class="pd-l">${label}</span></div><div class="pd-g">${cell(x?.sire, 'g')}${cell(x?.dam, 'g')}</div></div>`;
+  return `<details class="pedigree"><summary class="small">${tr('血統表（3代）')}</summary><div class="pd-grid"><div class="pd self dot">${esc(self)}</div><div>${parent(p.sire, tr('父'))}${parent(p.dam, tr('母'))}</div></div></details>`;
+}
 
 /** 血統の1行（「3代目・父 〇〇・母 〇〇」）。 */
 function lineageLine(l: Lineage): string {
@@ -963,13 +1157,13 @@ function lineageLine(l: Lineage): string {
 async function fillParents(): Promise<void> {
   const box = app.querySelector<HTMLElement>('[data-parents]');
   if (!box) return;
-  let data: { candidates: ParentCand[]; lineage: Lineage | null; chosen: boolean };
+  let data: { candidates: ParentCand[]; studs?: ParentCand[]; lineage: Lineage | null; chosen: boolean };
   try {
     data = await api('/api/kamo/parents');
   } catch {
     return;
   }
-  if (!app.contains(box) || !data.candidates.length) return;
+  if (!app.contains(box) || (!data.candidates.length && !data.studs?.length)) return;
   let sel: { sire: number | null; dam: number | null } = { sire: data.lineage?.sire?.id ?? null, dam: data.lineage?.dam?.id ?? null };
   // まだ選んでいなければ、前回のカモを親にしておく（あとで変えられる）
   if (!data.chosen) {
@@ -987,11 +1181,12 @@ async function fillParents(): Promise<void> {
   };
   const render = () => {
     const row = (slot: 'sire' | 'dam', sex: 'm' | 'f') => {
-      const list = data.candidates.filter((c) => c.sex === sex);
-      return `<div class="small dot">${slot === 'sire' ? tr('父（オス）') : tr('母（メス）')}</div><div class="par-list">${list.length ? [`<button class="chip" data-par="${slot}:" aria-pressed="${sel[slot] === null}">${tr('なし')}</button>`, ...list.map((c) => `<button class="chip par" data-par="${slot}:${c.id}" aria-pressed="${sel[slot] === c.id}">${duck(c.look, 0, 2)}<span>${esc(c.name)}<span class="owner">${jpDay(c.date)}${tr('の週')}・${esc(trx(c.head))}${c.gen >= 2 ? `・${tr('{n}代目', { n: c.gen })}` : ''}</span></span></button>`)].join('') : `<span class="small muted">${sex === 'm' ? tr('オスのカモをまだ育てていません') : tr('メスのカモをまだ育てていません')}</span>`}</div>`;
+      // 父は、自分のオスのあとに種牡馬（ほかの人の優勝したオス。D142）
+      const list = [...data.candidates.filter((c) => c.sex === sex), ...(slot === 'sire' ? data.studs ?? [] : [])];
+      return `<div class="small dot">${slot === 'sire' ? tr('父（オス）') : tr('母（メス）')}</div><div class="par-list">${list.length ? [`<button class="chip" data-par="${slot}:" aria-pressed="${sel[slot] === null}">${tr('なし')}</button>`, ...list.map((c) => `<button class="chip par" data-par="${slot}:${c.id}" aria-pressed="${sel[slot] === c.id}">${duck(c.look, 0, 2)}<span>${esc(c.name)}${c.owner ? `<span class="tag yellow stud-tag">${tr('種牡馬')}</span>` : ''}<span class="owner">${c.owner ? `${esc(c.owner)}${tr('さんのカモ')}・` : ''}${jpDay(c.date)}${tr('の週')}・${esc(trx(c.head))}${c.gen >= 2 ? `・${tr('{n}代目', { n: c.gen })}` : ''}</span></span></button>`)].join('') : `<span class="small muted">${sex === 'm' ? tr('オスのカモをまだ育てていません') : tr('メスのカモをまだ育てていません')}</span>`}</div>`;
     };
     box.innerHTML = enPunct(`<section class="frame parents-box"><h2>${tr('親を選ぶ（血統）')}</h2>
-      <div class="small">${tr('育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。親の得意を知っているほど、読みやすい。')}</div>
+      <div class="small">${tr('育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。父には、ほかの人が育てた優勝したオス（種牡馬）も選べます。親の得意を知っているほど、読みやすい。')}</div>
       ${row('sire', 'm')}${row('dam', 'f')}
       <div class="small err" data-par-err></div></section>`);
     box.querySelectorAll<HTMLButtonElement>('[data-par]').forEach((b) => b.addEventListener('click', () => {
@@ -2648,15 +2843,17 @@ function finalMain(v: MainView): void {
     <section class="frame"><h2>${esc(tr(course.name))} ${weatherTag(weather)}</h2>${courseBar(course)}
       <div class="opts-list bet-list">${rows.map((e) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="${v.mine === e.lane}" ${v.closed ? 'disabled' : ''}>
         <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
-        <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span></span>
-        <span class="mark dot"></span><span class="odds dot">${(v.odds[e.lane - 1] ?? 1).toFixed(1)}${tr('倍')}</span></button>`).join('')}</div>
-      <div class="small muted">${tr('倍率は予想した人の数から（当てた人が少ないほど高い）。')}${tr('能力と作戦は、発走まで秘密です。')}</div></section>
+        <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span>${e.note ? `<span class="form-note">${esc(trx(e.note))}</span>` : ''}</span>
+        <span class="mark dot"></span><span class="odds dot">${total ? `${(v.odds[e.lane - 1] ?? 1).toFixed(1)}${tr('倍')}` : '—'}</span></button>`).join('')}</div>
+      <div class="small muted">${total ? '' : `${tr('まだだれも予想していません。最初の予想で倍率が出ます。')}`}${tr('倍率は予想した人の数から（当てた人が少ないほど高い）。')}${tr('能力と作戦は、発走まで秘密です。')}${tr('短評は前走の着順と、いちばん速かった区間。')}</div></section>
     ${v.closed && v.race
       ? tr('<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>')
       : v.closed
         ? `<div class="go-dock"><button class="go dot" data-back>${tr('発走のしたくをしています。少しあとで開いてください')}</button></div>`
-        : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}`);
+        : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}
+    ${watchNewButton('main')}`);
   bindFinalTabs('main');
+  bindWatchNew();
   app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', async () => {
     if (v.closed) return;
     app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = true));
@@ -2774,15 +2971,17 @@ function lastBet(v: LastRaceView): void {
     ${v.open ? `<section class="frame"><h2>${esc(tr(course.name))} ${weatherTag(weather)}</h2>${courseBar(course)}
       <div class="opts-list bet-list">${rows.map((e) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="${v.mine === e.lane}" ${v.closed ? 'disabled' : ''}>
         <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
-        <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span></span>
-        <span class="mark dot"></span><span class="odds dot">${(v.odds[e.lane - 1] ?? 1).toFixed(1)}${tr('倍')}</span></button>`).join('')}</div>
-      <div class="small muted">${tr('倍率は予想した人の数から（当てた人が少ないほど高い）。')}${tr('能力と作戦は、発走まで秘密です。')}</div></section>` : `<section class="frame small center"><h2>${esc(tr(course.name))} ${weatherTag(weather)}</h2>${courseBar(course)}</section>`}
+        <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span>${e.note ? `<span class="form-note">${esc(trx(e.note))}</span>` : ''}</span>
+        <span class="mark dot"></span><span class="odds dot">${total ? `${(v.odds[e.lane - 1] ?? 1).toFixed(1)}${tr('倍')}` : '—'}</span></button>`).join('')}</div>
+      <div class="small muted">${total ? '' : `${tr('まだだれも予想していません。最初の予想で倍率が出ます。')}`}${tr('倍率は予想した人の数から（当てた人が少ないほど高い）。')}${tr('能力と作戦は、発走まで秘密です。')}${tr('短評は前走の着順と、いちばん速かった区間。')}</div></section>` : `<section class="frame small center"><h2>${esc(tr(course.name))} ${weatherTag(weather)}</h2>${courseBar(course)}</section>`}
     ${v.closed && v.race
       ? tr('<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>')
       : v.closed
         ? `<div class="go-dock"><button class="go dot" data-back>${tr('発走のしたくをしています。少しあとで開いてください')}</button></div>`
-        : `<div class="go-dock"><button class="go dot" data-back>${!v.open ? tr('卵にもどる') : v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}`);
+        : `<div class="go-dock"><button class="go dot" data-back>${!v.open ? tr('卵にもどる') : v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}
+    ${watchNewButton('last')}`);
   bindFinalTabs('last');
+  bindWatchNew();
   app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', async () => {
     if (v.closed) return;
     app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = true));
@@ -2834,8 +3033,10 @@ function finalLive(v: FinalView): void {
       <div class="small muted">${markLegend()}${tr('倍率は予想した人の数から（当てた人が少ないほど高い）。')}</div></section>
     ${v.closed && v.seed !== null
       ? tr('<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>')
-      : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}`);
+      : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}
+    ${watchNewButton('main')}`);
   bindFinalTabs('main');
+  bindWatchNew();
   app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', async () => {
     if (v.closed) return;
     app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = true));
@@ -2955,6 +3156,12 @@ async function boot(): Promise<void> {
       account !== 'linked' && account !== 'switched',
     );
     return;
+  }
+  // 一緒に見る部屋のリンク（D143）
+  const watchCode = new URLSearchParams(location.search).get('watch');
+  if (online && watchCode && /^[0-9A-Za-z]{6}$/.test(watchCode)) {
+    history.replaceState(null, '', '/duck.html');
+    return watchScreen(watchCode.toUpperCase());
   }
   const roomCode = new URLSearchParams(location.search).get('room');
   if (online && roomCode && /^[0-9A-Za-z]{6}$/.test(roomCode)) {

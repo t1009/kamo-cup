@@ -12,11 +12,12 @@ import { countEvent, countReport } from './kamocount.ts';
 import { getSeason, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
 import { cupMine, cupTick, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
 import { cancelLast, enterLast, getLastRace, lastMine, placeLastBet } from './kamolast.ts';
+import { createWatch, setWatchDelay, startWatch, watchView } from './kamowatch.ts';
 import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, prepLive, runDuel, setDuel, startRoom } from './kamoduel.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { RULES_LATEST } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, shareReward, useItem, walletView } from './kamowallet.ts';
-import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun, lineageOf, parentCandidates, setLineage } from './kamo.ts';
+import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun, lineageOf, parentCandidates, setLineage, studCandidates } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -257,6 +258,24 @@ export function createApp(deps: AppDeps) {
     await placeLastBet(ctx, w, await c.req.json().catch(() => null));
     return c.json(await getLastRace(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
   });
+  /** 一緒に見る部屋（D143）: 作る・様子・遅らせる秒数・スタート。部屋の中ではスタートまで結果を見せない。 */
+  app.post('/api/kamo/watch', async (c) => {
+    await limit(c);
+    const pid = playerId(c, true)!;
+    return c.json(await createWatch(ctx, deps.salt, pid, await c.req.json().catch(() => null)));
+  });
+  app.get('/api/kamo/watch/:code', async (c) => {
+    await cupTick(ctx, deps.salt);
+    return c.json(await watchView(ctx, deps.salt, c.req.param('code').toUpperCase(), playerId(c, false)));
+  });
+  app.post('/api/kamo/watch/:code/delay', async (c) => {
+    await limit(c);
+    return c.json(await setWatchDelay(ctx, deps.salt, playerId(c, true)!, c.req.param('code').toUpperCase(), await c.req.json().catch(() => null)));
+  });
+  app.post('/api/kamo/watch/:code/start', async (c) => {
+    await limit(c);
+    return c.json(await startWatch(ctx, deps.salt, playerId(c, true)!, c.req.param('code').toUpperCase()));
+  });
   app.post('/api/kamo/last/cancel', async (c) => {
     await limit(c);
     const pid = playerId(c, true)!;
@@ -267,7 +286,7 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/parents', async (c) => {
     const pid = playerId(c, true)!;
     const week = weekStart(jstDate(ctx.now()));
-    return c.json({ candidates: await parentCandidates(ctx, pid, week), lineage: (await lineageOf(ctx, pid, week)) ?? null, chosen: !!(await ctx.db.get('SELECT 1 FROM kamo_lineage WHERE player_id = ? AND week = ?', pid, week)) });
+    return c.json({ candidates: await parentCandidates(ctx, pid, week), studs: await studCandidates(ctx, pid, week), lineage: (await lineageOf(ctx, pid, week)) ?? null, chosen: !!(await ctx.db.get('SELECT 1 FROM kamo_lineage WHERE player_id = ? AND week = ?', pid, week)) });
   });
   app.post('/api/kamo/season/parents', async (c) => {
     await limit(c);
