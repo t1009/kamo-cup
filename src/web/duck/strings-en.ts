@@ -760,4 +760,16 @@ export const EN: Record<string, string> = {
   '21時15分 ファイナルレース（未勝利）': '21:15 Final Race (winless)',
   // セルフレビュー4（D136）
   'G1 に上がりました！ 今週は今日で終わりなので、KAMO CUP には出られません。G1 まで上がった記録は、引退カードに残ります。': 'Promoted to G1! The week ends today, so there is no KAMO CUP for this duck. Reaching G1 stays on the retirement card.',
+  // 操作を分かりやすく（D137）
+  'ヒント': 'Hints',
+  'ヒントをなしにする': 'Turn hints off',
+  'ヒントをありにする': 'Turn hints on',
+  'おすすめの札が出ます': 'Suggestion tags are shown',
+  '自分で読む（引退カードに「自力読み」の印）': 'Read it yourself (the retirement card gets a "self-read" mark)',
+  'おすすめで決める': 'Use suggestions',
+  'ヒントのとおりに選びます。あとは「出走！」を押すだけ': 'Picks everything the hints suggest. Then just press "Start!"',
+  'レース': 'race',
+  '{x}を選ぶと出走': 'Choose {x} to start',
+  'ようすを見ています…': 'Watching your duck…',
+  '途中から参加した分。今日まとめて、あと{n}戦走れます': 'For the days before you joined: {n} more race(s) you can run today',
 };

@@ -309,8 +309,14 @@ div.kotsu.learned { border-style: solid; background: var(--ink); }
 .entries .owner { font-size: 12px; }
 /* ヒントの切りかえ */
 .hint-toggle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 16px 0; }
-.hint-toggle .chip { font-size: 13px; padding: 4px 10px; }
-.hint-toggle .chip[aria-pressed="true"] { background: var(--yellow); color: var(--ink); }
+/* ヒントのスイッチ（今の状態に色がつく。D137） */
+.hint-sw { display: inline-flex; padding: 0; border: 2px solid var(--stone); background: var(--ink); cursor: pointer; }
+.hint-sw span { padding: 3px 10px; font-size: 13px; color: var(--stone); }
+.hint-sw span.cur { background: var(--yellow); color: var(--ink); }
+.hint-sw:disabled { opacity: 0.5; cursor: default; }
+.auto-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 16px 0; }
+.auto-pick .btn { font-size: 15px; padding: 6px 14px; }
+.auto-pick .btn:disabled { opacity: 0.5; }
 /* 読みメモ（分かったものだけ） */
 .memo-unknown { margin-top: 6px; color: var(--cream); }
 .memo-more { margin-top: 6px; }

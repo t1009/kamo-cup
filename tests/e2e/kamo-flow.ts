@@ -57,12 +57,20 @@ async function noOverflow(page: Page, where: string): Promise<void> {
 async function runOneRace(page: Page, k: number, width: number): Promise<void> {
   await page.waitForSelector('[data-t]');
   await noOverflow(page, `出走前 ${k + 1}（${width}px）`);
-  if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
-  await page.click(`[data-t="${['run', 'swim', 'fly', 'rest'][k % 4]}"]`);
-  await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
-  await page.click(`[data-f="${['pan', 'sakana', 'aona'][k % 3]}"]`);
-  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
-  if (await page.$('[data-tac="sashi"]')) await page.click('[data-tac="sashi"]');
+  // 3戦目は「おすすめで決める」の1回で出走できるか（D137）
+  if (k === 2 && await page.$('[data-auto]')) {
+    await page.click('[data-auto]');
+    await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
+    assert.equal(await page.locator('[data-t][aria-pressed="true"]').count(), 1, 'おすすめで調教が選ばれていない');
+    assert.equal(await page.locator('[data-f][aria-pressed="true"]').count(), 1, 'おすすめでエサが選ばれていない');
+  } else {
+    if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
+    await page.click(`[data-t="${['run', 'swim', 'fly', 'rest'][k % 4]}"]`);
+    await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
+    await page.click(`[data-f="${['pan', 'sakana', 'aona'][k % 3]}"]`);
+    await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
+    if (await page.$('[data-tac="sashi"]')) await page.click('[data-tac="sashi"]');
+  }
   if (await page.$('[data-b="1"]')) await page.click('[data-b="1"]');
   await page.click('[data-start]');
   await page.waitForSelector('canvas');

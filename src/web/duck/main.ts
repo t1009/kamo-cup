@@ -11,7 +11,7 @@ import { COLORS, applyPalette, esc, px } from '../ui.ts';
 import { enPunct, lang, setLang, t as tr } from './i18n.ts';
 import { trx } from './trx.ts';
 import {
-  eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
+  FOOD_SECTION, eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, KOTSU_NEED, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
   closeSeason, classIndex, CLASS_LABEL, raceTitle, RACE_LEN, SEX_LABEL, sexOf, genOf, type Lineage, type Parent, RULES_LATEST, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES,
@@ -265,7 +265,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
       ? `<a class="go dot" href="/k/${v.runId}">${tr('引退カードを見る')}</a>`
       : `<button class="go dot" data-quiz>${tr('読み当てと引退カードへ')}</button>`
     : v.owed > 0 || v.todayFree || v.preFree > 0
-      ? `<button class="go dot" data-run>${nextNo === SEASON_RACES ? tr('最終戦を走る') : tr('{n}戦目を走る', { n: nextNo })}${!v.todayFree && v.owed === 0 && v.preFree > 0 ? `<small>${tr('参加する前の日の1戦（広告なし。あと{n}戦）', { n: v.preFree })}</small>` : ''}</button>`
+      ? `<button class="go dot" data-run>${nextNo === SEASON_RACES ? tr('最終戦を走る') : tr('{n}戦目を走る', { n: nextNo })}${!v.todayFree && v.owed === 0 && v.preFree > 0 ? `<small>${tr('途中から参加した分。今日まとめて、あと{n}戦走れます', { n: v.preFree })}</small>` : ''}</button>`
       : `<div class="go dot off">${tr('今日の1戦は走りました。また明日')}</div>`;
   const extra = done ? '' : [
     v.missed > 0 && v.owed === 0 ? `<button class="btn dot" data-catchup>${tr('休んだ日の1戦を取り戻す')}${adMode === 'off' ? '' : tr('（広告）')}</button>` : '',
@@ -283,7 +283,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
         <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
       ${stripHtml(c)}
       <div class="season-cal">${cal}</div>
-      <div class="small muted">${done ? tr('今週のシーズンは終わりました。来週の月曜に、新しい卵。') : c.stage === 'kessho' ? tr('G1 は毎晩21時の KAMO CUP。人のカモだけで走ります。1着なら優勝、負けたら次の夜にまた出ます（7戦まで）。') : tr('1日1戦。未勝利戦・L は1着で上のクラスへ。重賞（G3・G2）で賞金をためると G1 へ。G1 で1着なら優勝。7戦で終わり。')}${!done && v.preFree > 0 ? `<br>${tr('参加する前の日の1戦は、広告なしで走れます')}` : ''}</div>
+      <div class="small muted">${done ? tr('今週のシーズンは終わりました。来週の月曜に、新しい卵。') : c.stage === 'kessho' ? tr('G1 は毎晩21時の KAMO CUP。人のカモだけで走ります。1着なら優勝、負けたら次の夜にまた出ます（7戦まで）。') : tr('1日1戦。未勝利戦・L は1着で上のクラスへ。重賞（G3・G2）で賞金をためると G1 へ。G1 で1着なら優勝。7戦で終わり。')}</div>
     </section>
     ${cupMode && !unseenCup ? '<div data-cup><div class="boot">…</div></div>' : lastMode ? '<div data-last><div class="boot">…</div></div>' : `<div class="go-dock">${main}</div>`}
     ${extra ? `<div class="btns one">${extra}</div>` : ''}
@@ -1113,13 +1113,26 @@ function paddock(): void {
   let traitSeen: Quirk | null = null;
   const tournament = c.stage !== 'maiden';
   let tactic: Tactic = 'jizai';
+  /** 「おすすめで決める」を押した（出走表がそろったら、作戦も目安のとおりにする）。 */
+  let autoTactic = false;
+  /** 次に選ぶところへ画面を送る（もう見えていれば動かさない）。 */
+  let lastStep: string | null = 'start';
+  const nextStep = (sel: string | null) => {
+    if (sel === lastStep) return;
+    // 開いたときは動かさない（上の「おすすめで決める」とヒントのスイッチを見せる）
+    const opening = lastStep === 'start';
+    lastStep = sel;
+    if (opening) return;
+    if (sel) app.querySelector(sel)?.closest('section')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
   // 最初のレースは、読むものがまだないので、読みメモとレースの合いそう度を出さず、選ぶのは調教とエサだけ
   const first = c.races.length === 0;
   const hints = hintsOn();
   const waitText = opts.length > 1 ? tr('レース・調教・エサを選ぶと出走') : tr('調教とエサを選ぶと出走');
   mount(`
     <div class="res-head dot">${esc(stageTitle(c))}</div>
-    <div class="hint-toggle"><button class="chip" data-hints aria-pressed="${!hints}">${hints ? tr('ヒントあり') : tr('ヒントなし（自分で読む）')}</button><span class="small muted">${hints ? tr('押すと、おすすめを消して自分で読む') : tr('引退カードに「自力読み」の印がつく')}</span></div>
+    <div class="hint-toggle"><span class="small dot">${tr('ヒント')}</span><button class="hint-sw dot" data-hints aria-pressed="${!hints}" aria-label="${hints ? tr('ヒントをなしにする') : tr('ヒントをありにする')}"><span class="${hints ? 'cur' : ''}">ON</span><span class="${hints ? '' : 'cur'}">OFF</span></button><span class="small muted">${hints ? tr('おすすめの札が出ます') : tr('自分で読む（引退カードに「自力読み」の印）')}</span></div>
+    ${hints ? `<div class="auto-pick"><button class="btn yellow dot" data-auto>${tr('おすすめで決める')}</button><span class="small muted">${tr('ヒントのとおりに選びます。あとは「出走！」を押すだけ')}</span></div>` : ''}
     ${first ? `<section class="frame first-run"><h2>${duck(c.look, 0, 2)}${esc(c.name)}${tr('、はじめての出走')}</h2>
       <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note></span></div>
       <div class="first-guide">${tr('調教とエサを選んで、')}<b>${tr('出走！')}</b>　${tr('走りを見れば、得意なことが分かってきます')}</div></section>`
@@ -1202,7 +1215,10 @@ function paddock(): void {
     }
     const ready = option && training && food && trained && fed && matched;
     goBtn.disabled = !ready;
-    goBtn.textContent = ready ? tr('出走！') : option && training && food && trained && fed && !matched ? tr('マッチング中') : waitText;
+    const missing = [!option ? tr('レース') : '', !training ? tr('調教') : '', !food ? tr('エサ') : ''].filter(Boolean);
+    goBtn.textContent = ready ? tr('出走！') : missing.length ? tr('{x}を選ぶと出走', { x: missing.join(lang === 'en' ? ' & ' : '・') }) : !trained || !fed ? tr('ようすを見ています…') : tr('マッチング中');
+    // 選んだら、次に選ぶところへ画面を送る（下に隠れて迷わないように。D137）
+    if (!ready) nextStep(!option ? null : !training ? '[data-t]' : !food ? '[data-f]' : null);
     if (!option || !training) {
       app.querySelector('[data-field]')!.innerHTML = '';
       return;
@@ -1223,6 +1239,11 @@ function paddock(): void {
     const odds = bets ? parimutuelOdds(bets.stakes) : null;
     fieldInfo = { field, option, marks, odds, crowd: bets?.counts ?? null };
     const advice = tournament && hints ? tacticAdvice(field, memo) : null;
+    if (advice && autoTactic) {
+      autoTactic = false;
+      tactic = advice.pick;
+      return refresh();
+    }
     app.querySelector('[data-field]')!.innerHTML = `
       <section class="frame"><h2><span class="stepno dot">4</span>${tr('出走表')}　${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>
         <table class="entries">${field.map((e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td>
@@ -1264,6 +1285,8 @@ function paddock(): void {
       const t = b.dataset.t as Training;
       training = t;
       app.querySelector<HTMLButtonElement>('[data-hints]')!.disabled = true;
+      const auto = app.querySelector<HTMLButtonElement>('[data-auto]');
+      if (auto) auto.disabled = true;
       app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((x) => {
         x.setAttribute('aria-pressed', String(x === b));
         x.disabled = x !== b;
@@ -1325,6 +1348,32 @@ function paddock(): void {
     if (training || food) return;
     setHints(!hints);
     paddock();
+  });
+  // おすすめで決める（D137）: ヒントの札のとおりに、レース（合いそうがいちばん高い）→ 調教（効く）→ エサ（好物。分からなければ、いちばん長い区間に合うエサ。すねるものはさける）→ 作戦（目安）を選ぶ
+  app.querySelector<HTMLButtonElement>('[data-auto]')?.addEventListener('click', (ev) => {
+    if (training || food) return;
+    (ev.currentTarget as HTMLButtonElement).disabled = true;
+    sfx('tap');
+    if (!option) {
+      const rank = (k: number) => {
+        const m = first ? '' : optionFit(memo, opts[k]!).mark;
+        return m === '◎' ? 3 : m === '○' ? 2 : m === '△' ? 0 : 1;
+      };
+      let best = 0;
+      for (let k = 1; k < opts.length; k++) if (rank(k) > rank(best)) best = k;
+      app.querySelector<HTMLButtonElement>(`[data-o="${best}"]`)?.click();
+    }
+    const o = option ?? opts[0]!;
+    const rec = recommendedTraining(o.course) ?? o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
+    const t: Training = rec;
+    const longest = o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
+    const ok = (f: Food) => foodStreak(f) < 2;
+    const f = (['pan', 'sakana', 'aona'] as Food[]).find((x) => lovedFoods.has(x) && ok(x))
+      ?? (['pan', 'sakana', 'aona'] as Food[]).find((x) => FOOD_SECTION[x] === longest && ok(x))
+      ?? (['pan', 'sakana', 'aona'] as Food[]).find((x) => foodStreak(x) === 0)!;
+    autoTactic = true;
+    app.querySelector<HTMLButtonElement>(`[data-t="${t}"]`)?.click();
+    app.querySelector<HTMLButtonElement>(`[data-f="${f}"]`)?.click();
   });
   goBtn.addEventListener('click', async () => {
     if (!fieldInfo || !training || !food || goBtn.dataset.done) return;
@@ -1390,7 +1439,10 @@ function paddock(): void {
     sfx('reward');
     await new Promise((r) => setTimeout(r, 700));
     matched = true;
-    if (app.contains(goBtn)) refresh();
+    if (app.contains(goBtn)) {
+      refresh();
+      (app.querySelector('[data-tac]')?.closest('section') ?? goBtn).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
   }
 }
 
