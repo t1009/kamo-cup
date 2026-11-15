@@ -1038,8 +1038,12 @@ export function motivationAfterRace(m: Motivation, place: number, stageUp: boole
   return { m, note: null };
 }
 
-/** 段階ごとの相手の強さ（makeAbility の level）。 */
-export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.95, yosen: 1.2, junkessho: 1.45, g2: 1.75, kessho: 2.4 };
+/**
+ * 段階ごとの相手の強さ（makeAbility の level）。
+ * D124: 未勝利のまま引退を減らす（持ち主の「未勝利のまま引退はもっと減ったほうがいい」）。未勝利戦 0.95 → 0.72 で、でたらめでも未勝利脱出 55% → 77%。
+ * 上がる人が増えた分、L から上を少し強くして、G1 と優勝の珍しさはそのまま（読みきった人の優勝 10% ほど、でたらめ 1% ほど。scripts/duck-skill.ts）。
+ */
+export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.72, yosen: 1.35, junkessho: 1.55, g2: 1.85, kessho: 2.65 };
 
 /** 出走できるレース（コース・天気・種）。 */
 export interface RaceOption {
