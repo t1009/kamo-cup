@@ -160,7 +160,7 @@ try {
       await page.click('[data-go]');
     }
     // 今週のシーズンの画面（D106）: 今日の1戦・休んだ日の取り戻し（広告）・明日の前倒し（広告）
-    if (await page.waitForSelector('.season-cal', { timeout: 1500 }).catch(() => null)) {
+    if (await page.waitForSelector('.season-box', { timeout: 1500 }).catch(() => null)) {
       if (!taken.has('d17-season')) {
         await page.waitForTimeout(300);
         await shot('d17-season');
@@ -279,7 +279,7 @@ try {
   await page.screenshot({ path: `${OUT}/d22-shop-full.png`, fullPage: true });
   await page.click('[data-back]');
   // 終わった今週のシーズンと、今週の順位
-  await page.waitForSelector('.season-cal');
+  await page.waitForSelector('.season-box');
   await page.waitForTimeout(300);
   await shot('d17c-season-done');
   await page.click('[data-week]');

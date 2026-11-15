@@ -14,11 +14,11 @@ import {
   FOOD_SECTION, eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, KOTSU_NEED, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
-  closeSeason, classIndex, CLASS_LABEL, raceTitle, RACE_LEN, SEX_LABEL, sexOf, genOf, type Lineage, type Parent, RULES_LATEST, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES,
+  closeSeason, classIndex, CLASS_LABEL, raceTitle, RACE_LEN, SEX_LABEL, sexOf, genOf, type Lineage, type Parent, RULES_LATEST, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES, DAY_RACES_MAX,
   type Career, type Course, type Entrant, type Rival, type Stage, type Waza, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
-import { weekEvent, weekStart } from '../../core/duckevent.ts';
+import { weekEvent } from '../../core/duckevent.ts';
 import { addDay, addRaised, addSeen, emptyAlbum, mergeAlbum, parseAlbum, streak, LOOK_TOTAL, type Album } from '../../core/duckalbum.ts';
 import wordsJson from '../../../content/words.json';
 import { duckSvg, lookName, type Frame } from './look.ts';
@@ -104,6 +104,8 @@ interface SeasonView {
   advance: boolean;
   /** 今夜のファイナルレースに申し込んでいる（D130）。 */
   lastEntry: boolean;
+  /** G1 に上がって、今夜21時の KAMO CUP を待っている（D147）。 */
+  g1Wait: boolean;
   joined: number;
   finished: boolean;
   runId: number | null;
@@ -175,46 +177,19 @@ async function goHome(): Promise<void> {
   eggScreen();
 }
 
-/** 今週の何日目かの名前。 */
-const DOW_JA = ['月', '火', '水', '木', '金', '土', '日'];
-const DOW_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-/** 7日前の日付（来週の卵の予告に使う）。 */
-function nextWeek(d: string): string {
-  const x = new Date(`${weekStart(d)}T00:00:00Z`);
-  x.setUTCDate(x.getUTCDate() + 7);
-  return x.toISOString().slice(0, 10);
-}
-
-/** 今日の1戦を始める: まだ走っていない枠があればそれを、なければ今日の枠を取って出走前へ。取れなければ今週の画面。 */
+/** 次の1戦を始める（D147: 走れる状態なら続けて走る）。走れなければ今日のカモの画面。 */
 async function startSeasonRace(): Promise<void> {
   if (!season) season = await fetchSeason();
-  if (season && season.owed > 0) return paddock();
-  if (season && (season.todayFree || season.preFree > 0)) {
-    const err = await seasonPost('/api/kamo/season/slot', { kind: season.todayFree ? 'free' : 'pre' });
+  // 今日の卵（D147）: 1日の枠はなく、走れる状態なら続けて走る
+  if (season && season.todayFree) {
+    const err = await seasonPost('/api/kamo/season/slot', { kind: 'free' });
     if (!err) return paddock();
     return seasonHome(false, err);
   }
   return seasonHome(false);
 }
 
-/** 広告のあとに、休んだ日の1戦を取り戻す・明日の1戦を前倒しする。 */
-function seasonAd(kind: 'catchup' | 'advance'): void {
-  const run = async () => {
-    const err = await seasonPost('/api/kamo/season/slot', { kind });
-    if (err) return seasonHome(false, err);
-    paddock();
-  };
-  if (adMode === 'off') return void run();
-  adScreen(
-    kind === 'catchup' ? tr('休んだ日の1戦') : tr('明日の1戦を今日'),
-    kind === 'catchup' ? tr('広告を見ると、休んだ日の1戦を走れます（1回の広告で1戦）。') : tr('広告を見ると、明日の1戦を今日走れます。今週の7戦は増えません。'),
-    tr('1戦を走る'),
-    () => void run(),
-  );
-}
-
-/** 先週のシーズンが、読み当てをしないまま週が終わった: 走った分で終えて、引退カードにする。 */
+/** 昨日のカモが、読み当てをしないまま日が変わった: 走った分で引退して、引退カードにする（D147）。 */
 function lastSeasonScreen(): void {
   const l = season!.last!;
   eggNo = 0;
@@ -224,15 +199,15 @@ function lastSeasonScreen(): void {
   quizLog = null;
   const c = career;
   mount(`
-    <div class="res-head dot">${tr('先週のシーズンが終わりました')}</div>
+    <div class="res-head dot">${tr('昨日のカモが引退します')}</div>
     <div class="intro">${duck(c.look, 0, 6)}</div>
-    <section class="frame small center"><b>${esc(c.name)}</b> ${c.races.length}${tr('戦')}　${stripHtml(c)}<br>${tr('読み当てをして、引退カードにしましょう。そのあと今週の卵へ。')}</section>
+    <section class="frame small center"><b>${esc(c.name)}</b> ${c.races.length}${tr('戦')}　${stripHtml(c)}<br>${tr('日が変わったので、走った分で引退です。読み当てをして、引退カードにしましょう。そのあと今日の卵へ。')}</section>
     <div class="go-dock"><button class="go dot" data-go>${tr('読み当てへ')}</button></div>`);
   app.querySelector('[data-go]')!.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? 6), { once: true });
 }
 
 /**
- * 今週のシーズンの画面（D106）: カモ・クラス・7日の枠・今日できること。
+ * 今日のカモの画面（D106・D147）: カモ・クラス・戦績・引退の決まり・今日できること。
  * @param fresh サーバーから読み直す
  * @param msg 上に出す知らせ（枠が取れなかったときなど）
  */
@@ -242,24 +217,15 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   const c = career;
   if (!v || !c || c.eggNo !== 0) return goHome();
   const done = c.stage === 'retired' || v.finished;
-  const used = new Map(v.slots.map((x) => [x.slot, x.how]));
-  const dow = lang === 'en' ? DOW_EN : DOW_JA;
-  const cal = dow.map((d, k) => {
-    const how = used.get(k);
-    // 参加する前の日は「休」と出さない（休んだのではない。広告で走れるのは同じ）
-    const pre = !how && k < Math.min(v.joined, v.day);
-    const cls = how ? 'on' : pre ? 'pre' : k < v.day ? 'miss' : k === v.day ? 'today' : '';
-    const mark = how ? (how === 'catchup' ? tr('取') : how === 'advance' ? tr('前') : how === 'cup' ? 'G1' : how === 'last' ? tr('終') : '') : pre ? '' : k < v.day ? tr('休') : k === v.day ? tr('今日') : '';
-    return `<div class="sday ${cls}"><span class="dot">${d}</span><span class="small">${mark}</span></div>`;
-  }).join('');
-  const nextNo = Math.min(SEASON_RACES, c.races.length + 1);
-  // 21時の G1 の結果で、まだ見ていないもの（見るまでは、いつもの1戦と同じ流れで見せる。D125）
+  const nextNo = c.races.length + 1;
+  // 夜の G1・ファイナルレースの結果で、まだ見ていないもの（見るまでは、いつもの1戦と同じ流れで見せる。D125）
   const lastT = v.turns[v.turns.length - 1];
   const unseenCup = lastT?.cup !== undefined && !cupSeen(lastT.cup) && !!v.cups[String(lastT.cup)];
-  const cupMode = !done && c.stage === 'kessho';
-  // 今夜のファイナルレースに申し込んでいるあいだは、今日の1戦の代わりにその欄（D130）
+  // G1 に上がって、今夜21時の KAMO CUP を待っている（出走表のあとに上がったなら、いつもの1戦で CPU の G1。D147）
+  const cupMode = !done && c.stage === 'kessho' && v.g1Wait;
+  // 今夜のファイナルレースに申し込んでいるあいだは、次の1戦の代わりにその欄（D130）
   const lastMode = !done && v.lastEntry && !unseenCup;
-  const lastInvite = !done && !lastMode && !unseenCup && c.stage === 'maiden' && v.todayFree && v.owed === 0;
+  const lastInvite = !done && !lastMode && !unseenCup && c.stage === 'maiden' && v.todayFree;
   const unseenFixed = unseenCup ? v.cups[String(lastT!.cup)]! : null;
   const main = unseenFixed
     ? `<button class="go dot" data-cup-watch>${unseenFixed.title === LAST_TITLE ? tr('ファイナルレースの結果を見る') : unseenFixed.cup !== undefined ? tr('KAMO CUP の結果を見る') : tr('G1 メインレースの結果を見る')}</button>`
@@ -267,48 +233,52 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     ? v.runId
       ? `<a class="go dot" href="/k/${v.runId}">${tr('引退カードを見る')}</a>`
       : `<button class="go dot" data-quiz>${tr('読み当てと引退カードへ')}</button>`
-    : v.owed > 0 || v.todayFree || v.preFree > 0
-      ? `<button class="go dot" data-run>${nextNo === SEASON_RACES ? tr('最終戦を走る') : tr('{n}戦目を走る', { n: nextNo })}${!v.todayFree && v.owed === 0 && v.preFree > 0 ? `<small>${tr('途中から参加した分。今週中ならいつでも、あと{n}戦走れます', { n: v.preFree })}</small>` : ''}</button>`
-      : `<div class="go dot off">${tr('今日の1戦は走りました。また明日')}</div>`;
-  const extra = done ? '' : [
-    v.missed > 0 && v.owed === 0 ? `<button class="btn dot" data-catchup>${tr('休んだ日の1戦を取り戻す')}${adMode === 'off' ? '' : tr('（広告）')}</button>` : '',
-    v.advance && v.owed === 0 ? `<button class="btn dot" data-advance>${tr('明日の1戦を今日走る')}${adMode === 'off' ? '' : tr('（広告）')}</button>` : '',
-  ].join('');
+    : v.todayFree
+      ? `<button class="go dot" data-run>${c.stage === 'kessho' ? tr('G1 を走る（CPU）') : tr('{n}戦目を走る', { n: nextNo })}</button>`
+      : `<div class="go dot off">${tr('今夜のレースを待っています')}</div>`;
   const champion = c.endReason === 'kanso';
   const st = streak(loadAlbum().days, date);
+  // 引退の決まり（今のクラスのもの。D147）
+  const outN = c.stage === 'yosen' ? 3 : c.stage === 'junkessho' ? 2 : 0;
+  const streakNow = (() => {
+    let n = 0;
+    const same = (s: string) => (c.stage === 'junkessho' ? s === 'junkessho' || s === 'g2' : s === c.stage);
+    for (let k = c.races.length - 1; k >= 0 && same(c.races[k]!.stage) && c.races[k]!.place >= 4; k--) n++;
+    return n;
+  })();
+  const rule = done ? tr('今日のカモは引退しました。明日の0時に、新しい卵。')
+    : c.stage === 'maiden' ? tr('未勝利戦は1着で L へ。7戦で勝てなければ引退（あと{n}戦）。', { n: Math.max(0, SEASON_RACES - c.races.length) })
+    : c.stage === 'kessho' ? (v.g1Wait ? tr('G1 は今夜21時の KAMO CUP。人のカモと走ります。1着なら優勝、これが最後の1戦。') : tr('今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。1着なら優勝、これが最後の1戦。'))
+    : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
   mount(`
-    <div class="res-head dot">${lang === 'en' ? `Week of ${jpDay(v.week)}` : `${jpDay(v.week)}の週のシーズン`}</div>
+    <div class="res-head dot">${lang === 'en' ? `Today's duck · ${jpDay(v.week)}` : `${jpDay(v.week)}の今日のカモ`}</div>
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
     <section class="frame season-box">
       <div class="season-duck">${duck(c.look, 0, 4, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>
-        <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${c.races.length}/${SEASON_RACES}${tr('戦')}・${tr('賞金')} ${c.prize} pt</span></div>
+        <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${c.races.length}${tr('戦')}・${tr('賞金')} ${c.prize} pt</span></div>
         ${c.lineage ? `<div class="small lineage">${lineageLine(c.lineage)}</div>` : ''}${v.pedigree ? pedigreeHtml(c.name, v.pedigree) : ''}
         <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
       ${stripHtml(c)}
-      <div class="season-cal">${cal}</div>
-      <div class="small muted">${done ? tr('今週のシーズンは終わりました。来週の月曜に、新しい卵。') : c.stage === 'kessho' ? tr('G1 は毎晩21時の KAMO CUP。人のカモだけで走ります。1着なら優勝、負けたら次の夜にまた出ます（7戦まで）。') : tr('1日1戦。未勝利戦・L は1着で上のクラスへ。重賞（G3・G2）で賞金をためると G1 へ。G1 で1着なら優勝。7戦で終わり。')}</div>
+      <div class="small muted">${rule}</div>
     </section>
     ${cupMode && !unseenCup ? '<div data-cup><div class="boot">…</div></div>' : lastMode ? '<div data-last><div class="boot">…</div></div>' : `<div class="go-dock">${main}</div>`}
-    ${extra ? `<div class="btns one">${extra}</div>` : ''}
     ${lastInvite ? '<div data-last></div>' : ''}
-    ${done ? `<section class="frame small rest-box"><h2>${champion ? tr('優勝おめでとう！ 残りの日は') : tr('残りの日は')}</h2><div>${tr('{name}のまま、人のカモと対戦できます（シーズンの順位には入りません）', { name: esc(c.name) })}</div>
+    ${done ? `<section class="frame small rest-box"><h2>${champion ? tr('優勝おめでとう！ 今日はこのあと') : tr('今日はこのあと')}</h2><div>${tr('{name}のまま、人のカモと対戦できます（今日の順位には入りません）', { name: esc(c.name) })}</div>
       <div class="btns tight"><button class="btn yellow dot" data-duel-new>${tr('挑戦状を作る')}</button><button class="btn dot" data-live>${tr('いっせいレース')}</button><button class="btn dot" data-room-new>${tr('招待レースを作る')}</button><button class="btn dot" data-again>${tr('おかわり（練習の卵）')}</button></div><div data-duels></div></section>` : ''}
-    ${done ? `<section class="frame small tomorrow"><h2>${tr('来週の予告')}</h2>${tr('来週の卵：')}<b>${tr(eggTeaser(nextWeek(v.week), KEY))}</b><br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextWeek(v.week)).name)}</b></section>` : ''}
-    ${done ? '' : '<div data-tonight></div>'}
+    ${done ? `<section class="frame small tomorrow"><h2>${tr('明日の予告')}</h2>${tr('明日の卵：')}<b>${tr(eggTeaser(nextDay(v.week), KEY))}</b><br>${tr('{name}を親にすると、得意を受け継ぎやすくなります', { name: esc(c.name) })}</section>` : ''}
+    <div data-tonight></div>
     ${done ? '' : `<section class="frame vs-box"><button class="btn dot vs-open" data-versus>${tr('対戦する（人のカモと）')}</button><div class="small muted" data-vs-wait></div><div data-duels></div></section>`}
     <div data-news></div>
     <div data-hall></div>
     <button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${loadAlbum().seen.length}</b>/${LOOK_TOTAL}</span></button>
-    ${!done && !cupMode && !(v.owed > 0 || v.todayFree || v.preFree > 0) ? `<div class="btns one"><button class="btn dot" data-again>${tr('おかわり（練習の卵）で遊ぶ')}</button></div>` : ''}
-    <div class="btns nav-small"><button class="btn dot" data-week>${tr('今週の順位')}</button><button class="btn dot" data-final>${tr('今夜の予想レース')}</button><button class="btn dot" data-league>${tr('仲間')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button></div>`);
+    ${!done && (cupMode || lastMode) ? `<div class="btns one"><button class="btn dot" data-again>${tr('おかわり（練習の卵）で遊ぶ')}</button></div>` : ''}
+    <div class="btns nav-small"><button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-final>${tr('今夜の予想レース')}</button><button class="btn dot" data-league>${tr('仲間')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button></div>`);
   app.querySelector('[data-run]')?.addEventListener('click', () => void startSeasonRace(), { once: true });
   app.querySelector('[data-cup-watch]')?.addEventListener('click', () => watchCup(v), { once: true });
   if (cupMode && !unseenCup) void fillCup();
   if (lastMode || lastInvite) void fillLast();
-  if (!done) void fillTonight();
+  void fillTonight();
   app.querySelector('[data-quiz]')?.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? 6), { once: true });
-  app.querySelector('[data-catchup]')?.addEventListener('click', () => seasonAd('catchup'), { once: true });
-  app.querySelector('[data-advance]')?.addEventListener('click', () => seasonAd('advance'), { once: true });
   app.querySelector('[data-week]')!.addEventListener('click', () => void weekScreen());
   app.querySelector('[data-final]')!.addEventListener('click', () => void finalScreen());
   app.querySelector('[data-again]')?.addEventListener('click', () => practiceEgg());
@@ -335,6 +305,8 @@ interface CupMine {
   kind: NightKind;
   heats: number;
   entrants: number;
+  /** 出走表が決まった（20時30分を過ぎた。D147）。 */
+  planned: boolean;
   heat: number | null;
   heatName: string | null;
   prepCloseAt: string;
@@ -387,7 +359,7 @@ function watchCup(v: SeasonView): void {
   });
 }
 
-/** 時刻（日本時間の「20:50」）。 */
+/** 時刻（日本時間の「20:30」）。 */
 function jstTime(iso: string): string {
   const d = new Date(Date.parse(iso) + 9 * 3600e3);
   // 英語の人は日本の外にいることが多いので、日本時間と書く（D139）
@@ -417,11 +389,11 @@ async function fillCup(): Promise<void> {
 function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
   const course = COURSES.find((x) => x.id === m.course) ?? COURSES[0]!;
   if (m.heat === null) {
-    // 日曜（週の最後の日）に上がったときは、今週の KAMO CUP はもうない（D136）
-    box.innerHTML = enPunct(`<section class="frame small center cup-box"><h2>KAMO CUP</h2>${season?.day === 6 ? tr('G1 に上がりました！ 今週は今日で終わりなので、KAMO CUP には出られません。G1 まで上がった記録は、引退カードに残ります。') : tr('G1 に上がりました！ 明日の夜21時から、毎晩の KAMO CUP に出ます（その日の1戦が KAMO CUP）。')}</section>`);
+    // 今夜の出走表のあとに G1 に上がった（D147）: その場で CPU の G1 を走る（今週の画面のいつもの1戦のボタン）
+    box.innerHTML = enPunct(`<section class="frame small center cup-box"><h2>KAMO CUP</h2>${tr('今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。')}</section>`);
     return;
   }
-  const title = m.kind === 'cup' ? `KAMO CUP ${heatLabel(m.heat)}` : tr('G1 メインレース');
+  const title = m.kind === 'cup' ? (m.planned ? `KAMO CUP ${heatLabel(m.heat)}` : 'KAMO CUP') : tr('G1 メインレース');
   // 結果を見たあとの夜は、明日の案内（まだ見ていなければ、結果を見るボタン。D144 で直した: 見たあとも同じボタンが出ていた）
   if (m.settled && m.result && cupSeen(m.result.id)) {
     box.innerHTML = enPunct(`<section class="frame small center cup-box"><h2>KAMO CUP</h2>${tr('今夜の KAMO CUP は終わりました。明日の夜21時にまた出ます')}</section>`);
@@ -435,7 +407,7 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
   const sel: { training: Training | null; food: Food | null; tactic: Tactic | null } = { training: m.prep?.training ?? null, food: m.prep?.food ?? null, tactic: m.prep?.tactic ?? null };
   const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : starByName(e.name) ? tr('名物のカモ') : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}</div>${e.note ? `<div class="form-note">${esc(trx(e.note))}</div>` : ''}</td></tr>`).join('')}</table>`;
   const head = `<h2>${px('kuma', 2)}${tr('今夜21時')}　${esc(title)}</h2>
-    <div class="small">${m.kind === 'cup' ? (m.heats === 1 ? tr('人のカモだけの G1。{n}羽で走ります（今夜は本戦だけ）。', { n: m.field.length }) : tr('人のカモだけの G1。{n}羽で走ります（今夜は{h}組。いちばん上の組が本戦）。', { n: m.field.length, h: m.heats })) : tr('今夜の G1 は、人のカモと、前の夜までの G1 のカモ（足りなければ CPU）で走るメインレース。人のカモが5羽そろう夜は KAMO CUP になります。')}</div>
+    <div class="small">${!m.planned ? tr('今夜の出走表は{t}に決まります（今のところ G1 のカモ {n}羽。5羽そろえば KAMO CUP、少なければ G1 メインレース）。', { t: jstTime(m.prepCloseAt), n: m.entrants }) : m.kind === 'cup' ? (m.heats === 1 ? tr('人のカモだけの G1。{n}羽で走ります（今夜は本戦だけ）。', { n: m.field.length }) : tr('人のカモだけの G1。{n}羽で走ります（今夜は{h}組。いちばん上の組が本戦）。', { n: m.field.length, h: m.heats })) : tr('今夜の G1 は、人のカモと、前の夜までの G1 のカモ（足りなければ CPU）で走るメインレース。人のカモが5羽そろう夜は KAMO CUP になります。')}</div>
     <div class="cup-course"><b>${esc(tr(course.name))}</b> ${weatherTag(m.weather)}</div>${courseBar(course)}${fieldHtml}`;
   if (m.prepClosed) {
     const p = m.prep;
@@ -501,7 +473,7 @@ async function fillTonight(): Promise<void> {
   box.innerHTML = enPunct(`<section class="frame small tonight"><h2>${tr('今夜の番組')}</h2>
     ${main ? `<div class="tn-row"><b class="dot">21:00</b>${esc(main)}</div>` : ''}${fin ? `<div class="tn-row"><b class="dot">21:15</b>${esc(fin)}</div>` : ''}
     <div class="btns tight"><button class="btn dot" data-tn-final>${tr('予想する')}</button><button class="btn dot" data-ics>${tr('カレンダーへ')}</button></div>
-    <div class="small muted">${tr('毎晩20時50分のお知らせを、スマホのカレンダーに入れます（毎日くり返し）')}</div></section>`);
+    <div class="small muted">${tr('毎晩20時20分のお知らせを、スマホのカレンダーに入れます（毎日くり返し）')}</div></section>`);
   box.querySelector('[data-tn-final]')!.addEventListener('click', () => void finalScreen());
   box.querySelector('[data-ics]')!.addEventListener('click', () => {
     sfx('tap');
@@ -509,7 +481,7 @@ async function fillTonight(): Promise<void> {
   });
 }
 
-/** 毎晩20時50分（日本時間）のお知らせを、カレンダーのファイル（.ics）にして渡す。サーバーは使わない（月額を増やさない）。 */
+/** 毎晩20時30分（日本時間）のお知らせを、カレンダーのファイル（.ics）にして渡す。サーバーは使わない（月額を増やさない）。 */
 function downloadIcs(): void {
   const now = new Date();
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
@@ -519,9 +491,9 @@ function downloadIcs(): void {
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//KAMO CUP//JP', 'CALSCALE:GREGORIAN',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Tokyo', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:JST', 'END:STANDARD', 'END:VTIMEZONE',
     'BEGIN:VEVENT', `UID:kamo-cup-night-${stamp}@kamo-cup`, `DTSTAMP:${stamp}`,
-    `DTSTART;TZID=Asia/Tokyo:${day}T205000`, 'DURATION:PT30M', 'RRULE:FREQ=DAILY',
+    `DTSTART;TZID=Asia/Tokyo:${day}T202000`, 'DURATION:PT30M', 'RRULE:FREQ=DAILY',
     `SUMMARY:${lang === 'en' ? 'KAMO CUP tonight (21:00 / 21:15 JST)' : 'KAMO CUP 今夜のレース（21時・21時15分）'}`,
-    `DESCRIPTION:${lang === 'en' ? 'Set your G1 plan by 20:50 and pick tonight\'s winners. ' : '20時50分までに G1 の調教を決めて、今夜の予想を。'}${url}`,
+    `DESCRIPTION:${lang === 'en' ? 'Set your G1 plan by 20:30 and pick tonight\'s winners. ' : '20時30分までに G1 の調教を決めて、今夜の予想を。'}${url}`,
     `URL:${url}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:KAMO CUP', 'TRIGGER:PT0M', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR',
@@ -702,7 +674,7 @@ async function fillExtraOffer(): Promise<void> {
     return;
   }
   box.innerHTML = enPunct(`<section class="frame small extra-offer"><h2>${px('kuma', 2)}${tr('今夜21時の G1 に出る？')}</h2>
-    <div>${tr('おかわりのカモも、今夜21時の G1（おかわりの組）に出られます。人のカモと走ります（今週の卵の KAMO CUP とは別の組。順位には入りません）。申し込みは{t}まで。', { t: jstTime(m.closeAt) })}</div>
+    <div>${tr('おかわりのカモも、今夜21時の G1（おかわりの組）に出られます。人のカモと走ります（今日の卵の KAMO CUP とは別の組。順位には入りません）。申し込みは{t}まで。', { t: jstTime(m.closeAt) })}</div>
     <div class="btns tight"><button class="btn yellow dot" data-extra-open>${tr('今夜の G1 に出る')}</button></div>
     <div class="small muted">${tr('申し込まなければ、下でいつもどおり CPU の G1 をすぐ走れます')}</div></section>`);
   box.querySelector('[data-extra-open]')!.addEventListener('click', () => extraEntryScreen(m), { once: true });
@@ -1173,31 +1145,31 @@ function nextDay(d: string): string {
 function eggScreen(): void {
   mount(`
     <div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>
-    <div class="res-head dot">${eggNo ? `${jpDay(date)}${tr('の')}${tr('おかわりの卵（')}${eggNo}${tr('個目）')}` : (lang === 'en' ? `Egg for the week of ${jpDay(weekStart(date))}` : `${jpDay(weekStart(date))}の週の卵`)}</div>
+    <div class="res-head dot">${eggNo ? `${jpDay(date)}${tr('の')}${tr('おかわりの卵（')}${eggNo}${tr('個目）')}` : (lang === 'en' ? `Today's egg · ${jpDay(date)}` : `${jpDay(date)}の今日の卵`)}</div>
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
     ${eggNo && online ? `<section class="frame items-box"><h2>${tr('道具を使う（1つまで・おかわりの卵だけ）')}</h2><div class="train" data-items>${ITEMS.map((it) => `<button class="chip" data-item="${it.id}" aria-pressed="${usedItems.includes(it.id)}" ${usedItems.length ? 'disabled' : ''}>${tr(it.name)} <span class="small">${it.price}pt</span></button>`).join('')}</div><div class="small" data-item-msg>${usedItems.length ? `${tr(ITEMS.find((x) => x.id === usedItems[0])!.name)}${tr('を使いました。卵を割ると効きます')}` : tr('割る前に選ぶ。pt を使います')}</div></section>` : ''}
     ${!eggNo && online ? '<div data-parents></div>' : ''}
     <div data-news></div>
     <div data-hall></div>
-    <div class="center small egg-line">${eggNo ? tr('おかわりの卵は、あなただけの練習の卵（7戦を続けて走れる。順位には入りません）') : tr('お金を賭けない、ドット絵のカモ競馬')}<br>${tr('1日1戦、7戦で未勝利から G1 へ')}<div class="muted">${tr('毎晩21時 KAMO CUP（G1）')}<br>${tr('21時15分 ファイナルレース（未勝利）')}</div></div>
+    <div class="center small egg-line">${eggNo ? tr('おかわりの卵は、あなただけの練習の卵（7戦を続けて走れる。順位には入りません）') : tr('お金を賭けない、ドット絵のカモ競馬')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('毎晩21時 KAMO CUP（G1）')}<br>${tr('21時15分 ファイナルレース（未勝利）')}</div></div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(weekEvent(date).name)}</b><span class="small">${tr(weekEvent(date).note)}</span></div>
     ${(() => {
       const al = loadAlbum();
       const st = streak(al.days, date);
       return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
     })()}
-    <div class="btns"><button class="btn dot" data-final>${tr('今夜の予想レース')}</button>${online ? `<button class="btn dot" data-week>${tr('今週の順位')}</button><button class="btn dot" data-league>${tr('仲間')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button>` : ''}${eggNo && online ? `<button class="btn dot" data-home>${tr('今週のシーズンへ')}</button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
+    <div class="btns"><button class="btn dot" data-final>${tr('今夜の予想レース')}</button>${online ? `<button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-league>${tr('仲間')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button>` : ''}${eggNo && online ? `<button class="btn dot" data-home>${tr('今日のカモへ')}</button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
-      <div class="small">${tr('1週間で7戦（1日1戦）。未勝利戦 → L は1着で上がる。重賞（G3・G2）で賞金をためると G1。G1 で1着なら優勝。7戦のあと、読み当てと引退カード。')}</div>
+      <div class="small">${tr('毎日新しい卵。その日のうちに続けて走る（最大10戦）。未勝利戦 → L は1着で上がる。重賞（G3・G2）で賞金をためると G1。G1 は夜21時の KAMO CUP で、1着なら優勝。L は4着以下3連続・重賞は2連続・未勝利は7戦で引退。引退のあと、読み当てと引退カード。')}</div>
       <ol class="guide"><li><b>${tr('得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
         <li>${tr('調教は、そのコースで')}<b>${tr('いちばん長い区間')}</b>${tr('が効きやすい')}</li>
         <li><b>${tr('好物')}</b>${tr('でやる気が上がる。同じエサが続くとすねる')}</li>
         <li>${tr('L からは出走表の')}<b>${tr('作戦')}</b>${tr('を見る。先行が多いと「差し」が届く')}</li>
         <li>${tr('実況と調教のようすに')}<b>${tr('性格')}</b>${tr('が出る。引退の前に当てよう')}</li></ol>
-      <div class="small muted">${tr('順位に入るのは今週の卵だけ。休んだ日の1戦は、広告を見ると取り戻せる。おかわり（練習）の卵は広告を見て遊べる。')}</div></details>`);
+      <div class="small muted">${tr('順位に入るのは今日の卵だけ。おかわり（練習）の卵は1日1個、広告を見て遊べる。')}</div></details>`);
   // 何回で割れるかは、その日の卵で決まる（4〜6回）。今週の卵は週の月曜の日付
-  const next = newCareer(eggNo ? date : weekStart(date), KEY, eggNo);
+  const next = newCareer(date, KEY, eggNo);
   const taps = 4 + (next.look % 3);
   const hint = app.querySelector<HTMLElement>('[data-hint]')!;
   const say = [tr('コツン'), tr('ピシッ'), tr('ゆらゆら'), tr('パキッ'), tr('もうすこし')];
@@ -1207,7 +1179,7 @@ function eggScreen(): void {
   }, () => {
     // おかわりの卵の道具は、割ったときに効く（サーバーも同じ道具で再現する）
     const done = (): void => {
-      career = eggNo ? applyStartItems(next, usedItems, KEY) : newCareer(weekStart(date), KEY, 0, pendingLineage ?? undefined);
+      career = eggNo ? applyStartItems(next, usedItems, KEY) : newCareer(date, KEY, 0, pendingLineage ?? undefined);
       turnLog = [];
       rivalLog = {};
       quizLog = null;
@@ -1345,7 +1317,27 @@ async function fillParents(): Promise<void> {
   await save();
 }
 
+/**
+ * 親の名前を受け継いだ名前の案（D147。愛着のため。「ガー子二世」「ガー子ジュニア」）。名前の長さに収まるものだけ。
+ * 代が進むと「三世」「四世」…（十世まで）。
+ */
+function lineageNames(c: Career): string[] {
+  if (!c.lineage) return [];
+  const gen = genOf(c.lineage);
+  const num = ['', '', '二', '三', '四', '五', '六', '七', '八', '九', '十'][gen] ?? '';
+  const out: string[] = [];
+  for (const p of [c.lineage.dam, c.lineage.sire]) {
+    if (!p) continue;
+    for (const n of [num ? `${p.name}${num}世` : '', `${p.name}ジュニア`, `${p.name}の子`]) if (n && [...n].length <= DUCK_NAME_MAX && !out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
 function introScreen(): void {
+  const c0 = career!;
+  // 親がいれば、はじめの名前は親の名前を受け継いだもの（D147。変えられる）
+  const inherited = lineageNames(c0);
+  if (inherited.length && c0.eggNo === 0) career = { ...c0, name: inherited[0]! };
   const c = career!;
   mount(`
     <div class="res-head dot">${tr('かえった！')}</div>
@@ -1360,10 +1352,12 @@ function introScreen(): void {
     ${(c.kuse ?? []).length ? `<section class="frame small kuse-box"><h2>${tr('生まれつきのくせ')}</h2>${(c.kuse ?? []).map((k) => `<div>${kuseChips([k])}　${esc(tr(KUSE_NOTE[k]))}</div>`).join('')}<div class="muted">${tr('くせがあるぶん、得意な区間が速い（くせ1つで +1）。くせが出る場面を避けるのが腕の見せどころ')}</div></section>` : ''}
     <button class="go dot" data-go>${c.eggNo === 0 ? tr('今日の1戦へ') : tr('未勝利戦へ')}</button>`);
   const input = app.querySelector<HTMLInputElement>('[data-name]')!;
-  let k = DUCK_NAMES.indexOf(c.name);
+  // ほかの案: 親の名前を受け継いだ案を先に、そのあとはふつうの名前
+  const pool = [...inherited, ...DUCK_NAMES];
+  let k = pool.indexOf(c.name);
   app.querySelector('[data-suggest]')!.addEventListener('click', () => {
-    k = (k + 1) % DUCK_NAMES.length;
-    input.value = DUCK_NAMES[k]!;
+    k = (k + 1) % pool.length;
+    input.value = pool[k]!;
   });
   app.querySelector('[data-go]')!.addEventListener('click', async () => {
     const { missingChars } = await import('../../pixel/text.ts');
@@ -1424,9 +1418,10 @@ function stripHtml(c: Career): string {
 }
 
 function stageTitle(c: Career): string {
-  const n = Math.min(SEASON_RACES, c.races.length + 1);
-  const head = c.eggNo === 0 ? `${tr('今週の')}${n}${tr('戦目')}` : `${tr('おかわり')} ${n}${tr('戦目')}`;
-  return `${head}（${SEASON_RACES}${tr('戦まで）')}　${tr(CLASS_LABEL[c.stage === 'retired' ? 'kessho' : c.stage])}`;
+  const n = c.races.length + 1;
+  // 今日の卵（D147）は戦数の上限をクラスで変えるので、見出しには出さない
+  const head = c.eggNo === 0 ? `${tr('今日の')}${n}${tr('戦目')}` : `${tr('おかわり')} ${Math.min(SEASON_RACES, n)}${tr('戦目')}（${SEASON_RACES}${tr('戦まで）')}`;
+  return `${head}　${tr(CLASS_LABEL[c.stage === 'retired' ? 'kessho' : c.stage])}`;
 }
 
 /**
@@ -2085,13 +2080,14 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
   const motLine = c.motivation !== before ? `<div class="mot-row center">${tr('やる気')} ${motivationTag(before)} → ${motivationTag(c.motivation)}</div><div class="small center">${c.motivation > before ? tr('勝って、やる気が上がった') : tr('大きく負けて、少ししょんぼり。好物・ひと休み・勝利で戻ります')}</div>` : `<div class="mot-row center">${tr('やる気')} ${motivationTag(c.motivation)}</div>`;
   // デビュー戦で勝つと、残りの6戦をすべて上のクラスで走れる（早く上がるほど G1 に届きやすく、順位の点にも入る）
   const debut = up && prev === 'maiden' && c.races.length === 1;
-  const left = SEASON_RACES - c.races.length;
+  // 今日の卵（D147）: 未勝利は7戦まで、上のクラスは10戦まで（4着以下が続くと、その前に引退）
+  const left = (c.eggNo === 0 && c.stage !== 'maiden' ? DAY_RACES_MAX : SEASON_RACES) - c.races.length;
   mount(`
     <div class="res-head dot">${debut ? tr('デビュー勝ち！') : up ? tr('勝ち上がり！') : tr('次のレースへ')}</div>
     <div class="intro">${duck(c.look, 0, 6, up ? 'joy' : 'run1')}</div>
     <section class="frame small center">${up ? `${(() => { const r = c.races[c.races.length - 1]; const t = r ? titleOf(r.stage, r.title) : null; return t ? `<b class="race-name-won">${esc(titleWithGrade(r!.stage, r!.title))}</b> ` : ''; })()}${placeStr(place)}${tr('で')}<b>${tr(CLASS_LABEL[c.stage])}</b>${tr('へ。賞金')} ${c.prize} pt${left > 0 ? `<br>${tr('残り {n} 戦を、このクラスから走れます', { n: left })}` : ''}` : `${placeStr(place)}${tr('。')}${tr(CLASS_LABEL[c.stage])}${tr('のまま。あと')} ${left} ${tr('戦')}${ptsHtml(c, null)}`}</section>
     <section class="frame">${motLine}</section>
-    <button class="go dot" data-go>${c.eggNo === 0 ? tr('今週のようすへ') : `${tr(CLASS_LABEL[c.stage])}${tr('へ')}`}</button>`);
+    <button class="go dot" data-go>${c.eggNo === 0 ? tr('今日のカモへ') : `${tr(CLASS_LABEL[c.stage])}${tr('へ')}`}</button>`);
   app.querySelector('[data-go]')!.addEventListener('click', () => (c.eggNo === 0 ? void seasonHome() : paddock()), { once: true });
 }
 
@@ -2206,7 +2202,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     saveAlbum(album);
     const nowStreak = streak(album.days, date);
     const streakUp = !wasStreak.playedToday;
-    const dayName = (today ? `${jpDay(c.date)}${tr('の週')}` : `${jpDay(c.date)}${tr('の')}${tr('おかわり')}`) + (today && c.lineage ? (lang === 'en' ? ` · Gen ${genOf(c.lineage)}` : `・${genOf(c.lineage)}代目`) : '');
+    const dayName = (today ? `${jpDay(c.date)}` : `${jpDay(c.date)}${tr('の')}${tr('おかわり')}`) + (today && c.lineage ? (lang === 'en' ? ` · Gen ${genOf(c.lineage)}` : `・${genOf(c.lineage)}代目`) : '');
     const bestWin = [...c.races].filter((x) => x.place === 1 && titleOf(x.stage, x.title)).sort((x, y) => classIndex(y.stage) - classIndex(x.stage) || (y.stage === 'g2' ? 1 : 0) - (x.stage === 'g2' ? 1 : 0))[0];
     const shareText = enPunct([`KAMO CUP ${dayName}`, `${c.name}：${trx(head)}${tag ? `（${tag}）` : ''}`, ...(bestWin ? [`${tr('勝ったレース')} ${titleWithGrade(bestWin.stage, bestWin.title)}`] : []), `${tr('戦績')} ${strip}`, `${tr('今週の上位')}${topPercent}%（${title}）${readHits >= 2 ? `${tr('　読み当て')} ${readHits}/3` : ''}`, '#KAMOCUP'].join('\n'));
     // 記録できたら、引退カードの絵つきの着地ページ。できなければ遊ぶページ
@@ -2219,15 +2215,15 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       ${online ? `<div class="small center share-reward" data-share-reward>${tr('カードをシェアすると')} ${SHARE_PT}pt（${tr('1日1回')}）</div>` : ''}
       <div class="small muted center saved-line" data-saved></div>
       ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= 10) : ''}
-      <div class="small muted center rank-note">${tr('順位は、上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ → 平均の着順、の順で、今週の卵を育てた全員と比べます')}</div>
-      <section class="frame small tomorrow"><h2>${tr('来週の予告')}</h2>${tr('来週の卵：')}<b>${tr(eggTeaser(weekStart(nextWeek(c.date)), KEY))}</b><br>${tr('来週のイベント：')}<b>${tr(weekEvent(nextWeek(c.date)).name)}</b></section>
+      <div class="small muted center rank-note">${tr('順位は、上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ → 平均の着順、の順で、今日の卵を育てた全員と比べます')}</div>
+      <section class="frame small tomorrow"><h2>${tr('明日の予告')}</h2>${tr('明日の卵：')}<b>${tr(eggTeaser(nextDay(c.date), KEY))}</b><br>${tr('今週のイベント：')}<b>${tr(weekEvent(nextDay(c.date)).name)}</b></section>
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${dayCount(nowStreak.count)}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
       ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${duck(c.look, 0, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('KAMO CUP であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
       <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${today ? tr('<span class="muted">（シェアには載りません）</span>') : ''}</h2>${bars}
         <div class="small">${reveal.map((x) => esc(trx(x))).join('<br>')}</div><div class="small traits-ans">${traitsHtml}</div>${(c.waza ?? []).length ? `<div class="waza-row"><span class="dot">${tr('わざ')}</span>${wazaChips(c.waza ?? [])}</div>` : ''}${(c.kuse ?? []).length ? `<div class="waza-row"><span class="dot">${tr('くせ')}</span>${kuseChips(c.kuse ?? [])}</div>` : ''}
         <div class="stat-ans"><div class="small muted">${tr('気質（生まれつき。両はしに得と損がある）')}</div>${STATS.map((s) => `<div class="sbar"><span class="dot">${tr(STAT_NAME[s])}</span><span class="small end">${tr(STAT_ENDS[s][0])}</span><span class="strack">${[-2, -1, 0, 1, 2].map((x) => `<i class="${x === statOf(c.ability, s) ? 'on' : ''}"></i>`).join('')}</span><span class="small end">${tr(STAT_ENDS[s][1])}</span></div>`).join('')}</div></section>
-      <section class="frame small">${tr('賞金')} ${c.prize} ${tr('pt ＋ 珍しさ')} ${pt} ${tr('pt（上位')}${topPercent}%）${today ? '' : tr('。おかわりの卵は順位と pt には入りません')}。${real ? `${tr('比べる相手は、今週の卵を育てた')}${trials.toLocaleString()}${tr('人のカモ。')}` : `${tr('今週の卵を育てた人がまだ')}${rec ? rec.total : 0}${tr('人なので、あなたの卵をでたらめに育てた')}${trials.toLocaleString()}${tr('羽と比べています（30人を超えると、本物の順位になります）。')}`}</section>
-      <div class="go-dock"><button class="go dot" data-home>${online ? tr('今週のようすへ') : tr('もう1つ（おかわり）')}</button></div>
+      <section class="frame small">${tr('賞金')} ${c.prize} ${tr('pt ＋ 珍しさ')} ${pt} ${tr('pt（上位')}${topPercent}%）${today ? '' : tr('。おかわりの卵は順位と pt には入りません')}。${real ? `${tr('比べる相手は、今日の卵を育てた')}${trials.toLocaleString()}${tr('人のカモ。')}` : `${tr('今日の卵を育てた人がまだ')}${rec ? rec.total : 0}${tr('人なので、あなたの卵をでたらめに育てた')}${trials.toLocaleString()}${tr('羽と比べています（30人を超えると、本物の順位になります）。')}`}</section>
+      <div class="go-dock"><button class="go dot" data-home>${online ? tr('今日のカモへ') : tr('もう1つ（おかわり）')}</button></div>
       <div class="btns">${online ? `<button class="btn dot" data-again>${tr('おかわり（練習の卵）')}</button>` : ''}<button class="btn dot" data-final>${tr('今夜の予想レースへ')}</button></div>
       <div class="small muted center" style="margin:6px 16px 0">${tr('おかわりの卵は毎回ちがう練習の卵です。広告を見て遊べ、順位には入りません。')}</div>`);
     app.querySelector('[data-guard-later]')?.addEventListener('click', () => app.querySelector('[data-guard]')?.remove());
@@ -2456,7 +2452,7 @@ function vsPrepHtml(p: VersusPrep): string {
   return `<section class="frame vs-prep"><h2>${tr('調教')}</h2>${row('vt', TRAININGS, p.training, (x) => tr(TRAINING_LABEL[x as Training]))}
     <h2>${tr('エサ')}</h2>${row('vf', FOODS, p.food, (x) => tr(FOOD_LABEL[x as Food]))}
     <h2>${tr('作戦')}</h2>${row('vc', TACTICS, p.tactic, (x) => tr(TACTIC_LABEL[x as Tactic]))}
-    <div class="small muted">${tr('対戦はシーズンの戦績と順位には入りません。今週のカモのまま、何度でも')}</div></section>`;
+    <div class="small muted">${tr('対戦は今日の戦績と順位には入りません。今日のカモのまま、何度でも')}</div></section>`;
 }
 function bindVsPrep(p: VersusPrep, onChange: () => void): void {
   const bind = (key: 'vt' | 'vf' | 'vc', set: (x: string) => void) => app.querySelectorAll<HTMLButtonElement>(`[data-${key}]`).forEach((b) => b.addEventListener('click', () => {
@@ -2511,7 +2507,7 @@ function bindVsButtons(): void {
 function versusMenuScreen(): void {
   mount(`
     <div class="res-head dot">${tr('対戦（人のカモと）')}</div>
-    <section class="frame small center">${tr('今週のカモで、人と勝負します。シーズンの順位には入りません')}</section>
+    <section class="frame small center">${tr('今日のカモで、人と勝負します。今日の順位には入りません')}</section>
     <section class="frame vs-menu">
       <button class="btn yellow dot" data-live>${tr('いっせいレース')}</button><div class="small">${tr('いま開いている人どうしで、同時に走る（人のカモだけ・2〜6羽）')}</div><div class="small muted" data-vs-wait></div>
       <button class="btn dot" data-duel-new>${tr('挑戦状を作る')}</button><div class="small">${tr('リンクを送って、1対1で勝負（相手の都合のよいときに）')}</div>
@@ -2580,7 +2576,7 @@ function duelShareScreen(v: DuelView): void {
     <section class="frame small">${vsDuckRow(v.duck.name, v.duck.look, `${tr('あなたのカモ')}・${trx(v.duck.stage)}`)}
       <div class="vs-course"><b>${esc(tr(courseOf(v.course).name))}</b> ${weatherTag(v.weather)}</div>${courseBar(courseOf(v.course))}
       <div class="duel-link dot">${esc(url)}</div>
-      <div class="center">${tr('リンクを開いた人は、自分の今週のカモで挑めます（負けたら手順を変えて3回まで・7日まで）。何人でも')}</div></section>
+      <div class="center">${tr('リンクを開いた人は、自分の今日のカモで挑めます（負けたら手順を変えて3回まで・7日まで）。何人でも')}</div></section>
     <div class="btns"><button class="btn yellow dot" data-share>${tr('挑戦状を送る')}</button><button class="btn dot" data-copy>${tr('リンクをコピー')}</button></div>
     <div class="small center" data-copied></div>
     <section class="frame"><h2>${tr('挑んだ人')}（${v.wins}${tr('勝')}${v.losses}${tr('敗')}）</h2>${v.tries.length ? `<table class="final">${v.tries.map((t) => `<tr><td>${esc(t.duck)}<div class="owner">${esc(t.nick)}${tr('さんのカモ')}</div></td><td class="r">${t.won ? `<b class="hit">${tr('あなたの勝ち')}</b>` : tr('あなたの負け')}</td></tr>`).join('')}</table>` : `<div class="small muted">${tr('まだだれも挑んでいません')}</div>`}</section>
@@ -2614,7 +2610,7 @@ async function duelScreen(code: string): Promise<void> {
   try {
     v = await api<DuelView>(`/api/kamo/duel/${encodeURIComponent(code)}`);
   } catch (e) {
-    mount(`<div class="res-head dot">${tr('挑戦状')}</div><section class="frame small center">${esc((e as Error).message)}</section><div class="btns"><button class="btn dot" data-back>${tr('今週の卵へ')}</button></div>`);
+    mount(`<div class="res-head dot">${tr('挑戦状')}</div><section class="frame small center">${esc((e as Error).message)}</section><div class="btns"><button class="btn dot" data-back>${tr('今日の卵へ')}</button></div>`);
     app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
     return;
   }
@@ -2626,7 +2622,7 @@ async function duelScreen(code: string): Promise<void> {
   const last = v.myTry ? `${v.myTry.place < v.myTry.ownerPlace ? `<b class="hit">${tr('あなたの勝ち')}</b>` : tr('あなたの負け')}（${tr('あなた')} ${placeStr(v.myTry.place)}・${esc(v.duck.name)} ${placeStr(v.myTry.ownerPlace)}）` : '';
   if (v.expired || (v.myTry && v.myTry.left <= 0)) {
     mount(`${head}<section class="frame small center">${v.myTry ? last : tr('この挑戦状は期限が切れました')}</section>
-      <div class="btns"><button class="btn yellow dot" data-new>${tr('自分も挑戦状を作る')}</button><button class="btn dot" data-back>${tr('今週のシーズンへ')}</button></div>`);
+      <div class="btns"><button class="btn yellow dot" data-new>${tr('自分も挑戦状を作る')}</button><button class="btn dot" data-back>${tr('今日のカモへ')}</button></div>`);
     app.querySelector('[data-new]')!.addEventListener('click', () => void duelNewScreen());
     app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
     return;
@@ -2635,7 +2631,7 @@ async function duelScreen(code: string): Promise<void> {
   if (!myDuckName()) {
     if (!season) season = await fetchSeason();
     if (!season?.name) {
-      mount(`${head}<section class="frame small center">${tr('受けて立つには、あなたのカモが要ります。今週の卵を割って、名前をつけましょう（10秒）')}</section>
+      mount(`${head}<section class="frame small center">${tr('受けて立つには、あなたのカモが要ります。今日の卵を割って、名前をつけましょう（10秒）')}</section>
         <div class="go-dock"><button class="go dot" data-hatch>${tr('卵を割って受けて立つ')}</button></div>`);
       app.querySelector('[data-hatch]')!.addEventListener('click', () => {
         pendingDuel = code;
@@ -2659,7 +2655,7 @@ async function duelScreen(code: string): Promise<void> {
         const won = r.place < r.ownerPlace;
         vsResultScreen(r, won ? tr('挑戦状に勝った！') : tr('挑戦状に負けた…'),
           [`${tr('あなた')} <b>${placeStr(r.place)}</b>・${esc(v.duck.name)}（${esc(v.owner)}${tr('さん')}）<b>${placeStr(r.ownerPlace)}</b>`, ...(r.left > 0 ? [tr('手順を変えて、もう一度（あと{n}回）', { n: r.left })] : [])],
-          `${r.left > 0 ? `<button class="btn yellow dot" data-retry>${tr('もう一度挑む')}</button>` : ''}<button class="btn ${r.left > 0 ? '' : 'yellow '}dot" data-new>${tr('自分も挑戦状を作る')}</button><button class="btn dot" data-back>${(season?.races ?? 0) === 0 ? tr('今日の1戦へ') : tr('今週のシーズンへ')}</button>`,
+          `${r.left > 0 ? `<button class="btn yellow dot" data-retry>${tr('もう一度挑む')}</button>` : ''}<button class="btn ${r.left > 0 ? '' : 'yellow '}dot" data-new>${tr('自分も挑戦状を作る')}</button><button class="btn dot" data-back>${(season?.races ?? 0) === 0 ? tr('今日の1戦へ') : tr('今日のカモへ')}</button>`,
           () => {
             app.querySelector('[data-retry]')?.addEventListener('click', () => void duelScreen(v.code));
             app.querySelector('[data-new]')!.addEventListener('click', () => void duelNewScreen());
@@ -2793,7 +2789,7 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
         : r.place === 1 ? tr('ほかの {n}羽に、ぜんぶ勝ちました', { n: humans - 1 }) : beat > 0 ? tr('ほかの {n}羽のうち、{b}羽に勝ちました', { n: humans - 1, b: beat }) : tr('あと一歩。手順を変えて、もう一度');
       const again = room ? (v.host ? tr('次のレース（同じ部屋）') : tr('次のレースへ')) : tr('もう一度');
       vsResultScreen(r, head, [line, ...(r.pt > 0 ? [`<b class="hit">+${r.pt}pt</b>`] : [])],
-        `<button class="btn yellow dot" data-again>${again}</button><button class="btn dot" data-back>${tr('今週のシーズンへ')}</button>`,
+        `<button class="btn yellow dot" data-again>${again}</button><button class="btn dot" data-back>${tr('今日のカモへ')}</button>`,
         () => {
           app.querySelector('[data-again]')!.addEventListener('click', () => void liveScreen(room ? (v.host ? { kind: 'next', code: room } : { kind: 'join', code: room }) : { kind: 'public' }));
           app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
@@ -2959,8 +2955,18 @@ async function finalScreen(): Promise<void> {
     v = null;
   }
   if (!isFinalView(v)) return finalPractice();
+  // 今夜の出走表は20時30分に決まる（D147）。それまでは予想できない
+  const mv = v as Partial<MainView>;
+  if (mv.open === false) {
+    mount(enPunct(`${finalTabs('main')}<div class="res-head dot">${tr('21:00 メインレース')}</div>
+      <section class="frame small center">${tr('今夜の出走表は{t}に決まります。その日に G1 まで上がった人のカモが走ります（いなければ、みんなのカモのレース）。予想はそこから21時まで。', { t: jstTime(mv.openAt ?? v.closeAt) })}</section>
+      <div class="go-dock"><button class="go dot" data-back>${tr('卵にもどる')}</button></div>`));
+    bindFinalTabs('main');
+    app.querySelector('[data-back]')!.addEventListener('click', () => void goHome(), { once: true });
+    return;
+  }
   // 人のカモの夜（KAMO CUP の本戦・人が足りない夜の G1）は、サーバーの出走表で（D125）
-  const kind = (v as Partial<MainView>).kind;
+  const kind = mv.kind;
   if (kind === 'cup' || kind === 'main') return finalMain(v as MainView);
   finalLive(v);
 }
@@ -2974,6 +2980,9 @@ interface MainView extends FinalView {
   course: string | null;
   weatherOf: Weather | null;
   heats: number;
+  /** 予想を受け付けている（20時30分から。D147）。 */
+  open?: boolean;
+  openAt?: string;
 }
 
 /** 人のカモの夜のメインレースの予想（KAMO CUP の本戦・人が足りない夜の G1。D125）。 */
@@ -3102,7 +3111,7 @@ async function lastBetScreen(): Promise<void> {
   lastBet(v);
 }
 
-/** ファイナルレースの予想（出走表が決まる20時50分から、発走の21時15分まで。1人1つ）。 */
+/** ファイナルレースの予想（出走表が決まる20時30分から、発走の21時15分まで。1人1つ）。 */
 function lastBet(v: LastRaceView): void {
   const course = COURSES.find((x) => x.id === (v.race?.course ?? v.course)) ?? COURSES[0]!;
   const weather = v.race?.weather ?? v.weather;
@@ -3424,7 +3433,7 @@ async function leagueScreen(): Promise<void> {
   const invite = (code: string) => `${location.origin}/duck.html?league=${code}`;
   mount(`
     <div class="res-head dot">${tr('仲間')}</div>
-    <section class="frame small center">${tr('仲間と今週のシーズンの順位を比べます。仲間のカモは、あなたのレースに入りやすくなります')}</section>
+    <section class="frame small center">${tr('仲間と今日の順位を比べます。仲間のカモは、あなたのレースに入りやすくなります')}</section>
     ${leagues.map((lg) => `<section class="frame league"><h2>${esc(lg.name)} <span class="small muted">${lg.members}${tr('人')}</span></h2>
       <table class="final">${lg.rows.map((r, i) => ({ r, i })).filter(({ r, i }) => i < 50 || r.me).map(({ r, i }) => `<tr class="${r.me ? 'me' : ''}"><td class="dot">${r.duck ? i + 1 : '-'}</td><td>${esc(r.nick)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}<div class="owner">${r.duck ? `${esc(r.duck)}・${esc(trx(r.head ?? ''))}` : tr('今日はまだ')}</div></td><td class="r dot">${r.topPercent !== null ? `${tr('上位')}${r.topPercent}%` : ''}</td></tr>`).join('')}</table>
       ${lg.rows.length > 50 ? `<div class="small muted">${tr('上位50人と、あなたを出しています')}</div>` : ''}
@@ -3438,7 +3447,7 @@ async function leagueScreen(): Promise<void> {
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
   app.querySelectorAll<HTMLButtonElement>('[data-invite]').forEach((b) => b.addEventListener('click', async () => {
     const url = invite(b.dataset.invite!);
-    const text = tr('KAMO CUP の仲間のリーグに入って、今週の卵で勝負しよう');
+    const text = tr('KAMO CUP の仲間のリーグに入って、今日の卵で勝負しよう');
     if (navigator.share) await navigator.share({ text, url }).catch(() => undefined);
     else {
       await navigator.clipboard.writeText(`${text}\n${url}`).catch(() => undefined);
@@ -3506,7 +3515,7 @@ async function shopScreen(fresh = true): Promise<void> {
           : on ? `<button class="btn mini" data-unequip="${d.slot}">${tr('はずす')}</button>` : `<button class="btn mini" data-equip="${d.id}" data-slot="${d.slot}">${tr('つける')}</button>`;
         return `<div class="shop-row"><span class="sws">${swatch(colorsOf(d.id))}</span><span><b>${tr(d.name)}</b>${on ? `<span class="tag yellow">${tr('つけている')}</span>` : ''}<span class="small muted block">${tr(d.note)}</span></span>${btn}</div>`;
       }).join('')}</div><div class="small" data-shop-msg></div></section>
-    <section class="frame"><h2>${tr('おかわりの卵の道具')}</h2><div class="small muted">${tr('おかわりの卵を割る前に、卵の画面で1つ使えます（今週の卵には使えません。順位は全員おなじ条件のまま）')}</div>
+    <section class="frame"><h2>${tr('おかわりの卵の道具')}</h2><div class="small muted">${tr('おかわりの卵を割る前に、卵の画面で1つ使えます（今日の卵には使えません。順位は全員おなじ条件のまま）')}</div>
       <div class="shop-list">${ITEMS.map((it) => `<div class="shop-row"><span></span><span><b>${tr(it.name)}</b><span class="small muted block">${tr(it.note)}</span></span><span class="dot">${it.price}pt</span></div>`).join('')}</div></section>
     ${w.recent.length ? `<section class="frame small"><h2>${tr('最近の出し入れ')}</h2>${w.recent.map((r) => `<div class="pt-row"><span>${kindLabel(r)}</span><b class="${r.amount > 0 ? 'hit' : ''}">${r.amount > 0 ? '+' : ''}${r.amount}pt</b></div>`).join('')}</section>` : ''}
     <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`));
@@ -3536,7 +3545,7 @@ async function shopScreen(fresh = true): Promise<void> {
 function leagueJoinScreen(code: string): void {
   mount(`
     <div class="res-head dot">${tr('仲間のリーグに招待されました')}</div>
-    <section class="frame small center">${tr('入ると、仲間と今週のシーズンの順位を比べられます。仲間のカモは、あなたのレースに入りやすくなります')}</section>
+    <section class="frame small center">${tr('入ると、仲間と今日の順位を比べられます。仲間のカモは、あなたのレースに入りやすくなります')}</section>
     <div class="go-dock"><button class="go dot" data-join>${tr('入る')}</button></div>
     <div class="btns"><button class="btn dot" data-skipjoin>${tr('入らずに遊ぶ')}</button></div>
     <div class="small center" data-jmsg></div>`);
@@ -3563,7 +3572,7 @@ function leagueJoinScreen(code: string): void {
 
 /** 今週の順位: 今週のシーズンで、どのクラスまで上がったか（決勝の着順・上がった早さの順。1戦ごとに変わる。D106）。 */
 async function weekScreen(): Promise<void> {
-  mount(`<div class="boot">${tr('今週の順位をひらいています…')}</div>`);
+  mount(`<div class="boot">${tr('今日の順位をひらいています…')}</div>`);
   type Row = { nick: string; duck: string; stage: string; races: number; prize: number; me: boolean };
   type WeekData = { week: string; rows: Row[]; mine: (Row & { rank: number }) | null; total: number };
   let w: WeekData | null = null;
@@ -3576,10 +3585,10 @@ async function weekScreen(): Promise<void> {
   const ev = weekEvent(date);
   const row = (r: Row, rank: number) => `<tr class="${r.me ? 'me' : ''}"><td class="dot">${rank}</td><td>${esc(r.duck)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}<div class="small muted">${esc(r.nick)}${tr('さん')}</div></td><td class="r"><span class="tag${r.stage === '優勝' ? ' yellow' : ''}">${esc(trx(r.stage))}</span></td><td class="r small">${r.races}/${SEASON_RACES}${tr('戦')}</td></tr>`;
   mount(`
-    <div class="res-head dot">${tr('今週の順位')}</div>
+    <div class="res-head dot">${tr('今日の順位')}</div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div>
     <section class="frame">${w && w.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > 20 ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今週走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今週は、まだだれも走っていません')}</div>`}
-      <div class="small muted">${tr('上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、月曜にリセット')}<br>${tr('引退カードの「上位〇%」は、今週の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です')}</div></section>
+      <div class="small muted">${tr('上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、毎日0時にリセット')}<br>${tr('引退カードの「上位〇%」は、今日の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です')}</div></section>
     <div class="btns"><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
 }
@@ -3599,8 +3608,8 @@ async function showNews(): Promise<void> {
     const n = (await res.json()) as { lastId: number; races: number; wins: number; recent: Array<{ ghostName: string; place: number; racer: string }>; nemesis: { nick: string; wins: number; losses: number } | null };
     const box = app.querySelector('[data-news]');
     if (!box || (!n.races && !n.nemesis)) return;
-    box.innerHTML = enPunct(`<section class="news">${n.races ? `<div class="news-title dot">${tr('留守のあいだに')}</div>
-      <div>${tr('あなたのカモは、ほかの人のレースで {n}回走り、1着 {w}回', { n: n.races, w: n.wins })}</div>
+    box.innerHTML = enPunct(`<section class="news">${n.races ? `<div class="news-title dot">${tr('引退したカモたちの活躍')}</div>
+      <div>${tr('あなたが育てたカモたちが、ゴーストとしてほかの人のレースで {n}回走り、1着 {w}回', { n: n.races, w: n.wins })}</div>
       ${n.recent.slice(0, 3).map((r) => `<div class="small news-row">・${esc(r.racer)}${tr('さんのレースで')} ${esc(r.ghostName)} <b>${r.place}${tr('着')}</b></div>`).join('')}` : ''}
       ${n.nemesis ? `<div class="small nemesis-line"><span class="tag red">${tr('宿敵')}</span>${esc(n.nemesis.nick)}${tr('さん')}（${n.nemesis.wins}${tr('勝')}${n.nemesis.losses}${tr('敗')}）</div>` : ''}</section>`);
     if (n.races) sfx('reward');
@@ -3623,7 +3632,7 @@ async function showHall(): Promise<void> {
     const h = (await res.json()) as { entries?: Array<{ name: string; look: number; head: string; owner: string }> };
     const box = app.querySelector('[data-hall]');
     if (!box || !h.entries?.length) return;
-    box.innerHTML = enPunct(`<section class="hall"><div class="hall-title dot">${tr('先週の殿堂')}</div>${h.entries.map((e, i) => `<div class="hall-row"><span class="hall-rank dot r${i + 1}">${i + 1}</span>${duck(Number(e.look) || 0, 0, 2, i === 0 ? 'joy' : 'run1')}<span><b>${esc(String(e.name))}</b><span class="owner">${esc(String(e.owner))}${tr('さんのカモ')}・${esc(trx(String(e.head)))}</span></span></div>`).join('')}</section>`);
+    box.innerHTML = enPunct(`<section class="hall"><div class="hall-title dot">${tr('昨日の殿堂')}</div>${h.entries.map((e, i) => `<div class="hall-row"><span class="hall-rank dot r${i + 1}">${i + 1}</span>${duck(Number(e.look) || 0, 0, 2, i === 0 ? 'joy' : 'run1')}<span><b>${esc(String(e.name))}</b><span class="owner">${esc(String(e.owner))}${tr('さんのカモ')}・${esc(trx(String(e.head)))}</span></span></div>`).join('')}</section>`);
   } catch {
     /* 出さない */
   }
@@ -3705,8 +3714,8 @@ async function landingScreen(id: number): Promise<void> {
   mount(`
     <div class="res-head dot">${name ? `${esc(name)}${tr('の引退カード')}` : 'KAMO CUP'}</div>
     ${run ? `<section class="retire card-img"><img class="card-png" src="/og/k/${id}.png" alt="${esc(name)}${tr('の引退カード')}" width="1200" height="630"></section>` : tr('<section class="frame small center">カードが見つかりませんでした</section>')}
-    <section class="frame small center">${tr('お金を賭けない、ドット絵のカモ競馬。今週の卵を育てて、1日1戦で未勝利から G1 へ。')}<br>${tr('毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
-    <div class="go-dock"><button class="go dot" data-play>${tr('今週の卵で遊ぶ')}</button></div>`);
+    <section class="frame small center">${tr('お金を賭けない、ドット絵のカモ競馬。毎日の卵を、その日のうちに未勝利から G1 へ。')}<br>${tr('毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
+    <div class="go-dock"><button class="go dot" data-play>${tr('今日の卵で遊ぶ')}</button></div>`);
   app.querySelector('[data-play]')!.addEventListener('click', () => {
     count('land_play');
     history.replaceState(null, '', '/duck.html');

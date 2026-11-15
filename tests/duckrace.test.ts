@@ -206,7 +206,7 @@ describe('現役生活', () => {
     expect(careerTag([...r([6, 1]), ...r([3, 4, 5, 3, 5], 'yosen')], 'haitai')).toBe('最下位から大逆転');
     expect(careerTag([{ stage: 'maiden', place: 1 }, { stage: 'yosen', place: 1 }, { stage: 'junkessho', place: 3 }], 'haitai')).toBe('デビュー2連勝');
   });
-  it('決まりの版は週（卵の日付）で決まる。新しい版は月曜から（D117）', () => {
+  it('決まりの版は卵の日付で決まる。新しい版は日付の順（D117・D147）', () => {
     expect(rulesFor('2026-11-09')).toBe(RULES_LATEST);
     expect(RULES.every((r, k) => k === 0 || r.from > RULES[k - 1]!.from)).toBe(true);
     // 新しい版を足すときは月曜から（週の途中のシーズンを変えない）

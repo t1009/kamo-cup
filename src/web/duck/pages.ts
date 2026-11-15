@@ -36,9 +36,9 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>卵の画面の「仲間」から、リーグを作る（200人まで入れます）</li>
           <li>「仲間を招待」のリンクを、配信のコメント欄や概要欄に貼る</li>
           <li>リスナーは、リーグの中だけの呼び名を付けられます（英字・数字も使えます）</li>
-          <li>今週の卵は一羽ずつちがいます（能力の合計は全員おなじ）。自分のカモの得意は、自分で読みます。レース表（コース・天気・レース名）は全員おなじなので、「今日の G2」の話ができます。仲間の画面に、今週のクラスと戦数が出ます。21時の「今夜の予想レース」も、みんなで</li>
+          <li>今日の卵は一羽ずつちがいます（能力の合計は全員おなじ）。自分のカモの得意は、自分で読みます。レース表（コース・天気・レース名）は全員おなじなので、「今日の G2」の話ができます。仲間の画面に、今日のクラスと戦数が出ます。21時の「今夜の予想レース」も、みんなで</li>
         </ol>
-        <p>広告は、「おかわり」「休んだ日の1戦を取り戻す」「明日の1戦を今日走る」を押したときだけ出ます。配信中に広告を出したくないときは、毎日の1戦だけで遊んでください。</p>
+        <p>広告は、「おかわり」を押したときだけ出ます。配信中に広告を出したくないときは、今日の卵だけで遊んでください。</p>
         <h2>音楽・効果音</h2>
         <p>音楽：魔王魂（https://maou.audio/）。効果音：効果音ラボ（https://soundeffect-lab.info/）。配信や動画で流してかまいません（音の素材だけを取り出して配ることはできません）。</p>
         <h2>配信モード</h2>
@@ -46,22 +46,21 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <div class="btns"><button class="btn dot" data-stream-toggle>配信モードを切りかえる</button></div>`;
     case 'how':
       return `
-        <h2>1週間の流れ</h2>
+        <h2>1日の流れ</h2>
         <ol class="guide">
-          <li>週のはじめに、今週の卵をタップして割る。<b>卵は一羽ずつちがいます</b>（能力の合計は全員おなじ）。得意な区間・天気・好物・性格・くせは隠れています。オスとメスがいて、オスはしっぽの上に巻き毛があります（強さとは関係なし）。</li>
-          <li><b>血統</b>: 卵を割る前に、自分が育てたカモを親に選べます（父はオス・母はメス）。親の得意な区間と天気を受け継ぎやすくなり、何代目かが引退カードに載ります。強さの合計は全員おなじなので、親の得意を知っているほど読みやすい、という差だけです。</li>
-          <li><b>1日1戦</b>。7戦で1週間のシーズンです。</li>
-          <li>未勝利戦と L は、1着で上のクラスへ。勝てないまま7戦が終わることもあります（本物の競馬と同じ）。</li>
-          <li>L を勝つと重賞。毎日 G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。G1 までたどり着くのは、ひとにぎりです。</li>
-          <li><b>G1 は毎晩21時の KAMO CUP。</b>人のカモだけで走ります。G1 に上がった次の日から、その日の1戦が21時の KAMO CUP になります。調教・エサ・作戦は20時50分までに決め、決めなければおまかせで出走します（来られない夜も出ます）。1着なら優勝、負けたら次の夜にまた出ます（7戦まで）。</li>
-          <li>出る人が多い夜は、腕前の近い人どうしで10羽までの組に分かれます。いちばん上の組が本戦で、本戦の1着だけが「KAMO CUP 優勝」。ほかの組の1着は「KAMO CUP 3組 優勝」のように残ります。出る人が少ない夜は、前の日までの G1 のカモも走る G1（メインレース）です。</li>
-          <li><b>未勝利のカモには、毎晩21時15分のファイナルレース。</b>未勝利のカモだけが出る、人どうしの夜のしめのレースです。出るかは自分で決め（20時50分まで。やめられます）、出るとその日の1戦がファイナルレースになります。<b>1着なら L をとばして重賞へ</b>。勝ちにくいかわりに、上がり幅が大きい一発勝負です。人が足りない夜は、ほかの人の未勝利のカモと CPU も走ります。</li>
-          <li>出走前に、レースを選び、調教し、エサをあげる。L からは作戦も選ぶ。</li>
-          <li>週の途中から始めたら、参加する前の日の1戦は広告なしで走れます。参加してから休んだ日の1戦は、広告を見ると取り戻せます。広告で明日の1戦を今日走ることもできます（どれも、走れるのは週に7戦まで）。</li>
+          <li><b>毎日0時に、新しい今日の卵。</b>タップして割る。<b>卵は一羽ずつちがいます</b>（能力の合計は全員おなじ）。得意な区間・天気・好物・性格・くせは隠れています。オスとメスがいて、オスはしっぽの上に巻き毛があります（強さとは関係なし）。</li>
+          <li><b>血統</b>: 卵を割る前に、自分が育てたカモを親に選べます（父はオス・母はメス。父には種牡馬も）。親の得意な区間と天気を受け継ぎやすくなり、何代目かが引退カードに載ります。強さの合計は全員おなじなので、親の得意を知っているほど読みやすい、という差だけです。毎日、昨日のカモの子が生まれていきます。</li>
+          <li><b>その日のうちに、続けて走ります</b>（1戦1分ほど。最大10戦）。</li>
+          <li>未勝利戦と L は、1着で上のクラスへ。<b>未勝利のまま7戦</b>で引退です。</li>
+          <li>L を勝つと重賞。G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。</li>
+          <li><b>L では4着以下が3回続くと、重賞では2回続くと引退</b>です（上のクラスに上がったら数え直し）。崩れなければ、10戦まで走れます。</li>
+          <li><b>G1 は毎晩21時の KAMO CUP。</b>人のカモだけで走ります。G1 に上がったら、その夜の KAMO CUP が最後の1戦（1着なら優勝）。調教・エサ・作戦は20時30分までに決め、決めなければおまかせで出走します（来られない夜も出ます）。結果は21時を過ぎて開くと見られます。</li>
+          <li>今夜の出走表は20時30分に決まります。出る人が多い夜は、腕前の近い人どうしで10羽までの組に分かれ、いちばん上の組が本戦（本戦の1着だけが「KAMO CUP 優勝」）。出る人が少ない夜は、前の夜の G1 のカモや名物のカモも走る G1（メインレース）です。20時30分のあとに G1 に上がったカモは、その場で CPU の G1 を走ります。</li>
+          <li><b>未勝利のカモには、毎晩21時15分のファイナルレース。</b>未勝利のカモだけが出る、人どうしの夜のしめのレースです。申し込むと（20時30分まで。やめられます）、結果が出るまで次の1戦は走れません。<b>1着なら L をとばして重賞へ</b>。勝ちにくいかわりに、上がり幅が大きい一発勝負です。</li>
+          <li>出走前に、レースを選び、調教し、エサをあげる。L からは作戦も選ぶ。迷ったら「おすすめで決める」。</li>
           <li>カモによっては、生まれつきの「くせ」（赤）があります（出遅れぐせ・雨ぎらいなど）。くせがあるぶん、得意な区間が速くなっています。くせが出る場面（雨ぎらいなら雨のレース）を避けるのがコツ。わざ（青）はレースと調教で覚えます。</li>
-          <li>引退カードには、その週の走りから「ひとこと」が付きます（シルバーコレクター、最終戦で初勝利など）。</li>
-          <li>7戦のあと（優勝したらそこで）、引退の前に「読み当て」。得意な区間・天気・性格を当てる。</li>
-          <li>引退カードで、今週の卵を育てた全員の中の順位が出ます。答えは載らないので、そのままシェアできます。今週の順位は、1戦ごとに入れかわります。</li>
+          <li>引退したら「読み当て」。得意な区間・天気・性格を当てる。引退カードには、その日の走りから「ひとこと」が付き、今日の卵を育てた全員の中の順位が出ます。答えは載らないので、そのままシェアできます。</li>
+          <li>その日のうちに引退しなかったカモは、次の日に、走った分で引退します。引退したカモは、ゴーストとしてほかの人のレースを走り続け、その結果が届きます。</li>
         </ol>
         <h2>うまくなるコツ</h2>
         <ol class="guide">
@@ -80,10 +79,10 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <h2>今夜の予想レース</h2>
         <p>毎晩2つのレースに、1つずつ予想できます（無料の pt。外れても減りません）。当てた人が少ないほど高配当です。</p>
         <ul class="guide"><li><b>21時のメインレース</b>: KAMO CUP の本戦（G1 のカモが少ない夜は G1 のメインレース、いない夜はみんなのカモのレース）。締切は21時。</li>
-          <li><b>21時15分のファイナルレース</b>: 未勝利のカモたちの夜のしめのレース。出走表が決まる20時50分から、締切の21時15分まで予想できます。</li></ul>
+          <li><b>21時15分のファイナルレース</b>: 未勝利のカモたちの夜のしめのレース。出走表が決まる20時30分から、締切の21時15分まで予想できます。</li></ul>
         <p>どちらも、締切のあと全員で同じレースを見ます。「今夜の予想レース」の上の切りかえで選びます。</p>
         <h2>おかわりの卵</h2>
-        <p>練習の卵です。1日1個、あなただけの卵で、7戦を続けて走れます。広告を見て遊べ、順位と pt には入りません。お店の道具は、おかわりの卵だけに使えます。G1 に上がったら、その場で CPU の G1 を走るか、20時50分までに申し込んで今夜21時の G1（おかわりの組。人のカモと走る）に出るかを選べます。</p>`;
+        <p>練習の卵です。1日1個、あなただけの卵で、7戦を続けて走れます。広告を見て遊べ、順位と pt には入りません。お店の道具は、おかわりの卵だけに使えます。G1 に上がったら、その場で CPU の G1 を走るか、20時30分までに申し込んで今夜21時の G1（おかわりの組。人のカモと走る）に出るかを選べます。</p>`;
     case 'terms':
       return `
         <p>この規約は、KAMO CUP（以下「本サービス」）を使うときの決まりです。本サービスを使った人は、この規約に同意したものとします。</p>
@@ -163,9 +162,9 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Make a league from "Friends" on the egg screen (up to 200 people)</li>
           <li>Paste the invite link in your chat or description</li>
           <li>Viewers can set a nickname just for the league (letters and numbers OK)</li>
-          <li>Every duck is different this week (everyone has the same total ability). Read your own duck's strengths. The race card (course, weather, race names) is the same for everyone, so you can talk about today's G2. The friends screen shows each duck's class and races</li>
+          <li>Every duck is different today (everyone has the same total ability). Read your own duck's strengths. The race card (course, weather, race names) is the same for everyone, so you can talk about today's G2. The friends screen shows each duck's class and races today</li>
         </ol>
-        <p>Ads only show when you press "Extra", "Make up a missed race" or "Run tomorrow's race today". If you don't want ads on stream, just play the daily race.</p>
+        <p>Ads only show when you press "Extra". If you don't want ads on stream, just play today's egg.</p>
         <h2>Music and sound effects</h2>
         <p>Music: MaouDamashii (https://maou.audio/). Sound effects: Soundeffect-lab (https://soundeffect-lab.info/). You can play them on streams and in videos (but you may not extract and share the sound files themselves).</p>
         <h2>Stream mode</h2>
@@ -173,22 +172,21 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <div class="btns"><button class="btn dot" data-stream-toggle>Toggle stream mode</button></div>`;
     case 'how':
       return `
-        <h2>A week of KAMO CUP</h2>
+        <h2>A day of KAMO CUP</h2>
         <ol class="guide">
-          <li>At the start of the week, tap this week's egg to crack it. <b>Every egg is different</b> (everyone has the same total ability). Best section, weather, favorite food, personality and quirks are hidden. Ducks are male or female; males have a curled tail feather (no effect on strength).</li>
-          <li><b>Bloodline</b>: before cracking the egg, you can choose ducks you raised as parents (sire: male, dam: female). The egg tends to inherit their best section and weather, and the generation appears on the retirement card. Total ability stays the same for everyone, so knowing the parents only helps you read.</li>
-          <li><b>One race a day.</b> A season is 7 races over one week.</li>
-          <li>Rookie races and L: only a win moves you up. Some ducks never win in 7 races, just like real racing.</li>
-          <li>Win the L and you reach graded races: each day pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once). Only a few ducks ever reach it.</li>
-          <li><b>The G1 is the KAMO CUP, every night at 21:00</b>, with players' ducks only. From the day after you reach the G1, your race of the day is the 21:00 KAMO CUP. Set training, food and tactic by 20:50, or you enter on auto (you race even if you can't come). Win and you are the champion; lose and you race again the next night (up to 7 races).</li>
-          <li>On busy nights, ducks are split into groups of up to 10 by skill. The top group is the Main, and only its winner is the "KAMO CUP champion"; other group winners are recorded like "KAMO CUP Group 3 champion". On quiet nights it is a G1 Main Race with ducks from earlier G1 nights.</li>
-          <li><b>Winless ducks get the nightly 21:15 Final Race.</b> It is the closing race of the night, for winless ducks only, against other players. You choose to enter (until 20:50; you can withdraw), and it becomes your race for the day. <b>Win it to skip L and go straight to graded races</b>: harder to win, but a big jump. On quiet nights, other players' winless ducks and CPU ducks fill the field.</li>
-          <li>Before each race, choose the race, training and food. From L on, also choose a tactic.</li>
-          <li>Started mid-week? Races from days before you joined need no ad. Missed a day after joining? Watch an ad to make up that race. You can also run tomorrow's race today after an ad. Either way, the week has 7 races at most.</li>
+          <li><b>A new egg every day at midnight (JST).</b> Tap to crack it. <b>Every egg is different</b> (everyone has the same total ability). Best section, weather, favorite food, personality and quirks are hidden. Ducks are male or female; males have a curled tail feather (no effect on strength).</li>
+          <li><b>Bloodline</b>: before cracking the egg, you can choose ducks you raised as parents (sire: male, dam: female; studs can be sires too). The egg tends to inherit their best section and weather, and the generation appears on the retirement card. Total ability stays the same for everyone, so knowing the parents only helps you read. Each day, yesterday's duck can have a chick.</li>
+          <li><b>Run its races in a row the same day</b> (about a minute each, up to 10).</li>
+          <li>Rookie races and L: only a win moves you up. <b>No win in 7 rookie races</b> means retirement.</li>
+          <li>Win the L and you reach graded races: pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once).</li>
+          <li><b>In L, 3 finishes of 4th or worse in a row means retirement; in graded races, 2 in a row</b> (the count resets when you move up). Hold on and you can run up to 10 races.</li>
+          <li><b>The G1 is the KAMO CUP, every night at 21:00 JST</b>, with players' ducks only. Once your duck reaches the G1, that night's KAMO CUP is its last race (win to be champion). Set training, food and tactic by 20:30, or it enters on auto (it races even if you can't come). See the result after 21:00.</li>
+          <li>Tonight's field is set at 20:30. On busy nights, ducks are split into groups of up to 10 by skill; the top group is the Main, and only its winner is the "KAMO CUP champion". On quiet nights it is a G1 Main Race with ducks from earlier nights and house ducks. Ducks that reach the G1 after 20:30 run a CPU G1 right away.</li>
+          <li><b>Winless ducks get the nightly 21:15 Final Race</b>, for winless ducks only, against other players. Enter by 20:30 (you can withdraw); until the result, your duck can't run other races. <b>Win it to skip L and go straight to graded races</b>: harder to win, but a big jump.</li>
+          <li>Before each race, choose the race, training and food. From L on, also choose a tactic. Not sure? Press "Use suggestions".</li>
           <li>Some ducks are born with habits (red), like Slow starter or Hates rain. In exchange, their best section is faster. Avoid the moments a habit shows (rain races for Hates rain). Skills (blue) are learned through races and training.</li>
-          <li>Your retirement card gets a short tag from your week (Silver collector, First win in the last race, and so on).</li>
-          <li>After 7 races (or when you win the final), guess its best section, favorite weather and personality before it retires.</li>
-          <li>Your retirement card shows your rank among everyone who raised this week's egg. No answers are shown, so share it freely. The weekly standings change after every race.</li>
+          <li>When it retires, guess its best section, favorite weather and personality. The retirement card gets a short tag from its day and shows your rank among everyone who raised today's egg. No answers are shown, so share it freely.</li>
+          <li>A duck that doesn't retire by the end of the day retires the next day with the races it ran. Retired ducks keep racing as ghosts in other players' races, and you hear how they did.</li>
         </ol>
         <h2>Tips</h2>
         <ol class="guide">
@@ -207,10 +205,10 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <h2>Tonight's prediction race</h2>
         <p>Two races a night, one pick each (free pt; a miss costs nothing). Fewer winners pay more.</p>
         <ul class="guide"><li><b>21:00 Main Race</b>: the KAMO CUP Main (a G1 Main Race on nights with few G1 ducks, or a race of everyone's ducks on nights with none). Picks close at 21:00 (Japan time).</li>
-          <li><b>21:15 Final Race</b>: the closing race of the night for winless ducks. Picks open at 20:50 when the field is set, and close at 21:15.</li></ul>
+          <li><b>21:15 Final Race</b>: the closing race of the night for winless ducks. Picks open at 20:30 when the field is set, and close at 21:15.</li></ul>
         <p>After each closes, everyone watches the same race. Switch between them at the top of Tonight's prediction race.</p>
         <h2>Extra eggs</h2>
-        <p>Practice eggs: one a day, unique to you, and you can run all 7 races in a row. They are played after an ad and do not count for ranking or pt. Shop items work on extra eggs only. When one reaches G1, run the CPU G1 right away, or enter by 20:50 JST to run in tonight's 21:00 G1 (extra-egg group, against other players' ducks).</p>`;
+        <p>Practice eggs: one a day, unique to you, and you can run all 7 races in a row. They are played after an ad and do not count for ranking or pt. Shop items work on extra eggs only. When one reaches G1, run the CPU G1 right away, or enter by 20:30 JST to run in tonight's 21:00 G1 (extra-egg group, against other players' ducks).</p>`;
     case 'terms':
       return `
         <p class="muted">This is an English summary. The Japanese terms prevail.</p>

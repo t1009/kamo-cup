@@ -1,7 +1,7 @@
 /**
- * 今週のシーズンを、決勝まで行くカモで最後まで遊んで、勝ち上がり・作戦・決勝の予想・引退カードの画面を撮る（確認用）。
+ * 今日の卵を、決勝まで行くカモで最後まで遊んで、勝ち上がり・作戦・決勝の予想・引退カードの画面を撮る（確認用）。
  * 決勝まで行くカモは、手順を先に計算して探す（プレイヤーの番号から鍵が決まるので、決勝まで行く番号を選んで、その番号で画面を開く）。
- * G1 は毎晩21時の KAMO CUP（D125）なので、サーバーの時計を1日ずつ進めて遊ぶ（月曜の10時から。G1 の日は調教などを決めて21時5分に結果を見る）。
+ * その日のうちに続けて走る（D147。次の日の10時から）。G1 は毎晩21時の KAMO CUP なので、調教などを決めて21時5分に結果を見る。
  * 使い方: npm run build してから tsx scripts/duck-season-shots.ts [出力先]
  */
 import { chromium, type Page } from 'playwright';
@@ -10,7 +10,6 @@ import { mkdirSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { newCareer, raceOptions, type Career } from '../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
-import { weekStart } from '../src/core/duckevent.ts';
 
 const OUT = process.argv[2] ?? 'docs/sample/duck';
 const PORT = 8794;
@@ -33,12 +32,12 @@ function choiceAt(c: Career, key: string, st: Step): TurnChoice {
 
 /** 決勝まで行く（できれば優勝する）プレイヤーの番号を探す。 */
 function findPlayer(week: string): { pid: string; champion: boolean; stages: string[]; steps: Step[] } {
-  // 今週の卵とレース表は全員おなじ（D116）なので、人だけでなく手順もでたらめに変えて探す
+  // 今日の卵とレース表は全員おなじ（D116）なので、人だけでなく手順もでたらめに変えて探す
   let best: { pid: string; champion: boolean; stages: string[]; steps: Step[] } | null = null;
   for (let i = 0; i < 6000; i++) {
     const pid = randomBytes(16).toString('hex');
     const key = createHash('sha256').update(`kamo:${SALT}:${pid}`).digest('hex').slice(0, 16);
-    const steps: Step[] = Array.from({ length: 7 }, () => ({ o: Math.floor(Math.random() * 3), t: TS[Math.floor(Math.random() * 4)]!, f: FS[Math.floor(Math.random() * 3)]! }));
+    const steps: Step[] = Array.from({ length: 10 }, () => ({ o: Math.floor(Math.random() * 3), t: TS[Math.floor(Math.random() * 4)]!, f: FS[Math.floor(Math.random() * 3)]! }));
     let c: Career = { ...newCareer(week, key, 0), name: NAME };
     const stages: string[] = [];
     for (let k = 0; c.stage !== 'retired'; k++) {
@@ -120,14 +119,9 @@ try {
     }
     await new Promise((r) => setTimeout(r, 500));
   }
-  // 次の月曜の10時から（1日1戦で、週をまたがずに7日遊ぶ）
-  {
-    const now = await addClock(0);
-    const d = new Date(`${jstDay(now)}T00:00:00Z`);
-    const toMon = ((8 - d.getUTCDay()) % 7) || 7;
-    await addClock(Date.parse(`${new Date(d.getTime() + toMon * 86400e3).toISOString().slice(0, 10)}T10:00:00+09:00`) - now);
-  }
-  const found = findPlayer(weekStart(jstDay(await addClock(0))));
+  // 次の日の10時から（その日のうちに走りきる）
+  await toTime('10:00', true);
+  const found = findPlayer(jstDay(await addClock(0)));
   say(`プレイヤー ${found.pid.slice(0, 8)}…（G1 まで行く。${found.stages.join('→')}。G1 は21時の KAMO CUP なので、結果は走ってみるまで分からない）`);
   const browser = await chromium.launch({ channel: 'msedge' });
   const ctx = await browser.newContext({ viewport: { width: W, height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP' });
@@ -148,7 +142,7 @@ try {
   }
   await p.fill('[data-name]', NAME);
   await p.click('[data-go]');
-  // 1日1戦。走ったら次の日の10時へ。G1 の日は、調教などを決めて21時5分に結果を見る
+  // 続けて走る。G1 に上がったら、調教などを決めて21時5分に結果を見る
   for (let k = 0, guard = 0; guard < 80; guard++) {
     await p.waitForTimeout(200);
     if (await p.$('[data-qs]')) break;
@@ -197,17 +191,17 @@ try {
       }
       await toTime('21:05');
       await p.reload();
-      await p.waitForSelector('[data-cup-watch], .season-cal', { timeout: 10000 });
+      await p.waitForSelector('[data-cup-watch], .season-box', { timeout: 10000 });
       continue;
     }
-    if (await p.$('.cup-box') && !(await p.$('[data-cup-go]')) && (await p.$('.season-cal'))) {
-      // G1 に上がった日（今夜はまだ出ない）・締め切った夜は、次の日へ
-      await toTime('10:00', true);
+    if (await p.$('.cup-box') && !(await p.$('[data-cup-go]')) && (await p.$('.season-box'))) {
+      // 締め切った夜は、21時5分へ
+      await toTime('21:05');
       await p.reload();
-      await p.waitForSelector('.season-cal, [data-qs], [data-quiz]', { timeout: 10000 });
+      await p.waitForSelector('.season-box, [data-qs], [data-quiz]', { timeout: 10000 });
       continue;
     }
-    if (await p.$('.season-cal')) {
+    if (await p.$('.season-box')) {
       if (k === 3 && !taken.has('d17d-season-mid')) {
         await p.waitForTimeout(300);
         await shot('d17d-season-mid');
@@ -217,10 +211,10 @@ try {
         continue;
       }
       if (!(await p.$('[data-run]'))) {
-        // 今日の1戦は走った: 次の日の10時へ
-        await toTime('10:00', true);
+        // 今夜のレースを待っている: 21時5分へ
+        await toTime('21:05');
         await p.reload();
-        await p.waitForSelector('.season-cal, [data-qs], [data-quiz]', { timeout: 10000 });
+        await p.waitForSelector('.season-box, [data-qs], [data-quiz]', { timeout: 10000 });
         continue;
       }
       await p.click('[data-run]');

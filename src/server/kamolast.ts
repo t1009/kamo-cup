@@ -2,12 +2,12 @@
  * 毎晩21時15分のファイナルレースのサーバー側（D130。持ち主の「高知の最終レースのようなファイナルレース」）。
  * - 出られるのは、まだ未勝利の今週のカモ（今日の1戦をまだ走っていないとき）。出るかは自分で決める（20時30分まで。やめられる）。
  *   申し込むと、その日の1戦がファイナルレースになる（ほかの1戦は走れない）。
- * - 出走表: 20時50分を過ぎて最初に呼ばれたときに、申し込んだカモを日付の種で混ぜて6羽までの組に分ける。
+ * - 出走表: 20時30分を過ぎて最初に呼ばれたときに、申し込んだカモを日付の種で混ぜて6羽までの組に分ける。
  *   人が足りない組は、前の日までのほかの人の未勝利のカモ（足りなければ CPU）で埋める。
  * - 21時15分を過ぎて最初に呼ばれたとき、すべての組を走らせ、各人のシーズンに1戦（TurnChoice の cup に組の番号）として残す。
  *   組は kamo_cup_heat に kind = last で残すので、画面とサーバーの再現は KAMO CUP と同じ仕組み（FixedRace）で動く。
  * - 1着なら L をとばして重賞へ（advance。記録の title が LAST_TITLE）。レーティングは動かさない。
- * - どの夜もファイナルレースはある（申し込みが0羽の夜は、ほかの人の未勝利のカモと CPU の6羽）。予想は1組を、出走表が決まる20時50分から発走の21時15分まで（D131）。
+ * - どの夜もファイナルレースはある（申し込みが0羽の夜は、ほかの人の未勝利のカモと CPU の6羽）。予想は1組を、出走表が決まる20時30分から発走の21時15分まで（D131）。
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
@@ -138,7 +138,7 @@ async function fillLast(ctx: GameCtx, date: string, humans: readonly string[], n
   return out;
 }
 
-/** その夜の出走表（20時50分を過ぎていて、まだなければ決める）。締切の前は null。 */
+/** その夜の出走表（20時30分を過ぎていて、まだなければ決める）。締切の前は null。 */
 async function lastNightOf(ctx: GameCtx, date: string): Promise<LastNight | null> {
   const row = await ctx.db.get<{ heats: string; fill: string; state: string }>('SELECT heats, fill, state FROM kamo_last_night WHERE date = ?', date);
   if (row) return { date, heats: JSON.parse(row.heats) as string[][], fill: JSON.parse(row.fill) as Entrant[], state: row.state as LastNight['state'] };
@@ -337,7 +337,7 @@ export async function lastMine(ctx: GameCtx, salt: string, playerId: string): Pr
 /** 今夜のファイナルレースの予想の画面（1組。出走表が決まる前は人数だけ）。 */
 export interface LastRaceView {
   date: string;
-  /** 出走表が決まった（20時50分を過ぎた）。予想はここから。 */
+  /** 出走表が決まった（20時30分を過ぎた）。予想はここから。 */
   open: boolean;
   openAt: string;
   /** 予想の締切（発走の21時15分）。 */
@@ -392,7 +392,7 @@ export async function placeLastBet(ctx: GameCtx, who: Who, raw: unknown): Promis
   if (typeof date !== 'string' || date !== jstDate(ctx.now())) throw new GameError('今夜のファイナルレースにだけ予想できます');
   if (ctx.now() >= lastStartAt(date)) throw new GameError('今夜のファイナルレースの予想は締め切りました');
   const night = await lastNightOf(ctx, date);
-  if (!night) throw new GameError('ファイナルレースの予想は、出走表が決まる20時50分からです');
+  if (!night) throw new GameError('ファイナルレースの予想は、出走表が決まる20時30分からです');
   const max = night.heats[0]?.length ?? 0;
   if (!Number.isInteger(lane) || (lane as number) < 1 || (lane as number) > max) throw new GameError('枠の番号が読めません');
   await ctx.db.run(

@@ -248,7 +248,7 @@ export function createApp(deps: AppDeps) {
     await enterLast(ctx, deps.salt, pid, await c.req.json().catch(() => null));
     return c.json(await lastMine(ctx, deps.salt, pid));
   });
-  /** ファイナルレースの予想（D131）: 1組の出走表・人数・倍率・結果と、予想する（20時50分から21時15分まで）。 */
+  /** ファイナルレースの予想（D131）: 1組の出走表・人数・倍率・結果と、予想する（20時30分から21時15分まで）。 */
   app.get('/api/kamo/last/race', async (c) => {
     await cupTick(ctx, deps.salt);
     return c.json(await getLastRace(ctx, deps.salt, playerId(c, false), jstDate(ctx.now())));
@@ -415,7 +415,7 @@ export function createApp(deps: AppDeps) {
     const run = id === null ? null : await getRun(ctx, id);
     let title = 'KAMO CUP カモカップ';
     // 主な利用者は、競馬・ボートレース好きでお金は賭けたくない人（D132）
-    let desc = 'お金を賭けない、ドット絵のカモ競馬。今週の卵を育てて、1日1戦で未勝利から G1 へ。毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。登録なし。';
+    let desc = 'お金を賭けない、ドット絵のカモ競馬。毎日の卵を、その日のうちに未勝利から G1 へ。毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。登録なし。';
     let img = `${deps.publicOrigin}/kamo-cup-title.png`;
     if (run) {
       const d = cardDataOf(run, '');

@@ -1,6 +1,6 @@
 /**
  * おかわりの組（D145。持ち主の「おかわりの卵でも、G1 に出られるようにしてあげてもいい」「おかわりは1日1回まで」）。
- * - おかわりの卵のカモが G1 に上がったら、20時50分まで「今夜21時の G1（おかわりの組）」に申し込める（1人1晩1羽。おかわりの卵は1日1個なので自然にそうなる）。
+ * - おかわりの卵のカモが G1 に上がったら、20時30分まで「今夜21時の G1（おかわりの組）」に申し込める（1人1晩1羽。おかわりの卵は1日1個なので自然にそうなる）。
  *   申し込まなければ、今までどおりその場で CPU の G1 を走る。
  * - 今週の卵の KAMO CUP・予想・レーティングとは別の組（公平さを守る）。組は10羽まで。人が足りない組は、前の夜までの G1 の人のカモ・名物のカモ・CPU で6羽に。
  * - 21時を過ぎて最初に読まれたとき、組を走らせて kamo_cup_heat に kind = extra、heat = 20000 + 組の番号で残す。players は "x:プレイヤー"
@@ -77,7 +77,7 @@ async function practiceDuck(ctx: GameCtx, salt: string, playerId: string, date: 
   return c.stage === 'kessho' && c.races.length < SEASON_RACES ? { key, career: c } : null;
 }
 
-/** 申し込む（20時50分まで。1人1晩1羽。出し直すと置きかわる）。 */
+/** 申し込む（20時30分まで。1人1晩1羽。出し直すと置きかわる）。 */
 export async function enterExtra(ctx: GameCtx, salt: string, who: Who, raw: unknown): Promise<void> {
   const date = jstDate(ctx.now());
   if (ctx.now() >= cupPrepCloseAt(date)) throw new GameError('今夜のおかわりの組の申し込みは締め切りました（その場で CPU の G1 を走れます）');
@@ -98,14 +98,14 @@ export async function enterExtra(ctx: GameCtx, salt: string, who: Who, raw: unkn
     date, who.playerId, o.eggNo as number, duck.career.name, JSON.stringify(turns), p.training, p.food, p.tactic, new Date(ctx.now()).toISOString());
 }
 
-/** 申し込みをやめる（20時50分まで）。 */
+/** 申し込みをやめる（20時30分まで）。 */
 export async function cancelExtra(ctx: GameCtx, playerId: string): Promise<void> {
   const date = jstDate(ctx.now());
   const del = await ctx.db.run('DELETE FROM kamo_extra_entry WHERE date = ? AND player_id = ? AND NOT EXISTS (SELECT 1 FROM kamo_extra_night WHERE date = ?)', date, playerId, date);
   if (del.changes === 0 && await ctx.db.get('SELECT 1 FROM kamo_extra_night WHERE date = ?', date)) throw new GameError('締切を過ぎたので、やめられません');
 }
 
-/** その夜のおかわりの組（20時50分を過ぎていて、まだなければ決める）。 */
+/** その夜のおかわりの組（20時30分を過ぎていて、まだなければ決める）。 */
 async function extraNightOf(ctx: GameCtx, date: string): Promise<ExtraNight | null> {
   const row = await ctx.db.get<{ heats: string; fill: string; state: string }>('SELECT heats, fill, state FROM kamo_extra_night WHERE date = ?', date);
   if (row) return { date, heats: JSON.parse(row.heats) as string[][], fill: JSON.parse(row.fill) as Entrant[], state: row.state as ExtraNight['state'] };

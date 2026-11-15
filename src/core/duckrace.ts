@@ -929,7 +929,7 @@ function outStreak(races: readonly Pick<RaceRecord, 'stage' | 'place'>[], stage:
 export const RULES: ReadonlyArray<{ version: number; from: string }> = [{ version: 1, from: '2026-01-05' }];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;
-/** その日付（週の月曜・おかわりの卵の日）の決まりの版。 */
+/** その日付（卵の日）の決まりの版。 */
 export function rulesFor(date: string): number {
   let v = 1;
   for (const r of RULES) if (r.from <= date) v = r.version;

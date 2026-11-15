@@ -113,7 +113,7 @@ export function cupPrepCloseAt(date: string): number {
 
 /** ファイナルレースの1組の頭数（未勝利戦と同じ。人が足りなければ、ほかの人の未勝利のカモと CPU で埋める）。 */
 export const LAST_SIZE = 6;
-/** ファイナルレースの発走（日本時間）。出走の申し込みと調教・エサは KAMO CUP と同じ 20時50分（CUP_PREP_CLOSE）まで。 */
+/** ファイナルレースの発走（日本時間）。出走の申し込みと調教・エサは KAMO CUP と同じ 20時30分（CUP_PREP_CLOSE）まで。 */
 export const LAST_START = { hour: 21, minute: 15 } as const;
 /** ファイナルレースの記録のレース名の番号（RaceRecord.title。raceTitle で「ファイナルレース」になる。advance で、1着なら重賞へ）。 */
 export const LAST_TITLE = LAST_RACE_TITLE;

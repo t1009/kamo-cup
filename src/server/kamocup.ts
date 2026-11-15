@@ -1,7 +1,7 @@
 /**
  * 毎晩21時の KAMO CUP のサーバー側（D125）。
  * - 出走表: その日はじめて呼ばれたとき（0時すぎ）に、G1 クラスにいて今日の枠が空いているカモで決め、1日変えない（予想できるように）。
- * - 調教・エサ・作戦: 20時50分まで。出さなければ「おまかせ」。
+ * - 調教・エサ・作戦: 20時30分まで。出さなければ「おまかせ」。
  * - 21時を過ぎて最初に呼ばれたとき、すべての組を走らせ、各人のシーズンに1戦（TurnChoice の cup に組の番号）として残す。
  *   レースの種は秘密の塩から作るので、21時まではだれも結果を計算できない。
  * - どの夜もメインレースがある: KAMO CUP の本戦／人が足りない夜の G1（前の日までの G1 のカモと CPU で埋める）／だれもいない夜は、みんなのカモ（dailyFinal）。
@@ -107,7 +107,7 @@ function readPrep(raw: unknown): CupPrep {
   return { training: o.training as Training, food: o.food as Food, tactic: o.tactic as Tactic };
 }
 
-/** 今夜の調教・エサ・作戦を決める（出走するカモだけ。20時50分まで。出し直すと置きかわる）。 */
+/** 今夜の調教・エサ・作戦を決める（出走するカモだけ。20時30分まで。出し直すと置きかわる）。 */
 export async function setCupPrep(ctx: GameCtx, playerId: string, raw: unknown): Promise<void> {
   const date = jstDate(ctx.now());
   const p = readPrep(raw);
