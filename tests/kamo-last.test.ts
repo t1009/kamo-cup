@@ -210,4 +210,38 @@ describe('ファイナルレース（D130）', () => {
     const n = await s.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM kamo_pt_log WHERE player_id = ? AND kind = 'last'", 'e'.repeat(32));
     expect(n!.n).toBe(1);
   });
+  it('セルフレビュー（D135）: 1人の記録が再現できなくても、ほかの人の画面と夜のレースは止まらない。締切の直前の申し込み・やめるは断る', async () => {
+    const s = setup();
+    const a = await findPlayer('maiden', 120);
+    const b = await findPlayer('maiden', a.pid === '' ? 0 : parseInt(a.pid, 16) + 1);
+    const A = browser(s.app, a.pid);
+    const B = browser(s.app, b.pid);
+    for (const x of [A, B]) {
+      await x('/api/kamo/season');
+      await x('/api/kamo/season/slot', { kind: 'free' });
+      await x('/api/kamo/season/turn', { week: WEEK, name: 'ガー子', turn: FIRST });
+    }
+    s.clock.set(`${day(1)}T12:00:00+09:00`);
+    expect((await A('/api/kamo/last/entry', { training: 'run', food: 'pan' })).status).toBe(200);
+    expect((await B('/api/kamo/last/entry', { training: 'swim', food: 'pan' })).status).toBe(200);
+    // A の記録が再現できなくなった（名前に描けない文字）
+    await s.ctx.db.run("UPDATE kamo_season SET name = 'ガー子龘' WHERE player_id = ? AND week = ?", a.pid, WEEK);
+    // 出走表が先に決まったあとの、締切の直前の申し込み・やめるは断る（出走表の行を先に作って、同じ時に来たのをまねる）
+    const c = await findPlayer('maiden', parseInt(b.pid, 16) + 1);
+    const C = browser(s.app, c.pid);
+    await C('/api/kamo/season');
+    await C('/api/kamo/season/slot', { kind: 'free' });
+    await C('/api/kamo/season/turn', { week: WEEK, name: 'ガー子', turn: FIRST });
+    s.clock.set(`${day(1)}T20:49:00+09:00`);
+    await s.ctx.db.run("INSERT INTO kamo_last_night (date, heats, fill, state, created_at) VALUES (?, '[[]]', '[]', 'open', ?)", day(1), new Date().toISOString());
+    expect((await C('/api/kamo/last/entry', { training: 'run', food: 'pan' })).status).toBe(400);
+    expect((await B('/api/kamo/last/cancel', {})).status).toBe(400);
+    await s.ctx.db.run('DELETE FROM kamo_last_night WHERE date = ?', day(1));
+    // 21時20分: B の画面はふつうに開け、B のファイナルレースは走っている
+    s.clock.set(`${day(1)}T21:20:00+09:00`);
+    const res = await B('/api/kamo/season');
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Season).races).toBe(2);
+    expect((await A('/api/kamo/me')).status).toBe(200);
+  });
 });

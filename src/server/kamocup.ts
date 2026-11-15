@@ -143,7 +143,7 @@ async function fillMain(ctx: GameCtx, date: string, humans: readonly string[], n
   const out: Entrant[] = [];
   if (need <= 0) return out;
   const rows = await ctx.db.all<{ owner_player_id: string; rival: string }>(
-    "SELECT owner_player_id, rival FROM kamo_ghost WHERE stage = 'kessho' AND created_at < ? ORDER BY id DESC LIMIT 80", `${date}T00:00:00+09:00`);
+    "SELECT owner_player_id, rival FROM kamo_ghost WHERE stage = 'kessho' AND created_at < ? ORDER BY id DESC LIMIT 80", new Date(Date.parse(`${date}T00:00:00+09:00`)).toISOString());
   const owners = new Set(humans);
   for (const r of rows) {
     if (out.length >= need || owners.has(r.owner_player_id)) continue;
@@ -173,7 +173,11 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
   const seatsOf = night.heats[heat]!;
   const week = weekStart(date);
   const day = dayOfWeek(date);
-  const humans = (await Promise.all(seatsOf.filter((s) => !s.startsWith('#')).map((p) => entrantOf(ctx, salt, date, p)))).filter((x): x is NonNullable<typeof x> => !!x);
+  // 1人の記録が再現できなくても（名前の NG 語が増えたなど）、その人だけ外して組は走らせる（全員の画面を止めない。D135）
+  const humans = (await Promise.all(seatsOf.filter((s) => !s.startsWith('#')).map((p) => entrantOf(ctx, salt, date, p).catch((e: unknown) => {
+    log.warn('KAMO CUP: 出走するカモを作れませんでした', { date, error: (e as Error).message });
+    return null;
+  })))).filter((x): x is NonNullable<typeof x> => !!x);
   const nowIso = new Date(ctx.now()).toISOString();
   let row = await ctx.db.get<{ id: number; players: string; places: string }>('SELECT id, players, places FROM kamo_cup_heat WHERE date = ? AND heat = ?', date, heat);
   let fresh = false;
@@ -205,7 +209,13 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
   for (const h of humans) {
     if (h.turns.some((t) => t.cup === heatId)) continue;
     const turns = [...h.turns, { ...h.choice, cup: heatId }];
-    const after = replayTurns(h.key, { date: week, eggNo: 0, name: h.name, turns, lineage: h.lineage }, ctx.words.ng, h.matches, [], (await cupsOf(ctx, h.playerId, week)).map);
+    let after: ReturnType<typeof replayTurns>;
+    try {
+      after = replayTurns(h.key, { date: week, eggNo: 0, name: h.name, turns, lineage: h.lineage }, ctx.words.ng, h.matches, [], (await cupsOf(ctx, h.playerId, week)).map);
+    } catch (e) {
+      log.warn('KAMO CUP: シーズンに足せませんでした', { date, error: (e as Error).message });
+      continue;
+    }
     const c = after.career;
     const ghost = after.ghosts[after.ghosts.length - 1];
     await ctx.db.batch([
@@ -260,11 +270,19 @@ export async function settleNight(ctx: GameCtx, salt: string, date: string): Pro
 export async function cupTick(ctx: GameCtx, salt: string): Promise<void> {
   const today = jstDate(ctx.now());
   const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86400e3).toISOString().slice(0, 10);
-  await settleNight(ctx, salt, yesterday);
-  await nightOf(ctx, today);
-  await settleNight(ctx, salt, today);
+  // 見回りが失敗しても、開いた画面（今週のようすなど）は返す。失敗はログに残し、次に開かれたときにやり直す（D135）
+  const safe = async (what: string, f: () => Promise<unknown>): Promise<void> => {
+    try {
+      await f();
+    } catch (e) {
+      log.error(`夜のレースの見回りに失敗: ${what}`, e);
+    }
+  };
+  await safe(`KAMO CUP ${yesterday}`, () => settleNight(ctx, salt, yesterday));
+  await safe(`KAMO CUP の出走表 ${today}`, () => nightOf(ctx, today));
+  await safe(`KAMO CUP ${today}`, () => settleNight(ctx, salt, today));
   // 21時15分のファイナルレース（D130）
-  await lastTick(ctx, salt);
+  await safe('ファイナルレース', () => lastTick(ctx, salt));
 }
 
 /** 出走表に出す形にする（名前・見た目・持ち主・今週の着順）。 */

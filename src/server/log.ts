@@ -4,9 +4,19 @@
  */
 type Level = 'info' | 'warn' | 'error';
 
+/** エラーでない添えもの（{ date, error } など）は JSON で出す（String だと [object Object] になる）。 */
+function plain(x: unknown): string {
+  if (typeof x !== 'object' || x === null) return String(x);
+  try {
+    return JSON.stringify(x);
+  } catch {
+    return String(x);
+  }
+}
+
 function write(level: Level, msg: string, err?: unknown): void {
   const line = `${new Date().toISOString()} [${level}] ${msg}`;
-  const detail = err instanceof Error ? ` ${err.stack ?? err.message}` : err !== undefined ? ` ${String(err)}` : '';
+  const detail = err instanceof Error ? ` ${err.stack ?? err.message}` : err !== undefined ? ` ${plain(err)}` : '';
   // ここだけが console を使う場所（出力先の差し替えはこの関数で行う）
   if (level === 'error') console.error(line + detail);
   else if (level === 'warn') console.warn(line + detail);

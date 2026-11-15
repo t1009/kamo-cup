@@ -152,6 +152,8 @@ export function createApp(deps: AppDeps) {
       throw new GameError('送られた中身が読めません');
     }
     const w = await who(c);
+    // 日曜の夜のレースが、まだシーズンに足されていなければ先に足す（引退の記録から抜けないように。D135）
+    await cupTick(ctx, deps.salt);
     const row = await submitRun(ctx, w, await kamoKey(deps.salt, w.playerId), body);
     return c.json({ ...publicRun(row), rank: await rankOf(ctx, row) });
   });

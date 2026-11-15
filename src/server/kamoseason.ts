@@ -156,6 +156,11 @@ export async function takeSlot(ctx: GameCtx, playerId: string, raw: unknown): Pr
   if (kind === 'advance' && v.advance) slot = v.day + 1;
   if (slot === undefined) throw new GameError(kind === 'free' ? '今日の1戦は、もう走りました。また明日' : kind === 'catchup' || kind === 'pre' ? '取り戻せる1戦はありません' : '明日の1戦は前倒しできません');
   await ctx.db.run('INSERT OR IGNORE INTO kamo_slot (player_id, week, slot, how, created_at) VALUES (?, ?, ?, ?, ?)', playerId, v.week, slot, kind, new Date(ctx.now()).toISOString());
+  // 同じ時にファイナルレースに申し込んでいたら、今日の枠は取り消す（1日2戦にしない。D135）
+  if (slot === v.day && await lastEntered(ctx, playerId, v.today)) {
+    await ctx.db.run('DELETE FROM kamo_slot WHERE player_id = ? AND week = ? AND slot = ? AND how = ?', playerId, v.week, slot, kind);
+    throw new GameError('今夜のファイナルレースに申し込んでいます（やめると、いつもの1戦を走れます）');
+  }
   return getSeason(ctx, playerId);
 }
 
