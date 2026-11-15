@@ -9,7 +9,7 @@
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
-import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, SEASON_RACES, STAGE_LABEL, type Career, type Rival, type Stage } from '../core/duckrace.ts';
+import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, SEASON_RACES, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import type { TurnChoice } from '../core/duckturn.ts';
 import { jstDate, recordRaces, replayTurns } from './kamo.ts';
 

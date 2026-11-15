@@ -35,7 +35,7 @@ if (errors.length) {
   process.exit(1);
 }
 
-const data = { palettes: palettes.themes, sprites };
+
 mkdirSync(join(root, 'src/generated'), { recursive: true });
 writeFileSync(
   join(root, 'src/generated/art.ts'),

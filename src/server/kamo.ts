@@ -327,9 +327,9 @@ export async function getRun(ctx: GameCtx, id: number): Promise<PublicRun | null
   return row ? publicRun(row) : null;
 }
 
-// ---------------------------------------------------------------- 今日の決勝（R5）
+// ---------------------------------------------------------------- 今夜の予想レース（R5）
 
-/** 今日の決勝の締切（日本時間の21時。CLAUDE.md「締切は夜の決まった時刻にそろえる」）。 */
+/** 今夜の予想レースの締切（日本時間の21時。CLAUDE.md「締切は夜の決まった時刻にそろえる」）。 */
 export const FINAL_CLOSE_HOUR_JST = 21;
 
 /** その日の決勝の締切の時刻（ミリ秒）。 */
@@ -360,7 +360,7 @@ export interface FinalView {
   winnerLane: number | null;
 }
 
-/** 今日の決勝の様子（締切の前は人数と倍率まで、締切のあとは種と結果も）。 */
+/** 今夜の予想レースの様子（締切の前は人数と倍率まで、締切のあとは種と結果も）。 */
 export async function getFinal(ctx: GameCtx, salt: string, playerId: string | null, date: string): Promise<FinalView> {
   const { field, option } = dailyFinal(date);
   // 同じ回線のまとまりからは、先に予想した PER_NETWORK 人までを数える
@@ -382,12 +382,12 @@ export async function getFinal(ctx: GameCtx, salt: string, playerId: string | nu
   return { date, closeAt: new Date(close).toISOString(), closed, counts, odds: parimutuelOdds(counts.map((n) => n * 100)), mine: mineRow?.lane ?? null, seed, winnerLane };
 }
 
-/** 今日の決勝に予想する（締切まで、1人1つ。出し直すと置きかわる）。 */
+/** 今夜の予想レースに予想する（締切まで、1人1つ。出し直すと置きかわる）。 */
 export async function placeFinalBet(ctx: GameCtx, who: Who, raw: unknown): Promise<void> {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const { date, lane } = raw as { date?: unknown; lane?: unknown };
-  if (typeof date !== 'string' || date !== jstDate(ctx.now())) throw new GameError('今日の決勝にだけ予想できます');
-  if (ctx.now() >= finalCloseAt(date)) throw new GameError('今日の決勝の予想は締め切りました');
+  if (typeof date !== 'string' || date !== jstDate(ctx.now())) throw new GameError('今夜の予想レースにだけ予想できます');
+  if (ctx.now() >= finalCloseAt(date)) throw new GameError('今夜の予想レースは締め切りました');
   if (!Number.isInteger(lane) || (lane as number) < 1 || (lane as number) > 6) throw new GameError('枠の番号が読めません');
   await ctx.db.run(
     `INSERT INTO kamo_bet (player_id, date, lane, network_key, created_at) VALUES (?, ?, ?, ?, ?)

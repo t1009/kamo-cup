@@ -86,32 +86,3 @@ export function drawText(r: Raster, s: string, x: number, y: number, key: string
   return cx - x;
 }
 
-/**
- * 決まった幅に収まるように、文字列を行に分ける（句読点の前では折り返さない）。
- */
-export function wrapText(s: string, maxWidth: number, scale: number): string[] {
-  // 行の長さがそろうように、1行の幅を「全体の幅 ÷ 行数」に縮める
-  const total = textWidth(s) * scale;
-  const n = Math.max(1, Math.ceil(total / maxWidth));
-  const target = Math.min(maxWidth, Math.ceil(total / n) + 16 * scale);
-  return wrapGreedy(s, target, scale);
-}
-
-function wrapGreedy(s: string, maxWidth: number, scale: number): string[] {
-  const lines: string[] = [];
-  let cur = '';
-  let w = 0;
-  const noStart = '、。，．！？」』）ー〜…';
-  for (const ch of s) {
-    const cw = charWidth(ch) * scale;
-    if (w + cw > maxWidth && cur && !noStart.includes(ch)) {
-      lines.push(cur);
-      cur = '';
-      w = 0;
-    }
-    cur += ch;
-    w += cw;
-  }
-  if (cur) lines.push(cur);
-  return lines;
-}

@@ -129,7 +129,3 @@ export function sceneToSvg(
   );
 }
 
-/** すべての色を1色に置き換える override を作る（シルエット用）。 */
-export function silhouette(keys: readonly string[], to: string): Record<string, string> {
-  return Object.fromEntries(keys.map((k) => [k, to]));
-}

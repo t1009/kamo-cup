@@ -80,7 +80,7 @@ export const WAZA_NOTE: Record<Waza, string> = {
   amekosha: '雨のレースで3着以内 → 雨の日に速い', kazeyomi: '風のレースで3着以内 → 風の日に速く、突風を味方にする',
   suashi: '最後の区間がいちばん速かった → 最後の区間で伸びる', dash: '最初の区間がいちばん速かった → 出だしが速い',
   serikachi: '0.4秒差以内で1着 → ゴール前の競り合いで粘る', idaten: '走りこみのコツ → 陸で少し速い', mizukaki: '泳ぎこみのコツ → 水で少し速い',
-  tsubasa: '飛びこみのコツ → 空で少し速い', oobutai: '決勝に出た → 決勝で少し速い', okiagari: '5着以下の次に2着以内 → 前のレースで負けていると速い',
+  tsubasa: '飛びこみのコツ → 空で少し速い', oobutai: 'G1 に出た → G1 で少し速い', okiagari: '5着以下の次に2着以内 → 前のレースで負けていると速い',
 };
 
 /**
@@ -91,7 +91,6 @@ export const WAZA_NOTE: Record<Waza, string> = {
  */
 export type Kuse = 'deokure' | 'batekuse' | 'amegirai' | 'kiokure' | 'yosomi';
 export const KUSE: readonly Kuse[] = ['deokure', 'batekuse', 'amegirai', 'kiokure', 'yosomi'];
-export const KUSE_MAX = 2;
 export const KUSE_NAME: Record<Kuse, string> = { deokure: '出遅れぐせ', batekuse: 'ばてぐせ', amegirai: '雨ぎらい', kiokure: '気おくれ', yosomi: 'よそ見ぐせ' };
 /** くせの効き目。 */
 export const KUSE_NOTE: Record<Kuse, string> = {
@@ -782,8 +781,6 @@ export function parimutuelOdds(stakes: readonly number[]): number[] {
  */
 export type Stage = 'maiden' | 'yosen' | 'junkessho' | 'g2' | 'kessho' | 'retired';
 export const STAGE_LABEL: Record<Stage, string> = { maiden: '未勝利戦', yosen: 'L', junkessho: 'G3', g2: 'G2', kessho: 'G1', retired: '引退' };
-/** 未勝利戦の数（持ち主の判断で 5 → 3。1ゲーム3分に収めるため）。 */
-export const MAIDEN_LIMIT = 3;
 /**
  * 1シーズンのレースの数（D106。1週間・1日1戦。持ち主の「1シーズンを1週間・7戦にして毎日来る習慣に」）。負けても引退せず、7戦を走る。
  * 未勝利戦と L は1着で上のクラスへ。重賞（G3・G2）は収得賞金が G1_LINE たまると G1 へ（D112）。G1 は1着で優勝（そこでシーズン終わり）。
@@ -1190,7 +1187,7 @@ export function nextField(c: Career, playerKey: string, training: Training, opti
 
 /** 1レースを走らせて、自分の着順と区間タイムを返す（試算・テスト用）。 */
 /**
- * 今日の決勝（みんなのカモ）。日付だけで決まり、その日の全員が同じレースを予想して見られる。
+ * 今夜の予想レース（みんなのカモ）。日付だけで決まり、その日の全員が同じレースを予想して見られる。
  * 未勝利で終わった人も、いちばんの見せ場（決勝と賭け）に参加できるようにするため。本番では、その日の勝ち上がりのカモで組む。
  */
 export function dailyFinal(date: string): { field: Entrant[]; option: RaceOption } {
@@ -1398,12 +1395,6 @@ export function revealLines(a: Ability): string[] {
   const best = SECTIONS.reduce((x, s) => (a[s] > a[x] ? s : x), 'run' as Section);
   const worst = SECTIONS.reduce((x, s) => (a[s] < a[x] ? s : x), 'run' as Section);
   return [`実は${SECTION_LABEL[best]}が得意でした`, `${SECTION_LABEL[worst]}は苦手でした`, `実は${WEATHER_LABEL[a.weather]}の日が得意でした`, `性格は${traits}でした`];
-}
-
-/** 気質の答え（「体重: おもい寄り」）。0 は「ふつう」。 */
-export function statLabel(a: Ability, s: Stat): string {
-  const v = statOf(a, s);
-  return v === 0 ? 'ふつう' : `${STAT_ENDS[s][v < 0 ? 0 : 1]}${Math.abs(v) >= 2 ? '' : '寄り'}`;
 }
 
 /** 見た目の番号を部品に分ける（体の色・頭の模様・かぶりもの）。 */

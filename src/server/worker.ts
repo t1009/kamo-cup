@@ -1,6 +1,6 @@
 /**
  * KAMO CUP の Cloudflare Workers 用の入口（本番）。D1 に保存し、dist/ の画面は静的ファイルとして配る。
- * 設定は wrangler.toml と Secrets（ADMIN_TOKEN・HASH_SALT）。Cron は使わない（今日の決勝は、見たときに結果を出す）。
+ * 設定は wrangler.toml と Secrets（ADMIN_TOKEN・HASH_SALT）。Cron は使わない（今夜の予想レースは、見たときに結果を出す）。
  */
 import { Hono } from 'hono';
 import { createApp } from './app.ts';

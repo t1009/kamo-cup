@@ -18,15 +18,3 @@ export function commitPayload(seed: string, odaiId: number, outcome: number): st
 export function makeCommit(seed: string, odaiId: number, outcome: number): Promise<string> {
   return sha256Hex(commitPayload(seed, odaiId, outcome));
 }
-
-/** 公開済みのハッシュと、発表された種・結果が合っているかを確かめる。 */
-export async function verifyCommit(hash: string, seed: string, odaiId: number, outcome: number): Promise<boolean> {
-  return (await makeCommit(seed, odaiId, outcome)) === hash;
-}
-
-/** 乱数の種（32バイトの16進）を作る。 */
-export function newSeed(): string {
-  const b = new Uint8Array(32);
-  crypto.getRandomValues(b);
-  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-}

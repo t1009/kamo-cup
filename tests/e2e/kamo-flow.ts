@@ -2,7 +2,7 @@
  * KAMO CUP の画面の通しテスト（Playwright + Windows の Edge）。R11。
  * 今週の卵を割る → 名前 → 今日の1戦 → 今週の画面（開き直して続き）→ 休んだ日の取り戻し・明日の前倒し・日を進めて7戦まで
  * → 読み当て → 引退カード（サーバーに記録）→ シェアの着地ページ → 遊び始める → おかわりの卵
- * → 今日の決勝に予想 → 締切のあとに結果のレース → 途中で開き直して続きから、を本物の画面で通す。
+ * → 今夜の予想レースに予想 → 締切のあとに結果のレース → 途中で開き直して続きから、を本物の画面で通す。
  * 390px と 320px の両方で、どの画面も横にはみ出さないこと、画面のエラーが出ないことを確かめる。
  *
  * 使い方: npm run build してから npm run test:e2e
@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 const PORT = Number(process.env.E2E_PORT ?? 8798);
 const BASE = `http://localhost:${PORT}`;
 const TOKEN = 'e2e-token';
-// 試験の「今」を 2026-11-13（金）10:00 にそろえる（今日の決勝の締切 21時より前）
+// 試験の「今」を 2026-11-13（金）10:00 にそろえる（今夜の予想レースの締切 21時より前）
 const offset = Date.parse('2026-11-13T10:00:00+09:00') - Date.now();
 
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
@@ -162,15 +162,15 @@ async function play(width: number): Promise<void> {
   await page.waitForSelector('.season-cal');
   say(`${width}px: シーズンのあとは、引退カードへのリンクとおかわりの卵`);
 
-  // 今日の決勝に予想
+  // 今夜の予想レースに予想
   await page.click('[data-final]');
   await page.waitForSelector('[data-b]');
-  await noOverflow(page, `今日の決勝（${width}px）`);
+  await noOverflow(page, `今夜の予想レース（${width}px）`);
   if (!(await page.$('[data-see]'))) {
     await page.click('[data-b="3"]');
     await page.waitForSelector('text=3番を予想中');
   }
-  say(`${width}px: 今日の決勝に予想`);
+  say(`${width}px: 今夜の予想レースに予想`);
 
   // 読みもののページ
   await page.click('[data-page="terms"]');
@@ -180,6 +180,13 @@ async function play(width: number): Promise<void> {
 
   assert.deepEqual(errors, [], '画面のエラー');
   await browser.close();
+}
+
+/** 今週の画面から、対戦のメニューを開く（D118。対戦のボタンはメニューにまとめた）。 */
+async function openVs(page: Page): Promise<void> {
+  await page.waitForSelector('[data-versus], [data-live]');
+  if (await page.$('[data-versus]')) await page.click('[data-versus]');
+  await page.waitForSelector('[data-live]');
 }
 
 /** 卵を割って名前をつけ、今日の1戦を走って、今週の画面まで（対戦の試験の下ごしらえ）。 */
@@ -211,7 +218,7 @@ async function versus(width: number): Promise<void> {
   await runOneRace(a, 0, width);
   await a.click('[data-next]');
   if (await a.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await a.click('[data-go]');
-  await a.waitForSelector('[data-duel-new]');
+  await openVs(a);
   await a.click('[data-duel-new]');
   await a.waitForSelector('[data-vt]');
   await noOverflow(a, `挑戦状を作る（${width}px）`);
@@ -242,14 +249,16 @@ async function versus(width: number): Promise<void> {
   await runOneRace(b, 0, width);
   await b.click('[data-next]');
   if (await b.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await b.click('[data-go]');
-  await b.waitForSelector('[data-live]');
+  await b.waitForSelector('[data-versus]');
   say(`${width}px: リンクから卵を割って挑戦状を受け、そのまま今日の1戦へ`);
   // A の画面に、挑戦状の結果
   await a.click('[data-back]');
   await a.waitForSelector('.duel-row');
   // 2人でいっせいレース（人を待つ30秒は、サーバーの時計を進めて飛ばす）
+  await openVs(a);
   await a.click('[data-live]');
   await a.waitForSelector('[data-ready]');
+  await openVs(b);
   await b.click('[data-live]');
   await b.waitForSelector('[data-ready]');
   await a.waitForFunction(() => document.querySelectorAll('.live-members tr').length === 2, undefined, { timeout: 5000 });
@@ -267,14 +276,14 @@ async function versus(width: number): Promise<void> {
   }
   await noOverflow(a, `いっせいレースの結果（${width}px）`);
   say(`${width}px: 2人でいっせいレース`);
-  // 仲間の部屋（D111）: A が作り、B が招待リンクから入る。主の A がスタート
+  // 招待レース（D111）: A が作り、B が招待リンクから入る。主の A がスタート
   await a.click('[data-back]');
-  await a.waitForSelector('[data-room-new]');
+  await openVs(a);
   await a.click('[data-room-new]');
   await a.waitForSelector('.room-code');
   const code = ((await a.textContent('.room-code')) ?? '').trim();
   assert.match(code, /^[0-9A-Z]{6}$/, `部屋の合言葉が出ない: ${code}`);
-  await noOverflow(a, `仲間の部屋（${width}px）`);
+  await noOverflow(a, `招待レース（${width}px）`);
   await b.click('[data-back]');
   await b.goto(`${BASE}/duck.html?room=${code}`);
   await b.waitForSelector('.room-code');
@@ -294,7 +303,7 @@ async function versus(width: number): Promise<void> {
   await a.click('[data-again]');
   await a.waitForSelector('[data-start-room]');
   assert.equal(((await a.textContent('.room-code')) ?? '').trim(), code, '次のレースの合言葉が変わった');
-  say(`${width}px: 仲間の部屋（招待リンク・主がスタート・次のレース）`);
+  say(`${width}px: 招待レース（招待リンク・主がスタート・次のレース）`);
   assert.deepEqual(errors, [], '画面のエラー（対戦）');
   await browser.close();
 }
@@ -326,7 +335,7 @@ try {
   const after = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closed: boolean; seed: number | null; winnerLane: number | null };
   assert.equal(after.closed, true);
   assert.ok(after.seed !== null && after.winnerLane !== null, '締切のあとに種と結果が出ない');
-  say('締切のあと、今日の決勝の結果が出る');
+  say('締切のあと、今夜の予想レースの結果が出る');
   say('完了');
 } catch (e) {
   failed = true;

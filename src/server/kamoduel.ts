@@ -210,14 +210,14 @@ export async function myDuels(ctx: GameCtx, playerId: string): Promise<DuelView[
 
 // ---------------------------------------------------------------- いっせいレース
 
-/** 仲間の部屋に入れる人数（D111）。6羽をこえたら組に分ける。 */
+/** 招待レースに入れる人数（D111）。6羽をこえたら組に分ける。 */
 export const ROOM_MAX = 30;
-/** 仲間の部屋で、主が選べる手順の時間（秒）。 */
+/** 招待レースで、主が選べる手順の時間（秒）。 */
 export const ROOM_PREP_SECS = [40, 60, 90, 120] as const;
-/** 仲間の部屋が、主のスタートを待ついちばん長い時間。 */
+/** 招待レースが、主のスタートを待ついちばん長い時間。 */
 const ROOM_LOBBY_MS = 2 * 3600e3;
 
-/** 全体の順位の1行（仲間の部屋。組をこえて、同じコース・天気のタイムで並べる）。 */
+/** 全体の順位の1行（招待レース。組をこえて、同じコース・天気のタイムで並べる）。 */
 export interface OverallRow { nick: string; duck: string; look: number; time: number; heat: number; me: boolean }
 
 /** いっせいレースの部屋のようす（画面が1〜2秒ごとに読む）。 */
@@ -230,11 +230,11 @@ export interface LiveView {
   prepUntil: number | null;
   course: string;
   weather: Weather;
-  /** 仲間の部屋なら、合言葉（招待リンクに入れる）と、自分が主か。 */
+  /** 招待レースなら、合言葉（招待リンクに入れる）と、自分が主か。 */
   code: string | null;
   host: boolean;
   members: Array<{ nick: string; duck: string; look: number; stage: string; ready: boolean; me: boolean; host: boolean }>;
-  /** 走ったあと: 自分の組の出走表・種・着順・自分の番号と着順・入った pt。仲間の部屋は全体の順位も。 */
+  /** 走ったあと: 自分の組の出走表・種・着順・自分の番号と着順・入った pt。招待レースは全体の順位も。 */
   race: (VersusResult & { pt: number; heats: number; overall: OverallRow[]; overallPlace: number }) | null;
   /** 同じ部屋の次のレース（主が作ったら）。 */
   nextId: number | null;
@@ -272,7 +272,7 @@ async function tick(ctx: GameCtx, id: number): Promise<LiveRow> {
   const now = ctx.now();
   let row = await liveRow(ctx, id);
   const ms = await members(ctx, id);
-  // だれでも入れる部屋は、時間か6人で始まる。仲間の部屋は主がスタートする（長く放っておかれたら終わり）
+  // だれでも入れる部屋は、時間か6人で始まる。招待レースは主がスタートする（長く放っておかれたら終わり）
   if (row.status === 'lobby' && (now >= Number(row.lock_at) || (!row.code && ms.length >= LIVE_MAX))) {
     if (ms.length >= 2 && !row.code) await ctx.db.run("UPDATE kamo_live SET status = 'prep', prep_until = ? WHERE id = ? AND status = 'lobby'", Math.min(now, Number(row.lock_at)) + LIVE_PREP_MS, id);
     else await ctx.db.run("UPDATE kamo_live SET status = 'solo' WHERE id = ? AND status = 'lobby'", id);
@@ -293,7 +293,7 @@ async function settleLive(ctx: GameCtx, row: LiveRow, ms: readonly MemberRow[], 
     const placeOf = (j: number) => h.order.indexOf(h.at[j]!) + 1;
     for (let a = 0; a < h.members.length; a++) for (let b = a + 1; b < h.members.length; b++) await recordVersus(ctx, ms[h.members[a]!]!.player_id, ms[h.members[b]!]!.player_id, placeOf(a) < placeOf(b));
   }
-  // 仲間の部屋は pt なし（仲間うちで集めるずるを防ぐ）
+  // 招待レースは pt なし（仲間うちで集めるずるを防ぐ）
   if (row.code || heats.length !== 1) return;
   const h = heats[0]!;
   if (new Set(ms.map((m) => m.network_key)).size < 2) return;
@@ -373,7 +373,7 @@ async function addMember(ctx: GameCtx, who: Who, key: string, id: number, name: 
 }
 
 /**
- * いっせいレースに入る。code があれば仲間の部屋（いちばん新しいレース。人を待っているときだけ入れる）。
+ * いっせいレースに入る。code があれば招待レース（いちばん新しいレース。人を待っているときだけ入れる）。
  * なければ、人を待っている部屋があればそこへ、なければ新しい部屋を作る。入っている途中の部屋（5分以内）があれば、その部屋を返す。
  */
 export async function joinLive(ctx: GameCtx, who: Who, key: string, raw: unknown): Promise<LiveView> {
@@ -412,7 +412,7 @@ export async function joinLive(ctx: GameCtx, who: Who, key: string, raw: unknown
   return getLive(ctx, who.playerId, id);
 }
 
-/** 仲間の部屋を作る（作った人が主。招待リンクの合言葉を返す）。前のレースの code を渡すと、同じ部屋の次のレース。 */
+/** 招待レースを作る（作った人が主。招待リンクの合言葉を返す）。前のレースの code を渡すと、同じ部屋の次のレース。 */
 export async function createRoom(ctx: GameCtx, who: Who, key: string, raw: unknown): Promise<LiveView> {
   const o = raw && typeof raw === 'object' ? (raw as { name?: unknown; code?: unknown }) : {};
   const now = ctx.now();
@@ -440,7 +440,7 @@ export async function createRoom(ctx: GameCtx, who: Who, key: string, raw: unkno
   return getLive(ctx, who.playerId, r.lastId);
 }
 
-/** 仲間の部屋を主がスタートする（2人から。手順を選ぶ時間を決める）。 */
+/** 招待レースを主がスタートする（2人から。手順を選ぶ時間を決める）。 */
 export async function startRoom(ctx: GameCtx, who: Who, id: unknown, raw: unknown): Promise<LiveView> {
   const v = await getLive(ctx, who.playerId, id);
   if (!v.code || !v.host) throw new GameError('スタートできるのは、部屋の主だけです', 403);

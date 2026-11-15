@@ -401,3 +401,9 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .race-name-won { color: var(--yellow); }
 .tag.grade.yosen { border-color: var(--cream); }
 .tag.grade.kessho { background: var(--red); border-color: var(--red); color: var(--white); }
+/* 今週の画面を軽く（D118） */
+.vs-box .vs-open { width: 100%; }
+.vs-menu .btn { width: 100%; margin-top: 10px; }
+.vs-menu .btn:first-child { margin-top: 0; }
+.nav-small .btn { font-size: 13px; padding: 8px 6px; }
+.rest-box h2 { margin-bottom: 4px; }

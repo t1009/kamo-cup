@@ -36,7 +36,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>卵の画面の「仲間」から、リーグを作る（200人まで入れます）</li>
           <li>「仲間を招待」のリンクを、配信のコメント欄や概要欄に貼る</li>
           <li>リスナーは、リーグの中だけの呼び名を付けられます（英字・数字も使えます）</li>
-          <li>今週の卵は全員おなじなので、そのまま順位で勝負できます。仲間の画面に、今週のクラスと戦数が出ます。21時の「今日の決勝」の予想も、みんなで</li>
+          <li>今週の卵は全員おなじなので、そのまま順位で勝負できます。仲間の画面に、今週のクラスと戦数が出ます。21時の「今夜の予想レース」も、みんなで</li>
         </ol>
         <p>広告は、「おかわり」「休んだ日の1戦を取り戻す」「明日の1戦を今日走る」を押したときだけ出ます。配信中に広告を出したくないときは、毎日の1戦だけで遊んでください。</p>
         <h2>音楽・効果音</h2>
@@ -71,9 +71,9 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <p>今週のカモで、人と勝負できます。シーズンの戦績と順位には入りません。</p>
         <ul class="guide"><li><b>いっせいレース</b>: そのとき開いている人どうしで、同じ時間に手順を選んで、いっせいに走ります（人のカモだけ。2〜6羽）。</li>
           <li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送ります。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）。</li>
-          <li><b>仲間の部屋</b>: 部屋を作って招待リンクを送ると、仲間だけで、いっせいに走れます（30人まで。6羽をこえたら組に分けて、同じコースのタイムで全体の順位）。主がスタートし、手順を選ぶ時間（40〜120秒）も決められます。配信のリスナーとも。</li></ul>
-        <h2>今日の決勝</h2>
-        <p>みんなのカモの決勝に、1日1つ予想できます。締切は21時。結果は締切のあと、全員で同じレースを見ます。当てた人が少ないほど高配当です。</p>
+          <li><b>招待レース</b>: 部屋を作って招待リンクを送ると、仲間だけで、いっせいに走れます（30人まで。6羽をこえたら組に分けて、同じコースのタイムで全体の順位）。主がスタートし、手順を選ぶ時間（40〜120秒）も決められます。配信のリスナーとも。</li></ul>
+        <h2>今夜の予想レース</h2>
+        <p>みんなのカモが走る予想レースに、1日1つ予想できます。締切は21時。結果は締切のあと、全員で同じレースを見ます。当てた人が少ないほど高配当です。</p>
         <h2>おかわりの卵</h2>
         <p>練習の卵です。あなただけの毎回ちがう卵で、7戦を続けて走れます。広告を見て遊べ、順位と pt には入りません。お店の道具は、おかわりの卵だけに使えます。</p>`;
     case 'terms':
@@ -94,7 +94,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         </ul>
         <p>これらにあたると運営が判断したときは、記録の取り消しや、利用の制限をすることがあります。</p>
         <h2>4. 公開される情報</h2>
-        <p>カモの名前・見た目・戦績・順位は、ほかの人の出走表や今日の決勝、シェアのページに表示されることがあります。</p>
+        <p>カモの名前・見た目・戦績・順位は、ほかの人の出走表や今夜の予想レース、シェアのページに表示されることがあります。</p>
         <h2>5. 広告</h2>
         <p>本サービスには、広告が表示されることがあります。広告の中身や、その先のサービスについて、運営は責任を負いません。</p>
         <h2>6. 変更・停止</h2>
@@ -113,7 +113,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ul class="guide">
           <li>端末を見分ける番号（クッキー）。ランダムに作った番号で、あなたが誰かは分かりません</li>
           <li>回線のまとまりから作った符号（IP アドレスの一部・ブラウザの種類などをまとめて、元に戻せない形にしたもの）。不正対策だけに使います</li>
-          <li>遊んだ記録（カモの名前・見た目・選んだ手順・戦績・順位・今日の決勝の予想）</li>
+          <li>遊んだ記録（カモの名前・見た目・選んだ手順・戦績・順位・今夜の予想レースの予想）</li>
           <li>どこまで遊んだかの人数（卵を割った・2戦目に出た・シェアを押した、など決まった出来事だけを日ごとの人数で数えます。1人1日1回を見分けるための端末の番号は3日で消します）</li>
           <li>端末の中だけに保存するもの（音の設定・図鑑の写し）。サーバーには送りません</li>
         </ul>
@@ -189,9 +189,9 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <p>Race this week's duck against other people. Versus races do not count for your season or ranking.</p>
         <ul class="guide"><li><b>Live race</b>: with whoever is online, everyone chooses at the same time and races together (players only, 2 to 6 ducks).</li>
           <li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries with a new plan if they lose; for 7 days).</li>
-          <li><b>Friends room</b>: make a room and send the invite link to race together with friends only (up to 30; over 6, ducks race in heats and are ranked overall by time on the same course). The host starts the race and sets the time to choose (40 to 120 seconds). Great with stream viewers.</li></ul>
-        <h2>Today's final</h2>
-        <p>Pick a winner once a day in everyone's final. Picks close at 21:00 (Japan time), then everyone watches the same race. Fewer winners pay more.</p>
+          <li><b>Invite race</b>: make a room and send the invite link to race together with friends only (up to 30; over 6, ducks race in heats and are ranked overall by time on the same course). The host starts the race and sets the time to choose (40 to 120 seconds). Great with stream viewers.</li></ul>
+        <h2>Tonight's prediction race</h2>
+        <p>Pick a winner once a day in the race of everyone's ducks. Picks close at 21:00 (Japan time), then everyone watches the same race. Fewer winners pay more.</p>
         <h2>Extra eggs</h2>
         <p>Practice eggs. Each one is unique to you, and you can run all 7 races in a row. They are played after an ad and do not count for ranking or pt. Shop items work on extra eggs only.</p>`;
     case 'terms':

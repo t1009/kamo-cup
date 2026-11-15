@@ -243,7 +243,7 @@ export function createApp(deps: AppDeps) {
     return c.json(await joinLive(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
   });
   app.get('/api/kamo/live/waiting', async (c) => c.json(await liveWaiting(ctx)));
-  /** 仲間の部屋（D111）: 作る（code を渡すと同じ部屋の次のレース）・主がスタートする。入るのは /api/kamo/live/join に code を渡す。 */
+  /** 招待レース（D111）: 作る（code を渡すと同じ部屋の次のレース）・主がスタートする。入るのは /api/kamo/live/join に code を渡す。 */
   app.post('/api/kamo/live/room', async (c) => {
     await limit(c);
     const w = await who(c);
@@ -282,7 +282,7 @@ export function createApp(deps: AppDeps) {
     setCookie(c, COOKIE, pid, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: 60 * 60 * 24 * 400, secure: deps.publicOrigin.startsWith('https') });
     return c.json({ ok: true, key: await kamoKey(deps.salt, pid) });
   });
-  /** 今日の決勝（締切の前は人数と倍率、締切のあとはレースの種と結果）。 */
+  /** 今夜の予想レース（締切の前は人数と倍率、締切のあとはレースの種と結果）。 */
   app.get('/api/kamo/final', async (c) => c.json(await getFinal(ctx, deps.salt, playerId(c, false), jstDate(ctx.now()))));
   app.post('/api/kamo/final/bet', async (c) => {
     await limit(c);
@@ -305,7 +305,7 @@ export function createApp(deps: AppDeps) {
   const kamoPage = async (c: Context, id: number | null) => {
     const run = id === null ? null : await getRun(ctx, id);
     let title = 'KAMO CUP カモカップ';
-    let desc = '今週の卵は全員おなじ。隠れた得意を読んで、1日1戦・7戦で決勝の1着をめざす。登録なし。';
+    let desc = '今週の卵は全員おなじ。隠れた得意を読んで、1日1戦・7戦で未勝利から G1 をめざす。登録なし。';
     let img = `${deps.publicOrigin}/kamo-cup-title.png`;
     if (run) {
       const d = cardDataOf(run, '');

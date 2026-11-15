@@ -1,6 +1,6 @@
 /**
  * KAMO CUP の pt の出し入れ（D103）。pt は帳面（kamo_pt_log）の合計で、同じ種類・同じ番号の記帳は1回だけ（二重に足さない）。
- * 入るもの: 引退（賞金＋今日の卵は珍しさ pt）、今日の決勝の的中（100pt × 締切のときの倍率）。
+ * 入るもの: 引退（賞金＋今日の卵は珍しさ pt）、今夜の予想レースの的中（100pt × 締切のときの倍率）。
  * 出るもの: pt 専用の飾り（カードの枠・舞台の背景）、おかわりの卵の道具（1つの卵に1つ）。
  * pt は売らない・換金しない・ほかの人に渡せない。予想そのものは無料（外れても減らない）。
  */
@@ -43,7 +43,7 @@ export async function equipOf(ctx: GameCtx, playerId: string): Promise<Partial<R
 }
 
 /**
- * 締切の過ぎた今日の決勝の予想のうち、まだ足していない的中を足す。
+ * 締切の過ぎた今夜の予想レースの予想のうち、まだ足していない的中を足す。
  * @param resultOf その日の1着の枠と倍率を返す（kamo.ts の getFinal から）
  */
 export async function settleFinals(ctx: GameCtx, playerId: string, today: string, resultOf: (date: string) => Promise<{ closed: boolean; winnerLane: number | null; odds: number[] }>): Promise<void> {

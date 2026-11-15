@@ -4,7 +4,7 @@ import framesJson from '../assets/kamo/frames.json';
 import { PALETTES } from '../src/generated/art.ts';
 import { CLASS_ORDER, SEASON_RACES, classIndex, RULES, RULES_LATEST, rulesFor,
   advance, careerScore, crowdBets, eggAbility, feed, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
-  raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, motivationPrep, motivationAfterRace, COURSES, MAIDEN_LIMIT, RACE_LEN, TICKS_PER_SEC,
+  raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, motivationPrep, motivationAfterRace, COURSES, RACE_LEN, TICKS_PER_SEC,
   type Career, type Entrant, type Training,
 } from '../src/core/duckrace.ts';
 import { careerHead, careerTag } from '../src/core/duckturn.ts';

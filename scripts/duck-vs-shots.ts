@@ -18,6 +18,13 @@ const say = (m: string) => process.stdout.write(`- ${m}\n`);
 const W = Number(process.env.DUCK_W ?? 390);
 const LANG = process.env.DUCK_LANG ? `?lang=${process.env.DUCK_LANG}` : '';
 
+/** 今週の画面から、対戦のメニューを開く（D118。対戦のボタンはメニューにまとめた）。 */
+async function openVs(page: Page): Promise<void> {
+  await page.waitForSelector('[data-versus], [data-live]');
+  if (await page.$('[data-versus]')) await page.click('[data-versus]');
+  await page.waitForSelector('[data-live]');
+}
+
 /** 卵を割って名前をつける。 */
 async function hatch(p: Page, name: string): Promise<void> {
   await p.waitForSelector('[data-egg]');
@@ -43,7 +50,7 @@ async function runToHome(p: Page): Promise<void> {
   await p.waitForSelector('[data-next]');
   await p.click('[data-next]');
   if (await p.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await p.click('[data-go]');
-  await p.waitForSelector('[data-live]');
+  await p.waitForSelector('[data-versus]');
 }
 
 try {
@@ -70,6 +77,8 @@ try {
   await runToHome(a);
   await a.locator('.vs-box').scrollIntoViewIfNeeded();
   await a.screenshot({ path: `${OUT}/v01-vs-box.png` });
+  await openVs(a);
+  await a.screenshot({ path: `${OUT}/v01b-vs-menu.png` });
   await a.click('[data-duel-new]');
   await a.waitForSelector('[data-vt]');
   await a.click('[data-vt="swim"]');
@@ -103,8 +112,10 @@ try {
   await a.locator('.vs-box').scrollIntoViewIfNeeded();
   await a.screenshot({ path: `${OUT}/v08-vs-box-result.png` });
   // いっせいレース
+  await openVs(a);
   await a.click('[data-live]');
   await a.waitForSelector('[data-ready]');
+  await openVs(b);
   await b.click('[data-live]');
   await b.waitForSelector('[data-ready]');
   await a.waitForFunction(() => document.querySelectorAll('.live-members tr').length === 2, undefined, { timeout: 5000 });
@@ -131,7 +142,7 @@ try {
   say('いっせいレース');
   // 仲間の部屋（D111）
   await a.click('[data-back]');
-  await a.waitForSelector('[data-room-new]');
+  await openVs(a);
   await a.click('[data-room-new]');
   await a.waitForSelector('.room-code');
   const code = ((await a.textContent('.room-code')) ?? '').trim();
