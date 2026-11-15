@@ -13,7 +13,8 @@
     "start": "tsx src/server/node.ts",
     "dev": "vite",
     "test:e2e": "tsx tests/e2e/kamo-flow.ts",
-    "logo": "tsx scripts/build-logo.ts"
+    "logo": "tsx scripts/build-logo.ts",
+    "video": "tsx scripts/duck-video.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
