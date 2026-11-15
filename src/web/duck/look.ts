@@ -13,8 +13,8 @@ interface Parts { bodies: Array<{ id: string; name: string; color: string }>; he
 const PARTS = partsJson as unknown as Parts;
 const FRAMES = framesJson as unknown as { legend: Record<string, string | null>; frames: Record<Frame, string[]> };
 
-/** 枠の色（競艇と同じ 1白・2黒・3赤・4青・5黄・6緑）。 */
-export const LANE_COLOR = ['white', 'ink', 'red', 'sea', 'yellow', 'leaf'] as const;
+/** 枠の色（1〜6は競艇と同じ 1白・2黒・3赤・4青・5黄・6緑。毎晩21時の KAMO CUP の10羽のために 7橙・8桃・9水色・10灰。D125）。 */
+export const LANE_COLOR = ['white', 'ink', 'red', 'sea', 'yellow', 'leaf', 'orange', 'rose', 'sky', 'stone'] as const;
 
 /** 見た目の名前（「クリーム・青首・王冠」）。 */
 export function lookName(look: number): string {

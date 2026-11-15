@@ -8,6 +8,8 @@ import {
   type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Stage, type Tactic, type Training, type Weather,
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
+import { cupWinHead } from './duckcup.ts';
+import type { Course } from './duckrace.ts';
 
 export const TRAININGS: readonly Training[] = ['run', 'swim', 'fly', 'rest'];
 export const FOODS: readonly Food[] = Object.keys(FOOD_LABEL) as Food[];
@@ -20,6 +22,8 @@ export interface TurnChoice {
   tactic?: Tactic;
   /** 自動マッチングの番号（サーバーが選んだ相手で走ったとき）。 */
   match?: number;
+  /** 毎晩21時の G1 の組の番号（サーバーが走らせた組。D125）。 */
+  cup?: number;
   /** ヒントを出さずに選んだ（表示だけの記録。レースの結果には関係しない。引退カードの「自力読み」に使う）。 */
   nohint?: boolean;
 }
@@ -39,7 +43,8 @@ export function validChoice(c: Career, key: string, x: unknown): x is TurnChoice
   return Number.isInteger(o.option) && (o.option as number) >= 0 && (o.option as number) < n
     && TRAININGS.includes(o.training as Training) && FOODS.includes(o.food as Food)
     && (o.tactic === undefined || TACTICS.includes(o.tactic as Tactic))
-    && (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0));
+    && (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0))
+    && (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0));
 }
 
 /** 出走前に決まること（調教の手ごたえ・性格のかけら・エサの反応・やる気・出走表）。画面の途中の表示にも使う。 */
@@ -126,9 +131,28 @@ export interface TurnOutcome {
   stageUp: boolean;
 }
 
-/** 1レースを走らせて、記録を足したカモを返す。record はレースの絵のための位置の記録。 */
-export function playTurn(c: Career, key: string, choice: TurnChoice, record = false, rivals: readonly Rival[] = []): TurnOutcome {
-  const prep = prepareTurn(c, key, choice, rivals);
+/**
+ * サーバーが走らせた組（毎晩21時の G1。D125）。出走表・種・コース・天気が決まっていて、自分は me 番目。
+ * 画面とサーバーは、これで同じレースを再現する（自分の分の調教・エサ・やる気・コツは、いつもどおり手順から計算する）。
+ */
+export interface FixedRace {
+  field: Entrant[];
+  me: number;
+  seed: number;
+  course: Course;
+  weather: Weather;
+  /** KAMO CUP の組の番号（0 が本戦）。メインレース（人が足りない夜の G1）なら undefined。 */
+  cup?: number;
+  /** レース名の番号（メインレースは MAIN_TITLE）。 */
+  title?: number;
+}
+
+/** 1レースを走らせて、記録を足したカモを返す。record はレースの絵のための位置の記録。fixed はサーバーが走らせた組（D125）。 */
+export function playTurn(c: Career, key: string, choice: TurnChoice, record = false, rivals: readonly Rival[] = [], fixed?: FixedRace): TurnOutcome {
+  const prep0 = prepareTurn(c, key, choice, rivals);
+  const prep: Prep = fixed
+    ? { ...prep0, option: { ...prep0.option, course: fixed.course, weather: fixed.weather, seed: fixed.seed }, field: fixed.field.map((e, i) => ({ ...e, isPlayer: i === fixed.me })) }
+    : prep0;
   const { option, field } = prep;
   const result = simulateRace(field, option.seed, option.course, option.weather, record);
   const me = field.findIndex((e) => e.isPlayer);
@@ -147,7 +171,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
   const segs = option.course.segments;
   const rankOfKind = (k: Section) => ranks[SECTIONS.indexOf(k)]!;
   const raced = advance(prep.ready, {
-    stage: option.grade ?? c.stage, ...(option.title !== undefined ? { title: option.title } : {}), place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues,
+    stage: option.grade ?? c.stage, ...(fixed ? (fixed.title !== undefined ? { title: fixed.title } : {}) : option.title !== undefined ? { title: option.title } : {}), ...(fixed?.cup !== undefined ? { cup: fixed.cup } : {}), place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues,
     motivation: prep.motivation, tactic: c.stage === 'maiden' ? undefined : choice.tactic ?? 'jizai', beat,
     margin, firstBest: rankOfKind(segs[0]!.kind) === 1, lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
     firstRank: rankOfKind(segs[0]!.kind), lastRank: rankOfKind(segs[segs.length - 1]!.kind),
@@ -240,7 +264,8 @@ export function careerTag(races: ReadonlyArray<{ stage: Stage; place: number }>,
 export function careerHead(c: Career): string {
   const last = c.races[c.races.length - 1];
   if (c.endReason === 'mishori' || !last) return '未勝利のまま引退';
-  if (c.endReason === 'kanso') return 'G1 優勝';
+  // 毎晩21時の KAMO CUP の優勝は、組の名前つき（本戦なら「KAMO CUP 優勝」。D125）
+  if (c.endReason === 'kanso') return last.cup !== undefined ? cupWinHead(last.cup) : 'G1 優勝';
   // シーズン（7戦）を走りきった: G1 に出ていれば、いちばんよい着順。出ていなければ、いちばん上まで行ったクラス（7戦目で上がった分もふくむ）
   const finals = c.races.filter((r) => r.stage === 'kessho').map((r) => r.place);
   if (finals.length) return `G1 ${Math.min(...finals)}着`;

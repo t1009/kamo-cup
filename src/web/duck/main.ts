@@ -30,7 +30,8 @@ import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { applyStartItems, SHARE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
-import { careerHead, careerTag, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
+import { careerHead, careerTag, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type FixedRace, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
+import { type NightKind } from '../../core/duckcup.ts';
 import { DEFAULT_PREP, type VersusPrep } from '../../core/duckversus.ts';
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade, type Memo } from '../../core/duckmemo.ts';
@@ -87,6 +88,8 @@ interface SeasonView {
   name: string | null;
   turns: TurnChoice[];
   matches: Record<string, Rival[]>;
+  /** 毎晩21時の G1 の組（組の番号 → 自分から見た組。D125）。 */
+  cups: Record<string, FixedRace>;
   races: number;
   slots: Array<{ slot: number; how: string }>;
   owed: number;
@@ -97,7 +100,7 @@ interface SeasonView {
   joined: number;
   finished: boolean;
   runId: number | null;
-  last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]> } | null;
+  last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> } | null;
 }
 let season: SeasonView | null = null;
 
@@ -126,9 +129,9 @@ async function seasonPost(path: string, body: unknown): Promise<string | null> {
 }
 
 /** サーバーに残った手順から、シーズンのカモを作りなおす（別の端末でも続きから）。 */
-function seasonCareer(v: { week: string; name: string | null; turns: TurnChoice[]; matches: Record<string, Rival[]> }): Career {
+function seasonCareer(v: { week: string; name: string | null; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups?: Record<string, FixedRace> }): Career {
   let c: Career = { ...newCareer(v.week, KEY, 0), name: v.name ?? '' };
-  for (const t of v.turns) c = playTurn(c, KEY, t, false, t.match ? v.matches[String(t.match)] ?? [] : []).career;
+  for (const t of v.turns) c = playTurn(c, KEY, t, false, t.match ? v.matches[String(t.match)] ?? [] : [], t.cup ? v.cups?.[String(t.cup)] : undefined).career;
   return c;
 }
 
@@ -233,11 +236,17 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     // 参加する前の日は「休」と出さない（休んだのではない。広告で走れるのは同じ）
     const pre = !how && k < Math.min(v.joined, v.day);
     const cls = how ? 'on' : pre ? 'pre' : k < v.day ? 'miss' : k === v.day ? 'today' : '';
-    const mark = how ? (how === 'catchup' ? tr('取') : how === 'advance' ? tr('前') : '') : pre ? '' : k < v.day ? tr('休') : k === v.day ? tr('今日') : '';
+    const mark = how ? (how === 'catchup' ? tr('取') : how === 'advance' ? tr('前') : how === 'cup' ? 'G1' : '') : pre ? '' : k < v.day ? tr('休') : k === v.day ? tr('今日') : '';
     return `<div class="sday ${cls}"><span class="dot">${d}</span><span class="small">${mark}</span></div>`;
   }).join('');
   const nextNo = Math.min(SEASON_RACES, c.races.length + 1);
-  const main = done
+  // 21時の G1 の結果で、まだ見ていないもの（見るまでは、いつもの1戦と同じ流れで見せる。D125）
+  const lastT = v.turns[v.turns.length - 1];
+  const unseenCup = lastT?.cup !== undefined && !cupSeen(lastT.cup) && !!v.cups[String(lastT.cup)];
+  const cupMode = !done && c.stage === 'kessho';
+  const main = unseenCup
+    ? `<button class="go dot" data-cup-watch>${v.cups[String(lastT!.cup)]!.cup !== undefined ? tr('KAMO CUP の結果を見る') : tr('G1 メインレースの結果を見る')}</button>`
+    : done
     ? v.runId
       ? `<a class="go dot" href="/k/${v.runId}">${tr('引退カードを見る')}</a>`
       : `<button class="go dot" data-quiz>${tr('読み当てと引退カードへ')}</button>`
@@ -259,9 +268,9 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
         <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
       ${stripHtml(c)}
       <div class="season-cal">${cal}</div>
-      <div class="small muted">${done ? tr('今週のシーズンは終わりました。来週の月曜に、新しい卵。') : tr('1日1戦。未勝利戦・L は1着で上のクラスへ。重賞（G3・G2）で賞金をためると G1 へ。G1 で1着なら優勝。7戦で終わり。')}${!done && v.preFree > 0 ? `<br>${tr('参加する前の日の1戦は、広告なしで走れます')}` : ''}</div>
+      <div class="small muted">${done ? tr('今週のシーズンは終わりました。来週の月曜に、新しい卵。') : c.stage === 'kessho' ? tr('G1 は毎晩21時の KAMO CUP。人のカモだけで走ります。1着なら優勝、負けたら次の夜にまた出ます（7戦まで）。') : tr('1日1戦。未勝利戦・L は1着で上のクラスへ。重賞（G3・G2）で賞金をためると G1 へ。G1 で1着なら優勝。7戦で終わり。')}${!done && v.preFree > 0 ? `<br>${tr('参加する前の日の1戦は、広告なしで走れます')}` : ''}</div>
     </section>
-    <div class="go-dock">${main}</div>
+    ${cupMode && !unseenCup ? '<div data-cup><div class="boot">…</div></div>' : `<div class="go-dock">${main}</div>`}
     ${extra ? `<div class="btns one">${extra}</div>` : ''}
     ${done ? `<section class="frame small rest-box"><h2>${champion ? tr('優勝おめでとう！ 残りの日は') : tr('残りの日は')}</h2><div>${tr('{name}のまま、人のカモと対戦できます（シーズンの順位には入りません）', { name: esc(c.name) })}</div>
       <div class="btns tight"><button class="btn yellow dot" data-duel-new>${tr('挑戦状を作る')}</button><button class="btn dot" data-live>${tr('いっせいレース')}</button><button class="btn dot" data-room-new>${tr('招待レースを作る')}</button><button class="btn dot" data-again>${tr('おかわり（練習の卵）')}</button></div><div data-duels></div></section>` : ''}
@@ -270,9 +279,11 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     <div data-news></div>
     <div data-hall></div>
     <button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${loadAlbum().seen.length}</b>/${LOOK_TOTAL}</span></button>
-    ${!done && !(v.owed > 0 || v.todayFree || v.preFree > 0) ? `<div class="btns one"><button class="btn dot" data-again>${tr('おかわり（練習の卵）で遊ぶ')}</button></div>` : ''}
+    ${!done && !cupMode && !(v.owed > 0 || v.todayFree || v.preFree > 0) ? `<div class="btns one"><button class="btn dot" data-again>${tr('おかわり（練習の卵）で遊ぶ')}</button></div>` : ''}
     <div class="btns nav-small"><button class="btn dot" data-week>${tr('今週の順位')}</button><button class="btn dot" data-final>${tr('今夜の予想レース')}</button><button class="btn dot" data-league>${tr('仲間')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt}pt` : ''}</span></button></div>`);
   app.querySelector('[data-run]')?.addEventListener('click', () => void startSeasonRace(), { once: true });
+  app.querySelector('[data-cup-watch]')?.addEventListener('click', () => watchCup(v), { once: true });
+  if (cupMode && !unseenCup) void fillCup();
   app.querySelector('[data-quiz]')?.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? 6), { once: true });
   app.querySelector('[data-catchup]')?.addEventListener('click', () => seasonAd('catchup'), { once: true });
   app.querySelector('[data-advance]')?.addEventListener('click', () => seasonAd('advance'), { once: true });
@@ -290,6 +301,149 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   void refreshWallet().then(() => {
     const el = app.querySelector('[data-pt]');
     if (el && wallet) el.textContent = `${wallet.pt}pt`;
+  });
+}
+
+// ---------------------------------------------------------------- 毎晩21時の KAMO CUP（D125）
+
+/** 今夜の自分の KAMO CUP（src/server/kamocup.ts の CupMine）。 */
+interface CupEntry { lane: number; name: string; look: number; owner: string; me: boolean; places: number[] }
+interface CupMine {
+  date: string;
+  kind: NightKind;
+  heats: number;
+  entrants: number;
+  heat: number | null;
+  heatName: string | null;
+  prepCloseAt: string;
+  startAt: string;
+  prepClosed: boolean;
+  settled: boolean;
+  prep: { training: Training; food: Food; tactic: Tactic } | null;
+  field: CupEntry[];
+  course: string;
+  weather: Weather;
+}
+
+/** 組の名前（本戦・2組…）。 */
+const heatLabel = (heat: number): string => (heat === 0 ? tr('本戦') : tr('{n}組', { n: heat + 1 }));
+
+/** 見た21時の G1 の結果（組の番号。端末に覚える）。 */
+function cupSeen(id: number): boolean {
+  try {
+    return (JSON.parse(localStorage.getItem('kamo_cup_seen') ?? '[]') as unknown[]).includes(id);
+  } catch {
+    return true;
+  }
+}
+function markCupSeen(id: number): void {
+  try {
+    const list = (JSON.parse(localStorage.getItem('kamo_cup_seen') ?? '[]') as unknown[]).filter((x): x is number => typeof x === 'number');
+    localStorage.setItem('kamo_cup_seen', JSON.stringify([...list, id].slice(-30)));
+  } catch {
+    /* 覚えられなくても見られる */
+  }
+}
+
+/** 21時の G1 の結果を、いつもの1戦と同じ流れで見る（レース → 結果 → 勝ち上がり・引退）。 */
+function watchCup(v: SeasonView): void {
+  const t = v.turns[v.turns.length - 1];
+  const fixed = t?.cup !== undefined ? v.cups[String(t.cup)] : undefined;
+  if (!t || !fixed) return void seasonHome(true);
+  markCupSeen(t.cup!);
+  const before = seasonCareer({ ...v, turns: v.turns.slice(0, -1) });
+  career = before;
+  turnLog = [...v.turns];
+  rivalLog = { ...v.matches };
+  const out = playTurn(before, KEY, t, true, [], fixed);
+  const title = fixed.cup !== undefined ? `KAMO CUP ${heatLabel(fixed.cup)}` : tr('G1 メインレース');
+  raceScreen(out.prep.field, out.result, {
+    outcome: out, title, course: fixed.course, weather: fixed.weather, training: t.training, food: t.food, marks: [], bet: null, odds: null, crowd: null,
+    feel: out.prep.feel, loveSection: out.prep.loveSection, motivation: out.prep.motivation, ...(t.tactic ? { tactic: t.tactic } : {}),
+  });
+}
+
+/** 時刻（日本時間の「20:50」）。 */
+function jstTime(iso: string): string {
+  const d = new Date(Date.parse(iso) + 9 * 3600e3);
+  return `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+/** 今週の画面の、今夜の KAMO CUP の欄を読む。 */
+async function fillCup(): Promise<void> {
+  const box = app.querySelector<HTMLElement>('[data-cup]');
+  if (!box) return;
+  let m: CupMine | null = null;
+  try {
+    const res = await fetch('/api/kamo/cup', { credentials: 'same-origin' });
+    if (res.ok) m = (await res.json()) as CupMine;
+  } catch {
+    m = null;
+  }
+  if (!app.contains(box)) return;
+  if (!m) {
+    box.innerHTML = `<div class="go-dock"><div class="go dot off">${tr('通信できませんでした')}</div></div>`;
+    return;
+  }
+  renderCup(box, m);
+}
+
+/** 今夜の KAMO CUP の欄（出るか・組・出走表・コース・調教とエサと作戦・締切）。 */
+function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
+  const course = COURSES.find((x) => x.id === m.course) ?? COURSES[0]!;
+  if (m.heat === null) {
+    box.innerHTML = enPunct(`<section class="frame small center cup-box"><h2>KAMO CUP</h2>${tr('G1 に上がりました！ 明日の夜21時から、毎晩の KAMO CUP に出ます（その日の1戦が KAMO CUP）。')}</section>`);
+    return;
+  }
+  const title = m.kind === 'cup' ? `KAMO CUP ${heatLabel(m.heat)}` : tr('G1 メインレース');
+  if (m.settled) {
+    box.innerHTML = `<div class="go-dock"><button class="go dot" data-cup-reload>${tr('今夜の結果が出ました')}</button></div>`;
+    box.querySelector('[data-cup-reload]')!.addEventListener('click', () => void seasonHome(true), { once: true });
+    return;
+  }
+  const sel: { training: Training | null; food: Food | null; tactic: Tactic | null } = { training: m.prep?.training ?? null, food: m.prep?.food ?? null, tactic: m.prep?.tactic ?? null };
+  const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}</div></td></tr>`).join('')}</table>`;
+  const head = `<h2>${px('kuma', 2)}${tr('今夜21時')}　${esc(title)}</h2>
+    <div class="small">${m.kind === 'cup' ? (m.heats === 1 ? tr('人のカモだけの G1。{n}羽で走ります（今夜は本戦だけ）。', { n: m.field.length }) : tr('人のカモだけの G1。{n}羽で走ります（今夜は{h}組。いちばん上の組が本戦）。', { n: m.field.length, h: m.heats })) : tr('今夜は KAMO CUP の頭数がそろわないので、前の日までの G1 のカモと走る G1（メインレース）です。')}</div>
+    <div class="cup-course"><b>${esc(tr(course.name))}</b> ${weatherTag(m.weather)}</div>${courseBar(course)}${fieldHtml}`;
+  if (m.prepClosed) {
+    const p = m.prep;
+    box.innerHTML = enPunct(`<section class="frame cup-box">${head}<div class="small">${p ? `${tr('調教')} ${tr(TRAINING_LABEL[p.training])}・${tr('エサ')} ${tr(FOOD_LABEL[p.food])}・${tr('作戦')} ${tr(TACTIC_LABEL[p.tactic])}` : tr('おまかせで出走します')}</div></section>
+      <div class="go-dock"><div class="go dot off">${tr('締め切りました。21時に発走します')}</div></div>`);
+    return;
+  }
+  const chips = (kind: 'ct' | 'cf' | 'cc', items: ReadonlyArray<{ id: string; label: string }>, now: string | null) =>
+    `<div class="train">${items.map((x) => `<button class="chip" data-${kind}="${x.id}" aria-pressed="${now === x.id}">${esc(x.label)}</button>`).join('')}</div>`;
+  box.innerHTML = enPunct(`<section class="frame cup-box">${head}
+    <div class="cup-pick"><div class="small dot">${tr('調教')}</div>${chips('ct', TRAININGS.map((t) => ({ id: t, label: tr(TRAINING_LABEL[t]) })), sel.training)}
+      <div class="small dot">${tr('エサ')}</div>${chips('cf', FOODS.map((f) => ({ id: f, label: tr(FOOD_LABEL[f]) })), sel.food)}
+      <div class="small dot">${tr('作戦')}</div>${chips('cc', TACTICS.map((t) => ({ id: t, label: tr(TACTIC_LABEL[t]) })), sel.tactic)}</div>
+    <div class="small muted">${m.prep ? tr('決めました。{t}まで変えられます', { t: jstTime(m.prepCloseAt) }) : tr('{t}までに決めます。決めなければ、おまかせ（コースのいちばん長い区間を調教）で出走します', { t: jstTime(m.prepCloseAt) })}</div>
+    <div class="small err" data-cup-err>${esc(msg)}</div></section>
+    <div class="go-dock"><button class="go dot" data-cup-go disabled>${m.prep ? tr('決めなおす') : tr('これで出走する')}</button></div>`);
+  const go = box.querySelector<HTMLButtonElement>('[data-cup-go]')!;
+  const refresh = () => (go.disabled = !(sel.training && sel.food && sel.tactic));
+  const bind = (attr: 'ct' | 'cf' | 'cc', set: (v: string) => void) => box.querySelectorAll<HTMLButtonElement>(`[data-${attr}]`).forEach((b) => b.addEventListener('click', () => {
+    set(b.dataset[attr]!);
+    box.querySelectorAll(`[data-${attr}]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    sfx('tap');
+    refresh();
+  }));
+  bind('ct', (v) => (sel.training = v as Training));
+  bind('cf', (v) => (sel.food = v as Food));
+  bind('cc', (v) => (sel.tactic = v as Tactic));
+  refresh();
+  go.addEventListener('click', async () => {
+    if (go.disabled) return;
+    go.disabled = true;
+    try {
+      const res = await fetch('/api/kamo/cup/prep', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sel) });
+      const r = (await res.json()) as CupMine & { error?: unknown };
+      if (res.ok) return renderCup(box, r);
+      renderCup(box, m, typeof r.error === 'string' ? trx(r.error) : tr('うまくいきませんでした'));
+    } catch {
+      renderCup(box, m, tr('通信できませんでした'));
+    }
   });
 }
 
@@ -2139,7 +2293,74 @@ async function finalScreen(): Promise<void> {
     v = null;
   }
   if (!isFinalView(v)) return finalPractice();
+  // 人のカモの夜（KAMO CUP の本戦・人が足りない夜の G1）は、サーバーの出走表で（D125）
+  const kind = (v as Partial<MainView>).kind;
+  if (kind === 'cup' || kind === 'main') return finalMain(v as MainView);
   finalLive(v);
+}
+
+/** 今夜のメインレース（src/server/kamocup.ts の MainView）。 */
+interface MainView extends FinalView {
+  kind: NightKind;
+  heatName: string | null;
+  entries: CupEntry[];
+  race: { id: number; heat: number; field: Entrant[]; seed: number; course: string; weather: Weather; order: number[]; me: number } | null;
+  course: string | null;
+  weatherOf: Weather | null;
+  heats: number;
+}
+
+/** 人のカモの夜のメインレースの予想（KAMO CUP の本戦・人が足りない夜の G1。D125）。 */
+function finalMain(v: MainView): void {
+  const course = COURSES.find((x) => x.id === (v.race?.course ?? v.course)) ?? COURSES[0]!;
+  const weather = v.race?.weather ?? v.weatherOf ?? 'hare';
+  const title = v.kind === 'cup' ? `KAMO CUP ${tr('本戦')}` : tr('G1 メインレース');
+  // 出走表（走らせたあとは、残った組から）。倍率と人数は枠番の順
+  const rows: CupEntry[] = v.race
+    ? v.race.field.map((e, i) => ({ lane: e.lane, name: e.name, look: e.look, owner: e.owner ?? '', me: i === v.race!.me, places: [] }))
+    : v.entries;
+  const total = v.counts.reduce((a, b) => a + b, 0);
+  mount(`
+    <div class="res-head dot">${jpDay(v.date)}${tr('のメインレース')}</div>
+    <section class="frame small center"><b>${esc(title)}</b><br>${v.closed
+      ? `${tr('予想は締め切りました（')}${total}${tr('人が予想）。全員で同じレースを見ます')}`
+      : `${v.kind === 'cup' ? (v.heats === 1 ? tr('人のカモだけの G1。今夜は本戦だけです。') : tr('人のカモだけの G1。今夜は{h}組で、いちばん上の組（本戦）を予想します。', { h: v.heats })) : tr('今夜の G1。前の日までの G1 のカモも走ります。')}<br>${tr('1羽を選んで予想します（1人1つ、100pt 分。外れても減りません）。締切')} <b>${jstTime(v.closeAt)}</b>`}</section>
+    <section class="frame"><h2>${esc(tr(course.name))} ${weatherTag(weather)}</h2>${courseBar(course)}
+      <div class="opts-list bet-list">${rows.map((e) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="${v.mine === e.lane}" ${v.closed ? 'disabled' : ''}>
+        <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
+        <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.places.length ? `・${e.places.join('-')}` : ''}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span></span>
+        <span class="mark dot"></span><span class="odds dot">${(v.odds[e.lane - 1] ?? 1).toFixed(1)}${tr('倍')}</span></button>`).join('')}</div>
+      <div class="small muted">${tr('倍率は予想した人の数から（当てた人が少ないほど高い）。')}${tr('能力と作戦は、発走まで秘密です。')}</div></section>
+    ${v.closed && v.race
+      ? tr('<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>')
+      : v.closed
+        ? `<div class="go-dock"><button class="go dot" data-back>${tr('発走のしたくをしています。少しあとで開いてください')}</button></div>`
+        : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}`);
+  app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', async () => {
+    if (v.closed) return;
+    app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = true));
+    try {
+      const res = await fetch('/api/kamo/final/bet', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date: v.date, lane: Number(b.dataset.b) }) });
+      const next: unknown = await res.json();
+      if (res.ok && isFinalView(next)) {
+        count('final_pick');
+        return finalMain(next as MainView);
+      }
+    } catch {
+      /* 下で戻す */
+    }
+    app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = false));
+  }));
+  app.querySelector('[data-back]')?.addEventListener('click', () => void goHome());
+  app.querySelector('[data-see]')?.addEventListener('click', () => {
+    const r = v.race!;
+    // 予想の画面から見るときは、見物人として（自分のカモの記録は、今週の画面から見る）
+    const field = r.field.map((e) => ({ ...e, isPlayer: false }));
+    raceScreen(field, simulateRace(field, r.seed, course, r.weather, true), {
+      title, course, weather: r.weather, training: null, food: null, marks: [], bet: v.mine,
+      odds: field.map((e) => v.odds[e.lane - 1] ?? 1), crowd: field.map((e) => v.counts[e.lane - 1] ?? 0), crowdName: tr('予想した'),
+    });
+  }, { once: true });
 }
 
 /** 本物の予想（サーバー）。 */

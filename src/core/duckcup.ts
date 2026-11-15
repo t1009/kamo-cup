@@ -1,0 +1,101 @@
+/**
+ * 毎晩21時の KAMO CUP（D125。持ち主の「CPU 戦は G2 まで。21時に対人オンリーの G1 をレーティング順で」「毎日」「人数で0〜数回に」「メインレースが発生するように」）。
+ * 画面とサーバーで同じものを使う: 組の分け方・レーティング・その夜のコースと天気・組の名前。
+ * - 出る人数が CUP_MIN 以上なら、レーティングの高い順に CUP_MAX 羽までの組に、できるだけ同じ頭数で分ける（いちばん上の組が本戦）。
+ * - 1〜(CUP_MIN-1) 人なら、人のカモに前の日までの G1 のカモ（足りなければ CPU）を足した G1（メインレース。KAMO CUP の名はつかない）。
+ * - 0 人なら、これまでの「みんなのカモ」のレース（dailyFinal）がメインレース。
+ */
+import { COURSES, WEATHERS, hashSeed, rng, type Course, type Weather } from './duckrace.ts';
+
+/** KAMO CUP を開く最低の人数（1組の最低の頭数でもある。「5羽中1着」くらいからが勝った手ごたえの出る線）。 */
+export const CUP_MIN = 5;
+/** 1組の頭数の上限。 */
+export const CUP_MAX = 10;
+/** 人が足りない夜のメインレース（G1）の頭数（前の日までの G1 のカモと CPU で埋める）。 */
+export const MAIN_SIZE = 6;
+/** 調教・エサ・作戦を決められる締切（日本時間）。発走は21時（kamo.ts の FINAL_CLOSE_HOUR_JST）。 */
+export const CUP_PREP_CLOSE = { hour: 20, minute: 50 } as const;
+/** レーティングのはじめの値と、1レースで動く大きさ。 */
+export const RATING_START = 1000;
+export const RATING_K = 32;
+/** メインレース（人が足りない夜の G1）の記録のレース名の番号（RaceRecord.title。raceTitle で「メインレース」になる）。 */
+export const MAIN_TITLE = -1;
+
+/** その夜の種類: KAMO CUP（組あり）・メインレース（人の G1）・みんなのカモ（だれも G1 にいない）。 */
+export type NightKind = 'cup' | 'main' | 'final';
+
+/** 出走するカモの席（並べ替えに使う）。 */
+export interface CupSeat {
+  playerId: string;
+  rating: number;
+  /** 今週の賞金（レーティングが同じときの順）。 */
+  prize: number;
+}
+
+/**
+ * その夜の組を決める。
+ * @returns 種類と、組ごとのプレイヤー（いちばん上の組が先頭）
+ */
+export function planNight(seats: readonly CupSeat[]): { kind: NightKind; heats: string[][] } {
+  const n = seats.length;
+  if (n === 0) return { kind: 'final', heats: [] };
+  const sorted = [...seats].sort((a, b) => b.rating - a.rating || b.prize - a.prize || (a.playerId < b.playerId ? -1 : 1));
+  if (n < CUP_MIN) return { kind: 'main', heats: [sorted.map((s) => s.playerId)] };
+  const k = Math.ceil(n / CUP_MAX);
+  const base = Math.floor(n / k);
+  const extra = n % k;
+  const heats: string[][] = [];
+  let at = 0;
+  for (let h = 0; h < k; h++) {
+    const size = base + (h < extra ? 1 : 0);
+    heats.push(sorted.slice(at, at + size).map((s) => s.playerId));
+    at += size;
+  }
+  return { kind: 'cup', heats };
+}
+
+/** 組の名前（本戦・2組・3組…。メインレースは「メインレース」）。 */
+export function heatName(kind: NightKind, heat: number): string {
+  if (kind !== 'cup') return 'メインレース';
+  return heat === 0 ? '本戦' : `${heat + 1}組`;
+}
+
+/** 優勝の見出し（引退カード・今週の画面）。heat はその組の番号（0 が本戦）。 */
+export function cupWinHead(heat: number): string {
+  return heat === 0 ? 'KAMO CUP 優勝' : `KAMO CUP ${heat + 1}組 優勝`;
+}
+
+/**
+ * 多人数のイロレーティング。どの2羽の組み合わせも「上の着順が勝ち」として、期待との差の平均だけ動かす。
+ * @param ratings 出走したカモのレーティング（出走表の順）
+ * @param order 着順（出走表の添字。先頭が1着）
+ * @returns 新しいレーティング（出走表の順。小数1けたに丸める）
+ */
+export function eloUpdate(ratings: readonly number[], order: readonly number[]): number[] {
+  const n = ratings.length;
+  if (n < 2) return [...ratings];
+  const place = new Map(order.map((i, k) => [i, k]));
+  return ratings.map((r, i) => {
+    let delta = 0;
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      const expected = 1 / (1 + 10 ** ((ratings[j]! - r) / 400));
+      const won = (place.get(i) ?? n) < (place.get(j) ?? n) ? 1 : 0;
+      delta += won - expected;
+    }
+    return Math.round((r + (RATING_K * delta) / (n - 1)) * 10) / 10;
+  });
+}
+
+/** その夜の KAMO CUP のコースと天気（日付だけで決まる。全部の組で同じ）。 */
+export function cupOption(date: string): { course: Course; weather: Weather } {
+  const r = rng(hashSeed(`cup:${date}`));
+  return { course: COURSES[Math.floor(r() * COURSES.length)]!, weather: WEATHERS[Math.floor(r() * WEATHERS.length)]! };
+}
+
+/** 調教・エサ・作戦の締切の時刻（ミリ秒）。 */
+export function cupPrepCloseAt(date: string): number {
+  const hh = String(CUP_PREP_CLOSE.hour).padStart(2, '0');
+  const mm = String(CUP_PREP_CLOSE.minute).padStart(2, '0');
+  return Date.parse(`${date}T${hh}:${mm}:00+09:00`);
+}

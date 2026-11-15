@@ -3,6 +3,7 @@
  * 今週の卵を割る → 名前 → 今日の1戦 → 今週の画面（開き直して続き）→ 休んだ日の取り戻し・明日の前倒し・日を進めて7戦まで
  * → 読み当て → 引退カード（サーバーに記録）→ シェアの着地ページ → 遊び始める → おかわりの卵
  * → 今夜の予想レースに予想 → 締切のあとに結果のレース → 途中で開き直して続きから、を本物の画面で通す。
+ * G1 に上がったら、毎晩21時の KAMO CUP（調教・エサ・作戦を決める → 時計を21時5分へ → 結果を見る）も通す（D125）。
  * 390px と 320px の両方で、どの画面も横にはみ出さないこと、画面のエラーが出ないことを確かめる。
  *
  * 使い方: npm run build してから npm run test:e2e
@@ -10,6 +11,9 @@
 import { chromium, type Page } from 'playwright';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { kamoKey } from '../../src/server/kamo.ts';
+import { newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
+import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 
 const PORT = Number(process.env.E2E_PORT ?? 8798);
 const BASE = `http://localhost:${PORT}`;
@@ -22,6 +26,26 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
+
+/** サーバーの時計を進める（進めたあとの時刻を返す）。 */
+async function addClock(ms: number): Promise<number> {
+  const r = await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Math.max(0, ms) }) });
+  return Date.parse(((await r.json()) as { now: string }).now);
+}
+/** 日本時間の日付。 */
+const jstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+/** 次の月曜の10時へ（1週間7戦を、週をまたがずに走りきるため）。 */
+async function toNextMonday(): Promise<void> {
+  const now = await addClock(0);
+  const d = new Date(`${jstDay(now)}T00:00:00Z`);
+  const toMon = ((8 - d.getUTCDay()) % 7) || 7;
+  await addClock(Date.parse(`${new Date(d.getTime() + toMon * 86400e3).toISOString().slice(0, 10)}T10:00:00+09:00`) - now);
+}
+/** 今日の21時5分へ（21時の KAMO CUP の発走のあと）。 */
+async function toTonight(): Promise<void> {
+  const now = await addClock(0);
+  await addClock(Date.parse(`${jstDay(now)}T21:05:00+09:00`) - now);
+}
 
 /** 画面が横にはみ出していないか（スマホで左右に揺れないか）。 */
 async function noOverflow(page: Page, where: string): Promise<void> {
@@ -59,7 +83,8 @@ async function play(width: number): Promise<void> {
 `);
   });
 
-  // 卵を割る
+  // 卵を割る（月曜の朝から1週間）
+  await toNextMonday();
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('[data-egg]');
   await noOverflow(page, `卵（${width}px）`);
@@ -91,7 +116,8 @@ async function play(width: number): Promise<void> {
   // 休んだ日の取り戻し・明日の前倒し（広告を出さない設定ではすぐ走れる）。今日の分がなくなったら1日進める
   let races = 1;
   let shifted = 0;
-  for (let k = 0; k < 40; k++) {
+  let cups = 0;
+  for (let k = 0; k < 60; k++) {
     await page.waitForTimeout(150);
     if (await page.$('[data-qs]')) break;
     if (await page.$('[data-quiz]')) {
@@ -107,6 +133,33 @@ async function play(width: number): Promise<void> {
       continue;
     }
     if (!(await page.$('.season-cal'))) continue;
+    // 今夜の KAMO CUP の欄を読み込んでいるあいだは待つ
+    if (await page.$('[data-cup] .boot')) continue;
+    // 21時の G1 の結果（いつもの1戦と同じ流れで見る）
+    if (await page.$('[data-cup-watch]')) {
+      await page.click('[data-cup-watch]');
+      await page.waitForSelector('canvas');
+      await noOverflow(page, `KAMO CUP のレース（${width}px）`);
+      await page.click('[data-skip]');
+      await page.waitForSelector('[data-next]');
+      await noOverflow(page, `KAMO CUP の結果（${width}px）`);
+      await page.click('[data-next]');
+      cups++;
+      continue;
+    }
+    // 今夜の KAMO CUP: 調教・エサ・作戦を決めて、時計を21時5分へ
+    if (await page.$('[data-cup-go]')) {
+      await noOverflow(page, `今夜の KAMO CUP（${width}px）`);
+      await page.click('[data-ct="run"]');
+      await page.click('[data-cf="pan"]');
+      await page.click('[data-cc="senko"]');
+      await page.click('[data-cup-go]');
+      await page.waitForSelector('text=決めました');
+      await toTonight();
+      await page.reload();
+      await page.waitForSelector('.season-cal');
+      continue;
+    }
     const btn = (await page.$('[data-run]')) ? '[data-run]' : (await page.$('[data-catchup]')) ? '[data-catchup]' : (await page.$('[data-advance]')) ? '[data-advance]' : null;
     if (btn) {
       await page.click(btn);
@@ -115,13 +168,13 @@ async function play(width: number): Promise<void> {
       continue;
     }
     // 今日はもう走れない: 時計を1日進めて開き直す（週をまたがない）
-    assert.ok(shifted < 2, '走れる1戦がないのに、シーズンが終わらない');
-    await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ addMs: 86400e3 }) });
+    assert.ok(shifted < 7, '走れる1戦がないのに、シーズンが終わらない');
+    await addClock(86400e3);
     shifted++;
     await page.reload();
     await page.waitForSelector('.season-cal');
   }
-  say(`${width}px: 取り戻し・前倒しで ${races} 戦（時計を ${shifted} 日進めた）`);
+  say(`${width}px: ${races} 戦＋21時の G1 ${cups} 夜（時計を ${shifted} 日進めた）`);
   await page.waitForSelector('[data-qs]');
   await noOverflow(page, `読み当て（${width}px）`);
   await page.click('[data-qs="swim"]');
@@ -136,7 +189,8 @@ async function play(width: number): Promise<void> {
   say(`${width}px: 引退してサーバーに記録（No.${no}）`);
   // 記録を守る知らせ（D121）: 初めての引退で1回だけ出て、「あとで」で消える
   assert.equal(await page.locator('[data-guard] a.btn').getAttribute('href'), '/auth/google/start', '記録を守る知らせが出ない');
-  await page.screenshot({ path: `${process.env.E2E_SHOTS ?? '.'}/guard-${width}.png`, fullPage: true }).catch(() => undefined);
+  // 見本の画像は、置き場所（E2E_SHOTS）を渡したときだけ（リポジトリの中に書かない）
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/guard-${width}.png`, fullPage: true }).catch(() => undefined);
   await page.click('[data-guard-later]');
   assert.equal(await page.locator('[data-guard]').count(), 0, '「あとで」で知らせが消えない');
 
@@ -327,13 +381,101 @@ async function loginUi(width: number): Promise<void> {
   assert.equal(await a.count(), 1, 'キーのある Google のボタンだけ出る');
   assert.equal(await a.getAttribute('href'), '/auth/google/start');
   await noOverflow(page, `記録を守る ${width}px`);
-  await page.screenshot({ path: `${process.env.E2E_SHOTS ?? '.'}/login-${width}.png`, fullPage: true }).catch(() => undefined);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/login-${width}.png`, fullPage: true }).catch(() => undefined);
   // ボタンの行き先は Google のログインの画面（PKCE つき）
   const res = await fetch(`${BASE}/auth/google/start`, { redirect: 'manual' });
   assert.equal(res.status, 302);
   assert.match(res.headers.get('location') ?? '', /^https:\/\/accounts\.google\.com\/.*code_challenge_method=S256/);
   say(`記録を守る（${width}px）: ボタンと、戻ったときの知らせ`);
   assert.deepEqual(errors, [], '画面のエラー（記録を守る）');
+  await browser.close();
+}
+
+/** 読みきった選び方（本当の能力から）。KAMO CUP の試験で、金曜に G1 へ上がるカモを探すのに使う。 */
+function oraclePick(c: Career, key: string): TurnChoice {
+  const opts = raceOptions(c, key);
+  const fit = (k: number) => opts[k]!.course.segments.reduce((a, g) => a + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
+  let best = 0;
+  for (let k = 1; k < opts.length; k++) if (fit(k) > fit(best)) best = k;
+  const longest = opts[best]!.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
+  return { option: best, training: longest, food: c.ability.fav ?? 'aona', ...(c.stage !== 'maiden' ? { tactic: 'senko' as const } : {}) };
+}
+
+/**
+ * 毎晩21時の KAMO CUP（D125）: 金曜に G1 へ上がる n 人を用意し、土曜の夜の本戦を、1人目の画面で通す。
+ * 今週の画面の今夜の欄 → 調教・エサ・作戦を決める → 21時5分 → 結果を見る（レース → 結果）。出ない人の予想の画面（本戦の出走表）も見る。
+ */
+async function cupFlow(width: number, n: number): Promise<void> {
+  await toNextMonday();
+  const week = jstDay(await addClock(0));
+  // 金曜（5戦目）でちょうど G1 に上がるプレイヤー（cookie の番号を決める）
+  const ps: Array<{ pid: string; turns: TurnChoice[] }> = [];
+  for (let i = 1; ps.length < n && i < 9000; i++) {
+    const pid = (0xc0000 + i + width * 10000).toString(16).padStart(32, '0');
+    const key = await kamoKey('e2e', pid);
+    let c: Career = { ...newCareer(week, key), name: 'カップ丸' };
+    const turns: TurnChoice[] = [];
+    while (c.stage !== 'kessho' && c.stage !== 'retired' && turns.length < 5) {
+      const t = oraclePick(c, key);
+      turns.push(t);
+      c = playTurn(c, key, t).career;
+    }
+    if (c.stage === 'kessho' && turns.length === 5) ps.push({ pid, turns });
+  }
+  assert.equal(ps.length, n, 'KAMO CUP の試験のカモが見つからない');
+  const api = (pid: string, path: string, body?: unknown) => fetch(`${BASE}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  for (let k = 0; k < 5; k++) {
+    for (const p of ps) {
+      await api(p.pid, '/api/kamo/season');
+      assert.equal((await api(p.pid, '/api/kamo/season/slot', { kind: 'free' })).status, 200);
+      assert.equal((await api(p.pid, '/api/kamo/season/turn', { week, name: 'カップ丸', turn: p.turns[k] })).status, 200);
+    }
+    await addClock(86400e3);
+  }
+  // 土曜の朝: 1人目の画面
+  const browser = await chromium.launch({ channel: 'msedge' });
+  const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
+  await ctx.addCookies([{ name: 'kc_pid', value: ps[0]!.pid, url: BASE }]);
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-cup-go]');
+  await noOverflow(page, `今夜の KAMO CUP（${width}px）`);
+  assert.match((await page.textContent('.cup-box h2')) ?? '', /KAMO CUP 本戦/, '本戦と出ない');
+  assert.equal(await page.locator('.cup-field tr').count(), n, `出走表が${n}羽でない`);
+  await page.click('[data-ct="swim"]');
+  await page.click('[data-cf="sakana"]');
+  await page.click('[data-cc="sashi"]');
+  await page.click('[data-cup-go]');
+  await page.waitForSelector('text=決めました');
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup-${width}.png`, fullPage: true });
+  // 今夜の予想レース（メインレース = 本戦の6羽。出走表はサーバーから）
+  await page.click('[data-final]');
+  await page.waitForSelector('[data-b]');
+  await noOverflow(page, `KAMO CUP 本戦の予想（${width}px）`);
+  assert.equal(await page.locator('[data-b]').count(), n, `本戦の予想が${n}羽でない`);
+  assert.match((await page.textContent('.res-head')) ?? '', /メインレース/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup-final-${width}.png`, fullPage: true });
+  await page.click('[data-b="2"]');
+  await page.waitForSelector('text=2番を予想中');
+  // 21時5分: 結果を見る
+  await toTonight();
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-cup-watch]');
+  await page.click('[data-cup-watch]');
+  await page.waitForSelector('canvas');
+  await noOverflow(page, `KAMO CUP のレース（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup-race-${width}.png` });
+  await page.click('[data-skip]');
+  await page.waitForSelector('[data-next]');
+  await noOverflow(page, `KAMO CUP の結果（${width}px）`);
+  assert.match((await page.textContent('.res-head')) ?? '', /KAMO CUP 本戦/);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup-result-${width}.png`, fullPage: true });
+  await page.click('[data-next]');
+  await page.waitForSelector('.season-cal, [data-qs]');
+  say(`${width}px: 毎晩21時の KAMO CUP（${n}羽の本戦。決める → 21時 → 結果）`);
+  assert.deepEqual(errors, [], '画面のエラー（KAMO CUP）');
   await browser.close();
 }
 
@@ -347,22 +489,28 @@ try {
     }
     await new Promise((r) => setTimeout(r, 500));
   }
+  if (process.env.E2E_ONLY !== 'cup') {
   await play(390);
   await play(320);
   await versus(390);
   await versus(320);
   await loginUi(390);
   await loginUi(320);
+  }
+  await cupFlow(390, 10);
+  await cupFlow(320, 6);
   // どこでやめているかの人数（D099）: 2人が卵を割り、2戦目に出て、引退し、着地ページから遊んだ
   {
-    const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=1`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as Array<{ counts: Record<string, number> }>;
-    const n = rep[0]!.counts;
+    const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=30`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as Array<{ counts: Record<string, number> }>;
+    // 時計を何日も進めるので、日ごとの人数を足し合わせる
+    const n: Record<string, number> = {};
+    for (const d of rep) for (const [k, v] of Object.entries(d.counts)) n[k] = (n[k] ?? 0) + v;
     for (const k of ['open', 'hatch', 'race1', 'race2', 'retire', 'land', 'land_play']) assert.ok((n[k] ?? 0) >= 1, `人数が数えられていない: ${k}`);
     say(`人数: ${JSON.stringify(n)}`);
   }
   // 締切のあと: 全員で同じ結果のレースを見る
   const f = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closeAt: string };
-  await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Date.parse(f.closeAt) - Date.now() - offset + 60_000 }) });
+  await addClock(Date.parse(f.closeAt) + 60_000 - (await addClock(0)));
   const after = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closed: boolean; seed: number | null; winnerLane: number | null };
   assert.equal(after.closed, true);
   assert.ok(after.seed !== null && after.winnerLane !== null, '締切のあとに種と結果が出ない');

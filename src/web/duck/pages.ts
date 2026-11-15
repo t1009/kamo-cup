@@ -51,7 +51,9 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>週のはじめに、今週の卵をタップして割る。<b>卵は一羽ずつちがいます</b>（能力の合計は全員おなじ）。得意な区間・天気・好物・性格・くせは隠れています。</li>
           <li><b>1日1戦</b>。7戦で1週間のシーズンです。</li>
           <li>未勝利戦と L は、1着で上のクラスへ。勝てないまま7戦が終わることもあります（本物の競馬と同じ）。</li>
-          <li>L を勝つと重賞。毎日 G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。G1 で1着なら優勝。G1 までたどり着くのは、ひとにぎりです。</li>
+          <li>L を勝つと重賞。毎日 G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。G1 までたどり着くのは、ひとにぎりです。</li>
+          <li><b>G1 は毎晩21時の KAMO CUP。</b>人のカモだけで走ります。G1 に上がった次の日から、その日の1戦が21時の KAMO CUP になります。調教・エサ・作戦は20時50分までに決め、決めなければおまかせで出走します（来られない夜も出ます）。1着なら優勝、負けたら次の夜にまた出ます（7戦まで）。</li>
+          <li>出る人が多い夜は、腕前の近い人どうしで10羽までの組に分かれます。いちばん上の組が本戦で、本戦の1着だけが「KAMO CUP 優勝」。ほかの組の1着は「KAMO CUP 3組 優勝」のように残ります。出る人が少ない夜は、前の日までの G1 のカモも走る G1（メインレース）です。</li>
           <li>出走前に、レースを選び、調教し、エサをあげる。L からは作戦も選ぶ。</li>
           <li>週の途中から始めたら、参加する前の日の1戦は広告なしで走れます。参加してから休んだ日の1戦は、広告を見ると取り戻せます。広告で明日の1戦を今日走ることもできます（どれも、走れるのは週に7戦まで）。</li>
           <li>カモによっては、生まれつきの「くせ」（赤）があります（出遅れぐせ・雨ぎらいなど）。くせがあるぶん、得意な区間が速くなっています。くせが出る場面（雨ぎらいなら雨のレース）を避けるのがコツ。わざ（青）はレースと調教で覚えます。</li>
@@ -73,7 +75,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送ります。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）。</li>
           <li><b>招待レース</b>: 部屋を作って招待リンクを送ると、仲間だけで、いっせいに走れます（30人まで。6羽をこえたら組に分けて、同じコースのタイムで全体の順位）。主がスタートし、手順を選ぶ時間（40〜120秒）も決められます。配信のリスナーとも。</li></ul>
         <h2>今夜の予想レース</h2>
-        <p>みんなのカモが走る予想レースに、1日1つ予想できます。締切は21時。結果は締切のあと、全員で同じレースを見ます。当てた人が少ないほど高配当です。</p>
+        <p>毎晩21時のメインレース（KAMO CUP の本戦。G1 のカモがいない夜は、みんなのカモのレース）に、1日1つ予想できます。締切は21時。結果は締切のあと、全員で同じレースを見ます。当てた人が少ないほど高配当です。</p>
         <h2>おかわりの卵</h2>
         <p>練習の卵です。あなただけの毎回ちがう卵で、7戦を続けて走れます。広告を見て遊べ、順位と pt には入りません。お店の道具は、おかわりの卵だけに使えます。</p>`;
     case 'terms':
@@ -170,7 +172,9 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>At the start of the week, tap this week's egg to crack it. <b>Every egg is different</b> (everyone has the same total ability). Best section, weather, favorite food, personality and quirks are hidden.</li>
           <li><b>One race a day.</b> A season is 7 races over one week.</li>
           <li>Rookie races and L: only a win moves you up. Some ducks never win in 7 races, just like real racing.</li>
-          <li>Win the L and you reach graded races: each day pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once). Win the G1 to be champion. Only a few ducks ever reach it.</li>
+          <li>Win the L and you reach graded races: each day pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once). Only a few ducks ever reach it.</li>
+          <li><b>The G1 is the KAMO CUP, every night at 21:00</b>, with players' ducks only. From the day after you reach the G1, your race of the day is the 21:00 KAMO CUP. Set training, food and tactic by 20:50, or you enter on auto (you race even if you can't come). Win and you are the champion; lose and you race again the next night (up to 7 races).</li>
+          <li>On busy nights, ducks are split into groups of up to 10 by skill. The top group is the Main, and only its winner is the "KAMO CUP champion"; other group winners are recorded like "KAMO CUP Group 3 champion". On quiet nights it is a G1 Main Race with ducks from earlier G1 nights.</li>
           <li>Before each race, choose the race, training and food. From L on, also choose a tactic.</li>
           <li>Started mid-week? Races from days before you joined need no ad. Missed a day after joining? Watch an ad to make up that race. You can also run tomorrow's race today after an ad. Either way, the week has 7 races at most.</li>
           <li>Some ducks are born with habits (red), like Slow starter or Hates rain. In exchange, their best section is faster. Avoid the moments a habit shows (rain races for Hates rain). Skills (blue) are learned through races and training.</li>
@@ -192,7 +196,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries with a new plan if they lose; for 7 days).</li>
           <li><b>Invite race</b>: make a room and send the invite link to race together with friends only (up to 30; over 6, ducks race in heats and are ranked overall by time on the same course). The host starts the race and sets the time to choose (40 to 120 seconds). Great with stream viewers.</li></ul>
         <h2>Tonight's prediction race</h2>
-        <p>Pick a winner once a day in the race of everyone's ducks. Picks close at 21:00 (Japan time), then everyone watches the same race. Fewer winners pay more.</p>
+        <p>Pick a winner once a day in the 21:00 main race (the KAMO CUP Main, or a race of everyone's ducks on nights with no G1 ducks). Picks close at 21:00 (Japan time), then everyone watches the same race. Fewer winners pay more.</p>
         <h2>Extra eggs</h2>
         <p>Practice eggs. Each one is unique to you, and you can run all 7 races in a row. They are played after an ad and do not count for ranking or pt. Shop items work on extra eggs only.</p>`;
     case 'terms':

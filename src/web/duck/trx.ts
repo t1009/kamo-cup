@@ -15,7 +15,8 @@ const ordinal = (n: number): string => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : 
 /** 文の型と、英語の組み立て方。上から順に試す。 */
 const PATTERNS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
   // 実況
-  [/^(.+?)、天気は(.+?)。6羽そろって、よーい……スタート！$/, (m) => `${L(m[1]!)}, ${L(m[2]!).toLowerCase()}. Six ducks at the line… and they're off!`],
+  [/^KAMO CUP (\d+)組 優勝$/, (m) => `KAMO CUP Group ${m[1]} champion`],
+  [/^(.+?)、天気は(.+?)。(\d+)羽そろって、よーい……スタート！$/, (m) => `${L(m[1]!)}, ${L(m[2]!).toLowerCase()}. ${['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][Number(m[3])] ?? m[3]} ducks at the line… and they're off!`],
   [/^(\d+)番 (.+?)が先頭に立った！$/, (m) => `${who(m[1]!, m[2]!)} takes the lead!`],
   [/^(\d+)番 (.+?)、得意の(陸|水|空)で、うしろから追い上げてきた！$/, (m) => `${who(m[1]!, m[2]!)} surges from behind on its strong ${L(m[3]!).toLowerCase()}!`],
   [/^(\d+)番 (.+?)、うしろから追い上げてきた！$/, (m) => `${who(m[1]!, m[2]!)} surges from behind!`],

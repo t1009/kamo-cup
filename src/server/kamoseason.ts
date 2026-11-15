@@ -5,13 +5,14 @@
  * - 週の途中から始めた人の「参加する前の日」の枠は、広告なしで走れる（D110。持ち主が疑似ユーザーの声 第2回の候補①を選んだ）。
  * - 1戦ごとに、サーバーが手順を再現して残す（別の端末でも続きから。週の順位もここから出す）。
  * - 7戦走るか、決勝で優勝したらシーズン終わり。読み当てのあと、引退の記録（kamo_run、date は週の月曜）にする。
+ * - G1 に上がったら、その日の1戦は毎晩21時の KAMO CUP（src/server/kamocup.ts。D125）。画面からは G1 を走れない（枠も取れない）。
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, SEASON_RACES, type Career, type Rival, type Stage } from '../core/duckrace.ts';
-import type { TurnChoice } from '../core/duckturn.ts';
-import { jstDate, recordRaces, replayTurns } from './kamo.ts';
+import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
+import { cupsOf, jstDate, recordRaces, replayTurns } from './kamo.ts';
 
 /** シーズンのようす（画面に返す）。 */
 export interface SeasonView {
@@ -23,6 +24,8 @@ export interface SeasonView {
   turns: TurnChoice[];
   /** 自動マッチングの番号 → 相手（別の端末で続きを再現するため）。 */
   matches: Record<string, Rival[]>;
+  /** 毎晩21時の G1 の組の番号 → そのプレイヤーから見た組（D125。再現に使う）。 */
+  cups: Record<string, FixedRace>;
   races: number;
   /** 使った枠（曜日と、どう使ったか）。 */
   slots: Array<{ slot: number; how: string }>;
@@ -43,7 +46,7 @@ export interface SeasonView {
   /** 引退の記録の番号（読み当てまで済んでいれば）。 */
   runId: number | null;
   /** 先週のシーズン（引退の記録にしていなければ。週が終わったので、走った分で終える）。 */
-  last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]> } | null;
+  last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> } | null;
 }
 
 /** 週の月曜から数えて何日目か（0〜6）。 */
@@ -60,7 +63,7 @@ function weekBefore(week: string): string {
 }
 
 /** その週の自動マッチングの相手（番号 → 相手）。 */
-async function matchesOf(ctx: GameCtx, playerId: string, week: string): Promise<{ map: Map<number, { raceNo: number; rivals: Rival[] }>; obj: Record<string, Rival[]> }> {
+export async function matchesOf(ctx: GameCtx, playerId: string, week: string): Promise<{ map: Map<number, { raceNo: number; rivals: Rival[] }>; obj: Record<string, Rival[]> }> {
   const rows = await ctx.db.all<{ id: number; race_no: number; rivals: string }>('SELECT id, race_no, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = 0', playerId, week);
   const map = new Map(rows.map((r) => [r.id, { raceNo: r.race_no, rivals: JSON.parse(r.rivals) as Rival[] }]));
   const obj: Record<string, Rival[]> = {};
@@ -77,7 +80,7 @@ export async function seasonDuck(ctx: GameCtx, playerId: string, key: string): P
   const row = await ctx.db.get<{ name: string; turns: string }>('SELECT name, turns FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
   if (!row) return null;
   const { map } = await matchesOf(ctx, playerId, week);
-  return replayTurns(key, { date: week, eggNo: 0, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[] }, ctx.words.ng, map).career;
+  return replayTurns(key, { date: week, eggNo: 0, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[] }, ctx.words.ng, map, [], (await cupsOf(ctx, playerId, week)).map).career;
 }
 
 /** シーズンのようす。 */
@@ -90,6 +93,8 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
   const slots = await ctx.db.all<{ slot: number; how: string }>('SELECT slot, how FROM kamo_slot WHERE player_id = ? AND week = ? ORDER BY slot', playerId, week);
   const used = new Set(slots.map((s) => s.slot));
   const finished = row?.stage === 'retired' || turns.length >= SEASON_RACES;
+  // G1 に上がったら、その日の1戦は21時の KAMO CUP（D125）。画面から走る枠はない
+  const g1 = row?.stage === 'kessho';
   const run = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = 0', playerId, week);
   const played = await ctx.db.all<{ date: string }>('SELECT date FROM kamo_day WHERE player_id = ? AND date >= ? AND date <= ?', playerId, week, today);
   const joined = played.length ? Math.min(...played.map((d) => dayOfWeek(d.date))) : day;
@@ -104,17 +109,18 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     name: row?.name ?? null,
     turns,
     matches: (await matchesOf(ctx, playerId, week)).obj,
+    cups: (await cupsOf(ctx, playerId, week)).obj,
     races: turns.length,
     slots: slots.map((s) => ({ slot: Number(s.slot), how: s.how })),
     owed: finished ? 0 : Math.max(0, slots.length - turns.length),
-    todayFree: !finished && !used.has(day),
-    preFree: finished ? 0 : preFree,
-    missed: finished ? 0 : missed,
-    advance: !finished && day < 6 && used.has(day) && !used.has(day + 1),
+    todayFree: !finished && !g1 && !used.has(day),
+    preFree: finished || g1 ? 0 : preFree,
+    missed: finished || g1 ? 0 : missed,
+    advance: !finished && !g1 && day < 6 && used.has(day) && !used.has(day + 1),
     joined,
     finished,
     runId: run?.id ?? null,
-    last: lastRow && !lastRun ? { week: lw, name: lastRow.name, turns: JSON.parse(lastRow.turns) as TurnChoice[], matches: (await matchesOf(ctx, playerId, lw)).obj } : null,
+    last: lastRow && !lastRun ? { week: lw, name: lastRow.name, turns: JSON.parse(lastRow.turns) as TurnChoice[], matches: (await matchesOf(ctx, playerId, lw)).obj, cups: (await cupsOf(ctx, playerId, lw)).obj } : null,
   };
 }
 
@@ -128,6 +134,7 @@ export async function takeSlot(ctx: GameCtx, playerId: string, raw: unknown): Pr
   const v = await getSeason(ctx, playerId);
   if (v.finished) throw new GameError('今週のシーズンは終わりました');
   if (v.owed > 0) throw new GameError('まだ走っていない1戦があります');
+  if (await isG1(ctx, playerId, v.week)) throw new GameError('G1 は毎晩21時の KAMO CUP で走ります');
   const used = new Set(v.slots.map((s) => s.slot));
   let slot: number | undefined;
   if (kind === 'free' && v.todayFree) slot = v.day;
@@ -156,10 +163,13 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   if (v.owed < 1) throw new GameError('今日の1戦は、もう走りました。また明日');
   const duckName = v.name ?? String(name ?? '');
   const prev = v.turns;
+  // G1 の1戦は、サーバーが21時に走らせる（画面からは送れない。D125）
+  if ((turn as TurnChoice | null)?.cup !== undefined || await isG1(ctx, who.playerId, v.week)) throw new GameError('G1 は毎晩21時の KAMO CUP で走ります');
   const turns = [...prev, turn as TurnChoice];
   const { map } = await matchesOf(ctx, who.playerId, v.week);
-  const before = prev.length ? replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns: prev }, ctx.words.ng, map) : null;
-  const after = replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns }, ctx.words.ng, map);
+  const cups = (await cupsOf(ctx, who.playerId, v.week)).map;
+  const before = prev.length ? replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns: prev }, ctx.words.ng, map, [], cups) : null;
+  const after = replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns }, ctx.words.ng, map, [], cups);
   const c = after.career;
   const createdAt = new Date(ctx.now()).toISOString();
   // このレースの分だけを残す（ゴーストは最後の1羽、ほかの人との勝ち負けは増えた分）
@@ -171,6 +181,12 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   );
   await ctx.db.run('INSERT OR IGNORE INTO kamo_day (player_id, date) VALUES (?, ?)', who.playerId, today);
   return getSeason(ctx, who.playerId);
+}
+
+/** 今週のカモが G1 クラスにいるか（そのあいだは21時の KAMO CUP だけ）。 */
+async function isG1(ctx: GameCtx, playerId: string, week: string): Promise<boolean> {
+  const r = await ctx.db.get<{ stage: string }>('SELECT stage FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
+  return r?.stage === 'kessho';
 }
 
 /**

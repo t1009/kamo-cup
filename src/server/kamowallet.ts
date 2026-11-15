@@ -7,7 +7,6 @@
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { DECOS, ITEMS, isItem, SHARE_PT, type DecoSlot, type ItemId } from '../core/duckshop.ts';
-import { dailyFinal } from '../core/duckrace.ts';
 
 /** 決勝の的中を見に行く日数（それより前の予想は、もう足さない）。 */
 const SETTLE_DAYS = 14;
@@ -44,7 +43,7 @@ export async function equipOf(ctx: GameCtx, playerId: string): Promise<Partial<R
 
 /**
  * 締切の過ぎた今夜の予想レースの予想のうち、まだ足していない的中を足す。
- * @param resultOf その日の1着の枠と倍率を返す（kamo.ts の getFinal から）
+ * @param resultOf その日の1着の枠と倍率（枠番の順）を返す（kamocup.ts の getMain から）
  */
 export async function settleFinals(ctx: GameCtx, playerId: string, today: string, resultOf: (date: string) => Promise<{ closed: boolean; winnerLane: number | null; odds: number[] }>): Promise<void> {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - SETTLE_DAYS * 86400e3).toISOString().slice(0, 10);
@@ -56,9 +55,8 @@ export async function settleFinals(ctx: GameCtx, playerId: string, today: string
     if (!res.closed || res.winnerLane === null) continue;
     // 外れも0で記帳して、次から見に行かない
     const won = b.lane === res.winnerLane;
-    // 倍率は出走表の並び（枠の番号の順とはかぎらない）
-    const idx = dailyFinal(b.date).field.findIndex((e) => e.lane === b.lane);
-    await credit(ctx, playerId, 'final', b.date, won ? Math.floor(100 * (res.odds[idx] ?? 1)) : 0, won ? `${b.lane}` : null);
+    // 倍率は枠番の順（みんなのカモの夜も、人のカモの夜も、1枠から。D125）
+    await credit(ctx, playerId, 'final', b.date, won ? Math.floor(100 * (res.odds[b.lane - 1] ?? 1)) : 0, won ? `${b.lane}` : null);
   }
 }
 

@@ -13,7 +13,8 @@ import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
 export const VIEW_W = 192;
 export const VIEW_H = 112;
 const LANE_TOP = 16;
-const LANE_H = 16;
+/** 6羽までのレーンの高さ（6羽をこえたら細くする）。 */
+const LANE_H_BASE = 16;
 /** 距離1あたりのドット数。 */
 const PX = 4;
 const START_X = 40;
@@ -60,6 +61,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const course = o.course;
   const bounds = boundaries(course);
   const n = o.field.length;
+  // 6羽をこえるとき（毎晩21時の KAMO CUP は10羽まで。D125）は、レーンを細くして同じ高さに収める（少し重なって、団子で走る絵になる）
+  const laneCount = Math.max(6, ...o.field.map((e) => e.lane));
+  const LANE_H = laneCount <= 6 ? LANE_H_BASE : Math.floor((VIEW_H - LANE_TOP) / laneCount);
   const lastTick = track.length - 1;
   const firstFinish = Math.min(...finish);
   const sorted = [...finish].sort((a, b) => a - b);
@@ -159,7 +163,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       if (wx % 8 === 0) rect(sx, LANE_TOP - 4, 1, 4, 'bark');
       put(sx, LANE_TOP - 3, 'bark');
       rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, rain ? 'bark' : 'wood');
-      for (let k = 1; k < 6; k++) put(sx, LANE_TOP + k * LANE_H, rain ? 'night' : 'bark');
+      for (let k = 1; k < laneCount; k++) put(sx, LANE_TOP + k * LANE_H, rain ? 'night' : 'bark');
       for (let y = LANE_TOP + 1; y < VIEW_H; y += 3) if (hash2(wx, y) > 0.93) put(sx, y, rain ? 'sea' : 'bark');
     } else if (kind === 'swim') {
       // 水: 空・葦・池・コースロープの浮き・蓮の葉
@@ -168,8 +172,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       if (reed > 0.55) rect(sx, 16 - Math.floor(3 + reed * 8), 1, Math.floor(3 + reed * 8), reed > 0.8 ? 'leaf' : 'moss');
       rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'sea');
       for (let y = LANE_TOP + 2; y < VIEW_H; y += 2) if ((wx + y * 5 + Math.floor(t * 3)) % (rain ? 9 : 23) === 0) put(sx, y, rain ? 'white' : 'sky');
-      for (let k = 1; k < 6; k++) put(sx, LANE_TOP + k * LANE_H, (wx >> 2) % 2 ? 'red' : 'white');
-      for (let k = 0; k < 6; k++) {
+      for (let k = 1; k < laneCount; k++) put(sx, LANE_TOP + k * LANE_H, (wx >> 2) % 2 ? 'red' : 'white');
+      // 草の飾りは、レーンがふつうの高さのときだけ（細いと下のレーンにはみ出す）
+      for (let k = 0; k < (LANE_H >= LANE_H_BASE ? laneCount : 0); k++) {
         if (hash2(Math.floor(wx / 9), 20 + k) > 0.9) {
           const off = wx % 9;
           if (off < 5) put(sx, LANE_TOP + k * LANE_H + 13 + (off === 0 || off === 4 ? 1 : 0), off === 2 ? 'moss' : 'leaf');
@@ -180,7 +185,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       // 空: 上は濃い空、白い点線
       rect(sx, 0, 1, VIEW_H, skyBody);
       rect(sx, 0, 1, 6, skyTop);
-      for (let k = 1; k < 6; k++) if (wx % 6 < 2) put(sx, LANE_TOP + k * LANE_H, 'white');
+      for (let k = 1; k < laneCount; k++) if (wx % 6 < 2) put(sx, LANE_TOP + k * LANE_H, 'white');
     }
   };
 

@@ -10,11 +10,12 @@ import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
 import { getSeason, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
+import { cupMine, cupTick, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
 import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, prepLive, runDuel, setDuel, startRoom } from './kamoduel.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { RULES_LATEST } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, shareReward, useItem, walletView } from './kamowallet.ts';
-import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getFinal, getRun, issueTransfer, jstDate, kamoKey, placeFinalBet, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
+import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -133,6 +134,8 @@ export function createApp(deps: AppDeps) {
   /** あなたの鍵と、サーバーの今日の日付（日本時間）。 */
   app.get('/api/kamo/me', async (c) => {
     const pid = playerId(c, true)!;
+    // 毎晩21時の KAMO CUP: 今日の出走表を決め、前の日と今日の組を、まだなら走らせる（D125）
+    await cupTick(ctx, deps.salt);
     return c.json({ key: await kamoKey(deps.salt, pid), today: jstDate(ctx.now()), operator: deps.kamoOperator ?? '', contact: deps.kamoContact ?? '', ad: deps.kamoAd === 'placeholder' ? 'placeholder' : 'off', rules: RULES_LATEST,
       login: { providers: PROVIDERS.filter((p) => deps.oauth?.[p]), linked: await linkedProviders(ctx, pid) } });
   });
@@ -185,7 +188,7 @@ export function createApp(deps: AppDeps) {
     const pid = playerId(c, false);
     if (!pid) return c.json({ pt: 0, owned: [], equip: {}, recent: [] });
     const today = jstDate(ctx.now());
-    await settleFinals(ctx, pid, today, (d) => getFinal(ctx, deps.salt, pid, d));
+    await settleFinals(ctx, pid, today, (d) => getMain(ctx, deps.salt, pid, d));
     return c.json(await walletView(ctx, pid));
   });
   app.post('/api/kamo/shop/buy', async (c) => {
@@ -212,7 +215,20 @@ export function createApp(deps: AppDeps) {
   /** 今週のシーズン（1週間7戦。D106）: ようす・1戦の枠を取る・1戦を残す・週の順位。 */
   app.get('/api/kamo/season', async (c) => {
     const pid = playerId(c, true)!;
+    await cupTick(ctx, deps.salt);
     return c.json(await getSeason(ctx, pid));
+  });
+  /** 今夜の自分の KAMO CUP（出るか・組・締切・出走表・結果）と、調教・エサ・作戦を決める（D125）。 */
+  app.get('/api/kamo/cup', async (c) => {
+    const pid = playerId(c, true)!;
+    await cupTick(ctx, deps.salt);
+    return c.json(await cupMine(ctx, deps.salt, pid));
+  });
+  app.post('/api/kamo/cup/prep', async (c) => {
+    await limit(c);
+    const pid = playerId(c, true)!;
+    await setCupPrep(ctx, pid, await c.req.json().catch(() => null));
+    return c.json(await cupMine(ctx, deps.salt, pid));
   });
   app.post('/api/kamo/season/slot', async (c) => {
     await limit(c);
@@ -289,12 +305,16 @@ export function createApp(deps: AppDeps) {
     return c.json({ ok: true, key: await kamoKey(deps.salt, pid) });
   });
   /** 今夜の予想レース（締切の前は人数と倍率、締切のあとはレースの種と結果）。 */
-  app.get('/api/kamo/final', async (c) => c.json(await getFinal(ctx, deps.salt, playerId(c, false), jstDate(ctx.now()))));
+  /** 今夜のメインレース（KAMO CUP の本戦・人が足りない夜の G1・みんなのカモ）の予想（D125）。 */
+  app.get('/api/kamo/final', async (c) => {
+    await cupTick(ctx, deps.salt);
+    return c.json(await getMain(ctx, deps.salt, playerId(c, false), jstDate(ctx.now())));
+  });
   app.post('/api/kamo/final/bet', async (c) => {
     await limit(c);
     const w = await who(c);
-    await placeFinalBet(ctx, w, await c.req.json().catch(() => null));
-    return c.json(await getFinal(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
+    await placeMainBet(ctx, w, await c.req.json().catch(() => null));
+    return c.json(await getMain(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
   });
   app.all('/api/*', (c) => c.json({ error: '見つかりません' }, 404));
 

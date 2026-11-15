@@ -8,10 +8,10 @@ vi.setConfig({ testTimeout: 30_000 });
 import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { makeCtx } from './helpers.ts';
-import { careerScore, newCareer, raceOptions, type Career } from '../src/core/duckrace.ts';
+import { careerScore, closeSeason, newCareer, raceOptions, type Career, type Rival } from '../src/core/duckrace.ts';
 import { applyStartItems } from '../src/core/duckshop.ts';
 import { credit } from '../src/server/kamowallet.ts';
-import { careerHead, playTurn, quizHits, type TurnChoice } from '../src/core/duckturn.ts';
+import { careerHead, playTurn, quizHits, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
 import { weekStart } from '../src/core/duckevent.ts';
 
 const START = '2026-11-13T10:00:00+09:00';
@@ -57,29 +57,83 @@ const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' } as const;
 
 const sundayOf = (week: string) => new Date(Date.parse(`${week}T00:00:00Z`) + 6 * 86400e3).toISOString().slice(0, 10);
 
+/** その手順の次の1戦（画面と同じ選び方。いちばん下のレース・調教は順番・エサはパン・作戦は差し）。 */
+function defaultChoice(c: Career, key: string, k: number): { turn: TurnChoice; rivals?: Rival[] } {
+  return { turn: { option: raceOptions(c, key).length - 1, training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!, food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) } };
+}
+
+/** サーバーに残ったシーズンから、画面と同じようにカモを作りなおす（自動マッチングの相手と、21時の G1 の組もふくむ）。 */
+function replaySeason(key: string, week: string, name: string, v: { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> }): Career {
+  let c: Career = { ...newCareer(week, key), name };
+  for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? v.matches[String(t.match)] ?? [] : [], t.cup ? v.cups[String(t.cup)] : undefined).career;
+  return c;
+}
+
+const dayOf = (week: string, k: number) => new Date(Date.parse(`${week}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
+
 /**
- * 今週のシーズン（D106）を、画面と同じように1戦ずつ走る（時計を日曜にして、今日の1戦と、休んだ6日分を取り戻して走る）。
- * 時計は元に戻す。最後に、引退の記録を送る run() を返す。
+ * 今週のシーズン（D106）を、画面と同じように月曜から1日1戦ずつ走る。G1 に上がったら、毎晩21時の KAMO CUP をサーバーが走らせる（D125）。
+ * 時計は元に戻す。最後に、引退の記録を送る run() を返す。c はサーバーの記録から作りなおしたカモ（画面と同じ）。
+ * play を渡すと、その手順をそのまま1日1つずつ送る（はねられたらそこまで。21時の G1 は走らせない）。
  */
 async function season(
   s: ReturnType<typeof setup>,
   b: ReturnType<typeof browser>,
-  opt: { name?: string; play?: (key: string, week: string) => { c: Career; turns: TurnChoice[] }; map?: (t: TurnChoice, k: number) => TurnChoice } = {},
+  opt: {
+    name?: string;
+    choose?: (c: Career, key: string, k: number) => { turn: TurnChoice; rivals?: Rival[] };
+    play?: (key: string, week: string) => { c: Career; turns: TurnChoice[] };
+    map?: (t: TurnChoice, k: number) => TurnChoice;
+  } = {},
 ) {
   const me = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
   const week = weekStart(me.today);
   const name = opt.name ?? 'ガー子';
-  const p = opt.play ? opt.play(me.key, week) : playLocally(me.key, week, name);
-  const turns = opt.map ? p.turns.map(opt.map) : p.turns;
   const saved = s.clock.t;
-  s.clock.set(`${sundayOf(week)}T10:00:00+09:00`);
-  for (const [k, t] of turns.entries()) {
-    await b('/api/kamo/season/slot', { kind: k === 0 ? 'free' : 'pre' });
+  let c: Career = { ...newCareer(week, me.key), name };
+  let turns: TurnChoice[] = [];
+  const fixed = opt.play ? opt.play(me.key, week) : null;
+  for (let day = 0; day < 7; day++) {
+    s.clock.set(`${dayOf(week, day)}T10:00:00+09:00`);
+    await b('/api/kamo/season');
+    if (fixed) {
+      const t = fixed.turns[day];
+      if (!t) break;
+      await b('/api/kamo/season/slot', { kind: 'free' });
+      if ((await b('/api/kamo/season/turn', { week, name, turn: opt.map ? opt.map(t, day) : t })).status !== 200) break;
+      turns.push(opt.map ? opt.map(t, day) : t);
+      continue;
+    }
+    if (c.stage === 'retired') break;
+    if (c.stage === 'kessho') {
+      // 21時の KAMO CUP（ひとりの夜は、足りない分を埋めた G1）。発走のあとに開くと、サーバーが走らせて残す
+      s.clock.set(`${dayOf(week, day)}T21:05:00+09:00`);
+      const v = (await (await b('/api/kamo/season')).json()) as { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> };
+      turns = v.turns;
+      c = replaySeason(me.key, week, name, v);
+      continue;
+    }
+    const pick = (opt.choose ?? defaultChoice)(c, me.key, turns.length);
+    const t = opt.map ? opt.map(pick.turn, turns.length) : pick.turn;
+    await b('/api/kamo/season/slot', { kind: 'free' });
     if ((await b('/api/kamo/season/turn', { week, name, turn: t })).status !== 200) break;
+    turns.push(t);
+    c = playTurn(c, me.key, t, false, pick.rivals ?? []).career;
   }
   s.clock.t = saved;
-  const run = (extra: Record<string, unknown> = {}) => b('/api/kamo/run', { date: week, eggNo: 0, name, turns, quiz: QUIZ, ...extra });
-  return { ...me, week, c: p.c, turns, run };
+  if (fixed) c = fixed.c;
+  // 同じ週を、前の人のあとから巻き戻して走るので、G1 に上がっても夜の出走表がもう決まっていて出られないことがある（本物の時間では起きない）。
+  // そのときは、週が明けてから「走った分で終える」形で送る（週が終わったシーズンと同じ。D106）
+  const stuck = !fixed && c.stage !== 'retired';
+  if (stuck) c = closeSeason(c);
+  const run = async (extra: Record<string, unknown> = {}) => {
+    const now = s.clock.t;
+    if (stuck) s.clock.set(`${dayOf(week, 7)}T10:00:00+09:00`);
+    const res = await b('/api/kamo/run', { date: week, eggNo: 0, name, turns, quiz: QUIZ, ...extra });
+    s.clock.t = now;
+    return res;
+  };
+  return { ...me, week, c, turns, run };
 }
 
 describe('KAMO CUP のサーバー', () => {
@@ -138,6 +192,8 @@ describe('KAMO CUP のサーバー', () => {
     try {
       for (const t of turns) {
         if (mine.stage === 'retired') throw new Error('多すぎる');
+        // G1 に上がったら、その先は21時の KAMO CUP（画面から送った手順は受け付けない。D125）
+        if (mine.stage === 'kessho') throw new Error('G1');
         mine = playTurn(mine, key, t).career;
       }
       if (mine.stage !== 'retired') throw new Error('引退していない');
@@ -361,11 +417,11 @@ describe('図鑑・連続日数・引き継ぎ（R6）', () => {
   it('引退すると、遊んだ日・育てたカモ・一緒に走ったカモがサーバーに残る', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { c, week, run } = await season(s, b);
+    const { c, week, turns, run } = await season(s, b);
     await run();
     const al = (await (await b('/api/kamo/album')).json()) as Album;
-    // シーズンの1戦を走った日（この試しでは、日曜にまとめて7戦）
-    expect(al.days).toEqual([sundayOf(week)]);
+    // シーズンの1戦を走った日（この試しでは月曜から1日1戦。21時の G1 をおまかせで走った夜は数えない。D125）
+    expect(al.days).toEqual(turns.filter((t) => t.cup === undefined).map((_, k) => dayOf(week, k)));
     expect(al.raised).toHaveLength(1);
     expect(al.raised[0]!.strip).toBe(c.races.map((r) => r.place).join('-'));
     // 1レース6羽（重なりあり）。自分のカモも入る
@@ -472,17 +528,10 @@ describe('自動マッチング（D078）', () => {
     // B さんが、1レース目はその相手で、2レース目からは CPU だけで遊ぶ
     const { c, run } = await season(s, b, {
       name: 'ビー太',
-      play: (key, w) => {
-        let c: Career = { ...newCareer(w, key), name: 'ビー太' };
-        const turns: TurnChoice[] = [];
-        for (let k = 0; c.stage !== 'retired'; k++) {
-          const t: TurnChoice = { option: 0, training: 'swim', food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}), ...(k === 0 ? { match: m1.id } : {}) };
-          const out = playTurn(c, key, t, false, k === 0 ? m1.rivals : []);
-          if (k === 0) expect(out.prep.field.some((e) => e.name === 'エー子' && e.owner)).toBe(true);
-          turns.push(t);
-          c = out.career;
-        }
-        return { c, turns };
+      choose: (c, key, k) => {
+        const t: TurnChoice = { option: 0, training: 'swim', food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}), ...(k === 0 ? { match: m1.id } : {}) };
+        if (k === 0) expect(playTurn(c, key, t, false, m1.rivals).prep.field.some((e) => e.name === 'エー子' && e.owner)).toBe(true);
+        return { turn: t, rivals: k === 0 ? m1.rivals : [] };
       },
     });
     const row = (await (await run()).json()) as { score: number; head: string };
@@ -498,7 +547,8 @@ describe('自動マッチング（D078）', () => {
     const ms = (await (await a('/api/kamo/match', { date: week, eggNo: 0, raceNo: 1, stage: 'maiden' })).json()) as Match;
     // 1レース目に、2レース目の相手の番号をつける（1戦目から受け付けない）
     const { turns, run } = await season(s, a, { map: (t, k) => (k === 0 ? { ...t, match: ms.id } : t) });
-    expect(turns[0]!.match).toBe(ms.id);
+    // 1戦目からはねられて、何も残らない
+    expect(turns).toHaveLength(0);
     expect((await run()).status).toBe(400);
     // おかしな段・レースの番号
     expect((await a('/api/kamo/match', { date: week, eggNo: 0, raceNo: 0, stage: 'retired' })).status).toBe(400);
@@ -542,16 +592,7 @@ describe('留守のあいだの成績と宿敵（D082）', () => {
     expect(m1.rivals[0]!.gid).toBeGreaterThan(0);
     await (await season(s, b, {
       name: 'ビー太',
-      play: (key, w) => {
-        let c: Career = { ...newCareer(w, key), name: 'ビー太' };
-        const turns: TurnChoice[] = [];
-        for (let k = 0; c.stage !== 'retired'; k++) {
-          const t: TurnChoice = { option: 0, training: 'run', food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'jizai' as const } : {}), ...(k === 0 ? { match: m1.id } : {}) };
-          turns.push(t);
-          c = playTurn(c, key, t, false, k === 0 ? m1.rivals : []).career;
-        }
-        return { c, turns };
-      },
+      choose: (c, _key, k) => ({ turn: { option: 0, training: 'run', food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'jizai' as const } : {}), ...(k === 0 ? { match: m1.id } : {}) }, rivals: k === 0 ? m1.rivals : [] }),
     })).run();
 
     // A さんに「留守のあいだに1レース」が届き、見たところから先だけが次に届く

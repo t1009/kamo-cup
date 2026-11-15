@@ -14,6 +14,11 @@
 .lane.l4 { background: var(--sea); color: var(--white); }
 .lane.l5 { background: var(--yellow); color: var(--ink); }
 .lane.l6 { background: var(--leaf); color: var(--ink); }
+/* 7〜10枠（毎晩21時の KAMO CUP。D125） */
+.lane.l7 { background: var(--orange); color: var(--ink); }
+.lane.l8 { background: var(--rose); color: var(--ink); }
+.lane.l9 { background: var(--sky); color: var(--ink); }
+.lane.l10 { background: var(--stone); color: var(--ink); }
 
 .train { display: flex; flex-wrap: wrap; gap: 8px; }
 table.entries { width: 100%; border-collapse: collapse; font-size: 14px; }

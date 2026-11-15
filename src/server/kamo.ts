@@ -3,8 +3,9 @@
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
 import { weekStart } from '../core/duckevent.ts';
-import { careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, KUSE_NAME, type Kuse, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage } from '../core/duckrace.ts';
-import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag } from '../core/duckturn.ts';
+import { careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, KUSE_NAME, type Kuse, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage, COURSES, type Entrant, type Weather } from '../core/duckrace.ts';
+import { MAIN_TITLE } from '../core/duckcup.ts';
+import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName, checkNick } from '../core/duckname.ts';
 import { applyStartItems, FRAME_COLORS, STAGE_STYLES, type ItemId } from '../core/duckshop.ts';
 import { credit, equipOf, itemsFor } from './kamowallet.ts';
@@ -82,6 +83,8 @@ export interface RunRow {
 /** 手順を再現して、引退までのカモを作る（形がおかしい・途中で終わっていない手順はエラー）。 */
 /** 自動マッチングで決めた相手（番号 → 何レース目か・相手）。 */
 export type MatchMap = Map<number, { raceNo: number; rivals: Rival[] }>;
+/** 毎晩21時の G1 の組（組の番号 → そのプレイヤーから見た組。D125）。 */
+export type CupMap = Map<number, FixedRace>;
 
 /** 再現したとき、1レースごとの自分のカモ（ほかの人の相手として残す）。 */
 export interface GhostOut {
@@ -100,7 +103,7 @@ export interface Faced {
  * 手順を再現する（途中まででよい。シーズンの1戦ごとの保存に使う）。
  * @returns カモ・一緒に走った見た目・ゴーストとして残すカモ（レースごと）・ほかの人のゴーストとの着順
  */
-export function replayTurns(key: string, input: Pick<RunInput, 'date' | 'eggNo' | 'name' | 'turns'>, ng: readonly string[], matches: MatchMap = new Map(), items: readonly ItemId[] = []): { career: Career; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
+export function replayTurns(key: string, input: Pick<RunInput, 'date' | 'eggNo' | 'name' | 'turns'>, ng: readonly string[], matches: MatchMap = new Map(), items: readonly ItemId[] = [], cups: CupMap = new Map()): { career: Career; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
   const name = checkDuckName(String(input.name ?? ''), ng, missingChars);
   if (!name.ok) throw new GameError(name.reason);
   // おかわりの卵の道具（サーバーの帳面にあるものだけ。今日の卵には何もしない）
@@ -120,8 +123,14 @@ export function replayTurns(key: string, input: Pick<RunInput, 'date' | 'eggNo' 
       if (!m || m.raceNo !== raceNo) throw new GameError('レースの相手の記録が見つかりません');
       rivals = m.rivals;
     }
+    // 毎晩21時の G1（サーバーが走らせた組。D125）
+    let fixed: FixedRace | undefined;
+    if (t.cup !== undefined) {
+      fixed = cups.get(t.cup);
+      if (!fixed || c.stage !== 'kessho' || input.eggNo !== 0) throw new GameError('G1 の組の記録が見つかりません');
+    }
     const stage = c.stage;
-    const out = playTurn(c, key, choice, false, rivals);
+    const out = playTurn(c, key, choice, false, rivals, fixed);
     for (const e of out.prep.field) looks.add(e.look);
     const me = out.prep.field[out.me]!;
     // 自分以外の枠に、先頭から rivals が入っている（nextField）。その着順を残す
@@ -139,12 +148,37 @@ export function replayTurns(key: string, input: Pick<RunInput, 'date' | 'eggNo' 
 /**
  * 引退まで再現する。partial なら、7戦に届いていなくても走った分で終える（週が終わったシーズン）。
  */
-export function replayRun(key: string, input: RunInput, ng: readonly string[], matches: MatchMap = new Map(), items: readonly ItemId[] = [], partial = false): { career: Career; readHits: number; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
-  const r = replayTurns(key, input, ng, matches, items);
+export function replayRun(key: string, input: RunInput, ng: readonly string[], matches: MatchMap = new Map(), items: readonly ItemId[] = [], partial = false, cups: CupMap = new Map()): { career: Career; readHits: number; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
+  const r = replayTurns(key, input, ng, matches, items, cups);
   const c = partial ? closeSeason(r.career) : r.career;
   if (c.stage !== 'retired') throw new GameError('まだ引退していません');
   if (!validQuiz(input.quiz)) throw new GameError('読み当ての答えが読めません');
   return { ...r, career: c, readHits: quizHits(c, input.quiz) };
+}
+
+/**
+ * その週に、そのプレイヤーが出た21時の G1 の組（D125）。組の番号 → そのプレイヤーから見た組（自分は me 番目）。
+ * 出走表の player_id は画面に出さない（自分の位置 me だけ渡す）。
+ */
+export async function cupsOf(ctx: GameCtx, playerId: string, week: string): Promise<{ map: CupMap; obj: Record<string, FixedRace> }> {
+  const end = new Date(Date.parse(`${week}T00:00:00Z`) + 7 * 86400e3).toISOString().slice(0, 10);
+  const rows = await ctx.db.all<{ id: number; heat: number; kind: string; seed: number; course: string; weather: string; field: string; players: string }>(
+    'SELECT id, heat, kind, seed, course, weather, field, players FROM kamo_cup_heat WHERE date >= ? AND date < ? AND players LIKE ?', week, end, `%"${playerId}"%`);
+  const map: CupMap = new Map();
+  const obj: Record<string, FixedRace> = {};
+  for (const r of rows) {
+    const players = JSON.parse(r.players) as Array<string | null>;
+    const me = players.indexOf(playerId);
+    const course = COURSES.find((x) => x.id === r.course);
+    if (me < 0 || !course) continue;
+    const fixed: FixedRace = {
+      field: JSON.parse(r.field) as Entrant[], me, seed: Number(r.seed), course, weather: r.weather as Weather,
+      ...(r.kind === 'cup' ? { cup: Number(r.heat) } : { title: MAIN_TITLE }),
+    };
+    map.set(Number(r.id), fixed);
+    obj[String(r.id)] = fixed;
+  }
+  return { map, obj };
 }
 
 /** 引退したカモを受け取り、再現して保存する。同じ卵をもう一度送ったら、前の記録を返す（二重送信に強い）。 */
@@ -167,7 +201,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     if (!saved || saved.turns !== JSON.stringify(input.turns)) throw new GameError('シーズンの記録が合いません。開き直してください');
   }
   const partial = season && input.date < weekStart(jstDate(ctx.now()));
-  const { career, readHits, looks, ghosts, faced } = replayRun(key, input, ctx.words.ng, matches, items, partial);
+  const cups = season ? (await cupsOf(ctx, who.playerId, input.date)).map : new Map<number, FixedRace>();
+  const { career, readHits, looks, ghosts, faced } = replayRun(key, input, ctx.words.ng, matches, items, partial, cups);
   const deco = await equipOf(ctx, who.playerId);
   const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place })));
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
@@ -383,12 +418,12 @@ export async function getFinal(ctx: GameCtx, salt: string, playerId: string | nu
 }
 
 /** 今夜の予想レースに予想する（締切まで、1人1つ。出し直すと置きかわる）。 */
-export async function placeFinalBet(ctx: GameCtx, who: Who, raw: unknown): Promise<void> {
+export async function placeFinalBet(ctx: GameCtx, who: Who, raw: unknown, maxLane = 6): Promise<void> {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const { date, lane } = raw as { date?: unknown; lane?: unknown };
   if (typeof date !== 'string' || date !== jstDate(ctx.now())) throw new GameError('今夜の予想レースにだけ予想できます');
   if (ctx.now() >= finalCloseAt(date)) throw new GameError('今夜の予想レースは締め切りました');
-  if (!Number.isInteger(lane) || (lane as number) < 1 || (lane as number) > 6) throw new GameError('枠の番号が読めません');
+  if (!Number.isInteger(lane) || (lane as number) < 1 || (lane as number) > maxLane) throw new GameError('枠の番号が読めません');
   await ctx.db.run(
     `INSERT INTO kamo_bet (player_id, date, lane, network_key, created_at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (player_id, date) DO UPDATE SET lane = excluded.lane, created_at = excluded.created_at`,

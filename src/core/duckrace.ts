@@ -454,7 +454,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
     return rank;
   };
 
-  say(0, 'kuma', `${course.name}、天気は${WEATHER_LABEL[weather]}。6羽そろって、よーい……スタート！`);
+  say(0, 'kuma', `${course.name}、天気は${WEATHER_LABEL[weather]}。${entrants.length}羽そろって、よーい……スタート！`);
   // スタートの出来事（ねぼすけ。晴れの日はうとうとしやすい）
   entrants.forEach((e, i) => {
     if (hasTrait(e.ability, 'nebosuke') && r() < (weather === 'hare' ? 0.65 : 0.45)) {
@@ -838,6 +838,8 @@ export const TRAINING_LABEL: Record<Training, string> = { run: '走りこみ', s
 export interface RaceRecord {
   stage: Stage;
   place: number;
+  /** 毎晩21時の KAMO CUP の組の番号（0 が本戦。D125）。メインレースや CPU の G1 にはない。 */
+  cup?: number;
   training: Training;
   splits: number[];
   course?: string;
@@ -1073,7 +1075,8 @@ export const G1_NAME = 'KAMO CUP';
  * @param stage そのレースの格（L = yosen・G3 = junkessho・G2 = g2・G1 = kessho）
  */
 export function raceTitle(stage: Stage, title: number | undefined, en = false): string | null {
-  if (stage === 'kessho') return G1_NAME;
+  // G1: 人が足りない夜のメインレース（title が -1。src/core/duckcup.ts の MAIN_TITLE）のほかは KAMO CUP
+  if (stage === 'kessho') return title === -1 ? (en ? 'Main Race' : 'メインレース') : G1_NAME;
   if ((stage !== 'yosen' && stage !== 'junkessho' && stage !== 'g2') || title === undefined) return null;
   const p = RACE_PREFIX[title % RACE_PREFIX.length]!;
   const s = RACE_SUFFIX[stage];
