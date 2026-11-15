@@ -640,4 +640,6 @@ export const EN: Record<string, string> = {
   'いま開いている人どうしで、同時に走る（人のカモだけ・2〜6羽）': 'Race at the same time with whoever is online (players only, 2 to 6 ducks)',
   'リンクを送って、1対1で勝負（相手の都合のよいときに）': 'Send a link for a one-on-one race (they race when it suits them)',
   '仲間を招いて、いっせいに走る（30人まで・主がスタート）': 'Invite friends and race together (up to 30; the host starts)',
+  // 図鑑から引退カード（D119）
+  'カードを見る': 'View card',
 };

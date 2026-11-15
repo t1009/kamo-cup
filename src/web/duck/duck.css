@@ -407,3 +407,5 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .vs-menu .btn:first-child { margin-top: 0; }
 .nav-small .btn { font-size: 13px; padding: 8px 6px; }
 .rest-box h2 { margin-bottom: 4px; }
+/* 図鑑から、引退カードをひらく（D119） */
+.album-list .card-link { color: var(--yellow); font-size: 12px; }

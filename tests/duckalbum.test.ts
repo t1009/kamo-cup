@@ -59,3 +59,13 @@ describe('図鑑をあわせる（端末とサーバー）', () => {
     expect(m.seen.sort()).toEqual([1, 5, 9]);
   });
 });
+
+describe('図鑑とカード（D119）', () => {
+  it('サーバーの記録の番号が、端末の図鑑につく（図鑑から引退カードをひらける）', async () => {
+    const { mergeAlbum } = await import('../src/core/duckalbum.ts');
+    const local = addRaised(emptyAlbum(), entry('2026-11-09'));
+    const server = parseAlbum({ days: [], seen: [], raised: [{ ...entry('2026-11-09'), id: 42 }] });
+    expect(server.raised[0]!.id).toBe(42);
+    expect(mergeAlbum(local, server).raised[0]!.id).toBe(42);
+  });
+});

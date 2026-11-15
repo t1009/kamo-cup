@@ -1387,7 +1387,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const losers = backers !== null && lastPlace !== 1 ? backers : null;
     const before = loadAlbum();
     const wasStreak = streak(before.days, date);
-    const album = addDay(addRaised(before, { date: c.date, eggNo: c.eggNo, look: c.look, name: c.name, head, topPercent, title: titleJa, strip }), date);
+    const album = addDay(addRaised(before, { date: c.date, eggNo: c.eggNo, look: c.look, name: c.name, head, topPercent, title: titleJa, strip, ...(rec ? { id: rec.id } : {}) }), date);
     saveAlbum(album);
     const nowStreak = streak(album.days, date);
     const streakUp = !wasStreak.playedToday;
@@ -2056,7 +2056,7 @@ function albumScreen(): void {
     <div class="res-head dot">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</div>
     <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
     <section class="frame"><div class="album-grid">${seen.length ? seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(3, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('') : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</div></section>
-    ${al.raised.length ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${[...al.raised].reverse().slice(0, 30).map((e) => `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${jpDay(e.date)}${e.eggNo ? tr(' おかわり') : ''}　${esc(e.strip)}</div></td><td class="r small">${esc(trx(e.head))}<div class="owner">${tr('上位')}${e.topPercent}% ${esc(tr(e.title))}</div></td></tr>`).join('')}</table></section>` : ''}
+    ${al.raised.length ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${[...al.raised].reverse().slice(0, 60).map((e) => `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${e.eggNo ? `${jpDay(e.date)}${tr(' おかわり')}` : `${jpDay(e.date)}${tr('の週')}`}　${esc(e.strip)}</div></td><td class="r small">${esc(trx(e.head))}<div class="owner">${tr('上位')}${e.topPercent}% ${esc(tr(e.title))}</div>${e.id ? `<a class="card-link" href="/k/${e.id}">${tr('カードを見る')}</a>` : ''}</td></tr>`).join('')}</table></section>` : ''}
     ${online ? `<section class="frame transfer"><h2>${tr('端末の引き継ぎ')}</h2>
       <div class="small">${tr('別の端末で続けるときは、この端末でコードを出し、別の端末で入れます（24時間有効・1回だけ）。')}</div>
       <div class="btns"><button class="btn dot" data-issue>${tr('コードを出す')}</button></div>

@@ -405,7 +405,7 @@ export async function getAlbum(ctx: GameCtx, playerId: string): Promise<Album> {
   return {
     days: [...new Set([...runs.filter((r) => r.egg_no > 0).map((r) => r.date), ...(await ctx.db.all<{ date: string }>('SELECT date FROM kamo_day WHERE player_id = ?', playerId)).map((d) => d.date)])].sort(),
     raised: runs.map((r) => ({
-      date: r.date, eggNo: r.egg_no, look: r.look, name: r.name, head: r.head, topPercent: r.top_percent ?? 100, title: rarityTitle(r.top_percent ?? 100),
+      id: r.id, date: r.date, eggNo: r.egg_no, look: r.look, name: r.name, head: r.head, topPercent: r.top_percent ?? 100, title: rarityTitle(r.top_percent ?? 100),
       strip: (JSON.parse(r.strip) as Array<{ place: number }>).map((x) => x.place).join('-'),
     })),
     seen: seen.map((x) => x.look),

@@ -18,6 +18,8 @@ export interface AlbumEntry {
   title: string;
   /** 戦績（「3-1-2-1」）。 */
   strip: string;
+  /** 引退の記録の番号（サーバーに残ったとき。/k/番号 でカードをひらける。D119）。 */
+  id?: number;
 }
 
 export interface Album {
@@ -47,7 +49,7 @@ export function parseAlbum(raw: unknown): Album {
       if (!e || typeof e !== 'object') continue;
       const r = e as Record<string, unknown>;
       if (isStr(r.date) && isNum(r.eggNo) && isNum(r.look) && isStr(r.name) && isStr(r.head) && isNum(r.topPercent) && isStr(r.title) && isStr(r.strip)) {
-        a.raised.push({ date: r.date, eggNo: r.eggNo, look: r.look, name: r.name, head: r.head, topPercent: r.topPercent, title: r.title, strip: r.strip });
+        a.raised.push({ date: r.date, eggNo: r.eggNo, look: r.look, name: r.name, head: r.head, topPercent: r.topPercent, title: r.title, strip: r.strip, ...(isNum(r.id) ? { id: r.id } : {}) });
       }
     }
   }
@@ -98,7 +100,12 @@ export function streak(days: string[], today: string): { count: number; playedTo
 /** 2つの図鑑をあわせる（端末とサーバー。日・育てたカモ・出会ったカモのどれも、重ならずに足す）。 */
 export function mergeAlbum(a: Album, b: Album): Album {
   const raised = [...a.raised];
-  for (const e of b.raised) if (!raised.some((x) => x.date === e.date && x.eggNo === e.eggNo)) raised.push(e);
+  for (const e of b.raised) {
+    const at = raised.findIndex((x) => x.date === e.date && x.eggNo === e.eggNo);
+    if (at < 0) raised.push(e);
+    // 端末の記録に番号がなければ、サーバーの番号をつける（カードをひらけるように）
+    else if (raised[at]!.id === undefined && e.id !== undefined) raised[at] = { ...raised[at]!, id: e.id };
+  }
   raised.sort((x, y) => (x.date === y.date ? x.eggNo - y.eggNo : x.date < y.date ? -1 : 1));
   return { days: [...new Set([...a.days, ...b.days])].sort(), raised, seen: [...new Set([...a.seen, ...b.seen])] };
 }
