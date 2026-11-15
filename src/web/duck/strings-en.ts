@@ -916,4 +916,5 @@ export const EN: Record<string, string> = {
   '10羽立ての KAMO CUP。人のカモが足りない枠は、前の夜までの G1 のカモと名物のカモで埋めます（今夜は本戦だけ）。': "A 10-duck KAMO CUP. Seats players' ducks don't fill go to G1 ducks from earlier nights and house ducks (tonight: just the Main).",
   '10羽立ての KAMO CUP。人のカモが足りない枠は、前の夜までの G1 のカモと名物のカモで埋めます（今夜は{h}組。いちばん上の組が本戦）。': "A 10-duck KAMO CUP. Seats players' ducks don't fill go to G1 ducks from earlier nights and house ducks (tonight: {h} groups; the top group is the Main).",
   '今夜の G1 は8羽立てのメインレース。人のカモに、前の夜までの G1 のカモと名物のカモ（足りなければ CPU）が加わります。人のカモが5羽そろう夜は、10羽立ての KAMO CUP になります。': "Tonight's G1 is an 8-duck Main Race: players' ducks plus G1 ducks from earlier nights and house ducks (CPU if short). With 5 players' ducks it becomes the 10-duck KAMO CUP.",
+  'G1 は今夜21時の一発勝負（人のカモが5羽そろえば10羽立ての KAMO CUP、少なければ8羽立ての G1 メインレース）。1着なら優勝、これが最後の1戦。': "The G1 is tonight's 21:00 JST one-shot race (the 10-duck KAMO CUP with 5 or more players' ducks, otherwise an 8-duck G1 Main Race). Win to be champion; it is the last race either way.",
 };

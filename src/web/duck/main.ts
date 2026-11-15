@@ -249,7 +249,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   })();
   const rule = done ? tr('今日のカモは引退しました。明日の0時に、新しい卵。')
     : c.stage === 'maiden' ? tr('未勝利戦は1着で L へ。7戦で勝てなければ引退（あと{n}戦）。', { n: Math.max(0, SEASON_RACES - c.races.length) })
-    : c.stage === 'kessho' ? (v.g1Wait ? tr('G1 は今夜21時の KAMO CUP。人のカモと走ります。1着なら優勝、これが最後の1戦。') : tr('今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。1着なら優勝、これが最後の1戦。'))
+    : c.stage === 'kessho' ? (v.g1Wait ? tr('G1 は今夜21時の一発勝負（人のカモが5羽そろえば10羽立ての KAMO CUP、少なければ8羽立ての G1 メインレース）。1着なら優勝、これが最後の1戦。') : tr('今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。1着なら優勝、これが最後の1戦。'))
     : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
   mount(`
     <div class="res-head dot">${lang === 'en' ? `Today's duck · ${jpDay(v.week)}` : `${jpDay(v.week)}の今日のカモ`}</div>
