@@ -309,4 +309,13 @@ describe('オス・メス（D127）', () => {
     expect(motivationAfterRace(0, 5, false, 10).m).toBe(0);
     expect(motivationAfterRace(0, 5, false, 6).m).toBe(-1);
   });
+
+  it('記者の印: 自分のカモの印は、隠れた得意（区間の配分・持久力）によらない（D140）', () => {
+    const c = newCareer('2026-11-16', 'mark-key');
+    const base = nextField(c, 'mark-key', 'rest').field;
+    const me = base.findIndex((e) => e.isPlayer);
+    const sum = c.ability.run + c.ability.swim + c.ability.fly;
+    const skew = base.map((e, i) => (i === me ? { ...e, ability: { ...e.ability, run: sum - 2, swim: 1, fly: 1, stamina: 10 } } : e));
+    for (const course of COURSES) expect(newspaperMarks(skew, 77, course)).toEqual(newspaperMarks(base, 77, course));
+  });
 });

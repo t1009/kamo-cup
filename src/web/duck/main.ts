@@ -797,13 +797,36 @@ function openPage(kind: PageKind): void {
   (el.querySelector('[data-close]') as HTMLButtonElement).focus();
 }
 
+/** 字を大きくしているか（端末に覚える）。 */
+function bigTextOn(): boolean {
+  try {
+    return localStorage.getItem('kamo_bigtext') === '1';
+  } catch {
+    return false;
+  }
+}
+
 function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop?.();
   stop = null;
   bgm(music);
   app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="${tr('音')}" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${enPunct(html)}
-    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><div class="credit">${tr('音楽：魔王魂　効果音：効果音ラボ')}</div></footer>`;
+    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：効果音ラボ')}</div></footer>`;
   app.querySelector('[data-lang]')!.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
+  // 字を大きく（小さい説明の字と薄い字を、大きく・明るく。D140）
+  document.body.classList.toggle('big', bigTextOn());
+  app.querySelector('[data-bigtext]')!.addEventListener('click', (ev) => {
+    const on = !bigTextOn();
+    try {
+      localStorage.setItem('kamo_bigtext', on ? '1' : '0');
+    } catch {
+      /* 覚えられなくても、この画面では効く */
+    }
+    document.body.classList.toggle('big', on);
+    const b = ev.currentTarget as HTMLButtonElement;
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = on ? tr('字をもとに戻す') : tr('字を大きく');
+  });
   app.querySelectorAll<HTMLButtonElement>('[data-page]').forEach((b) => b.addEventListener('click', () => openPage(b.dataset.page as PageKind)));
   const sb = app.querySelector<HTMLButtonElement>('[data-sound]')!;
   sb.addEventListener('click', () => {
@@ -1150,6 +1173,7 @@ function paddock(): void {
         })()}</button>`).join('')}</div></section>
     <section class="frame step-box"><h2><span class="stepno dot">2</span>${tr('調教（1つ選ぶ）')}</h2>
       <div class="train">${(['run', 'swim', 'fly', 'rest'] as Training[]).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}</button>`).join('')}</div>
+      ${hints ? `<div class="small tag-legend"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}</div>` : ''}
       <div class="small train-hint" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-train></div></section>
@@ -1171,7 +1195,7 @@ function paddock(): void {
   const showMot = () => {
     const r = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null);
     mot = r.m;
-    app.querySelector('[data-mot]')!.innerHTML = motivationTag(mot) + (mot !== c.motivation ? `<span class="mot-change ${mot > c.motivation ? 'up' : 'down'} dot">${mot > c.motivation ? 'UP!' : 'DOWN'}</span>` : '');
+    app.querySelector('[data-mot]')!.innerHTML = motivationTag(mot) + (mot !== c.motivation ? `<span class="mot-change ${mot > c.motivation ? 'up' : 'down'} dot">${mot > c.motivation ? 'UP!' : '↓'}</span>` : '');
     if (r.notes.length) app.querySelector('[data-mot-note]')!.textContent = r.notes.map(trx).join(lang === 'en' ? '. ' : '。');
   };
   // エサの札（分かっている好物と、続けたときにすねる確率）
@@ -1693,7 +1717,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
         <div class="dot hero-line${champ ? ' champ' : ''}">${champ ? `${trx(careerHead(rc.outcome!.career))}${lang === 'en' ? '!' : '！'}` : happy ? (up ? `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}` : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
         ${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${learnedLine}${albumLine}
-        <div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : 'DOWN'}</span>` : ''}</div></div></div>`}
+        <div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : '↓'}</span>` : ''}</div></div></div>`}
     ${demo ? betText : ''}
     ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(trx(l))}</div>`).join('') || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</section>` : ''}
     <details class="frame splits-box" ${demo ? 'open' : ''}><summary class="dot">${tr('着順と区間タイム（秒）')}　${esc(tr(rc.course.name))} ${weatherTag(rc.weather)}</summary>
@@ -1719,7 +1743,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
 function stageScreen(prev: string, place: number, before: Motivation): void {
   const c = career!;
   const up = c.stage !== prev;
-  const motLine = c.motivation !== before ? `<div class="mot-row center">${tr('やる気')} ${motivationTag(before)} → ${motivationTag(c.motivation)}</div><div class="small center">${c.motivation > before ? tr('勝って、やる気が上がった') : tr('負けが大きくて、やる気が下がった')}</div>` : `<div class="mot-row center">${tr('やる気')} ${motivationTag(c.motivation)}</div>`;
+  const motLine = c.motivation !== before ? `<div class="mot-row center">${tr('やる気')} ${motivationTag(before)} → ${motivationTag(c.motivation)}</div><div class="small center">${c.motivation > before ? tr('勝って、やる気が上がった') : tr('大きく負けて、少ししょんぼり。好物・ひと休み・勝利で戻ります')}</div>` : `<div class="mot-row center">${tr('やる気')} ${motivationTag(c.motivation)}</div>`;
   // デビュー戦で勝つと、残りの6戦をすべて上のクラスで走れる（早く上がるほど G1 に届きやすく、順位の点にも入る）
   const debut = up && prev === 'maiden' && c.races.length === 1;
   const left = SEASON_RACES - c.races.length;

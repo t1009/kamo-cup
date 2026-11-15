@@ -844,7 +844,16 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
  */
 export function newspaperMarks(entrants: readonly Entrant[], seed: number, course: Course = COURSES[0]!): string[] {
   const r = rng(seed);
-  const score = entrants.map((e) => course.segments.reduce((s, g) => s + e.ability[g.kind] * (g.len / 100), 0) + e.ability.stamina * 0.4 + (r() - 0.5) * 6);
+  // 自分のカモ（isPlayer）は、隠れた得意を印から読めないように、区間の合計を3つに等しく分けた平らな能力で見る（持久力も卵の平均。D140）
+  const view = (e: Entrant): Pick<Ability, 'run' | 'swim' | 'fly' | 'stamina'> => {
+    if (!e.isPlayer) return e.ability;
+    const avg = (e.ability.run + e.ability.swim + e.ability.fly) / 3;
+    return { run: avg, swim: avg, fly: avg, stamina: 5.5 };
+  };
+  const score = entrants.map((e) => {
+    const a = view(e);
+    return course.segments.reduce((s, g) => s + a[g.kind] * (g.len / 100), 0) + a.stamina * 0.4 + (r() - 0.5) * 6;
+  });
   const idx = [...score.keys()].sort((a, b) => score[b]! - score[a]!);
   const marks = new Array<string>(entrants.length).fill('');
   ['◎', '○', '▲', '△'].forEach((m, k) => (marks[idx[k]!] = m));

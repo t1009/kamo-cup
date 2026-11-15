@@ -775,4 +775,10 @@ export const EN: Record<string, string> = {
   // 読みメモをたたむ（D138）
   '読みメモ': 'Reading notes',
   '見えた手がかりから自動で書きます': 'Written automatically from the clues you have seen',
+  // 負けたときのやる気の言い方（D140）
+  '大きく負けて、少ししょんぼり。好物・ひと休み・勝利で戻ります': 'A big loss, so a little down. Favorite food, rest or a win brings it back',
+  '今日のレースで速くなる': "faster in today's race",
+  '得意・苦手がはっきり分かる（次のレース選びに）': 'shows clearly if it is strong or weak (helps pick the next race)',
+  '字を大きく': 'Larger text',
+  '字をもとに戻す': 'Normal text',
 };
