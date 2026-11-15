@@ -114,10 +114,10 @@ export const LAST_START = { hour: 21, minute: 15 } as const;
 /** ファイナルレースの記録のレース名の番号（RaceRecord.title。raceTitle で「ファイナルレース」になる。advance で、1着なら重賞へ）。 */
 export const LAST_TITLE = LAST_RACE_TITLE;
 /**
- * 人が足りない組を埋める CPU の強さ（makeAbility の level）。未勝利戦の CPU（0.72）より少し強く、
- * 1羽だけで出ても、人が6羽そろった組と同じくらいの勝ちにくさ（6分の1前後）になるようにした（scripts/duck-final-race.ts。0.72 で 19.7%、0.76 で 15.1%、1.1 で 7.4%）。
+ * 人が足りない組を埋める CPU の強さ（makeAbility の level）。未勝利戦の CPU（0.72）とほぼ同じ。作戦は未勝利戦なので自在。
+ * 1羽だけで出ても、人が6羽そろった組と同じくらいの勝ちにくさ（6分の1前後）になるようにした（scripts/duck-final-race.ts。作戦を自在にそろえて測り直して、0.72 で 17.4%、0.75 で 15.2%、0.9 で 10.1%）。
  */
-export const LAST_FILL_LEVEL = 0.75;
+export const LAST_FILL_LEVEL = 0.73;
 
 /** ファイナルレースの発走の時刻（ミリ秒）。 */
 export function lastStartAt(date: string): number {

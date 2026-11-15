@@ -13,7 +13,7 @@ import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { cupPrepCloseAt, lastHeatName, lastOption, lastStartAt, planLast, LAST_FILL_LEVEL, LAST_SIZE } from '../core/duckcup.ts';
-import { DUCK_NAMES, SEASON_RACES, TACTICS, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace, type Entrant, type Food, type Rival, type Training, type Weather } from '../core/duckrace.ts';
+import { DUCK_NAMES, SEASON_RACES, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace, type Entrant, type Food, type Rival, type Training, type Weather } from '../core/duckrace.ts';
 import { FOODS, TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { cupsOf, jstDate, kamoKey, lineageOf, replayTurns, PER_NETWORK } from './kamo.ts';
@@ -125,7 +125,8 @@ async function fillLast(ctx: GameCtx, date: string, humans: readonly string[], n
     let nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
     while (used.has(nm)) nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
     used.add(nm);
-    out.push({ name: nm, lane: 0, ability: makeAbility(r, LAST_FILL_LEVEL), cond: (r() - 0.5) * 0.1, look: Math.floor(r() * 1000), tactic: TACTICS[Math.floor(r() * TACTICS.length)]! });
+    // 未勝利戦なので、作戦はみな自在（nextField と同じ）
+    out.push({ name: nm, lane: 0, ability: makeAbility(r, LAST_FILL_LEVEL), cond: (r() - 0.5) * 0.1, look: Math.floor(r() * 1000), tactic: 'jizai' });
   }
   return out;
 }

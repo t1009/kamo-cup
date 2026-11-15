@@ -78,7 +78,10 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送ります。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）。</li>
           <li><b>招待レース</b>: 部屋を作って招待リンクを送ると、仲間だけで、いっせいに走れます（30人まで。6羽をこえたら組に分けて、同じコースのタイムで全体の順位）。主がスタートし、手順を選ぶ時間（40〜120秒）も決められます。配信のリスナーとも。</li></ul>
         <h2>今夜の予想レース</h2>
-        <p>毎晩21時のメインレース（KAMO CUP の本戦。G1 のカモがいない夜は、みんなのカモのレース）に、1日1つ予想できます。締切は21時。結果は締切のあと、全員で同じレースを見ます。当てた人が少ないほど高配当です。</p>
+        <p>毎晩2つのレースに、1つずつ予想できます（無料の pt。外れても減りません）。当てた人が少ないほど高配当です。</p>
+        <ul class="guide"><li><b>21時のメインレース</b>: KAMO CUP の本戦（G1 のカモが少ない夜は G1 のメインレース、いない夜はみんなのカモのレース）。締切は21時。</li>
+          <li><b>21時15分のファイナルレース</b>: 未勝利のカモたちの夜のしめのレース。出走表が決まる20時50分から、締切の21時15分まで予想できます。</li></ul>
+        <p>どちらも、締切のあと全員で同じレースを見ます。「今夜の予想レース」の上の切りかえで選びます。</p>
         <h2>おかわりの卵</h2>
         <p>練習の卵です。あなただけの毎回ちがう卵で、7戦を続けて走れます。広告を見て遊べ、順位と pt には入りません。お店の道具は、おかわりの卵だけに使えます。</p>`;
     case 'terms':
@@ -202,7 +205,10 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries with a new plan if they lose; for 7 days).</li>
           <li><b>Invite race</b>: make a room and send the invite link to race together with friends only (up to 30; over 6, ducks race in heats and are ranked overall by time on the same course). The host starts the race and sets the time to choose (40 to 120 seconds). Great with stream viewers.</li></ul>
         <h2>Tonight's prediction race</h2>
-        <p>Pick a winner once a day in the 21:00 main race (the KAMO CUP Main, or a race of everyone's ducks on nights with no G1 ducks). Picks close at 21:00 (Japan time), then everyone watches the same race. Fewer winners pay more.</p>
+        <p>Two races a night, one pick each (free pt; a miss costs nothing). Fewer winners pay more.</p>
+        <ul class="guide"><li><b>21:00 Main Race</b>: the KAMO CUP Main (a G1 Main Race on nights with few G1 ducks, or a race of everyone's ducks on nights with none). Picks close at 21:00 (Japan time).</li>
+          <li><b>21:15 Final Race</b>: the closing race of the night for winless ducks. Picks open at 20:50 when the field is set, and close at 21:15.</li></ul>
+        <p>After each closes, everyone watches the same race. Switch between them at the top of Tonight's prediction race.</p>
         <h2>Extra eggs</h2>
         <p>Practice eggs. Each one is unique to you, and you can run all 7 races in a row. They are played after an ad and do not count for ranking or pt. Shop items work on extra eggs only.</p>`;
     case 'terms':

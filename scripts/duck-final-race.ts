@@ -4,7 +4,7 @@
  * 人が6羽そろった組なら、勝つのは6分の1（約17%）。1羽だけで出ても同じくらいになる強さを LAST_FILL_LEVEL にする。
  * 使い方: tsx scripts/duck-final-race.ts
  */
-import { DUCK_NAMES, TACTICS, hashSeed, makeAbility, newCareer, raceOptions, rng, simulateRace, type Career, type Entrant, type Food, type Training } from '../src/core/duckrace.ts';
+import { DUCK_NAMES, hashSeed, makeAbility, newCareer, raceOptions, rng, simulateRace, type Career, type Entrant, type Food, type Training } from '../src/core/duckrace.ts';
 import { playTurn, prepareTurn } from '../src/core/duckturn.ts';
 import { lastOption, LAST_SIZE } from '../src/core/duckcup.ts';
 import { log } from '../src/server/log.ts';
@@ -41,7 +41,7 @@ for (const level of LEVELS) {
     const lane = Math.floor(r() * LAST_SIZE);
     for (let k = 0; k < LAST_SIZE; k++) {
       if (k === lane) field.push({ ...me, lane: k + 1 });
-      else field.push({ name: DUCK_NAMES[k]!, lane: k + 1, ability: makeAbility(r, level), cond: (r() - 0.5) * 0.1, look: 0, tactic: TACTICS[Math.floor(r() * TACTICS.length)]! });
+      else field.push({ name: DUCK_NAMES[k]!, lane: k + 1, ability: makeAbility(r, level), cond: (r() - 0.5) * 0.1, look: 0, tactic: 'jizai' });
     }
     const res = simulateRace(field, Math.floor(r() * 2 ** 31), course, weather);
     if (res.order[0] === lane) win++;
