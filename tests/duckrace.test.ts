@@ -85,7 +85,10 @@ describe('カモのレース', () => {
   it('今週の卵は一羽ずつちがう（D122）。区間の合計は全員おなじ。同じ人なら何度作っても同じ。見た目も人ごと', () => {
     const a = newCareer('2026-11-12', 'a');
     const b = newCareer('2026-11-12', 'b');
-    expect(a.egg.run + a.egg.swim + a.egg.fly).toBe(b.egg.run + b.egg.swim + b.egg.fly);
+    // くせの分（1つで +1）をのぞけば、区間の合計はちょうど同じ（EGG_SUM）
+    const sum = (c: typeof a) => c.egg.run + c.egg.swim + c.egg.fly - (c.kuse ?? []).length;
+    expect(sum(a)).toBe(sum(b));
+    for (let i = 0; i < 200; i++) expect(sum(newCareer('2026-11-12', `s${i}`))).toBe(15);
     // 同じ人なら何度作っても同じ（サーバーが再現できる）。予告もその人の卵から
     expect(newCareer('2026-11-12', 'a')).toEqual(a);
     expect(eggTeaser('2026-11-12', 'a')).toBe(eggTeaser('2026-11-12', 'a'));

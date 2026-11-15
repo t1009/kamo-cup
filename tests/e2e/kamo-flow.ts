@@ -237,6 +237,27 @@ async function play(width: number): Promise<void> {
   await noOverflow(page, `利用規約（${width}px）`);
   await page.click('[data-close]');
 
+  // 次の週: 卵の画面で、育てたカモを親に選べる（血統。D128）
+  await toNextMonday();
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('.parents-box .chip.par');
+  assert.equal(await page.locator('.parents-box .chip.par[aria-pressed="true"]').count(), 1, '前回のカモが親になっていない');
+  await noOverflow(page, `親を選ぶ（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/parents-${width}.png`, fullPage: true });
+  for (let i = 0; i < 10 && !(await page.$('.intro')); i++) {
+    await page.click('[data-egg]').catch(() => undefined);
+    await page.waitForTimeout(150);
+  }
+  await page.waitForSelector('[data-name]');
+  await page.fill('[data-name]', 'コガモ');
+  await page.click('[data-go]');
+  await runOneRace(page, 0, width);
+  await page.click('[data-next]');
+  if (await page.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await page.click('[data-go]');
+  await page.waitForSelector('.season-cal');
+  assert.match((await page.textContent('.season-duck .lineage')) ?? '', /2代目/, '今週の画面に血統が出ない');
+  say(`${width}px: 次の週、前回のカモを親にして2代目`);
+
   assert.deepEqual(errors, [], '画面のエラー');
   await browser.close();
 }

@@ -420,3 +420,8 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .login-box [data-amsg] { margin-top: 8px; }
 /* 記録を守る知らせ（引退カードの画面で1回ずつ。D121） */
 .guard-nudge .btns { margin: 12px 0 8px; }
+/* 親を選ぶ（血統。D128） */
+.parents-box .par-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.parents-box .chip.par { display: inline-flex; align-items: center; gap: 6px; text-align: left; }
+.parents-box .chip.par .owner { display: block; }
+.season-duck .lineage { color: var(--cream); }

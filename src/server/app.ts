@@ -15,7 +15,7 @@ import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWait
 import { weekStart } from '../core/duckevent.ts';
 import { RULES_LATEST } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, shareReward, useItem, walletView } from './kamowallet.ts';
-import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun } from './kamo.ts';
+import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun, lineageOf, parentCandidates, setLineage } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -229,6 +229,18 @@ export function createApp(deps: AppDeps) {
     const pid = playerId(c, true)!;
     await setCupPrep(ctx, pid, await c.req.json().catch(() => null));
     return c.json(await cupMine(ctx, deps.salt, pid));
+  });
+  /** 血統（D128）: 親にできるカモ（自分が育てた今週の卵）と、今週の卵の親を決める（1戦目を走るまで）。 */
+  app.get('/api/kamo/parents', async (c) => {
+    const pid = playerId(c, true)!;
+    const week = weekStart(jstDate(ctx.now()));
+    return c.json({ candidates: await parentCandidates(ctx, pid, week), lineage: (await lineageOf(ctx, pid, week)) ?? null, chosen: !!(await ctx.db.get('SELECT 1 FROM kamo_lineage WHERE player_id = ? AND week = ?', pid, week)) });
+  });
+  app.post('/api/kamo/season/parents', async (c) => {
+    await limit(c);
+    const pid = playerId(c, true)!;
+    const lineage = await setLineage(ctx, pid, weekStart(jstDate(ctx.now())), await c.req.json().catch(() => null));
+    return c.json({ lineage: lineage ?? null });
   });
   app.post('/api/kamo/season/slot', async (c) => {
     await limit(c);

@@ -1,0 +1,143 @@
+/**
+ * 血統（D128）のテスト。育てたカモを親にして、次の週の卵が親の得意を受け継ぎやすくなる。強さの合計は同じ。
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { deflateSync } from 'node:zlib';
+import { createApp } from '../src/server/app.ts';
+import { kamoKey } from '../src/server/kamo.ts';
+import { makeCtx } from './helpers.ts';
+import { bestSection, genOf, newCareer, raceOptions, sexOf, type Career, type Lineage, type Rival } from '../src/core/duckrace.ts';
+import { playTurn, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const W1 = '2026-11-09';
+const W2 = '2026-11-16';
+const day = (week: string, k: number) => new Date(Date.parse(`${week}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
+
+function setup() {
+  const { ctx, clock } = makeCtx(`${W1}T10:00:00+09:00`);
+  const app = createApp({
+    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    deflate: async (raw) => new Uint8Array(deflateSync(raw)),
+    duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+    getIp: () => '203.0.113.5', rateLimitPerMin: 10_000,
+  });
+  return { app, ctx, clock };
+}
+
+function browser(app: ReturnType<typeof setup>['app'], pid: string) {
+  return async (path: string, body?: unknown) => app.request(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'content-type': 'application/json', cookie: `kc_pid=${pid}` },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+type Season = { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; lineage: Lineage | null };
+
+function replay(key: string, week: string, v: Season): Career {
+  let c: Career = { ...newCareer(week, key, 0, v.lineage ?? undefined), name: 'オヤガモ' };
+  for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? v.matches[String(t.match)] ?? [] : [], t.cup ? v.cups[String(t.cup)] : undefined).career;
+  return c;
+}
+
+/** 1週間を月曜から走って引退の記録まで（G1 に上がったら21時の G1）。 */
+async function playWeek(s: ReturnType<typeof setup>, b: ReturnType<typeof browser>, key: string, week: string): Promise<{ id: number; c: Career }> {
+  let v = (await (await b('/api/kamo/season')).json()) as Season;
+  let c = replay(key, week, v);
+  for (let k = 0; k < 7 && c.stage !== 'retired'; k++) {
+    s.clock.set(`${day(week, k)}T10:00:00+09:00`);
+    await b('/api/kamo/season');
+    if (c.stage === 'kessho') {
+      s.clock.set(`${day(week, k)}T21:05:00+09:00`);
+    } else {
+      const t: TurnChoice = { option: 0, training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!, food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) };
+      expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
+      expect((await b('/api/kamo/season/turn', { week, name: 'オヤガモ', turn: t })).status).toBe(200);
+    }
+    v = (await (await b('/api/kamo/season')).json()) as Season;
+    c = replay(key, week, v);
+  }
+  s.clock.set(`${day(week, 6)}T23:00:00+09:00`);
+  const res = await b('/api/kamo/run', { date: week, eggNo: 0, name: 'オヤガモ', turns: v.turns, quiz: { section: 'swim', weather: 'ame', trait: 'majime' } });
+  expect(res.status).toBe(200);
+  return { id: ((await res.json()) as { id: number }).id, c };
+}
+
+describe('血統（D128）', () => {
+  it('親の得意に寄る（親1羽で半分ほど、両親とも同じなら4分の3ほど）。天気も3割は親と同じ。強さの合計は同じ', () => {
+    const P = (best: 'swim' | 'run', weather: 'ame' | 'kaze') => ({ id: 1, name: 'x', look: 0, best, weather, gen: 1 });
+    const rate = (lin?: Lineage) => {
+      let swim = 0;
+      let ame = 0;
+      for (let i = 0; i < 3000; i++) {
+        const c = newCareer(day(W1, 7 * (i % 4)), `k${i}`, 0, lin);
+        const e = c.egg;
+        if (e.swim === Math.max(e.run, e.swim, e.fly)) swim++;
+        if (c.ability.weather === 'ame') ame++;
+        expect(e.run + e.swim + e.fly).toBeGreaterThanOrEqual(15);
+      }
+      return [swim / 3000, ame / 3000];
+    };
+    const [none, noneWx] = rate();
+    const [one, oneWx] = rate({ dam: P('swim', 'ame') });
+    const [two] = rate({ sire: P('swim', 'kaze'), dam: P('swim', 'ame') });
+    expect(one).toBeGreaterThan(none! + 0.1);
+    expect(two).toBeGreaterThan(one! + 0.1);
+    expect(two).toBeLessThan(0.9);
+    expect(oneWx).toBeGreaterThan(noneWx! + 0.1);
+    // 代
+    expect(genOf()).toBe(1);
+    expect(genOf({ sire: { ...P('run', 'kaze'), gen: 3 }, dam: P('swim', 'ame') })).toBe(4);
+    // 親がいても、強さの合計は親なしと同じ（くせの分をのぞく）
+    const a = newCareer(W2, 'same', 0);
+    const b = newCareer(W2, 'same', 0, { dam: P('swim', 'ame') });
+    expect(a.egg.run + a.egg.swim + a.egg.fly - (a.kuse ?? []).length).toBe(b.egg.run + b.egg.swim + b.egg.fly - (b.kuse ?? []).length);
+  });
+
+  it('1週目のカモを2週目の親にする: 性別の枠を守る・画面とサーバーで同じカモ・1戦目のあとは変えられない・答えは公開しない', async () => {
+    const s = setup();
+    const pid = 'a'.repeat(32);
+    const key = await kamoKey('salt', pid);
+    const b = browser(s.app, pid);
+    const w1 = await playWeek(s, b, key, W1);
+    // 引退の記録に、生まれつきの得意と代が残る（公開の記録には出ない）
+    const row = await s.ctx.db.get<{ best: string; weather: string; gen: number; look: number }>('SELECT best, weather, gen, look FROM kamo_run WHERE id = ?', w1.id);
+    expect(row!.best).toBe(bestSection(w1.c.egg));
+    expect(row!.gen).toBe(1);
+    const pub = (await (await b(`/api/kamo/run/${w1.id}`)).json()) as Record<string, unknown>;
+    expect(pub.best).toBeUndefined();
+    expect(pub.weather).toBeUndefined();
+    // 2週目: 親の候補
+    s.clock.set(`${W2}T09:00:00+09:00`);
+    const list = (await (await b('/api/kamo/parents')).json()) as { candidates: Array<{ id: number; sex: string }>; lineage: Lineage | null };
+    expect(list.candidates.map((c) => c.id)).toEqual([w1.id]);
+    const sex = sexOf(Number(row!.look));
+    expect(list.candidates[0]!.sex).toBe(sex);
+    // 性別のちがう枠には入れられない・ほかの人のカモはだめ
+    const wrong = sex === 'm' ? { dam: w1.id } : { sire: w1.id };
+    expect((await b('/api/kamo/season/parents', wrong)).status).toBe(400);
+    expect((await b('/api/kamo/season/parents', { sire: 99999 })).status).toBe(400);
+    const right = sex === 'm' ? { sire: w1.id } : { dam: w1.id };
+    const set = (await (await b('/api/kamo/season/parents', right)).json()) as { lineage: Lineage };
+    const parent = set.lineage.sire ?? set.lineage.dam!;
+    expect(parent.best).toBe(row!.best);
+    expect(genOf(set.lineage)).toBe(2);
+    // 画面と同じ手順で1戦目を走る（親ありのカモ）。サーバーも同じカモで再現する
+    s.clock.set(`${W2}T10:00:00+09:00`);
+    const child = { ...newCareer(W2, key, 0, set.lineage), name: 'コガモ' };
+    const t: TurnChoice = { option: 0, training: 'run', food: 'pan' };
+    expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
+    expect((await b('/api/kamo/season/turn', { week: W2, name: 'コガモ', turn: t })).status).toBe(200);
+    const v = (await (await b('/api/kamo/season')).json()) as Season & { races: number };
+    expect(v.lineage).toEqual(set.lineage);
+    const local = playTurn(child, key, t).career;
+    let server: Career = { ...newCareer(W2, key, 0, v.lineage ?? undefined), name: 'コガモ' };
+    server = playTurn(server, key, v.turns[0]!).career;
+    expect(server.races[0]!.place).toBe(local.races[0]!.place);
+    expect(server.egg).toEqual(child.egg);
+    // 1戦目のあとは、親を変えられない
+    expect((await b('/api/kamo/season/parents', {})).status).toBe(400);
+  });
+});

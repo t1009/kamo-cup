@@ -16,7 +16,7 @@ import {
 } from '../core/duckrace.ts';
 import { FOODS, TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
-import { cupsOf, finalCloseAt, getFinal, jstDate, kamoKey, placeFinalBet, replayTurns, PER_NETWORK, type FinalView } from './kamo.ts';
+import { cupsOf, finalCloseAt, getFinal, jstDate, kamoKey, lineageOf, placeFinalBet, replayTurns, PER_NETWORK, type FinalView } from './kamo.ts';
 import { dayOfWeek, matchesOf } from './kamoseason.ts';
 import { log } from './log.ts';
 
@@ -127,13 +127,14 @@ async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: str
   const turns = JSON.parse(season.turns) as TurnChoice[];
   const matches = (await matchesOf(ctx, playerId, week)).map;
   const cups = (await cupsOf(ctx, playerId, week)).map;
-  const c = replayTurns(key, { date: week, eggNo: 0, name: season.name, turns }, ctx.words.ng, matches, [], cups).career;
+  const lineage = await lineageOf(ctx, playerId, week);
+  const c = replayTurns(key, { date: week, eggNo: 0, name: season.name, turns, lineage }, ctx.words.ng, matches, [], cups).career;
   if (c.stage !== 'kessho') return null;
   const saved = await ctx.db.get<{ training: string; food: string; tactic: string }>('SELECT training, food, tactic FROM kamo_cup_prep WHERE date = ? AND player_id = ?', date, playerId);
   const p = saved ? readPrep(saved) : autoPrep(date);
   const choice: TurnChoice = { option: 0, training: p.training, food: p.food, tactic: p.tactic };
   const me = prepareTurn(c, key, choice).field.find((e) => e.isPlayer)!;
-  return { playerId, key, name: season.name, turns, matches, career: c, choice, prepped: !!saved, entrant: { ...me, isPlayer: false, owner: ownerNickname(playerId) } as Entrant };
+  return { playerId, key, name: season.name, turns, matches, lineage, career: c, choice, prepped: !!saved, entrant: { ...me, isPlayer: false, owner: ownerNickname(playerId) } as Entrant };
 }
 
 /** 人が足りない夜の G1 の残りの枠（前の日までの G1 のカモ。足りなければ CPU）。 */
@@ -203,7 +204,7 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
   for (const h of humans) {
     if (h.turns.some((t) => t.cup === heatId)) continue;
     const turns = [...h.turns, { ...h.choice, cup: heatId }];
-    const after = replayTurns(h.key, { date: week, eggNo: 0, name: h.name, turns }, ctx.words.ng, h.matches, [], (await cupsOf(ctx, h.playerId, week)).map);
+    const after = replayTurns(h.key, { date: week, eggNo: 0, name: h.name, turns, lineage: h.lineage }, ctx.words.ng, h.matches, [], (await cupsOf(ctx, h.playerId, week)).map);
     const c = after.career;
     const ghost = after.ghosts[after.ghosts.length - 1];
     await ctx.db.batch([

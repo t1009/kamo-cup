@@ -12,7 +12,8 @@ import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, SEASON_RACES, type Career, type Rival, type Stage } from '../core/duckrace.ts';
 import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
-import { cupsOf, jstDate, recordRaces, replayTurns } from './kamo.ts';
+import { cupsOf, jstDate, lineageOf, recordRaces, replayTurns } from './kamo.ts';
+import type { Lineage } from '../core/duckrace.ts';
 
 /** シーズンのようす（画面に返す）。 */
 export interface SeasonView {
@@ -26,6 +27,8 @@ export interface SeasonView {
   matches: Record<string, Rival[]>;
   /** 毎晩21時の G1 の組の番号 → そのプレイヤーから見た組（D125。再現に使う）。 */
   cups: Record<string, FixedRace>;
+  /** 今週の卵の親（選んでいなければ null。D128）。 */
+  lineage: Lineage | null;
   races: number;
   /** 使った枠（曜日と、どう使ったか）。 */
   slots: Array<{ slot: number; how: string }>;
@@ -46,7 +49,7 @@ export interface SeasonView {
   /** 引退の記録の番号（読み当てまで済んでいれば）。 */
   runId: number | null;
   /** 先週のシーズン（引退の記録にしていなければ。週が終わったので、走った分で終える）。 */
-  last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> } | null;
+  last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; lineage: Lineage | null } | null;
 }
 
 /** 週の月曜から数えて何日目か（0〜6）。 */
@@ -80,7 +83,7 @@ export async function seasonDuck(ctx: GameCtx, playerId: string, key: string): P
   const row = await ctx.db.get<{ name: string; turns: string }>('SELECT name, turns FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
   if (!row) return null;
   const { map } = await matchesOf(ctx, playerId, week);
-  return replayTurns(key, { date: week, eggNo: 0, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[] }, ctx.words.ng, map, [], (await cupsOf(ctx, playerId, week)).map).career;
+  return replayTurns(key, { date: week, eggNo: 0, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[], lineage: await lineageOf(ctx, playerId, week) }, ctx.words.ng, map, [], (await cupsOf(ctx, playerId, week)).map).career;
 }
 
 /** シーズンのようす。 */
@@ -110,6 +113,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     turns,
     matches: (await matchesOf(ctx, playerId, week)).obj,
     cups: (await cupsOf(ctx, playerId, week)).obj,
+    lineage: (await lineageOf(ctx, playerId, week)) ?? null,
     races: turns.length,
     slots: slots.map((s) => ({ slot: Number(s.slot), how: s.how })),
     owed: finished ? 0 : Math.max(0, slots.length - turns.length),
@@ -120,7 +124,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     joined,
     finished,
     runId: run?.id ?? null,
-    last: lastRow && !lastRun ? { week: lw, name: lastRow.name, turns: JSON.parse(lastRow.turns) as TurnChoice[], matches: (await matchesOf(ctx, playerId, lw)).obj, cups: (await cupsOf(ctx, playerId, lw)).obj } : null,
+    last: lastRow && !lastRun ? { week: lw, name: lastRow.name, turns: JSON.parse(lastRow.turns) as TurnChoice[], matches: (await matchesOf(ctx, playerId, lw)).obj, cups: (await cupsOf(ctx, playerId, lw)).obj, lineage: (await lineageOf(ctx, playerId, lw)) ?? null } : null,
   };
 }
 
@@ -168,8 +172,9 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const turns = [...prev, turn as TurnChoice];
   const { map } = await matchesOf(ctx, who.playerId, v.week);
   const cups = (await cupsOf(ctx, who.playerId, v.week)).map;
-  const before = prev.length ? replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns: prev }, ctx.words.ng, map, [], cups) : null;
-  const after = replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns }, ctx.words.ng, map, [], cups);
+  const lineage = v.lineage ?? undefined;
+  const before = prev.length ? replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns: prev, lineage }, ctx.words.ng, map, [], cups) : null;
+  const after = replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns, lineage }, ctx.words.ng, map, [], cups);
   const c = after.career;
   const createdAt = new Date(ctx.now()).toISOString();
   // このレースの分だけを残す（ゴーストは最後の1羽、ほかの人との勝ち負けは増えた分）

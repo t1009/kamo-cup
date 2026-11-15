@@ -3,7 +3,7 @@
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
 import { weekStart } from '../core/duckevent.ts';
-import { careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, KUSE_NAME, type Kuse, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage, COURSES, type Entrant, type Weather } from '../core/duckrace.ts';
+import { careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, KUSE_NAME, type Kuse, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage, COURSES, type Entrant, type Weather, bestSection, genOf, sexOf, type Lineage, type Parent, type Section, type Sex } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
 import { FIELD_SIZE } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
@@ -79,6 +79,12 @@ export interface RunRow {
   lang: string;
   /** 引退したときにつけていた飾り（JSON。枠・背景）。 */
   deco: string | null;
+  /** 血統（D128）: 生まれつきの得意な区間と天気（公開しない）・代・父と母の記録の番号。 */
+  best: string | null;
+  weather: string | null;
+  gen: number;
+  sire: number | null;
+  dam: number | null;
 }
 
 /** 手順を再現して、引退までのカモを作る（形がおかしい・途中で終わっていない手順はエラー）。 */
@@ -104,11 +110,12 @@ export interface Faced {
  * 手順を再現する（途中まででよい。シーズンの1戦ごとの保存に使う）。
  * @returns カモ・一緒に走った見た目・ゴーストとして残すカモ（レースごと）・ほかの人のゴーストとの着順
  */
-export function replayTurns(key: string, input: Pick<RunInput, 'date' | 'eggNo' | 'name' | 'turns'>, ng: readonly string[], matches: MatchMap = new Map(), items: readonly ItemId[] = [], cups: CupMap = new Map()): { career: Career; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
+export function replayTurns(key: string, input: Pick<RunInput, 'date' | 'eggNo' | 'name' | 'turns'> & { lineage?: Lineage | undefined }, ng: readonly string[], matches: MatchMap = new Map(), items: readonly ItemId[] = [], cups: CupMap = new Map()): { career: Career; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
   const name = checkDuckName(String(input.name ?? ''), ng, missingChars);
   if (!name.ok) throw new GameError(name.reason);
   // おかわりの卵の道具（サーバーの帳面にあるものだけ。今日の卵には何もしない）
-  let c: Career = applyStartItems({ ...newCareer(input.date, key, input.eggNo), name: name.name }, items, key);
+  // 血統（今週の卵だけ。サーバーが記録から決めたもの。D128）
+  let c: Career = applyStartItems({ ...newCareer(input.date, key, input.eggNo, input.eggNo === 0 ? input.lineage : undefined), name: name.name }, items, key);
   const looks = new Set<number>();
   const ghosts: GhostOut[] = [];
   const faced: Faced[] = [];
@@ -149,8 +156,8 @@ export function replayTurns(key: string, input: Pick<RunInput, 'date' | 'eggNo' 
 /**
  * 引退まで再現する。partial なら、7戦に届いていなくても走った分で終える（週が終わったシーズン）。
  */
-export function replayRun(key: string, input: RunInput, ng: readonly string[], matches: MatchMap = new Map(), items: readonly ItemId[] = [], partial = false, cups: CupMap = new Map()): { career: Career; readHits: number; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
-  const r = replayTurns(key, input, ng, matches, items, cups);
+export function replayRun(key: string, input: RunInput, ng: readonly string[], matches: MatchMap = new Map(), items: readonly ItemId[] = [], partial = false, cups: CupMap = new Map(), lineage?: Lineage): { career: Career; readHits: number; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
+  const r = replayTurns(key, { ...input, lineage }, ng, matches, items, cups);
   const c = partial ? closeSeason(r.career) : r.career;
   if (c.stage !== 'retired') throw new GameError('まだ引退していません');
   if (!validQuiz(input.quiz)) throw new GameError('読み当ての答えが読めません');
@@ -182,6 +189,49 @@ export async function cupsOf(ctx: GameCtx, playerId: string, week: string): Prom
   return { map, obj };
 }
 
+/** 親にできるカモ（自分が育てた今週の卵で、前の週までに引退したもの。新しい順に20羽）。D128 */
+export async function parentCandidates(ctx: GameCtx, playerId: string, week: string): Promise<Array<Parent & { sex: Sex; date: string; head: string }>> {
+  const rows = await ctx.db.all<{ id: number; name: string; look: number; best: string; weather: string; gen: number; date: string; head: string }>(
+    'SELECT id, name, look, best, weather, gen, date, head FROM kamo_run WHERE player_id = ? AND egg_no = 0 AND date < ? AND best IS NOT NULL ORDER BY date DESC, id DESC LIMIT 20', playerId, week);
+  return rows.map((r) => ({ id: Number(r.id), name: r.name, look: Number(r.look), best: r.best as Section, weather: r.weather as Weather, gen: Number(r.gen), sex: sexOf(Number(r.look)), date: r.date, head: r.head }));
+}
+
+/** その週の今週の卵の親（選んでいなければ undefined）。D128 */
+export async function lineageOf(ctx: GameCtx, playerId: string, week: string): Promise<Lineage | undefined> {
+  const row = await ctx.db.get<{ sire: number | null; dam: number | null }>('SELECT sire, dam FROM kamo_lineage WHERE player_id = ? AND week = ?', playerId, week);
+  if (!row || (row.sire === null && row.dam === null)) return undefined;
+  const one = async (id: number | null): Promise<Parent | undefined> => {
+    if (id === null) return undefined;
+    const r = await ctx.db.get<{ id: number; name: string; look: number; best: string | null; weather: string | null; gen: number }>('SELECT id, name, look, best, weather, gen FROM kamo_run WHERE id = ? AND player_id = ?', id, playerId);
+    return r && r.best && r.weather ? { id: Number(r.id), name: r.name, look: Number(r.look), best: r.best as Section, weather: r.weather as Weather, gen: Number(r.gen) } : undefined;
+  };
+  const sire = await one(row.sire);
+  const dam = await one(row.dam);
+  return sire || dam ? { ...(sire ? { sire } : {}), ...(dam ? { dam } : {}) } : undefined;
+}
+
+/** 今週の卵の親を決める（卵を割る前〜1戦目を走るまで。父はオス、母はメス。どちらも自分の育てたカモ）。D128 */
+export async function setLineage(ctx: GameCtx, playerId: string, week: string, raw: unknown): Promise<Lineage | undefined> {
+  if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
+  const { sire, dam } = raw as { sire?: unknown; dam?: unknown };
+  const started = await ctx.db.get<{ races: number }>('SELECT races FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
+  if (started && Number(started.races) > 0) throw new GameError('1戦目を走ったあとは、親を変えられません');
+  const cands = await parentCandidates(ctx, playerId, week);
+  const pick = (v: unknown, sex: Sex): number | null => {
+    if (v === null || v === undefined) return null;
+    const c = cands.find((x) => x.id === v);
+    if (!c) throw new GameError('親にできるのは、自分が育てた今週の卵のカモだけです');
+    if (c.sex !== sex) throw new GameError(sex === 'm' ? '父はオスのカモから選びます' : '母はメスのカモから選びます');
+    return c.id;
+  };
+  const s = pick(sire, 'm');
+  const d = pick(dam, 'f');
+  await ctx.db.run(
+    'INSERT INTO kamo_lineage (player_id, week, sire, dam, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (player_id, week) DO UPDATE SET sire = excluded.sire, dam = excluded.dam, created_at = excluded.created_at',
+    playerId, week, s, d, new Date(ctx.now()).toISOString());
+  return lineageOf(ctx, playerId, week);
+}
+
 /** 引退したカモを受け取り、再現して保存する。同じ卵をもう一度送ったら、前の記録を返す（二重送信に強い）。 */
 export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknown): Promise<RunRow> {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
@@ -203,14 +253,15 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   }
   const partial = season && input.date < weekStart(jstDate(ctx.now()));
   const cups = season ? (await cupsOf(ctx, who.playerId, input.date)).map : new Map<number, FixedRace>();
-  const { career, readHits, looks, ghosts, faced } = replayRun(key, input, ctx.words.ng, matches, items, partial, cups);
+  const lineage = season ? await lineageOf(ctx, who.playerId, input.date) : undefined;
+  const { career, readHits, looks, ghosts, faced } = replayRun(key, input, ctx.words.ng, matches, items, partial, cups, lineage);
   const deco = await equipOf(ctx, who.playerId);
   const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place })));
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
   await ctx.db.run(
-    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza, nohint, lang, deco)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza, nohint, lang, deco, best, weather, gen, sire, dam)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     who.playerId, who.networkKey, input.date, input.eggNo, career.name, career.look, careerScore(career), careerHead(career), career.endReason ?? 'mishori',
     strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt, JSON.stringify([...(career.waza ?? []), ...(career.kuse ?? []).map((k) => `kuse:${k}`)]),
     // すべてのレースをヒントなしで選んだときだけ（画面の申告。結果には関係しない飾りの印）
@@ -218,6 +269,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     input.turns.every((t) => t.cup !== undefined || t.nohint === true) ? 1 : 0,
     input.lang === 'en' ? 'en' : 'ja',
     Object.keys(deco).length ? JSON.stringify(deco) : null,
+    // 血統（D128）: 生まれつきいちばん得意だった区間と得意な天気（親になったとき子に受け継ぐ）・代・親。今週の卵だけ
+    season ? bestSection(career.egg) : null, season ? career.ability.weather : null, season ? genOf(lineage) : 1, lineage?.sire?.id ?? null, lineage?.dam?.id ?? null,
   );
   // ゴースト・留守のあいだの成績・図鑑: シーズンは1戦ごとに残してあるので、おかわりの卵のときだけ
   if (!season) await recordRaces(ctx, who, input.date, ghosts, faced, looks, createdAt);
@@ -323,7 +376,7 @@ export function cardDataOf(run: PublicRun, lookName: string): {
     name: run.name, look: run.look, en,
     lookName: en ? lookName.split('・').filter(Boolean).map((x) => EN[x] ?? x).join(', ') : lookName,
     // 今週の卵は「〇月〇日の週」（D106。date は週の月曜）
-    dayLabel: en ? `${MONTHS_EN[m - 1]} ${day}${run.egg_no ? `${EN['の'] ?? ' '}${EN['おかわり'] ?? ''}` : EN['の週'] ?? ' week'}` : `${m}月${day}日の${run.egg_no ? 'おかわり' : '週'}`,
+    dayLabel: en ? `${MONTHS_EN[m - 1]} ${day}${run.egg_no ? `${EN['の'] ?? ' '}${EN['おかわり'] ?? ''}` : EN['の週'] ?? ' week'}${(run.gen ?? 1) >= 2 ? ` · Gen ${run.gen}` : ''}` : `${m}月${day}日の${run.egg_no ? 'おかわり' : '週'}${(run.gen ?? 1) >= 2 ? `・${run.gen}代目` : ''}`,
     tag: (() => {
       const t = careerTag(races, run.end_reason as Career['endReason']);
       return t && en ? toEnglish(t) : t;
@@ -350,10 +403,11 @@ function decoOf(raw: string | null): { frame?: string; stage?: string } {
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** 外に出してよい記録（プレイヤーの番号・回線の符号・手順は出さない）。 */
-export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns'>;
+export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns' | 'best' | 'weather'>;
 
 export function publicRun(row: RunRow): PublicRun {
-  const { player_id: _p, network_key: _n, turns: _t, ...rest } = row;
+  // 生まれつきの得意（答え）は公開しない（引退カードの「答えは載らない」。D128）
+  const { player_id: _p, network_key: _n, turns: _t, best: _b, weather: _w, ...rest } = row;
   return rest;
 }
 

@@ -694,4 +694,19 @@ export const EN: Record<string, string> = {
   // オス・メス（D127）
   'オス': 'Male',
   'メス': 'Female',
+  // 血統（D128）
+  '{n}代目': 'Gen {n}',
+  '父': 'Sire',
+  '母': 'Dam',
+  '父（オス）': 'Sire (male)',
+  '母（メス）': 'Dam (female)',
+  'なし': 'None',
+  'オスのカモをまだ育てていません': 'No male ducks raised yet',
+  'メスのカモをまだ育てていません': 'No female ducks raised yet',
+  '親を選ぶ（血統）': 'Choose parents (bloodline)',
+  '育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。親の得意を知っているほど、読みやすい。': 'Make a duck you raised a parent and the egg tends to inherit its best section and weather (total ability is the same for everyone). Knowing the parents helps you read.',
+  '1戦目を走ったあとは、親を変えられません': 'You cannot change parents after the first race',
+  '親にできるのは、自分が育てた今週の卵のカモだけです': 'Only ducks you raised from weekly eggs can be parents',
+  '父はオスのカモから選びます': 'The sire must be a male duck',
+  '母はメスのカモから選びます': 'The dam must be a female duck',
 };

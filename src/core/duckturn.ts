@@ -203,8 +203,9 @@ export function validQuiz(x: unknown): x is QuizAnswer {
 /** 読み当ての当たった数（0〜3）。 */
 export function quizHits(c: Career, q: QuizAnswer): number {
   const a = c.ability;
-  const best = SECTIONS.reduce((x, y) => (a[y] > a[x] ? y : x), 'run' as Section);
-  return (q.section === best ? 1 : 0) + (q.weather === a.weather ? 1 : 0) + (q.trait === a.quirk || q.trait === a.quirk2 ? 1 : 0);
+  // いちばん得意な区間が同点で並んでいたら、どれを答えても当たり（同点を陸に寄せない）
+  const top = Math.max(...SECTIONS.map((x) => a[x]));
+  return (a[q.section] === top ? 1 : 0) + (q.weather === a.weather ? 1 : 0) + (q.trait === a.quirk || q.trait === a.quirk2 ? 1 : 0);
 }
 
 /**

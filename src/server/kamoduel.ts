@@ -13,7 +13,7 @@ import { newCareer, ownerNickname, simulateRace, CLASS_LABEL, TICKS_PER_SEC, typ
 import { DEFAULT_PREP, validVersusPrep, versusCourse, versusEntrant, versusField, type VersusPrep } from '../core/duckversus.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { missingChars } from '../pixel/text.ts';
-import { jstDate } from './kamo.ts';
+import { jstDate, lineageOf } from './kamo.ts';
 import { seasonDuck } from './kamoseason.ts';
 import { credit } from './kamowallet.ts';
 
@@ -52,7 +52,8 @@ async function myDuck(ctx: GameCtx, who: Who, key: string, name: unknown): Promi
   if (c) return c;
   const nm = checkDuckName(String(name ?? ''), ctx.words.ng, missingChars);
   if (!nm.ok) throw new GameError(nm.reason);
-  return { ...newCareer(weekStart(jstDate(ctx.now())), key, 0), name: nm.name };
+  const week = weekStart(jstDate(ctx.now()));
+  return { ...newCareer(week, key, 0, await lineageOf(ctx, who.playerId, week)), name: nm.name };
 }
 
 /** 人どうしの勝ち負けを残す（宿敵にも使う）。 */

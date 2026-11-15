@@ -48,7 +48,8 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
       return `
         <h2>1週間の流れ</h2>
         <ol class="guide">
-          <li>週のはじめに、今週の卵をタップして割る。<b>卵は一羽ずつちがいます</b>（能力の合計は全員おなじ）。得意な区間・天気・好物・性格・くせは隠れています。</li>
+          <li>週のはじめに、今週の卵をタップして割る。<b>卵は一羽ずつちがいます</b>（能力の合計は全員おなじ）。得意な区間・天気・好物・性格・くせは隠れています。オスとメスがいて、オスはしっぽの上に巻き毛があります（強さとは関係なし）。</li>
+          <li><b>血統</b>: 卵を割る前に、自分が育てたカモを親に選べます（父はオス・母はメス）。親の得意な区間と天気を受け継ぎやすくなり、何代目かが引退カードに載ります。強さの合計は全員おなじなので、親の得意を知っているほど読みやすい、という差だけです。</li>
           <li><b>1日1戦</b>。7戦で1週間のシーズンです。</li>
           <li>未勝利戦と L は、1着で上のクラスへ。勝てないまま7戦が終わることもあります（本物の競馬と同じ）。</li>
           <li>L を勝つと重賞。毎日 G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。G1 までたどり着くのは、ひとにぎりです。</li>
@@ -169,7 +170,8 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
       return `
         <h2>A week of KAMO CUP</h2>
         <ol class="guide">
-          <li>At the start of the week, tap this week's egg to crack it. <b>Every egg is different</b> (everyone has the same total ability). Best section, weather, favorite food, personality and quirks are hidden.</li>
+          <li>At the start of the week, tap this week's egg to crack it. <b>Every egg is different</b> (everyone has the same total ability). Best section, weather, favorite food, personality and quirks are hidden. Ducks are male or female; males have a curled tail feather (no effect on strength).</li>
+          <li><b>Bloodline</b>: before cracking the egg, you can choose ducks you raised as parents (sire: male, dam: female). The egg tends to inherit their best section and weather, and the generation appears on the retirement card. Total ability stays the same for everyone, so knowing the parents only helps you read.</li>
           <li><b>One race a day.</b> A season is 7 races over one week.</li>
           <li>Rookie races and L: only a win moves you up. Some ducks never win in 7 races, just like real racing.</li>
           <li>Win the L and you reach graded races: each day pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once). Only a few ducks ever reach it.</li>

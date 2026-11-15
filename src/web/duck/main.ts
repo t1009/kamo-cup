@@ -14,7 +14,7 @@ import {
   eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, KOTSU_NEED, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
-  closeSeason, classIndex, CLASS_LABEL, raceTitle, SEX_LABEL, sexOf, RULES_LATEST, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES,
+  closeSeason, classIndex, CLASS_LABEL, raceTitle, SEX_LABEL, sexOf, genOf, type Lineage, type Parent, RULES_LATEST, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES,
   type Career, type Course, type Entrant, type Rival, type Stage, type Waza, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
@@ -90,6 +90,8 @@ interface SeasonView {
   matches: Record<string, Rival[]>;
   /** 毎晩21時の G1 の組（組の番号 → 自分から見た組。D125）。 */
   cups: Record<string, FixedRace>;
+  /** 今週の卵の親（D128）。 */
+  lineage: Lineage | null;
   races: number;
   slots: Array<{ slot: number; how: string }>;
   owed: number;
@@ -100,9 +102,13 @@ interface SeasonView {
   joined: number;
   finished: boolean;
   runId: number | null;
-  last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> } | null;
+  last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; lineage: Lineage | null } | null;
 }
 let season: SeasonView | null = null;
+/** 卵を割る前に選んだ今週の卵の親（サーバーが決めた形。D128）。 */
+let pendingLineage: Lineage | null = null;
+/** 親の保存（割れたときは、これが終わってから親を読み直す）。 */
+let parentsSaving: Promise<void> = Promise.resolve();
 
 /** シーズンのようすを読む（つながらなければ null）。 */
 async function fetchSeason(): Promise<SeasonView | null> {
@@ -129,8 +135,8 @@ async function seasonPost(path: string, body: unknown): Promise<string | null> {
 }
 
 /** サーバーに残った手順から、シーズンのカモを作りなおす（別の端末でも続きから）。 */
-function seasonCareer(v: { week: string; name: string | null; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups?: Record<string, FixedRace> }): Career {
-  let c: Career = { ...newCareer(v.week, KEY, 0), name: v.name ?? '' };
+function seasonCareer(v: { week: string; name: string | null; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups?: Record<string, FixedRace>; lineage?: Lineage | null }): Career {
+  let c: Career = { ...newCareer(v.week, KEY, 0, v.lineage ?? undefined), name: v.name ?? '' };
   for (const t of v.turns) c = playTurn(c, KEY, t, false, t.match ? v.matches[String(t.match)] ?? [] : [], t.cup ? v.cups?.[String(t.cup)] : undefined).career;
   return c;
 }
@@ -265,6 +271,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     <section class="frame season-box">
       <div class="season-duck">${duck(c.look, 0, 4, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>
         <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${c.races.length}/${SEASON_RACES}${tr('戦')}・${tr('賞金')} ${c.prize} pt</span></div>
+        ${c.lineage ? `<div class="small lineage">${lineageLine(c.lineage)}</div>` : ''}
         <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
       ${stripHtml(c)}
       <div class="season-cal">${cal}</div>
@@ -687,6 +694,7 @@ function eggScreen(): void {
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
     ${eggNo && online ? `<section class="frame items-box"><h2>${tr('道具を使う（1つまで・おかわりの卵だけ）')}</h2><div class="train" data-items>${ITEMS.map((it) => `<button class="chip" data-item="${it.id}" aria-pressed="${usedItems.includes(it.id)}" ${usedItems.length ? 'disabled' : ''}>${tr(it.name)} <span class="small">${it.price}pt</span></button>`).join('')}</div><div class="small" data-item-msg>${usedItems.length ? `${tr(ITEMS.find((x) => x.id === usedItems[0])!.name)}${tr('を使いました。卵を割ると効きます')}` : tr('割る前に選ぶ。pt を使います')}</div></section>` : ''}
+    ${!eggNo && online ? '<div data-parents></div>' : ''}
     <div data-news></div>
     <div data-hall></div>
     <div class="center small egg-line">${eggNo ? tr('おかわりの卵は、あなただけの練習の卵（7戦を続けて走れる。順位には入りません）') : tr('今週の卵は一羽ずつちがう。1日1戦、7戦でどこまで行けるか')}</div>
@@ -715,15 +723,23 @@ function eggScreen(): void {
     sfx(left === 0 ? 'hatch' : 'tap');
   }, () => {
     // おかわりの卵の道具は、割ったときに効く（サーバーも同じ道具で再現する）
-    career = applyStartItems(next, eggNo ? usedItems : [], KEY);
-    turnLog = [];
-    rivalLog = {};
-    quizLog = null;
-    count(eggNo ? 'again' : 'hatch');
-    introScreen();
+    const done = (): void => {
+      career = eggNo ? applyStartItems(next, usedItems, KEY) : newCareer(weekStart(date), KEY, 0, pendingLineage ?? undefined);
+      turnLog = [];
+      rivalLog = {};
+      quizLog = null;
+      count(eggNo ? 'again' : 'hatch');
+      introScreen();
+    };
+    // 今週の卵: 親の保存が終わってから、サーバーが決めた親で作る（画面とサーバーで同じカモにする。D128）
+    if (eggNo || !online) return done();
+    void parentsSaving.then(() => api<{ lineage: Lineage | null }>('/api/kamo/parents')).then((d) => {
+      pendingLineage = d.lineage;
+    }).catch(() => undefined).finally(done);
   });
   app.querySelector('[data-final]')!.addEventListener('click', () => void finalScreen());
   app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
+  if (!eggNo && online) void fillParents();
   void showHall();
   void showNews();
   app.querySelector('[data-week]')?.addEventListener('click', () => void weekScreen());
@@ -764,6 +780,69 @@ function eggScreen(): void {
     eggNo = 0;
     eggScreen();
   });
+}
+
+// ---------------------------------------------------------------- 血統（D128）
+
+/** 親にできるカモ（サーバーの parentCandidates）。 */
+interface ParentCand extends Parent { sex: 'm' | 'f'; date: string; head: string }
+
+/** 血統の1行（「3代目・父 〇〇・母 〇〇」）。 */
+function lineageLine(l: Lineage): string {
+  const parts = [
+    tr('{n}代目', { n: genOf(l) }),
+    ...(l.sire ? [`${tr('父')} ${esc(l.sire.name)}`] : []),
+    ...(l.dam ? [`${tr('母')} ${esc(l.dam.name)}`] : []),
+  ];
+  return parts.join(lang === 'en' ? ' · ' : '・');
+}
+
+/** 卵の画面の「親を選ぶ」欄（今週の卵。自分が育てたカモから、父はオス・母はメス。はじめは前回のカモ）。 */
+async function fillParents(): Promise<void> {
+  const box = app.querySelector<HTMLElement>('[data-parents]');
+  if (!box) return;
+  let data: { candidates: ParentCand[]; lineage: Lineage | null; chosen: boolean };
+  try {
+    data = await api('/api/kamo/parents');
+  } catch {
+    return;
+  }
+  if (!app.contains(box) || !data.candidates.length) return;
+  let sel: { sire: number | null; dam: number | null } = { sire: data.lineage?.sire?.id ?? null, dam: data.lineage?.dam?.id ?? null };
+  // まだ選んでいなければ、前回のカモを親にしておく（あとで変えられる）
+  if (!data.chosen) {
+    const last = data.candidates[0]!;
+    sel = last.sex === 'm' ? { sire: last.id, dam: null } : { sire: null, dam: last.id };
+  }
+  const save = async (): Promise<void> => {
+    try {
+      const r = await api<{ lineage: Lineage | null }>('/api/kamo/season/parents', sel);
+      pendingLineage = r.lineage;
+    } catch (e) {
+      const el = box.querySelector('[data-par-err]');
+      if (el) el.textContent = (e as Error).message;
+    }
+  };
+  const render = () => {
+    const row = (slot: 'sire' | 'dam', sex: 'm' | 'f') => {
+      const list = data.candidates.filter((c) => c.sex === sex);
+      return `<div class="small dot">${slot === 'sire' ? tr('父（オス）') : tr('母（メス）')}</div><div class="par-list">${list.length ? [`<button class="chip" data-par="${slot}:" aria-pressed="${sel[slot] === null}">${tr('なし')}</button>`, ...list.map((c) => `<button class="chip par" data-par="${slot}:${c.id}" aria-pressed="${sel[slot] === c.id}">${duck(c.look, 0, 2)}<span>${esc(c.name)}<span class="owner">${jpDay(c.date)}${tr('の週')}・${esc(trx(c.head))}${c.gen >= 2 ? `・${tr('{n}代目', { n: c.gen })}` : ''}</span></span></button>`)].join('') : `<span class="small muted">${sex === 'm' ? tr('オスのカモをまだ育てていません') : tr('メスのカモをまだ育てていません')}</span>`}</div>`;
+    };
+    box.innerHTML = enPunct(`<section class="frame parents-box"><h2>${tr('親を選ぶ（血統）')}</h2>
+      <div class="small">${tr('育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。親の得意を知っているほど、読みやすい。')}</div>
+      ${row('sire', 'm')}${row('dam', 'f')}
+      <div class="small err" data-par-err></div></section>`);
+    box.querySelectorAll<HTMLButtonElement>('[data-par]').forEach((b) => b.addEventListener('click', () => {
+      const [slot, id] = b.dataset.par!.split(':') as ['sire' | 'dam', string];
+      sel = { ...sel, [slot]: id ? Number(id) : null };
+      sfx('tap');
+      render();
+      parentsSaving = save();
+    }));
+  };
+  render();
+  parentsSaving = save();
+  await parentsSaving;
 }
 
 function introScreen(): void {
@@ -1548,7 +1627,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     saveAlbum(album);
     const nowStreak = streak(album.days, date);
     const streakUp = !wasStreak.playedToday;
-    const dayName = today ? `${jpDay(c.date)}${tr('の週')}` : `${jpDay(c.date)}${tr('の')}${tr('おかわり')}`;
+    const dayName = (today ? `${jpDay(c.date)}${tr('の週')}` : `${jpDay(c.date)}${tr('の')}${tr('おかわり')}`) + (today && c.lineage ? (lang === 'en' ? ` · Gen ${genOf(c.lineage)}` : `・${genOf(c.lineage)}代目`) : '');
     const bestWin = [...c.races].filter((x) => x.place === 1 && titleOf(x.stage, x.title)).sort((x, y) => classIndex(y.stage) - classIndex(x.stage) || (y.stage === 'g2' ? 1 : 0) - (x.stage === 'g2' ? 1 : 0))[0];
     const shareText = enPunct([`KAMO CUP ${dayName}`, `${c.name}：${trx(head)}${tag ? `（${tag}）` : ''}`, ...(bestWin ? [`${tr('勝ったレース')} ${titleWithGrade(bestWin.stage, bestWin.title)}`] : []), `${tr('戦績')} ${strip}`, `${tr('今週の上位')}${topPercent}%（${title}）${readHits >= 2 ? `${tr('　読み当て')} ${readHits}/3` : ''}`, '#KAMOCUP'].join('\n'));
     // 記録できたら、引退カードの絵つきの着地ページ。できなければ遊ぶページ

@@ -308,13 +308,16 @@ export function hashSeed(s: string): number {
  * 能力を作る。
  * @param level 0 = 弱い相手、1 = 強い相手
  * @param fixedSum 区間の適性の合計（卵は一定にして、当たり外れの日をつくりすぎない）
+ * @param leans 寄せる区間（血統。親の得意な区間ごとに重みを PARENT_LEAN だけ足す。D128）
  */
-export function makeAbility(r: () => number, level: number, fixedSum?: number): Ability {
+export function makeAbility(r: () => number, level: number, fixedSum?: number, leans: readonly Section[] = []): Ability {
   const sum = fixedSum ?? 12 + level * 5 + Math.floor(r() * 4);
   const floor = fixedSum ? EGG_FLOOR : 0.2;
   const w = [r() + floor, r() + floor, r() + floor];
+  for (const s of leans) w[(['run', 'swim', 'fly'] as const).indexOf(s as 'run' | 'swim' | 'fly')]! += PARENT_LEAN;
   const ws = w[0]! + w[1]! + w[2]!;
-  const apt = w.map((x) => Math.max(1, Math.min(10, Math.round((x / ws) * sum))));
+  // 卵（合計を決めたとき）は、端数を大きい順に配って合計をちょうど sum にする（四捨五入だと ±1 ずれて、強さの合計がそろわなかった。D128）
+  const apt = fixedSum ? exactSplit(w.map((x) => (x / ws) * sum), sum) : w.map((x) => Math.max(1, Math.min(10, Math.round((x / ws) * sum))));
   return {
     run: apt[0]!,
     swim: apt[1]!,
@@ -329,6 +332,28 @@ export function makeAbility(r: () => number, level: number, fixedSum?: number): 
     wits: Math.floor(r() * 5) - 2,
     grit: Math.floor(r() * 5) - 2,
   };
+}
+
+/** 合計がちょうど sum になるように整数に分ける（切り捨てて、端数の大きい順に1ずつ足す。1〜10 におさめる）。 */
+function exactSplit(raw: readonly number[], sum: number): number[] {
+  const out = raw.map((x) => Math.max(1, Math.min(10, Math.floor(x))));
+  const order = raw.map((x, i) => ({ i, f: x - Math.floor(x) })).sort((p, q) => q.f - p.f || p.i - q.i);
+  let left = sum - out.reduce((a, b) => a + b, 0);
+  for (let k = 0; left > 0 && k < order.length * 10; k++) {
+    const i = order[k % order.length]!.i;
+    if (out[i]! < 10) {
+      out[i]!++;
+      left--;
+    }
+  }
+  for (let k = 0; left < 0 && k < order.length * 10; k++) {
+    const i = order[order.length - 1 - (k % order.length)]!.i;
+    if (out[i]! > 1) {
+      out[i]!--;
+      left++;
+    }
+  }
+  return out;
 }
 
 /** 性格を2つ選ぶ（同じものは選ばない）。 */
@@ -361,8 +386,41 @@ export const EGG_SUM = 15;
  * 一羽ずつちがう（種は「週＋プレイヤーの鍵」なので、サーバーは同じカモを再現できる）。区間の適性の合計（EGG_SUM）は全員おなじなので、強さの総量はそろう。
  * 全員でそろえるのはレース表（コース・天気・レース名・G2。D116）だけ。先に遊んだ人の話を聞いても、自分のカモの答えは分からない。
  */
-export function weekAbility(date: string, playerKey: string): Ability {
-  return makeAbility(rng(hashSeed(`egg:${date}:${playerKey}`)), 0, EGG_SUM);
+export function weekAbility(date: string, playerKey: string, lineage?: Lineage): Ability {
+  // 血統（D128）: 親の得意な区間に寄りやすく、得意な天気は PARENT_WEATHER の割合で親と同じ（母がいれば母、いなければ父）。強さの合計は同じ
+  const parents = [lineage?.sire, lineage?.dam].filter((p): p is Parent => !!p);
+  const a = makeAbility(rng(hashSeed(`egg:${date}:${playerKey}`)), 0, EGG_SUM, parents.map((p) => p.best));
+  const wp = lineage?.dam ?? lineage?.sire;
+  if (wp && rng(hashSeed(`egg-weather:${date}:${playerKey}`))() < PARENT_WEATHER) return { ...a, weather: wp.weather };
+  return a;
+}
+
+/**
+ * 血統（D128。持ち主の「スターホースにあって、このゲームにないもの」から）。親は自分が育てた今週の卵のカモ（引退したもの）。父はオス、母はメス。
+ * 受け継ぐのは得意の寄りだけ（能力の合計は全員おなじ）。親の得意を知っている人ほど、子の得意を読みやすい。
+ */
+export interface Parent {
+  /** 引退の記録の番号（kamo_run の id）。 */
+  id: number;
+  name: string;
+  look: number;
+  /** 生まれつきいちばん得意だった区間と、得意な天気。 */
+  best: Section;
+  weather: Weather;
+  /** 何代目か（親がいなければ1）。 */
+  gen: number;
+}
+export interface Lineage {
+  sire?: Parent;
+  dam?: Parent;
+}
+/** 親1羽ごとの、得意な区間への寄せ（scripts で合わせた。親1羽で、得意な区間が親と同じになるのが半分ほど）。 */
+export const PARENT_LEAN = 0.2;
+/** 得意な天気が親と同じになる割合。 */
+export const PARENT_WEATHER = 0.3;
+/** 子の代（親の代のうち大きいほう＋1。親がいなければ1）。 */
+export function genOf(lineage?: Lineage): number {
+  return Math.max(0, lineage?.sire?.gen ?? 0, lineage?.dam?.gen ?? 0) + 1;
 }
 
 /** 区間ごとの、境目を越えて入ったときの実況。 */
@@ -869,6 +927,8 @@ export interface RaceRecord {
 }
 
 export interface Career {
+  /** 血統（今週の卵で、親を選んだとき。D128）。 */
+  lineage?: Lineage;
   date: string;
   /** その日の何個目の卵か（0 = 今日の卵。全員同じで、順位と pt に入る。1 以上は「おかわり」で毎回ちがう卵）。 */
   eggNo: number;
@@ -915,15 +975,17 @@ export function lookFor(playerKey: string, date: string): number {
  * 新しい現役生活（卵がかえる）。
  * @param eggNo 0 = 今日の卵（全員同じ）。1 以上はおかわり（その人だけの、毎回ちがう卵。順位と pt には入らない）
  */
-export function newCareer(date: string, playerKey: string, eggNo = 0): Career {
+export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: Lineage): Career {
   const tag = eggNo ? `${date}#${eggNo}` : date;
-  const base = eggNo ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM) : weekAbility(date, playerKey);
+  const hasParents = !eggNo && !!(lineage?.sire || lineage?.dam);
+  const base = eggNo ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM) : weekAbility(date, playerKey, hasParents ? lineage : undefined);
   // 生まれつきのくせ（D115）と、その分の能力。今週の卵も一羽ずつ（D122）
   const kuse = eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : `${date}:${playerKey}`);
   const ability = withKuseBonus(base, kuse);
   return {
     date, eggNo, egg: ability, kuse, name: DUCK_NAMES[hashSeed(`name:${playerKey}:${tag}`) % DUCK_NAMES.length]!, look: lookFor(playerKey, tag),
     ability, stage: 'maiden', races: [], prize: 0, endReason: null, motivation: 0, waza: [],
+    ...(hasParents ? { lineage: lineage! } : {}),
   };
 }
 
