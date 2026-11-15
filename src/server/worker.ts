@@ -20,6 +20,11 @@ interface Env {
   KAMO_CONTACT?: string;
   /** おかわりの卵の前の広告（off / placeholder）。 */
   KAMO_AD?: string;
+  /** Google・LINE でログインのキー（Secrets。D120）。 */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  LINE_CHANNEL_ID?: string;
+  LINE_CHANNEL_SECRET?: string;
 }
 
 function makeCtx(env: Env): GameCtx {
@@ -43,6 +48,10 @@ function appFor(env: Env, origin: string): Hono {
       kamoOperator: env.KAMO_OPERATOR,
       kamoContact: env.KAMO_CONTACT,
       kamoAd: env.KAMO_AD,
+      oauth: {
+        ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),
+        ...(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET ? { line: { clientId: env.LINE_CHANNEL_ID, clientSecret: env.LINE_CHANNEL_SECRET } } : {}),
+      },
       getIp: (c) => c.req.header('cf-connecting-ip') ?? '0.0.0.0',
     }),
   );

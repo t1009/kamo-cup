@@ -409,3 +409,7 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .rest-box h2 { margin-bottom: 4px; }
 /* 図鑑から、引退カードをひらく（D119） */
 .album-list .card-link { color: var(--yellow); font-size: 12px; }
+/* 記録を守る（Google・LINE でログイン。D120） */
+.login-box .btns { margin: 12px 0 8px; }
+.login-box [data-amsg]:empty { display: none; }
+.login-box [data-amsg] { margin-top: 8px; }

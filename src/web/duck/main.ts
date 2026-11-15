@@ -63,6 +63,9 @@ let online = false;
 /** 運営者の名前と問い合わせ先（サーバーの環境変数から。規約のページに出す）。 */
 let operator = '';
 let contact = '';
+/** Google・LINE でログイン（D120）: 使える提供元（サーバーにキーがあるもの）と、いまのプレイヤーがつないでいる提供元。 */
+let login: { providers: string[]; linked: string[] } = { providers: [], linked: [] };
+const PROVIDER_NAME: Record<string, string> = { google: 'Google', line: 'LINE' };
 /** おかわりの卵の前の広告（サーバーの設定。既定は出さない）。 */
 let adMode: AdMode = 'off';
 /** ?date= で日付を決めたか（開発用。サーバーの今日より優先する）。 */
@@ -2047,7 +2050,7 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
 // ---------------------------------------------------------------- カモ図鑑
 
 /** カモ図鑑。出会った見た目を番号順に並べ、育てたカモには印をつける。下に育てたカモの記録。 */
-function albumScreen(): void {
+function albumScreen(notice = '', bad = false): void {
   const al = loadAlbum();
   const raisedLooks = new Set(al.raised.map((e) => e.look));
   const st = streak(al.days, date);
@@ -2055,8 +2058,13 @@ function albumScreen(): void {
   mount(`
     <div class="res-head dot">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</div>
     <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
-    <section class="frame"><div class="album-grid">${seen.length ? seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(3, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('') : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</div></section>
+    <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(3, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
     ${al.raised.length ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${[...al.raised].reverse().slice(0, 60).map((e) => `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${e.eggNo ? `${jpDay(e.date)}${tr(' おかわり')}` : `${jpDay(e.date)}${tr('の週')}`}　${esc(e.strip)}</div></td><td class="r small">${esc(trx(e.head))}<div class="owner">${tr('上位')}${e.topPercent}% ${esc(tr(e.title))}</div>${e.id ? `<a class="card-link" href="/k/${e.id}">${tr('カードを見る')}</a>` : ''}</td></tr>`).join('')}</table></section>` : ''}
+    ${online && login.providers.length ? `<section class="frame login-box"><h2>${tr('記録を守る')}</h2>
+      <div class="small">${tr('{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます。受け取るのはアカウントの番号だけです（名前・メールは受け取りません）。').replace('{0}', login.providers.map((p) => PROVIDER_NAME[p] ?? p).join(tr(' か ')))}</div>
+      <div class="btns one">${login.providers.map((p) => (login.linked.includes(p) ? `<div class="small hit center">${tr('{0} とつないであります').replace('{0}', PROVIDER_NAME[p] ?? p)}</div>` : `<a class="btn dot" href="/auth/${p}/start">${tr('{0} とつなぐ').replace('{0}', PROVIDER_NAME[p] ?? p)}</a>`)).join('')}</div>
+      <div class="small muted">${tr('ほかの端末で同じボタンを押すと、この記録をよびだせます（その端末でいま遊んでいる記録とは入れかわります）。')}</div>
+      <div class="small ${bad ? 'err' : 'hit'}" data-amsg>${esc(notice)}</div></section>` : notice ? `<section class="frame small center ${bad ? 'err' : 'hit'}">${esc(notice)}</section>` : ''}
     ${online ? `<section class="frame transfer"><h2>${tr('端末の引き継ぎ')}</h2>
       <div class="small">${tr('別の端末で続けるときは、この端末でコードを出し、別の端末で入れます（24時間有効・1回だけ）。')}</div>
       <div class="btns"><button class="btn dot" data-issue>${tr('コードを出す')}</button></div>
@@ -2234,6 +2242,7 @@ async function boot(): Promise<void> {
       const rules = (me as { rules?: unknown }).rules;
       if (typeof rules === 'number' && rules > RULES_LATEST) return oldVersionScreen();
       if (typeof (me as { contact?: unknown }).contact === 'string') contact = (me as { contact: string }).contact;
+      login = parseLogin((me as { login?: unknown }).login);
       if (typeof me.key === 'string' && /^[0-9a-f]{16}$/.test(me.key)) {
         KEY = me.key;
         online = true;
@@ -2260,6 +2269,19 @@ async function boot(): Promise<void> {
     if (left.length === 0) await syncAlbum();
   }
   if (k) return landingScreen(Number(k[1]));
+  // ログインから戻ってきたところ（D120）: 図鑑（記録を守るの欄）で結果を知らせる
+  const account = new URLSearchParams(location.search).get('account');
+  if (account) {
+    const via = PROVIDER_NAME[new URLSearchParams(location.search).get('via') ?? ''] ?? '';
+    history.replaceState(null, '', '/duck.html');
+    albumScreen(
+      account === 'linked' ? tr('{0} とつなぎました。ほかの端末でも、同じボタンでこの記録をよびだせます').replace('{0}', via)
+      : account === 'switched' ? tr('{0} とつないだ記録をよびだしました').replace('{0}', via)
+      : tr('ログインできませんでした。もう一度おためしください'),
+      account !== 'linked' && account !== 'switched',
+    );
+    return;
+  }
   const roomCode = new URLSearchParams(location.search).get('room');
   if (online && roomCode && /^[0-9A-Za-z]{6}$/.test(roomCode)) {
     history.replaceState(null, '', '/duck.html');
@@ -2283,6 +2305,14 @@ async function boot(): Promise<void> {
   if (online && inv && /^[0-9A-Za-z]{6}$/.test(inv)) return leagueJoinScreen(inv);
   if (resume()) return;
   return goHome();
+}
+
+/** /api/kamo/me の login（使える提供元・つないでいる提供元）を読む。おかしな値は空に。 */
+function parseLogin(x: unknown): { providers: string[]; linked: string[] } {
+  const ok = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === 'string' && p in PROVIDER_NAME) : []);
+  if (!x || typeof x !== 'object') return { providers: [], linked: [] };
+  const o = x as { providers?: unknown; linked?: unknown };
+  return { providers: ok(o.providers), linked: ok(o.linked) };
 }
 
 /** 画面が古いとき（サーバーの決まりのほうが新しい）。開き直してもらう。 */

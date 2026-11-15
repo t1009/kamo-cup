@@ -19,7 +19,7 @@ directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 # サーバーで返すもの（API・OGP 画像・シェアの着地ページ・トップページ）
-run_worker_first = ["/", "/api/*", "/og/*", "/k/*", "/c/*"]
+run_worker_first = ["/", "/api/*", "/og/*", "/k/*", "/c/*", "/auth/*"]
 
 [[d1_databases]]
 binding = "DB"

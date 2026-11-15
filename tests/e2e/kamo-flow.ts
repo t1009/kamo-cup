@@ -18,7 +18,7 @@ const TOKEN = 'e2e-token';
 const offset = Date.parse('2026-11-13T10:00:00+09:00') - Date.now();
 
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
-  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: TOKEN, HASH_SALT: 'e2e', ALLOW_CLOCK: '1', PUBLIC_ORIGIN: BASE, CLOCK_OFFSET_MS: String(offset), RATE_LIMIT_PER_MIN: '1000' },
+  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: TOKEN, HASH_SALT: 'e2e', ALLOW_CLOCK: '1', PUBLIC_ORIGIN: BASE, CLOCK_OFFSET_MS: String(offset), RATE_LIMIT_PER_MIN: '1000', GOOGLE_CLIENT_ID: 'e2e-client', GOOGLE_CLIENT_SECRET: 'e2e-secret', LINE_CHANNEL_ID: '', LINE_CHANNEL_SECRET: '' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
@@ -308,6 +308,30 @@ async function versus(width: number): Promise<void> {
   await browser.close();
 }
 
+/** 記録を守る（Google でログイン。D120）: 図鑑にボタンが出る。ログインから戻ったときの知らせが出て、URL が片づく（Google の画面へは行かない）。 */
+async function loginUi(width: number): Promise<void> {
+  const browser = await chromium.launch({ channel: 'msedge' });
+  const page = await browser.newPage({ viewport: { width, height: 800 } });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/duck.html?account=error`);
+  await page.locator('.login-box').waitFor();
+  assert.equal(new URL(page.url()).search, '', 'ログインの結果の URL が片づかない');
+  assert.match(await page.locator('[data-amsg]').innerText(), /ログインできませんでした/);
+  const a = page.locator('.login-box a.btn');
+  assert.equal(await a.count(), 1, 'キーのある Google のボタンだけ出る');
+  assert.equal(await a.getAttribute('href'), '/auth/google/start');
+  await noOverflow(page, `記録を守る ${width}px`);
+  await page.screenshot({ path: `${process.env.E2E_SHOTS ?? '.'}/login-${width}.png`, fullPage: true }).catch(() => undefined);
+  // ボタンの行き先は Google のログインの画面（PKCE つき）
+  const res = await fetch(`${BASE}/auth/google/start`, { redirect: 'manual' });
+  assert.equal(res.status, 302);
+  assert.match(res.headers.get('location') ?? '', /^https:\/\/accounts\.google\.com\/.*code_challenge_method=S256/);
+  say(`記録を守る（${width}px）: ボタンと、戻ったときの知らせ`);
+  assert.deepEqual(errors, [], '画面のエラー（記録を守る）');
+  await browser.close();
+}
+
 let failed = false;
 try {
   for (let i = 0; i < 60; i++) {
@@ -322,6 +346,8 @@ try {
   await play(320);
   await versus(390);
   await versus(320);
+  await loginUi(390);
+  await loginUi(320);
   // どこでやめているかの人数（D099）: 2人が卵を割り、2戦目に出て、引退し、着地ページから遊んだ
   {
     const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=1`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as Array<{ counts: Record<string, number> }>;

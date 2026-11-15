@@ -3,7 +3,8 @@
  * API（/api/kamo/*）・引退カードの絵（/og/k/番号.png）・シェアの着地ページ（/k/番号）・トップページ（/）。
  */
 import { Hono, type Context } from 'hono';
-import { getCookie, setCookie } from 'hono/cookie';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { authorizeUrl, codeChallenge, exchangeCode, isProvider, linkAccount, linkedProviders, PROVIDERS, randomToken, type OAuthKeys, type Provider } from './auth.ts';
 import { secureHeaders } from 'hono/secure-headers';
 import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
@@ -40,6 +41,10 @@ export interface AppDeps {
   shiftClock?: (ms: number) => void;
   /** 同じ回線のまとまりから1分に書き込める回数（既定 30）。 */
   rateLimitPerMin?: number;
+  /** Google・LINE でログインのキー（環境変数から。ないものはボタンを出さない。D120）。 */
+  oauth?: Partial<Record<Provider, OAuthKeys>>;
+  /** テスト用: 外への通信（ログインのトークン窓口）を差しかえる。 */
+  fetchFn?: typeof fetch;
 }
 
 const COOKIE = 'kc_pid';
@@ -128,7 +133,8 @@ export function createApp(deps: AppDeps) {
   /** あなたの鍵と、サーバーの今日の日付（日本時間）。 */
   app.get('/api/kamo/me', async (c) => {
     const pid = playerId(c, true)!;
-    return c.json({ key: await kamoKey(deps.salt, pid), today: jstDate(ctx.now()), operator: deps.kamoOperator ?? '', contact: deps.kamoContact ?? '', ad: deps.kamoAd === 'placeholder' ? 'placeholder' : 'off', rules: RULES_LATEST });
+    return c.json({ key: await kamoKey(deps.salt, pid), today: jstDate(ctx.now()), operator: deps.kamoOperator ?? '', contact: deps.kamoContact ?? '', ad: deps.kamoAd === 'placeholder' ? 'placeholder' : 'off', rules: RULES_LATEST,
+      login: { providers: PROVIDERS.filter((p) => deps.oauth?.[p]), linked: await linkedProviders(ctx, pid) } });
   });
   /** 引退したカモの手順を送る。サーバーが再現して、結果を決めて保存する。 */
   app.post('/api/kamo/run', async (c) => {
@@ -330,6 +336,38 @@ export function createApp(deps: AppDeps) {
   };
   /** シェアの着地ページ（画面に、引退カードの OGP を差し込む）。 */
   app.get('/k/:id', async (c) => kamoPage(c, Number(c.req.param('id'))));
+  // ---------- Google・LINE でログイン（D120）
+  const OAUTH_COOKIE = 'kc_oauth';
+  const secure = deps.publicOrigin.startsWith('https');
+  const keysOf = (p: string): { p: Provider; keys: OAuthKeys } | null => (isProvider(p) && deps.oauth?.[p] ? { p, keys: deps.oauth[p]! } : null);
+  /** 提供元のログインの画面へ（state と PKCE の鍵は、10分だけの cookie に残す）。 */
+  app.get('/auth/:provider/start', async (c) => {
+    const k = keysOf(c.req.param('provider'));
+    if (!k) throw new GameError('見つかりません', 404);
+    playerId(c, true);
+    const state = randomToken(16);
+    const verifier = randomToken(32);
+    setCookie(c, OAUTH_COOKIE, `${k.p}.${state}.${verifier}`, { httpOnly: true, sameSite: 'Lax', path: '/auth', maxAge: 600, secure });
+    return c.redirect(authorizeUrl(k.p, k.keys, `${deps.publicOrigin}/auth/${k.p}/callback`, state, await codeChallenge(verifier)));
+  });
+  /** 提供元から戻ってきたところ: いまのプレイヤーにつなぐ（すでにつながっていれば、そのプレイヤーに切りかえる）。 */
+  app.get('/auth/:provider/callback', async (c) => {
+    const k = keysOf(c.req.param('provider'));
+    if (!k) throw new GameError('見つかりません', 404);
+    const saved = (getCookie(c, OAUTH_COOKIE) ?? '').split('.');
+    deleteCookie(c, OAUTH_COOKIE, { path: '/auth' });
+    const code = c.req.query('code');
+    if (saved[0] !== k.p || !saved[1] || saved[1] !== c.req.query('state') || !saved[2] || !code) return c.redirect('/duck.html?account=error');
+    try {
+      const sub = await exchangeCode(k.p, k.keys, code, saved[2], `${deps.publicOrigin}/auth/${k.p}/callback`, ctx.now(), deps.fetchFn);
+      const r = await linkAccount(ctx, k.p, sub, playerId(c, true)!);
+      if (r.switched) setCookie(c, COOKIE, r.playerId, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: 60 * 60 * 24 * 400, secure });
+      return c.redirect(`/duck.html?account=${r.switched ? 'switched' : 'linked'}&via=${k.p}`);
+    } catch (e) {
+      log.warn('ログインに失敗', { provider: k.p, error: (e as Error).message });
+      return c.redirect('/duck.html?account=error');
+    }
+  });
   /** 挑戦状の着地ページ（D107。OGP の文に、だれのどのカモからの挑戦状かを出す）。 */
   app.get('/c/:code', async (c) => {
     const d = await getDuel(ctx, null, c.req.param('code')).catch(() => null);

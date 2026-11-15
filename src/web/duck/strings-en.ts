@@ -642,4 +642,16 @@ export const EN: Record<string, string> = {
   '仲間を招いて、いっせいに走る（30人まで・主がスタート）': 'Invite friends and race together (up to 30; the host starts)',
   // 図鑑から引退カード（D119）
   'カードを見る': 'View card',
+  // Google・LINE でログイン（D120）
+  '記録を守る': 'Keep your records',
+  '{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます。受け取るのはアカウントの番号だけです（名前・メールは受け取りません）。':
+    'Link {0} to keep your records even if you change devices or clear browser data. We only receive an account ID number (no name or email).',
+  ' か ': ' or ',
+  '{0} とつないであります': 'Linked with {0}',
+  '{0} とつなぐ': 'Link {0}',
+  'ほかの端末で同じボタンを押すと、この記録をよびだせます（その端末でいま遊んでいる記録とは入れかわります）。':
+    'Press the same button on another device to load these records (they replace the records on that device).',
+  '{0} とつなぎました。ほかの端末でも、同じボタンでこの記録をよびだせます': 'Linked with {0}. Use the same button on other devices to load these records',
+  '{0} とつないだ記録をよびだしました': 'Loaded your records linked with {0}',
+  'ログインできませんでした。もう一度おためしください': 'Could not sign in. Please try again',
 };
