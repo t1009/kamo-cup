@@ -1,5 +1,5 @@
 /**
- * カモのレース。陸・水・空の区間がつながったコースを走る（未勝利戦・L は6羽、重賞は8羽、G1 は10羽。D126）。
+ * カモのレース。陸・水・空の区間がつながったコースを走る（未勝利戦・L は6羽、重賞（G1 もふくむ）は8羽、毎晩21時の KAMO CUP だけ10羽。D126・D150）。
  * - 結果は「出走メンバー＋コース＋天気＋乱数の種」だけで決まる（サーバーは種と出走表を記録し、走る様子は端末で再生する想定）。
  * - 能力（区間の得意不得意・持久力・くせ・得意な天気）は画面に出さない。実況・区間タイム・新聞の印・調教の手ごたえから読み、
  *   引退のときに答え合わせをする（「実は水が得意でした」）。
@@ -1185,9 +1185,10 @@ export function motivationAfterRace(m: Motivation, place: number, stageUp: boole
 export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.72, yosen: 1.35, junkessho: 1.47, g2: 1.77, kessho: 2.45 };
 
 /**
- * クラスごとの頭数（D126。持ち主の「未勝利を6艇、重賞を8艇、G1 を10艇」）。G1 はふつう毎晩21時の KAMO CUP（人の組。src/core/duckcup.ts）で、ここはおかわりの卵の CPU の G1。
+ * クラスごとの頭数（D126。D150 で持ち主の「重賞は8艇立て。KAMO CUP だけ10艇立て」に）。G1 は8羽: 20時30分のあとの CPU の G1・おかわりの卵の G1・人が少ない夜の G1 メインレース。
+ * 毎晩21時の KAMO CUP の組だけ10羽（src/core/duckcup.ts の CUP_MAX）。
  */
-export const FIELD_SIZE: Record<Exclude<Stage, 'retired'>, number> = { maiden: 6, yosen: 6, junkessho: 8, g2: 8, kessho: 10 };
+export const FIELD_SIZE: Record<Exclude<Stage, 'retired'>, number> = { maiden: 6, yosen: 6, junkessho: 8, g2: 8, kessho: 8 };
 
 /** 出走できるレース（コース・天気・種）。 */
 export interface RaceOption {

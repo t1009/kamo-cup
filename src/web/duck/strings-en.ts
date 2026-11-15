@@ -912,4 +912,8 @@ export const EN: Record<string, string> = {
   '今日の上位': "Today's top ",
   '今日走っている人': "Racing today:",
   '今日は、まだだれも走っていません': "Nobody has raced today yet",
+  // 頭数（D150）
+  '10羽立ての KAMO CUP。人のカモが足りない枠は、前の夜までの G1 のカモと名物のカモで埋めます（今夜は本戦だけ）。': "A 10-duck KAMO CUP. Seats players' ducks don't fill go to G1 ducks from earlier nights and house ducks (tonight: just the Main).",
+  '10羽立ての KAMO CUP。人のカモが足りない枠は、前の夜までの G1 のカモと名物のカモで埋めます（今夜は{h}組。いちばん上の組が本戦）。': "A 10-duck KAMO CUP. Seats players' ducks don't fill go to G1 ducks from earlier nights and house ducks (tonight: {h} groups; the top group is the Main).",
+  '今夜の G1 は8羽立てのメインレース。人のカモに、前の夜までの G1 のカモと名物のカモ（足りなければ CPU）が加わります。人のカモが5羽そろう夜は、10羽立ての KAMO CUP になります。': "Tonight's G1 is an 8-duck Main Race: players' ducks plus G1 ducks from earlier nights and house ducks (CPU if short). With 5 players' ducks it becomes the 10-duck KAMO CUP.",
 };

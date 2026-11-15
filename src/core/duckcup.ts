@@ -2,18 +2,19 @@
  * 毎晩21時の KAMO CUP（D125。持ち主の「CPU 戦は G2 まで。21時に対人オンリーの G1 をレーティング順で」「毎日」「人数で0〜数回に」「メインレースが発生するように」）。
  * 画面とサーバーで同じものを使う: 組の分け方・レーティング・その夜のコースと天気・組の名前。
  * - 出る人数が CUP_MIN 以上なら、レーティングの高い順に CUP_MAX 羽までの組に、できるだけ同じ頭数で分ける（いちばん上の組が本戦）。
- * - 1〜(CUP_MIN-1) 人なら、人のカモに前の日までの G1 のカモ（足りなければ CPU）を足した G1（メインレース。KAMO CUP の名はつかない）。
+ *   どの組も10羽立て（D150）。人が足りない枠は、前の夜までの G1 の人のカモ → 名物のカモ → CPU で埋める（レーティングは人のあいだだけで動く）。
+ * - 1〜(CUP_MIN-1) 人なら、人のカモに前の日までの G1 のカモ（足りなければ名物のカモ・CPU）を足した8羽の G1（メインレース。KAMO CUP の名はつかない）。
  * - 0 人なら、これまでの「みんなのカモ」のレース（dailyFinal）がメインレース。
  */
 import { starByName } from './duckstars.ts';
-import { COURSES, LAST_RACE_TITLE, SECTIONS, SECTION_LABEL, WEATHERS, hashSeed, rng, type Course, type RaceRecord, type Weather } from './duckrace.ts';
+import { COURSES, FIELD_SIZE, LAST_RACE_TITLE, SECTIONS, SECTION_LABEL, WEATHERS, hashSeed, rng, type Course, type RaceRecord, type Weather } from './duckrace.ts';
 
 /** KAMO CUP を開く最低の人数（1組の最低の頭数でもある。「5羽中1着」くらいからが勝った手ごたえの出る線）。 */
 export const CUP_MIN = 5;
-/** 1組の頭数の上限。 */
+/** KAMO CUP の1組の頭数（人は10羽まで。足りない枠は埋めて、いつも10羽立て。D150）。 */
 export const CUP_MAX = 10;
-/** 人が足りない夜のメインレース（G1）の頭数（前の日までの G1 のカモと CPU で埋める）。 */
-export const MAIN_SIZE = 6;
+/** 人が足りない夜のメインレース（G1）とおかわりの組の頭数（重賞と同じ8羽。D150）。 */
+export const MAIN_SIZE = FIELD_SIZE.kessho;
 /**
  * 調教・エサ・作戦を決められる締切（日本時間）。発走は21時（kamo.ts の FINAL_CLOSE_HOUR_JST）。
  * 今日の卵（D147）では、この時刻に今夜の出走表を決める（それまでに G1 に上がったカモが出る）。予想はここから。ファイナルレース・おかわりの組の申し込みも同じ締切。

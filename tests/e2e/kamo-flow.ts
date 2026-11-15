@@ -496,14 +496,14 @@ async function cupFlow(width: number, n: number): Promise<void> {
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('.cup-box .cup-field');
   assert.match((await page.textContent('.cup-box h2')) ?? '', /KAMO CUP 本戦/, '本戦と出ない');
-  assert.equal(await page.locator('.cup-field tr').count(), n, `出走表が${n}羽でない`);
+  assert.equal(await page.locator('.cup-field tr').count(), 10, `出走表が10羽立てでない（人のカモ ${n}羽）`);
   await noOverflow(page, `今夜の KAMO CUP の出走表（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup-field-${width}.png`, fullPage: true });
   // 今夜の予想レース（メインレース = 本戦。出走表はサーバーから）
   await page.click('[data-final]');
   await page.waitForSelector('[data-b]');
   await noOverflow(page, `KAMO CUP 本戦の予想（${width}px）`);
-  assert.equal(await page.locator('[data-b]').count(), n, `本戦の予想が${n}羽でない`);
+  assert.equal(await page.locator('[data-b]').count(), 10, '本戦の予想が10羽でない');
   assert.match((await page.textContent('.res-head')) ?? '', /メインレース/);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup-final-${width}.png`, fullPage: true });
   await page.click('[data-b="2"]');
@@ -523,7 +523,7 @@ async function cupFlow(width: number, n: number): Promise<void> {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup-result-${width}.png`, fullPage: true });
   await page.click('[data-next]');
   await page.waitForSelector('.season-box, [data-qs]');
-  say(`${width}px: 毎晩21時の KAMO CUP（${n}羽の本戦。昼に決める → 20時30分に出走表 → 21時 → 結果）`);
+  say(`${width}px: 毎晩21時の KAMO CUP（人のカモ ${n}羽の10羽立ての本戦。昼に決める → 20時30分に出走表 → 21時 → 結果）`);
   assert.deepEqual(errors, [], '画面のエラー（KAMO CUP）');
   await browser.close();
 }

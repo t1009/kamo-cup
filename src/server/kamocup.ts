@@ -9,7 +9,7 @@
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
-import { cupOption, cupPrepCloseAt, eloUpdate, fillNote, formNote, heatName, planNight, CUP_MIN, MAIN_SIZE, RATING_START, type NightKind } from '../core/duckcup.ts';
+import { cupOption, cupPrepCloseAt, eloUpdate, fillNote, formNote, heatName, planNight, CUP_MAX, CUP_MIN, MAIN_SIZE, RATING_START, type NightKind } from '../core/duckcup.ts';
 import {
   DAY_RACES_MAX, DUCK_NAMES, FOOD_SECTION, OPPONENT_LEVEL, TACTICS, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace,
   type Entrant, type Food, type Rival, type Tactic, type Training, type Weather,
@@ -74,11 +74,16 @@ export async function nightOf(ctx: GameCtx, date: string, create = true): Promis
     seats.push({ playerId: s.player_id, rating: Number(r?.rating ?? RATING_START), prize: Number(s.prize) });
   }
   const plan = planNight(seats);
-  // 人が足りない夜の G1: 前の日までの G1 のカモ（足りなければ CPU）を、ここで決めておく（予想する人が出走表を見られるように）
-  const fill = plan.kind === 'main' ? await fillMain(ctx, date, plan.heats[0]!, MAIN_SIZE - plan.heats[0]!.length, hashSeed(`fill:${date}`)) : [];
+  // 足りない枠を埋めるカモ（前の日までの G1 の人のカモ → 名物のカモ → CPU）を、ここで決めておく（予想する人が出走表を見られるように）
+  // 人が少ない夜の G1 メインレースは8羽、KAMO CUP はどの組も10羽立て（D150）
+  const size = plan.kind === 'cup' ? CUP_MAX : MAIN_SIZE;
+  const need = plan.heats.reduce((a, h) => a + Math.max(0, size - h.length), 0);
+  const fill = plan.kind === 'final' ? [] : await fillMain(ctx, date, plan.heats.flat(), need, hashSeed(`fill:${date}`));
+  let at = 0;
   // 枠順は、組ごとに日付の種で混ぜる（レーティングの順に内から並べない）。ここで決めて、予想は枠番で受け付ける
   const heats = plan.heats.map((h, k) => {
-    const seats = [...h, ...(k === 0 ? fill.map((_, i) => `#${i}`) : [])];
+    const seats = [...h];
+    while (seats.length < size && at < fill.length) seats.push(`#${at++}`);
     const r = rng(hashSeed(`lanes:${date}:${k}`));
     for (let i = seats.length - 1; i > 0; i--) {
       const j = Math.floor(r() * (i + 1));

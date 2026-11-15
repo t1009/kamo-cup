@@ -2,7 +2,7 @@
  * おかわりの組（D145。持ち主の「おかわりの卵でも、G1 に出られるようにしてあげてもいい」「おかわりは1日1回まで」）。
  * - おかわりの卵のカモが G1 に上がったら、20時30分まで「今夜21時の G1（おかわりの組）」に申し込める（1人1晩1羽。おかわりの卵は1日1個なので自然にそうなる）。
  *   申し込まなければ、今までどおりその場で CPU の G1 を走る。
- * - 今週の卵の KAMO CUP・予想・レーティングとは別の組（公平さを守る）。組は10羽まで。人が足りない組は、前の夜までの G1 の人のカモ・名物のカモ・CPU で6羽に。
+ * - 今日の卵の KAMO CUP・予想・レーティングとは別の組（公平さを守る）。組は8羽立て（重賞と同じ。D150）。人が足りない組は、前の夜までの G1 の人のカモ・名物のカモ・CPU で8羽に。
  * - 21時を過ぎて最初に読まれたとき、組を走らせて kamo_cup_heat に kind = extra、heat = 20000 + 組の番号で残す。players は "x:プレイヤー"
  *   （今週の卵の再現 cupsOf の LIKE '"プレイヤー"' に当たらないように）。おかわりの卵の続きは画面が持っていて、結果を読んで1戦として足す。
  *   引退の記録のときは、サーバーが practiceCupsOf の組で同じように再現する。
@@ -10,7 +10,7 @@
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
-import { CUP_MAX, MAIN_SIZE, MAIN_TITLE, cupOption, cupPrepCloseAt } from '../core/duckcup.ts';
+import { MAIN_SIZE, MAIN_TITLE, cupOption, cupPrepCloseAt } from '../core/duckcup.ts';
 import { COURSES, SEASON_RACES, TACTICS, hashSeed, ownerNickname, rng, simulateRace, type Entrant, type Food, type Rival, type Tactic, type Training, type Weather } from '../core/duckrace.ts';
 import { FOODS, TRAININGS, prepareTurn, type FixedRace, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -112,13 +112,13 @@ async function extraNightOf(ctx: GameCtx, date: string): Promise<ExtraNight | nu
   if (ctx.now() < cupPrepCloseAt(date)) return null;
   const entries = await ctx.db.all<{ player_id: string }>('SELECT player_id FROM kamo_extra_entry WHERE date = ? ORDER BY player_id', date);
   const ids = entries.map((e) => e.player_id);
-  // 申し込んだ人を日付の種で混ぜて、10羽までの組に分ける（腕前では分けない。練習の組）
+  // 申し込んだ人を日付の種で混ぜて、8羽までの組に分ける（腕前では分けない。練習の組）
   const r = rng(hashSeed(`extraplan:${date}`));
   for (let i = ids.length - 1; i > 0; i--) {
     const j = Math.floor(r() * (i + 1));
     [ids[i], ids[j]] = [ids[j]!, ids[i]!];
   }
-  const k = Math.ceil(ids.length / CUP_MAX);
+  const k = Math.ceil(ids.length / MAIN_SIZE);
   const plan: string[][] = [];
   for (let h = 0, at = 0; h < k; h++) {
     const size = Math.floor(ids.length / k) + (h < ids.length % k ? 1 : 0);

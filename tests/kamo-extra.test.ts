@@ -83,7 +83,8 @@ describe('おかわりの組（D145）', () => {
     s.clock.set(`${DAY}T21:05:00+09:00`);
     const m2 = (await (await B('/api/kamo/extra')).json()) as { settled: boolean; heatId: number; fixed: FixedRace };
     expect(m2.settled).toBe(true);
-    expect(m2.fixed.field.length).toBe(6);
+    // おかわりの組は重賞と同じ8羽立て（D150）
+    expect(m2.fixed.field.length).toBe(8);
     expect(m2.fixed.field.some((e) => STARS.some((st) => st.name === e.name))).toBe(true);
     // 画面と同じに1戦を足して、引退まで続ける
     const cupTurn: TurnChoice = { option: 0, training: 'swim', food: 'sakana', tactic: 'sashi', cup: m2.heatId };

@@ -6,7 +6,7 @@ import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { kamoKey } from '../src/server/kamo.ts';
 import { makeCtx } from './helpers.ts';
-import { CUP_MIN, MAIN_SIZE, eloUpdate, planNight } from '../src/core/duckcup.ts';
+import { CUP_MAX, CUP_MIN, MAIN_SIZE, eloUpdate, planNight } from '../src/core/duckcup.ts';
 import { newCareer, raceOptions, type Career, type Rival } from '../src/core/duckrace.ts';
 import { careerHead, playTurn, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
 
@@ -114,7 +114,7 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
     expect(upset[0]! - 900).toBeGreaterThan(normal[0]! - 1100);
   });
 
-  it('今日の卵（D147）: 6人が昼に G1 へ → 20時30分に出走表（6羽の KAMO CUP 本戦）→ 21時を過ぎて開くと全員の1戦として残り、勝っても負けても引退', async () => {
+  it('今日の卵（D147）: 6人が昼に G1 へ → 20時30分に出走表（人の6羽に4羽を足して、10羽立ての KAMO CUP 本戦。D150）→ 21時を過ぎて開くと全員の1戦として残り、勝っても負けても引退', async () => {
     const s = setup();
     const ps = await findPlayers(6, 5);
     await raceUp(s, ps);
@@ -136,13 +136,15 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
     expect((await viewer('/api/kamo/final/bet', { date: WEEK, lane: 3 })).status).toBe(400);
     s.clock.set(`${WEEK}T20:35:00+09:00`);
     expect((await a('/api/kamo/cup/prep', { training: 'run', food: 'pan', tactic: 'senko' })).status).toBe(400);
-    const m = (await (await a('/api/kamo/cup')).json()) as { kind: string; planned: boolean; heat: number | null; heatName: string; field: Array<{ me: boolean }> };
+    const m = (await (await a('/api/kamo/cup')).json()) as { kind: string; planned: boolean; heat: number | null; heatName: string; field: Array<{ me: boolean; owner: string; places: number[] }> };
     expect([m.kind, m.planned, m.heat, m.heatName]).toEqual(['cup', true, 0, '本戦']);
-    expect(m.field).toHaveLength(6);
+    expect(m.field).toHaveLength(CUP_MAX);
+    // 足した4羽は前の夜の記録がないので、名物のカモと CPU（今日の着順がない）
+    expect(m.field.filter((e) => e.places.length > 0)).toHaveLength(6);
     expect(m.field.filter((e) => e.me)).toHaveLength(1);
     const before = (await (await viewer('/api/kamo/final')).json()) as { kind: string; entries: unknown[]; closed: boolean; heatName: string; open: boolean };
-    expect([before.kind, before.entries.length, before.closed, before.heatName, before.open]).toEqual(['cup', 6, false, '本戦', true]);
-    expect((await viewer('/api/kamo/final/bet', { date: WEEK, lane: 7 })).status).toBe(400);
+    expect([before.kind, before.entries.length, before.closed, before.heatName, before.open]).toEqual(['cup', CUP_MAX, false, '本戦', true]);
+    expect((await viewer('/api/kamo/final/bet', { date: WEEK, lane: CUP_MAX + 1 })).status).toBe(400);
     expect((await viewer('/api/kamo/final/bet', { date: WEEK, lane: 3 })).status).toBe(200);
     // 21時を過ぎて開く: 走らせて残す。今日の卵は、G1 の1戦で引退（勝てば優勝）
     s.clock.set(`${WEEK}T21:05:00+09:00`);
@@ -160,9 +162,12 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
       expect(v.finished).toBe(true);
       heads.push(careerHead(c));
     }
-    // 1組なので、優勝は1羽だけ（本戦の1着 = KAMO CUP 優勝）。ほかは G1 の着順
-    expect(heads.filter((h) => h === 'KAMO CUP 優勝')).toHaveLength(1);
-    expect(heads.filter((h) => /^G1 \d+着$/.test(h))).toHaveLength(5);
+    // 1組なので、優勝は多くて1羽（本戦の1着 = KAMO CUP 優勝。足した名物のカモが1着なら、その夜は人の優勝なし。D150）。ほかは G1 の着順
+    const heat = await s.ctx.db.get<{ players: string; places: string }>('SELECT players, places FROM kamo_cup_heat WHERE date = ? AND heat = 0', WEEK);
+    const humanWon = (JSON.parse(heat!.players) as Array<string | null>)[(JSON.parse(heat!.places) as number[])[0]!] !== null;
+    expect(heads.filter((h) => h === 'KAMO CUP 優勝')).toHaveLength(humanWon ? 1 : 0);
+    expect(heads.filter((h) => /^G1 \d+着$/.test(h))).toHaveLength(humanWon ? 5 : 6);
+    // レーティングは人のカモのあいだだけで動く（足した4羽は数えない）
     const rated = await s.ctx.db.all<{ rating: number }>('SELECT rating FROM kamo_rating');
     expect(rated).toHaveLength(6);
     const again = (await (await browser(s.app, ps[1]!.pid)('/api/kamo/season')).json()) as Season;
@@ -175,7 +180,7 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
     expect(Number(log!.amount) > 0).toBe(after.winnerLane === 3);
   });
 
-  it('人が足りない夜（2人）は、名物のカモで6羽にそろえた G1 メインレース。出走表のあとに G1 へ上がったカモは、その場で CPU の G1', async () => {
+  it('人が足りない夜（2人）は、名物のカモで8羽にそろえた G1 メインレース。出走表のあとに G1 へ上がったカモは、その場で CPU の G1', async () => {
     const s = setup();
     const ps = await findPlayers(3, 5);
     await raceUp(s, ps.slice(0, 2));
