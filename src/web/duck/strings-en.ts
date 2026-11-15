@@ -543,7 +543,7 @@ export const EN: Record<string, string> = {
   'で': ' into ',
   'この挑戦状には、もう勝ちました': 'You already beat this challenge',
   'この挑戦状には、もう3回挑みました': 'You already tried this challenge 3 times',
-  '引退カードの「上位〇%」は、今週の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた1,500羽と比べた順位です': 'Until 30 players finish this week\'s egg, the "Top %" on retirement cards compares you with 1,500 randomly raised copies of your egg',
+  '引退カードの「上位〇%」は、今週の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です': 'Until 30 players finish this week\'s egg, the "Top %" on retirement cards compares you with 500 randomly raised copies of your egg',
   // クラス L・G3・G2・G1 と昇級ポイント、ひとこと（D109）
   '最終戦で初勝利': 'First win in the last race',
   '最下位から大逆転': 'Last to first',
@@ -709,4 +709,12 @@ export const EN: Record<string, string> = {
   '親にできるのは、自分が育てた今週の卵のカモだけです': 'Only ducks you raised from weekly eggs can be parents',
   '父はオスのカモから選びます': 'The sire must be a male duck',
   '母はメスのカモから選びます': 'The dam must be a female duck',
+  // カーブ（D129）
+  'カーブで外にふくらんだ': 'swings wide on the curve',
+  'カーブを小回りで抜けた！': 'cuts the curve tight!',
+  'カーブに入った！': 'Into the curve!',
+  '1つ目のカーブ！': 'First curve!',
+  '2つ目のカーブ！': 'Second curve!',
+  'カーブ': 'Curve',
+  'カーブ{n}つ': '{n} curve(s)',
 };

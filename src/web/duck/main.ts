@@ -14,7 +14,7 @@ import {
   eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, revealLines, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, KOTSU_NEED, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
-  closeSeason, classIndex, CLASS_LABEL, raceTitle, SEX_LABEL, sexOf, genOf, type Lineage, type Parent, RULES_LATEST, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES,
+  closeSeason, classIndex, CLASS_LABEL, raceTitle, RACE_LEN, SEX_LABEL, sexOf, genOf, type Lineage, type Parent, RULES_LATEST, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES,
   type Career, type Course, type Entrant, type Rival, type Stage, type Waza, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
@@ -601,13 +601,14 @@ const WEATHER_ICON: Record<Weather, string> = { hare: 'taiyou', ame: 'icon-ame',
 const weatherTag = (w: Weather) => `<span class="wtag ${w} dot">${px(WEATHER_ICON[w], 1)}${tr(WEATHER_LABEL[w])}</span>`;
 /** コースの区間の帯（長さに比例）。 */
 const courseBar = (c: Course, marker = false) =>
-  `<div class="secbar">${c.segments.map((s) => `<span class="sec ${s.kind} dot" style="flex:${s.len}">${tr(SECTION_LABEL[s.kind])}</span>`).join('')}${marker ? '<i class="marker" data-marker></i>' : ''}</div>`;
+  `<div class="secbar">${c.segments.map((s) => `<span class="sec ${s.kind} dot" style="flex:${s.len}">${tr(SECTION_LABEL[s.kind])}</span>`).join('')}${c.curves.map((k) => `<i class="curve" style="left:${(k.from / RACE_LEN) * 100}%;width:${((k.to - k.from) / RACE_LEN) * 100}%" title="${tr('カーブ')}"></i>`).join('')}${marker ? '<i class="marker" data-marker></i>' : ''}</div>`;
 
 /** レースの絵の倍率と横幅（ドット）。どのスマホでも2倍以上で映し、横幅で画面に合わせる。 */
 function raceView(): { scale: number; width: number } {
   const w = Math.min(window.innerWidth, streamMode() ? 760 : 480);
   const scale = streamMode() && w >= 720 ? 3 : 2;
-  return { scale, width: Math.max(150, Math.min(240, Math.floor(w / scale))) };
+  // 横幅は偶数（ゴール前の2倍のカットインを、ちょうど整数倍にするため。D129）
+  return { scale, width: Math.max(150, Math.min(240, Math.floor(w / scale))) & ~1 };
 }
 /**
  * 配信モード（配信の画面に映しやすいよう、画面を広く・字とレースの絵を大きくする）。?stream=1 か、配信のきまりのページのボタンで入る。端末ごとに覚える。
@@ -993,7 +994,7 @@ function paddock(): void {
       <div class="opts-list">${opts.map((o, i) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">
         ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title)!)}</span>` : ''}<span class="ro-head">${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}</span>${courseBar(o.course)}${first ? '' : !hints ? `<span class="small muted">${esc(tr(o.course.note))}</span>` : (() => {
           const fit = optionFit(memo, o);
-          return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}。${esc(trx(fit.why))}</span>`;
+          return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}・${tr('カーブ{n}つ', { n: o.course.curves.length })}。${esc(trx(fit.why))}</span>`;
         })()}</button>`).join('')}</div></section>
     <section class="frame step-box"><h2><span class="stepno dot">2</span>${tr('調教（1つ選ぶ）')}</h2>
       <div class="train">${(['run', 'swim', 'fly', 'rest'] as Training[]).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}</button>`).join('')}</div>
@@ -1566,7 +1567,8 @@ function quizScreen(backers: number | null, lastPlace: number): void {
 
 function retireScreen(backers: number | null, lastPlace: number, readHits: number): void {
   const c = career!;
-  const TRIALS = 1500;
+  // サーバーの GHOST_TRIALS と同じ数（D129。スマホでも数秒で終わるように）
+  const TRIALS = 500;
   const saved = submitRun(c);
   mount(`<div class="res-head dot">${tr('引退')}</div><div class="intro">${duck(c.look, 0, 6)}</div>
     <div class="boot" data-progress>${tr('同じ卵から生まれた')} ${TRIALS.toLocaleString()}${tr('羽と比べています…')}</div>`);
@@ -2844,7 +2846,7 @@ async function weekScreen(): Promise<void> {
     <div class="res-head dot">${tr('今週の順位')}</div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div>
     <section class="frame">${w && w.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > 20 ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今週走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今週は、まだだれも走っていません')}</div>`}
-      <div class="small muted">${tr('上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、月曜にリセット')}<br>${tr('引退カードの「上位〇%」は、今週の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた1,500羽と比べた順位です')}</div></section>
+      <div class="small muted">${tr('上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、月曜にリセット')}<br>${tr('引退カードの「上位〇%」は、今週の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です')}</div></section>
     <div class="btns"><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
 }
@@ -2934,11 +2936,11 @@ async function submitRun(c: Career): Promise<Saved | null> {
   return r;
 }
 
-/** 引退の記録を1つ送る（4秒で切る）。 */
+/** 引退の記録を1つ送る（10秒で切る）。 */
 async function postRun(payload: unknown): Promise<Saved | null> {
   try {
     const ctl = new AbortController();
-    // サーバーは、人が少ない日はゴースト1,500羽と比べる（数秒かかる）ので、10秒まで待つ
+    // サーバーは、人が少ない日はゴースト500羽と比べる（数秒かかる）ので、10秒まで待つ
     const timer = setTimeout(() => ctl.abort(), 10000);
     const res = await fetch('/api/kamo/run', {
       method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, signal: ctl.signal,

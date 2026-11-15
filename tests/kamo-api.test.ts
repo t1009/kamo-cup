@@ -3,7 +3,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-// サーバーがゴースト1,500羽と比べる（約2.5秒）ので、ほかのテストと並んで重いときも間に合うように
+// サーバーがゴースト500羽と比べる（約3秒）ので、ほかのテストと並んで重いときも間に合うように
 vi.setConfig({ testTimeout: 30_000 });
 import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
@@ -288,9 +288,9 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     const b = browser(s.app);
     const { run } = await season(s, b, { name: 'ポチャ丸' });
     const row = (await (await run()).json()) as { id: number; top_percent: number; trials: number; rank_kind: string };
-    // 人が少ないので、ゴースト1,500羽と比べた順位が残る
+    // 人が少ないので、ゴースト500羽と比べた順位が残る（D129）
     expect(row.rank_kind).toBe('ghost');
-    expect(row.trials).toBe(1500);
+    expect(row.trials).toBe(500);
     expect(row.top_percent).toBeGreaterThanOrEqual(1);
     const page = await b(`/k/${row.id}`);
     expect(page.status).toBe(200);
@@ -303,7 +303,7 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     expect(png.headers.get('content-type')).toBe('image/png');
     const bytes = new Uint8Array(await png.arrayBuffer());
     expect([...bytes.slice(1, 4)].map((x) => String.fromCharCode(x)).join('')).toBe('PNG');
-  }, 20000);
+  }, 60000);
 
   it('どこでやめているかを、1人1日1回の人数で数え、管理用に割合つきで返す（決まった名前だけ）', async () => {
     const s = setup();
@@ -348,7 +348,7 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     const p2 = await season(s, b2);
     const row2 = (await (await p2.run({ lang: 'xx' })).json()) as { lang: string };
     expect(row2.lang).toBe('ja');
-  }, 20000);
+  }, 60000);
 
   it('ない番号でも着地ページは開き（遊ぶ入口として）、絵は 404', async () => {
     const s = setup();
@@ -772,7 +772,7 @@ describe('pt の使い道（D103）', () => {
     // はずせる
     const w2 = (await (await b('/api/kamo/shop/equip', { slot: 'frame', id: null })).json()) as W;
     expect(w2.equip.frame).toBeUndefined();
-  }, 20000);
+  }, 60000);
 
   it('道具はおかわりの卵だけ・1つの卵に1つ。サーバーも同じ道具で再現する', async () => {
     const s = setup();
@@ -795,7 +795,7 @@ describe('pt の使い道（D103）', () => {
     const row = (await (await b('/api/kamo/run', { date: today, eggNo: 1, name: 'ガー子', turns, quiz: QUIZ })).json()) as { score: number; head: string };
     expect(row.score).toBeCloseTo(careerScore(c));
     expect(row.head).toBe(careerHead(c));
-  }, 20000);
+  }, 60000);
 
   it('カードをシェアしたお礼は1日1回（D104）', async () => {
     const s = setup();

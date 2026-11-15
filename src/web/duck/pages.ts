@@ -68,6 +68,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>調教は「効く（今日のレースに効く）」か「読める（まだ分からない区間を知る）」かを選ぶ。</li>
           <li>好物でやる気が上がる。同じエサが続くとすねる。</li>
           <li>L からは出走表の作戦を見る。<b>先行が多いと前がばてて「差し」が届く</b>。</li>
+          <li><b>カーブ</b>: コースの帯の黄色い破線がカーブ。軽いカモは小回りで速く、重いカモは外にふくらむ。差しは外を回るぶん少し遅れ、内の枠がほんの少し得。カーブの多いコースは、軽いカモと先行向き。</li>
           <li>実況と調教のようすに、性格が出る。</li>
         </ol>
         <h2>対戦（人のカモと）</h2>
@@ -190,6 +191,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Training: "Boost" helps today's race, "Reveal" teaches you about an untrained section.</li>
           <li>Favorite food raises motivation. The same food too often makes it sulk.</li>
           <li>From L on, check the tactics in the field. <b>Many front-runners means a closer can win.</b></li>
+          <li><b>Curves</b>: the yellow dashes on the course bar are curves. Light ducks cut them tight; heavy ducks swing wide. Closers lose a little going around, and inner lanes gain a tiny edge. Curvy courses suit light ducks and front-runners.</li>
           <li>Commentary and training reveal its personality.</li>
         </ol>
         <h2>Versus (other players' ducks)</h2>

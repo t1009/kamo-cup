@@ -64,8 +64,8 @@ const PATTERNS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
   [/^デビュー(\d)連勝$/, (m) => `${m[1]} wins from debut`],
   [/^(\d)連勝$/, (m) => `${m[1]} wins in a row`],
   [/^最終戦で(L|重賞|G1)へ$/, (m) => `Up to ${m[1] === '重賞' ? 'graded' : m[1]} in the last race`],
-  [/^G1 (\d)着$/, (m) => `G1, ${ordinal(Number(m[1]))}`],
-  [/^決勝 (\d)着$/, (m) => `Final: ${ordinal(Number(m[1]))}`],
+  [/^G1 (\d+)着$/, (m) => `G1, ${ordinal(Number(m[1]))}`],
+  [/^決勝 (\d+)着$/, (m) => `Final: ${ordinal(Number(m[1]))}`],
   // 名前のエラー
   [/^「(.+)」はカードに描けない文字です$/, (m) => `"${m[1]}" cannot be drawn on the card`],
 ];

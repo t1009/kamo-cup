@@ -425,3 +425,6 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .parents-box .chip.par { display: inline-flex; align-items: center; gap: 6px; text-align: left; }
 .parents-box .chip.par .owner { display: block; }
 .season-duck .lineage { color: var(--cream); }
+/* コースの帯のカーブの印（D129。グラデーションは使わず、破線） */
+.secbar .curve { position: absolute; top: -5px; height: 0; border-top: 3px dashed var(--yellow); pointer-events: none; }
+.secbar { margin-top: 9px; }

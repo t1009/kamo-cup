@@ -218,7 +218,24 @@ export interface Course {
   /** ひとことの説明（出走表に出す）。 */
   note: string;
   segments: Segment[];
+  /** カーブ（スタートからの距離。D129）。中では、かるいカモが小回りで速く、おもいカモと差しは外にふくらむ。内の枠が少し得。 */
+  curves: ReadonlyArray<{ from: number; to: number }>;
 }
+
+/**
+ * カーブの強さ（0〜1。カーブの真ん中がいちばん強い。カーブの外は 0）。D129
+ * レースの計算と、レースの絵（レーンが内に寄る）の両方で使う。
+ */
+export function curveAt(course: Course, p: number): number {
+  for (const c of course.curves) if (p > c.from && p < c.to) return Math.sin((Math.PI * (p - c.from)) / (c.to - c.from));
+  return 0;
+}
+/** カーブで、体重1あたり変わる速さ（かるいと速く、おもいと遅い）。 */
+export const CURVE_WEIGHT = 0.03;
+/** カーブで、差しが外を回って遅れる分。 */
+export const CURVE_SASHI = 0.05;
+/** カーブで、いちばん内の枠が得をする分（外ほど小さい。運の要素なので小さく）。 */
+export const CURVE_INNER = 0.04;
 
 /** 全長（どのコースも同じ。テンポを保つため）。 */
 export const RACE_LEN = 300;
@@ -226,11 +243,11 @@ export const RACE_LEN = 300;
 export const TICKS_PER_SEC = 16;
 
 export const COURSES: readonly Course[] = [
-  { id: 'ike', name: '公園の池コース', note: '陸・水・空が同じ長さ', segments: [{ kind: 'run', len: 100 }, { kind: 'swim', len: 100 }, { kind: 'fly', len: 100 }] },
-  { id: 'yosui', name: '田んぼの用水路コース', note: '水が長い', segments: [{ kind: 'run', len: 60 }, { kind: 'swim', len: 180 }, { kind: 'fly', len: 60 }] },
-  { id: 'kawa', name: '川下りコース', note: '水から始まる', segments: [{ kind: 'swim', len: 150 }, { kind: 'run', len: 70 }, { kind: 'fly', len: 80 }] },
-  { id: 'okujo', name: '屋上から飛び立つコース', note: '空から始まる', segments: [{ kind: 'fly', len: 140 }, { kind: 'swim', len: 90 }, { kind: 'run', len: 70 }] },
-  { id: 'saka', name: '坂の町コース', note: '陸が長い', segments: [{ kind: 'run', len: 170 }, { kind: 'fly', len: 70 }, { kind: 'swim', len: 60 }] },
+  { id: 'ike', name: '公園の池コース', note: '陸・水・空が同じ長さ', segments: [{ kind: 'run', len: 100 }, { kind: 'swim', len: 100 }, { kind: 'fly', len: 100 }], curves: [{ from: 70, to: 110 }, { from: 180, to: 220 }] },
+  { id: 'yosui', name: '田んぼの用水路コース', note: '水が長い', segments: [{ kind: 'run', len: 60 }, { kind: 'swim', len: 180 }, { kind: 'fly', len: 60 }], curves: [{ from: 110, to: 160 }] },
+  { id: 'kawa', name: '川下りコース', note: '水から始まる', segments: [{ kind: 'swim', len: 150 }, { kind: 'run', len: 70 }, { kind: 'fly', len: 80 }], curves: [{ from: 40, to: 80 }, { from: 100, to: 140 }] },
+  { id: 'okujo', name: '屋上から飛び立つコース', note: '空から始まる', segments: [{ kind: 'fly', len: 140 }, { kind: 'swim', len: 90 }, { kind: 'run', len: 70 }], curves: [{ from: 160, to: 200 }] },
+  { id: 'saka', name: '坂の町コース', note: '陸が長い', segments: [{ kind: 'run', len: 170 }, { kind: 'fly', len: 70 }, { kind: 'swim', len: 60 }], curves: [{ from: 50, to: 80 }, { from: 120, to: 150 }] },
 ];
 
 /** コースの、ある位置の区間。 */
@@ -542,9 +559,19 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   const talkedBound = bounds.map(() => false);
   let slipDone = false;
   let gustDone = false;
+  const curveCalled = course.curves.map(() => false);
   for (let t = 0; t < 2000 && finish.some((f) => f === Infinity); t++) {
     if (record) track.push([...pos]);
     const rankNow = rankOf();
+    // 先頭がカーブに入った（D129）
+    {
+      const lead = Math.max(...pos);
+      course.curves.forEach((c, k) => {
+        if (curveCalled[k] || lead < c.from) return;
+        curveCalled[k] = true;
+        say(t, 'kuma', course.curves.length > 1 ? `${k + 1}つ目のカーブ！` : 'カーブに入った！');
+      });
+    }
     for (let i = 0; i < n; i++) {
       if (finish[i] !== Infinity) continue;
       const e = entrants[i]!;
@@ -586,6 +613,18 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         let ahead = Infinity;
         for (let j = 0; j < n; j++) if (j !== i && finish[j] === Infinity && pos[j]! > pos[i]!) ahead = Math.min(ahead, pos[j]! - pos[i]!);
         if (ahead >= 1 && ahead <= 6) v += e.tactic === 'sashi' ? DRAFT_SASHI : DRAFT;
+      }
+      // カーブ（D129）: かるいと小回りで速く、おもいと外にふくらむ。差しは外を回るぶん遅い。内の枠が少し得
+      const ck = curveAt(course, pos[i]!);
+      if (ck > 0) {
+        const inner = n > 1 ? (n - e.lane) / (n - 1) : 0;
+        v += ck * (-CURVE_WEIGHT * W + CURVE_INNER * inner - (e.tactic === 'sashi' ? CURVE_SASHI : 0));
+        if (e.isPlayer && ck > 0.5 && !talked.has(`${i}:curve`) && W !== 0) {
+          talked.add(`${i}:curve`);
+          events.push(W >= 1
+            ? { tick: t, who: 'kitsune', text: `${name(i)}、カーブで外にふくらんだ`, i, stat: 'weight', dir: 1 }
+            : { tick: t, who: 'kuma', text: `${name(i)}、カーブを小回りで抜けた！`, i, stat: 'weight', dir: -1 });
+        }
       }
       // 気質（どれも両端に得と損がある）
       if (sec === 'fly') v -= 0.025 * W; // かるいと空で速い、おもいと遅い
@@ -1398,7 +1437,7 @@ export function careerScore(c: Career): number {
  * 同じ卵から生まれた別のカモたち（育て方・レースの選び方はでたらめ）の現役生活を回し、自分が上位何%かを出す。
  * 本番では、30人に届けば、今週の卵を育てた全員と比べる（卵は一羽ずつちがう。D122）。
  */
-export function rarityAmong(c: Career, trials = 1500): { topPercent: number; trials: number } {
+export function rarityAmong(c: Career, trials = 500): { topPercent: number; trials: number } {
   const better = ghostsBetter(c, 0, trials);
   return { topPercent: topPercentOf(better, trials), trials };
 }
