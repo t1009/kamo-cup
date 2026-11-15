@@ -83,7 +83,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li><b>21時15分のファイナルレース</b>: 未勝利のカモたちの夜のしめのレース。出走表が決まる20時50分から、締切の21時15分まで予想できます。</li></ul>
         <p>どちらも、締切のあと全員で同じレースを見ます。「今夜の予想レース」の上の切りかえで選びます。</p>
         <h2>おかわりの卵</h2>
-        <p>練習の卵です。あなただけの毎回ちがう卵で、7戦を続けて走れます。広告を見て遊べ、順位と pt には入りません。お店の道具は、おかわりの卵だけに使えます。</p>`;
+        <p>練習の卵です。1日1個、あなただけの卵で、7戦を続けて走れます。広告を見て遊べ、順位と pt には入りません。お店の道具は、おかわりの卵だけに使えます。G1 に上がったら、その場で CPU の G1 を走るか、20時50分までに申し込んで今夜21時の G1（おかわりの組。人のカモと走る）に出るかを選べます。</p>`;
     case 'terms':
       return `
         <p>この規約は、KAMO CUP（以下「本サービス」）を使うときの決まりです。本サービスを使った人は、この規約に同意したものとします。</p>
@@ -210,7 +210,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li><b>21:15 Final Race</b>: the closing race of the night for winless ducks. Picks open at 20:50 when the field is set, and close at 21:15.</li></ul>
         <p>After each closes, everyone watches the same race. Switch between them at the top of Tonight's prediction race.</p>
         <h2>Extra eggs</h2>
-        <p>Practice eggs. Each one is unique to you, and you can run all 7 races in a row. They are played after an ad and do not count for ranking or pt. Shop items work on extra eggs only.</p>`;
+        <p>Practice eggs: one a day, unique to you, and you can run all 7 races in a row. They are played after an ad and do not count for ranking or pt. Shop items work on extra eggs only. When one reaches G1, run the CPU G1 right away, or enter by 20:50 JST to run in tonight's 21:00 G1 (extra-egg group, against other players' ducks).</p>`;
     case 'terms':
       return `
         <p class="muted">This is an English summary. The Japanese terms prevail.</p>

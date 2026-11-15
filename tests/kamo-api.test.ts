@@ -270,15 +270,17 @@ describe('同じ卵の全員の中の順位（R3）', () => {
     const s = setup();
     const b = browser(s.app);
     const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    let c: Career = { ...newCareer(today, key, 2), name: 'ガー子' };
+    let c: Career = { ...newCareer(today, key, 1), name: 'ガー子' };
     const turns: TurnChoice[] = [];
     for (let k = 0; c.stage !== 'retired'; k++) {
       const t: TurnChoice = { option: 0, training: 'rest', food: 'aona', ...(c.stage !== 'maiden' ? { tactic: 'jizai' as const } : {}) };
       turns.push(t);
       c = playTurn(c, key, t).career;
     }
-    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 2, name: 'ガー子', turns, quiz: QUIZ })).json()) as { rank: unknown };
+    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 1, name: 'ガー子', turns, quiz: QUIZ })).json()) as { rank: unknown };
     expect(row.rank).toBeNull();
+    // おかわりの卵は1日1個まで（D145）: 2個目は受け付けない
+    expect((await b('/api/kamo/run', { date: today, eggNo: 2, name: 'ガー子', turns, quiz: QUIZ })).status).toBe(400);
   });
 });
 

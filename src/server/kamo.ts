@@ -11,6 +11,7 @@ import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice
 import { checkDuckName, checkNick } from '../core/duckname.ts';
 import { applyStartItems, FRAME_COLORS, STAGE_STYLES, type ItemId } from '../core/duckshop.ts';
 import { credit, equipOf, itemsFor } from './kamowallet.ts';
+import { practiceCupsOf } from './kamoextra.ts';
 import { EN } from '../web/duck/strings-en.ts';
 import { toEnglish } from '../web/duck/trx.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -22,7 +23,8 @@ import { seasonLabel } from './kamoseason.ts';
 /** 1羽の手順の数の上限（シーズンは7戦。余裕を見て12）。 */
 const MAX_TURNS = 12;
 /** おかわりの卵の番号の上限（それより先は受け付けない）。 */
-const MAX_EGG_NO = 50;
+/** おかわりの卵は1日1個まで（D145。持ち主の「1日1回まででいい」）。卵の番号は 0 が今週の卵、1 がその日のおかわり。 */
+const MAX_EGG_NO = 1;
 
 /** プレイヤーの KAMO CUP の鍵（プレイヤーの番号と秘密の塩から決まる。画面には教えるが、画面は選べない）。 */
 export async function kamoKey(salt: string, playerId: string): Promise<string> {
@@ -136,8 +138,9 @@ export function replayTurns(key: string, input: Pick<RunInput, 'date' | 'eggNo' 
     let fixed: FixedRace | undefined;
     if (t.cup !== undefined) {
       fixed = cups.get(t.cup);
+      // 今週の卵は cupsOf の組、おかわりの卵はおかわりの組（practiceCupsOf。D145）だけが渡される
       const want = fixed?.title === LAST_RACE_TITLE ? 'maiden' : 'kessho';
-      if (!fixed || c.stage !== want || input.eggNo !== 0) throw new GameError('G1 の組の記録が見つかりません');
+      if (!fixed || c.stage !== want) throw new GameError('G1 の組の記録が見つかりません');
     }
     const stage = c.stage;
     const out = playTurn(c, key, choice, false, rivals, fixed);
@@ -292,7 +295,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     if (!saved || saved.turns !== JSON.stringify(input.turns)) throw new GameError('シーズンの記録が合いません。開き直してください');
   }
   const partial = season && input.date < weekStart(jstDate(ctx.now()));
-  const cups = season ? (await cupsOf(ctx, who.playerId, input.date)).map : new Map<number, FixedRace>();
+  const cups = season ? (await cupsOf(ctx, who.playerId, input.date)).map : input.eggNo > 0 ? (await practiceCupsOf(ctx, who.playerId, input.date)).map : new Map<number, FixedRace>();
   const lineage = season ? await lineageOf(ctx, who.playerId, input.date) : undefined;
   const { career, readHits, looks, ghosts, faced } = replayRun(key, input, ctx.words.ng, matches, items, partial, cups, lineage);
   const deco = await equipOf(ctx, who.playerId);

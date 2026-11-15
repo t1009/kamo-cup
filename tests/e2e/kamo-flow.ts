@@ -613,6 +613,72 @@ async function lastFlow(width: number): Promise<void> {
   await browser.close();
 }
 
+/**
+ * おかわりの組（D145）: G1 に上がったおかわりのカモ（続きを端末に置いておく）で、出走前の上の欄から今夜の G1 に申し込む →
+ * 待つ画面 → 21時5分に開き直すと、続きから結果を見る。
+ */
+async function extraFlow(width: number): Promise<void> {
+  await toNextMonday();
+  // おかわりの卵（1個目）が、5戦以内に G1 に上がるプレイヤー
+  let found: { pid: string; key: string; turns: TurnChoice[] } | null = null;
+  const today = jstDay(await addClock(0));
+  for (let i = 1; !found && i < 4000; i++) {
+    const pid = (0xab000 + i + width * 10000).toString(16).padStart(32, '0');
+    const key = await kamoKey('e2e', pid);
+    let c: Career = { ...newCareer(today, key, 1), name: 'レンシュウ' };
+    const turns: TurnChoice[] = [];
+    while (c.stage !== 'kessho' && c.stage !== 'retired' && turns.length < 5) {
+      const t = oraclePick(c, key);
+      turns.push(t);
+      c = playTurn(c, key, t).career;
+    }
+    if (c.stage === 'kessho') found = { pid, key, turns };
+  }
+  assert.ok(found, 'おかわりの組の試験のカモが見つからない');
+  const browser = await chromium.launch({ channel: 'msedge' });
+  const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
+  await ctx.addCookies([{ name: 'kc_pid', value: found.pid, url: BASE }]);
+  const progress = JSON.stringify({ date: today, eggNo: 1, key: found.key, name: 'レンシュウ', turns: found.turns, rivals: {}, items: [] });
+  await ctx.addInitScript((p) => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('kamo_progress', p);
+      sessionStorage.setItem('seeded', '1');
+    }
+  }, progress);
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-extra-open]');
+  await noOverflow(page, `おかわりの組の誘い（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/extra-offer-${width}.png`, fullPage: true });
+  await page.click('[data-extra-open]');
+  await page.click('[data-xt="swim"]');
+  await page.click('[data-xf="sakana"]');
+  await page.click('[data-xc="sashi"]');
+  await page.click('[data-x-go]');
+  await page.waitForSelector('[data-x-cancel]');
+  await noOverflow(page, `おかわりの組に申し込んだ（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/extra-wait-${width}.png`, fullPage: true });
+  // 21時5分: 開き直すと、続きから結果を見る
+  {
+    const now = await addClock(0);
+    await addClock(Date.parse(`${jstDay(now)}T21:05:00+09:00`) - now);
+  }
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-x-watch]');
+  await page.click('[data-x-watch]');
+  await page.waitForSelector('canvas');
+  await page.click('[data-skip]');
+  await page.waitForSelector('[data-next]');
+  assert.match((await page.textContent('.res-head')) ?? '', /おかわりの組/);
+  await noOverflow(page, `おかわりの組の結果（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/extra-result-${width}.png`, fullPage: true });
+  say(`${width}px: おかわりの組（G1 のおかわりのカモが、今夜21時の G1 に申し込む → 待つ → 結果）`);
+  assert.deepEqual(errors, [], '画面のエラー（おかわりの組）');
+  await browser.close();
+}
+
 let failed = false;
 try {
   for (let i = 0; i < 60; i++) {
@@ -656,6 +722,8 @@ try {
   // ファイナルレース（D130）は時計を2週進めるので、日ごとの人数を数えたあとに
   await lastFlow(390);
   await lastFlow(320);
+  await extraFlow(390);
+  await extraFlow(320);
   say('完了');
 } catch (e) {
   failed = true;

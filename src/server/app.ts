@@ -13,6 +13,7 @@ import { getSeason, postTurn, seasonStandings, takeSlot } from './kamoseason.ts'
 import { cupMine, cupTick, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
 import { cancelLast, enterLast, getLastRace, lastMine, placeLastBet } from './kamolast.ts';
 import { createWatch, setWatchDelay, startWatch, watchView } from './kamowatch.ts';
+import { cancelExtra, enterExtra, extraMine } from './kamoextra.ts';
 import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, prepLive, runDuel, setDuel, startRoom } from './kamoduel.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { RULES_LATEST } from '../core/duckrace.ts';
@@ -257,6 +258,24 @@ export function createApp(deps: AppDeps) {
     const w = await who(c);
     await placeLastBet(ctx, w, await c.req.json().catch(() => null));
     return c.json(await getLastRace(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
+  });
+  /** おかわりの組（D145）: 今夜の自分の欄・申し込む（手順と調教・エサ・作戦）・やめる。 */
+  app.get('/api/kamo/extra', async (c) => {
+    const pid = playerId(c, true)!;
+    await cupTick(ctx, deps.salt);
+    return c.json(await extraMine(ctx, pid));
+  });
+  app.post('/api/kamo/extra/entry', async (c) => {
+    await limit(c);
+    const w = await who(c);
+    await enterExtra(ctx, deps.salt, w, await c.req.json().catch(() => null));
+    return c.json(await extraMine(ctx, w.playerId));
+  });
+  app.post('/api/kamo/extra/cancel', async (c) => {
+    await limit(c);
+    const pid = playerId(c, true)!;
+    await cancelExtra(ctx, pid);
+    return c.json(await extraMine(ctx, pid));
   });
   /** 一緒に見る部屋（D143）: 作る・様子・遅らせる秒数・スタート。部屋の中ではスタートまで結果を見せない。 */
   app.post('/api/kamo/watch', async (c) => {

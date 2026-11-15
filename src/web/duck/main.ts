@@ -660,6 +660,136 @@ function watchScreen(code: string): void {
   void poll();
 }
 
+// ---------------------------------------------------------------- おかわりの組（D145。G1 に上がったおかわりのカモが、今夜21時の G1 に出る）
+
+/** 今夜の自分のおかわりの組（src/server/kamoextra.ts の ExtraMine）。 */
+interface ExtraMine {
+  date: string;
+  entered: boolean;
+  eggNo: number | null;
+  prep: { training: Training; food: Food; tactic: Tactic } | null;
+  closeAt: string;
+  startAt: string;
+  closed: boolean;
+  settled: boolean;
+  course: string;
+  weather: Weather;
+  heatId: number | null;
+  fixed: FixedRace | null;
+}
+
+/** おかわりの組の1戦（番号 → 自分から見た組）。続きの保存と再現に使う。 */
+let practiceCups: Record<string, FixedRace> = {};
+
+async function fetchExtra(): Promise<ExtraMine | null> {
+  try {
+    const res = await fetch('/api/kamo/extra', { credentials: 'same-origin' });
+    return res.ok ? ((await res.json()) as ExtraMine) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 出走前（おかわりの G1）の上の「今夜21時の G1 に出る」（締切の前で、まだ申し込んでいないとき）。 */
+async function fillExtraOffer(): Promise<void> {
+  const box = app.querySelector<HTMLElement>('[data-extra-offer]');
+  if (!box) return;
+  const m = await fetchExtra();
+  if (!m || !app.contains(box) || m.closed) return;
+  if (m.entered) {
+    box.innerHTML = enPunct(`<section class="frame small extra-offer"><b>${tr('今夜21時の G1（おかわりの組）に申し込んでいます')}</b><div class="btns tight"><button class="btn dot" data-extra-wait>${tr('申し込みを見る')}</button></div></section>`);
+    box.querySelector('[data-extra-wait]')!.addEventListener('click', () => void extraWaitScreen(), { once: true });
+    return;
+  }
+  box.innerHTML = enPunct(`<section class="frame small extra-offer"><h2>${px('kuma', 2)}${tr('今夜21時の G1 に出る？')}</h2>
+    <div>${tr('おかわりのカモも、今夜21時の G1（おかわりの組）に出られます。人のカモと走ります（今週の卵の KAMO CUP とは別の組。順位には入りません）。申し込みは{t}まで。', { t: jstTime(m.closeAt) })}</div>
+    <div class="btns tight"><button class="btn yellow dot" data-extra-open>${tr('今夜の G1 に出る')}</button></div>
+    <div class="small muted">${tr('申し込まなければ、下でいつもどおり CPU の G1 をすぐ走れます')}</div></section>`);
+  box.querySelector('[data-extra-open]')!.addEventListener('click', () => extraEntryScreen(m), { once: true });
+}
+
+/** おかわりの組に申し込む（調教・エサ・作戦を選ぶ）。 */
+function extraEntryScreen(m: ExtraMine, msg = ''): void {
+  const c = career!;
+  const course = COURSES.find((x) => x.id === m.course) ?? COURSES[0]!;
+  const sel: { training: Training | null; food: Food | null; tactic: Tactic | null } = { training: m.prep?.training ?? null, food: m.prep?.food ?? null, tactic: m.prep?.tactic ?? null };
+  const chips = (kind: 'xt' | 'xf' | 'xc', items: ReadonlyArray<{ id: string; label: string }>, now: string | null) =>
+    `<div class="train">${items.map((x) => `<button class="chip" data-${kind}="${x.id}" aria-pressed="${now === x.id}">${esc(x.label)}</button>`).join('')}</div>`;
+  mount(enPunct(`<div class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
+    <section class="frame cup-box"><h2>${duck(c.look, 0, 2)}${esc(c.name)}</h2>
+      <div class="cup-course"><b>${esc(tr(course.name))}</b> ${weatherTag(m.weather)}</div>${courseBar(course)}
+      <div class="cup-pick"><div class="small dot">${tr('調教')}</div>${chips('xt', TRAININGS.map((t) => ({ id: t, label: tr(TRAINING_LABEL[t]) })), sel.training)}
+        <div class="small dot">${tr('エサ')}</div>${chips('xf', FOODS.map((f) => ({ id: f, label: tr(FOOD_LABEL[f]) })), sel.food)}
+        <div class="small dot">${tr('作戦')}</div>${chips('xc', TACTICS.map((t) => ({ id: t, label: tr(TACTIC_LABEL[t]) })), sel.tactic)}</div>
+      <div class="small muted">${tr('{t}まで変えられます。21時を過ぎたら、この卵の続きから結果を見られます', { t: jstTime(m.closeAt) })}</div>
+      <div class="small err">${esc(msg)}</div></section>
+    <div class="go-dock"><button class="go dot" data-x-go disabled>${tr('これで申し込む')}</button></div>
+    <div class="btns one"><button class="btn dot" data-x-back>${tr('やめて、CPU の G1 を走る')}</button></div>`));
+  const go = app.querySelector<HTMLButtonElement>('[data-x-go]')!;
+  const refresh = () => (go.disabled = !(sel.training && sel.food && sel.tactic));
+  const bind = (attr: 'xt' | 'xf' | 'xc', set: (v: string) => void) => app.querySelectorAll<HTMLButtonElement>(`[data-${attr}]`).forEach((b) => b.addEventListener('click', () => {
+    set(b.dataset[attr]!);
+    app.querySelectorAll(`[data-${attr}]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    sfx('tap');
+    refresh();
+  }));
+  bind('xt', (v) => (sel.training = v as Training));
+  bind('xf', (v) => (sel.food = v as Food));
+  bind('xc', (v) => (sel.tactic = v as Tactic));
+  refresh();
+  app.querySelector('[data-x-back]')!.addEventListener('click', () => paddock(), { once: true });
+  go.addEventListener('click', async () => {
+    if (go.disabled) return;
+    go.disabled = true;
+    try {
+      await api<ExtraMine>('/api/kamo/extra/entry', { eggNo: c.eggNo, name: c.name, turns: turnLog, ...sel });
+      saveProgress();
+      void extraWaitScreen();
+    } catch (e) {
+      extraEntryScreen(m, (e as Error).message);
+    }
+  });
+}
+
+/** おかわりの組を待つ（21時を過ぎたら、結果を見る）。 */
+async function extraWaitScreen(): Promise<void> {
+  mount('<div class="boot">…</div>');
+  const m = await fetchExtra();
+  const c = career;
+  if (!m || !c) return goHome();
+  if (m.settled && m.fixed && m.heatId !== null && m.prep) {
+    mount(enPunct(`<div class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
+      <section class="frame small center">${duck(c.look, 0, 3)}<br>${esc(c.name)}${tr('のレースが終わりました')}</section>
+      <div class="go-dock"><button class="go dot" data-x-watch>${tr('結果を見る')}</button></div>`));
+    app.querySelector('[data-x-watch]')!.addEventListener('click', () => {
+      const t: TurnChoice = { option: 0, training: m.prep!.training, food: m.prep!.food, tactic: m.prep!.tactic, cup: m.heatId! };
+      practiceCups[String(m.heatId)] = m.fixed!;
+      const before = c;
+      const out = playTurn(before, KEY, t, true, [], m.fixed!);
+      turnLog.push(t);
+      raceScreen(out.prep.field, out.result, {
+        outcome: out, title: tr('G1（おかわりの組）'), course: m.fixed!.course, weather: m.fixed!.weather, training: t.training, food: t.food, marks: [], bet: null, odds: null, crowd: null,
+        feel: out.prep.feel, loveSection: out.prep.loveSection, motivation: out.prep.motivation, tactic: t.tactic!,
+      });
+    }, { once: true });
+    return;
+  }
+  if (!m.entered) return paddock();
+  mount(enPunct(`<div class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
+    <section class="frame small center">${duck(c.look, 0, 3)}<br>${tr('{name}は、今夜{t}の G1 に出走します。21時を過ぎたら、おかわりの卵の続きから結果を見られます。', { name: esc(c.name), t: jstTime(m.startAt) })}</section>
+    ${m.closed ? `<div class="go-dock"><div class="go dot off">${tr('締め切りました。21時に発走します')}</div></div>` : `<div class="btns one"><button class="btn dot" data-x-cancel>${tr('申し込みをやめる（CPU の G1 を走る）')}</button></div>`}
+    <div class="btns one"><button class="btn dot" data-x-home>${tr('はじめの画面へ')}</button></div>`));
+  app.querySelector('[data-x-cancel]')?.addEventListener('click', async () => {
+    try {
+      await api<ExtraMine>('/api/kamo/extra/cancel', {});
+    } catch {
+      /* 締切のあとなど。待つ画面に戻る */
+    }
+    void extraWaitScreen();
+  }, { once: true });
+  app.querySelector('[data-x-home]')!.addEventListener('click', () => void goHome(), { once: true });
+}
+
 // ---------------------------------------------------------------- 毎晩21時15分のファイナルレース（D130）
 
 /** 今夜の自分のファイナルレース（src/server/kamolast.ts の LastMine）。 */
@@ -798,6 +928,8 @@ interface Progress {
   rivals?: Record<string, Rival[]>;
   /** おかわりの卵で使った道具。 */
   items?: ItemId[];
+  /** おかわりの組の1戦（番号 → 自分から見た組。D145）。 */
+  cups?: Record<string, FixedRace>;
 }
 
 /** pt の財布（サーバーから。つながらないときは null）。D103 */
@@ -844,7 +976,7 @@ function setHints(on: boolean): void {
 function saveProgress(): void {
   try {
     if (!career || career.stage === 'retired') localStorage.removeItem('kamo_progress');
-    else localStorage.setItem('kamo_progress', JSON.stringify({ date: career.date, eggNo: career.eggNo, key: KEY, name: career.name, turns: turnLog, rivals: rivalLog, items: usedItems } satisfies Progress));
+    else localStorage.setItem('kamo_progress', JSON.stringify({ date: career.date, eggNo: career.eggNo, key: KEY, name: career.name, turns: turnLog, rivals: rivalLog, items: usedItems, cups: practiceCups } satisfies Progress));
   } catch {
     /* 保存できない端末では、その場かぎり */
   }
@@ -1361,6 +1493,7 @@ function paddock(): void {
   mount(`
     <div class="res-head dot">${esc(stageTitle(c))}</div>
     <div class="hint-toggle"><span class="small dot">${tr('ヒント')}</span><button class="hint-sw dot" data-hints aria-pressed="${!hints}" aria-label="${hints ? tr('ヒントをなしにする') : tr('ヒントをありにする')}"><span class="${hints ? 'cur' : ''}">ON</span><span class="${hints ? '' : 'cur'}">OFF</span></button><span class="small muted">${hints ? tr('おすすめの札が出ます') : tr('自分で読む（引退カードに「自力読み」の印）')}</span></div>
+    ${c.eggNo > 0 && c.stage === 'kessho' && online ? '<div data-extra-offer></div>' : ''}
     ${hints ? `<div class="auto-pick"><button class="btn yellow dot" data-auto>${tr('おすすめで決める')}</button><span class="small muted">${tr('ヒントのとおりに選びます。あとは「出走！」を押すだけ')}</span></div>` : ''}
     ${first ? `<section class="frame first-run"><h2>${duck(c.look, 0, 2)}${esc(c.name)}${tr('、はじめての出走')}</h2>
       <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note></span></div>
@@ -1390,6 +1523,7 @@ function paddock(): void {
     <div data-field></div>
     <div class="go-dock"><button class="go dot" data-start disabled>${waitText}</button></div><div class="small center err" data-go-err></div>`);
   const goBtn = app.querySelector<HTMLButtonElement>('[data-start]')!;
+  if (app.querySelector('[data-extra-offer]')) void fillExtraOffer();
   app.querySelector<HTMLDetailsElement>('[data-memo]')?.addEventListener('toggle', (ev) => setMemoOpen((ev.currentTarget as HTMLDetailsElement).open));
   let fieldInfo: { field: Entrant[]; option: RaceOption; marks: string[]; odds: number[] | null; crowd: number[] | null } | null = null;
   let betLane: number | null = null;
@@ -2215,6 +2349,14 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
 
 /** おかわりの卵（練習）へ。広告のあと（広告を出さない設定なら、すぐ）。 */
 function practiceEgg(): void {
+  // おかわりの卵は1日1個まで（D145）。途中の卵があれば続きから
+  if (resume()) return;
+  if (online && loadAlbum().raised.some((e) => e.date === date && e.eggNo > 0)) {
+    mount(enPunct(`<div class="res-head dot">${tr('おかわりの卵')}</div><section class="frame small center">${tr('おかわりの卵は1日1個までです。また明日どうぞ')}</section><div class="go-dock"><button class="go dot" data-back>${tr('はじめの画面へ')}</button></div>`));
+    app.querySelector('[data-back]')!.addEventListener('click', () => void goHome(), { once: true });
+    return;
+  }
+  practiceCups = {};
   eggNo = nextPracticeEgg();
   usedItems = [];
   career = null;
@@ -3251,12 +3393,15 @@ function resume(): boolean {
     usedItems = (p.items ?? []).filter(isItem);
     let c: Career = applyStartItems({ ...newCareer(p.date, KEY, p.eggNo), name: p.name }, usedItems, KEY);
     rivalLog = p.rivals ?? {};
-    for (const t of p.turns) c = playTurn(c, KEY, t, false, t.match ? rivalLog[String(t.match)] ?? [] : []).career;
+    practiceCups = p.cups ?? {};
+    for (const t of p.turns) c = playTurn(c, KEY, t, false, t.match ? rivalLog[String(t.match)] ?? [] : [], t.cup ? practiceCups[String(t.cup)] : undefined).career;
     eggNo = p.eggNo;
     career = c;
     turnLog = [...p.turns];
     quizLog = null;
     if (c.stage === 'retired') quizScreen(null, c.races[c.races.length - 1]?.place ?? 6);
+    // G1 のおかわりのカモは、今夜のおかわりの組に申し込んでいれば、待つ画面（21時を過ぎていれば結果）へ
+    else if (c.stage === 'kessho' && online) void fetchExtra().then((m) => (m?.entered && m.eggNo === c.eggNo ? extraWaitScreen() : paddock()));
     else paddock();
     return true;
   } catch {

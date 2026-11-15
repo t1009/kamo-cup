@@ -10,8 +10,8 @@ import { DECOS, ITEMS, isItem, SHARE_PT, type DecoSlot, type ItemId } from '../c
 
 /** 決勝の的中を見に行く日数（それより前の予想は、もう足さない）。 */
 const SETTLE_DAYS = 14;
-/** おかわりの卵の番号の上限（kamo.ts の MAX_EGG_NO と同じ）。 */
-const MAX_EGG = 50;
+/** おかわりの卵の番号の上限（kamo.ts の MAX_EGG_NO と同じ。1日1個。D145）。 */
+const MAX_EGG = 1;
 
 export interface WalletView {
   pt: number;

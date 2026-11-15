@@ -21,6 +21,7 @@ import { dayOfWeek, matchesOf } from './kamoseason.ts';
 import { log } from './log.ts';
 import { STARS, starEntrant } from '../core/duckstars.ts';
 import { lastTick } from './kamolast.ts';
+import { extraTick } from './kamoextra.ts';
 
 /** その夜の出走表。 */
 export interface Night {
@@ -142,7 +143,7 @@ async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: str
 }
 
 /** 人が足りない夜の G1 の残りの枠（前の日までの G1 のカモ。足りなければ CPU）。 */
-async function fillMain(ctx: GameCtx, date: string, humans: readonly string[], need: number, seed: number): Promise<Entrant[]> {
+export async function fillMain(ctx: GameCtx, date: string, humans: readonly string[], need: number, seed: number): Promise<Entrant[]> {
   const out: Entrant[] = [];
   if (need <= 0) return out;
   const rows = await ctx.db.all<{ owner_player_id: string; rival: string }>(
@@ -294,6 +295,8 @@ export async function cupTick(ctx: GameCtx, salt: string): Promise<void> {
   await safe(`KAMO CUP ${today}`, () => settleNight(ctx, salt, today));
   // 21時15分のファイナルレース（D130）
   await safe('ファイナルレース', () => lastTick(ctx, salt));
+  // おかわりの組（D145）
+  await safe('おかわりの組', () => extraTick(ctx, salt));
 }
 
 /** 出走表に出す形にする（名前・見た目・持ち主・今週の着順）。 */

@@ -483,3 +483,7 @@ body.big #app .form-note { font-size: 15px; }
 /* 一緒に見る部屋（D143） */
 .watch-new { margin-top: 4px; }
 .watch-count { font-size: 28px; color: var(--yellow); padding: 12px 0; }
+
+/* おかわりの組（D145） */
+.extra-offer { margin-top: 8px; }
+.extra-offer h2 { margin-bottom: 4px; }
