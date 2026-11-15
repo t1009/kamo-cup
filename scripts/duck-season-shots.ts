@@ -1,6 +1,7 @@
 /**
  * 今週のシーズンを、決勝まで行くカモで最後まで遊んで、勝ち上がり・作戦・決勝の予想・引退カードの画面を撮る（確認用）。
  * 決勝まで行くカモは、手順を先に計算して探す（プレイヤーの番号から鍵が決まるので、決勝まで行く番号を選んで、その番号で画面を開く）。
+ * G1 は毎晩21時の KAMO CUP（D125）なので、サーバーの時計を1日ずつ進めて遊ぶ（月曜の10時から。G1 の日は調教などを決めて21時5分に結果を見る）。
  * 使い方: npm run build してから tsx scripts/duck-season-shots.ts [出力先]
  */
 import { chromium, type Page } from 'playwright';
@@ -54,9 +55,22 @@ function findPlayer(week: string): { pid: string; champion: boolean; stages: str
 }
 
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
-  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: SALT, RATE_LIMIT_PER_MIN: '1000' },
+  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: SALT, RATE_LIMIT_PER_MIN: '1000', ALLOW_CLOCK: '1' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
+
+/** サーバーの時計を進める（進めたあとの時刻）。 */
+async function addClock(ms: number): Promise<number> {
+  const r = await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Math.max(0, ms) }) });
+  return Date.parse(((await r.json()) as { now: string }).now);
+}
+const jstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+/** 今日（日本時間）の hh:mm へ。nextDay なら次の日の hh:mm へ。 */
+async function toTime(hhmm: string, nextDay = false): Promise<void> {
+  const now = await addClock(0);
+  const d = jstDay(now + (nextDay ? 86400e3 : 0));
+  await addClock(Date.parse(`${d}T${hhmm}:00+09:00`) - now);
+}
 
 /** 出走前の手順を押して走り、結果まで。 */
 async function race(p: Page, st: Step, shot: (n: string) => Promise<unknown>, taken: Set<string>): Promise<void> {
@@ -98,9 +112,6 @@ async function race(p: Page, st: Step, shot: (n: string) => Promise<unknown>, ta
 }
 
 try {
-  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-  const found = findPlayer(weekStart(today));
-  say(`プレイヤー ${found.pid.slice(0, 8)}…（${found.champion ? '優勝する' : '決勝まで行く'}。${found.stages.join('→')}）`);
   for (let i = 0; i < 60; i++) {
     try {
       if ((await fetch(`${BASE}/duck.html`)).ok) break;
@@ -109,6 +120,15 @@ try {
     }
     await new Promise((r) => setTimeout(r, 500));
   }
+  // 次の月曜の10時から（1日1戦で、週をまたがずに7日遊ぶ）
+  {
+    const now = await addClock(0);
+    const d = new Date(`${jstDay(now)}T00:00:00Z`);
+    const toMon = ((8 - d.getUTCDay()) % 7) || 7;
+    await addClock(Date.parse(`${new Date(d.getTime() + toMon * 86400e3).toISOString().slice(0, 10)}T10:00:00+09:00`) - now);
+  }
+  const found = findPlayer(weekStart(jstDay(await addClock(0))));
+  say(`プレイヤー ${found.pid.slice(0, 8)}…（G1 まで行く。${found.stages.join('→')}。G1 は21時の KAMO CUP なので、結果は走ってみるまで分からない）`);
   const browser = await chromium.launch({ channel: 'msedge' });
   const ctx = await browser.newContext({ viewport: { width: W, height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP' });
   await ctx.addCookies([{ name: 'kc_pid', value: found.pid, url: BASE }]);
@@ -128,8 +148,8 @@ try {
   }
   await p.fill('[data-name]', NAME);
   await p.click('[data-go]');
-  // 1日1戦の枠は、今日の1戦・休んだ日の取り戻し・明日の前倒しで7戦まで（広告を出さない設定なので、すぐ走れる）
-  for (let k = 0, guard = 0; guard < 60; guard++) {
+  // 1日1戦。走ったら次の日の10時へ。G1 の日は、調教などを決めて21時5分に結果を見る
+  for (let k = 0, guard = 0; guard < 80; guard++) {
     await p.waitForTimeout(200);
     if (await p.$('[data-qs]')) break;
     if (await p.$('[data-t]')) {
@@ -150,14 +170,60 @@ try {
       await p.click('[data-quiz]');
       continue;
     }
+    // 21時の KAMO CUP（D125）: 調教・エサ・作戦を決める → 21時5分に結果を見る
+    if (await p.$('[data-cup-watch]')) {
+      await p.click('[data-cup-watch]');
+      await p.waitForSelector('canvas');
+      if (!taken.has('d19-cup-race')) {
+        await p.waitForTimeout(3500);
+        await shot('d19-cup-race');
+      }
+      await p.click('[data-skip]');
+      await p.waitForSelector('[data-next]');
+      if (!taken.has('d19-cup-result')) await shot('d19-cup-result');
+      continue;
+    }
+    if (await p.$('[data-cup-go]')) {
+      await p.click('[data-ct="swim"]');
+      await p.click('[data-cf="sakana"]');
+      await p.click('[data-cc="sashi"]');
+      // 言葉によらず、保存の返事を待つ（英語の画面でも撮れるように）
+      await Promise.all([p.waitForResponse((r) => r.url().includes('/api/kamo/cup/prep')), p.click('[data-cup-go]')]);
+      await p.waitForTimeout(300);
+      if (!taken.has('d19-cup-prep')) {
+        await p.locator('.cup-box').scrollIntoViewIfNeeded();
+        await shot('d19-cup-prep');
+        await p.screenshot({ path: `${OUT}/d19-cup-prep-full.png`, fullPage: true });
+      }
+      await toTime('21:05');
+      await p.reload();
+      await p.waitForSelector('[data-cup-watch], .season-cal', { timeout: 10000 });
+      continue;
+    }
+    if (await p.$('.cup-box') && !(await p.$('[data-cup-go]')) && (await p.$('.season-cal'))) {
+      // G1 に上がった日（今夜はまだ出ない）・締め切った夜は、次の日へ
+      await toTime('10:00', true);
+      await p.reload();
+      await p.waitForSelector('.season-cal, [data-qs], [data-quiz]', { timeout: 10000 });
+      continue;
+    }
     if (await p.$('.season-cal')) {
       if (k === 3 && !taken.has('d17d-season-mid')) {
         await p.waitForTimeout(300);
         await shot('d17d-season-mid');
       }
-      const b = (await p.$('[data-run]')) ? '[data-run]' : (await p.$('[data-catchup]')) ? '[data-catchup]' : (await p.$('[data-advance]')) ? '[data-advance]' : null;
-      if (!b) throw new Error('走れる1戦がないのに、シーズンが終わらない');
-      await p.click(b);
+      if (await p.$('[data-cup]')) {
+        await p.waitForSelector('.cup-box, [data-cup-go]', { timeout: 10000 });
+        continue;
+      }
+      if (!(await p.$('[data-run]'))) {
+        // 今日の1戦は走った: 次の日の10時へ
+        await toTime('10:00', true);
+        await p.reload();
+        await p.waitForSelector('.season-cal, [data-qs], [data-quiz]', { timeout: 10000 });
+        continue;
+      }
+      await p.click('[data-run]');
       await p.waitForSelector('[data-t]');
     }
   }
@@ -168,8 +234,10 @@ try {
   await p.click('[data-answer]');
   await p.waitForSelector('.card-png', { timeout: 60000 });
   await p.waitForTimeout(1500);
-  await shot(found.champion ? 'd12-retire-champion' : 'd12-retire-final');
-  await p.screenshot({ path: `${OUT}/${found.champion ? 'd12-retire-champion' : 'd12-retire-final'}-full.png`, fullPage: true });
+  // 優勝したかは KAMO CUP の結果しだい
+  const champ = ((await p.textContent('body')) ?? '').includes('優勝') ? 'd12-retire-champion' : 'd12-retire-final';
+  await shot(champ);
+  await p.screenshot({ path: `${OUT}/${champ}-full.png`, fullPage: true });
   say(`撮った画面: ${[...taken].join(' ')}`);
   await browser.close();
   if (errors.length) throw new Error(`画面のエラー: ${errors.join('\n')}`);

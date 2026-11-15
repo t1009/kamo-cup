@@ -443,3 +443,6 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 /* コースの帯のカーブの印（D129。グラデーションは使わず、破線） */
 .secbar .curve { position: absolute; top: -5px; height: 0; border-top: 3px dashed var(--yellow); pointer-events: none; }
 .secbar { margin-top: 9px; }
+
+/* G1 の優勝（D139） */
+.hero-line.champ { color: var(--yellow); font-size: 1.3em; }

@@ -17,12 +17,12 @@ const deflate = async (raw: Uint8Array<ArrayBuffer>) => new Uint8Array(deflateSy
 const base = { trials: 500, readOf: 3 };
 const cards: Array<[string, KamoCardData]> = [
   ['win', {
-    ...base, name: 'ポチャ丸', look: 505, lookName: lookName(505), dayLabel: '11月9日の週', head: '決勝 1着', tone: 'win',
+    ...base, name: 'ポチャ丸', look: 505, lookName: lookName(505), dayLabel: '11月9日の週', head: 'KAMO CUP 優勝', tone: 'win',
     races: [{ stage: 'maiden', place: 2 }, { stage: 'maiden', place: 1 }, { stage: 'yosen', place: 1 }, { stage: 'junkessho', place: 2 }, { stage: 'junkessho', place: 1 }, { stage: 'kessho', place: 1 }],
     topPercent: 1, title: rarityTitle(1), readHits: 3, losers: null, waza: ['雨巧者', 'ラストスパート', '大舞台'], nohint: true, frame: 'frame-kin', stage: 'stage-hoshi',
   }],
   ['good', {
-    ...base, name: 'ガー子', look: 110, lookName: lookName(110), dayLabel: '11月9日の週', head: '決勝 3着', tone: 'good',
+    ...base, name: 'ガー子', look: 110, lookName: lookName(110), dayLabel: '11月9日の週', head: 'G1 3着', tone: 'good',
     races: [{ stage: 'maiden', place: 1 }, { stage: 'yosen', place: 2 }, { stage: 'yosen', place: 1 }, { stage: 'junkessho', place: 3 }, { stage: 'junkessho', place: 1 }, { stage: 'kessho', place: 4 }, { stage: 'kessho', place: 3 }],
     topPercent: 12, title: rarityTitle(12), readHits: 2, losers: 41, waza: ['スタートダッシュ'],
   }],

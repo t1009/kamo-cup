@@ -299,7 +299,7 @@ try {
   if (!(await page.$('[data-see]'))) {
     // 締切の前: 予想する → サーバーの時計を締切のあとへ進める → もう一度ひらいて、結果のレースを見る
     await page.click('[data-b="2"]');
-    await page.waitForSelector('text=2番を予想中');
+    await page.waitForSelector('[data-b="2"][aria-pressed="true"]');
     await shot('d15-final');
     const f = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closeAt: string };
     await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Date.parse(f.closeAt) - Date.now() + 60_000 }) });
