@@ -30,7 +30,7 @@ import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
-import { applyStartItems, INVITE_PER_DAY, INVITE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
+import { applyStartItems, INVITE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
 import { careerHead, careerTag, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type FixedRace, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { LAST_TITLE, type NightKind } from '../../core/duckcup.ts';
 import { starByName } from '../../core/duckstars.ts';
@@ -2272,7 +2272,6 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <div class="res-head dot">${tr('引退カード')}</div>
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
-      ${rec ? `<div class="small center share-reward">${tr('このカードのリンクから来た人が1戦走ると、あなたとその人に {pt}pt ずつ（1日{n}人まで）', { pt: INVITE_PT, n: INVITE_PER_DAY })}</div>` : ''}
       <div class="small muted center saved-line" data-saved></div>
       ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= 10) : ''}
       <div class="small muted center rank-note">${tr('順位は、上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ → 平均の着順、の順で、今日の卵を育てた全員と比べます')}</div>
@@ -2471,9 +2470,9 @@ async function landInvite(from: string): Promise<void> {
   }
 }
 
-/** リンクから来た人への案内（1戦走ると、両方に pt）。 */
+/** リンクから来た、はじめての人への案内（1戦走ると pt。シェアした人にも入ることは、どこにも前もって書かない。D152 追記）。 */
 function inviteLine(): string {
-  return invitePt ? `<section class="frame small center invite-line">${tr('リンクから来たお礼：1戦走ると、あなたとシェアした人に {pt}pt ずつ入ります', { pt: `<b class="hit">${invitePt}</b>` })}</section>` : '';
+  return invitePt ? `<section class="frame small center invite-line">${tr('はじめてのお祝い：1戦走ると {pt}pt', { pt: `<b class="hit">${invitePt}</b>` })}</section>` : '';
 }
 /** 卵を割ってから入る招待レース（招待リンクから来た人が、まだカモを持っていないとき。D111）。 */
 let pendingRoom: string | null = null;
@@ -2704,7 +2703,7 @@ async function duelScreen(code: string): Promise<void> {
     btn.disabled = true;
     try {
       const r = await api<VersusRace & { ownerAt: number; ownerPlace: number; left: number; invite?: { status: string; amount: number } }>(`/api/kamo/duel/${v.code}/run`, { prep: p, name: myDuckName() });
-      const thanks = r.invite && r.invite.amount > 0 ? [`<b class="hit">${tr('リンクから来たお礼')} +${r.invite.amount}pt</b>`] : [];
+      const thanks = r.invite && r.invite.amount > 0 ? [`<b class="hit">${tr('はじめてのお祝い')} +${r.invite.amount}pt</b>`] : [];
       if (r.invite) invitePt = 0;
       count('duel_run');
       vsRace(r, tr('挑戦状'), () => {
@@ -3565,12 +3564,12 @@ async function shopScreen(fresh = true): Promise<void> {
       : r.kind === 'buy' ? `${esc(tr(r.note ?? ''))}${tr('を買った')}`
         : r.kind === 'item' ? `${esc(tr(ITEMS.find((x) => x.id === r.note)?.name ?? ''))}${tr('を使った')}`
           : r.kind === 'invite' ? `${tr('シェアから来た人が遊んだお礼')}（${esc(r.note ?? '')}${tr('さん')}）`
-            : r.kind === 'invited' ? `${tr('リンクから来たお礼')}（${esc(r.note ?? '')}${tr('さんのシェア')}）`
+            : r.kind === 'invited' ? tr('はじめてのお祝い')
               : r.kind === 'share' ? tr('シェアのお礼') : esc(r.kind);
   mount(enPunct(`
     <div class="res-head dot">${tr('お店')}</div>
     <section class="frame center"><div class="dot shop-pt">${w.pt} pt</div>
-      <div class="small">${tr('pt は、引退の賞金・珍しさ pt と、今夜の予想レースの的中、シェアのリンクから来た人が遊んだお礼でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません')}</div></section>
+      <div class="small">${tr('pt は、引退の賞金・珍しさ pt と、今夜の予想レースの的中でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません')}</div></section>
     <section class="frame"><h2>${tr('カードの飾り（pt 専用）')}</h2><div class="small muted">${tr('つけた飾りは、引退カードとシェアの絵に描かれます')}</div>
       <div class="shop-list">${DECOS.map((d) => {
         const own = w.owned.includes(d.id);
@@ -3680,7 +3679,7 @@ async function showNews(): Promise<void> {
     if (!res.ok) return;
     const n = (await res.json()) as { lastId: number; races: number; wins: number; recent: Array<{ ghostName: string; place: number; racer: string }>; nemesis: { nick: string; wins: number; losses: number } | null;
       invite?: { total: number; paid: number; welcomedBy: string | null } };
-    // シェアから来た人（D152）: 前に見たところから増えた分と、自分がリンクから来たお礼（1回だけ）
+    // シェアから来た人（D152）: 前に見たところから増えた分と、自分がリンクから来たお祝い（1回だけ）
     const inv = n.invite ?? { total: 0, paid: 0, welcomedBy: null };
     const newVisitors = Math.max(0, inv.total - readNum('kamo_invite_seen'));
     const newPt = Math.max(0, inv.paid - readNum('kamo_invite_paid_seen')) * INVITE_PT;
@@ -3691,7 +3690,7 @@ async function showNews(): Promise<void> {
       <div>${tr('あなたが育てたカモたちが、ゴーストとしてほかの人のレースで {n}回走り、1着 {w}回', { n: n.races, w: n.wins })}</div>
       ${n.recent.slice(0, 3).map((r) => `<div class="small news-row">・${esc(r.racer)}${tr('さんのレースで')} ${esc(r.ghostName)} <b>${r.place}${tr('着')}</b></div>`).join('')}` : ''}
       ${newVisitors ? `<div class="news-title dot">${tr('シェアから遊びに来た人')}</div><div>${tr('あなたのシェアを見て {n}人が遊びに来ました（これまでに {t}人）', { n: newVisitors, t: inv.total })}${newPt ? ` <b class="hit">+${newPt}pt</b>` : ''}</div>` : ''}
-      ${welcome ? `<div>${tr('{nick}さんのシェアから来たお礼', { nick: esc(welcome) })} <b class="hit">+${INVITE_PT}pt</b></div>` : ''}
+      ${welcome ? `<div>${tr('はじめてのお祝い')} <b class="hit">+${INVITE_PT}pt</b></div>` : ''}
       ${n.nemesis ? `<div class="small nemesis-line"><span class="tag red">${tr('宿敵')}</span>${esc(n.nemesis.nick)}${tr('さん')}（${n.nemesis.wins}${tr('勝')}${n.nemesis.losses}${tr('敗')}）</div>` : ''}</section>`);
     if (n.races || newVisitors || welcome) sfx('reward');
     try {
