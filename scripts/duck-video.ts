@@ -5,11 +5,14 @@
  * 画面の上に短い説明（字幕）と、押した場所の印を重ねる（画面のコードは変えない。録画のときだけ差し込む）。
  * 録画は Chrome の画面の配信（CDP の Page.startScreencast）で、3倍の画素のまま1コマずつ受け取り、時刻どおりに ffmpeg でつなぐ
  * （Playwright の録画は CSS の大きさのままで、拡大されないため）。
+ * 同じ録画から、SNS 用の15秒の「開発中」動画（kamo-cup-teaser-15s.mp4。つかみの札 → 卵 → レース → 勝ち上がり → 21時の G1 で優勝 → 引退カード → 終わりの札。
+ * BGM と効果音つき）も作る。見どころの時刻は、遊びながら印（mark）を残しておき、そこを切り出す。
+ * 音はゲームと同じ素材（BGM: 魔王魂・効果音: 効果音ラボ。D114）。魔王魂はクレジットが要るので、終わりの札に入れる（投稿の文にも入れる）。
  * 使い方: npm run build してから npx tsx scripts/duck-video.ts [出力先の mp4]（ffmpeg が要る。環境変数 FFMPEG で場所を指定できる）
  */
 import { chromium, type CDPSession, type Page } from 'playwright';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { mkdirSync, rmSync, existsSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, existsSync, writeFileSync, linkSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { newCareer, raceOptions, type Career, type Food, type Tactic, type Training } from '../src/core/duckrace.ts';
@@ -18,6 +21,9 @@ import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
 
 const OUT = process.argv[2] ?? 'docs/sample/video/kamo-cup-sample.mp4';
 const RAW = join(dirname(OUT), 'raw');
+const TEASER = join(dirname(OUT), 'kamo-cup-teaser-15s.mp4');
+/** SNS 用の動画の長さ（秒）。 */
+const TEASER_SEC = 15;
 const PORT = 8796;
 const BASE = `http://localhost:${PORT}`;
 const SALT = 'video';
@@ -131,7 +137,8 @@ async function toTime(hhmm: string): Promise<void> {
 const OVERLAY = `(() => {
   const css = document.createElement('style');
   css.textContent = '#kcap{position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#14141f;color:#ffc94a;font:700 17px/1.45 "DotGothic16",monospace;padding:9px 10px;box-shadow:inset 0 0 0 3px #ffc94a,0 4px 0 #000;text-align:center;pointer-events:none;display:none;white-space:pre-line}'
-    + '.ktap{position:fixed;width:30px;height:30px;margin:-15px 0 0 -15px;box-shadow:inset 0 0 0 4px #ffc94a;z-index:99999;pointer-events:none}';
+    + '.ktap{position:fixed;width:30px;height:30px;margin:-15px 0 0 -15px;box-shadow:inset 0 0 0 4px #ffc94a;z-index:99999;pointer-events:none}'
+    + '#kdev{position:fixed;right:8px;bottom:8px;z-index:99999;background:#e0453a;color:#fbfaf4;font:700 13px/1 "DotGothic16",monospace;padding:6px 8px;box-shadow:inset 0 0 0 2px #14141f,0 3px 0 #000;pointer-events:none}';
   const add = () => {
     document.head.appendChild(css);
     const el = document.createElement('div');
@@ -140,6 +147,10 @@ const OVERLAY = `(() => {
     const t = sessionStorage.getItem('kcap') || '';
     el.textContent = t;
     el.style.display = t ? 'block' : 'none';
+    const dev = document.createElement('div');
+    dev.id = 'kdev';
+    dev.textContent = '開発中';
+    document.body.appendChild(dev);
   };
   if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
   document.addEventListener('pointerdown', (e) => {
@@ -153,12 +164,14 @@ const OVERLAY = `(() => {
 })();`;
 
 /** 画面の配信を受け取って、1コマずつ JPEG に書く（届いた時刻も残す）。stop で止めて、コマの一覧を返す。 */
-async function startCapture(cdp: CDPSession, dir: string): Promise<() => Promise<Array<{ file: string; t: number }>>> {
-  const frames: Array<{ file: string; t: number }> = [];
+interface Frame { file: string; t: number; w: number }
+async function startCapture(cdp: CDPSession, dir: string): Promise<() => Promise<Frame[]>> {
+  const frames: Frame[] = [];
   cdp.on('Page.screencastFrame', (f: { data: string; sessionId: number; metadata: { timestamp?: number } }) => {
     const file = join(dir, `f${String(frames.length).padStart(5, '0')}.jpg`);
     writeFileSync(file, Buffer.from(f.data, 'base64'));
-    frames.push({ file, t: f.metadata.timestamp ?? Date.now() / 1000 });
+    const w = Date.now() / 1000;
+    frames.push({ file, t: f.metadata.timestamp ?? w, w });
     void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
   });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1080, maxHeight: 1920, everyNthFrame: 1 });
@@ -166,6 +179,48 @@ async function startCapture(cdp: CDPSession, dir: string): Promise<() => Promise
     await cdp.send('Page.stopScreencast').catch(() => undefined);
     return frames;
   };
+}
+
+/**
+ * 「このコマを何秒出す」の並びを、30コマ／秒の連番の画像（dir/s00000.jpg …）にする。
+ * ffmpeg の concat に短いコマを渡すと、時刻が1/25秒に丸められて順が乱れる（ffmpeg 4.2）ので、コマ選びは自分でする。
+ * @returns 連番の画像の名前の形（ffmpeg の -i に渡す）
+ */
+function toSequence(entries: Array<{ file: string; sec: number }>, dir: string, fps = 30): string {
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const total = entries.reduce((a, e) => a + e.sec, 0);
+  let k = 0;
+  let end = entries[0]?.sec ?? 0;
+  const n = Math.max(1, Math.round(total * fps));
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / fps;
+    while (t >= end && k < entries.length - 1) end += entries[++k]!.sec;
+    const to = join(dir, `s${String(i).padStart(5, '0')}.jpg`);
+    try {
+      linkSync(entries[k]!.file, to);
+    } catch {
+      copyFileSync(entries[k]!.file, to);
+    }
+  }
+  return join(dir, 's%05d.jpg');
+}
+
+/** 見どころの印（手元の時計の秒）。SNS 用の動画で、ここを切り出す。 */
+const marks: Array<{ name: string; w: number }> = [];
+const mark = (name: string) => marks.push({ name, w: Date.now() / 1000 });
+
+/** SNS 用の動画の、はじめと終わりの札（ゲームと同じ字・色・ロゴ。360×640 を3倍で撮る）。 */
+const CARD_CSS = `body{margin:0;width:360px;height:640px;background:#1e2140;color:#f3ead2;font-family:'DotGothic16',monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;overflow:hidden}
+img{image-rendering:pixelated}.dev{background:#e0453a;color:#fbfaf4;padding:8px 12px;font-size:20px;box-shadow:inset 0 0 0 3px #14141f,0 4px 0 #000}
+.big{font-size:30px;line-height:1.45;color:#ffc94a;text-shadow:0 3px 0 #14141f}.mid{font-size:20px;line-height:1.6}.small{font-size:12px;color:#8a8fae}
+.frame{padding:14px 16px;box-shadow:inset 0 0 0 3px #ffc94a,0 4px 0 #000;background:#14141f}`;
+function cardHtml(kind: 'title' | 'end', base: string): string {
+  const head = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>${CARD_CSS}</style></head><body>`;
+  if (kind === 'title') {
+    return `${head}<div class="dev">開発中</div><div class="big">お金を賭けない<br>ドット絵の<br>カモ競馬</div><img src="${base}/kamo-icon-192.png" width="128" height="128" alt=""><div class="mid">つくってます</div></body></html>`;
+  }
+  return `${head}<img src="${base}/kamo-cup-title.png" style="width:${'{W}'}px" alt="KAMO CUP"><div class="frame mid">毎日0時に、新しい卵<br>毎晩21時に、G1</div><div class="dev">開発中</div><div class="small">音楽：魔王魂　効果音：効果音ラボ</div></body></html>`;
 }
 
 /** 字幕を出す（空なら消す）。 */
@@ -205,12 +260,79 @@ async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: bo
   if (await p.$('[data-b]')) await tap(p, '[data-b="1"]', pace, pace);
   await tap(p, '[data-start]', opts.slow ? 600 : 250, 0);
   await p.waitForSelector('canvas');
+  mark('race');
   if (opts.full) await p.waitForSelector('[data-next]', { timeout: 120000 });
   else {
     await wait(p, 3200);
     if (await p.$('[data-skip]')) await p.click('[data-skip]');
     await p.waitForSelector('[data-next]');
   }
+}
+
+/**
+ * SNS 用の15秒の動画を作る。録画のコマから見どころを切り出し（速さを変えて長さを合わせる）、はじめと終わりの札をつけ、BGM と効果音を重ねる。
+ */
+async function makeTeaser(frames: Frame[], cards: Record<'title' | 'end', string>): Promise<void> {
+  // 手元の時計（印）→ コマの時刻
+  const off = frames.reduce((a, f) => a + (f.t - f.w), 0) / frames.length;
+  const at = (name: string, k = 0): number => {
+    const m = marks.filter((x) => x.name === name)[k];
+    if (!m) throw new Error(`印がありません: ${name}`);
+    return m.w + off;
+  };
+  const count = (name: string) => marks.filter((x) => x.name === name).length;
+  type Part = { img: string; sec: number } | { from: number; to: number; sec: number; tag?: 'goal' | 'card' };
+  const parts: Part[] = [{ img: cards.title, sec: 1.4 }];
+  // 卵が割れるところ
+  parts.push({ from: at('egg'), to: at('hatched') + 0.6, sec: 1.6 });
+  // 1戦目のレース（スタートから）
+  parts.push({ from: at('race') + 0.2, to: at('race') + 2.7, sec: 2.3 });
+  // 勝ち上がりの画面（L へ・重賞へ・G1 へ。多くて3つ）
+  const ups = Math.min(3, count('up'));
+  for (let k = 0; k < ups; k++) parts.push({ from: at('up', k) + 0.15, to: at('up', k) + 0.75, sec: 0.6 });
+  // 21時の G1: スタートと、ゴールの3秒前からゴールまで、結果の画面（ゴールのあと、結果の画面までは止まっているので飛ばす）
+  parts.push({ from: at('cupStart') + 0.3, to: at('cupStart') + 1.1, sec: 0.8 });
+  parts.push({ from: at('cupGoal') - 3.2, to: at('cupGoal') + 0.5, sec: 3.0, tag: 'goal' });
+  parts.push({ from: at('cupEnd') + 0.1, to: at('cupEnd') + 1.2, sec: 1.0 });
+  // 引退カード
+  parts.push({ from: at('card') + 0.3, to: at('card') + 1.8, sec: 1.4, tag: 'card' });
+  const used = parts.reduce((a, x) => a + x.sec, 0);
+  parts.push({ img: cards.end, sec: Math.max(1.2, TEASER_SEC - used) });
+  // 切り出したコマを、決めた長さに合うよう速さを変えて並べる
+  const entries: Array<{ file: string; sec: number }> = [];
+  const marksOut: Record<string, number> = {};
+  let clock = 0;
+  for (const [i, part] of parts.entries()) {
+    if ('img' in part) {
+      entries.push({ file: part.img, sec: part.sec });
+    } else {
+      const speed = (part.to - part.from) / part.sec;
+      // 区間のはじめに映っているコマから
+      const startIdx = Math.max(0, frames.findIndex((f) => f.t > part.from) - 1);
+      const sel = frames.slice(startIdx).filter((f, k) => k === 0 || f.t < part.to);
+      sel.forEach((f, k) => {
+        const a = Math.max(f.t, part.from);
+        const b = Math.min(sel[k + 1]?.t ?? part.to, part.to);
+        if (b > a) entries.push({ file: f.file, sec: (b - a) / speed });
+      });
+    }
+    if (i === 2) marksOut.race = clock;
+    // 勝ちの音は、ゴールの瞬間（区間のはじめから3.2秒ぶんを、速さで割った所）
+    if ('tag' in part && part.tag === 'goal') marksOut.win = clock + 3.2 / ((part.to - part.from) / part.sec);
+    if ('tag' in part && part.tag === 'card') marksOut.card = clock;
+    clock += part.sec;
+  }
+  marksOut.hatch = 1.4 + (at("hatched") - at("egg")) / ((at("hatched") + 0.6 - at("egg")) / 1.6);
+  const seq = toSequence(entries, join(RAW, 'teaser'));
+  // 音: レースの BGM（はじめから、終わりの1秒で消える）と、効果音（ふ化・スタート・勝ち・カード）
+  const snd = (f: string) => resolve('src/web/public/sound', f);
+  const se: Array<[string, number]> = [['se/hatch.mp3', marksOut.hatch], ['se/start.mp3', marksOut.race ?? 3], ['se/win.mp3', marksOut.win ?? 11], ['se/card.mp3', marksOut.card ?? 12.5]];
+  const inputs = ['-framerate', '30', '-i', seq, '-i', snd('bgm/race.mp3'), ...se.flatMap(([f]) => ['-i', snd(f)])];
+  const mix = se.map(([, t], i) => `[${i + 2}:a]adelay=${Math.round(t * 1000)}|${Math.round(t * 1000)},volume=0.9[s${i}]`).join(';');
+  const filter = `[0:v]scale=1080:1920:flags=neighbor,format=yuv420p[v];[1:a]volume=0.55,afade=t=out:st=${TEASER_SEC - 1.2}:d=1.2[bgm];${mix};[bgm]${se.map((_, i) => `[s${i}]`).join('')}amix=inputs=${se.length + 1}:duration=first:dropout_transition=0,volume=${se.length + 1}[a]`;
+  const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', ...inputs, '-filter_complex', filter, '-map', '[v]', '-map', '[a]', '-t', String(TEASER_SEC),
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-tune', 'animation', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', TEASER], { stdio: 'inherit' });
+  if (r.status !== 0) throw new Error('ffmpeg で SNS 用の動画を作れませんでした');
 }
 
 try {
@@ -254,12 +376,14 @@ try {
   const stopCapture = await startCapture(await ctx.newCDPSession(p), RAW);
   await cap(p, 'お金を賭けない、ドット絵のカモ競馬\n毎日0時に、新しい「今日の卵」');
   await wait(p, 2600);
+  mark('egg');
   for (let i = 0; i < 12 && !(await p.$('[data-name]')); i++) {
     await p.click('[data-egg]').catch(() => undefined);
     await wait(p, 420);
   }
   // 2. 名前
   await p.waitForSelector('[data-name]');
+  mark('hatched');
   await cap(p, '一羽ずつ能力がちがう\n得意な区間や天気は隠れている');
   await wait(p, 1800);
   await p.fill('[data-name]', '');
@@ -294,6 +418,7 @@ try {
       const head = (await p.textContent('.res-head').catch(() => '')) ?? '';
       const h = head.trim();
       if (/L|重賞|G1|昇級|上が/.test(h)) await cap(p, /[！!]$/.test(h) ? h : `${h}！`);
+      mark('up');
       await wait(p, 1800);
       await tap(p, '[data-go]', 200, 200);
       await cap(p, 'その日のうちに、続けて最大10戦');
@@ -308,7 +433,12 @@ try {
       await cap(p, '21:00 今夜の G1 発走！');
       await tap(p, '[data-cup-watch]', 900, 0);
       await p.waitForSelector('canvas');
+      mark('cupStart');
+      // ゴールの瞬間（実況に「1着でゴール」が出たとき）
+      await p.waitForFunction(() => document.body.innerText.includes('1着でゴール'), undefined, { timeout: 120000, polling: 50 });
+      mark('cupGoal');
       await p.waitForSelector('[data-next]', { timeout: 120000 });
+      mark('cupEnd');
       await cap(p, '');
       await wait(p, 3000);
       cupDone = true;
@@ -356,6 +486,7 @@ try {
   await tap(p, '[data-answer]', 600, 0);
   // 6. 引退カード
   await p.waitForSelector('.card-png', { timeout: 60000 });
+  mark('card');
   await cap(p, '結果は「上位〇%」の引退カードに\n答えは載らないので、そのままシェア');
   await p.locator('.card-png').scrollIntoViewIfNeeded();
   await wait(p, 4500);
@@ -366,25 +497,30 @@ try {
   await wait(p, 3500);
 
   const frames = await stopCapture();
+  // SNS 用の札（字幕や印を重ねない、別の窓で撮る）
+  const cardCtx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3 });
+  const cp = await cardCtx.newPage();
+  const cards: Record<'title' | 'end', string> = { title: join(RAW, 'card-title.jpg'), end: join(RAW, 'card-end.jpg') };
+  for (const kind of ['title', 'end'] as const) {
+    await cp.setContent(cardHtml(kind, BASE).replace("{W}", "312"), { waitUntil: 'networkidle' });
+    await cp.evaluate(() => document.fonts.ready);
+    await cp.screenshot({ path: cards[kind], type: 'jpeg', quality: 95 });
+  }
+  await cardCtx.close();
   await ctx.close();
   await browser.close();
   say(`録画 ${Math.round((Date.now() - started) / 1000)} 秒・${frames.length} コマ`);
   if (errors.length) throw new Error(`画面のエラー: ${errors.join('\n')}`);
   if (frames.length < 2) throw new Error('コマが届きませんでした');
   // コマを届いた時刻どおりに並べる（画面が変わらないあいだはコマが来ないので、前のコマを長く出す）
-  const list = ['ffconcat version 1.0'];
-  frames.forEach((f, i) => {
-    const next = frames[i + 1]?.t ?? f.t + 1.5;
-    list.push(`file '${resolve(f.file).replace(/\\/g, '/')}'`, `duration ${Math.max(0.001, next - f.t).toFixed(4)}`);
-  });
-  list.push(`file '${resolve(frames[frames.length - 1]!.file).replace(/\\/g, '/')}'`);
-  const listFile = join(RAW, 'list.txt');
-  writeFileSync(listFile, list.join('\n'));
+  const seq = toSequence(frames.map((f, i) => ({ file: f.file, sec: (frames[i + 1]?.t ?? f.t + 1.5) - f.t })), join(RAW, 'full'));
   // mp4（H.264・yuv420p・30fps。SNS にそのまま載る形）
-  const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listFile, '-vf', 'scale=1080:1920:flags=neighbor,fps=30', '-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-tune', 'animation', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', OUT], { stdio: 'inherit' });
+  const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', '-framerate', '30', '-i', seq, '-vf', 'scale=1080:1920:flags=neighbor', '-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-tune', 'animation', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', OUT], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error(`ffmpeg で mp4 にできませんでした（コマは ${RAW} に残しました）`);
-  rmSync(RAW, { recursive: true, force: true });
   say(`動画: ${OUT}${existsSync(OUT) ? '' : '（見つかりません）'}`);
+  await makeTeaser(frames, cards);
+  rmSync(RAW, { recursive: true, force: true });
+  say(`SNS 用: ${TEASER}${existsSync(TEASER) ? '' : '（見つかりません）'}`);
   say('完了');
 } catch (e) {
   process.stderr.write(`${(e as Error).stack}\n`);
