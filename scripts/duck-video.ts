@@ -5,7 +5,7 @@
  * 画面の上に短い説明（字幕）と、押した場所の印を重ねる（画面のコードは変えない。録画のときだけ差し込む）。
  * 録画は Chrome の画面の配信（CDP の Page.startScreencast）で、3倍の画素のまま1コマずつ受け取り、時刻どおりに ffmpeg でつなぐ
  * （Playwright の録画は CSS の大きさのままで、拡大されないため）。
- * 同じ録画から、SNS 用の15秒の「開発中」動画（kamo-cup-teaser-15s.mp4。つかみの札 → 卵 → レース → 勝ち上がり → 21時の G1 で優勝 → 引退カード → 終わりの札。
+ * 同じ録画から、SNS 用の15秒・30秒の「開発中」動画（kamo-cup-teaser-15s.mp4・-30s.mp4。15秒はつかみの札 → 卵 → レース → 勝ち上がり → 21時の G1 で優勝 → 引退カード → 終わりの札。
  * BGM と効果音つき）も作る。見どころの時刻は、遊びながら印（mark）を残しておき、そこを切り出す。
  * 音はゲームと同じ素材（BGM: 魔王魂・効果音: 効果音ラボ。D114）。魔王魂はクレジットが要るので、終わりの札に入れる（投稿の文にも入れる）。
  * 使い方: npm run build してから npx tsx scripts/duck-video.ts [出力先の mp4]（ffmpeg が要る。環境変数 FFMPEG で場所を指定できる）
@@ -21,9 +21,8 @@ import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
 
 const OUT = process.argv[2] ?? 'docs/sample/video/kamo-cup-sample.mp4';
 const RAW = join(dirname(OUT), 'raw');
-const TEASER = join(dirname(OUT), 'kamo-cup-teaser-15s.mp4');
-/** SNS 用の動画の長さ（秒）。 */
-const TEASER_SEC = 15;
+/** SNS 用の動画（15秒・30秒）。 */
+const TEASERS = [15, 30].map((sec) => ({ sec, out: join(dirname(OUT), `kamo-cup-teaser-${sec}s.mp4`) }));
 const PORT = 8796;
 const BASE = `http://localhost:${PORT}`;
 const SALT = 'video';
@@ -269,42 +268,71 @@ async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: bo
   }
 }
 
+/** 切り出す1区間（札の画像か、録画のコマの区間）。cues は効果音（at は録画の時刻。札なら区間のはじめ）。 */
+type Cue = { se: string; at?: number };
+type Part = { img: string; sec: number; cues?: Cue[] } | { from: number; to: number; sec: number; cues?: Cue[] };
+/** 印の時刻を引く道具。 */
+type MarkAt = { at: (name: string, k?: number) => number; count: (name: string) => number };
+
+/** 15秒の切り方: つかみ → 卵 → レース → 勝ち上がり3つ → G1 のスタートとゴール → 優勝 → カード → 終わり。 */
+function parts15(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
+  const { at, count } = m;
+  const p: Part[] = [{ img: cards.title, sec: 1.4 }];
+  p.push({ from: at('egg'), to: at('hatched') + 0.6, sec: 1.6, cues: [{ se: 'hatch', at: at('hatched') }] });
+  p.push({ from: at('race') + 0.2, to: at('race') + 2.7, sec: 2.3, cues: [{ se: 'start' }] });
+  for (let k = 0; k < Math.min(3, count('up')); k++) p.push({ from: at('up', k) + 0.15, to: at('up', k) + 0.75, sec: 0.6 });
+  p.push({ from: at('cupStart') + 0.3, to: at('cupStart') + 1.1, sec: 0.8 });
+  // ゴールのあと結果の画面までは止まっているので、ゴールの3秒前からゴールまでと、結果の画面を別に
+  p.push({ from: at('cupGoal') - 3.2, to: at('cupGoal') + 0.5, sec: 3.0, cues: [{ se: 'win', at: at('cupGoal') }] });
+  p.push({ from: at('cupEnd') + 0.1, to: at('cupEnd') + 1.2, sec: 1.0 });
+  p.push({ from: at('card') + 0.3, to: at('card') + 1.8, sec: 1.4, cues: [{ se: 'card' }] });
+  return p;
+}
+
+/** 30秒の切り方: 15秒に、名前・出走前の選び方・夜の G1 の支度・カードの中身を足して、ゆっくりめに。 */
+function parts30(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
+  const { at, count } = m;
+  const p: Part[] = [{ img: cards.title, sec: 2.2 }];
+  p.push({ from: at('egg') - 0.6, to: at('hatched') + 0.9, sec: 2.6, cues: [{ se: 'hatch', at: at('hatched') }] });
+  // 名前をつける（字幕「一羽ずつ能力がちがう」）
+  p.push({ from: at('hatched') + 1.2, to: at('named'), sec: 2.0 });
+  // 出走前: レース・調教・エサを選ぶ（速めに）
+  p.push({ from: at('paddock'), to: at('race') - 0.2, sec: 2.6 });
+  p.push({ from: at('race') + 0.2, to: at('race') + 3.4, sec: 3.0, cues: [{ se: 'start' }] });
+  for (let k = 0; k < Math.min(4, count('up')); k++) p.push({ from: at('up', k) + 0.1, to: at('up', k) + 1.0, sec: 0.8, cues: k === 0 ? [{ se: 'levelup' }] : [] });
+  // 夜の G1 の支度（字幕「G1 は毎晩21時の一発勝負」）と「……そして夜21時」
+  p.push({ from: at('cupPrep'), to: at('night') + 1.2, sec: 2.6 });
+  p.push({ from: at('cupStart') + 0.2, to: at('cupStart') + 1.8, sec: 1.6, cues: [{ se: 'start' }] });
+  p.push({ from: at('cupGoal') - 4.6, to: at('cupGoal') + 0.6, sec: 4.6, cues: [{ se: 'win', at: at('cupGoal') }] });
+  p.push({ from: at('cupEnd') + 0.1, to: at('cupEnd') + 1.6, sec: 1.5 });
+  p.push({ from: at('card') + 0.3, to: at('card') + 3.0, sec: 2.6, cues: [{ se: 'card' }] });
+  return p;
+}
+
 /**
- * SNS 用の15秒の動画を作る。録画のコマから見どころを切り出し（速さを変えて長さを合わせる）、はじめと終わりの札をつけ、BGM と効果音を重ねる。
+ * SNS 用の動画を作る（15秒・30秒）。録画のコマから見どころを切り出し（速さを変えて長さを合わせる）、はじめと終わりの札をつけ、BGM と効果音を重ねる。
+ * @param build 切り方（parts15 / parts30）。終わりの札は、残りの秒数（1.2秒以上）
  */
-async function makeTeaser(frames: Frame[], cards: Record<'title' | 'end', string>): Promise<void> {
+async function makeTeaser(frames: Frame[], cards: Record<'title' | 'end', string>, total: number, build: (m: MarkAt, c: Record<'title' | 'end', string>) => Part[], out: string): Promise<void> {
   // 手元の時計（印）→ コマの時刻
   const off = frames.reduce((a, f) => a + (f.t - f.w), 0) / frames.length;
   const at = (name: string, k = 0): number => {
-    const m = marks.filter((x) => x.name === name)[k];
-    if (!m) throw new Error(`印がありません: ${name}`);
-    return m.w + off;
+    const mk = marks.filter((x) => x.name === name)[k];
+    if (!mk) throw new Error(`印がありません: ${name}`);
+    return mk.w + off;
   };
   const count = (name: string) => marks.filter((x) => x.name === name).length;
-  type Part = { img: string; sec: number } | { from: number; to: number; sec: number; tag?: 'goal' | 'card' };
-  const parts: Part[] = [{ img: cards.title, sec: 1.4 }];
-  // 卵が割れるところ
-  parts.push({ from: at('egg'), to: at('hatched') + 0.6, sec: 1.6 });
-  // 1戦目のレース（スタートから）
-  parts.push({ from: at('race') + 0.2, to: at('race') + 2.7, sec: 2.3 });
-  // 勝ち上がりの画面（L へ・重賞へ・G1 へ。多くて3つ）
-  const ups = Math.min(3, count('up'));
-  for (let k = 0; k < ups; k++) parts.push({ from: at('up', k) + 0.15, to: at('up', k) + 0.75, sec: 0.6 });
-  // 21時の G1: スタートと、ゴールの3秒前からゴールまで、結果の画面（ゴールのあと、結果の画面までは止まっているので飛ばす）
-  parts.push({ from: at('cupStart') + 0.3, to: at('cupStart') + 1.1, sec: 0.8 });
-  parts.push({ from: at('cupGoal') - 3.2, to: at('cupGoal') + 0.5, sec: 3.0, tag: 'goal' });
-  parts.push({ from: at('cupEnd') + 0.1, to: at('cupEnd') + 1.2, sec: 1.0 });
-  // 引退カード
-  parts.push({ from: at('card') + 0.3, to: at('card') + 1.8, sec: 1.4, tag: 'card' });
+  const parts = build({ at, count }, cards);
   const used = parts.reduce((a, x) => a + x.sec, 0);
-  parts.push({ img: cards.end, sec: Math.max(1.2, TEASER_SEC - used) });
-  // 切り出したコマを、決めた長さに合うよう速さを変えて並べる
+  parts.push({ img: cards.end, sec: Math.max(1.2, total - used) });
+  // 切り出したコマを、決めた長さに合うよう速さを変えて並べる。効果音の時刻も、できあがりの時刻に直す
   const entries: Array<{ file: string; sec: number }> = [];
-  const marksOut: Record<string, number> = {};
+  const se: Array<[string, number]> = [];
   let clock = 0;
-  for (const [i, part] of parts.entries()) {
+  for (const part of parts) {
     if ('img' in part) {
       entries.push({ file: part.img, sec: part.sec });
+      for (const c of part.cues ?? []) se.push([c.se, clock]);
     } else {
       const speed = (part.to - part.from) / part.sec;
       // 区間のはじめに映っているコマから
@@ -315,24 +343,20 @@ async function makeTeaser(frames: Frame[], cards: Record<'title' | 'end', string
         const b = Math.min(sel[k + 1]?.t ?? part.to, part.to);
         if (b > a) entries.push({ file: f.file, sec: (b - a) / speed });
       });
+      for (const c of part.cues ?? []) se.push([c.se, clock + ((c.at ?? part.from) - part.from) / speed]);
     }
-    if (i === 2) marksOut.race = clock;
-    // 勝ちの音は、ゴールの瞬間（区間のはじめから3.2秒ぶんを、速さで割った所）
-    if ('tag' in part && part.tag === 'goal') marksOut.win = clock + 3.2 / ((part.to - part.from) / part.sec);
-    if ('tag' in part && part.tag === 'card') marksOut.card = clock;
     clock += part.sec;
   }
-  marksOut.hatch = 1.4 + (at("hatched") - at("egg")) / ((at("hatched") + 0.6 - at("egg")) / 1.6);
-  const seq = toSequence(entries, join(RAW, 'teaser'));
-  // 音: レースの BGM（はじめから、終わりの1秒で消える）と、効果音（ふ化・スタート・勝ち・カード）
+  const seq = toSequence(entries, join(RAW, `teaser${total}`));
+  // 音: レースの BGM（はじめから、終わりで消える）と効果音
   const snd = (f: string) => resolve('src/web/public/sound', f);
-  const se: Array<[string, number]> = [['se/hatch.mp3', marksOut.hatch], ['se/start.mp3', marksOut.race ?? 3], ['se/win.mp3', marksOut.win ?? 11], ['se/card.mp3', marksOut.card ?? 12.5]];
-  const inputs = ['-framerate', '30', '-i', seq, '-i', snd('bgm/race.mp3'), ...se.flatMap(([f]) => ['-i', snd(f)])];
+  const inputs = ['-framerate', '30', '-i', seq, '-i', snd('bgm/race.mp3'), ...se.flatMap(([f]) => ['-i', snd(`se/${f}.mp3`)])];
   const mix = se.map(([, t], i) => `[${i + 2}:a]adelay=${Math.round(t * 1000)}|${Math.round(t * 1000)},volume=0.9[s${i}]`).join(';');
-  const filter = `[0:v]scale=1080:1920:flags=neighbor,format=yuv420p[v];[1:a]volume=0.55,afade=t=out:st=${TEASER_SEC - 1.2}:d=1.2[bgm];${mix};[bgm]${se.map((_, i) => `[s${i}]`).join('')}amix=inputs=${se.length + 1}:duration=first:dropout_transition=0,volume=${se.length + 1}[a]`;
-  const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', ...inputs, '-filter_complex', filter, '-map', '[v]', '-map', '[a]', '-t', String(TEASER_SEC),
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-tune', 'animation', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', TEASER], { stdio: 'inherit' });
-  if (r.status !== 0) throw new Error('ffmpeg で SNS 用の動画を作れませんでした');
+  // ffmpeg 4.2 の amix には normalize がないので、足したあとで入力の数だけ大きくする
+  const filter = `[0:v]scale=1080:1920:flags=neighbor,format=yuv420p[v];[1:a]volume=0.55,afade=t=out:st=${total - 1.2}:d=1.2[bgm];${mix};[bgm]${se.map((_, i) => `[s${i}]`).join('')}amix=inputs=${se.length + 1}:duration=first:dropout_transition=0,volume=${se.length + 1}[a]`;
+  const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', ...inputs, '-filter_complex', filter, '-map', '[v]', '-map', '[a]', '-t', String(total),
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-tune', 'animation', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out], { stdio: 'inherit' });
+  if (r.status !== 0) throw new Error(`ffmpeg で SNS 用の動画（${total}秒）を作れませんでした`);
 }
 
 try {
@@ -389,10 +413,13 @@ try {
   await p.fill('[data-name]', '');
   await p.type('[data-name]', NAME, { delay: 260 });
   await wait(p, 500);
+  mark('named');
   await tap(p, '[data-go]');
 
   // 3. 1戦目（ゆっくり、レースは最後まで）
   await cap(p, 'レース・調教・エサを選んで、得意を読む');
+  await p.waitForSelector('[data-t]');
+  mark('paddock');
   await raceTurn(p, found.turns[0]!, { slow: true, full: false });
   await cap(p, '');
   await wait(p, 2200);
@@ -447,6 +474,7 @@ try {
     // G1 に上がった: 今夜の調教・エサ・作戦を決めて、21時5分へ
     if (await p.$('[data-cup-go]')) {
       await cap(p, 'G1 は毎晩21時の一発勝負\n人のカモが5羽そろえば KAMO CUP');
+      mark('cupPrep');
       await p.locator('.cup-box').scrollIntoViewIfNeeded();
       await wait(p, 2600);
       await tap(p, `[data-ct="${found.prep.training}"]`, 500, 300);
@@ -456,6 +484,7 @@ try {
       await wait(p, 1200);
       await toTime('21:05');
       await cap(p, '……そして夜21時');
+      mark('night');
       await wait(p, 1500);
       await p.reload();
       await p.waitForSelector('[data-cup-watch], .season-box', { timeout: 10000 });
@@ -518,9 +547,11 @@ try {
   const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', '-framerate', '30', '-i', seq, '-vf', 'scale=1080:1920:flags=neighbor', '-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-tune', 'animation', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', OUT], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error(`ffmpeg で mp4 にできませんでした（コマは ${RAW} に残しました）`);
   say(`動画: ${OUT}${existsSync(OUT) ? '' : '（見つかりません）'}`);
-  await makeTeaser(frames, cards);
+  for (const t of TEASERS) {
+    await makeTeaser(frames, cards, t.sec, t.sec === 15 ? parts15 : parts30, t.out);
+    say(`SNS 用（${t.sec}秒）: ${t.out}${existsSync(t.out) ? '' : '（見つかりません）'}`);
+  }
   rmSync(RAW, { recursive: true, force: true });
-  say(`SNS 用: ${TEASER}${existsSync(TEASER) ? '' : '（見つかりません）'}`);
   say('完了');
 } catch (e) {
   process.stderr.write(`${(e as Error).stack}\n`);
