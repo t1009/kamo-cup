@@ -923,4 +923,11 @@ export const EN: Record<string, string> = {
   'シェアから来た人が遊んだお礼': 'Someone from your share played',
   'シェアから遊びに来た人': 'Visitors from your shares',
   'あなたのシェアを見て {n}人が遊びに来ました（これまでに {t}人）': '{n} people came from your shares and played ({t} so far)',
+  // 引退の画面を短く（答え合わせの要約・くわしく・賞金の注）
+  '得意な天気：': 'Best weather: ',
+  '性格：': 'Personality: ',
+  'くわしく（性格と気質）': 'More (personality and temperament)',
+  'おかわりの卵は順位と pt に入りません': 'Extra eggs don\'t count for ranks or pt',
+  '今日の卵を育てた{t}人と比べた順位': 'Rank among the {t} players who raised today\'s egg',
+  'まだ{n}人なので、でたらめに育てた{t}羽と比べた順位': 'Only {n} players so far, so ranked against {t} randomly raised ducks',
 };
