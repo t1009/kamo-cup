@@ -41,8 +41,13 @@ export const STAGE_STYLES: Record<string, { sky: string; dots: readonly string[]
   'stage-yuki': { sky: 'dusk', dots: ['white', 'white', 'cream', 'sky'] },
 };
 
-/** カードをシェアしたときのお礼（1日1回。D104）。 */
-export const SHARE_PT = 50;
+/**
+ * シェアのリンクから来た人が1戦走ったときのお礼（D152。D104 のシェアのお礼を置きかえ）。シェアした人と来た人の両方に入る。
+ * シェアした人には1日 INVITE_PER_DAY 人分まで。来てから INVITE_DAYS 日のうちに走れば数える。
+ */
+export const INVITE_PT = 100;
+export const INVITE_PER_DAY = 3;
+export const INVITE_DAYS = 7;
 
 /** おかわりの卵で使える道具。 */
 export type ItemId = 'gochiso' | 'omamori' | 'kotsu';

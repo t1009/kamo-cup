@@ -226,6 +226,16 @@ async function play(width: number): Promise<void> {
   await p2.waitForSelector('.season-box, [data-egg]');
   await p2.close();
   say(`${width}px: シェアの着地ページから遊び始められる`);
+  // はじめての人がリンクから来ると、1戦走れば両方に pt の案内が出る（D152）
+  const vctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
+  const p3 = await vctx.newPage();
+  p3.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await p3.goto(`${BASE}/k/${no}`);
+  await p3.waitForSelector('.invite-line');
+  await noOverflow(p3, `着地ページ・はじめての人（${width}px）`);
+  if (process.env.E2E_SHOTS) await p3.screenshot({ path: `${process.env.E2E_SHOTS}/invite-${width}.png`, fullPage: true }).catch(() => undefined);
+  await vctx.close();
+  say(`${width}px: はじめての人には、リンクから来たお礼の案内が出る`);
 
   // 引退したあとに開き直すと、今日の卵ではなく、引退したカモ（引退カードへのリンク）とおかわり
   await page.goto(`${BASE}/duck.html`);

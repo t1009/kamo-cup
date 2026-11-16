@@ -665,6 +665,8 @@ describe('今週のシーズンの順位（D083・D106）', () => {
     type V = { todayFree: boolean; races: number; finished: boolean; week: string };
     const week = me.today;
     s.clock.set(`${week}T20:40:00+09:00`);
+    // 画面と同じように開いて、今夜の出走表を決めておく（G1 に上がったら、その場で CPU の G1。開かないと出走表がなく、夜を待つことになる）
+    await b('/api/kamo/season');
     const p = playLocally(me.key, week);
     for (const [k, t] of p.turns.entries()) {
       const v = (await (await b('/api/kamo/season/turn', { week, name: 'ガー子', turn: t })).json()) as V;
@@ -800,19 +802,51 @@ describe('pt の使い道（D103）', () => {
     expect(row.head).toBe(careerHead(c));
   }, 60000);
 
-  it('カードをシェアしたお礼は1日1回（D104）', async () => {
+  it('引退カードのリンクから来た人が今日の卵の1戦を走ると、シェアした人と来た人の両方に 100pt（D152。シェアのお礼 D104 はなくした）', async () => {
     const s = setup();
-    const b = browser(s.app);
-    await b('/api/kamo/me');
-    const r1 = (await (await b('/api/kamo/share', {})).json()) as { got: boolean; pt: number };
-    expect(r1.got).toBe(true);
-    expect(r1.pt).toBe(50);
-    const r2 = (await (await b('/api/kamo/share', {})).json()) as { got: boolean; pt: number };
-    expect(r2.got).toBe(false);
-    expect(r2.pt).toBe(50);
-    s.clock.set('2026-11-14T09:00:00+09:00');
-    expect(((await (await b('/api/kamo/share', {})).json()) as { got: boolean }).got).toBe(true);
-  });
+    const a = browser(s.app, '203.0.113.5');
+    const v = browser(s.app, '198.51.100.7');
+    // シェアした人: おかわりの卵を引退まで育てて、カードの記録を残す
+    const { key, today } = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
+    let c: Career = { ...newCareer(today, key, 1), name: 'ガー子' };
+    const turns: TurnChoice[] = [];
+    for (let k = 0; c.stage !== 'retired'; k++) {
+      const t = defaultChoice(c, key, k).turn;
+      turns.push(t);
+      c = playTurn(c, key, t).career;
+    }
+    const rec = (await (await a('/api/kamo/run', { date: today, eggNo: 1, name: 'ガー子', turns, quiz: QUIZ })).json()) as { id: number };
+    const before = ((await (await a('/api/kamo/wallet')).json()) as W).pt;
+    expect((await a('/api/kamo/share', {})).status).toBe(404);
+    // 自分のカードから来ても数えない
+    expect(((await (await a('/api/kamo/invite/land', { from: `k:${rec.id}` })).json()) as { invited: boolean }).invited).toBe(false);
+    // 来た人: 着地 → 今日の卵の1戦
+    const vm = (await (await v('/api/kamo/me')).json()) as { key: string; today: string };
+    expect((await v('/api/kamo/invite/land', { from: 'x:1' })).status).toBe(400);
+    expect(((await (await v('/api/kamo/invite/land', { from: 'k:99999' })).json()) as { invited: boolean }).invited).toBe(false);
+    expect(((await (await v('/api/kamo/invite/land', { from: `k:${rec.id}` })).json()) as { invited: boolean; pt: number })).toEqual({ invited: true, pt: 100 });
+    const p = playLocally(vm.key, vm.today, 'ポチャ丸');
+    expect((await v('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
+    const r1 = (await (await v('/api/kamo/season/turn', { week: vm.today, name: 'ポチャ丸', turn: p.turns[0] })).json()) as { races: number; invite?: { status: string; amount: number } };
+    expect(r1.races).toBe(1);
+    expect(r1.invite).toEqual({ status: 'paid', amount: 100 });
+    // 2戦目からは何もしない
+    await v('/api/kamo/season/slot', { kind: 'free' });
+    const r2 = (await (await v('/api/kamo/season/turn', { week: vm.today, name: 'ポチャ丸', turn: p.turns[1] })).json()) as { invite?: unknown };
+    expect(r2.invite).toBeUndefined();
+    const wv = (await (await v('/api/kamo/wallet')).json()) as W;
+    expect(wv.pt).toBe(100);
+    expect(wv.recent.some((x) => x.kind === 'invited' && x.amount === 100)).toBe(true);
+    expect(((await (await a('/api/kamo/wallet')).json()) as W).pt).toBe(before + 100);
+    // 留守のあいだに: シェアした人には来た人数、来た人にはお礼
+    const na = (await (await a('/api/kamo/news')).json()) as { invite: { total: number; paid: number; welcomedBy: string | null } };
+    expect(na.invite).toEqual({ total: 1, paid: 1, welcomedBy: null });
+    const nv = (await (await v('/api/kamo/news')).json()) as { invite: { total: number; welcomedBy: string | null } };
+    expect(nv.invite.total).toBe(0);
+    expect(typeof nv.invite.welcomedBy).toBe('string');
+    // もう遊んだ人は、あとからリンクを開いても来た人にならない
+    expect(((await (await v('/api/kamo/invite/land', { from: `k:${rec.id}` })).json()) as { invited: boolean }).invited).toBe(false);
+  }, 60000);
 
   it('今日の決勝を当てると、締切のあとに 100pt × 倍率 が入る（外れは0。予想は無料）', async () => {
     const s = setup();

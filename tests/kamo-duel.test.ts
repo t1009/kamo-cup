@@ -266,3 +266,65 @@ describe('仲間の部屋（D111）', () => {
     expect(new Set(r.overall.map((x) => x.heat))).toEqual(new Set([1, 2]));
   });
 });
+
+describe('シェアのリンクから来た人のお礼（D152）', () => {
+  type Inv = { invite?: { status: string; amount: number } };
+  type Wal = { pt: number };
+  /** 挑戦状を作って手順まで決める（シェアする人）。 */
+  async function makeDuel(a: ReturnType<typeof browser>): Promise<string> {
+    await a('/api/kamo/me');
+    const code = (await a<Duel>('/api/kamo/duel', { name: 'ガー子' })).json.code;
+    await a(`/api/kamo/duel/${code}/set`, { prep: PREP });
+    return code;
+  }
+  /** リンクから来て、挑戦状に挑む（来た人）。 */
+  async function visit(s: ReturnType<typeof setup>, ip: string, code: string, land = true) {
+    const v = browser(s.app, ip);
+    await v('/api/kamo/me');
+    if (land) expect((await v<{ invited: boolean }>('/api/kamo/invite/land', { from: `c:${code.toLowerCase()}` })).json.invited).toBe(true);
+    const r = await v<Inv>(`/api/kamo/duel/${code}/run`, { prep: PREP, name: 'ポチャ丸' });
+    expect(r.status).toBe(200);
+    return { v, invite: r.json.invite };
+  }
+
+  it('同じ回線の人は数えない。シェアした人に入るのは1日3人分まで（来た人にはいつも入る）。次の日はまた入る', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    const code = await makeDuel(a);
+    // 同じ回線（IP の頭が同じ）から別のブラウザで開いても、シェアした人には入らない（来た人には入る）
+    const same = await visit(s, '203.0.113.99', code);
+    expect(same.invite).toEqual({ status: 'same', amount: 100 });
+    expect((await same.v<Wal>('/api/kamo/wallet')).json.pt).toBe(100);
+    expect((await a<Wal>('/api/kamo/wallet')).json.pt).toBe(0);
+    // ちがう回線の3人は、両方に 100pt
+    for (const ip of ['198.51.100.7', '192.0.2.9', '198.51.101.3']) expect((await visit(s, ip, code)).invite).toEqual({ status: 'paid', amount: 100 });
+    expect((await a<Wal>('/api/kamo/wallet')).json.pt).toBe(300);
+    // 4人目は上限（来た人数には数える。来た人には入る）
+    const fourth = await visit(s, '192.0.3.4', code);
+    expect(fourth.invite).toEqual({ status: 'capped', amount: 100 });
+    expect((await a<Wal>('/api/kamo/wallet')).json.pt).toBe(300);
+    expect((await a<{ invite: { total: number; paid: number } }>('/api/kamo/news')).json.invite).toMatchObject({ total: 4, paid: 3 });
+    // 着地を送っていない人（SNS の機械や、リンクを使わずに来た人）は数えない
+    expect((await visit(s, '192.0.4.5', code, false)).invite).toBeUndefined();
+    // 次の日は、また入る
+    s.clock.set('2026-11-14T10:00:00+09:00');
+    expect((await visit(s, '192.0.5.6', code)).invite).toEqual({ status: 'paid', amount: 100 });
+    expect((await a<Wal>('/api/kamo/wallet')).json.pt).toBe(400);
+  });
+
+  it('来てから7日をこえて走ったときは数えない', async () => {
+    const s = setup();
+    const a = browser(s.app, '203.0.113.5');
+    const code = await makeDuel(a);
+    const v = browser(s.app, '198.51.100.7');
+    await v('/api/kamo/me');
+    expect((await v<{ invited: boolean }>('/api/kamo/invite/land', { from: `c:${code}` })).json.invited).toBe(true);
+    // もう一度開いても同じ（1人1行）
+    expect((await v<{ invited: boolean }>('/api/kamo/invite/land', { from: `c:${code}` })).json.invited).toBe(true);
+    s.clock.t += 8 * 86_400_000;
+    const code2 = await makeDuel(browser(s.app, '192.0.2.9'));
+    const r = await v<Inv>(`/api/kamo/duel/${code2}/run`, { prep: PREP, name: 'ポチャ丸' });
+    expect(r.json.invite).toEqual({ status: 'late', amount: 0 });
+    expect((await v<Wal>('/api/kamo/wallet')).json.pt).toBe(0);
+  });
+});

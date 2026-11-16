@@ -1,12 +1,12 @@
 /**
  * KAMO CUP の pt の出し入れ（D103）。pt は帳面（kamo_pt_log）の合計で、同じ種類・同じ番号の記帳は1回だけ（二重に足さない）。
- * 入るもの: 引退（賞金＋今日の卵は珍しさ pt）、今夜の予想レースの的中（100pt × 締切のときの倍率）。
+ * 入るもの: 引退（賞金＋今日の卵は珍しさ pt）、今夜の予想レースの的中（100pt × 締切のときの倍率）、シェアのリンクから来た人が遊んだお礼（kamoinvite.ts）。
  * 出るもの: pt 専用の飾り（カードの枠・舞台の背景）、おかわりの卵の道具（1つの卵に1つ）。
  * pt は売らない・換金しない・ほかの人に渡せない。予想そのものは無料（外れても減らない）。
  */
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
-import { DECOS, ITEMS, isItem, SHARE_PT, type DecoSlot, type ItemId } from '../core/duckshop.ts';
+import { DECOS, ITEMS, isItem, type DecoSlot, type ItemId } from '../core/duckshop.ts';
 
 /** 決勝の的中を見に行く日数（それより前の予想は、もう足さない）。 */
 const SETTLE_DAYS = 14;
@@ -62,12 +62,6 @@ export async function settleFinals(ctx: GameCtx, playerId: string, today: string
     // 倍率は枠番の順（みんなのカモの夜も、人のカモの夜も、1枠から。D125）
     await credit(ctx, playerId, which, b.date, won ? Math.floor(100 * (res.odds[b.lane - 1] ?? 1)) : 0, won ? `${b.lane}` : null);
   }
-}
-
-/** カードをシェアしたお礼（1日1回）。足したら got: true。 */
-export async function shareReward(ctx: GameCtx, playerId: string, today: string): Promise<{ got: boolean; amount: number; pt: number }> {
-  const got = await credit(ctx, playerId, 'share', today, SHARE_PT, null);
-  return { got, amount: SHARE_PT, pt: await balance(ctx, playerId) };
 }
 
 /** 財布（pt・持っている飾り・つけている飾り・最近の出し入れ）。 */

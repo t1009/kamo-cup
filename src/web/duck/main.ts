@@ -30,7 +30,7 @@ import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
-import { applyStartItems, SHARE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
+import { applyStartItems, INVITE_PER_DAY, INVITE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
 import { careerHead, careerTag, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type FixedRace, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { LAST_TITLE, type NightKind } from '../../core/duckcup.ts';
 import { starByName } from '../../core/duckstars.ts';
@@ -138,6 +138,7 @@ async function seasonPost(path: string, body: unknown): Promise<string | null> {
     const r = (await res.json()) as SeasonView & { error?: unknown };
     if (!res.ok) return typeof r.error === 'string' ? trx(r.error) : tr('うまくいきませんでした');
     season = r;
+    if ((r as { invite?: unknown }).invite) invitePt = 0;
     return null;
   } catch {
     return tr('通信できませんでした');
@@ -2271,7 +2272,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <div class="res-head dot">${tr('引退カード')}</div>
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
-      ${online ? `<div class="small center share-reward" data-share-reward>${tr('カードをシェアすると')} ${SHARE_PT}pt（${tr('1日1回')}）</div>` : ''}
+      ${rec ? `<div class="small center share-reward">${tr('このカードのリンクから来た人が1戦走ると、あなたとその人に {pt}pt ずつ（1日{n}人まで）', { pt: INVITE_PT, n: INVITE_PER_DAY })}</div>` : ''}
       <div class="small muted center saved-line" data-saved></div>
       ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= 10) : ''}
       <div class="small muted center rank-note">${tr('順位は、上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ → 平均の着順、の順で、今日の卵を育てた全員と比べます')}</div>
@@ -2333,12 +2334,9 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       const file = cardFile();
       if (file && navigator.canShare?.({ files: [file] })) data.files = [file];
       if (navigator.share) {
-        // 共有の画面で送ったときだけ、シェアのお礼（送らずに閉じたら何もしない）
-        const ok = await navigator.share(data).then(() => true).catch(() => false);
-        if (ok) void shareReward();
+        await navigator.share(data).catch(() => undefined);
       } else {
         await navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined);
-        void shareReward();
       }
     });
     app.querySelector('[data-save]')!.addEventListener('click', () => {
@@ -2346,12 +2344,10 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       const f = cardFile();
       if (!f) return;
       saveFile(f);
-      void shareReward();
     });
     app.querySelector('[data-copy]')!.addEventListener('click', () => {
       count('share');
       void navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined);
-      void shareReward();
     });
     // 縦長の動くカード（インスタのストーリー・TikTok 用）。押したときに作り、共有できる端末は共有の画面、できなければ保存
     app.querySelector('[data-tall]')!.addEventListener('click', async (ev) => {
@@ -2367,29 +2363,11 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       btn.disabled = false;
       btn.textContent = label;
       if (navigator.canShare?.({ files: [file] })) {
-        const ok = await navigator.share({ files: [file] }).then(() => true).catch(() => false);
-        if (ok) void shareReward();
+        await navigator.share({ files: [file] }).catch(() => undefined);
         return;
       }
       saveFile(file);
-      void shareReward();
     });
-    /** シェアのお礼（1日1回、pt。サーバーが1日1回だけ足す）。 */
-    const shareReward = async () => {
-      try {
-        const res = await fetch('/api/kamo/share', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' });
-        const r = (await res.json()) as { got?: unknown; amount?: unknown; pt?: unknown };
-        const el = app.querySelector('[data-share-reward]');
-        if (!el) return;
-        if (r.got === true && typeof r.amount === 'number') {
-          el.innerHTML = `<b class="hit">${tr('シェアのお礼')} +${r.amount}pt</b>`;
-          sfx('reward');
-          if (wallet && typeof r.pt === 'number') wallet.pt = r.pt;
-        } else el.textContent = tr('シェアのお礼は、今日はもう受け取りました（1日1回）');
-      } catch {
-        /* つながらなければ何もしない */
-      }
-    };
     app.querySelector('[data-final]')!.addEventListener('click', () => {
       usedItems = [];
       career = null;
@@ -2480,6 +2458,23 @@ interface LiveView {
 
 /** 卵を割ってから受ける挑戦状（リンクから来た人が、まだカモを持っていないとき）。 */
 let pendingDuel: string | null = null;
+/** シェアのリンクから、はじめて来た人なら、1戦走ると入る pt（D152。0 なら対象外）。 */
+let invitePt = 0;
+
+/** シェアのリンク（引退カード・挑戦状）から来たことを送る（D152）。 */
+async function landInvite(from: string): Promise<void> {
+  try {
+    const r = await api<{ invited?: unknown; pt?: unknown }>('/api/kamo/invite/land', { from });
+    invitePt = r.invited === true && typeof r.pt === 'number' ? r.pt : 0;
+  } catch {
+    invitePt = 0;
+  }
+}
+
+/** リンクから来た人への案内（1戦走ると、両方に pt）。 */
+function inviteLine(): string {
+  return invitePt ? `<section class="frame small center invite-line">${tr('リンクから来たお礼：1戦走ると、あなたとシェアした人に {pt}pt ずつ入ります', { pt: `<b class="hit">${invitePt}</b>` })}</section>` : '';
+}
 /** 卵を割ってから入る招待レース（招待リンクから来た人が、まだカモを持っていないとき。D111）。 */
 let pendingRoom: string | null = null;
 
@@ -2677,7 +2672,7 @@ async function duelScreen(code: string): Promise<void> {
   const course = courseOf(v.course);
   const head = `<div class="res-head dot">${tr('「{duck}」からの挑戦状', { duck: esc(v.duck.name) })}</div>
     <section class="frame small">${vsDuckRow(v.duck.name, v.duck.look, `${v.owner}${tr('さんのカモ')}・${trx(v.duck.stage)}`)}
-      <div class="vs-course"><b>${esc(tr(course.name))}</b> ${weatherTag(v.weather)}</div>${courseBar(course)}</section>`;
+      <div class="vs-course"><b>${esc(tr(course.name))}</b> ${weatherTag(v.weather)}</div>${courseBar(course)}</section>${v.myTry ? '' : inviteLine()}`;
   const last = v.myTry ? `${v.myTry.place < v.myTry.ownerPlace ? `<b class="hit">${tr('あなたの勝ち')}</b>` : tr('あなたの負け')}（${tr('あなた')} ${placeStr(v.myTry.place)}・${esc(v.duck.name)} ${placeStr(v.myTry.ownerPlace)}）` : '';
   if (v.expired || (v.myTry && v.myTry.left <= 0)) {
     mount(`${head}<section class="frame small center">${v.myTry ? last : tr('この挑戦状は期限が切れました')}</section>
@@ -2708,12 +2703,14 @@ async function duelScreen(code: string): Promise<void> {
     const btn = ev.currentTarget as HTMLButtonElement;
     btn.disabled = true;
     try {
-      const r = await api<VersusRace & { ownerAt: number; ownerPlace: number; left: number }>(`/api/kamo/duel/${v.code}/run`, { prep: p, name: myDuckName() });
+      const r = await api<VersusRace & { ownerAt: number; ownerPlace: number; left: number; invite?: { status: string; amount: number } }>(`/api/kamo/duel/${v.code}/run`, { prep: p, name: myDuckName() });
+      const thanks = r.invite && r.invite.amount > 0 ? [`<b class="hit">${tr('リンクから来たお礼')} +${r.invite.amount}pt</b>`] : [];
+      if (r.invite) invitePt = 0;
       count('duel_run');
       vsRace(r, tr('挑戦状'), () => {
         const won = r.place < r.ownerPlace;
         vsResultScreen(r, won ? tr('挑戦状に勝った！') : tr('挑戦状に負けた…'),
-          [`${tr('あなた')} <b>${placeStr(r.place)}</b>・${esc(v.duck.name)}（${esc(v.owner)}${tr('さん')}）<b>${placeStr(r.ownerPlace)}</b>`, ...(r.left > 0 ? [tr('手順を変えて、もう一度（あと{n}回）', { n: r.left })] : [])],
+          [`${tr('あなた')} <b>${placeStr(r.place)}</b>・${esc(v.duck.name)}（${esc(v.owner)}${tr('さん')}）<b>${placeStr(r.ownerPlace)}</b>`, ...(r.left > 0 ? [tr('手順を変えて、もう一度（あと{n}回）', { n: r.left })] : []), ...thanks],
           `${r.left > 0 ? `<button class="btn yellow dot" data-retry>${tr('もう一度挑む')}</button>` : ''}<button class="btn ${r.left > 0 ? '' : 'yellow '}dot" data-new>${tr('自分も挑戦状を作る')}</button><button class="btn dot" data-back>${(season?.races ?? 0) === 0 ? tr('1戦目へ') : tr('今日のカモへ')}</button>`,
           () => {
             app.querySelector('[data-retry]')?.addEventListener('click', () => void duelScreen(v.code));
@@ -3365,6 +3362,9 @@ async function boot(): Promise<void> {
     setPendingRuns(left);
     if (left.length === 0) await syncAlbum();
   }
+  // シェアのリンクから来た（D152）。SNS の機械はこの画面を動かさないので、来た人だけを数える
+  const dl0 = /^\/c\/([0-9A-Za-z]{6})$/.exec(location.pathname);
+  if (online && (k || dl0)) await landInvite(k ? `k:${k[1]}` : `c:${dl0![1]!.toUpperCase()}`);
   if (k) return landingScreen(Number(k[1]));
   // ログインから戻ってきたところ（D120）: 図鑑（記録を守るの欄）で結果を知らせる
   const account = new URLSearchParams(location.search).get('account');
@@ -3563,11 +3563,14 @@ async function shopScreen(fresh = true): Promise<void> {
     : r.kind === 'final' ? `${tr('今夜の予想レースの的中')}（${r.ref}）`
       : r.kind === 'last' ? `${tr('ファイナルレースの予想の的中')}（${r.ref}）`
       : r.kind === 'buy' ? `${esc(tr(r.note ?? ''))}${tr('を買った')}`
-        : r.kind === 'item' ? `${esc(tr(ITEMS.find((x) => x.id === r.note)?.name ?? ''))}${tr('を使った')}` : esc(r.kind);
+        : r.kind === 'item' ? `${esc(tr(ITEMS.find((x) => x.id === r.note)?.name ?? ''))}${tr('を使った')}`
+          : r.kind === 'invite' ? `${tr('シェアから来た人が遊んだお礼')}（${esc(r.note ?? '')}${tr('さん')}）`
+            : r.kind === 'invited' ? `${tr('リンクから来たお礼')}（${esc(r.note ?? '')}${tr('さんのシェア')}）`
+              : r.kind === 'share' ? tr('シェアのお礼') : esc(r.kind);
   mount(enPunct(`
     <div class="res-head dot">${tr('お店')}</div>
     <section class="frame center"><div class="dot shop-pt">${w.pt} pt</div>
-      <div class="small">${tr('pt は、引退の賞金・珍しさ pt と、今夜の予想レースの的中でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません')}</div></section>
+      <div class="small">${tr('pt は、引退の賞金・珍しさ pt と、今夜の予想レースの的中、シェアのリンクから来た人が遊んだお礼でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません')}</div></section>
     <section class="frame"><h2>${tr('カードの飾り（pt 専用）')}</h2><div class="small muted">${tr('つけた飾りは、引退カードとシェアの絵に描かれます')}</div>
       <div class="shop-list">${DECOS.map((d) => {
         const own = w.owned.includes(d.id);
@@ -3654,7 +3657,16 @@ async function weekScreen(): Promise<void> {
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
 }
 
-/** 留守のあいだに、あなたのカモがほかの人のレースで走った成績と、宿敵（前に見たところから先だけ）。 */
+/** 端末に覚えた数を読む（読めなければ0）。 */
+function readNum(key: string): number {
+  try {
+    return Number(localStorage.getItem(key) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** 留守のあいだに、あなたのカモがほかの人のレースで走った成績と、宿敵（前に見たところから先だけ）と、シェアから遊びに来た人（D152）。 */
 async function showNews(): Promise<void> {
   if (!online) return;
   let seen = 0;
@@ -3666,15 +3678,26 @@ async function showNews(): Promise<void> {
   try {
     const res = await fetch(`/api/kamo/news?since=${seen}`, { credentials: 'same-origin' });
     if (!res.ok) return;
-    const n = (await res.json()) as { lastId: number; races: number; wins: number; recent: Array<{ ghostName: string; place: number; racer: string }>; nemesis: { nick: string; wins: number; losses: number } | null };
+    const n = (await res.json()) as { lastId: number; races: number; wins: number; recent: Array<{ ghostName: string; place: number; racer: string }>; nemesis: { nick: string; wins: number; losses: number } | null;
+      invite?: { total: number; paid: number; welcomedBy: string | null } };
+    // シェアから来た人（D152）: 前に見たところから増えた分と、自分がリンクから来たお礼（1回だけ）
+    const inv = n.invite ?? { total: 0, paid: 0, welcomedBy: null };
+    const newVisitors = Math.max(0, inv.total - readNum('kamo_invite_seen'));
+    const newPt = Math.max(0, inv.paid - readNum('kamo_invite_paid_seen')) * INVITE_PT;
+    const welcome = inv.welcomedBy && !readNum('kamo_welcome_seen') ? inv.welcomedBy : null;
     const box = app.querySelector('[data-news]');
-    if (!box || (!n.races && !n.nemesis)) return;
+    if (!box || (!n.races && !n.nemesis && !newVisitors && !welcome)) return;
     box.innerHTML = enPunct(`<section class="news">${n.races ? `<div class="news-title dot">${tr('引退したカモたちの活躍')}</div>
       <div>${tr('あなたが育てたカモたちが、ゴーストとしてほかの人のレースで {n}回走り、1着 {w}回', { n: n.races, w: n.wins })}</div>
       ${n.recent.slice(0, 3).map((r) => `<div class="small news-row">・${esc(r.racer)}${tr('さんのレースで')} ${esc(r.ghostName)} <b>${r.place}${tr('着')}</b></div>`).join('')}` : ''}
+      ${newVisitors ? `<div class="news-title dot">${tr('シェアから遊びに来た人')}</div><div>${tr('あなたのシェアを見て {n}人が遊びに来ました（これまでに {t}人）', { n: newVisitors, t: inv.total })}${newPt ? ` <b class="hit">+${newPt}pt</b>` : ''}</div>` : ''}
+      ${welcome ? `<div>${tr('{nick}さんのシェアから来たお礼', { nick: esc(welcome) })} <b class="hit">+${INVITE_PT}pt</b></div>` : ''}
       ${n.nemesis ? `<div class="small nemesis-line"><span class="tag red">${tr('宿敵')}</span>${esc(n.nemesis.nick)}${tr('さん')}（${n.nemesis.wins}${tr('勝')}${n.nemesis.losses}${tr('敗')}）</div>` : ''}</section>`);
-    if (n.races) sfx('reward');
+    if (n.races || newVisitors || welcome) sfx('reward');
     try {
+      localStorage.setItem('kamo_invite_seen', String(inv.total));
+      localStorage.setItem('kamo_invite_paid_seen', String(inv.paid));
+      if (welcome) localStorage.setItem('kamo_welcome_seen', '1');
       localStorage.setItem('kamo_news_seen', String(n.lastId));
     } catch {
       /* 次も同じものが出るだけ */
@@ -3775,6 +3798,7 @@ async function landingScreen(id: number): Promise<void> {
   mount(`
     <div class="res-head dot">${name ? `${esc(name)}${tr('の引退カード')}` : 'KAMO CUP'}</div>
     ${run ? `<section class="retire card-img"><img class="card-png" src="/og/k/${id}.png" alt="${esc(name)}${tr('の引退カード')}" width="1200" height="630"></section>` : tr('<section class="frame small center">カードが見つかりませんでした</section>')}
+    ${inviteLine()}
     <section class="frame small center">${tr('お金を賭けない、ドット絵のカモ競馬。毎日の卵を、その日のうちに未勝利から G1 へ。')}<br>${tr('毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
     <div class="go-dock"><button class="go dot" data-play>${tr('今日の卵で遊ぶ')}</button></div>`);
   app.querySelector('[data-play]')!.addEventListener('click', () => {
