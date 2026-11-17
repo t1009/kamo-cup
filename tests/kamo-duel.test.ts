@@ -6,8 +6,9 @@ import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { makeCtx } from './helpers.ts';
 import { COURSES, newCareer, simulateRace, type Entrant } from '../src/core/duckrace.ts';
-import { DEFAULT_PREP, versusEntrant, versusField } from '../src/core/duckversus.ts';
+import { DEFAULT_PREP, HANDICAP_BACK, handicapStep, versusCourse, versusEntrant, versusField } from '../src/core/duckversus.ts';
 import { LIVE_LOBBY_MS, LIVE_PREP_MS } from '../src/server/kamoduel.ts';
+import { toEnglish } from '../src/web/duck/trx.ts';
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -326,5 +327,39 @@ describe('シェアのリンクから来た人のお礼（D152）', () => {
     const r = await v<Inv>(`/api/kamo/duel/${code2}/run`, { prep: PREP, name: 'ポチャ丸' });
     expect(r.json.invite).toEqual({ status: 'late', amount: 0 });
     expect((await v<Wal>('/api/kamo/wallet')).json.pt).toBe(0);
+  });
+});
+
+describe('ハンデ戦（D154）', () => {
+  it('段は、いちばん上まで行ったクラスと G1 の優勝で決まる。出走表では、いちばん下の段を 0 m にして、段ごとの距離の差だけ後ろから', () => {
+    const base = { ...newCareer('2026-11-13', 'k1'), name: 'ガー子' };
+    expect(handicapStep(base)).toBe(0);
+    expect(handicapStep({ ...base, peak: 2 })).toBe(2);
+    expect(handicapStep({ ...base, peak: 3, races: [{ ...base.races[0]!, stage: 'kessho', place: 1 } as never] })).toBe(4);
+    const lo = { ...versusEntrant(base, 'k1', DEFAULT_PREP, 'たぬき'), hcap: 1 };
+    const hi = { ...versusEntrant({ ...base, name: 'ポチャ丸' }, 'k1', DEFAULT_PREP, 'きつね'), hcap: 4 };
+    const { field, at } = versusField([lo, hi], 7);
+    expect(field[at[0]!]!.back).toBeUndefined();
+    expect(field[at[1]!]!.back).toBe(HANDICAP_BACK[4]! - HANDICAP_BACK[1]!);
+    // 同じ段どうしはハンデなし
+    expect(versusField([lo, { ...hi, hcap: 1 }], 7).field.every((e) => e.back === undefined)).toBe(true);
+  });
+
+  it('同じカモでも、後ろからスタートすると、ほとんど負ける（スタートの位置が効いている）', () => {
+    const c = { ...newCareer('2026-11-13', 'k1'), name: 'ガー子' };
+    const e = versusEntrant(c, 'k1', DEFAULT_PREP, 'たぬき');
+    let backWins = 0;
+    for (let s = 1; s <= 40; s++) {
+      const field: Entrant[] = [{ ...e, lane: 1 }, { ...e, lane: 2, name: 'うしろ', back: 36 }];
+      const { course, weather } = versusCourse(s);
+      if (simulateRace(field, s, course, weather).order[0] === 1) backWins++;
+    }
+    expect(backWins).toBeLessThan(6);
+    // 実況: いちばん後ろからスタートするカモを言う（英語にもなる）
+    const { course, weather } = versusCourse(1);
+    const ev = simulateRace([{ ...e, lane: 1 }, { ...e, lane: 2, name: 'うしろ', back: 36 }], 1, course, weather).events.find((x) => x.text.startsWith('ハンデ戦'));
+    expect(ev?.text).toBe('ハンデ戦。いちばん後ろは 2番 うしろ（36m 後ろから）');
+    expect(toEnglish(ev!.text)).toBe('Handicap race: #2 うしろ starts furthest back (36m)');
+    expect(simulateRace([{ ...e, lane: 1 }, { ...e, lane: 2 }], 1, course, weather).events.some((x) => x.text.startsWith('ハンデ戦'))).toBe(false);
   });
 });

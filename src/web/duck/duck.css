@@ -488,3 +488,11 @@ body.big #app .form-note { font-size: 15px; }
 .install-box .install-how { margin-top: 6px; padding: 6px 8px; background: var(--night); color: var(--cream); box-shadow: inset 0 0 0 2px var(--ink); }
 .tonight .push-on { display: flex; gap: 6px; align-items: center; margin-top: 8px; color: var(--yellow); }
 .tonight [data-push-row] .btns { margin-top: 6px; }
+
+/* 走るカモ（今日のカモと厩舎の引退したカモ。D154） */
+.stable-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin-bottom: 4px; }
+.stable-chip { flex: 0 0 auto; display: flex; gap: 6px; align-items: center; padding: 6px 10px 6px 6px; background: var(--ink); color: var(--cream); border: 2px solid var(--stone); font: inherit; text-align: left; cursor: pointer; }
+.stable-chip[aria-pressed="true"] { border-color: var(--yellow); background: var(--dusk); }
+.stable-chip b { display: block; font-size: 15px; white-space: nowrap; }
+.stable-chip .small { display: block; white-space: nowrap; color: var(--sky); }
+.hcap-line { margin-top: 6px; color: var(--yellow); }

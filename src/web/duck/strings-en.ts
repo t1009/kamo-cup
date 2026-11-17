@@ -930,4 +930,17 @@ export const EN: Record<string, string> = {
   'おかわりの卵は順位と pt に入りません': 'Extra eggs don\'t count for ranks or pt',
   '今日の卵を育てた{t}人と比べた順位': 'Rank among the {t} players who raised today\'s egg',
   'まだ{n}人なので、でたらめに育てた{t}羽と比べた順位': 'Only {n} players so far, so ranked against {t} randomly raised ducks',
+  // 厩舎のカモで対戦・ハンデ戦（D154）
+  '走るカモ': 'Your runner',
+  '今日のカモ': 'Today\'s duck',
+  '厩舎': 'Stable',
+  'ハンデ戦：強いカモほど後ろからスタート（いちばん下のカモとの差）。': 'Handicap race: stronger ducks start farther back (compared with the lowest duck). ',
+  '今日のカモか、厩舎の引退したカモで、人と勝負します。今日の順位には入りません': 'Race other players with today\'s duck or a retired duck from your stable. It doesn\'t count toward today\'s ranking',
+  'ハンデなし（同じ段）': 'No handicap (same class)',
+  'ハンデ：あなた {a}m・相手 {b}m 後ろからスタート': 'Handicap: you start {a}m back, they start {b}m back',
+  '{m}m 後ろから': 'starts {m}m back',
+  '未勝利': 'Maiden',
+  'G1 優勝': 'G1 winner',
+  '厩舎のカモが見つかりません': 'That stable duck wasn\'t found',
+  '対戦は戦績と順位には入りません。何度でも': "Matches don't count toward records or rankings. Race as often as you like",
 };

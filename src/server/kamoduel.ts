@@ -1,6 +1,6 @@
 /**
  * KAMO CUP の人と人の対戦（D107）。シーズンの戦績と順位には入らない（エキシビション）。
- * 出走表は人のカモだけ（CPU は入れない）。
+ * 出走表は人のカモだけ（CPU は入れない）。走るのは、今日のカモか、厩舎の引退したカモ（D154。強いカモほど後ろからスタートするハンデ戦）。
  * - 挑戦状: 今週のカモと手順を決めて、リンクを送る。1対1のマッチレース。受けた人は、自分の今週のカモで1回だけ挑む（相手の都合のよいときに走れる）。
  * - いっせいレース: そのとき開いている人どうしで部屋に入り、同じ時間のうちに手順を選んで、全員いっせいに走る。
  *   部屋のようすは、画面が1〜2秒ごとに読みにくる（常時つなぐ仕組みを使わず、ローカルと本番で同じ作り。サーバー代も小さい）。
@@ -10,7 +10,7 @@ import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { newCareer, ownerNickname, simulateRace, CLASS_LABEL, TICKS_PER_SEC, type Career, type Entrant, type Stage, type Weather } from '../core/duckrace.ts';
-import { DEFAULT_PREP, validVersusPrep, versusCourse, versusEntrant, versusField, type VersusPrep } from '../core/duckversus.ts';
+import { DEFAULT_PREP, HCAP_LABEL, handicapStep, validVersusPrep, versusCourse, versusEntrant, versusField, type VersusPrep } from '../core/duckversus.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { missingChars } from '../pixel/text.ts';
 import { jstDate, lineageOf } from './kamo.ts';
@@ -56,6 +56,46 @@ async function myDuck(ctx: GameCtx, who: Who, key: string, name: unknown): Promi
   return { ...newCareer(week, key, 0, await lineageOf(ctx, who.playerId, week)), name: nm.name };
 }
 
+/** 厩舎の引退したカモ（D154。引退したときのカモを残した記録だけ）。 */
+export interface StableDuck {
+  /** 引退の記録の番号（対戦のときに run で送る）。 */
+  id: number;
+  name: string;
+  look: number;
+  date: string;
+  eggNo: number;
+  /** ハンデの段（未勝利 0〜G1 優勝 4）。 */
+  hcap: number;
+  head: string;
+}
+
+/** 厩舎に出せるカモの数（段の高い順・新しい順）。 */
+export const STABLE_LIST_MAX = 60;
+
+/** 自分の厩舎（引退したカモ）。 */
+export async function myStable(ctx: GameCtx, playerId: string): Promise<StableDuck[]> {
+  const rows = await ctx.db.all<{ id: number; name: string; look: number; date: string; egg_no: number; head: string; duck: string }>(
+    'SELECT id, name, look, date, egg_no, head, duck FROM kamo_run WHERE player_id = ? AND duck IS NOT NULL ORDER BY id DESC LIMIT 300', playerId);
+  return rows.map((r) => ({ id: Number(r.id), name: r.name, look: Number(r.look), date: r.date, eggNo: Number(r.egg_no), hcap: handicapStep(JSON.parse(r.duck) as Career), head: r.head }))
+    .sort((a, b) => b.hcap - a.hcap || b.id - a.id).slice(0, STABLE_LIST_MAX);
+}
+
+/**
+ * 対戦に使うカモ: run（引退の記録の番号）があれば厩舎の引退したカモ（引退したときのまま）、なければ今日のカモ。
+ * @returns カモと、厩舎のカモなら記録の番号
+ */
+async function pickDuck(ctx: GameCtx, who: Who, key: string, name: unknown, run: unknown): Promise<{ c: Career; runId: number | null }> {
+  if (run === undefined || run === null) return { c: await myDuck(ctx, who, key, name), runId: null };
+  const id = Number(run);
+  const row = Number.isInteger(id) && id > 0 ? await ctx.db.get<{ duck: string | null }>('SELECT duck FROM kamo_run WHERE id = ? AND player_id = ?', id, who.playerId) : undefined;
+  if (!row?.duck) throw new GameError('厩舎のカモが見つかりません', 404);
+  return { c: JSON.parse(row.duck) as Career, runId: id };
+}
+
+/** ハンデの段の言葉（出走表の Entrant から。古い記録にはないので、そのときは段の言葉）。 */
+const hcapOf = (e: Entrant | null, stage: string): { stage: string; hcap: number | null } =>
+  e?.hcap !== undefined ? { stage: HCAP_LABEL[e.hcap] ?? stageLabel(stage), hcap: e.hcap } : { stage: stageLabel(stage), hcap: null };
+
 /** 人どうしの勝ち負けを残す（宿敵にも使う）。 */
 async function recordVersus(ctx: GameCtx, a: string, b: string, aWon: boolean): Promise<void> {
   if (a === b) return;
@@ -79,7 +119,8 @@ export interface DuelView {
   code: string;
   /** 挑戦した人の呼び名と、そのカモ。 */
   owner: string;
-  duck: { name: string; look: number; stage: string };
+  /** stage はハンデの段の言葉（G1 優勝・G1・重賞・L・未勝利）。stable は厩舎の引退したカモ。 */
+  duck: { name: string; look: number; stage: string; hcap: number | null; stable: boolean };
   course: string;
   weather: Weather;
   /** 手順を決めた（挑める）。 */
@@ -94,7 +135,7 @@ export interface DuelView {
   myTry: { place: number; ownerPlace: number; tries: number; left: number } | null;
 }
 
-interface DuelRow { code: string; player_id: string; week: string; name: string; look: number; stage: string; seed: number; entrant: string | null; created_at: string }
+interface DuelRow { code: string; player_id: string; week: string; name: string; look: number; stage: string; seed: number; entrant: string | null; created_at: string; run_id: number | null }
 
 async function duelRow(ctx: GameCtx, code: unknown): Promise<DuelRow> {
   const c = String(code ?? '').toUpperCase();
@@ -117,7 +158,7 @@ export async function getDuel(ctx: GameCtx, playerId: string | null, code: unkno
   return {
     code: row.code,
     owner: ownerNickname(row.player_id),
-    duck: { name: row.name, look: Number(row.look), stage: stageLabel(row.stage) },
+    duck: { name: row.name, look: Number(row.look), ...hcapOf(row.entrant ? (JSON.parse(row.entrant) as Entrant) : null, row.stage), stable: row.run_id !== null && row.run_id !== undefined },
     course: course.id,
     weather,
     ready: !!row.entrant,
@@ -135,17 +176,17 @@ export async function getDuel(ctx: GameCtx, playerId: string | null, code: unkno
  * @param key 自分の鍵（サーバーが決めたもの）
  */
 export async function createDuel(ctx: GameCtx, who: Who, key: string, raw: unknown): Promise<DuelView> {
-  const name = raw && typeof raw === 'object' ? (raw as { name?: unknown }).name : undefined;
+  const o = raw && typeof raw === 'object' ? (raw as { name?: unknown; run?: unknown }) : {};
   const today = jstDate(ctx.now());
   const since = new Date(Date.parse(`${today}T00:00:00+09:00`)).toISOString();
   const made = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_duel WHERE player_id = ? AND created_at >= ?', who.playerId, since);
   if (Number(made?.n ?? 0) >= DUEL_PER_DAY) throw new GameError(`挑戦状は1日${DUEL_PER_DAY}通までです`);
-  const c = await myDuck(ctx, who, key, name);
+  const { c, runId } = await pickDuck(ctx, who, key, o.name, o.run);
   const b = new Uint8Array(6);
   crypto.getRandomValues(b);
   const code = [...b].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
-  await ctx.db.run('INSERT INTO kamo_duel (code, player_id, week, name, look, stage, seed, entrant, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)',
-    code, who.playerId, c.date, c.name, c.look, c.stage, randomSeed(), new Date(ctx.now()).toISOString());
+  await ctx.db.run('INSERT INTO kamo_duel (code, player_id, week, name, look, stage, seed, entrant, created_at, run_id) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)',
+    code, who.playerId, c.date, c.name, c.look, c.stage, randomSeed(), new Date(ctx.now()).toISOString(), runId);
   return getDuel(ctx, who.playerId, code);
 }
 
@@ -156,7 +197,7 @@ export async function setDuel(ctx: GameCtx, who: Who, key: string, code: unknown
   if (row.entrant) throw new GameError('この挑戦状の手順は、もう決まっています');
   const o = raw && typeof raw === 'object' ? (raw as { prep?: unknown; name?: unknown }) : {};
   if (!validVersusPrep(o.prep)) throw new GameError('手順が読めません');
-  const c = await myDuck(ctx, who, key, o.name ?? row.name);
+  const { c } = await pickDuck(ctx, who, key, o.name ?? row.name, row.run_id);
   const e = versusEntrant(c, key, o.prep, ownerNickname(who.playerId));
   await ctx.db.run('UPDATE kamo_duel SET entrant = ? WHERE code = ? AND entrant IS NULL', JSON.stringify(e), row.code);
   return getDuel(ctx, who.playerId, row.code);
@@ -183,9 +224,9 @@ export async function runDuel(ctx: GameCtx, who: Who, key: string, code: unknown
   const before = await ctx.db.get<{ place: number; owner_place: number; tries: number }>('SELECT place, owner_place, tries FROM kamo_duel_try WHERE code = ? AND player_id = ?', row.code, who.playerId);
   if (before && Number(before.place) < Number(before.owner_place)) throw new GameError('この挑戦状には、もう勝ちました');
   if (before && Number(before.tries) >= DUEL_TRIES) throw new GameError(`この挑戦状には、もう${DUEL_TRIES}回挑みました`);
-  const o = raw && typeof raw === 'object' ? (raw as { prep?: unknown; name?: unknown }) : {};
+  const o = raw && typeof raw === 'object' ? (raw as { prep?: unknown; name?: unknown; run?: unknown }) : {};
   if (!validVersusPrep(o.prep)) throw new GameError('手順が読めません');
-  const c = await myDuck(ctx, who, key, o.name);
+  const { c } = await pickDuck(ctx, who, key, o.name, o.run);
   const mine = versusEntrant(c, key, o.prep, ownerNickname(who.playerId));
   const theirs = JSON.parse(row.entrant) as Entrant;
   const seed = Number(row.seed);
@@ -234,7 +275,8 @@ export interface LiveView {
   /** 招待レースなら、合言葉（招待リンクに入れる）と、自分が主か。 */
   code: string | null;
   host: boolean;
-  members: Array<{ nick: string; duck: string; look: number; stage: string; ready: boolean; me: boolean; host: boolean }>;
+  /** stage はハンデの段の言葉（D154）。 */
+  members: Array<{ nick: string; duck: string; look: number; stage: string; hcap: number | null; ready: boolean; me: boolean; host: boolean }>;
   /** 走ったあと: 自分の組の出走表・種・着順・自分の番号と着順・入った pt。招待レースは全体の順位も。 */
   race: (VersusResult & { pt: number; heats: number; overall: OverallRow[]; overallPlace: number }) | null;
   /** 同じ部屋の次のレース（主が作ったら）。 */
@@ -242,11 +284,11 @@ export interface LiveView {
 }
 
 interface LiveRow { id: number; status: LiveView['status']; seed: number; lock_at: number; prep_until: number | null; field: string | null; result: string | null; created_at: number; code: string | null; host: string | null; prep_ms: number | null }
-interface MemberRow { player_id: string; network_key: string; stage: string; entrant: string; ready: number; joined_at: number }
+interface MemberRow { player_id: string; network_key: string; stage: string; entrant: string; ready: number; joined_at: number; run_id: number | null }
 /** 1つの組の結果（field は出走表、at は組の中の k 番目の人が出走表の何番目か、finish は k 番目の人のゴールの時刻）。 */
 interface Heat { seed: number; members: number[]; field: Entrant[]; order: number[]; at: number[]; finish: number[] }
 
-const members = (ctx: GameCtx, id: number) => ctx.db.all<MemberRow>('SELECT player_id, network_key, stage, entrant, ready, joined_at FROM kamo_live_member WHERE live_id = ? ORDER BY joined_at, player_id', id);
+const members = (ctx: GameCtx, id: number) => ctx.db.all<MemberRow>('SELECT player_id, network_key, stage, entrant, ready, joined_at, run_id FROM kamo_live_member WHERE live_id = ? ORDER BY joined_at, player_id', id);
 const liveRow = async (ctx: GameCtx, id: number) => (await ctx.db.get<LiveRow>('SELECT * FROM kamo_live WHERE id = ?', id))!;
 
 /** 人数を、6羽までの組に分ける（なるべく同じ人数に。入った順に配る）。 */
@@ -352,25 +394,25 @@ export async function getLive(ctx: GameCtx, playerId: string, id: unknown): Prom
     host: row.host === playerId,
     members: ms.map((m) => {
       const e = JSON.parse(m.entrant) as Entrant;
-      return { nick: ownerNickname(m.player_id), duck: e.name, look: e.look, stage: stageLabel(m.stage), ready: Number(m.ready) === 1, me: m.player_id === playerId, host: m.player_id === row.host };
+      return { nick: ownerNickname(m.player_id), duck: e.name, look: e.look, ...hcapOf(e, m.stage), ready: Number(m.ready) === 1, me: m.player_id === playerId, host: m.player_id === row.host };
     }),
     race,
     nextId: next ? Number(next.id) : null,
   };
 }
 
-/** 部屋に入る（自分の今週のカモで。名前は、まだシーズンを走っていない人のため）。 */
-async function addMember(ctx: GameCtx, who: Who, key: string, id: number, name: unknown): Promise<void> {
+/** 部屋に入る（今日のカモか、厩舎のカモ run で。名前は、まだ今日のカモがいない人のため）。 */
+async function addMember(ctx: GameCtx, who: Who, key: string, id: number, name: unknown, run: unknown = null): Promise<void> {
   // シーズンをまだ走っていない人が名前を送らなかったら、前に入った部屋のカモの名前のまま
   let nm = name;
   if (nm === undefined) {
     const prev = await ctx.db.get<{ entrant: string }>('SELECT entrant FROM kamo_live_member WHERE player_id = ? ORDER BY joined_at DESC LIMIT 1', who.playerId);
     if (prev) nm = (JSON.parse(prev.entrant) as Entrant).name;
   }
-  const c = await myDuck(ctx, who, key, nm);
+  const { c, runId } = await pickDuck(ctx, who, key, nm, run);
   const e = versusEntrant(c, key, DEFAULT_PREP, ownerNickname(who.playerId));
-  await ctx.db.run('INSERT OR IGNORE INTO kamo_live_member (live_id, player_id, network_key, stage, entrant, ready, joined_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
-    id, who.playerId, who.networkKey, c.stage, JSON.stringify(e), ctx.now());
+  await ctx.db.run('INSERT OR IGNORE INTO kamo_live_member (live_id, player_id, network_key, stage, entrant, ready, joined_at, run_id) VALUES (?, ?, ?, ?, ?, 0, ?, ?)',
+    id, who.playerId, who.networkKey, c.stage, JSON.stringify(e), ctx.now(), runId);
 }
 
 /**
@@ -379,7 +421,7 @@ async function addMember(ctx: GameCtx, who: Who, key: string, id: number, name: 
  */
 export async function joinLive(ctx: GameCtx, who: Who, key: string, raw: unknown): Promise<LiveView> {
   const now = ctx.now();
-  const o = raw && typeof raw === 'object' ? (raw as { name?: unknown; code?: unknown }) : {};
+  const o = raw && typeof raw === 'object' ? (raw as { name?: unknown; code?: unknown; run?: unknown }) : {};
   if (o.code !== undefined) {
     const code = String(o.code).toUpperCase();
     if (!/^[0-9A-Z]{6}$/.test(code)) throw new GameError('部屋が見つかりません', 404);
@@ -389,7 +431,7 @@ export async function joinLive(ctx: GameCtx, who: Who, key: string, raw: unknown
     if (room.status !== 'lobby' || now >= Number(room.lock_at)) throw new GameError('いまはレース中です。主が次のレースを作るまで、少し待ってください');
     const n = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_live_member WHERE live_id = ?', room.id);
     if (Number(n?.n ?? 0) >= ROOM_MAX) throw new GameError(`この部屋は${ROOM_MAX}人でいっぱいです`);
-    await addMember(ctx, who, key, Number(room.id), o.name);
+    await addMember(ctx, who, key, Number(room.id), o.name, o.run);
     return getLive(ctx, who.playerId, room.id);
   }
   const cur = await ctx.db.get<{ id: number }>(
@@ -399,7 +441,7 @@ export async function joinLive(ctx: GameCtx, who: Who, key: string, raw: unknown
     const v = await getLive(ctx, who.playerId, cur.id);
     if (v.status === 'lobby' || v.status === 'prep') return v;
   }
-  const c = await myDuck(ctx, who, key, o.name);
+  const { c } = await pickDuck(ctx, who, key, o.name, o.run);
   const open = await ctx.db.get<{ id: number }>(
     `SELECT l.id FROM kamo_live l WHERE l.status = 'lobby' AND l.code IS NULL AND l.lock_at > ?
      AND (SELECT COUNT(*) FROM kamo_live_member m WHERE m.live_id = l.id) < ? ORDER BY l.id LIMIT 1`, now, LIVE_MAX);
@@ -409,13 +451,13 @@ export async function joinLive(ctx: GameCtx, who: Who, key: string, raw: unknown
     const r = await ctx.db.run("INSERT INTO kamo_live (status, seed, lock_at, prep_until, field, result, created_at) VALUES ('lobby', ?, ?, NULL, NULL, NULL, ?)", randomSeed(), now + LIVE_LOBBY_MS, now);
     id = r.lastId;
   }
-  await addMember(ctx, who, key, id, c.name);
+  await addMember(ctx, who, key, id, c.name, o.run);
   return getLive(ctx, who.playerId, id);
 }
 
 /** 招待レースを作る（作った人が主。招待リンクの合言葉を返す）。前のレースの code を渡すと、同じ部屋の次のレース。 */
 export async function createRoom(ctx: GameCtx, who: Who, key: string, raw: unknown): Promise<LiveView> {
-  const o = raw && typeof raw === 'object' ? (raw as { name?: unknown; code?: unknown }) : {};
+  const o = raw && typeof raw === 'object' ? (raw as { name?: unknown; code?: unknown; run?: unknown }) : {};
   const now = ctx.now();
   let code: string;
   if (o.code !== undefined) {
@@ -423,11 +465,10 @@ export async function createRoom(ctx: GameCtx, who: Who, key: string, raw: unkno
     const last = await ctx.db.get<LiveRow>('SELECT * FROM kamo_live WHERE code = ? ORDER BY id DESC LIMIT 1', code);
     if (!last || last.host !== who.playerId) throw new GameError('次のレースを作れるのは、部屋の主だけです', 403);
     if (last.status === 'lobby' && now < Number(last.lock_at)) return getLive(ctx, who.playerId, last.id);
-    // シーズンをまだ走っていない主は、前のレースの名前のまま
-    if (o.name === undefined) {
-      const prev = await ctx.db.get<{ entrant: string }>('SELECT entrant FROM kamo_live_member WHERE live_id = ? AND player_id = ?', last.id, who.playerId);
-      if (prev) o.name = (JSON.parse(prev.entrant) as Entrant).name;
-    }
+    // 今日のカモがまだいない主は、前のレースの名前のまま。カモを選び直さなければ、前のレースと同じカモ（厩舎のカモもふくむ）
+    const prev = await ctx.db.get<{ entrant: string; run_id: number | null }>('SELECT entrant, run_id FROM kamo_live_member WHERE live_id = ? AND player_id = ?', last.id, who.playerId);
+    if (prev && o.name === undefined) o.name = (JSON.parse(prev.entrant) as Entrant).name;
+    if (prev && o.run === undefined) o.run = prev.run_id;
   } else {
     const made = await ctx.db.get<{ n: number }>('SELECT COUNT(DISTINCT code) AS n FROM kamo_live WHERE host = ? AND created_at > ?', who.playerId, now - 86400e3);
     if (Number(made?.n ?? 0) >= 10) throw new GameError('部屋は1日10個までです');
@@ -437,7 +478,7 @@ export async function createRoom(ctx: GameCtx, who: Who, key: string, raw: unkno
   }
   const r = await ctx.db.run("INSERT INTO kamo_live (status, seed, lock_at, prep_until, field, result, created_at, code, host, prep_ms) VALUES ('lobby', ?, ?, NULL, NULL, NULL, ?, ?, ?, ?)",
     randomSeed(), now + ROOM_LOBBY_MS, now, code, who.playerId, 60_000);
-  await addMember(ctx, who, key, r.lastId, o.name);
+  await addMember(ctx, who, key, r.lastId, o.name, o.run);
   return getLive(ctx, who.playerId, r.lastId);
 }
 
@@ -460,8 +501,8 @@ export async function prepLive(ctx: GameCtx, who: Who, key: string, id: unknown,
   const o = raw && typeof raw === 'object' ? (raw as { prep?: unknown; name?: unknown }) : {};
   if (!validVersusPrep(o.prep)) throw new GameError('手順が読めません');
   // シーズンをまだ走っていない人は、部屋に入ったときの名前のまま
-  const joined = await ctx.db.get<{ entrant: string }>('SELECT entrant FROM kamo_live_member WHERE live_id = ? AND player_id = ?', v.id, who.playerId);
-  const c = await myDuck(ctx, who, key, o.name ?? (joined ? (JSON.parse(joined.entrant) as Entrant).name : undefined));
+  const joined = await ctx.db.get<{ entrant: string; run_id: number | null }>('SELECT entrant, run_id FROM kamo_live_member WHERE live_id = ? AND player_id = ?', v.id, who.playerId);
+  const { c } = await pickDuck(ctx, who, key, o.name ?? (joined ? (JSON.parse(joined.entrant) as Entrant).name : undefined), joined?.run_id ?? null);
   const e = versusEntrant(c, key, o.prep as VersusPrep, ownerNickname(who.playerId));
   await ctx.db.run('UPDATE kamo_live_member SET entrant = ?, ready = 1 WHERE live_id = ? AND player_id = ?', JSON.stringify(e), v.id, who.playerId);
   return getLive(ctx, who.playerId, v.id);

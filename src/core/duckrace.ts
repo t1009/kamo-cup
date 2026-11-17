@@ -204,6 +204,10 @@ export interface Entrant {
   tactic?: Tactic;
   /** 持ち主（ほかの人のカモの記録＝ゴースト。試作では架空）。 */
   owner?: string;
+  /** 対戦のハンデの段（未勝利 0・L 1・重賞 2・G1 3・G1 優勝 4。D154）。 */
+  hcap?: number;
+  /** スタートの位置を、何 m 後ろにするか（対戦のハンデ。D154）。 */
+  back?: number;
 }
 
 /** コースの区間。 */
@@ -481,7 +485,8 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   const n = entrants.length;
   const bounds = boundaries(course);
   const lastKind = course.segments[course.segments.length - 1]!.kind;
-  const pos = new Array<number>(n).fill(0);
+  // 対戦のハンデ（D154）: 強いカモほど後ろからスタートする
+  const pos = entrants.map((e) => -(e.back ?? 0));
   const finish = new Array<number>(n).fill(Infinity);
   const cross = entrants.map(() => bounds.map(() => Infinity));
   const stopUntil = new Array<number>(n).fill(-1);
@@ -530,6 +535,9 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   };
 
   say(0, 'kuma', `${course.name}、天気は${WEATHER_LABEL[weather]}。${entrants.length}羽そろって、よーい……スタート！`);
+  // ハンデ戦（D154）: いちばん後ろからスタートするカモ（でたらめの数は使わない。ハンデのないレースは今までと同じ）
+  const backMost = entrants.reduce<number>((b, e, i) => ((e.back ?? 0) > (entrants[b]?.back ?? 0) ? i : b), 0);
+  if ((entrants[backMost]?.back ?? 0) > 0) say(0, 'kitsune', `ハンデ戦。いちばん後ろは ${entrants[backMost]!.lane}番 ${entrants[backMost]!.name}（${entrants[backMost]!.back}m 後ろから）`, backMost);
   // スタートの出来事（ねぼすけ。晴れの日はうとうとしやすい）
   entrants.forEach((e, i) => {
     if (hasTrait(e.ability, 'nebosuke') && r() < (weather === 'hare' ? 0.65 : 0.45)) {

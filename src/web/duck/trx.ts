@@ -20,6 +20,7 @@ const PATTERNS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
   [/^前走 (\d+)着・(.+?)の区間(\d+)番$/, (m) => `Last race: ${ordinal(Number(m[1]))}, ${ordinal(Number(m[3]))} on ${L(m[2]!).toLowerCase()}`],
   [/^前走 (\d+)着$/, (m) => `Last race: ${ordinal(Number(m[1]))}`],
   [/^(.+?)、天気は(.+?)。(\d+)羽そろって、よーい……スタート！$/, (m) => `${L(m[1]!)}, ${L(m[2]!).toLowerCase()}. ${['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][Number(m[3])] ?? m[3]} ducks at the line… and they're off!`],
+  [/^ハンデ戦。いちばん後ろは (\d+)番 (.+?)（(\d+)m 後ろから）$/, (m) => `Handicap race: ${who(m[1]!, m[2]!)} starts furthest back (${m[3]}m)`],
   [/^(\d+)番 (.+?)が先頭に立った！$/, (m) => `${who(m[1]!, m[2]!)} takes the lead!`],
   [/^(\d+)番 (.+?)、得意の(陸|水|空)で、うしろから追い上げてきた！$/, (m) => `${who(m[1]!, m[2]!)} surges from behind on its strong ${L(m[3]!).toLowerCase()}!`],
   [/^(\d+)番 (.+?)、うしろから追い上げてきた！$/, (m) => `${who(m[1]!, m[2]!)} surges from behind!`],

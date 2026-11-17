@@ -95,6 +95,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   /** ゴール前の2倍のカットイン（その位置。null は引きの絵）。 */
   let zoom: { x: number; y: number } | null = null;
   const meIdx = o.field.findIndex((e) => e.isPlayer);
+  // ハンデ戦（D154）: 後ろからスタートするカモがいれば、スタートの線より後ろも映せるようにし、はじめは全員が見えるところから
+  const camMin = Math.min(0, START_X + Math.min(0, ...o.field.map((e) => -(e.back ?? 0))) * PX - 16);
+  cam = camMin;
   let evIdx = 0;
   let last = performance.now();
   let raf = 0;
@@ -402,7 +405,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     const lc = curveAt(course, leaderP);
     let want = START_X + leaderP * PX - Math.round(W * (0.66 - 0.12 * lc));
     if (meIdx >= 0) want = Math.min(want, START_X + ps[meIdx]! * PX - Math.round(W * 0.24));
-    const target = Math.max(0, Math.min(FINISH_X + 60 - W, want));
+    const target = Math.max(camMin, Math.min(FINISH_X + 60 - W, want));
     cam += (target - cam) * (lc > 0 ? 0.1 : 0.2);
     // ゴール前: 2倍でカットイン。ゴールのあと少しして引きの絵に戻す。
     // 自分のカモが3着以内で競っているときだけ寄る。後ろにいるときは引きのまま（自分のカモが見えるように）。見物のレースは先頭に寄る

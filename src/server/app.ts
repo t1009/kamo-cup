@@ -14,7 +14,7 @@ import { cupMine, cupTick, getMain, placeMainBet, setCupPrep } from './kamocup.t
 import { cancelLast, enterLast, getLastRace, lastMine, placeLastBet } from './kamolast.ts';
 import { createWatch, setWatchDelay, startWatch, watchView } from './kamowatch.ts';
 import { cancelExtra, enterExtra, extraMine } from './kamoextra.ts';
-import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, prepLive, runDuel, setDuel, startRoom } from './kamoduel.ts';
+import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, myStable, prepLive, runDuel, setDuel, startRoom } from './kamoduel.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { RULES_LATEST } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, useItem, walletView } from './kamowallet.ts';
@@ -370,6 +370,11 @@ export function createApp(deps: AppDeps) {
     return c.json(res);
   });
   app.get('/api/kamo/duels', async (c) => c.json(await myDuels(ctx, playerId(c, true)!)));
+  /** 厩舎（対戦に出せる、引退したカモ。D154）。 */
+  app.get('/api/kamo/stable', async (c) => {
+    const pid = playerId(c, false);
+    return c.json(pid ? await myStable(ctx, pid) : []);
+  });
   app.get('/api/kamo/duel/:code', async (c) => c.json(await getDuel(ctx, playerId(c, false), c.req.param('code'))));
   app.post('/api/kamo/duel/:code/set', async (c) => {
     await limit(c);

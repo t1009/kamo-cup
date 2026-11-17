@@ -72,7 +72,8 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>実況と調教のようすに、性格が出る。</li>
         </ol>
         <h2>対戦（人のカモと）</h2>
-        <p>今週のカモで、人と勝負できます。シーズンの戦績と順位には入りません。</p>
+        <p>今日のカモか、厩舎の引退したカモ（引退したときのまま）で、人と勝負できます。戦績と順位には入りません。</p>
+        <p><b>ハンデ戦</b>: 強いカモほど後ろからスタートします。出走するカモのうち、いちばん下の段のカモとの差だけ下がります（未勝利 0m・L 14m・重賞 24m・G1 32m・G1 優勝 36m）。強いカモが少し有利なくらいにしてあり、未勝利のカモでも G1 優勝のカモに3回に1回ほど勝てます。</p>
         <ul class="guide"><li><b>いっせいレース</b>: そのとき開いている人どうしで、同じ時間に手順を選んで、いっせいに走ります（人のカモだけ。2〜6羽）。</li>
           <li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送ります。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）。</li>
           <li><b>招待レース</b>: 部屋を作って招待リンクを送ると、仲間だけで、いっせいに走れます（30人まで。6羽をこえたら組に分けて、同じコースのタイムで全体の順位）。主がスタートし、手順を選ぶ時間（40〜120秒）も決められます。配信のリスナーとも。</li></ul>
@@ -200,7 +201,8 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Commentary and training reveal its personality.</li>
         </ol>
         <h2>Versus (other players' ducks)</h2>
-        <p>Race this week's duck against other people. Versus races do not count for your season or ranking.</p>
+        <p>Race today's duck, or a retired duck from your stable (as it was when it retired), against other people. Versus races do not count for your records or ranking.</p>
+        <p><b>Handicap</b>: stronger ducks start farther back, by the gap to the lowest-class duck in the race (Maiden 0m, L 14m, Graded 24m, G1 32m, G1 winner 36m). Strong ducks keep a small edge, and a maiden duck still beats a G1 winner about one time in three.</p>
         <ul class="guide"><li><b>Live race</b>: with whoever is online, everyone chooses at the same time and races together (players only, 2 to 6 ducks).</li>
           <li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries with a new plan if they lose; for 7 days).</li>
           <li><b>Invite race</b>: make a room and send the invite link to race together with friends only (up to 30; over 6, ducks race in heats and are ranked overall by time on the same course). The host starts the race and sets the time to choose (40 to 120 seconds). Great with stream viewers.</li></ul>

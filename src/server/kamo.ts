@@ -85,6 +85,8 @@ export interface RunRow {
   deco: string | null;
   /** 血統（D128）: 生まれつきの得意な区間と天気（公開しない）・代・父と母の記録の番号。 */
   best: string | null;
+  /** 引退したときのカモ（Career の JSON。厩舎のカモで対戦するとき。公開しない。D154）。 */
+  duck?: string | null;
   weather: string | null;
   gen: number;
   sire: number | null;
@@ -306,8 +308,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
   await ctx.db.run(
-    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza, nohint, lang, deco, best, weather, gen, sire, dam)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, waza, nohint, lang, deco, best, weather, gen, sire, dam, duck)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     who.playerId, who.networkKey, input.date, input.eggNo, career.name, career.look, careerScore(career), careerHead(career), career.endReason ?? 'mishori',
     strip, readHits, beat, career.prize, JSON.stringify(input.turns), createdAt, JSON.stringify([...(career.waza ?? []), ...(career.kuse ?? []).map((k) => `kuse:${k}`)]),
     // すべてのレースをヒントなしで選んだときだけ（画面の申告。結果には関係しない飾りの印）
@@ -317,6 +319,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     Object.keys(deco).length ? JSON.stringify(deco) : null,
     // 血統（D128）: 生まれつきいちばん得意だった区間と得意な天気（親になったとき子に受け継ぐ）・代・親。今週の卵だけ
     season ? bestSection(career.egg) : null, season ? career.ability.weather : null, season ? genOf(lineage) : 1, lineage?.sire?.id ?? null, lineage?.dam?.id ?? null,
+    // 厩舎のカモで対戦するときの、引退したときのカモ（D154。公開しない）
+    JSON.stringify(career),
   );
   // ゴースト・留守のあいだの成績・図鑑: シーズンは1戦ごとに残してあるので、おかわりの卵のときだけ
   if (!season) await recordRaces(ctx, who, input.date, ghosts, faced, looks, createdAt);
@@ -453,11 +457,11 @@ function decoOf(raw: string | null): { frame?: string; stage?: string } {
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** 外に出してよい記録（プレイヤーの番号・回線の符号・手順は出さない）。 */
-export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns' | 'best' | 'weather'>;
+export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns' | 'best' | 'weather' | 'duck'>;
 
 export function publicRun(row: RunRow): PublicRun {
   // 生まれつきの得意（答え）は公開しない（引退カードの「答えは載らない」。D128）
-  const { player_id: _p, network_key: _n, turns: _t, best: _b, weather: _w, ...rest } = row;
+  const { player_id: _p, network_key: _n, turns: _t, best: _b, weather: _w, duck: _d, ...rest } = row;
   return rest;
 }
 
