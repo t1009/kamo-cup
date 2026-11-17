@@ -513,3 +513,10 @@ body.big #app .form-note { font-size: 15px; }
 .paddock[open] summary::before { content: '－ '; }
 .pd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .tag.good { background: var(--leaf); color: var(--ink); border-color: var(--leaf); }
+
+/* とくべつなエサ（D158） */
+.chip.special { border-style: dashed; }
+.food-notes { margin-top: 6px; }
+.food-notes summary { cursor: pointer; color: var(--yellow); list-style: none; }
+.food-notes summary::before { content: '＋ '; }
+.food-notes[open] summary::before { content: '－ '; }

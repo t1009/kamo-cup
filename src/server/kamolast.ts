@@ -13,8 +13,8 @@ import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { cupPrepCloseAt, fillNote, formNote, lastHeatName, lastOption, lastStartAt, planLast, LAST_FILL_LEVEL, LAST_SIZE } from '../core/duckcup.ts';
-import { DUCK_NAMES, SEASON_RACES, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace, type Entrant, type Food, type Rival, type Training, type Weather } from '../core/duckrace.ts';
-import { FOODS, TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
+import { DUCK_NAMES, PLAIN_FOODS, SEASON_RACES, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace, type Entrant, type Food, type Rival, type Training, type Weather } from '../core/duckrace.ts';
+import { TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { cupsOf, jstDate, kamoKey, lineageOf, replayTurns, PER_NETWORK } from './kamo.ts';
 import { dayOfWeek, matchesOf } from './kamoseason.ts';
@@ -44,7 +44,7 @@ interface LastNight {
 function readPrep(raw: unknown): LastPrep {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const o = raw as Record<string, unknown>;
-  if (!TRAININGS.includes(o.training as Training) || !FOODS.includes(o.food as Food)) throw new GameError('調教とエサが読めません');
+  if (!TRAININGS.includes(o.training as Training) || !PLAIN_FOODS.includes(o.food as Food)) throw new GameError('調教とエサが読めません');
   return { training: o.training as Training, food: o.food as Food };
 }
 

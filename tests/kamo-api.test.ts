@@ -820,6 +820,34 @@ describe('pt の使い道（D103）', () => {
     expect(w2.equip.frame).toBeUndefined();
   }, 60000);
 
+  it('pt のエサ（D158）: 今日の卵で1日1つ。走ったときに pt が減る。足りなければ走れない。おかゆはやる気が下がっていないと選べない', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    const { today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
+    await credit(s.ctx, await pidOf(s, b), 'test', '1', 300);
+    const turn = (food: string) => ({ week: today, name: 'ガー子', turn: { option: 0, training: 'run', food } });
+    // やる気がふつうのときは、おかゆは選べない
+    expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
+    expect((await b('/api/kamo/season/turn', turn('okayu'))).status).toBe(400);
+    expect((await b('/api/kamo/season/turn', turn('gochiso'))).status).toBe(200);
+    const w = (await (await b('/api/kamo/wallet')).json()) as W & { recent: Array<{ kind: string; amount: number; note?: string | null }> };
+    expect(w.pt).toBe(100);
+    expect(w.recent.some((x) => x.kind === 'food' && x.amount === -200)).toBe(true);
+    // 2つ目の pt のエサは、同じ日には選べない
+    await b('/api/kamo/season/slot', { kind: 'free' });
+    expect((await b('/api/kamo/season/turn', turn('protein'))).status).toBe(400);
+    // サイダーはいつでも
+    expect((await b('/api/kamo/season/turn', turn('cider'))).status).toBe(200);
+    expect(((await (await b('/api/kamo/wallet')).json()) as W).pt).toBe(100);
+    // pt が足りない人は走れない
+    const p = browser(s.app, '198.51.100.7');
+    const t2 = ((await (await p('/api/kamo/me')).json()) as { today: string }).today;
+    await p('/api/kamo/season/slot', { kind: 'free' });
+    const r = await p('/api/kamo/season/turn', { week: t2, name: 'ポチャ丸', turn: { option: 0, training: 'run', food: 'protein' } });
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { error: string }).error).toContain('pt が足りません');
+  });
+
   it('道具はおかわりの卵だけ・1つの卵に1つ。サーバーも同じ道具で再現する', async () => {
     const s = setup();
     const b = browser(s.app);

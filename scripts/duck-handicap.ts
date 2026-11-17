@@ -5,7 +5,7 @@
  * 手順は、どちらも同じ考え方（コースのいちばん長い区間を調教・好物・作戦は自在）にして、ハンデの効きだけを見る。
  * 使い方: tsx scripts/duck-handicap.ts（N=育てる数、R=1組の対戦の数、T=表を「/」で区切って 例 0,8,14,19,22/0,10,17,22,25）
  */
-import { hasTrait, newCareer, nextField, raceOptions, rng, simulateRace, SECTIONS, TACTICS, type Ability, type Career, type Course, type Food, type RaceOption, type Section, type Tactic, type Training } from '../src/core/duckrace.ts';
+import { hasTrait, newCareer, nextField, raceOptions, rng, simulateRace, SECTIONS, TACTICS, type Ability, type Career, type Course, type BaseFood, type Food, type RaceOption, type Section, type Tactic, type Training } from '../src/core/duckrace.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 import { HANDICAP_BACK, HCAP_LABEL, handicapStep, versusCourse, versusEntrant, versusField, type VersusPrep } from '../src/core/duckversus.ts';
 import { log } from '../src/server/log.ts';
@@ -13,8 +13,8 @@ import { log } from '../src/server/log.ts';
 const N = Number(process.env.N ?? 1500);
 const R = Number(process.env.R ?? 3000);
 const TABLES = (process.env.T ?? `0,0,0,0,0/${HANDICAP_BACK.join(',')}`).split('/').map((t) => t.split(',').map(Number));
-const FOODS: Food[] = ['pan', 'sakana', 'aona'];
-const FOOD_SECTION: Record<Food, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
+const FOODS: BaseFood[] = ['pan', 'sakana', 'aona'];
+const FOOD_SECTION: Record<BaseFood, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
 type Strategy = 'random' | 'train' | 'oracle';
 
 let seed = 11;

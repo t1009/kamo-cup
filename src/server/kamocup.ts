@@ -11,10 +11,10 @@ import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { cupOption, cupPrepCloseAt, eloUpdate, fillNote, formNote, heatName, planNight, CUP_MAX, CUP_MIN, MAIN_SIZE, RATING_START, type NightKind } from '../core/duckcup.ts';
 import {
-  DAY_RACES_MAX, DUCK_NAMES, FOOD_SECTION, OPPONENT_LEVEL, TACTICS, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace,
+  BASE_FOODS, DAY_RACES_MAX, DUCK_NAMES, FOOD_SECTION, PLAIN_FOODS, OPPONENT_LEVEL, TACTICS, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace,
   type Entrant, type Food, type Rival, type Tactic, type Training, type Weather,
 } from '../core/duckrace.ts';
-import { FOODS, TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
+import { TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { cupsOf, finalCloseAt, getFinal, jstDate, kamoKey, lineageOf, placeFinalBet, replayTurns, PER_NETWORK, type FinalView } from './kamo.ts';
 import { dayOfWeek, matchesOf } from './kamoseason.ts';
@@ -100,7 +100,7 @@ export async function nightOf(ctx: GameCtx, date: string, create = true): Promis
 export function autoPrep(date: string): CupPrep {
   const { course } = cupOption(date);
   const longest = course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
-  const food = (Object.keys(FOOD_SECTION) as Food[]).find((f) => FOOD_SECTION[f] === longest) ?? 'aona';
+  const food: Food = BASE_FOODS.find((f) => FOOD_SECTION[f] === longest) ?? 'aona';
   return { training: longest, food, tactic: 'jizai' };
 }
 
@@ -108,7 +108,7 @@ export function autoPrep(date: string): CupPrep {
 function readPrep(raw: unknown): CupPrep {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const o = raw as Record<string, unknown>;
-  if (!TRAININGS.includes(o.training as Training) || !FOODS.includes(o.food as Food) || !TACTICS.includes(o.tactic as Tactic)) throw new GameError('調教・エサ・作戦が読めません');
+  if (!TRAININGS.includes(o.training as Training) || !PLAIN_FOODS.includes(o.food as Food) || !TACTICS.includes(o.tactic as Tactic)) throw new GameError('調教・エサ・作戦が読めません');
   return { training: o.training as Training, food: o.food as Food, tactic: o.tactic as Tactic };
 }
 

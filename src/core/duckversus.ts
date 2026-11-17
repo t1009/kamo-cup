@@ -5,10 +5,10 @@
  * 画面とサーバーは同じこの関数を使う。結果はサーバーが決め、画面は同じ種でレースの絵を作る。
  */
 import {
-  COURSES, TACTICS, WEATHERS, classIndex, rng,
+  COURSES, PLAIN_FOODS, TACTICS, WEATHERS, classIndex, rng,
   type Career, type Course, type Entrant, type Food, type Tactic, type Training, type Weather,
 } from './duckrace.ts';
-import { FOODS, TRAININGS, prepareTurn } from './duckturn.ts';
+import { TRAININGS, prepareTurn } from './duckturn.ts';
 
 /** 対戦の前に選ぶもの。 */
 export interface VersusPrep {
@@ -40,7 +40,7 @@ export const DEFAULT_PREP: VersusPrep = { training: 'rest', food: 'pan', tactic:
 export function validVersusPrep(x: unknown): x is VersusPrep {
   if (!x || typeof x !== 'object') return false;
   const o = x as Record<string, unknown>;
-  return TRAININGS.includes(o.training as Training) && FOODS.includes(o.food as Food) && TACTICS.includes(o.tactic as Tactic);
+  return TRAININGS.includes(o.training as Training) && PLAIN_FOODS.includes(o.food as Food) && TACTICS.includes(o.tactic as Tactic);
 }
 
 /**

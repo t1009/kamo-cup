@@ -96,14 +96,41 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
           put(fx + 5, fy, 'sky');
           put(fx + 5, fy + 3, 'sky');
           put(fx + 1, fy + 1, 'ink');
-        } else {
+        } else if (kind.f === 'aona') {
           rect(fx, fy, 4, 3, 'leaf');
           put(fx + 4, fy + 1, 'moss');
+        } else if (kind.f === 'cider') {
+          // びん（泡つき）
+          rect(fx + 1, fy, 2, 1, 'stone');
+          rect(fx, fy + 1, 4, 5, 'sky');
+          put(fx + 1, fy + 2, 'white');
+          put(fx + 2, fy + 4, 'white');
+        } else if (kind.f === 'okayu') {
+          // おわん
+          rect(fx, fy + 1, 6, 1, 'white');
+          rect(fx, fy + 2, 6, 2, 'red');
+          rect(fx + 1, fy + 4, 4, 1, 'red');
+        } else if (kind.f === 'cake') {
+          // いちごのケーキ
+          put(fx + 2, fy, 'red');
+          rect(fx, fy + 1, 5, 1, 'white');
+          rect(fx, fy + 2, 5, 2, 'cream');
+          rect(fx, fy + 3, 5, 1, 'rose');
+        } else if (kind.f === 'gochiso') {
+          // 金のお皿に、ごちそう
+          rect(fx + 1, fy, 3, 2, 'orange');
+          put(fx + 2, fy, 'red');
+          rect(fx, fy + 2, 6, 1, 'yellow');
+        } else {
+          // プロテインのカップ
+          rect(fx, fy, 4, 1, 'white');
+          rect(fx, fy + 1, 4, 4, 'stone');
+          put(fx + 1, fy + 2, 'white');
         }
       } else {
         if (kind.mood === 'sulk') {
           // そっぽを向いて、エサは残ったまま。「ぷい」の線
-          rect(fx, 42, 5, 3, kind.f === 'aona' ? 'leaf' : kind.f === 'sakana' ? 'sky' : 'wood');
+          rect(fx, 42, 5, 3, kind.f === 'aona' ? 'leaf' : kind.f === 'sakana' || kind.f === 'cider' ? 'sky' : kind.f === 'pan' ? 'wood' : 'stone');
           for (let k = 0; k < 3; k++) rect(8 - k * 3, 10 + k * 4, 2, 1, 'ink');
         } else {
           // もぐもぐ

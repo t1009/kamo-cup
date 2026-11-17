@@ -11,8 +11,8 @@
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { MAIN_SIZE, MAIN_TITLE, cupOption, cupPrepCloseAt } from '../core/duckcup.ts';
-import { COURSES, SEASON_RACES, TACTICS, hashSeed, ownerNickname, rng, simulateRace, type Entrant, type Food, type Rival, type Tactic, type Training, type Weather } from '../core/duckrace.ts';
-import { FOODS, TRAININGS, prepareTurn, type FixedRace, type TurnChoice } from '../core/duckturn.ts';
+import { COURSES, PLAIN_FOODS, SEASON_RACES, TACTICS, hashSeed, ownerNickname, rng, simulateRace, type Entrant, type Food, type Rival, type Tactic, type Training, type Weather } from '../core/duckrace.ts';
+import { TRAININGS, prepareTurn, type FixedRace, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { finalCloseAt, jstDate, kamoKey, replayTurns, type CupMap } from './kamo.ts';
 import { fillMain, nightOf } from './kamocup.ts';
@@ -42,7 +42,7 @@ interface ExtraPrep {
 function readPrep(raw: unknown): ExtraPrep {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const o = raw as Record<string, unknown>;
-  if (!TRAININGS.includes(o.training as Training) || !FOODS.includes(o.food as Food) || !TACTICS.includes(o.tactic as Tactic)) throw new GameError('調教・エサ・作戦が読めません');
+  if (!TRAININGS.includes(o.training as Training) || !PLAIN_FOODS.includes(o.food as Food) || !TACTICS.includes(o.tactic as Tactic)) throw new GameError('調教・エサ・作戦が読めません');
   return { training: o.training as Training, food: o.food as Food, tactic: o.tactic as Tactic };
 }
 

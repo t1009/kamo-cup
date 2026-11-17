@@ -10,7 +10,8 @@
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
-import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, DAY_RACES_MAX, type Career, type Rival, type Stage } from '../core/duckrace.ts';
+import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, DAY_RACES_MAX, FOOD_LABEL, PREMIUM_FOODS, SPECIAL_FOODS, type Career, type Food, type Rival, type Stage } from '../core/duckrace.ts';
+import { balance, credit } from './kamowallet.ts';
 import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
 import { cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, replayTurns, type Pedigree } from './kamo.ts';
 import type { Lineage } from '../core/duckrace.ts';
@@ -177,6 +178,13 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const before = prev.length ? replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns: prev, lineage }, ctx.words.ng, map, [], cups) : null;
   const after = replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns, lineage }, ctx.words.ng, map, [], cups);
   const c = after.career;
+  // pt で買うエサ（D158）: 1日1つ（手順の確かめで見ている）。足りなければ走らない。帳面は日付ごとに1回だけ
+  const food = (turn as TurnChoice).food as Food;
+  if (PREMIUM_FOODS.includes(food)) {
+    const price = SPECIAL_FOODS[food as 'gochiso' | 'protein'].price;
+    if ((await balance(ctx, who.playerId)) < price) throw new GameError(`pt が足りません（${FOOD_LABEL[food]}は ${price}pt）`);
+    if (!(await credit(ctx, who.playerId, 'food', v.week, -price, food))) throw new GameError('pt のエサは1日1つまでです');
+  }
   const createdAt = new Date(ctx.now()).toISOString();
   // このレースの分だけを残す（ゴーストは最後の1羽、ほかの人との勝ち負けは増えた分）
   await recordRaces(ctx, who, v.week, after.ghosts.slice(-1), after.faced.slice(before?.faced.length ?? 0), after.looks, createdAt);

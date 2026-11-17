@@ -179,7 +179,7 @@ export interface Ability {
   /** 得意な天気（その天気だと少し速い）。 */
   weather: Weather;
   /** 好物のエサ（得意な区間と結びつくのは6割。答えそのものにはしない）。省略時は得意な区間のエサ。 */
-  fav?: Food;
+  fav?: BaseFood;
 }
 
 export interface Entrant {
@@ -401,11 +401,11 @@ function pickTraits(r: () => number): { quirk: Quirk; quirk2: Quirk } {
 }
 
 /** 好物を決める（6割は得意な区間のエサ、4割はほかの2つのどちらか）。 */
-function pickFav(r: () => number, apt: number[]): Food {
+function pickFav(r: () => number, apt: number[]): BaseFood {
   const best = (['run', 'swim', 'fly'] as const)[apt.indexOf(Math.max(...apt))]!;
-  const match = (Object.keys(FOOD_SECTION) as Food[]).find((f) => FOOD_SECTION[f] === best)!;
+  const match = BASE_FOODS.find((f) => FOOD_SECTION[f] === best)!;
   if (r() < 0.6) return match;
-  const others = (Object.keys(FOOD_SECTION) as Food[]).filter((f) => f !== match);
+  const others = BASE_FOODS.filter((f) => f !== match);
   return others[Math.floor(r() * others.length)]!;
 }
 
@@ -1136,9 +1136,9 @@ export const GROW_PER_TRAINING = 0.25;
 /** 勝ち上がったときに、全部の区間が伸びる分（自信がつく。早く勝ち上がっても損をしないように）。 */
 export const GROW_ON_STAGE_UP = 0.5;
 
-export function grow(a: Ability, t: Training): Ability {
+export function grow(a: Ability, t: Training, rate = 1): Ability {
   if (t === 'rest') return { ...a };
-  return { ...a, [t]: Math.min(10, a[t] + GROW_PER_TRAINING) };
+  return { ...a, [t]: Math.min(10, a[t] + GROW_PER_TRAINING * rate) };
 }
 
 /** 調教の手ごたえ（◎○△）。隠れた能力に、見る目のぶれを足したもの（ご褒美であり、読む手がかり）。 */
@@ -1167,9 +1167,52 @@ export function traitHint(a: Ability, seed: number): { trait: Quirk; text: strin
 }
 
 /** エサ。好物だとやる気が上がり、同じエサが続くとすねて下がる（好物は得意な区間と6割結びつく）。 */
-export type Food = 'pan' | 'sakana' | 'aona';
-export const FOOD_LABEL: Record<Food, string> = { pan: 'パン', sakana: '小魚', aona: '青菜' };
-export const FOOD_SECTION: Record<Food, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
+/** いつものエサ（区間と結びつく。好物はこの中の1つ）。 */
+export type BaseFood = 'pan' | 'sakana' | 'aona';
+/**
+ * エサ。いつものエサ3つと、とくべつなエサ（D158）。とくべつなエサは一長一短で、区間とは結びつかない。
+ * サイダーはいつでも・おかゆはやる気が下がっているとき・お祝いケーキは勝ったあと（どれも無料）。特上ごちそう・プロテインは pt で買う（今日の卵だけ、1日1つ）。
+ */
+export type Food = BaseFood | 'cider' | 'okayu' | 'cake' | 'gochiso' | 'protein';
+export const FOOD_LABEL: Record<Food, string> = { pan: 'パン', sakana: '小魚', aona: '青菜', cider: 'サイダー', okayu: 'おかゆ', cake: 'お祝いケーキ', gochiso: '特上ごちそう', protein: 'プロテイン' };
+export const FOOD_SECTION: Record<BaseFood, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
+export const BASE_FOODS: readonly BaseFood[] = ['pan', 'sakana', 'aona'];
+export const isBaseFood = (f: Food): f is BaseFood => f in FOOD_SECTION;
+
+/** とくべつなエサ（D158）。price は pt（0 は無料）。note は選ぶ画面の説明。 */
+export const SPECIAL_FOODS: Record<Exclude<Food, BaseFood>, { price: number; note: string }> = {
+  cider: { price: 0, note: 'やる気が上がる。そのかわり、調教の伸びは半分' },
+  okayu: { price: 0, note: 'やる気が下がっているときだけ。やる気を1つ戻す' },
+  cake: { price: 0, note: '勝ったあとだけ。やる気と調子が上がる。そのかわり、このレースは体が重い' },
+  gochiso: { price: 200, note: '調子がとても上がる。そのかわり、このレースは気が強くなって入れ込みやすい' },
+  protein: { price: 150, note: '調教の伸びが3倍。そのかわり、おなかが重くて、このレースは調子が下がる' },
+};
+/** pt で買うエサ（今日の卵だけ。1日 PREMIUM_PER_DAY つまで）。 */
+export const PREMIUM_FOODS: readonly Food[] = ['gochiso', 'protein'];
+export const PREMIUM_PER_DAY = 1;
+/** 対戦・夜のレースの支度で選べるエサ（その場の条件がいらない無料のもの）。 */
+export const PLAIN_FOODS: readonly Food[] = ['pan', 'sakana', 'aona', 'cider'];
+
+/** そのエサを、いま選べるか（D158）。 */
+export function foodAvailable(c: Career, f: Food): boolean {
+  if (isBaseFood(f) || f === 'cider') return true;
+  if (f === 'okayu') return c.motivation <= -1;
+  if (f === 'cake') return c.races.length > 0 && c.races[c.races.length - 1]!.place === 1;
+  // pt のエサ: 今日の卵だけ、1日1つ
+  return c.eggNo === 0 && c.races.filter((r) => r.food !== undefined && PREMIUM_FOODS.includes(r.food)).length < PREMIUM_PER_DAY;
+}
+
+/** エサでその1戦だけ変わること（調子・気質。D158）。 */
+export function foodRaceEffect(a: Ability, f: Food): { cond: number; ability: Ability } {
+  const bump = (s: Stat) => ({ ...a, [s]: Math.min(2, statOf(a, s) + 1) });
+  if (f === 'cake') return { cond: 0.03, ability: bump('weight') };
+  if (f === 'gochiso') return { cond: 0.06, ability: bump('temper') };
+  if (f === 'protein') return { cond: -0.04, ability: a };
+  return { cond: 0, ability: a };
+}
+
+/** エサでの調教の伸びの倍率（D158）。 */
+export const growRate = (f: Food | undefined): number => (f === 'cider' ? 0.5 : f === 'protein' ? 3 : 1);
 
 export type FoodMood = 'love' | 'normal' | 'sulk';
 
@@ -1181,7 +1224,7 @@ export type FoodMood = 'love' | 'normal' | 'sulk';
  */
 export function feed(a: Ability, f: Food, history: readonly Food[] = [], seed = 0): { cond: number; love: boolean; mood: FoodMood; text: string; hint: Section | null } {
   const best = SECTIONS.reduce((x, s) => (a[s] > a[x] ? s : x), 'run' as Section);
-  const fav = a.fav ?? (Object.keys(FOOD_SECTION) as Food[]).find((x) => FOOD_SECTION[x] === best)!;
+  const fav = a.fav ?? BASE_FOODS.find((x) => FOOD_SECTION[x] === best)!;
   const love = hasTrait(a, 'kuishinbo') || f === fav;
   let streak = 0;
   for (let k = history.length - 1; k >= 0 && history[k] === f; k--) streak++;
@@ -1189,6 +1232,17 @@ export function feed(a: Ability, f: Food, history: readonly Food[] = [], seed = 
   const sulkRate = streak >= 3 ? 0.7 + 0.05 * statOf(a, 'temper') : streak >= 2 ? 0.4 + 0.05 * statOf(a, 'temper') : 0;
   if (sulkRate > 0 && rng(seed)() < sulkRate) {
     return { cond: -0.02, love, mood: 'sulk', text: `また${FOOD_LABEL[f]}？ ぷいっとそっぽを向いた……`, hint: null };
+  }
+  if (!isBaseFood(f)) {
+    // とくべつなエサ（D158）: 区間の手がかりにはならない。くいしんぼうは何でも大喜び
+    const SPECIAL_TEXT: Record<Exclude<Food, BaseFood>, string> = {
+      cider: 'サイダーをごくごく。しゅわっと気分が上がった',
+      okayu: 'おかゆで、ほっとひと息',
+      cake: 'お祝いケーキに大喜び！ ちょっと食べすぎたかも',
+      gochiso: '特上ごちそうに目の色が変わった！ 気合いが入りすぎ？',
+      protein: hasTrait(a, 'kuishinbo') ? 'プロテインもぺろり！ おなかがちょっと重そう' : 'プロテインをぐびぐび。おなかがちょっと重そう',
+    };
+    return { cond: love ? 0.06 : 0.02, love, mood: love ? 'love' : 'normal', text: SPECIAL_TEXT[f], hint: null };
   }
   return love
     ? { cond: 0.06, love, mood: 'love', text: hasTrait(a, 'kuishinbo') ? `${FOOD_LABEL[f]}をぺろり！ 何でもよく食べる` : `${FOOD_LABEL[f]}が大好物みたい！`, hint: hasTrait(a, 'kuishinbo') ? null : FOOD_SECTION[f] }
@@ -1211,7 +1265,7 @@ export function clampMotivation(m: number): Motivation {
  * 出走前のやる気の変化（調教とエサ）。
  * ひと休みで上がり、同じ調教が続くとあきて下がる。好物で上がり、すねると下がる。
  */
-export function motivationPrep(m: Motivation, training: Training | null, lastTraining: Training | null, mood: FoodMood | null): { m: Motivation; notes: string[] } {
+export function motivationPrep(m: Motivation, training: Training | null, lastTraining: Training | null, mood: FoodMood | null, food: Food | null = null, a: Ability | null = null): { m: Motivation; notes: string[] } {
   let v: number = m;
   const notes: string[] = [];
   if (training === 'rest') {
@@ -1227,6 +1281,19 @@ export function motivationPrep(m: Motivation, training: Training | null, lastTra
   } else if (mood === 'sulk') {
     v--;
     notes.push('すねて、やる気が下がった');
+  }
+  // とくべつなエサ（D158）。すねたときは効かない
+  if (food && mood !== 'sulk') {
+    if (food === 'cider') {
+      if (a && hasTrait(a, 'majime')) notes.push('まじめなので、サイダーではしゃがない');
+      else {
+        v += a && hasTrait(a, 'ochoshi') ? 2 : 1;
+        notes.push(a && hasTrait(a, 'ochoshi') ? 'サイダーで、ノリノリになった' : 'サイダーで、やる気が上がった');
+      }
+    } else if (food === 'okayu' || food === 'cake') {
+      v++;
+      notes.push(food === 'okayu' ? 'おかゆで、やる気を取りもどした' : 'お祝いケーキで、やる気が上がった');
+    }
   }
   return { m: clampMotivation(v), notes };
 }
@@ -1562,7 +1629,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       stage = 'retired';
     }
   }
-  let ability = grow(c.ability, rec.training);
+  let ability = grow(c.ability, rec.training, growRate(rec.food));
   if (stage !== c.stage && stage !== 'retired') {
     ability = { ...ability, run: Math.min(10, ability.run + GROW_ON_STAGE_UP), swim: Math.min(10, ability.swim + GROW_ON_STAGE_UP), fly: Math.min(10, ability.fly + GROW_ON_STAGE_UP) };
   }

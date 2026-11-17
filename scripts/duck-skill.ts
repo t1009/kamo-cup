@@ -8,7 +8,7 @@
  * 使い方: tsx scripts/duck-skill.ts
  */
 import {
-  bestSection, classIndex, hasTrait, newCareer, nextField, raceOptions, OPPONENT_LEVEL, SECTIONS, TACTICS, type Ability, type Career, type Food, type RaceOption, type Section, type Tactic, type Training,
+  bestSection, classIndex, hasTrait, newCareer, nextField, raceOptions, OPPONENT_LEVEL, SECTIONS, TACTICS, type Ability, type Career, type BaseFood, type Food, type RaceOption, type Section, type Tactic, type Training,
 } from '../src/core/duckrace.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 
@@ -20,8 +20,8 @@ if (process.env.LEVELS) {
 const N = Number(process.env.N ?? 1000);
 const dates = ['2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17'];
 type Strategy = 'random' | 'train' | 'oracle';
-const FOODS: Food[] = ['pan', 'sakana', 'aona'];
-const FOOD_SECTION: Record<Food, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
+const FOODS: BaseFood[] = ['pan', 'sakana', 'aona'];
+const FOOD_SECTION: Record<BaseFood, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
 
 /** 読みきった人の作戦。出走表のほかの先行の数と、性格から選ぶ（src/core/duckmemo.ts の tacticAdvice と同じ考え方）。 */
 function bestTactic(a: Ability, otherSenko: number): Tactic {

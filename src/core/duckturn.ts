@@ -4,7 +4,7 @@
  * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
  */
 import {
-  advance, classIndex, LAST_RACE_TITLE, CLASS_LABEL, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES, feed, kotsuFrom, motivationPrep, KOTSU_NEED, TICKS_PER_SEC, type Rival, type Waza, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
+  advance, classIndex, foodAvailable, foodRaceEffect, LAST_RACE_TITLE, CLASS_LABEL, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES, feed, kotsuFrom, motivationPrep, KOTSU_NEED, TICKS_PER_SEC, type Rival, type Waza, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
   type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Stage, type Tactic, type Training, type Weather,
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
@@ -41,7 +41,7 @@ export function validChoice(c: Career, key: string, x: unknown): x is TurnChoice
   const o = x as Record<string, unknown>;
   const n = raceOptions(c, key).length;
   return Number.isInteger(o.option) && (o.option as number) >= 0 && (o.option as number) < n
-    && TRAININGS.includes(o.training as Training) && FOODS.includes(o.food as Food)
+    && TRAININGS.includes(o.training as Training) && FOODS.includes(o.food as Food) && foodAvailable(c, o.food as Food)
     && (o.tactic === undefined || TACTICS.includes(o.tactic as Tactic))
     && (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0))
     && (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0));
@@ -94,11 +94,13 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   const foodHistory = c.races.map((r) => r.food).filter((x): x is Food => !!x);
   const fed = feed(c.ability, choice.food, foodHistory, turnSeed(key, c, 'food'));
   const lastTraining = c.races.length ? c.races[c.races.length - 1]!.training : null;
-  const mot = motivationPrep(c.motivation, t, lastTraining, fed.mood);
+  const mot = motivationPrep(c.motivation, t, lastTraining, fed.mood, choice.food, c.ability);
   const tactic = c.stage === 'maiden' ? 'jizai' : choice.tactic ?? 'jizai';
   // 調教のコツ: そろえば、その場でわざを覚えて、このレースから効く
   const { ready, kotsu, learnedNow } = trainKotsu(c, key, t, f.mark);
-  const { field } = nextField(ready, key, t, option, mot.m * MOTIVATION_SPEED, tactic, rivals);
+  // とくべつなエサ（D158）: その1戦だけの調子と気質（ケーキで重く、ごちそうで気が強く）
+  const fx = foodRaceEffect(ready.ability, choice.food);
+  const { field } = nextField({ ...ready, ability: fx.ability }, key, t, option, mot.m * MOTIVATION_SPEED + fx.cond, tactic, rivals);
   return {
     option,
     feel: t === 'rest' ? null : { section: t, mark: f.mark },

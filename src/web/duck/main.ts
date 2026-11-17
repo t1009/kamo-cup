@@ -12,11 +12,11 @@ import { enPunct, lang, setLang, t as tr } from './i18n.ts';
 import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
 import { trx } from './trx.ts';
 import {
-  FOOD_SECTION, eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, topPercentOf,
+  FOOD_SECTION, BASE_FOODS, PREMIUM_FOODS, SPECIAL_FOODS, foodAvailable, isBaseFood, eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, KOTSU_NEED, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
   closeSeason, classIndex, CLASS_LABEL, raceTitle, RACE_LEN, SEX_LABEL, sexOf, genOf, type Lineage, type Parent, RULES_LATEST, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES, DAY_RACES_MAX,
-  type Career, type Course, type Entrant, type Rival, type Stage, type Waza, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
+  type Career, type Course, type Entrant, type Rival, type Stage, type Waza, type BaseFood, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
 import { weekEvent } from '../../core/duckevent.ts';
@@ -1576,8 +1576,9 @@ function paddock(): void {
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-train></div></section>
     <section class="frame step-box"><h2><span class="stepno dot">3</span>${tr('エサをあげる')}</h2>
-      <div class="train">${(['pan', 'sakana', 'aona'] as Food[]).map((f) => `<button class="chip big" data-f="${f}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(FOOD_LABEL[f])}</button>`).join('')}</div>
+      <div class="train">${foodChoices(c).map((f) => foodChip(c, f, !!option)).join('')}</div>
       <div class="small">${tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
+      ${foodNotes(c)}
       <div class="mini-box hide" data-mini-food><canvas data-c-food style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-food></div></section>
     <div data-field></div>
@@ -1592,7 +1593,7 @@ function paddock(): void {
 
   /** やる気を出し直す（調教とエサが決まったら）。 */
   const showMot = () => {
-    const r = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null);
+    const r = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null, fed ? food : null, c.ability);
     mot = r.m;
     app.querySelector('[data-mot]')!.innerHTML = motivationTag(mot) + (mot !== c.motivation ? `<span class="mot-change ${mot > c.motivation ? 'up' : 'down'} dot">${mot > c.motivation ? 'UP!' : '↓'}</span>` : '');
     if (r.notes.length) app.querySelector('[data-mot-note]')!.textContent = r.notes.map(trx).join(lang === 'en' ? '. ' : '。');
@@ -1703,7 +1704,7 @@ function paddock(): void {
       option = opts[Number(b.dataset.o)]!;
       app.querySelectorAll('[data-o]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       if (!training) app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((x) => (x.disabled = false));
-      if (!food) app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((x) => (x.disabled = false));
+      if (!food) app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((x) => (x.disabled = x.dataset.locked === '1'));
       refresh();
     }));
   // 調教は1回だけ（選び直しで手ごたえを何度も見られないようにする）
@@ -1796,9 +1797,9 @@ function paddock(): void {
     const t: Training = rec;
     const longest = o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
     const ok = (f: Food) => foodStreak(f) < 2;
-    const f = (['pan', 'sakana', 'aona'] as Food[]).find((x) => lovedFoods.has(x) && ok(x))
-      ?? (['pan', 'sakana', 'aona'] as Food[]).find((x) => FOOD_SECTION[x] === longest && ok(x))
-      ?? (['pan', 'sakana', 'aona'] as Food[]).find((x) => foodStreak(x) === 0)!;
+    const f = BASE_FOODS.find((x) => lovedFoods.has(x) && ok(x))
+      ?? BASE_FOODS.find((x) => FOOD_SECTION[x] === longest && ok(x))
+      ?? BASE_FOODS.find((x) => foodStreak(x) === 0)!;
     autoTactic = true;
     app.querySelector<HTMLButtonElement>(`[data-t="${t}"]`)?.click();
     app.querySelector<HTMLButtonElement>(`[data-f="${f}"]`)?.click();
@@ -1819,6 +1820,8 @@ function paddock(): void {
         return;
       }
       saveAlbum(addDay(loadAlbum(), season?.today ?? date));
+      // pt のエサを使ったら、財布を読み直す（D158）
+      if (PREMIUM_FOODS.includes(choice.food)) void refreshWallet();
     }
     const out = playTurn(c, KEY, choice, true, match?.rivals ?? []);
     turnLog.push(choice);
@@ -2524,6 +2527,29 @@ function placeStr(n: number): string {
   if (lang !== 'en') return `${n}着`;
   const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
   return `${n}${s}`;
+}
+
+/** 出走前に出すエサ（D158）: いつもの3つとサイダー、その場で出るとくべつなエサ（おかゆ・お祝いケーキ）、pt のエサ（今日の卵・つながっているとき）。 */
+function foodChoices(c: Career): Food[] {
+  const list: Food[] = [...BASE_FOODS, 'cider'];
+  for (const f of ['okayu', 'cake'] as const) if (foodAvailable(c, f)) list.push(f);
+  if (c.eggNo === 0 && online && wallet) list.push(...PREMIUM_FOODS);
+  return list;
+}
+
+/** エサの札（pt のエサは値段。足りない・今日はもう使ったなら押せない）。 */
+function foodChip(c: Career, f: Food, enabled: boolean): string {
+  const price = isBaseFood(f) ? 0 : SPECIAL_FOODS[f].price;
+  // locked: 選べないエサ（その場の条件・pt が足りない）。レースを選ぶ前に押せないだけのときは locked にしない
+  const locked = !foodAvailable(c, f) || (price > 0 && (wallet?.pt ?? 0) < price);
+  return `<button class="chip big${isBaseFood(f) ? '' : ' special'}" data-f="${f}" aria-pressed="false" ${enabled && !locked ? '' : 'disabled'}${locked ? ' data-locked="1"' : ''}>${tr(FOOD_LABEL[f])}${price ? ` <span class="small">${price}pt</span>` : ''}</button>`;
+}
+
+/** とくべつなエサの説明（出しているものだけ）。 */
+function foodNotes(c: Career): string {
+  const sp = foodChoices(c).filter((f): f is Exclude<Food, BaseFood> => !isBaseFood(f));
+  const premium = sp.some((f) => PREMIUM_FOODS.includes(f));
+  return `<details class="food-notes"><summary class="small dot">${tr('とくべつなエサ')}</summary>${sp.map((f) => `<div class="small"><b>${tr(FOOD_LABEL[f])}</b>${tr('：')}${tr(SPECIAL_FOODS[f].note)}</div>`).join('')}${premium ? `<div class="small muted">${tr('pt のエサ（今日の卵だけ・1日1つ）')}${wallet ? `・${tr('いまの pt')} ${wallet.pt}` : ''}</div>` : ''}</details>`;
 }
 
 /** 対戦の手順を選ぶ欄（調教・エサ・作戦）。選んだものは onChange で返す。 */
@@ -3663,6 +3689,7 @@ async function shopScreen(fresh = true): Promise<void> {
       : r.kind === 'last' ? `${tr('ファイナルレースの予想の的中')}（${r.ref}）`
       : r.kind === 'buy' ? `${esc(tr(r.note ?? ''))}${tr('を買った')}`
         : r.kind === 'item' ? `${esc(tr(ITEMS.find((x) => x.id === r.note)?.name ?? ''))}${tr('を使った')}`
+          : r.kind === 'food' ? `${tr(FOOD_LABEL[(r.note ?? 'pan') as Food] ?? '')}${tr('をあげた')}`
           : r.kind === 'invite' ? `${tr('シェアから来た人が遊んだお礼')}（${esc(r.note ?? '')}${tr('さん')}）`
             : r.kind === 'invited' ? tr('はじめてのお祝い')
               : r.kind === 'share' ? tr('シェアのお礼') : esc(r.kind);

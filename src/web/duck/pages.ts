@@ -67,6 +67,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>区間の順位と調教の手ごたえから、得意な区間を読む。<b>得意な区間が長いコース</b>を選ぶ。</li>
           <li>調教は「効く（今日のレースに効く）」か「読める（まだ分からない区間を知る）」かを選ぶ。</li>
           <li>好物でやる気が上がる。同じエサが続くとすねる。</li>
+          <li><b>とくべつなエサ</b>（どれも一長一短）: サイダー（やる気が上がるが、調教の伸びは半分）・おかゆ（やる気が下がっているとき）・お祝いケーキ（勝ったあと。やる気と調子が上がるが体が重い）。pt で買える特上ごちそう（調子がとても上がるが入れ込みやすい）・プロテイン（調教の伸びが3倍だが、その日は調子が下がる）は、今日の卵で1日1つ。性格で反応が変わる。</li>
           <li>やる気は勝ち負けのほかにも動く。区間で一番速かった・好きな天気で走れた・性格に合った出来事（負けず嫌いの惜しい2着、お調子者が先頭を走った、さびしがりが大勢と、目立ちたがりが大きなレースで）なら、負けても上がる。まじめなカモは大負けしても下がらない。</li>
           <li><b>パドック</b>: 出走表の札（好気配・入れ込み・気配いまひとつ）と、「パドック」の欄の毛づや・足取りが、今日の調子の手がかり。当たらないこともあり、本命でも気配が悪ければ負けやすい。</li>
           <li>L からは出走表の作戦を見る。<b>先行が多いと前がばてて「差し」が届く</b>。</li>
@@ -199,6 +200,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Read section ranks and training feel. <b>Pick courses whose longest section suits your duck.</b></li>
           <li>Training: "Boost" helps today's race, "Reveal" teaches you about an untrained section.</li>
           <li>Favorite food raises motivation. The same food too often makes it sulk.</li>
+          <li><b>Special food</b> (each has a catch): Soda (lifts motivation, but training grows half as much), Rice porridge (when motivation is down), Celebration cake (after a win; lifts motivation and condition, but the duck runs heavy). With pt you can buy a Deluxe feast (big condition boost, but easily worked up) or a Protein shake (triple training growth, but a weaker race that day), one per day for today's egg. Personality changes the reaction.</li>
           <li>Motivation moves with more than wins: being fastest on a section, running in its favorite weather, or a moment that suits its personality (a sore loser's close 2nd, a show-off leading, a lonely duck in a big field, an attention-seeker in a big race) lifts it even after a loss. Serious ducks don't lose motivation after a big defeat.</li>
           <li><b>Paddock</b>: the tags on the race card (Looks sharp, Worked up, Looks flat) and the feathers and steps in the Paddock list hint at today's condition. They aren't always right, and even a favorite that looks flat loses more often.</li>
           <li>From L on, check the tactics in the field. <b>Many front-runners means a closer can win.</b></li>
