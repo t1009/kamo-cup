@@ -1,7 +1,7 @@
 /**
  * コース図を描く（D155）。assets/courses/ のドット絵を canvas に描き、レース中はカモの位置に点を置く。
  * 1マスを何ドットにするかは、決めた大きさに収まるよう整数で選ぶ（拡大はしない。image-rendering: pixelated）。
- * 自分のカモは赤の大きな点、ほかのカモは黒の点。
+ * 自分のカモは赤の大きな点、ほかのカモは黒の点。点は横の位置（フリーレーン）の分だけ、走路の左右へずらす（ラチは進む向きの左。D156）。
  */
 import { COURSE_MAPS } from '../../generated/art.ts';
 import { mapPoint } from '../../core/coursemap.ts';
@@ -23,11 +23,11 @@ function cellFor(courseId: string, max: { w: number; h: number; cell: number }):
 export const hasCourseMap = (courseId: string): boolean => !!COURSE_MAPS[courseId];
 
 /**
- * コース図を canvas に描く。返り値で、カモの位置（m。出走表の順）を渡すと点を描き直す。
+ * コース図を canvas に描く。返り値で、カモの位置（m）と横の位置（0 ラチ沿い〜1 いちばん外。出走表の順）を渡すと点を描き直す。
  * @param me 自分のカモの番号（出走表の順。いなければ -1）
  * @param mini レースを選ぶ札の小さいコース図
  */
-export function drawCourseMap(canvas: HTMLCanvasElement, courseId: string, colors: Record<string, string>, me = -1, mini = false): (ps: readonly number[]) => void {
+export function drawCourseMap(canvas: HTMLCanvasElement, courseId: string, colors: Record<string, string>, me = -1, mini = false): (ps: readonly number[], lats?: readonly number[]) => void {
   const m = COURSE_MAPS[courseId];
   const ctx = canvas.getContext('2d');
   if (!m || !ctx) return () => undefined;
@@ -43,20 +43,21 @@ export function drawCourseMap(canvas: HTMLCanvasElement, courseId: string, color
       ctx.fillRect(x * cell, y * cell, cell, cell);
     }));
   };
-  const dot = (p: number, size: number, color: string) => {
-    const q = mapPoint(m.path, p);
+  const dot = (p: number, lat: number, size: number, color: string) => {
+    // ラチ沿い（0）は左へ 0.45 マス、いちばん外（1）は右へ 0.45 マス
+    const q = mapPoint(m.path, p, (0.5 - lat) * 0.9);
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(q.x * cell - size / 2), Math.round(q.y * cell - size / 2), size, size);
   };
   base();
-  return (ps) => {
+  return (ps, lats = []) => {
     base();
     ps.forEach((p, i) => {
-      if (i !== me) dot(p, 2, colors.ink ?? '#000');
+      if (i !== me) dot(p, lats[i] ?? 0.5, 2, colors.ink ?? '#000');
     });
     if (me >= 0 && ps[me] !== undefined) {
-      dot(ps[me]!, 4, colors.ink ?? '#000');
-      dot(ps[me]!, 2, colors.red ?? '#f00');
+      dot(ps[me]!, lats[me] ?? 0.5, 4, colors.ink ?? '#000');
+      dot(ps[me]!, lats[me] ?? 0.5, 2, colors.red ?? '#f00');
     }
   };
 }

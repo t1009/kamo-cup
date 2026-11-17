@@ -222,8 +222,11 @@ export interface Course {
   /** ひとことの説明（出走表に出す）。 */
   note: string;
   segments: Segment[];
-  /** カーブ（スタートからの距離。D129）。中では、かるいカモが小回りで速く、おもいカモと差しは外にふくらむ。内の枠が少し得。 */
-  curves: ReadonlyArray<{ from: number; to: number }>;
+  /**
+   * カーブ（スタートからの距離。D129）。中では、かるいカモが小回りで速く、おもいカモは外にふくらむ。
+   * dir は曲がる向き（進む向きから見て L 左・R 右。D156）。ラチ（フリーレーンの 0 の側）は進む向きの左なので、左のカーブはラチ沿いが内、右のカーブは外がわが内。
+   */
+  curves: ReadonlyArray<{ from: number; to: number; dir: 'L' | 'R' }>;
 }
 
 /**
@@ -236,10 +239,21 @@ export function curveAt(course: Course, p: number): number {
 }
 /** カーブで、体重1あたり変わる速さ（かるいと速く、おもいと遅い）。 */
 export const CURVE_WEIGHT = 0.03;
-/** カーブで、差しが外を回って遅れる分。 */
-export const CURVE_SASHI = 0.05;
-/** カーブで、いちばん内の枠が得をする分（外ほど小さい。運の要素なので小さく）。 */
-export const CURVE_INNER = 0.04;
+/**
+ * カーブで、そのとき内にいるカモが得をする分（いちばん内 +、いちばん外 −。D156 フリーレーン）。
+ * 前は枠番で決まる内の得（0.04）と、差しが外を回る損（0.05）だった。今は実際の横の位置で決まる。
+ */
+export const CURVE_POS = 0.07;
+/** フリーレーン（D156）: 1 tick に横へ動ける幅（レーン1つ分を 1 として）。 */
+export const LAT_SPEED = 0.06;
+/** フリーレーン: 内へ入れるのは、内の前後この距離（m）にカモがいないとき（先行は少し強引）。 */
+export const LAT_IN_GAP = 5;
+export const LAT_IN_GAP_SENKO = 3;
+/** そのカーブの向き（カーブの中でなければ null）。 */
+export function curveDirAt(course: Course, p: number): 'L' | 'R' | null {
+  for (const c of course.curves) if (p > c.from && p < c.to) return c.dir;
+  return null;
+}
 
 /** 全長（どのコースも同じ。テンポを保つため）。 */
 export const RACE_LEN = 300;
@@ -247,11 +261,11 @@ export const RACE_LEN = 300;
 export const TICKS_PER_SEC = 16;
 
 export const COURSES: readonly Course[] = [
-  { id: 'ike', name: '公園の池コース', note: '陸・水・空が同じ長さ', segments: [{ kind: 'run', len: 100 }, { kind: 'swim', len: 100 }, { kind: 'fly', len: 100 }], curves: [{ from: 70, to: 110 }, { from: 180, to: 220 }] },
-  { id: 'yosui', name: '田んぼの用水路コース', note: '水が長い', segments: [{ kind: 'run', len: 60 }, { kind: 'swim', len: 180 }, { kind: 'fly', len: 60 }], curves: [{ from: 110, to: 160 }] },
-  { id: 'kawa', name: '川下りコース', note: '水から始まる', segments: [{ kind: 'swim', len: 150 }, { kind: 'run', len: 70 }, { kind: 'fly', len: 80 }], curves: [{ from: 40, to: 80 }, { from: 100, to: 140 }] },
-  { id: 'okujo', name: '屋上から飛び立つコース', note: '空から始まる', segments: [{ kind: 'fly', len: 140 }, { kind: 'swim', len: 90 }, { kind: 'run', len: 70 }], curves: [{ from: 160, to: 200 }] },
-  { id: 'saka', name: '坂の町コース', note: '陸が長い', segments: [{ kind: 'run', len: 170 }, { kind: 'fly', len: 70 }, { kind: 'swim', len: 60 }], curves: [{ from: 50, to: 80 }, { from: 120, to: 150 }] },
+  { id: 'ike', name: '公園の池コース', note: '陸・水・空が同じ長さ', segments: [{ kind: 'run', len: 100 }, { kind: 'swim', len: 100 }, { kind: 'fly', len: 100 }], curves: [{ from: 70, to: 110, dir: 'L' }, { from: 180, to: 220, dir: 'L' }] },
+  { id: 'yosui', name: '田んぼの用水路コース', note: '水が長い', segments: [{ kind: 'run', len: 60 }, { kind: 'swim', len: 180 }, { kind: 'fly', len: 60 }], curves: [{ from: 110, to: 160, dir: 'L' }] },
+  { id: 'kawa', name: '川下りコース', note: '水から始まる', segments: [{ kind: 'swim', len: 150 }, { kind: 'run', len: 70 }, { kind: 'fly', len: 80 }], curves: [{ from: 40, to: 80, dir: 'R' }, { from: 100, to: 140, dir: 'L' }] },
+  { id: 'okujo', name: '屋上から飛び立つコース', note: '空から始まる', segments: [{ kind: 'fly', len: 140 }, { kind: 'swim', len: 90 }, { kind: 'run', len: 70 }], curves: [{ from: 160, to: 200, dir: 'R' }] },
+  { id: 'saka', name: '坂の町コース', note: '陸が長い', segments: [{ kind: 'run', len: 170 }, { kind: 'fly', len: 70 }, { kind: 'swim', len: 60 }], curves: [{ from: 50, to: 80, dir: 'L' }, { from: 120, to: 150, dir: 'R' }] },
 ];
 
 /** コースの、ある位置の区間。 */
@@ -292,6 +306,8 @@ export type EffectKind = 'zzz' | 'pan' | 'maigo' | 'slip' | 'gust' | 'fire' | 's
 export interface RaceResult {
   /** 毎 tick の位置（record のときだけ）。[tick][出走表の順] */
   track: number[][];
+  /** 毎 tick の横の位置（フリーレーン。0 がラチ沿い、頭数-1 がいちばん外。record のときだけ。D156）。[tick][出走表の順] */
+  lat: number[][];
   /** 着順（出走表の添字）。 */
   order: number[];
   /** ゴールした tick（小数）。 */
@@ -487,6 +503,11 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   const lastKind = course.segments[course.segments.length - 1]!.kind;
   // 対戦のハンデ（D154）: 強いカモほど後ろからスタートする
   const pos = entrants.map((e) => -(e.back ?? 0));
+  // フリーレーン（D156）: 横の位置。0 がラチ沿い（進む向きの左）。はじめは枠の順（1枠がラチ沿い）
+  const laneOrder = [...entrants.keys()].sort((a, b) => entrants[a]!.lane - entrants[b]!.lane);
+  const lat = new Array<number>(n).fill(0);
+  laneOrder.forEach((i, k) => (lat[i] = k));
+  const latMax = Math.max(1, n - 1);
   const finish = new Array<number>(n).fill(Infinity);
   const cross = entrants.map(() => bounds.map(() => Infinity));
   const stopUntil = new Array<number>(n).fill(-1);
@@ -496,6 +517,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   const events: RaceEvent[] = [];
   const effects: RaceResult['effects'] = [];
   const track: number[][] = [];
+  const latTrack: number[][] = [];
   const name = (i: number) => `${entrants[i]!.lane}番 ${entrants[i]!.name}`;
   const say = (tick: number, who: 'kuma' | 'kitsune', text: string, i?: number, trait?: Quirk) => events.push({ tick, who, text, i, trait });
   const talked = new Set<string>();
@@ -569,8 +591,45 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   let gustDone = false;
   const curveCalled = course.curves.map(() => false);
   for (let t = 0; t < 2000 && finish.some((f) => f === Infinity); t++) {
-    if (record) track.push([...pos]);
+    if (record) {
+      track.push([...pos]);
+      latTrack.push([...lat]);
+    }
     const rankNow = rankOf();
+    // フリーレーン（D156）: 先行はラチ沿いへ、差しは外めにかまえ、自在は空いていれば少しずつ内へ。最後の直線で前がふさがったら外へ持ち出す。
+    // 横に動けるのは、動く先のすぐ横（前後 1.5m）にカモがいないときだけ。前を走るカモから先に動く（でたらめの数は使わない）
+    for (const i of [...pos.keys()].sort((a, b) => pos[b]! - pos[a]!)) {
+      if (finish[i] !== Infinity) continue;
+      const e = entrants[i]!;
+      const prog = pos[i]! / RACE_LEN;
+      let want = lat[i]!;
+      if (e.tactic === 'senko') want = 0;
+      else if (e.tactic === 'sashi') want = prog > STRETCH ? lat[i]! : Math.max(lat[i]!, Math.min(latMax, 2));
+      else want = Math.max(0, Math.round(lat[i]!) - 1);
+      if (prog > STRETCH && e.tactic !== 'senko') {
+        let blocked = false;
+        for (let j = 0; j < n; j++) if (j !== i && finish[j] === Infinity && pos[j]! > pos[i]! && pos[j]! - pos[i]! < 2.5 && Math.abs(lat[j]! - lat[i]!) < 0.9) blocked = true;
+        if (blocked) {
+          want = Math.min(latMax, Math.round(lat[i]!) + 1);
+          if (e.isPlayer && !talked.has(`${i}:out`)) {
+            talked.add(`${i}:out`);
+            say(t, 'kuma', `${name(i)}、前がふさがって、外へ持ち出した！`, i);
+          }
+        }
+      }
+      if (Math.abs(want - lat[i]!) < 0.01) continue;
+      const dir = want > lat[i]! ? 1 : -1;
+      const next = lat[i]! + dir * Math.min(LAT_SPEED, Math.abs(want - lat[i]!));
+      let free = true;
+      // 内へ入るのは、内の前後 LAT_IN_GAP m（先行は LAT_IN_GAP_SENKO m）にだれもいないとき。外へは、すぐ横（前後 1.5m）が空いていれば動ける（集団は2〜3羽の横並びになる）
+      const gap = dir < 0 ? (e.tactic === 'senko' ? LAT_IN_GAP_SENKO : LAT_IN_GAP) : 1.5;
+      for (let j = 0; j < n; j++) if (j !== i && finish[j] === Infinity && Math.abs(pos[j]! - pos[i]!) < gap && (lat[j]! - lat[i]!) * dir > 0 && Math.abs(lat[j]! - next) < 0.9) free = false;
+      if (free) lat[i] = next;
+      if (free && e.isPlayer && e.tactic === 'senko' && lat[i] === 0 && !talked.has(`${i}:rail`)) {
+        talked.add(`${i}:rail`);
+        say(t, 'kuma', `${name(i)}、ラチ沿いの内につけた`, i);
+      }
+    }
     // 先頭がカーブに入った（D129）
     {
       const lead = Math.max(...pos);
@@ -622,11 +681,11 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         for (let j = 0; j < n; j++) if (j !== i && finish[j] === Infinity && pos[j]! > pos[i]!) ahead = Math.min(ahead, pos[j]! - pos[i]!);
         if (ahead >= 1 && ahead <= 6) v += e.tactic === 'sashi' ? DRAFT_SASHI : DRAFT;
       }
-      // カーブ（D129）: かるいと小回りで速く、おもいと外にふくらむ。差しは外を回るぶん遅い。内の枠が少し得
+      // カーブ（D129）: かるいと小回りで速く、おもいと外にふくらむ。そのとき内にいるカモが得をし、外を回るカモは遅れる（D156 フリーレーン）
       const ck = curveAt(course, pos[i]!);
       if (ck > 0) {
-        const inner = n > 1 ? (n - e.lane) / (n - 1) : 0;
-        v += ck * (-CURVE_WEIGHT * W + CURVE_INNER * inner - (e.tactic === 'sashi' ? CURVE_SASHI : 0));
+        const inside = n > 1 ? (curveDirAt(course, pos[i]!) === 'R' ? lat[i]! / latMax : 1 - lat[i]! / latMax) : 0.5;
+        v += ck * (-CURVE_WEIGHT * W + CURVE_POS * (2 * inside - 1));
         if (e.isPlayer && ck > 0.5 && !talked.has(`${i}:curve`) && W !== 0) {
           talked.add(`${i}:curve`);
           events.push(W >= 1
@@ -829,7 +888,10 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       }
     }
   }
-  if (record) track.push([...pos]);
+  if (record) {
+    track.push([...pos]);
+    latTrack.push([...lat]);
+  }
   const order = [...finish.keys()].sort((a, b) => finish[a]! - finish[b]!);
   say(Math.ceil(finish[order[0]!]!), 'kuma', `${name(order[0]!)}、1着でゴール！`);
   const splits = cross.map((c) => {
@@ -842,7 +904,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
     return out.map((x) => Math.round((x / TICKS_PER_SEC) * 10) / 10);
   });
   events.sort((a, b) => a.tick - b.tick);
-  return { track, order, finish, splits, events, effects };
+  return { track, lat: latTrack, order, finish, splits, events, effects };
 }
 
 // ---------------------------------------------------------------- 新聞の印と、決勝の賭け

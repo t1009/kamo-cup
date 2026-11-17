@@ -75,20 +75,43 @@ export function checkCourseMap(course: Course, src: CourseMapSource): string[] {
     if (kind === 'start' || kind === 'goal') return;
     if (!kinds(meterOf(k, n)).includes(kind)) errors.push(`${course.id}: (${p.x},${p.y}) は ${Math.round(meterOf(k, n))}m の地点で、区間は ${kindAt(course, Math.min(RACE_LEN - 0.01, meterOf(k, n)))} です（${ch} になっています）`);
   });
-  const turns: number[] = [];
+  // 曲がり角と、その向き（画面は下が +y なので、外積が負なら左に曲がった。D156）
+  const turns: Array<{ m: number; cross: number }> = [];
   for (let k = 1; k < n - 1; k++) {
     const a = path[k - 1]!;
     const b = path[k]!;
     const c = path[k + 1]!;
-    if (b.x - a.x !== c.x - b.x || b.y - a.y !== c.y - b.y) turns.push(meterOf(k, n));
+    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (b.x - a.x !== c.x - b.x || b.y - a.y !== c.y - b.y) turns.push({ m: meterOf(k, n), cross });
   }
-  for (const m of turns) if (!course.curves.some((cv) => m >= cv.from - step && m <= cv.to + step)) errors.push(`${course.id}: ${Math.round(m)}m の地点で曲がっていますが、カーブではありません`);
-  for (const cv of course.curves) if (!turns.some((m) => m >= cv.from - step && m <= cv.to + step)) errors.push(`${course.id}: ${cv.from}〜${cv.to}m のカーブで曲がっていません`);
+  const inCurve = (m: number, cv: { from: number; to: number }) => m >= cv.from - step && m <= cv.to + step;
+  for (const t of turns) if (!course.curves.some((cv) => inCurve(t.m, cv))) errors.push(`${course.id}: ${Math.round(t.m)}m の地点で曲がっていますが、カーブではありません`);
+  for (const cv of course.curves) {
+    const here = turns.filter((t) => inCurve(t.m, cv));
+    if (!here.length) errors.push(`${course.id}: ${cv.from}〜${cv.to}m のカーブで曲がっていません`);
+    const net = here.reduce((a, t) => a + t.cross, 0);
+    if (here.length && (cv.dir === 'L' ? net >= 0 : net <= 0)) errors.push(`${course.id}: ${cv.from}〜${cv.to}m のカーブは ${cv.dir === 'L' ? '左' : '右'}に曲がるはずですが、コース図では${net < 0 ? '左' : net > 0 ? '右' : 'まっすぐ'}です`);
+  }
   return errors;
 }
 
-/** 何 m の地点が、コース図のどこか（マスの中心。マスのあいだは直線でつなぐ。スタートより後ろはスタートのマス）。 */
-export function mapPoint(path: MapPath, meter: number): { x: number; y: number } {
+/**
+ * 何 m の地点が、コース図のどこか（マスの中心。マスのあいだは直線でつなぐ。スタートより後ろはスタートのマス）。
+ * side を渡すと、進む向きの左（ラチの側）へ side マスずらす（フリーレーンの横の位置。D156）。
+ */
+export function mapPoint(path: MapPath, meter: number, side = 0): { x: number; y: number } {
+  const p = mapCenter(path, meter);
+  if (!side || path.length < 2) return p;
+  const n = path.length;
+  const k = Math.max(0, Math.min(n - 2, Math.floor((Math.max(0, Math.min(RACE_LEN, meter)) / RACE_LEN) * (n - 1))));
+  const dx = path[k + 1]!.x - path[k]!.x;
+  const dy = path[k + 1]!.y - path[k]!.y;
+  // 画面は下が +y なので、進む向き (dx, dy) の左は (dy, -dx)
+  return { x: p.x + dy * side, y: p.y - dx * side };
+}
+
+/** 走路の真ん中の場所。 */
+function mapCenter(path: MapPath, meter: number): { x: number; y: number } {
   const n = path.length;
   if (!n) return { x: 0, y: 0 };
   const f = Math.max(0, Math.min(n - 1, (meter / RACE_LEN) * (n - 1)));

@@ -3,7 +3,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { COURSES, RACE_LEN } from '../src/core/duckrace.ts';
+import { COURSES, RACE_LEN, newCareer, simulateRace, type Entrant } from '../src/core/duckrace.ts';
+import { DEFAULT_PREP, versusEntrant } from '../src/core/duckversus.ts';
 import { checkCourseMap, mapPoint, tracePath, type CourseMapSource } from '../src/core/coursemap.ts';
 
 const load = (id: string) => JSON.parse(readFileSync(`assets/courses/${id}.json`, 'utf8')) as CourseMapSource;
@@ -40,5 +41,35 @@ describe('コース図（D155）', () => {
     expect(mapPoint(path, RACE_LEN / 2)).toEqual({ x: 2.5, y: 0.5 });
     // ハンデで後ろからスタートしたカモは、スタートのマス
     expect(mapPoint(path, -30)).toEqual({ x: 0.5, y: 0.5 });
+  });
+});
+
+describe('フリーレーン（D156）', () => {
+  it('コース図の曲がる向きが、カーブの向き（dir）とちがうとエラー', () => {
+    const ike = COURSES.find((c) => c.id === 'ike')!;
+    const flipped = { ...ike, curves: ike.curves.map((c) => ({ ...c, dir: 'R' as const })) };
+    expect(checkCourseMap(flipped, load('ike')).some((e) => e.includes('右に曲がるはず'))).toBe(true);
+  });
+
+  it('先行はラチ沿い（0）へ寄り、差しは外めにかまえる。横の位置は記録される', () => {
+    const base = { ...newCareer('2026-11-13', 'k1'), name: 'ガー子' };
+    const e = versusEntrant(base, 'k1', DEFAULT_PREP, 'たぬき');
+    const field: Entrant[] = [1, 2, 3, 4, 5, 6].map((lane) => ({ ...e, lane, name: `カモ${lane}`, tactic: lane === 6 ? 'senko' : lane === 1 ? 'sashi' : 'jizai' }));
+    const course = COURSES.find((c) => c.id === 'ike')!;
+    const res = simulateRace(field, 3, course, 'hare', true);
+    expect(res.lat.length).toBe(res.track.length);
+    expect(res.lat[0]).toEqual([0, 1, 2, 3, 4, 5]);
+    // 半分の地点のころ: 6枠の先行は内へ、1枠の差しは外へ
+    const mid = res.track.findIndex((row) => Math.max(...row) > RACE_LEN / 2);
+    expect(res.lat[mid]![5]!).toBeLessThan(5);
+    expect(res.lat[mid]![0]!).toBeGreaterThanOrEqual(2);
+  });
+
+  it('コース図の点は、ラチの側（進む向きの左）へずらせる', () => {
+    const path = tracePath(['SRRRG']).path;
+    // 東へ進むとき、左は上（-y）
+    const q = mapPoint(path, RACE_LEN / 2, 0.4);
+    expect(q.x).toBe(2.5);
+    expect(q.y).toBeCloseTo(0.1);
   });
 });

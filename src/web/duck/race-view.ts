@@ -39,8 +39,8 @@ export interface PlayOptions {
   onOrder?: (order: number[], leaderPos: number) => void;
   /** 先頭の位置（毎フレーム。進み具合の目印用）。 */
   onLeader?: (leaderPos: number) => void;
-  /** 全員の位置（m。出走表の順。毎フレーム。コース図の点用。D155）。 */
-  onPositions?: (ps: readonly number[]) => void;
+  /** 全員の位置（m）と横の位置（0 がラチ沿い〜1 がいちばん外）。出走表の順。毎フレーム。コース図の点用（D155・D156）。 */
+  onPositions?: (ps: readonly number[], lats: readonly number[]) => void;
   onEvent?: (e: RaceEvent) => void;
   onPhoto?: (on: boolean) => void;
   onEnd?: () => void;
@@ -82,6 +82,19 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   /** 画面の列から、スタートからの距離。 */
   const pOf = (wx: number): number => (wx - START_X) / PX;
   const lastTick = track.length - 1;
+  // フリーレーン（D156）: 毎 tick の横の位置（0 がラチ沿い＝いちばん上のレーン）。なければ枠のレーン
+  const latTrack = o.result.lat ?? [];
+  /** その時点の横の位置（レーン1つ分を 1。ゴールしたあとは最後の位置）。 */
+  const latAt = (i: number, t: number): number => {
+    if (!latTrack.length) return o.field[i]!.lane - 1;
+    const last = latTrack.length - 1;
+    const t0 = Math.max(0, Math.min(last, Math.floor(t)));
+    const t1 = Math.min(last, t0 + 1);
+    const a = latTrack[t0]![i]!;
+    return a + (latTrack[t1]![i]! - a) * Math.max(0, Math.min(1, t - t0));
+  };
+  /** 横の位置（小数）の、レーンの上のふちの高さ（カーブでは内へ寄る）。 */
+  const latY = (l: number, p: number): number => LANE_TOP + Math.round(l * LANE_H * (1 - SQUEEZE * curveAt(course, Math.max(0, Math.min(RACE_LEN, p)))));
   const firstFinish = Math.min(...finish);
   const sorted = [...finish].sort((a, b) => a - b);
   const photo = sorted[1]! - sorted[0]! < 0.6;
@@ -290,23 +303,24 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   /** 自分のカモのレーンを、黄色い破線で上下からはさむ（カモが重なっても、どのレーンが自分か分かる）。 */
   const drawMyLane = () => {
     if (meIdx < 0) return;
-    const lane = o.field[meIdx]!.lane;
+    const l = latAt(meIdx, tick);
     const off = Math.floor(cam) % 6;
     for (let x = 0; x < W; x++) {
       if ((x + off) % 6 >= 4) continue;
       const p = pOf(Math.round(cam) + x);
-      put(x, laneY(lane, p), 'yellow');
-      put(x, laneY(lane + 1, p), 'yellow');
+      put(x, latY(l, p), 'yellow');
+      put(x, latY(l + 1, p), 'yellow');
     }
   };
 
   const drawDucks = (t: number) => {
     const ps = o.field.map((_, i) => posAt(i, t));
-    for (let i = 0; i < n; i++) {
+    const ls = o.field.map((_, i) => latAt(i, t));
+    for (const i of [...ls.keys()].sort((a, b) => ls[a]! - ls[b]!)) {
       const e = o.field[i]!;
       const p = ps[i]!;
       const x = Math.round(START_X + p * PX - cam) - 14;
-      let y = laneY(e.lane, p) - 1;
+      let y = latY(ls[i]!, p) - 1;
       const sec = kindAt(course, Math.min(RACE_LEN - 0.01, p));
       const beat = Math.floor(t * (sec === 'fly' ? 4 : sec === 'run' ? 3 : 1.5) + i) % 2;
       const frame = `${sec}${beat + 1}` as Frame;
@@ -359,7 +373,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const x = Math.round(START_X + ps[i]! * PX - cam) - 14;
       if (x > -12) continue;
       const e = o.field[i]!;
-      const y = laneY(e.lane, pOf(Math.round(cam))) + 4;
+      const y = latY(ls[i]!, pOf(Math.round(cam))) + 4;
       const col = LANE_COLOR[e.lane - 1]!;
       for (let k = 0; k < 4; k++) rect(1 + k, y + 3 - k, 1, k * 2 + 1, col);
       rect(0, y - 1, 6, 1, 'ink');
@@ -401,7 +415,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       }
     }
     const ps = o.field.map((_, i) => posAt(i, tick));
-    o.onPositions?.(ps);
+    if (o.onPositions) o.onPositions(ps, o.field.map((_, i) => latAt(i, tick) / Math.max(1, n - 1)));
     const leaderP = Math.max(...ps);
     // ふだんは先頭を右寄りに映す。自分のカモが後ろで見えなくなりそうなら、自分のカモが左はしに残るまで下がる（差しで控えているときも見える。D100）
     // カーブでは、カーブの先をのぞきこむように少し前を映し、ゆっくりついていく（曲がっている感じを出す。D129）
@@ -418,7 +432,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     if (stretch) {
       // 2倍の枠（画面の半分）に収まる相手だけを映す。まず自分のカモ（見物なら先頭）、近ければ先頭（見物なら2着）も
       const sx = (i: number) => START_X + Math.min(ps[i]!, RACE_LEN + 4) * PX - cam - 6;
-      const sy = (i: number) => laneY(o.field[i]!.lane, ps[i]!) + 3;
+      const sy = (i: number) => latY(latAt(i, tick), ps[i]!) + 3;
       const main = meIdx >= 0 ? meIdx : byPos[0]!;
       const other = meIdx >= 0 ? byPos[0]! : byPos[1]!;
       const focus = other !== undefined && other !== main && Math.abs(sx(other) - sx(main)) <= W / 2 - 28 && Math.abs(sy(other) - sy(main)) <= VIEW_H / 2 - 30 ? [main, other] : [main];
