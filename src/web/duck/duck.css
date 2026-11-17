@@ -504,3 +504,12 @@ body.big #app .form-note { font-size: 15px; }
 .cmap-mini { flex: 0 0 auto; image-rendering: pixelated; border: 1px solid var(--stone); margin-right: 6px; vertical-align: middle; }
 .ro-head .cmap-mini ~ .wtag { margin-left: auto; }
 .ro-head:has(.cmap-mini) { justify-content: flex-start; }
+
+/* パドック（出走前の気配。D157） */
+.tag.gray { background: var(--stone); color: var(--ink); }
+.paddock { margin: 6px 0 4px; }
+.paddock summary { cursor: pointer; color: var(--yellow); list-style: none; }
+.paddock summary::before { content: '＋ '; }
+.paddock[open] summary::before { content: '－ '; }
+.pd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.tag.good { background: var(--leaf); color: var(--ink); border-color: var(--leaf); }

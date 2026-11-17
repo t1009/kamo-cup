@@ -31,6 +31,7 @@ import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { drawCourseMap, hasCourseMap, paintMiniMaps } from './course-map.ts';
+import { paddockSign, paddockTag, paddockWords } from '../../core/duckpaddock.ts';
 import { applyStartItems, INVITE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
 import { careerHead, careerTag, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type FixedRace, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { LAST_TITLE, type NightKind } from '../../core/duckcup.ts';
@@ -1657,6 +1658,8 @@ function paddock(): void {
       return;
     }
     const { field } = nextField(cr, KEY, training, option, mot * MOTIVATION_SPEED, tactic, match?.rivals ?? []);
+    // パドックの気配の種（D157）
+    const pdSeed = option.seed;
     const marks = newspaperMarks(field, option.seed + 7, option.course);
     const final = c.stage === 'kessho';
     const bets = final ? crowdBets(marks, option.seed + 11) : null;
@@ -1671,8 +1674,9 @@ function paddock(): void {
     app.querySelector('[data-field]')!.innerHTML = `
       <section class="frame"><h2><span class="stepno dot">4</span>${tr('出走表')}　${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>
         <table class="entries">${field.map((e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td>
-          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.mate ? `<span class="tag sky">${tr('仲間')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
+          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.mate ? `<span class="tag sky">${tr('仲間')}</span>` : ''}${paddockTagHtml(e, pdSeed)}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
           ${tournament ? `<td class="tac dot ${e.tactic === 'senko' ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${marks[i] || ''}</td>${odds ? `<td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`).join('')}</table>
+        ${paddockHtml(field, pdSeed)}
         <div class="small muted">${markLegend()}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${final ? tr('倍率は見物人300人（試作の仮の人たち）の賭けから。') : ''}</div></section>
       ${tournament ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
         <div class="train">${TACTICS.map((t) => `<button class="chip big tac-btn" data-tac="${t}" aria-pressed="${t === tactic}">${tr(TACTIC_LABEL[t])}<span class="tac-plain">${tr(TACTIC_PLAIN[t])}</span></button>`).join('')}</div>
@@ -2079,7 +2083,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const ptsLine = !demo && rc.outcome && c.stage !== 'kessho' && !up ? ptsHtml(rc.outcome.career, c.stage === 'junkessho' ? (GRADE_EARN[lastRec?.stage === 'g2' ? 'g2' : 'junkessho'][place - 1] ?? 0) : null) : '';
   const gap = me >= 0 && place > 1 ? (result.finish[me]! - result.finish[result.order[0]!]!) / TICKS_PER_SEC : 0;
   const before = rc.motivation ?? c?.motivation ?? 0;
-  const after = motivationAfterRace(before, place, up, field.length);
+  const after = motivationAfterRace(before, place, up, field.length, c && lastRec ? { ability: c.ability, rec: lastRec } : undefined);
   const happy = place === 1 || up;
   // G1 で1着（シーズンの優勝）。いちばんの見せ場なので、見出しをそのまま出す（D139）
   const champ = !demo && rc.outcome?.career.endReason === 'kanso';
@@ -2119,7 +2123,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
         <div class="dot hero-line${champ ? ' champ' : ''}">${champ ? `${trx(careerHead(rc.outcome!.career))}${lang === 'en' ? '!' : '！'}` : happy ? (up ? `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}` : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
         ${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${learnedLine}${albumLine}
-        <div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : '↓'}</span>` : ''}</div></div></div>`}
+        <div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : '↓'}</span>` : ''}</div>${after.note ? `<div class="small mot-note">${esc(tr(after.note))}</div>` : ''}</div></div>`}
     ${demo ? betText : ''}
     ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(trx(l))}</div>`).join('') || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</section>` : ''}
     <details class="frame splits-box" ${demo ? 'open' : ''}><summary class="dot">${tr('着順と区間タイム（秒）')}　${esc(tr(rc.course.name))} ${weatherTag(rc.weather)}</summary>
@@ -2501,6 +2505,19 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
 }
 
 const courseOf = (id: string): Course => COURSES.find((c) => c.id === id) ?? COURSES[0]!;
+
+/** パドックの札（D157。好気配・入れ込み・気配いまひとつ。ふつうなら出さない）。 */
+function paddockTagHtml(e: Entrant, seed: number): string {
+  const s = paddockSign(e, seed);
+  const t = paddockTag(s);
+  return t ? `<span class="tag ${s.nerves ? 'red' : t.tone === 'good' ? 'good' : 'gray'} pd-tag">${tr(t.text)}</span>` : '';
+}
+
+/** パドックの欄（出走前の気配。はじめはたたむ。D157）。 */
+function paddockHtml(field: readonly Entrant[], seed: number): string {
+  return `<details class="paddock"><summary class="small dot">${tr('パドック（出走前の気配）')}</summary>${field.map((e) => `<div class="pd-row">${laneChip(e.lane)}${duck(e.look, e.lane, 1)}<b>${esc(e.name)}</b><span class="small">${paddockWords(paddockSign(e, seed)).map((w) => tr(w)).join('・')}</span></div>`).join('')}
+    <div class="small muted">${tr('気配は、今日の調子の手がかり（当たらないこともあります）')}</div></details>`;
+}
 
 /** 着順の書き方（日本語は「3着」、英語は「3rd」）。 */
 function placeStr(n: number): string {

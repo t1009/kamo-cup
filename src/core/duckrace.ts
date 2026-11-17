@@ -1240,9 +1240,39 @@ export function badPlace(place: number, size = 6): boolean {
 }
 
 /** レースのあとのやる気の変化（勝つ・勝ち上がると上がり、大負け（badPlace）だと下がる）。size はそのレースの頭数。 */
-export function motivationAfterRace(m: Motivation, place: number, stageUp: boolean, size = 6): { m: Motivation; note: string | null } {
+/** 勝ち負けのほかに、やる気が動くときの手がかり（D157）。 */
+export interface MoodCtx {
+  ability: Ability;
+  rec: Pick<RaceRecord, 'clues' | 'firstRank' | 'stage' | 'weather'>;
+}
+
+/**
+ * レースのあとのやる気。勝つ（昇級）と上がり、大きく負けると下がる。
+ * 勝ち負けのほかにも動く（D157。ctx を渡したとき。1レースで動くのは1つまで）:
+ * - 性格に合った出来事（負けず嫌いの惜しい2着・お調子者が先頭を走った・さびしがりが大勢と・目立ちたがりが大きなレースで）なら、負けても上がる（大負けなら下がらない）
+ * - 区間で一番速かった・好きな天気で走った、なら大負けしても下がらない（よく起きるので、上げはしない。上げると腕の差が縮んだ）
+ * - まじめなカモは、大きく負けても下がらない
+ */
+export function motivationAfterRace(m: Motivation, place: number, stageUp: boolean, size = 6, ctx?: MoodCtx): { m: Motivation; note: string | null } {
   if (place === 1 || stageUp) return { m: clampMotivation(m + 1), note: '勝って、やる気が上がった' };
-  if (badPlace(place, size)) return { m: clampMotivation(m - 1), note: '負けが大きくて、やる気が下がった' };
+  const bad = badPlace(place, size);
+  if (ctx) {
+    const a = ctx.ability;
+    const rec = ctx.rec;
+    const graded = rec.stage === 'junkessho' || rec.stage === 'g2' || rec.stage === 'kessho';
+    const lift = hasTrait(a, 'makezugirai') && place === 2 ? '惜しい2着。悔しくて、燃えている'
+      : hasTrait(a, 'ochoshi') && rec.firstRank === 1 ? '先頭を走れて、ご機嫌'
+        : hasTrait(a, 'sabishigari') && size >= 8 ? '大勢と走れて、楽しそう'
+          : hasTrait(a, 'medachi') && graded ? '大きなレースで、張り切っている' : null;
+    if (lift) return bad ? { m, note: `負けたけれど、${lift}` } : { m: clampMotivation(m + 1), note: lift };
+    if (bad) {
+      const keep = (rec.clues?.sectionRanks ?? []).some((r) => r === 1) ? 'ひとつの区間で一番速かった。手ごたえをつかんだみたい'
+        : rec.weather !== undefined && rec.weather === a.weather ? '今日の天気が、気持ちよかったみたい'
+          : hasTrait(a, 'majime') ? 'まじめなので、大負けも気にしていない' : null;
+      if (keep) return { m, note: keep === 'まじめなので、大負けも気にしていない' ? keep : `負けたけれど、${keep}` };
+    }
+  }
+  if (bad) return { m: clampMotivation(m - 1), note: '負けが大きくて、やる気が下がった' };
   return { m, note: null };
 }
 
@@ -1537,7 +1567,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     ability = { ...ability, run: Math.min(10, ability.run + GROW_ON_STAGE_UP), swim: Math.min(10, ability.swim + GROW_ON_STAGE_UP), fly: Math.min(10, ability.fly + GROW_ON_STAGE_UP) };
   }
   const stageUp = stage !== c.stage && stage !== 'retired';
-  const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp, rec.clues?.size).m;
+  const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp, rec.clues?.size, { ability: c.ability, rec }).m;
   const learned = canLearn ? learnWaza(c, rec) : [];
   const last = { ...rec, ...(learned.length ? { learned } : {}) };
   return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak };
