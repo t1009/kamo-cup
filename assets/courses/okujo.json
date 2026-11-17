@@ -1,0 +1,32 @@
+{
+  "name": "屋上から飛び立つコース",
+  "note": "ビルの屋上から飛び立ち、右に曲がって公園へ。",
+  "legend": {
+    "g": "leaf",
+    "S": "white",
+    "G": "yellow",
+    "R": "wood",
+    "W": "sea",
+    "F": "sky",
+    "h": "stone"
+  },
+  "rows": [
+    "hhhghhhghhhghhhghhhghhh",
+    "hgggggggggggggggggggghh",
+    "hgSFFFFFFFFFFFFFWWWWggh",
+    "gggggggggggggggggggWWgg",
+    "hhhggggghhhghhhghhggWgg",
+    "hhhggggghhhghhhghhhgWgg",
+    "hhhggggghhhghhhghhhgWgg",
+    "ggggggggggggggggggggRgg",
+    "hhhghhhghhhghhhghhhgRgh",
+    "hhhghhhghhhghhhghhhgRgh",
+    "hhhghhhghhhghhhghhhgRgh",
+    "ggggggggggggggggggggRgg",
+    "hhhghhhggggghhhghhhgRgh",
+    "hhhghhhggggghhhghhhgRgh",
+    "hhhghhhggggghhhghhhgGgh",
+    "ggggggggggggggggggggggg",
+    "hhhghhhghhhggggghhhgggg"
+  ]
+}

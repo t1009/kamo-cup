@@ -496,3 +496,11 @@ body.big #app .form-note { font-size: 15px; }
 .stable-chip b { display: block; font-size: 15px; white-space: nowrap; }
 .stable-chip .small { display: block; white-space: nowrap; color: var(--sky); }
 .hcap-line { margin-top: 6px; color: var(--yellow); }
+
+/* コース図（D155）: レースの上の欄の右。1マス3ドットを、そのまま（狭い画面）か2倍で */
+.hud { display: flex; gap: 8px; align-items: flex-start; }
+.hud-main { flex: 1 1 auto; min-width: 0; }
+.cmap { flex: 0 0 auto; image-rendering: pixelated; border: 2px solid var(--stone); background: var(--leaf); }
+.cmap-mini { flex: 0 0 auto; image-rendering: pixelated; border: 1px solid var(--stone); margin-right: 6px; vertical-align: middle; }
+.ro-head .cmap-mini ~ .wtag { margin-left: auto; }
+.ro-head:has(.cmap-mini) { justify-content: flex-start; }

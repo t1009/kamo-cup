@@ -1,0 +1,36 @@
+{
+  "name": "田んぼの用水路コース",
+  "note": "田んぼのあいだの用水路。とちゅうで左に曲がる。",
+  "legend": {
+    "g": "leaf",
+    "S": "white",
+    "G": "yellow",
+    "R": "wood",
+    "W": "sea",
+    "F": "sky",
+    "y": "moss"
+  },
+  "rows": [
+    "ggggggggggggggggggg",
+    "gyyygyyygyyygyygggy",
+    "gyyygyyygyyygyygGgy",
+    "ggggggggggggggggFgg",
+    "gyyygyyygyyygyygFgy",
+    "gyyygyyygyyygyygFgy",
+    "ggggggggggggggggFgg",
+    "gyyygyyygyyygyygFgy",
+    "gyyygyyygyyygyygFgy",
+    "ggggggggggggggggWgg",
+    "gyyygyyygyyygyygWgy",
+    "gyyygyyygyyygyygWgy",
+    "ggggggggggggggggWgg",
+    "gyyygyyygyyygyygWgy",
+    "gyyygyyygyyygyygWgy",
+    "ggggggggggggggggWgg",
+    "gyyygyyygyyygggWWgy",
+    "ggggggggggggggWWggy",
+    "ggSRRRRRWWWWWWWgggg",
+    "gggggggggggggggggyy",
+    "gyyygyyygyyygyyygyy"
+  ]
+}

@@ -39,6 +39,8 @@ export interface PlayOptions {
   onOrder?: (order: number[], leaderPos: number) => void;
   /** 先頭の位置（毎フレーム。進み具合の目印用）。 */
   onLeader?: (leaderPos: number) => void;
+  /** 全員の位置（m。出走表の順。毎フレーム。コース図の点用。D155）。 */
+  onPositions?: (ps: readonly number[]) => void;
   onEvent?: (e: RaceEvent) => void;
   onPhoto?: (on: boolean) => void;
   onEnd?: () => void;
@@ -399,6 +401,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       }
     }
     const ps = o.field.map((_, i) => posAt(i, tick));
+    o.onPositions?.(ps);
     const leaderP = Math.max(...ps);
     // ふだんは先頭を右寄りに映す。自分のカモが後ろで見えなくなりそうなら、自分のカモが左はしに残るまで下がる（差しで控えているときも見える。D100）
     // カーブでは、カーブの先をのぞきこむように少し前を映し、ゆっくりついていく（曲がっている感じを出す。D129）

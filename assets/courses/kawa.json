@@ -1,0 +1,27 @@
+{
+  "name": "川下りコース",
+  "note": "川を下って、右・左とくねる。川岸は砂地。",
+  "legend": {
+    "g": "leaf",
+    "S": "white",
+    "G": "yellow",
+    "R": "wood",
+    "W": "sea",
+    "F": "sky",
+    "t": "moss",
+    "c": "cream"
+  },
+  "rows": [
+    "gggggtgggggggggggggtgggtggggg",
+    "gccccccccgggggggtgtgggggtgggg",
+    "gcSWWWWWccggggggggtgggggggggg",
+    "gccccccWWcggggtgggggggggggggg",
+    "ggggtgccWcggtgtgggtgggggggggg",
+    "gtgggggcWcgtggggtggtggggggggg",
+    "gggtgggcWccgggggggtgtgggggggg",
+    "gggggggcWWccccccccccccccccccg",
+    "tggggggccWWRRRRRRRRFFFFFFFGcg",
+    "ggggggggccccccccccccccccccccg",
+    "ggggggggggggggggggggggggggggg"
+  ]
+}

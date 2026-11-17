@@ -30,6 +30,7 @@ import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
+import { drawCourseMap, hasCourseMap, paintMiniMaps } from './course-map.ts';
 import { applyStartItems, INVITE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
 import { careerHead, careerTag, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type FixedRace, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { LAST_TITLE, type NightKind } from '../../core/duckcup.ts';
@@ -1171,6 +1172,8 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   bgm(music);
   app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="${tr('音')}" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${enPunct(html)}
     <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：効果音ラボ')}</div></footer>`;
+  // レースを選ぶ札の小さいコース図（D155）
+  paintMiniMaps(app, COLORS);
   app.querySelector('[data-lang]')!.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
   // 字を大きく（小さい説明の字と薄い字を、大きく・明るく。D140）
   document.body.classList.toggle('big', bigTextOn());
@@ -1561,7 +1564,7 @@ function paddock(): void {
     ${first ? '' : memoHtml(memo, hints)}
     <section class="frame step-box"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
       <div class="opts-list">${opts.map((o, i) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">
-        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title)!)}</span>` : ''}<span class="ro-head">${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}</span>${courseBar(o.course)}${first ? '' : !hints ? `<span class="small muted">${esc(tr(o.course.note))}</span>` : (() => {
+        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title)!)}</span>` : ''}<span class="ro-head">${hasCourseMap(o.course.id) ? `<canvas class="cmap-mini" data-cmini="${o.course.id}" aria-hidden="true"></canvas>` : ''}${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}</span>${courseBar(o.course)}${first ? '' : !hints ? `<span class="small muted">${esc(tr(o.course.note))}</span>` : (() => {
           const fit = optionFit(memo, o);
           return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}・${tr('カーブ{n}つ', { n: o.course.curves.length })}。${esc(trx(fit.why))}</span>`;
         })()}</button>`).join('')}</div></section>
@@ -1988,11 +1991,11 @@ interface RaceCtx {
 function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const { scale, width } = raceView();
   mount(`
-    <div class="hud">
+    <div class="hud"><div class="hud-main">
       <div class="hud-title dot">${esc(rc.title)}　${esc(tr(rc.course.name))} ${weatherTag(rc.weather)}</div>
       ${courseBar(rc.course, true)}
       <div class="order" data-order></div>
-    </div>
+    </div>${hasCourseMap(rc.course.id) ? `<canvas class="cmap" data-cmap aria-label="${tr('コース図')}"></canvas>` : ''}</div>
     <div class="race-wrap"><canvas data-canvas style="width:${width * scale}px;height:${VIEW_H * scale}px"></canvas>
       <div class="photo dot hide" data-photo>${tr('写真判定')}</div></div>
     <div class="talk" data-talk></div>
@@ -2000,6 +2003,9 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const talk = app.querySelector<HTMLElement>('[data-talk]')!;
   const orderEl = app.querySelector<HTMLElement>('[data-order]')!;
   const marker = app.querySelector<HTMLElement>('[data-marker]')!;
+  // コース図（D155）: カモの位置に点
+  const cmap = app.querySelector<HTMLCanvasElement>('[data-cmap]');
+  const mapDots = cmap ? drawCourseMap(cmap, rc.course.id, COLORS, field.findIndex((x) => x.isPlayer)) : null;
   const lines: string[] = [];
   let left = false;
   const done = () => {
@@ -2017,6 +2023,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     onLeader: (leaderPos) => {
       marker.style.left = `${Math.min(100, (leaderPos / 300) * 100)}%`;
     },
+    ...(mapDots ? { onPositions: mapDots } : {}),
     onEvent: (e) => {
       lines.unshift(`<div class="line">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${esc(trx(e.text))}</span></div>`);
       talk.innerHTML = lines.slice(0, 3).join('');

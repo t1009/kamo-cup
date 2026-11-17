@@ -943,4 +943,6 @@ export const EN: Record<string, string> = {
   'G1 優勝': 'G1 winner',
   '厩舎のカモが見つかりません': 'That stable duck wasn\'t found',
   '対戦は戦績と順位には入りません。何度でも': "Matches don't count toward records or rankings. Race as often as you like",
+  // コース図（D155）
+  'コース図': 'Course map',
 };

@@ -1,0 +1,28 @@
+{
+  "name": "坂の町コース",
+  "note": "坂の町を、左・右と曲がって上る。家のあいだの道。",
+  "legend": {
+    "g": "leaf",
+    "S": "white",
+    "G": "yellow",
+    "R": "wood",
+    "W": "sea",
+    "F": "sky",
+    "c": "cream",
+    "r": "red"
+  },
+  "rows": [
+    "ggggggrrgrrgrrgrrgrrgrrgrrgg",
+    "ggggggccgggggggggggggggggggg",
+    "ggggggggggRRFFFFFFFWWWWWWGgg",
+    "rrgrrgrrgRRggggggggggggggggr",
+    "ccgccgccgRggggggggccggggccgc",
+    "gggggggggRgggggggggggggggggg",
+    "rrgrrggggRggrrggggrrggggrrgg",
+    "ccgccggggRggccggggccggggccgg",
+    "ggggggggRRgggggggggggggggggg",
+    "rgSRRRRRRggggggrrgrrgrrgrrgr",
+    "cgggggggggcggggccgccgccgccgc",
+    "gggggggggggggggggggggggggggg"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "公園の池コース",
+  "note": "池のまわりを左に回る。走路の内がわに池。",
+  "legend": {
+    "g": "leaf",
+    "S": "white",
+    "G": "yellow",
+    "R": "wood",
+    "W": "sea",
+    "F": "sky",
+    "p": "sea",
+    "t": "moss"
+  },
+  "rows": [
+    "ggtggggggggtgtg",
+    "ggggggggggggggg",
+    "tgGFFFFFFFFFggg",
+    "gggggggggggFWgg",
+    "gggpppppppggWgg",
+    "ggtppppppppgWgg",
+    "gggppppppppgWgt",
+    "ttgppppppppgWgg",
+    "gggppppppppgWgg",
+    "gggppppppppgWgg",
+    "gggppppppppgWgg",
+    "gggpppppppggWgg",
+    "tggggggggggRWgg",
+    "gggSRRRRRRRRggg",
+    "gtggggggggggggg",
+    "ggtgtgggggtgggg"
+  ]
+}
