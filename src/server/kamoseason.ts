@@ -12,6 +12,7 @@ import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, DAY_RACES_MAX, FOOD_LABEL, PREMIUM_FOODS, SPECIAL_FOODS, type Career, type Food, type Rival, type Stage } from '../core/duckrace.ts';
 import { balance, credit } from './kamowallet.ts';
+import { handicapStep } from '../core/duckversus.ts';
 import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
 import { cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, replayTurns, type Pedigree } from './kamo.ts';
 import type { Lineage } from '../core/duckrace.ts';
@@ -171,6 +172,13 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const prev = v.turns;
   // 夜の G1 は、サーバーが21時に走らせる（画面からは送れない。D125）
   if ((turn as TurnChoice | null)?.cup !== undefined || v.g1Wait) throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
+  // いっしょに走る調教（D160）: 相手は自分の厩舎の引退したカモで、段が合っていること（段は記録から決める）
+  const partner = (turn as TurnChoice | null)?.partner;
+  if (partner !== undefined) {
+    const id = Number((partner as { id?: unknown } | null)?.id);
+    const row = Number.isInteger(id) && id > 0 ? await ctx.db.get<{ duck: string | null }>('SELECT duck FROM kamo_run WHERE id = ? AND player_id = ?', id, who.playerId) : undefined;
+    if (!row?.duck || handicapStep(JSON.parse(row.duck) as Career) !== Number((partner as { step?: unknown }).step)) throw new GameError('いっしょに走る相手が見つかりません');
+  }
   const turns = [...prev, turn as TurnChoice];
   const { map } = await matchesOf(ctx, who.playerId, v.week);
   const cups = (await cupsOf(ctx, who.playerId, v.week)).map;

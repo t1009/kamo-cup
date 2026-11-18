@@ -520,3 +520,5 @@ body.big #app .form-note { font-size: 15px; }
 .food-notes summary { cursor: pointer; color: var(--yellow); list-style: none; }
 .food-notes summary::before { content: '＋ '; }
 .food-notes[open] summary::before { content: '－ '; }
+/* いっしょに走る相手（D160） */
+.partner-row .chip.partner { display: inline-flex; gap: 4px; align-items: center; }

@@ -12,11 +12,11 @@ import { enPunct, lang, setLang, t as tr } from './i18n.ts';
 import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
 import { trx } from './trx.ts';
 import {
-  FOOD_SECTION, BASE_FOODS, PREMIUM_FOODS, SPECIAL_FOODS, foodAvailable, isBaseFood, eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, topPercentOf,
+  FOOD_SECTION, BASE_FOODS, PREMIUM_FOODS, SPECIAL_FOODS, foodAvailable, foodRaceEffect, partnerEffect, careerStep, clampMotivation, isBaseFood, eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, KOTSU_NEED, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
   closeSeason, classIndex, CLASS_LABEL, raceTitle, RACE_LEN, SEX_LABEL, sexOf, genOf, type Lineage, type Parent, RULES_LATEST, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES, DAY_RACES_MAX,
-  type Career, type Course, type Entrant, type Rival, type Stage, type Waza, type BaseFood, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
+  type Career, type Course, type Entrant, type Rival, type Stage, type Waza, type BaseFood, type Food, type FoodMood, type Partner, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
 import { weekEvent } from '../../core/duckevent.ts';
@@ -1524,10 +1524,36 @@ function paddock(): void {
   const foodHistory = c.races.map((r) => r.food).filter((f): f is Food => !!f);
   let option: RaceOption | null = opts.length === 1 ? opts[0]! : null;
   let training: Training | null = null;
+  /** いっしょに走る調教の相手（D160。今日の卵だけ）。 */
+  let partner: Partner | null = null;
   let food: Food | null = null;
   let mood: FoodMood | null = null;
   let mot: Motivation = c.motivation;
   const lastTraining = c.races.length ? c.races[c.races.length - 1]!.training : null;
+  /** 出走表の下見に使うカモ（エサでその1戦だけ変わる気質。サーバーの prepareTurn と同じ。D158）。 */
+  const prepCareer = (): Career => (food ? { ...cr, ability: foodRaceEffect(cr.ability, food).ability } : cr);
+  /** エサと相手で、その1戦だけ変わる調子（D158・D160）。 */
+  const extraCond = (): number => (food ? foodRaceEffect(cr.ability, food).cond : 0) + (training && training !== 'rest' ? partnerEffect(c, partner ?? undefined).cond : 0);
+  /** いっしょに走る相手の欄（厩舎の引退したカモ。今日もう走った相手は出さない。段の高い順に6羽。D160）。 */
+  const fillPartners = async () => {
+    const box = app.querySelector('[data-partner]');
+    if (!box) return;
+    const used = new Set(c.races.map((r) => r.partner?.id).filter((x): x is number => x !== undefined));
+    const list = (await loadStable()).filter((d) => !used.has(d.id)).slice(0, 6);
+    if (!list.length) return;
+    const now = careerStep(c);
+    const effect = (step: number) => (step > now ? tr('格上：調教の伸び1.5倍。ついていくのに疲れる') : step === now ? tr('同じ段：調教の伸び1.25倍') : tr('格下：伸びはふつう'));
+    box.innerHTML = enPunct(`<div class="small dot">${tr('いっしょに走る相手（厩舎のカモ。なくてもよい）')}</div><div class="train partner-row"><button class="chip" data-pt="" aria-pressed="true">${tr('なし')}</button>${list.map((d) => `<button class="chip partner" data-pt="${d.id}:${d.hcap}" aria-pressed="false">${duck(d.look, 0, 1)}${esc(d.name)}<span class="small">${hcapLabel(d.hcap)}</span></button>`).join('')}</div><div class="small muted" data-pt-note></div>`);
+    box.querySelectorAll<HTMLButtonElement>('[data-pt]').forEach((b) => b.addEventListener('click', () => {
+      if (training) return;
+      const [id, step] = (b.dataset.pt ?? '').split(':').map(Number);
+      partner = id && step !== undefined ? { id, step } : null;
+      box.querySelectorAll('[data-pt]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      const note = box.querySelector('[data-pt-note]');
+      if (note) note.textContent = partner ? `${effect(partner.step)}${tr('（休む日は、いっしょに走れません）')}` : '';
+      sfx('tap');
+    }));
+  };
   const memo = readMemo(c.races.map((r) => r.clues ?? {}));
   let feel: Clues['feel'] = null;
   let loveSection: Clues['loveSection'] = null;
@@ -1570,6 +1596,7 @@ function paddock(): void {
           return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}・${tr('カーブ{n}つ', { n: o.course.curves.length })}。${esc(trx(fit.why))}</span>`;
         })()}</button>`).join('')}</div></section>
     <section class="frame step-box"><h2><span class="stepno dot">2</span>${tr('調教（1つ選ぶ）')}</h2>
+      ${c.eggNo === 0 && online ? '<div data-partner></div>' : ''}
       <div class="train">${(['run', 'swim', 'fly', 'rest'] as Training[]).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}</button>`).join('')}</div>
       ${hints ? `<div class="small tag-legend"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}</div>` : ''}
       <div class="small train-hint" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
@@ -1593,7 +1620,10 @@ function paddock(): void {
 
   /** やる気を出し直す（調教とエサが決まったら）。 */
   const showMot = () => {
-    const r = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null, fed ? food : null, c.ability);
+    const r0 = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null, fed ? food : null, c.ability);
+    // いっしょに走る調教（D160）: 調教を終えたら、性格でやる気が動く（サーバーの prepareTurn と同じ）
+    const pe = trained ? partnerEffect(c, partner ?? undefined) : null;
+    const r = { m: clampMotivation(r0.m + (pe?.mot ?? 0)), notes: pe?.note ? [...r0.notes, pe.note] : r0.notes };
     mot = r.m;
     app.querySelector('[data-mot]')!.innerHTML = motivationTag(mot) + (mot !== c.motivation ? `<span class="mot-change ${mot > c.motivation ? 'up' : 'down'} dot">${mot > c.motivation ? 'UP!' : '↓'}</span>` : '');
     if (r.notes.length) app.querySelector('[data-mot-note]')!.textContent = r.notes.map(trx).join(lang === 'en' ? '. ' : '。');
@@ -1658,7 +1688,7 @@ function paddock(): void {
       if (!revealing) void revealMatch(option, training);
       return;
     }
-    const { field } = nextField(cr, KEY, training, option, mot * MOTIVATION_SPEED, tactic, match?.rivals ?? []);
+    const { field } = nextField(prepCareer(), KEY, training, option, mot * MOTIVATION_SPEED + extraCond(), tactic, match?.rivals ?? []);
     // パドックの気配の種（D157）
     const pdSeed = option.seed;
     const marks = newspaperMarks(field, option.seed + 7, option.course);
@@ -1713,6 +1743,8 @@ function paddock(): void {
       if (training) return;
       const t = b.dataset.t as Training;
       training = t;
+      if (t === 'rest') partner = null;
+      app.querySelectorAll<HTMLButtonElement>('[data-pt]').forEach((x) => (x.disabled = true));
       app.querySelector<HTMLButtonElement>('[data-hints]')!.disabled = true;
       const auto = app.querySelector<HTMLButtonElement>('[data-auto]');
       if (auto) auto.disabled = true;
@@ -1808,7 +1840,7 @@ function paddock(): void {
     if (!fieldInfo || !training || !food || goBtn.dataset.done) return;
     goBtn.dataset.done = '1';
     const o = fieldInfo.option;
-    const choice: TurnChoice = { option: opts.indexOf(o), training, food, ...(tournament ? { tactic } : {}), ...(match ? { match: match.id } : {}), ...(hints ? {} : { nohint: true }) };
+    const choice: TurnChoice = { option: opts.indexOf(o), training, food, ...(partner && training !== 'rest' ? { partner } : {}), ...(tournament ? { tactic } : {}), ...(match ? { match: match.id } : {}), ...(hints ? {} : { nohint: true }) };
     if (match) rivalLog[String(match.id)] = match.rivals;
     if (c.races.length === 1 && c.eggNo === 0) count('race2');
     // 今週の卵: サーバーが同じ手順で再現して残す（枠がない・通信できないときは走らない）
@@ -1828,6 +1860,7 @@ function paddock(): void {
     raceScreen(out.prep.field, out.result, { outcome: out, title: titleOf(o.grade ?? c.stage, o.title) ? titleWithGrade(o.grade ?? c.stage, o.title) : stageTitle(c), course: o.course, weather: o.weather, training, food, marks: fieldInfo.marks, bet: betLane, odds: fieldInfo.odds, crowd: fieldInfo.crowd, feel, loveSection, motivation: mot, tactic: tournament ? tactic : undefined, traitSeen });
   });
   refresh();
+  void fillPartners();
   /**
    * マッチングの演出: 6つの枠に自分と「？」の影を並べ、相手が見つかったら1羽ずつ見せる（最低1.2秒は見せる）。
    * 終わったら、ふつうの出走表にする。
@@ -1836,7 +1869,7 @@ function paddock(): void {
     revealing = true;
     const box = app.querySelector<HTMLElement>('[data-field]')!;
     // 枠の並び（自分の枠は相手によらず決まる）
-    const base = nextField(cr, KEY, tr0, o, mot * MOTIVATION_SPEED, tactic).field;
+    const base = nextField(prepCareer(), KEY, tr0, o, mot * MOTIVATION_SPEED + extraCond(), tactic).field;
     box.innerHTML = enPunct(`<section class="frame matching"><h2><span class="stepno dot">4</span>${tr('出走表')}　<span class="dot match-title" data-mtitle>${tr('マッチング中')}</span></h2>
       <table class="entries">${base.map((e) => `<tr class="${e.isPlayer ? 'me' : 'waiting'}" data-lane="${e.lane}"><td>${laneChip(e.lane)}</td>
         <td>${e.isPlayer ? duck(e.look, e.lane, 2) : `<span class="shadow">${duck(0, e.lane, 2)}</span>`}</td>
@@ -1850,7 +1883,7 @@ function paddock(): void {
     const [m] = await Promise.all([matchP, new Promise((r) => setTimeout(r, 1200))]);
     if (!app.contains(box)) return window.clearInterval(dots);
     match = m;
-    const field = nextField(cr, KEY, tr0, o, mot * MOTIVATION_SPEED, tactic, m?.rivals ?? []).field;
+    const field = nextField(prepCareer(), KEY, tr0, o, mot * MOTIVATION_SPEED + extraCond(), tactic, m?.rivals ?? []).field;
     // 1羽ずつ見せる
     for (const e of field) {
       if (e.isPlayer) continue;

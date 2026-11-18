@@ -1001,4 +1001,14 @@ export const EN: Record<string, string> = {
   'pt のエサ（今日の卵だけ・1日1つ）': 'pt food (today\'s egg only, once a day)',
   'いまの pt': 'pt now',
   'をあげた': ' (fed)',
+  // いっしょに走る調教（D160）
+  '格上：調教の伸び1.5倍。ついていくのに疲れる': "Higher class: training grows 1.5x, but keeping up is tiring",
+  '同じ段：調教の伸び1.25倍': "Same class: training grows 1.25x",
+  '格下：伸びはふつう': "Lower class: normal growth",
+  'いっしょに走る相手（厩舎のカモ。なくてもよい）': "Training partner (a stable duck, optional)",
+  '（休む日は、いっしょに走れません）': " (no partner on a rest day)",
+  '格上の相手に、負けじと張り切った': "Fired up to keep up with a stronger partner",
+  'ひとりじゃなくて、うれしそう': "Happy not to train alone",
+  '先輩気分で、ご機嫌': "Enjoyed playing the senior",
+  'いっしょに走る相手が見つかりません': "Training partner not found",
 };

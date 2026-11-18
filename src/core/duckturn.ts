@@ -4,7 +4,7 @@
  * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
  */
 import {
-  advance, classIndex, foodAvailable, foodRaceEffect, LAST_RACE_TITLE, CLASS_LABEL, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES, feed, kotsuFrom, motivationPrep, KOTSU_NEED, TICKS_PER_SEC, type Rival, type Waza, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
+  advance, classIndex, clampMotivation, foodAvailable, foodRaceEffect, partnerAvailable, partnerEffect, type Partner, LAST_RACE_TITLE, CLASS_LABEL, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES, feed, kotsuFrom, motivationPrep, KOTSU_NEED, TICKS_PER_SEC, type Rival, type Waza, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
   type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Stage, type Tactic, type Training, type Weather,
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
@@ -26,6 +26,8 @@ export interface TurnChoice {
   cup?: number;
   /** ヒントを出さずに選んだ（表示だけの記録。レースの結果には関係しない。引退カードの「自力読み」に使う）。 */
   nohint?: boolean;
+  /** いっしょに走る調教の相手（D160。サーバーが、自分の厩舎のカモで段が合っているかを確かめる）。 */
+  partner?: Partner;
 }
 
 /** その日のそのレースの、調教・エサ・読み当てのくじの種（プレイヤーの鍵・日付・何戦目かで決まる）。 */
@@ -44,7 +46,8 @@ export function validChoice(c: Career, key: string, x: unknown): x is TurnChoice
     && TRAININGS.includes(o.training as Training) && FOODS.includes(o.food as Food) && foodAvailable(c, o.food as Food)
     && (o.tactic === undefined || TACTICS.includes(o.tactic as Tactic))
     && (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0))
-    && (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0));
+    && (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0))
+    && (o.partner === undefined || (c.eggNo === 0 && !!o.partner && typeof o.partner === 'object' && partnerAvailable(c, o.partner as Partner, o.training as Training)));
 }
 
 /** 出走前に決まること（調教の手ごたえ・性格のかけら・エサの反応・やる気・出走表）。画面の途中の表示にも使う。 */
@@ -94,13 +97,16 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   const foodHistory = c.races.map((r) => r.food).filter((x): x is Food => !!x);
   const fed = feed(c.ability, choice.food, foodHistory, turnSeed(key, c, 'food'));
   const lastTraining = c.races.length ? c.races[c.races.length - 1]!.training : null;
-  const mot = motivationPrep(c.motivation, t, lastTraining, fed.mood, choice.food, c.ability);
+  const mot0 = motivationPrep(c.motivation, t, lastTraining, fed.mood, choice.food, c.ability);
+  // いっしょに走る調教（D160）: 性格でやる気が上がる。格上についていくと疲れる
+  const pe = partnerEffect(c, choice.partner);
+  const mot = { m: clampMotivation(mot0.m + pe.mot), notes: pe.note ? [...mot0.notes, pe.note] : mot0.notes };
   const tactic = c.stage === 'maiden' ? 'jizai' : choice.tactic ?? 'jizai';
   // 調教のコツ: そろえば、その場でわざを覚えて、このレースから効く
   const { ready, kotsu, learnedNow } = trainKotsu(c, key, t, f.mark);
   // とくべつなエサ（D158）: その1戦だけの調子と気質（ケーキで重く、ごちそうで気が強く）
   const fx = foodRaceEffect(ready.ability, choice.food);
-  const { field } = nextField({ ...ready, ability: fx.ability }, key, t, option, mot.m * MOTIVATION_SPEED + fx.cond, tactic, rivals);
+  const { field } = nextField({ ...ready, ability: fx.ability }, key, t, option, mot.m * MOTIVATION_SPEED + fx.cond + pe.cond, tactic, rivals);
   return {
     option,
     feel: t === 'rest' ? null : { section: t, mark: f.mark },
@@ -173,7 +179,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
   const segs = option.course.segments;
   const rankOfKind = (k: Section) => ranks[SECTIONS.indexOf(k)]!;
   const raced = advance(prep.ready, {
-    stage: option.grade ?? c.stage, ...(fixed ? (fixed.title !== undefined ? { title: fixed.title } : {}) : option.title !== undefined ? { title: option.title } : {}), ...(fixed?.cup !== undefined ? { cup: fixed.cup } : {}), place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues,
+    stage: option.grade ?? c.stage, ...(fixed ? (fixed.title !== undefined ? { title: fixed.title } : {}) : option.title !== undefined ? { title: option.title } : {}), ...(fixed?.cup !== undefined ? { cup: fixed.cup } : {}), place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues, ...(choice.partner ? { partner: { id: choice.partner.id, step: choice.partner.step } } : {}),
     motivation: prep.motivation, tactic: c.stage === 'maiden' ? undefined : choice.tactic ?? 'jizai', beat,
     margin, firstBest: rankOfKind(segs[0]!.kind) === 1, lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
     firstRank: rankOfKind(segs[0]!.kind), lastRank: rankOfKind(segs[segs.length - 1]!.kind),

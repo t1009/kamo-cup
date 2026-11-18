@@ -1060,6 +1060,8 @@ export interface RaceRecord {
   lastRank?: number;
   /** このレースで覚えたわざ。 */
   learned?: Waza[];
+  /** いっしょに走る調教の相手（厩舎のカモの記録の番号と、その段。D160）。 */
+  partner?: Partner;
 }
 
 export interface Career {
@@ -1209,6 +1211,39 @@ export function foodRaceEffect(a: Ability, f: Food): { cond: number; ability: Ab
   if (f === 'gochiso') return { cond: 0.06, ability: bump('temper') };
   if (f === 'protein') return { cond: -0.04, ability: a };
   return { cond: 0, ability: a };
+}
+
+/** いっしょに走る調教の相手（厩舎の引退したカモ。id は引退の記録の番号、step はハンデの段 0〜4。D160）。 */
+export interface Partner {
+  id: number;
+  step: number;
+}
+
+/** いまのカモの段（未勝利 0・L 1・重賞 2・G1 3。相手の段とくらべる）。 */
+export const careerStep = (c: Career): number => Math.max(c.peak ?? 0, classIndex(c.stage), 0);
+
+/**
+ * いっしょに走る調教の効き方（D160）。
+ * - 相手がいまのカモより上の段: 調教の伸び 1.5 倍。そのかわり、ついていくのに疲れて、このレースの調子 -0.02（がまん強いカモは平気）
+ * - 同じ段: 伸び 1.25 倍。下の段: 伸びはふつう
+ * - 性格: 負けず嫌いは上の段の相手に燃える・さびしがりは相手がいるとうれしい・お調子者は下の段の相手に先輩気分（どれもやる気 +1）
+ */
+export function partnerEffect(c: Career, p: Partner | undefined): { grow: number; cond: number; mot: number; note: string | null } {
+  if (!p) return { grow: 1, cond: 0, mot: 0, note: null };
+  const a = c.ability;
+  const diff = p.step - careerStep(c);
+  const grow = diff >= 1 ? 1.5 : diff === 0 ? 1.25 : 1;
+  const cond = diff >= 1 && statOf(a, 'grit') < 1 ? -0.02 : 0;
+  const note = hasTrait(a, 'makezugirai') && diff >= 1 ? '格上の相手に、負けじと張り切った'
+    : hasTrait(a, 'sabishigari') ? 'ひとりじゃなくて、うれしそう'
+      : hasTrait(a, 'ochoshi') && diff <= -1 ? '先輩気分で、ご機嫌'
+        : null;
+  return { grow, cond, mot: note ? 1 : 0, note };
+}
+
+/** その相手と、いまいっしょに走れるか（休む日はだめ・同じ相手は1日1回）。 */
+export function partnerAvailable(c: Career, p: Partner, training: Training): boolean {
+  return training !== 'rest' && Number.isInteger(p.id) && p.id > 0 && Number.isInteger(p.step) && p.step >= 0 && p.step <= 4 && !c.races.some((r) => r.partner?.id === p.id);
 }
 
 /** エサでの調教の伸びの倍率（D158）。 */
@@ -1629,7 +1664,8 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       stage = 'retired';
     }
   }
-  let ability = grow(c.ability, rec.training, growRate(rec.food));
+  // 伸びの倍率: エサ（D158）× いっしょに走る相手（D160）。合わせて3倍まで
+  let ability = grow(c.ability, rec.training, Math.min(3, growRate(rec.food) * partnerEffect(c, rec.partner).grow));
   if (stage !== c.stage && stage !== 'retired') {
     ability = { ...ability, run: Math.min(10, ability.run + GROW_ON_STAGE_UP), swim: Math.min(10, ability.swim + GROW_ON_STAGE_UP), fly: Math.min(10, ability.fly + GROW_ON_STAGE_UP) };
   }
