@@ -1,0 +1,12 @@
+{
+  "name": "汗",
+  "note": "入れ込んでいるカモの汗のしずく（D164）。",
+  "legend": { ".": null, "s": "sky", "w": "white", "k": "ink" },
+  "rows": [
+    ".k..",
+    "ksk.",
+    "kswk",
+    "kssk",
+    ".kk."
+  ]
+}

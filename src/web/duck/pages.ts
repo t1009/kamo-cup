@@ -69,7 +69,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>好物でやる気が上がる。同じエサが続くとすねる。</li>
           <li><b>とくべつなエサ</b>（どれも一長一短）: サイダー（やる気が上がるが、調教の伸びは半分）・おかゆ（やる気が下がっているとき）・お祝いケーキ（勝ったあと。やる気と調子が上がるが体が重い）。pt で買える特上ごちそう（調子がとても上がるが入れ込みやすい）・プロテイン（調教の伸びが3倍だが、その日は調子が下がる）は、今日の卵で1日1つ。性格で反応が変わる。</li>
           <li>やる気は勝ち負けのほかにも動く。区間で一番速かった・好きな天気で走れた・性格に合った出来事（負けず嫌いの惜しい2着、お調子者が先頭を走った、さびしがりが大勢と、目立ちたがりが大きなレースで）なら、負けても上がる。まじめなカモは大負けしても下がらない。</li>
-          <li><b>パドック</b>: 出走表の札（好気配・入れ込み・気配いまひとつ）と、「パドック」の欄の毛づや・足取りが、今日の調子の手がかり。当たらないこともあり、本命でも気配が悪ければ負けやすい。</li>
+          <li><b>パドック</b>: 出走表の札（好気配・入れ込み・気配いまひとつ）と、「パドック」の欄の毛づや・足取りが、今日の調子の手がかり。当たらないこともあり、本命でも気配が悪ければ負けやすい。カモの表情や仕草（にっこり・半目・足ぶみ・あくび）も手がかりだが、半分しか顔に出ず、性格でずれる（お調子者はいつもにこにこ、まじめは顔に出ない、など）。</li>
           <li>L からは出走表の作戦を見る。<b>先行が多いと前がばてて「差し」が届く</b>。</li>
           <li><b>コースの状態</b>: 前の晩の KAMO CUP が雨だと、次の日の昼のコースは「重」か「やや重」（風のあとは、ときどき「やや重」）。陸がぬかるんで遅く、重いカモほど沈み、水は増水して速い。全員おなじ。夜のレースと対戦は整えたコース（良）。</li>
           <li><b>カーブ</b>: コースの帯の黄色い破線と、コース図の曲がり角がカーブ。軽いカモは小回りで速く、重いカモは外にふくらむ。</li>
@@ -205,7 +205,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Favorite food raises motivation. The same food too often makes it sulk.</li>
           <li><b>Special food</b> (each has a catch): Soda (lifts motivation, but training grows half as much), Rice porridge (when motivation is down), Celebration cake (after a win; lifts motivation and condition, but the duck runs heavy). With pt you can buy a Deluxe feast (big condition boost, but easily worked up) or a Protein shake (triple training growth, but a weaker race that day), one per day for today's egg. Personality changes the reaction.</li>
           <li>Motivation moves with more than wins: being fastest on a section, running in its favorite weather, or a moment that suits its personality (a sore loser's close 2nd, a show-off leading, a lonely duck in a big field, an attention-seeker in a big race) lifts it even after a loss. Serious ducks don't lose motivation after a big defeat.</li>
-          <li><b>Paddock</b>: the tags on the race card (Looks sharp, Worked up, Looks flat) and the feathers and steps in the Paddock list hint at today's condition. They aren't always right, and even a favorite that looks flat loses more often.</li>
+          <li><b>Paddock</b>: the tags on the race card (Looks sharp, Worked up, Looks flat) and the feathers and steps in the Paddock list hint at today's condition. They aren't always right, and even a favorite that looks flat loses more often. Faces and habits (smiling, half-closed eyes, stamping, yawning) are clues too, but they show only about half the time and personality throws them off (a show-off always smiles, a serious duck never shows anything).</li>
           <li>From L on, check the tactics in the field. <b>Many front-runners means a closer can win.</b></li>
           <li><b>Course condition</b>: if it rained during the previous night's KAMO CUP, the next day's daytime course is Heavy or Soft (sometimes Soft after wind). The land gets muddy and slow, heavier ducks sink more, and the high water is faster. The same for everyone. Night races and versus races use a groomed course (Good).</li>
           <li><b>Curves</b>: the yellow dashes on the course bar and the bends on the course map are curves. Light ducks cut them tight; heavy ducks swing wide.</li>

@@ -1053,4 +1053,13 @@ export const EN: Record<string, string> = {
   '伸び': "Growth",
   '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気': "Spd = speed in today's race · Grow = ability growth · Mood = motivation",
   '見かた': 'How to read',
+  // 出走前の見かけ（D164）
+  'にこにこしている': "smiling",
+  '足ぶみしている': "stamping its feet",
+  'あくびをした': "yawned",
+  'しょんぼりしている': "looks down",
+  'キラッとしている': "sparkling",
+  '汗をかいている': "sweating",
+  'だるそう': "looks sluggish",
+  '気配は、今日の調子の手がかり（当たらないこともあります）。表情や仕草は、性格でずれることも': "The look hints at today's condition (it isn't always right). Faces and habits can be thrown off by personality",
 };

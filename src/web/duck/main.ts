@@ -31,7 +31,7 @@ import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { drawCourseMap, hasCourseMap, paintMiniMaps } from './course-map.ts';
-import { paddockSign, paddockTag, paddockWords } from '../../core/duckpaddock.ts';
+import { demeanor, paddockSign, paddockTag, paddockWords } from '../../core/duckpaddock.ts';
 import { TICKET_LABEL, TICKET_NOTE, comboKey, ticketOdds, type TicketKind } from '../../core/ducktickets.ts';
 import { applyStartItems, INVITE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
 import { careerHead, careerTag, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type FixedRace, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
@@ -1740,7 +1740,7 @@ function paddock(): void {
     }
     app.querySelector('[data-field]')!.innerHTML = `
       <section class="frame"><h2><span class="stepno dot">4</span>${tr('出走表')}　${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>
-        <table class="entries">${field.map((e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td>
+        <table class="entries">${field.map((e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
           <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.mate ? `<span class="tag sky">${tr('仲間')}</span>` : ''}${paddockTagHtml(e, pdSeed)}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
           ${tournament ? `<td class="tac dot ${e.tactic === 'senko' ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${marks[i] || ''}</td>${odds ? `<td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`).join('')}</table>
         ${paddockHtml(field, pdSeed)}
@@ -2598,8 +2598,17 @@ function paddockTagHtml(e: Entrant, seed: number): string {
 
 /** パドックの欄（出走前の気配。はじめはたたむ。D157）。 */
 function paddockHtml(field: readonly Entrant[], seed: number): string {
-  return `<details class="paddock"><summary class="small dot">${tr('パドック（出走前の気配）')}</summary>${field.map((e) => `<div class="pd-row">${laneChip(e.lane)}${duck(e.look, e.lane, 1)}<b>${esc(e.name)}</b><span class="small">${paddockWords(paddockSign(e, seed)).map((w) => tr(w)).join('・')}</span></div>`).join('')}
-    <div class="small muted">${tr('気配は、今日の調子の手がかり（当たらないこともあります）')}</div></details>`;
+  return `<details class="paddock"><summary class="small dot">${tr('パドック（出走前の気配）')}</summary>${field.map((e) => `<div class="pd-row">${laneChip(e.lane)}${lookDuck(e, seed, field.length, 1)}<b>${esc(e.name)}</b><span class="small">${[...paddockWords(paddockSign(e, seed)), ...(demeanor(e, seed, field.length) ? [demeanor(e, seed, field.length)!.words] : [])].map((w) => tr(w)).join('・')}</span></div>`).join('')}
+    <div class="small muted">${tr('気配は、今日の調子の手がかり（当たらないこともあります）。表情や仕草は、性格でずれることも')}</div></details>`;
+}
+
+/** 出走前のカモの絵（見かけの顔と仕草の印。D164）。 */
+function lookDuck(e: Entrant, seed: number, size: number, scale: number): string {
+  const d = demeanor(e, seed, size);
+  const frame: Frame = !d ? 'run1' : d.face === 'smile' ? 'smile' : d.face === 'droopy' ? 'droopy' : d.face === 'sad' ? 'sad' : 'run1';
+  const mark = d?.tell === 'kira' ? 'kira' : d?.tell === 'ase' ? 'ase' : d?.tell === 'yawn' ? 'zzz' : null;
+  const stomp = d?.tell === 'stomp';
+  return `<span class="look-duck${stomp ? ' stomp' : ''}">${duck(e.look, e.lane, scale, frame)}${mark ? `<span class="tell">${px(mark, scale >= 2 ? 1 : 1)}</span>` : ''}</span>`;
 }
 
 /** 着順の書き方（日本語は「3着」、英語は「3rd」）。 */

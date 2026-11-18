@@ -544,3 +544,10 @@ body.big #app .form-note { font-size: 15px; }
 .outlook { margin: 8px 16px 0; padding: 6px 10px; border: 2px solid var(--stone); }
 .outlook:empty { display: none; }
 .fx-legend { margin-top: 4px; }
+
+/* 出走前の見かけ（表情と仕草。D164） */
+.look-duck { position: relative; display: inline-block; }
+.look-duck .tell { position: absolute; top: -2px; right: -4px; }
+.look-duck.stomp .px { animation: stomp 0.5s steps(2) infinite; }
+@keyframes stomp { 0% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .look-duck.stomp .px { animation: none; } }
