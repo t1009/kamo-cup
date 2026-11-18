@@ -2064,6 +2064,8 @@ interface RaceCtx {
   feel?: Clues['feel']; loveSection?: Clues['loveSection']; motivation?: Motivation;
   /** 選んだ作戦（トーナメント）と、調教で見えた性格。 */
   tactic?: Tactic; traitSeen?: Quirk | null;
+  /** 今夜の予想レースの結果のとき、どの夜のどのレースか（当てたら、的中カードを作れる。D167）。 */
+  hitOf?: { date: string; race: 'main' | 'last' };
   /** 予想した人たちの呼び名（既定は「見物人」。今日の決勝では「予想した」本物の人数）。 */
   crowdName?: string;
   /** 自分のレースなら、コアの playTurn の結果（記録を足したカモを含む）。 */
@@ -2151,7 +2153,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     const losers = rc.crowd.reduce((a, b) => a + b, 0) - rc.crowd[winIdx]!;
     const meCrowd = me >= 0 ? rc.crowd[me]! : 0;
     betText = `<section class="frame"><h2>${tr('予想の結果')}</h2><div class="small">
-      ${rc.bet === null ? tr('予想はしませんでした。') : rc.bet === winner.lane ? `<b class="hit">${tr('的中！')}</b> ${winner.lane}${tr('番に100pt →')} ${Math.floor(100 * rc.odds[winIdx]!)}pt` : `${tr('はずれ（')}${rc.bet}${tr('番）。')}`}<br>
+      ${rc.bet === null ? tr('予想はしませんでした。') : rc.bet === winner.lane ? `<b class="hit">${tr('的中！')}</b> ${winner.lane}${tr('番に100pt →')} ${Math.floor(100 * rc.odds[winIdx]!)}pt${rc.hitOf && online ? `<br><button class="btn yellow dot hit-btn" data-hitcard>${tr('的中カードをシェア')}</button>` : ''}` : `${tr('はずれ（')}${rc.bet}${tr('番）。')}`}<br>
       ${rc.crowdName ?? tr('見物人')}${rc.crowd.reduce((a, b) => a + b, 0)}${tr('人のうち、当てたのは')} ${rc.crowd[winIdx]}${tr('人。')}${losers}${tr('人は外れました。')}<br>
       ${me >= 0 && place !== 1 && meCrowd > 0 ? `${tr('あなたのカモを選んだ')} ${meCrowd}${tr('人は、泣きました。')}` : ''}${me >= 0 && place === 1 ? `${tr('あなたのカモを選んだ')} ${meCrowd}${tr('人が当てました。')}` : ''}</div></section>`;
   }
@@ -2168,6 +2170,11 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   // G1 で1着（シーズンの優勝）。いちばんの見せ場なので、見出しをそのまま出す（D139）
   const champ = !demo && rc.outcome?.career.endReason === 'kanso';
   if (up) sfx('levelup');
+  // 的中カード（D167）: 当てたら作ってシェア
+  if (rc.hitOf) {
+    const h = rc.hitOf;
+    setTimeout(() => app.querySelector('[data-hitcard]')?.addEventListener('click', () => void hitCardScreen(h.date, h.race), { once: true }), 0);
+  }
   // 一緒に走ったカモを図鑑に入れる（新しく出会った数を見せる）
   let albumLine = '';
   if (!demo) {
@@ -3345,6 +3352,86 @@ async function fillTickets(race: 'main' | 'last', rows: Array<{ lane: number; na
   render();
 }
 
+/** 的中カードの中身（src/pixel/hit-card.ts の HitCardData）。 */
+interface HitCard { raceName: string; lane: number; name: string; look: number; odds: number; total: number; winners: number; title?: string | null }
+
+/** 的中カードの「〇人中△人だけ」。 */
+const hitRare = (c: HitCard): string => (c.winners === 1 ? tr('{t}人中 ひとりだけ', { t: c.total }) : tr('{t}人中 {w}人だけ', { t: c.total, w: c.winners }));
+
+/** 的中カードを作って、シェア・保存する画面（D167）。カードの絵はサーバーが描く（着地ページの OGP と同じ絵）。 */
+async function hitCardScreen(date: string, race: 'main' | 'last'): Promise<void> {
+  mount(`<div class="boot">${tr('的中カードを作っています…')}</div>`);
+  let h: { code: string; card: HitCard };
+  try {
+    h = await api<{ code: string; card: HitCard }>('/api/kamo/hitcard', { date, race, lang });
+  } catch (e) {
+    return seasonHome(false, (e as Error).message);
+  }
+  const url = `${location.origin}/h/${h.code}`;
+  const img = `/og/h/${h.code}.png`;
+  const text = enPunct([`KAMO CUP ${tr('的中！')} ${trx(h.card.raceName)}`, `${h.card.lane}${tr('番')} ${h.card.name}・${h.card.odds.toFixed(1)}${tr('倍')}`, hitRare(h.card), '#KAMOCUP'].join('\n'));
+  mount(`
+    <div class="res-head dot">${tr('的中カード')}</div>
+    <section class="retire card-img"><img class="card-png" src="${img}" alt="${tr('的中カード')}" width="1200" height="630"></section>
+    <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button></div>
+    <div class="small center muted">${tr('外れた人の予想や、レースの中身は載りません')}</div>
+    <div class="btns"><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
+  sfx('card');
+  const file = async (): Promise<File | null> => {
+    try {
+      const b = await (await fetch(img)).blob();
+      return new File([b], `kamo-cup-hit-${date}-${race}.png`, { type: 'image/png' });
+    } catch {
+      return null;
+    }
+  };
+  app.querySelector('[data-share]')!.addEventListener('click', async () => {
+    count('share');
+    const f = await file();
+    const data: ShareData = { text, url };
+    if (f && navigator.canShare?.({ files: [f] })) data.files = [f];
+    if (navigator.share) await navigator.share(data).catch(() => undefined);
+    else await navigator.clipboard.writeText(`${text}\n${url}`).catch(() => undefined);
+  });
+  app.querySelector('[data-save]')!.addEventListener('click', async () => {
+    const f = await file();
+    if (!f) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f);
+    a.download = f.name;
+    a.click();
+  });
+  app.querySelector('[data-copy]')!.addEventListener('click', () => void navigator.clipboard.writeText(`${text}\n${url}`).catch(() => undefined));
+  app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
+}
+
+/** 的中カードの着地ページ（/h/合言葉。D167）: カードと、今夜の予想への誘い。 */
+async function hitLanding(code: string): Promise<void> {
+  count('land');
+  let h: { code: string; card: HitCard } | null = null;
+  try {
+    h = await api<{ code: string; card: HitCard }>(`/api/kamo/hitcard/${encodeURIComponent(code)}`);
+  } catch {
+    h = null;
+  }
+  mount(`
+    <div class="res-head dot">${h ? `${tr('的中！')} ${esc(trx(h.card.raceName))}` : 'KAMO CUP'}</div>
+    ${h ? `<section class="retire card-img"><img class="card-png" src="/og/h/${h.code}.png" alt="${tr('的中カード')}" width="1200" height="630"></section>
+      <section class="frame small center"><b class="hit">${esc(hitRare(h.card))}</b><br>${tr('毎晩21時の KAMO CUP を、だれでも無料で予想できます。当てた人が少ないほど高配当。')}</section>` : `<section class="frame small center">${tr('カードが見つかりませんでした')}</section>`}
+    ${inviteLine()}
+    <div class="go-dock"><button class="go dot" data-play>${tr('今夜の予想に参加する')}</button></div>
+    <div class="btns"><button class="btn dot" data-egg>${tr('今日の卵で遊ぶ')}</button></div>`);
+  app.querySelector('[data-play]')!.addEventListener('click', () => {
+    count('land_play');
+    history.replaceState(null, '', '/duck.html');
+    void finalScreen();
+  }, { once: true });
+  app.querySelector('[data-egg]')!.addEventListener('click', () => {
+    history.replaceState(null, '', '/duck.html');
+    void goHome();
+  }, { once: true });
+}
+
 /** 今夜のメインレース（src/server/kamocup.ts の MainView）。 */
 interface MainView extends FinalView {
   kind: NightKind;
@@ -3412,7 +3499,7 @@ function finalMain(v: MainView): void {
     // 予想の画面から見るときは、見物人として（自分のカモの記録は、今週の画面から見る）
     const field = r.field.map((e) => ({ ...e, isPlayer: false }));
     raceScreen(field, simulateRace(field, r.seed, course, r.weather, true), {
-      title, course, weather: r.weather, training: null, food: null, marks: [], bet: v.mine,
+      title, course, weather: r.weather, training: null, food: null, marks: [], bet: v.mine, hitOf: { date: v.date, race: 'main' },
       odds: field.map((e) => v.odds[e.lane - 1] ?? 1), crowd: field.map((e) => v.counts[e.lane - 1] ?? 0), crowdName: tr('予想した'),
     });
   }, { once: true });
@@ -3544,7 +3631,7 @@ function lastBet(v: LastRaceView): void {
     // 予想の画面から見るときは、見物人として（自分のカモの記録は、今週の画面から見る）
     const field = r.field.map((e) => ({ ...e, isPlayer: false }));
     raceScreen(field, simulateRace(field, r.seed, course, r.weather, true), {
-      title, course, weather: r.weather, training: null, food: null, marks: [], bet: v.mine,
+      title, course, weather: r.weather, training: null, food: null, marks: [], bet: v.mine, hitOf: { date: v.date, race: 'last' },
       odds: field.map((e) => v.odds[e.lane - 1] ?? 1), crowd: field.map((e) => v.counts[e.lane - 1] ?? 0), crowdName: tr('予想した'),
     });
   }, { once: true });
@@ -3599,7 +3686,7 @@ function finalLive(v: FinalView): void {
   app.querySelector('[data-back]')?.addEventListener('click', () => void goHome());
   app.querySelector('[data-see]')?.addEventListener('click', () => {
     raceScreen(field, simulateRace(field, v.seed!, option.course, option.weather, true), {
-      title: `${jpDay(v.date)}${tr('の予想レース')}`, course: option.course, weather: option.weather, training: null, food: null, marks, bet: v.mine, odds: v.odds, crowd: v.counts, crowdName: tr('予想した'),
+      title: `${jpDay(v.date)}${tr('の予想レース')}`, course: option.course, weather: option.weather, training: null, food: null, marks, bet: v.mine, hitOf: { date: v.date, race: 'main' }, odds: v.odds, crowd: v.counts, crowdName: tr('予想した'),
     });
   }, { once: true });
 }
@@ -3688,8 +3775,10 @@ async function boot(): Promise<void> {
   }
   // シェアのリンクから来た（D152）。SNS の機械はこの画面を動かさないので、来た人だけを数える
   const dl0 = /^\/c\/([0-9A-Za-z]{6})$/.exec(location.pathname);
-  if (online && (k || dl0)) await landInvite(k ? `k:${k[1]}` : `c:${dl0![1]!.toUpperCase()}`);
+  const hc = /^\/h\/([0-9A-Za-z]{8})$/.exec(location.pathname);
+  if (online && (k || dl0 || hc)) await landInvite(k ? `k:${k[1]}` : hc ? `h:${hc[1]!.toUpperCase()}` : `c:${dl0![1]!.toUpperCase()}`);
   if (k) return landingScreen(Number(k[1]));
+  if (hc && online) return hitLanding(hc[1]!.toUpperCase());
   // ログインから戻ってきたところ（D120）: 図鑑（記録を守るの欄）で結果を知らせる
   const account = new URLSearchParams(location.search).get('account');
   if (account) {

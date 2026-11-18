@@ -91,3 +91,51 @@ describe('買う・払い戻し（D162）', () => {
     expect((await a<W>('/api/kamo/wallet')).json.pt).toBe(w.json.pt);
   });
 });
+
+describe('的中カード（D167）', () => {
+  it('当てた人だけ作れる。絵と着地ページに「〇人中△人だけ」。同じ夜は同じ合言葉。リンクから来た人も数える', async () => {
+    const { ctx, clock } = makeCtx('2026-11-13T20:35:00+09:00');
+    const app = createApp({
+      ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+      deflate: async (raw) => new Uint8Array(deflateSync(raw)),
+      duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+      getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5', rateLimitPerMin: 10_000,
+    });
+    const browserOf = (ip: string) => {
+      let cookie = '';
+      return async <T>(path: string, body?: unknown): Promise<{ status: number; json: T }> => {
+        const res = await app.request(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', cookie, 'x-test-ip': ip }, body: body === undefined ? undefined : JSON.stringify(body) });
+        const set = res.headers.get('set-cookie');
+        if (set) cookie = set.split(';')[0]!;
+        return { status: res.status, json: (await res.json().catch(() => ({}))) as T };
+      };
+    };
+    const a = browserOf('203.0.113.5');
+    const b = browserOf('198.51.100.7');
+    const date = '2026-11-13';
+    const { field, option } = dailyFinal(date);
+    const res = simulateRace(field, await finalSeed('salt', date), option.course, option.weather);
+    const win = field[res.order[0]!]!;
+    await a('/api/kamo/me');
+    await b('/api/kamo/me');
+    await a('/api/kamo/final/bet', { date, lane: win.lane });
+    await b('/api/kamo/final/bet', { date, lane: win.lane === 1 ? 2 : 1 });
+    // 締切の前は作れない
+    expect((await a('/api/kamo/hitcard', { date, race: 'main' })).status).toBe(400);
+    clock.set('2026-11-13T21:05:00+09:00');
+    expect((await b('/api/kamo/hitcard', { date, race: 'main' })).status).toBe(400);
+    const made = await a<{ code: string; card: { total: number; winners: number; name: string; odds: number } }>('/api/kamo/hitcard', { date, race: 'main' });
+    expect(made.status).toBe(200);
+    expect(made.json.card).toMatchObject({ total: 2, winners: 1, name: win.name });
+    expect((await a<{ code: string }>('/api/kamo/hitcard', { date, race: 'main' })).json.code).toBe(made.json.code);
+    const png = await app.request(`/og/h/${made.json.code}.png`);
+    expect(png.headers.get('content-type')).toBe('image/png');
+    const html = await (await app.request(`/h/${made.json.code}`)).text();
+    expect(html).toContain('2人中 1人だけ');
+    expect(html).toContain(`/og/h/${made.json.code}.png`);
+    // リンクから、はじめての人が来た（D152）
+    const v = browserOf('192.0.2.9');
+    await v('/api/kamo/me');
+    expect((await v<{ invited: boolean }>('/api/kamo/invite/land', { from: `h:${made.json.code}` })).json.invited).toBe(true);
+  });
+});

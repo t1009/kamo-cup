@@ -1194,4 +1194,17 @@ export const EN: Record<string, string> = {
   '名前の横からはずす': "Remove from my name",
   '解除するまでひみつ': "Secret until unlocked",
   'まだだれも解除していない': 'Nobody has unlocked this yet',
+  // 的中カード（D167）
+  '的中カードをシェア': "Share hit card",
+  '的中カード': "Hit card",
+  '的中カードを作っています…': "Making your hit card…",
+  '{t}人中 ひとりだけ': "Only 1 of {t} hit it",
+  '{t}人中 {w}人だけ': "Only {w} of {t} hit it",
+  '外れた人の予想や、レースの中身は載りません': "Other people's picks and race details aren't shown",
+  '毎晩21時の KAMO CUP を、だれでも無料で予想できます。当てた人が少ないほど高配当。': "Anyone can pick the 21:00 KAMO CUP for free every night. Fewer winners, bigger payout.",
+  '今夜の予想に参加する': "Join tonight's picks",
+  'カードが見つかりませんでした': "Card not found",
+  'この夜のカードは、もう作れません': "You can't make a card for that night anymore",
+  '当てた予想が見つかりません': "No winning pick found",
+  'カードが見つかりません': "Card not found",
 };

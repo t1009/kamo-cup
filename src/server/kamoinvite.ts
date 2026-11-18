@@ -2,7 +2,7 @@
  * シェアのリンクから来た人のお礼（D152。D104 の「シェアしたら1日1回 50pt」を置きかえ）。
  * シェアしたかどうかはこちらで確かめられないので、リンク（引退カード /k/番号・挑戦状 /c/文字）から、はじめて来た人が
  * 1戦走り終えたときに、シェアした人と来た人の両方に pt を入れる。
- * - 来たことは、画面が開いたときに送る（SNS の機械がリンクの絵を取りに来ただけでは数えない）
+ * - 来たことは、画面が開いたときに送る（SNS の機械がリンクの絵を取りに来ただけでは数えない）。的中カード /h/合言葉 も（D167）
  * - 来た人は、まだ一度も遊んでいない人だけ。シェアした人と同じ回線なら数えない（自分で別のブラウザから開くずる）
  * - シェアした人に入るのは1日 INVITE_PER_DAY 人分まで（それより多く来た分も、来た人数には数える）
  * - 来た人には、上限や同じ回線のときも入る（pt はほかの人に渡せないので、捨てアカウントに入っても得にならない）
@@ -41,15 +41,18 @@ export async function landInvite(ctx: GameCtx, visitorId: string, from: unknown)
   const s = typeof from === 'string' ? from : '';
   const k = /^k:(\d{1,10})$/.exec(s);
   const c = /^c:([0-9A-Za-z]{6})$/.exec(s);
-  if (!k && !c) throw new GameError('どこから来たかが読めません');
+  const h = /^h:([0-9A-Za-z]{8})$/.exec(s);
+  if (!k && !c && !h) throw new GameError('どこから来たかが読めません');
   const had = await ctx.db.get<{ status: string }>('SELECT status FROM kamo_invite WHERE visitor_id = ?', visitorId);
   if (had) return { invited: had.status === 'land', pt: INVITE_PT };
   if (await hasPlayed(ctx, visitorId)) return { invited: false, pt: INVITE_PT };
   const owner = k
     ? await ctx.db.get<{ player_id: string }>('SELECT player_id FROM kamo_run WHERE id = ?', Number(k[1]))
-    : await ctx.db.get<{ player_id: string }>('SELECT player_id FROM kamo_duel WHERE code = ?', c![1]!.toUpperCase());
+    : h
+      ? await ctx.db.get<{ player_id: string }>('SELECT player_id FROM kamo_hitcard WHERE code = ?', h[1]!.toUpperCase())
+      : await ctx.db.get<{ player_id: string }>('SELECT player_id FROM kamo_duel WHERE code = ?', c![1]!.toUpperCase());
   if (!owner || owner.player_id === visitorId) return { invited: false, pt: INVITE_PT };
-  const src = k ? `k:${k[1]}` : `c:${c![1]!.toUpperCase()}`;
+  const src = k ? `k:${k[1]}` : h ? `h:${h[1]!.toUpperCase()}` : `c:${c![1]!.toUpperCase()}`;
   await ctx.db.run('INSERT OR IGNORE INTO kamo_invite (visitor_id, sharer_id, src, landed_at) VALUES (?, ?, ?, ?)', visitorId, owner.player_id, src, new Date(ctx.now()).toISOString());
   return { invited: true, pt: INVITE_PT };
 }

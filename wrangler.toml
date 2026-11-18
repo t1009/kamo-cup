@@ -27,7 +27,7 @@ not_found_handling = "single-page-application"
 # /duck.html を /duck に転送しない（Service Worker が画面をしまうのと、トップページの差し込みに使う。D148）
 html_handling = "none"
 # サーバーで返すもの（API・OGP 画像・シェアの着地ページ・トップページ）
-run_worker_first = ["/", "/api/*", "/og/*", "/k/*", "/c/*", "/auth/*"]
+run_worker_first = ["/", "/api/*", "/og/*", "/k/*", "/c/*", "/h/*", "/auth/*"]
 
 [[d1_databases]]
 binding = "DB"
