@@ -1,6 +1,7 @@
 /**
  * 的中カード（1200×630。D167）。今夜の予想レースを当てた人が、ネタばれせずに「何人中、何人だけが当てたか」をシェアする。
  * 載せるのは: 日付・レースの名前・当てたカモ（枠・名前・見た目）・〇人中△人だけ・倍率・名前の横に出している実績。
+ * 2連単・ワイド（D168）は、当てた2羽を並べ、組み合わせ（3→5・3-5）を大きく出す。
  * 引退カード（kamo-card.ts）と同じ枠・ロゴ・文字（DotGothic16 の格子）・パレットでそろえる。
  */
 import { Raster } from './raster.ts';
@@ -18,6 +19,10 @@ export interface HitCardData {
   dayLabel: string;
   /** 「KAMO CUP 本戦」「ファイナルレース」など。 */
   raceName: string;
+  /** 予想の種類（なければ単勝）。 */
+  kind?: 'win' | 'exacta' | 'wide';
+  /** 2連単・ワイドの2羽目（2連単は2着のカモ）。 */
+  second?: { lane: number; name: string; look: number };
   lane: number;
   name: string;
   look: number;
@@ -63,18 +68,29 @@ export function renderHitCard(d: HitCardData): Raster {
   }
   r.rect(SX, SY + SH - 96, SW, 96, 'moss');
   r.rect(SX, SY + SH - 96, SW, 8, 'leaf');
-  const S = 18;
-  const grid = duckGrid(d.look, d.lane, 'joy');
-  const feet = grid.reduce((last, row, yy) => (row.some((k) => k) ? yy : last), 15);
-  const dx = SX + SW / 2 - 8 * S;
-  const dy = SY + SH - 96 - (feet + 1) * S;
-  grid.forEach((row, yy) => row.forEach((k, xx) => k && r.rect(dx + xx * S, dy + yy * S, S, S, k)));
+  // カモ: 単勝は1羽を18倍で真ん中に、2連単・ワイドは2羽を11倍で並べる
+  const put = (look: number, lane: number, S: number, cx: number) => {
+    const grid = duckGrid(look, lane, 'joy');
+    const feet = grid.reduce((last, row, yy) => (row.some((k) => k) ? yy : last), 15);
+    const dx = cx - 8 * S;
+    const dy = SY + SH - 96 - (feet + 1) * S;
+    grid.forEach((row, yy) => row.forEach((k, xx) => k && r.rect(dx + xx * S, dy + yy * S, S, S, k)));
+  };
+  if (d.second) {
+    put(d.look, d.lane, 11, SX + SW / 4 + 8);
+    put(d.second.look, d.second.lane, 11, SX + (SW * 3) / 4 - 8);
+  } else put(d.look, d.lane, 18, SX + SW / 2);
 
   // 右: 的中！・レース・カモ・何人中何人だけ・倍率
   const RX = 488;
   drawText(r, d.en ? 'HIT!' : '的中！', RX, 140, 'yellow', 5);
-  drawText(r, d.raceName, RX, 236, 'cream', 2);
-  drawText(r, `${d.lane}${d.en ? ' ' : '番 '}${d.name}`, RX, 280, 'white', 3);
+  const kindName = d.kind === 'exacta' ? (d.en ? 'Exacta' : '2連単') : d.kind === 'wide' ? (d.en ? 'Wide' : 'ワイド') : '';
+  drawText(r, kindName ? `${d.raceName}・${kindName}` : d.raceName, RX, 236, 'cream', 2);
+  if (d.second) {
+    // 組み合わせを大きく、その下に2羽の名前
+    drawText(r, `${d.lane} ${d.kind === 'exacta' ? '→' : '-'} ${d.second.lane}`, RX, 266, 'white', 3);
+    drawText(r, `${d.name}${d.kind === 'exacta' ? ' → ' : '・'}${d.second.name}`, RX + 168, 282, 'cream', 2);
+  } else drawText(r, `${d.lane}${d.en ? ' ' : '番 '}${d.name}`, RX, 280, 'white', 3);
   const rare = d.en
     ? (d.winners === 1 ? `Only 1 of ${d.total} hit it` : `Only ${d.winners} of ${d.total} hit it`)
     : (d.winners === 1 ? `${d.total}人中 ひとりだけ` : `${d.total}人中 ${d.winners}人だけ`);

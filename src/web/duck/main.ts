@@ -3320,7 +3320,7 @@ async function fillTickets(race: 'main' | 'last', rows: Array<{ lane: number; na
       const slot = (i: 0 | 1) => `<div class="small dot">${k === 'exacta' ? (i === 0 ? tr('1着') : tr('2着')) : i === 0 ? tr('1羽目') : tr('2羽目')}</div><div class="train tk-row">${rows.map((r) => `<button class="chip tk" data-tk="${k}:${i}:${r.lane}" aria-pressed="${pick[k][i] === r.lane}" ${v.open ? '' : 'disabled'}>${laneChip(r.lane)}</button>`).join('')}</div>`;
       const head = `<h2>${tr(TICKET_LABEL[k])} <span class="small muted">${tr(TICKET_NOTE[k])}</span></h2>`;
       if (v.closed) {
-        return `<div class="tk-part">${head}${mine ? `<div>${tr('あなたの予想')} <b class="dot">${mine.a}-${mine.b}</b>${res ? (res.hit ? ` <b class="hit">${tr('当たり！')} +${res.payout}pt（${res.odds.toFixed(1)}${tr('倍')}）</b>` : ` ${tr('外れ')}`) : ''}</div>` : `<div class="small muted">${tr('買っていません')}</div>`}</div>`;
+        return `<div class="tk-part">${head}${mine ? `<div>${tr('あなたの予想')} <b class="dot">${mine.a}-${mine.b}</b>${res ? (res.hit ? ` <b class="hit">${tr('当たり！')} +${res.payout}pt（${res.odds.toFixed(1)}${tr('倍')}）</b> <button class="btn mini yellow" data-tk-card="${k}">${tr('的中カード')}</button>` : ` ${tr('外れ')}`) : ''}</div>` : `<div class="small muted">${tr('買っていません')}</div>`}</div>`;
       }
       return `<div class="tk-part">${head}${slot(0)}${slot(1)}
         <div class="tk-buy">${a && b && a !== b ? `<b class="dot">${a}-${b}</b> ${esc(nameOf(a))}・${esc(nameOf(b))}　<b class="odds dot">${odds!.toFixed(1)}${tr('倍')}</b>` : `<span class="small muted">${tr('ちがう2羽を選ぶ')}</span>`}
@@ -3335,6 +3335,8 @@ async function fillTickets(race: 'main' | 'last', rows: Array<{ lane: number; na
       sfx('tap');
       render();
     }));
+    // 2連単・ワイドの的中カード（D168）
+    box.querySelectorAll<HTMLButtonElement>('[data-tk-card]').forEach((b) => b.addEventListener('click', () => void hitCardScreen(v.date, race, b.dataset.tkCard as TicketKind), { once: true }));
     box.querySelectorAll<HTMLButtonElement>('[data-tk-buy]').forEach((b) => b.addEventListener('click', async () => {
       const k = b.dataset.tkBuy as TicketKind;
       const [a, bb] = pick[k];
@@ -3353,23 +3355,25 @@ async function fillTickets(race: 'main' | 'last', rows: Array<{ lane: number; na
 }
 
 /** 的中カードの中身（src/pixel/hit-card.ts の HitCardData）。 */
-interface HitCard { raceName: string; lane: number; name: string; look: number; odds: number; total: number; winners: number; title?: string | null }
+interface HitCard { raceName: string; kind?: 'win' | TicketKind; lane: number; name: string; look: number; second?: { lane: number; name: string; look: number }; odds: number; total: number; winners: number; title?: string | null }
 
 /** 的中カードの「〇人中△人だけ」。 */
 const hitRare = (c: HitCard): string => (c.winners === 1 ? tr('{t}人中 ひとりだけ', { t: c.total }) : tr('{t}人中 {w}人だけ', { t: c.total, w: c.winners }));
 
 /** 的中カードを作って、シェア・保存する画面（D167）。カードの絵はサーバーが描く（着地ページの OGP と同じ絵）。 */
-async function hitCardScreen(date: string, race: 'main' | 'last'): Promise<void> {
+async function hitCardScreen(date: string, race: 'main' | 'last', kind: 'win' | TicketKind = 'win'): Promise<void> {
   mount(`<div class="boot">${tr('的中カードを作っています…')}</div>`);
   let h: { code: string; card: HitCard };
   try {
-    h = await api<{ code: string; card: HitCard }>('/api/kamo/hitcard', { date, race, lang });
+    h = await api<{ code: string; card: HitCard }>('/api/kamo/hitcard', { date, race, kind, lang });
   } catch (e) {
     return seasonHome(false, (e as Error).message);
   }
   const url = `${location.origin}/h/${h.code}`;
   const img = `/og/h/${h.code}.png`;
-  const text = enPunct([`KAMO CUP ${tr('的中！')} ${trx(h.card.raceName)}`, `${h.card.lane}${tr('番')} ${h.card.name}・${h.card.odds.toFixed(1)}${tr('倍')}`, hitRare(h.card), '#KAMOCUP'].join('\n'));
+  const c2 = h.card.second;
+  const pickLine = c2 ? `${tr(TICKET_LABEL[h.card.kind === 'wide' ? 'wide' : 'exacta'])} ${h.card.lane}${h.card.kind === 'wide' ? '-' : '→'}${c2.lane}（${h.card.name}・${c2.name}）・${h.card.odds.toFixed(1)}${tr('倍')}` : `${h.card.lane}${tr('番')} ${h.card.name}・${h.card.odds.toFixed(1)}${tr('倍')}`;
+  const text = enPunct([`KAMO CUP ${tr('的中！')} ${trx(h.card.raceName)}`, pickLine, hitRare(h.card), '#KAMOCUP'].join('\n'));
   mount(`
     <div class="res-head dot">${tr('的中カード')}</div>
     <section class="retire card-img"><img class="card-png" src="${img}" alt="${tr('的中カード')}" width="1200" height="630"></section>
@@ -3380,7 +3384,7 @@ async function hitCardScreen(date: string, race: 'main' | 'last'): Promise<void>
   const file = async (): Promise<File | null> => {
     try {
       const b = await (await fetch(img)).blob();
-      return new File([b], `kamo-cup-hit-${date}-${race}.png`, { type: 'image/png' });
+      return new File([b], `kamo-cup-hit-${date}-${race}-${kind}.png`, { type: 'image/png' });
     } catch {
       return null;
     }

@@ -89,6 +89,16 @@ describe('買う・払い戻し（D162）', () => {
     expect(w.json.pt).toBe(250 - 2 * TICKET_PRICE + paid);
     // 2回開いても2回は入らない
     expect((await a<W>('/api/kamo/wallet')).json.pt).toBe(w.json.pt);
+    // 2連単・ワイドの的中カード（D168）
+    const ex = await a<{ code: string; card: { kind: string; lane: number; second: { lane: number }; total: number; winners: number } }>('/api/kamo/hitcard', { date: '2026-11-13', race: 'main', kind: 'exacta' });
+    expect(ex.status).toBe(200);
+    expect(ex.json.card).toMatchObject({ kind: 'exacta', lane: top[0], second: { lane: top[1] }, total: 1, winners: 1 });
+    const wd = await a<{ code: string; card: { kind: string } }>('/api/kamo/hitcard', { date: '2026-11-13', race: 'main', kind: 'wide' });
+    expect(wd.json.card.kind).toBe('wide');
+    expect(wd.json.code).not.toBe(ex.json.code);
+    expect((await s.app.request(`/og/h/${ex.json.code}.png`)).headers.get('content-type')).toBe('image/png');
+    // 単勝は買っていないので、単勝のカードは作れない
+    expect((await a('/api/kamo/hitcard', { date: '2026-11-13', race: 'main', kind: 'win' })).status).toBe(400);
   });
 });
 
