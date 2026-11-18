@@ -7,7 +7,7 @@
 import { Raster } from './raster.ts';
 import { drawText, textWidth } from './text.ts';
 import { drawWordmark } from './logo.ts';
-import { duckGrid } from '../web/duck/look.ts';
+import { LANE_COLOR, duckGrid } from '../web/duck/look.ts';
 
 export const HIT_CARD_W = 1200;
 export const HIT_CARD_H = 630;
@@ -95,18 +95,39 @@ export function renderHitCard(d: HitCardData): Raster {
     const dy = SY + SH - 96 - (feet + 1) * S;
     grid.forEach((row, yy) => row.forEach((k, xx) => k && r.rect(dx + xx * S, dy + yy * S, S, S, k)));
   };
+  // 枠の番号の札（D171）: カモの足もとの芝に、枠の色の札と番号。2連単は「1着」「2着」も（どちらが何番か、絵だけで分かるように）
+  const plate = (lane: number, cx: number, place: string) => {
+    const col = LANE_COLOR[lane - 1] ?? 'stone';
+    const num = String(lane);
+    const lw = place ? textWidth(place) * 2 + 8 : 0;
+    const x = Math.round(cx - (56 + lw) / 2);
+    const y = SY + SH - 96 + 20;
+    r.rect(x, y, 56, 56, 'ink');
+    r.rect(x + 4, y + 4, 48, 48, col);
+    const dark = col === 'ink' || col === 'red' || col === 'sea' || col === 'leaf';
+    drawText(r, num, x + 28 - textWidth(num), y + 12, dark ? 'white' : 'ink', 2);
+    if (place) drawText(r, place, x + 64, y + 12, 'white', 2);
+  };
   if (d.second) {
-    put(d.look, d.lane, 11, SX + SW / 4 + 8);
-    put(d.second.look, d.second.lane, 11, SX + (SW * 3) / 4 - 8);
-  } else put(d.look, d.lane, 18, SX + SW / 2);
+    const L = SX + SW / 4 + 8;
+    const R = SX + (SW * 3) / 4 - 8;
+    put(d.look, d.lane, 11, L);
+    put(d.second.look, d.second.lane, 11, R);
+    const ex = d.kind === 'exacta';
+    plate(d.lane, L, ex ? (d.en ? '1st' : '1着') : '');
+    plate(d.second.lane, R, ex ? (d.en ? '2nd' : '2着') : '');
+  } else {
+    put(d.look, d.lane, 18, SX + SW / 2);
+    plate(d.lane, SX + SW / 2, '');
+  }
 
-  // 大穴の判（D170）: 10倍以上で当てたら、舞台の右下の芝の上に赤い判（カモにかからない）
+  // 大穴の判（D170）: 10倍以上で当てたら赤い判。1羽のときは右下の芝、2羽のときは札と重ならないよう右上の空いたところ
   if (d.odds >= 10) {
     const label = d.en ? 'LONGSHOT' : '大穴';
     const sc = d.en ? 2 : 3;
     const w = textWidth(label) * sc + 24;
     const x = SX + SW - w - 12;
-    const y = SY + SH - 96 + 20;
+    const y = d.second ? SY + 84 : SY + SH - 96 + 20;
     r.rect(x, y, w, 16 * sc + 16, 'red');
     r.frame(x + 4, y + 4, w - 8, 16 * sc + 8, 2, 'white');
     drawText(r, label, x + 12, y + 8, 'white', sc);
