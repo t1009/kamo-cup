@@ -7,7 +7,7 @@
  * - ゴール前は、先頭の集団に2倍でカットイン（ドット絵なので、拡大は整数倍の切りかえ）。ゴールのあとは引きの絵に戻す。
  */
 import type { Course, Entrant, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
-import { RACE_LEN, TICKS_PER_SEC, boundaries, curveAt, kindAt } from '../../core/duckrace.ts';
+import { RACE_LEN, TICKS_PER_SEC, boundaries, curveAt, kindAt, type Going } from '../../core/duckrace.ts';
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
 
@@ -41,6 +41,8 @@ export interface PlayOptions {
   onLeader?: (leaderPos: number) => void;
   /** 全員の位置（m）と横の位置（0 がラチ沿い〜1 がいちばん外）。出走表の順。毎フレーム。コース図の点用（D155・D156）。 */
   onPositions?: (ps: readonly number[], lats: readonly number[]) => void;
+  /** コースの状態（D161。やや重・重なら、陸に水たまり）。 */
+  going?: Going;
   onEvent?: (e: RaceEvent) => void;
   onPhoto?: (on: boolean) => void;
   onEnd?: () => void;
@@ -200,6 +202,11 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, rain ? 'bark' : 'wood');
       for (let k = 1; k < laneCount; k++) put(sx, laneY(k + 1, pOf(wx)), rain ? 'night' : 'bark');
       for (let y = LANE_TOP + 1; y < VIEW_H; y += 3) if (hash2(wx, y) > 0.93) put(sx, y, rain ? 'sea' : 'bark');
+      // コースの状態（D161）: ぬかるんだ陸に水たまり（重は多く、やや重は少し）
+      if (o.going && o.going !== 'ryo') {
+        const th = o.going === 'omo' ? 0.82 : 0.92;
+        for (let y = LANE_TOP + 2; y < VIEW_H - 1; y += 5) if (hash2(Math.floor(wx / 4), y) > th) put(sx, y, (wx + y) % 3 ? 'sea' : 'sky');
+      }
     } else if (kind === 'swim') {
       // 水: 空・葦・池・コースロープの浮き・蓮の葉
       rect(sx, 0, 1, 16, skyBody);

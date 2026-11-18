@@ -255,6 +255,31 @@ export function curveDirAt(course: Course, p: number): 'L' | 'R' | null {
   return null;
 }
 
+/**
+ * コースの状態（D161）。前の晩の天気で、その日の昼のレースのコースが変わる（全員おなじ）。
+ * 良はふつう。やや重・重は、陸がぬかるんで遅く（重いカモほど沈む）、水は増水して速い。夜のレース（KAMO CUP・ファイナル）と対戦は、整えたコースで良。
+ */
+export type Going = 'ryo' | 'yayaomo' | 'omo';
+export const GOING_LABEL: Record<Going, string> = { ryo: '良', yayaomo: 'やや重', omo: '重' };
+export const GOING_NOTE: Record<Going, string> = { ryo: 'ふつうのコース', yayaomo: '陸が少しぬかるみ、水は少し増水', omo: '陸がぬかるみ、水は増水' };
+
+/** その晩の KAMO CUP の天気（src/core/duckcup.ts の cupOption と同じ引き方）。 */
+export function nightWeather(date: string): Weather {
+  const r = rng(hashSeed(`cup:${date}`));
+  r();
+  return WEATHERS[Math.floor(r() * WEATHERS.length)]!;
+}
+
+/** その日のコースの状態（前の晩が雨なら重かやや重、風ならときどきやや重、晴れなら良）。 */
+export function goingOf(date: string): Going {
+  const prev = new Date(Date.parse(`${date}T00:00:00Z`) - 86400e3).toISOString().slice(0, 10);
+  const w = nightWeather(prev);
+  const h = rng(hashSeed(`going:${date}`))();
+  if (w === 'ame') return h < 0.6 ? 'omo' : 'yayaomo';
+  if (w === 'kaze') return h < 0.25 ? 'yayaomo' : 'ryo';
+  return 'ryo';
+}
+
 /** 全長（どのコースも同じ。テンポを保つため）。 */
 export const RACE_LEN = 300;
 /** 1秒あたりの tick 数（再生と区間タイムの表示）。 */
@@ -496,7 +521,7 @@ export function bestSection(a: Ability): Section {
   return SECTIONS.reduce((x, k) => (a[k] > a[x] ? k : x), SECTIONS[0]!);
 }
 
-export function simulateRace(entrants: readonly Entrant[], seed: number, course: Course, weather: Weather, record = false): RaceResult {
+export function simulateRace(entrants: readonly Entrant[], seed: number, course: Course, weather: Weather, record = false, going: Going = 'ryo'): RaceResult {
   const r = rng(seed);
   const n = entrants.length;
   const bounds = boundaries(course);
@@ -557,6 +582,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   };
 
   say(0, 'kuma', `${course.name}、天気は${WEATHER_LABEL[weather]}。${entrants.length}羽そろって、よーい……スタート！`);
+  if (going !== 'ryo') say(0, 'kitsune', `コースは${GOING_LABEL[going]}。${GOING_NOTE[going]}している`);
   // ハンデ戦（D154）: いちばん後ろからスタートするカモ（でたらめの数は使わない。ハンデのないレースは今までと同じ）
   const backMost = entrants.reduce<number>((b, e, i) => ((e.back ?? 0) > (entrants[b]?.back ?? 0) ? i : b), 0);
   if ((entrants[backMost]?.back ?? 0) > 0) say(0, 'kitsune', `ハンデ戦。いちばん後ろは ${entrants[backMost]!.lane}番 ${entrants[backMost]!.name}（${entrants[backMost]!.back}m 後ろから）`, backMost);
@@ -649,6 +675,9 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       // 天気
       if (weather === 'ame' && sec === 'run') v -= 0.1;
       if (weather === 'ame' && sec === 'swim') v += 0.05;
+      // コースの状態（D161）: ぬかるんだ陸は遅く、重いカモほど沈む。増水した水は速い
+      if (going !== 'ryo' && sec === 'run') v -= going === 'omo' ? 0.08 + 0.02 * statOf(a, 'weight') : 0.04 + 0.01 * statOf(a, 'weight');
+      if (going !== 'ryo' && sec === 'swim') v += going === 'omo' ? 0.04 : 0.02;
       if (weather === 'kaze' && sec === 'fly') v += 0.1;
       if (a.weather === weather) v += 0.09;
       v += (r() - 0.5) * (hasTrait(a, 'majime') ? 0.18 : 0.36);
@@ -1401,6 +1430,8 @@ export interface RaceOption {
   grade?: 'junkessho' | 'g2';
   /** レース名の番号（L・重賞の「〇〇ステークス」「〇〇賞」「〇〇記念」の〇〇。RACE_PREFIX の番号。D116）。G1 は「KAMO CUP」。 */
   title?: number;
+  /** コースの状態（D161。昼のレース。なければ良）。 */
+  going?: Going;
 }
 
 /** レース名の前半（独自の名前。実在のレース名は使わない。日本語・英語）。 */
@@ -1463,7 +1494,7 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     const w = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
     const weather = ev.weather && lean ? ev.weather : w;
     // レースの種（展開と CPU の相手）は人ごと。コース・天気・レース名・G2 の位置だけ全員おなじにして、上位の人の手順をそっくりまねても同じ結果にならないようにする（D117）
-    out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${card}:${k}`) });
+    out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${card}:${k}`), going: goingOf(c.date) });
   }
   // 重賞: 3つのうち1つが G2（相手が強く、勝てば G1 にすぐ届く）、ほかは G3（D112）
   if (c.stage === 'junkessho') {

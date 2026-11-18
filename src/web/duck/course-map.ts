@@ -5,6 +5,7 @@
  */
 import { COURSE_MAPS } from '../../generated/art.ts';
 import { mapPoint } from '../../core/coursemap.ts';
+import type { Going } from '../../core/duckrace.ts';
 
 /** レースの上の欄のコース図の大きさの上限（ドット）と、1マスのドット数の上限。 */
 const HUD_MAX = { w: 100, h: 72, cell: 4 };
@@ -27,7 +28,7 @@ export const hasCourseMap = (courseId: string): boolean => !!COURSE_MAPS[courseI
  * @param me 自分のカモの番号（出走表の順。いなければ -1）
  * @param mini レースを選ぶ札の小さいコース図
  */
-export function drawCourseMap(canvas: HTMLCanvasElement, courseId: string, colors: Record<string, string>, me = -1, mini = false): (ps: readonly number[], lats?: readonly number[]) => void {
+export function drawCourseMap(canvas: HTMLCanvasElement, courseId: string, colors: Record<string, string>, me = -1, mini = false, going: Going = 'ryo'): (ps: readonly number[], lats?: readonly number[]) => void {
   const m = COURSE_MAPS[courseId];
   const ctx = canvas.getContext('2d');
   if (!m || !ctx) return () => undefined;
@@ -41,6 +42,11 @@ export function drawCourseMap(canvas: HTMLCanvasElement, courseId: string, color
       if (!key) return;
       ctx.fillStyle = colors[key] ?? '#000';
       ctx.fillRect(x * cell, y * cell, cell, cell);
+      // コースの状態（D161）: やや重・重なら、陸の走路に水たまりの点
+      if (ch === 'R' && going !== 'ryo' && (x * 7 + y * 3) % (going === 'omo' ? 2 : 3) === 0) {
+        ctx.fillStyle = colors.sea ?? '#00f';
+        ctx.fillRect(x * cell + Math.floor(cell / 2), y * cell + Math.floor(cell / 2), 1, 1);
+      }
     }));
   };
   const dot = (p: number, lat: number, size: number, color: string) => {
@@ -65,7 +71,7 @@ export function drawCourseMap(canvas: HTMLCanvasElement, courseId: string, color
 /** 画面の中の小さいコース図（canvas[data-cmini="コースの id"]）を描く（まだ描いていないものだけ）。 */
 export function paintMiniMaps(root: ParentNode, colors: Record<string, string>): void {
   root.querySelectorAll<HTMLCanvasElement>('canvas[data-cmini]:not([data-painted])').forEach((c) => {
-    drawCourseMap(c, c.dataset.cmini ?? '', colors, -1, true);
+    drawCourseMap(c, c.dataset.cmini ?? '', colors, -1, true, (c.dataset.going as Going | undefined) ?? 'ryo');
     c.dataset.painted = '1';
   });
 }

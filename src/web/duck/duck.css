@@ -522,3 +522,8 @@ body.big #app .form-note { font-size: 15px; }
 .food-notes[open] summary::before { content: '－ '; }
 /* いっしょに走る相手（D160） */
 .partner-row .chip.partner { display: inline-flex; gap: 4px; align-items: center; }
+
+/* コースの状態（D161） */
+.tag.going { background: var(--bark); color: var(--cream); }
+.tag.going.omo { background: var(--sea); color: var(--white); }
+.going-bar { margin-top: 6px; }

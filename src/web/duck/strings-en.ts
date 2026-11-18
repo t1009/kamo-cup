@@ -1011,4 +1011,13 @@ export const EN: Record<string, string> = {
   'ひとりじゃなくて、うれしそう': "Happy not to train alone",
   '先輩気分で、ご機嫌': "Enjoyed playing the senior",
   'いっしょに走る相手が見つかりません': "Training partner not found",
+  // コースの状態（D161）
+  '良': "Good",
+  'やや重': "Soft",
+  '重': "Heavy",
+  'ふつうのコース': "Normal course",
+  '陸が少しぬかるみ、水は少し増水': "the land is a little muddy and the water a little high",
+  '陸がぬかるみ、水は増水': "the land is muddy and the water is high",
+  '今日のコース': "Today's course",
+  '昨夜の雨・風で、{note}': "After last night's weather, {note}",
 };

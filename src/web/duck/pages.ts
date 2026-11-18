@@ -71,6 +71,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>やる気は勝ち負けのほかにも動く。区間で一番速かった・好きな天気で走れた・性格に合った出来事（負けず嫌いの惜しい2着、お調子者が先頭を走った、さびしがりが大勢と、目立ちたがりが大きなレースで）なら、負けても上がる。まじめなカモは大負けしても下がらない。</li>
           <li><b>パドック</b>: 出走表の札（好気配・入れ込み・気配いまひとつ）と、「パドック」の欄の毛づや・足取りが、今日の調子の手がかり。当たらないこともあり、本命でも気配が悪ければ負けやすい。</li>
           <li>L からは出走表の作戦を見る。<b>先行が多いと前がばてて「差し」が届く</b>。</li>
+          <li><b>コースの状態</b>: 前の晩の KAMO CUP が雨だと、次の日の昼のコースは「重」か「やや重」（風のあとは、ときどき「やや重」）。陸がぬかるんで遅く、重いカモほど沈み、水は増水して速い。全員おなじ。夜のレースと対戦は整えたコース（良）。</li>
           <li><b>カーブ</b>: コースの帯の黄色い破線と、コース図の曲がり角がカーブ。軽いカモは小回りで速く、重いカモは外にふくらむ。</li>
           <li><b>位置取り（フリーレーン）</b>: スタートしたら枠は関係なし。先行はラチ沿いの内へ寄り、差しは外めにかまえ、ほかは空いていれば少しずつ内へ。カーブでは、そのとき内を回るカモが得をし、外を回るカモは遅れる（左に曲がるカーブはラチ沿いが内、右に曲がるカーブは外がわが内）。最後の直線で前がふさがると、外へ持ち出す。</li>
           <li>実況と調教のようすに、性格が出る。</li>
@@ -204,6 +205,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Motivation moves with more than wins: being fastest on a section, running in its favorite weather, or a moment that suits its personality (a sore loser's close 2nd, a show-off leading, a lonely duck in a big field, an attention-seeker in a big race) lifts it even after a loss. Serious ducks don't lose motivation after a big defeat.</li>
           <li><b>Paddock</b>: the tags on the race card (Looks sharp, Worked up, Looks flat) and the feathers and steps in the Paddock list hint at today's condition. They aren't always right, and even a favorite that looks flat loses more often.</li>
           <li>From L on, check the tactics in the field. <b>Many front-runners means a closer can win.</b></li>
+          <li><b>Course condition</b>: if it rained during the previous night's KAMO CUP, the next day's daytime course is Heavy or Soft (sometimes Soft after wind). The land gets muddy and slow, heavier ducks sink more, and the high water is faster. The same for everyone. Night races and versus races use a groomed course (Good).</li>
           <li><b>Curves</b>: the yellow dashes on the course bar and the bends on the course map are curves. Light ducks cut them tight; heavy ducks swing wide.</li>
           <li><b>Positions (free lanes)</b>: after the start, lanes no longer matter. Front-runners move to the rail, closers sit wide, and the rest drift inside when there is room. In a curve, ducks on the inside gain and ducks on the outside lose ground (the rail is the inside on left-hand curves, the outside on right-hand ones). If a duck is boxed in on the home straight, it swings out wide.</li>
           <li>Commentary and training reveal its personality.</li>

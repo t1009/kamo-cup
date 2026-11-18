@@ -12,11 +12,11 @@ import { enPunct, lang, setLang, t as tr } from './i18n.ts';
 import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
 import { trx } from './trx.ts';
 import {
-  FOOD_SECTION, BASE_FOODS, PREMIUM_FOODS, SPECIAL_FOODS, foodAvailable, foodRaceEffect, partnerEffect, careerStep, clampMotivation, isBaseFood, eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, topPercentOf,
+  FOOD_SECTION, GOING_LABEL, GOING_NOTE, goingOf, BASE_FOODS, PREMIUM_FOODS, SPECIAL_FOODS, foodAvailable, foodRaceEffect, partnerEffect, careerStep, clampMotivation, isBaseFood, eggTeaser, COURSES, crowdBets, dailyFinal, feed, ghostsBetter, motivationAfterRace, newCareer, newspaperMarks, nextField, parimutuelOdds, raceOptions, rarityPoints, rarityTitle, topPercentOf,
   simulateRace, trainingFeel, traitChoices, traitHint, motivationPrep, DUCK_NAMES, MOTIVATION_LABEL, MOTIVATION_SPEED, TICKS_PER_SEC, WEATHERS, FOOD_LABEL, QUIRK_LABEL, QUIRK_NAME,
   SECTION_LABEL, SECTIONS, STAGE_LABEL, WAZA_MAX, WAZA_NAME, WAZA_NOTE, KOTSU_NEED, STATS, STAT_ENDS, STAT_NAME, statOf, TACTICS, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL,
   closeSeason, classIndex, CLASS_LABEL, raceTitle, RACE_LEN, SEX_LABEL, sexOf, genOf, type Lineage, type Parent, RULES_LATEST, KUSE_NAME, KUSE_NOTE, type Kuse, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES, DAY_RACES_MAX,
-  type Career, type Course, type Entrant, type Rival, type Stage, type Waza, type BaseFood, type Food, type FoodMood, type Partner, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
+  type Career, type Course, type Entrant, type Rival, type Stage, type Waza, type BaseFood, type Food, type FoodMood, type Going, type Partner, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Tactic, type Training, type Weather,
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
 import { weekEvent } from '../../core/duckevent.ts';
@@ -257,6 +257,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   mount(`
     <div class="res-head dot">${lang === 'en' ? `Today's duck · ${jpDay(v.week)}` : `${jpDay(v.week)}の今日のカモ`}</div>
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
+    ${done ? '' : goingBar(v.week)}
     <section class="frame season-box">
       <div class="season-duck">${duck(c.look, 0, 4, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>
         <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${c.races.length}${tr('戦')}・${tr('賞金')} ${c.prize} pt</span></div>
@@ -1219,6 +1220,7 @@ function eggScreen(): void {
     <div data-hall></div>
     <div class="center small egg-line">${eggNo ? tr('おかわりの卵は、あなただけの練習の卵（7戦を続けて走れる。順位には入りません）') : tr('お金を賭けない、ドット絵のカモレース')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('毎晩21時 KAMO CUP（G1）')}<br>${tr('21時15分 ファイナルレース（未勝利）')}</div></div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(weekEvent(date).name)}</b><span class="small">${tr(weekEvent(date).note)}</span></div>
+    ${goingBar(date)}
     ${(() => {
       const al = loadAlbum();
       const st = streak(al.days, date);
@@ -1591,7 +1593,7 @@ function paddock(): void {
     ${first ? '' : memoHtml(memo, hints)}
     <section class="frame step-box"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
       <div class="opts-list">${opts.map((o, i) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">
-        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title)!)}</span>` : ''}<span class="ro-head">${hasCourseMap(o.course.id) ? `<canvas class="cmap-mini" data-cmini="${o.course.id}" aria-hidden="true"></canvas>` : ''}${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}</span>${courseBar(o.course)}${first ? '' : !hints ? `<span class="small muted">${esc(tr(o.course.note))}</span>` : (() => {
+        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title)!)}</span>` : ''}<span class="ro-head">${hasCourseMap(o.course.id) ? `<canvas class="cmap-mini" data-cmini="${o.course.id}" data-going="${o.going ?? 'ryo'}" aria-hidden="true"></canvas>` : ''}${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}${goingTag(o.going)}</span>${courseBar(o.course)}${first ? '' : !hints ? `<span class="small muted">${esc(tr(o.course.note))}</span>` : (() => {
           const fit = optionFit(memo, o);
           return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}・${tr('カーブ{n}つ', { n: o.course.curves.length })}。${esc(trx(fit.why))}</span>`;
         })()}</button>`).join('')}</div></section>
@@ -1857,7 +1859,7 @@ function paddock(): void {
     }
     const out = playTurn(c, KEY, choice, true, match?.rivals ?? []);
     turnLog.push(choice);
-    raceScreen(out.prep.field, out.result, { outcome: out, title: titleOf(o.grade ?? c.stage, o.title) ? titleWithGrade(o.grade ?? c.stage, o.title) : stageTitle(c), course: o.course, weather: o.weather, training, food, marks: fieldInfo.marks, bet: betLane, odds: fieldInfo.odds, crowd: fieldInfo.crowd, feel, loveSection, motivation: mot, tactic: tournament ? tactic : undefined, traitSeen });
+    raceScreen(out.prep.field, out.result, { outcome: out, ...(o.going ? { going: o.going } : {}), title: titleOf(o.grade ?? c.stage, o.title) ? titleWithGrade(o.grade ?? c.stage, o.title) : stageTitle(c), course: o.course, weather: o.weather, training, food, marks: fieldInfo.marks, bet: betLane, odds: fieldInfo.odds, crowd: fieldInfo.crowd, feel, loveSection, motivation: mot, tactic: tournament ? tactic : undefined, traitSeen });
   });
   refresh();
   void fillPartners();
@@ -2016,7 +2018,7 @@ function hashFor(c: Career, what: string): number {
 // ---------------------------------------------------------------- レース
 
 interface RaceCtx {
-  title: string; course: Course; weather: Weather; training: Training | null; food: Food | null; marks: string[]; bet: number | null; odds: number[] | null; crowd: number[] | null;
+  title: string; course: Course; weather: Weather; going?: Going; training: Training | null; food: Food | null; marks: string[]; bet: number | null; odds: number[] | null; crowd: number[] | null;
   feel?: Clues['feel']; loveSection?: Clues['loveSection']; motivation?: Motivation;
   /** 選んだ作戦（トーナメント）と、調教で見えた性格。 */
   tactic?: Tactic; traitSeen?: Quirk | null;
@@ -2045,7 +2047,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const marker = app.querySelector<HTMLElement>('[data-marker]')!;
   // コース図（D155）: カモの位置に点
   const cmap = app.querySelector<HTMLCanvasElement>('[data-cmap]');
-  const mapDots = cmap ? drawCourseMap(cmap, rc.course.id, COLORS, field.findIndex((x) => x.isPlayer)) : null;
+  const mapDots = cmap ? drawCourseMap(cmap, rc.course.id, COLORS, field.findIndex((x) => x.isPlayer), false, rc.going ?? 'ryo') : null;
   const lines: string[] = [];
   let left = false;
   const done = () => {
@@ -2056,7 +2058,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   };
   const play = playRace({
     canvas: app.querySelector('[data-canvas]') as HTMLCanvasElement,
-    field, result, course: rc.course, weather: rc.weather, colors: COLORS, width, speed: () => (fast ? RACE_PLAY_SPEED * 2 : RACE_PLAY_SPEED),
+    field, result, course: rc.course, weather: rc.weather, ...(rc.going ? { going: rc.going } : {}), colors: COLORS, width, speed: () => (fast ? RACE_PLAY_SPEED * 2 : RACE_PLAY_SPEED),
     onOrder: (order) => {
       orderEl.innerHTML = order.map((i) => `<span class="ochip ${field[i]!.isPlayer ? 'mine' : ''}">${laneChip(field[i]!.lane)}${field[i]!.isPlayer ? tr('<span class="you dot">あなた</span>') : ''}</span>`).join('');
     },
@@ -2541,6 +2543,17 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
 }
 
 const courseOf = (id: string): Course => COURSES.find((c) => c.id === id) ?? COURSES[0]!;
+
+/** コースの状態の札（D161。良なら出さない）。 */
+function goingTag(g: Going | undefined): string {
+  return g && g !== 'ryo' ? `<span class="tag going ${g} dot">${tr(GOING_LABEL[g])}</span>` : '';
+}
+
+/** 今日のコースの状態の行（卵と今日のカモの画面。D161）。 */
+function goingBar(day: string): string {
+  const g = goingOf(day);
+  return `<div class="event-bar going-bar"><span class="dot ev-tag">${tr('今日のコース')}</span><b class="dot">${tr(GOING_LABEL[g])}</b><span class="small">${g === 'ryo' ? tr('ふつうのコース') : tr('昨夜の雨・風で、{note}', { note: tr(GOING_NOTE[g]) })}</span></div>`;
+}
 
 /** パドックの札（D157。好気配・入れ込み・気配いまひとつ。ふつうなら出さない）。 */
 function paddockTagHtml(e: Entrant, seed: number): string {

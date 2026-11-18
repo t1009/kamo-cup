@@ -162,7 +162,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
     ? { ...prep0, option: { ...prep0.option, course: fixed.course, weather: fixed.weather, seed: fixed.seed }, field: fixed.field.map((e, i) => ({ ...e, isPlayer: i === fixed.me })) }
     : prep0;
   const { option, field } = prep;
-  const result = simulateRace(field, option.seed, option.course, option.weather, record);
+  const result = simulateRace(field, option.seed, option.course, option.weather, record, fixed ? 'ryo' : option.going ?? 'ryo');
   const me = field.findIndex((e) => e.isPlayer);
   const place = result.order.indexOf(me) + 1;
   const seenTraits = [...new Set<Quirk>([
