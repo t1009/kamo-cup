@@ -66,8 +66,8 @@ export function renderHitCard(d: HitCardData): Raster {
   r.frame(12, 12, W - 24, H - 24, 8, 'yellow');
   r.frame(28, 28, W - 56, H - 56, 4, 'dusk');
   drawWordmark(r, 'KAMO CUP', 52, 46, { scale: 3, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 3, shadow: 'red', shadowOffset: 3, highlight: 'white', bold: true });
-  drawRight(r, d.dayLabel, W - 56, 56, 'cream', 2);
-  drawRight(r, '#KAMOCUP', W - 56, 94, 'stone', 1);
+  // 日付は3倍（D174）。#KAMOCUP はシェアの文に入るので絵には描かない
+  drawRight(r, d.dayLabel, W - 56, 50, 'cream', 3);
 
   // 左: 夜のレースの舞台（照明と観客）と、喜ぶカモ（16×16 を 18倍）
   const SX = 52;
@@ -105,7 +105,7 @@ export function renderHitCard(d: HitCardData): Raster {
     r.rect(x, y, 56, 56, 'ink');
     r.rect(x + 4, y + 4, 48, 48, col);
     const dark = col === 'ink' || col === 'red' || col === 'sea' || col === 'leaf';
-    drawText(r, num, x + 28 - textWidth(num), y + 12, dark ? 'white' : 'ink', 2);
+    drawText(r, num, x + 28 - Math.round((textWidth(num) * 3) / 2), y + 4, dark ? 'white' : 'ink', 3);
     if (place) drawText(r, place, x + 64, y + 12, 'white', 2);
   };
   if (d.second) {
@@ -157,6 +157,6 @@ export function renderHitCard(d: HitCardData): Raster {
   if (rare.sub) drawRight(r, rare.sub, W - 56, 446, 'cream', 2);
   drawText(r, d.en ? `${d.odds.toFixed(1)}x payout` : `倍率 ${d.odds.toFixed(1)}倍`, RX, 470, 'orange', 3);
   if (d.title) drawText(r, d.en ? `Achievement: ${d.title}` : `実績「${d.title}」`, RX, 524, 'cream', 2);
-  drawRight(r, d.en ? 'Duck racing, no money' : 'お金を賭けないカモレース', W - 56, 560, 'stone', 2);
+  drawRight(r, d.en ? 'Duck racing, no money' : 'お金を賭けないカモレース', W - 56, 556, 'cream', 2);
   return r;
 }

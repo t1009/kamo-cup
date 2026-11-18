@@ -7,7 +7,7 @@
 .name { font-size: 24px; color: var(--yellow); }
 
 /* 枠の色（1白・2黒・3赤・4青・5黄・6緑） */
-.lane { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 14px; box-shadow: inset 0 0 0 2px var(--ink); }
+.lane { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 16px; box-shadow: inset 0 0 0 2px var(--ink); }
 .lane.l1 { background: var(--white); color: var(--ink); }
 .lane.l2 { background: var(--ink); color: var(--white); box-shadow: inset 0 0 0 2px var(--stone); }
 .lane.l3 { background: var(--red); color: var(--white); }
@@ -23,15 +23,15 @@
 .train { display: flex; flex-wrap: wrap; gap: 8px; }
 table.entries { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.entries td { padding: 4px; border-bottom: 2px solid var(--dusk); vertical-align: middle; }
-table.entries td.mark { font-size: 18px; color: var(--yellow); text-align: center; width: 28px; }
+table.entries td.mark { font-size: 16px; color: var(--yellow); text-align: center; width: 28px; }
 table.entries tr.me td, table.splits tr.me td { background: var(--dusk); }
 table.splits td.best { color: var(--yellow); }
 
 /* 中継の画面 */
 .hud { background: var(--ink); padding: 8px 10px 6px; }
-.hud-title { color: var(--yellow); font-size: 15px; }
+.hud-title { color: var(--yellow); font-size: 16px; }
 .secbar { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 6px; height: 16px; }
-.sec { font-size: 11px; text-align: center; line-height: 16px; }
+.sec { font-size: 12px; text-align: center; line-height: 16px; }
 .sec.run { background: var(--wood); color: var(--ink); }
 .sec.swim { background: var(--sea); color: var(--white); }
 .sec.fly { background: var(--sky); color: var(--ink); }
@@ -39,7 +39,7 @@ table.splits td.best { color: var(--yellow); }
 .order { display: flex; gap: 4px; margin-top: 6px; min-height: 20px; }
 .race-wrap { position: relative; display: flex; justify-content: center; background: var(--ink); padding: 0 0 4px; }
 .race-wrap canvas { image-rendering: pixelated; display: block; }
-.photo { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 1; padding: 8px 18px; font-size: 26px; background: var(--yellow); color: var(--ink);
+.photo { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 1; padding: 8px 18px; font-size: 24px; background: var(--yellow); color: var(--ink);
   box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink); animation: flash .3s steps(2) 3; }
 @keyframes flash { 50% { background: var(--white); } }
 .hide { display: none !important; }
@@ -49,8 +49,8 @@ table.splits td.best { color: var(--yellow); }
 
 /* 戦績の帯 */
 .strip { display: flex; gap: 4px; margin: 6px 0; }
-.strip .cell { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; box-shadow: inset 0 0 0 2px var(--ink); }
-.strip .cell.p1 { background: var(--yellow); color: var(--red); }
+.strip .cell { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: inset 0 0 0 2px var(--ink); }
+.strip .cell.p1 { background: var(--yellow); color: var(--ink); }
 .strip .cell.p2 { background: var(--cream); color: var(--ink); }
 .strip .cell.p3 { background: var(--stone); color: var(--ink); }
 .strip .cell.p4 { background: var(--dusk); color: var(--cream); }
@@ -70,10 +70,10 @@ table.splits td.best { color: var(--yellow); }
 
 /* 名前をつける */
 .name-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
-.name-row input.f { margin-top: 0; font-size: 20px; color: var(--yellow); }
+.name-row input.f { margin-top: 0; font-size: 24px; color: var(--yellow); }
 
 /* 出走前の手順・レースの選択・手ごたえ */
-.stepno { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: var(--red); color: var(--white); font-size: 13px; }
+.stepno { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: var(--red); color: var(--white); font-size: 16px; }
 .opts-list { display: grid; gap: 10px; }
 .race-opt { display: grid; gap: 4px; width: 100%; text-align: left; padding: 8px 10px; border: 0; background: var(--ink); color: var(--white); box-shadow: inset 0 0 0 2px var(--dusk); }
 .race-opt[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--yellow); }
@@ -89,20 +89,20 @@ table.splits td.best { color: var(--yellow); }
 .mini-box canvas { image-rendering: pixelated; box-shadow: 0 0 0 4px var(--ink); cursor: pointer; }
 .feel { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; margin-top: 8px; font-size: 14px; min-height: 0; }
 .feel:empty { display: none; }
-.feel-mark { font-size: 30px; text-align: center; }
+.feel-mark { font-size: 32px; text-align: center; }
 .feel-mark.m1 { color: var(--yellow); }
 .feel-mark.m2 { color: var(--cream); }
 .feel-mark.m3 { color: var(--stone); }
-.spark { color: var(--yellow); font-size: 13px; }
+.spark { color: var(--yellow); font-size: 16px; }
 .spark.down { color: var(--rose); }
 .chip:disabled { opacity: .35; }
 .ochip { display: inline-flex; flex-direction: column; align-items: center; }
-.you { color: var(--yellow); font-size: 10px; line-height: 1; }
+.you { color: var(--yellow); font-size: 12px; line-height: 1; }
 .rc-reveal { margin-top: 4px; font-size: 15px; color: var(--yellow); }
 
 /* 卵を割る */
 .egg-box canvas { image-rendering: pixelated; cursor: pointer; }
-.hatch-hint { color: var(--yellow); font-size: 18px; min-height: 28px; }
+.hatch-hint { color: var(--yellow); font-size: 16px; min-height: 28px; }
 
 /* KAMO CUP のロゴ（ドット絵の画像。拡大しない） */
 .kc-logo { display: block; image-rendering: pixelated; }
@@ -112,14 +112,14 @@ table.splits td.best { color: var(--yellow); }
 /* 読みメモ・合いそう度・おすすめの調教・ふりかえり */
 .memo-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-bottom: 6px; }
 .memo-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--ink); padding: 4px 0; font-size: 12px; }
-.grade { font-size: 20px; line-height: 1; }
+.grade { font-size: 24px; line-height: 1; }
 .grade.g1, .fit.f1 { color: var(--yellow); }
 .grade.g2, .fit.f2 { color: var(--cream); }
 .grade.g3, .fit.f3 { color: var(--rose); }
 .grade.g0, .fit.f0 { color: var(--stone); }
-.fit { font-size: 15px; }
+.fit { font-size: 16px; }
 .chip.rec { box-shadow: inset 0 0 0 2px var(--yellow); position: relative; }
-.chip[data-tag]::after { content: attr(data-tag); position: absolute; top: -10px; right: -6px; font-size: 10px; padding: 0 4px; background: var(--yellow); color: var(--ink); }
+.chip[data-tag]::after { content: attr(data-tag); position: absolute; top: -10px; right: -6px; font-size: 12px; padding: 0 4px; background: var(--yellow); color: var(--ink); }
 .train-hint { margin-top: 10px; color: var(--cream); }
 .train-hint b { color: var(--yellow); }
 .tips .guide b { color: var(--yellow); }
@@ -127,27 +127,27 @@ table.splits td.best { color: var(--yellow); }
 /* やる気 */
 .mot-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0; font-size: 14px; }
 .mot-row.center { justify-content: center; }
-.mot { font-size: 15px; padding: 1px 8px; background: var(--ink); }
+.mot { font-size: 16px; padding: 1px 8px; background: var(--ink); }
 .mot.m4 { color: var(--red); box-shadow: inset 0 0 0 2px var(--red); }
 .mot.m3 { color: var(--orange); box-shadow: inset 0 0 0 2px var(--orange); }
 .mot.m2 { color: var(--cream); box-shadow: inset 0 0 0 2px var(--stone); }
 .mot.m1 { color: var(--sky); box-shadow: inset 0 0 0 2px var(--sky); }
 .mot.m0 { color: var(--stone); box-shadow: inset 0 0 0 2px var(--dusk); }
-.mot-change { margin-left: 6px; font-size: 13px; animation: blink .5s steps(2) 4; }
+.mot-change { margin-left: 6px; font-size: 16px; animation: blink .5s steps(2) 4; }
 .mot-change.up { color: var(--yellow); }
 .mot-change.down { color: var(--sky); animation: none; }
 @keyframes blink { 50% { opacity: 0; } }
 
 /* セルフレビューで直したところ */
 .race-opt .secbar { height: 16px; }
-.race-opt .sec { line-height: 16px; font-size: 11px; }
-.grade { font-size: 13px; }
+.race-opt .sec { line-height: 16px; font-size: 12px; }
+.grade { font-size: 16px; }
 .feel-mark.stars { font-size: 16px; letter-spacing: 1px; }
 .go-dock { position: sticky; bottom: 0; z-index: 5; padding: 8px 0 10px; background: var(--night); }
 .go-dock .go { margin-top: 0; }
 .go:disabled { background: var(--dusk); color: var(--stone); box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink); opacity: 1; }
 .ochip.mine .lane { box-shadow: 0 0 0 3px var(--yellow); }
-.ochip .you { font-size: 10px; color: var(--yellow); margin-top: 2px; }
+.ochip .you { font-size: 12px; color: var(--yellow); margin-top: 2px; }
 .result-hero { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin: 12px 16px 0; }
 .result-hero .badge { margin: 0; }
 .hero-line { font-size: 18px; color: var(--yellow); margin-top: 6px; }
@@ -157,8 +157,8 @@ table.splits td.best { color: var(--yellow); }
 .feel { grid-template-columns: auto 1fr; }
 
 /* 出走表: 持ち主（ゴースト）と作戦 */
-.entries .owner { font-size: 10px; color: var(--stone); line-height: 1.3; }
-.entries .tac { font-size: 11px; color: var(--cream); white-space: nowrap; }
+.entries .owner { font-size: 12px; color: var(--stone); line-height: 1.3; }
+.entries .tac { font-size: 12px; color: var(--cream); white-space: nowrap; }
 .entries .tac.senko { color: var(--orange); }
 /* 読みメモの性格 */
 .memo-traits { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 6px 0 4px; font-size: 13px; }
@@ -187,7 +187,7 @@ details.tips[open] summary { margin-bottom: 8px; }
 .album-bar b { color: var(--yellow); font-weight: 400; }
 .album-bar .px { vertical-align: middle; margin-right: 4px; }
 .album-new { color: var(--sky); margin-top: 2px; }
-.streak-up { margin: 10px 16px 0; text-align: center; font-size: 18px; color: var(--cream); }
+.streak-up { margin: 10px 16px 0; text-align: center; font-size: 16px; color: var(--cream); }
 .streak-up b { color: var(--yellow); font-weight: 400; font-size: 24px; }
 /* 図鑑 */
 .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; }
@@ -209,8 +209,8 @@ table.album-list td { padding: 4px; border-bottom: 2px solid var(--dusk); vertic
 /* 今日の決勝の出走表（1行がボタン） */
 .bet-row { display: grid; grid-template-columns: auto 1fr 26px 60px; align-items: center; gap: 6px; text-align: left; }
 .bet-row .br-duck { display: flex; align-items: center; gap: 4px; }
-.bet-row .owner { display: block; font-size: 10px; color: var(--stone); }
-.bet-row .mark { font-size: 18px; color: var(--yellow); text-align: center; }
+.bet-row .owner { display: block; font-size: 12px; color: var(--stone); }
+.bet-row .mark { font-size: 16px; color: var(--yellow); text-align: center; }
 .bet-row .odds { text-align: right; color: var(--cream); }
 /* 結果の区間タイムの表は、たたんでおく（ふりかえりを先に読む） */
 details.splits-box summary { cursor: pointer; font-size: 14px; color: var(--cream); list-style: none; }
@@ -219,7 +219,7 @@ details.splits-box[open] summary::before { content: '－ '; }
 details.splits-box[open] summary { margin-bottom: 8px; }
 .saved-line { margin: 6px 16px 0; }
 /* 引き継ぎコード */
-.code-out { font-size: 28px; letter-spacing: 4px; color: var(--yellow); text-align: center; margin: 8px 0; min-height: 0; }
+.code-out { font-size: 32px; letter-spacing: 4px; color: var(--yellow); text-align: center; margin: 8px 0; min-height: 0; }
 .code-out:empty { display: none; }
 .transfer .name-row { margin-top: 8px; }
 /* 下の読みもののリンク */
@@ -235,11 +235,11 @@ details.splits-box[open] summary { margin-bottom: 8px; }
 /* 思わぬエラーの案内 */
 .crash { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--red); color: var(--white); font-size: 14px; }
 /* 広告の枠（仮） */
-.ad-box { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 180px; border: 4px dashed var(--stone); color: var(--stone); font-size: 18px; text-align: center; }
+.ad-box { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 180px; border: 4px dashed var(--stone); color: var(--stone); font-size: 16px; text-align: center; }
 
 /* マッチングの演出: 見つかる前は黒い影がはずむ。見つかった行は一瞬光る */
 .matching .shadow .px { filter: brightness(0); animation: bob 0.6s steps(2) infinite; display: inline-block; }
-.matching .match-title { color: var(--yellow); font-size: 14px; }
+.matching .match-title { color: var(--yellow); font-size: 16px; }
 .matching tr.found td { animation: found 0.4s steps(2) 1; }
 @keyframes bob { 50% { transform: translateY(-2px); } }
 @keyframes found { 0% { background: var(--yellow); } 100% { background: transparent; } }
@@ -251,21 +251,21 @@ details.splits-box[open] summary { margin-bottom: 8px; }
 .tomorrow b { color: var(--yellow); font-weight: 400; }
 /* きのうの殿堂 */
 .hall { margin: 12px 16px 0; padding: 8px 10px; background: var(--ink); border: 2px solid var(--orange); }
-.hall-title { color: var(--orange); font-size: 14px; margin-bottom: 4px; }
+.hall-title { color: var(--orange); font-size: 16px; margin-bottom: 4px; }
 .hall-row { display: grid; grid-template-columns: 22px auto 1fr; gap: 8px; align-items: center; font-size: 14px; color: var(--cream); }
 .hall-row b { font-weight: 400; color: var(--white); }
-.hall-row .owner { display: block; font-size: 11px; color: var(--stone); }
+.hall-row .owner { display: block; font-size: 12px; color: var(--stone); }
 .hall-rank { text-align: center; color: var(--ink); background: var(--stone); }
 .hall-rank.r1 { background: var(--yellow); }
 .hall-rank.r2 { background: var(--cream); }
 
 /* 留守のあいだに・宿敵 */
 .news { margin: 12px 16px 0; padding: 8px 10px; background: var(--ink); border: 2px solid var(--sky); color: var(--cream); font-size: 14px; }
-.news-title { color: var(--sky); font-size: 14px; margin-bottom: 2px; }
+.news-title { color: var(--sky); font-size: 16px; margin-bottom: 2px; }
 .news-row b { color: var(--yellow); font-weight: 400; }
 .nemesis-line { margin-top: 4px; }
 .tag.red { border-color: var(--red); color: var(--white); background: var(--red); }
-.nemesis-win { color: var(--yellow); font-size: 18px; }
+.nemesis-win { color: var(--yellow); font-size: 24px; }
 .nemesis-lose { color: var(--rose); font-size: 16px; }
 
 /* 週間カップ */
@@ -280,7 +280,7 @@ details.splits-box[open] summary { margin-bottom: 8px; }
 .memo-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
 .stat-ans { margin-top: 10px; }
 .sbar { display: grid; grid-template-columns: 4.6em 4.2em 1fr 4.6em; gap: 6px; align-items: center; margin: 4px 0; font-size: 14px; }
-.sbar .end { color: var(--stone); text-align: center; font-size: 11px; }
+.sbar .end { color: var(--stone); text-align: center; font-size: 12px; }
 .strack { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
 .strack i { height: 12px; background: var(--ink); box-shadow: inset 0 0 0 2px var(--dusk); }
 .strack i:nth-child(3) { box-shadow: inset 0 0 0 2px var(--stone); }
@@ -311,11 +311,11 @@ div.kotsu.learned { border-style: solid; background: var(--ink); }
 .hint-toggle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 16px 0; }
 /* ヒントのスイッチ（今の状態に色がつく。D137） */
 .hint-sw { display: inline-flex; padding: 0; border: 2px solid var(--stone); background: var(--ink); cursor: pointer; }
-.hint-sw span { padding: 3px 10px; font-size: 13px; color: var(--stone); }
+.hint-sw span { padding: 3px 10px; font-size: 16px; color: var(--stone); }
 .hint-sw span.cur { background: var(--yellow); color: var(--ink); }
 .hint-sw:disabled { opacity: 0.5; cursor: default; }
 .auto-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 16px 0; }
-.auto-pick .btn { font-size: 15px; padding: 6px 14px; }
+.auto-pick .btn { font-size: 16px; padding: 6px 14px; }
 .auto-pick .btn:disabled { opacity: 0.5; }
 /* 読みメモ（分かったものだけ） */
 .memo-unknown { margin-top: 6px; color: var(--cream); }
@@ -324,7 +324,7 @@ div.kotsu.learned { border-style: solid; background: var(--ink); }
 .memo-fold > summary { list-style: none; cursor: pointer; }
 .memo-fold > summary::-webkit-details-marker { display: none; }
 .memo-fold > summary h2 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-.memo-fold .fold-mark::after { content: '▼'; font-size: 12px; color: var(--sky); }
+.memo-fold .fold-mark::after { content: '▼'; font-size: 16px; color: var(--sky); }
 .memo-fold[open] .fold-mark::after { content: '▲'; }
 .memo-fold .memo-mini { color: var(--cream); }
 .memo-fold[open] .memo-mini { display: none; }
@@ -335,7 +335,7 @@ div.kotsu.learned { border-style: solid; background: var(--ink); }
 .rank-note { margin: 4px 16px 0; }
 /* 作戦のボタンの、ふつうの言葉（D094） */
 .tac-btn { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.25; }
-.tac-plain { font-size: 11px; color: var(--cream); }
+.tac-plain { font-size: 12px; color: var(--cream); }
 .tac-btn[aria-pressed="true"] .tac-plain { color: var(--ink); }
 .mark-legend b { color: var(--yellow); font-weight: 400; }
 .mark-legend .ml { white-space: nowrap; margin-right: 10px; }
@@ -356,9 +356,9 @@ body.stream #app .small, body.stream #app .muted { font-size: 16px; }
 .final-forms { margin: 6px 0 8px; }
 .final-forms .ff { padding: 4px 0; border-bottom: 2px solid var(--dusk); }
 .bet-row .form { grid-column: 1 / -1; margin-top: 0; padding-left: 4px; }
-.bet-row .owner { font-size: 11px; }
+.bet-row .owner { font-size: 12px; }
 /* お店（D103） */
-.shop-pt { font-size: 28px; color: var(--yellow); margin: 4px 0; }
+.shop-pt { font-size: 32px; color: var(--yellow); margin: 4px 0; }
 .shop-list { display: grid; gap: 6px; margin-top: 8px; }
 .shop-row { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 2px solid var(--dusk); }
 .sws { display: flex; gap: 2px; }
@@ -386,7 +386,7 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .vs-prep h2:first-child { margin-top: 0; }
 .duel-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .duel-link { margin: 8px 0; padding: 8px; background: var(--night); color: var(--yellow); word-break: break-all; box-shadow: inset 0 0 0 2px var(--ink); }
-.live-clock { font-size: 20px; color: var(--yellow); margin-bottom: 4px; }
+.live-clock { font-size: 24px; color: var(--yellow); margin-bottom: 4px; }
 .live-members td { vertical-align: middle; }
 .vs-box [data-duels] { margin-top: 10px; }
 /* 昇級ポイント（D109） */
@@ -395,7 +395,7 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .pts-row .pips i { width: 10px; height: 10px; background: var(--night); box-shadow: inset 0 0 0 2px var(--dusk); }
 .pts-row .pips i.on { background: var(--yellow); box-shadow: inset 0 0 0 2px var(--orange); }
 /* 仲間の部屋（D111） */
-.room-code { font-size: 20px; color: var(--yellow); letter-spacing: 2px; }
+.room-code { font-size: 24px; color: var(--yellow); letter-spacing: 2px; }
 .room-box [data-host-box] { margin-top: 8px; }
 .room-box [data-host-box] .go { width: 100%; margin: 8px 0 0; }
 /* 重賞の格の札（D112） */
@@ -407,11 +407,11 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .kuse-new { margin-top: 4px; color: var(--rose); }
 .kuse-new .dot { color: var(--red); }
 /* 音の素材のクレジット（D114。魔王魂は表記が必要） */
-.kc-foot .credit { flex-basis: 100%; text-align: center; font-size: 11px; color: var(--stone); }
+.kc-foot .credit { flex-basis: 100%; text-align: center; font-size: 12px; color: var(--stone); }
 .kuse-box h2 { margin-bottom: 4px; }
 .kuse-box .tag.kuse { margin-left: 0; }
 /* レース名（D116） */
-.race-name { display: block; color: var(--yellow); font-size: 15px; margin-bottom: 4px; }
+.race-name { display: block; color: var(--yellow); font-size: 16px; margin-bottom: 4px; }
 .race-name-won { color: var(--yellow); }
 .tag.grade.yosen { border-color: var(--cream); }
 .tag.grade.kessho { background: var(--red); border-color: var(--red); color: var(--white); }
@@ -419,7 +419,7 @@ a.go { text-decoration: none; text-align: center; box-sizing: border-box; }
 .vs-box .vs-open { width: 100%; }
 .vs-menu .btn { width: 100%; margin-top: 10px; }
 .vs-menu .btn:first-child { margin-top: 0; }
-.nav-small .btn { font-size: 13px; padding: 8px 6px; }
+.nav-small .btn { font-size: 16px; padding: 8px 6px; }
 .rest-box h2 { margin-bottom: 4px; }
 /* 図鑑から、引退カードをひらく（D119） */
 .album-list .card-link { color: var(--yellow); font-size: 12px; }
@@ -469,14 +469,14 @@ body.big #app .form-note { font-size: 15px; }
 .pd.self { color: var(--yellow); writing-mode: horizontal-tb; }
 .pd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 4px; }
 .pd.p1 { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.pd-l { color: var(--stone); font-size: 11px; margin-left: auto; }
+.pd-l { color: var(--stone); font-size: 12px; margin-left: auto; }
 .pd-g { display: grid; gap: 2px; }
 .pd.g { font-size: 12px; color: var(--cream); }
-.stud-tag { margin-left: 4px; font-size: 10px; }
+.stud-tag { margin-left: 4px; font-size: 12px; }
 
 /* 一緒に見る部屋（D143） */
 .watch-new { margin-top: 4px; }
-.watch-count { font-size: 28px; color: var(--yellow); padding: 12px 0; }
+.watch-count { font-size: 32px; color: var(--yellow); padding: 12px 0; }
 
 /* おかわりの組（D145） */
 .extra-offer { margin-top: 8px; }
@@ -535,7 +535,7 @@ body.big #app .form-note { font-size: 15px; }
 .tickets .tk-buy { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
 
 /* 効き目の印と見通し（速・伸・気。D163） */
-.chip .fx { display: block; font-size: 11px; line-height: 1.2; margin-top: 2px; }
+.chip .fx { display: block; font-size: 12px; line-height: 1.2; margin-top: 2px; }
 .chip .fx:empty { display: none; }
 .chip .fx i { font-style: normal; margin: 0 2px; }
 .chip .fx i.up, .outlook b.up { color: var(--leaf); }
@@ -574,3 +574,6 @@ body.big #app .form-note { font-size: 15px; }
 .titles .ach-body { flex: 1 1 auto; }
 .titles .title-row.rare.got b { color: var(--rose); }
 .titles .ach-meta { color: var(--stone); }
+
+/* 小さい字は Zen Kaku の太字（D174。DotGothic16 は 16px より小さいと線が細くにじむ） */
+.go small, .wtag, .you, .sec, .race-opt .sec, .ochip .you, .entries .tac, .event-bar .ev-tag, .tag-legend .lg, .pd.g, .nav a { font-family: 'Zen Kaku Gothic New', system-ui, sans-serif; font-weight: 700; letter-spacing: 0; }

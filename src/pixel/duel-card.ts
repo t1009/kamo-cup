@@ -47,7 +47,6 @@ export function renderDuelCard(d: DuelCardData): Raster {
   r.frame(12, 12, W - 24, H - 24, 8, 'red');
   r.frame(28, 28, W - 56, H - 56, 4, 'dusk');
   drawWordmark(r, 'KAMO CUP', 52, 46, { scale: 3, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 3, shadow: 'red', shadowOffset: 3, highlight: 'white', bold: true });
-  drawRight(r, '#KAMOCUP', W - 56, 62, 'stone', 1);
 
   // 左: 昼のコース（空と芝）と天気、待ちかまえるカモ（16×16 を 18倍、右向きのまま）
   const SX = 52;
@@ -84,7 +83,7 @@ export function renderDuelCard(d: DuelCardData): Raster {
   drawText(r, '挑戦状', RX, 140, 'red', 5);
   const from = `${d.owner}さんから`;
   drawText(r, from, RX + 16 * 5 * 3 + 24, 172, 'cream', fit(from, RW - 16 * 15 - 24, 2));
-  drawText(r, d.stable ? '厩舎の引退カモ' : '今日のカモ', RX, 236, 'stone', 2);
+  drawText(r, d.stable ? '厩舎の引退カモ' : '今日のカモ', RX, 236, 'cream', 2);
   const nm = d.name;
   const ns = fit(nm, RW - textWidth(d.stage) * 2 - 48, 4, 2);
   drawText(r, nm, RX, 268, 'white', ns);
@@ -99,6 +98,6 @@ export function renderDuelCard(d: DuelCardData): Raster {
   const qs = fit(q, RW - 32, 4, 2);
   drawText(r, q, RX + 16, 352 + Math.floor((88 - 16 * qs) / 2), 'yellow', qs);
   drawText(r, '登録なし・1分で勝負。挑めるのは3回まで', RX, 462, 'cream', 2);
-  drawRight(r, 'お金を賭けないカモレース', W - 56, 560, 'stone', 2);
+  drawRight(r, 'お金を賭けないカモレース', W - 56, 556, 'cream', 2);
   return r;
 }

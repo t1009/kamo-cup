@@ -130,8 +130,8 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
 
   // 上の帯: ロゴと日付
   drawWordmark(r, 'KAMO CUP', 52, 46, { scale: 3, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 3, shadow: 'red', shadowOffset: 3, highlight: 'white', bold: true });
-  drawRight(r, d.dayLabel, W - 56, 56, 'cream', 2);
-  drawRight(r, '#KAMOCUP', W - 56, 94, 'stone', 1);
+  // 日付は3倍（タイムラインで約1/3に縮んでも読める大きさ。D174）。#KAMOCUP はシェアの文に入るので絵には描かない
+  drawRight(r, d.dayLabel, W - 56, 50, 'cream', 3);
 
   // 左: 舞台とカモ（16×16 を 18倍）
   const SX = 52;
@@ -158,6 +158,16 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   r.rect(PX, PY, PW, 48, 'wood');
   r.rect(PX, PY, PW, 8, d.tone === 'win' ? 'yellow' : d.tone === 'good' ? 'red' : 'bark');
   r.rect(PX, PY + 40, PW, 8, 'bark');
+  // 勝ったときは紙ふぶき（カモの後ろに。体の上に散ると汚れて見える。D174）
+  if (d.tone !== 'bad') {
+    const cols = ['yellow', 'rose', 'sky', 'leaf', 'white'];
+    for (let k = 0; k < 22; k++) {
+      const x = SX + 12 + ((k * 97) % (SW - 24));
+      // 紙ふぶきは、コマごとに少しずつ落ちる（8コマで1周）
+      const y = SY + 96 + (((k * 53) + f * 15) % 120);
+      r.rect(x, y, 8, k % 3 ? 8 : 16, cols[k % cols.length]!);
+    }
+  }
   // カモ（足が台の上にのるように、絵のいちばん下の行を台の上の縁にそろえる）
   const S = 18;
   drawDuck(r, d, f, SX + Math.round(SW / 2), PY, S, SY + 8);
@@ -187,23 +197,13 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
     r.rect(SX, SY + SH - 8 - h, SW, h, 'ink');
     lines.forEach(([l, col], k) => drawText(r, l, SX + 12, SY + SH - 8 - h + 4 + k * 34, col, 2));
   }
-  // 勝ったときは紙ふぶき
-  if (d.tone !== 'bad') {
-    const cols = ['yellow', 'rose', 'sky', 'leaf', 'white'];
-    for (let k = 0; k < 22; k++) {
-      const x = SX + 12 + ((k * 97) % (SW - 24));
-      // 紙ふぶきは、コマごとに少しずつ落ちる（8コマで1周）
-      const y = SY + 96 + (((k * 53) + f * 15) % 120);
-      r.rect(x, y, 8, k % 3 ? 8 : 16, cols[k % cols.length]!);
-    }
-  }
 
   // 右: 名前・見出し・戦績・順位
   const RX = 488;
   const RW = W - 56 - RX;
   drawText(r, d.name, RX, 132, 'white', 4);
   if (d.tag) drawText(r, d.tag, RX, 206, 'yellow', 2);
-  else drawText(r, d.en ? d.lookName || 'Plain duck' : d.lookName ? `${d.lookName}のカモ` : 'ふつうのカモ', RX, 206, 'stone', 2);
+  else drawText(r, d.en ? d.lookName || 'Plain duck' : d.lookName ? `${d.lookName}のカモ` : 'ふつうのカモ', RX, 206, 'cream', 2);
   // 見出しの札
   const badge = d.tone === 'win' ? 'yellow' : d.tone === 'good' ? 'orange' : 'stone';
   const hw = textWidth(d.head) * 3 + 40;
@@ -222,8 +222,10 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
     const col = rc.place === 1 ? 'yellow' : rc.place === 2 ? 'cream' : 'stone';
     r.rect(x, BY, 56, 56, 'ink');
     r.rect(x + 4, BY + 4, 48, 48, col);
-    drawText(r, String(rc.place), x + 16, BY + 12, 'ink', 2);
-    drawText(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + 12, BY + 58, 'stone', 2);
+    // 着順は3倍でマスいっぱいに、クラスの字はクリーム色（灰色は縮むと消える。D174）
+    const ps = String(rc.place);
+    drawText(r, ps, x + 4 + Math.round((48 - textWidth(ps) * 3) / 2), BY + 4, 'ink', 3);
+    drawText(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + 12, BY + 58, 'cream', 2);
   });
 
   // 今週の中の順位（いちばん大きく。比べる相手は、今週の本物のプレイヤーか、30人に届かないうちはあなたの卵のゴースト。D122）
@@ -333,7 +335,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   drawCenter(r, d.name, CX, y, 'white', 6);
   y += 110;
   if (d.tag) drawCenter(r, d.tag, CX, y, 'yellow', 3);
-  else drawCenter(r, d.en ? d.lookName || 'Plain duck' : d.lookName ? `${d.lookName}のカモ` : 'ふつうのカモ', CX, y, 'stone', 3);
+  else drawCenter(r, d.en ? d.lookName || 'Plain duck' : d.lookName ? `${d.lookName}のカモ` : 'ふつうのカモ', CX, y, 'cream', 3);
   if (d.nohint) {
     y += 64;
     const lab = d.en ? 'NO HINTS' : '自力読み';
@@ -360,7 +362,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
     r.rect(x, y, box, box, 'ink');
     r.rect(x + 6, y + 6, box - 12, box - 12, col);
     drawCenter(r, String(rc.place), x + box / 2, y + 18, 'ink', 3);
-    drawCenter(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + box / 2, y + box + 6, 'stone', 2);
+    drawCenter(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + box / 2, y + box + 6, 'cream', 3);
   });
 
   // 上位%と二つ名（いちばん大きく）
@@ -381,6 +383,6 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
 
   // いちばん下: 誘いのひとこと
   r.rect(28 + 4, H - 28 - 4 - 104, W - 64, 104, 'ink');
-  drawCenter(r, d.en ? 'Duck racing, no money  #KAMOCUP' : 'お金を賭けないカモレース　#KAMOCUP', CX, H - 28 - 4 - 104 + 32, 'cream', 3);
+  drawCenter(r, d.en ? 'Duck racing, no money' : 'お金を賭けないカモレース', CX, H - 28 - 4 - 104 + 32, 'cream', 3);
   return r;
 }
