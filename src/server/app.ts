@@ -492,7 +492,8 @@ export function createApp(deps: AppDeps) {
     let title = 'KAMO CUP カモカップ';
     // 主な利用者は、競馬・ボートレース好きでお金は賭けたくない人（D132）
     let desc = 'お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。登録なし。';
-    let img = `${deps.publicOrigin}/kamo-cup-title.png`;
+    // 引退カードがないときは、サイトのカード（D173。1200×630）
+    let img = `${deps.publicOrigin}/kamo-cup-og.png`;
     if (run) {
       const d = cardDataOf(run, '');
       title = d.en ? `${run.name}: ${d.head} | KAMO CUP` : `${run.name}：${run.head}｜KAMO CUP`;
@@ -505,10 +506,11 @@ export function createApp(deps: AppDeps) {
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(desc)}">`,
       `<meta property="og:image" content="${escapeHtml(img)}">`,
-      ...(run ? ['<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">'] : []),
+      '<meta property="og:image:width" content="1200">',
+      '<meta property="og:image:height" content="630">',
       '<meta property="og:type" content="website">',
       `<meta property="og:url" content="${escapeHtml(id === null ? `${deps.publicOrigin}/` : `${deps.publicOrigin}/k/${id}`)}">`,
-      `<meta name="twitter:card" content="${run ? 'summary_large_image' : 'summary'}">`,
+      '<meta name="twitter:card" content="summary_large_image">',
       `<meta name="description" content="${escapeHtml(desc)}">`,
     ].join('\n    ');
     const html = (await deps.duckHtml()).replace('<!--OGP-->', () => meta).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
@@ -531,15 +533,16 @@ export function createApp(deps: AppDeps) {
     const desc = d
       ? d.en ? `${hitRareText(d).main}: ${d.name} (${d.odds.toFixed(1)}x). Duck racing in pixel art, no money involved.` : `${hitRareText(d).main}。${d.name}（倍率 ${d.odds.toFixed(1)}倍）。お金を賭けない、ドット絵のカモレース。今夜の予想は無料。`
       : 'お金を賭けない、ドット絵のカモレース。登録なし。';
-    const img = h ? `${deps.publicOrigin}/og/h/${h.code}.png` : `${deps.publicOrigin}/kamo-cup-title.png`;
+    const img = h ? `${deps.publicOrigin}/og/h/${h.code}.png` : `${deps.publicOrigin}/kamo-cup-og.png`;
     const meta = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(desc)}">`,
       `<meta property="og:image" content="${escapeHtml(img)}">`,
-      ...(h ? ['<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">'] : []),
+      '<meta property="og:image:width" content="1200">',
+      '<meta property="og:image:height" content="630">',
       '<meta property="og:type" content="website">',
       `<meta property="og:url" content="${escapeHtml(`${deps.publicOrigin}/h/${h?.code ?? ''}`)}">`,
-      `<meta name="twitter:card" content="${h ? 'summary_large_image' : 'summary'}">`,
+      '<meta name="twitter:card" content="summary_large_image">',
       `<meta name="description" content="${escapeHtml(desc)}">`,
     ].join('\n    ');
     const html = (await deps.duckHtml()).replace('<!--OGP-->', () => meta).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
@@ -593,11 +596,12 @@ export function createApp(deps: AppDeps) {
     const meta = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(desc)}">`,
-      `<meta property="og:image" content="${escapeHtml(d ? `${deps.publicOrigin}/og/c/${d.code}.png` : `${deps.publicOrigin}/kamo-cup-title.png`)}">`,
-      ...(d ? ['<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">'] : []),
+      `<meta property="og:image" content="${escapeHtml(d ? `${deps.publicOrigin}/og/c/${d.code}.png` : `${deps.publicOrigin}/kamo-cup-og.png`)}">`,
+      '<meta property="og:image:width" content="1200">',
+      '<meta property="og:image:height" content="630">',
       '<meta property="og:type" content="website">',
       `<meta property="og:url" content="${escapeHtml(`${deps.publicOrigin}/c/${d?.code ?? ''}`)}">`,
-      `<meta name="twitter:card" content="${d ? 'summary_large_image' : 'summary'}">`,
+      '<meta name="twitter:card" content="summary_large_image">',
       `<meta name="description" content="${escapeHtml(desc)}">`,
     ].join('\n    ');
     const html = (await deps.duckHtml()).replace('<!--OGP-->', () => meta).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);

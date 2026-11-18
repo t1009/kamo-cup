@@ -3,6 +3,7 @@
  * - src/web/public/kamo-cup-header.png … 見出し用（背景は ink）
  * - src/web/public/kamo-cup-title.png  … タイトル画面用（背景は night。カモとカタカナの読みつき）
  * - src/web/public/kamo-favicon.svg    … ファビコン（カモの頭）
+ * - src/web/public/kamo-cup-og.png     … サイトのカード（OGP。1200×630。D173）
  */
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -11,6 +12,7 @@ import { drawText, textWidth } from '../src/pixel/text.ts';
 import { drawWordmark, type WordmarkStyle } from '../src/pixel/logo.ts';
 import { PALETTES } from '../src/generated/art.ts';
 import { duckGrid } from '../src/web/duck/look.ts';
+import { renderSiteCard } from '../src/pixel/site-card.ts';
 
 const colors = PALETTES.jikkyo!.colors;
 const deflate = async (raw: Uint8Array<ArrayBuffer>) => new Uint8Array(deflateSync(raw));
@@ -62,7 +64,8 @@ function markWidth(text: string, scale: number): number {
   }
   writeFileSync('src/web/public/kamo-favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" shape-rendering="crispEdges"><title>KAMO CUP</title>${rects.join('')}</svg>`);
 }
-process.stdout.write('ロゴ: kamo-cup-header.png / kamo-cup-title.png / kamo-favicon.svg\n');
+writeFileSync('src/web/public/kamo-cup-og.png', await encodePng(renderSiteCard(), colors, deflate));
+process.stdout.write('ロゴ: kamo-cup-header.png / kamo-cup-title.png / kamo-favicon.svg / kamo-cup-og.png\n');
 
 // ホーム画面のアイコンと manifest（PWA。D148）: 王冠とほっぺのクリーム色のカモ1羽（16×16）を整数倍で、夜の色の上に置く
 {

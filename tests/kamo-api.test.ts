@@ -363,7 +363,10 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     const b = browser(s.app);
     const page = await b('/k/999');
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain('kamo-cup-title.png');
+    // 絵はサイトのカード（D173。1200×630 の大きな絵）
+    const html = await page.text();
+    expect(html).toContain('kamo-cup-og.png');
+    expect(html).toContain('summary_large_image');
     expect((await b('/og/k/999.png')).status).toBe(404);
   });
 });
