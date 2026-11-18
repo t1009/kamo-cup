@@ -3,11 +3,15 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body { background: var(--ink); color: var(--white); font-family: 'Zen Kaku Gothic New', system-ui, sans-serif; font-size: 15px; line-height: 1.6;
-  -webkit-text-size-adjust: 100%; }
+  -webkit-text-size-adjust: 100%;
+  /* 改行は文節で（「コ/ース」のように言葉の途中で切らない）。最後の行が1字だけにならないように。入らない長さのときだけ途中で切る（D176） */
+  word-break: auto-phrase; text-wrap: pretty; overflow-wrap: break-word; }
 #app { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--night); padding-bottom: 96px; overflow-x: hidden; }
 a { color: var(--yellow); }
 button { font: inherit; color: inherit; cursor: pointer; }
-button:disabled { cursor: not-allowed; opacity: .55; }
+/* 押せないボタン（D176）: 半透明にすると下の色と混ざってパレットにない色が出るので、パレットの色（夜の地・灰の字）に置きかえる */
+button:disabled { cursor: not-allowed; color: var(--stone); }
+.btn:disabled { background: var(--night); color: var(--stone); }
 .px { display: inline-block; line-height: 0; vertical-align: middle; }
 .px svg { image-rendering: pixelated; display: block; }
 /* ドットの文字（D174）: DotGothic16 は 16px の格子の字。8px の倍数（16・24・32）で使い、字の間は空けない（ずれてにじむ）。太字にしない（にせの太字でにじむ）。
@@ -37,7 +41,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .booth .win { position: absolute; left: 16px; right: 16px; top: 12px; height: 70px; background: var(--night); box-shadow: inset 0 0 0 4px var(--ink); }
 .booth .win i { position: absolute; width: 4px; height: 4px; background: var(--yellow); }
 .booth .lamp { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); animation: lamp 2s steps(1) infinite; }
-@keyframes lamp { 50% { opacity: .7; } }
+@keyframes lamp { 50% { opacity: 0; } }
 .booth .desk { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; background: var(--wood); border-top: 4px solid var(--ink); box-shadow: inset 0 4px 0 0 var(--bark); }
 .booth .kuma { position: absolute; left: 46px; bottom: 34px; z-index: 1; }
 .booth .kitsune { position: absolute; right: 46px; bottom: 34px; z-index: 1; }
@@ -130,7 +134,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .boast { margin: 12px 20px 0; font-size: 16px; line-height: 1.6; text-align: center; }
 .boast em { font-style: normal; color: var(--yellow); font-size: 24px; display: block; }
 .boast em.long { font-size: 19px; }
-.step { transition: opacity .4s steps(3); }
+/* 順に出す行は、段をつけずにぱっと出す（途中の半透明でパレットにない色を出さない。D176） */
+.step { transition: none; }
 .step.wait { opacity: 0; }
 table.final { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.final td { padding: 6px 4px; border-bottom: 2px solid var(--dusk); vertical-align: middle; }

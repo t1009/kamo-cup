@@ -45,7 +45,8 @@ table.splits td.best { color: var(--yellow); }
 .hide { display: none !important; }
 .talk { margin: 10px 16px 0; min-height: 96px; }
 .talk .line { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: center; font-size: 14px; padding: 3px 0; }
-.talk .line + .line { opacity: .6; }
+/* 実況の古い行は字を灰に（半透明にするとキャラの絵まで薄くなり、パレットにない色が出る。D176） */
+.talk .line + .line { color: var(--stone); }
 
 /* 戦績の帯 */
 .strip { display: flex; gap: 4px; margin: 6px 0; }
@@ -95,7 +96,8 @@ table.splits td.best { color: var(--yellow); }
 .feel-mark.m3 { color: var(--stone); }
 .spark { color: var(--yellow); font-size: 16px; }
 .spark.down { color: var(--rose); }
-.chip:disabled { opacity: .35; }
+.chip:disabled { background: var(--night); color: var(--stone); box-shadow: inset 0 0 0 2px var(--dusk); }
+.chip:disabled .lane { background: var(--dusk); color: var(--stone); box-shadow: none; }
 .ochip { display: inline-flex; flex-direction: column; align-items: center; }
 .you { color: var(--yellow); font-size: 12px; line-height: 1; }
 .rc-reveal { margin-top: 4px; font-size: 15px; color: var(--yellow); }
@@ -153,7 +155,6 @@ table.splits td.best { color: var(--yellow); }
 .hero-line { font-size: 18px; color: var(--yellow); margin-top: 6px; }
 .hop-up { animation: hop .5s steps(2) 4; }
 @keyframes hop { 50% { transform: translateY(-6px); } }
-.hop-down { opacity: .85; }
 .feel { grid-template-columns: auto 1fr; }
 
 /* 出走表: 持ち主（ゴースト）と作戦 */
@@ -313,10 +314,10 @@ div.kotsu.learned { border-style: solid; background: var(--ink); }
 .hint-sw { display: inline-flex; padding: 0; border: 2px solid var(--stone); background: var(--ink); cursor: pointer; }
 .hint-sw span { padding: 3px 10px; font-size: 16px; color: var(--stone); }
 .hint-sw span.cur { background: var(--yellow); color: var(--ink); }
-.hint-sw:disabled { opacity: 0.5; cursor: default; }
+.hint-sw:disabled { color: var(--stone); cursor: default; }
 .auto-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 16px 0; }
 .auto-pick .btn { font-size: 16px; padding: 6px 14px; }
-.auto-pick .btn:disabled { opacity: 0.5; }
+.auto-pick .btn:disabled { background: var(--night); color: var(--stone); }
 /* 読みメモ（分かったものだけ） */
 .memo-unknown { margin-top: 6px; color: var(--cream); }
 .memo-more { margin-top: 6px; }
@@ -558,8 +559,9 @@ body.big #app .form-note { font-size: 15px; }
 /* 称号（D165） */
 .tag.title-tag { background: var(--dusk); color: var(--yellow); margin-right: 4px; }
 .title-bar { margin-bottom: 6px; }
-.titles .title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--night); opacity: 0.55; }
-.titles .title-row.got { opacity: 1; }
+.titles .title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 2px solid var(--night); color: var(--stone); }
+.titles .title-row:not(.got) b { color: var(--stone); }
+.titles .title-row.got { color: var(--white); }
 .titles .title-row.got b { color: var(--yellow); }
 .block { display: block; }
 

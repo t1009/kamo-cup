@@ -24,6 +24,8 @@ function detect(): Lang {
 }
 
 export const lang: Lang = typeof location === 'undefined' ? 'ja' : detect();
+// ページの言語を合わせる（日本語の文節で改行する word-break: auto-phrase は lang="ja" のときだけ効く。読み上げにも使われる。D176）
+if (typeof document !== 'undefined') document.documentElement.lang = lang;
 
 /** 文を今の言語にする。vars の {名前} を差しこむ。 */
 export function t(ja: string, vars?: Record<string, string | number>): string {
