@@ -986,7 +986,11 @@ let usedItems: ItemId[] = [];
 async function refreshWallet(): Promise<void> {
   try {
     const res = await fetch('/api/kamo/wallet', { credentials: 'same-origin' });
-    if (res.ok) wallet = (await res.json()) as Wallet;
+    if (res.ok) {
+      wallet = (await res.json()) as Wallet;
+      // 払い戻しで解除した実績（D166）
+      checkUnlocks();
+    }
   } catch {
     /* つながらなければ前のまま */
   }
@@ -2326,8 +2330,9 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
   setTimeout(step, 0);
 
   const showCard = (topPercent: number, trials: number, real: boolean, rec: Saved | null) => {
-    // 厩舎に1羽ふえた（D154）
+    // 厩舎に1羽ふえた（D154）。引退で解除した実績を知らせる（D166）
     stableList = null;
+    if (rec) checkUnlocks();
     const pt = rarityPoints(topPercent);
     // 見出しは、サーバーと同じ日本語の文（careerHead）を元にして、見せるときに訳す
     const head = careerHead(c);
@@ -2354,7 +2359,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const streakUp = !wasStreak.playedToday;
     const dayName = (today ? `${jpDay(c.date)}` : `${jpDay(c.date)}${tr('の')}${tr('おかわり')}`) + (today && c.lineage ? (lang === 'en' ? ` · Gen ${genOf(c.lineage)}` : `・${genOf(c.lineage)}代目`) : '');
     const bestWin = [...c.races].filter((x) => x.place === 1 && titleOf(x.stage, x.title)).sort((x, y) => classIndex(y.stage) - classIndex(x.stage) || (y.stage === 'g2' ? 1 : 0) - (x.stage === 'g2' ? 1 : 0))[0];
-    const shareText = enPunct([`KAMO CUP ${dayName}`, `${c.name}：${trx(head)}${tag ? `（${tag}）` : ''}`, ...(myTitle ? [`${tr('称号')} ${trx(myTitle)}`] : []), ...(bestWin ? [`${tr('勝ったレース')} ${titleWithGrade(bestWin.stage, bestWin.title)}`] : []), `${tr('戦績')} ${strip}`, `${tr('今日の上位')}${topPercent}%（${title}）${readHits >= 2 ? `${tr('　読み当て')} ${readHits}/3` : ''}`, '#KAMOCUP'].join('\n'));
+    const shareText = enPunct([`KAMO CUP ${dayName}`, `${c.name}：${trx(head)}${tag ? `（${tag}）` : ''}`, ...(myTitle ? [`${tr('実績')}「${trx(myTitle)}」`] : []), ...(bestWin ? [`${tr('勝ったレース')} ${titleWithGrade(bestWin.stage, bestWin.title)}`] : []), `${tr('戦績')} ${strip}`, `${tr('今日の上位')}${topPercent}%（${title}）${readHits >= 2 ? `${tr('　読み当て')} ${readHits}/3` : ''}`, '#KAMOCUP'].join('\n'));
     // 記録できたら、引退カードの絵つきの着地ページ。できなければ遊ぶページ
     const url = rec ? `${location.origin}/k/${rec.id}` : `${location.origin}/duck.html`;
     const traitsHtml = [c.ability.quirk, ...(c.ability.quirk2 ? [c.ability.quirk2] : [])].map((q) => `<b>${tr(QUIRK_NAME[q])}</b>　${esc(tr(QUIRK_LABEL[q]).replace(tr(QUIRK_NAME[q]), '').replace(/^（|）$/g, ''))}`).join('<br>');
@@ -2773,6 +2778,8 @@ function vsResultScreen(r: VersusRace, head: string, lines: string[], buttons: s
     <div class="btns">${buttons}</div>`);
   sfx(r.place === 1 ? 'win' : 'reward');
   bind();
+  // 対戦で解除した実績（D166）
+  checkUnlocks();
 }
 
 /** 対戦のボタン（いっせいレース・挑戦状・招待レース）を結ぶ（あるものだけ）。 */
@@ -3988,7 +3995,7 @@ function readNum(key: string): number {
 
 /** 自分の称号（src/server/kamotitles.ts の TitlesView。D165）。 */
 interface TitlesView {
-  titles: Array<{ id: string; name: string; group: string; groupLabel: string; note: string; earned: boolean }>;
+  titles: Array<{ id: string; name: string; group: string; groupLabel: string; note: string; earned: boolean; unlockedAt: string | null; rate: number }>;
   earned: number;
   total: number;
   pick: string | null;
@@ -4000,7 +4007,7 @@ let myTitle: string | null = null;
 /** 呼び名の前の称号の札。 */
 const titleTag = (t: string | undefined): string => (t ? `<span class="tag title-tag">${esc(trx(t))}</span>` : '');
 
-/** 今日のカモの画面の、称号の欄（選んでいる称号・取った数・新しく取った称号）。 */
+/** 今日のカモの画面の、実績の欄（名前の横に出している実績・解除した数）。新しく解除した実績は知らせる（D166）。 */
 async function fillTitleBar(): Promise<void> {
   if (!online) return;
   let v: TitlesView;
@@ -4009,23 +4016,56 @@ async function fillTitleBar(): Promise<void> {
   } catch {
     return;
   }
-  const box = app.querySelector('[data-titlebar]');
-  if (!box) return;
-  const pick = v.titles.find((t) => t.id === v.pick);
-  myTitle = pick?.name ?? null;
-  const fresh = v.titles.filter((t) => v.fresh.includes(t.id));
-  box.innerHTML = enPunct(`<button class="album-bar title-bar" data-titles><span class="dot">${tr('称号')} ${pick ? `<b>${esc(trx(pick.name))}</b>` : `<span class="muted">${tr('なし')}</span>`}</span><span class="dot">${v.earned}/${v.total}</span></button>
-    ${fresh.length ? `<section class="frame small news title-news"><div class="news-title dot">${tr('新しい称号')}</div>${fresh.map((t) => `<b class="hit">${esc(trx(t.name))}</b>`).join('・')}</section>` : ''}`);
-  box.querySelector('[data-titles]')!.addEventListener('click', () => void titlesScreen());
-  if (fresh.length) {
-    sfx('levelup');
-    void api('/api/kamo/titles/seen', {}).catch(() => undefined);
-  }
+  renderTitleBar(v);
+  announceUnlocks(v);
 }
 
-/** 称号の画面（分け方ごとに、取った称号とまだの称号。取った称号から1つ選べる）。 */
+/** 実績の帯を描く（数えなおしたときも、帯があれば描きなおす）。 */
+function renderTitleBar(v: TitlesView): void {
+  const pick = v.titles.find((t) => t.id === v.pick);
+  myTitle = pick?.name ?? null;
+  const box = app.querySelector('[data-titlebar]');
+  if (!box) return;
+  box.innerHTML = enPunct(`<button class="album-bar title-bar" data-titles><span class="dot">${px('trophy', 1)} ${tr('実績')} ${pick ? `<b>${esc(trx(pick.name))}</b>` : ''}</span><span class="dot">${v.earned}/${v.total}</span></button>`);
+  box.querySelector('[data-titles]')!.addEventListener('click', () => void titlesScreen());
+}
+
+/** 新しく解除した実績を知らせる（Steam の実績解除のように、画面の下に1つずつ。D166）。 */
+function announceUnlocks(v: TitlesView): void {
+  const fresh = v.titles.filter((t) => v.fresh.includes(t.id));
+  if (!fresh.length) return;
+  void api('/api/kamo/titles/seen', {}).catch(() => undefined);
+  let layer = document.querySelector<HTMLElement>('.ach-layer');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.className = 'ach-layer';
+    layer.setAttribute('role', 'status');
+    document.body.appendChild(layer);
+  }
+  fresh.forEach((t, k) => setTimeout(() => {
+    const el = document.createElement('div');
+    el.className = `ach-toast${t.rate > 0 && t.rate < 10 ? ' rare' : ''}`;
+    el.innerHTML = enPunct(`<span class="ach-icon">${px('trophy', 3)}</span><span><span class="small dot">${tr('実績解除')}</span><b class="dot">${esc(trx(t.name))}</b><span class="small muted">${t.rate > 0 ? tr('全体の {r}% が解除', { r: t.rate }) : ''}</span></span>`);
+    layer!.appendChild(el);
+    sfx('levelup');
+    setTimeout(() => el.classList.add('out'), 3600);
+    setTimeout(() => el.remove(), 4200);
+  }, k * 1800));
+}
+
+/** 実績を数えなおして、新しく解除した実績を知らせる（レースの結果・払い戻しのあと）。続けて呼ばれても、読みに行くのは1つずつ。 */
+let unlockCheck: Promise<void> | null = null;
+function checkUnlocks(): void {
+  if (!online || unlockCheck) return;
+  unlockCheck = api<TitlesView>('/api/kamo/titles').then((v) => {
+    if (v.fresh.length) renderTitleBar(v);
+    announceUnlocks(v);
+  }).catch(() => undefined).finally(() => (unlockCheck = null));
+}
+
+/** 実績の画面（分け方ごとに、解除した実績とまだの実績。解除した日と、全体の解除率。解除した実績から1つ、名前の横に出せる。D166）。 */
 async function titlesScreen(msg = ''): Promise<void> {
-  mount(`<div class="boot">${tr('称号をひらいています…')}</div>`);
+  mount(`<div class="boot">${tr('実績をひらいています…')}</div>`);
   let v: TitlesView;
   try {
     v = await api<TitlesView>('/api/kamo/titles');
@@ -4034,13 +4074,13 @@ async function titlesScreen(msg = ''): Promise<void> {
   }
   const groups = [...new Set(v.titles.map((t) => t.group))];
   mount(`
-    <div class="res-head dot">${tr('称号')} ${v.earned}/${v.total}</div>
-    <section class="frame small center">${tr('取った称号から1つ選ぶと、順位表・仲間内リーグ・シェアの文に出ます')}${msg ? `<div class="err">${esc(msg)}</div>` : ''}</section>
+    <div class="res-head dot">${px('trophy', 2)} ${tr('実績')} ${v.earned}/${v.total}</div>
+    <section class="frame small center">${tr('解除した実績から1つ選ぶと、名前の横（今日の上位・仲間内リーグ）とシェアの文に出ます')}${msg ? `<div class="err">${esc(msg)}</div>` : ''}</section>
     ${groups.map((g) => {
       const list = v.titles.filter((t) => t.group === g);
-      return `<section class="frame titles"><h2>${tr(list[0]!.groupLabel)} <span class="small muted">${list.filter((t) => t.earned).length}/${list.length}</span></h2>${list.map((t) => `<div class="title-row${t.earned ? ' got' : ''}"><span><b class="dot">${esc(trx(t.name))}</b><span class="small muted block">${esc(trx(t.note))}</span></span>${t.earned ? `<button class="btn mini" data-pick="${t.id}" aria-pressed="${v.pick === t.id}">${v.pick === t.id ? tr('選んでいる') : tr('選ぶ')}</button>` : ''}</div>`).join('')}</section>`;
+      return `<section class="frame titles"><h2>${tr(list[0]!.groupLabel)} <span class="small muted">${list.filter((t) => t.earned).length}/${list.length}</span></h2>${list.map((t) => `<div class="title-row${t.earned ? ' got' : ''}${t.rate > 0 && t.rate < 10 ? ' rare' : ''}"><span class="ach-mini">${t.earned ? px('trophy', 2) : ''}</span><span class="ach-body"><b class="dot">${esc(trx(t.name))}</b><span class="small muted block">${esc(trx(t.note))}</span><span class="small block ach-meta">${t.earned && t.unlockedAt ? `${jpDay(t.unlockedAt.slice(0, 10))}${tr('に解除')}・` : ''}${t.rate > 0 ? tr('全体の {r}% が解除', { r: t.rate }) : tr('まだだれも解除していない')}</span></span>${t.earned ? `<button class="btn mini" data-pick="${t.id}" aria-pressed="${v.pick === t.id}">${v.pick === t.id ? tr('名前の横に出している') : tr('名前の横に出す')}</button>` : ''}</div>`).join('')}</section>`;
     }).join('')}
-    <div class="btns">${v.pick ? `<button class="btn dot" data-unpick>${tr('称号をはずす')}</button>` : ''}<button class="btn dot" data-back>${tr('もどる')}</button></div>`);
+    <div class="btns">${v.pick ? `<button class="btn dot" data-unpick>${tr('名前の横からはずす')}</button>` : ''}<button class="btn dot" data-back>${tr('もどる')}</button></div>`);
   app.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) => b.addEventListener('click', async () => {
     try {
       await api('/api/kamo/titles/pick', { id: b.dataset.pick });

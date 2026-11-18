@@ -1182,4 +1182,16 @@ export const EN: Record<string, string> = {
   'カモ図鑑に300羽': '300 ducks in your duck book',
   'まだ取っていない称号です': 'You haven\'t earned that title yet',
   '称号が見つかりません': 'Title not found',
+  // 実績（D166）
+  '実績': "Achievements",
+  '実績解除': "Achievement unlocked",
+  '全体の {r}% が解除': "{r}% of players have this",
+  '実績をひらいています…': "Opening achievements…",
+  '解除した実績から1つ選ぶと、名前の横（今日の上位・仲間内リーグ）とシェアの文に出ます': "Pick one unlocked achievement to show next to your name (today's ranking and leagues) and in your share text",
+  'に解除': " unlocked",
+  '名前の横に出している': "Shown by your name",
+  '名前の横に出す': "Show by my name",
+  '名前の横からはずす': "Remove from my name",
+  '解除するまでひみつ': "Secret until unlocked",
+  'まだだれも解除していない': 'Nobody has unlocked this yet',
 };

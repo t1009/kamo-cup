@@ -1,6 +1,7 @@
 /**
- * プレイヤーの称号（D165）: 記録から数を数えて（titleStats）、取った称号を決める（src/core/ducktitles.ts）。
- * 選んだ称号と、知らせた称号は kamo_title に残す。取った称号そのものは残さず、毎回記録から数える（記録が正しければ称号も正しい）。
+ * プレイヤーの実績（D165 の称号を D166 で Steam の実績解除のように）: 記録から数を数えて（titleStats）、解除した実績を決める（src/core/ducktitles.ts）。
+ * 解除したかどうかは毎回記録から数える（条件を直したらすぐ反映）。はじめて数えた日を解除した日として kamo_achievement に残し、全体の解除率もそこから数える。
+ * 名前の横に出す実績と、知らせた実績は kamo_title に残す。
  */
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
@@ -94,7 +95,8 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
 
 /** 称号の一覧（取ったもの・まだのもの。伏せた称号は、取るまで名前と取り方を出さない）。 */
 export interface TitlesView {
-  titles: Array<{ id: string; name: string; group: TitleGroup; groupLabel: string; note: string; earned: boolean }>;
+  /** unlockedAt は解除した日時（まだなら null）、rate は遊んだ人のうち解除した人の割合（%）。 */
+  titles: Array<{ id: string; name: string; group: TitleGroup; groupLabel: string; note: string; earned: boolean; unlockedAt: string | null; rate: number }>;
   earned: number;
   total: number;
   /** 選んでいる称号（なければ null）。 */
@@ -108,14 +110,21 @@ async function stateOf(ctx: GameCtx, playerId: string): Promise<{ pick: string |
   return { pick: row?.pick ?? null, seen: row ? (JSON.parse(row.seen) as string[]) : [] };
 }
 
-/** 自分の称号のようす。 */
+/** 自分の実績のようす（新しく解除した実績は、ここで解除した日を残す）。 */
 export async function titlesView(ctx: GameCtx, playerId: string): Promise<TitlesView> {
   const earned = new Set(earnedTitles(await titleStats(ctx, playerId)));
   const st = await stateOf(ctx, playerId);
+  const now = new Date(ctx.now()).toISOString();
+  for (const id of earned) await ctx.db.run('INSERT OR IGNORE INTO kamo_achievement (player_id, id, unlocked_at) VALUES (?, ?, ?)', playerId, id, now);
+  const dates = new Map((await ctx.db.all<{ id: string; unlocked_at: string }>('SELECT id, unlocked_at FROM kamo_achievement WHERE player_id = ?', playerId)).map((r) => [r.id, r.unlocked_at]));
+  // 解除率: 遊んだことのある人（卵で遊んだ人か、なにか実績を解除した人）のうち、解除した人の割合
+  const players = Number((await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM (SELECT player_id FROM kamo_day UNION SELECT player_id FROM kamo_achievement)'))?.n ?? 0);
+  const counts = new Map((await ctx.db.all<{ id: string; n: number }>('SELECT id, COUNT(*) AS n FROM kamo_achievement GROUP BY id')).map((r) => [r.id, Number(r.n)]));
+  const rateOf = (id: string) => (players ? Math.min(100, Math.round(((counts.get(id) ?? 0) / players) * 1000) / 10) : 0);
   return {
     titles: TITLES.map((t) => {
       const got = earned.has(t.id);
-      return { id: t.id, name: !got && t.secret ? '？？？' : t.name, group: t.group, groupLabel: TITLE_GROUP_LABEL[t.group], note: !got && t.secret ? '取るまでひみつ' : t.note, earned: got };
+      return { id: t.id, name: !got && t.secret ? '？？？' : t.name, group: t.group, groupLabel: TITLE_GROUP_LABEL[t.group], note: !got && t.secret ? '解除するまでひみつ' : t.note, earned: got, unlockedAt: got ? dates.get(t.id) ?? now : null, rate: rateOf(t.id) };
     }),
     earned: earned.size,
     total: TITLES.length,
