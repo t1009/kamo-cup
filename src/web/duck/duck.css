@@ -144,7 +144,7 @@ table.splits td.best { color: var(--yellow); }
 .race-opt .secbar { height: 16px; }
 .race-opt .sec { line-height: 16px; font-size: 12px; }
 .grade { font-size: 16px; }
-.feel-mark.stars { font-size: 16px; letter-spacing: 1px; }
+.feel-mark.stars { font-size: 16px; display: inline-flex; gap: 2px; align-items: center; }
 .go-dock { position: sticky; bottom: 0; z-index: 5; padding: 8px 0 10px; background: var(--night); }
 .go-dock .go { margin-top: 0; }
 .go:disabled { background: var(--dusk); color: var(--stone); box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink); opacity: 1; }

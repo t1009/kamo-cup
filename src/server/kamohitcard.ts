@@ -77,6 +77,7 @@ async function pickedTitle(ctx: GameCtx, playerId: string, en: boolean): Promise
 
 /** 残すときのレースの名前（単勝は main・last、ほかは main:exacta など）と、その読み方。 */
 const keyOf = (race: HitRace, kind: HitKind) => (kind === 'win' ? race : `${race}:${kind}`);
+/** keyOf で作った名前を、レースと種類に戻す（読めない部分は main・win とみなす）。 */
 const parseKey = (key: string): { race: HitRace; kind: HitKind } => {
   const [r, k] = key.split(':');
   return { race: r === 'last' ? 'last' : 'main', kind: k === 'exacta' || k === 'wide' ? k : 'win' };

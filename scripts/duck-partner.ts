@@ -11,15 +11,20 @@ const N = Number(process.env.N ?? 1000);
 const dates = ['2026-11-12', '2026-11-13', '2026-11-14'];
 type Policy = 'none' | 'top' | 'same';
 let seed = 3;
+/** 決まった種から毎回同じ並びを出す乱数（0 以上 1 未満）。 */
 const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 8) / 16777216;
+/** コースと天気の、そのカモへの合い方（本当の能力で）。 */
 const fit = (c: Career, o: RaceOption) => o.course.segments.reduce((t, g) => t + c.ability[g.kind] * g.len, 0) / 100 + (o.weather === c.ability.weather ? 1.5 : 0);
+/** コースでいちばん長い区間（読みきった人はここを調教する）。 */
 const longest = (o: RaceOption): Section => o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
+/** ほかの先行の数と気質から、合う作戦を選ぶ（先行が多ければ差し、いなければ先行）。 */
 function bestTactic(a: Ability, otherSenko: number): Tactic {
   if (otherSenko >= 2) return 'sashi';
   if (otherSenko === 0) return hasTrait(a, 'nonbiri') ? 'jizai' : 'senko';
   return hasTrait(a, 'oikomi') ? 'sashi' : 'senko';
 }
 
+/** 1羽を引退まで育てる。oracle なら本当の能力で選び、いっしょに走る相手は policy（なし・G1 の段・同じ段）にする。 */
 function play(date: string, key: string, oracle: boolean, policy: Policy): Career {
   let c = newCareer(date, key);
   while (c.stage !== 'retired') {

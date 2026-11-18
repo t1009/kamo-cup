@@ -53,6 +53,7 @@ const ctx: GameCtx = {
 const vapid = vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, publicOrigin);
 
 const dist = join(root, 'dist');
+/** 作り出した画面の HTML（dist/duck.html）を読む。毎回読むので、作り直せばすぐ変わる。 */
 const duckHtml = async () => readFileSync(join(dist, 'duck.html'), 'utf8');
 
 const app = new Hono();

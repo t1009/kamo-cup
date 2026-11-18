@@ -221,6 +221,7 @@ export interface Pedigree {
   sire?: { name: string; look: number; sire?: string; dam?: string };
   dam?: { name: string; look: number; sire?: string; dam?: string };
 }
+/** 父母の記録をたどって血統表を作る（親の記録がないときは null。名物のカモは祖父母を載せない）。 */
 export async function pedigreeOf(ctx: GameCtx, lineage: Lineage | undefined): Promise<Pedigree | null> {
   if (!lineage) return null;
   const nameOf = async (id: number | null): Promise<string | undefined> => (id === null ? undefined : (await ctx.db.get<{ name: string }>('SELECT name FROM kamo_run WHERE id = ?', id))?.name);
@@ -460,6 +461,7 @@ const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'
 /** 外に出してよい記録（プレイヤーの番号・回線の符号・手順は出さない）。 */
 export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns' | 'best' | 'weather' | 'duck'>;
 
+/** 記録の行から、外に出さない項目（プレイヤーの番号・回線の符号・手順・生まれつきの得意など）を外す。 */
 export function publicRun(row: RunRow): PublicRun {
   // 生まれつきの得意（答え）は公開しない（引退カードの「答えは載らない」。D128）
   const { player_id: _p, network_key: _n, turns: _t, best: _b, weather: _w, duck: _d, ...rest } = row;
@@ -757,6 +759,7 @@ export interface LeagueView {
   rows: LeagueRow[];
 }
 
+/** リーグの合言葉（6文字）をでたらめに作る。読み違えやすい 0・1・I・L・O は使わない。 */
 function newCode(): string {
   const b = new Uint8Array(6);
   crypto.getRandomValues(b);

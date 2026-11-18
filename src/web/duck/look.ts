@@ -16,6 +16,7 @@ interface Parts { bodies: Array<{ id: string; name: string; color: string }>; he
 const PARTS = partsJson as unknown as Parts;
 const FRAMES = framesJson as unknown as { legend: Record<string, string | null>; frames: Record<Exclude<Frame, FaceFrame>, string[]>; drake: Record<string, Array<[number, number]>> };
 const FACES = facesJson as unknown as Record<FaceFrame, { base: Exclude<Frame, FaceFrame>; dots: Array<[number, number, string]> }>;
+/** 顔だけ変える絵（にっこり・しょんぼり）か。元の絵に目や口のドットを重ねて作る。 */
 const isFace = (f: Frame): f is FaceFrame => f === 'smile' || f === 'droopy';
 
 /** 枠の色（1〜6は競艇と同じ 1白・2黒・3赤・4青・5黄・6緑。毎晩21時の KAMO CUP の10羽のために 7橙・8桃・9水色・10灰。D125）。 */

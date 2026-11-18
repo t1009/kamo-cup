@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { foodAvailable, foodRaceEffect, grow, growRate, motivationPrep, newCareer, statOf, type Career } from '../src/core/duckrace.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 
+/** テスト用の、名前つきの新しい卵。 */
 const base = (): Career => ({ ...newCareer('2026-11-13', 'f1'), name: 'ガー子' });
 
 describe('とくべつなエサ（D158）', () => {

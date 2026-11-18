@@ -17,6 +17,7 @@ import { weekStart } from '../src/core/duckevent.ts';
 
 const START = '2026-11-13T10:00:00+09:00';
 
+/** テスト用のサーバー（時計を動かせる。送りすぎの制限はゆるめる）。 */
 function setup() {
   const { ctx, clock } = makeCtx(START);
   const app = createApp({
@@ -30,6 +31,7 @@ function setup() {
   return { app, ctx, clock };
 }
 
+/** 1つのブラウザのふり。cookie を引き継いで、GET か POST を送る。 */
 function browser(app: ReturnType<typeof setup>['app'], ip = '203.0.113.5') {
   let cookie = '';
   return async (path: string, body?: unknown, raw?: string) => {
@@ -58,6 +60,7 @@ function playLocally(key: string, date: string, name = 'ガー子'): { c: Career
 
 const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' } as const;
 
+/** その週（月曜の日付）の日曜の日付。 */
 const sundayOf = (week: string) => new Date(Date.parse(`${week}T00:00:00Z`) + 6 * 86400e3).toISOString().slice(0, 10);
 
 /** その手順の次の1戦（画面と同じ選び方。いちばん下のレース・調教は順番・エサはパン・作戦は差し）。 */
@@ -72,6 +75,7 @@ function replaySeason(key: string, week: string, name: string, v: { turns: TurnC
   return c;
 }
 
+/** その週の初めから k 日目の日付。 */
 const dayOf = (week: string, k: number) => new Date(Date.parse(`${week}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
 
 /**

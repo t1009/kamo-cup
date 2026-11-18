@@ -75,10 +75,12 @@ export function ipPrefix(ip: string): string {
   return groups.slice(0, 4).map((g) => parseInt(g || '0', 16).toString(16)).join(':');
 }
 
+/** HTML に埋めこめるよう、&・<・>・" を文字参照に置きかえる。 */
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** API と共有ページの道筋をすべて登録した Hono のアプリを作る（Node と Workers の両方から、違う部品を渡して使う）。 */
 export function createApp(deps: AppDeps) {
   const { ctx } = deps;
   const app = new Hono();

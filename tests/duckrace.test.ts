@@ -1,3 +1,6 @@
+/**
+ * カモのレース（src/core/duckrace.ts）のテスト。同じ種なら同じ結果になること、現役生活の進み方、やる気、決勝の賭け、見た目の部品などを確かめる。
+ */
 import { describe, expect, it } from 'vitest';
 import { STARS, starAbility } from '../src/core/duckstars.ts';
 import partsJson from '../assets/kamo/parts.json';

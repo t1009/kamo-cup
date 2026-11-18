@@ -16,6 +16,7 @@ vi.setConfig({ testTimeout: 60_000 });
 const DAY = '2026-11-10';
 const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' };
 
+/** テスト用のサーバー（時計を動かせる）。 */
 function setup() {
   const { ctx, clock } = makeCtx(`${DAY}T12:00:00+09:00`);
   const app = createApp({
@@ -27,6 +28,7 @@ function setup() {
   return { app, ctx, clock };
 }
 
+/** pid のプレイヤーのブラウザのふり。GET か POST を送る。 */
 function browser(app: ReturnType<typeof setup>['app'], pid: string) {
   return async (path: string, body?: unknown) => app.request(path, {
     method: body === undefined ? 'GET' : 'POST',

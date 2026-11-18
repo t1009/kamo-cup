@@ -10,6 +10,7 @@ import { log } from '../src/server/log.ts';
 const N = Number(process.env.N ?? 4000);
 const stages: Stage[] = ['maiden', 'yosen', 'junkessho', 'kessho'];
 const by: Record<string, { win: number; n: number }> = {};
+/** 気配ごとに、走った数と勝った数を数える。 */
 const add = (k: string, won: boolean) => {
   by[k] ??= { win: 0, n: 0 };
   by[k]!.n++;
@@ -49,6 +50,7 @@ for (let i = 0; i < N; i++) {
     }
   });
 }
+/** a を b で割った割合の文字（b が 0 でも割れるように）。 */
 const pc = (a: number, b: number) => `${((a / Math.max(1, b)) * 100).toFixed(1)}%`;
 const total = Object.values(by).reduce((a, x) => a + x.n, 0);
 log.info(`パドックの気配（${N}レース、CPU のカモ）\n` +

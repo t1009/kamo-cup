@@ -10,6 +10,7 @@
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 
+/** ドット文字に入れる字の一覧を作る（ASCII と、JIS の非漢字・第1水準漢字の区）。 */
 function charset(): string {
   const chars = new Set<string>();
   for (let c = 0x20; c < 0x7f; c++) chars.add(String.fromCharCode(c));

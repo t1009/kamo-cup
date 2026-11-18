@@ -12,6 +12,7 @@ import { toEnglish } from '../src/web/duck/trx.ts';
 
 vi.setConfig({ testTimeout: 30_000 });
 
+/** テスト用のサーバー（時計を動かせる）。 */
 function setup() {
   const { ctx, clock } = makeCtx('2026-11-13T10:00:00+09:00');
   const app = createApp({
@@ -23,6 +24,7 @@ function setup() {
   return { app, ctx, clock };
 }
 
+/** 1つのブラウザのふり（ip ごと）。cookie を引き継いで送り、状態と JSON を返す。 */
 function browser(app: ReturnType<typeof setup>['app'], ip: string) {
   let cookie = '';
   return async <T = Record<string, unknown>>(path: string, body?: unknown): Promise<{ status: number; json: T }> => {

@@ -39,6 +39,7 @@ interface ExtraPrep {
   tactic: Tactic;
 }
 
+/** 送られた（または保存してあった）調教・エサ・作戦を確かめて読む。決まった値でなければエラー。 */
 function readPrep(raw: unknown): ExtraPrep {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const o = raw as Record<string, unknown>;
@@ -214,6 +215,7 @@ export interface ExtraMine {
   fixed: FixedRace | null;
 }
 
+/** 今夜のおかわりの欄に出すもの（申しこんだか・選んだ手順・締切・結果が出たか など）を集める。 */
 export async function extraMine(ctx: GameCtx, playerId: string): Promise<ExtraMine> {
   const date = jstDate(ctx.now());
   const e = await ctx.db.get<{ egg_no: number; training: string; food: string; tactic: string }>('SELECT egg_no, training, food, tactic FROM kamo_extra_entry WHERE date = ? AND player_id = ?', date, playerId);

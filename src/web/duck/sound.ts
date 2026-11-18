@@ -26,6 +26,7 @@ let mode: SoundMode = ((): SoundMode => {
 /** いま鳴らしたい曲（音楽を止めていても覚えておき、音楽をつけたらすぐ鳴らす）。 */
 let wanted: BgmName | null = null;
 
+/** いまの音の設定（なし・効果音だけ・音楽も）。 */
 export function soundMode(): SoundMode {
   return mode;
 }
@@ -52,6 +53,7 @@ export function toggleSound(): SoundMode {
   return mode;
 }
 
+/** 音を鳴らす元を返す（初めて使うときに作り、止まっていたら起こす）。作れない端末では null。 */
 function audio(): AudioContext | null {
   if (!ctx) {
     try {
@@ -64,6 +66,7 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
+/** 効果音の「ザッ」に使う0.2秒の雑音。1回だけ作って使い回す。 */
 function noiseBuffer(ac: AudioContext): AudioBuffer {
   if (!noise) {
     noise = ac.createBuffer(1, ac.sampleRate * 0.2, ac.sampleRate);
@@ -185,6 +188,7 @@ export function bgm(name: BgmName | null): void {
   startBgm(name);
 }
 
+/** 鳴っている曲を止める。ぷつっと切らず、すっと消してから片づける。 */
 function stopBgm(): void {
   if (!current) return;
   window.clearInterval(current.timer);
@@ -200,6 +204,7 @@ function stopBgm(): void {
   current = null;
 }
 
+/** 曲を鳴らす。曲のファイルが読めなければ、その場で作った音で代わりに鳴らす。 */
 function startBgm(name: BgmName): void {
   stopBgm();
   const ac = audio();

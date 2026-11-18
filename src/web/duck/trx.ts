@@ -10,6 +10,7 @@ import { lang } from './i18n.ts';
 const L = (x: string): string => EN[x] ?? x;
 /** 「1番 ガー子」を「#1 ガー子」に。 */
 const who = (no: string, name: string): string => `#${no} ${name}`;
+/** 着順を英語の序数に（1st・2nd・3rd・4th）。 */
 const ordinal = (n: number): string => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
 /** 文の型と、英語の組み立て方。上から順に試す。 */

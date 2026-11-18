@@ -488,10 +488,6 @@ export function genOf(lineage?: Lineage): number {
 /** 区間ごとの、境目を越えて入ったときの実況。 */
 const ENTER_TALK: Record<Section, string> = { run: '陸に上がった！ ここから走りの区間！', swim: '池に飛びこんだ！ ここから水の区間！', fly: '飛び立った！ ここから空の区間！' };
 
-/**
- * レースを走らせる。
- * @param record 再生用に毎 tick の位置を残すか（大量に回すときは false）
- */
 /** わざの効き目: 合わない場面と、カモに合った場面（D098）。 */
 export const WAZA_BASE = 0.015;
 export const WAZA_FIT = 0.07;
@@ -521,6 +517,10 @@ export function bestSection(a: Ability): Section {
   return SECTIONS.reduce((x, k) => (a[k] > a[x] ? k : x), SECTIONS[0]!);
 }
 
+/**
+ * レースを走らせる。同じ出走表・種・コース・天気なら、いつも同じ結果になる。
+ * @param record 再生用に毎 tick の位置を残すか（大量に回すときは false）
+ */
 export function simulateRace(entrants: readonly Entrant[], seed: number, course: Course, weather: Weather, record = false, going: Going = 'ryo'): RaceResult {
   const r = rng(seed);
   const n = entrants.length;
@@ -1169,6 +1169,7 @@ export const GROW_PER_TRAINING = 0.25;
 /** 勝ち上がったときに、全部の区間が伸びる分（自信がつく。早く勝ち上がっても損をしないように）。 */
 export const GROW_ON_STAGE_UP = 0.5;
 
+/** 調教した区間の能力を、ずっと残る分だけ伸ばす（rate はエサや相手での倍率。上限は10。ひと休みは伸びない）。 */
 export function grow(a: Ability, t: Training, rate = 1): Ability {
   if (t === 'rest') return { ...a };
   return { ...a, [t]: Math.min(10, a[t] + GROW_PER_TRAINING * rate) };
@@ -1192,6 +1193,7 @@ const TRAIT_HINT: Record<Quirk, string> = {
   kowagari: '高いところで、足がすくむ', nonbiri: '練習の始まりは、のんびり', kimagure: '日によって、やる気がまるでちがう',
 };
 
+/** 調教中に性格のひとことが出るかを決め、出るときはその性格と文を返す（4割ほど。性格が2つあれば半々でどちらか）。 */
 export function traitHint(a: Ability, seed: number): { trait: Quirk; text: string } | null {
   const r = rng(seed ^ 0x27d4eb2d);
   if (r() >= 0.4) return null;
@@ -1210,6 +1212,7 @@ export type Food = BaseFood | 'cider' | 'okayu' | 'cake' | 'gochiso' | 'protein'
 export const FOOD_LABEL: Record<Food, string> = { pan: 'パン', sakana: '小魚', aona: '青菜', cider: 'サイダー', okayu: 'おかゆ', cake: 'お祝いケーキ', gochiso: '特上ごちそう', protein: 'プロテイン' };
 export const FOOD_SECTION: Record<BaseFood, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
 export const BASE_FOODS: readonly BaseFood[] = ['pan', 'sakana', 'aona'];
+/** いつものエサ（区間と結びつくもの）か。とくべつなエサと分ける。 */
 export const isBaseFood = (f: Food): f is BaseFood => f in FOOD_SECTION;
 
 /** とくべつなエサ（D158）。price は pt（0 は無料）。note は選ぶ画面の説明。 */
@@ -1323,6 +1326,7 @@ export const MOTIVATION_LABEL: Record<Motivation, string> = { 2: '絶好調', 1:
 /** やる気1段あたりの速さ（区間の適性1つ分が 0.09）。 */
 export const MOTIVATION_SPEED = 0.035;
 
+/** 計算したやる気を、整数に丸めて -2〜2 の範囲に収める。 */
 export function clampMotivation(m: number): Motivation {
   return Math.max(-2, Math.min(2, Math.round(m))) as Motivation;
 }
@@ -1612,6 +1616,7 @@ export function dailyFinal(date: string): { field: Entrant[]; option: RaceOption
   };
 }
 
+/** 出走表を作って1回だけ走らせ、出走表・結果・自分の枠・着順を返す（テスト・試算用。記録は進めない）。 */
 export function runOnce(c: Career, playerKey: string, training: Training, option?: RaceOption, record = false, tactic: Tactic = 'jizai') {
   const { field, option: opt } = nextField(c, playerKey, training, option, 0, tactic);
   const result = simulateRace(field, opt.seed, opt.course, opt.weather, record);
@@ -1825,15 +1830,16 @@ export function revealLines(a: Ability): string[] {
   return [`実は${SECTION_LABEL[best]}が得意でした`, `${SECTION_LABEL[worst]}は苦手でした`, `実は${WEATHER_LABEL[a.weather]}の日が得意でした`, `性格は${traits}でした`];
 }
 
-/** 見た目の番号を部品に分ける（体の色・頭の模様・かぶりもの）。 */
 /** オス・メス（D127）。見た目の番号で決まる（半分ずつ）。見た目と名前だけで、能力には関係しない。 */
 export type Sex = 'm' | 'f';
 export const SEX_LABEL: Record<Sex, string> = { m: 'オス', f: 'メス' };
+/** 見た目の番号から性別を決める（番号をかき混ぜて、オスとメスが半分ずつになるように）。 */
 export function sexOf(look: number): Sex {
   // かけ算のいちばん上のビット（下のビットだと、体の色＝番号の一の位で性別が決まってしまう）
   return Math.imul(look + 1, 0x9e3779b1) >>> 31 === 0 ? 'm' : 'f';
 }
 
+/** 見た目の番号を部品に分ける（一の位が体の色・十の位が頭の模様・百の位がかぶりもの）。 */
 export function lookParts(look: number): { body: number; head: number; hat: number } {
   return { body: look % 10, head: Math.floor(look / 10) % 10, hat: Math.floor(look / 100) % 10 };
 }

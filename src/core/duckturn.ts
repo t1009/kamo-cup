@@ -89,6 +89,7 @@ export function trainKotsu(c: Career, key: string, t: Training, mark: '◎' | '�
   return { kotsu: { waza: kw, count }, learnedNow: null, ready: { ...c, kotsu: { ...(c.kotsu ?? {}), [kw]: count } } };
 }
 
+/** 走る前の準備をまとめて決める（調教の手ごたえ・性格のひとこと・エサの反応・やる気・出走表・コツ）。種は手順から作るので、画面とサーバーで同じになる。 */
 export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: readonly Rival[] = []): Prep {
   const option = raceOptions(c, key)[choice.option]!;
   const t = choice.training;
@@ -202,6 +203,7 @@ export interface QuizAnswer {
   trait: Quirk;
 }
 
+/** 送られた読み当ての答えが、正しい形か（得意な区間・天気・性格がそろっているか）を確かめる。 */
 export function validQuiz(x: unknown): x is QuizAnswer {
   if (!x || typeof x !== 'object') return false;
   const o = x as Record<string, unknown>;

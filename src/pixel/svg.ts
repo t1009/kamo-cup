@@ -89,6 +89,7 @@ export function spriteToSvg(
   );
 }
 
+/** SVG の属性の値に入れられるよう、&・"・< を文字参照に置きかえる。 */
 function escapeAttr(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }

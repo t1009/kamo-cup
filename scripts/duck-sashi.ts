@@ -40,6 +40,7 @@ for (let k = 0; k < N; k++) {
   if (rankAt(0.75) >= 4) backQ3++;
   if (wt === 'sashi' && rankAt(0.5) >= 4) sashiBackWins++;
 }
+/** a を b で割った割合の文字（b が 0 なら -）。 */
 const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)}%` : '-');
 process.stdout.write(`トーナメント ${races}レース\n`);
 process.stdout.write(`勝ったカモの作戦: 先行 ${pct(wins.senko, races)}  差し ${pct(wins.sashi, races)}  自在 ${pct(wins.jizai, races)}\n`);

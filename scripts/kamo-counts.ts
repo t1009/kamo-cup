@@ -21,6 +21,7 @@ if (!res.ok) {
 const rows = (await res.json()) as Array<{ date: string; counts: Record<string, number>; rates: Record<string, number | null> }>;
 const cols = ['open', 'land', 'land_play', 'hatch', 'race1', 'race2', 'retire', 'share', 'again', 'final_pick', 'league_join'];
 const rateCols = Object.keys(rows[0]?.rates ?? {});
+/** 表の列をそろえるため、左を空白で埋めて n 文字にする。 */
 const pad = (s: string, n: number) => s.padStart(n);
 process.stdout.write(`日付        ${cols.map((c) => pad(c, 11)).join('')}\n`);
 for (const r of rows) process.stdout.write(`${r.date}  ${cols.map((c) => pad(String(r.counts[c] ?? 0), 11)).join('')}\n`);

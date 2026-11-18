@@ -45,6 +45,7 @@ export function isIos(): boolean {
 
 /** ホーム画面に置く方法（prompt: ボタンで置ける／ios: 共有ボタンから／null: 置けない・もう置いた・あとでにした）。 */
 export type InstallWay = 'prompt' | 'ios' | null;
+/** いまホーム画面に置けるかと、その方法を返す。 */
 export function installWay(): InstallWay {
   if (isStandalone() || laterChosen()) return null;
   if (deferred) return 'prompt';
@@ -74,6 +75,7 @@ export function chooseLater(): void {
     /* その場だけ */
   }
 }
+/** 前に「あとで」を選んだか（保存できない端末では選んでいないことにする）。 */
 function laterChosen(): boolean {
   try {
     return localStorage.getItem(LATER_KEY) === '1';
@@ -107,6 +109,7 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
 }
 
 let synced = false;
+/** 通知のいまの状態を返す。受け取っているなら、開いたときに1回だけ送り先をサーバーに送り直す。 */
 export async function pushState(lang: 'ja' | 'en'): Promise<PushState> {
   if (!(await serverKey())) return 'unsupported';
   if (!('PushManager' in window) || typeof Notification === 'undefined') return isIos() && !isStandalone() ? 'need-install' : 'unsupported';
@@ -150,6 +153,7 @@ export async function pushOff(): Promise<PushState> {
   return 'off';
 }
 
+/** 通知の送り先をサーバーに送る。届かなければ false。 */
 async function postSub(path: string, body: unknown): Promise<boolean> {
   try {
     const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -159,6 +163,7 @@ async function postSub(path: string, body: unknown): Promise<boolean> {
   }
 }
 
+/** サーバーの通知の鍵（URL 向けの Base64）をバイト列に戻す。subscribe にはこの形で渡す。 */
 function fromB64url(s: string): Uint8Array<ArrayBuffer> {
   const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
   const out = new Uint8Array(b.length);

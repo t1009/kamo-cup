@@ -32,6 +32,7 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
   env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: TOKEN, HASH_SALT: 'e2e', ALLOW_CLOCK: '1', PUBLIC_ORIGIN: BASE, CLOCK_OFFSET_MS: String(offset), RATE_LIMIT_PER_MIN: '1000', GOOGLE_CLIENT_ID: 'e2e-client', GOOGLE_CLIENT_SECRET: 'e2e-secret', LINE_CHANNEL_ID: '', LINE_CHANNEL_SECRET: '', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT: 'mailto:e2e@example.com' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
+/** 進み具合を1行ずつ書き出す。 */
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
 
 /** サーバーの時計を進める（進めたあとの時刻を返す）。 */
@@ -90,6 +91,7 @@ async function runOneRace(page: Page, k: number, width: number): Promise<void> {
   await noOverflow(page, `結果（${width}px）`);
 }
 
+/** 画面の幅 width で、本物の画面をはじめから終わりまで遊ぶ。 */
 async function play(width: number): Promise<void> {
   const browser = await chromium.launch({ channel: 'msedge' });
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });

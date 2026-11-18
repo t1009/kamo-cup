@@ -1,3 +1,6 @@
+/**
+ * 読みメモとふりかえり（src/core/duckmemo.ts）のテスト。手がかりから得意・苦手を読み、合うコースやおすすめの調教を出すことを確かめる。
+ */
 import { describe, expect, it } from 'vitest';
 import { optionFit, raceReview, readMemo, recommendedTraining, sectionRanks } from '../src/core/duckmemo.ts';
 import { COURSES, newCareer, nextField, simulateRace } from '../src/core/duckrace.ts';

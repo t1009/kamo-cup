@@ -15,6 +15,7 @@ import { duckGrid } from '../src/web/duck/look.ts';
 import { renderSiteCard } from '../src/pixel/site-card.ts';
 
 const colors = PALETTES.jikkyo!.colors;
+/** PNG に書くための圧縮（node:zlib の deflate を、encodePng が受け取る形にする）。 */
 const deflate = async (raw: Uint8Array<ArrayBuffer>) => new Uint8Array(deflateSync(raw));
 const NAME = 'KAMO CUP';
 const gold: WordmarkStyle = { scale: 2, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 2, shadow: 'red', shadowOffset: 2, highlight: 'white', bold: true };

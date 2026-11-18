@@ -14,8 +14,10 @@ import { careerTag, playTurn, prepareTurn, type FixedRace, type TurnChoice } fro
 vi.setConfig({ testTimeout: 60_000 });
 
 const WEEK = '2026-11-09';
+/** 今週の初めから k 日目の日付。 */
 const day = (k: number) => new Date(Date.parse(`${WEEK}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
 
+/** テスト用のサーバー（時計を動かせる）。 */
 function setup() {
   const { ctx, clock } = makeCtx(`${WEEK}T10:00:00+09:00`);
   const app = createApp({
@@ -27,6 +29,7 @@ function setup() {
   return { app, ctx, clock };
 }
 
+/** pid のプレイヤーのブラウザのふり。GET か POST を送る。 */
 function browser(app: ReturnType<typeof setup>['app'], pid: string) {
   const cookie = `kc_pid=${pid}`;
   return async (path: string, body?: unknown) => app.request(path, {

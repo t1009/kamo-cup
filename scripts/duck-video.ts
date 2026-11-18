@@ -30,13 +30,16 @@ const NAME = 'ガー子';
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
 // 9:16。CSS の 360×640 を3倍で録る（ドット絵が整数倍のまま）
 const VIEW = { width: 360, height: 640 };
+/** 進み具合を1行ずつ書き出す。 */
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
 mkdirSync(RAW, { recursive: true });
 
+/** 時刻（ミリ秒）を日本時間の日付（YYYY-MM-DD）にする。 */
 const jstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 /** 遊ぶ日（明日から数日のうち、夜の G1 を勝てる日を下見で選ぶ。下見のサーバーと録画のサーバーで同じ日・10時にそろえる）。 */
 let START = 0;
 let DAY = '';
+/** 遊ぶ日を、今日から offset 日あとの10時（日本時間）にそろえる。 */
 function setDay(offset: number): void {
   START = Date.parse(`${jstDay(Date.now() + offset * 86400e3)}T10:00:00+09:00`);
   DAY = jstDay(START);
@@ -83,6 +86,7 @@ function startServer(port: number): ChildProcess {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
+/** サーバーが起きて画面を返すまで待つ（何度か試してだめなら止める）。 */
 async function ready(base: string): Promise<void> {
   for (let i = 0; i < 60; i++) {
     try {
@@ -94,6 +98,7 @@ async function ready(base: string): Promise<void> {
   }
   throw new Error('サーバーが起きません');
 }
+/** base のサーバーの時計を、今日（日本時間）の hh:mm まで進める。 */
 async function clockTo(base: string, hhmm: string): Promise<void> {
   const post = (ms: number) => fetch(`${base}/api/admin/clock`, { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Math.max(0, ms) }) });
   const now = Date.parse(((await (await post(0)).json()) as { now: string }).now);
@@ -123,10 +128,12 @@ async function dryRun(plan: Plan, port: number): Promise<number> {
 
 let server: ChildProcess | null = null;
 
+/** 録画のサーバーの時計を進める（進めたあとの時刻を返す）。 */
 async function addClock(ms: number): Promise<number> {
   const r = await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Math.max(0, ms) }) });
   return Date.parse(((await r.json()) as { now: string }).now);
 }
+/** 録画のサーバーの時計を、今日（日本時間）の hh:mm まで進める。 */
 async function toTime(hhmm: string): Promise<void> {
   const now = await addClock(0);
   await addClock(Date.parse(`${jstDay(now)}T${hhmm}:00+09:00`) - now);
@@ -164,6 +171,7 @@ const OVERLAY = `(() => {
 
 /** 画面の配信を受け取って、1コマずつ JPEG に書く（届いた時刻も残す）。stop で止めて、コマの一覧を返す。 */
 interface Frame { file: string; t: number; w: number }
+/** 画面の配信を受け始める。返す関数を呼ぶと止まり、書いたコマの一覧が返る。 */
 async function startCapture(cdp: CDPSession, dir: string): Promise<() => Promise<Frame[]>> {
   const frames: Frame[] = [];
   cdp.on('Page.screencastFrame', (f: { data: string; sessionId: number; metadata: { timestamp?: number } }) => {
@@ -207,6 +215,7 @@ function toSequence(entries: Array<{ file: string; sec: number }>, dir: string, 
 
 /** 見どころの印（手元の時計の秒）。SNS 用の動画で、ここを切り出す。 */
 const marks: Array<{ name: string; w: number }> = [];
+/** 見どころの印を、今の時刻で残す。 */
 const mark = (name: string) => marks.push({ name, w: Date.now() / 1000 });
 
 /** SNS 用の動画の、はじめと終わりの札（ゲームと同じ字・色・ロゴ。360×640 を3倍で撮る）。 */
@@ -214,6 +223,7 @@ const CARD_CSS = `body{margin:0;width:360px;height:640px;background:#1e2140;colo
 img{image-rendering:pixelated}.dev{background:#e0453a;color:#fbfaf4;padding:8px 12px;font-size:20px;box-shadow:inset 0 0 0 3px #14141f,0 4px 0 #000}
 .big{font-size:30px;line-height:1.45;color:#ffc94a;text-shadow:0 3px 0 #14141f}.mid{font-size:20px;line-height:1.6}.small{font-size:12px;color:#8a8fae}
 .frame{padding:14px 16px;box-shadow:inset 0 0 0 3px #ffc94a,0 4px 0 #000;background:#14141f}`;
+/** はじめ（title）か終わり（end）の札の HTML を作る。 */
 function cardHtml(kind: 'title' | 'end', base: string): string {
   const head = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>${CARD_CSS}</style></head><body>`;
   if (kind === 'title') {
@@ -234,6 +244,7 @@ async function cap(p: Page, text: string): Promise<void> {
   }, text);
 }
 
+/** 画面の上で ms ミリ秒待つ。 */
 const wait = (p: Page, ms: number) => p.waitForTimeout(ms);
 /** 見えるところまで寄せて、少し待ってから押す（見ている人が追えるように）。 */
 async function tap(p: Page, sel: string, before = 450, after = 350): Promise<void> {

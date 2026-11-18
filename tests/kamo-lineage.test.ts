@@ -15,8 +15,10 @@ vi.setConfig({ testTimeout: 60_000 });
 // 今日の卵（D147）: 1日目のカモを、2日目の卵の親にする（名前は前のまま W1・W2）
 const W1 = '2026-11-09';
 const W2 = '2026-11-10';
+/** その週の初めから k 日目の日付。 */
 const day = (week: string, k: number) => new Date(Date.parse(`${week}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
 
+/** テスト用のサーバー（時計を動かせる）。 */
 function setup() {
   const { ctx, clock } = makeCtx(`${W1}T10:00:00+09:00`);
   const app = createApp({
@@ -28,6 +30,7 @@ function setup() {
   return { app, ctx, clock };
 }
 
+/** pid のプレイヤーのブラウザのふり。GET か POST を送る。 */
 function browser(app: ReturnType<typeof setup>['app'], pid: string) {
   return async (path: string, body?: unknown) => app.request(path, {
     method: body === undefined ? 'GET' : 'POST',
@@ -38,6 +41,7 @@ function browser(app: ReturnType<typeof setup>['app'], pid: string) {
 
 type Season = { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; lineage: Lineage | null };
 
+/** サーバーに残ったシーズンの手順から、カモを作りなおす。 */
 function replay(key: string, week: string, v: Season): Career {
   let c: Career = { ...newCareer(week, key, 0, v.lineage ?? undefined), name: 'オヤガモ' };
   for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? v.matches[String(t.match)] ?? [] : [], t.cup ? v.cups[String(t.cup)] : undefined).career;

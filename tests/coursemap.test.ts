@@ -7,6 +7,7 @@ import { COURSES, RACE_LEN, newCareer, simulateRace, type Entrant } from '../src
 import { DEFAULT_PREP, versusEntrant } from '../src/core/duckversus.ts';
 import { checkCourseMap, mapPoint, tracePath, type CourseMapSource } from '../src/core/coursemap.ts';
 
+/** assets/courses から、コース図のデータを読む。 */
 const load = (id: string) => JSON.parse(readFileSync(`assets/courses/${id}.json`, 'utf8')) as CourseMapSource;
 
 describe('コース図（D155）', () => {

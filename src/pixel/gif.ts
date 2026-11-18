@@ -61,6 +61,7 @@ export function encodeGif(width: number, height: number, palette: readonly strin
   return Uint8Array.from(out);
 }
 
+/** 画素を s 倍に拡大する（1画素を s×s の同じ色で埋める。整数倍なのでぼやけない）。 */
 function upscale(src: Uint8Array, w: number, h: number, s: number): Uint8Array {
   const out = new Uint8Array(w * s * h * s);
   for (let y = 0; y < h * s; y++) {

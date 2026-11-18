@@ -137,6 +137,7 @@ export interface DuelView {
 
 interface DuelRow { code: string; player_id: string; week: string; name: string; look: number; stage: string; seed: number; entrant: string | null; created_at: string; run_id: number | null }
 
+/** 合言葉から挑戦状の行を読む。形が違うか見つからなければ 404 のエラー。 */
 async function duelRow(ctx: GameCtx, code: unknown): Promise<DuelRow> {
   const c = String(code ?? '').toUpperCase();
   const row = /^[0-9A-Z]{6}$/.test(c) ? await ctx.db.get<DuelRow>('SELECT * FROM kamo_duel WHERE code = ?', c) : undefined;
@@ -144,6 +145,7 @@ async function duelRow(ctx: GameCtx, code: unknown): Promise<DuelRow> {
   return row;
 }
 
+/** 挑戦状が、作ってから DUEL_DAYS 日を過ぎて期限切れか。 */
 const duelExpired = (ctx: GameCtx, row: DuelRow) => ctx.now() - Date.parse(row.created_at) > DUEL_DAYS * 86400e3;
 
 /** 挑戦状のようす（だれでも読める）。 */
@@ -288,7 +290,9 @@ interface MemberRow { player_id: string; network_key: string; stage: string; ent
 /** 1つの組の結果（field は出走表、at は組の中の k 番目の人が出走表の何番目か、finish は k 番目の人のゴールの時刻）。 */
 interface Heat { seed: number; members: number[]; field: Entrant[]; order: number[]; at: number[]; finish: number[] }
 
+/** 部屋の参加者を、入った順に読む。 */
 const members = (ctx: GameCtx, id: number) => ctx.db.all<MemberRow>('SELECT player_id, network_key, stage, entrant, ready, joined_at, run_id FROM kamo_live_member WHERE live_id = ? ORDER BY joined_at, player_id', id);
+/** 部屋の行を読む（ある部屋だけに使う。ないときは確かめない）。 */
 const liveRow = async (ctx: GameCtx, id: number) => (await ctx.db.get<LiveRow>('SELECT * FROM kamo_live WHERE id = ?', id))!;
 
 /** 人数を、6羽までの組に分ける（なるべく同じ人数に。入った順に配る）。 */

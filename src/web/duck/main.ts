@@ -343,6 +343,7 @@ function cupSeen(id: number): boolean {
     return true;
   }
 }
+/** 21時の G1 の結果を見たと覚える（端末に。古いものは捨てて30組まで）。 */
 function markCupSeen(id: number): void {
   try {
     const list = (JSON.parse(localStorage.getItem('kamo_cup_seen') ?? '[]') as unknown[]).filter((x): x is number => typeof x === 'number');
@@ -594,12 +595,14 @@ interface WatchView {
   title: string | null;
 }
 
+/** 一緒に見る部屋のリンク（配信のコメント欄に貼る）。 */
 const watchUrl = (code: string) => `${location.origin}/duck.html?watch=${code}`;
 
 /** 予想の画面の下の「一緒に見る部屋を作る」。 */
 function watchNewButton(race: 'main' | 'last'): string {
   return `<div class="btns one watch-new"><button class="btn dot" data-watch-new="${race}">${tr('配信で一緒に見る部屋を作る')}</button></div>`;
 }
+/** 「一緒に見る部屋を作る」を押したら部屋を作って入る。作れなければボタンに理由を出す。 */
 function bindWatchNew(): void {
   app.querySelector<HTMLButtonElement>('[data-watch-new]')?.addEventListener('click', async (ev) => {
     const b = ev.currentTarget as HTMLButtonElement;
@@ -720,6 +723,7 @@ interface ExtraMine {
 /** おかわりの組の1戦（番号 → 自分から見た組）。続きの保存と再現に使う。 */
 let practiceCups: Record<string, FixedRace> = {};
 
+/** 今夜の自分のおかわりの組をサーバーに聞く（つながらなければ null）。 */
 async function fetchExtra(): Promise<ExtraMine | null> {
   try {
     const res = await fetch('/api/kamo/extra', { credentials: 'same-origin' });
@@ -1008,6 +1012,7 @@ function hintsOn(): boolean {
   }
 }
 
+/** ヒントを出すかを端末に覚える。 */
 function setHints(on: boolean): void {
   try {
     localStorage.setItem('kamo_hints', on ? 'on' : 'off');
@@ -1016,6 +1021,7 @@ function setHints(on: boolean): void {
   }
 }
 
+/** 遊んでいる途中のカモを端末に残す（手順だけ。引退したら消す）。 */
 function saveProgress(): void {
   try {
     if (!career || career.stage === 'retired') localStorage.removeItem('kamo_progress');
@@ -1025,6 +1031,7 @@ function saveProgress(): void {
   }
 }
 
+/** 遊んでいる途中のカモを端末から読む（形がおかしければ null で、はじめから）。 */
 function loadProgress(): Progress | null {
   try {
     const raw = localStorage.getItem('kamo_progress');
@@ -1047,6 +1054,7 @@ function pendingRuns(): unknown[] {
   }
 }
 
+/** 送れなかった引退の記録を端末に覚える（新しい5件まで。空なら消す）。 */
 function setPendingRuns(list: unknown[]): void {
   try {
     if (list.length) localStorage.setItem('kamo_pending', JSON.stringify(list.slice(-5)));
@@ -1077,7 +1085,9 @@ function saveAlbum(a: Album): void {
 /** 近走の着順をマスで（D175。競馬新聞の着順のマスのように。1着は黄・2着はクリーム・ほかは灰。直近5走）。 */
 const placeCells = (places: readonly number[]): string =>
   places.length ? `<span class="pcells" title="${tr('近走')}">${places.slice(-5).map((p) => `<i class="pc${p === 1 ? ' p1' : p === 2 ? ' p2' : ''}">${p}</i>`).join('')}</span>` : '';
+/** 枠の番号の札（枠の色で）。 */
 const laneChip = (lane: number) => `<span class="lane l${lane} dot">${lane}</span>`;
+/** カモのドット絵（見た目・枠・倍率・ポーズを選ぶ）。 */
 const duck = (look: number, lane: number, scale: number, frame: Frame = 'run1') => `<span class="px">${duckSvg(look, lane, frame, COLORS, scale)}</span>`;
 /** わざの札（名前。押さえると覚え方と効き目）。 */
 const wazaChips = (ws: readonly Waza[]) => ws.map((w) => `<span class="tag waza" title="${esc(tr(WAZA_NOTE[w]))}">${esc(tr(WAZA_NAME[w]))}</span>`).join('');
@@ -1103,6 +1113,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** 日付の見せ方（日本語は「11月12日」、英語は「Nov 12」）。 */
 const jpDay = (d: string) => (lang === 'en' ? `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}` : `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`);
 const WEATHER_ICON: Record<Weather, string> = { hare: 'taiyou', ame: 'icon-ame', kaze: 'icon-kaze' };
+/** 天気の札（ドット絵のアイコンと名前）。 */
 const weatherTag = (w: Weather) => `<span class="wtag ${w} dot">${px(WEATHER_ICON[w], 1)}${tr(WEATHER_LABEL[w])}</span>`;
 /** コースの区間の帯（長さに比例）。 */
 const courseBar = (c: Course, marker = false) =>
@@ -1126,6 +1137,7 @@ function streamMode(): boolean {
   }
 }
 
+/** 配信の画面（横に広い・大きい）にするかを切りかえ、端末に覚える。 */
 function setStreamMode(on: boolean): void {
   try {
     if (on) localStorage.setItem('kamo_stream', '1');
@@ -1178,6 +1190,7 @@ function bigTextOn(): boolean {
   }
 }
 
+/** 画面を入れかえる（前の画面の動きを止め、曲を切りかえ、上の帯と下のリンクで包んで出す）。 */
 function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop?.();
   stop = null;
@@ -1210,6 +1223,7 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   });
   window.scrollTo(0, 0);
 }
+/** 次の日（YYYY-MM-DD）。 */
 function nextDay(d: string): string {
   const x = new Date(`${d}T00:00:00Z`);
   x.setUTCDate(x.getUTCDate() + 1);
@@ -1326,8 +1340,9 @@ function eggScreen(): void {
 /** 親にできるカモ（サーバーの parentCandidates）。 */
 interface ParentCand extends Parent { sex: 'm' | 'f'; date: string; head: string; owner?: string; note?: string }
 
-/** 3代の血統表（今週の画面。たためる。D142）。 */
+/** 血統表に載せる父母（それぞれの父母は名前だけ）。 */
 interface Pedigree { sire?: { name: string; look: number; sire?: string; dam?: string }; dam?: { name: string; look: number; sire?: string; dam?: string } }
+/** 3代の血統表（今週の画面。たためる。D142）。 */
 function pedigreeHtml(self: string, p: Pedigree): string {
   const cell = (x: string | undefined, cls: string) => `<div class="pd ${cls}">${x ? esc(x) : '—'}</div>`;
   const parent = (x: Pedigree['sire'], label: string) => `<div class="pd-row"><div class="pd p1">${x ? `${duck(x.look, 0, 1)}${esc(x.name)}` : '—'}<span class="pd-l">${label}</span></div><div class="pd-g">${cell(x?.sire, 'g')}${cell(x?.dam, 'g')}</div></div>`;
@@ -1412,6 +1427,7 @@ function lineageNames(c: Career): string[] {
   return out;
 }
 
+/** 卵がかえった画面。カモに名前をつける（親がいれば、はじめは親の名前を受け継ぐ）。 */
 function introScreen(): void {
   const c0 = career!;
   // 親がいれば、はじめの名前は親の名前を受け継いだもの（D147。変えられる）
@@ -1491,11 +1507,13 @@ const titleWithGrade = (stage: Stage, title: number | undefined): string => {
   return t ? (stage === 'kessho' ? `${t}（G1）` : `${t}（${STAGE_LABEL[stage]}）`) : tr(STAGE_LABEL[stage]);
 };
 
+/** これまでの着順を1戦1マスで並べる（押さえるとレースの名前）。 */
 function stripHtml(c: Career): string {
   const cells = c.races.map((r) => `<span class="cell p${Math.min(r.place, 4)} dot" title="${esc(titleWithGrade(r.stage, r.title))}">${r.place}</span>`);
   return `<div class="strip">${cells.join('') || tr('<span class="muted small">まだ走っていません</span>')}</div>`;
 }
 
+/** 下見所の見出し（何戦目と、いまのクラス）。 */
 function stageTitle(c: Career): string {
   const n = c.races.length + 1;
   // 今日の卵（D147）は戦数の上限をクラスで変えるので、見出しには出さない
@@ -1525,6 +1543,7 @@ async function fetchMatch(c: Career): Promise<{ id: number; rivals: Rival[] } | 
   }
 }
 
+/** 下見所。出るレース・調教・エサを選んで、出走表を見てから走らせる（相手はサーバーに先に聞いておく）。 */
 function paddock(): void {
   const c = career!;
   const opts = raceOptions(c, KEY);
@@ -1804,7 +1823,9 @@ function paddock(): void {
       playMini(app.querySelector('[data-c-train]') as HTMLCanvasElement, { type: 'train', t }, c.look, COLORS, () => {
         const f = trainingFeel(c.ability, t, hashFor(c, 'train'));
         feel = t === 'rest' ? null : { section: t, mark: f.mark };
-        const stars = f.mark === '◎' ? '★★★' : f.mark === '○' ? '★★☆' : '★☆☆';
+        // 手ごたえの星は、文字の星の記号（スマホで絵文字になることがある）ではなく、ドット絵の星を3つ（光らない星は灰色。D177）
+        const lit = f.mark === '◎' ? 3 : f.mark === '○' ? 2 : 1;
+        const stars = [0, 1, 2].map((k) => px('star', 2, { gray: k >= lit })).join('');
         // ときどき、練習のようすに性格がのぞく（読みメモの性格の手がかり）
         const th = traitHint(c.ability, hashFor(c, 'trait'));
         traitSeen = th?.trait ?? null;
@@ -1983,6 +2004,7 @@ const TACTIC_PLAIN: Record<Tactic, string> = { senko: '前の方で粘る', sash
 
 /** 記者の予想の印のドット絵（D175。フォントの ◎○▲△ はなめらかな線で、ドットの画面で浮くので、9×9 の絵にする）。 */
 const MARK_SPRITE: Record<string, string> = { '◎': 'mark-honmei', '○': 'mark-taiko', '▲': 'mark-tanana', '△': 'mark-renka' };
+/** 印をドット絵で出す（絵のない印は文字のまま）。 */
 const markIcon = (m: string | undefined): string => (m && MARK_SPRITE[m] ? px(MARK_SPRITE[m], 2, { title: m }) : m ?? '');
 
 /** 出走表の印の意味（1行）。 */
@@ -2047,6 +2069,7 @@ function memoOpen(): boolean {
     return false;
   }
 }
+/** 読みメモを開いておくかを端末に覚える。 */
 function setMemoOpen(open: boolean): void {
   try {
     localStorage.setItem('kamo_memo_open', open ? '1' : '0');
@@ -2060,6 +2083,7 @@ function dayCount(n: number): string {
   return lang === 'en' ? `${n} day${n === 1 ? '' : 's'}` : `${n}日`;
 }
 
+/** その日の何戦目かと、何を決めるかで決まる数（乱数のかわり。開き直しても同じ結果にする）。 */
 function hashFor(c: Career, what: string): number {
   return turnSeed(KEY, c, what);
 }
@@ -2081,6 +2105,7 @@ interface RaceCtx {
   onDone?: () => void;
 }
 
+/** レースの画面。決まった結果をアニメで見せ、実況とコース図を添える。 */
 function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const { scale, width } = raceView();
   mount(`
@@ -2304,6 +2329,7 @@ function quizScreen(backers: number | null, lastPlace: number): void {
   }, { once: true });
 }
 
+/** 引退の画面。同じ卵から生まれたカモ500羽と比べて、上位何%かを出す。 */
 function retireScreen(backers: number | null, lastPlace: number, readHits: number): void {
   const c = career!;
   // サーバーの GHOST_TRIALS と同じ数（D129。スマホでも数秒で終わるように）
@@ -2599,6 +2625,7 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   return r;
 }
 
+/** コースを名前から引く（知らない名前なら最初のコース）。 */
 const courseOf = (id: string): Course => COURSES.find((c) => c.id === id) ?? COURSES[0]!;
 
 /** コースの状態の札（D161。良なら出さない）。 */
@@ -2694,6 +2721,7 @@ function vsPrepHtml(p: VersusPrep): string {
     <h2>${tr('作戦')}</h2>${row('vc', TACTICS, p.tactic, (x) => tr(TACTIC_LABEL[x as Tactic]))}
     <div class="small muted">${tr('対戦は戦績と順位には入りません。何度でも')}</div></section>`;
 }
+/** 対戦の調教・エサ・作戦のボタンを押したら選び直す。 */
 function bindVsPrep(p: VersusPrep, onChange: () => void): void {
   const bind = (key: 'vt' | 'vf' | 'vc', set: (x: string) => void) => app.querySelectorAll<HTMLButtonElement>(`[data-${key}]`).forEach((b) => b.addEventListener('click', () => {
     set(b.dataset[key]!);
@@ -3251,6 +3279,7 @@ interface FinalView {
   winnerLane: number | null;
 }
 
+/** サーバーの返事が決勝の様子の形をしているか。 */
 function isFinalView(x: unknown): x is FinalView {
   const o = x as FinalView | null;
   return !!o && typeof o.date === 'string' && typeof o.closed === 'boolean' && Array.isArray(o.counts) && Array.isArray(o.odds);
@@ -4159,8 +4188,9 @@ function announceUnlocks(v: TitlesView): void {
   }, k * 2900));
 }
 
-/** 実績を数えなおして、新しく解除した実績を知らせる（レースの結果・払い戻しのあと）。続けて呼ばれても、読みに行くのは1つずつ。 */
+/** 実績を読みに行っている途中か（続けて呼ばれても、読みに行くのは1つずつ）。 */
 let unlockCheck: Promise<void> | null = null;
+/** 実績を数えなおして、新しく解除した実績を知らせる（レースの結果・払い戻しのあと）。 */
 function checkUnlocks(): void {
   if (!online || unlockCheck) return;
   unlockCheck = api<TitlesView>('/api/kamo/titles').then((v) => {

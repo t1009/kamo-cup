@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { motivationAfterRace, newCareer, rng, makeAbility, type Ability, type Entrant, type Quirk } from '../src/core/duckrace.ts';
 import { demeanor, paddockSign, paddockTag, paddockWords } from '../src/core/duckpaddock.ts';
 
+/** テスト用の、出走するカモ（調子・枠・能力を変えられる）。 */
 const entrant = (cond: number, lane = 1, ability?: Ability): Entrant => ({ name: 'ガー子', lane, cond, look: 1, ability: ability ?? makeAbility(rng(lane), 1) });
 
 describe('パドックの気配（D157）', () => {

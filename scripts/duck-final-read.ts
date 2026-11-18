@@ -26,6 +26,7 @@ function weatherForm(runs: readonly PastRun[], w: Weather): number | null {
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 }
 
+/** 成績表を読む人の見立て。近走の区間の順位・その天気の着順・ペースから、今日のレースに合う度合いを点にする。 */
 function readScore(e: Entrant, runs: readonly PastRun[], o: RaceOption, field: readonly Entrant[]): number {
   const f = formRead(runs);
   let s = 0;
@@ -38,6 +39,7 @@ function readScore(e: Entrant, runs: readonly PastRun[], o: RaceOption, field: r
   return s + paceFit(e, field) * 0.6;
 }
 
+/** 本当の能力から見た、今日のコース・天気・ペースへの合い方（当たる割合の上限の目安に使う）。 */
 function trueScore(e: Entrant, o: RaceOption, field: readonly Entrant[]): number {
   return o.course.segments.reduce((s, g) => s + e.ability[g.kind] * (g.len / 100), 0) + (e.ability.weather === o.weather ? 1 : 0) + paceFit(e, field) * 0.6;
 }
@@ -57,5 +59,6 @@ for (let k = 0; k < N; k++) {
   if (argmax((i) => readScore(field[i]!, forms[i]!, option, field)) === win) hits.read++;
   if (argmax((i) => trueScore(field[i]!, option, field)) === win) hits.oracle++;
 }
+/** 当てた回数を、走らせた日数に対する割合の文字にする。 */
 const pct = (x: number) => `${((x / N) * 100).toFixed(1)}%`;
 process.stdout.write(`今日の決勝 ${N}日  1着を当てた割合: でたらめ ${pct(hits.random)}  記者の◎ ${pct(hits.marks)}  成績表を読む ${pct(hits.read)}  本当の能力を知っている ${pct(hits.oracle)}\n`);

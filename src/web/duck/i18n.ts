@@ -8,6 +8,7 @@ import { EN } from './strings-en.ts';
 
 export type Lang = 'ja' | 'en';
 
+/** 言語を決める（?lang=、前に選んだもの、ブラウザの言語の順）。?lang= で選んだら覚えておく。 */
 function detect(): Lang {
   try {
     const q = new URLSearchParams(location.search).get('lang');

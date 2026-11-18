@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { newCareer, partnerAvailable, partnerEffect, type Career, type Quirk } from '../src/core/duckrace.ts';
 import { playTurn, validChoice } from '../src/core/duckturn.ts';
 
+/** テスト用の卵（気質とがまん強さを決められる）。 */
 const base = (q?: Quirk, grit = 0): Career => {
   const c = { ...newCareer('2026-11-13', 'p1'), name: 'ガー子' };
   return { ...c, ability: { ...c.ability, quirk: q ?? 'nebosuke', quirk2: undefined, grit } };

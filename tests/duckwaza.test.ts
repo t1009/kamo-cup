@@ -7,6 +7,7 @@ import { playTurn, prepareTurn, trainKotsu, type TurnChoice } from '../src/core/
 import { missingChars } from '../src/pixel/text.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
 
+/** テスト用の1戦の記録（over で変えたいところだけ上書きする）。 */
 const rec = (over: Partial<RaceRecord>): RaceRecord => ({ stage: 'maiden', place: 4, training: 'rest', splits: [1, 1, 1], ...over });
 
 describe('わざの覚え方', () => {

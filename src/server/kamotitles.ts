@@ -105,6 +105,7 @@ export interface TitlesView {
   fresh: string[];
 }
 
+/** 選んでいる称号と、もう知らせた称号の一覧を読む（まだ行がなければ、どちらも空）。 */
 async function stateOf(ctx: GameCtx, playerId: string): Promise<{ pick: string | null; seen: string[] }> {
   const row = await ctx.db.get<{ pick: string | null; seen: string }>('SELECT pick, seen FROM kamo_title WHERE player_id = ?', playerId);
   return { pick: row?.pick ?? null, seen: row ? (JSON.parse(row.seen) as string[]) : [] };

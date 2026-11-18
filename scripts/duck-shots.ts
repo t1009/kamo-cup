@@ -14,6 +14,7 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
   env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: 'x', ALLOW_CLOCK: '1', KAMO_AD: 'placeholder' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
+/** 進み具合を1行ずつ書き出す。 */
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
 const errors: string[] = [];
 /** この回に撮った画面の名前。 */

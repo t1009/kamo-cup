@@ -27,6 +27,7 @@ export function openNodeDb(path: string, migrationsDir: string): Db {
   return wrap(db);
 }
 
+/** Node の SQLite を、D1 と同じ形の Db（非同期の all・get・run）に包む。行は素のオブジェクトにして返す。 */
 function wrap(db: DatabaseSync): Db {
   const norm = (rows: unknown[]) => rows.map((r) => ({ ...(r as object) }));
   return {

@@ -11,6 +11,7 @@ import { makeCtx } from './helpers.ts';
 const DAY = '2026-11-10';
 const FCM = 'https://fcm.googleapis.com/fcm/send/';
 
+/** テスト用の VAPID の鍵を作る。 */
 async function makeVapid(): Promise<Vapid> {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const pub = toB64url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
@@ -18,6 +19,7 @@ async function makeVapid(): Promise<Vapid> {
   return vapidFrom(pub, d, 'mailto:test@example.com', 'https://kamo.example')!;
 }
 
+/** テスト用のサーバー。通知の送り先はにせもので、送った先を記録する（withKey が false なら鍵なし）。 */
 async function setup(withKey = true) {
   const { ctx, clock } = makeCtx(`${DAY}T12:00:00+09:00`);
   const vapid = withKey ? await makeVapid() : undefined;

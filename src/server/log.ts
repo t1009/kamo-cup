@@ -14,6 +14,7 @@ function plain(x: unknown): string {
   }
 }
 
+/** 時刻と重さをつけて1行で書き出す（エラーなら stack も添える）。 */
 function write(level: Level, msg: string, err?: unknown): void {
   const line = `${new Date().toISOString()} [${level}] ${msg}`;
   const detail = err instanceof Error ? ` ${err.stack ?? err.message}` : err !== undefined ? ` ${plain(err)}` : '';

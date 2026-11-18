@@ -15,6 +15,7 @@ vi.setConfig({ testTimeout: 60_000 });
 /** 今日の卵の日付（D147。名前は前のまま WEEK）。 */
 const WEEK = '2026-11-10';
 
+/** テスト用のサーバー（時計を動かせる）。 */
 function setup() {
   const { ctx, clock } = makeCtx(`${WEEK}T10:00:00+09:00`);
   const app = createApp({

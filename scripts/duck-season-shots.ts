@@ -19,12 +19,14 @@ const NAME = 'ガー子';
 const W = Number(process.env.DUCK_W ?? 390);
 const LANG = process.env.DUCK_LANG ? `?lang=${process.env.DUCK_LANG}` : '';
 mkdirSync(OUT, { recursive: true });
+/** 進み具合を1行ずつ書き出す。 */
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
 
 /** 1戦の手順（何番目のレース・調教・エサ）。画面でも同じものを押す。作戦は差し。 */
 interface Step { o: number; t: 'run' | 'swim' | 'fly' | 'rest'; f: 'pan' | 'sakana' | 'aona' }
 const TS = ['run', 'swim', 'fly', 'rest'] as const;
 const FS = ['pan', 'sakana', 'aona'] as const;
+/** 手順の1戦を、そのときのレースの数に合わせて画面の選び方にする（未勝利戦のあとは作戦を差しに）。 */
 function choiceAt(c: Career, key: string, st: Step): TurnChoice {
   const n = raceOptions(c, key).length;
   return { option: st.o % n, training: st.t, food: st.f, ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) };
@@ -63,6 +65,7 @@ async function addClock(ms: number): Promise<number> {
   const r = await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Math.max(0, ms) }) });
   return Date.parse(((await r.json()) as { now: string }).now);
 }
+/** 時刻（ミリ秒）を日本時間の日付（YYYY-MM-DD）にする。 */
 const jstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 /** 今日（日本時間）の hh:mm へ。nextDay なら次の日の hh:mm へ。 */
 async function toTime(hhmm: string, nextDay = false): Promise<void> {

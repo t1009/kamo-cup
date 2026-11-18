@@ -8,6 +8,7 @@ import { makeCtx } from './helpers.ts';
 
 const DAY = '2026-11-10';
 
+/** テスト用のサーバー（時計を動かせる）。 */
 function setup() {
   const { ctx, clock } = makeCtx(`${DAY}T20:00:00+09:00`);
   const app = createApp({
@@ -19,6 +20,7 @@ function setup() {
   return { app, ctx, clock };
 }
 
+/** pid のプレイヤーのブラウザのふり。GET か POST を送る。 */
 function browser(app: ReturnType<typeof setup>['app'], pid: string) {
   return async (path: string, body?: unknown) => app.request(path, {
     method: body === undefined ? 'GET' : 'POST',

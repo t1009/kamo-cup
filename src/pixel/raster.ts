@@ -9,6 +9,7 @@ import type { SceneLayer } from './svg.ts';
 export const PALETTE_KEYS = ['ink', 'night', 'dusk', 'stone', 'cream', 'white', 'red', 'rose', 'orange', 'yellow', 'leaf', 'moss', 'sky', 'sea', 'bark', 'wood'] as const;
 const INDEX: Record<string, number> = Object.fromEntries(PALETTE_KEYS.map((k, i) => [k, i]));
 
+/** パレットのキー（'ink' など）を色の番号に直す。パレットにない色ならエラー（描き間違いに早く気づくため）。 */
 export function keyIndex(key: string): number {
   const i = INDEX[key];
   if (i === undefined) throw new Error(`パレットにない色です: ${key}`);
@@ -72,6 +73,7 @@ export class Raster {
 
 // ---------------------------------------------------------------- PNG
 
+/** CRC-32 の早見表（PNG のチャンクの確かめ用。最初に1回だけ作る）。 */
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -82,12 +84,14 @@ const CRC_TABLE = (() => {
   return t;
 })();
 
+/** バイト列の CRC-32 を計算する。 */
 function crc32(bytes: Uint8Array): number {
   let c = 0xffffffff;
   for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff]! ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
 
+/** PNG のチャンクを1つ作る（長さ・種類・中身・CRC の順に並べる）。 */
 function chunk(type: string, body: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + body.length);
   const dv = new DataView(out.buffer);

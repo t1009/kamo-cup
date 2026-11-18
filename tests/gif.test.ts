@@ -1,3 +1,6 @@
+/**
+ * GIF の書き出し（src/pixel/gif.ts）のテスト。書いた GIF を読み戻して、同じ絵になることを確かめる。
+ */
 import { describe, expect, it } from 'vitest';
 import { encodeGif } from '../src/pixel/gif.ts';
 
@@ -31,6 +34,7 @@ function decodeFirstFrame(gif: Uint8Array): { w: number; h: number; frames: numb
   return { w, h, frames, pixels: first ?? [] };
 }
 
+/** GIF の LZW で縮めたデータを、色の番号の並びに戻す（count 個まで）。 */
 function lzwDecode(data: number[], minBits: number, count: number): number[] {
   const clear = 1 << minBits;
   const end = clear + 1;

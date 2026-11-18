@@ -18,6 +18,7 @@ const FOOD_SECTION: Record<BaseFood, Section> = { pan: 'fly', sakana: 'swim', ao
 type Strategy = 'random' | 'train' | 'oracle';
 
 let seed = 11;
+/** 決まった種から毎回同じ並びを出す乱数（0 以上 1 未満）。 */
 const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 8) / 16777216;
 
 /** コースと天気の、そのカモへの合い方（本当の能力で。scripts/duck-skill.ts と同じ考え方を短く）。 */
@@ -25,7 +26,9 @@ function fit(c: Career, o: RaceOption): number {
   const a = c.ability;
   return o.course.segments.reduce((t, g) => t + a[g.kind] * g.len, 0) / 100 + (o.weather === a.weather ? 1.5 : 0);
 }
+/** コースでいちばん長い区間（読みきった人はここを調教する）。 */
 const longest = (o: { segments: Course['segments'] }): Section => o.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
+/** ほかの先行の数と気質から、合う作戦を選ぶ（先行が多ければ差し、いなければ先行）。 */
 function bestTactic(a: Ability, otherSenko: number): Tactic {
   if (otherSenko >= 2) return 'sashi';
   if (otherSenko === 0) return hasTrait(a, 'nonbiri') ? 'jizai' : 'senko';
@@ -68,6 +71,7 @@ const prepFor = (c: Career, course: Course): VersusPrep => {
   const best = SECTIONS.reduce((x, s) => (c.ability[s] > c.ability[x] ? s : x), 'run' as Section);
   return { training: longest(course), food: c.ability.fav ?? FOODS.find((x) => FOOD_SECTION[x] === best)!, tactic: 'jizai' };
 };
+/** その段のカモから、乱数で1羽を選ぶ。 */
 const pick = (k: number, r: () => number) => pool[k]![Math.floor(r() * pool[k]!.length)]!;
 
 for (const m of TABLES) {

@@ -10,6 +10,7 @@
 
 export type AdMode = 'off' | 'placeholder';
 
+/** サーバーから届いた値を広告の出し方にする（知らない値なら広告を出さない）。 */
 export function parseAdMode(x: unknown): AdMode {
   return x === 'placeholder' ? 'placeholder' : 'off';
 }

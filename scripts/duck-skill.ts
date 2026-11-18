@@ -46,13 +46,16 @@ function fit(c: Career, o: RaceOption): number {
   return x;
 }
 
+/** コースでいちばん長い区間（調教が上手な人はここを調教する）。 */
 function longest(o: RaceOption): Section {
   return o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
 }
 
 let seed = 7;
+/** 決まった種から毎回同じ並びを出す乱数（0 以上 1 未満）。 */
 const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 8) / 16777216;
 
+/** 1羽を、st の選び方（でたらめ・調教だけ上手・読みきった人）で引退まで育てる。 */
 function play(date: string, key: string, st: Strategy): Career {
   let c = newCareer(date, key);
   const foods: Food[] = [];
@@ -84,6 +87,7 @@ function play(date: string, key: string, st: Strategy): Career {
   return c;
 }
 
+/** 1つの選び方で育てた結果（未勝利脱出・G1・優勝などの割合）を1行書き出す。 */
 const row = (label: string, st: Strategy) => {
   let mishori = 0;
   let final = 0;

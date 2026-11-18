@@ -6,6 +6,7 @@ import { COURSES, goingOf, newCareer, nightWeather, raceOptions, simulateRace, t
 import { cupOption } from '../src/core/duckcup.ts';
 import { DEFAULT_PREP, versusEntrant } from '../src/core/duckversus.ts';
 
+/** 2026-01-01 から k 日目の日付。 */
 const day = (k: number) => new Date(Date.parse('2026-01-01T00:00:00Z') + k * 86400e3).toISOString().slice(0, 10);
 
 describe('コースの状態（D161）', () => {

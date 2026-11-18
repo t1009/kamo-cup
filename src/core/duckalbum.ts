@@ -30,11 +30,14 @@ export interface Album {
   seen: number[];
 }
 
+/** まだ何も記録していない、空のアルバムを返す。 */
 export function emptyAlbum(): Album {
   return { days: [], raised: [], seen: [] };
 }
 
+/** 文字列か（保存してあった中身を読むときの確かめ）。 */
 const isStr = (x: unknown): x is string => typeof x === 'string';
+/** ふつうの数か（NaN・無限大は外す）。 */
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 
 /** 保存してあった中身を確かめて読む（壊れていたら、読めた分だけ）。 */

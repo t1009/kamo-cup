@@ -8,10 +8,12 @@ import { makeCtx } from './helpers.ts';
 
 const CLIENT = 'test-client.apps.googleusercontent.com';
 
+/** JSON を base64url にする（ID トークンの部品を作る）。 */
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
 /** 提供元が返す ID トークン（署名はテストでは見ない）。 */
 const idToken = (claims: Record<string, unknown>) => `${b64({ alg: 'RS256' })}.${b64(claims)}.sig`;
 
+/** テスト用のサーバー。ログインの提供元への問い合わせは、claims で中身を決めるにせものに置きかえる。 */
 function setup(claims: (code: string) => Record<string, unknown>) {
   const { ctx, clock } = makeCtx('2026-11-13T10:00:00+09:00');
   const calls: Array<{ url: string; body: string }> = [];

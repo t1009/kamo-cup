@@ -6,6 +6,7 @@ import { GLYPH_BITS, GLYPH_CHARS, GLYPH_WIDE } from '../generated/glyphs.ts';
 import type { Raster } from './raster.ts';
 import { keyIndex } from './raster.ts';
 
+/** base64 の文字列をバイト列に戻す（字形のデータの読み出し用）。 */
 function b64(s: string): Uint8Array {
   const bin = atob(s);
   const out = new Uint8Array(bin.length);
@@ -14,6 +15,7 @@ function b64(s: string): Uint8Array {
 }
 
 let table: { index: Map<string, number>; bits: Uint8Array; wide: Uint8Array } | null = null;
+/** 字形の表（文字から番号への索引・ドットのビット・全角かどうか）を返す。初めて使うときに1回だけ作る。 */
 function glyphs() {
   if (!table) {
     const index = new Map<string, number>();
@@ -25,6 +27,7 @@ function glyphs() {
 
 /** 見た目が同じで、符号だけ違う文字の読み替え（JIS の表は Shift_JIS の対応に従っているため）。 */
 const ALIAS: Record<string, string> = { '〜': '～', '−': '－', '‐': '-', '‖': '∥', '¢': '￠', '£': '￡', '¬': '￢', '—': '―' };
+/** 文字を、字形の表にある方の符号に読み替える。 */
 const norm = (ch: string) => ALIAS[ch] ?? ch;
 
 /** 文字の幅（ドット）。全角は16、半角は8。 */

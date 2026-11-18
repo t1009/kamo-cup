@@ -1,3 +1,6 @@
+/**
+ * カモの名前（src/core/duckname.ts）のテスト。使える字・長さ・NG ワード・カードに描けるかを確かめる。
+ */
 import { describe, expect, it } from 'vitest';
 import wordsJson from '../content/words.json';
 import { checkDuckName } from '../src/core/duckname.ts';
@@ -5,6 +8,7 @@ import { missingChars } from '../src/pixel/text.ts';
 import { DUCK_NAMES } from '../src/core/duckrace.ts';
 
 const ng = (wordsJson as { ng: string[] }).ng;
+/** NG ワードと、ドット文字で描けない字を使って、名前を調べる。 */
 const check = (s: string) => checkDuckName(s, ng, missingChars);
 
 describe('カモの名前', () => {

@@ -34,12 +34,14 @@ interface Env {
   KAMO_PUSH_BATCH?: string;
 }
 
+/** Workers の環境（D1 など）から、ゲームの処理に渡す道具一式を作る。 */
 function makeCtx(env: Env): GameCtx {
   return { db: d1Db(env.DB), words: wordsJson as unknown as Words, now: () => Date.now() };
 }
 
 // アプリは隔離環境（isolate）ごとに1回だけ作る（リクエストのたびに作ると、回数制限の記録が毎回消える）
 let cached: { env: Env; app: Hono } | null = null;
+/** この環境用のアプリを返す（作ってあれば、それを使い回す）。 */
 function appFor(env: Env, origin: string): Hono {
   if (cached && cached.env === env) return cached.app;
   const app = new Hono();

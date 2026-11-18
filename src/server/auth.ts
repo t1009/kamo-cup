@@ -38,6 +38,7 @@ const ENDPOINTS: Record<Provider, { authorize: string; token: string; issuers: r
 /** 送られた文字が提供元の名前か。 */
 export const isProvider = (x: string): x is Provider => (PROVIDERS as readonly string[]).includes(x);
 
+/** バイト列を URL に使える base64（+ を -、/ を _ に。末尾の = は外す）にする。 */
 const b64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 /** でたらめな文字（state・code_verifier）。 */
