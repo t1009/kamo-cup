@@ -205,7 +205,7 @@ export async function parentCandidates(ctx: GameCtx, playerId: string, week: str
   return rows.map((r) => ({ id: Number(r.id), name: r.name, look: Number(r.look), best: r.best as Section, weather: r.weather as Weather, gen: Number(r.gen), sex: sexOf(Number(r.look)), date: r.date, head: r.head }));
 }
 
-/** 種牡馬（ほかの人が育てた、KAMO CUP・G1 で優勝したオスのカモ。新しい順に12羽）。父にだけ選べる。D142 */
+/** 種カモ（ほかの人が育てた、KAMO CUP・G1 で優勝したオスのカモ。新しい順に12羽）。父にだけ選べる。D142 */
 export async function studCandidates(ctx: GameCtx, playerId: string, week: string): Promise<Array<Parent & { sex: Sex; date: string; head: string; owner?: string; note?: string }>> {
   const rows = await ctx.db.all<{ id: number; player_id: string; name: string; look: number; best: string; weather: string; gen: number; date: string; head: string }>(
     "SELECT id, player_id, name, look, best, weather, gen, date, head FROM kamo_run WHERE player_id <> ? AND egg_no = 0 AND date < ? AND end_reason = 'kanso' AND best IS NOT NULL ORDER BY date DESC, id DESC LIMIT 60", playerId, week);
@@ -243,10 +243,10 @@ export async function lineageOf(ctx: GameCtx, playerId: string, week: string): P
   if (!row || (row.sire === null && row.dam === null)) return undefined;
   const one = async (id: number | null): Promise<Parent | undefined> => {
     if (id === null) return undefined;
-    // 名物のカモの種牡馬（D144）: 何も受け継がない（得意・天気なし）
+    // 名物のカモの種カモ（D144）: 何も受け継がない（得意・天気なし）
     const st = STARS.find((x) => x.id === id);
     if (st) return { id: st.id, name: st.name, look: st.look, gen: 1 };
-    // 父は種牡馬（ほかの人のカモ。D142）のこともあるので、記録の番号で読む（親を決めるときに、自分のカモか種牡馬かを確かめている）
+    // 父は種カモ（ほかの人のカモ。D142）のこともあるので、記録の番号で読む（親を決めるときに、自分のカモか種カモかを確かめている）
     const r = await ctx.db.get<{ id: number; name: string; look: number; best: string | null; weather: string | null; gen: number }>('SELECT id, name, look, best, weather, gen FROM kamo_run WHERE id = ?', id);
     return r && r.best && r.weather ? { id: Number(r.id), name: r.name, look: Number(r.look), best: r.best as Section, weather: r.weather as Weather, gen: Number(r.gen) } : undefined;
   };
@@ -265,9 +265,9 @@ export async function setLineage(ctx: GameCtx, playerId: string, week: string, r
   const studs = await studCandidates(ctx, playerId, week);
   const pick = (v: unknown, sex: Sex): number | null => {
     if (v === null || v === undefined) return null;
-    // 父は、自分のオスか種牡馬（ほかの人の優勝したオス）。母は自分のメスだけ（D142）
+    // 父は、自分のオスか種カモ（ほかの人の優勝したオス）。母は自分のメスだけ（D142）
     const c = [...own, ...(sex === 'm' ? studs : [])].find((x) => x.id === v);
-    if (!c) throw new GameError(sex === 'm' ? '父にできるのは、自分が育てたオスか、種牡馬（優勝したオス）だけです' : '母にできるのは、自分が育てたメスのカモだけです');
+    if (!c) throw new GameError(sex === 'm' ? '父にできるのは、自分が育てたオスか、種カモ（優勝したオス）だけです' : '母にできるのは、自分が育てたメスのカモだけです');
     if (c.sex !== sex) throw new GameError(sex === 'm' ? '父はオスのカモから選びます' : '母はメスのカモから選びます');
     return c.id;
   };

@@ -49,7 +49,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <h2>1日の流れ</h2>
         <ol class="guide">
           <li><b>毎日0時に、新しい今日の卵。</b>タップして割る。<b>卵は一羽ずつちがいます</b>（能力の合計は全員おなじ）。得意な区間・天気・好物・性格・くせは隠れています。オスとメスがいて、オスはしっぽの上に巻き毛があります（強さとは関係なし）。</li>
-          <li><b>血統</b>: 卵を割る前に、自分が育てたカモを親に選べます（父はオス・母はメス。父には種牡馬も）。親の得意な区間と天気を受け継ぎやすくなり、何代目かが引退カードに載ります。強さの合計は全員おなじなので、親の得意を知っているほど読みやすい、という差だけです。毎日、昨日のカモの子が生まれていきます。</li>
+          <li><b>血統</b>: 卵を割る前に、自分が育てたカモを親に選べます（父はオス・母はメス。父には種カモも）。親の得意な区間と天気を受け継ぎやすくなり、何代目かが引退カードに載ります。強さの合計は全員おなじなので、親の得意を知っているほど読みやすい、という差だけです。毎日、昨日のカモの子が生まれていきます。</li>
           <li><b>その日のうちに、続けて走ります</b>（1戦1分ほど。最大10戦）。</li>
           <li>未勝利戦と L は、1着で上のクラスへ。<b>未勝利のまま7戦</b>で引退です。</li>
           <li>L を勝つと重賞。G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。</li>
@@ -182,7 +182,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <h2>A day of KAMO CUP</h2>
         <ol class="guide">
           <li><b>A new egg every day at midnight (JST).</b> Tap to crack it. <b>Every egg is different</b> (everyone has the same total ability). Best section, weather, favorite food, personality and quirks are hidden. Ducks are male or female; males have a curled tail feather (no effect on strength).</li>
-          <li><b>Bloodline</b>: before cracking the egg, you can choose ducks you raised as parents (sire: male, dam: female; studs can be sires too). The egg tends to inherit their best section and weather, and the generation appears on the retirement card. Total ability stays the same for everyone, so knowing the parents only helps you read. Each day, yesterday's duck can have a chick.</li>
+          <li><b>Bloodline</b>: before cracking the egg, you can choose ducks you raised as parents (sire: male, dam: female; champion sires can be sires too). The egg tends to inherit their best section and weather, and the generation appears on the retirement card. Total ability stays the same for everyone, so knowing the parents only helps you read. Each day, yesterday's duck can have a chick.</li>
           <li><b>Run its races in a row the same day</b> (about a minute each, up to 10).</li>
           <li>Rookie races and L: only a win moves you up. <b>No win in 7 rookie races</b> means retirement.</li>
           <li>Win the L and you reach graded races: pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once).</li>

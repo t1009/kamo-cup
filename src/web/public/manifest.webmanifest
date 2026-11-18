@@ -1,7 +1,7 @@
 {
   "name": "KAMO CUP カモカップ",
   "short_name": "KAMO CUP",
-  "description": "お金を賭けない、ドット絵のカモ競馬。毎日の卵を、その日のうちに未勝利から G1 へ。",
+  "description": "お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。",
   "id": "/",
   "start_url": "/?from=home",
   "scope": "/",

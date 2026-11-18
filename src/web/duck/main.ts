@@ -1217,7 +1217,7 @@ function eggScreen(): void {
     ${!eggNo && online ? '<div data-parents></div>' : ''}
     <div data-news></div>
     <div data-hall></div>
-    <div class="center small egg-line">${eggNo ? tr('おかわりの卵は、あなただけの練習の卵（7戦を続けて走れる。順位には入りません）') : tr('お金を賭けない、ドット絵のカモ競馬')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('毎晩21時 KAMO CUP（G1）')}<br>${tr('21時15分 ファイナルレース（未勝利）')}</div></div>
+    <div class="center small egg-line">${eggNo ? tr('おかわりの卵は、あなただけの練習の卵（7戦を続けて走れる。順位には入りません）') : tr('お金を賭けない、ドット絵のカモレース')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('毎晩21時 KAMO CUP（G1）')}<br>${tr('21時15分 ファイナルレース（未勝利）')}</div></div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(weekEvent(date).name)}</b><span class="small">${tr(weekEvent(date).note)}</span></div>
     ${(() => {
       const al = loadAlbum();
@@ -1340,11 +1340,11 @@ async function fillParents(): Promise<void> {
   } catch {
     return;
   }
-  // 親を選ぶ欄は、自分のカモを1羽でも育てた人だけ（初めての人には出さない。種牡馬だけでは出さない）
+  // 親を選ぶ欄は、自分のカモを1羽でも育てた人だけ（初めての人には出さない。種カモだけでは出さない）
   if (!app.contains(box) || !data.candidates.length) return;
   let sel: { sire: number | null; dam: number | null } = { sire: data.lineage?.sire?.id ?? null, dam: data.lineage?.dam?.id ?? null };
   // まだ選んでいなければ、前回のカモを親にしておく（あとで変えられる）
-  // 自分のカモがいなければ（種牡馬だけのとき）、はじめは親なし
+  // 自分のカモがいなければ（種カモだけのとき）、はじめは親なし
   if (!data.chosen && data.candidates.length) {
     const last = data.candidates[0]!;
     sel = last.sex === 'm' ? { sire: last.id, dam: null } : { sire: null, dam: last.id };
@@ -1360,12 +1360,12 @@ async function fillParents(): Promise<void> {
   };
   const render = () => {
     const row = (slot: 'sire' | 'dam', sex: 'm' | 'f') => {
-      // 父は、自分のオスのあとに種牡馬（ほかの人の優勝したオス。D142）
+      // 父は、自分のオスのあとに種カモ（ほかの人の優勝したオス。D142）
       const list = [...data.candidates.filter((c) => c.sex === sex), ...(slot === 'sire' ? data.studs ?? [] : [])];
-      return `<div class="small dot">${slot === 'sire' ? tr('父（オス）') : tr('母（メス）')}</div><div class="par-list">${list.length ? [`<button class="chip" data-par="${slot}:" aria-pressed="${sel[slot] === null}">${tr('なし')}</button>`, ...list.map((c) => `<button class="chip par" data-par="${slot}:${c.id}" aria-pressed="${sel[slot] === c.id}">${duck(c.look, 0, 2)}<span>${esc(c.name)}${c.owner || c.note ? `<span class="tag yellow stud-tag">${tr('種牡馬')}</span>` : ''}<span class="owner">${c.note ? esc(trx(c.note)) : `${c.owner ? `${esc(c.owner)}${tr('さんのカモ')}・` : ''}${jpDay(c.date)}${tr('の週')}・${esc(trx(c.head))}${c.gen >= 2 ? `・${tr('{n}代目', { n: c.gen })}` : ''}`}</span></span></button>`)].join('') : `<span class="small muted">${sex === 'm' ? tr('オスのカモをまだ育てていません') : tr('メスのカモをまだ育てていません')}</span>`}</div>`;
+      return `<div class="small dot">${slot === 'sire' ? tr('父（オス）') : tr('母（メス）')}</div><div class="par-list">${list.length ? [`<button class="chip" data-par="${slot}:" aria-pressed="${sel[slot] === null}">${tr('なし')}</button>`, ...list.map((c) => `<button class="chip par" data-par="${slot}:${c.id}" aria-pressed="${sel[slot] === c.id}">${duck(c.look, 0, 2)}<span>${esc(c.name)}${c.owner || c.note ? `<span class="tag yellow stud-tag">${tr('種カモ')}</span>` : ''}<span class="owner">${c.note ? esc(trx(c.note)) : `${c.owner ? `${esc(c.owner)}${tr('さんのカモ')}・` : ''}${jpDay(c.date)}${tr('の週')}・${esc(trx(c.head))}${c.gen >= 2 ? `・${tr('{n}代目', { n: c.gen })}` : ''}`}</span></span></button>`)].join('') : `<span class="small muted">${sex === 'm' ? tr('オスのカモをまだ育てていません') : tr('メスのカモをまだ育てていません')}</span>`}</div>`;
     };
     box.innerHTML = enPunct(`<section class="frame parents-box"><h2>${tr('親を選ぶ（血統）')}</h2>
-      <div class="small">${tr('育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。父には、ほかの人が育てた優勝したオス（種牡馬）も選べます。名物のカモは何も受け継がず、名前と代だけ。親の得意を知っているほど、読みやすい。')}</div>
+      <div class="small">${tr('育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。父には、ほかの人が育てた優勝したオス（種カモ）も選べます。名物のカモは何も受け継がず、名前と代だけ。親の得意を知っているほど、読みやすい。')}</div>
       ${row('sire', 'm')}${row('dam', 'f')}
       <div class="small err" data-par-err></div></section>`);
     box.querySelectorAll<HTMLButtonElement>('[data-par]').forEach((b) => b.addEventListener('click', () => {
@@ -1879,7 +1879,7 @@ function paddock(): void {
 
 /** その日のそのレースの、調教・エサのくじの種。 */
 /**
- * 馬柱（近走3走）。1走1行で「坂の町・雨 3着　陸1 空5 水2」。区間の順位が1〜2番目なら黄色（得意そう）、5〜6番目なら灰色。
+ * 成績表（近走3走）。1走1行で「坂の町・雨 3着　陸1 空5 水2」。区間の順位が1〜2番目なら黄色（得意そう）、5〜6番目なら灰色。
  */
 function formHtml(runs: readonly PastRun[], e: Entrant): string {
   const cell = (s: Section, n: number) => `<span class="fk ${n <= 2 ? 'good' : n >= 5 ? 'bad' : ''}">${tr(SECTION_LABEL[s])}${n}</span>`;
@@ -1891,11 +1891,11 @@ function formHtml(runs: readonly PastRun[], e: Entrant): string {
   return `<span class="form">${lines.join('')}${wz}</span>`;
 }
 
-/** 馬柱の読み方（決勝の予想の上に1回）。先行の数も書く。 */
+/** 成績表の読み方（決勝の予想の上に1回）。先行の数も書く。 */
 function formGuide(field: readonly Entrant[]): string {
   const senko = field.filter((x) => x.tactic === 'senko').length;
   const pace = senko >= 3 ? tr('先行が多い。前がばてて、差しが届きそう') : senko === 1 ? tr('先行は1羽だけ。逃げ切りに注意') : senko === 0 ? tr('先行がいない。差しは届きにくい') : tr('先行は2羽。展開は五分');
-  return `<div class="small form-guide">${tr('近走（馬柱）は、区間ごとの順位。')}<span class="fk good">${tr('黄色')}</span>${tr('は得意そうな区間。今日のコースの長い区間と天気に合うカモを探そう')}<br>${tr('ペース：')}${pace}（${tr('先行')} ${senko}${tr('羽')}）</div>`;
+  return `<div class="small form-guide">${tr('近走（成績表）は、区間ごとの順位。')}<span class="fk good">${tr('黄色')}</span>${tr('は得意そうな区間。今日のコースの長い区間と天気に合うカモを探そう')}<br>${tr('ペース：')}${pace}（${tr('先行')} ${senko}${tr('羽')}）</div>`;
 }
 
 /** 作戦の、ふつうの言葉（競馬の言葉が分からない人向け）。 */
@@ -3925,7 +3925,7 @@ async function landingScreen(id: number): Promise<void> {
     <div class="res-head dot">${name ? `${esc(name)}${tr('の引退カード')}` : 'KAMO CUP'}</div>
     ${run ? `<section class="retire card-img"><img class="card-png" src="/og/k/${id}.png" alt="${esc(name)}${tr('の引退カード')}" width="1200" height="630"></section>` : tr('<section class="frame small center">カードが見つかりませんでした</section>')}
     ${inviteLine()}
-    <section class="frame small center">${tr('お金を賭けない、ドット絵のカモ競馬。毎日の卵を、その日のうちに未勝利から G1 へ。')}<br>${tr('毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
+    <section class="frame small center">${tr('お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。')}<br>${tr('毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
     <div class="go-dock"><button class="go dot" data-play>${tr('今日の卵で遊ぶ')}</button></div>`);
   app.querySelector('[data-play]')!.addEventListener('click', () => {
     count('land_play');

@@ -1,12 +1,12 @@
 /**
- * 馬柱（近走）のテスト（D101）。だれが見ても同じで、本当の得意が読み取れること。
+ * 成績表（近走）のテスト（D101）。だれが見ても同じで、本当の得意が読み取れること。
  */
 import { describe, expect, it } from 'vitest';
 import { bestSection, dailyFinal, SECTIONS } from '../src/core/duckrace.ts';
 import { formRead, pastRuns, FORM_RUNS, COURSE_SHORT } from '../src/core/duckform.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
 
-describe('馬柱（近走）', () => {
+describe('成績表（近走）', () => {
   it('同じ日・同じカモなら同じ近走（だれが見ても同じ）。3走あり、着順と区間の順位は1〜6', () => {
     const { field } = dailyFinal('2026-11-14');
     for (const e of field) {

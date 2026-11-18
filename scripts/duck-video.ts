@@ -217,7 +217,7 @@ img{image-rendering:pixelated}.dev{background:#e0453a;color:#fbfaf4;padding:8px 
 function cardHtml(kind: 'title' | 'end', base: string): string {
   const head = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>${CARD_CSS}</style></head><body>`;
   if (kind === 'title') {
-    return `${head}<div class="dev">開発中</div><div class="big">お金を賭けない<br>ドット絵の<br>カモ競馬</div><img src="${base}/kamo-icon-192.png" width="128" height="128" alt=""><div class="mid">つくってます</div></body></html>`;
+    return `${head}<div class="dev">開発中</div><div class="big">お金を賭けない<br>ドット絵の<br>カモレース</div><img src="${base}/kamo-icon-192.png" width="128" height="128" alt=""><div class="mid">つくってます</div></body></html>`;
   }
   return `${head}<img src="${base}/kamo-cup-title.png" style="width:${'{W}'}px" alt="KAMO CUP"><div class="frame mid">毎日0時に、新しい卵<br>毎晩21時に、G1</div><div class="dev">開発中</div><div class="small">音楽：魔王魂　効果音：効果音ラボ</div></body></html>`;
 }
@@ -398,7 +398,7 @@ try {
   await p.waitForSelector('[data-egg]');
   await p.evaluate(() => document.fonts.ready);
   const stopCapture = await startCapture(await ctx.newCDPSession(p), RAW);
-  await cap(p, 'お金を賭けない、ドット絵のカモ競馬\n毎日0時に、新しい「今日の卵」');
+  await cap(p, 'お金を賭けない、ドット絵のカモレース\n毎日0時に、新しい「今日の卵」');
   await wait(p, 2600);
   mark('egg');
   for (let i = 0; i < 12 && !(await p.$('[data-name]')); i++) {

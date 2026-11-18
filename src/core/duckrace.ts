@@ -441,7 +441,7 @@ export interface Parent {
   id: number;
   name: string;
   look: number;
-  /** 生まれつきいちばん得意だった区間と、得意な天気（名物のカモの種牡馬は持たない＝何も受け継がない。D144）。 */
+  /** 生まれつきいちばん得意だった区間と、得意な天気（名物のカモの種カモは持たない＝何も受け継がない。D144）。 */
   best?: Section;
   weather?: Weather;
   /** 何代目か（親がいなければ1）。 */

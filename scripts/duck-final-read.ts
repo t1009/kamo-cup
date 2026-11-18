@@ -3,7 +3,7 @@
  * 予想のしかたごとに、1着を当てた割合を出す。レースの種は締切まで秘密なので、毎回ちがう種で走らせる。
  * - でたらめ: 6羽から1羽
  * - 記者の◎: 出走表の印の◎
- * - 馬柱を読む: 近走の区間の順位から得意を読み、今日のコース（区間の長さ）・天気・ペース（先行の数）に合うカモ
+ * - 成績表を読む: 近走の区間の順位から得意を読み、今日のコース（区間の長さ）・天気・ペース（先行の数）に合うカモ
  * - 本当の能力を知っている人（上限の目安）
  * 使い方: tsx scripts/duck-final-read.ts
  */
@@ -58,4 +58,4 @@ for (let k = 0; k < N; k++) {
   if (argmax((i) => trueScore(field[i]!, option, field)) === win) hits.oracle++;
 }
 const pct = (x: number) => `${((x / N) * 100).toFixed(1)}%`;
-process.stdout.write(`今日の決勝 ${N}日  1着を当てた割合: でたらめ ${pct(hits.random)}  記者の◎ ${pct(hits.marks)}  馬柱を読む ${pct(hits.read)}  本当の能力を知っている ${pct(hits.oracle)}\n`);
+process.stdout.write(`今日の決勝 ${N}日  1着を当てた割合: でたらめ ${pct(hits.random)}  記者の◎ ${pct(hits.marks)}  成績表を読む ${pct(hits.read)}  本当の能力を知っている ${pct(hits.oracle)}\n`);

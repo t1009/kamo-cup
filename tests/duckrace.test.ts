@@ -349,7 +349,7 @@ describe('オス・メス（D127）', () => {
     for (const course of COURSES) expect(newspaperMarks(skew, 77, course)).toEqual(newspaperMarks(base, 77, course));
   });
 
-  it('名物のカモ（D144）: オスで、区間の得意は平ら・気質なし。種牡馬にしても何も受け継がない（親なしと同じ卵）', () => {
+  it('名物のカモ（D144）: オスで、区間の得意は平ら・気質なし。種カモにしても何も受け継がない（親なしと同じ卵）', () => {
     for (const st of STARS) {
       expect(sexOf(st.look)).toBe('m');
       const a = starAbility(st);

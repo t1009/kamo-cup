@@ -143,7 +143,7 @@ describe('血統（D128）', () => {
     expect((await b('/api/kamo/season/parents', {})).status).toBe(400);
   });
 
-  it('種牡馬（D142）: ほかの人の優勝したオスを父にできる。母にはできない。優勝していないカモはだめ。3代の血統表', async () => {
+  it('種カモ（D142）: ほかの人の優勝したオスを父にできる。母にはできない。優勝していないカモはだめ。3代の血統表', async () => {
     const s = setup();
     const ins = async (pid: string, look: number, end: string, gen: number, sire: number | null) => {
       const r = await s.ctx.db.run(
