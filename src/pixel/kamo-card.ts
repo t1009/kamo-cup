@@ -8,6 +8,17 @@ import { drawWordmark } from './logo.ts';
 import { duckGrid, type Frame } from '../web/duck/look.ts';
 import { rng, type Stage } from '../core/duckrace.ts';
 import { FRAME_COLORS, STAGE_STYLES } from '../core/duckshop.ts';
+import { SPRITES } from '../generated/art.ts';
+
+/**
+ * 舞台の左上の印（D170。タイムラインの小さい絵でも、すごい結果が一目で分かるように）: G1 優勝は金メダル、上位1%は星。
+ * 飾りの枠（pt で買う金の枠など）とは別にする（枠の色を結果で変えると、買った枠の意味がなくなる）。
+ */
+function drawBadge(r: Raster, d: KamoCardData, x: number, y: number, scale: number): void {
+  const name = d.races.some((x) => x.stage === 'kessho' && x.place === 1) ? 'medal' : d.topPercent <= 1 ? 'star' : null;
+  const s = name ? SPRITES[name] : undefined;
+  if (s) r.sprite(s, x, y, scale);
+}
 
 /** 飾りの枠の色（なければふつうの色）。 */
 function frameColors(d: KamoCardData): { outer: string; inner: string } {
@@ -150,6 +161,7 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   // カモ（足が台の上にのるように、絵のいちばん下の行を台の上の縁にそろえる）
   const S = 18;
   drawDuck(r, d, f, SX + Math.round(SW / 2), PY, S, SY + 8);
+  drawBadge(r, d, SX + 14, SY + 14, 5);
   // 覚えていたわざ（黄）と悪いくせ（赤。D113）（舞台の下の草の上に）
   if (d.waza?.length || d.kuse?.length) {
     // 2倍の大きさで、入るだけ1行に詰め、はみ出す分は次の行へ（読みやすさを優先）
@@ -288,6 +300,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   r.rect(PX, PY + 60, PW, 12, 'bark');
   const S = 24;
   drawDuck(r, d, f, SX + Math.round(SW / 2), PY, S, SY + 12);
+  drawBadge(r, d, SX + 20, SY + 20, 7);
   if (d.tone !== 'bad') {
     const cols = ['yellow', 'rose', 'sky', 'leaf', 'white'];
     for (let k = 0; k < 20; k++) {

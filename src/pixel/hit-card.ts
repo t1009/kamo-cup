@@ -100,6 +100,18 @@ export function renderHitCard(d: HitCardData): Raster {
     put(d.second.look, d.second.lane, 11, SX + (SW * 3) / 4 - 8);
   } else put(d.look, d.lane, 18, SX + SW / 2);
 
+  // 大穴の判（D170）: 10倍以上で当てたら、舞台の右下の芝の上に赤い判（カモにかからない）
+  if (d.odds >= 10) {
+    const label = d.en ? 'LONGSHOT' : '大穴';
+    const sc = d.en ? 2 : 3;
+    const w = textWidth(label) * sc + 24;
+    const x = SX + SW - w - 12;
+    const y = SY + SH - 96 + 20;
+    r.rect(x, y, w, 16 * sc + 16, 'red');
+    r.frame(x + 4, y + 4, w - 8, 16 * sc + 8, 2, 'white');
+    drawText(r, label, x + 12, y + 8, 'white', sc);
+  }
+
   // 右: 的中！・レース・カモ・何人中何人だけ・倍率
   const RX = 488;
   drawText(r, d.en ? 'HIT!' : '的中！', RX, 140, 'yellow', 5);
