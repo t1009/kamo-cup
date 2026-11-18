@@ -141,11 +141,23 @@ describe('的中カード（D167）', () => {
     const png = await app.request(`/og/h/${made.json.code}.png`);
     expect(png.headers.get('content-type')).toBe('image/png');
     const html = await (await app.request(`/h/${made.json.code}`)).text();
-    expect(html).toContain('2人中 1人だけ');
+    expect(html).toContain('2人中 1人が的中');
     expect(html).toContain(`/og/h/${made.json.code}.png`);
     // リンクから、はじめての人が来た（D152）
     const v = browserOf('192.0.2.9');
     await v('/api/kamo/me');
     expect((await v<{ invited: boolean }>('/api/kamo/invite/land', { from: `h:${made.json.code}` })).json.invited).toBe(true);
+  });
+});
+
+describe('的中カードの言い方（D169）', () => {
+  it('人が少ない・全員が当てた・ひとりだけ予想、では「だけ」と言わない。多ければ割合も', async () => {
+    const { hitRareText } = await import('../src/pixel/hit-card.ts');
+    expect(hitRareText({ total: 312, winners: 9 })).toEqual({ main: '312人中 9人だけ', sub: '当てたのは 2.9%' });
+    expect(hitRareText({ total: 312, winners: 1 }).main).toBe('312人中 ひとりだけ');
+    expect(hitRareText({ total: 4, winners: 2 })).toEqual({ main: '4人中 2人が的中', sub: '' });
+    expect(hitRareText({ total: 6, winners: 6 }).main).toBe('6人みんな的中');
+    expect(hitRareText({ total: 1, winners: 1 }).main).toBe('ひとりで予想して的中');
+    expect(hitRareText({ en: true, total: 312, winners: 2 })).toEqual({ main: 'Only 2 of 312', sub: 'Only 0.6% hit it' });
   });
 });

@@ -34,6 +34,25 @@ export interface HitCardData {
   title?: string | null;
 }
 
+/** 幅に収まるいちばん大きい倍率（はみ出さないように。D169）。 */
+function fit(s: string, maxW: number, maxScale: number, minScale = 1): number {
+  for (let k = maxScale; k > minScale; k--) if (textWidth(s) * k <= maxW) return k;
+  return minScale;
+}
+
+/**
+ * 「〇人中△人だけ」の言い方（D169）。人が少ないとき・全員が当てたときは「だけ」と言わない。
+ * @returns 大きく書く1行と、その下の小さい1行（当てた人の割合。なければ空）
+ */
+export function hitRareText(d: Pick<HitCardData, 'en' | 'total' | 'winners'>): { main: string; sub: string } {
+  const pct = d.total ? Math.round((d.winners / d.total) * 1000) / 10 : 100;
+  if (d.total <= 1) return { main: d.en ? 'The only pick, and a hit' : 'ひとりで予想して的中', sub: '' };
+  if (d.winners >= d.total) return { main: d.en ? `All ${d.total} hit it` : `${d.total}人みんな的中`, sub: '' };
+  if (d.total < 5) return { main: d.en ? `${d.winners} of ${d.total} hit it` : `${d.total}人中 ${d.winners}人が的中`, sub: '' };
+  const main = d.en ? (d.winners === 1 ? `Only 1 of ${d.total}` : `Only ${d.winners} of ${d.total}`) : d.winners === 1 ? `${d.total}人中 ひとりだけ` : `${d.total}人中 ${d.winners}人だけ`;
+  return { main, sub: d.en ? `Only ${pct}% hit it` : `当てたのは ${pct}%` };
+}
+
 /** 文字を右寄せで書く。 */
 function drawRight(r: Raster, s: string, right: number, y: number, key: string, scale: number): void {
   drawText(r, s, right - textWidth(s) * scale, y, key, scale);
@@ -85,19 +104,26 @@ export function renderHitCard(d: HitCardData): Raster {
   const RX = 488;
   drawText(r, d.en ? 'HIT!' : '的中！', RX, 140, 'yellow', 5);
   const kindName = d.kind === 'exacta' ? (d.en ? 'Exacta' : '2連単') : d.kind === 'wide' ? (d.en ? 'Wide' : 'ワイド') : '';
-  drawText(r, kindName ? `${d.raceName}・${kindName}` : d.raceName, RX, 236, 'cream', 2);
+  const raceLine = kindName ? `${d.raceName}・${kindName}` : d.raceName;
+  drawText(r, raceLine, RX, 236, 'cream', fit(raceLine, W - 56 - RX, 2));
   if (d.second) {
     // 組み合わせを大きく、その下に2羽の名前
     drawText(r, `${d.lane} ${d.kind === 'exacta' ? '→' : '-'} ${d.second.lane}`, RX, 266, 'white', 3);
-    drawText(r, `${d.name}${d.kind === 'exacta' ? ' → ' : '・'}${d.second.name}`, RX + 168, 282, 'cream', 2);
-  } else drawText(r, `${d.lane}${d.en ? ' ' : '番 '}${d.name}`, RX, 280, 'white', 3);
-  const rare = d.en
-    ? (d.winners === 1 ? `Only 1 of ${d.total} hit it` : `Only ${d.winners} of ${d.total} hit it`)
-    : (d.winners === 1 ? `${d.total}人中 ひとりだけ` : `${d.total}人中 ${d.winners}人だけ`);
-  r.rect(RX, 352, W - 56 - RX, 88, 'ink');
-  drawText(r, rare, RX + 16, 364, 'yellow', 4);
-  drawText(r, d.en ? `${d.odds.toFixed(1)}x payout` : `倍率 ${d.odds.toFixed(1)}倍`, RX, 460, 'orange', 3);
-  if (d.title) drawText(r, d.en ? `Achievement: ${d.title}` : `実績「${d.title}」`, RX, 516, 'cream', 2);
+    const names = `${d.name}${d.kind === 'exacta' ? ' → ' : '・'}${d.second.name}`;
+    drawText(r, names, RX + 168, 282, 'cream', fit(names, W - 56 - RX - 168, 2));
+  } else {
+    const one = `${d.lane}${d.en ? ' ' : '番 '}${d.name}`;
+    drawText(r, one, RX, 280, 'white', fit(one, W - 56 - RX, 3, 2));
+  }
+  // 何人中何人だけ（枠に収まる大きさで）と、当てた人の割合
+  const rare = hitRareText(d);
+  const boxW = W - 56 - RX;
+  r.rect(RX, 352, boxW, 88, 'ink');
+  const rs = fit(rare.main, boxW - 32, 4, 2);
+  drawText(r, rare.main, RX + 16, 352 + Math.floor((88 - 16 * rs) / 2), 'yellow', rs);
+  if (rare.sub) drawRight(r, rare.sub, W - 56, 446, 'cream', 2);
+  drawText(r, d.en ? `${d.odds.toFixed(1)}x payout` : `倍率 ${d.odds.toFixed(1)}倍`, RX, 470, 'orange', 3);
+  if (d.title) drawText(r, d.en ? `Achievement: ${d.title}` : `実績「${d.title}」`, RX, 524, 'cream', 2);
   drawRight(r, d.en ? 'Duck racing, no money' : 'お金を賭けないカモレース', W - 56, 560, 'stone', 2);
   return r;
 }

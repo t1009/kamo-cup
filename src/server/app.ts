@@ -22,7 +22,7 @@ import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts
 import { buyTicket, settleTickets, ticketView } from './kamoticket.ts';
 import { pickTitle, seeTitles, titlesView } from './kamotitles.ts';
 import { createHitCard, getHitCard } from './kamohitcard.ts';
-import { renderHitCard } from '../pixel/hit-card.ts';
+import { hitRareText, renderHitCard } from '../pixel/hit-card.ts';
 import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun, lineageOf, parentCandidates, setLineage, studCandidates } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
@@ -528,7 +528,7 @@ export function createApp(deps: AppDeps) {
     const d = h?.card;
     const title = d ? (d.en ? `HIT! ${d.raceName} | KAMO CUP` : `的中！ ${d.raceName}｜KAMO CUP`) : 'KAMO CUP カモカップ';
     const desc = d
-      ? d.en ? `Only ${d.winners} of ${d.total} picked ${d.name} (${d.odds.toFixed(1)}x). Duck racing in pixel art, no money involved.` : `${d.total}人中 ${d.winners}人だけが ${d.name} を当てた（倍率 ${d.odds.toFixed(1)}倍）。お金を賭けない、ドット絵のカモレース。今夜の予想は無料。`
+      ? d.en ? `${hitRareText(d).main}: ${d.name} (${d.odds.toFixed(1)}x). Duck racing in pixel art, no money involved.` : `${hitRareText(d).main}。${d.name}（倍率 ${d.odds.toFixed(1)}倍）。お金を賭けない、ドット絵のカモレース。今夜の予想は無料。`
       : 'お金を賭けない、ドット絵のカモレース。登録なし。';
     const img = h ? `${deps.publicOrigin}/og/h/${h.code}.png` : `${deps.publicOrigin}/kamo-cup-title.png`;
     const meta = [

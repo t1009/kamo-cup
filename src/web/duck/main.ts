@@ -3358,7 +3358,13 @@ async function fillTickets(race: 'main' | 'last', rows: Array<{ lane: number; na
 interface HitCard { raceName: string; kind?: 'win' | TicketKind; lane: number; name: string; look: number; second?: { lane: number; name: string; look: number }; odds: number; total: number; winners: number; title?: string | null }
 
 /** 的中カードの「〇人中△人だけ」。 */
-const hitRare = (c: HitCard): string => (c.winners === 1 ? tr('{t}人中 ひとりだけ', { t: c.total }) : tr('{t}人中 {w}人だけ', { t: c.total, w: c.winners }));
+const hitRare = (c: HitCard): string => {
+  // カードと同じ言い方（人が少ない・全員が当てたときは「だけ」と言わない。D169）
+  if (c.total <= 1) return tr('ひとりで予想して的中');
+  if (c.winners >= c.total) return tr('{t}人みんな的中', { t: c.total });
+  if (c.total < 5) return tr('{t}人中 {w}人が的中', { t: c.total, w: c.winners });
+  return c.winners === 1 ? tr('{t}人中 ひとりだけ', { t: c.total }) : tr('{t}人中 {w}人だけ', { t: c.total, w: c.winners });
+};
 
 /** 的中カードを作って、シェア・保存する画面（D167）。カードの絵はサーバーが描く（着地ページの OGP と同じ絵）。 */
 async function hitCardScreen(date: string, race: 'main' | 'last', kind: 'win' | TicketKind = 'win'): Promise<void> {
