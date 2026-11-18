@@ -69,9 +69,9 @@ function appFor(env: Env, origin: string): Hono {
 
 export default {
   async fetch(req: Request, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
-    // 引退カード・的中カード（D167）の OGP 画像は、描くのに約50ミリ秒かかる。SNS から何度も読まれるので、Cloudflare のキャッシュに入れる（絵は変わらない）
+    // 引退カード・的中カード（D167）・挑戦状カード（D172）の OGP 画像は、描くのに約50ミリ秒かかる。SNS から何度も読まれるので、Cloudflare のキャッシュに入れる（絵は変わらない）
     const url = new URL(req.url);
-    if (req.method === 'GET' && (url.pathname.startsWith('/og/k/') || url.pathname.startsWith('/og/h/'))) {
+    if (req.method === 'GET' && (url.pathname.startsWith('/og/k/') || url.pathname.startsWith('/og/h/') || url.pathname.startsWith('/og/c/'))) {
       const cache = (globalThis as unknown as { caches: { default: { match(r: Request): Promise<Response | undefined>; put(r: Request, res: Response): Promise<void> } } }).caches.default;
       const hit = await cache.match(req);
       if (hit) return hit;

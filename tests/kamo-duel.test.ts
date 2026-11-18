@@ -87,6 +87,16 @@ describe('挑戦状（D107）', () => {
     const html = await (await s.app.request(`/c/${code}`)).text();
     expect(html).toContain('」からの挑戦状');
     expect(html).toContain('ガー子');
+    // 絵は挑戦状カード（D172）。1200×630 の PNG
+    expect(html).toContain(`/og/c/${code}.png`);
+    expect(html).toContain('summary_large_image');
+    const png = await s.app.request(`/og/c/${code}.png`);
+    expect(png.status).toBe(200);
+    expect(png.headers.get('content-type')).toBe('image/png');
+    const head = new Uint8Array(await png.arrayBuffer());
+    expect(new DataView(head.buffer).getUint32(16)).toBe(1200);
+    expect(new DataView(head.buffer).getUint32(20)).toBe(630);
+    expect((await s.app.request('/og/c/ZZZZZZ.png')).status).toBe(404);
     // 自分の挑戦状には挑めない
     expect((await a(`/api/kamo/duel/${code}/run`, { prep: PREP })).status).toBe(400);
     const view = await b<Duel>(`/api/kamo/duel/${code}`);

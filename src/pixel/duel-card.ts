@@ -57,10 +57,10 @@ export function renderDuelCard(d: DuelCardData): Raster {
   const sky = d.weather === 'ame' ? 'stone' : 'sky';
   r.rect(SX, SY, SW, SH, sky);
   if (d.weather === 'hare') {
-    // お日さま（四角を重ねた丸）
-    r.rect(SX + SW - 104, SY + 28, 56, 56, 'yellow');
-    r.rect(SX + SW - 112, SY + 40, 72, 32, 'yellow');
-    r.rect(SX + SW - 92, SY + 20, 32, 72, 'yellow');
+    // お日さま（四角を重ねた丸）。カモの頭やかぶりものにかからない左上に
+    r.rect(SX + 24, SY + 24, 48, 48, 'yellow');
+    r.rect(SX + 16, SY + 36, 64, 24, 'yellow');
+    r.rect(SX + 36, SY + 16, 24, 64, 'yellow');
   } else if (d.weather === 'ame') {
     for (let k = 0; k < 18; k++) r.rect(SX + 12 + ((k * 53) % (SW - 24)), SY + 16 + ((k * 37) % 220), 4, 16, 'sea');
   } else {
@@ -74,9 +74,9 @@ export function renderDuelCard(d: DuelCardData): Raster {
   const dx = SX + SW / 2 - 8 * S;
   const dy = SY + SH - 96 - (feet + 1) * S;
   grid.forEach((row, yy) => row.forEach((k, xx) => k && r.rect(dx + xx * S, dy + yy * S, S, S, k)));
-  // 芝の上にコースと天気
-  const where = `${d.courseName}・${d.weatherLabel}`;
-  drawText(r, where, SX + 16, SY + SH - 96 + 32, 'white', fit(where, SW - 32, 2));
+  // 芝の上にコースと天気（2行。1行にすると小さくなりすぎる）
+  drawText(r, d.courseName, SX + 16, SY + SH - 96 + 16, 'white', fit(d.courseName, SW - 32, 2));
+  drawText(r, `天気 ${d.weatherLabel}`, SX + 16, SY + SH - 96 + 52, 'cream', 2);
 
   // 右: 挑戦状・だれから・カモ・クラス・勝てる？
   const RX = 488;

@@ -16,13 +16,14 @@ import { createWatch, setWatchDelay, startWatch, watchView } from './kamowatch.t
 import { cancelExtra, enterExtra, extraMine } from './kamoextra.ts';
 import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, myStable, prepLive, runDuel, setDuel, startRoom } from './kamoduel.ts';
 import { weekStart } from '../core/duckevent.ts';
-import { RULES_LATEST } from '../core/duckrace.ts';
+import { COURSES, RULES_LATEST, WEATHER_LABEL } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, useItem, walletView } from './kamowallet.ts';
 import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts';
 import { buyTicket, settleTickets, ticketView } from './kamoticket.ts';
 import { pickTitle, seeTitles, titlesView } from './kamotitles.ts';
 import { createHitCard, getHitCard } from './kamohitcard.ts';
 import { hitRareText, renderHitCard } from '../pixel/hit-card.ts';
+import { renderDuelCard } from '../pixel/duel-card.ts';
 import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun, lineageOf, parentCandidates, setLineage, studCandidates } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
@@ -576,7 +577,15 @@ export function createApp(deps: AppDeps) {
       return c.redirect('/duck.html?account=error');
     }
   });
-  /** 挑戦状の着地ページ（D107。OGP の文に、だれのどのカモからの挑戦状かを出す）。 */
+  /** 挑戦状カードの絵（D172。カモ・クラス・コース・天気は作ったときに決まり変わらないので、長くしまってよい）。 */
+  app.get('/og/c/:file', async (c) => {
+    const d = await getDuel(ctx, null, c.req.param('file').replace(/.png$/, '')).catch(() => null);
+    if (!d) throw new GameError('画像が見つかりません', 404);
+    const course = COURSES.find((x) => x.id === d.course) ?? COURSES[0]!;
+    const png = await encodePng(renderDuelCard({ owner: d.owner, name: d.duck.name, look: d.duck.look, stage: d.duck.stage, stable: d.duck.stable, courseName: course.name, weather: d.weather, weatherLabel: WEATHER_LABEL[d.weather] }), PALETTES[THEME]!.colors, deps.deflate);
+    return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
+  });
+  /** 挑戦状の着地ページ（D107。OGP の文に、だれのどのカモからの挑戦状かを出す。絵は挑戦状カード D172）。 */
   app.get('/c/:code', async (c) => {
     const d = await getDuel(ctx, null, c.req.param('code')).catch(() => null);
     const title = d ? `カモ「${d.duck.name}」からの挑戦状｜KAMO CUP` : 'KAMO CUP カモカップ';
@@ -584,10 +593,11 @@ export function createApp(deps: AppDeps) {
     const meta = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(desc)}">`,
-      `<meta property="og:image" content="${escapeHtml(`${deps.publicOrigin}/kamo-cup-title.png`)}">`,
+      `<meta property="og:image" content="${escapeHtml(d ? `${deps.publicOrigin}/og/c/${d.code}.png` : `${deps.publicOrigin}/kamo-cup-title.png`)}">`,
+      ...(d ? ['<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">'] : []),
       '<meta property="og:type" content="website">',
       `<meta property="og:url" content="${escapeHtml(`${deps.publicOrigin}/c/${d?.code ?? ''}`)}">`,
-      '<meta name="twitter:card" content="summary">',
+      `<meta name="twitter:card" content="${d ? 'summary_large_image' : 'summary'}">`,
       `<meta name="description" content="${escapeHtml(desc)}">`,
     ].join('\n    ');
     const html = (await deps.duckHtml()).replace('<!--OGP-->', () => meta).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
