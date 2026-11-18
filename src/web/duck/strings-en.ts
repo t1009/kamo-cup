@@ -1207,4 +1207,5 @@ export const EN: Record<string, string> = {
   'この夜のカードは、もう作れません': "You can't make a card for that night anymore",
   '当てた予想が見つかりません': "No winning pick found",
   'カードが見つかりません': "Card not found",
+  '番': '',
 };
