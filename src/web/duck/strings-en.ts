@@ -1044,4 +1044,13 @@ export const EN: Record<string, string> = {
   '予想の種類が読めません': 'Unknown bet type',
   '枠の番号が読めません（ちがう2羽を選んでください）': 'Lane numbers are invalid (pick two different ducks)',
   'この予想は締め切りました': 'This bet has closed',
+  // 効き目の印（D163）
+  '速': "Spd",
+  '伸': "Grow",
+  '気': "Mood",
+  '見通し': "Outlook",
+  '今日の速さ': "Today's speed",
+  '伸び': "Growth",
+  '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気': "Spd = speed in today's race · Grow = ability growth · Mood = motivation",
+  '見かた': 'How to read',
 };

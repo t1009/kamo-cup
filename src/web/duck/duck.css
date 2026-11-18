@@ -533,3 +533,14 @@ body.big #app .form-note { font-size: 15px; }
 .tickets .tk-row { gap: 4px; }
 .tickets .chip.tk { padding: 2px 4px; min-width: 0; }
 .tickets .tk-buy { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+
+/* 効き目の印と見通し（速・伸・気。D163） */
+.chip .fx { display: block; font-size: 11px; line-height: 1.2; margin-top: 2px; }
+.chip .fx:empty { display: none; }
+.chip .fx i { font-style: normal; margin: 0 2px; }
+.chip .fx i.up, .outlook b.up { color: var(--leaf); }
+.chip .fx i.down, .outlook b.down { color: var(--rose); }
+.chip[aria-pressed="true"] .fx i { color: var(--ink); }
+.outlook { margin: 8px 16px 0; padding: 6px 10px; border: 2px solid var(--stone); }
+.outlook:empty { display: none; }
+.fx-legend { margin-top: 4px; }
