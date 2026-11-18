@@ -20,6 +20,7 @@ import { RULES_LATEST } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, useItem, walletView } from './kamowallet.ts';
 import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts';
 import { buyTicket, settleTickets, ticketView } from './kamoticket.ts';
+import { pickTitle, seeTitles, titlesView } from './kamotitles.ts';
 import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun, lineageOf, parentCandidates, setLineage, studCandidates } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
@@ -205,6 +206,13 @@ export function createApp(deps: AppDeps) {
     await limit(c);
     return c.json(await setLeagueNick(ctx, playerId(c, true)!, c.req.param('code'), await c.req.json().catch(() => null)));
   });
+  /** 称号（D165）: 自分の称号・選ぶ・新しく取った称号を知らせた。 */
+  app.get('/api/kamo/titles', async (c) => c.json(await titlesView(ctx, playerId(c, true)!)));
+  app.post('/api/kamo/titles/pick', async (c) => {
+    await limit(c);
+    return c.json(await pickTitle(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
+  });
+  app.post('/api/kamo/titles/seen', async (c) => c.json(await seeTitles(ctx, playerId(c, true)!)));
   /** 今夜の予想レースの、pt で買う予想（2連単・ワイド。D162）: ようす・買う。 */
   app.get('/api/kamo/ticket', async (c) => c.json(await ticketView(ctx, deps.salt, playerId(c, false), c.req.query('race'))));
   app.post('/api/kamo/ticket', async (c) => {

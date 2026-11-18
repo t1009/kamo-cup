@@ -179,7 +179,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
   const segs = option.course.segments;
   const rankOfKind = (k: Section) => ranks[SECTIONS.indexOf(k)]!;
   const raced = advance(prep.ready, {
-    stage: option.grade ?? c.stage, ...(fixed ? (fixed.title !== undefined ? { title: fixed.title } : {}) : option.title !== undefined ? { title: option.title } : {}), ...(fixed?.cup !== undefined ? { cup: fixed.cup } : {}), place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues, ...(choice.partner ? { partner: { id: choice.partner.id, step: choice.partner.step } } : {}),
+    stage: option.grade ?? c.stage, ...(fixed ? (fixed.title !== undefined ? { title: fixed.title } : {}) : option.title !== undefined ? { title: option.title } : {}), ...(fixed?.cup !== undefined ? { cup: fixed.cup } : {}), place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues, ...(!fixed && option.going && option.going !== 'ryo' ? { going: option.going } : {}), ...(choice.partner ? { partner: { id: choice.partner.id, step: choice.partner.step } } : {}),
     motivation: prep.motivation, tactic: c.stage === 'maiden' ? undefined : choice.tactic ?? 'jizai', beat,
     margin, firstBest: rankOfKind(segs[0]!.kind) === 1, lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
     firstRank: rankOfKind(segs[0]!.kind), lastRank: rankOfKind(segs[segs.length - 1]!.kind),

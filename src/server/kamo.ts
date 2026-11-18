@@ -2,6 +2,7 @@
  * KAMO CUP のサーバー側。画面から届いた手順（TurnChoice の列）を、同じ鍵と種で再現して結果を決め、保存する（D068）。
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
+import { titleNames } from './kamotitles.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { LAST_RACE_TITLE, careerScore, closeSeason, dailyFinal, ghostsBetter, newCareer, ownerNickname, parimutuelOdds, rarityPoints, rarityTitle, WAZA_NAME, KUSE_NAME, type Kuse, type Waza, simulateRace, topPercentOf, type Career, type Rival, type Stage, COURSES, type Entrant, type Weather, bestSection, genOf, sexOf, type Lineage, type Parent, type Section, type Sex } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
@@ -740,6 +741,8 @@ const LEAGUES_PER_PLAYER = 5;
 
 export interface LeagueRow {
   nick: string;
+  /** 選んでいる称号（D165）。 */
+  title?: string;
   duck: string | null;
   head: string | null;
   topPercent: number | null;
@@ -821,11 +824,13 @@ export async function myLeagues(ctx: GameCtx, playerId: string, date: string): P
        LEFT JOIN kamo_run r ON r.player_id = s.player_id AND r.date = s.week AND r.egg_no = 0
        WHERE m.code = ? AND s.week = ? ORDER BY s.score DESC`, lg.code, week);
     const played = new Set(runs.map((r) => r.player_id));
+    const titles = await titleNames(ctx, members.map((x) => x.player_id));
+    const withTitle = (pid: string) => (titles.has(pid) ? { title: titles.get(pid)! } : {});
     out.push({
       code: lg.code, name: lg.name, members: members.length,
       rows: [
-        ...runs.map((r) => ({ nick: nickOf.get(r.player_id) ?? ownerNickname(r.player_id), duck: r.name, head: `${seasonLabel(r.stage, Number(r.score))}・${r.races}戦`, topPercent: r.top_percent, me: r.player_id === playerId })),
-        ...members.filter((m) => !played.has(m.player_id)).map((m) => ({ nick: nickOf.get(m.player_id) ?? ownerNickname(m.player_id), duck: null, head: null, topPercent: null, me: m.player_id === playerId })),
+        ...runs.map((r) => ({ nick: nickOf.get(r.player_id) ?? ownerNickname(r.player_id), ...withTitle(r.player_id), duck: r.name, head: `${seasonLabel(r.stage, Number(r.score))}・${r.races}戦`, topPercent: r.top_percent, me: r.player_id === playerId })),
+        ...members.filter((m) => !played.has(m.player_id)).map((m) => ({ nick: nickOf.get(m.player_id) ?? ownerNickname(m.player_id), ...withTitle(m.player_id), duck: null, head: null, topPercent: null, me: m.player_id === playerId })),
       ],
     });
   }

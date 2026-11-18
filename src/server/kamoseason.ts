@@ -13,6 +13,7 @@ import { GameError } from './ctx.ts';
 import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, DAY_RACES_MAX, FOOD_LABEL, PREMIUM_FOODS, SPECIAL_FOODS, type Career, type Food, type Rival, type Stage } from '../core/duckrace.ts';
 import { balance, credit } from './kamowallet.ts';
 import { handicapStep } from '../core/duckversus.ts';
+import { titleNames } from './kamotitles.ts';
 import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
 import { cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, replayTurns, type Pedigree } from './kamo.ts';
 import type { Lineage } from '../core/duckrace.ts';
@@ -225,6 +226,8 @@ export interface SeasonRow {
   races: number;
   prize: number;
   me: boolean;
+  /** 選んでいる称号（D165）。 */
+  title?: string;
 }
 
 /** 今週のシーズンの順位（点の順、上位20人と自分）。 */
@@ -232,7 +235,9 @@ export async function seasonStandings(ctx: GameCtx, playerId: string | null, wee
   const rows = await ctx.db.all<{ player_id: string; name: string; turns: string; stage: string; races: number; prize: number; score: number }>(
     'SELECT player_id, name, turns, stage, races, prize, score FROM kamo_season WHERE week = ? ORDER BY score DESC, prize DESC, updated_at', week);
   const list = only ? rows.filter((r) => only.includes(r.player_id)) : rows;
-  const toRow = (r: (typeof rows)[number]): SeasonRow => ({ nick: ownerNickname(r.player_id), duck: r.name, stage: seasonLabel(r.stage, Number(r.score)), races: Number(r.races), prize: Number(r.prize), me: r.player_id === playerId });
   const at = playerId ? list.findIndex((r) => r.player_id === playerId) : -1;
+  // 選んでいる称号（D165）
+  const titles = await titleNames(ctx, [...list.slice(0, 20), ...(at >= 0 ? [list[at]!] : [])].map((r) => r.player_id));
+  const toRow = (r: (typeof rows)[number]): SeasonRow => ({ nick: ownerNickname(r.player_id), duck: r.name, stage: seasonLabel(r.stage, Number(r.score)), races: Number(r.races), prize: Number(r.prize), me: r.player_id === playerId, ...(titles.has(r.player_id) ? { title: titles.get(r.player_id)! } : {}) });
   return { week, rows: list.slice(0, 20).map(toRow), mine: at >= 0 ? { ...toRow(list[at]!), rank: at + 1 } : null, total: list.length };
 }

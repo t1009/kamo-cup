@@ -551,3 +551,11 @@ body.big #app .form-note { font-size: 15px; }
 .look-duck.stomp .px { animation: stomp 0.5s steps(2) infinite; }
 @keyframes stomp { 0% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .look-duck.stomp .px { animation: none; } }
+
+/* 称号（D165） */
+.tag.title-tag { background: var(--dusk); color: var(--yellow); margin-right: 4px; }
+.title-bar { margin-bottom: 6px; }
+.titles .title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--night); opacity: 0.55; }
+.titles .title-row.got { opacity: 1; }
+.titles .title-row.got b { color: var(--yellow); }
+.block { display: block; }

@@ -1091,6 +1091,8 @@ export interface RaceRecord {
   learned?: Waza[];
   /** いっしょに走る調教の相手（厩舎のカモの記録の番号と、その段。D160）。 */
   partner?: Partner;
+  /** コースの状態（やや重・重のときだけ。D161。称号に使う）。 */
+  going?: Going;
 }
 
 export interface Career {
