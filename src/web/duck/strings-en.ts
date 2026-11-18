@@ -1211,4 +1211,5 @@ export const EN: Record<string, string> = {
   '{t}人みんな的中': 'All {t} hit it',
   '{t}人中 {w}人が的中': '{w} of {t} hit it',
   'ひとりで予想して的中': 'The only pick, and a hit',
+  '近走': 'Recent form',
 };

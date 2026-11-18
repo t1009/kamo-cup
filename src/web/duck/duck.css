@@ -177,7 +177,7 @@ table.splits td.best { color: var(--yellow); }
 .first-guide b { color: var(--yellow); font-weight: 400; }
 /* 卵の画面: ひとことと、たたんだ遊び方 */
 .egg-line { margin: 4px 16px 0; color: var(--cream); }
-details.tips summary { cursor: pointer; font-size: 15px; color: var(--yellow); list-style: none; }
+details.tips summary { cursor: pointer; font-size: 15px; color: var(--yellow); list-style: none; padding: 8px 0; }
 details.tips summary::before { content: '＋ '; }
 details.tips[open] summary::before { content: '－ '; }
 details.tips[open] summary { margin-bottom: 8px; }
@@ -197,7 +197,7 @@ table.album-list { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.album-list td { padding: 4px; border-bottom: 2px solid var(--dusk); vertical-align: middle; }
 /* 見出しの音のボタン */
 .top .top-r { display: flex; align-items: center; gap: 10px; }
-.snd { display: flex; align-items: center; gap: 4px; padding: 4px 8px; font: inherit; font-size: 12px; color: var(--cream); background: transparent; border: 2px solid var(--dusk); cursor: pointer; }
+.snd { display: flex; align-items: center; gap: 4px; padding: 4px 8px; min-height: 40px; font: inherit; font-size: 12px; color: var(--cream); background: transparent; border: 2px solid var(--dusk); cursor: pointer; }
 .snd[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
 /* 調教の「読める」とエサの「すねる」の札 */
 .chip.explore { box-shadow: inset 0 0 0 2px var(--sky); position: relative; }
@@ -213,7 +213,7 @@ table.album-list td { padding: 4px; border-bottom: 2px solid var(--dusk); vertic
 .bet-row .mark { font-size: 16px; color: var(--yellow); text-align: center; }
 .bet-row .odds { text-align: right; color: var(--cream); }
 /* 結果の区間タイムの表は、たたんでおく（ふりかえりを先に読む） */
-details.splits-box summary { cursor: pointer; font-size: 14px; color: var(--cream); list-style: none; }
+details.splits-box summary { cursor: pointer; font-size: 14px; color: var(--cream); list-style: none; padding: 8px 0; }
 details.splits-box summary::before { content: '＋ '; color: var(--yellow); }
 details.splits-box[open] summary::before { content: '－ '; }
 details.splits-box[open] summary { margin-bottom: 8px; }
@@ -224,7 +224,7 @@ details.splits-box[open] summary { margin-bottom: 8px; }
 .transfer .name-row { margin-top: 8px; }
 /* 下の読みもののリンク */
 .kc-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 28px 16px 24px; }
-.kc-foot .link { font: inherit; font-size: 13px; color: var(--stone); background: none; border: none; text-decoration: underline; cursor: pointer; padding: 4px; white-space: nowrap; }
+.kc-foot .link { font: inherit; font-size: 13px; color: var(--stone); background: none; border: none; text-decoration: underline; cursor: pointer; padding: 10px 6px; white-space: nowrap; }
 /* 読みもののページ（重ねて開く） */
 .sheet { position: fixed; inset: 0; background: var(--ink); display: flex; justify-content: center; align-items: flex-end; z-index: 50; }
 .sheet-body { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: var(--night); border-top: 4px solid var(--yellow); padding: 12px 16px 24px; }
@@ -339,6 +339,7 @@ div.kotsu.learned { border-style: solid; background: var(--ink); }
 .tac-btn[aria-pressed="true"] .tac-plain { color: var(--ink); }
 .mark-legend b { color: var(--yellow); font-weight: 400; }
 .mark-legend .ml { white-space: nowrap; margin-right: 10px; }
+.mark-legend .ml .px { margin-right: 4px; }
 /* 配信モード（D096）: 画面を広く、字を大きく。レースの絵は raceView() で3倍に */
 body.stream #app { max-width: 760px; }
 body.stream { font-size: 18px; }
@@ -530,8 +531,10 @@ body.big #app .form-note { font-size: 15px; }
 
 /* pt で買う予想（D162） */
 .tickets .tk-part { margin-top: 10px; padding-top: 6px; border-top: 2px solid var(--night); }
-.tickets .tk-row { gap: 4px; }
-.tickets .chip.tk { padding: 2px 4px; min-width: 0; }
+/* 2連単・ワイドの番号のボタンは 44px 角・間 8px（指で押し間違えない大きさ。D175） */
+.tickets .tk-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; }
+.tickets .chip.tk { padding: 4px; min-width: 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.tickets .chip.tk .lane { width: 28px; height: 28px; }
 .tickets .tk-buy { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
 
 /* 効き目の印と見通し（速・伸・気。D163） */
@@ -560,14 +563,15 @@ body.big #app .form-note { font-size: 15px; }
 .titles .title-row.got b { color: var(--yellow); }
 .block { display: block; }
 
-/* 実績解除（D166）: 画面の下に1つずつ */
-.ach-layer { position: fixed; left: 0; right: 0; bottom: 16px; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+/* 実績解除（D166）: 画面の上に1つずつ（下は「次へ」などのボタンがあり、重なると押せない・読めない。D175） */
+.ach-layer { position: fixed; left: 0; right: 0; top: 12px; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .ach-toast { display: flex; gap: 10px; align-items: center; min-width: 240px; max-width: calc(100% - 32px); padding: 8px 14px 8px 10px; background: var(--ink); border: 2px solid var(--yellow); color: var(--cream); animation: ach-in 0.3s steps(3); }
 .ach-toast.rare { border-color: var(--rose); box-shadow: 0 0 0 2px var(--night), 0 0 0 4px var(--rose); }
 .ach-toast b { display: block; font-size: 16px; color: var(--yellow); }
 .ach-toast .small { display: block; }
-.ach-toast.out { opacity: 0; transition: opacity 0.5s steps(3); }
-@keyframes ach-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ach-toast.out { visibility: hidden; }
+/* 上から段をつけて降りてくる（半透明にしない。パレットにない色が出るので） */
+@keyframes ach-in { from { transform: translateY(-24px); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ach-toast { animation: none; } }
 .titles .title-row { align-items: flex-start; }
 .titles .ach-mini { flex: 0 0 26px; min-height: 22px; }
@@ -577,3 +581,8 @@ body.big #app .form-note { font-size: 15px; }
 
 /* 小さい字は Zen Kaku の太字（D174。DotGothic16 は 16px より小さいと線が細くにじむ） */
 .go small, .wtag, .you, .sec, .race-opt .sec, .ochip .you, .entries .tac, .event-bar .ev-tag, .tag-legend .lg, .pd.g, .nav a { font-family: 'Zen Kaku Gothic New', system-ui, sans-serif; font-weight: 700; letter-spacing: 0; }
+/* 近走のマス（D175） */
+.pcells { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; }
+.pcells .pc { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; background: var(--stone); color: var(--ink); }
+.pcells .pc.p1 { background: var(--yellow); }
+.pcells .pc.p2 { background: var(--cream); }

@@ -1,0 +1,19 @@
+{
+  "name": "▲",
+  "note": "記者の予想の印 ▲（3番手）（D175）。",
+  "legend": {
+    ".": null,
+    "y": "yellow"
+  },
+  "rows": [
+    "....y....",
+    "...yyy...",
+    "...yyy...",
+    "..yyyyy..",
+    "..yyyyy..",
+    ".yyyyyyy.",
+    ".yyyyyyy.",
+    "yyyyyyyyy",
+    "yyyyyyyyy"
+  ]
+}

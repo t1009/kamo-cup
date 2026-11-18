@@ -162,6 +162,23 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     put(x, y + 4, 'yellow');
   };
 
+  /** 3×5 の数字（枠の番号の札に使う）。 */
+  const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111'];
+  /**
+   * 枠の番号の札（D175）: カモの背中に、枠の色の小さな札と番号。団子になっても、色だけに頼らず番号で見分けられる（赤緑の色覚でも 3赤と6緑を取りちがえない）。
+   */
+  const lanePlate = (lane: number, x: number, y: number) => {
+    const s = String(lane);
+    const w = s.length * 4 + 1;
+    const col = LANE_COLOR[lane - 1] ?? 'stone';
+    const fg = col === 'ink' || col === 'red' || col === 'sea' || col === 'leaf' ? 'white' : 'ink';
+    rect(x - 1, y - 1, w + 2, 9, 'ink');
+    rect(x, y, w, 7, col);
+    [...s].forEach((ch, k) => {
+      const d = DIGITS[Number(ch)]!;
+      for (let b = 0; b < 15; b++) if (d[b] === '1') put(x + 1 + k * 4 + (b % 3), y + 1 + Math.floor(b / 3), fg);
+    });
+  };
   /** 小さな絵を「1」の画素だけ置く。 */
   const bits = (rows: string[], x: number, y: number, k: string) =>
     rows.forEach((row, yy) => [...row].forEach((b, xx) => b === '1' && put(x + xx, y + yy, k)));
@@ -323,6 +340,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const drawDucks = (t: number) => {
     const ps = o.field.map((_, i) => posAt(i, t));
     const ls = o.field.map((_, i) => latAt(i, t));
+    /** 自分のカモの▼は、ほかのカモに隠れないよう、全部のカモを描いたあとに描く（D175）。 */
+    let mine: { x: number; y: number } | null = null;
     for (const i of [...ls.keys()].sort((a, b) => ls[a]! - ls[b]!)) {
       const e = o.field[i]!;
       const p = ps[i]!;
@@ -336,18 +355,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       // 突風・スリップは少し揺らす
       const shake = effects.some((ef) => ef.i === i && (ef.kind === 'gust' || ef.kind === 'slip') && t >= ef.from && t <= ef.to) ? (Math.floor(t * 6) % 2) - 0.5 : 0;
       ctx.drawImage(duckCanvas(e.look, e.lane, frame, C), x + Math.round(shake * 2), y);
-      // 自分のカモの目印（上下に揺れる黄色い▼。ふちを黒で囲み、どの背景でも見える大きさ）
-      if (e.isPlayer) {
-        const ay = y - 7 + (Math.floor(t * 3) % 2);
-        const ax = x + 9;
-        rect(ax - 5, ay - 1, 11, 1, 'ink');
-        for (let k = 0; k < 5; k++) {
-          rect(ax - 4 + k, ay + k, 9 - k * 2, 1, 'yellow');
-          put(ax - 5 + k, ay + k, 'ink');
-          put(ax + 5 - k, ay + k, 'ink');
-        }
-        put(ax, ay + 5, 'ink');
-      }
+      lanePlate(e.lane, x + Math.round(shake * 2) + 1, y + 2);
+      if (e.isPlayer) mine = { x, y };
       // 区間の境目の水しぶき・羽・土ぼこり
       bounds.slice(0, -1).forEach((b, s) => {
         if (crossed[i]![s] || p < b) return;
@@ -374,6 +383,19 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         if (ef.kind === 'sweat') sweat(x + 14, y - 1, t);
         if (ef.kind === 'note') note(x + 12, y - 5, t);
       }
+    }
+    // 自分のカモの目印（上下に揺れる黄色い▼。ふちを黒で囲み、どの背景でも見える大きさ）
+    const me = mine as { x: number; y: number } | null;
+    if (me) {
+      const ay = me.y - 7 + (Math.floor(t * 3) % 2);
+      const ax = me.x + 9;
+      rect(ax - 5, ay - 1, 11, 1, 'ink');
+      for (let k = 0; k < 5; k++) {
+        rect(ax - 4 + k, ay + k, 9 - k * 2, 1, 'yellow');
+        put(ax - 5 + k, ay + k, 'ink');
+        put(ax + 5 - k, ay + k, 'ink');
+      }
+      put(ax, ay + 5, 'ink');
     }
     // 画面の左に外れたカモは、枠の色の矢印で知らせる（自分のカモは点滅）
     for (let i = 0; i < n; i++) {
