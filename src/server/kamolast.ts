@@ -357,6 +357,8 @@ export interface LastRaceView {
   /** 走らせたあとの1組（再現に使う）と、1着の枠。 */
   race: HeatView | null;
   winnerLane: number | null;
+  /** 1〜3着の枠（D162）。 */
+  top3: number[] | null;
   course: string;
   weather: Weather;
 }
@@ -380,7 +382,7 @@ export async function getLastRace(ctx: GameCtx, salt: string, playerId: string |
     heats, heatName: lastHeatName(0, heats),
     entries: night && !settled ? await entriesOf(ctx, salt, night, 0, playerId ?? '') : [],
     counts, odds: parimutuelOdds(counts.map((n) => n * 100)), mine: mineRow ? Number(mineRow.lane) : null,
-    race, winnerLane: race ? race.field[race.order[0]!]!.lane : null,
+    race, winnerLane: race ? race.field[race.order[0]!]!.lane : null, top3: race ? race.order.slice(0, 3).map((i) => race.field[i]!.lane) : null,
     course: course.id, weather,
   };
 }

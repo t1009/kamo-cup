@@ -503,6 +503,8 @@ export interface FinalView {
   /** 締切のあとだけ: レースの種と、1着の枠。 */
   seed: number | null;
   winnerLane: number | null;
+  /** 締切のあとだけ: 1〜3着の枠（2連単・ワイドの答え合わせ。D162）。 */
+  top3?: number[] | null;
 }
 
 /** 今夜の予想レースの様子（締切の前は人数と倍率まで、締切のあとは種と結果も）。 */
@@ -519,12 +521,14 @@ export async function getFinal(ctx: GameCtx, salt: string, playerId: string | nu
   const closed = ctx.now() >= close;
   let seed: number | null = null;
   let winnerLane: number | null = null;
+  let top3: number[] | null = null;
   if (closed) {
     seed = await finalSeed(salt, date);
     const res = simulateRace(field, seed, option.course, option.weather);
     winnerLane = field[res.order[0]!]!.lane;
+    top3 = res.order.slice(0, 3).map((i) => field[i]!.lane);
   }
-  return { date, closeAt: new Date(close).toISOString(), closed, counts, odds: parimutuelOdds(counts.map((n) => n * 100)), mine: mineRow?.lane ?? null, seed, winnerLane };
+  return { date, closeAt: new Date(close).toISOString(), closed, counts, odds: parimutuelOdds(counts.map((n) => n * 100)), mine: mineRow?.lane ?? null, seed, winnerLane, top3 };
 }
 
 /** 今夜の予想レースに予想する（締切まで、1人1つ。出し直すと置きかわる）。 */

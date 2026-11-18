@@ -527,3 +527,9 @@ body.big #app .form-note { font-size: 15px; }
 .tag.going { background: var(--bark); color: var(--cream); }
 .tag.going.omo { background: var(--sea); color: var(--white); }
 .going-bar { margin-top: 6px; }
+
+/* pt で買う予想（D162） */
+.tickets .tk-part { margin-top: 10px; padding-top: 6px; border-top: 2px solid var(--night); }
+.tickets .tk-row { gap: 4px; }
+.tickets .chip.tk { padding: 2px 4px; min-width: 0; }
+.tickets .tk-buy { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }

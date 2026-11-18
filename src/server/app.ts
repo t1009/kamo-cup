@@ -19,6 +19,7 @@ import { weekStart } from '../core/duckevent.ts';
 import { RULES_LATEST } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, useItem, walletView } from './kamowallet.ts';
 import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts';
+import { buyTicket, settleTickets, ticketView } from './kamoticket.ts';
 import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun, lineageOf, parentCandidates, setLineage, studCandidates } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
@@ -204,6 +205,12 @@ export function createApp(deps: AppDeps) {
     await limit(c);
     return c.json(await setLeagueNick(ctx, playerId(c, true)!, c.req.param('code'), await c.req.json().catch(() => null)));
   });
+  /** 今夜の予想レースの、pt で買う予想（2連単・ワイド。D162）: ようす・買う。 */
+  app.get('/api/kamo/ticket', async (c) => c.json(await ticketView(ctx, deps.salt, playerId(c, false), c.req.query('race'))));
+  app.post('/api/kamo/ticket', async (c) => {
+    await limit(c);
+    return c.json(await buyTicket(ctx, deps.salt, await who(c), await c.req.json().catch(() => null)));
+  });
   /** pt の財布（決勝の的中もここで足す）・pt 専用の飾りを買う／つける・おかわりの卵の道具を使う（D103）。 */
   app.get('/api/kamo/wallet', async (c) => {
     const pid = playerId(c, false);
@@ -211,6 +218,7 @@ export function createApp(deps: AppDeps) {
     const today = jstDate(ctx.now());
     await settleFinals(ctx, pid, today, (d) => getMain(ctx, deps.salt, pid, d));
     await settleFinals(ctx, pid, today, (d) => getLastRace(ctx, deps.salt, pid, d), 'last');
+    await settleTickets(ctx, deps.salt, pid, today);
     return c.json(await walletView(ctx, pid));
   });
   app.post('/api/kamo/shop/buy', async (c) => {

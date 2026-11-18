@@ -440,6 +440,7 @@ export async function getMain(ctx: GameCtx, salt: string, playerId: string | nul
   return {
     date, closeAt: new Date(close).toISOString(), closed: ctx.now() >= close, counts, odds: parimutuelOdds(counts.map((n) => n * 100)), mine: mineRow ? Number(mineRow.lane) : null,
     seed: settledRace?.seed ?? null, winnerLane: settledRace ? settledRace.field[settledRace.order[0]!]!.lane : null,
+    top3: settledRace ? settledRace.order.slice(0, 3).map((i) => settledRace.field[i]!.lane) : null,
     kind: night.kind, heatName: heatName(night.kind, 0), entries: settledRace ? [] : await entriesOf(ctx, salt, night, 0, playerId), race: settledRace,
     course: course.id, weatherOf: weather, heats: night.heats.length, open: true, openAt: new Date(cupPrepCloseAt(date)).toISOString(),
   };

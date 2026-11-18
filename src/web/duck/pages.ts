@@ -85,7 +85,8 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <h2>今夜の予想レース</h2>
         <p>毎晩2つのレースに、1つずつ予想できます（無料の pt。外れても減りません）。当てた人が少ないほど高配当です。</p>
         <ul class="guide"><li><b>21時のメインレース</b>: KAMO CUP の本戦（G1 のカモが少ない夜は G1 のメインレース、いない夜はみんなのカモのレース）。締切は21時。</li>
-          <li><b>21時15分のファイナルレース</b>: 未勝利のカモたちの夜のしめのレース。出走表が決まる20時30分から、締切の21時15分まで予想できます。</li></ul>
+          <li><b>21時15分のファイナルレース</b>: 未勝利のカモたちの夜のしめのレース。出走表が決まる20時30分から、締切の21時15分まで予想できます。</li>
+          <li><b>pt で買う予想</b>: 2連単（1着と2着を順番どおり）とワイド（選んだ2羽がどちらも3着以内）。1枚100pt、レースごとに種類ごと1枚。当てた人が少ないほど高配当（払い戻しは集まった pt の8割）。</li></ul>
         <p>どちらも、締切のあと全員で同じレースを見ます。「今夜の予想レース」の上の切りかえで選びます。</p>
         <h2>おかわりの卵</h2>
         <p>練習の卵です。1日1個、あなただけの卵で、7戦を続けて走れます。広告を見て遊べ、順位と pt には入りません。お店の道具は、おかわりの卵だけに使えます。G1 に上がったら、その場で CPU の G1 を走るか、20時30分までに申し込んで今夜21時の G1（おかわりの組。人のカモと走る）に出るかを選べます。</p>`;
@@ -191,6 +192,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li><b>The G1 is the KAMO CUP, every night at 21:00 JST</b>, with players' ducks only. Once your duck reaches the G1, that night's KAMO CUP is its last race (win to be champion). Set training, food and tactic by 20:30, or it enters on auto (it races even if you can't come). See the result after 21:00.</li>
           <li>Tonight's field is set at 20:30. With 5 or more players' G1 ducks it is the KAMO CUP: ducks are grouped by skill, and every group runs 10 ducks (empty seats go to G1 ducks from earlier nights and house ducks). The top group is the Main, and only its winner is the "KAMO CUP champion". With 4 or fewer, it is an 8-duck G1 Main Race with ducks from earlier nights and house ducks. Graded races (G3, G2) and other G1s also run 8 ducks. Ducks that reach the G1 after 20:30 run a CPU G1 right away.</li>
           <li><b>Winless ducks get the nightly 21:15 Final Race</b>, for winless ducks only, against other players. Enter by 20:30 (you can withdraw); until the result, your duck can't run other races. <b>Win it to skip L and go straight to graded races</b>: harder to win, but a big jump.</li>
+          <li><b>pt bets</b>: Exacta (1st and 2nd in order) and Wide (both ducks in the top 3). 100pt per ticket, one of each kind per race. Fewer winners, bigger payout (80% of the pt collected is paid back).</li>
           <li>Before each race, choose the race, training and food. From L on, also choose a tactic. Not sure? Press "Use suggestions".</li>
           <li>Some ducks are born with habits (red), like Slow starter or Hates rain. In exchange, their best section is faster. Avoid the moments a habit shows (rain races for Hates rain). Skills (blue) are learned through races and training.</li>
           <li>When it retires, guess its best section, favorite weather and personality. The retirement card gets a short tag from its day and shows your rank among everyone who raised today's egg. No answers are shown, so share it freely.</li>

@@ -32,6 +32,7 @@ import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { drawCourseMap, hasCourseMap, paintMiniMaps } from './course-map.ts';
 import { paddockSign, paddockTag, paddockWords } from '../../core/duckpaddock.ts';
+import { TICKET_LABEL, TICKET_NOTE, comboKey, ticketOdds, type TicketKind } from '../../core/ducktickets.ts';
 import { applyStartItems, INVITE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
 import { careerHead, careerTag, playTurn, quizHits, trainKotsu, turnSeed, FOODS, TRAININGS, type FixedRace, type QuizAnswer, type TurnChoice, type TurnOutcome } from '../../core/duckturn.ts';
 import { LAST_TITLE, type NightKind } from '../../core/duckcup.ts';
@@ -3198,6 +3199,77 @@ async function finalScreen(): Promise<void> {
   finalLive(v);
 }
 
+/** 今夜の予想レースの、pt で買う予想のようす（src/server/kamoticket.ts の TicketView。D162）。 */
+interface TicketView {
+  date: string;
+  race: 'main' | 'last';
+  size: number;
+  open: boolean;
+  closed: boolean;
+  price: number;
+  counts: Record<TicketKind, Record<string, number>>;
+  mine: Partial<Record<TicketKind, { a: number; b: number }>>;
+  top3: number[] | null;
+  results: Partial<Record<TicketKind, { hit: boolean; odds: number; payout: number }>>;
+}
+
+/**
+ * pt で買う予想（2連単・ワイド）の欄を [data-tickets="race"] に描く（D162）。種類ごとに2羽を選び、倍率を見て買う。
+ * 締切のあとは、当たり・外れと払い戻し。
+ */
+async function fillTickets(race: 'main' | 'last', rows: Array<{ lane: number; name: string }>, msg = ''): Promise<void> {
+  if (!online) return;
+  let v: TicketView;
+  try {
+    v = await api<TicketView>(`/api/kamo/ticket?race=${race}`);
+  } catch {
+    return;
+  }
+  const box = app.querySelector(`[data-tickets="${race}"]`);
+  if (!box || !v.size) return;
+  const pick: Record<TicketKind, [number | null, number | null]> = { exacta: [v.mine.exacta?.a ?? null, v.mine.exacta?.b ?? null], wide: [v.mine.wide?.a ?? null, v.mine.wide?.b ?? null] };
+  const nameOf = (lane: number) => rows.find((r) => r.lane === lane)?.name ?? '';
+  const render = () => {
+    const part = (k: TicketKind) => {
+      const [a, b] = pick[k];
+      const res = v.results[k];
+      const mine = v.mine[k];
+      const odds = a && b && a !== b ? ticketOdds(k, v.counts[k], v.size, comboKey(k, a, b)) : null;
+      const slot = (i: 0 | 1) => `<div class="small dot">${k === 'exacta' ? (i === 0 ? tr('1着') : tr('2着')) : i === 0 ? tr('1羽目') : tr('2羽目')}</div><div class="train tk-row">${rows.map((r) => `<button class="chip tk" data-tk="${k}:${i}:${r.lane}" aria-pressed="${pick[k][i] === r.lane}" ${v.open ? '' : 'disabled'}>${laneChip(r.lane)}</button>`).join('')}</div>`;
+      const head = `<h2>${tr(TICKET_LABEL[k])} <span class="small muted">${tr(TICKET_NOTE[k])}</span></h2>`;
+      if (v.closed) {
+        return `<div class="tk-part">${head}${mine ? `<div>${tr('あなたの予想')} <b class="dot">${mine.a}-${mine.b}</b>${res ? (res.hit ? ` <b class="hit">${tr('当たり！')} +${res.payout}pt（${res.odds.toFixed(1)}${tr('倍')}）</b>` : ` ${tr('外れ')}`) : ''}</div>` : `<div class="small muted">${tr('買っていません')}</div>`}</div>`;
+      }
+      return `<div class="tk-part">${head}${slot(0)}${slot(1)}
+        <div class="tk-buy">${a && b && a !== b ? `<b class="dot">${a}-${b}</b> ${esc(nameOf(a))}・${esc(nameOf(b))}　<b class="odds dot">${odds!.toFixed(1)}${tr('倍')}</b>` : `<span class="small muted">${tr('ちがう2羽を選ぶ')}</span>`}
+        <button class="btn mini" data-tk-buy="${k}" ${a && b && a !== b ? '' : 'disabled'}>${mine ? (mine.a === a && mine.b === b ? tr('買いました') : tr('これに変える')) : `${tr('買う')} ${v.price}pt`}</button></div></div>`;
+    };
+    box.innerHTML = enPunct(`<section class="frame tickets"><h2>${tr('pt で買う予想')}</h2>
+      <div class="small muted">${tr('1枚 {p}pt（レースごとに種類ごと1枚。締切の前なら、組み合わせを変えても追加の pt はかかりません）。当てた人が少ないほど高配当', { p: v.price })}${v.top3 ? `<br>${tr('1〜3着')}: ${v.top3.join('-')}` : ''}</div>
+      ${part('exacta')}${part('wide')}<div class="small err" data-tk-msg>${esc(msg)}</div></section>`);
+    box.querySelectorAll<HTMLButtonElement>('[data-tk]').forEach((b) => b.addEventListener('click', () => {
+      const [k, i, lane] = (b.dataset.tk ?? '').split(':');
+      pick[k as TicketKind][Number(i) as 0 | 1] = Number(lane);
+      sfx('tap');
+      render();
+    }));
+    box.querySelectorAll<HTMLButtonElement>('[data-tk-buy]').forEach((b) => b.addEventListener('click', async () => {
+      const k = b.dataset.tkBuy as TicketKind;
+      const [a, bb] = pick[k];
+      b.disabled = true;
+      try {
+        await api<TicketView>('/api/kamo/ticket', { race, kind: k, a, b: bb });
+        sfx('reward');
+        void refreshWallet();
+        return void fillTickets(race, rows);
+      } catch (e) {
+        return void fillTickets(race, rows, (e as Error).message);
+      }
+    }));
+  };
+  render();
+}
+
 /** 今夜のメインレース（src/server/kamocup.ts の MainView）。 */
 interface MainView extends FinalView {
   kind: NightKind;
@@ -3239,9 +3311,11 @@ function finalMain(v: MainView): void {
       : v.closed
         ? `<div class="go-dock"><button class="go dot" data-back>${tr('発走のしたくをしています。少しあとで開いてください')}</button></div>`
         : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}
+    <div data-tickets="main"></div>
     ${watchNewButton('main')}`);
   bindFinalTabs('main');
   bindWatchNew();
+  void fillTickets('main', rows.map((e) => ({ lane: e.lane, name: e.name })));
   app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', async () => {
     if (v.closed) return;
     app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => (x.disabled = true));
@@ -3367,7 +3441,9 @@ function lastBet(v: LastRaceView): void {
       : v.closed
         ? `<div class="go-dock"><button class="go dot" data-back>${tr('発走のしたくをしています。少しあとで開いてください')}</button></div>`
         : `<div class="go-dock"><button class="go dot" data-back>${!v.open ? tr('卵にもどる') : v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}
+    <div data-tickets="last"></div>
     ${watchNewButton('last')}`);
+  void fillTickets('last', rows.map((e) => ({ lane: e.lane, name: e.name })));
   bindFinalTabs('last');
   bindWatchNew();
   app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', async () => {
@@ -3422,7 +3498,9 @@ function finalLive(v: FinalView): void {
     ${v.closed && v.seed !== null
       ? tr('<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>')
       : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`}
+    <div data-tickets="main"></div>
     ${watchNewButton('main')}`);
+  void fillTickets('main', field.map((e) => ({ lane: e.lane, name: e.name })));
   bindFinalTabs('main');
   bindWatchNew();
   app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', async () => {
@@ -3736,6 +3814,8 @@ async function shopScreen(fresh = true): Promise<void> {
       : r.kind === 'buy' ? `${esc(tr(r.note ?? ''))}${tr('を買った')}`
         : r.kind === 'item' ? `${esc(tr(ITEMS.find((x) => x.id === r.note)?.name ?? ''))}${tr('を使った')}`
           : r.kind === 'food' ? `${tr(FOOD_LABEL[(r.note ?? 'pan') as Food] ?? '')}${tr('をあげた')}`
+          : r.kind === 'ticket' ? `${tr(TICKET_LABEL[(r.note ?? 'exacta') as TicketKind] ?? '')}${tr('を買った')}（${esc(r.ref)}）`
+          : r.kind === 'ticketwin' ? `${tr('pt で買う予想の的中')}（${esc(r.ref)}）`
           : r.kind === 'invite' ? `${tr('シェアから来た人が遊んだお礼')}（${esc(r.note ?? '')}${tr('さん')}）`
             : r.kind === 'invited' ? tr('はじめてのお祝い')
               : r.kind === 'share' ? tr('シェアのお礼') : esc(r.kind);
