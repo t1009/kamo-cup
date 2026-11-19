@@ -23,7 +23,7 @@ const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 interface HitRow { code: string; player_id: string; date: string; race: string; lang: string }
 
 /** その夜のそのレースの名前と、枠ごとのカモ（締切のあと、走らせたあとだけ）。 */
-async function raceOf(ctx: GameCtx, salt: string, playerId: string, date: string, race: HitRace, en: boolean): Promise<{ raceName: string; duckOf: (lane: number) => { name: string; look: number } | undefined; win: { closed: boolean; winnerLane: number | null; mine: number | null; odds: number[]; counts: number[] } } | null> {
+export async function raceOf(ctx: GameCtx, salt: string, playerId: string, date: string, race: HitRace, en: boolean): Promise<{ raceName: string; duckOf: (lane: number) => { name: string; look: number } | undefined; win: { closed: boolean; winnerLane: number | null; mine: number | null; odds: number[]; counts: number[] } } | null> {
   if (race === 'main') {
     const v = await getMain(ctx, salt, playerId, date);
     const field = v.kind === 'final' ? dailyFinal(date).field : v.race?.field;

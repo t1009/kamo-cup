@@ -1,6 +1,6 @@
 /**
  * カードの見本をまとめて描く（開発用。D168 からのカードの見た目の見直しに使う）。サーバーを立てずに、決まった中身で描く。
- * 引退カード（横・縦）・的中カード（単勝・2連単・ワイド・ひとりだけ・英語）・挑戦状カード・サイトのカードを PNG にする。
+ * 引退カード（横・縦）・的中カード（単勝・2連単・ワイド・ひとりだけ・英語）・挑戦状カード・サイトのカード・毎日の予告カードを PNG にする。
  * 使い方: tsx scripts/card-samples.ts <出力のフォルダ>
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -10,6 +10,8 @@ import { renderKamoCard, renderKamoCardTall, type KamoCardData } from '../src/pi
 import { renderHitCard, type HitCardData } from '../src/pixel/hit-card.ts';
 import { renderDuelCard } from '../src/pixel/duel-card.ts';
 import { renderSiteCard } from '../src/pixel/site-card.ts';
+import { renderDailyCard } from '../src/pixel/daily-card.ts';
+import { EVENTS } from '../src/core/duckevent.ts';
 import { encodePng, type Raster } from '../src/pixel/raster.ts';
 import { rarityTitle } from '../src/core/duckrace.ts';
 import { PALETTES } from '../src/generated/art.ts';
@@ -45,4 +47,6 @@ await save('duel', renderDuelCard({ owner: 'しずかなカモ使い', name: '�
 await save('duel-rain', renderDuelCard({ owner: 'あおいカモ使い', name: 'ポチャ丸', look: 210, stage: '未勝利', stable: false, courseName: '屋上から飛び立つコース', weather: 'ame', weatherLabel: '雨' }));
 await save('duel-wind', renderDuelCard({ owner: 'カモ使い', name: 'キララ', look: 310, stage: '重賞', stable: false, courseName: '坂の町コース', weather: 'kaze', weatherLabel: '風' }));
 await save('site', renderSiteCard());
+await save('daily', renderDailyCard({ date: '2026-11-20', event: EVENTS[5]!, going: 'omo', yesterday: { date: '2026-11-19', players: 312, mabo: 3, race: { name: 'KAMO CUP 本戦', bets: 83, hits: 4, winner: 'アオバ' } } }));
+await save('daily-quiet', renderDailyCard({ date: '2026-11-20', event: EVENTS[0]!, going: 'ryo', yesterday: null }));
 log.info(`カードの見本を ${out} に描きました`);

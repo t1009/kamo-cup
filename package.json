@@ -14,7 +14,8 @@
     "dev": "vite",
     "test:e2e": "tsx tests/e2e/kamo-flow.ts",
     "logo": "tsx scripts/build-logo.ts",
-    "video": "tsx scripts/duck-video.ts"
+    "video": "tsx scripts/duck-video.ts",
+    "daily-post": "tsx scripts/daily-post.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

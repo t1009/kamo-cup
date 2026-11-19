@@ -24,6 +24,9 @@ import { pickTitle, seeTitles, titlesView } from './kamotitles.ts';
 import { createHitCard, getHitCard } from './kamohitcard.ts';
 import { hitRareText, renderHitCard } from '../pixel/hit-card.ts';
 import { renderDuelCard } from '../pixel/duel-card.ts';
+import { renderDailyCard } from '../pixel/daily-card.ts';
+import { dailyPostText } from '../core/dailypost.ts';
+import { dailyDateOk, dailyPostData } from './kamodaily.ts';
 import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun, lineageOf, parentCandidates, setLineage, studCandidates } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
@@ -144,6 +147,15 @@ export function createApp(deps: AppDeps) {
   app.get('/api/admin/kamo/counts', async (c) => {
     requireAdmin(c);
     return c.json(await countReport(ctx, jstDate(ctx.now()), Number(c.req.query('days') ?? 14)));
+  });
+  /** 毎日の投稿の下書き（P2・D180）。文と予告カードの絵の URL。?date=YYYY-MM-DD（既定は今日。今日の前後1日まで）。自動では投稿しない。 */
+  app.get('/api/admin/kamo/daily-post', async (c) => {
+    requireAdmin(c);
+    const today = jstDate(ctx.now());
+    const date = c.req.query('date') ?? today;
+    if (!dailyDateOk(date, today)) throw new GameError('日付は今日の前後1日まで（YYYY-MM-DD）', 400);
+    const d = await dailyPostData(ctx, deps.salt, date, `${deps.publicOrigin}/`);
+    return c.json({ date, text: dailyPostText(d), image: `${deps.publicOrigin}/og/d/${date}.png`, data: d });
   });
   /** 開発用: 時計を進める（ALLOW_CLOCK=1 のときだけ）。 */
   app.post('/api/admin/clock', async (c) => {
@@ -581,6 +593,14 @@ export function createApp(deps: AppDeps) {
       log.warn('ログインに失敗', { provider: k.p, error: (e as Error).message });
       return c.redirect('/duck.html?account=error');
     }
+  });
+  /** 毎日の予告カードの絵（P2・D180）。前の日の数字は夜のうちに決まるので、1時間しまってよい。 */
+  app.get('/og/d/:file', async (c) => {
+    const date = c.req.param('file').replace(/.png$/, '');
+    if (!dailyDateOk(date, jstDate(ctx.now()))) throw new GameError('画像が見つかりません', 404);
+    const d = await dailyPostData(ctx, deps.salt, date, '');
+    const png = await encodePng(renderDailyCard(d), PALETTES[THEME]!.colors, deps.deflate);
+    return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
   });
   /** 挑戦状カードの絵（D172。カモ・クラス・コース・天気は作ったときに決まり変わらないので、長くしまってよい）。 */
   app.get('/og/c/:file', async (c) => {

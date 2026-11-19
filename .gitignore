@@ -16,3 +16,6 @@ playwright-report/
 data/
 .claude/ralph-loop.local.md
 docs/sample/video/raw/
+
+# 毎日の投稿の下書き（npm run daily-post の書き出し。D180）
+daily-post/
