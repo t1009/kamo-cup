@@ -2612,18 +2612,80 @@ function inviteLine(): string {
 /** 卵を割ってから入る招待レース（招待リンクから来た人が、まだカモを持っていないとき。D111）。 */
 let pendingRoom: string | null = null;
 
-/** サーバーに読みにいく（うまくいかなければ、画面に出せる文を投げる）。 */
-async function api<T>(path: string, body?: unknown): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(path, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  } catch {
-    throw new Error(tr('通信できませんでした'));
+/** 同じ送信が届く前にもう一度送られたら、1回にまとめる（ボタンの二度押しで二重に送らない。R9）。 */
+const inflight = new Map<string, Promise<unknown>>();
+/** 送っている途中の通信の数と、「通信中」を出すまでの待ち。 */
+let busyCount = 0;
+let busyTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** 通信中の印（R9）。0.6秒より長くかかったときだけ、画面の右上に小さく出す（すぐ終わる通信でちらつかないように）。 */
+function busy(d: 1 | -1): void {
+  busyCount = Math.max(0, busyCount + d);
+  if (busyCount > 0 && !busyTimer && !document.querySelector('.net-busy')) {
+    busyTimer = setTimeout(() => {
+      busyTimer = null;
+      if (busyCount === 0 || document.querySelector('.net-busy')) return;
+      const el = document.createElement('div');
+      el.className = 'net-busy dot';
+      el.setAttribute('role', 'status');
+      el.innerHTML = `${tr('通信中')}<i></i><i></i><i></i>`;
+      document.body.appendChild(el);
+    }, 600);
   }
-  const r = (await res.json().catch(() => ({}))) as T & { error?: unknown };
-  if (!res.ok) throw new Error(typeof r.error === 'string' ? trx(r.error) : tr('うまくいきませんでした'));
-  return r;
+  if (busyCount === 0) {
+    if (busyTimer) clearTimeout(busyTimer);
+    busyTimer = null;
+    document.querySelector('.net-busy')?.remove();
+  }
 }
+
+/**
+ * サーバーの API を呼ぶ（body があれば POST）。エラーのときは、画面に出せる言葉で投げる。
+ * 壊れにくさ（R9）: 30秒で時間切れ（夜のレースをまとめて走らせるときなど、サーバーが重い返事は待つ）、読むだけ（GET）は通信エラーのとき1回だけやり直す、同じ送信はまとめる、長い通信には「通信中」。
+ */
+function api<T>(path: string, body?: unknown): Promise<T> {
+  const key = body === undefined ? '' : `${path}\n${JSON.stringify(body)}`;
+  const same = key ? inflight.get(key) : undefined;
+  if (same) return same as Promise<T>;
+  const p = request<T>(path, body);
+  if (key) {
+    inflight.set(key, p);
+    p.then(() => inflight.delete(key), () => inflight.delete(key));
+  }
+  return p;
+}
+
+/** 1回の通信（時間切れと、GET の1回のやり直しつき）。 */
+async function request<T>(path: string, body: unknown): Promise<T> {
+  busy(1);
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 30_000);
+      let res: Response;
+      try {
+        res = await fetch(path, body === undefined
+          ? { credentials: 'same-origin', signal: ctl.signal }
+          : { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
+      } catch {
+        clearTimeout(timer);
+        // 読むだけの通信は、電波が一瞬切れただけのことが多いので、少し待って1回だけやり直す（送る通信は二重になるのでやり直さない）
+        if (body === undefined && attempt === 0 && !ctl.signal.aborted) {
+          await new Promise((r) => setTimeout(r, 800));
+          continue;
+        }
+        throw new Error(ctl.signal.aborted ? tr('通信に時間がかかっています。電波のよいところで、もう一度試してください') : tr('通信できませんでした'));
+      }
+      clearTimeout(timer);
+      const r = (await res.json().catch(() => ({}))) as T & { error?: unknown };
+      if (!res.ok) throw new Error(typeof r.error === 'string' ? trx(r.error) : tr('うまくいきませんでした'));
+      return r;
+    }
+  } finally {
+    busy(-1);
+  }
+}
+
 
 /** コースを名前から引く（知らない名前なら最初のコース）。 */
 const courseOf = (id: string): Course => COURSES.find((c) => c.id === id) ?? COURSES[0]!;
@@ -3771,10 +3833,50 @@ function finalPractice(): void {
   });
 }
 
+/** 送れなかった引退の記録を送り直す（届いたものと、もう受け付けない古いものは列から外す。起動のときと、つながりが戻ったとき。R9）。 */
+async function resendPending(): Promise<void> {
+  const list = pendingRuns();
+  if (!list.length) return;
+  const left: unknown[] = [];
+  for (const x of list) {
+    try {
+      const res = await fetch('/api/kamo/run', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(x) });
+      if (res.status >= 500) left.push(x);
+    } catch {
+      left.push(x);
+    }
+  }
+  setPendingRuns(left);
+  if (left.length === 0) await syncAlbum();
+}
+
+/** 画面の下の知らせの帯（オフライン・新しい版。R9）。同じ種類は1本だけ。button を渡すと右に置く。 */
+function noticeBar(kind: 'offline' | 'update', text: string, button?: { label: string; onClick: () => void }): void {
+  if (document.querySelector(`.net-bar.${kind}`)) return;
+  const el = document.createElement('div');
+  el.className = `net-bar ${kind}`;
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<span>${text}</span>${button ? `<button class="btn mini">${button.label}</button>` : ''}`;
+  if (button) el.querySelector('button')!.addEventListener('click', button.onClick, { once: true });
+  document.body.appendChild(el);
+}
+
+/** つながりの見張り（R9）: 切れたら帯で知らせ、戻ったら帯を消して、送れなかった記録を送り直す。 */
+function watchNetwork(): void {
+  const off = () => noticeBar('offline', tr('オフラインです。つながると、送れなかった記録を送ります'));
+  window.addEventListener('offline', off);
+  window.addEventListener('online', () => {
+    document.querySelector('.net-bar.offline')?.remove();
+    if (online) void resendPending();
+  });
+  if (!navigator.onLine) off();
+}
+
 /** サーバーに鍵と今日の日付を聞いてから始める（2秒で返事がなければ、端末だけで遊ぶ）。 */
 async function boot(): Promise<void> {
   // PWA（D148）: Service Worker とホーム画面に置く合図。サーバーを待たずに始める
-  initPwa(lang);
+  initPwa(lang, () => noticeBar('update', tr('新しい版になりました。開き直すと、新しい画面になります'), { label: tr('開き直す'), onClick: () => location.reload() }));
+  watchNetwork();
   // 配信モード（?stream=1 で入り、?stream=0 で出る）
   const sp = new URLSearchParams(location.search).get('stream');
   if (sp === '1' || sp === '0') setStreamMode(sp === '1');
@@ -3805,20 +3907,7 @@ async function boot(): Promise<void> {
     /* サーバーなし・オフライン。端末だけで遊ぶ */
   }
   const k = /^\/k\/(\d+)$/.exec(location.pathname);
-  if (online) {
-    // 送れなかった記録を送り直す（届いたものと、もう受け付けない古いものは列から外す）
-    const left: unknown[] = [];
-    for (const x of pendingRuns()) {
-      try {
-        const res = await fetch('/api/kamo/run', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(x) });
-        if (res.status >= 500) left.push(x);
-      } catch {
-        left.push(x);
-      }
-    }
-    setPendingRuns(left);
-    if (left.length === 0) await syncAlbum();
-  }
+  if (online) await resendPending();
   // シェアのリンクから来た（D152）。SNS の機械はこの画面を動かさないので、来た人だけを数える
   const dl0 = /^\/c\/([0-9A-Za-z]{6})$/.exec(location.pathname);
   const hc = /^\/h\/([0-9A-Za-z]{8})$/.exec(location.pathname);

@@ -1212,4 +1212,8 @@ export const EN: Record<string, string> = {
   '{t}人中 {w}人が的中': '{w} of {t} hit it',
   'ひとりで予想して的中': 'The only pick, and a hit',
   '近走': 'Recent form',
+  '通信中': 'Loading',
+  '通信に時間がかかっています。電波のよいところで、もう一度試してください': 'The connection is taking too long. Please try again where the signal is better',
+  'オフラインです。つながると、送れなかった記録を送ります': 'You are offline. Unsent records will be sent when you reconnect',
+  '新しい版になりました。開き直すと、新しい画面になります': 'A new version is out. Reload to get it',
 };

@@ -84,7 +84,10 @@ async function runOneRace(page: Page, k: number, width: number): Promise<void> {
   }
   if (await page.$('[data-b="1"]')) await page.click('[data-b="1"]');
   await page.click('[data-start]');
-  await page.waitForSelector('canvas');
+  // レースの画面（結果へのボタン）を待つ。調教の画面にも canvas があるので canvas では待たない。出ないときは、画面に出たエラーの文を見せる
+  await page.waitForSelector('[data-skip]', { timeout: 15000 }).catch(async () => {
+    throw new Error(`レースが始まらない: ${(await page.textContent('[data-go-err]').catch(() => null)) ?? '（エラーの文なし）'}`);
+  });
   await noOverflow(page, `レース（${width}px）`);
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');
@@ -724,6 +727,12 @@ async function pwaFlow(width: number): Promise<void> {
   await page.reload();
   await page.waitForSelector('[data-egg]');
   assert.equal(await page.evaluate('!!navigator.serviceWorker.controller'), true, 'Service Worker が画面を受け持っていない');
+  // 壊れにくさ（R9）: つながりが切れたら帯で知らせ、戻ったら消す。はじめて入ったときは「新しい版」と言わない
+  await ctx.setOffline(true);
+  await page.waitForSelector('.net-bar.offline', { timeout: 3000 });
+  await ctx.setOffline(false);
+  await page.waitForSelector('.net-bar.offline', { state: 'detached', timeout: 3000 });
+  assert.equal(await page.locator('.net-bar.update').count(), 0, 'はじめて入っただけなのに「新しい版」の帯が出た');
   // 卵を割って1戦: 今夜の番組に、通知のボタン
   await hatchAndRun(page, 'ツウチ', width);
   await runOneRace(page, 0, width);
