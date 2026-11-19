@@ -2208,16 +2208,14 @@ function stageTitle(c: Career): string {
 async function fetchMatch(c: Career): Promise<{ id: number; rivals: Rival[] } | null> {
   if (!online) return null;
   try {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), MATCH_TIMEOUT_MS);
+    const signal = AbortSignal.timeout(MATCH_TIMEOUT_MS);
     const res = await fetch('/api/kamo/match', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json' },
-      signal: ctl.signal,
+      signal,
       body: JSON.stringify({ date: c.date, eggNo: c.eggNo, raceNo: c.races.length, stage: c.stage }),
     });
-    clearTimeout(timer);
     if (!res.ok) return null;
     const m = (await res.json()) as { id?: unknown; rivals?: unknown };
     return typeof m.id === 'number' && Array.isArray(m.rivals) ? { id: m.id, rivals: m.rivals as Rival[] } : null;
@@ -3675,26 +3673,23 @@ async function request<T>(path: string, body: unknown): Promise<T> {
   busy(1);
   try {
     for (let attempt = 0; ; attempt++) {
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+      const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
       let res: Response;
       try {
         res = await fetch(
           path,
           body === undefined
-            ? { credentials: 'same-origin', signal: ctl.signal }
-            : { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal },
+            ? { credentials: 'same-origin', signal }
+            : { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal },
         );
       } catch {
-        clearTimeout(timer);
         // 読むだけの通信は、電波が一瞬切れただけのことが多いので、少し待って1回だけやり直す（送る通信は二重になるのでやり直さない）
-        if (body === undefined && attempt === 0 && !ctl.signal.aborted) {
+        if (body === undefined && attempt === 0 && !signal.aborted) {
           await new Promise((r) => setTimeout(r, FETCH_RETRY_WAIT_MS));
           continue;
         }
-        throw new Error(ctl.signal.aborted ? tr('通信に時間がかかっています。電波のよいところで、もう一度試してください') : tr('通信できませんでした'));
+        throw new Error(signal.aborted ? tr('通信に時間がかかっています。電波のよいところで、もう一度試してください') : tr('通信できませんでした'));
       }
-      clearTimeout(timer);
       const r = (await res.json().catch(() => ({}))) as T & { error?: unknown };
       if (!res.ok) throw new Error(typeof r.error === 'string' ? trx(r.error) : tr('うまくいきませんでした'));
       return r;
@@ -5235,10 +5230,8 @@ async function boot(): Promise<void> {
   if (sp === '1' || sp === '0') setStreamMode(sp === '1');
   else document.body.classList.toggle('stream', streamMode());
   try {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), ME_TIMEOUT_MS);
-    const res = await fetch('/api/kamo/me', { signal: ctl.signal, credentials: 'same-origin' });
-    clearTimeout(timer);
+    const signal = AbortSignal.timeout(ME_TIMEOUT_MS);
+    const res = await fetch('/api/kamo/me', { signal, credentials: 'same-origin' });
     if (res.ok) {
       count('open');
       const me = (await res.json()) as { key?: unknown; today?: unknown };
@@ -5906,17 +5899,15 @@ async function submitRun(c: Career): Promise<Saved | null> {
 /** 引退の記録を1つ送る（10秒で切る）。 */
 async function postRun(payload: unknown): Promise<Saved | null> {
   try {
-    const ctl = new AbortController();
+    const signal = AbortSignal.timeout(RUN_POST_TIMEOUT_MS);
     // サーバーは、人が少ない日はゴースト500羽と比べる（数秒かかる）ので、10秒まで待つ
-    const timer = setTimeout(() => ctl.abort(), RUN_POST_TIMEOUT_MS);
     const res = await fetch('/api/kamo/run', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json' },
-      signal: ctl.signal,
+      signal,
       body: JSON.stringify(payload),
     });
-    clearTimeout(timer);
     if (!res.ok) return null;
     const row = (await res.json()) as { id?: unknown; rank?: { total?: unknown } | null; top_percent?: unknown; trials?: unknown; rank_kind?: unknown };
     if (typeof row.id !== 'number' || typeof row.top_percent !== 'number' || typeof row.trials !== 'number') return null;
