@@ -165,7 +165,7 @@ export function eggKuse(seed: string): Kuse[] {
 
 /** くせの分だけ能力を上げる（1つめは得意な区間、2つめは2番目に得意な区間を +1。10まで）。 */
 export function withKuseBonus(a: Ability, kuse: readonly Kuse[]): Ability {
-  const order = [...SECTIONS].sort((x, y) => a[y] - a[x]);
+  const order = SECTIONS.toSorted((x, y) => a[y] - a[x]);
   const out = { ...a };
   kuse.forEach((_, k) => {
     const sec = order[Math.min(k, order.length - 1)]!;

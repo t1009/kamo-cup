@@ -107,6 +107,6 @@ export function versusField(humans: readonly Entrant[], seed: number, table: rea
     else delete e.back;
     return e;
   });
-  const field = [...list].sort((x, y) => x.lane - y.lane);
+  const field = list.toSorted((x, y) => x.lane - y.lane);
   return { field, at: list.map((h) => field.findIndex((e) => e.lane === h.lane)) };
 }

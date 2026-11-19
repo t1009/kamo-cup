@@ -107,7 +107,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   /** 横の位置（小数）の、レーンの上のふちの高さ（カーブでは内へ寄る）。 */
   const latY = (l: number, p: number): number => LANE_TOP + Math.round(l * LANE_H * (1 - SQUEEZE * curveAt(course, Math.max(0, Math.min(RACE_LEN, p)))));
   const firstFinish = Math.min(...finish);
-  const sorted = [...finish].sort((a, b) => a - b);
+  const sorted = finish.toSorted((a, b) => a - b);
   const photo = sorted[1]! - sorted[0]! < 0.6;
   const particles: Particle[] = [];
   const crossed = o.field.map(() => bounds.map(() => false));

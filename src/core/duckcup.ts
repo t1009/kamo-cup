@@ -61,7 +61,7 @@ export interface CupSeat {
 export function planNight(seats: readonly CupSeat[]): { kind: NightKind; heats: string[][] } {
   const n = seats.length;
   if (n === 0) return { kind: 'final', heats: [] };
-  const sorted = [...seats].sort((a, b) => b.rating - a.rating || b.prize - a.prize || (a.playerId < b.playerId ? -1 : 1));
+  const sorted = seats.toSorted((a, b) => b.rating - a.rating || b.prize - a.prize || (a.playerId < b.playerId ? -1 : 1));
   if (n < CUP_MIN) return { kind: 'main', heats: [sorted.map((s) => s.playerId)] };
   const k = Math.ceil(n / CUP_MAX);
   const base = Math.floor(n / k);
@@ -160,7 +160,7 @@ export function lastOption(date: string): { course: Course; weather: Weather } {
  * @returns 組ごとのプレイヤー（いちばん上の組が先頭）
  */
 export function planLast(date: string, players: readonly string[]): string[][] {
-  const list = [...players].sort();
+  const list = players.toSorted();
   const r = rng(hashSeed(`lastplan:${date}`));
   for (let i = list.length - 1; i > 0; i--) {
     const j = Math.floor(r() * (i + 1));

@@ -4425,15 +4425,15 @@ function albumScreen(notice = '', bad = false): void {
   const al = loadAlbum();
   const raisedLooks = new Set(al.raised.map((e) => e.look));
   const st = streak(al.days, date);
-  const seen = [...al.seen].sort((a, b) => a - b);
+  const seen = al.seen.toSorted((a, b) => a - b);
   mount(`
     <div class="res-head dot">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</div>
     <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
     <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(LOOK_DIGITS, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
     ${
       al.raised.length
-        ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${[...al.raised]
-            .reverse()
+        ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${al.raised
+            .toReversed()
             .slice(0, ALBUM_RAISED_SHOW)
             .map(
               (e) =>
