@@ -5,7 +5,7 @@
 import { Hono } from 'hono';
 import { createApp } from './app.ts';
 import { d1Db, type D1Like } from './db.ts';
-import type { GameCtx, Words } from './ctx.ts';
+import type { GameCtx } from './ctx.ts';
 import { deflateWithStream } from '../pixel/raster.ts';
 import wordsJson from '../../content/words.json';
 import { pushBatchFrom, sendTonight, vapidFrom } from './kamopush.ts';
@@ -45,7 +45,7 @@ function makeCtx(env: Env): GameCtx {
 let cached: { env: Env; app: Hono } | null = null;
 /** この環境用のアプリを返す（作ってあれば、それを使い回す）。 */
 function appFor(env: Env, origin: string): Hono {
-  if (cached && cached.env === env) return cached.app;
+  if (cached?.env === env) return cached.app;
   const app = new Hono();
   app.route(
     '/',
@@ -93,7 +93,7 @@ export default {
     return appFor(env, req.url).fetch(req, env, execCtx as never);
   },
   /** Cron（wrangler.toml の triggers。20時10分〜20時29分の1分ごと）: 今夜の通知を少しずつ送る。 */
-  async scheduled(_ev: unknown, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
+  scheduled(_ev: unknown, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): void {
     execCtx.waitUntil(
       sendTonight(makeCtx(env), vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN), fetch, {
         max: pushBatchFrom(env.KAMO_PUSH_BATCH),

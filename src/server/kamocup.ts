@@ -8,7 +8,6 @@
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
-import { weekStart } from '../core/duckevent.ts';
 import {
   cupOption,
   cupPrepCloseAt,
@@ -48,7 +47,7 @@ import {
 import { TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { cupsOf, finalCloseAt, getFinal, jstDate, kamoKey, lineageOf, placeFinalBet, replayTurns, PER_NETWORK, type FinalView } from './kamo.ts';
-import { dayOfWeek, matchesOf } from './kamoseason.ts';
+import { matchesOf } from './kamoseason.ts';
 import { log } from './log.ts';
 import { STARS, starEntrant } from '../core/duckstars.ts';
 import { lastTick } from './kamolast.ts';

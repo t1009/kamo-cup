@@ -25,7 +25,7 @@ const colors = PALETTES.jikkyo!.colors;
 const DOS_DATE = (0 << 9) | (1 << 5) | 1;
 
 /** 描いたカードを PNG で書く。 */
-const png = async (r: Raster): Promise<Uint8Array> => encodePng(r, colors, async (raw) => new Uint8Array(deflateSync(raw)));
+const png = (r: Raster): Promise<Uint8Array> => encodePng(r, colors, (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))));
 
 /** 見本の引退カード（G1 優勝・上位1%）。 */
 const retire: KamoCardData = {
@@ -130,8 +130,8 @@ log.info('プレスキットの素材を集めました');
 /** CRC-32（zip の中身の確かめ用）。 */
 function crc32(b: Uint8Array): number {
   let c = ~0;
-  for (let i = 0; i < b.length; i++) {
-    c ^= b[i]!;
+  for (const byte of b) {
+    c ^= byte;
     for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
   }
   return ~c >>> 0;

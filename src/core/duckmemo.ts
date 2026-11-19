@@ -195,6 +195,5 @@ export function raceReview(
       lines.push(`調教した${SECTION_LABEL[trained]}は${len}m。いちばん長い${SECTION_LABEL[longest]}を調教すると、もっと効いたかも`);
   }
   if (place <= 2) lines.push(`${WEATHER_LABEL[weather]}の日に${place}着。${WEATHER_LABEL[weather]}の日は得意かも`);
-  field;
   return lines.slice(0, 4);
 }

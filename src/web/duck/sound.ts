@@ -183,7 +183,10 @@ let bgmTurn = 0;
 /** 画面ごとに、鳴らしたい曲を伝える（同じ曲なら続けて鳴らす。音楽が止まっていれば覚えるだけ）。 */
 export function bgm(name: BgmName | null): void {
   wanted = name;
-  if (mode !== 'all' || !name) return stopBgm();
+  if (mode !== 'all' || !name) {
+    stopBgm();
+    return;
+  }
   if (current?.name === name) return;
   startBgm(name);
 }
@@ -213,7 +216,10 @@ function startBgm(name: BgmName): void {
   void load(BGM_FILE[name]).then((buf) => {
     // 読んでいるあいだに、ほかの曲・音楽なしに切りかわっていたら鳴らさない
     if (turn !== bgmTurn || mode !== 'all' || wanted !== name) return;
-    if (!buf) return startSynthBgm(ac, name);
+    if (!buf) {
+      startSynthBgm(ac, name);
+      return;
+    }
     stopBgm();
     const master = ac.createGain();
     master.gain.value = BGM_VOL;

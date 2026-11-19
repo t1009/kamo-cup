@@ -6,8 +6,10 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { deflateSync } from 'node:zlib';
+import { deflate } from 'node:zlib';
+import { promisify } from 'node:util';
 import { Hono } from 'hono';
 import { createApp } from './app.ts';
 import { openNodeDb } from './db-node.ts';
@@ -25,7 +27,7 @@ function loadEnv(path: string): void {
     if (!m || line.trim().startsWith('#')) continue;
     const key = m[1]!;
     const val = m[2]!.replace(/^["']|["']$/g, '');
-    if (process.env[key] === undefined) process.env[key] = val;
+    process.env[key] ??= val;
   }
 }
 loadEnv(join(root, '.env'));
@@ -53,8 +55,10 @@ const ctx: GameCtx = {
 const vapid = vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, publicOrigin);
 
 const dist = join(root, 'dist');
+/** zlib の deflate を Promise で使う形にしたもの（OGP の PNG を作るとき）。 */
+const deflateAsync = promisify(deflate);
 /** 作り出した画面の HTML（dist/duck.html）を読む。毎回読むので、作り直せばすぐ変わる。 */
-const duckHtml = async () => readFileSync(join(dist, 'duck.html'), 'utf8');
+const duckHtml = () => readFile(join(dist, 'duck.html'), 'utf8');
 
 const app = new Hono();
 app.route(
@@ -64,7 +68,7 @@ app.route(
     adminToken,
     salt,
     publicOrigin,
-    deflate: async (raw) => new Uint8Array(deflateSync(raw)),
+    deflate: async (raw) => new Uint8Array(await deflateAsync(raw)),
     duckHtml,
     kamoOperator: env.KAMO_OPERATOR,
     kamoContact: env.KAMO_CONTACT,

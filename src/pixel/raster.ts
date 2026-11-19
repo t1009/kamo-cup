@@ -57,7 +57,7 @@ export class Raster {
   /** ドット絵を scale 倍で置く。 */
   sprite(s: Sprite, x: number, y: number, scale = 1, override: Record<string, string> = {}, flip = false): void {
     s.rows.forEach((rowStr, sy) => {
-      const row = flip ? [...rowStr].reverse() : [...rowStr];
+      const row = flip ? Array.from(rowStr).reverse() : Array.from(rowStr);
       row.forEach((ch, sx) => {
         let key = s.legend[ch] ?? null;
         if (!key) return;

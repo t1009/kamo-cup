@@ -55,7 +55,7 @@ export function isStandalone(): boolean {
 
 /** iPhone・iPad（iPad はパソコンの顔をするので、触れる画面で見分ける）。 */
 export function isIos(): boolean {
-  return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
 }
 
 /** ホーム画面に置く方法（prompt: ボタンで置ける／ios: 共有ボタンから／null: 置けない・もう置いた・あとでにした）。 */

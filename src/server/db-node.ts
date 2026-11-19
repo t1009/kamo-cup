@@ -32,27 +32,38 @@ export function openNodeDb(path: string, migrationsDir: string): Db {
 /** Node の SQLite を、D1 と同じ形の Db（非同期の all・get・run）に包む。行は素のオブジェクトにして返す。 */
 function wrap(db: DatabaseSync): Db {
   const norm = (rows: unknown[]) => rows.map((r) => ({ ...(r as object) }));
+  // 同期で動く処理を Promise に包む（D1 と同じく、失敗は投げずに reject で返す）
+  const later = <T>(f: () => T): Promise<T> =>
+    new Promise((resolve) => {
+      resolve(f());
+    });
   return {
-    async all<T>(sql: string, ...params: Param[]) {
-      return norm(db.prepare(sql).all(...params)) as T[];
+    all<T>(sql: string, ...params: Param[]) {
+      return later(() => norm(db.prepare(sql).all(...params)) as T[]);
     },
-    async get<T>(sql: string, ...params: Param[]) {
-      const r = db.prepare(sql).get(...params);
-      return (r ? { ...(r as object) } : undefined) as T | undefined;
+    get<T>(sql: string, ...params: Param[]) {
+      return later(() => {
+        const r = db.prepare(sql).get(...params);
+        return (r ? { ...(r as object) } : undefined) as T | undefined;
+      });
     },
-    async run(sql: string, ...params: Param[]) {
-      const r = db.prepare(sql).run(...params);
-      return { changes: Number(r.changes), lastId: Number(r.lastInsertRowid) };
+    run(sql: string, ...params: Param[]) {
+      return later(() => {
+        const r = db.prepare(sql).run(...params);
+        return { changes: Number(r.changes), lastId: Number(r.lastInsertRowid) };
+      });
     },
-    async batch(stmts) {
-      db.exec('BEGIN');
-      try {
-        for (const s of stmts) db.prepare(s.sql).run(...s.params);
-        db.exec('COMMIT');
-      } catch (e) {
-        db.exec('ROLLBACK');
-        throw e;
-      }
+    batch(stmts) {
+      return later(() => {
+        db.exec('BEGIN');
+        try {
+          for (const s of stmts) db.prepare(s.sql).run(...s.params);
+          db.exec('COMMIT');
+        } catch (e) {
+          db.exec('ROLLBACK');
+          throw e;
+        }
+      });
     },
   };
 }

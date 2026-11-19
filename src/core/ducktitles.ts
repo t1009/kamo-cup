@@ -154,7 +154,8 @@ export function longestStreak(dates: readonly string[]): number {
   let best = 0;
   let run = 0;
   for (let i = 0; i < days.length; i++) {
-    run = i > 0 && days[i]! - days[i - 1]! === 1 ? run + 1 : 1;
+    const prev = days[i - 1];
+    run = prev !== undefined && days[i]! - prev === 1 ? run + 1 : 1;
     best = Math.max(best, run);
   }
   return best;

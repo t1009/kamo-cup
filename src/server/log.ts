@@ -10,7 +10,8 @@ function plain(x: unknown): string {
   try {
     return JSON.stringify(x);
   } catch {
-    return String(x);
+    // 輪になっているなどで JSON にできないものは、型の名前だけ（[object Object] など）
+    return Object.prototype.toString.call(x);
   }
 }
 

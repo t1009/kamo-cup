@@ -9,7 +9,7 @@
  * - おかわりのカモは、ここで勝っても KAMO CUP の優勝の称号とレーティングには入らない（記録は「G1 優勝」。練習の卵の優勝）。
  */
 import type { GameCtx, Who } from './ctx.ts';
-import { GameError } from './ctx.ts';
+import { GameError, textOf } from './ctx.ts';
 import { MAIN_SIZE, MAIN_TITLE, cupOption, cupPrepCloseAt } from '../core/duckcup.ts';
 import {
   COURSES,
@@ -118,7 +118,7 @@ export async function enterExtra(ctx: GameCtx, salt: string, who: Who, raw: unkn
   if (!Number.isInteger(o.eggNo) || (o.eggNo as number) < 1 || !Array.isArray(o.turns)) throw new GameError('おかわりの卵の記録が読めません');
   const p = readPrep(raw);
   const turns = o.turns as TurnChoice[];
-  const duck = await practiceDuck(ctx, salt, who.playerId, date, o.eggNo as number, String(o.name ?? ''), turns);
+  const duck = await practiceDuck(ctx, salt, who.playerId, date, o.eggNo as number, textOf(o.name ?? ''), turns);
   if (!duck) throw new GameError('おかわりの組に出られるのは、G1 クラスのおかわりのカモだけです');
   // 今週の卵が今夜の KAMO CUP に出る人は、おかわりでは出ない（1人1晩1羽）
   const night = await nightOf(ctx, date);

@@ -11,7 +11,7 @@ export function applyPalette(): void {
 }
 
 /** HTML に入れる文字のエスケープ。 */
-export function esc(s: unknown): string {
+export function esc(s: string | number | null | undefined): string {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 

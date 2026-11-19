@@ -11,7 +11,6 @@
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
-import { weekStart } from '../core/duckevent.ts';
 import { cupPrepCloseAt, fillNote, formNote, lastHeatName, lastOption, lastStartAt, planLast, LAST_FILL_LEVEL, LAST_SIZE } from '../core/duckcup.ts';
 import {
   DUCK_NAMES,
@@ -33,7 +32,7 @@ import {
 import { TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { cupsOf, jstDate, kamoKey, lineageOf, replayTurns, PER_NETWORK } from './kamo.ts';
-import { dayOfWeek, matchesOf } from './kamoseason.ts';
+import { matchesOf } from './kamoseason.ts';
 import { heatView, type CupEntry, type HeatView } from './kamocup.ts';
 import { log } from './log.ts';
 
@@ -229,7 +228,7 @@ async function lastNightOf(ctx: GameCtx, date: string): Promise<LastNight | null
 /** 出走するカモを、今のシーズンから作る（未勝利のままのときだけ。申し込んだ調教とエサを足した1羽）。 */
 async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: string) {
   const s = await seasonOf(ctx, salt, playerId, date);
-  if (!s || s.career.stage !== 'maiden') return null;
+  if (s?.career.stage !== 'maiden') return null;
   const saved = await ctx.db.get<{ training: string; food: string }>(
     'SELECT training, food FROM kamo_last_entry WHERE date = ? AND player_id = ?',
     date,

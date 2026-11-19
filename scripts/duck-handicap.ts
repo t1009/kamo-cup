@@ -18,7 +18,6 @@ import {
   type Career,
   type Course,
   type BaseFood,
-  type Food,
   type RaceOption,
   type Section,
   type Tactic,

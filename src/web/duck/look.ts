@@ -55,7 +55,7 @@ export function duckGrid(look: number, lane: number, frame: Frame, sex = true): 
   const zekken = lane >= 1 ? LANE_COLOR[lane - 1]! : body;
   const base = isFace(frame) ? FACES[frame].base : frame;
   const grid = FRAMES.frames[base].map((row) =>
-    [...row].map((ch) => {
+    Array.from(row).map((ch) => {
       if (ch === 'c') return body;
       if (ch === 'z') return zekken;
       return FRAMES.legend[ch] ?? null;
@@ -63,7 +63,7 @@ export function duckGrid(look: number, lane: number, frame: Frame, sex = true): 
   );
   for (const o of [PARTS.heads[p.head]!, PARTS.hats[p.hat]!]) {
     o.rows.forEach((row, y) =>
-      [...row].forEach((ch, x) => {
+      Array.from(row).forEach((ch, x) => {
         if (ch !== '.' && o.legend[ch]) grid[y]![x] = o.legend[ch]!;
       }),
     );

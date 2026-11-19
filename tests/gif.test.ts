@@ -29,7 +29,7 @@ function decodeFirstFrame(gif: Uint8Array): { w: number; h: number; frames: numb
     }
     p++;
     frames++;
-    if (!first) first = lzwDecode(data, minBits, w * h);
+    first ??= lzwDecode(data, minBits, w * h);
   }
   return { w, h, frames, pixels: first ?? [] };
 }

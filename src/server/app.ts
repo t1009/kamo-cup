@@ -40,7 +40,6 @@ import {
   setDuel,
   startRoom,
 } from './kamoduel.ts';
-import { weekStart } from '../core/duckevent.ts';
 import { COURSES, RULES_LATEST, WEATHER_LABEL } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, useItem, walletView } from './kamowallet.ts';
 import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts';
@@ -177,7 +176,7 @@ export function createApp(deps: AppDeps) {
     return r;
   };
 
-  const limit = async (c: Context) => {
+  const limit = (c: Context): void => {
     const key = ipPrefix(deps.getIp(c));
     const now = Date.now();
     const h = hits.get(key);
@@ -249,18 +248,18 @@ export function createApp(deps: AppDeps) {
   });
   /** ベータの席をとる（名前を決めたとき。D184）。 */
   app.post('/api/kamo/beta/claim', async (c) => {
-    await limit(c);
+    limit(c);
     if (!deps.betaSeats) return c.json(null);
     return c.json(await claimSeat(ctx, deps.betaSeats, playerId(c, true)!, await netOf(c)));
   });
   /** ひとことを送る（D185）。 */
   app.post('/api/kamo/feedback', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await postFeedback(ctx, playerId(c, true)!, jstDate(ctx.now()), await c.req.json().catch(() => null)));
   });
   /** 引退したカモの手順を送る。サーバーが再現して、結果を決めて保存する。 */
   app.post('/api/kamo/run', async (c) => {
-    await limit(c);
+    limit(c);
     const text = await c.req.text();
     if (text.length > 16_000) throw new GameError('送られた中身が大きすぎます', 413);
     let body: unknown = null;
@@ -295,20 +294,20 @@ export function createApp(deps: AppDeps) {
     return c.json(pid ? await myLeagues(ctx, pid, jstDate(ctx.now())) : []);
   });
   app.post('/api/kamo/league', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await createLeague(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
   });
   app.post('/api/kamo/league/:code/join', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await joinLeague(ctx, playerId(c, true)!, c.req.param('code')));
   });
   app.post('/api/kamo/league/:code/nick', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await setLeagueNick(ctx, playerId(c, true)!, c.req.param('code'), await c.req.json().catch(() => null)));
   });
   /** 的中カード（D167）: 作る（当てた人だけ）・読む（だれでも）。 */
   app.post('/api/kamo/hitcard', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await createHitCard(ctx, deps.salt, playerId(c, true)!, await c.req.json().catch(() => null)));
   });
   app.get('/api/kamo/hitcard/:code', async (c) => {
@@ -319,14 +318,14 @@ export function createApp(deps: AppDeps) {
   /** 称号（D165）: 自分の称号・選ぶ・新しく取った称号を知らせた。 */
   app.get('/api/kamo/titles', async (c) => c.json(await titlesView(ctx, playerId(c, true)!)));
   app.post('/api/kamo/titles/pick', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await pickTitle(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
   });
   app.post('/api/kamo/titles/seen', async (c) => c.json(await seeTitles(ctx, playerId(c, true)!)));
   /** 今夜の予想レースの、pt で買う予想（2連単・ワイド。D162）: ようす・買う。 */
   app.get('/api/kamo/ticket', async (c) => c.json(await ticketView(ctx, deps.salt, playerId(c, false), c.req.query('race'))));
   app.post('/api/kamo/ticket', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await buyTicket(ctx, deps.salt, await who(c), await c.req.json().catch(() => null)));
   });
   /** pt の財布（決勝の的中もここで足す）・pt 専用の飾りを買う／つける・おかわりの卵の道具を使う（D103）。 */
@@ -340,26 +339,26 @@ export function createApp(deps: AppDeps) {
     return c.json(await walletView(ctx, pid));
   });
   app.post('/api/kamo/shop/buy', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await buyDeco(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
   });
   app.post('/api/kamo/shop/equip', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await equipDeco(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
   });
   /** シェアのリンク（引退カード・挑戦状）から来た（画面が開いたときに1回。D152）。 */
   app.post('/api/kamo/invite/land', async (c) => {
-    await limit(c);
+    limit(c);
     const body = (await c.req.json().catch(() => null)) as { from?: unknown } | null;
     return c.json(await landInvite(ctx, playerId(c, true)!, body?.from));
   });
   app.post('/api/kamo/item/use', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await useItem(ctx, playerId(c, true)!, acceptableDates(ctx.now()), await c.req.json().catch(() => null)));
   });
   /** どこでやめているかを数える（決まった名前の出来事だけ。1人1日1回）。 */
   app.post('/api/kamo/ev', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await countEvent(ctx, playerId(c, true)!, jstDate(ctx.now()), await c.req.json().catch(() => null)));
   });
   /** 今日の卵（D106・D147）: ようす・1戦を始める・1戦を残す・今日の順位。 */
@@ -375,7 +374,7 @@ export function createApp(deps: AppDeps) {
     return c.json(await cupMine(ctx, deps.salt, pid));
   });
   app.post('/api/kamo/cup/prep', async (c) => {
-    await limit(c);
+    limit(c);
     const pid = playerId(c, true)!;
     await setCupPrep(ctx, pid, await c.req.json().catch(() => null));
     return c.json(await cupMine(ctx, deps.salt, pid));
@@ -387,7 +386,7 @@ export function createApp(deps: AppDeps) {
     return c.json(await lastMine(ctx, deps.salt, pid));
   });
   app.post('/api/kamo/last/entry', async (c) => {
-    await limit(c);
+    limit(c);
     const pid = playerId(c, true)!;
     await enterLast(ctx, deps.salt, pid, await c.req.json().catch(() => null));
     return c.json(await lastMine(ctx, deps.salt, pid));
@@ -398,7 +397,7 @@ export function createApp(deps: AppDeps) {
     return c.json(await getLastRace(ctx, deps.salt, playerId(c, false), jstDate(ctx.now())));
   });
   app.post('/api/kamo/last/bet', async (c) => {
-    await limit(c);
+    limit(c);
     const w = await who(c);
     await placeLastBet(ctx, w, await c.req.json().catch(() => null));
     return c.json(await getLastRace(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
@@ -410,13 +409,13 @@ export function createApp(deps: AppDeps) {
     return c.json(await extraMine(ctx, pid));
   });
   app.post('/api/kamo/extra/entry', async (c) => {
-    await limit(c);
+    limit(c);
     const w = await who(c);
     await enterExtra(ctx, deps.salt, w, await c.req.json().catch(() => null));
     return c.json(await extraMine(ctx, w.playerId));
   });
   app.post('/api/kamo/extra/cancel', async (c) => {
-    await limit(c);
+    limit(c);
     const pid = playerId(c, true)!;
     await cancelExtra(ctx, pid);
     return c.json(await extraMine(ctx, pid));
@@ -424,13 +423,13 @@ export function createApp(deps: AppDeps) {
   /** 毎晩20時20分ごろの通知（D148）: 鍵（ないなら null）・送り先を残す・やめる。 */
   app.get('/api/kamo/push', (c) => c.json({ key: deps.vapid?.publicKey ?? null }));
   app.post('/api/kamo/push/subscribe', async (c) => {
-    await limit(c);
+    limit(c);
     if (!deps.vapid) throw new GameError('通知はまだ使えません', 404);
     await subscribePush(ctx, playerId(c, true)!, await c.req.json().catch(() => null));
     return c.json({ ok: true });
   });
   app.post('/api/kamo/push/unsubscribe', async (c) => {
-    await limit(c);
+    limit(c);
     await unsubscribePush(ctx, playerId(c, true)!, await c.req.json().catch(() => null));
     return c.json({ ok: true });
   });
@@ -441,7 +440,7 @@ export function createApp(deps: AppDeps) {
   });
   /** 一緒に見る部屋（D143）: 作る・様子・遅らせる秒数・スタート。部屋の中ではスタートまで結果を見せない。 */
   app.post('/api/kamo/watch', async (c) => {
-    await limit(c);
+    limit(c);
     const pid = playerId(c, true)!;
     return c.json(await createWatch(ctx, deps.salt, pid, await c.req.json().catch(() => null)));
   });
@@ -450,15 +449,15 @@ export function createApp(deps: AppDeps) {
     return c.json(await watchView(ctx, deps.salt, c.req.param('code').toUpperCase(), playerId(c, false)));
   });
   app.post('/api/kamo/watch/:code/delay', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await setWatchDelay(ctx, deps.salt, playerId(c, true)!, c.req.param('code').toUpperCase(), await c.req.json().catch(() => null)));
   });
   app.post('/api/kamo/watch/:code/start', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await startWatch(ctx, deps.salt, playerId(c, true)!, c.req.param('code').toUpperCase()));
   });
   app.post('/api/kamo/last/cancel', async (c) => {
-    await limit(c);
+    limit(c);
     const pid = playerId(c, true)!;
     await cancelLast(ctx, pid);
     return c.json(await lastMine(ctx, deps.salt, pid));
@@ -475,17 +474,17 @@ export function createApp(deps: AppDeps) {
     });
   });
   app.post('/api/kamo/season/parents', async (c) => {
-    await limit(c);
+    limit(c);
     const pid = playerId(c, true)!;
     const lineage = await setLineage(ctx, pid, jstDate(ctx.now()), await c.req.json().catch(() => null));
     return c.json({ lineage: lineage ?? null });
   });
   app.post('/api/kamo/season/slot', async (c) => {
-    await limit(c);
-    return c.json(await takeSlot(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
+    limit(c);
+    return c.json(await takeSlot(ctx, playerId(c, true)!));
   });
   app.post('/api/kamo/season/turn', async (c) => {
-    await limit(c);
+    limit(c);
     const w = await who(c);
     // ベータの席（D184）: 席がなければ、とれるならとり、満席なら走らせない
     if (deps.betaSeats) await claimSeat(ctx, deps.betaSeats, w.playerId, await netOf(c));
@@ -496,7 +495,7 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/week', async (c) => c.json(await seasonStandings(ctx, playerId(c, false), jstDate(ctx.now()))));
   /** 人と人の対戦（D107）: 挑戦状（作る・手順を決める・読む・挑む・自分の挑戦状の結果）。 */
   app.post('/api/kamo/duel', async (c) => {
-    await limit(c);
+    limit(c);
     const w = await who(c);
     const res = await createDuel(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null));
     await touchNet(ctx, w.playerId, await netOf(c));
@@ -510,12 +509,12 @@ export function createApp(deps: AppDeps) {
   });
   app.get('/api/kamo/duel/:code', async (c) => c.json(await getDuel(ctx, playerId(c, false), c.req.param('code'))));
   app.post('/api/kamo/duel/:code/set', async (c) => {
-    await limit(c);
+    limit(c);
     const w = await who(c);
     return c.json(await setDuel(ctx, w, await kamoKey(deps.salt, w.playerId), c.req.param('code'), await c.req.json().catch(() => null)));
   });
   app.post('/api/kamo/duel/:code/run', async (c) => {
-    await limit(c);
+    limit(c);
     const w = await who(c);
     const res = await runDuel(ctx, w, await kamoKey(deps.salt, w.playerId), c.req.param('code'), await c.req.json().catch(() => null));
     const invite = await afterRace(c, w.playerId);
@@ -523,21 +522,21 @@ export function createApp(deps: AppDeps) {
   });
   /** いっせいレース（D107）: 入る・読む（1〜2秒ごと。回数の制限はかけない）・手順を決める・抜ける・待っている人数。 */
   app.post('/api/kamo/live/join', async (c) => {
-    await limit(c);
+    limit(c);
     const w = await who(c);
     return c.json(await joinLive(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
   });
   app.get('/api/kamo/live/waiting', async (c) => c.json(await liveWaiting(ctx)));
   /** 招待レース（D111）: 作る（code を渡すと同じ部屋の次のレース）・主がスタートする。入るのは /api/kamo/live/join に code を渡す。 */
   app.post('/api/kamo/live/room', async (c) => {
-    await limit(c);
+    limit(c);
     const w = await who(c);
     return c.json(await createRoom(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
   });
   app.post('/api/kamo/live/:id/start', async (c) => c.json(await startRoom(ctx, await who(c), c.req.param('id'), await c.req.json().catch(() => null))));
   app.get('/api/kamo/live/:id', async (c) => c.json(await getLive(ctx, playerId(c, true)!, c.req.param('id'))));
   app.post('/api/kamo/live/:id/prep', async (c) => {
-    await limit(c);
+    limit(c);
     const w = await who(c);
     return c.json(await prepLive(ctx, w, await kamoKey(deps.salt, w.playerId), c.req.param('id'), await c.req.json().catch(() => null)));
   });
@@ -546,7 +545,7 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/hall', async (c) => c.json(await getHall(ctx)));
   /** 自動マッチング: 1レースの相手（ほかの人のカモ）を決める。 */
   app.post('/api/kamo/match', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await createMatch(ctx, await who(c), await c.req.json().catch(() => null)));
   });
   /** 図鑑と連続日数（サーバーに残っている分）。 */
@@ -556,12 +555,12 @@ export function createApp(deps: AppDeps) {
   });
   /** 引き継ぎコードを出す（この端末の記録を、別の端末へ）。 */
   app.post('/api/kamo/transfer', async (c) => {
-    await limit(c);
+    limit(c);
     return c.json(await issueTransfer(ctx, playerId(c, true)!));
   });
   /** 引き継ぎコードを使う（この端末を、コードを出した端末と同じ人にする）。 */
   app.post('/api/kamo/transfer/redeem', async (c) => {
-    await limit(c);
+    limit(c);
     const body = (await c.req.json().catch(() => null)) as { code?: unknown } | null;
     const pid = await redeemTransfer(ctx, body?.code);
     setCookie(c, COOKIE, pid, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: 60 * 60 * 24 * 400, secure: deps.publicOrigin.startsWith('https') });
@@ -574,7 +573,7 @@ export function createApp(deps: AppDeps) {
     return c.json(await getMain(ctx, deps.salt, playerId(c, false), jstDate(ctx.now())));
   });
   app.post('/api/kamo/final/bet', async (c) => {
-    await limit(c);
+    limit(c);
     const w = await who(c);
     await placeMainBet(ctx, w, await c.req.json().catch(() => null));
     return c.json(await getMain(ctx, deps.salt, w.playerId, jstDate(ctx.now())));

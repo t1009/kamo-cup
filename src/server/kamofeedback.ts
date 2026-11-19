@@ -30,7 +30,7 @@ export async function postFeedback(ctx: GameCtx, playerId: string, date: string,
   const b = (body ?? {}) as { text?: unknown; screen?: unknown };
   const text = typeof b.text === 'string' ? b.text.replace(/\r\n?/g, '\n').trim() : '';
   if (!text) throw new GameError('ひとことを書いてください', 400);
-  if ([...text].length > FEEDBACK_MAX) throw new GameError(`${FEEDBACK_MAX}字までにしてください`, 400);
+  if (Array.from(text).length > FEEDBACK_MAX) throw new GameError(`${FEEDBACK_MAX}字までにしてください`, 400);
   const screen = typeof b.screen === 'string' ? b.screen.slice(0, 40) : '';
   const n = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_feedback WHERE player_id = ? AND date = ?', playerId, date);
   if (Number(n?.n ?? 0) >= FEEDBACK_PER_DAY) throw new GameError('今日はもう送れません。また明日どうぞ', 429);

@@ -9,7 +9,7 @@
  * - その日のうちに終わらなかったカモは、次の日に、走った分で引退（読み当てと引退カード）。
  */
 import type { GameCtx, Who } from './ctx.ts';
-import { GameError } from './ctx.ts';
+import { GameError, textOf } from './ctx.ts';
 import {
   careerScore,
   ownerNickname,
@@ -20,9 +20,7 @@ import {
   PREMIUM_FOODS,
   SPECIAL_FOODS,
   type Career,
-  type Food,
   type Rival,
-  type Stage,
 } from '../core/duckrace.ts';
 import { balance, credit } from './kamowallet.ts';
 import { handicapStep } from '../core/duckversus.ts';
@@ -71,11 +69,6 @@ export interface SeasonView {
   runId: number | null;
   /** 前の日のカモ（引退の記録にしていなければ。日が変わったので、走った分で終える）。 */
   last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; lineage: Lineage | null } | null;
-}
-
-/** 前からの形を保つため（今日の卵になったので、いつも 0）。 */
-export function dayOfWeek(_today: string): number {
-  return 0;
 }
 
 /** 日が変わってから、前の日の1戦を受け付ける時間（D117 と同じ考え）。 */
@@ -190,7 +183,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
 }
 
 /** 次の1戦を走る前の確かめ（今日の卵になって1日の枠はなくなったので、走れるかを見るだけ。前からの API の形を保つ）。 */
-export async function takeSlot(ctx: GameCtx, playerId: string, _raw: unknown): Promise<SeasonView> {
+export async function takeSlot(ctx: GameCtx, playerId: string): Promise<SeasonView> {
   const v = await getSeason(ctx, playerId);
   if (v.finished) throw new GameError('今日のカモは引退しました。また明日、新しい卵で');
   if (v.g1Wait) throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
@@ -213,7 +206,7 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const v = await getSeason(ctx, who.playerId);
   if (v.finished) throw new GameError('今日のカモは引退しました。また明日、新しい卵で');
   if (v.lastEntry) throw new GameError('今夜のファイナルレースに申し込んでいます（やめると、いつもの1戦を走れます）');
-  const duckName = v.name ?? String(name ?? '');
+  const duckName = v.name ?? textOf(name ?? '');
   const prev = v.turns;
   // 夜の G1 は、サーバーが21時に走らせる（画面からは送れない。D125）
   if ((turn as TurnChoice | null)?.cup !== undefined || v.g1Wait) throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
@@ -267,7 +260,7 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
  * 点は「クラス × 100 ＋ 優勝 60 ＋ …」（careerScore）なので、点からも分かる。
  */
 export function seasonLabel(stage: string, score: number): string {
-  if (stage !== 'retired') return CLASS_LABEL[stage as Stage] ?? stage;
+  if (stage !== 'retired') return (CLASS_LABEL as Readonly<Record<string, string>>)[stage] ?? stage;
   const top = Math.floor(score / 100);
   if (top >= 3 && score - top * 100 >= 60) return '優勝';
   return CLASS_LABEL[CLASS_ORDER[Math.min(3, Math.max(0, top))]!];

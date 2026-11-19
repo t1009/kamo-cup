@@ -45,7 +45,7 @@ export function drawCourseMap(
   ctx.imageSmoothingEnabled = false;
   const base = () => {
     m.rows.forEach((row, y) =>
-      [...row].forEach((ch, x) => {
+      Array.from(row).forEach((ch, x) => {
         const key = m.legend[ch];
         if (!key) return;
         ctx.fillStyle = colors[key] ?? '#000';

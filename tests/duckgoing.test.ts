@@ -2,7 +2,7 @@
  * コースの状態（D161）のテスト: 前の晩の天気から決まる・全員おなじ・ぬかるんだ陸は遅く、重いカモほど沈む。
  */
 import { describe, expect, it } from 'vitest';
-import { COURSES, goingOf, newCareer, nightWeather, raceOptions, simulateRace, type Entrant } from '../src/core/duckrace.ts';
+import { COURSES, goingOf, newCareer, nightWeather, raceOptions, simulateRace } from '../src/core/duckrace.ts';
 import { cupOption } from '../src/core/duckcup.ts';
 import { DEFAULT_PREP, versusEntrant } from '../src/core/duckversus.ts';
 

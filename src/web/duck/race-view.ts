@@ -35,7 +35,8 @@ interface Particle {
 export interface PlayOptions {
   canvas: HTMLCanvasElement;
   field: readonly Entrant[];
-  result: RaceResult;
+  /** レースの結果。サーバーから読んだ古い記録には横の位置（lat）がないことがあるので、ない場合も受ける。 */
+  result: Omit<RaceResult, 'lat'> & { lat?: RaceResult['lat'] };
   course: Course;
   weather: Weather;
   colors: Record<string, string>;
@@ -156,7 +157,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   };
   const drawSprite = (s: { legend: Record<string, string | null>; rows: string[] }, x: number, y: number) => {
     s.rows.forEach((row, yy) =>
-      [...row].forEach((ch, xx) => {
+      Array.from(row).forEach((ch, xx) => {
         const k = s.legend[ch];
         if (k) put(x + xx, y + yy, k);
       }),
@@ -164,7 +165,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   };
   /** 小さな「？」（3×5）。 */
   const question = (x: number, y: number) => {
-    ['111', '001', '010', '000', '010'].forEach((row, yy) => [...row].forEach((b, xx) => b === '1' && put(x + xx, y + yy, 'white')));
+    ['111', '001', '010', '000', '010'].forEach((row, yy) => Array.from(row).forEach((b, xx) => b === '1' && put(x + xx, y + yy, 'white')));
   };
   /** 小さな「！」（1×5）。 */
   const bang = (x: number, y: number) => {
@@ -195,13 +196,14 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     const fg = col === 'ink' || col === 'red' || col === 'sea' || col === 'leaf' ? 'white' : 'ink';
     rect(x - 1, y - 1, w + 2, 9, 'ink');
     rect(x, y, w, 7, col);
-    [...s].forEach((ch, k) => {
+    Array.from(s).forEach((ch, k) => {
       const d = DIGITS[Number(ch)]!;
       for (let b = 0; b < 15; b++) if (d[b] === '1') put(x + 1 + k * 4 + (b % 3), y + 1 + Math.floor(b / 3), fg);
     });
   };
   /** 小さな絵を「1」の画素だけ置く。 */
-  const bits = (rows: string[], x: number, y: number, k: string) => rows.forEach((row, yy) => [...row].forEach((b, xx) => b === '1' && put(x + xx, y + yy, k)));
+  const bits = (rows: string[], x: number, y: number, k: string) =>
+    rows.forEach((row, yy) => Array.from(row).forEach((b, xx) => b === '1' && put(x + xx, y + yy, k)));
   /** 火（負けずぎらいに火がついた）。2コマでゆらぐ。 */
   const flame = (x: number, y: number, t: number) => {
     const f = Math.floor(t / 2) % 2;
@@ -497,7 +499,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const sx = (i: number) => START_X + Math.min(ps[i]!, RACE_LEN + 4) * PX - cam - 6;
       const sy = (i: number) => latY(latAt(i, tick), ps[i]!) + 3;
       const main = meIdx >= 0 ? meIdx : byPos[0]!;
-      const other = meIdx >= 0 ? byPos[0]! : byPos[1]!;
+      const other = meIdx >= 0 ? byPos[0] : byPos[1];
       const focus =
         other !== undefined && other !== main && Math.abs(sx(other) - sx(main)) <= W / 2 - 28 && Math.abs(sy(other) - sy(main)) <= VIEW_H / 2 - 30
           ? [main, other]

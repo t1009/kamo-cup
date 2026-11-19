@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
-import { makeCtx } from './helpers.ts';
+import { makeCtx, type Reply } from './helpers.ts';
 import { TICKET_PRICE, TICKET_RETURN, comboCount, comboKey, ticketHits, ticketOdds } from '../src/core/ducktickets.ts';
 import { dailyFinal, simulateRace } from '../src/core/duckrace.ts';
 import { finalSeed } from '../src/server/kamo.ts';
@@ -39,8 +39,8 @@ describe('買う・払い戻し（D162）', () => {
       adminToken: 'x',
       salt: 'salt',
       publicOrigin: 'https://kamo.example',
-      deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-      duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+      deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+      duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
       getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
       rateLimitPerMin: 10_000,
     });
@@ -48,7 +48,7 @@ describe('買う・払い戻し（D162）', () => {
   }
   function browser(app: ReturnType<typeof setup>['app'], ip: string) {
     let cookie = '';
-    return async <T = Record<string, unknown>>(path: string, body?: unknown): Promise<{ status: number; json: T }> => {
+    return async <T = Record<string, unknown>>(path: string, body?: unknown): Promise<Reply<T>> => {
       const res = await app.request(path, {
         method: body === undefined ? 'GET' : 'POST',
         headers: { 'content-type': 'application/json', cookie, 'x-test-ip': ip },
@@ -131,14 +131,14 @@ describe('的中カード（D167）', () => {
       adminToken: 'x',
       salt: 'salt',
       publicOrigin: 'https://kamo.example',
-      deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-      duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+      deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+      duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
       getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
       rateLimitPerMin: 10_000,
     });
     const browserOf = (ip: string) => {
       let cookie = '';
-      return async <T>(path: string, body?: unknown): Promise<{ status: number; json: T }> => {
+      return async <T>(path: string, body?: unknown): Promise<Reply<T>> => {
         const res = await app.request(path, {
           method: body === undefined ? 'GET' : 'POST',
           headers: { 'content-type': 'application/json', cookie, 'x-test-ip': ip },

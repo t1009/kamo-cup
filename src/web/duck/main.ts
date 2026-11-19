@@ -192,6 +192,12 @@ let career: Career | null = null;
 /** 卵の番号（0 = 今週の卵（シーズン）、1 以上はその日のおかわり）。 */
 let eggNo = 0;
 let fast = false;
+
+/** 共有・コピーの機能。型の上ではいつもあるが、古いブラウザやパソコンにはないことがあるので、ないかもしれないものとして見る。 */
+function webShare(): Partial<Pick<Navigator, 'share' | 'canShare' | 'clipboard'>> {
+  return navigator;
+}
+
 /** 今週のシーズン（サーバーから。1週間7戦・1日1戦。D106）。 */
 interface SeasonView {
   week: string;
@@ -286,11 +292,15 @@ async function goHome(): Promise<void> {
   usedItems = [];
   if (!online) {
     eggNo = nextPracticeEgg();
-    return void eggScreen();
+    eggScreen();
+    return;
   }
   season = await fetchSeason();
-  if (season?.last?.turns.length) return void lastSeasonScreen();
-  if (season && season.name && season.turns.length) {
+  if (season?.last?.turns.length) {
+    lastSeasonScreen();
+    return;
+  }
+  if (season?.name && season.turns.length) {
     eggNo = 0;
     career = seasonCareer(season);
     turnLog = [...season.turns];
@@ -304,11 +314,14 @@ async function goHome(): Promise<void> {
 
 /** 次の1戦を始める（D147: 走れる状態なら続けて走る）。走れなければ今日のカモの画面。 */
 async function startSeasonRace(): Promise<void> {
-  if (!season) season = await fetchSeason();
+  season ??= await fetchSeason();
   // 今日の卵（D147）: 1日の枠はなく、走れる状態なら続けて走る
-  if (season && season.todayFree) {
+  if (season?.todayFree) {
     const err = await seasonPost('/api/kamo/season/slot', { kind: 'free' });
-    if (!err) return void paddock();
+    if (!err) {
+      paddock();
+      return;
+    }
     return seasonHome(false, err);
   }
   return seasonHome(false);
@@ -340,7 +353,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   if (fresh) season = (await fetchSeason()) ?? season;
   const v = season;
   const c = career;
-  if (!v || !c || c.eggNo !== 0) return goHome();
+  if (!v || c?.eggNo !== 0) return goHome();
   const done = c.stage === 'retired' || v.finished;
   const nextNo = c.races.length + 1;
   // 夜の G1・ファイナルレースの結果で、まだ見ていないもの（見るまでは、いつもの1戦と同じ流れで見せる。D125）
@@ -632,7 +645,10 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
         body: JSON.stringify(sel),
       });
       const r = (await res.json()) as CupMine & { error?: unknown };
-      if (res.ok) return void renderCup(box, r);
+      if (res.ok) {
+        renderCup(box, r);
+        return;
+      }
       renderCup(box, m, typeof r.error === 'string' ? trx(r.error) : tr('うまくいきませんでした'));
     } catch {
       renderCup(box, m, tr('通信できませんでした'));
@@ -886,7 +902,9 @@ function watchScreen(code: string): void {
       }
       <div class="small center muted">${tr('ほかの画面で結果を先に見ないでね')}</div>`);
     box.querySelector('[data-watch-copy]')?.addEventListener('click', () => {
-      void navigator.clipboard?.writeText(watchUrl(v!.code)).catch(() => undefined);
+      void webShare()
+        .clipboard?.writeText(watchUrl(v!.code))
+        .catch(() => undefined);
       sfx('tap');
     });
     box.querySelectorAll<HTMLButtonElement>('[data-watch-delay]').forEach((b) =>
@@ -1127,7 +1145,10 @@ async function extraWaitScreen(): Promise<void> {
     );
     return;
   }
-  if (!m.entered) return void paddock();
+  if (!m.entered) {
+    paddock();
+    return;
+  }
   mount(
     enPunct(`<div class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
     <section class="frame small center">${duck(c.look, 0, 3)}<br>${tr('{name}は、今夜{t}の G1 に出走します。21時を過ぎたら、おかわりの卵の続きから結果を見られます。', { name: esc(c.name), t: jstTime(m.startAt) })}</section>
@@ -1276,7 +1297,10 @@ function renderLast(box: HTMLElement, m: LastMine, open: boolean, msg = ''): voi
         body: JSON.stringify(body),
       });
       const r = (await res.json()) as LastMine & { error?: unknown };
-      if (!res.ok) return void renderLast(box, m, open, typeof r.error === 'string' ? trx(r.error) : tr('うまくいきませんでした'));
+      if (!res.ok) {
+        renderLast(box, m, open, typeof r.error === 'string' ? trx(r.error) : tr('うまくいきませんでした'));
+        return;
+      }
       sfx('tap');
       await seasonHome(true);
     } catch {
@@ -1648,7 +1672,10 @@ function nextDay(d: string): string {
 
 function eggScreen(): void {
   // ベータの席（D184）: 席がなく満席なら、今日の卵は割れない
-  if (!eggNo && beta && beta.mine === null && beta.taken >= beta.seats) return void betaFullScreen();
+  if (!eggNo && beta?.mine === null && beta.taken >= beta.seats) {
+    betaFullScreen();
+    return;
+  }
   mount(`
     <div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>
     ${!eggNo && beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
@@ -1702,7 +1729,10 @@ function eggScreen(): void {
         introScreen();
       };
       // 今週の卵: 親の保存が終わってから、サーバーが決めた親で作る（画面とサーバーで同じカモにする。D128）
-      if (eggNo || !online) return void done();
+      if (eggNo || !online) {
+        done();
+        return;
+      }
       parentsLocked = true;
       void parentsSaving
         .then(() => api<{ lineage: Lineage | null }>('/api/kamo/parents'))
@@ -1867,7 +1897,7 @@ function lineageNames(c: Career): string[] {
   for (const p of [c.lineage.dam, c.lineage.sire]) {
     if (!p) continue;
     for (const n of [num ? `${p.name}${num}世` : '', `${p.name}ジュニア`, `${p.name}の子`])
-      if (n && [...n].length <= DUCK_NAME_MAX && !out.includes(n)) out.push(n);
+      if (n && Array.from(n).length <= DUCK_NAME_MAX && !out.includes(n)) out.push(n);
   }
   return out;
 }
@@ -1918,11 +1948,14 @@ function introScreen(): void {
       pendingDuel = null;
       return void duelScreen(code);
     }
-    if (c.eggNo === 0 && beta && beta.mine === null && online) {
+    if (c.eggNo === 0 && beta?.mine === null && online) {
       try {
         beta = parseBeta(await api<unknown>('/api/kamo/beta/claim', {})) ?? beta;
       } catch (e) {
-        if (/満席|full/i.test((e as Error).message)) return betaFullScreen();
+        if (/満席|full/i.test((e as Error).message)) {
+          betaFullScreen();
+          return;
+        }
         app.querySelector('[data-err]')!.textContent = (e as Error).message;
         return;
       }
@@ -2171,7 +2204,7 @@ function paddock(): void {
       <div class="opts-list">${opts
         .map(
           (o, i) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">
-        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title)!)}</span>` : ''}<span class="ro-head">${hasCourseMap(o.course.id) ? `<canvas class="cmap-mini" data-cmini="${o.course.id}" data-going="${o.going ?? 'ryo'}" aria-hidden="true"></canvas>` : ''}${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}${goingTag(o.going)}</span>${courseBar(o.course)}${
+        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title))}</span>` : ''}<span class="ro-head">${hasCourseMap(o.course.id) ? `<canvas class="cmap-mini" data-cmini="${o.course.id}" data-going="${o.going ?? 'ryo'}" aria-hidden="true"></canvas>` : ''}${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}${goingTag(o.going)}</span>${courseBar(o.course)}${
           first
             ? ''
             : !hints
@@ -2302,7 +2335,8 @@ function paddock(): void {
     if (advice && autoTactic) {
       autoTactic = false;
       tactic = advice.pick;
-      return void refresh();
+      refresh();
+      return;
     }
     app.querySelector('[data-field]')!.innerHTML = `
       <section class="frame"><h2><span class="stepno dot">4</span>${tr('出走表')}　${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>
@@ -2553,7 +2587,10 @@ function paddock(): void {
       if (el) el.textContent = tr('マッチング中') + '.'.repeat((Math.floor(Date.now() / 300) % 3) + 1);
     }, 300);
     const [m] = await Promise.all([matchP, new Promise((r) => setTimeout(r, 1200))]);
-    if (!app.contains(box)) return void window.clearInterval(dots);
+    if (!app.contains(box)) {
+      window.clearInterval(dots);
+      return;
+    }
     match = m;
     const field = nextField(prepCareer(), KEY, tr0, o, mot * MOTIVATION_SPEED + extraCond(), tactic, m?.rivals ?? []).field;
     // 1羽ずつ見せる
@@ -2561,7 +2598,10 @@ function paddock(): void {
       if (e.isPlayer) continue;
       await new Promise((r) => setTimeout(r, 260));
       const row = app.querySelector<HTMLElement>(`[data-lane="${e.lane}"]`);
-      if (!row) return void window.clearInterval(dots);
+      if (!row) {
+        window.clearInterval(dots);
+        return;
+      }
       row.className = 'found';
       row.innerHTML = enPunct(
         `<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.mate ? `<span class="tag sky">${tr('仲間')}</span>` : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>`,
@@ -2849,7 +2889,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
 // ---------------------------------------------------------------- 結果
 
 function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
-  if (career && career.races.length === 1 && career.eggNo === 0) count('race1');
+  if (career?.races.length === 1 && career.eggNo === 0) count('race1');
   const me = field.findIndex((e) => e.isPlayer);
   const place = me >= 0 ? result.order.indexOf(me) + 1 : 0;
   const kinds = SECTIONS.filter((s) => rc.course.segments.some((g) => g.kind === s));
@@ -2957,7 +2997,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     const btn = ev.currentTarget as HTMLButtonElement;
     if (btn.dataset.done) return;
     btn.dataset.done = '1';
-    if (demo || !c || !rc.outcome) return void goHome();
+    if (demo || !rc.outcome) return void goHome();
     career = rc.outcome.career;
     saveProgress();
     if (career.stage === 'retired') quizScreen(rc.crowd && me >= 0 ? rc.crowd[me]! : null, place);
@@ -3241,9 +3281,10 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       count('share');
       const data: ShareData = { text: shareText, url };
       const file = cardFile();
-      if (file && navigator.canShare?.({ files: [file] })) data.files = [file];
-      if (navigator.share) {
-        await navigator.share(data).catch(() => undefined);
+      const nav = webShare();
+      if (file && nav.canShare?.({ files: [file] })) data.files = [file];
+      if (nav.share) {
+        await nav.share(data).catch(() => undefined);
       } else {
         await navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined);
       }
@@ -3271,7 +3312,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       const file = new File([kamoCardGif(cardData, COLORS, true)], `${fileName}-tall.gif`, { type: 'image/gif' });
       btn.disabled = false;
       btn.textContent = label;
-      if (navigator.canShare?.({ files: [file] })) {
+      if (webShare().canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] }).catch(() => undefined);
         return;
       }
@@ -3619,7 +3660,7 @@ const vsDuckRow = (name: string, look: number, sub: string) =>
   `<div class="vs-duck">${duck(look, 0, 3)}<div><b>${esc(name)}</b><div class="small muted">${esc(sub)}</div></div></div>`;
 
 /** 今週のカモの名前（シーズンを走っていれば、その名前）。 */
-const myDuckName = () => career?.name || season?.name || '';
+const myDuckName = (): string => [career?.name, season?.name].find((n) => !!n) ?? '';
 
 /** 厩舎の引退したカモ（サーバーの /api/kamo/stable。D154）。 */
 interface StableDuck {
@@ -3821,7 +3862,8 @@ function duelShareScreen(v: DuelView): void {
     <div class="btns"><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
   app.querySelector('[data-share]')!.addEventListener('click', async () => {
     try {
-      if (navigator.share) await navigator.share({ title: 'KAMO CUP', text, url });
+      const nav = webShare();
+      if (nav.share) await nav.share({ title: 'KAMO CUP', text, url });
       else {
         await navigator.clipboard.writeText(`${text}\n${url}`);
         app.querySelector('[data-copied]')!.textContent = tr('コピーしました');
@@ -3854,7 +3896,10 @@ async function duelScreen(code: string): Promise<void> {
     app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
     return;
   }
-  if (v.mine) return void duelShareScreen(v);
+  if (v.mine) {
+    duelShareScreen(v);
+    return;
+  }
   const course = courseOf(v.course);
   const head = `<div class="res-head dot">${tr('「{duck}」からの挑戦状', { duck: esc(v.duck.name) })}</div>
     <section class="frame small">${vsDuckRow(v.duck.name, v.duck.look, `${v.owner}${tr('さんのカモ')}・${v.duck.stable ? `${tr('厩舎')}・` : ''}${trx(v.duck.stage)}`)}<div class="small hcap-line" data-hcap></div>
@@ -3871,7 +3916,7 @@ async function duelScreen(code: string): Promise<void> {
   }
   // まだカモがいなければ、今日の卵を割って名前をつけてから（厩舎に引退したカモがいれば、そのカモでも受けられる）
   if (!myDuckName()) {
-    if (!season) season = await fetchSeason();
+    season ??= await fetchSeason();
     if (!season?.name && !(await loadStable()).length) {
       mount(`${head}<section class="frame small center">${tr('受けて立つには、あなたのカモが要ります。今日の卵を割って、名前をつけましょう（10秒）')}</section>
         <div class="go-dock"><button class="go dot" data-hatch>${tr('卵を割って受けて立つ')}</button></div>`);
@@ -3993,6 +4038,8 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
     if (b && !b.disabled) b.textContent = tr('この手順で決める');
   });
   let alive = true;
+  /** まだこの画面にいるか（待っているあいだに end で変わるので、読むたびに確かめる）。 */
+  const isAlive = (): boolean => alive;
   let timer = 0;
   const end = () => {
     alive = false;
@@ -4125,10 +4172,13 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
     if (!alive) return;
     try {
       const nv = await api<LiveView>(`/api/kamo/live/${v.id}`);
-      if (!alive) return;
+      if (!isAlive()) return;
       v = nv;
       offset = v.now - Date.now();
-      if (v.status === 'done' || v.status === 'solo') return void finish();
+      if (v.status === 'done' || v.status === 'solo') {
+        finish();
+        return;
+      }
     } catch {
       /* 次にまた読む */
     }
@@ -4149,7 +4199,8 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
     const text = enPunct(tr('KAMO CUP の部屋で、いっせいにカモを走らせよう。合言葉 {code}', { code: room }));
     app.querySelector('[data-invite]')?.addEventListener('click', async () => {
       try {
-        if (navigator.share) await navigator.share({ title: 'KAMO CUP', text, url: roomUrl(room) });
+        const nav = webShare();
+        if (nav.share) await nav.share({ title: 'KAMO CUP', text, url: roomUrl(room) });
         else {
           await navigator.clipboard.writeText(`${text}\n${roomUrl(room)}`);
           app.querySelector('[data-copied]')!.textContent = tr('コピーしました');
@@ -4176,7 +4227,10 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
       app.querySelector('[data-err]')!.textContent = tr('選びなおすと、もう一度決められます');
       btn.disabled = false;
       sfx('reward');
-      if (v.status === 'done') return void finish();
+      if (v.status === 'done') {
+        finish();
+        return;
+      }
       render();
     } catch (e) {
       app.querySelector('[data-err]')!.textContent = (e as Error).message;
@@ -4306,7 +4360,10 @@ function isFinalView(x: unknown): x is FinalView {
  * つながらなければ、端末だけの練習（仮の見物人300人）で、すぐにレースを見る。
  */
 async function finalScreen(): Promise<void> {
-  if (!online) return void finalPractice();
+  if (!online) {
+    finalPractice();
+    return;
+  }
   mount(tr('<div class="boot">今夜の予想レースをひらいています…</div>'));
   let v: unknown = null;
   try {
@@ -4315,7 +4372,10 @@ async function finalScreen(): Promise<void> {
   } catch {
     v = null;
   }
-  if (!isFinalView(v)) return void finalPractice();
+  if (!isFinalView(v)) {
+    finalPractice();
+    return;
+  }
   // 今夜の出走表は20時30分に決まる（D147）。それまでは予想できない
   const mv = v as Partial<MainView>;
   if (mv.open === false) {
@@ -4330,7 +4390,10 @@ async function finalScreen(): Promise<void> {
   }
   // 人のカモの夜（KAMO CUP の本戦・人が足りない夜の G1）は、サーバーの出走表で（D125）
   const kind = mv.kind;
-  if (kind === 'cup' || kind === 'main') return void finalMain(v as MainView);
+  if (kind === 'cup' || kind === 'main') {
+    finalMain(v as MainView);
+    return;
+  }
   finalLive(v);
 }
 
@@ -4475,8 +4538,9 @@ async function hitCardScreen(date: string, race: 'main' | 'last', kind: 'win' | 
     count('share');
     const f = await file();
     const data: ShareData = { text, url };
-    if (f && navigator.canShare?.({ files: [f] })) data.files = [f];
-    if (navigator.share) await navigator.share(data).catch(() => undefined);
+    const nav = webShare();
+    if (f && nav.canShare?.({ files: [f] })) data.files = [f];
+    if (nav.share) await nav.share(data).catch(() => undefined);
     else await navigator.clipboard.writeText(`${text}\n${url}`).catch(() => undefined);
   });
   app.querySelector('[data-save]')!.addEventListener('click', async () => {
@@ -4601,7 +4665,8 @@ function finalMain(v: MainView): void {
         const next: unknown = await res.json();
         if (res.ok && isFinalView(next)) {
           count('final_pick');
-          return void finalMain(next as MainView);
+          finalMain(next as MainView);
+          return;
         }
       } catch {
         /* 下で戻す */
@@ -4769,7 +4834,8 @@ function lastBet(v: LastRaceView): void {
         });
         if (res.ok) {
           count('final_pick');
-          return void lastBet((await res.json()) as LastRaceView);
+          lastBet((await res.json()) as LastRaceView);
+          return;
         }
         // 締切を過ぎた・出走表が決まる前など、サーバーの理由を見せる（D136）
         const r = (await res.json().catch(() => null)) as { error?: unknown } | null;
@@ -4858,7 +4924,8 @@ function finalLive(v: FinalView): void {
         const next: unknown = await res.json();
         if (res.ok && isFinalView(next)) {
           count('final_pick');
-          return void finalLive(next);
+          finalLive(next);
+          return;
         }
       } catch {
         /* 下で戻す */
@@ -5003,7 +5070,10 @@ async function boot(): Promise<void> {
       adMode = parseAdMode((me as { ad?: unknown }).ad);
       // 決まりの版（D117）: サーバーのほうが新しければ、この画面は古い。開き直してもらう（古い決まりで走ると、サーバーではねられる）
       const rules = (me as { rules?: unknown }).rules;
-      if (typeof rules === 'number' && rules > RULES_LATEST) return void oldVersionScreen();
+      if (typeof rules === 'number' && rules > RULES_LATEST) {
+        oldVersionScreen();
+        return;
+      }
       if (typeof (me as { contact?: unknown }).contact === 'string') contact = (me as { contact: string }).contact;
       beta = parseBeta((me as { beta?: unknown }).beta);
       const sns = (me as { sns?: unknown }).sns;
@@ -5046,7 +5116,8 @@ async function boot(): Promise<void> {
   const watchCode = new URLSearchParams(location.search).get('watch');
   if (online && watchCode && /^[0-9A-Za-z]{6}$/.test(watchCode)) {
     history.replaceState(null, '', '/duck.html');
-    return void watchScreen(watchCode.toUpperCase());
+    watchScreen(watchCode.toUpperCase());
+    return;
   }
   const roomCode = new URLSearchParams(location.search).get('room');
   if (online && roomCode && /^[0-9A-Za-z]{6}$/.test(roomCode)) {
@@ -5057,7 +5128,8 @@ async function boot(): Promise<void> {
     // カモがまだいなければ、今週の卵を割って名前をつけてから
     pendingRoom = roomCode.toUpperCase();
     eggNo = 0;
-    return void eggScreen();
+    eggScreen();
+    return;
   }
   const dl = /^\/c\/([0-9A-Za-z]{6})$/.exec(location.pathname);
   if (dl) {
@@ -5068,7 +5140,10 @@ async function boot(): Promise<void> {
     return duelScreen(dl[1]!.toUpperCase());
   }
   const inv = new URLSearchParams(location.search).get('league');
-  if (online && inv && /^[0-9A-Za-z]{6}$/.test(inv)) return void leagueJoinScreen(inv);
+  if (online && inv && /^[0-9A-Za-z]{6}$/.test(inv)) {
+    leagueJoinScreen(inv);
+    return;
+  }
   if (resume()) return;
   return goHome();
 }
@@ -5121,7 +5196,7 @@ function oldVersionScreen(): void {
 /** 途中のおかわりの卵がいれば、同じ手順で再現して続きから（同じ日・同じ鍵のときだけ。今週の卵はサーバーから続きを作る）。 */
 function resume(): boolean {
   const p = loadProgress();
-  if (!p || p.key !== KEY || p.date !== date || p.eggNo === 0) return false;
+  if (p?.key !== KEY || p.date !== date || p.eggNo === 0) return false;
   try {
     usedItems = (p.items ?? []).filter(isItem);
     let c: Career = applyStartItems({ ...newCareer(p.date, KEY, p.eggNo), name: p.name }, usedItems, KEY);
@@ -5197,7 +5272,8 @@ async function leagueScreen(): Promise<void> {
     b.addEventListener('click', async () => {
       const url = invite(b.dataset.invite!);
       const text = tr('KAMO CUP の仲間のリーグに入って、今日の卵で勝負しよう');
-      if (navigator.share) await navigator.share({ text, url }).catch(() => undefined);
+      const nav = webShare();
+      if (nav.share) await nav.share({ text, url }).catch(() => undefined);
       else {
         await navigator.clipboard.writeText(`${text}\n${url}`).catch(() => undefined);
         b.textContent = tr('リンクをコピーしました');
@@ -5275,9 +5351,9 @@ async function shopScreen(fresh = true): Promise<void> {
             : r.kind === 'item'
               ? `${esc(tr(ITEMS.find((x) => x.id === r.note)?.name ?? ''))}${tr('を使った')}`
               : r.kind === 'food'
-                ? `${tr(FOOD_LABEL[(r.note ?? 'pan') as Food] ?? '')}${tr('をあげた')}`
+                ? `${tr((FOOD_LABEL as Partial<Record<string, string>>)[r.note ?? 'pan'] ?? '')}${tr('をあげた')}`
                 : r.kind === 'ticket'
-                  ? `${tr(TICKET_LABEL[(r.note ?? 'exacta') as TicketKind] ?? '')}${tr('を買った')}（${esc(r.ref)}）`
+                  ? `${tr((TICKET_LABEL as Partial<Record<string, string>>)[r.note ?? 'exacta'] ?? '')}${tr('を買った')}（${esc(r.ref)}）`
                   : r.kind === 'ticketwin'
                     ? `${tr('pt で買う予想の的中')}（${esc(r.ref)}）`
                     : r.kind === 'invite'
@@ -5406,7 +5482,7 @@ async function weekScreen(): Promise<void> {
   mount(`
     <div class="res-head dot">${tr('今日の順位')}</div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div>
-    <section class="frame">${w && w.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > 20 ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今日走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今日は、まだだれも走っていません')}</div>`}
+    <section class="frame">${w?.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > 20 ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今日走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今日は、まだだれも走っていません')}</div>`}
       <div class="small muted">${tr('上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、毎日0時にリセット')}<br>${tr('引退カードの「上位〇%」は、今日の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です')}</div></section>
     <div class="btns"><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
@@ -5599,7 +5675,8 @@ async function showHall(): Promise<void> {
   try {
     const res = await fetch('/api/kamo/hall', { credentials: 'same-origin' });
     if (!res.ok) return;
-    const h = (await res.json()) as { entries?: { name: string; look: number; head: string; owner: string }[] };
+    // サーバーの値は、念のため下で数・文字に直してから使う
+    const h = (await res.json()) as { entries?: { name: unknown; look: unknown; head: unknown; owner: unknown }[] };
     const box = app.querySelector('[data-hall]');
     if (!box || !h.entries?.length) return;
     box.innerHTML = enPunct(

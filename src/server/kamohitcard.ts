@@ -5,7 +5,7 @@
  * kamo_hitcard.race は、単勝なら main・last、2連単・ワイドなら main:exacta のように種類をつなげて残す（同じ夜・同じレース・同じ種類は1枚）。
  */
 import type { GameCtx } from './ctx.ts';
-import { GameError } from './ctx.ts';
+import { GameError, textOf } from './ctx.ts';
 import { dailyFinal } from '../core/duckrace.ts';
 import { titleById } from '../core/ducktitles.ts';
 import { comboKey, ticketHits, type TicketKind } from '../core/ducktickets.ts';
@@ -143,7 +143,7 @@ const parseKey = (key: string): { race: HitRace; kind: HitKind } => {
  */
 export async function createHitCard(ctx: GameCtx, salt: string, playerId: string, raw: unknown): Promise<{ code: string; card: HitCardData }> {
   const o = raw && typeof raw === 'object' ? (raw as { date?: unknown; race?: unknown; kind?: unknown; lang?: unknown }) : {};
-  const date = String(o.date ?? '');
+  const date = textOf(o.date ?? '');
   const race: HitRace = o.race === 'last' ? 'last' : 'main';
   const kind: HitKind = o.kind === 'exacta' || o.kind === 'wide' ? o.kind : 'win';
   const en = o.lang === 'en';
@@ -174,7 +174,7 @@ export async function createHitCard(ctx: GameCtx, salt: string, playerId: string
 
 /** 合言葉から、的中カードの中身（だれでも読める。なければ null）。 */
 export async function getHitCard(ctx: GameCtx, salt: string, code: unknown): Promise<{ code: string; playerId: string; card: HitCardData } | null> {
-  const c = String(code ?? '')
+  const c = textOf(code ?? '')
     .replace(/\.png$/, '')
     .toUpperCase();
   if (!/^[0-9A-Z]{8}$/.test(c)) return null;

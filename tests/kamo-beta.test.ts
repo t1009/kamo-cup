@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
-import { makeCtx } from './helpers.ts';
+import { makeCtx, type Reply } from './helpers.ts';
 import { FEEDBACK_PER_DAY } from '../src/server/kamofeedback.ts';
 
 /** テスト用のサーバー（ベータの席の数を渡せる）。 */
@@ -16,8 +16,8 @@ function setup(betaSeats?: number) {
     adminToken: 'x',
     salt: 'salt',
     publicOrigin: 'https://kamo.example',
-    deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-    duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+    deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+    duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
     getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
     rateLimitPerMin: 1000,
     ...(betaSeats ? { betaSeats, snsUrl: 'https://sns.example/kamo' } : {}),
@@ -28,7 +28,7 @@ function setup(betaSeats?: number) {
 /** 1つのブラウザのふり（ip ごと）。cookie を引き継いで送り、状態と JSON を返す。 */
 function browser(app: ReturnType<typeof setup>['app'], ip: string) {
   let cookie = '';
-  return async <T = Record<string, unknown>>(path: string, body?: unknown): Promise<{ status: number; json: T }> => {
+  return async <T = Record<string, unknown>>(path: string, body?: unknown): Promise<Reply<T>> => {
     const res = await app.request(path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: { 'x-test-ip': ip, ...(cookie ? { cookie } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },

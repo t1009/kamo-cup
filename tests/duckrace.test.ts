@@ -10,7 +10,6 @@ import {
   badPlace,
   genOf,
   sexOf,
-  CLASS_ORDER,
   SEASON_RACES,
   classIndex,
   RULES,

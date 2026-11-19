@@ -11,7 +11,7 @@ export function normalizeText(s: string): string {
   return s
     .normalize('NFKC')
     .toLowerCase()
-    .replace(/[\s、。，．,.!！?？「」『』（）()・…ー〜~\-]/g, '');
+    .replace(/[\s、。，．,.!！?？「」『』（）()・…ー〜~-]/g, '');
 }
 
 export const DUCK_NAME_MAX = 8;
@@ -21,7 +21,7 @@ export type NameCheck = { ok: true; name: string } | { ok: false; reason: string
 
 /** 仲間内リーグでの呼び名の長さ。 */
 export const NICK_MAX = 12;
-const NICK_ALLOWED = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}A-Za-z0-9ー々_\-]+$/u;
+const NICK_ALLOWED = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}A-Za-z0-9ー々_-]+$/u;
 
 /**
  * 仲間内リーグでの呼び名を確かめる（リーグの順位表だけに出る。カードには描かないので、英字と数字も使える）。
@@ -29,7 +29,7 @@ const NICK_ALLOWED = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}A-Za
  */
 export function checkNick(raw: string, ng: readonly string[]): NameCheck {
   const name = raw.trim().replace(/\s+/g, '');
-  const len = [...name].length;
+  const len = Array.from(name).length;
   if (len === 0) return { ok: false, reason: '呼び名を入れてください' };
   if (len > NICK_MAX) return { ok: false, reason: `呼び名は${NICK_MAX}文字までです` };
   if (!NICK_ALLOWED.test(name)) return { ok: false, reason: 'ひらがな・カタカナ・漢字・英字・数字だけで付けてください' };
@@ -45,7 +45,7 @@ export function checkNick(raw: string, ng: readonly string[]): NameCheck {
  */
 export function checkDuckName(raw: string, ng: readonly string[], missing: (s: string) => string[]): NameCheck {
   const name = raw.trim().replace(/\s+/g, '');
-  const len = [...name].length;
+  const len = Array.from(name).length;
   if (len === 0) return { ok: false, reason: '名前を入れてください' };
   if (len > DUCK_NAME_MAX) return { ok: false, reason: `名前は${DUCK_NAME_MAX}文字までです` };
   if (!ALLOWED.test(name)) return { ok: false, reason: 'ひらがな・カタカナ・漢字・英字だけで付けてください（数字や記号は使えません）' };

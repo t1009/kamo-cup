@@ -14,7 +14,7 @@ export const SITE_CARD_H = 630;
 
 /** 太字・字の間1ドットのときのロゴの幅（ドット）。 */
 function markWidth(text: string, scale: number): number {
-  return ([...text].reduce((a, ch) => a + textWidth(ch), 0) + ([...text].length - 1) + 1) * scale;
+  return (Array.from(text).reduce((a, ch) => a + textWidth(ch), 0) + (Array.from(text).length - 1) + 1) * scale;
 }
 
 /** 真ん中そろえで書く。 */

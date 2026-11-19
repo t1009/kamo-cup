@@ -7,7 +7,7 @@ import { createApp } from '../src/server/app.ts';
 import { kamoKey } from '../src/server/kamo.ts';
 import { makeCtx } from './helpers.ts';
 import { STARS } from '../src/core/duckstars.ts';
-import { bestSection, genOf, newCareer, raceOptions, sexOf, type Career, type Lineage, type Rival } from '../src/core/duckrace.ts';
+import { bestSection, genOf, newCareer, sexOf, type Career, type Lineage, type Rival } from '../src/core/duckrace.ts';
 import { playTurn, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -26,8 +26,8 @@ function setup() {
     adminToken: 'x',
     salt: 'salt',
     publicOrigin: 'https://kamo.example',
-    deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-    duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+    deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+    duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
     getIp: () => '203.0.113.5',
     rateLimitPerMin: 10_000,
   });

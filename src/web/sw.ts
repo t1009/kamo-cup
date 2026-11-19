@@ -122,13 +122,20 @@ sw.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin === sw.location.origin) {
-    if (req.mode === 'navigate') return e.respondWith(page(req));
+    if (req.mode === 'navigate') {
+      e.respondWith(page(req));
+      return;
+    }
     // プレスキット（D181）は記事を書く人のためのもので大きいので、しまわない
     if (/^\/(api|og|auth|press)\//.test(url.pathname) || url.pathname === '/sw.js') return;
-    if (url.pathname.startsWith('/assets/')) return e.respondWith(cacheFirst(req));
+    if (url.pathname.startsWith('/assets/')) {
+      e.respondWith(cacheFirst(req));
+      return;
+    }
     // 音は途中から読む（Range）ことがあるので、しまわない
     if (req.headers.has('range')) return;
-    return e.respondWith(staleWhileRevalidate(req, (p) => e.waitUntil(p)));
+    e.respondWith(staleWhileRevalidate(req, (p) => e.waitUntil(p)));
+    return;
   }
   if (FONT_HOSTS.has(url.hostname)) e.respondWith(staleWhileRevalidate(req, (p) => e.waitUntil(p)));
 });
@@ -136,7 +143,7 @@ sw.addEventListener('fetch', (e) => {
 // 画面から言葉を教わる（通知の文に使う）
 sw.addEventListener('message', (e) => {
   const d = e.data as { type?: unknown; lang?: unknown } | null;
-  if (d && d.type === 'lang' && (d.lang === 'ja' || d.lang === 'en')) {
+  if (d?.type === 'lang' && (d.lang === 'ja' || d.lang === 'en')) {
     const lang = d.lang;
     e.waitUntil(caches.open(META).then((c) => c.put(LANG_KEY, new Response(lang))));
   }

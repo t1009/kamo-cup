@@ -29,7 +29,7 @@ export function tracePath(rows: readonly string[]): { path: MapPath; errors: str
   const isTrack = (x: number, y: number) => at(x, y) in TRACK_KIND;
   const find = (ch: string) => {
     const out: { x: number; y: number }[] = [];
-    rows.forEach((r, y) => [...r].forEach((c, x) => c === ch && out.push({ x, y })));
+    rows.forEach((r, y) => Array.from(r).forEach((c, x) => c === ch && out.push({ x, y })));
     return out;
   };
   const starts = find('S');
@@ -57,7 +57,7 @@ export function tracePath(rows: readonly string[]): { path: MapPath; errors: str
     path.push(next[0]!);
     seen.add(`${next[0]!.x},${next[0]!.y}`);
   }
-  const all = rows.reduce((n, r) => n + [...r].filter((c) => c in TRACK_KIND).length, 0);
+  const all = rows.reduce((n, r) => n + Array.from(r).filter((c) => c in TRACK_KIND).length, 0);
   if (all !== path.length) errors.push(`S から G の道に入っていない走路のマスが ${all - path.length} 個あります`);
   return { path, errors };
 }

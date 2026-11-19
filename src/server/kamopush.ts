@@ -46,7 +46,7 @@ export function vapidFrom(pub: string | undefined, priv: string | undefined, sub
     log.warn('VAPID の鍵の形が違うので、通知は使いません（scripts/make-vapid.ts で作り直せます）');
     return undefined;
   }
-  return { publicKey: pub, privateKey: priv, subject: subject || origin };
+  return { publicKey: pub, privateKey: priv, subject: subject === undefined || subject === '' ? origin : subject };
 }
 
 /** 送り先を受け取って残す（同じ送り先は上書き。1人3つまで、古いものから消す）。 */

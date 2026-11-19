@@ -25,17 +25,20 @@ async function setup(withKey = true) {
   const vapid = withKey ? await makeVapid() : undefined;
   const sent: { url: string; auth: string }[] = [];
   let status = 201;
-  const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
-    sent.push({ url: String(url), auth: new Headers(init?.headers).get('authorization') ?? '' });
-    return new Response(null, { status });
+  const fetchFn = ((url: string | URL | Request, init?: RequestInit) => {
+    sent.push({
+      url: typeof url === 'string' ? url : url instanceof URL ? url.href : url.url,
+      auth: new Headers(init?.headers).get('authorization') ?? '',
+    });
+    return Promise.resolve(new Response(null, { status }));
   }) as typeof fetch;
   const app = createApp({
     ctx,
     adminToken: 'x',
     salt: 'salt',
     publicOrigin: 'https://kamo.example',
-    deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-    duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+    deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+    duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
     getIp: () => '203.0.113.5',
     rateLimitPerMin: 10_000,
     vapid,

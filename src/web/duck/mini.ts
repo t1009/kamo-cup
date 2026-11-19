@@ -33,21 +33,24 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
     const s = SPRITES[id];
     if (!s) return;
     s.rows.forEach((row, yy) =>
-      [...row].forEach((ch, xx) => {
+      Array.from(row).forEach((ch, xx) => {
         const k = s.legend[ch];
         if (k) put(x + xx, y + yy, k);
       }),
     );
   };
   const duck = (frame: Frame, x: number, y: number, scale = 2, flip = false) => {
-    if (!flip) return ctx.drawImage(duckCanvas(look, 0, frame, colors), Math.round(x), Math.round(y), 16 * scale, 16 * scale);
+    if (!flip) {
+      ctx.drawImage(duckCanvas(look, 0, frame, colors), Math.round(x), Math.round(y), 16 * scale, 16 * scale);
+      return;
+    }
     ctx.save();
     ctx.scale(-1, 1);
     ctx.drawImage(duckCanvas(look, 0, frame, colors), -Math.round(x) - 16 * scale, Math.round(y), 16 * scale, 16 * scale);
     ctx.restore();
   };
   const heart = (x: number, y: number) => {
-    ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'].forEach((row, yy) => [...row].forEach((c, xx) => c === 'r' && put(x + xx, y + yy, 'red')));
+    ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'].forEach((row, yy) => Array.from(row).forEach((c, xx) => c === 'r' && put(x + xx, y + yy, 'red')));
   };
 
   const draw = (now: number) => {

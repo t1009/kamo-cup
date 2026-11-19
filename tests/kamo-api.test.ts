@@ -13,7 +13,6 @@ import { applyStartItems } from '../src/core/duckshop.ts';
 import { HANDICAP_BACK, HCAP_LABEL, handicapStep } from '../src/core/duckversus.ts';
 import { credit } from '../src/server/kamowallet.ts';
 import { careerHead, playTurn, quizHits, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
-import { weekStart } from '../src/core/duckevent.ts';
 
 const START = '2026-11-13T10:00:00+09:00';
 
@@ -25,8 +24,8 @@ function setup() {
     adminToken: 'x',
     salt: 'salt',
     publicOrigin: 'https://kamo.example',
-    deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-    duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+    deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+    duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
     getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
     // 今日の卵（D147）は1日のうちに続けて走るので、同じ1分に送る数が多い
     rateLimitPerMin: 10_000,
@@ -67,9 +66,6 @@ function playLocally(key: string, date: string, name = 'ガー子'): { c: Career
 }
 
 const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' } as const;
-
-/** その週（月曜の日付）の日曜の日付。 */
-const sundayOf = (week: string) => new Date(Date.parse(`${week}T00:00:00Z`) + 6 * 86400e3).toISOString().slice(0, 10);
 
 /** その手順の次の1戦（画面と同じ選び方。いちばん下のレース・調教は順番・エサはパン・作戦は差し）。 */
 function defaultChoice(c: Career, key: string, k: number): { turn: TurnChoice; rivals?: Rival[] } {
@@ -477,11 +473,10 @@ describe('図鑑・連続日数・引き継ぎ（R6）', () => {
   it('引退すると、遊んだ日・育てたカモ・一緒に走ったカモがサーバーに残る', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { c, week, turns, run } = await season(s, b);
+    const { c, week, run } = await season(s, b);
     await run();
     const al = (await (await b('/api/kamo/album')).json()) as Album;
     // 今日の卵（D147）は1日で走るので、遊んだ日は今日だけ
-    turns;
     expect(al.days).toEqual([week]);
     expect(al.raised).toHaveLength(1);
     expect(al.raised[0]!.strip).toBe(c.races.map((r) => r.place).join('-'));
@@ -547,8 +542,8 @@ describe('広告の差し込み口（R13）', () => {
       salt: 'salt',
       publicOrigin: 'https://kamo.example',
       kamoAd: 'placeholder',
-      deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-      duckHtml: async () => '',
+      deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+      duckHtml: () => Promise.resolve(''),
       getIp: () => '203.0.113.5',
     });
     expect(((await (await app.request('/api/kamo/me')).json()) as { ad: string }).ad).toBe('placeholder');

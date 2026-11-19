@@ -32,7 +32,7 @@ export interface WordmarkStyle {
 export function drawWordmark(r: Raster, text: string, x: number, y: number, st: WordmarkStyle): number {
   const pad = st.bold ? 1 : 0;
   const track = st.tracking ?? pad;
-  const chars = [...text];
+  const chars = Array.from(text);
   const gw = chars.reduce((a, ch) => a + charWidth(ch), 0) + track * Math.max(0, chars.length - 1) + pad;
   const gh = 16 + pad;
   const w = gw * st.scale;

@@ -19,7 +19,7 @@ let table: { index: Map<string, number>; bits: Uint8Array; wide: Uint8Array } | 
 function glyphs() {
   if (!table) {
     const index = new Map<string, number>();
-    [...GLYPH_CHARS].forEach((c, i) => index.set(c, i));
+    Array.from(GLYPH_CHARS).forEach((c, i) => index.set(c, i));
     table = { index, bits: b64(GLYPH_BITS), wide: b64(GLYPH_WIDE) };
   }
   return table;
@@ -35,7 +35,8 @@ export function charWidth(raw: string): number {
   const ch = norm(raw);
   const t = glyphs();
   const i = t.index.get(ch);
-  if (i === undefined) return /[\x00-\x7f]/.test(ch) ? 8 : 16;
+  // 表にない字は、ASCII（0〜0x7f）の字を含めば半角とみなす（0x80 以上でない字があるか、で調べる）
+  if (i === undefined) return /[^\x80-￿]/.test(ch) ? 8 : 16;
   return (t.wide[i >> 3]! >> (7 - (i & 7))) & 1 ? 16 : 8;
 }
 
@@ -49,7 +50,7 @@ export function textWidth(s: string): number {
 /** 表にない文字を返す（テスト・確認用）。 */
 export function missingChars(s: string): string[] {
   const t = glyphs();
-  return [...new Set([...s].filter((c) => !t.index.has(norm(c))))];
+  return [...new Set(Array.from(s).filter((c) => !t.index.has(norm(c))))];
 }
 
 /**

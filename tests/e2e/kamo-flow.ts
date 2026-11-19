@@ -81,7 +81,7 @@ async function toTonight(): Promise<void> {
 
 /** 画面が横にはみ出していないか（スマホで左右に揺れないか）。 */
 async function noOverflow(page: Page, where: string): Promise<void> {
-  const w = (await page.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')) as [number, number];
+  const w = await page.evaluate<[number, number]>('[document.documentElement.scrollWidth, window.innerWidth]');
   assert.ok(w[0] <= w[1], `${where}: 横にはみ出しています（${w[0]} > ${w[1]}）`);
 }
 
@@ -333,7 +333,7 @@ async function openVs(page: Page): Promise<void> {
 }
 
 /** 卵を割って名前をつけ、今日の1戦を走って、今週の画面まで（対戦の試験の下ごしらえ）。 */
-async function hatchAndRun(page: Page, name: string, width: number): Promise<void> {
+async function hatchAndRun(page: Page, name: string): Promise<void> {
   await page.waitForSelector('[data-egg]');
   for (let i = 0; i < 10 && !(await page.$('[data-name]')); i++) {
     await page.click('[data-egg]').catch(() => undefined);
@@ -357,7 +357,7 @@ async function versus(width: number): Promise<void> {
   const b = await open();
   // A: 卵を割って今日の1戦を走り、挑戦状を作る
   await a.goto(`${BASE}/duck.html`);
-  await hatchAndRun(a, 'カモエー', width);
+  await hatchAndRun(a, 'カモエー');
   await runOneRace(a, 0, width);
   await a.click('[data-next]');
   if (await a.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await a.click('[data-go]');
@@ -378,7 +378,7 @@ async function versus(width: number): Promise<void> {
   await b.waitForSelector('[data-hatch]');
   await noOverflow(b, `挑戦状の着地（${width}px）`);
   await b.click('[data-hatch]');
-  await hatchAndRun(b, 'カモビー', width);
+  await hatchAndRun(b, 'カモビー');
   await b.waitForSelector('[data-vt]');
   await b.click('[data-vf="sakana"]');
   await b.click('[data-go]');
@@ -779,7 +779,7 @@ async function pwaFlow(width: number): Promise<void> {
   await page.waitForSelector('.net-bar.offline', { state: 'detached', timeout: 3000 });
   assert.equal(await page.locator('.net-bar.update').count(), 0, 'はじめて入っただけなのに「新しい版」の帯が出た');
   // 卵を割って1戦: 今夜の番組に、通知のボタン
-  await hatchAndRun(page, 'ツウチ', width);
+  await hatchAndRun(page, 'ツウチ');
   await runOneRace(page, 0, width);
   await page.click('[data-next]');
   if (await page.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await page.click('[data-go]');

@@ -31,3 +31,14 @@ export class GameError extends Error {
     super(message);
   }
 }
+
+/**
+ * 画面から届いた値（JSON の中身）を文字列にする。String() と同じ結果になるように、型ごとに分けて書く
+ * （文字列・数・真偽値・null はそのまま、配列はカンマでつなぐ、それ以外のオブジェクトは [object Object]）。
+ */
+export function textOf(x: unknown): string {
+  if (typeof x === 'string') return x;
+  if (typeof x === 'number' || typeof x === 'boolean' || typeof x === 'bigint' || x === null || x === undefined) return String(x);
+  if (Array.isArray(x)) return x.map((v: unknown) => (v === null || v === undefined ? '' : textOf(v))).join(',');
+  return '[object Object]';
+}

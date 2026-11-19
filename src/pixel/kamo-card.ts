@@ -22,7 +22,7 @@ function drawBadge(r: Raster, d: KamoCardData, x: number, y: number, scale: numb
 
 /** 飾りの枠の色（なければふつうの色）。 */
 function frameColors(d: KamoCardData): { outer: string; inner: string } {
-  return (d.frame && FRAME_COLORS[d.frame]) || { outer: 'cream', inner: 'dusk' };
+  return (d.frame ? FRAME_COLORS[d.frame] : undefined) ?? { outer: 'cream', inner: 'dusk' };
 }
 
 /** 舞台の背景（空の色・観客席の点の色）と、雪・星の点をまくか。 */

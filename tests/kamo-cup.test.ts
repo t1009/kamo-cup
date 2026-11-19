@@ -23,8 +23,8 @@ function setup() {
     adminToken: 'x',
     salt: 'salt',
     publicOrigin: 'https://kamo.example',
-    deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-    duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+    deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+    duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
     getIp: () => '203.0.113.5',
     rateLimitPerMin: 10_000,
   });

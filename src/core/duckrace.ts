@@ -1349,7 +1349,7 @@ export function lookFor(playerKey: string, date: string): number {
  */
 export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: Lineage): Career {
   const tag = eggNo ? `${date}#${eggNo}` : date;
-  const hasParents = !eggNo && !!(lineage?.sire || lineage?.dam);
+  const hasParents = !eggNo && (!!lineage?.sire || !!lineage?.dam);
   const base = eggNo
     ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM)
     : weekAbility(date, playerKey, hasParents ? lineage : undefined);

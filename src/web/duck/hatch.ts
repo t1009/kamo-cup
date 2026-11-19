@@ -93,7 +93,7 @@ export function startHatch(
       const shake = now < shakeUntil ? (Math.floor(now / 40) % 2 ? 1 : -1) : 0;
       const ox = EGG_X + shake;
       egg.rows.forEach((row, y) =>
-        [...row].forEach((ch, x) => {
+        Array.from(row).forEach((ch, x) => {
           const k = egg.legend[ch];
           if (k) put(ox + x, EGG_Y + y, k);
         }),
@@ -106,7 +106,7 @@ export function startHatch(
       ctx.drawImage(duckCanvas(look, 0, 'run1', colors), 8, Math.round(10 - hop));
       egg.rows.forEach((row, y) => {
         if (y < 8) return;
-        [...row].forEach((ch, x) => {
+        Array.from(row).forEach((ch, x) => {
           const k = egg.legend[ch];
           if (k) put(EGG_X + x, EGG_Y + y, k);
         });

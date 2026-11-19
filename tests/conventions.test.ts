@@ -79,7 +79,7 @@ describe('コーディング規約（D177）', () => {
 
   it('絵文字を使わない（画面・サーバー・道具。テストの入力に使う NG の例は除く）', () => {
     // 絵文字の範囲と、絵文字にする記号（★☆♪♥☀ など）と、絵文字にする印（U+FE0F）
-    const emoji = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2B55}\u{FE0F}]/u;
+    const emoji = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2B55}]|\u{FE0F}/u;
     expect(
       grepLines(
         tsFiles.filter((f) => f.startsWith('src/') || f.startsWith('scripts/')),

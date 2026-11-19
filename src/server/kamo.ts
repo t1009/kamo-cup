@@ -3,7 +3,6 @@
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
 import { titleNames } from './kamotitles.ts';
-import { weekStart } from '../core/duckevent.ts';
 import {
   LAST_RACE_TITLE,
   careerScore,
@@ -48,7 +47,7 @@ import { toEnglish } from '../web/duck/trx.ts';
 import { sha256Hex } from '../core/commit.ts';
 import type { Album } from '../core/duckalbum.ts';
 import { missingChars } from '../pixel/text.ts';
-import { GameError, type GameCtx, type Who } from './ctx.ts';
+import { GameError, textOf, type GameCtx, type Who } from './ctx.ts';
 import { seasonLabel } from './kamoseason.ts';
 
 /** 1羽の手順の数の上限（シーズンは7戦。余裕を見て12）。 */
@@ -79,7 +78,8 @@ export interface RunInput {
   lang?: unknown;
   date: string;
   eggNo: number;
-  name: string;
+  /** カモの名前（画面から届いたまま。replayTurns で確かめる）。 */
+  name: unknown;
   turns: TurnChoice[];
   quiz: unknown;
 }
@@ -118,7 +118,8 @@ export interface RunRow {
   /** 引退したときのカモ（Career の JSON。厩舎のカモで対戦するとき。公開しない。D154）。 */
   duck?: string | null;
   weather: string | null;
-  gen: number;
+  /** 代（列は NOT NULL だが、読むときは念のため null もありうるとして 1 とみなす）。 */
+  gen: number | null;
   sire: number | null;
   dam: number | null;
 }
@@ -154,7 +155,7 @@ export function replayTurns(
   items: readonly ItemId[] = [],
   cups: CupMap = new Map(),
 ): { career: Career; looks: number[]; ghosts: GhostOut[]; faced: Faced[] } {
-  const name = checkDuckName(String(input.name ?? ''), ng, missingChars);
+  const name = checkDuckName(textOf(input.name ?? ''), ng, missingChars);
   if (!name.ok) throw new GameError(name.reason);
   // おかわりの卵の道具（サーバーの帳面にあるものだけ。今日の卵には何もしない）
   // 血統（今週の卵だけ。サーバーが記録から決めたもの。D128）
@@ -171,7 +172,7 @@ export function replayTurns(
     let rivals: Rival[] = [];
     if (t.match !== undefined) {
       const m = matches.get(t.match);
-      if (!m || m.raceNo !== raceNo) throw new GameError('レースの相手の記録が見つかりません');
+      if (m?.raceNo !== raceNo) throw new GameError('レースの相手の記録が見つかりません');
       rivals = m.rivals;
     }
     // 毎晩21時の G1・21時15分のファイナルレース（サーバーが走らせた組。D125・D130）。ファイナルレースは未勝利のカモだけ
@@ -431,7 +432,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   const season = input.eggNo === 0;
   if (season) {
     const saved = await ctx.db.get<{ turns: string }>('SELECT turns FROM kamo_season WHERE player_id = ? AND week = ?', who.playerId, input.date);
-    if (!saved || saved.turns !== JSON.stringify(input.turns)) throw new GameError('シーズンの記録が合いません。開き直してください');
+    if (saved?.turns === undefined || saved.turns !== JSON.stringify(input.turns)) throw new GameError('シーズンの記録が合いません。開き直してください');
   }
   const partial = season && input.date < jstDate(ctx.now());
   const cups = season
@@ -625,6 +626,7 @@ export function cardDataOf(
   const m = Number(run.date.slice(5, 7));
   const day = Number(run.date.slice(8, 10));
   const tx = (s: string) => (en ? toEnglish(s) : s);
+  const gen = run.gen ?? 1;
   return {
     name: run.name,
     look: run.look,
@@ -639,8 +641,8 @@ export function cardDataOf(
     // 今週の卵は「〇月〇日の週」（D106。date は週の月曜）
     // 今日の卵（D147）は「11月16日」、おかわりは「11月16日のおかわり」
     dayLabel: en
-      ? `${MONTHS_EN[m - 1]} ${day}${run.egg_no ? ' extra egg' : ''}${(run.gen ?? 1) >= 2 ? ` · Gen ${run.gen}` : ''}`
-      : `${m}月${day}日${run.egg_no ? 'のおかわり' : ''}${(run.gen ?? 1) >= 2 ? `・${run.gen}代目` : ''}`,
+      ? `${MONTHS_EN[m - 1]} ${day}${run.egg_no ? ' extra egg' : ''}${gen >= 2 ? ` · Gen ${gen}` : ''}`
+      : `${m}月${day}日${run.egg_no ? 'のおかわり' : ''}${gen >= 2 ? `・${gen}代目` : ''}`,
     tag: (() => {
       const t = careerTag(races, run.end_reason as Career['endReason']);
       return t && en ? toEnglish(t) : t;
@@ -684,11 +686,13 @@ const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'
 /** 外に出してよい記録（プレイヤーの番号・回線の符号・手順は出さない）。 */
 export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns' | 'best' | 'weather' | 'duck'>;
 
+/** 外に出さない項目の名前（PublicRun で Omit したもの）。 */
+const HIDDEN_RUN_KEYS: ReadonlySet<string> = new Set(['player_id', 'network_key', 'turns', 'best', 'weather', 'duck']);
+
 /** 記録の行から、外に出さない項目（プレイヤーの番号・回線の符号・手順・生まれつきの得意など）を外す。 */
 export function publicRun(row: RunRow): PublicRun {
   // 生まれつきの得意（答え）は公開しない（引退カードの「答えは載らない」。D128）
-  const { player_id: _p, network_key: _n, turns: _t, best: _b, weather: _w, duck: _d, ...rest } = row;
-  return rest;
+  return Object.fromEntries(Object.entries(row).filter(([k]) => !HIDDEN_RUN_KEYS.has(k))) as PublicRun;
 }
 
 /** 記録を1件読む（シェアの着地ページ・OGP 用）。 */
@@ -957,7 +961,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   const rivals = distinct.slice(0, rivalsFor(stage as Stage)).map((g) => ({
     ...(JSON.parse(g.rival) as Rival),
     gid: g.id,
-    ...(nem && g.owner_player_id === nem.otherId ? { nemesis: true } : {}),
+    ...(nem?.otherId === g.owner_player_id ? { nemesis: true } : {}),
     ...(mates.has(g.owner_player_id) ? { mate: true } : {}),
   }));
   await ctx.db.run(
@@ -1067,7 +1071,7 @@ function newCode(): string {
 
 /** リーグを作る（作った人が最初の仲間）。名前はカモの名前と同じ決まり（かな・漢字8文字まで）。 */
 export async function createLeague(ctx: GameCtx, playerId: string, raw: unknown): Promise<{ code: string }> {
-  const name = checkDuckName(String((raw as { name?: unknown } | null)?.name ?? 'なかま'), ctx.words.ng, missingChars);
+  const name = checkDuckName(textOf((raw as { name?: unknown } | null)?.name ?? 'なかま'), ctx.words.ng, missingChars);
   if (!name.ok) throw new GameError(name.reason);
   const mine = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_league_member WHERE player_id = ?', playerId);
   if (Number(mine?.n ?? 0) >= LEAGUES_PER_PLAYER) throw new GameError('入れるリーグは5つまでです');
@@ -1100,7 +1104,7 @@ export async function setLeagueNick(ctx: GameCtx, playerId: string, rawCode: str
   const code = rawCode.toUpperCase().replace(/[^0-9A-Z]/g, '');
   const me = await ctx.db.get<{ code: string }>('SELECT code FROM kamo_league_member WHERE code = ? AND player_id = ?', code, playerId);
   if (!me) throw new GameError('そのリーグに入っていません', 404);
-  const text = raw && typeof raw === 'object' ? String((raw as { nick?: unknown }).nick ?? '') : '';
+  const text = raw && typeof raw === 'object' ? textOf((raw as { nick?: unknown }).nick ?? '') : '';
   if (!text.trim()) {
     await ctx.db.run('UPDATE kamo_league_member SET nick = NULL WHERE code = ? AND player_id = ?', code, playerId);
     return { nick: ownerNickname(playerId) };

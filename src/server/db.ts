@@ -17,7 +17,7 @@ export interface Db {
 export interface D1Like {
   prepare(sql: string): {
     bind(...v: Param[]): {
-      all<T>(): Promise<{ results: T[] }>;
+      all(): Promise<{ results: unknown[] }>;
       first<T>(): Promise<T | null>;
       run(): Promise<{ meta: { changes: number; last_row_id: number } }>;
     };
@@ -33,8 +33,8 @@ export function d1Db(d1: D1Like): Db {
         await d1
           .prepare(sql)
           .bind(...params)
-          .all<T>()
-      ).results;
+          .all()
+      ).results as T[];
     },
     async get<T>(sql: string, ...params: Param[]) {
       return (

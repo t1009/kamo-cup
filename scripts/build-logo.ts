@@ -16,7 +16,7 @@ import { renderSiteCard } from '../src/pixel/site-card.ts';
 
 const colors = PALETTES.jikkyo!.colors;
 /** PNG に書くための圧縮（node:zlib の deflate を、encodePng が受け取る形にする）。 */
-const deflate = async (raw: Uint8Array<ArrayBuffer>) => new Uint8Array(deflateSync(raw));
+const deflate = (raw: Uint8Array<ArrayBuffer>) => Promise.resolve(new Uint8Array(deflateSync(raw)));
 const NAME = 'KAMO CUP';
 const gold: WordmarkStyle = {
   scale: 2,
@@ -32,7 +32,8 @@ const gold: WordmarkStyle = {
 
 /** 太字・字の間1ドットのときのロゴの幅（ドット）。 */
 function markWidth(text: string, scale: number): number {
-  return ([...text].reduce((a, ch) => a + textWidth(ch), 0) + ([...text].length - 1) + 1) * scale;
+  const chars = Array.from(text);
+  return (chars.reduce((a, ch) => a + textWidth(ch), 0) + (chars.length - 1) + 1) * scale;
 }
 
 // 見出し用

@@ -367,13 +367,13 @@ function parts30(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
  * SNS 用の動画を作る（15秒・30秒）。録画のコマから見どころを切り出し（速さを変えて長さを合わせる）、はじめと終わりの札をつけ、BGM と効果音を重ねる。
  * @param build 切り方（parts15 / parts30）。終わりの札は、残りの秒数（1.2秒以上）
  */
-async function makeTeaser(
+function makeTeaser(
   frames: Frame[],
   cards: Record<'title' | 'end', string>,
   total: number,
   build: (m: MarkAt, c: Record<'title' | 'end', string>) => Part[],
   out: string,
-): Promise<void> {
+): void {
   // 手元の時計（印）→ コマの時刻
   const off = frames.reduce((a, f) => a + (f.t - f.w), 0) / frames.length;
   const at = (name: string, k = 0): number => {
@@ -503,7 +503,7 @@ try {
   await cap(p, '一羽ずつ能力がちがう\n得意な区間や天気は隠れている');
   await wait(p, 1800);
   await p.fill('[data-name]', '');
-  await p.type('[data-name]', NAME, { delay: 260 });
+  await p.locator('[data-name]').pressSequentially(NAME, { delay: 260 });
   await wait(p, 500);
   mark('named');
   await tap(p, '[data-go]');
@@ -672,7 +672,7 @@ try {
   if (r.status !== 0) throw new Error(`ffmpeg で mp4 にできませんでした（コマは ${RAW} に残しました）`);
   say(`動画: ${OUT}${existsSync(OUT) ? '' : '（見つかりません）'}`);
   for (const t of TEASERS) {
-    await makeTeaser(frames, cards, t.sec, t.sec === 15 ? parts15 : parts30, t.out);
+    makeTeaser(frames, cards, t.sec, t.sec === 15 ? parts15 : parts30, t.out);
     say(`SNS 用（${t.sec}秒）: ${t.out}${existsSync(t.out) ? '' : '（見つかりません）'}`);
   }
   rmSync(RAW, { recursive: true, force: true });

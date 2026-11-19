@@ -45,7 +45,7 @@ describe('今週のイベント', () => {
         const c: Career = { ...newCareer(d, `q${i}`), races: [{ stage: 'maiden', place: 3, training: 'run', splits: [1, 1, 1] }] };
         const opts = raceOptions(c, `q${i}`);
         expect(opts).toHaveLength(3);
-        expect(opts.every((o) => !!o.course?.id)).toBe(true);
+        expect(opts.every((o) => !!o.course.id)).toBe(true);
         expect(new Set(opts.map((o) => o.course.id)).size).toBe(3);
       }
     }

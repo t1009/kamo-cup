@@ -7,10 +7,9 @@
  * 結果はサーバーが決める。画面は、返した出走表と種で同じレースの絵を作る。
  */
 import type { GameCtx, Who } from './ctx.ts';
-import { GameError } from './ctx.ts';
-import { weekStart } from '../core/duckevent.ts';
-import { newCareer, ownerNickname, simulateRace, CLASS_LABEL, TICKS_PER_SEC, type Career, type Entrant, type Stage, type Weather } from '../core/duckrace.ts';
-import { DEFAULT_PREP, HCAP_LABEL, handicapStep, validVersusPrep, versusCourse, versusEntrant, versusField, type VersusPrep } from '../core/duckversus.ts';
+import { GameError, textOf } from './ctx.ts';
+import { newCareer, ownerNickname, simulateRace, CLASS_LABEL, TICKS_PER_SEC, type Career, type Entrant, type Weather } from '../core/duckrace.ts';
+import { DEFAULT_PREP, HCAP_LABEL, handicapStep, validVersusPrep, versusCourse, versusEntrant, versusField } from '../core/duckversus.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { missingChars } from '../pixel/text.ts';
 import { jstDate, lineageOf } from './kamo.ts';
@@ -34,7 +33,7 @@ export const DUEL_TRIES = 3;
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
 /** 段の言葉（引退していれば「引退」）。 */
-const stageLabel = (s: string) => CLASS_LABEL[s as Stage] ?? s;
+const stageLabel = (s: string) => (CLASS_LABEL as Readonly<Record<string, string>>)[s] ?? s;
 
 /** でたらめな種（部屋・挑戦状ごと）。 */
 function randomSeed(): number {
@@ -50,7 +49,7 @@ function randomSeed(): number {
 async function myDuck(ctx: GameCtx, who: Who, key: string, name: unknown): Promise<Career> {
   const c = await seasonDuck(ctx, who.playerId, key);
   if (c) return c;
-  const nm = checkDuckName(String(name ?? ''), ctx.words.ng, missingChars);
+  const nm = checkDuckName(textOf(name ?? ''), ctx.words.ng, missingChars);
   if (!nm.ok) throw new GameError(nm.reason);
   const week = jstDate(ctx.now());
   return { ...newCareer(week, key, 0, await lineageOf(ctx, who.playerId, week)), name: nm.name };
@@ -161,12 +160,13 @@ interface DuelRow {
   seed: number;
   entrant: string | null;
   created_at: string;
-  run_id: number | null;
+  /** 厩舎のカモで出したときの記録の番号（読むときは、列がない行に備えて undefined もありうるとする）。 */
+  run_id?: number | null;
 }
 
 /** 合言葉から挑戦状の行を読む。形が違うか見つからなければ 404 のエラー。 */
 async function duelRow(ctx: GameCtx, code: unknown): Promise<DuelRow> {
-  const c = String(code ?? '').toUpperCase();
+  const c = textOf(code ?? '').toUpperCase();
   const row = /^[0-9A-Z]{6}$/.test(c) ? await ctx.db.get<DuelRow>('SELECT * FROM kamo_duel WHERE code = ?', c) : undefined;
   if (!row) throw new GameError('挑戦状が見つかりません', 404);
   return row;
@@ -463,7 +463,7 @@ async function tick(ctx: GameCtx, id: number): Promise<LiveRow> {
     const r = await ctx.db.run(
       "UPDATE kamo_live SET status = 'done', field = ?, result = ? WHERE id = ? AND status = 'prep'",
       JSON.stringify(heats.map((h) => h.field)),
-      JSON.stringify(heats.map(({ field: _f, ...rest }) => rest)),
+      JSON.stringify(heats.map((h) => Object.fromEntries(Object.entries(h).filter(([k]) => k !== 'field')))),
       id,
     );
     if (r.changes > 0) await settleLive(ctx, row, ms, heats);
@@ -610,7 +610,7 @@ export async function joinLive(ctx: GameCtx, who: Who, key: string, raw: unknown
   const now = ctx.now();
   const o = raw && typeof raw === 'object' ? (raw as { name?: unknown; code?: unknown; run?: unknown }) : {};
   if (o.code !== undefined) {
-    const code = String(o.code).toUpperCase();
+    const code = textOf(o.code).toUpperCase();
     if (!/^[0-9A-Z]{6}$/.test(code)) throw new GameError('部屋が見つかりません', 404);
     const room = await ctx.db.get<LiveRow>('SELECT * FROM kamo_live WHERE code = ? ORDER BY id DESC LIMIT 1', code);
     if (!room) throw new GameError('部屋が見つかりません', 404);
@@ -659,9 +659,9 @@ export async function createRoom(ctx: GameCtx, who: Who, key: string, raw: unkno
   const now = ctx.now();
   let code: string;
   if (o.code !== undefined) {
-    code = String(o.code).toUpperCase();
+    code = textOf(o.code).toUpperCase();
     const last = await ctx.db.get<LiveRow>('SELECT * FROM kamo_live WHERE code = ? ORDER BY id DESC LIMIT 1', code);
-    if (!last || last.host !== who.playerId) throw new GameError('次のレースを作れるのは、部屋の主だけです', 403);
+    if (last?.host !== who.playerId) throw new GameError('次のレースを作れるのは、部屋の主だけです', 403);
     if (last.status === 'lobby' && now < Number(last.lock_at)) return getLive(ctx, who.playerId, last.id);
     // 今日のカモがまだいない主は、前のレースの名前のまま。カモを選び直さなければ、前のレースと同じカモ（厩舎のカモもふくむ）
     const prev = await ctx.db.get<{ entrant: string; run_id: number | null }>(

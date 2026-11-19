@@ -132,8 +132,8 @@ export function trainKotsu(c: Career, key: string, t: Training, mark: '◎' | '�
   if (!kw) return { kotsu: null, learnedNow: null, ready: c };
   const count = (c.kotsu?.[kw] ?? 0) + 1;
   if (count >= KOTSU_NEED) {
-    const rest: Partial<Record<Waza, number>> = { ...(c.kotsu ?? {}) };
-    delete rest[kw];
+    // 覚えたわざのコツだけを除く（ほかのコツは並びもそのまま残す）
+    const rest: Partial<Record<Waza, number>> = Object.fromEntries(Object.entries(c.kotsu ?? {}).filter(([w]) => w !== kw));
     return { kotsu: { waza: kw, count }, learnedNow: kw, ready: { ...c, waza: [...(c.waza ?? []), kw], kotsu: rest } };
   }
   return { kotsu: { waza: kw, count }, learnedNow: null, ready: { ...c, kotsu: { ...(c.kotsu ?? {}), [kw]: count } } };
@@ -322,7 +322,7 @@ export function careerTag(races: readonly { stage: Stage; place: number; title?:
   let earn = 0;
   let promotedLast = false;
   let upTo = '';
-  races.forEach((r, k) => {
+  for (const [k, r] of races.entries()) {
     let up = false;
     if ((r.stage === 'maiden' || r.stage === 'yosen') && r.place === 1) {
       up = true;
@@ -336,7 +336,7 @@ export function careerTag(races: readonly { stage: Stage; place: number; title?:
       }
     }
     if (k === n - 1) promotedLast = up;
-  });
+  }
   const last = races[n - 1]!;
   if (endReason === 'kanso' && n <= 5) return `${n}戦で頂点`;
   // 毎晩のファイナルレース（D130）を勝って、L をとばして重賞へ

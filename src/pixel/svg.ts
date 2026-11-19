@@ -30,7 +30,7 @@ export function validateSprite(id: string, s: Sprite, paletteKeys: readonly stri
   const w = s.rows[0]?.length ?? 0;
   if (w === 0) errs.push(`${id}: rows が空です`);
   s.rows.forEach((row, y) => {
-    if ([...row].length !== w) errs.push(`${id}: ${y}行目の幅が ${[...row].length}（1行目は ${w}）`);
+    if (Array.from(row).length !== w) errs.push(`${id}: ${y}行目の幅が ${Array.from(row).length}（1行目は ${w}）`);
     for (const ch of row) {
       if (!(ch in s.legend)) errs.push(`${id}: ${y}行目の文字「${ch}」が legend にありません`);
     }
@@ -50,7 +50,7 @@ export function spriteRects(s: Sprite, colors: Colors, flip = false, override: R
   const { w } = spriteSize(s);
   const parts: string[] = [];
   s.rows.forEach((rowStr, y) => {
-    const row = flip ? [...rowStr].reverse() : [...rowStr];
+    const row = flip ? Array.from(rowStr).reverse() : Array.from(rowStr);
     let x = 0;
     while (x < w) {
       const ch = row[x] ?? '.';

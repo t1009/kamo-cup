@@ -17,20 +17,21 @@ const idToken = (claims: Record<string, unknown>) => `${b64({ alg: 'RS256' })}.$
 function setup(claims: (code: string) => Record<string, unknown>) {
   const { ctx, clock } = makeCtx('2026-11-13T10:00:00+09:00');
   const calls: { url: string; body: string }[] = [];
-  const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
-    const body = String(init?.body ?? '');
-    calls.push({ url: String(url), body });
+  const fetchFn = ((url: string | URL | Request, init?: RequestInit) => {
+    const sent = init?.body;
+    const body = sent instanceof URLSearchParams ? sent.toString() : typeof sent === 'string' ? sent : '';
+    calls.push({ url: typeof url === 'string' ? url : url instanceof URL ? url.href : url.url, body });
     const code = new URLSearchParams(body).get('code') ?? '';
-    if (code === 'bad') return new Response('{}', { status: 400 });
-    return new Response(JSON.stringify({ id_token: idToken(claims(code)) }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (code === 'bad') return Promise.resolve(new Response('{}', { status: 400 }));
+    return Promise.resolve(new Response(JSON.stringify({ id_token: idToken(claims(code)) }), { status: 200, headers: { 'content-type': 'application/json' } }));
   }) as typeof fetch;
   const app = createApp({
     ctx,
     adminToken: 'x',
     salt: 'salt',
     publicOrigin: 'https://kamo.example',
-    deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-    duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+    deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+    duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
     getIp: () => '203.0.113.5',
     oauth: { google: { clientId: CLIENT, clientSecret: 'secret' } },
     fetchFn,

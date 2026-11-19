@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
-import { makeCtx } from './helpers.ts';
+import { makeCtx, type Reply } from './helpers.ts';
 import { TITLES, earnedTitles, longestStreak, type TitleStats } from '../src/core/ducktitles.ts';
 import { dailyFinal, simulateRace } from '../src/core/duckrace.ts';
 import { finalSeed } from '../src/server/kamo.ts';
@@ -76,13 +76,13 @@ describe('称号をサーバーで数えて選ぶ（D165）', () => {
       adminToken: 'x',
       salt: 'salt',
       publicOrigin: 'https://kamo.example',
-      deflate: async (raw) => new Uint8Array(deflateSync(raw)),
-      duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
+      deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+      duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
       getIp: () => '203.0.113.5',
       rateLimitPerMin: 10_000,
     });
     let cookie = '';
-    const b = async <T>(path: string, body?: unknown): Promise<{ status: number; json: T }> => {
+    const b = async <T>(path: string, body?: unknown): Promise<Reply<T>> => {
       const res = await app.request(path, {
         method: body === undefined ? 'GET' : 'POST',
         headers: { 'content-type': 'application/json', cookie },
