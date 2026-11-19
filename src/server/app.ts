@@ -27,6 +27,7 @@ import { renderDuelCard } from '../pixel/duel-card.ts';
 import { renderDailyCard } from '../pixel/daily-card.ts';
 import { dailyPostText } from '../core/dailypost.ts';
 import { dailyDateOk, dailyPostData } from './kamodaily.ts';
+import { pressHtml } from './presskit.ts';
 import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun, lineageOf, parentCandidates, setLineage, studCandidates } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
@@ -629,6 +630,8 @@ export function createApp(deps: AppDeps) {
     const html = (await deps.duckHtml()).replace('<!--OGP-->', () => meta).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
     return c.html(html);
   });
+  /** プレスキット（P6・D181）。説明の文・基本の情報・素材（dist/press）を1ページに。運営者と問い合わせ先は環境変数から。 */
+  app.get('/press', (c) => c.html(pressHtml(deps.publicOrigin, deps.kamoOperator ?? '', deps.kamoContact ?? '')));
   /** トップページ。 */
   app.get('/', async (c) => kamoPage(c, null));
 

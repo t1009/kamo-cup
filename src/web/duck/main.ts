@@ -1196,7 +1196,7 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop = null;
   bgm(music);
   app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="${tr('音')}" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${enPunct(html)}
-    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：効果音ラボ')}</div></footer>`;
+    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：効果音ラボ')}</div></footer>`;
   // レースを選ぶ札の小さいコース図（D155）
   paintMiniMaps(app, COLORS);
   app.querySelector('[data-lang]')!.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));

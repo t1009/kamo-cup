@@ -1,7 +1,7 @@
 /**
  * Service Worker（src/web/sw.ts）を dist/sw.js にする（npm run build の最後。vite build のあと）。
  * dist の中の画面の本体・アイコン・manifest をしまう一覧にし、その中身から版を決める（中身が変われば、新しい Service Worker になる）。
- * 音（dist/sound）は大きいので最初にはしまわず、鳴らしたときにしまう。
+ * 音（dist/sound）は大きいので最初にはしまわず、鳴らしたときにしまう。プレスキット（dist/press）はしまわない。
  */
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
@@ -18,7 +18,8 @@ function walk(dir: string): string[] {
   });
 }
 
-const files = walk(DIST).filter((p) => p !== '/sw.js' && p !== '/_headers' && !p.startsWith('/sound/') && !p.endsWith('.map')).sort();
+// プレスキット（D181）は記事を書く人のためのもので大きいので、遊ぶ人の端末にはしまわない
+const files = walk(DIST).filter((p) => p !== '/sw.js' && p !== '/_headers' && !p.startsWith('/sound/') && !p.startsWith('/press/') && !p.endsWith('.map')).sort();
 const hash = createHash('sha256');
 for (const f of files) hash.update(f).update(readFileSync(join(DIST, f)));
 const version = hash.digest('hex').slice(0, 12);

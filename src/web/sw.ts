@@ -98,7 +98,8 @@ sw.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin === sw.location.origin) {
     if (req.mode === 'navigate') return e.respondWith(page(req));
-    if (/^\/(api|og|auth)\//.test(url.pathname) || url.pathname === '/sw.js') return;
+    // プレスキット（D181）は記事を書く人のためのもので大きいので、しまわない
+    if (/^\/(api|og|auth|press)\//.test(url.pathname) || url.pathname === '/sw.js') return;
     if (url.pathname.startsWith('/assets/')) return e.respondWith(cacheFirst(req));
     // 音は途中から読む（Range）ことがあるので、しまわない
     if (req.headers.has('range')) return;
