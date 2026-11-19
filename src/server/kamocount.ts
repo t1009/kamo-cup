@@ -48,7 +48,11 @@ export async function countEvent(ctx: GameCtx, playerId: string, date: string, r
 }
 
 /** 日ごとの人数と、ひとつ前の出来事から残った割合（管理用）。 */
-export async function countReport(ctx: GameCtx, today: string, days: number): Promise<Array<{ date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }>> {
+export async function countReport(
+  ctx: GameCtx,
+  today: string,
+  days: number,
+): Promise<Array<{ date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }>> {
   const span = Math.max(1, Math.min(60, Math.floor(days)));
   const from = daysBefore(today, span - 1);
   const rows = await ctx.db.all<{ date: string; name: string; n: number }>('SELECT date, name, n FROM kamo_count WHERE date >= ? ORDER BY date DESC', from);

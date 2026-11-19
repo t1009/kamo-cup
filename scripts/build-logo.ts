@@ -18,7 +18,17 @@ const colors = PALETTES.jikkyo!.colors;
 /** PNG に書くための圧縮（node:zlib の deflate を、encodePng が受け取る形にする）。 */
 const deflate = async (raw: Uint8Array<ArrayBuffer>) => new Uint8Array(deflateSync(raw));
 const NAME = 'KAMO CUP';
-const gold: WordmarkStyle = { scale: 2, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 2, shadow: 'red', shadowOffset: 2, highlight: 'white', bold: true };
+const gold: WordmarkStyle = {
+  scale: 2,
+  top: 'yellow',
+  bottom: 'orange',
+  outline: 'ink',
+  outlineWidth: 2,
+  shadow: 'red',
+  shadowOffset: 2,
+  highlight: 'white',
+  bold: true,
+};
 
 /** 太字・字の間1ドットのときのロゴの幅（ドット）。 */
 function markWidth(text: string, scale: number): number {
@@ -59,11 +69,15 @@ function markWidth(text: string, scale: number): number {
 {
   const g = duckGrid(0, 0, 'run1', false);
   const rects: string[] = [];
-  for (let y = 3; y < 11; y++) for (let x = 7; x < 16; x++) {
-    const k = g[y]![x];
-    if (k) rects.push(`<rect x="${x - 7}" y="${y - 3}" width="1" height="1" fill="${colors[k]}"/>`);
-  }
-  writeFileSync('src/web/public/kamo-favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" shape-rendering="crispEdges"><title>KAMO CUP</title>${rects.join('')}</svg>`);
+  for (let y = 3; y < 11; y++)
+    for (let x = 7; x < 16; x++) {
+      const k = g[y]![x];
+      if (k) rects.push(`<rect x="${x - 7}" y="${y - 3}" width="1" height="1" fill="${colors[k]}"/>`);
+    }
+  writeFileSync(
+    'src/web/public/kamo-favicon.svg',
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" shape-rendering="crispEdges"><title>KAMO CUP</title>${rects.join('')}</svg>`,
+  );
 }
 writeFileSync('src/web/public/kamo-cup-og.png', await encodePng(renderSiteCard(), colors, deflate));
 process.stdout.write('ロゴ: kamo-cup-header.png / kamo-cup-title.png / kamo-favicon.svg / kamo-cup-og.png\n');
@@ -72,11 +86,19 @@ process.stdout.write('ロゴ: kamo-cup-header.png / kamo-cup-title.png / kamo-fa
 {
   const g = duckGrid(530, 0, 'run1', false);
   // 絵のある範囲（上の空いた段を数えずに、真ん中に置く）
-  let x0 = 16, x1 = 0, y0 = 16, y1 = 0;
-  g.forEach((row, y) => row.forEach((k, x) => {
-    if (!k) return;
-    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-  }));
+  let x0 = 16,
+    x1 = 0,
+    y0 = 16,
+    y1 = 0;
+  g.forEach((row, y) =>
+    row.forEach((k, x) => {
+      if (!k) return;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }),
+  );
   const icon = async (file: string, size: number, scale: number) => {
     const r = new Raster(size, size, 'night');
     const ox = Math.floor((size - (x1 - x0 + 1) * scale) / 2) - x0 * scale;

@@ -22,21 +22,26 @@ const day = (week: string, k: number) => new Date(Date.parse(`${week}T00:00:00Z`
 function setup() {
   const { ctx, clock } = makeCtx(`${W1}T10:00:00+09:00`);
   const app = createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
-    getIp: () => '203.0.113.5', rateLimitPerMin: 10_000,
+    getIp: () => '203.0.113.5',
+    rateLimitPerMin: 10_000,
   });
   return { app, ctx, clock };
 }
 
 /** pid のプレイヤーのブラウザのふり。GET か POST を送る。 */
 function browser(app: ReturnType<typeof setup>['app'], pid: string) {
-  return async (path: string, body?: unknown) => app.request(path, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { 'content-type': 'application/json', cookie: `kc_pid=${pid}` },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  return async (path: string, body?: unknown) =>
+    app.request(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', cookie: `kc_pid=${pid}` },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
 }
 
 type Season = { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; lineage: Lineage | null };
@@ -44,7 +49,7 @@ type Season = { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Rec
 /** サーバーに残ったシーズンの手順から、カモを作りなおす。 */
 function replay(key: string, week: string, v: Season): Career {
   let c: Career = { ...newCareer(week, key, 0, v.lineage ?? undefined), name: 'オヤガモ' };
-  for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? v.matches[String(t.match)] ?? [] : [], t.cup ? v.cups[String(t.cup)] : undefined).career;
+  for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? (v.matches[String(t.match)] ?? []) : [], t.cup ? v.cups[String(t.cup)] : undefined).career;
   return c;
 }
 
@@ -58,7 +63,12 @@ async function playWeek(s: ReturnType<typeof setup>, b: ReturnType<typeof browse
     if (v0.g1Wait) {
       s.clock.set(`${week}T21:05:00+09:00`);
     } else {
-      const t: TurnChoice = { option: 0, training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!, food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) };
+      const t: TurnChoice = {
+        option: 0,
+        training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!,
+        food: 'pan',
+        ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}),
+      };
       expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
       expect((await b('/api/kamo/season/turn', { week, name: 'オヤガモ', turn: t })).status).toBe(200);
     }
@@ -109,7 +119,10 @@ describe('血統（D128）', () => {
     const b = browser(s.app, pid);
     const w1 = await playWeek(s, b, key, W1);
     // 引退の記録に、生まれつきの得意と代が残る（公開の記録には出ない）
-    const row = await s.ctx.db.get<{ best: string; weather: string; gen: number; look: number }>('SELECT best, weather, gen, look FROM kamo_run WHERE id = ?', w1.id);
+    const row = await s.ctx.db.get<{ best: string; weather: string; gen: number; look: number }>(
+      'SELECT best, weather, gen, look FROM kamo_run WHERE id = ?',
+      w1.id,
+    );
     expect(row!.best).toBe(bestSection(w1.c.egg));
     expect(row!.gen).toBe(1);
     const pub = (await (await b(`/api/kamo/run/${w1.id}`)).json()) as Record<string, unknown>;
@@ -153,7 +166,16 @@ describe('血統（D128）', () => {
       const r = await s.ctx.db.run(
         `INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, best, weather, gen, sire, dam)
          VALUES (?, 'n', ?, 0, ?, ?, 0, ?, ?, '[]', 0, 0, 0, '[]', ?, 'swim', 'ame', ?, ?, NULL)`,
-        pid, W1, `カモ${look}`, look, end === 'kanso' ? 'KAMO CUP 優勝' : 'G1 3着', end, new Date().toISOString(), gen, sire);
+        pid,
+        W1,
+        `カモ${look}`,
+        look,
+        end === 'kanso' ? 'KAMO CUP 優勝' : 'G1 3着',
+        end,
+        new Date().toISOString(),
+        gen,
+        sire,
+      );
       return Number(r.lastId);
     };
     // オスとメスの見た目の番号を探す

@@ -29,13 +29,26 @@ export interface D1Like {
 export function d1Db(d1: D1Like): Db {
   return {
     async all<T>(sql: string, ...params: Param[]) {
-      return (await d1.prepare(sql).bind(...params).all<T>()).results;
+      return (
+        await d1
+          .prepare(sql)
+          .bind(...params)
+          .all<T>()
+      ).results;
     },
     async get<T>(sql: string, ...params: Param[]) {
-      return (await d1.prepare(sql).bind(...params).first<T>()) ?? undefined;
+      return (
+        (await d1
+          .prepare(sql)
+          .bind(...params)
+          .first<T>()) ?? undefined
+      );
     },
     async run(sql: string, ...params: Param[]) {
-      const r = await d1.prepare(sql).bind(...params).run();
+      const r = await d1
+        .prepare(sql)
+        .bind(...params)
+        .run();
       return { changes: r.meta.changes, lastId: r.meta.last_row_id };
     },
     async batch(stmts) {

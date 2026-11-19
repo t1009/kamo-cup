@@ -51,18 +51,21 @@ export function drawWordmark(r: Raster, text: string, x: number, y: number, st: 
   // 文字の上下の端（塗り分けの境目を決める）
   let top = h;
   let bottom = 0;
-  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) if (mask(xx, yy)) {
-    top = Math.min(top, yy);
-    bottom = Math.max(bottom, yy);
-  }
+  for (let yy = 0; yy < h; yy++)
+    for (let xx = 0; xx < w; xx++)
+      if (mask(xx, yy)) {
+        top = Math.min(top, yy);
+        bottom = Math.max(bottom, yy);
+      }
   const mid = top + Math.round((bottom - top) * 0.55);
   const o = st.outlineWidth;
   const paint = (dx: number, dy: number, key: (xx: number, yy: number) => string | null) => {
-    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
-      if (!mask(xx, yy)) continue;
-      const k = key(xx, yy);
-      if (k) r.rect(x + xx + dx, y + yy + dy, 1, 1, k);
-    }
+    for (let yy = 0; yy < h; yy++)
+      for (let xx = 0; xx < w; xx++) {
+        if (!mask(xx, yy)) continue;
+        const k = key(xx, yy);
+        if (k) r.rect(x + xx + dx, y + yy + dy, 1, 1, k);
+      }
   };
   // 影 → 縁取り → 塗り → ハイライト
   for (let dy = -o; dy <= o; dy++) for (let dx = -o; dx <= o; dx++) paint(dx + st.shadowOffset, dy + st.shadowOffset, () => st.shadow);

@@ -33,9 +33,17 @@ function charset(): string {
 const chars = charset();
 const browser = await chromium.launch({ channel: 'msedge' });
 const page = await browser.newPage();
-await page.setContent('<html><head><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=block" rel="stylesheet"></head><body></body></html>');
+await page.setContent(
+  '<html><head><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=block" rel="stylesheet"></head><body></body></html>',
+);
 const result = await page.evaluate(async (all: string) => {
-  const S = 10, W = 200, H = 240, BASE = 180, PX = 2, PY = 0, TOP = 3;
+  const S = 10,
+    W = 200,
+    H = 240,
+    BASE = 180,
+    PX = 2,
+    PY = 0,
+    TOP = 3;
   // 必要な文字の分だけフォントを読み込む（Google Fonts は文字の範囲ごとにファイルが分かれている）
   for (let i = 0; i < all.length; i += 400) await document.fonts.load('160px "DotGothic16"', all.slice(i, i + 400));
   const c = document.createElement('canvas');

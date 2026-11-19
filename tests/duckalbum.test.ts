@@ -5,7 +5,16 @@ import { describe, expect, it } from 'vitest';
 import { addDay, addRaised, addSeen, emptyAlbum, parseAlbum, streak, type AlbumEntry } from '../src/core/duckalbum.ts';
 
 /** 図鑑に入れる1羽の記録（テスト用。日付のほかは決まった中身）。 */
-const entry = (date: string, eggNo = 0, look = 5): AlbumEntry => ({ date, eggNo, look, name: 'ガー子', head: '決勝 2着', topPercent: 12, title: '名カモ', strip: '3-1-2-1-2' });
+const entry = (date: string, eggNo = 0, look = 5): AlbumEntry => ({
+  date,
+  eggNo,
+  look,
+  name: 'ガー子',
+  head: '決勝 2着',
+  topPercent: 12,
+  title: '名カモ',
+  strip: '3-1-2-1-2',
+});
 
 describe('カモ図鑑', () => {
   it('出会った見た目は重ならずに増え、新しい分が分かる', () => {

@@ -23,7 +23,11 @@ mkdirSync(OUT, { recursive: true });
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
 
 /** 1戦の手順（何番目のレース・調教・エサ）。画面でも同じものを押す。作戦は差し。 */
-interface Step { o: number; t: 'run' | 'swim' | 'fly' | 'rest'; f: 'pan' | 'sakana' | 'aona' }
+interface Step {
+  o: number;
+  t: 'run' | 'swim' | 'fly' | 'rest';
+  f: 'pan' | 'sakana' | 'aona';
+}
 const TS = ['run', 'swim', 'fly', 'rest'] as const;
 const FS = ['pan', 'sakana', 'aona'] as const;
 /** 手順の1戦を、そのときのレースの数に合わせて画面の選び方にする（未勝利戦のあとは作戦を差しに）。 */
@@ -39,7 +43,11 @@ function findPlayer(week: string): { pid: string; champion: boolean; stages: str
   for (let i = 0; i < 6000; i++) {
     const pid = randomBytes(16).toString('hex');
     const key = createHash('sha256').update(`kamo:${SALT}:${pid}`).digest('hex').slice(0, 16);
-    const steps: Step[] = Array.from({ length: 10 }, () => ({ o: Math.floor(Math.random() * 3), t: TS[Math.floor(Math.random() * 4)]!, f: FS[Math.floor(Math.random() * 3)]! }));
+    const steps: Step[] = Array.from({ length: 10 }, () => ({
+      o: Math.floor(Math.random() * 3),
+      t: TS[Math.floor(Math.random() * 4)]!,
+      f: FS[Math.floor(Math.random() * 3)]!,
+    }));
     let c: Career = { ...newCareer(week, key, 0), name: NAME };
     const stages: string[] = [];
     for (let k = 0; c.stage !== 'retired'; k++) {
@@ -62,7 +70,11 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
 
 /** サーバーの時計を進める（進めたあとの時刻）。 */
 async function addClock(ms: number): Promise<number> {
-  const r = await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Math.max(0, ms) }) });
+  const r = await fetch(`${BASE}/api/admin/clock`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
+    body: JSON.stringify({ addMs: Math.max(0, ms) }),
+  });
   return Date.parse(((await r.json()) as { now: string }).now);
 }
 /** 時刻（ミリ秒）を日本時間の日付（YYYY-MM-DD）にする。 */
@@ -197,7 +209,7 @@ try {
       await p.waitForSelector('[data-cup-watch], .season-box', { timeout: 10000 });
       continue;
     }
-    if (await p.$('.cup-box') && !(await p.$('[data-cup-go]')) && (await p.$('.season-box'))) {
+    if ((await p.$('.cup-box')) && !(await p.$('[data-cup-go]')) && (await p.$('.season-box'))) {
       // 締め切った夜は、21時5分へ
       await toTime('21:05');
       await p.reload();

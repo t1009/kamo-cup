@@ -6,7 +6,13 @@ import { motivationAfterRace, newCareer, rng, makeAbility, type Ability, type En
 import { demeanor, paddockSign, paddockTag, paddockWords } from '../src/core/duckpaddock.ts';
 
 /** テスト用の、出走するカモ（調子・枠・能力を変えられる）。 */
-const entrant = (cond: number, lane = 1, ability?: Ability): Entrant => ({ name: 'ガー子', lane, cond, look: 1, ability: ability ?? makeAbility(rng(lane), 1) });
+const entrant = (cond: number, lane = 1, ability?: Ability): Entrant => ({
+  name: 'ガー子',
+  lane,
+  cond,
+  look: 1,
+  ability: ability ?? makeAbility(rng(lane), 1),
+});
 
 describe('パドックの気配（D157）', () => {
   it('同じレース・同じ枠なら、だれが見ても同じ気配', () => {
@@ -60,7 +66,10 @@ describe('勝ち負けのほかのやる気（D157）', () => {
   });
 
   it('区間で一番・好きな天気・まじめは、大負けでも下がらない（上げはしない）', () => {
-    expect(motivationAfterRace(0, 6, false, 6, { ability: withTrait(null), rec: rec({ ranks: [1, 6, 6] }) })).toEqual({ m: 0, note: '負けたけれど、ひとつの区間で一番速かった。手ごたえをつかんだみたい' });
+    expect(motivationAfterRace(0, 6, false, 6, { ability: withTrait(null), rec: rec({ ranks: [1, 6, 6] }) })).toEqual({
+      m: 0,
+      note: '負けたけれど、ひとつの区間で一番速かった。手ごたえをつかんだみたい',
+    });
     expect(motivationAfterRace(0, 6, false, 6, { ability: withTrait(null), rec: rec({ weather: 'kaze' }) }).m).toBe(0);
     expect(motivationAfterRace(0, 6, false, 6, { ability: withTrait('majime'), rec: rec() }).m).toBe(0);
     expect(motivationAfterRace(0, 3, false, 6, { ability: withTrait(null), rec: rec({ ranks: [1, 4, 5] }) }).m).toBe(0);

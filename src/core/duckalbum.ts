@@ -46,13 +46,31 @@ export function parseAlbum(raw: unknown): Album {
   if (!raw || typeof raw !== 'object') return a;
   const o = raw as Record<string, unknown>;
   if (Array.isArray(o.days)) a.days = o.days.filter(isStr).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
-  if (Array.isArray(o.seen)) a.seen = [...new Set(o.seen.filter(isNum).filter((n) => n >= 0 && n < LOOK_TOTAL).map(Math.floor))];
+  if (Array.isArray(o.seen))
+    a.seen = [
+      ...new Set(
+        o.seen
+          .filter(isNum)
+          .filter((n) => n >= 0 && n < LOOK_TOTAL)
+          .map(Math.floor),
+      ),
+    ];
   if (Array.isArray(o.raised)) {
     for (const e of o.raised) {
       if (!e || typeof e !== 'object') continue;
       const r = e as Record<string, unknown>;
       if (isStr(r.date) && isNum(r.eggNo) && isNum(r.look) && isStr(r.name) && isStr(r.head) && isNum(r.topPercent) && isStr(r.title) && isStr(r.strip)) {
-        a.raised.push({ date: r.date, eggNo: r.eggNo, look: r.look, name: r.name, head: r.head, topPercent: r.topPercent, title: r.title, strip: r.strip, ...(isNum(r.id) ? { id: r.id } : {}) });
+        a.raised.push({
+          date: r.date,
+          eggNo: r.eggNo,
+          look: r.look,
+          name: r.name,
+          head: r.head,
+          topPercent: r.topPercent,
+          title: r.title,
+          strip: r.strip,
+          ...(isNum(r.id) ? { id: r.id } : {}),
+        });
       }
     }
   }

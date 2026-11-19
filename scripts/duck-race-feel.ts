@@ -11,11 +11,20 @@ function pick(c: Career, opts: RaceOption[], read: boolean): number {
   if (!read) return Math.floor(Math.random() * opts.length);
   const a = c.ability;
   const best = bestSection(a);
-  const score = (o: RaceOption) => o.course.segments.reduce((s, g) => s + a[g.kind] * g.len, 0) / 100 + (o.weather === a.weather ? 1.5 : 0) + (o.course.segments[o.course.segments.length - 1]!.kind === best ? 1 : 0);
+  const score = (o: RaceOption) =>
+    o.course.segments.reduce((s, g) => s + a[g.kind] * g.len, 0) / 100 +
+    (o.weather === a.weather ? 1.5 : 0) +
+    (o.course.segments[o.course.segments.length - 1]!.kind === best ? 1 : 0);
   return opts.indexOf(opts.reduce((x, o) => (score(o) > score(x) ? o : x)));
 }
 for (const read of [false, true]) {
-  let races = 0, secSum = 0, gapSum = 0, half = 0, winnerBack = 0, playerBack = 0, playerBackWin = 0;
+  let races = 0,
+    secSum = 0,
+    gapSum = 0,
+    half = 0,
+    winnerBack = 0,
+    playerBack = 0,
+    playerBackWin = 0;
   for (let k = 0; k < 500; k++) {
     const key = `rp${k}`;
     const d = new Date(Date.parse('2026-10-01T00:00:00Z') + (k % 90) * 86400e3).toISOString().slice(0, 10);
@@ -43,5 +52,7 @@ for (const read of [false, true]) {
     }
   }
   const pct = (x: number, n = races) => `${((x / n) * 100).toFixed(1)}%`;
-  process.stdout.write(`${read ? '読めた人' : 'でたらめ'}: レース ${races}  1着のタイム平均 ${(secSum / races).toFixed(1)}秒  1・2着の差 ${(gapSum / races).toFixed(2)}秒  半分の先頭が勝つ ${pct(half)}  勝ったカモが半分で4番手以下 ${pct(winnerBack)}  自分が半分で4番手以下→1着 ${playerBackWin}/${playerBack}（${pct(playerBackWin, playerBack)}）\n`);
+  process.stdout.write(
+    `${read ? '読めた人' : 'でたらめ'}: レース ${races}  1着のタイム平均 ${(secSum / races).toFixed(1)}秒  1・2着の差 ${(gapSum / races).toFixed(2)}秒  半分の先頭が勝つ ${pct(half)}  勝ったカモが半分で4番手以下 ${pct(winnerBack)}  自分が半分で4番手以下→1着 ${playerBackWin}/${playerBack}（${pct(playerBackWin, playerBack)}）\n`,
+  );
 }

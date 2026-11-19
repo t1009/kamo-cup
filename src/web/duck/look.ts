@@ -11,10 +11,23 @@ export type Frame = 'run1' | 'run2' | 'swim1' | 'swim2' | 'fly1' | 'fly2' | 'joy
 /** 表情のコマ（もとのコマに、頭の部品のあとで点を置く。D164）。 */
 type FaceFrame = 'smile' | 'droopy';
 
-interface Overlay { id: string; name: string; legend: Record<string, string>; rows: string[] }
-interface Parts { bodies: Array<{ id: string; name: string; color: string }>; heads: Overlay[]; hats: Overlay[] }
+interface Overlay {
+  id: string;
+  name: string;
+  legend: Record<string, string>;
+  rows: string[];
+}
+interface Parts {
+  bodies: Array<{ id: string; name: string; color: string }>;
+  heads: Overlay[];
+  hats: Overlay[];
+}
 const PARTS = partsJson as unknown as Parts;
-const FRAMES = framesJson as unknown as { legend: Record<string, string | null>; frames: Record<Exclude<Frame, FaceFrame>, string[]>; drake: Record<string, Array<[number, number]>> };
+const FRAMES = framesJson as unknown as {
+  legend: Record<string, string | null>;
+  frames: Record<Exclude<Frame, FaceFrame>, string[]>;
+  drake: Record<string, Array<[number, number]>>;
+};
 const FACES = facesJson as unknown as Record<FaceFrame, { base: Exclude<Frame, FaceFrame>; dots: Array<[number, number, string]> }>;
 /** 顔だけ変える絵（にっこり・しょんぼり）か。元の絵に目や口のドットを重ねて作る。 */
 const isFace = (f: Frame): f is FaceFrame => f === 'smile' || f === 'droopy';
@@ -26,7 +39,9 @@ export const LANE_COLOR = ['white', 'ink', 'red', 'sea', 'yellow', 'leaf', 'oran
 export function lookName(look: number): string {
   const p = lookParts(look);
   // 先頭はオス・メス（D127）
-  const names = [SEX_LABEL[sexOf(look)], PARTS.bodies[p.body]!.name, PARTS.heads[p.head]!.name, PARTS.hats[p.hat]!.name].filter((x) => x !== 'ふつう' && x !== 'なし');
+  const names = [SEX_LABEL[sexOf(look)], PARTS.bodies[p.body]!.name, PARTS.heads[p.head]!.name, PARTS.hats[p.hat]!.name].filter(
+    (x) => x !== 'ふつう' && x !== 'なし',
+  );
   return names.join('・');
 }
 
@@ -47,9 +62,11 @@ export function duckGrid(look: number, lane: number, frame: Frame, sex = true): 
     }),
   );
   for (const o of [PARTS.heads[p.head]!, PARTS.hats[p.hat]!]) {
-    o.rows.forEach((row, y) => [...row].forEach((ch, x) => {
-      if (ch !== '.' && o.legend[ch]) grid[y]![x] = o.legend[ch]!;
-    }));
+    o.rows.forEach((row, y) =>
+      [...row].forEach((ch, x) => {
+        if (ch !== '.' && o.legend[ch]) grid[y]![x] = o.legend[ch]!;
+      }),
+    );
   }
   // オスは、しっぽの上に巻き毛（本物のマガモのオスにある、くるんと上がった羽）
   if (sex && sexOf(look) === 'm') for (const [x, y] of FRAMES.drake[base] ?? FRAMES.drake.default ?? []) grid[y]![x] = 'ink';
@@ -72,11 +89,13 @@ export function duckCanvas(look: number, lane: number, frame: Frame, colors: Rec
   c.width = 16;
   c.height = 16;
   const ctx = c.getContext('2d')!;
-  duckGrid(look, lane, frame).forEach((row, y) => row.forEach((k, x) => {
-    if (!k) return;
-    ctx.fillStyle = colors[k]!;
-    ctx.fillRect(x, y, 1, 1);
-  }));
+  duckGrid(look, lane, frame).forEach((row, y) =>
+    row.forEach((k, x) => {
+      if (!k) return;
+      ctx.fillStyle = colors[k]!;
+      ctx.fillRect(x, y, 1, 1);
+    }),
+  );
   cache.set(key, c);
   return c;
 }
@@ -84,8 +103,10 @@ export function duckCanvas(look: number, lane: number, frame: Frame, colors: Rec
 /** 画面に置くカモの SVG（DOM 用。scale は整数）。 */
 export function duckSvg(look: number, lane: number, frame: Frame, colors: Record<string, string>, scale: number): string {
   const rects: string[] = [];
-  duckGrid(look, lane, frame).forEach((row, y) => row.forEach((k, x) => {
-    if (k) rects.push(`<rect x="${x}" y="${y}" width="1" height="1" fill="${colors[k]}"/>`);
-  }));
+  duckGrid(look, lane, frame).forEach((row, y) =>
+    row.forEach((k, x) => {
+      if (k) rects.push(`<rect x="${x}" y="${y}" width="1" height="1" fill="${colors[k]}"/>`);
+    }),
+  );
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${16 * scale}" height="${16 * scale}" viewBox="0 0 16 16" shape-rendering="crispEdges" style="image-rendering:pixelated">${rects.join('')}</svg>`;
 }

@@ -29,7 +29,24 @@ const VAPID_PUBLIC_KEY = toB64url(new Uint8Array(await crypto.subtle.exportKey('
 const VAPID_PRIVATE_KEY = (await crypto.subtle.exportKey('jwk', vapidPair.privateKey)).d ?? '';
 
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
-  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: TOKEN, HASH_SALT: 'e2e', ALLOW_CLOCK: '1', PUBLIC_ORIGIN: BASE, CLOCK_OFFSET_MS: String(offset), RATE_LIMIT_PER_MIN: '1000', GOOGLE_CLIENT_ID: 'e2e-client', GOOGLE_CLIENT_SECRET: 'e2e-secret', LINE_CHANNEL_ID: '', LINE_CHANNEL_SECRET: '', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT: 'mailto:e2e@example.com' },
+  env: {
+    ...process.env,
+    PORT: String(PORT),
+    DB_PATH: ':memory:',
+    ADMIN_TOKEN: TOKEN,
+    HASH_SALT: 'e2e',
+    ALLOW_CLOCK: '1',
+    PUBLIC_ORIGIN: BASE,
+    CLOCK_OFFSET_MS: String(offset),
+    RATE_LIMIT_PER_MIN: '1000',
+    GOOGLE_CLIENT_ID: 'e2e-client',
+    GOOGLE_CLIENT_SECRET: 'e2e-secret',
+    LINE_CHANNEL_ID: '',
+    LINE_CHANNEL_SECRET: '',
+    VAPID_PUBLIC_KEY,
+    VAPID_PRIVATE_KEY,
+    VAPID_SUBJECT: 'mailto:e2e@example.com',
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 /** 進み具合を1行ずつ書き出す。 */
@@ -37,7 +54,11 @@ const say = (m: string) => process.stdout.write(`- ${m}\n`);
 
 /** サーバーの時計を進める（進めたあとの時刻を返す）。 */
 async function addClock(ms: number): Promise<number> {
-  const r = await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Math.max(0, ms) }) });
+  const r = await fetch(`${BASE}/api/admin/clock`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ addMs: Math.max(0, ms) }),
+  });
   return Date.parse(((await r.json()) as { now: string }).now);
 }
 /** 日本時間の日付。 */
@@ -60,7 +81,7 @@ async function toTonight(): Promise<void> {
 
 /** 画面が横にはみ出していないか（スマホで左右に揺れないか）。 */
 async function noOverflow(page: Page, where: string): Promise<void> {
-  const w = await page.evaluate('[document.documentElement.scrollWidth, window.innerWidth]') as [number, number];
+  const w = (await page.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')) as [number, number];
   assert.ok(w[0] <= w[1], `${where}: 横にはみ出しています（${w[0]} > ${w[1]}）`);
 }
 
@@ -73,7 +94,7 @@ async function runOneRace(page: Page, k: number, width: number): Promise<void> {
     assert.equal(await page.locator('[data-t]:visible').count(), 0, 'はじめての1戦目なのに調教の欄が出ている');
     assert.equal(await page.locator('.pd-tag:visible, details.paddock:visible').count(), 0, 'はじめての1戦目なのに気配の札かパドックが出ている（D187）');
     await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
-  } else if (k === 2 && await page.$('[data-auto]')) {
+  } else if (k === 2 && (await page.$('[data-auto]'))) {
     // 3戦目は「おすすめで決める」の1回で出走できるか（D137）
     await page.click('[data-auto]');
     await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
@@ -107,7 +128,8 @@ async function play(width: number): Promise<void> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   page.on('response', async (r) => {
-    if (r.url().includes('/api/kamo/run') && r.request().method() === 'POST' && !r.ok()) process.stdout.write(`  記録の返事: ${r.status()} ${await r.text().catch(() => '')}
+    if (r.url().includes('/api/kamo/run') && r.request().method() === 'POST' && !r.ok())
+      process.stdout.write(`  記録の返事: ${r.status()} ${await r.text().catch(() => '')}
 `);
   });
 
@@ -386,7 +408,11 @@ async function versus(width: number): Promise<void> {
   await noOverflow(a, `いっせいレースの部屋（${width}px）`);
   await a.click('[data-vt="run"]');
   await a.click('[data-ready]');
-  await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ addMs: 31_000 }) });
+  await fetch(`${BASE}/api/admin/clock`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ addMs: 31_000 }),
+  });
   await b.waitForSelector('text=手順を決める時間', { timeout: 5000 });
   await b.click('[data-ready]');
   for (const p of [a, b]) {
@@ -456,7 +482,8 @@ async function loginUi(width: number): Promise<void> {
 /** 読みきった選び方（本当の能力から）。KAMO CUP の試験で、その日のうちに G1 へ上がるカモを探すのに使う。 */
 function oraclePick(c: Career, key: string): TurnChoice {
   const opts = raceOptions(c, key);
-  const fit = (k: number) => opts[k]!.course.segments.reduce((a, g) => a + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
+  const fit = (k: number) =>
+    opts[k]!.course.segments.reduce((a, g) => a + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
   let best = 0;
   for (let k = 1; k < opts.length; k++) if (fit(k) > fit(best)) best = k;
   const longest = opts[best]!.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
@@ -485,7 +512,12 @@ async function cupFlow(width: number, n: number): Promise<void> {
     if (c.stage === 'kessho') ps.push({ pid, turns });
   }
   assert.equal(ps.length, n, 'KAMO CUP の試験のカモが見つからない');
-  const api = (pid: string, path: string, body?: unknown) => fetch(`${BASE}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const api = (pid: string, path: string, body?: unknown) =>
+    fetch(`${BASE}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
   for (const p of ps) {
     await api(p.pid, '/api/kamo/season');
     for (const t of p.turns) {
@@ -561,7 +593,12 @@ async function lastFlow(width: number): Promise<void> {
     if (playTurn({ ...newCareer(week, key), name: 'ビリ丸' }, key, first).career.stage === 'maiden') pid = p;
   }
   assert.ok(pid, 'ファイナルレースの試験のカモが見つからない');
-  const api = (path: string, body?: unknown) => fetch(`${BASE}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const api = (path: string, body?: unknown) =>
+    fetch(`${BASE}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
   await api('/api/kamo/season');
   assert.equal((await api('/api/kamo/season/slot', { kind: 'free' })).status, 200);
   assert.equal((await api('/api/kamo/season/turn', { week, name: 'ビリ丸', turn: first })).status, 200);
@@ -716,7 +753,10 @@ async function pwaFlow(width: number): Promise<void> {
   assert.equal(mf.headers.get('content-type'), 'application/manifest+json', 'manifest の種類が違う');
   const m = (await mf.json()) as { display: string; start_url: string; icons: Array<{ src: string; sizes: string; purpose: string }> };
   assert.equal(m.display, 'standalone');
-  assert.ok(m.icons.some((i) => i.purpose === 'maskable'), 'maskable のアイコンがない');
+  assert.ok(
+    m.icons.some((i) => i.purpose === 'maskable'),
+    'maskable のアイコンがない',
+  );
   for (const i of m.icons) assert.equal((await fetch(`${BASE}${i.src}`)).headers.get('content-type'), 'image/png', `アイコンがない: ${i.src}`);
   assert.equal((await fetch(`${BASE}/kamo-apple-touch-icon.png`)).status, 200);
   const browser = await chromium.launch({ channel: 'msedge' });
@@ -775,41 +815,43 @@ try {
   await pwaFlow(390);
   await pwaFlow(320);
   if (!pwaOnly && process.env.E2E_ONLY !== 'cup' && process.env.E2E_ONLY !== 'last') {
-  await play(390);
-  await play(320);
-  await versus(390);
-  await versus(320);
-  await loginUi(390);
-  await loginUi(320);
+    await play(390);
+    await play(320);
+    await versus(390);
+    await versus(320);
+    await loginUi(390);
+    await loginUi(320);
   }
   if (!pwaOnly && process.env.E2E_ONLY !== 'last') {
-  await cupFlow(390, 10);
-  await cupFlow(320, 6);
+    await cupFlow(390, 10);
+    await cupFlow(320, 6);
   }
   if (!pwaOnly && process.env.E2E_ONLY !== 'last') {
-  // どこでやめているかの人数（D099）: 2人が卵を割り、2戦目に出て、引退し、着地ページから遊んだ
-  {
-    const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=30`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as Array<{ counts: Record<string, number> }>;
-    // 時計を何日も進めるので、日ごとの人数を足し合わせる
-    const n: Record<string, number> = {};
-    for (const d of rep) for (const [k, v] of Object.entries(d.counts)) n[k] = (n[k] ?? 0) + v;
-    for (const k of ['open', 'hatch', 'race1', 'race2', 'retire', 'land', 'land_play']) assert.ok((n[k] ?? 0) >= 1, `人数が数えられていない: ${k}`);
-    say(`人数: ${JSON.stringify(n)}`);
-  }
-  // 締切のあと: 全員で同じ結果のレースを見る
-  const f = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closeAt: string };
-  await addClock(Date.parse(f.closeAt) + 60_000 - (await addClock(0)));
-  const after = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closed: boolean; seed: number | null; winnerLane: number | null };
-  assert.equal(after.closed, true);
-  assert.ok(after.seed !== null && after.winnerLane !== null, '締切のあとに種と結果が出ない');
-  say('締切のあと、今夜の予想レースの結果が出る');
+    // どこでやめているかの人数（D099）: 2人が卵を割り、2戦目に出て、引退し、着地ページから遊んだ
+    {
+      const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=30`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as Array<{
+        counts: Record<string, number>;
+      }>;
+      // 時計を何日も進めるので、日ごとの人数を足し合わせる
+      const n: Record<string, number> = {};
+      for (const d of rep) for (const [k, v] of Object.entries(d.counts)) n[k] = (n[k] ?? 0) + v;
+      for (const k of ['open', 'hatch', 'race1', 'race2', 'retire', 'land', 'land_play']) assert.ok((n[k] ?? 0) >= 1, `人数が数えられていない: ${k}`);
+      say(`人数: ${JSON.stringify(n)}`);
+    }
+    // 締切のあと: 全員で同じ結果のレースを見る
+    const f = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closeAt: string };
+    await addClock(Date.parse(f.closeAt) + 60_000 - (await addClock(0)));
+    const after = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closed: boolean; seed: number | null; winnerLane: number | null };
+    assert.equal(after.closed, true);
+    assert.ok(after.seed !== null && after.winnerLane !== null, '締切のあとに種と結果が出ない');
+    say('締切のあと、今夜の予想レースの結果が出る');
   }
   // ファイナルレース（D130）とおかわりの組は時計を日ごとに進めるので、日ごとの人数を数えたあとに
   if (!pwaOnly) {
-  await lastFlow(390);
-  await lastFlow(320);
-  await extraFlow(390);
-  await extraFlow(320);
+    await lastFlow(390);
+    await lastFlow(320);
+    await extraFlow(390);
+    await extraFlow(320);
   }
   say('完了');
 } catch (e) {

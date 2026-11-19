@@ -32,7 +32,17 @@ export function renderSiteCard(): Raster {
 
   // 大きなロゴと、ひとこと
   const ms = 6;
-  drawWordmark(r, 'KAMO CUP', Math.round((W - markWidth('KAMO CUP', ms)) / 2), 52, { scale: ms, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 5, shadow: 'red', shadowOffset: 6, highlight: 'white', bold: true });
+  drawWordmark(r, 'KAMO CUP', Math.round((W - markWidth('KAMO CUP', ms)) / 2), 52, {
+    scale: ms,
+    top: 'yellow',
+    bottom: 'orange',
+    outline: 'ink',
+    outlineWidth: 5,
+    shadow: 'red',
+    shadowOffset: 6,
+    highlight: 'white',
+    bold: true,
+  });
   drawCenter(r, 'お金を賭けない、ドット絵のカモレース', 196, 'cream', 3);
 
   // レースの場面: 夜の観客の明かり・芝のコース・ゴールの白黒の柱・走る6羽

@@ -56,7 +56,12 @@ if (process.argv.includes('--json')) {
     made = true;
   }
   if (made) {
-    writeFileSync(FILE, `# 本番の秘密の値（D188）。git に入れない・人に見せない。作り直すと鍵が変わる\n${Object.entries(env).map(([k, v]) => `${k}=${v}`).join('\n')}\n`);
+    writeFileSync(
+      FILE,
+      `# 本番の秘密の値（D188）。git に入れない・人に見せない。作り直すと鍵が変わる\n${Object.entries(env)
+        .map(([k, v]) => `${k}=${v}`)
+        .join('\n')}\n`,
+    );
     log.info(`${FILE} に本番の秘密の値を書きました（表示はしません）`);
   } else {
     log.info(`${FILE} はもうあります（作り直しません）`);

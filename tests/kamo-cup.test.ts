@@ -19,10 +19,14 @@ const WEEK = '2026-11-10';
 function setup() {
   const { ctx, clock } = makeCtx(`${WEEK}T10:00:00+09:00`);
   const app = createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
-    getIp: () => '203.0.113.5', rateLimitPerMin: 10_000,
+    getIp: () => '203.0.113.5',
+    rateLimitPerMin: 10_000,
   });
   return { app, ctx, clock };
 }
@@ -30,17 +34,19 @@ function setup() {
 /** そのプレイヤー（番号を決めた cookie）の端末。 */
 function browser(app: ReturnType<typeof setup>['app'], pid: string) {
   const cookie = `kc_pid=${pid}`;
-  return async (path: string, body?: unknown) => app.request(path, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { 'content-type': 'application/json', cookie },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  return async (path: string, body?: unknown) =>
+    app.request(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
 }
 
 /** 読みきった選び方（本当の能力から、合うレース・いちばん長い区間の調教・好物・先行）。G1 に早く届くカモを探すのに使う。 */
 function pick(c: Career, key: string): TurnChoice {
   const opts = raceOptions(c, key);
-  const fit = (k: number) => opts[k]!.course.segments.reduce((s, g) => s + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
+  const fit = (k: number) =>
+    opts[k]!.course.segments.reduce((s, g) => s + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
   let best = 0;
   for (let k = 1; k < opts.length; k++) if (fit(k) > fit(best)) best = k;
   const longest = opts[best]!.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
@@ -79,12 +85,19 @@ async function raceUp(s: ReturnType<typeof setup>, ps: Array<{ pid: string; turn
   }
 }
 
-type Season = { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; slots: Array<{ slot: number; how: string }>; finished: boolean; todayFree: boolean };
+type Season = {
+  turns: TurnChoice[];
+  matches: Record<string, Rival[]>;
+  cups: Record<string, FixedRace>;
+  slots: Array<{ slot: number; how: string }>;
+  finished: boolean;
+  todayFree: boolean;
+};
 
 /** サーバーのシーズンから、画面と同じようにカモを作りなおす。 */
 function replay(key: string, v: Season): Career {
   let c: Career = { ...newCareer(WEEK, key), name: 'ガー子' };
-  for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? v.matches[String(t.match)] ?? [] : [], t.cup ? v.cups[String(t.cup)] : undefined).career;
+  for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? (v.matches[String(t.match)] ?? []) : [], t.cup ? v.cups[String(t.cup)] : undefined).career;
   return c;
 }
 
@@ -125,7 +138,9 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
     expect([m0.kind, m0.planned, m0.heat, m0.entrants]).toEqual(['cup', false, 0, 6]);
     // G1 のあいだは、画面から1戦を送れない
     expect((await a('/api/kamo/season/slot', { kind: 'free' })).status).toBe(400);
-    expect((await a('/api/kamo/season/turn', { week: WEEK, name: 'ガー子', turn: { option: 0, training: 'run', food: 'pan', tactic: 'senko' } })).status).toBe(400);
+    expect((await a('/api/kamo/season/turn', { week: WEEK, name: 'ガー子', turn: { option: 0, training: 'run', food: 'pan', tactic: 'senko' } })).status).toBe(
+      400,
+    );
     // 調教・エサ・作戦は 20時30分まで
     s.clock.set(`${WEEK}T12:00:00+09:00`);
     expect((await a('/api/kamo/cup/prep', { training: 'swim', food: 'sakana', tactic: 'sashi' })).status).toBe(200);
@@ -137,7 +152,13 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
     expect((await viewer('/api/kamo/final/bet', { date: WEEK, lane: 3 })).status).toBe(400);
     s.clock.set(`${WEEK}T20:35:00+09:00`);
     expect((await a('/api/kamo/cup/prep', { training: 'run', food: 'pan', tactic: 'senko' })).status).toBe(400);
-    const m = (await (await a('/api/kamo/cup')).json()) as { kind: string; planned: boolean; heat: number | null; heatName: string; field: Array<{ me: boolean; owner: string; places: number[] }> };
+    const m = (await (await a('/api/kamo/cup')).json()) as {
+      kind: string;
+      planned: boolean;
+      heat: number | null;
+      heatName: string;
+      field: Array<{ me: boolean; owner: string; places: number[] }>;
+    };
     expect([m.kind, m.planned, m.heat, m.heatName]).toEqual(['cup', true, 0, '本戦']);
     expect(m.field).toHaveLength(CUP_MAX);
     // 足した4羽は前の夜の記録がないので、名物のカモと CPU（今日の着順がない）
@@ -173,11 +194,19 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
     expect(rated).toHaveLength(6);
     const again = (await (await browser(s.app, ps[1]!.pid)('/api/kamo/season')).json()) as Season;
     expect(again.turns.filter((t) => t.cup)).toHaveLength(1);
-    const after = (await (await viewer('/api/kamo/final')).json()) as { closed: boolean; race: { field: Array<{ lane: number }>; order: number[] } | null; winnerLane: number };
+    const after = (await (await viewer('/api/kamo/final')).json()) as {
+      closed: boolean;
+      race: { field: Array<{ lane: number }>; order: number[] } | null;
+      winnerLane: number;
+    };
     expect(after.closed).toBe(true);
     expect(after.winnerLane).toBe(after.race!.field[after.race!.order[0]!]!.lane);
     await viewer('/api/kamo/wallet');
-    const log = await s.ctx.db.get<{ amount: number }>("SELECT amount FROM kamo_pt_log WHERE player_id = ? AND kind = 'final' AND ref = ?", 'f'.repeat(32), WEEK);
+    const log = await s.ctx.db.get<{ amount: number }>(
+      "SELECT amount FROM kamo_pt_log WHERE player_id = ? AND kind = 'final' AND ref = ?",
+      'f'.repeat(32),
+      WEEK,
+    );
     expect(Number(log!.amount) > 0).toBe(after.winnerLane === 3);
   });
 

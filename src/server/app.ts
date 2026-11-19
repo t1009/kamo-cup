@@ -4,7 +4,18 @@
  */
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { authorizeUrl, codeChallenge, exchangeCode, isProvider, linkAccount, linkedProviders, PROVIDERS, randomToken, type OAuthKeys, type Provider } from './auth.ts';
+import {
+  authorizeUrl,
+  codeChallenge,
+  exchangeCode,
+  isProvider,
+  linkAccount,
+  linkedProviders,
+  PROVIDERS,
+  randomToken,
+  type OAuthKeys,
+  type Provider,
+} from './auth.ts';
 import { secureHeaders } from 'hono/secure-headers';
 import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
@@ -14,7 +25,21 @@ import { cupMine, cupTick, getMain, placeMainBet, setCupPrep } from './kamocup.t
 import { cancelLast, enterLast, getLastRace, lastMine, placeLastBet } from './kamolast.ts';
 import { createWatch, setWatchDelay, startWatch, watchView } from './kamowatch.ts';
 import { cancelExtra, enterExtra, extraMine } from './kamoextra.ts';
-import { createDuel, createRoom, getDuel, getLive, joinLive, leaveLive, liveWaiting, myDuels, myStable, prepLive, runDuel, setDuel, startRoom } from './kamoduel.ts';
+import {
+  createDuel,
+  createRoom,
+  getDuel,
+  getLive,
+  joinLive,
+  leaveLive,
+  liveWaiting,
+  myDuels,
+  myStable,
+  prepLive,
+  runDuel,
+  setDuel,
+  startRoom,
+} from './kamoduel.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { COURSES, RULES_LATEST, WEATHER_LABEL } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, useItem, walletView } from './kamowallet.ts';
@@ -30,7 +55,30 @@ import { dailyDateOk, dailyPostData } from './kamodaily.ts';
 import { pressHtml } from './presskit.ts';
 import { betaView, claimSeat } from './kamobeta.ts';
 import { listFeedback, postFeedback } from './kamofeedback.ts';
-import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun, lineageOf, parentCandidates, setLineage, studCandidates } from './kamo.ts';
+import {
+  acceptableDates,
+  cardDataOf,
+  createLeague,
+  createMatch,
+  getAlbum,
+  getHall,
+  getNews,
+  joinLeague,
+  myLeagues,
+  setLeagueNick,
+  getRun,
+  issueTransfer,
+  jstDate,
+  kamoKey,
+  publicRun,
+  rankOf,
+  redeemTransfer,
+  submitRun,
+  lineageOf,
+  parentCandidates,
+  setLineage,
+  studCandidates,
+} from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -82,7 +130,10 @@ export function ipPrefix(ip: string): string {
   const h = head ? head.split(':') : [];
   const tl = ip.includes('::') ? (tail ? tail.split(':') : []) : [];
   const groups = ip.includes('::') ? [...h, ...Array<string>(Math.max(0, 8 - h.length - tl.length)).fill('0'), ...tl] : h;
-  return groups.slice(0, 4).map((g) => parseInt(g || '0', 16).toString(16)).join(':');
+  return groups
+    .slice(0, 4)
+    .map((g) => parseInt(g || '0', 16).toString(16))
+    .join(':');
 }
 
 /** HTML に埋めこめるよう、&・<・>・" を文字参照に置きかえる。 */
@@ -184,9 +235,17 @@ export function createApp(deps: AppDeps) {
     const pid = playerId(c, true)!;
     // 毎晩21時の KAMO CUP: 今日の出走表を決め、前の日と今日の組を、まだなら走らせる（D125）
     await cupTick(ctx, deps.salt);
-    return c.json({ key: await kamoKey(deps.salt, pid), today: jstDate(ctx.now()), operator: deps.kamoOperator ?? '', contact: deps.kamoContact ?? '', ad: deps.kamoAd === 'placeholder' ? 'placeholder' : 'off', rules: RULES_LATEST,
+    return c.json({
+      key: await kamoKey(deps.salt, pid),
+      today: jstDate(ctx.now()),
+      operator: deps.kamoOperator ?? '',
+      contact: deps.kamoContact ?? '',
+      ad: deps.kamoAd === 'placeholder' ? 'placeholder' : 'off',
+      rules: RULES_LATEST,
       login: { providers: PROVIDERS.filter((p) => deps.oauth?.[p]), linked: await linkedProviders(ctx, pid) },
-      beta: deps.betaSeats ? await betaView(ctx, deps.betaSeats, pid) : null, sns: deps.snsUrl ?? '' });
+      beta: deps.betaSeats ? await betaView(ctx, deps.betaSeats, pid) : null,
+      sns: deps.snsUrl ?? '',
+    });
   });
   /** ベータの席をとる（名前を決めたとき。D184）。 */
   app.post('/api/kamo/beta/claim', async (c) => {
@@ -408,7 +467,12 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/parents', async (c) => {
     const pid = playerId(c, true)!;
     const week = jstDate(ctx.now());
-    return c.json({ candidates: await parentCandidates(ctx, pid, week), studs: await studCandidates(ctx, pid, week), lineage: (await lineageOf(ctx, pid, week)) ?? null, chosen: !!(await ctx.db.get('SELECT 1 FROM kamo_lineage WHERE player_id = ? AND week = ?', pid, week)) });
+    return c.json({
+      candidates: await parentCandidates(ctx, pid, week),
+      studs: await studCandidates(ctx, pid, week),
+      lineage: (await lineageOf(ctx, pid, week)) ?? null,
+      chosen: !!(await ctx.db.get('SELECT 1 FROM kamo_lineage WHERE player_id = ? AND week = ?', pid, week)),
+    });
   });
   app.post('/api/kamo/season/parents', async (c) => {
     await limit(c);
@@ -531,7 +595,8 @@ export function createApp(deps: AppDeps) {
     const run = id === null ? null : await getRun(ctx, id);
     let title = 'KAMO CUP カモカップ';
     // 主な利用者は、競馬・ボートレース好きでお金は賭けたくない人（D132）
-    let desc = 'お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。登録なし。';
+    let desc =
+      'お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。登録なし。';
     // 引退カードがないときは、サイトのカード（D173。1200×630）
     let img = `${deps.publicOrigin}/kamo-cup-og.png`;
     if (run) {
@@ -539,7 +604,7 @@ export function createApp(deps: AppDeps) {
       title = d.en ? `${run.name}: ${d.head} | KAMO CUP` : `${run.name}：${run.head}｜KAMO CUP`;
       desc = d.en
         ? `Top ${d.topPercent}% (${d.title}) of ${d.trials.toLocaleString('en-US')} ducks. Duck racing in pixel art, no money involved. Want to raise one?`
-        : `${(d.trials).toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。お金を賭けない、ドット絵のカモレース。あなたも育ててみる？`;
+        : `${d.trials.toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。お金を賭けない、ドット絵のカモレース。あなたも育ててみる？`;
       img = `${deps.publicOrigin}/og/k/${run.id}.png`;
     }
     const meta = [
@@ -571,7 +636,9 @@ export function createApp(deps: AppDeps) {
     const d = h?.card;
     const title = d ? (d.en ? `HIT! ${d.raceName} | KAMO CUP` : `的中！ ${d.raceName}｜KAMO CUP`) : 'KAMO CUP カモカップ';
     const desc = d
-      ? d.en ? `${hitRareText(d).main}: ${d.name} (${d.odds.toFixed(1)}x). Duck racing in pixel art, no money involved.` : `${hitRareText(d).main}。${d.name}（倍率 ${d.odds.toFixed(1)}倍）。お金を賭けない、ドット絵のカモレース。今夜の予想は無料。`
+      ? d.en
+        ? `${hitRareText(d).main}: ${d.name} (${d.odds.toFixed(1)}x). Duck racing in pixel art, no money involved.`
+        : `${hitRareText(d).main}。${d.name}（倍率 ${d.odds.toFixed(1)}倍）。お金を賭けない、ドット絵のカモレース。今夜の予想は無料。`
       : 'お金を賭けない、ドット絵のカモレース。登録なし。';
     const img = h ? `${deps.publicOrigin}/og/h/${h.code}.png` : `${deps.publicOrigin}/kamo-cup-og.png`;
     const meta = [
@@ -633,14 +700,29 @@ export function createApp(deps: AppDeps) {
     const d = await getDuel(ctx, null, c.req.param('file').replace(/.png$/, '')).catch(() => null);
     if (!d) throw new GameError('画像が見つかりません', 404);
     const course = COURSES.find((x) => x.id === d.course) ?? COURSES[0]!;
-    const png = await encodePng(renderDuelCard({ owner: d.owner, name: d.duck.name, look: d.duck.look, stage: d.duck.stage, stable: d.duck.stable, courseName: course.name, weather: d.weather, weatherLabel: WEATHER_LABEL[d.weather] }), PALETTES[THEME]!.colors, deps.deflate);
+    const png = await encodePng(
+      renderDuelCard({
+        owner: d.owner,
+        name: d.duck.name,
+        look: d.duck.look,
+        stage: d.duck.stage,
+        stable: d.duck.stable,
+        courseName: course.name,
+        weather: d.weather,
+        weatherLabel: WEATHER_LABEL[d.weather],
+      }),
+      PALETTES[THEME]!.colors,
+      deps.deflate,
+    );
     return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
   });
   /** 挑戦状の着地ページ（D107。OGP の文に、だれのどのカモからの挑戦状かを出す。絵は挑戦状カード D172）。 */
   app.get('/c/:code', async (c) => {
     const d = await getDuel(ctx, null, c.req.param('code')).catch(() => null);
     const title = d ? `カモ「${d.duck.name}」からの挑戦状｜KAMO CUP` : 'KAMO CUP カモカップ';
-    const desc = d ? `カモ「${d.duck.name}」（${d.duck.stage}）に勝てる？ お金を賭けない、ドット絵のカモレース。登録なし、1分で勝負。` : 'お金を賭けない、ドット絵のカモレース。登録なし。';
+    const desc = d
+      ? `カモ「${d.duck.name}」（${d.duck.stage}）に勝てる？ お金を賭けない、ドット絵のカモレース。登録なし、1分で勝負。`
+      : 'お金を賭けない、ドット絵のカモレース。登録なし。';
     const meta = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(desc)}">`,

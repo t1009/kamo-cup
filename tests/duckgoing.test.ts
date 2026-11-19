@@ -31,7 +31,8 @@ describe('コースの状態（D161）', () => {
     const c = { ...newCareer('2026-11-13', 'g1'), name: 'ガー子' };
     const e = versusEntrant(c, 'g1', DEFAULT_PREP, 'たぬき');
     const course = COURSES.find((x) => x.id === 'saka')!;
-    const one = (weight: number, going: 'ryo' | 'omo') => simulateRace([{ ...e, lane: 1, ability: { ...e.ability, weight } } as Entrant], 9, course, 'hare', false, going).finish[0]!;
+    const one = (weight: number, going: 'ryo' | 'omo') =>
+      simulateRace([{ ...e, lane: 1, ability: { ...e.ability, weight } } as Entrant], 9, course, 'hare', false, going).finish[0]!;
     expect(one(0, 'omo')).toBeGreaterThan(one(0, 'ryo'));
     expect(one(2, 'omo') - one(2, 'ryo')).toBeGreaterThan(one(-2, 'omo') - one(-2, 'ryo'));
     const ev = simulateRace([{ ...e, lane: 1 }], 9, course, 'hare', false, 'omo').events.find((x) => x.text.startsWith('コースは'));

@@ -11,8 +11,14 @@ const stages: Stage[] = ['yosen', 'junkessho', 'kessho'];
 const wins: Record<Tactic, number> = { senko: 0, sashi: 0, jizai: 0 };
 const runs: Record<Tactic, number> = { senko: 0, sashi: 0, jizai: 0 };
 // 先行の数ごと（0〜3以上）の、作戦ごとの勝ち・出走
-const byPace: Array<{ wins: Record<Tactic, number>; runs: Record<Tactic, number> }> = Array.from({ length: 4 }, () => ({ wins: { senko: 0, sashi: 0, jizai: 0 }, runs: { senko: 0, sashi: 0, jizai: 0 } }));
-let races = 0, backHalf = 0, backQ3 = 0, sashiBackWins = 0;
+const byPace: Array<{ wins: Record<Tactic, number>; runs: Record<Tactic, number> }> = Array.from({ length: 4 }, () => ({
+  wins: { senko: 0, sashi: 0, jizai: 0 },
+  runs: { senko: 0, sashi: 0, jizai: 0 },
+}));
+let races = 0,
+  backHalf = 0,
+  backQ3 = 0,
+  sashiBackWins = 0;
 for (let k = 0; k < N; k++) {
   const date = new Date(Date.parse('2026-09-01T00:00:00Z') + (k % 120) * 86400e3).toISOString().slice(0, 10);
   const key = `sa${k}`;
@@ -45,5 +51,11 @@ const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)}%` : '-
 process.stdout.write(`トーナメント ${races}レース\n`);
 process.stdout.write(`勝ったカモの作戦: 先行 ${pct(wins.senko, races)}  差し ${pct(wins.sashi, races)}  自在 ${pct(wins.jizai, races)}\n`);
 process.stdout.write(`1羽あたりの勝率: 先行 ${pct(wins.senko, runs.senko)}  差し ${pct(wins.sashi, runs.sashi)}  自在 ${pct(wins.jizai, runs.jizai)}\n`);
-byPace.forEach((p, s) => process.stdout.write(`  先行が${s}${s === 3 ? '羽以上' : '羽'}: 先行 ${pct(p.wins.senko, p.runs.senko)}  差し ${pct(p.wins.sashi, p.runs.sashi)}  自在 ${pct(p.wins.jizai, p.runs.jizai)}\n`));
-process.stdout.write(`勝ったカモが半分の地点で4番手以下 ${pct(backHalf, races)}  3/4の地点で4番手以下 ${pct(backQ3, races)}  うち差しで後ろから ${pct(sashiBackWins, races)}\n`);
+byPace.forEach((p, s) =>
+  process.stdout.write(
+    `  先行が${s}${s === 3 ? '羽以上' : '羽'}: 先行 ${pct(p.wins.senko, p.runs.senko)}  差し ${pct(p.wins.sashi, p.runs.sashi)}  自在 ${pct(p.wins.jizai, p.runs.jizai)}\n`,
+  ),
+);
+process.stdout.write(
+  `勝ったカモが半分の地点で4番手以下 ${pct(backHalf, races)}  3/4の地点で4番手以下 ${pct(backQ3, races)}  うち差しで後ろから ${pct(sashiBackWins, races)}\n`,
+);

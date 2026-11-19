@@ -32,10 +32,12 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
   const sprite = (id: string, x: number, y: number) => {
     const s = SPRITES[id];
     if (!s) return;
-    s.rows.forEach((row, yy) => [...row].forEach((ch, xx) => {
-      const k = s.legend[ch];
-      if (k) put(x + xx, y + yy, k);
-    }));
+    s.rows.forEach((row, yy) =>
+      [...row].forEach((ch, xx) => {
+        const k = s.legend[ch];
+        if (k) put(x + xx, y + yy, k);
+      }),
+    );
   };
   const duck = (frame: Frame, x: number, y: number, scale = 2, flip = false) => {
     if (!flip) return ctx.drawImage(duckCanvas(look, 0, frame, colors), Math.round(x), Math.round(y), 16 * scale, 16 * scale);
@@ -56,13 +58,13 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
       if (kind.t === 'run') {
         rect(0, 0, MINI_W, MINI_H, 'sky');
         rect(0, 40, MINI_W, 24, 'wood');
-        for (let x = 0; x < MINI_W; x += 12) rect((x - t * 60) % MINI_W + (x - t * 60 < 0 ? MINI_W : 0), 50, 6, 1, 'bark');
+        for (let x = 0; x < MINI_W; x += 12) rect(((x - t * 60) % MINI_W) + (x - t * 60 < 0 ? MINI_W : 0), 50, 6, 1, 'bark');
         duck(beat ? 'run1' : 'run2', 30, 12);
         for (let k = 0; k < 4; k++) put(28 - ((t * 40 + k * 7) % 20), 42 + (k % 2), 'stone');
       } else if (kind.t === 'swim') {
         rect(0, 0, MINI_W, MINI_H, 'sky');
         rect(0, 34, MINI_W, 30, 'sea');
-        for (let k = 0; k < 18; k++) put((k * 13 - t * 30 + MINI_W * 4) % MINI_W, 38 + (k * 5) % 24, 'sky');
+        for (let k = 0; k < 18; k++) put((k * 13 - t * 30 + MINI_W * 4) % MINI_W, 38 + ((k * 5) % 24), 'sky');
         duck(beat ? 'swim1' : 'swim2', 30, 8 + beat);
       } else if (kind.t === 'fly') {
         rect(0, 0, MINI_W, MINI_H, 'sky');
@@ -135,7 +137,7 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
         } else {
           // もぐもぐ
           for (let k = 0; k < 3; k++) if (Math.floor(t * 8 + k) % 2) put(50 + k * 3, 30, 'stone');
-          if (kind.mood === 'love') for (let k = 0; k < 3; k++) heart(52 + k * 10, 20 - ((t - 0.9) * 30 + k * 6) % 20);
+          if (kind.mood === 'love') for (let k = 0; k < 3; k++) heart(52 + k * 10, 20 - (((t - 0.9) * 30 + k * 6) % 20));
         }
       }
     }

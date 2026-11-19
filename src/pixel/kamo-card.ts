@@ -129,7 +129,17 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   r.frame(28, 28, W - 56, H - 56, 4, fc.inner);
 
   // 上の帯: ロゴと日付
-  drawWordmark(r, 'KAMO CUP', 52, 46, { scale: 3, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 3, shadow: 'red', shadowOffset: 3, highlight: 'white', bold: true });
+  drawWordmark(r, 'KAMO CUP', 52, 46, {
+    scale: 3,
+    top: 'yellow',
+    bottom: 'orange',
+    outline: 'ink',
+    outlineWidth: 3,
+    shadow: 'red',
+    shadowOffset: 3,
+    highlight: 'white',
+    bold: true,
+  });
   // 日付は3倍（タイムラインで約1/3に縮んでも読める大きさ。D174）。#KAMOCUP はシェアの文に入るので絵には描かない
   drawRight(r, d.dayLabel, W - 56, 50, 'cream', 3);
 
@@ -164,7 +174,7 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
     for (let k = 0; k < 22; k++) {
       const x = SX + 12 + ((k * 97) % (SW - 24));
       // 紙ふぶきは、コマごとに少しずつ落ちる（8コマで1周）
-      const y = SY + 96 + (((k * 53) + f * 15) % 120);
+      const y = SY + 96 + ((k * 53 + f * 15) % 120);
       r.rect(x, y, 8, k % 3 ? 8 : 16, cols[k % cols.length]!);
     }
   }
@@ -241,7 +251,10 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   // 下の行: 読み当て（2つ以上当てたときだけ。外したのを見せたくない人が多い）・応援して外れた見物人
   const foot = d.en
     ? [...(d.readHits >= 2 ? [`Guesses ${d.readHits}/${d.readOf}`] : []), ...(d.losers !== null && d.losers > 0 ? [`${d.losers} fans cried`] : [])].join('  ')
-    : [...(d.readHits >= 2 ? [`読み当て ${d.readHits}/${d.readOf}`] : []), ...(d.losers !== null && d.losers > 0 ? [`応援した見物人${d.losers}人が泣いた`] : [])].join('　');
+    : [
+        ...(d.readHits >= 2 ? [`読み当て ${d.readHits}/${d.readOf}`] : []),
+        ...(d.losers !== null && d.losers > 0 ? [`応援した見物人${d.losers}人が泣いた`] : []),
+      ].join('　');
   drawText(r, foot, RX, 562, 'white', 2);
   // 自力読み（ヒントなし）の印: 見た目の名前の行の右はしに小さな札
   if (d.nohint) {
@@ -275,7 +288,17 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   r.frame(28, 28, W - 56, H - 56, 4, fc.inner);
 
   // ロゴと日付
-  drawWordmark(r, 'KAMO CUP', 84, 72, { scale: 5, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 4, shadow: 'red', shadowOffset: 4, highlight: 'white', bold: true });
+  drawWordmark(r, 'KAMO CUP', 84, 72, {
+    scale: 5,
+    top: 'yellow',
+    bottom: 'orange',
+    outline: 'ink',
+    outlineWidth: 4,
+    shadow: 'red',
+    shadowOffset: 4,
+    highlight: 'white',
+    bold: true,
+  });
   drawRight(r, d.dayLabel, W - 84, 96, 'cream', 3);
 
   // 舞台とカモ（16×16 を 24倍）
@@ -307,7 +330,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
     const cols = ['yellow', 'rose', 'sky', 'leaf', 'white'];
     for (let k = 0; k < 20; k++) {
       const x = SX + 18 + ((k * 97) % (SW - 36));
-      const y = SY + 120 + (((k * 71) + f * 32) % 256);
+      const y = SY + 120 + ((k * 71 + f * 32) % 256);
       r.rect(x, y, 12, k % 3 ? 12 : 24, cols[k % cols.length]!);
     }
   }
@@ -378,7 +401,10 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   // 読み当て・見物人（横のカードと同じ決まり）
   const foot = d.en
     ? [...(d.readHits >= 2 ? [`Guesses ${d.readHits}/${d.readOf}`] : []), ...(d.losers !== null && d.losers > 0 ? [`${d.losers} fans cried`] : [])].join('  ')
-    : [...(d.readHits >= 2 ? [`読み当て ${d.readHits}/${d.readOf}`] : []), ...(d.losers !== null && d.losers > 0 ? [`応援した見物人${d.losers}人が泣いた`] : [])].join('　');
+    : [
+        ...(d.readHits >= 2 ? [`読み当て ${d.readHits}/${d.readOf}`] : []),
+        ...(d.losers !== null && d.losers > 0 ? [`応援した見物人${d.losers}人が泣いた`] : []),
+      ].join('　');
   if (foot) drawCenter(r, foot, CX, y + 84, 'white', 3);
 
   // いちばん下: 誘いのひとこと

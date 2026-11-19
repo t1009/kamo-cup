@@ -23,7 +23,15 @@ export interface WalletView {
 
 /** 記帳する（同じ種類・同じ番号は1回だけ）。足したら true。 */
 export async function credit(ctx: GameCtx, playerId: string, kind: string, ref: string, amount: number, note: string | null = null): Promise<boolean> {
-  const r = await ctx.db.run('INSERT OR IGNORE INTO kamo_pt_log (player_id, kind, ref, amount, note, created_at) VALUES (?, ?, ?, ?, ?, ?)', playerId, kind, ref, Math.round(amount), note, new Date(ctx.now()).toISOString());
+  const r = await ctx.db.run(
+    'INSERT OR IGNORE INTO kamo_pt_log (player_id, kind, ref, amount, note, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    playerId,
+    kind,
+    ref,
+    Math.round(amount),
+    note,
+    new Date(ctx.now()).toISOString(),
+  );
   return r.changes > 0;
 }
 
@@ -49,11 +57,21 @@ const BET_TABLE = { final: 'kamo_bet', last: 'kamo_last_bet' } as const;
  * @param resultOf その日の1着の枠と倍率（枠番の順）を返す（kamocup.ts の getMain、kamolast.ts の getLastRace から）
  * @param which メインレース（final）かファイナルレース（last）か
  */
-export async function settleFinals(ctx: GameCtx, playerId: string, today: string, resultOf: (date: string) => Promise<{ closed: boolean; winnerLane: number | null; odds: number[] }>, which: keyof typeof BET_TABLE = 'final'): Promise<void> {
+export async function settleFinals(
+  ctx: GameCtx,
+  playerId: string,
+  today: string,
+  resultOf: (date: string) => Promise<{ closed: boolean; winnerLane: number | null; odds: number[] }>,
+  which: keyof typeof BET_TABLE = 'final',
+): Promise<void> {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - SETTLE_DAYS * 86400e3).toISOString().slice(0, 10);
   const bets = await ctx.db.all<{ date: string; lane: number }>(
     `SELECT b.date, b.lane FROM ${BET_TABLE[which]} b WHERE b.player_id = ? AND b.date >= ?
-     AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = b.player_id AND l.kind = ? AND l.ref = b.date)`, playerId, from, which);
+     AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = b.player_id AND l.kind = ? AND l.ref = b.date)`,
+    playerId,
+    from,
+    which,
+  );
   for (const b of bets) {
     const res = await resultOf(b.date);
     if (!res.closed || res.winnerLane === null) continue;
@@ -68,7 +86,9 @@ export async function settleFinals(ctx: GameCtx, playerId: string, today: string
 export async function walletView(ctx: GameCtx, playerId: string): Promise<WalletView> {
   const owned = await ctx.db.all<{ item: string }>('SELECT item FROM kamo_owned WHERE player_id = ? ORDER BY created_at', playerId);
   const recent = await ctx.db.all<{ kind: string; ref: string; amount: number; note: string | null; created_at: string }>(
-    'SELECT kind, ref, amount, note, created_at FROM kamo_pt_log WHERE player_id = ? AND amount <> 0 ORDER BY created_at DESC LIMIT 10', playerId);
+    'SELECT kind, ref, amount, note, created_at FROM kamo_pt_log WHERE player_id = ? AND amount <> 0 ORDER BY created_at DESC LIMIT 10',
+    playerId,
+  );
   return {
     pt: await balance(ctx, playerId),
     owned: owned.map((o) => o.item),
@@ -88,7 +108,12 @@ export async function buyDeco(ctx: GameCtx, playerId: string, raw: unknown): Pro
   if (!(await credit(ctx, playerId, 'buy', deco.id, -deco.price, deco.name))) throw new GameError('もう持っています');
   await ctx.db.run('INSERT OR IGNORE INTO kamo_owned (player_id, item, created_at) VALUES (?, ?, ?)', playerId, deco.id, new Date(ctx.now()).toISOString());
   // 買った飾りは、すぐにつける
-  await ctx.db.run('INSERT INTO kamo_equip (player_id, slot, item) VALUES (?, ?, ?) ON CONFLICT (player_id, slot) DO UPDATE SET item = excluded.item', playerId, deco.slot, deco.id);
+  await ctx.db.run(
+    'INSERT INTO kamo_equip (player_id, slot, item) VALUES (?, ?, ?) ON CONFLICT (player_id, slot) DO UPDATE SET item = excluded.item',
+    playerId,
+    deco.slot,
+    deco.id,
+  );
   return walletView(ctx, playerId);
 }
 
@@ -104,7 +129,12 @@ export async function equipDeco(ctx: GameCtx, playerId: string, raw: unknown): P
   if (!deco) throw new GameError('その飾りはありません');
   const have = await ctx.db.get<{ item: string }>('SELECT item FROM kamo_owned WHERE player_id = ? AND item = ?', playerId, deco.id);
   if (!have) throw new GameError('まだ持っていません');
-  await ctx.db.run('INSERT INTO kamo_equip (player_id, slot, item) VALUES (?, ?, ?) ON CONFLICT (player_id, slot) DO UPDATE SET item = excluded.item', playerId, deco.slot, deco.id);
+  await ctx.db.run(
+    'INSERT INTO kamo_equip (player_id, slot, item) VALUES (?, ?, ?) ON CONFLICT (player_id, slot) DO UPDATE SET item = excluded.item',
+    playerId,
+    deco.slot,
+    deco.id,
+  );
   return walletView(ctx, playerId);
 }
 
@@ -126,6 +156,10 @@ export async function useItem(ctx: GameCtx, playerId: string, dates: readonly st
 /** その卵で使った道具（サーバーの再現に使う）。 */
 export async function itemsFor(ctx: GameCtx, playerId: string, date: string, eggNo: number): Promise<ItemId[]> {
   if (eggNo === 0) return [];
-  const r = await ctx.db.get<{ note: string | null }>("SELECT note FROM kamo_pt_log WHERE player_id = ? AND kind = 'item' AND ref = ?", playerId, `${date}:${eggNo}`);
+  const r = await ctx.db.get<{ note: string | null }>(
+    "SELECT note FROM kamo_pt_log WHERE player_id = ? AND kind = 'item' AND ref = ?",
+    playerId,
+    `${date}:${eggNo}`,
+  );
   return r?.note && isItem(r.note) ? [r.note] : [];
 }

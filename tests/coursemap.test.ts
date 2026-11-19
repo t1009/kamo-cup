@@ -55,7 +55,12 @@ describe('フリーレーン（D156）', () => {
   it('先行はラチ沿い（0）へ寄り、差しは外めにかまえる。横の位置は記録される', () => {
     const base = { ...newCareer('2026-11-13', 'k1'), name: 'ガー子' };
     const e = versusEntrant(base, 'k1', DEFAULT_PREP, 'たぬき');
-    const field: Entrant[] = [1, 2, 3, 4, 5, 6].map((lane) => ({ ...e, lane, name: `カモ${lane}`, tactic: lane === 6 ? 'senko' : lane === 1 ? 'sashi' : 'jizai' }));
+    const field: Entrant[] = [1, 2, 3, 4, 5, 6].map((lane) => ({
+      ...e,
+      lane,
+      name: `カモ${lane}`,
+      tactic: lane === 6 ? 'senko' : lane === 1 ? 'sashi' : 'jizai',
+    }));
     const course = COURSES.find((c) => c.id === 'ike')!;
     const res = simulateRace(field, 3, course, 'hare', true);
     expect(res.lat.length).toBe(res.track.length);

@@ -3,7 +3,23 @@
  * 自分のカモの得意をまとめる。使うのは画面に出た情報だけ（調教の手ごたえ・区間ごとの順位・エサの反応・天気ごとの着順）。
  * 隠れた能力そのものは見ない。
  */
-import { STATS, QUIRKS, SECTIONS, SECTION_LABEL, WEATHERS, WEATHER_LABEL, type Course, type Entrant, type Quirk, type RaceOption, type Stat, type Tactic, type RaceResult, type Section, type Weather } from './duckrace.ts';
+import {
+  STATS,
+  QUIRKS,
+  SECTIONS,
+  SECTION_LABEL,
+  WEATHERS,
+  WEATHER_LABEL,
+  type Course,
+  type Entrant,
+  type Quirk,
+  type RaceOption,
+  type Stat,
+  type Tactic,
+  type RaceResult,
+  type Section,
+  type Weather,
+} from './duckrace.ts';
 
 export type Grade = '◎' | '○' | '△' | '？';
 
@@ -81,7 +97,9 @@ export function readMemo(history: readonly Clues[]): Memo {
   for (const s of SECTIONS) sections[s] = { grade: grade(score[s]), notes: notes[s].slice(-3) };
   const counts = new Map<Quirk, number>();
   for (const h of history) for (const q of h.traits ?? []) counts.set(q, (counts.get(q) ?? 0) + 1);
-  const traits = QUIRKS.filter((q) => counts.has(q)).map((q) => ({ trait: q, count: counts.get(q)! })).sort((a, b) => b.count - a.count);
+  const traits = QUIRKS.filter((q) => counts.has(q))
+    .map((q) => ({ trait: q, count: counts.get(q)! }))
+    .sort((a, b) => b.count - a.count);
   const stats = Object.fromEntries(STATS.map((s) => [s, 0])) as Record<Stat, number>;
   for (const h of history) for (const x of h.stats ?? []) stats[x.stat] += x.dir;
   return { sections, weather, traits, stats };
@@ -148,7 +166,14 @@ export function sectionRanks(result: RaceResult, me: number, course: Course): nu
 }
 
 /** レースのふりかえり（クマとキツネのひとこと）。結果から読めることを言葉にする。 */
-export function raceReview(field: readonly Entrant[], result: RaceResult, me: number, course: Course, weather: Weather, trained: Section | 'rest' | null): string[] {
+export function raceReview(
+  field: readonly Entrant[],
+  result: RaceResult,
+  me: number,
+  course: Course,
+  weather: Weather,
+  trained: Section | 'rest' | null,
+): string[] {
   const ranks = sectionRanks(result, me, course);
   const lines: string[] = [];
   const place = result.order.indexOf(me) + 1;
@@ -162,7 +187,8 @@ export function raceReview(field: readonly Entrant[], result: RaceResult, me: nu
   if (trained && trained !== 'rest') {
     const len = course.segments.filter((g) => g.kind === trained).reduce((a, g) => a + g.len, 0);
     const longest = recommendedTraining(course);
-    if (longest && trained !== longest) lines.push(`調教した${SECTION_LABEL[trained]}は${len}m。いちばん長い${SECTION_LABEL[longest]}を調教すると、もっと効いたかも`);
+    if (longest && trained !== longest)
+      lines.push(`調教した${SECTION_LABEL[trained]}は${len}m。いちばん長い${SECTION_LABEL[longest]}を調教すると、もっと効いたかも`);
   }
   if (place <= 2) lines.push(`${WEATHER_LABEL[weather]}の日に${place}着。${WEATHER_LABEL[weather]}の日は得意かも`);
   void field;

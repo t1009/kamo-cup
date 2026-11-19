@@ -29,9 +29,29 @@ const png = async (r: Raster): Promise<Uint8Array> => encodePng(r, colors, async
 
 /** 見本の引退カード（G1 優勝・上位1%）。 */
 const retire: KamoCardData = {
-  name: 'ソラマメ', look: 530, lookName: '', dayLabel: '11月18日の卵', head: 'G1 優勝', tag: '最終戦で G1 へ', tone: 'win',
-  races: [{ stage: 'maiden', place: 2 }, { stage: 'maiden', place: 1 }, { stage: 'yosen', place: 1 }, { stage: 'junkessho', place: 3 }, { stage: 'junkessho', place: 1 }, { stage: 'g2', place: 1 }, { stage: 'kessho', place: 1 }],
-  topPercent: 1, trials: 500, title: rarityTitle(1), readHits: 3, readOf: 3, losers: 12, waza: ['スタートダッシュ', '風よみ'],
+  name: 'ソラマメ',
+  look: 530,
+  lookName: '',
+  dayLabel: '11月18日の卵',
+  head: 'G1 優勝',
+  tag: '最終戦で G1 へ',
+  tone: 'win',
+  races: [
+    { stage: 'maiden', place: 2 },
+    { stage: 'maiden', place: 1 },
+    { stage: 'yosen', place: 1 },
+    { stage: 'junkessho', place: 3 },
+    { stage: 'junkessho', place: 1 },
+    { stage: 'g2', place: 1 },
+    { stage: 'kessho', place: 1 },
+  ],
+  topPercent: 1,
+  trials: 500,
+  title: rarityTitle(1),
+  readHits: 3,
+  readOf: 3,
+  losers: 12,
+  waza: ['スタートダッシュ', '風よみ'],
 };
 
 /** 素材の名前ごとの作り方（写す元のファイルか、描く関数）。 */
@@ -41,9 +61,44 @@ const sources: Record<string, string | (() => Promise<Uint8Array>)> = {
   'kamo-cup-logo-small.png': 'src/web/public/kamo-cup-header.png',
   'kamo-cup-icon.png': 'src/web/public/kamo-icon-512.png',
   'card-retire.png': () => png(renderKamoCard(retire)),
-  'card-hit.png': () => png(renderHitCard({ dayLabel: '11月18日の夜', raceName: 'KAMO CUP 本戦', kind: 'exacta', lane: 6, name: 'アオバ', look: 64, second: { lane: 3, name: 'ドテ', look: 120 }, odds: 48.2, total: 312, winners: 2, title: '大穴師' })),
-  'card-duel.png': () => png(renderDuelCard({ owner: 'しずかなカモ使い', name: 'ソラマメ', look: 530, stage: 'G1 優勝', stable: true, courseName: '田んぼの用水路コース', weather: 'hare', weatherLabel: '晴れ' })),
-  'card-daily.png': () => png(renderDailyCard({ date: '2026-11-20', event: EVENTS[5]!, going: 'omo', yesterday: { date: '2026-11-19', players: 312, mabo: 3, race: { name: 'KAMO CUP 本戦', bets: 83, hits: 4, winner: 'アオバ' } } })),
+  'card-hit.png': () =>
+    png(
+      renderHitCard({
+        dayLabel: '11月18日の夜',
+        raceName: 'KAMO CUP 本戦',
+        kind: 'exacta',
+        lane: 6,
+        name: 'アオバ',
+        look: 64,
+        second: { lane: 3, name: 'ドテ', look: 120 },
+        odds: 48.2,
+        total: 312,
+        winners: 2,
+        title: '大穴師',
+      }),
+    ),
+  'card-duel.png': () =>
+    png(
+      renderDuelCard({
+        owner: 'しずかなカモ使い',
+        name: 'ソラマメ',
+        look: 530,
+        stage: 'G1 優勝',
+        stable: true,
+        courseName: '田んぼの用水路コース',
+        weather: 'hare',
+        weatherLabel: '晴れ',
+      }),
+    ),
+  'card-daily.png': () =>
+    png(
+      renderDailyCard({
+        date: '2026-11-20',
+        event: EVENTS[5]!,
+        going: 'omo',
+        yesterday: { date: '2026-11-19', players: 312, mabo: 3, race: { name: 'KAMO CUP 本戦', bets: 83, hits: 4, winner: 'アオバ' } },
+      }),
+    ),
   'screen-egg.png': 'docs/sample/duck/d01-egg.png',
   'screen-paddock.png': 'docs/sample/duck/d03-race-pick.png',
   'screen-race.png': 'docs/sample/duck/d06-race-b.png',

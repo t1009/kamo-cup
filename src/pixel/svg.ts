@@ -72,12 +72,7 @@ export function spriteRects(s: Sprite, colors: Colors, flip = false, override: R
  * ドット絵を SVG 文字列にする。
  * @param scale 拡大の倍率（整数）
  */
-export function spriteToSvg(
-  s: Sprite,
-  colors: Colors,
-  scale = 4,
-  opts: { flip?: boolean; title?: string; override?: Record<string, string> } = {},
-): string {
+export function spriteToSvg(s: Sprite, colors: Colors, scale = 4, opts: { flip?: boolean; title?: string; override?: Record<string, string> } = {}): string {
   if (!Number.isInteger(scale) || scale < 1) throw new Error('scale は1以上の整数にしてください');
   const { w, h } = spriteSize(s);
   const title = opts.title ?? s.name;
@@ -96,8 +91,7 @@ function escapeAttr(s: string): string {
 
 /** 場面の1枚の層。ドット絵か、塗りつぶしの四角。 */
 export type SceneLayer =
-  | { sprite: Sprite; x: number; y: number; flip?: boolean; override?: Record<string, string> }
-  | { rect: [number, number, number, number]; key: string };
+  { sprite: Sprite; x: number; y: number; flip?: boolean; override?: Record<string, string> } | { rect: [number, number, number, number]; key: string };
 
 /**
  * いくつかのドット絵を重ねて1枚の場面にする（結果発表やシェアカードの絵）。
@@ -106,14 +100,7 @@ export type SceneLayer =
  * @param layers 下から順に重ねる層
  * @param scale 拡大の倍率（整数）
  */
-export function sceneToSvg(
-  w: number,
-  h: number,
-  layers: readonly SceneLayer[],
-  colors: Colors,
-  scale = 4,
-  title = '場面',
-): string {
+export function sceneToSvg(w: number, h: number, layers: readonly SceneLayer[], colors: Colors, scale = 4, title = '場面'): string {
   if (!Number.isInteger(scale) || scale < 1) throw new Error('scale は1以上の整数にしてください');
   const body = layers
     .map((l) => {
@@ -129,4 +116,3 @@ export function sceneToSvg(
     `shape-rendering="crispEdges" role="img" aria-label="${escapeAttr(title)}">${body}</svg>`
   );
 }
-

@@ -21,10 +21,14 @@ const day = (k: number) => new Date(Date.parse(`${WEEK}T00:00:00Z`) + k * 86400e
 function setup() {
   const { ctx, clock } = makeCtx(`${WEEK}T10:00:00+09:00`);
   const app = createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
-    getIp: () => '203.0.113.5', rateLimitPerMin: 10_000,
+    getIp: () => '203.0.113.5',
+    rateLimitPerMin: 10_000,
   });
   return { app, ctx, clock };
 }
@@ -32,11 +36,12 @@ function setup() {
 /** pid のプレイヤーのブラウザのふり。GET か POST を送る。 */
 function browser(app: ReturnType<typeof setup>['app'], pid: string) {
   const cookie = `kc_pid=${pid}`;
-  return async (path: string, body?: unknown) => app.request(path, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { 'content-type': 'application/json', cookie },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  return async (path: string, body?: unknown) =>
+    app.request(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
 }
 
 const FIRST: TurnChoice = { option: 0, training: 'rest', food: 'pan' };
@@ -52,8 +57,27 @@ async function findPlayer(want: 'maiden' | 'winner', from: number): Promise<{ pi
   throw new Error('見つかりません');
 }
 
-type Season = { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; todayFree: boolean; lastEntry: boolean; slots: Array<{ slot: number; how: string }>; races: number };
-type LastMine = { canEnter: boolean; why: string | null; entered: boolean; entrants: number; closed: boolean; settled: boolean; heats: number; heat: number | null; heatName: string | null; field: Array<{ lane: number; me: boolean; owner: string }> };
+type Season = {
+  turns: TurnChoice[];
+  matches: Record<string, Rival[]>;
+  cups: Record<string, FixedRace>;
+  todayFree: boolean;
+  lastEntry: boolean;
+  slots: Array<{ slot: number; how: string }>;
+  races: number;
+};
+type LastMine = {
+  canEnter: boolean;
+  why: string | null;
+  entered: boolean;
+  entrants: number;
+  closed: boolean;
+  settled: boolean;
+  heats: number;
+  heat: number | null;
+  heatName: string | null;
+  field: Array<{ lane: number; me: boolean; owner: string }>;
+};
 
 describe('ファイナルレースの決まり（D130）', () => {
   it('短評（D141）: 前走の着順と、いちばん速かった区間', () => {
@@ -156,7 +180,8 @@ describe('ファイナルレース（D130）', () => {
     expect(fixed.field).toHaveLength(LAST_SIZE);
     // 画面と同じ手順で再現すると、サーバーのクラスと同じ
     let c: Career = { ...newCareer(WEEK, a.key), name: 'ガー子' };
-    for (const x of v.turns) c = playTurn(c, a.key, x, false, x.match ? v.matches[String(x.match)] ?? [] : [], x.cup ? v.cups[String(x.cup)] : undefined).career;
+    for (const x of v.turns)
+      c = playTurn(c, a.key, x, false, x.match ? (v.matches[String(x.match)] ?? []) : [], x.cup ? v.cups[String(x.cup)] : undefined).career;
     expect(c.races[1]!.title).toBe(LAST_TITLE);
     const row = await s.ctx.db.get<{ stage: string }>('SELECT stage FROM kamo_season WHERE player_id = ? AND week = ?', a.pid, WEEK);
     expect(row!.stage).toBe(c.stage);
@@ -183,7 +208,6 @@ describe('ファイナルレース（D130）', () => {
     s.clock.set(`${day(1)}T08:00:00+09:00`);
     const v = (await (await A('/api/kamo/season')).json()) as Season & { last: { turns: TurnChoice[] } | null };
     expect(v.last?.turns).toHaveLength(2);
-
   });
 
   it('予想（D131）: 申し込みのない夜も6羽のファイナルレースがある。20時30分から21時15分まで1人1つ、当たれば倍率ぶんの pt', async () => {
@@ -196,7 +220,13 @@ describe('ファイナルレース（D130）', () => {
     expect((await V('/api/kamo/last/bet', { date: day(2), lane: 1 })).status).toBe(400);
     // 20時55分: 申し込みが0羽でも、6羽の出走表
     s.clock.set(`${day(2)}T20:55:00+09:00`);
-    const open = (await (await V('/api/kamo/last/race')).json()) as { open: boolean; entrants: number; entries: Array<{ lane: number }>; counts: number[]; heatName: string };
+    const open = (await (await V('/api/kamo/last/race')).json()) as {
+      open: boolean;
+      entrants: number;
+      entries: Array<{ lane: number }>;
+      counts: number[];
+      heatName: string;
+    };
     expect(open.open).toBe(true);
     expect(open.entrants).toBe(0);
     expect(open.entries).toHaveLength(LAST_SIZE);
@@ -214,7 +244,11 @@ describe('ファイナルレース（D130）', () => {
     expect(done.race?.field).toHaveLength(LAST_SIZE);
     expect(done.winnerLane).not.toBeNull();
     await V('/api/kamo/wallet');
-    const log = await s.ctx.db.get<{ amount: number }>("SELECT amount FROM kamo_pt_log WHERE player_id = ? AND kind = 'last' AND ref = ?", 'e'.repeat(32), day(2));
+    const log = await s.ctx.db.get<{ amount: number }>(
+      "SELECT amount FROM kamo_pt_log WHERE player_id = ? AND kind = 'last' AND ref = ?",
+      'e'.repeat(32),
+      day(2),
+    );
     expect(log!.amount).toBe(done.winnerLane === 3 ? Math.floor(100 * done.odds[2]!) : 0);
     // 二重に足さない
     await V('/api/kamo/wallet');
@@ -244,7 +278,11 @@ describe('ファイナルレース（D130）', () => {
     await C('/api/kamo/season/slot', { kind: 'free' });
     await C('/api/kamo/season/turn', { week: WEEK, name: 'ガー子', turn: FIRST });
     s.clock.set(`${WEEK}T20:29:00+09:00`);
-    await s.ctx.db.run("INSERT INTO kamo_last_night (date, heats, fill, state, created_at) VALUES (?, '[[]]', '[]', 'open', ?)", WEEK, new Date().toISOString());
+    await s.ctx.db.run(
+      "INSERT INTO kamo_last_night (date, heats, fill, state, created_at) VALUES (?, '[[]]', '[]', 'open', ?)",
+      WEEK,
+      new Date().toISOString(),
+    );
     expect((await C('/api/kamo/last/entry', { training: 'run', food: 'pan' })).status).toBe(400);
     expect((await B('/api/kamo/last/cancel', {})).status).toBe(400);
     await s.ctx.db.run('DELETE FROM kamo_last_night WHERE date = ?', WEEK);

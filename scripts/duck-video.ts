@@ -48,14 +48,20 @@ function setDay(offset: number): void {
 /** 読みきった選び方（本当の能力から。tests/e2e の oraclePick と同じ）。 */
 function oraclePick(c: Career, key: string): TurnChoice {
   const opts = raceOptions(c, key);
-  const fit = (k: number) => opts[k]!.course.segments.reduce((x, g) => x + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
+  const fit = (k: number) =>
+    opts[k]!.course.segments.reduce((x, g) => x + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
   let best = 0;
   for (let k = 1; k < opts.length; k++) if (fit(k) > fit(best)) best = k;
   const longest = opts[best]!.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
   return { option: best, training: longest, food: c.ability.fav ?? 'aona', ...(c.stage !== 'maiden' ? { tactic: 'senko' as const } : {}) };
 }
 
-interface Plan { pid: string; turns: TurnChoice[]; stages: string[]; prep: { training: Training; food: Food; tactic: Tactic } }
+interface Plan {
+  pid: string;
+  turns: TurnChoice[];
+  stages: string[];
+  prep: { training: Training; food: Food; tactic: Tactic };
+}
 
 /** G1 まで5〜7戦で届くプレイヤーを n 人（夜の調教・エサ・作戦も、読みきった選び方で決めておく）。 */
 function candidates(n: number): Plan[] {
@@ -74,7 +80,8 @@ function candidates(n: number): Plan[] {
       turns.push(t);
       c = playTurn(c, key, t).career;
     }
-    if (c.stage === 'kessho' && turns.length >= 5 && turns.length <= 7) out.push({ pid, turns, stages, prep: { training: longest, food: c.ability.fav ?? 'aona', tactic: 'senko' } });
+    if (c.stage === 'kessho' && turns.length >= 5 && turns.length <= 7)
+      out.push({ pid, turns, stages, prep: { training: longest, food: c.ability.fav ?? 'aona', tactic: 'senko' } });
   }
   return out;
 }
@@ -82,7 +89,18 @@ function candidates(n: number): Plan[] {
 /** サーバーを起こす（時計は START にそろえる）。 */
 function startServer(port: number): ChildProcess {
   return spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
-    env: { ...process.env, PORT: String(port), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: SALT, RATE_LIMIT_PER_MIN: '10000', ALLOW_CLOCK: '1', CLOCK_OFFSET_MS: String(START - Date.now()), VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '' },
+    env: {
+      ...process.env,
+      PORT: String(port),
+      DB_PATH: ':memory:',
+      ADMIN_TOKEN: 'x',
+      HASH_SALT: SALT,
+      RATE_LIMIT_PER_MIN: '10000',
+      ALLOW_CLOCK: '1',
+      CLOCK_OFFSET_MS: String(START - Date.now()),
+      VAPID_PUBLIC_KEY: '',
+      VAPID_PRIVATE_KEY: '',
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
@@ -100,7 +118,12 @@ async function ready(base: string): Promise<void> {
 }
 /** base のサーバーの時計を、今日（日本時間）の hh:mm まで進める。 */
 async function clockTo(base: string, hhmm: string): Promise<void> {
-  const post = (ms: number) => fetch(`${base}/api/admin/clock`, { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Math.max(0, ms) }) });
+  const post = (ms: number) =>
+    fetch(`${base}/api/admin/clock`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
+      body: JSON.stringify({ addMs: Math.max(0, ms) }),
+    });
   const now = Date.parse(((await (await post(0)).json()) as { now: string }).now);
   await post(Date.parse(`${jstDay(now)}T${hhmm}:00+09:00`) - now);
 }
@@ -111,7 +134,12 @@ async function dryRun(plan: Plan, port: number): Promise<number> {
   const srv = startServer(port);
   try {
     await ready(base);
-    const api = (path: string, body?: unknown) => fetch(`${base}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { cookie: `kc_pid=${plan.pid}`, 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const api = (path: string, body?: unknown) =>
+      fetch(`${base}${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { cookie: `kc_pid=${plan.pid}`, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
     await api('/api/kamo/season');
     for (const t of plan.turns) {
       await api('/api/kamo/season/slot', { kind: 'free' });
@@ -130,7 +158,11 @@ let server: ChildProcess | null = null;
 
 /** 録画のサーバーの時計を進める（進めたあとの時刻を返す）。 */
 async function addClock(ms: number): Promise<number> {
-  const r = await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Math.max(0, ms) }) });
+  const r = await fetch(`${BASE}/api/admin/clock`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
+    body: JSON.stringify({ addMs: Math.max(0, ms) }),
+  });
   return Date.parse(((await r.json()) as { now: string }).now);
 }
 /** 録画のサーバーの時計を、今日（日本時間）の hh:mm まで進める。 */
@@ -170,7 +202,11 @@ const OVERLAY = `(() => {
 })();`;
 
 /** 画面の配信を受け取って、1コマずつ JPEG に書く（届いた時刻も残す）。stop で止めて、コマの一覧を返す。 */
-interface Frame { file: string; t: number; w: number }
+interface Frame {
+  file: string;
+  t: number;
+  w: number;
+}
 /** 画面の配信を受け始める。返す関数を呼ぶと止まり、書いたコマの一覧が返る。 */
 async function startCapture(cdp: CDPSession, dir: string): Promise<() => Promise<Frame[]>> {
   const frames: Frame[] = [];
@@ -310,7 +346,8 @@ function parts30(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
   // 出走前: レース・調教・エサを選ぶ（速めに）
   p.push({ from: at('paddock'), to: at('race') - 0.2, sec: 2.6 });
   p.push({ from: at('race') + 0.2, to: at('race') + 3.4, sec: 3.0, cues: [{ se: 'start' }] });
-  for (let k = 0; k < Math.min(4, count('up')); k++) p.push({ from: at('up', k) + 0.1, to: at('up', k) + 1.0, sec: 0.8, cues: k === 0 ? [{ se: 'levelup' }] : [] });
+  for (let k = 0; k < Math.min(4, count('up')); k++)
+    p.push({ from: at('up', k) + 0.1, to: at('up', k) + 1.0, sec: 0.8, cues: k === 0 ? [{ se: 'levelup' }] : [] });
   // 夜の G1 の支度（字幕「G1 は毎晩21時の一発勝負」）と「……そして夜21時」
   p.push({ from: at('cupPrep'), to: at('night') + 1.2, sec: 2.6 });
   p.push({ from: at('cupStart') + 0.2, to: at('cupStart') + 1.8, sec: 1.6, cues: [{ se: 'start' }] });
@@ -324,7 +361,13 @@ function parts30(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
  * SNS 用の動画を作る（15秒・30秒）。録画のコマから見どころを切り出し（速さを変えて長さを合わせる）、はじめと終わりの札をつけ、BGM と効果音を重ねる。
  * @param build 切り方（parts15 / parts30）。終わりの札は、残りの秒数（1.2秒以上）
  */
-async function makeTeaser(frames: Frame[], cards: Record<'title' | 'end', string>, total: number, build: (m: MarkAt, c: Record<'title' | 'end', string>) => Part[], out: string): Promise<void> {
+async function makeTeaser(
+  frames: Frame[],
+  cards: Record<'title' | 'end', string>,
+  total: number,
+  build: (m: MarkAt, c: Record<'title' | 'end', string>) => Part[],
+  out: string,
+): Promise<void> {
   // 手元の時計（印）→ コマの時刻
   const off = frames.reduce((a, f) => a + (f.t - f.w), 0) / frames.length;
   const at = (name: string, k = 0): number => {
@@ -365,8 +408,40 @@ async function makeTeaser(frames: Frame[], cards: Record<'title' | 'end', string
   const mix = se.map(([, t], i) => `[${i + 2}:a]adelay=${Math.round(t * 1000)}|${Math.round(t * 1000)},volume=0.9[s${i}]`).join(';');
   // ffmpeg 4.2 の amix には normalize がないので、足したあとで入力の数だけ大きくする
   const filter = `[0:v]scale=1080:1920:flags=neighbor,format=yuv420p[v];[1:a]volume=0.55,afade=t=out:st=${total - 1.2}:d=1.2[bgm];${mix};[bgm]${se.map((_, i) => `[s${i}]`).join('')}amix=inputs=${se.length + 1}:duration=first:dropout_transition=0,volume=${se.length + 1}[a]`;
-  const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', ...inputs, '-filter_complex', filter, '-map', '[v]', '-map', '[a]', '-t', String(total),
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-tune', 'animation', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out], { stdio: 'inherit' });
+  const r = spawnSync(
+    FFMPEG,
+    [
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      ...inputs,
+      '-filter_complex',
+      filter,
+      '-map',
+      '[v]',
+      '-map',
+      '[a]',
+      '-t',
+      String(total),
+      '-c:v',
+      'libx264',
+      '-preset',
+      'slow',
+      '-crf',
+      '22',
+      '-tune',
+      'animation',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '160k',
+      '-movflags',
+      '+faststart',
+      out,
+    ],
+    { stdio: 'inherit' },
+  );
   if (r.status !== 0) throw new Error(`ffmpeg で SNS 用の動画（${total}秒）を作れませんでした`);
 }
 
@@ -542,7 +617,7 @@ try {
   const cp = await cardCtx.newPage();
   const cards: Record<'title' | 'end', string> = { title: join(RAW, 'card-title.jpg'), end: join(RAW, 'card-end.jpg') };
   for (const kind of ['title', 'end'] as const) {
-    await cp.setContent(cardHtml(kind, BASE).replace("{W}", "312"), { waitUntil: 'networkidle' });
+    await cp.setContent(cardHtml(kind, BASE).replace('{W}', '312'), { waitUntil: 'networkidle' });
     await cp.evaluate(() => document.fonts.ready);
     await cp.screenshot({ path: cards[kind], type: 'jpeg', quality: 95 });
   }
@@ -553,9 +628,41 @@ try {
   if (errors.length) throw new Error(`画面のエラー: ${errors.join('\n')}`);
   if (frames.length < 2) throw new Error('コマが届きませんでした');
   // コマを届いた時刻どおりに並べる（画面が変わらないあいだはコマが来ないので、前のコマを長く出す）
-  const seq = toSequence(frames.map((f, i) => ({ file: f.file, sec: (frames[i + 1]?.t ?? f.t + 1.5) - f.t })), join(RAW, 'full'));
+  const seq = toSequence(
+    frames.map((f, i) => ({ file: f.file, sec: (frames[i + 1]?.t ?? f.t + 1.5) - f.t })),
+    join(RAW, 'full'),
+  );
   // mp4（H.264・yuv420p・30fps。SNS にそのまま載る形）
-  const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', '-framerate', '30', '-i', seq, '-vf', 'scale=1080:1920:flags=neighbor', '-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-tune', 'animation', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', OUT], { stdio: 'inherit' });
+  const r = spawnSync(
+    FFMPEG,
+    [
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-framerate',
+      '30',
+      '-i',
+      seq,
+      '-vf',
+      'scale=1080:1920:flags=neighbor',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'slow',
+      '-crf',
+      '26',
+      '-tune',
+      'animation',
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
+      '-an',
+      OUT,
+    ],
+    { stdio: 'inherit' },
+  );
   if (r.status !== 0) throw new Error(`ffmpeg で mp4 にできませんでした（コマは ${RAW} に残しました）`);
   say(`動画: ${OUT}${existsSync(OUT) ? '' : '（見つかりません）'}`);
   for (const t of TEASERS) {

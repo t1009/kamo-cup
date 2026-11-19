@@ -36,7 +36,10 @@ export async function claimSeat(ctx: GameCtx, seats: number, playerId: string, n
   // 番号は、とった順（同時にとっても重ならないよう、いちばん大きい番号の次にする）
   await ctx.db.run(
     'INSERT OR IGNORE INTO kamo_beta (player_id, network_key, seat, created_at) SELECT ?, ?, COALESCE(MAX(seat), 0) + 1, ? FROM kamo_beta',
-    playerId, network, new Date(ctx.now()).toISOString());
+    playerId,
+    network,
+    new Date(ctx.now()).toISOString(),
+  );
   const after = await betaView(ctx, seats, playerId);
   // 同時にとって、番号が席の数を超えたら、とり消す（満席）
   if (after.mine === null || after.mine > seats) {

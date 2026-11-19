@@ -35,10 +35,7 @@ describe('読みメモ', () => {
   });
 
   it('水が得意なら、水の長いコースが「合いそう」、陸の長いコースは「合わなさそう」', () => {
-    const m = readMemo([
-      { feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] },
-      { sectionRanks: [5, 1, 5] },
-    ]);
+    const m = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }, { sectionRanks: [5, 1, 5] }]);
     expect(optionFit(m, { course: yosui, weather: 'hare', seed: 1 }).label).toBe('合いそう');
     expect(optionFit(m, { course: saka, weather: 'hare', seed: 1 }).label).toBe('合わなさそう');
   });

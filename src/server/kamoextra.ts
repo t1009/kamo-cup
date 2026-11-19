@@ -11,7 +11,22 @@
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { MAIN_SIZE, MAIN_TITLE, cupOption, cupPrepCloseAt } from '../core/duckcup.ts';
-import { COURSES, PLAIN_FOODS, SEASON_RACES, TACTICS, hashSeed, ownerNickname, rng, simulateRace, type Entrant, type Food, type Rival, type Tactic, type Training, type Weather } from '../core/duckrace.ts';
+import {
+  COURSES,
+  PLAIN_FOODS,
+  SEASON_RACES,
+  TACTICS,
+  hashSeed,
+  ownerNickname,
+  rng,
+  simulateRace,
+  type Entrant,
+  type Food,
+  type Rival,
+  type Tactic,
+  type Training,
+  type Weather,
+} from '../core/duckrace.ts';
 import { TRAININGS, prepareTurn, type FixedRace, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { finalCloseAt, jstDate, kamoKey, replayTurns, type CupMap } from './kamo.ts';
@@ -43,20 +58,29 @@ interface ExtraPrep {
 function readPrep(raw: unknown): ExtraPrep {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const o = raw as Record<string, unknown>;
-  if (!TRAININGS.includes(o.training as Training) || !PLAIN_FOODS.includes(o.food as Food) || !TACTICS.includes(o.tactic as Tactic)) throw new GameError('調教・エサ・作戦が読めません');
+  if (!TRAININGS.includes(o.training as Training) || !PLAIN_FOODS.includes(o.food as Food) || !TACTICS.includes(o.tactic as Tactic))
+    throw new GameError('調教・エサ・作戦が読めません');
   return { training: o.training as Training, food: o.food as Food, tactic: o.tactic as Tactic };
 }
 
 /** そのおかわりの卵の自動マッチングの相手（再現に使う）。 */
 async function practiceMatches(ctx: GameCtx, playerId: string, date: string, eggNo: number) {
-  const rows = await ctx.db.all<{ id: number; race_no: number; rivals: string }>('SELECT id, race_no, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = ?', playerId, date, eggNo);
+  const rows = await ctx.db.all<{ id: number; race_no: number; rivals: string }>(
+    'SELECT id, race_no, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = ?',
+    playerId,
+    date,
+    eggNo,
+  );
   return new Map(rows.map((r) => [Number(r.id), { raceNo: Number(r.race_no), rivals: JSON.parse(r.rivals) as Rival[] }]));
 }
 
 /** おかわりの卵の、おかわりの組の記録（番号 → 自分から見た組）。引退の記録の再現と、画面の続きに使う。 */
 export async function practiceCupsOf(ctx: GameCtx, playerId: string, date: string): Promise<{ map: CupMap; obj: Record<string, FixedRace> }> {
   const rows = await ctx.db.all<{ id: number; seed: number; course: string; weather: string; field: string; players: string }>(
-    "SELECT id, seed, course, weather, field, players FROM kamo_cup_heat WHERE date = ? AND kind = 'extra' AND players LIKE ?", date, `%"${seatId(playerId)}"%`);
+    "SELECT id, seed, course, weather, field, players FROM kamo_cup_heat WHERE date = ? AND kind = 'extra' AND players LIKE ?",
+    date,
+    `%"${seatId(playerId)}"%`,
+  );
   const map: CupMap = new Map();
   const obj: Record<string, FixedRace> = {};
   for (const r of rows) {
@@ -74,7 +98,14 @@ export async function practiceCupsOf(ctx: GameCtx, playerId: string, date: strin
 async function practiceDuck(ctx: GameCtx, salt: string, playerId: string, date: string, eggNo: number, name: string, turns: TurnChoice[]) {
   const key = await kamoKey(salt, playerId);
   const items = await itemsFor(ctx, playerId, date, eggNo);
-  const c = replayTurns(key, { date, eggNo, name, turns }, ctx.words.ng, await practiceMatches(ctx, playerId, date, eggNo), items, (await practiceCupsOf(ctx, playerId, date)).map).career;
+  const c = replayTurns(
+    key,
+    { date, eggNo, name, turns },
+    ctx.words.ng,
+    await practiceMatches(ctx, playerId, date, eggNo),
+    items,
+    (await practiceCupsOf(ctx, playerId, date)).map,
+  ).career;
   return c.stage === 'kessho' && c.races.length < SEASON_RACES ? { key, career: c } : null;
 }
 
@@ -92,18 +123,33 @@ export async function enterExtra(ctx: GameCtx, salt: string, who: Who, raw: unkn
   // 今週の卵が今夜の KAMO CUP に出る人は、おかわりでは出ない（1人1晩1羽）
   const night = await nightOf(ctx, date);
   if (night?.heats.some((h) => h.includes(who.playerId))) throw new GameError('今夜は今日の卵が G1 に出るので、おかわりの組には出られません');
-  if (await ctx.db.get('SELECT 1 FROM kamo_extra_night WHERE date = ?', date)) throw new GameError('今夜のおかわりの組の申し込みは締め切りました（その場で CPU の G1 を走れます）');
+  if (await ctx.db.get('SELECT 1 FROM kamo_extra_night WHERE date = ?', date))
+    throw new GameError('今夜のおかわりの組の申し込みは締め切りました（その場で CPU の G1 を走れます）');
   await ctx.db.run(
     `INSERT INTO kamo_extra_entry (date, player_id, egg_no, name, turns, training, food, tactic, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (date, player_id) DO UPDATE SET egg_no = excluded.egg_no, name = excluded.name, turns = excluded.turns, training = excluded.training, food = excluded.food, tactic = excluded.tactic, created_at = excluded.created_at`,
-    date, who.playerId, o.eggNo as number, duck.career.name, JSON.stringify(turns), p.training, p.food, p.tactic, new Date(ctx.now()).toISOString());
+    date,
+    who.playerId,
+    o.eggNo as number,
+    duck.career.name,
+    JSON.stringify(turns),
+    p.training,
+    p.food,
+    p.tactic,
+    new Date(ctx.now()).toISOString(),
+  );
 }
 
 /** 申し込みをやめる（20時30分まで）。 */
 export async function cancelExtra(ctx: GameCtx, playerId: string): Promise<void> {
   const date = jstDate(ctx.now());
-  const del = await ctx.db.run('DELETE FROM kamo_extra_entry WHERE date = ? AND player_id = ? AND NOT EXISTS (SELECT 1 FROM kamo_extra_night WHERE date = ?)', date, playerId, date);
-  if (del.changes === 0 && await ctx.db.get('SELECT 1 FROM kamo_extra_night WHERE date = ?', date)) throw new GameError('締切を過ぎたので、やめられません');
+  const del = await ctx.db.run(
+    'DELETE FROM kamo_extra_entry WHERE date = ? AND player_id = ? AND NOT EXISTS (SELECT 1 FROM kamo_extra_night WHERE date = ?)',
+    date,
+    playerId,
+    date,
+  );
+  if (del.changes === 0 && (await ctx.db.get('SELECT 1 FROM kamo_extra_night WHERE date = ?', date))) throw new GameError('締切を過ぎたので、やめられません');
 }
 
 /** その夜のおかわりの組（20時30分を過ぎていて、まだなければ決める）。 */
@@ -139,13 +185,24 @@ async function extraNightOf(ctx: GameCtx, date: string): Promise<ExtraNight | nu
     }
     return seats;
   });
-  await ctx.db.run('INSERT OR IGNORE INTO kamo_extra_night (date, heats, fill, state, created_at) VALUES (?, ?, ?, ?, ?)', date, JSON.stringify(heats), JSON.stringify(fill), 'open', new Date(ctx.now()).toISOString());
+  await ctx.db.run(
+    'INSERT OR IGNORE INTO kamo_extra_night (date, heats, fill, state, created_at) VALUES (?, ?, ?, ?, ?)',
+    date,
+    JSON.stringify(heats),
+    JSON.stringify(fill),
+    'open',
+    new Date(ctx.now()).toISOString(),
+  );
   return extraNightOf(ctx, date);
 }
 
 /** 出走するおかわりのカモ（申し込みの手順を再現して、申し込んだ調教・エサ・作戦を足した1羽）。 */
 async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: string): Promise<Entrant | null> {
-  const e = await ctx.db.get<{ egg_no: number; name: string; turns: string; training: string; food: string; tactic: string }>('SELECT egg_no, name, turns, training, food, tactic FROM kamo_extra_entry WHERE date = ? AND player_id = ?', date, playerId);
+  const e = await ctx.db.get<{ egg_no: number; name: string; turns: string; training: string; food: string; tactic: string }>(
+    'SELECT egg_no, name, turns, training, food, tactic FROM kamo_extra_entry WHERE date = ? AND player_id = ?',
+    date,
+    playerId,
+  );
   if (!e) return null;
   const duck = await practiceDuck(ctx, salt, playerId, date, Number(e.egg_no), e.name, JSON.parse(e.turns) as TurnChoice[]).catch(() => null);
   if (!duck) return null;
@@ -162,7 +219,10 @@ export async function settleExtra(ctx: GameCtx, salt: string, date: string): Pro
   const nowIso = new Date(ctx.now()).toISOString();
   const claim = await ctx.db.run(
     "UPDATE kamo_extra_night SET state = 'settling', settled_at = ? WHERE date = ? AND (state = 'open' OR (state = 'settling' AND settled_at < ?))",
-    nowIso, date, new Date(ctx.now() - STALE_MS).toISOString());
+    nowIso,
+    date,
+    new Date(ctx.now() - STALE_MS).toISOString(),
+  );
   if (claim.changes === 0) return;
   const { course, weather } = cupOption(date);
   for (const [h, seatsOf] of night.heats.entries()) {
@@ -185,7 +245,17 @@ export async function settleExtra(ctx: GameCtx, salt: string, date: string): Pro
     const res = simulateRace(field, seed, course, weather);
     await ctx.db.run(
       'INSERT OR IGNORE INTO kamo_cup_heat (date, heat, kind, seed, course, weather, field, players, places, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      date, no, 'extra', seed, course.id, weather, JSON.stringify(field), JSON.stringify(seats.map((x) => x.pid)), JSON.stringify(res.order), nowIso);
+      date,
+      no,
+      'extra',
+      seed,
+      course.id,
+      weather,
+      JSON.stringify(field),
+      JSON.stringify(seats.map((x) => x.pid)),
+      JSON.stringify(res.order),
+      nowIso,
+    );
   }
   await ctx.db.run("UPDATE kamo_extra_night SET state = 'settled', settled_at = ? WHERE date = ?", new Date(ctx.now()).toISOString(), date);
   if (night.heats.length) log.info(`おかわりの組を走らせました: ${date} ${night.heats.length}組`);
@@ -218,16 +288,27 @@ export interface ExtraMine {
 /** 今夜のおかわりの欄に出すもの（申しこんだか・選んだ手順・締切・結果が出たか など）を集める。 */
 export async function extraMine(ctx: GameCtx, playerId: string): Promise<ExtraMine> {
   const date = jstDate(ctx.now());
-  const e = await ctx.db.get<{ egg_no: number; training: string; food: string; tactic: string }>('SELECT egg_no, training, food, tactic FROM kamo_extra_entry WHERE date = ? AND player_id = ?', date, playerId);
+  const e = await ctx.db.get<{ egg_no: number; training: string; food: string; tactic: string }>(
+    'SELECT egg_no, training, food, tactic FROM kamo_extra_entry WHERE date = ? AND player_id = ?',
+    date,
+    playerId,
+  );
   const night = await ctx.db.get<{ state: string }>('SELECT state FROM kamo_extra_night WHERE date = ?', date);
   const cups = await practiceCupsOf(ctx, playerId, date);
   const first = Object.entries(cups.obj)[0];
   const { course, weather } = cupOption(date);
   return {
-    date, entered: !!e, eggNo: e ? Number(e.egg_no) : null, prep: e ? readPrep(e) : null,
-    closeAt: new Date(cupPrepCloseAt(date)).toISOString(), startAt: new Date(finalCloseAt(date)).toISOString(),
-    closed: ctx.now() >= cupPrepCloseAt(date), settled: night?.state === 'settled',
-    course: course.id, weather,
-    heatId: first ? Number(first[0]) : null, fixed: first ? first[1] : null,
+    date,
+    entered: !!e,
+    eggNo: e ? Number(e.egg_no) : null,
+    prep: e ? readPrep(e) : null,
+    closeAt: new Date(cupPrepCloseAt(date)).toISOString(),
+    startAt: new Date(finalCloseAt(date)).toISOString(),
+    closed: ctx.now() >= cupPrepCloseAt(date),
+    settled: night?.state === 'settled',
+    course: course.id,
+    weather,
+    heatId: first ? Number(first[0]) : null,
+    fixed: first ? first[1] : null,
   };
 }

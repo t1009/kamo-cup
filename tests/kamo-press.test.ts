@@ -11,7 +11,10 @@ import { PRESS_FILES, PRESS_TEXT, PRESS_ZIP } from '../src/server/presskit.ts';
 function setup(withContact: boolean) {
   const { ctx } = makeCtx('2026-11-20T10:00:00+09:00');
   return createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
     getIp: () => '203.0.113.5',

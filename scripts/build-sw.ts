@@ -19,7 +19,9 @@ function walk(dir: string): string[] {
 }
 
 // プレスキット（D181）は記事を書く人のためのもので大きいので、遊ぶ人の端末にはしまわない
-const files = walk(DIST).filter((p) => p !== '/sw.js' && p !== '/_headers' && !p.startsWith('/sound/') && !p.startsWith('/press/') && !p.endsWith('.map')).sort();
+const files = walk(DIST)
+  .filter((p) => p !== '/sw.js' && p !== '/_headers' && !p.startsWith('/sound/') && !p.startsWith('/press/') && !p.endsWith('.map'))
+  .sort();
 const hash = createHash('sha256');
 for (const f of files) hash.update(f).update(readFileSync(join(DIST, f)));
 const version = hash.digest('hex').slice(0, 12);

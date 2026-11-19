@@ -32,7 +32,10 @@ try {
   const ctx = await browser.newContext({ viewport: { width: Number(process.env.DUCK_W ?? 390), height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
-  const shot = (name: string) => { taken.add(name); return page.screenshot({ path: `${OUT}/${name}.png` }); };
+  const shot = (name: string) => {
+    taken.add(name);
+    return page.screenshot({ path: `${OUT}/${name}.png` });
+  };
   /** 出走前の手順（レースを選ぶ → 調教 → エサ）。アニメが終わるのを待つ。 */
   const prepare = async (t: string, f: string, shots = false) => {
     await page.waitForSelector('[data-t]');
@@ -121,7 +124,14 @@ try {
   await page.click('[data-start]');
   await page.waitForSelector('canvas');
   // レースの途中（実時間で撮る）
-  for (const [ms, name] of [[1200, 'd04-race-start'], [3000, 'd05-race-a'], [3000, 'd06-race-b'], [3000, 'd07-race-c'], [3000, 'd08-race-d'], [3000, 'd09-race-finish']] as const) {
+  for (const [ms, name] of [
+    [1200, 'd04-race-start'],
+    [3000, 'd05-race-a'],
+    [3000, 'd06-race-b'],
+    [3000, 'd07-race-c'],
+    [3000, 'd08-race-d'],
+    [3000, 'd09-race-finish'],
+  ] as const) {
     await page.waitForTimeout(ms);
     await shot(name);
     if (await page.$('[data-next]')) break;
@@ -171,7 +181,13 @@ try {
         await page.click('[data-quiz]');
         continue;
       }
-      const b = (await page.$('[data-run]')) ? '[data-run]' : (await page.$('[data-catchup]')) ? '[data-catchup]' : (await page.$('[data-advance]')) ? '[data-advance]' : null;
+      const b = (await page.$('[data-run]'))
+        ? '[data-run]'
+        : (await page.$('[data-catchup]'))
+          ? '[data-catchup]'
+          : (await page.$('[data-advance]'))
+            ? '[data-advance]'
+            : null;
       if (!b) break;
       await page.click(b);
       if (await page.waitForSelector('[data-skip-ad]', { timeout: 1500 }).catch(() => null)) {
@@ -303,7 +319,11 @@ try {
     await page.waitForSelector('[data-b="2"][aria-pressed="true"]');
     await shot('d15-final');
     const f = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closeAt: string };
-    await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: Date.parse(f.closeAt) - Date.now() + 60_000 }) });
+    await fetch(`${BASE}/api/admin/clock`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
+      body: JSON.stringify({ addMs: Date.parse(f.closeAt) - Date.now() + 60_000 }),
+    });
     await page.click('[data-back]');
     await page.click('[data-final]');
   }
@@ -328,7 +348,13 @@ try {
   await p2.click('[data-b="3"]');
   await p2.click('[data-start]');
   await p2.waitForSelector('canvas');
-  for (const [ms, name] of [[2500, 'r1'], [3000, 'r2'], [3000, 'r3'], [3000, 'r4'], [2500, 'r5']] as const) {
+  for (const [ms, name] of [
+    [2500, 'r1'],
+    [3000, 'r2'],
+    [3000, 'r3'],
+    [3000, 'r4'],
+    [2500, 'r5'],
+  ] as const) {
     await p2.waitForTimeout(ms);
     const c = await p2.$('.race-wrap');
     await c?.screenshot({ path: `${OUT}/${name}.png` });

@@ -2,14 +2,39 @@
  * 気質（体重・気性・賢さ・我慢強さ）のテスト。どれも両はしに得と損があることを、レースの結果で確かめる。
  */
 import { describe, expect, it } from 'vitest';
-import { COURSES, makeAbility, newCareer, rng, simulateRace, STATS, statOf, type Ability, type Entrant, type Stat, type Tactic, type Weather } from '../src/core/duckrace.ts';
+import {
+  COURSES,
+  makeAbility,
+  newCareer,
+  rng,
+  simulateRace,
+  STATS,
+  statOf,
+  type Ability,
+  type Entrant,
+  type Stat,
+  type Tactic,
+  type Weather,
+} from '../src/core/duckrace.ts';
 import { readMemo } from '../src/core/duckmemo.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 
 /** 能力のそろった6羽。0番だけ気質を変える。 */
 function field(stat: Stat, value: number, seed: number, tactic: Tactic = 'jizai', othersTactic: Tactic = 'jizai'): Entrant[] {
   return Array.from({ length: 6 }, (_, i) => {
-    const base: Ability = { ...makeAbility(rng(seed * 11 + i), 1), run: 5, swim: 5, fly: 5, stamina: 5, quirk: 'majime', quirk2: undefined, weight: 0, temper: 0, wits: 0, grit: 0 };
+    const base: Ability = {
+      ...makeAbility(rng(seed * 11 + i), 1),
+      run: 5,
+      swim: 5,
+      fly: 5,
+      stamina: 5,
+      quirk: 'majime',
+      quirk2: undefined,
+      weight: 0,
+      temper: 0,
+      wits: 0,
+      grit: 0,
+    };
     const ability = i === 0 ? { ...base, [stat]: value } : base;
     return { name: `カモ${i}`, lane: i + 1, ability, cond: 0, look: i, isPlayer: i === 0, tactic: i === 0 ? tactic : othersTactic };
   });

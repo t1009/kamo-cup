@@ -16,7 +16,10 @@ vi.setConfig({ testTimeout: 30_000 });
 function setup() {
   const { ctx, clock } = makeCtx('2026-11-13T10:00:00+09:00');
   const app = createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
     getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
@@ -40,9 +43,26 @@ function browser(app: ReturnType<typeof setup>['app'], ip: string) {
   };
 }
 
-type Duel = { code: string; ready: boolean; mine: boolean; wins: number; losses: number; tries: Array<{ won: boolean }>; myTry: { place: number; ownerPlace: number; tries: number; left: number } | null; duck: { name: string } };
+type Duel = {
+  code: string;
+  ready: boolean;
+  mine: boolean;
+  wins: number;
+  losses: number;
+  tries: Array<{ won: boolean }>;
+  myTry: { place: number; ownerPlace: number; tries: number; left: number } | null;
+  duck: { name: string };
+};
 type Race = { field: Entrant[]; seed: number; course: string; weather: 'hare' | 'ame' | 'kaze'; order: number[]; me: number; place: number };
-type Live = { id: number; status: string; code: string | null; host: boolean; nextId: number | null; members: Array<{ me: boolean; ready: boolean }>; race: (Race & { pt: number; heats: number; overall: Array<{ me: boolean; time: number; heat: number }>; overallPlace: number }) | null };
+type Live = {
+  id: number;
+  status: string;
+  code: string | null;
+  host: boolean;
+  nextId: number | null;
+  members: Array<{ me: boolean; ready: boolean }>;
+  race: (Race & { pt: number; heats: number; overall: Array<{ me: boolean; time: number; heat: number }>; overallPlace: number }) | null;
+};
 
 const PREP = { training: 'run', food: 'sakana', tactic: 'sashi' } as const;
 
@@ -104,14 +124,20 @@ describe('挑戦状（D107）', () => {
     const view = await b<Duel>(`/api/kamo/duel/${code}`);
     expect(view.json.mine).toBe(false);
     expect(view.json.duck.name).toBe('ガー子');
-    const r = await b<Race & { ownerPlace: number }>(`/api/kamo/duel/${code}/run`, { prep: { training: 'swim', food: 'pan', tactic: 'senko' }, name: 'ポチャ丸' });
+    const r = await b<Race & { ownerPlace: number }>(`/api/kamo/duel/${code}/run`, {
+      prep: { training: 'swim', food: 'pan', tactic: 'senko' },
+      name: 'ポチャ丸',
+    });
     expect(r.status).toBe(200);
     expect(r.json.field[r.json.me]!.isPlayer).toBe(true);
     expect(r.json.field.filter((e) => e.owner).length).toBe(2);
     expect(r.json.place).not.toBe(r.json.ownerPlace);
     expect(sameRace(r.json)).toBe(true);
     // 勝ったら終わり。負けたら、手順を変えて3回まで（D108）。結果は、挑んだ人にも挑戦した人にも見える
-    const preps = [{ training: 'run', food: 'pan', tactic: 'senko' }, { training: 'fly', food: 'aona', tactic: 'jizai' }] as const;
+    const preps = [
+      { training: 'run', food: 'pan', tactic: 'senko' },
+      { training: 'fly', food: 'aona', tactic: 'jizai' },
+    ] as const;
     let last = r.json;
     let tries = 1;
     for (const p of preps) {
@@ -263,7 +289,8 @@ describe('仲間の部屋（D111）', () => {
     const bs = Array.from({ length: 8 }, (_, i) => browser(s.app, `198.51.100.${i + 1}`));
     for (const b of bs) await b('/api/kamo/me');
     const room = await bs[0]!<Live>('/api/kamo/live/room', { name: 'カモゼロ' });
-    for (const [i, b] of bs.slice(1).entries()) expect((await b<Live>('/api/kamo/live/join', { name: `カモ${'イニサンシゴロクナナ'.slice(i, i + 1)}`, code: room.json.code })).status).toBe(200);
+    for (const [i, b] of bs.slice(1).entries())
+      expect((await b<Live>('/api/kamo/live/join', { name: `カモ${'イニサンシゴロクナナ'.slice(i, i + 1)}`, code: room.json.code })).status).toBe(200);
     await bs[0]!(`/api/kamo/live/${room.json.id}/start`, { prepSec: 40 });
     s.clock.t += 41_000;
     const v = await bs[3]!<Live>(`/api/kamo/live/${room.json.id}`);
@@ -362,16 +389,37 @@ describe('ハンデ戦（D154）', () => {
     const e = versusEntrant(c, 'k1', DEFAULT_PREP, 'たぬき');
     let backWins = 0;
     for (let s = 1; s <= 40; s++) {
-      const field: Entrant[] = [{ ...e, lane: 1 }, { ...e, lane: 2, name: 'うしろ', back: 36 }];
+      const field: Entrant[] = [
+        { ...e, lane: 1 },
+        { ...e, lane: 2, name: 'うしろ', back: 36 },
+      ];
       const { course, weather } = versusCourse(s);
       if (simulateRace(field, s, course, weather).order[0] === 1) backWins++;
     }
     expect(backWins).toBeLessThan(6);
     // 実況: いちばん後ろからスタートするカモを言う（英語にもなる）
     const { course, weather } = versusCourse(1);
-    const ev = simulateRace([{ ...e, lane: 1 }, { ...e, lane: 2, name: 'うしろ', back: 36 }], 1, course, weather).events.find((x) => x.text.startsWith('ハンデ戦'));
+    const ev = simulateRace(
+      [
+        { ...e, lane: 1 },
+        { ...e, lane: 2, name: 'うしろ', back: 36 },
+      ],
+      1,
+      course,
+      weather,
+    ).events.find((x) => x.text.startsWith('ハンデ戦'));
     expect(ev?.text).toBe('ハンデ戦。いちばん後ろは 2番 うしろ（36m 後ろから）');
     expect(toEnglish(ev!.text)).toBe('Handicap race: #2 うしろ starts furthest back (36m)');
-    expect(simulateRace([{ ...e, lane: 1 }, { ...e, lane: 2 }], 1, course, weather).events.some((x) => x.text.startsWith('ハンデ戦'))).toBe(false);
+    expect(
+      simulateRace(
+        [
+          { ...e, lane: 1 },
+          { ...e, lane: 2 },
+        ],
+        1,
+        course,
+        weather,
+      ).events.some((x) => x.text.startsWith('ハンデ戦')),
+    ).toBe(false);
   });
 });

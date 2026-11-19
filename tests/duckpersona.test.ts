@@ -3,8 +3,23 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  makeAbility, newCareer, nextField, raceOptions, rarityTitle, revealLines, rng, simulateRace, traitChoices, traitHint, COURSES, QUIRKS, QUIRK_NAME, STAGE_LABEL,
-  type Ability, type Entrant, type Tactic,
+  makeAbility,
+  newCareer,
+  nextField,
+  raceOptions,
+  rarityTitle,
+  revealLines,
+  rng,
+  simulateRace,
+  traitChoices,
+  traitHint,
+  COURSES,
+  QUIRKS,
+  QUIRK_NAME,
+  STAGE_LABEL,
+  type Ability,
+  type Entrant,
+  type Tactic,
 } from '../src/core/duckrace.ts';
 import { readMemo, tacticAdvice } from '../src/core/duckmemo.ts';
 import { kamoCardGif } from '../src/pixel/kamo-card-gif.ts';
@@ -69,7 +84,10 @@ describe('性格', () => {
 
   it('読みメモは、見えた性格を回数の多い順に並べる', () => {
     const memo = readMemo([{ traits: ['oikomi'] }, { traits: ['majime', 'oikomi'] }, {}]);
-    expect(memo.traits).toEqual([{ trait: 'oikomi', count: 2 }, { trait: 'majime', count: 1 }]);
+    expect(memo.traits).toEqual([
+      { trait: 'oikomi', count: 2 },
+      { trait: 'majime', count: 1 },
+    ]);
   });
 
   it('答え合わせに、2つの性格の名前が出る', () => {
@@ -103,7 +121,10 @@ describe('作戦', () => {
   it('自分の作戦を変えても、相手の作戦と持ち主は変わらない', () => {
     const c = { ...newCareer('2026-11-12', 'k'), stage: 'yosen' as const };
     const opt = raceOptions(c, 'k')[0]!;
-    const pick = (t: Tactic) => nextField(c, 'k', 'run', opt, 0, t).field.filter((e) => !e.isPlayer).map((e) => [e.tactic, e.owner, e.ability.run]);
+    const pick = (t: Tactic) =>
+      nextField(c, 'k', 'run', opt, 0, t)
+        .field.filter((e) => !e.isPlayer)
+        .map((e) => [e.tactic, e.owner, e.ability.run]);
     expect(pick('sashi')).toEqual(pick('senko'));
   });
 
@@ -118,14 +139,25 @@ describe('作戦', () => {
 describe('自動マッチング（ほかの人のカモ）', () => {
   it('相手がいなければ、全員 CPU（持ち主なし。架空の持ち主は付けない）', () => {
     const c = newCareer('2026-11-12', 'g1');
-    expect(nextField(c, 'g1', 'run').field.filter((x) => !x.isPlayer).every((e) => !e.owner)).toBe(true);
+    expect(
+      nextField(c, 'g1', 'run')
+        .field.filter((x) => !x.isPlayer)
+        .every((e) => !e.owner),
+    ).toBe(true);
   });
 
   it('選ばれた相手は自分以外の枠に先頭から入り、足りない枠は CPU。自分の枠と能力は変わらない', async () => {
     const { ownerNickname } = await import('../src/core/duckrace.ts');
     const c = { ...newCareer('2026-11-12', 'g2'), stage: 'yosen' as const };
     const opt = raceOptions(c, 'g2')[0]!;
-    const rv = { name: 'ほかのカモ', look: 7, ability: { ...makeAbility(rng(1), 1), quirk: 'majime' as const }, cond: 0.01, tactic: 'senko' as const, owner: ownerNickname('p9') };
+    const rv = {
+      name: 'ほかのカモ',
+      look: 7,
+      ability: { ...makeAbility(rng(1), 1), quirk: 'majime' as const },
+      cond: 0.01,
+      tactic: 'senko' as const,
+      owner: ownerNickname('p9'),
+    };
     const a = nextField(c, 'g2', 'run', opt, 0, 'jizai');
     const b = nextField(c, 'g2', 'run', opt, 0, 'jizai', [rv, rv]);
     const others = b.field.filter((e) => !e.isPlayer);
@@ -139,33 +171,99 @@ describe('自動マッチング（ほかの人のカモ）', () => {
 describe('引退カード', () => {
   it('1200×630 で描け、使う文字はすべてドット文字の表にある', () => {
     const r = renderKamoCard({
-      name: 'ガー子', look: 123, lookName: '水玉', dayLabel: '11月12日の卵', head: '決勝 2着', tone: 'good',
-      races: [{ stage: 'maiden', place: 3 }, { stage: 'maiden', place: 1 }, { stage: 'yosen', place: 2 }, { stage: 'junkessho', place: 1 }, { stage: 'kessho', place: 2 }],
-      topPercent: 4, trials: 1500, title: rarityTitle(4), readHits: 2, readOf: 3, losers: 37,
+      name: 'ガー子',
+      look: 123,
+      lookName: '水玉',
+      dayLabel: '11月12日の卵',
+      head: '決勝 2着',
+      tone: 'good',
+      races: [
+        { stage: 'maiden', place: 3 },
+        { stage: 'maiden', place: 1 },
+        { stage: 'yosen', place: 2 },
+        { stage: 'junkessho', place: 1 },
+        { stage: 'kessho', place: 2 },
+      ],
+      topPercent: 4,
+      trials: 1500,
+      title: rarityTitle(4),
+      readHits: 2,
+      readOf: 3,
+      losers: 37,
     });
     expect([r.w, r.h]).toEqual([KAMO_CARD_W, KAMO_CARD_H]);
     const words = [
-      '同じ卵の1,500羽の中で', '上位 100%', '戦績', '読み当て 3/3', '応援した見物人999人が泣いた', '自力読み', 'お金を賭けないカモレース　', 'ふつうのカモ', '#KAMOCUP', '未条オ決', '月日の週おかわり卵', '優勝',
-      '未勝利のまま引退', '決勝 1着', 'で敗退', ...Object.values(STAGE_LABEL), ...[0.5, 3, 10, 30, 80].map(rarityTitle),
+      '同じ卵の1,500羽の中で',
+      '上位 100%',
+      '戦績',
+      '読み当て 3/3',
+      '応援した見物人999人が泣いた',
+      '自力読み',
+      'お金を賭けないカモレース　',
+      'ふつうのカモ',
+      '#KAMOCUP',
+      '未条オ決',
+      '月日の週おかわり卵',
+      '優勝',
+      '未勝利のまま引退',
+      '決勝 1着',
+      'で敗退',
+      ...Object.values(STAGE_LABEL),
+      ...[0.5, 3, 10, 30, 80].map(rarityTitle),
     ];
     expect(missingChars(words.join(''))).toEqual([]);
   });
 
   it('縦長（1080×1920）でも描け、9戦・長い名前・わざ4つ・英語でもはみ出して落ちない', () => {
     const base = {
-      look: 999, lookName: 'こげ茶・ちょびひげ・王冠', dayLabel: '11月12日のおかわり', head: '未勝利のまま引退', tone: 'bad' as const,
-      races: Array.from({ length: 9 }, (_, k) => ({ stage: (k < 3 ? 'maiden' : k < 5 ? 'yosen' : k < 7 ? 'junkessho' : 'kessho') as 'maiden', place: (k % 6) + 1 })),
-      topPercent: 100, trials: 1500, title: rarityTitle(100), readHits: 3, readOf: 3, losers: 999, nohint: true,
+      look: 999,
+      lookName: 'こげ茶・ちょびひげ・王冠',
+      dayLabel: '11月12日のおかわり',
+      head: '未勝利のまま引退',
+      tone: 'bad' as const,
+      races: Array.from({ length: 9 }, (_, k) => ({
+        stage: (k < 3 ? 'maiden' : k < 5 ? 'yosen' : k < 7 ? 'junkessho' : 'kessho') as 'maiden',
+        place: (k % 6) + 1,
+      })),
+      topPercent: 100,
+      trials: 1500,
+      title: rarityTitle(100),
+      readHits: 3,
+      readOf: 3,
+      losers: 999,
+      nohint: true,
       waza: ['雨巧者', '風よみ', 'スタートダッシュ', '競り勝ち'],
     };
     const ja = renderKamoCardTall({ ...base, name: 'ながいなまえのカモ' });
     expect([ja.w, ja.h]).toEqual([KAMO_TALL_W, KAMO_TALL_H]);
-    const en = renderKamoCardTall({ ...base, name: 'ながいなまえのカモ', en: true, lookName: 'Brown', title: 'Late bloomer', waza: ['Rain lover', 'Wind reader', 'Quick start', 'Close finisher'] });
+    const en = renderKamoCardTall({
+      ...base,
+      name: 'ながいなまえのカモ',
+      en: true,
+      lookName: 'Brown',
+      title: 'Late bloomer',
+      waza: ['Rain lover', 'Wind reader', 'Quick start', 'Close finisher'],
+    });
     expect([en.w, en.h]).toEqual([KAMO_TALL_W, KAMO_TALL_H]);
   });
 
   it('動くカード（GIF）が作れ、コマごとにカモが動く（D104）', () => {
-    const d = { name: 'ガー子', look: 505, lookName: '', dayLabel: '11月12日の卵', head: '決勝 1着', tone: 'win' as const, races: [{ stage: 'kessho' as const, place: 1 }], topPercent: 1, trials: 1500, title: rarityTitle(1), readHits: 3, readOf: 3, losers: null, stage: 'stage-yuki' };
+    const d = {
+      name: 'ガー子',
+      look: 505,
+      lookName: '',
+      dayLabel: '11月12日の卵',
+      head: '決勝 1着',
+      tone: 'win' as const,
+      races: [{ stage: 'kessho' as const, place: 1 }],
+      topPercent: 1,
+      trials: 1500,
+      title: rarityTitle(1),
+      readHits: 3,
+      readOf: 3,
+      losers: null,
+      stage: 'stage-yuki',
+    };
     const g = kamoCardGif(d, PALETTES.jikkyo!.colors);
     expect(String.fromCharCode(...g.slice(0, 6))).toBe('GIF89a');
     expect(g.length).toBeLessThan(400 * 1024);

@@ -46,7 +46,17 @@ export function renderDuelCard(d: DuelCardData): Raster {
   // 挑戦状らしく、外の枠は赤
   r.frame(12, 12, W - 24, H - 24, 8, 'red');
   r.frame(28, 28, W - 56, H - 56, 4, 'dusk');
-  drawWordmark(r, 'KAMO CUP', 52, 46, { scale: 3, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 3, shadow: 'red', shadowOffset: 3, highlight: 'white', bold: true });
+  drawWordmark(r, 'KAMO CUP', 52, 46, {
+    scale: 3,
+    top: 'yellow',
+    bottom: 'orange',
+    outline: 'ink',
+    outlineWidth: 3,
+    shadow: 'red',
+    shadowOffset: 3,
+    highlight: 'white',
+    bold: true,
+  });
 
   // 左: 昼のコース（空と芝）と天気、待ちかまえるカモ（16×16 を 18倍、右向きのまま）
   const SX = 52;

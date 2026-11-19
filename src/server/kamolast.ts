@@ -13,7 +13,23 @@ import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { weekStart } from '../core/duckevent.ts';
 import { cupPrepCloseAt, fillNote, formNote, lastHeatName, lastOption, lastStartAt, planLast, LAST_FILL_LEVEL, LAST_SIZE } from '../core/duckcup.ts';
-import { DUCK_NAMES, PLAIN_FOODS, SEASON_RACES, careerScore, hashSeed, makeAbility, ownerNickname, parimutuelOdds, rng, simulateRace, type Entrant, type Food, type Rival, type Training, type Weather } from '../core/duckrace.ts';
+import {
+  DUCK_NAMES,
+  PLAIN_FOODS,
+  SEASON_RACES,
+  careerScore,
+  hashSeed,
+  makeAbility,
+  ownerNickname,
+  parimutuelOdds,
+  rng,
+  simulateRace,
+  type Entrant,
+  type Food,
+  type Rival,
+  type Training,
+  type Weather,
+} from '../core/duckrace.ts';
 import { TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { cupsOf, jstDate, kamoKey, lineageOf, replayTurns, PER_NETWORK } from './kamo.ts';
@@ -56,7 +72,14 @@ async function seasonOf(ctx: GameCtx, salt: string, playerId: string, week: stri
   const turns = JSON.parse(season.turns) as TurnChoice[];
   const matches = (await matchesOf(ctx, playerId, week)).map;
   const lineage = await lineageOf(ctx, playerId, week);
-  const c = replayTurns(key, { date: week, eggNo: 0, name: season.name, turns, lineage }, ctx.words.ng, matches, [], (await cupsOf(ctx, playerId, week)).map).career;
+  const c = replayTurns(
+    key,
+    { date: week, eggNo: 0, name: season.name, turns, lineage },
+    ctx.words.ng,
+    matches,
+    [],
+    (await cupsOf(ctx, playerId, week)).map,
+  ).career;
   return { key, name: season.name, turns, matches, lineage, career: c };
 }
 
@@ -94,7 +117,12 @@ export async function enterLast(ctx: GameCtx, salt: string, playerId: string, ra
   await ctx.db.run(
     `INSERT INTO kamo_last_entry (date, player_id, training, food, created_at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (date, player_id) DO UPDATE SET training = excluded.training, food = excluded.food, created_at = excluded.created_at`,
-    date, playerId, p.training, p.food, new Date(ctx.now()).toISOString());
+    date,
+    playerId,
+    p.training,
+    p.food,
+    new Date(ctx.now()).toISOString(),
+  );
   // 書いたあとで確かめなおす（出走表が先に決まった、なら取り消す。D135）
   if (already) return;
   const night = await ctx.db.get<{ n: number }>('SELECT 1 AS n FROM kamo_last_night WHERE date = ?', date);
@@ -109,8 +137,13 @@ export async function cancelLast(ctx: GameCtx, playerId: string): Promise<void> 
   const date = jstDate(ctx.now());
   if (ctx.now() >= cupPrepCloseAt(date)) throw new GameError('締切を過ぎたので、やめられません');
   // 出走表が先に決まっていたら、やめられない（空いた枠に予想が入るのを防ぐ。D135）
-  const del = await ctx.db.run('DELETE FROM kamo_last_entry WHERE date = ? AND player_id = ? AND NOT EXISTS (SELECT 1 FROM kamo_last_night WHERE date = ?)', date, playerId, date);
-  if (del.changes === 0 && await ctx.db.get('SELECT 1 FROM kamo_last_night WHERE date = ?', date)) throw new GameError('締切を過ぎたので、やめられません');
+  const del = await ctx.db.run(
+    'DELETE FROM kamo_last_entry WHERE date = ? AND player_id = ? AND NOT EXISTS (SELECT 1 FROM kamo_last_night WHERE date = ?)',
+    date,
+    playerId,
+    date,
+  );
+  if (del.changes === 0 && (await ctx.db.get('SELECT 1 FROM kamo_last_night WHERE date = ?', date))) throw new GameError('締切を過ぎたので、やめられません');
 }
 
 /** 人が足りない組を埋めるカモ（前の日までのほかの人の未勝利のカモ。足りなければ CPU）。 */
@@ -118,13 +151,25 @@ async function fillLast(ctx: GameCtx, date: string, humans: readonly string[], n
   const out: Entrant[] = [];
   if (need <= 0) return out;
   const rows = await ctx.db.all<{ owner_player_id: string; rival: string }>(
-    "SELECT owner_player_id, rival FROM kamo_ghost WHERE stage = 'maiden' AND created_at < ? ORDER BY id DESC LIMIT 200", new Date(Date.parse(`${date}T00:00:00+09:00`)).toISOString());
+    "SELECT owner_player_id, rival FROM kamo_ghost WHERE stage = 'maiden' AND created_at < ? ORDER BY id DESC LIMIT 200",
+    new Date(Date.parse(`${date}T00:00:00+09:00`)).toISOString(),
+  );
   const owners = new Set(humans);
   for (const r of rows) {
     if (out.length >= need || owners.has(r.owner_player_id)) continue;
     owners.add(r.owner_player_id);
     const g = JSON.parse(r.rival) as Rival;
-    out.push({ name: g.name, lane: 0, ability: g.ability, cond: g.cond, look: g.look, tactic: 'jizai', owner: g.owner, ...(g.waza?.length ? { waza: g.waza } : {}), ...(g.kuse?.length ? { kuse: g.kuse } : {}) });
+    out.push({
+      name: g.name,
+      lane: 0,
+      ability: g.ability,
+      cond: g.cond,
+      look: g.look,
+      tactic: 'jizai',
+      owner: g.owner,
+      ...(g.waza?.length ? { waza: g.waza } : {}),
+      ...(g.kuse?.length ? { kuse: g.kuse } : {}),
+    });
   }
   const r = rng(hashSeed(`lastfill:${date}`));
   const used = new Set(out.map((e) => e.name));
@@ -145,9 +190,19 @@ async function lastNightOf(ctx: GameCtx, date: string): Promise<LastNight | null
   if (ctx.now() < cupPrepCloseAt(date)) return null;
   const entries = await ctx.db.all<{ player_id: string }>('SELECT player_id FROM kamo_last_entry WHERE date = ?', date);
   // 申し込みが0羽の夜も、ほかの人の未勝利のカモと CPU で1組（予想できるように。D131）
-  const plan = entries.length ? planLast(date, entries.map((e) => e.player_id)) : [[]];
+  const plan = entries.length
+    ? planLast(
+        date,
+        entries.map((e) => e.player_id),
+      )
+    : [[]];
   const need = plan.reduce((a, h) => a + (LAST_SIZE - h.length), 0);
-  const fill = await fillLast(ctx, date, entries.map((e) => e.player_id), need);
+  const fill = await fillLast(
+    ctx,
+    date,
+    entries.map((e) => e.player_id),
+    need,
+  );
   let at = 0;
   // 枠順は、組ごとに日付の種で混ぜる。ここで決めて、1日変えない
   const heats = plan.map((h, k) => {
@@ -160,8 +215,14 @@ async function lastNightOf(ctx: GameCtx, date: string): Promise<LastNight | null
     }
     return seats;
   });
-  await ctx.db.run('INSERT OR IGNORE INTO kamo_last_night (date, heats, fill, state, created_at) VALUES (?, ?, ?, ?, ?)',
-    date, JSON.stringify(heats), JSON.stringify(fill), 'open', new Date(ctx.now()).toISOString());
+  await ctx.db.run(
+    'INSERT OR IGNORE INTO kamo_last_night (date, heats, fill, state, created_at) VALUES (?, ?, ?, ?, ?)',
+    date,
+    JSON.stringify(heats),
+    JSON.stringify(fill),
+    'open',
+    new Date(ctx.now()).toISOString(),
+  );
   return lastNightOf(ctx, date);
 }
 
@@ -169,7 +230,11 @@ async function lastNightOf(ctx: GameCtx, date: string): Promise<LastNight | null
 async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: string) {
   const s = await seasonOf(ctx, salt, playerId, date);
   if (!s || s.career.stage !== 'maiden') return null;
-  const saved = await ctx.db.get<{ training: string; food: string }>('SELECT training, food FROM kamo_last_entry WHERE date = ? AND player_id = ?', date, playerId);
+  const saved = await ctx.db.get<{ training: string; food: string }>(
+    'SELECT training, food FROM kamo_last_entry WHERE date = ? AND player_id = ?',
+    date,
+    playerId,
+  );
   if (!saved) return null;
   const p = readPrep(saved);
   const choice: TurnChoice = { option: 0, training: p.training, food: p.food };
@@ -189,10 +254,18 @@ async function runHeat(ctx: GameCtx, salt: string, night: LastNight, heat: numbe
   const week = date;
   const day = 0;
   // 1人の記録が再現できなくても（名前の NG 語が増えたなど）、その人だけ外して組は走らせる（全員の画面を止めない。D135）
-  const humans = (await Promise.all(seatsOf.filter((s) => !s.startsWith('#')).map((p) => entrantOf(ctx, salt, date, p).catch((e: unknown) => {
-    log.warn('ファイナルレース: 出走するカモを作れませんでした', { date, error: (e as Error).message });
-    return null;
-  })))).filter((x): x is NonNullable<typeof x> => !!x);
+  const humans = (
+    await Promise.all(
+      seatsOf
+        .filter((s) => !s.startsWith('#'))
+        .map((p) =>
+          entrantOf(ctx, salt, date, p).catch((e: unknown) => {
+            log.warn('ファイナルレース: 出走するカモを作れませんでした', { date, error: (e as Error).message });
+            return null;
+          }),
+        ),
+    )
+  ).filter((x): x is NonNullable<typeof x> => !!x);
   const nowIso = new Date(ctx.now()).toISOString();
   const no = LAST_HEAT_BASE + heat;
   let row = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_cup_heat WHERE date = ? AND heat = ?', date, no);
@@ -214,7 +287,17 @@ async function runHeat(ctx: GameCtx, salt: string, night: LastNight, heat: numbe
     const res = simulateRace(field, seed, course, weather);
     await ctx.db.run(
       'INSERT OR IGNORE INTO kamo_cup_heat (date, heat, kind, seed, course, weather, field, players, places, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      date, no, 'last', seed, course.id, weather, JSON.stringify(field), JSON.stringify(seats.map((s) => s.pid)), JSON.stringify(res.order), nowIso);
+      date,
+      no,
+      'last',
+      seed,
+      course.id,
+      weather,
+      JSON.stringify(field),
+      JSON.stringify(seats.map((s) => s.pid)),
+      JSON.stringify(res.order),
+      nowIso,
+    );
     row = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_cup_heat WHERE date = ? AND heat = ?', date, no);
     if (!row) throw new GameError('組を残せませんでした', 500);
   }
@@ -224,7 +307,14 @@ async function runHeat(ctx: GameCtx, salt: string, night: LastNight, heat: numbe
     const turns = [...h.turns, { ...h.choice, cup: heatId }];
     let after: ReturnType<typeof replayTurns>;
     try {
-      after = replayTurns(h.key, { date: week, eggNo: 0, name: h.name, turns, lineage: h.lineage }, ctx.words.ng, h.matches, [], (await cupsOf(ctx, h.playerId, week)).map);
+      after = replayTurns(
+        h.key,
+        { date: week, eggNo: 0, name: h.name, turns, lineage: h.lineage },
+        ctx.words.ng,
+        h.matches,
+        [],
+        (await cupsOf(ctx, h.playerId, week)).map,
+      );
     } catch (e) {
       log.warn('ファイナルレース: シーズンに足せませんでした', { date, error: (e as Error).message });
       continue;
@@ -232,9 +322,22 @@ async function runHeat(ctx: GameCtx, salt: string, night: LastNight, heat: numbe
     const c = after.career;
     const ghost = after.ghosts[after.ghosts.length - 1];
     await ctx.db.batch([
-      { sql: 'UPDATE kamo_season SET turns = ?, stage = ?, races = ?, prize = ?, score = ?, updated_at = ? WHERE player_id = ? AND week = ?', params: [JSON.stringify(turns), c.stage, c.races.length, c.prize, careerScore(c), nowIso, h.playerId, week] },
-      { sql: 'INSERT OR IGNORE INTO kamo_slot (player_id, week, slot, how, created_at) VALUES (?, ?, ?, ?, ?)', params: [h.playerId, week, day, 'last', nowIso] },
-      ...(ghost ? [{ sql: 'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)', params: [week, 'maiden', h.playerId, JSON.stringify({ ...ghost.rival, owner: ownerNickname(h.playerId) }), nowIso] }] : []),
+      {
+        sql: 'UPDATE kamo_season SET turns = ?, stage = ?, races = ?, prize = ?, score = ?, updated_at = ? WHERE player_id = ? AND week = ?',
+        params: [JSON.stringify(turns), c.stage, c.races.length, c.prize, careerScore(c), nowIso, h.playerId, week],
+      },
+      {
+        sql: 'INSERT OR IGNORE INTO kamo_slot (player_id, week, slot, how, created_at) VALUES (?, ?, ?, ?, ?)',
+        params: [h.playerId, week, day, 'last', nowIso],
+      },
+      ...(ghost
+        ? [
+            {
+              sql: 'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
+              params: [week, 'maiden', h.playerId, JSON.stringify({ ...ghost.rival, owner: ownerNickname(h.playerId) }), nowIso],
+            },
+          ]
+        : []),
       // 自分で申し込んだ夜なので、遊んだ日に数える
       { sql: 'INSERT OR IGNORE INTO kamo_day (player_id, date) VALUES (?, ?)', params: [h.playerId, date] },
       ...after.looks.map((l) => ({ sql: 'INSERT OR IGNORE INTO kamo_seen (player_id, look) VALUES (?, ?)', params: [h.playerId, l] })),
@@ -250,7 +353,10 @@ export async function settleLast(ctx: GameCtx, salt: string, date: string): Prom
   const nowIso = new Date(ctx.now()).toISOString();
   const claim = await ctx.db.run(
     "UPDATE kamo_last_night SET state = 'settling', settled_at = ? WHERE date = ? AND (state = 'open' OR (state = 'settling' AND settled_at < ?))",
-    nowIso, date, new Date(ctx.now() - STALE_MS).toISOString());
+    nowIso,
+    date,
+    new Date(ctx.now() - STALE_MS).toISOString(),
+  );
   if (claim.changes === 0) return;
   try {
     for (const h of night.heats.keys()) await runHeat(ctx, salt, night, h);
@@ -306,7 +412,15 @@ async function entriesOf(ctx: GameCtx, salt: string, night: LastNight, heat: num
     }
     const e = await entrantOf(ctx, salt, night.date, s).catch(() => null);
     if (!e) continue;
-    out.push({ lane: i + 1, name: e.career.name, look: e.career.look, owner: ownerNickname(s), me: s === playerId, places: e.career.races.map((r) => r.place), note: formNote(e.career.races) });
+    out.push({
+      lane: i + 1,
+      name: e.career.name,
+      look: e.career.look,
+      owner: ownerNickname(s),
+      me: s === playerId,
+      places: e.career.races.map((r) => r.place),
+      note: formNote(e.career.races),
+    });
   }
   return out;
 }
@@ -315,20 +429,33 @@ async function entriesOf(ctx: GameCtx, salt: string, night: LastNight, heat: num
 export async function lastMine(ctx: GameCtx, salt: string, playerId: string): Promise<LastMine> {
   const date = jstDate(ctx.now());
   const night = await lastNightOf(ctx, date);
-  const saved = await ctx.db.get<{ training: string; food: string }>('SELECT training, food FROM kamo_last_entry WHERE date = ? AND player_id = ?', date, playerId);
+  const saved = await ctx.db.get<{ training: string; food: string }>(
+    'SELECT training, food FROM kamo_last_entry WHERE date = ? AND player_id = ?',
+    date,
+    playerId,
+  );
   const count = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_last_entry WHERE date = ?', date);
   const why = saved ? null : await canEnter(ctx, salt, playerId, date);
   const heat = night ? night.heats.findIndex((h) => h.includes(playerId)) : -1;
   const settled = night?.state === 'settled';
   const { course, weather } = lastOption(date);
   return {
-    date, canEnter: !saved && !why, why, entered: !!saved, prep: saved ? readPrep(saved) : null,
+    date,
+    canEnter: !saved && !why,
+    why,
+    entered: !!saved,
+    prep: saved ? readPrep(saved) : null,
     entrants: night ? night.heats.reduce((a, h) => a + h.filter((s) => !s.startsWith('#')).length, 0) : Number(count?.n ?? 0),
-    closeAt: new Date(cupPrepCloseAt(date)).toISOString(), startAt: new Date(lastStartAt(date)).toISOString(),
-    closed: ctx.now() >= cupPrepCloseAt(date), settled,
-    heats: night?.heats.length ?? 0, heat: heat >= 0 ? heat : null, heatName: heat >= 0 && night ? lastHeatName(heat, night.heats.length) : null,
+    closeAt: new Date(cupPrepCloseAt(date)).toISOString(),
+    startAt: new Date(lastStartAt(date)).toISOString(),
+    closed: ctx.now() >= cupPrepCloseAt(date),
+    settled,
+    heats: night?.heats.length ?? 0,
+    heat: heat >= 0 ? heat : null,
+    heatName: heat >= 0 && night ? lastHeatName(heat, night.heats.length) : null,
     field: night && heat >= 0 && !settled ? await entriesOf(ctx, salt, night, heat, playerId) : [],
-    course: course.id, weather,
+    course: course.id,
+    weather,
   };
 }
 
@@ -370,20 +497,33 @@ export async function getLastRace(ctx: GameCtx, salt: string, playerId: string |
   const settled = night?.state === 'settled';
   const race = settled ? await heatView(ctx, date, LAST_HEAT_BASE, playerId) : null;
   const rows = await ctx.db.all<{ lane: number; n: number }>(
-    'WITH c AS (SELECT lane, ROW_NUMBER() OVER (PARTITION BY network_key ORDER BY created_at, player_id) AS rn FROM kamo_last_bet WHERE date = ?) SELECT lane, COUNT(*) AS n FROM c WHERE rn <= ? GROUP BY lane', date, PER_NETWORK);
+    'WITH c AS (SELECT lane, ROW_NUMBER() OVER (PARTITION BY network_key ORDER BY created_at, player_id) AS rn FROM kamo_last_bet WHERE date = ?) SELECT lane, COUNT(*) AS n FROM c WHERE rn <= ? GROUP BY lane',
+    date,
+    PER_NETWORK,
+  );
   const counts = Array.from({ length: seats.length }, (_, i) => Number(rows.find((r) => Number(r.lane) === i + 1)?.n ?? 0));
   const mineRow = playerId ? await ctx.db.get<{ lane: number }>('SELECT lane FROM kamo_last_bet WHERE player_id = ? AND date = ?', playerId, date) : undefined;
   const count = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_last_entry WHERE date = ?', date);
   const { course, weather } = lastOption(date);
   const heats = night?.heats.length ?? 0;
   return {
-    date, open: !!night, openAt: new Date(cupPrepCloseAt(date)).toISOString(), closeAt: new Date(lastStartAt(date)).toISOString(), closed: ctx.now() >= lastStartAt(date),
+    date,
+    open: !!night,
+    openAt: new Date(cupPrepCloseAt(date)).toISOString(),
+    closeAt: new Date(lastStartAt(date)).toISOString(),
+    closed: ctx.now() >= lastStartAt(date),
     entrants: night ? night.heats.reduce((a, h) => a + h.filter((s) => !s.startsWith('#')).length, 0) : Number(count?.n ?? 0),
-    heats, heatName: lastHeatName(0, heats),
+    heats,
+    heatName: lastHeatName(0, heats),
     entries: night && !settled ? await entriesOf(ctx, salt, night, 0, playerId ?? '') : [],
-    counts, odds: parimutuelOdds(counts.map((n) => n * 100)), mine: mineRow ? Number(mineRow.lane) : null,
-    race, winnerLane: race ? race.field[race.order[0]!]!.lane : null, top3: race ? race.order.slice(0, 3).map((i) => race.field[i]!.lane) : null,
-    course: course.id, weather,
+    counts,
+    odds: parimutuelOdds(counts.map((n) => n * 100)),
+    mine: mineRow ? Number(mineRow.lane) : null,
+    race,
+    winnerLane: race ? race.field[race.order[0]!]!.lane : null,
+    top3: race ? race.order.slice(0, 3).map((i) => race.field[i]!.lane) : null,
+    course: course.id,
+    weather,
   };
 }
 
@@ -400,5 +540,10 @@ export async function placeLastBet(ctx: GameCtx, who: Who, raw: unknown): Promis
   await ctx.db.run(
     `INSERT INTO kamo_last_bet (player_id, date, lane, network_key, created_at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (player_id, date) DO UPDATE SET lane = excluded.lane, created_at = excluded.created_at`,
-    who.playerId, date, lane as number, who.networkKey, new Date(ctx.now()).toISOString());
+    who.playerId,
+    date,
+    lane as number,
+    who.networkKey,
+    new Date(ctx.now()).toISOString(),
+  );
 }

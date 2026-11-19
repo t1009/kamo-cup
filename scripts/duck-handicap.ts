@@ -5,7 +5,25 @@
  * 手順は、どちらも同じ考え方（コースのいちばん長い区間を調教・好物・作戦は自在）にして、ハンデの効きだけを見る。
  * 使い方: tsx scripts/duck-handicap.ts（N=育てる数、R=1組の対戦の数、T=表を「/」で区切って 例 0,8,14,19,22/0,10,17,22,25）
  */
-import { hasTrait, newCareer, nextField, raceOptions, rng, simulateRace, SECTIONS, TACTICS, type Ability, type Career, type Course, type BaseFood, type Food, type RaceOption, type Section, type Tactic, type Training } from '../src/core/duckrace.ts';
+import {
+  hasTrait,
+  newCareer,
+  nextField,
+  raceOptions,
+  rng,
+  simulateRace,
+  SECTIONS,
+  TACTICS,
+  type Ability,
+  type Career,
+  type Course,
+  type BaseFood,
+  type Food,
+  type RaceOption,
+  type Section,
+  type Tactic,
+  type Training,
+} from '../src/core/duckrace.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 import { HANDICAP_BACK, HCAP_LABEL, handicapStep, versusCourse, versusEntrant, versusField, type VersusPrep } from '../src/core/duckversus.ts';
 import { log } from '../src/server/log.ts';
@@ -44,7 +62,8 @@ function play(date: string, key: string, st: Strategy): Career {
     let t: Training = st === 'random' ? (['run', 'swim', 'fly', 'rest'] as Training[])[Math.floor(rand() * 4)]! : longest(opt.course);
     if (st === 'oracle' && c.motivation <= -1) t = 'rest';
     const best = SECTIONS.reduce((x, s) => (c.ability[s] > c.ability[x] ? s : x), 'run' as Section);
-    const f = st === 'random' ? FOODS[Math.floor(rand() * 3)]! : st === 'oracle' && c.ability.fav ? c.ability.fav : FOODS.find((x) => FOOD_SECTION[x] === best)!;
+    const f =
+      st === 'random' ? FOODS[Math.floor(rand() * 3)]! : st === 'oracle' && c.ability.fav ? c.ability.fav : FOODS.find((x) => FOOD_SECTION[x] === best)!;
     const others = nextField(c, key, t, opt).field.filter((e) => !e.isPlayer && e.tactic === 'senko').length;
     const tac: Tactic = st === 'oracle' ? bestTactic(c.ability, others) : TACTICS[Math.floor(rand() * 3)]!;
     c = playTurn(c, key, { option: opts.indexOf(opt), training: t, food: f, ...(c.stage !== 'maiden' ? { tactic: tac } : {}) }).career;
@@ -86,7 +105,11 @@ for (const m of TABLES) {
         const { course, weather } = versusCourse(s);
         const lo = pick(a, r);
         const hi = pick(b, r);
-        const { field, at } = versusField([versusEntrant(lo.c, lo.key, prepFor(lo.c, course), 'lo'), versusEntrant(hi.c, hi.key, prepFor(hi.c, course), 'hi')], s, m);
+        const { field, at } = versusField(
+          [versusEntrant(lo.c, lo.key, prepFor(lo.c, course), 'lo'), versusEntrant(hi.c, hi.key, prepFor(hi.c, course), 'hi')],
+          s,
+          m,
+        );
         const res = simulateRace(field, s, course, weather);
         byDiff[b - a]!.n++;
         if (res.order[0] === at[1]) byDiff[b - a]!.win++;
@@ -100,7 +123,11 @@ for (const m of TABLES) {
     const { course, weather } = versusCourse(s);
     const ks = Array.from({ length: 6 }, () => Math.floor(r() * HCAP_LABEL.length)).filter((k) => pool[k]!.length);
     const ducks = ks.map((k) => pick(k, r));
-    const { field, at } = versusField(ducks.map((d, j) => versusEntrant(d.c, d.key, prepFor(d.c, course), `p${j}`)), s, m);
+    const { field, at } = versusField(
+      ducks.map((d, j) => versusEntrant(d.c, d.key, prepFor(d.c, course), `p${j}`)),
+      s,
+      m,
+    );
     const res = simulateRace(field, s, course, weather);
     ks.forEach((k, j) => {
       share[k]!.n++;
@@ -108,6 +135,8 @@ for (const m of TABLES) {
     });
   }
   const pc = (x: { win: number; n: number }) => (x.n ? `${((x.win / x.n) * 100).toFixed(1)}%` : '-').padStart(6);
-  lines.push(`[${m.join(',')}] m: 1対1で強いほうの勝率 段の差1 ${pc(byDiff[1]!)} 差2 ${pc(byDiff[2]!)} 差3 ${pc(byDiff[3]!)} 差4 ${pc(byDiff[4]!)}　｜　6羽立ての1着（1羽あたり）${HCAP_LABEL.map((l, k) => `${l} ${pc(share[k]!)}`).join(' ')}`);
+  lines.push(
+    `[${m.join(',')}] m: 1対1で強いほうの勝率 段の差1 ${pc(byDiff[1]!)} 差2 ${pc(byDiff[2]!)} 差3 ${pc(byDiff[3]!)} 差4 ${pc(byDiff[4]!)}　｜　6羽立ての1着（1羽あたり）${HCAP_LABEL.map((l, k) => `${l} ${pc(share[k]!)}`).join(' ')}`,
+  );
 }
 log.info(`ハンデの測定\n${lines.join('\n')}`);

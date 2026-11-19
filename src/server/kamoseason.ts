@@ -10,7 +10,20 @@
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
-import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, DAY_RACES_MAX, FOOD_LABEL, PREMIUM_FOODS, SPECIAL_FOODS, type Career, type Food, type Rival, type Stage } from '../core/duckrace.ts';
+import {
+  careerScore,
+  ownerNickname,
+  CLASS_LABEL,
+  CLASS_ORDER,
+  DAY_RACES_MAX,
+  FOOD_LABEL,
+  PREMIUM_FOODS,
+  SPECIAL_FOODS,
+  type Career,
+  type Food,
+  type Rival,
+  type Stage,
+} from '../core/duckrace.ts';
 import { balance, credit } from './kamowallet.ts';
 import { handicapStep } from '../core/duckversus.ts';
 import { titleNames } from './kamotitles.ts';
@@ -74,8 +87,16 @@ export function dayBefore(date: string): string {
 }
 
 /** その日の卵の自動マッチングの相手（番号 → 相手）。 */
-export async function matchesOf(ctx: GameCtx, playerId: string, week: string): Promise<{ map: Map<number, { raceNo: number; rivals: Rival[] }>; obj: Record<string, Rival[]> }> {
-  const rows = await ctx.db.all<{ id: number; race_no: number; rivals: string }>('SELECT id, race_no, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = 0', playerId, week);
+export async function matchesOf(
+  ctx: GameCtx,
+  playerId: string,
+  week: string,
+): Promise<{ map: Map<number, { raceNo: number; rivals: Rival[] }>; obj: Record<string, Rival[]> }> {
+  const rows = await ctx.db.all<{ id: number; race_no: number; rivals: string }>(
+    'SELECT id, race_no, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = 0',
+    playerId,
+    week,
+  );
   const map = new Map(rows.map((r) => [r.id, { raceNo: r.race_no, rivals: JSON.parse(r.rivals) as Rival[] }]));
   const obj: Record<string, Rival[]> = {};
   for (const [id, m] of map) obj[String(id)] = m.rivals;
@@ -91,7 +112,14 @@ export async function seasonDuck(ctx: GameCtx, playerId: string, key: string): P
   const row = await ctx.db.get<{ name: string; turns: string }>('SELECT name, turns FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
   if (!row) return null;
   const { map } = await matchesOf(ctx, playerId, week);
-  return replayTurns(key, { date: week, eggNo: 0, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[], lineage: await lineageOf(ctx, playerId, week) }, ctx.words.ng, map, [], (await cupsOf(ctx, playerId, week)).map).career;
+  return replayTurns(
+    key,
+    { date: week, eggNo: 0, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[], lineage: await lineageOf(ctx, playerId, week) },
+    ctx.words.ng,
+    map,
+    [],
+    (await cupsOf(ctx, playerId, week)).map,
+  ).career;
 }
 
 /**
@@ -108,7 +136,11 @@ async function g1RunsNow(ctx: GameCtx, playerId: string, date: string): Promise<
 export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonView> {
   const today = jstDate(ctx.now());
   const week = today;
-  const row = await ctx.db.get<{ name: string; turns: string; stage: string }>('SELECT name, turns, stage FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
+  const row = await ctx.db.get<{ name: string; turns: string; stage: string }>(
+    'SELECT name, turns, stage FROM kamo_season WHERE player_id = ? AND week = ?',
+    playerId,
+    week,
+  );
   const turns = row ? (JSON.parse(row.turns) as TurnChoice[]) : [];
   const finished = row?.stage === 'retired' || turns.length >= DAY_RACES_MAX;
   // G1 に上がったら、今夜21時の KAMO CUP を待つ（出走表のあとに上がったなら、その場で CPU の G1）
@@ -122,7 +154,9 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
   const lastRun = lastRow ? await ctx.db.get<{ id: number }>('SELECT id FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = 0', playerId, lw) : null;
   const lineage = await lineageOf(ctx, playerId, week);
   return {
-    week, today, day: 0,
+    week,
+    today,
+    day: 0,
     name: row?.name ?? null,
     turns,
     matches: (await matchesOf(ctx, playerId, week)).obj,
@@ -141,7 +175,17 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     joined: 0,
     finished,
     runId: run?.id ?? null,
-    last: lastRow && !lastRun ? { week: lw, name: lastRow.name, turns: JSON.parse(lastRow.turns) as TurnChoice[], matches: (await matchesOf(ctx, playerId, lw)).obj, cups: (await cupsOf(ctx, playerId, lw)).obj, lineage: (await lineageOf(ctx, playerId, lw)) ?? null } : null,
+    last:
+      lastRow && !lastRun
+        ? {
+            week: lw,
+            name: lastRow.name,
+            turns: JSON.parse(lastRow.turns) as TurnChoice[],
+            matches: (await matchesOf(ctx, playerId, lw)).obj,
+            cups: (await cupsOf(ctx, playerId, lw)).obj,
+            lineage: (await lineageOf(ctx, playerId, lw)) ?? null,
+          }
+        : null,
   };
 }
 
@@ -177,8 +221,12 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const partner = (turn as TurnChoice | null)?.partner;
   if (partner !== undefined) {
     const id = Number((partner as { id?: unknown } | null)?.id);
-    const row = Number.isInteger(id) && id > 0 ? await ctx.db.get<{ duck: string | null }>('SELECT duck FROM kamo_run WHERE id = ? AND player_id = ?', id, who.playerId) : undefined;
-    if (!row?.duck || handicapStep(JSON.parse(row.duck) as Career) !== Number((partner as { step?: unknown }).step)) throw new GameError('いっしょに走る相手が見つかりません');
+    const row =
+      Number.isInteger(id) && id > 0
+        ? await ctx.db.get<{ duck: string | null }>('SELECT duck FROM kamo_run WHERE id = ? AND player_id = ?', id, who.playerId)
+        : undefined;
+    if (!row?.duck || handicapStep(JSON.parse(row.duck) as Career) !== Number((partner as { step?: unknown }).step))
+      throw new GameError('いっしょに走る相手が見つかりません');
   }
   const turns = [...prev, turn as TurnChoice];
   const { map } = await matchesOf(ctx, who.playerId, v.week);
@@ -200,7 +248,15 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   await ctx.db.run(
     `INSERT INTO kamo_season (player_id, week, name, turns, stage, races, prize, score, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (player_id, week) DO UPDATE SET turns = excluded.turns, stage = excluded.stage, races = excluded.races, prize = excluded.prize, score = excluded.score, updated_at = excluded.updated_at`,
-    who.playerId, v.week, c.name, JSON.stringify(turns), c.stage, c.races.length, c.prize, careerScore(c), createdAt,
+    who.playerId,
+    v.week,
+    c.name,
+    JSON.stringify(turns),
+    c.stage,
+    c.races.length,
+    c.prize,
+    careerScore(c),
+    createdAt,
   );
   await ctx.db.run('INSERT OR IGNORE INTO kamo_day (player_id, date) VALUES (?, ?)', who.playerId, today);
   return getSeason(ctx, who.playerId);
@@ -231,13 +287,31 @@ export interface SeasonRow {
 }
 
 /** 今週のシーズンの順位（点の順、上位20人と自分）。 */
-export async function seasonStandings(ctx: GameCtx, playerId: string | null, week: string, only?: readonly string[]): Promise<{ week: string; rows: SeasonRow[]; mine: (SeasonRow & { rank: number }) | null; total: number }> {
+export async function seasonStandings(
+  ctx: GameCtx,
+  playerId: string | null,
+  week: string,
+  only?: readonly string[],
+): Promise<{ week: string; rows: SeasonRow[]; mine: (SeasonRow & { rank: number }) | null; total: number }> {
   const rows = await ctx.db.all<{ player_id: string; name: string; turns: string; stage: string; races: number; prize: number; score: number }>(
-    'SELECT player_id, name, turns, stage, races, prize, score FROM kamo_season WHERE week = ? ORDER BY score DESC, prize DESC, updated_at', week);
+    'SELECT player_id, name, turns, stage, races, prize, score FROM kamo_season WHERE week = ? ORDER BY score DESC, prize DESC, updated_at',
+    week,
+  );
   const list = only ? rows.filter((r) => only.includes(r.player_id)) : rows;
   const at = playerId ? list.findIndex((r) => r.player_id === playerId) : -1;
   // 選んでいる称号（D165）
-  const titles = await titleNames(ctx, [...list.slice(0, 20), ...(at >= 0 ? [list[at]!] : [])].map((r) => r.player_id));
-  const toRow = (r: (typeof rows)[number]): SeasonRow => ({ nick: ownerNickname(r.player_id), duck: r.name, stage: seasonLabel(r.stage, Number(r.score)), races: Number(r.races), prize: Number(r.prize), me: r.player_id === playerId, ...(titles.has(r.player_id) ? { title: titles.get(r.player_id)! } : {}) });
+  const titles = await titleNames(
+    ctx,
+    [...list.slice(0, 20), ...(at >= 0 ? [list[at]!] : [])].map((r) => r.player_id),
+  );
+  const toRow = (r: (typeof rows)[number]): SeasonRow => ({
+    nick: ownerNickname(r.player_id),
+    duck: r.name,
+    stage: seasonLabel(r.stage, Number(r.score)),
+    races: Number(r.races),
+    prize: Number(r.prize),
+    me: r.player_id === playerId,
+    ...(titles.has(r.player_id) ? { title: titles.get(r.player_id)! } : {}),
+  });
   return { week, rows: list.slice(0, 20).map(toRow), mine: at >= 0 ? { ...toRow(list[at]!), rank: at + 1 } : null, total: list.length };
 }

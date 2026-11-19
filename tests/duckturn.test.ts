@@ -11,7 +11,12 @@ function career(key: string, eggNo = 0): { c: Career; log: TurnChoice[] } {
   const log: TurnChoice[] = [];
   const ts = ['run', 'swim', 'fly', 'rest'] as const;
   for (let k = 0; c.stage !== 'retired' && k < 20; k++) {
-    const choice: TurnChoice = { option: raceOptions(c, key).length - 1, training: ts[k % 4]!, food: k % 2 ? 'pan' : 'sakana', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) };
+    const choice: TurnChoice = {
+      option: raceOptions(c, key).length - 1,
+      training: ts[k % 4]!,
+      food: k % 2 ? 'pan' : 'sakana',
+      ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}),
+    };
     log.push(choice);
     c = playTurn(c, key, choice).career;
   }

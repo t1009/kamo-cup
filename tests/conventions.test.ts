@@ -38,7 +38,10 @@ const at = (f: string, i: number, line: string): string => `${relative(ROOT, joi
 /** 行ごとに調べて、当てはまった行を集める。 */
 function grepLines(list: readonly string[], test: (line: string, f: string) => boolean): string[] {
   const hits: string[] = [];
-  for (const f of list) read(f).split('\n').forEach((l, i) => test(l, f) && hits.push(at(f, i, l)));
+  for (const f of list)
+    read(f)
+      .split('\n')
+      .forEach((l, i) => test(l, f) && hits.push(at(f, i, l)));
   return hits;
 }
 
@@ -51,18 +54,38 @@ describe('コーディング規約（D177）', () => {
   });
 
   it('any を使わず、型チェックを止めない', () => {
-    expect(grepLines(tsFiles.filter((f) => f !== 'tests/conventions.test.ts'), (l) => /(:\s*any\b|\bas any\b|<any>|\bany\[\]|Array<any>|,\s*any>)/.test(l) && !/^\s*(\/\/|\*)/.test(l))).toEqual([]);
-    expect(grepLines(tsFiles.filter((f) => f !== 'tests/conventions.test.ts'), (l) => /@ts-(ignore|nocheck|expect-error)|eslint-disable/.test(l))).toEqual([]);
+    expect(
+      grepLines(
+        tsFiles.filter((f) => f !== 'tests/conventions.test.ts'),
+        (l) => /(:\s*any\b|\bas any\b|<any>|\bany\[\]|Array<any>|,\s*any>)/.test(l) && !/^\s*(\/\/|\*)/.test(l),
+      ),
+    ).toEqual([]);
+    expect(
+      grepLines(
+        tsFiles.filter((f) => f !== 'tests/conventions.test.ts'),
+        (l) => /@ts-(ignore|nocheck|expect-error)|eslint-disable/.test(l),
+      ),
+    ).toEqual([]);
   });
 
   it('ログはロガーを通す（console をじかに使うのは src/server/log.ts だけ）', () => {
-    expect(grepLines(tsFiles.filter((f) => f !== 'src/server/log.ts' && f !== 'tests/conventions.test.ts'), (l) => /\bconsole\.\w+\(/.test(l))).toEqual([]);
+    expect(
+      grepLines(
+        tsFiles.filter((f) => f !== 'src/server/log.ts' && f !== 'tests/conventions.test.ts'),
+        (l) => /\bconsole\.\w+\(/.test(l),
+      ),
+    ).toEqual([]);
   });
 
   it('絵文字を使わない（画面・サーバー・道具。テストの入力に使う NG の例は除く）', () => {
     // 絵文字の範囲と、絵文字にする記号（★☆♪♥☀ など）と、絵文字にする印（U+FE0F）
     const emoji = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2B55}\u{FE0F}]/u;
-    expect(grepLines(tsFiles.filter((f) => f.startsWith('src/') || f.startsWith('scripts/')), (l) => emoji.test(l))).toEqual([]);
+    expect(
+      grepLines(
+        tsFiles.filter((f) => f.startsWith('src/') || f.startsWith('scripts/')),
+        (l) => emoji.test(l),
+      ),
+    ).toEqual([]);
   });
 
   it('どのファイルも、先頭に日本語の説明コメントがある', () => {
@@ -75,7 +98,8 @@ describe('コーディング規約（D177）', () => {
   });
 
   it('いちばん外側の関数（export も、ファイルの中だけのものも）には、すぐ上に日本語の説明コメントがある', () => {
-    const fn = /^(export (default )?)?(async )?function[ *]|^(export )?const \w+ = (async )?(\([^)]*\)|\w+)(: [^=]+)? =>|^(export )?const \w+ = (async )?function\b|^export (default )?class |^class /;
+    const fn =
+      /^(export (default )?)?(async )?function[ *]|^(export )?const \w+ = (async )?(\([^)]*\)|\w+)(: [^=]+)? =>|^(export )?const \w+ = (async )?function\b|^export (default )?class |^class /;
     const hits: string[] = [];
     for (const f of tsFiles) {
       const L = read(f).split('\n');
@@ -108,7 +132,13 @@ describe('コーディング規約（D177）', () => {
   });
 
   it('認証情報をコードに書かない（鍵・トークンの形をした文字列がない）', () => {
-    const secret = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\bsk-[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|\bghp_[A-Za-z0-9]{30,}|\bxox[abp]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}/;
-    expect(grepLines(tsFiles.filter((f) => f !== 'tests/conventions.test.ts'), (l) => secret.test(l))).toEqual([]);
+    const secret =
+      /-----BEGIN [A-Z ]*PRIVATE KEY-----|\bsk-[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|\bghp_[A-Za-z0-9]{30,}|\bxox[abp]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}/;
+    expect(
+      grepLines(
+        tsFiles.filter((f) => f !== 'tests/conventions.test.ts'),
+        (l) => secret.test(l),
+      ),
+    ).toEqual([]);
   });
 });

@@ -25,7 +25,10 @@ function setup(claims: (code: string) => Record<string, unknown>) {
     return new Response(JSON.stringify({ id_token: idToken(claims(code)) }), { status: 200, headers: { 'content-type': 'application/json' } });
   }) as typeof fetch;
   const app = createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
     getIp: () => '203.0.113.5',
@@ -97,10 +100,20 @@ describe('Google・LINE でログイン（D120）', () => {
 
   it('state がちがう・トークンがだめ・期限切れ・ほかのアプリ向けのトークンは、つながない', async () => {
     const now = Date.parse('2026-11-13T10:00:00+09:00') / 1000;
-    const s = setup((code) => ({ iss: 'https://accounts.google.com', aud: code === 'other' ? 'someone-else' : CLIENT, exp: code === 'old' ? now - 60 : now + 600, sub: 'g-9' }));
+    const s = setup((code) => ({
+      iss: 'https://accounts.google.com',
+      aud: code === 'other' ? 'someone-else' : CLIENT,
+      exp: code === 'old' ? now - 60 : now + 600,
+      sub: 'g-9',
+    }));
     const b = browser(s.app);
     await b('/api/kamo/me');
-    for (const [code, state] of [['ok', 'wrong'], ['bad', undefined], ['old', undefined], ['other', undefined]] as const) {
+    for (const [code, state] of [
+      ['ok', 'wrong'],
+      ['bad', undefined],
+      ['old', undefined],
+      ['other', undefined],
+    ] as const) {
       const r = await login(b, code, state);
       expect(r.res.headers.get('location')).toBe('/duck.html?account=error');
     }

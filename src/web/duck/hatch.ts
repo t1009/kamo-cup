@@ -11,14 +11,46 @@ const EGG_Y = 14;
 
 /** ヒビの画素（卵の絵の中の座標）。段階ごとに足していく。 */
 const CRACKS: Array<Array<[number, number]>> = [
-  [[5, 4], [6, 5], [5, 6]],
-  [[7, 6], [8, 7], [4, 7], [3, 8]],
-  [[9, 8], [2, 9], [6, 7], [10, 8]],
-  [[1, 8], [10, 7], [6, 8], [7, 9], [4, 9]],
-  [[3, 3], [8, 3], [2, 5], [9, 5]],
+  [
+    [5, 4],
+    [6, 5],
+    [5, 6],
+  ],
+  [
+    [7, 6],
+    [8, 7],
+    [4, 7],
+    [3, 8],
+  ],
+  [
+    [9, 8],
+    [2, 9],
+    [6, 7],
+    [10, 8],
+  ],
+  [
+    [1, 8],
+    [10, 7],
+    [6, 8],
+    [7, 9],
+    [4, 9],
+  ],
+  [
+    [3, 3],
+    [8, 3],
+    [2, 5],
+    [9, 5],
+  ],
 ];
 
-interface Piece { x: number; y: number; vx: number; vy: number; life: number; k: string }
+interface Piece {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  k: string;
+}
 
 /**
  * 割る遊びを始める。
@@ -26,8 +58,14 @@ interface Piece { x: number; y: number; vx: number; vy: number; life: number; k:
  * @param onTap タップのたびに（残り回数）
  * @param onHatched 割れて、カモが出たあと
  */
-export function startHatch(canvas: HTMLCanvasElement, colors: Record<string, string>, look: number, taps: number,
-  onTap: (left: number) => void, onHatched: () => void): () => void {
+export function startHatch(
+  canvas: HTMLCanvasElement,
+  colors: Record<string, string>,
+  look: number,
+  taps: number,
+  onTap: (left: number) => void,
+  onHatched: () => void,
+): () => void {
   const ctx = canvas.getContext('2d')!;
   canvas.width = HATCH_W;
   canvas.height = HATCH_H;
@@ -49,15 +87,17 @@ export function startHatch(canvas: HTMLCanvasElement, colors: Record<string, str
     ctx.fillStyle = colors.night!;
     ctx.fillRect(0, 0, HATCH_W, HATCH_H);
     // 巣（わら）
-    for (let x = 6; x < 26; x++) put(x, 27 + ((x * 7) % 3 === 0 ? 1 : 0), (x % 3) ? 'wood' : 'bark');
+    for (let x = 6; x < 26; x++) put(x, 27 + ((x * 7) % 3 === 0 ? 1 : 0), x % 3 ? 'wood' : 'bark');
     for (let x = 8; x < 24; x++) put(x, 28, 'bark');
     if (!broken) {
       const shake = now < shakeUntil ? (Math.floor(now / 40) % 2 ? 1 : -1) : 0;
       const ox = EGG_X + shake;
-      egg.rows.forEach((row, y) => [...row].forEach((ch, x) => {
-        const k = egg.legend[ch];
-        if (k) put(ox + x, EGG_Y + y, k);
-      }));
+      egg.rows.forEach((row, y) =>
+        [...row].forEach((ch, x) => {
+          const k = egg.legend[ch];
+          if (k) put(ox + x, EGG_Y + y, k);
+        }),
+      );
       for (let s = 0; s < Math.min(count, CRACKS.length); s++) for (const [x, y] of CRACKS[s]!) put(ox + x, EGG_Y + y, 'ink');
     } else {
       // 下半分の殻と、飛び出したカモ
@@ -91,12 +131,20 @@ export function startHatch(canvas: HTMLCanvasElement, colors: Record<string, str
     const now = performance.now();
     shakeUntil = now + 220;
     // 小さな殻のかけら
-    for (let k = 0; k < 3; k++) pieces.push({ x: EGG_X + 6, y: EGG_Y + 4, vx: (Math.random() - 0.5) * 1.2, vy: -0.6 - Math.random() * 0.5, life: 14, k: 'cream' });
+    for (let k = 0; k < 3; k++)
+      pieces.push({ x: EGG_X + 6, y: EGG_Y + 4, vx: (Math.random() - 0.5) * 1.2, vy: -0.6 - Math.random() * 0.5, life: 14, k: 'cream' });
     if (count >= taps) {
       broken = true;
       brokenAt = now;
       for (let k = 0; k < 24; k++) {
-        pieces.push({ x: EGG_X + 2 + Math.random() * 8, y: EGG_Y + 2 + Math.random() * 6, vx: (Math.random() - 0.5) * 2.4, vy: -1 - Math.random() * 1.4, life: 30 + k, k: k % 3 ? 'cream' : k % 2 ? 'white' : 'wood' });
+        pieces.push({
+          x: EGG_X + 2 + Math.random() * 8,
+          y: EGG_Y + 2 + Math.random() * 6,
+          vx: (Math.random() - 0.5) * 2.4,
+          vy: -1 - Math.random() * 1.4,
+          life: 30 + k,
+          k: k % 3 ? 'cream' : k % 2 ? 'white' : 'wood',
+        });
       }
       canvas.removeEventListener('click', tap);
       onTap(0);

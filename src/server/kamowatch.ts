@@ -47,7 +47,15 @@ export async function createWatch(ctx: GameCtx, salt: string, playerId: string, 
     const bytes = new Uint8Array(6);
     crypto.getRandomValues(bytes);
     const code = [...bytes].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
-    const ins = await ctx.db.run('INSERT OR IGNORE INTO kamo_watch (code, host_player_id, date, race, delay, created_at) VALUES (?, ?, ?, ?, ?, ?)', code, playerId, date, race, delay, new Date(ctx.now()).toISOString());
+    const ins = await ctx.db.run(
+      'INSERT OR IGNORE INTO kamo_watch (code, host_player_id, date, race, delay, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      code,
+      playerId,
+      date,
+      race,
+      delay,
+      new Date(ctx.now()).toISOString(),
+    );
     if (ins.changes > 0) return watchView(ctx, salt, code, playerId);
   }
   throw new GameError('部屋を作れませんでした。もう一度どうぞ', 500);
@@ -73,7 +81,10 @@ export async function startWatch(ctx: GameCtx, salt: string, playerId: string, c
 
 /** 部屋の様子。スタートの前は、レースの中身（種・着順）を返さない。 */
 export async function watchView(ctx: GameCtx, salt: string, code: string, playerId: string | null): Promise<WatchView> {
-  const row = await ctx.db.get<{ host_player_id: string; date: string; race: string; delay: number; started_at: string | null }>('SELECT host_player_id, date, race, delay, started_at FROM kamo_watch WHERE code = ?', code);
+  const row = await ctx.db.get<{ host_player_id: string; date: string; race: string; delay: number; started_at: string | null }>(
+    'SELECT host_player_id, date, race, delay, started_at FROM kamo_watch WHERE code = ?',
+    code,
+  );
   if (!row) throw new GameError('その部屋は見つかりません', 404);
   const race = row.race === 'last' ? 'last' : 'main';
   let ready = false;
@@ -95,7 +106,16 @@ export async function watchView(ctx: GameCtx, salt: string, code: string, player
     if (row.started_at) heat = l.race;
   }
   return {
-    code, date: row.date, race, delay: Number(row.delay), host: playerId === row.host_player_id, ready,
-    startedAt: row.started_at, now: new Date(ctx.now()).toISOString(), heat, finalSeed, title,
+    code,
+    date: row.date,
+    race,
+    delay: Number(row.delay),
+    host: playerId === row.host_player_id,
+    ready,
+    startedAt: row.started_at,
+    now: new Date(ctx.now()).toISOString(),
+    heat,
+    finalSeed,
+    title,
   };
 }

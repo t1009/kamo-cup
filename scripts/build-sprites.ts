@@ -26,7 +26,9 @@ for (const [id, t] of Object.entries(palettes.themes)) {
 
 const sprites: Record<string, Sprite> = {};
 const dir = join(root, 'assets/sprites');
-for (const f of readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
+for (const f of readdirSync(dir)
+  .filter((x) => x.endsWith('.json'))
+  .sort()) {
   const id = basename(f, '.json');
   const s = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Sprite;
   errors.push(...validateSprite(id, s, palettes.keys));
@@ -53,7 +55,6 @@ if (errors.length) {
   process.exit(1);
 }
 
-
 mkdirSync(join(root, 'src/generated'), { recursive: true });
 writeFileSync(
   join(root, 'src/generated/art.ts'),
@@ -65,4 +66,6 @@ writeFileSync(
     `export const COURSE_MAPS: Record<string, { legend: Record<string, string | null>; rows: string[]; path: Array<{ x: number; y: number }> }> = ${JSON.stringify(maps)};\n`,
 );
 
-process.stdout.write(`ドット絵 ${Object.keys(sprites).length} 枚、コース図 ${Object.keys(maps).length} 枚、パレット ${Object.keys(palettes.themes).length} 種を書き出しました\n`);
+process.stdout.write(
+  `ドット絵 ${Object.keys(sprites).length} 枚、コース図 ${Object.keys(maps).length} 枚、パレット ${Object.keys(palettes.themes).length} 種を書き出しました\n`,
+);

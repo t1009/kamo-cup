@@ -11,7 +11,10 @@ import { X_LIMIT, dailyPostText, hitsLine, xWeight, type DailyPostData } from '.
 function setup() {
   const { ctx } = makeCtx('2026-11-20T07:30:00+09:00');
   const app = createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
     getIp: () => '203.0.113.5',
@@ -21,7 +24,10 @@ function setup() {
 
 /** よくある日の数字（前の夜に83人が予想し、4人が当てた）。 */
 const busy: DailyPostData = {
-  date: '2026-11-20', event: { name: '坂の町ウィーク', note: '坂の町コースが多い週。陸が得意なカモの出番' }, going: 'omo', url: 'https://kamo.example/',
+  date: '2026-11-20',
+  event: { name: '坂の町ウィーク', note: '坂の町コースが多い週。陸が得意なカモの出番' },
+  going: 'omo',
+  url: 'https://kamo.example/',
   yesterday: { date: '2026-11-19', players: 312, mabo: 3, race: { name: 'KAMO CUP 本戦', bets: 83, hits: 4, winner: 'アオバ' } },
 };
 

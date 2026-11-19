@@ -17,13 +17,16 @@ function prevDate(date: string): string {
 async function yesterdayOf(ctx: GameCtx, salt: string, date: string): Promise<DailyYesterday | null> {
   const y = prevDate(date);
   const row = await ctx.db.get<{ players: number; mabo: number }>(
-    'SELECT COUNT(*) AS players, SUM(CASE WHEN top_percent IS NOT NULL AND top_percent <= 1 THEN 1 ELSE 0 END) AS mabo FROM kamo_run WHERE date = ? AND egg_no = 0', y);
+    'SELECT COUNT(*) AS players, SUM(CASE WHEN top_percent IS NOT NULL AND top_percent <= 1 THEN 1 ELSE 0 END) AS mabo FROM kamo_run WHERE date = ? AND egg_no = 0',
+    y,
+  );
   const players = Number(row?.players ?? 0);
   const r = await raceOf(ctx, salt, '', y, 'main', false).catch(() => null);
   const w = r?.win;
-  const race = r && w && w.closed && w.winnerLane !== null
-    ? { name: r.raceName, bets: w.counts.reduce((a, b) => a + b, 0), hits: w.counts[w.winnerLane - 1] ?? 0, winner: r.duckOf(w.winnerLane)?.name ?? null }
-    : null;
+  const race =
+    r && w && w.closed && w.winnerLane !== null
+      ? { name: r.raceName, bets: w.counts.reduce((a, b) => a + b, 0), hits: w.counts[w.winnerLane - 1] ?? 0, winner: r.duckOf(w.winnerLane)?.name ?? null }
+      : null;
   if (players === 0 && (!race || race.bets === 0)) return null;
   return { date: y, players, mabo: Number(row?.mabo ?? 0), race };
 }

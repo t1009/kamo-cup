@@ -20,19 +20,29 @@ const PATTERNS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
   [/^ファイナルレース (\d+)組$/, (m) => `Final Race Group ${m[1]}`],
   [/^前走 (\d+)着・(.+?)の区間(\d+)番$/, (m) => `Last race: ${ordinal(Number(m[1]))}, ${ordinal(Number(m[3]))} on ${L(m[2]!).toLowerCase()}`],
   [/^前走 (\d+)着$/, (m) => `Last race: ${ordinal(Number(m[1]))}`],
-  [/^(.+?)、天気は(.+?)。(\d+)羽そろって、よーい……スタート！$/, (m) => `${L(m[1]!)}, ${L(m[2]!).toLowerCase()}. ${['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][Number(m[3])] ?? m[3]} ducks at the line… and they're off!`],
+  [
+    /^(.+?)、天気は(.+?)。(\d+)羽そろって、よーい……スタート！$/,
+    (m) =>
+      `${L(m[1]!)}, ${L(m[2]!).toLowerCase()}. ${['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][Number(m[3])] ?? m[3]} ducks at the line… and they're off!`,
+  ],
   [/^(\d+)番 (.+?)、前がふさがって、外へ持ち出した！$/, (m) => `${who(m[1]!, m[2]!)} is boxed in and swings out wide!`],
   [/^(\d+)番 (.+?)、ラチ沿いの内につけた$/, (m) => `${who(m[1]!, m[2]!)} tucks in along the rail`],
   [/^コースは(良|やや重|重)。(.+)している$/, (m) => `The course is ${L(m[1]!).toLowerCase()}: ${L(m[2]!)}`],
   [/^pt が足りません（(.+?)は (\d+)pt）$/, (m) => `Not enough pt (${L(m[1]!)} costs ${m[2]}pt)`],
   [/^ハンデ戦。いちばん後ろは (\d+)番 (.+?)（(\d+)m 後ろから）$/, (m) => `Handicap race: ${who(m[1]!, m[2]!)} starts furthest back (${m[3]}m)`],
   [/^(\d+)番 (.+?)が先頭に立った！$/, (m) => `${who(m[1]!, m[2]!)} takes the lead!`],
-  [/^(\d+)番 (.+?)、得意の(陸|水|空)で、うしろから追い上げてきた！$/, (m) => `${who(m[1]!, m[2]!)} surges from behind on its strong ${L(m[3]!).toLowerCase()}!`],
+  [
+    /^(\d+)番 (.+?)、得意の(陸|水|空)で、うしろから追い上げてきた！$/,
+    (m) => `${who(m[1]!, m[2]!)} surges from behind on its strong ${L(m[3]!).toLowerCase()}!`,
+  ],
   [/^(\d+)番 (.+?)、うしろから追い上げてきた！$/, (m) => `${who(m[1]!, m[2]!)} surges from behind!`],
   [/^(\d+)番 (.+?)、外から一気に差してきた！$/, (m) => `${who(m[1]!, m[2]!)} sweeps past on the outside!`],
   [/^先頭が(.+)$/, (m) => `The leader ${toEnglish(m[1]!)}`],
   [/^突風！ (\d+)番 (.+?)、(.+)$/, (m) => `Gust! ${who(m[1]!, m[2]!)} ${toEnglish(m[3]!)}`],
-  [/^(\d+)番 (.+?)、(.+?)で(\d+)羽抜いた！ (.+?)が得意なのかも$/, (m) => `${who(m[1]!, m[2]!)} passes ${m[4]} on ${L(m[3]!).toLowerCase()}! Maybe strong there`],
+  [
+    /^(\d+)番 (.+?)、(.+?)で(\d+)羽抜いた！ (.+?)が得意なのかも$/,
+    (m) => `${who(m[1]!, m[2]!)} passes ${m[4]} on ${L(m[3]!).toLowerCase()}! Maybe strong there`,
+  ],
   [/^(\d+)番 (.+?)、(.+?)でずるずる後退……$/, (m) => `${who(m[1]!, m[2]!)} is fading on ${L(m[3]!).toLowerCase()}…`],
   [/^(\d+)番 (.+?)、(.+)$/, (m) => `${who(m[1]!, m[2]!)} ${toEnglish(m[3]!)}`],
   // 調教の手ごたえ
@@ -47,17 +57,32 @@ const PATTERNS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
   // 読みメモ
   [/^(\d+)戦目の調教の手ごたえ (.)$/, (m) => `Race ${m[1]}: training feel ${m[2]}`],
   [/^(\d+)戦目、好物に大喜び（弱い手がかり）$/, (m) => `Race ${m[1]}: loved its food (weak clue)`],
-  [/^(\d+)戦目、(.+?)の区間は(\d+)羽中(\d+)番目(（調教した区間）)?$/, (m) => `Race ${m[1]}: ${ordinal(Number(m[4]))} of ${m[3]} on ${L(m[2]!).toLowerCase()}${m[5] ? ' (trained section)' : ''}`],
+  [
+    /^(\d+)戦目、(.+?)の区間は(\d+)羽中(\d+)番目(（調教した区間）)?$/,
+    (m) => `Race ${m[1]}: ${ordinal(Number(m[4]))} of ${m[3]} on ${L(m[2]!).toLowerCase()}${m[5] ? ' (trained section)' : ''}`,
+  ],
   // レースの合いそう度の理由
-  [/^いちばん長いのは(.+?)（メモ (.)）、(.+?)（メモ (.)）$/, (m) => `Longest: ${L(m[1]!).toLowerCase()} (note ${m[2]}), ${L(m[3]!).toLowerCase()} (note ${m[4]})`],
+  [
+    /^いちばん長いのは(.+?)（メモ (.)）、(.+?)（メモ (.)）$/,
+    (m) => `Longest: ${L(m[1]!).toLowerCase()} (note ${m[2]}), ${L(m[3]!).toLowerCase()} (note ${m[4]})`,
+  ],
   [/^3つの区間が同じ長さ、(.+?)（メモ (.)）$/, (m) => `All sections equal, ${L(m[1]!).toLowerCase()} (note ${m[2]})`],
   // ふりかえり
-  [/^(.+?)の区間は(\d+)羽中(\d+)番目の速さ。.+が得意かも$/, (m) => `${m[3] === '1' ? 'Fastest' : `${ordinal(Number(m[3]))} fastest`} of ${m[2]} on ${L(m[1]!).toLowerCase()}. Maybe strong there`],
+  [
+    /^(.+?)の区間は(\d+)羽中(\d+)番目の速さ。.+が得意かも$/,
+    (m) => `${m[3] === '1' ? 'Fastest' : `${ordinal(Number(m[3]))} fastest`} of ${m[2]} on ${L(m[1]!).toLowerCase()}. Maybe strong there`,
+  ],
   [/^(.+?)の区間は(\d+)羽中(\d+)番目。.+は苦手かも$/, (m) => `${ordinal(Number(m[3]))} of ${m[2]} on ${L(m[1]!).toLowerCase()}. Maybe weak there`],
-  [/^調教した(.+?)は(\d+)m。いちばん長い(.+?)を調教すると、もっと効いたかも$/, (m) => `You trained ${L(m[1]!).toLowerCase()} (${m[2]}m). Training ${L(m[3]!).toLowerCase()}, the longest, may help more`],
+  [
+    /^調教した(.+?)は(\d+)m。いちばん長い(.+?)を調教すると、もっと効いたかも$/,
+    (m) => `You trained ${L(m[1]!).toLowerCase()} (${m[2]}m). Training ${L(m[3]!).toLowerCase()}, the longest, may help more`,
+  ],
   [/^(.+?)の日に(\d)着。.+の日は得意かも$/, (m) => `${ordinal(Number(m[2]))} on a ${L(m[1]!).toLowerCase()} day. Maybe likes that weather`],
   // 作戦の目安
-  [/^ほかに先行が(\d+)羽。前で競り合ってばてそうなので、「差し」が届きそう$/, (m) => `${m[1]} other front-runners. They will fight and fade, so a closer should get there`],
+  [
+    /^ほかに先行が(\d+)羽。前で競り合ってばてそうなので、「差し」が届きそう$/,
+    (m) => `${m[1]} other front-runners. They will fight and fade, so a closer should get there`,
+  ],
   // 答え合わせ
   [/^実は(.+?)の日が得意でした$/, (m) => `It actually loved ${L(m[1]!).toLowerCase()} days`],
   [/^実は(.+?)が得意でした$/, (m) => `It was actually strong on ${L(m[1]!).toLowerCase()}`],

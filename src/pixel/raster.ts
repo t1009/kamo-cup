@@ -6,7 +6,24 @@ import type { Sprite } from './svg.ts';
 import type { SceneLayer } from './svg.ts';
 
 /** パレットのキーの並び（assets/palettes.json の keys と同じ順）。この順番が索引色の番号になる。 */
-export const PALETTE_KEYS = ['ink', 'night', 'dusk', 'stone', 'cream', 'white', 'red', 'rose', 'orange', 'yellow', 'leaf', 'moss', 'sky', 'sea', 'bark', 'wood'] as const;
+export const PALETTE_KEYS = [
+  'ink',
+  'night',
+  'dusk',
+  'stone',
+  'cream',
+  'white',
+  'red',
+  'rose',
+  'orange',
+  'yellow',
+  'leaf',
+  'moss',
+  'sky',
+  'sea',
+  'bark',
+  'wood',
+] as const;
 const INDEX: Record<string, number> = Object.fromEntries(PALETTE_KEYS.map((k, i) => [k, i]));
 
 /** パレットのキー（'ink' など）を色の番号に直す。パレットにない色ならエラー（描き間違いに早く気づくため）。 */

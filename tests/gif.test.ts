@@ -80,7 +80,16 @@ describe('GIF', () => {
     const a = new Uint8Array(w * h).map((_, i) => (i * 7 + (i >> 5)) % 16);
     const b = new Uint8Array(w * h).fill(3);
     const pal = Array.from({ length: 16 }, (_, i) => `#${(i * 15).toString(16).padStart(2, '0')}0000`);
-    const gif = encodeGif(w, h, pal, [{ indices: a, delay: 8 }, { indices: b, delay: 8 }], 2);
+    const gif = encodeGif(
+      w,
+      h,
+      pal,
+      [
+        { indices: a, delay: 8 },
+        { indices: b, delay: 8 },
+      ],
+      2,
+    );
     expect(String.fromCharCode(...gif.slice(0, 6))).toBe('GIF89a');
     const d = decodeFirstFrame(gif);
     expect(d.w).toBe(w * 2);

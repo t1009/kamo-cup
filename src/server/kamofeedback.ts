@@ -34,7 +34,14 @@ export async function postFeedback(ctx: GameCtx, playerId: string, date: string,
   const screen = typeof b.screen === 'string' ? b.screen.slice(0, 40) : '';
   const n = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_feedback WHERE player_id = ? AND date = ?', playerId, date);
   if (Number(n?.n ?? 0) >= FEEDBACK_PER_DAY) throw new GameError('今日はもう送れません。また明日どうぞ', 429);
-  await ctx.db.run('INSERT INTO kamo_feedback (player_id, date, screen, text, created_at) VALUES (?, ?, ?, ?, ?)', playerId, date, screen, text, new Date(ctx.now()).toISOString());
+  await ctx.db.run(
+    'INSERT INTO kamo_feedback (player_id, date, screen, text, created_at) VALUES (?, ?, ?, ?, ?)',
+    playerId,
+    date,
+    screen,
+    text,
+    new Date(ctx.now()).toISOString(),
+  );
   return { ok: true };
 }
 
@@ -42,6 +49,8 @@ export async function postFeedback(ctx: GameCtx, playerId: string, date: string,
 export async function listFeedback(ctx: GameCtx, today: string, days: number): Promise<FeedbackRow[]> {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - (Math.max(1, Math.min(90, days)) - 1) * 86400e3).toISOString().slice(0, 10);
   const rows = await ctx.db.all<FeedbackRow & { player_id: string }>(
-    'SELECT id, date, screen, text, player_id, created_at FROM kamo_feedback WHERE date >= ? ORDER BY id DESC LIMIT 500', from);
+    'SELECT id, date, screen, text, player_id, created_at FROM kamo_feedback WHERE date >= ? ORDER BY id DESC LIMIT 500',
+    from,
+  );
   return rows.map((r) => ({ id: Number(r.id), date: r.date, screen: r.screen, text: r.text, who: String(r.player_id).slice(0, 6), created_at: r.created_at }));
 }

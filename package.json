@@ -15,14 +15,23 @@
     "test:e2e": "tsx tests/e2e/kamo-flow.ts",
     "logo": "tsx scripts/build-logo.ts",
     "video": "tsx scripts/duck-video.ts",
-    "daily-post": "tsx scripts/daily-post.ts"
+    "daily-post": "tsx scripts/daily-post.ts",
+    "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.{ts,css,html}\" \"tests/**/*.ts\" \"scripts/**/*.ts\" \"*.ts\" \"*.json\"",
+    "format:check": "prettier --check \"src/**/*.{ts,css,html}\" \"tests/**/*.ts\" \"scripts/**/*.ts\" \"*.ts\" \"*.json\"",
+    "check": "tsc --noEmit && eslint . && prettier --check \"src/**/*.{ts,css,html}\" \"tests/**/*.ts\" \"scripts/**/*.ts\" \"*.ts\" \"*.json\""
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/node": "^26.6.6",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "jiti": "^2.7.0",
     "playwright": "^1.65.0",
+    "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.73.0",
     "vite": "^6.4.6",
     "vitest": "^3.2.7"
   },

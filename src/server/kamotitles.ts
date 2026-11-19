@@ -12,14 +12,55 @@ import { hasSeat } from './kamobeta.ts';
 /** 記録から、称号を決めるための数を数える。 */
 export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleStats> {
   const s: TitleStats = {
-    hits: 0, longHits: 0, hugeHits: 0, favHits: 0, soloHits: 0, exactaHits: 0, wideHits: 0, betStreak: 0, hitStreak: 0, bets: 0, recovery: 0,
-    raised: 0, wins: 0, reachedL: 0, gradedWins: 0, g1Runs: 0, g1Wins: 0, cupWins: 0, finalWins: 0, top1: 0, read3: 0, nohint: 0, mishori: 0, maxGen: 1,
-    rainWins: 0, heavyWins: 0, partnerRuns: 0, cider: 0, premium: 0, cake: 0, dayStreak: 0,
-    duelWins: 0, duelDefends: 0, liveWins: 0, versusWins: 0, invites: 0, seen: 0, beta: 0,
+    hits: 0,
+    longHits: 0,
+    hugeHits: 0,
+    favHits: 0,
+    soloHits: 0,
+    exactaHits: 0,
+    wideHits: 0,
+    betStreak: 0,
+    hitStreak: 0,
+    bets: 0,
+    recovery: 0,
+    raised: 0,
+    wins: 0,
+    reachedL: 0,
+    gradedWins: 0,
+    g1Runs: 0,
+    g1Wins: 0,
+    cupWins: 0,
+    finalWins: 0,
+    top1: 0,
+    read3: 0,
+    nohint: 0,
+    mishori: 0,
+    maxGen: 1,
+    rainWins: 0,
+    heavyWins: 0,
+    partnerRuns: 0,
+    cider: 0,
+    premium: 0,
+    cake: 0,
+    dayStreak: 0,
+    duelWins: 0,
+    duelDefends: 0,
+    liveWins: 0,
+    versusWins: 0,
+    invites: 0,
+    seen: 0,
+    beta: 0,
   };
   // 育成: 引退の記録（戦績の並びと、引退したときのカモ）
-  const runs = await ctx.db.all<{ strip: string; end_reason: string; top_percent: number | null; read_hits: number; nohint: number; gen: number; duck: string | null }>(
-    'SELECT strip, end_reason, top_percent, read_hits, nohint, gen, duck FROM kamo_run WHERE player_id = ?', playerId);
+  const runs = await ctx.db.all<{
+    strip: string;
+    end_reason: string;
+    top_percent: number | null;
+    read_hits: number;
+    nohint: number;
+    gen: number;
+    duck: string | null;
+  }>('SELECT strip, end_reason, top_percent, read_hits, nohint, gen, duck FROM kamo_run WHERE player_id = ?', playerId);
   s.raised = runs.length;
   for (const r of runs) {
     const strip = JSON.parse(r.strip) as Array<{ stage: string; place: number; title?: number }>;
@@ -48,7 +89,9 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
   s.dayStreak = longestStreak((await ctx.db.all<{ date: string }>('SELECT date FROM kamo_day WHERE player_id = ?', playerId)).map((d) => d.date));
   // 予想: 払い戻しの帳面（単勝は 100pt × 倍率。外れは 0 で記帳）と、予想の記録
   const paid = await ctx.db.all<{ kind: string; ref: string; amount: number; note: string | null }>(
-    "SELECT kind, ref, amount, note FROM kamo_pt_log WHERE player_id = ? AND kind IN ('final', 'last', 'ticketwin')", playerId);
+    "SELECT kind, ref, amount, note FROM kamo_pt_log WHERE player_id = ? AND kind IN ('final', 'last', 'ticketwin')",
+    playerId,
+  );
   const hitDates: string[] = [];
   let payout = 0;
   for (const p of paid) {
@@ -71,7 +114,13 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     const n = await ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE date = ? AND lane = ?`, p.ref, Number(p.note));
     if (Number(n?.n ?? 0) === 1) s.soloHits++;
   }
-  const betDates = (await ctx.db.all<{ date: string }>('SELECT date FROM kamo_bet WHERE player_id = ? UNION ALL SELECT date FROM kamo_last_bet WHERE player_id = ?', playerId, playerId)).map((d) => d.date);
+  const betDates = (
+    await ctx.db.all<{ date: string }>(
+      'SELECT date FROM kamo_bet WHERE player_id = ? UNION ALL SELECT date FROM kamo_last_bet WHERE player_id = ?',
+      playerId,
+      playerId,
+    )
+  ).map((d) => d.date);
   const tickets = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_ticket WHERE player_id = ?', playerId);
   s.bets = betDates.length + Number(tickets?.n ?? 0);
   s.recovery = s.bets ? Math.round((payout / (s.bets * 100)) * 100) : 0;
@@ -80,7 +129,10 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
   // 対戦
   const duel = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_duel_try WHERE player_id = ? AND place < owner_place', playerId);
   s.duelWins = Number(duel?.n ?? 0);
-  const defend = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_duel_try t JOIN kamo_duel d ON d.code = t.code WHERE d.player_id = ? AND t.owner_place < t.place', playerId);
+  const defend = await ctx.db.get<{ n: number }>(
+    'SELECT COUNT(*) AS n FROM kamo_duel_try t JOIN kamo_duel d ON d.code = t.code WHERE d.player_id = ? AND t.owner_place < t.place',
+    playerId,
+  );
   s.duelDefends = Number(defend?.n ?? 0);
   const live = await ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM kamo_pt_log WHERE player_id = ? AND kind = 'live' AND note LIKE '%1着'", playerId);
   s.liveWins = Number(live?.n ?? 0);
@@ -119,15 +171,33 @@ export async function titlesView(ctx: GameCtx, playerId: string): Promise<Titles
   const st = await stateOf(ctx, playerId);
   const now = new Date(ctx.now()).toISOString();
   for (const id of earned) await ctx.db.run('INSERT OR IGNORE INTO kamo_achievement (player_id, id, unlocked_at) VALUES (?, ?, ?)', playerId, id, now);
-  const dates = new Map((await ctx.db.all<{ id: string; unlocked_at: string }>('SELECT id, unlocked_at FROM kamo_achievement WHERE player_id = ?', playerId)).map((r) => [r.id, r.unlocked_at]));
+  const dates = new Map(
+    (await ctx.db.all<{ id: string; unlocked_at: string }>('SELECT id, unlocked_at FROM kamo_achievement WHERE player_id = ?', playerId)).map((r) => [
+      r.id,
+      r.unlocked_at,
+    ]),
+  );
   // 解除率: 遊んだことのある人（卵で遊んだ人か、なにか実績を解除した人）のうち、解除した人の割合
-  const players = Number((await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM (SELECT player_id FROM kamo_day UNION SELECT player_id FROM kamo_achievement)'))?.n ?? 0);
-  const counts = new Map((await ctx.db.all<{ id: string; n: number }>('SELECT id, COUNT(*) AS n FROM kamo_achievement GROUP BY id')).map((r) => [r.id, Number(r.n)]));
+  const players = Number(
+    (await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM (SELECT player_id FROM kamo_day UNION SELECT player_id FROM kamo_achievement)'))?.n ?? 0,
+  );
+  const counts = new Map(
+    (await ctx.db.all<{ id: string; n: number }>('SELECT id, COUNT(*) AS n FROM kamo_achievement GROUP BY id')).map((r) => [r.id, Number(r.n)]),
+  );
   const rateOf = (id: string) => (players ? Math.min(100, Math.round(((counts.get(id) ?? 0) / players) * 1000) / 10) : 0);
   return {
     titles: TITLES.map((t) => {
       const got = earned.has(t.id);
-      return { id: t.id, name: !got && t.secret ? '？？？' : t.name, group: t.group, groupLabel: TITLE_GROUP_LABEL[t.group], note: !got && t.secret ? '解除するまでひみつ' : t.note, earned: got, unlockedAt: got ? dates.get(t.id) ?? now : null, rate: rateOf(t.id) };
+      return {
+        id: t.id,
+        name: !got && t.secret ? '？？？' : t.name,
+        group: t.group,
+        groupLabel: TITLE_GROUP_LABEL[t.group],
+        note: !got && t.secret ? '解除するまでひみつ' : t.note,
+        earned: got,
+        unlockedAt: got ? (dates.get(t.id) ?? now) : null,
+        rate: rateOf(t.id),
+      };
     }),
     earned: earned.size,
     total: TITLES.length,
@@ -142,7 +212,12 @@ export async function pickTitle(ctx: GameCtx, playerId: string, raw: unknown): P
   if (id !== null && (typeof id !== 'string' || !titleById(id))) throw new GameError('称号が見つかりません');
   if (id !== null && !earnedTitles(await titleStats(ctx, playerId)).includes(id)) throw new GameError('まだ取っていない称号です');
   const st = await stateOf(ctx, playerId);
-  await ctx.db.run('INSERT INTO kamo_title (player_id, pick, seen) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET pick = excluded.pick', playerId, id, JSON.stringify(st.seen));
+  await ctx.db.run(
+    'INSERT INTO kamo_title (player_id, pick, seen) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET pick = excluded.pick',
+    playerId,
+    id,
+    JSON.stringify(st.seen),
+  );
   return titlesView(ctx, playerId);
 }
 
@@ -150,7 +225,12 @@ export async function pickTitle(ctx: GameCtx, playerId: string, raw: unknown): P
 export async function seeTitles(ctx: GameCtx, playerId: string): Promise<{ ok: true }> {
   const earned = earnedTitles(await titleStats(ctx, playerId));
   const st = await stateOf(ctx, playerId);
-  await ctx.db.run('INSERT INTO kamo_title (player_id, pick, seen) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET seen = excluded.seen', playerId, st.pick, JSON.stringify(earned));
+  await ctx.db.run(
+    'INSERT INTO kamo_title (player_id, pick, seen) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET seen = excluded.seen',
+    playerId,
+    st.pick,
+    JSON.stringify(earned),
+  );
   return { ok: true };
 }
 
@@ -158,7 +238,10 @@ export async function seeTitles(ctx: GameCtx, playerId: string): Promise<{ ok: t
 export async function titleNames(ctx: GameCtx, playerIds: readonly string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (!playerIds.length) return out;
-  const rows = await ctx.db.all<{ player_id: string; pick: string | null }>(`SELECT player_id, pick FROM kamo_title WHERE player_id IN (${playerIds.map(() => '?').join(',')})`, ...playerIds);
+  const rows = await ctx.db.all<{ player_id: string; pick: string | null }>(
+    `SELECT player_id, pick FROM kamo_title WHERE player_id IN (${playerIds.map(() => '?').join(',')})`,
+    ...playerIds,
+  );
   for (const r of rows) {
     const t = r.pick ? titleById(r.pick) : undefined;
     if (t) out.set(r.player_id, t.name);

@@ -30,16 +30,23 @@ async function setup(withKey = true) {
     return new Response(null, { status });
   }) as typeof fetch;
   const app = createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
-    getIp: () => '203.0.113.5', rateLimitPerMin: 10_000, vapid, fetchFn,
+    getIp: () => '203.0.113.5',
+    rateLimitPerMin: 10_000,
+    vapid,
+    fetchFn,
   });
-  const as = (pid: string) => async (path: string, body?: unknown) => app.request(path, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { 'content-type': 'application/json', cookie: `kc_pid=${pid}` },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  const as = (pid: string) => async (path: string, body?: unknown) =>
+    app.request(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', cookie: `kc_pid=${pid}` },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
   return { app, ctx, clock, vapid, sent, fetchFn, as, setStatus: (s: number) => (status = s) };
 }
 
@@ -55,15 +62,30 @@ describe('毎晩の通知（D148）', () => {
     const s = await setup();
     const me = s.as('a'.repeat(32));
     expect(((await (await me('/api/kamo/push')).json()) as { key: string }).key).toBe(s.vapid!.publicKey);
-    for (const bad of ['http://fcm.googleapis.com/x', 'https://evil.example/x', 'https://127.0.0.1/x', 'not a url', 'https://fcm.googleapis.com.evil.example/x']) {
+    for (const bad of [
+      'http://fcm.googleapis.com/x',
+      'https://evil.example/x',
+      'https://127.0.0.1/x',
+      'not a url',
+      'https://fcm.googleapis.com.evil.example/x',
+    ]) {
       expect((await me('/api/kamo/push/subscribe', { endpoint: bad })).status).toBe(400);
     }
-    for (const ok of [`${FCM}1`, 'https://updates.push.services.mozilla.com/wpush/v2/2', 'https://web.push.apple.com/3', 'https://wns2-bl2p.notify.windows.com/w/?token=4']) {
+    for (const ok of [
+      `${FCM}1`,
+      'https://updates.push.services.mozilla.com/wpush/v2/2',
+      'https://web.push.apple.com/3',
+      'https://wns2-bl2p.notify.windows.com/w/?token=4',
+    ]) {
       s.clock.add(1000);
       expect((await me('/api/kamo/push/subscribe', { endpoint: ok })).status).toBe(200);
     }
     const rows = await s.ctx.db.all<{ endpoint: string }>('SELECT endpoint FROM kamo_push ORDER BY created_at');
-    expect(rows.map((r) => r.endpoint)).toEqual(['https://updates.push.services.mozilla.com/wpush/v2/2', 'https://web.push.apple.com/3', 'https://wns2-bl2p.notify.windows.com/w/?token=4']);
+    expect(rows.map((r) => r.endpoint)).toEqual([
+      'https://updates.push.services.mozilla.com/wpush/v2/2',
+      'https://web.push.apple.com/3',
+      'https://wns2-bl2p.notify.windows.com/w/?token=4',
+    ]);
     // やめると消える（ほかの人の送り先は消せない）
     await s.as('b'.repeat(32))('/api/kamo/push/unsubscribe', { endpoint: 'https://web.push.apple.com/3' });
     await me('/api/kamo/push/unsubscribe', { endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/2' });

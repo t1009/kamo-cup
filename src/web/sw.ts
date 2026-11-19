@@ -12,15 +12,34 @@ declare const __PRECACHE__: string[];
 declare const __VERSION__: string;
 
 // Service Worker の型（画面の型 DOM と混ざらないよう、使う分だけここで書く）
-interface ExtendableEvt extends Event { waitUntil(p: Promise<unknown>): void }
-interface FetchEvt extends ExtendableEvt { request: Request; respondWith(r: Response | Promise<Response>): void }
-interface MessageEvt extends ExtendableEvt { data: unknown }
-interface NotificationEvt extends ExtendableEvt { notification: { close(): void; data: unknown } }
-interface WindowClientLike { url: string; focus(): Promise<unknown>; navigate(url: string): Promise<unknown> }
+interface ExtendableEvt extends Event {
+  waitUntil(p: Promise<unknown>): void;
+}
+interface FetchEvt extends ExtendableEvt {
+  request: Request;
+  respondWith(r: Response | Promise<Response>): void;
+}
+interface MessageEvt extends ExtendableEvt {
+  data: unknown;
+}
+interface NotificationEvt extends ExtendableEvt {
+  notification: { close(): void; data: unknown };
+}
+interface WindowClientLike {
+  url: string;
+  focus(): Promise<unknown>;
+  navigate(url: string): Promise<unknown>;
+}
 interface SwScope {
   location: Location;
-  registration: { showNotification(title: string, opts: { body: string; icon: string; badge?: string; tag: string; data: unknown; lang: string }): Promise<void> };
-  clients: { claim(): Promise<void>; matchAll(o: { type: 'window'; includeUncontrolled: boolean }): Promise<WindowClientLike[]>; openWindow(url: string): Promise<unknown> };
+  registration: {
+    showNotification(title: string, opts: { body: string; icon: string; badge?: string; tag: string; data: unknown; lang: string }): Promise<void>;
+  };
+  clients: {
+    claim(): Promise<void>;
+    matchAll(o: { type: 'window'; includeUncontrolled: boolean }): Promise<WindowClientLike[]>;
+    openWindow(url: string): Promise<unknown>;
+  };
   skipWaiting(): Promise<void>;
   addEventListener(t: 'install' | 'activate' | 'push', f: (e: ExtendableEvt) => void): void;
   addEventListener(t: 'fetch', f: (e: FetchEvt) => void): void;
@@ -41,13 +60,19 @@ const NOTE = {
 };
 
 sw.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(__PRECACHE__)).then(() => sw.skipWaiting()));
+  e.waitUntil(
+    caches
+      .open(SHELL)
+      .then((c) => c.addAll(__PRECACHE__))
+      .then(() => sw.skipWaiting()),
+  );
 });
 
 sw.addEventListener('activate', (e) => {
   // 古い版の画面のしまい場所を消す（絵・音のしまい場所と言葉は残す）
   e.waitUntil(
-    caches.keys()
+    caches
+      .keys()
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('kamo-shell-') && k !== SHELL).map((k) => caches.delete(k))))
       .then(() => sw.clients.claim()),
   );
@@ -118,20 +143,24 @@ sw.addEventListener('message', (e) => {
 });
 
 sw.addEventListener('push', (e) => {
-  e.waitUntil((async () => {
-    const hit = await (await caches.open(META)).match(LANG_KEY);
-    const lang = (await hit?.text()) === 'en' ? 'en' : 'ja';
-    const t = NOTE[lang];
-    await sw.registration.showNotification(t.title, { body: t.body, icon: '/kamo-icon-192.png', tag: 'kamo-tonight', data: { url: '/?from=push' }, lang });
-  })());
+  e.waitUntil(
+    (async () => {
+      const hit = await (await caches.open(META)).match(LANG_KEY);
+      const lang = (await hit?.text()) === 'en' ? 'en' : 'ja';
+      const t = NOTE[lang];
+      await sw.registration.showNotification(t.title, { body: t.body, icon: '/kamo-icon-192.png', tag: 'kamo-tonight', data: { url: '/?from=push' }, lang });
+    })(),
+  );
 });
 
 sw.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil((async () => {
-    const list = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const open = list.find((c) => new URL(c.url).origin === sw.location.origin);
-    if (open) return open.focus();
-    return sw.clients.openWindow('/?from=push');
-  })());
+  e.waitUntil(
+    (async () => {
+      const list = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const open = list.find((c) => new URL(c.url).origin === sw.location.origin);
+      if (open) return open.focus();
+      return sw.clients.openWindow('/?from=push');
+    })(),
+  );
 });

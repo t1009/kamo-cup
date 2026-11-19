@@ -75,7 +75,7 @@ function noiseBuffer(ac: AudioContext): AudioBuffer {
     // 種つきの乱数（Math.random でもよいが、毎回同じ音にする）
     for (let i = 0; i < d.length; i++) {
       x = (x * 1103515245 + 12345) >>> 0;
-      d[i] = (x / 2 ** 31) - 1;
+      d[i] = x / 2 ** 31 - 1;
     }
   }
   return noise;

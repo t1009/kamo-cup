@@ -7,7 +7,19 @@
  * - 0 人なら、これまでの「みんなのカモ」のレース（dailyFinal）がメインレース。
  */
 import { starByName } from './duckstars.ts';
-import { COURSES, FIELD_SIZE, LAST_RACE_TITLE, SECTIONS, SECTION_LABEL, WEATHERS, hashSeed, rng, type Course, type RaceRecord, type Weather } from './duckrace.ts';
+import {
+  COURSES,
+  FIELD_SIZE,
+  LAST_RACE_TITLE,
+  SECTIONS,
+  SECTION_LABEL,
+  WEATHERS,
+  hashSeed,
+  rng,
+  type Course,
+  type RaceRecord,
+  type Weather,
+} from './duckrace.ts';
 
 /** KAMO CUP を開く最低の人数（1組の最低の頭数でもある。「5羽中1着」くらいからが勝った手ごたえの出る線）。 */
 export const CUP_MIN = 5;

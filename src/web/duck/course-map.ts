@@ -28,7 +28,14 @@ export const hasCourseMap = (courseId: string): boolean => !!COURSE_MAPS[courseI
  * @param me 自分のカモの番号（出走表の順。いなければ -1）
  * @param mini レースを選ぶ札の小さいコース図
  */
-export function drawCourseMap(canvas: HTMLCanvasElement, courseId: string, colors: Record<string, string>, me = -1, mini = false, going: Going = 'ryo'): (ps: readonly number[], lats?: readonly number[]) => void {
+export function drawCourseMap(
+  canvas: HTMLCanvasElement,
+  courseId: string,
+  colors: Record<string, string>,
+  me = -1,
+  mini = false,
+  going: Going = 'ryo',
+): (ps: readonly number[], lats?: readonly number[]) => void {
   const m = COURSE_MAPS[courseId];
   const ctx = canvas.getContext('2d');
   if (!m || !ctx) return () => undefined;
@@ -37,17 +44,19 @@ export function drawCourseMap(canvas: HTMLCanvasElement, courseId: string, color
   canvas.height = m.rows.length * cell;
   ctx.imageSmoothingEnabled = false;
   const base = () => {
-    m.rows.forEach((row, y) => [...row].forEach((ch, x) => {
-      const key = m.legend[ch];
-      if (!key) return;
-      ctx.fillStyle = colors[key] ?? '#000';
-      ctx.fillRect(x * cell, y * cell, cell, cell);
-      // コースの状態（D161）: やや重・重なら、陸の走路に水たまりの点
-      if (ch === 'R' && going !== 'ryo' && (x * 7 + y * 3) % (going === 'omo' ? 2 : 3) === 0) {
-        ctx.fillStyle = colors.sea ?? '#00f';
-        ctx.fillRect(x * cell + Math.floor(cell / 2), y * cell + Math.floor(cell / 2), 1, 1);
-      }
-    }));
+    m.rows.forEach((row, y) =>
+      [...row].forEach((ch, x) => {
+        const key = m.legend[ch];
+        if (!key) return;
+        ctx.fillStyle = colors[key] ?? '#000';
+        ctx.fillRect(x * cell, y * cell, cell, cell);
+        // コースの状態（D161）: やや重・重なら、陸の走路に水たまりの点
+        if (ch === 'R' && going !== 'ryo' && (x * 7 + y * 3) % (going === 'omo' ? 2 : 3) === 0) {
+          ctx.fillStyle = colors.sea ?? '#00f';
+          ctx.fillRect(x * cell + Math.floor(cell / 2), y * cell + Math.floor(cell / 2), 1, 1);
+        }
+      }),
+    );
   };
   const dot = (p: number, lat: number, size: number, color: string) => {
     // ラチ沿い（0）は左へ 0.45 マス、いちばん外（1）は右へ 0.45 マス

@@ -64,7 +64,10 @@ export async function subscribePush(ctx: GameCtx, playerId: string, raw: unknown
   await ctx.db.run(
     `INSERT INTO kamo_push (endpoint, player_id, lang, created_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(endpoint) DO UPDATE SET player_id = excluded.player_id, lang = excluded.lang, fails = 0`,
-    endpoint, playerId, lang, new Date(ctx.now()).toISOString(),
+    endpoint,
+    playerId,
+    lang,
+    new Date(ctx.now()).toISOString(),
   );
   const mine = await ctx.db.all<{ endpoint: string }>('SELECT endpoint FROM kamo_push WHERE player_id = ? ORDER BY created_at DESC, endpoint', playerId);
   for (const r of mine.slice(PER_PLAYER)) await ctx.db.run('DELETE FROM kamo_push WHERE endpoint = ?', r.endpoint);
@@ -84,18 +87,31 @@ export function inPushWindow(ms: number): boolean {
 }
 
 /** 送った結果の数。 */
-export interface PushReport { sent: number; gone: number; failed: number }
+export interface PushReport {
+  sent: number;
+  gone: number;
+  failed: number;
+}
 
 /**
  * 今夜まだ送っていない送り先に、最大 max 件送る（送る時間でなければ何もしない。force は管理用）。
  * 先に「今夜送った」と書いてから送る（2つの呼び出しが重なっても、同じ人に2回送らない）。
  */
-export async function sendTonight(ctx: GameCtx, vapid: Vapid | undefined, fetchFn: typeof fetch, opts: { max?: number; force?: boolean } = {}): Promise<PushReport> {
+export async function sendTonight(
+  ctx: GameCtx,
+  vapid: Vapid | undefined,
+  fetchFn: typeof fetch,
+  opts: { max?: number; force?: boolean } = {},
+): Promise<PushReport> {
   const rep: PushReport = { sent: 0, gone: 0, failed: 0 };
   const now = ctx.now();
   if (!vapid || (!opts.force && !inPushWindow(now))) return rep;
   const date = jstDate(now);
-  const rows = await ctx.db.all<{ endpoint: string; fails: number }>('SELECT endpoint, fails FROM kamo_push WHERE sent_date <> ? ORDER BY created_at, endpoint LIMIT ?', date, opts.max ?? PUSH_BATCH);
+  const rows = await ctx.db.all<{ endpoint: string; fails: number }>(
+    'SELECT endpoint, fails FROM kamo_push WHERE sent_date <> ? ORDER BY created_at, endpoint LIMIT ?',
+    date,
+    opts.max ?? PUSH_BATCH,
+  );
   const key = await signingKey(vapid);
   // 署名は送り先のサーバーごとに1回（同じ呼び出しのあいだは使い回す。CPU を節約）
   const jwts = new Map<string, string>();
@@ -107,7 +123,10 @@ export async function sendTonight(ctx: GameCtx, vapid: Vapid | undefined, fetchF
       const aud = new URL(r.endpoint).origin;
       const jwt = jwts.get(aud) ?? (await vapidJwt(key, aud, vapid.subject, now));
       jwts.set(aud, jwt);
-      const res = await fetchFn(r.endpoint, { method: 'POST', headers: { TTL: '1800', Urgency: 'normal', Authorization: `vapid t=${jwt}, k=${vapid.publicKey}`, 'Content-Length': '0' } });
+      const res = await fetchFn(r.endpoint, {
+        method: 'POST',
+        headers: { TTL: '1800', Urgency: 'normal', Authorization: `vapid t=${jwt}, k=${vapid.publicKey}`, 'Content-Length': '0' },
+      });
       status = res.status;
     } catch (e) {
       log.warn('通知を送れませんでした', e instanceof Error ? e.message : String(e));

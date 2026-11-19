@@ -19,8 +19,12 @@ export type InviteStatus = 'land' | 'paid' | 'capped' | 'same' | 'late';
 
 /** 遊んだ回線を覚える（シェアした人と来た人が同じ回線かを見るため）。 */
 export async function touchNet(ctx: GameCtx, playerId: string, net: string): Promise<void> {
-  await ctx.db.run('INSERT INTO kamo_net (player_id, net, last_at) VALUES (?, ?, ?) ON CONFLICT (player_id, net) DO UPDATE SET last_at = excluded.last_at',
-    playerId, net, new Date(ctx.now()).toISOString());
+  await ctx.db.run(
+    'INSERT INTO kamo_net (player_id, net, last_at) VALUES (?, ?, ?) ON CONFLICT (player_id, net) DO UPDATE SET last_at = excluded.last_at',
+    playerId,
+    net,
+    new Date(ctx.now()).toISOString(),
+  );
 }
 
 /** もう遊んだことのある人か（どれかの記録があるか）。 */
@@ -28,7 +32,11 @@ async function hasPlayed(ctx: GameCtx, playerId: string): Promise<boolean> {
   const r = await ctx.db.get<{ n: number }>(
     `SELECT (SELECT COUNT(*) FROM kamo_season WHERE player_id = ?) + (SELECT COUNT(*) FROM kamo_run WHERE player_id = ?)
       + (SELECT COUNT(*) FROM kamo_net WHERE player_id = ?) + (SELECT COUNT(*) FROM kamo_duel_try WHERE player_id = ?) AS n`,
-    playerId, playerId, playerId, playerId);
+    playerId,
+    playerId,
+    playerId,
+    playerId,
+  );
   return Number(r?.n ?? 0) > 0;
 }
 
@@ -53,7 +61,13 @@ export async function landInvite(ctx: GameCtx, visitorId: string, from: unknown)
       : await ctx.db.get<{ player_id: string }>('SELECT player_id FROM kamo_duel WHERE code = ?', c![1]!.toUpperCase());
   if (!owner || owner.player_id === visitorId) return { invited: false, pt: INVITE_PT };
   const src = k ? `k:${k[1]}` : h ? `h:${h[1]!.toUpperCase()}` : `c:${c![1]!.toUpperCase()}`;
-  await ctx.db.run('INSERT OR IGNORE INTO kamo_invite (visitor_id, sharer_id, src, landed_at) VALUES (?, ?, ?, ?)', visitorId, owner.player_id, src, new Date(ctx.now()).toISOString());
+  await ctx.db.run(
+    'INSERT OR IGNORE INTO kamo_invite (visitor_id, sharer_id, src, landed_at) VALUES (?, ?, ?, ?)',
+    visitorId,
+    owner.player_id,
+    src,
+    new Date(ctx.now()).toISOString(),
+  );
   return { invited: true, pt: INVITE_PT };
 }
 
@@ -64,7 +78,10 @@ export async function landInvite(ctx: GameCtx, visitorId: string, from: unknown)
  * @returns 扱いが決まったら、その扱い（paid ならシェアした人にも入った）と、来た人に入った pt（来たことのない人・2回目なら null）
  */
 export async function playedInvite(ctx: GameCtx, visitorId: string, net: string): Promise<{ status: InviteStatus; amount: number } | null> {
-  const row = await ctx.db.get<{ sharer_id: string; landed_at: string }>("SELECT sharer_id, landed_at FROM kamo_invite WHERE visitor_id = ? AND status = 'land'", visitorId);
+  const row = await ctx.db.get<{ sharer_id: string; landed_at: string }>(
+    "SELECT sharer_id, landed_at FROM kamo_invite WHERE visitor_id = ? AND status = 'land'",
+    visitorId,
+  );
   if (!row) return null;
   const now = ctx.now();
   const today = jstDate(now);
@@ -72,11 +89,21 @@ export async function playedInvite(ctx: GameCtx, visitorId: string, net: string)
   if (now - Date.parse(row.landed_at) > INVITE_DAYS * 86_400_000) status = 'late';
   else if (await ctx.db.get('SELECT 1 AS x FROM kamo_net WHERE player_id = ? AND net = ?', row.sharer_id, net)) status = 'same';
   else {
-    const paid = await ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM kamo_invite WHERE sharer_id = ? AND status = 'paid' AND played_date = ?", row.sharer_id, today);
+    const paid = await ctx.db.get<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM kamo_invite WHERE sharer_id = ? AND status = 'paid' AND played_date = ?",
+      row.sharer_id,
+      today,
+    );
     status = Number(paid?.n ?? 0) >= INVITE_PER_DAY ? 'capped' : 'paid';
   }
   // 同じ人が同時に2回送っても、扱いを決めるのは1回だけ
-  const r = await ctx.db.run("UPDATE kamo_invite SET status = ?, played_at = ?, played_date = ? WHERE visitor_id = ? AND status = 'land'", status, new Date(now).toISOString(), today, visitorId);
+  const r = await ctx.db.run(
+    "UPDATE kamo_invite SET status = ?, played_at = ?, played_date = ? WHERE visitor_id = ? AND status = 'land'",
+    status,
+    new Date(now).toISOString(),
+    today,
+    visitorId,
+  );
   if (r.changes === 0) return null;
   if (status === 'late') return { status, amount: 0 };
   await credit(ctx, visitorId, 'invited', 'welcome', INVITE_PT, ownerNickname(row.sharer_id));
@@ -97,7 +124,12 @@ export interface InviteStats {
 /** シェアから来た人のようす。 */
 export async function inviteStats(ctx: GameCtx, playerId: string): Promise<InviteStats> {
   const r = await ctx.db.get<{ total: number; paid: number }>(
-    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid FROM kamo_invite WHERE sharer_id = ? AND status IN ('paid', 'capped')", playerId);
-  const me = await ctx.db.get<{ sharer_id: string }>("SELECT sharer_id FROM kamo_invite WHERE visitor_id = ? AND status IN ('paid', 'capped', 'same')", playerId);
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid FROM kamo_invite WHERE sharer_id = ? AND status IN ('paid', 'capped')",
+    playerId,
+  );
+  const me = await ctx.db.get<{ sharer_id: string }>(
+    "SELECT sharer_id FROM kamo_invite WHERE visitor_id = ? AND status IN ('paid', 'capped', 'same')",
+    playerId,
+  );
   return { total: Number(r?.total ?? 0), paid: Number(r?.paid ?? 0), welcomedBy: me ? ownerNickname(me.sharer_id) : null };
 }

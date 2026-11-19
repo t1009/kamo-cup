@@ -8,7 +8,23 @@
  * 使い方: tsx scripts/duck-skill.ts
  */
 import {
-  bestSection, classIndex, hasTrait, newCareer, nextField, raceOptions, OPPONENT_LEVEL, SECTIONS, TACTICS, type Ability, type Career, type BaseFood, type Food, type RaceOption, type Section, type Tactic, type Training,
+  bestSection,
+  classIndex,
+  hasTrait,
+  newCareer,
+  nextField,
+  raceOptions,
+  OPPONENT_LEVEL,
+  SECTIONS,
+  TACTICS,
+  type Ability,
+  type Career,
+  type BaseFood,
+  type Food,
+  type RaceOption,
+  type Section,
+  type Tactic,
+  type Training,
 } from '../src/core/duckrace.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 
@@ -112,7 +128,9 @@ const row = (label: string, st: Strategy) => {
   }
   const all = N * dates.length;
   const pc = (x: number) => `${((x / all) * 100).toFixed(1)}%`.padStart(6);
-  process.stdout.write(`${label.padEnd(10, '　')} 未勝利脱出 ${pc(all - mishori)}（平均 ${(maidenRuns / Math.max(1, escaped)).toFixed(1)}戦目）  G1 ${pc(final)}  優勝 ${pc(win)}  重賞勝ち ${pc(gradedWin)}  いちばん上 未${pc(tops[0]!)} L${pc(tops[1]!)} 重賞${pc(tops[2]!)} G1${pc(tops[3]!)}\n`);
+  process.stdout.write(
+    `${label.padEnd(10, '　')} 未勝利脱出 ${pc(all - mishori)}（平均 ${(maidenRuns / Math.max(1, escaped)).toFixed(1)}戦目）  G1 ${pc(final)}  優勝 ${pc(win)}  重賞勝ち ${pc(gradedWin)}  いちばん上 未${pc(tops[0]!)} L${pc(tops[1]!)} 重賞${pc(tops[2]!)} G1${pc(tops[3]!)}\n`,
+  );
 };
 row('でたらめ', 'random');
 row('調教だけ上手', 'train');

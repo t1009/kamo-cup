@@ -124,7 +124,11 @@ try {
   await a.click('[data-ready]');
   await a.waitForTimeout(1800);
   await a.screenshot({ path: `${OUT}/v09-live-lobby.png` });
-  await fetch(`${BASE}/api/admin/clock`, { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: JSON.stringify({ addMs: 31_000 }) });
+  await fetch(`${BASE}/api/admin/clock`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
+    body: JSON.stringify({ addMs: 31_000 }),
+  });
   await b.waitForSelector('text=手順を決める時間', { timeout: 5000 }).catch(() => undefined);
   await b.waitForTimeout(600);
   await b.screenshot({ path: `${OUT}/v10-live-prep.png` });

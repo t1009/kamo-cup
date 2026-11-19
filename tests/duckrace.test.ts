@@ -6,10 +6,41 @@ import { STARS, starAbility } from '../src/core/duckstars.ts';
 import partsJson from '../assets/kamo/parts.json';
 import framesJson from '../assets/kamo/frames.json';
 import { PALETTES } from '../src/generated/art.ts';
-import { badPlace, genOf, sexOf, CLASS_ORDER, SEASON_RACES, classIndex, RULES, RULES_LATEST, rulesFor,
-  advance, careerScore, crowdBets, eggTeaser, feed, lookFor, lookParts, newCareer, newspaperMarks, nextField, parimutuelOdds,
-  raceOptions, rarityAmong, revealLines, runOnce, simulateRace, trainingFeel, motivationPrep, motivationAfterRace, COURSES, RACE_LEN, TICKS_PER_SEC,
-  type Career, type Entrant, type Training,
+import {
+  badPlace,
+  genOf,
+  sexOf,
+  CLASS_ORDER,
+  SEASON_RACES,
+  classIndex,
+  RULES,
+  RULES_LATEST,
+  rulesFor,
+  advance,
+  careerScore,
+  crowdBets,
+  eggTeaser,
+  feed,
+  lookFor,
+  lookParts,
+  newCareer,
+  newspaperMarks,
+  nextField,
+  parimutuelOdds,
+  raceOptions,
+  rarityAmong,
+  revealLines,
+  runOnce,
+  simulateRace,
+  trainingFeel,
+  motivationPrep,
+  motivationAfterRace,
+  COURSES,
+  RACE_LEN,
+  TICKS_PER_SEC,
+  type Career,
+  type Entrant,
+  type Training,
 } from '../src/core/duckrace.ts';
 import { careerHead, careerTag } from '../src/core/duckturn.ts';
 
@@ -40,7 +71,10 @@ describe('カモのレース', () => {
 
   it('どのコースも全長は同じで、レースはおよそ14秒。区間タイムと実況が出る', () => {
     for (const course of COURSES) {
-      expect(course.segments.reduce((a, s) => a + s.len, 0), course.id).toBe(RACE_LEN);
+      expect(
+        course.segments.reduce((a, s) => a + s.len, 0),
+        course.id,
+      ).toBe(RACE_LEN);
       const c = newCareer('2026-11-12', 'a');
       const { field, option } = nextField(c, 'a', 'run');
       const res = simulateRace(field, option.seed, course, 'hare', true);
@@ -56,7 +90,11 @@ describe('カモのレース', () => {
   it('得意な区間の適性が高いカモほど、その区間が速い（読む手がかりになる）', () => {
     const c = newCareer('2026-11-12', 'a');
     const { field } = nextField(c, 'a', 'rest');
-    const f = field.map((e, i) => ({ ...e, cond: 0, ability: { ...e.ability, quirk: 'majime' as const, weather: 'kaze' as const, run: 5, fly: 5, stamina: 5, swim: i === 0 ? 10 : 2 } }));
+    const f = field.map((e, i) => ({
+      ...e,
+      cond: 0,
+      ability: { ...e.ability, quirk: 'majime' as const, weather: 'kaze' as const, run: 5, fly: 5, stamina: 5, swim: i === 0 ? 10 : 2 },
+    }));
     let faster = 0;
     for (let s = 0; s < 40; s++) {
       const res = simulateRace(f, 1000 + s, COURSES[0]!, 'hare');
@@ -70,7 +108,14 @@ describe('カモのレース', () => {
     const c = newCareer('2026-11-12', 'a');
     const { field } = nextField(c, 'a', 'rest');
     // くせ・わざ・気質・作戦はそろえて、天気の得意だけを比べる
-    const same: Entrant[] = field.map((e) => ({ ...e, cond: 0, kuse: undefined, waza: undefined, tactic: 'jizai', ability: { run: 5, swim: 5, fly: 5, stamina: 5, quirk: 'majime', weather: 'hare', weight: 0, temper: 0, wits: 0, grit: 0 } }));
+    const same: Entrant[] = field.map((e) => ({
+      ...e,
+      cond: 0,
+      kuse: undefined,
+      waza: undefined,
+      tactic: 'jizai',
+      ability: { run: 5, swim: 5, fly: 5, stamina: 5, quirk: 'majime', weather: 'hare', weight: 0, temper: 0, wits: 0, grit: 0 },
+    }));
     same[0] = { ...same[0]!, ability: { ...same[0]!.ability, weather: 'ame' } };
     let wins = 0;
     for (let s = 0; s < 120; s++) if (simulateRace(same, 500 + s, COURSES[0]!, 'ame').order[0] === 0) wins++;
@@ -79,9 +124,13 @@ describe('カモのレース', () => {
 
   it('自分のカモの名前を変えても、相手のカモの強さは変わらない（名前で弱い相手を探せない）', () => {
     const c = newCareer('2026-11-12', 'a');
-    const x = nextField(c, 'a', 'run').field.filter((e) => !e.isPlayer).map((e) => e.ability);
+    const x = nextField(c, 'a', 'run')
+      .field.filter((e) => !e.isPlayer)
+      .map((e) => e.ability);
     for (const name of ['ガー子', 'ポチャ丸', 'たろう']) {
-      const y = nextField({ ...c, name }, 'a', 'run').field.filter((e) => !e.isPlayer).map((e) => e.ability);
+      const y = nextField({ ...c, name }, 'a', 'run')
+        .field.filter((e) => !e.isPlayer)
+        .map((e) => e.ability);
       expect(y).toEqual(x);
     }
   });
@@ -98,10 +147,17 @@ describe('カモのレース', () => {
     expect(eggTeaser('2026-11-12', 'a')).toBe(eggTeaser('2026-11-12', 'a'));
     // 人がちがえば、中身（区間・天気・好物・性格・くせ）はたいていちがう
     const keys = Array.from({ length: 200 }, (_, i) => `p${i}`);
-    const pattern = (k: string) => { const c = newCareer('2026-11-12', k); const x = c.ability; return `${x.run}-${x.swim}-${x.fly}-${x.weather}-${x.fav}-${x.quirk}-${(c.kuse ?? []).join('')}`; };
+    const pattern = (k: string) => {
+      const c = newCareer('2026-11-12', k);
+      const x = c.ability;
+      return `${x.run}-${x.swim}-${x.fly}-${x.weather}-${x.fav}-${x.quirk}-${(c.kuse ?? []).join('')}`;
+    };
     expect(new Set(keys.map(pattern)).size).toBeGreaterThan(150);
     // とがりすぎた卵はほとんど出ない（区間の差が6以上は数%まで。EGG_FLOOR）
-    const spiky = keys.filter((k) => { const e = newCareer('2026-11-12', k).egg; return Math.max(e.run, e.swim, e.fly) - Math.min(e.run, e.swim, e.fly) >= 6; }).length;
+    const spiky = keys.filter((k) => {
+      const e = newCareer('2026-11-12', k).egg;
+      return Math.max(e.run, e.swim, e.fly) - Math.min(e.run, e.swim, e.fly) >= 6;
+    }).length;
     expect(spiky).toBeLessThan(10);
     const looks = new Set(Array.from({ length: 200 }, (_, i) => lookFor(`p${i}`, '2026-11-12')));
     expect(looks.size).toBeGreaterThan(150);
@@ -152,7 +208,14 @@ describe('現役生活', () => {
     const base = { ...newCareer('2026-11-09', 'grade'), stage: 'junkessho' as const };
     const opts = raceOptions({ ...base, races: [{ stage: 'yosen', place: 1, training: 'run', splits: [0, 0, 0, 0] }] }, 'grade');
     expect(opts.map((o) => o.grade).sort()).toEqual(['g2', 'junkessho', 'junkessho']);
-    const rec = (stage: 'junkessho' | 'g2' | 'maiden' | 'yosen', place: number) => ({ stage, place, training: 'run' as const, splits: [0, 0, 0, 0], course: 'pond', weather: 'hare' as const });
+    const rec = (stage: 'junkessho' | 'g2' | 'maiden' | 'yosen', place: number) => ({
+      stage,
+      place,
+      training: 'run' as const,
+      splits: [0, 0, 0, 0],
+      course: 'pond',
+      weather: 'hare' as const,
+    });
     expect(advance(base, rec('g2', 1)).stage).toBe('kessho');
     let c = advance(base, rec('junkessho', 1));
     expect([c.stage, c.earn]).toEqual(['junkessho', 2]);
@@ -172,7 +235,14 @@ describe('現役生活', () => {
   });
 
   it('今日の卵の引退（D147）: 未勝利は7戦・L は4着以下3連続・重賞は4着以下2連続・G1 は1戦・10戦まで', () => {
-    const rec = (stage: 'junkessho' | 'g2' | 'maiden' | 'yosen' | 'kessho', place: number) => ({ stage, place, training: 'run' as const, splits: [0, 0, 0, 0], course: 'pond', weather: 'hare' as const });
+    const rec = (stage: 'junkessho' | 'g2' | 'maiden' | 'yosen' | 'kessho', place: number) => ({
+      stage,
+      place,
+      training: 'run' as const,
+      splits: [0, 0, 0, 0],
+      course: 'pond',
+      weather: 'hare' as const,
+    });
     const run = (stage: 'maiden' | 'yosen' | 'junkessho' | 'kessho', places: number[], recStage?: 'g2' | 'junkessho') => {
       let c: Career = { ...newCareer('2026-11-16', 'day'), stage };
       for (const p of places) c = advance(c, rec(recStage ?? stage, p));
@@ -207,7 +277,16 @@ describe('現役生活', () => {
     expect(careerTag(r([6, 6, 6, 6, 5, 4, 5]), 'mishori')).toBe('しんがり職人');
     expect(careerTag(r([4, 5, 4, 5, 4, 5, 4]), 'mishori')).toBe('のびしろしかない');
     expect(careerTag([...r([6, 1]), ...r([3, 4, 5, 3, 5], 'yosen')], 'haitai')).toBe('最下位から大逆転');
-    expect(careerTag([{ stage: 'maiden', place: 1 }, { stage: 'yosen', place: 1 }, { stage: 'junkessho', place: 3 }], 'haitai')).toBe('デビュー2連勝');
+    expect(
+      careerTag(
+        [
+          { stage: 'maiden', place: 1 },
+          { stage: 'yosen', place: 1 },
+          { stage: 'junkessho', place: 3 },
+        ],
+        'haitai',
+      ),
+    ).toBe('デビュー2連勝');
   });
   it('決まりの版は卵の日付で決まる。新しい版は日付の順（D117・D147）', () => {
     expect(rulesFor('2026-11-09')).toBe(RULES_LATEST);

@@ -95,7 +95,11 @@ app.get('*', async (c) => {
 });
 
 // 毎晩の通知（D148）: 1分ごとに、送る時間（20時10分〜20時29分）なら送る。本番は Cloudflare の Cron
-if (vapid) setInterval(() => void sendTonight(ctx, vapid, fetch, { max: pushBatchFrom(env.KAMO_PUSH_BATCH) }).catch((e: unknown) => log.error('通知の送信で失敗', e)), 60_000).unref();
+if (vapid)
+  setInterval(
+    () => void sendTonight(ctx, vapid, fetch, { max: pushBatchFrom(env.KAMO_PUSH_BATCH) }).catch((e: unknown) => log.error('通知の送信で失敗', e)),
+    60_000,
+  ).unref();
 
 serve({ fetch: app.fetch, port }, (info) => {
   log.info(`KAMO CUP: http://localhost:${info.port} で起動しました（DB: ${dbPath}）`);

@@ -39,7 +39,11 @@ const ENDPOINTS: Record<Provider, { authorize: string; token: string; issuers: r
 export const isProvider = (x: string): x is Provider => (PROVIDERS as readonly string[]).includes(x);
 
 /** バイト列を URL に使える base64（+ を -、/ を _ に。末尾の = は外す）にする。 */
-const b64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64url = (bytes: Uint8Array): string =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 
 /** でたらめな文字（state・code_verifier）。 */
 export function randomToken(n = 32): string {
@@ -56,7 +60,16 @@ export async function codeChallenge(verifier: string): Promise<string> {
 /** ログインの画面（提供元）の URL。 */
 export function authorizeUrl(p: Provider, keys: OAuthKeys, redirectUri: string, state: string, challenge: string): string {
   const e = ENDPOINTS[p];
-  const q = new URLSearchParams({ response_type: 'code', client_id: keys.clientId, redirect_uri: redirectUri, scope: 'openid', state, code_challenge: challenge, code_challenge_method: 'S256', ...e.extra });
+  const q = new URLSearchParams({
+    response_type: 'code',
+    client_id: keys.clientId,
+    redirect_uri: redirectUri,
+    scope: 'openid',
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    ...e.extra,
+  });
   return `${e.authorize}?${q.toString()}`;
 }
 
@@ -72,18 +85,40 @@ function idTokenClaims(token: string): Record<string, unknown> {
  * 認可コードを ID トークンに換え、提供元の番号（sub）を返す。
  * @param fetchFn テストでは差しかえる
  */
-export async function exchangeCode(p: Provider, keys: OAuthKeys, code: string, verifier: string, redirectUri: string, now: number, fetchFn: typeof fetch = fetch): Promise<string> {
+export async function exchangeCode(
+  p: Provider,
+  keys: OAuthKeys,
+  code: string,
+  verifier: string,
+  redirectUri: string,
+  now: number,
+  fetchFn: typeof fetch = fetch,
+): Promise<string> {
   const res = await fetchFn(ENDPOINTS[p].token, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirectUri, client_id: keys.clientId, client_secret: keys.clientSecret, code_verifier: verifier }).toString(),
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: redirectUri,
+      client_id: keys.clientId,
+      client_secret: keys.clientSecret,
+      code_verifier: verifier,
+    }).toString(),
   });
   if (!res.ok) throw new GameError('ログインに失敗しました');
   const body = (await res.json()) as { id_token?: unknown };
   if (typeof body.id_token !== 'string') throw new GameError('ログインに失敗しました');
   const c = idTokenClaims(body.id_token);
   const aud = Array.isArray(c.aud) ? c.aud : [c.aud];
-  if (!ENDPOINTS[p].issuers.includes(String(c.iss)) || !aud.includes(keys.clientId) || typeof c.exp !== 'number' || c.exp * 1000 < now || typeof c.sub !== 'string' || !c.sub) {
+  if (
+    !ENDPOINTS[p].issuers.includes(String(c.iss)) ||
+    !aud.includes(keys.clientId) ||
+    typeof c.exp !== 'number' ||
+    c.exp * 1000 < now ||
+    typeof c.sub !== 'string' ||
+    !c.sub
+  ) {
     throw new GameError('ログインに失敗しました');
   }
   return c.sub;
@@ -96,7 +131,13 @@ export async function exchangeCode(p: Provider, keys: OAuthKeys, code: string, v
 export async function linkAccount(ctx: GameCtx, p: Provider, sub: string, currentPid: string): Promise<{ playerId: string; switched: boolean }> {
   const row = await ctx.db.get<{ player_id: string }>('SELECT player_id FROM kamo_account WHERE provider = ? AND sub = ?', p, sub);
   if (row) return { playerId: row.player_id, switched: row.player_id !== currentPid };
-  await ctx.db.run('INSERT OR IGNORE INTO kamo_account (provider, sub, player_id, created_at) VALUES (?, ?, ?, ?)', p, sub, currentPid, new Date(ctx.now()).toISOString());
+  await ctx.db.run(
+    'INSERT OR IGNORE INTO kamo_account (provider, sub, player_id, created_at) VALUES (?, ?, ?, ?)',
+    p,
+    sub,
+    currentPid,
+    new Date(ctx.now()).toISOString(),
+  );
   return { playerId: currentPid, switched: false };
 }
 

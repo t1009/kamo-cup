@@ -49,7 +49,13 @@ export function hitRareText(d: Pick<HitCardData, 'en' | 'total' | 'winners'>): {
   if (d.total <= 1) return { main: d.en ? 'The only pick, and a hit' : 'ひとりで予想して的中', sub: '' };
   if (d.winners >= d.total) return { main: d.en ? `All ${d.total} hit it` : `${d.total}人みんな的中`, sub: '' };
   if (d.total < 5) return { main: d.en ? `${d.winners} of ${d.total} hit it` : `${d.total}人中 ${d.winners}人が的中`, sub: '' };
-  const main = d.en ? (d.winners === 1 ? `Only 1 of ${d.total}` : `Only ${d.winners} of ${d.total}`) : d.winners === 1 ? `${d.total}人中 ひとりだけ` : `${d.total}人中 ${d.winners}人だけ`;
+  const main = d.en
+    ? d.winners === 1
+      ? `Only 1 of ${d.total}`
+      : `Only ${d.winners} of ${d.total}`
+    : d.winners === 1
+      ? `${d.total}人中 ひとりだけ`
+      : `${d.total}人中 ${d.winners}人だけ`;
   return { main, sub: d.en ? `Only ${pct}% hit it` : `当てたのは ${pct}%` };
 }
 
@@ -65,7 +71,17 @@ export function renderHitCard(d: HitCardData): Raster {
   const r = new Raster(W, H, 'night');
   r.frame(12, 12, W - 24, H - 24, 8, 'yellow');
   r.frame(28, 28, W - 56, H - 56, 4, 'dusk');
-  drawWordmark(r, 'KAMO CUP', 52, 46, { scale: 3, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 3, shadow: 'red', shadowOffset: 3, highlight: 'white', bold: true });
+  drawWordmark(r, 'KAMO CUP', 52, 46, {
+    scale: 3,
+    top: 'yellow',
+    bottom: 'orange',
+    outline: 'ink',
+    outlineWidth: 3,
+    shadow: 'red',
+    shadowOffset: 3,
+    highlight: 'white',
+    bold: true,
+  });
   // 日付は3倍（D174）。#KAMOCUP はシェアの文に入るので絵には描かない
   drawRight(r, d.dayLabel, W - 56, 50, 'cream', 3);
 

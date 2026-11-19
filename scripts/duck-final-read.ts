@@ -61,4 +61,6 @@ for (let k = 0; k < N; k++) {
 }
 /** 当てた回数を、走らせた日数に対する割合の文字にする。 */
 const pct = (x: number) => `${((x / N) * 100).toFixed(1)}%`;
-process.stdout.write(`今日の決勝 ${N}日  1着を当てた割合: でたらめ ${pct(hits.random)}  記者の◎ ${pct(hits.marks)}  成績表を読む ${pct(hits.read)}  本当の能力を知っている ${pct(hits.oracle)}\n`);
+process.stdout.write(
+  `今日の決勝 ${N}日  1着を当てた割合: でたらめ ${pct(hits.random)}  記者の◎ ${pct(hits.marks)}  成績表を読む ${pct(hits.read)}  本当の能力を知っている ${pct(hits.oracle)}\n`,
+);

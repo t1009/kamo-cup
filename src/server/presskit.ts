@@ -39,14 +39,15 @@ export const PRESS_ZIP = 'kamo-cup-press-kit.zip';
 /** 説明の文（30字・100字・400字）。そのまま記事に使ってよい。 */
 export const PRESS_TEXT = {
   short: 'お金を賭けない、ドット絵のカモの育成レースゲーム',
-  middle: '毎日届く卵からカモを育て、その日のうちに G1 をめざすブラウザゲーム。隠れた得意を、走りや手ごたえから読み当てる。毎晩21時は人のカモどうしの KAMO CUP。登録なし・無料、お金は賭けません。',
+  middle:
+    '毎日届く卵からカモを育て、その日のうちに G1 をめざすブラウザゲーム。隠れた得意を、走りや手ごたえから読み当てる。毎晩21時は人のカモどうしの KAMO CUP。登録なし・無料、お金は賭けません。',
   long: [
     '『KAMO CUP（カモカップ）』は、ブラウザで遊べる、ドット絵のカモの育成レースゲームです。毎日0時に新しい卵が届き、かえったカモに名前をつけて、その日のうちに未勝利戦から G1 をめざします。1レースは1分ほどです。',
     'カモには、陸・水・空のどこが得意か、どんな性格かなどの能力がありますが、画面には出ません。調教の手ごたえ、好物への反応、区間ごとの順位、実況のひとことから「読みメモ」に手がかりがたまり、それを読んで調教・エサ・作戦を選びます。',
     '毎晩21時は、その日に勝ち上がった人のカモどうしが走る KAMO CUP。だれでも無料の予想に参加でき、当てた人が少ないほど高い配当になります。結果は「上位〇%」「〇人中△人だけ」のカードになり、ネタばれせずにシェアできます。',
     '絵はすべて16色のパレットで1ドットずつ描いたものです。お金を賭ける要素・ガチャ・ポイントの販売はなく、登録しなくても遊べます。',
   ].join(''),
-  en: 'KAMO CUP is a free browser game about raising pixel-art ducks and racing them. A new egg arrives every day at midnight (JST); hatch it, read its hidden strengths from how it runs, and take it from the maiden race to the G1 within the day. Every night at 21:00 JST, players\' ducks race in the KAMO CUP. No sign-up and no money involved.',
+  en: "KAMO CUP is a free browser game about raising pixel-art ducks and racing them. A new egg arrives every day at midnight (JST); hatch it, read its hidden strengths from how it runs, and take it from the maiden race to the G1 within the day. Every night at 21:00 JST, players' ducks race in the KAMO CUP. No sign-up and no money involved.",
 } as const;
 
 /** HTML に埋めこめるよう、&・<・>・" を文字参照に置きかえる。 */
@@ -61,8 +62,15 @@ function esc(s: string): string {
  */
 export function pressHtml(origin: string, operator: string, contact: string): string {
   const colors = PALETTES['jikkyo']!.colors;
-  const vars = Object.entries(colors).map(([k, v]) => `--${k}:${v}`).join(';');
-  const groups: Array<[PressFile['group'], string]> = [['logo', 'ロゴ・キービジュアル'], ['card', 'シェアのカード'], ['screen', '画面（スマホ）'], ['motion', '動く素材']];
+  const vars = Object.entries(colors)
+    .map(([k, v]) => `--${k}:${v}`)
+    .join(';');
+  const groups: Array<[PressFile['group'], string]> = [
+    ['logo', 'ロゴ・キービジュアル'],
+    ['card', 'シェアのカード'],
+    ['screen', '画面（スマホ）'],
+    ['motion', '動く素材'],
+  ];
   const fileRow = (f: PressFile) => {
     const img = /\.(png|gif)$/.test(f.file) ? `<img src="/press/${f.file}" alt="${esc(f.title)}" loading="lazy">` : '';
     return `<li>${img}<div><b>${esc(f.title)}</b><span>${esc(f.note)}</span><a href="/press/${f.file}" download>${esc(f.file)}</a></div></li>`;
@@ -118,7 +126,14 @@ a{color:var(--yellow)}
 <div class="txt" lang="en"><b>English</b>${esc(PRESS_TEXT.en)}</div>
 <h2>基本の情報</h2>
 <table>${facts.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${k === 'URL' ? `<a href="${esc(v)}">${esc(v)}</a>` : esc(v)}</td></tr>`).join('')}</table>
-${groups.map(([g, name]) => `<h2>${esc(name)}</h2><ul>${PRESS_FILES.filter((f) => f.group === g).map(fileRow).join('')}</ul>`).join('\n')}
+${groups
+  .map(
+    ([g, name]) =>
+      `<h2>${esc(name)}</h2><ul>${PRESS_FILES.filter((f) => f.group === g)
+        .map(fileRow)
+        .join('')}</ul>`,
+  )
+  .join('\n')}
 <h2>使うときのお願い</h2>
 <p>画像は縮めず、拡大するときは整数倍（2倍・3倍）でお願いします（ドット絵がにじまないように）。カモの名前で人を悪く言う使い方・公式のふりはご遠慮ください。配信・動画・切り抜きの決まりは、ゲームの画面の下の「配信・動画OK」にあります。</p>
 <p><a href="/">KAMO CUP で遊ぶ</a></p>

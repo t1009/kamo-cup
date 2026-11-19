@@ -20,27 +20,33 @@ const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' };
 function setup() {
   const { ctx, clock } = makeCtx(`${DAY}T12:00:00+09:00`);
   const app = createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
-    getIp: () => '203.0.113.5', rateLimitPerMin: 10_000,
+    getIp: () => '203.0.113.5',
+    rateLimitPerMin: 10_000,
   });
   return { app, ctx, clock };
 }
 
 /** pid のプレイヤーのブラウザのふり。GET か POST を送る。 */
 function browser(app: ReturnType<typeof setup>['app'], pid: string) {
-  return async (path: string, body?: unknown) => app.request(path, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { 'content-type': 'application/json', cookie: `kc_pid=${pid}` },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  return async (path: string, body?: unknown) =>
+    app.request(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', cookie: `kc_pid=${pid}` },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
 }
 
 /** 読みきった選び方（G1 に早く届くカモを探す）。 */
 function pick(c: Career, key: string): TurnChoice {
   const opts = raceOptions(c, key);
-  const fit = (k: number) => opts[k]!.course.segments.reduce((s, g) => s + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
+  const fit = (k: number) =>
+    opts[k]!.course.segments.reduce((s, g) => s + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
   let best = 0;
   for (let k = 1; k < opts.length; k++) if (fit(k) > fit(best)) best = k;
   const longest = opts[best]!.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;

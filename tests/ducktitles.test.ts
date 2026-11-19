@@ -10,10 +10,44 @@ import { dailyFinal, simulateRace } from '../src/core/duckrace.ts';
 import { finalSeed } from '../src/server/kamo.ts';
 
 const zero: TitleStats = {
-  hits: 0, longHits: 0, hugeHits: 0, favHits: 0, soloHits: 0, exactaHits: 0, wideHits: 0, betStreak: 0, hitStreak: 0, bets: 0, recovery: 0,
-  raised: 0, wins: 0, reachedL: 0, gradedWins: 0, g1Runs: 0, g1Wins: 0, cupWins: 0, finalWins: 0, top1: 0, read3: 0, nohint: 0, mishori: 0, maxGen: 1,
-  rainWins: 0, heavyWins: 0, partnerRuns: 0, cider: 0, premium: 0, cake: 0, dayStreak: 0,
-  duelWins: 0, duelDefends: 0, liveWins: 0, versusWins: 0, invites: 0, seen: 0, beta: 0,
+  hits: 0,
+  longHits: 0,
+  hugeHits: 0,
+  favHits: 0,
+  soloHits: 0,
+  exactaHits: 0,
+  wideHits: 0,
+  betStreak: 0,
+  hitStreak: 0,
+  bets: 0,
+  recovery: 0,
+  raised: 0,
+  wins: 0,
+  reachedL: 0,
+  gradedWins: 0,
+  g1Runs: 0,
+  g1Wins: 0,
+  cupWins: 0,
+  finalWins: 0,
+  top1: 0,
+  read3: 0,
+  nohint: 0,
+  mishori: 0,
+  maxGen: 1,
+  rainWins: 0,
+  heavyWins: 0,
+  partnerRuns: 0,
+  cider: 0,
+  premium: 0,
+  cake: 0,
+  dayStreak: 0,
+  duelWins: 0,
+  duelDefends: 0,
+  liveWins: 0,
+  versusWins: 0,
+  invites: 0,
+  seen: 0,
+  beta: 0,
 };
 
 describe('称号の条件（D165）', () => {
@@ -38,14 +72,22 @@ describe('称号をサーバーで数えて選ぶ（D165）', () => {
   it('今夜の予想を当てると「はじめての的中」。選ぶと今日の上位に出て、知らせたら新しい称号から消える', async () => {
     const { ctx, clock } = makeCtx('2026-11-13T20:35:00+09:00');
     const app = createApp({
-      ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+      ctx,
+      adminToken: 'x',
+      salt: 'salt',
+      publicOrigin: 'https://kamo.example',
       deflate: async (raw) => new Uint8Array(deflateSync(raw)),
       duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
-      getIp: () => '203.0.113.5', rateLimitPerMin: 10_000,
+      getIp: () => '203.0.113.5',
+      rateLimitPerMin: 10_000,
     });
     let cookie = '';
     const b = async <T>(path: string, body?: unknown): Promise<{ status: number; json: T }> => {
-      const res = await app.request(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+      const res = await app.request(path, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
       const set = res.headers.get('set-cookie');
       if (set) cookie = set.split(';')[0]!;
       return { status: res.status, json: (await res.json().catch(() => ({}))) as T };

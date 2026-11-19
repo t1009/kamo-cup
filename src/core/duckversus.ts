@@ -5,8 +5,19 @@
  * 画面とサーバーは同じこの関数を使う。結果はサーバーが決め、画面は同じ種でレースの絵を作る。
  */
 import {
-  COURSES, PLAIN_FOODS, TACTICS, WEATHERS, classIndex, rng,
-  type Career, type Course, type Entrant, type Food, type Tactic, type Training, type Weather,
+  COURSES,
+  PLAIN_FOODS,
+  TACTICS,
+  WEATHERS,
+  classIndex,
+  rng,
+  type Career,
+  type Course,
+  type Entrant,
+  type Food,
+  type Tactic,
+  type Training,
+  type Weather,
 } from './duckrace.ts';
 import { TRAININGS, prepareTurn } from './duckturn.ts';
 

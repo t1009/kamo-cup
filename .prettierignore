@@ -1,0 +1,10 @@
+# Prettier で整えないもの（D189）: 作り出すファイル・手で並べたドット絵のデータ・文書・SQL
+dist/
+src/generated/
+assets/
+content/
+data/
+docs/
+migrations/
+package-lock.json
+*.md

@@ -25,5 +25,12 @@ export function kamoCardGif(d: KamoCardData, colors: Record<string, string>, tal
     h = r.h;
     frames.push({ indices: r.data, delay: DELAY });
   }
-  return new Uint8Array(encodeGif(w, h, PALETTE_KEYS.map((k) => colors[k] ?? '#000000'), frames));
+  return new Uint8Array(
+    encodeGif(
+      w,
+      h,
+      PALETTE_KEYS.map((k) => colors[k] ?? '#000000'),
+      frames,
+    ),
+  );
 }

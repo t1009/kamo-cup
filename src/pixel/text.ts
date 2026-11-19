@@ -88,4 +88,3 @@ export function drawText(r: Raster, s: string, x: number, y: number, key: string
   }
   return cx - x;
 }
-

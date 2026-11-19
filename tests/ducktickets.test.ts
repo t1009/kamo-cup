@@ -35,7 +35,10 @@ describe('買う・払い戻し（D162）', () => {
   function setup() {
     const { ctx, clock } = makeCtx('2026-11-13T20:35:00+09:00');
     const app = createApp({
-      ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+      ctx,
+      adminToken: 'x',
+      salt: 'salt',
+      publicOrigin: 'https://kamo.example',
       deflate: async (raw) => new Uint8Array(deflateSync(raw)),
       duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
       getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
@@ -46,7 +49,11 @@ describe('買う・払い戻し（D162）', () => {
   function browser(app: ReturnType<typeof setup>['app'], ip: string) {
     let cookie = '';
     return async <T = Record<string, unknown>>(path: string, body?: unknown): Promise<{ status: number; json: T }> => {
-      const res = await app.request(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', cookie, 'x-test-ip': ip }, body: body === undefined ? undefined : JSON.stringify(body) });
+      const res = await app.request(path, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { 'content-type': 'application/json', cookie, 'x-test-ip': ip },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
       const set = res.headers.get('set-cookie');
       if (set) cookie = set.split(';')[0]!;
       const text = await res.text();
@@ -54,7 +61,14 @@ describe('買う・払い戻し（D162）', () => {
     };
   }
   type W = { pt: number; recent: Array<{ kind: string; amount: number }> };
-  type TV = { open: boolean; closed: boolean; size: number; mine: Record<string, { a: number; b: number }>; top3: number[] | null; results: Record<string, { hit: boolean; payout: number }> };
+  type TV = {
+    open: boolean;
+    closed: boolean;
+    size: number;
+    mine: Record<string, { a: number; b: number }>;
+    top3: number[] | null;
+    results: Record<string, { hit: boolean; payout: number }>;
+  };
 
   it('1枚 100pt（組み合わせを変えても追加はなし）。足りなければ買えない。締切のあと、財布を開くと当たりが入る', async () => {
     const s = setup();
@@ -90,7 +104,11 @@ describe('買う・払い戻し（D162）', () => {
     // 2回開いても2回は入らない
     expect((await a<W>('/api/kamo/wallet')).json.pt).toBe(w.json.pt);
     // 2連単・ワイドの的中カード（D168）
-    const ex = await a<{ code: string; card: { kind: string; lane: number; second: { lane: number }; total: number; winners: number } }>('/api/kamo/hitcard', { date: '2026-11-13', race: 'main', kind: 'exacta' });
+    const ex = await a<{ code: string; card: { kind: string; lane: number; second: { lane: number }; total: number; winners: number } }>('/api/kamo/hitcard', {
+      date: '2026-11-13',
+      race: 'main',
+      kind: 'exacta',
+    });
     expect(ex.status).toBe(200);
     expect(ex.json.card).toMatchObject({ kind: 'exacta', lane: top[0], second: { lane: top[1] }, total: 1, winners: 1 });
     const wd = await a<{ code: string; card: { kind: string } }>('/api/kamo/hitcard', { date: '2026-11-13', race: 'main', kind: 'wide' });
@@ -106,15 +124,23 @@ describe('的中カード（D167）', () => {
   it('当てた人だけ作れる。絵と着地ページに「〇人中△人だけ」。同じ夜は同じ合言葉。リンクから来た人も数える', async () => {
     const { ctx, clock } = makeCtx('2026-11-13T20:35:00+09:00');
     const app = createApp({
-      ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+      ctx,
+      adminToken: 'x',
+      salt: 'salt',
+      publicOrigin: 'https://kamo.example',
       deflate: async (raw) => new Uint8Array(deflateSync(raw)),
       duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
-      getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5', rateLimitPerMin: 10_000,
+      getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
+      rateLimitPerMin: 10_000,
     });
     const browserOf = (ip: string) => {
       let cookie = '';
       return async <T>(path: string, body?: unknown): Promise<{ status: number; json: T }> => {
-        const res = await app.request(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', cookie, 'x-test-ip': ip }, body: body === undefined ? undefined : JSON.stringify(body) });
+        const res = await app.request(path, {
+          method: body === undefined ? 'GET' : 'POST',
+          headers: { 'content-type': 'application/json', cookie, 'x-test-ip': ip },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
         const set = res.headers.get('set-cookie');
         if (set) cookie = set.split(';')[0]!;
         return { status: res.status, json: (await res.json().catch(() => ({}))) as T };

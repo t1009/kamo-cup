@@ -4,7 +4,19 @@
  * 人が6羽そろった組なら、勝つのは6分の1（約17%）。1羽だけで出ても同じくらいになる強さを LAST_FILL_LEVEL にする。
  * 使い方: tsx scripts/duck-final-race.ts
  */
-import { DUCK_NAMES, hashSeed, makeAbility, newCareer, raceOptions, rng, simulateRace, type Career, type Entrant, type Food, type Training } from '../src/core/duckrace.ts';
+import {
+  DUCK_NAMES,
+  hashSeed,
+  makeAbility,
+  newCareer,
+  raceOptions,
+  rng,
+  simulateRace,
+  type Career,
+  type Entrant,
+  type Food,
+  type Training,
+} from '../src/core/duckrace.ts';
 import { playTurn, prepareTurn } from '../src/core/duckturn.ts';
 import { lastOption, LAST_SIZE } from '../src/core/duckcup.ts';
 import { log } from '../src/server/log.ts';
@@ -21,7 +33,11 @@ function maidenDuck(i: number, r: () => number): { c: Career; key: string; date:
   let c = newCareer(date, key);
   const k = Math.floor(r() * 4);
   for (let n = 0; n < k; n++) {
-    const next = playTurn(c, key, { option: Math.floor(r() * raceOptions(c, key).length), training: TRAIN[Math.floor(r() * 4)]!, food: FOODS[Math.floor(r() * 3)]! }).career;
+    const next = playTurn(c, key, {
+      option: Math.floor(r() * raceOptions(c, key).length),
+      training: TRAIN[Math.floor(r() * 4)]!,
+      food: FOODS[Math.floor(r() * 3)]!,
+    }).career;
     if (next.stage !== 'maiden') break;
     c = next;
   }

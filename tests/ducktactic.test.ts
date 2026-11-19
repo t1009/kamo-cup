@@ -11,7 +11,20 @@ function run(tactics: Tactic[], times = 600): { wins: Record<Tactic, number>; ba
   let back = 0;
   for (let k = 0; k < times; k++) {
     const field: Entrant[] = tactics.map((t, i) => {
-      const ability: Ability = { ...makeAbility(rng(k * 13 + i), 1), run: 6, swim: 6, fly: 6, stamina: 5, quirk: 'majime', quirk2: undefined, weight: 0, temper: 0, wits: 0, grit: 0, weather: 'hare' };
+      const ability: Ability = {
+        ...makeAbility(rng(k * 13 + i), 1),
+        run: 6,
+        swim: 6,
+        fly: 6,
+        stamina: 5,
+        quirk: 'majime',
+        quirk2: undefined,
+        weight: 0,
+        temper: 0,
+        wits: 0,
+        grit: 0,
+        weather: 'hare',
+      };
       return { name: `カモ${i}`, lane: i + 1, ability, cond: 0, look: i, isPlayer: false, tactic: t };
     });
     const res = simulateRace(field, 900 + k, COURSES[k % COURSES.length]!, WEATHERS[k % 3]!, true);

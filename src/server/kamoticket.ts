@@ -36,7 +36,13 @@ export interface TicketView {
 }
 
 /** その夜のレースのようす（出走表の頭数・受付・締切・1〜3着）。 */
-async function raceState(ctx: GameCtx, salt: string, playerId: string | null, race: TicketRace, date: string): Promise<{ size: number; open: boolean; closed: boolean; top3: number[] | null }> {
+async function raceState(
+  ctx: GameCtx,
+  salt: string,
+  playerId: string | null,
+  race: TicketRace,
+  date: string,
+): Promise<{ size: number; open: boolean; closed: boolean; top3: number[] | null }> {
   if (race === 'main') {
     const v = await getMain(ctx, salt, playerId, date);
     return { size: v.counts.length, open: v.open !== false, closed: v.closed, top3: v.top3 ?? null };
@@ -49,7 +55,11 @@ async function raceState(ctx: GameCtx, salt: string, playerId: string | null, ra
 async function countsOf(ctx: GameCtx, date: string, race: TicketRace): Promise<Record<TicketKind, Record<string, number>>> {
   const rows = await ctx.db.all<{ kind: string; a: number; b: number; n: number }>(
     `WITH c AS (SELECT kind, a, b, ROW_NUMBER() OVER (PARTITION BY kind, network_key ORDER BY created_at, player_id) AS rn FROM kamo_ticket WHERE date = ? AND race = ?)
-     SELECT kind, a, b, COUNT(*) AS n FROM c WHERE rn <= ? GROUP BY kind, a, b`, date, race, PER_NETWORK);
+     SELECT kind, a, b, COUNT(*) AS n FROM c WHERE rn <= ? GROUP BY kind, a, b`,
+    date,
+    race,
+    PER_NETWORK,
+  );
   const out: Record<TicketKind, Record<string, number>> = { exacta: {}, wide: {} };
   for (const r of rows) {
     const k = r.kind as TicketKind;
@@ -65,7 +75,14 @@ export async function ticketView(ctx: GameCtx, salt: string, playerId: string | 
   const race = RACES.includes(raw as TicketRace) ? (raw as TicketRace) : 'main';
   const st = await raceState(ctx, salt, playerId, race, date);
   const counts = await countsOf(ctx, date, race);
-  const mineRows = playerId ? await ctx.db.all<{ kind: string; a: number; b: number }>('SELECT kind, a, b FROM kamo_ticket WHERE player_id = ? AND date = ? AND race = ?', playerId, date, race) : [];
+  const mineRows = playerId
+    ? await ctx.db.all<{ kind: string; a: number; b: number }>(
+        'SELECT kind, a, b FROM kamo_ticket WHERE player_id = ? AND date = ? AND race = ?',
+        playerId,
+        date,
+        race,
+      )
+    : [];
   const mine: TicketView['mine'] = {};
   for (const r of mineRows) if (TICKET_KINDS.includes(r.kind as TicketKind)) mine[r.kind as TicketKind] = { a: Number(r.a), b: Number(r.b) };
   const results: TicketView['results'] = {};
@@ -78,7 +95,18 @@ export async function ticketView(ctx: GameCtx, salt: string, playerId: string | 
       results[k] = { hit, odds, payout: hit ? Math.floor(TICKET_PRICE * odds) : 0 };
     }
   }
-  return { date, race, size: st.size, open: st.open && !st.closed, closed: st.closed, price: TICKET_PRICE, counts, mine, top3: st.closed ? st.top3 : null, results };
+  return {
+    date,
+    race,
+    size: st.size,
+    open: st.open && !st.closed,
+    closed: st.closed,
+    price: TICKET_PRICE,
+    counts,
+    mine,
+    top3: st.closed ? st.top3 : null,
+    results,
+  };
 }
 
 /** 買う（締切の前。1つのレースに種類ごと1枚。はじめて買うときだけ pt が減る。組み合わせは締切まで変えられる）。 */
@@ -104,7 +132,15 @@ export async function buyTicket(ctx: GameCtx, salt: string, who: Who, raw: unkno
   await ctx.db.run(
     `INSERT INTO kamo_ticket (player_id, date, race, kind, a, b, network_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (player_id, date, race, kind) DO UPDATE SET a = excluded.a, b = excluded.b`,
-    who.playerId, date, race, kind, a, b, who.networkKey, new Date(ctx.now()).toISOString());
+    who.playerId,
+    date,
+    race,
+    kind,
+    a,
+    b,
+    who.networkKey,
+    new Date(ctx.now()).toISOString(),
+  );
   return ticketView(ctx, salt, who.playerId, race, date);
 }
 
@@ -113,7 +149,10 @@ export async function settleTickets(ctx: GameCtx, salt: string, playerId: string
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - SETTLE_DAYS * 86400e3).toISOString().slice(0, 10);
   const rows = await ctx.db.all<{ date: string; race: string; kind: string }>(
     `SELECT t.date, t.race, t.kind FROM kamo_ticket t WHERE t.player_id = ? AND t.date >= ?
-     AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = t.player_id AND l.kind = 'ticketwin' AND l.ref = t.date || ':' || t.race || ':' || t.kind)`, playerId, from);
+     AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = t.player_id AND l.kind = 'ticketwin' AND l.ref = t.date || ':' || t.race || ':' || t.kind)`,
+    playerId,
+    from,
+  );
   const seen = new Map<string, TicketView>();
   for (const r of rows) {
     const vk = `${r.date}:${r.race}`;

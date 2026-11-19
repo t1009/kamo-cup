@@ -17,25 +17,92 @@ const colors = PALETTES.jikkyo!.colors;
 const deflate = async (raw: Uint8Array<ArrayBuffer>) => new Uint8Array(deflateSync(raw));
 const base = { trials: 500, readOf: 3 };
 const cards: Array<[string, KamoCardData]> = [
-  ['win', {
-    ...base, name: 'ポチャ丸', look: 505, lookName: lookName(505), dayLabel: '11月9日の週', head: 'KAMO CUP 優勝', tone: 'win',
-    races: [{ stage: 'maiden', place: 2 }, { stage: 'maiden', place: 1 }, { stage: 'yosen', place: 1 }, { stage: 'junkessho', place: 2 }, { stage: 'junkessho', place: 1 }, { stage: 'kessho', place: 1 }],
-    topPercent: 1, title: rarityTitle(1), readHits: 3, losers: null, waza: ['雨巧者', 'ラストスパート', '大舞台'], nohint: true, frame: 'frame-kin', stage: 'stage-hoshi',
-  }],
-  ['good', {
-    ...base, name: 'ガー子', look: 110, lookName: lookName(110), dayLabel: '11月9日の週', head: 'G1 3着', tone: 'good',
-    races: [{ stage: 'maiden', place: 1 }, { stage: 'yosen', place: 2 }, { stage: 'yosen', place: 1 }, { stage: 'junkessho', place: 3 }, { stage: 'junkessho', place: 1 }, { stage: 'kessho', place: 4 }, { stage: 'kessho', place: 3 }],
-    topPercent: 12, title: rarityTitle(12), readHits: 2, losers: 41, waza: ['スタートダッシュ'],
-  }],
-  ['bad', {
-    ...base, name: 'もちお', look: 37, lookName: lookName(37), dayLabel: '11月9日の週', head: '未勝利のまま引退', tone: 'bad',
-    races: [{ stage: 'maiden', place: 5 }, { stage: 'maiden', place: 3 }, { stage: 'maiden', place: 2 }, { stage: 'maiden', place: 4 }, { stage: 'maiden', place: 2 }, { stage: 'maiden', place: 6 }, { stage: 'maiden', place: 2 }],
-    topPercent: 58, title: rarityTitle(58), readHits: 1, losers: null, frame: 'frame-sakura', stage: 'stage-yuki',
-  }],
+  [
+    'win',
+    {
+      ...base,
+      name: 'ポチャ丸',
+      look: 505,
+      lookName: lookName(505),
+      dayLabel: '11月9日の週',
+      head: 'KAMO CUP 優勝',
+      tone: 'win',
+      races: [
+        { stage: 'maiden', place: 2 },
+        { stage: 'maiden', place: 1 },
+        { stage: 'yosen', place: 1 },
+        { stage: 'junkessho', place: 2 },
+        { stage: 'junkessho', place: 1 },
+        { stage: 'kessho', place: 1 },
+      ],
+      topPercent: 1,
+      title: rarityTitle(1),
+      readHits: 3,
+      losers: null,
+      waza: ['雨巧者', 'ラストスパート', '大舞台'],
+      nohint: true,
+      frame: 'frame-kin',
+      stage: 'stage-hoshi',
+    },
+  ],
+  [
+    'good',
+    {
+      ...base,
+      name: 'ガー子',
+      look: 110,
+      lookName: lookName(110),
+      dayLabel: '11月9日の週',
+      head: 'G1 3着',
+      tone: 'good',
+      races: [
+        { stage: 'maiden', place: 1 },
+        { stage: 'yosen', place: 2 },
+        { stage: 'yosen', place: 1 },
+        { stage: 'junkessho', place: 3 },
+        { stage: 'junkessho', place: 1 },
+        { stage: 'kessho', place: 4 },
+        { stage: 'kessho', place: 3 },
+      ],
+      topPercent: 12,
+      title: rarityTitle(12),
+      readHits: 2,
+      losers: 41,
+      waza: ['スタートダッシュ'],
+    },
+  ],
+  [
+    'bad',
+    {
+      ...base,
+      name: 'もちお',
+      look: 37,
+      lookName: lookName(37),
+      dayLabel: '11月9日の週',
+      head: '未勝利のまま引退',
+      tone: 'bad',
+      races: [
+        { stage: 'maiden', place: 5 },
+        { stage: 'maiden', place: 3 },
+        { stage: 'maiden', place: 2 },
+        { stage: 'maiden', place: 4 },
+        { stage: 'maiden', place: 2 },
+        { stage: 'maiden', place: 6 },
+        { stage: 'maiden', place: 2 },
+      ],
+      topPercent: 58,
+      title: rarityTitle(58),
+      readHits: 1,
+      losers: null,
+      frame: 'frame-sakura',
+      stage: 'stage-yuki',
+    },
+  ],
 ];
 mkdirSync('docs/sample/duck', { recursive: true });
 for (const [name, d] of cards) writeFileSync(`docs/sample/duck/card-${name}.png`, await encodePng(renderKamoCard(d), colors, deflate));
-for (const [name, d] of cards.filter(([n]) => n !== 'good')) writeFileSync(`docs/sample/duck/card-tall-${name}.png`, await encodePng(renderKamoCardTall(d), colors, deflate));
+for (const [name, d] of cards.filter(([n]) => n !== 'good'))
+  writeFileSync(`docs/sample/duck/card-tall-${name}.png`, await encodePng(renderKamoCardTall(d), colors, deflate));
 process.stdout.write(`引退カード: ${cards.map(([n]) => `docs/sample/duck/card-${n}.png`).join(' ')}\n`);
 // 動くカード（GIF。D104）
 for (const [name, d] of cards.filter(([n]) => n !== 'good')) {

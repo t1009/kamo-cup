@@ -32,7 +32,15 @@ export function pastRuns(e: Entrant, key: string): PastRun[] {
     const weather = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
     const field: Entrant[] = [
       { ...e, isPlayer: true, cond: 0, lane: 1 },
-      ...Array.from({ length: 5 }, (_, i) => ({ name: `相手${i}`, lane: i + 2, ability: makeAbility(r, OPPONENT_LEVEL.junkessho), cond: 0, look: i, isPlayer: false, tactic: e.tactic })),
+      ...Array.from({ length: 5 }, (_, i) => ({
+        name: `相手${i}`,
+        lane: i + 2,
+        ability: makeAbility(r, OPPONENT_LEVEL.junkessho),
+        cond: 0,
+        look: i,
+        isPlayer: false,
+        tactic: e.tactic,
+      })),
     ];
     const res = simulateRace(field, seed ^ 0x5bd1e995, course, weather);
     const ranks: Partial<Record<Section, number>> = {};

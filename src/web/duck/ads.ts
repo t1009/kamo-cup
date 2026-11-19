@@ -23,7 +23,12 @@ export const AD_SECONDS = 5;
  * @param host 広告を入れる要素
  * @param label 枠に出す文（画面の言葉に訳したもの）
  */
-export function showRewardedAd(host: HTMLElement, onTick: (left: number) => void, onDone: () => void, label = '広告の枠<br><span class="small">（公開のときは、ここに動画広告が入ります）</span>'): () => void {
+export function showRewardedAd(
+  host: HTMLElement,
+  onTick: (left: number) => void,
+  onDone: () => void,
+  label = '広告の枠<br><span class="small">（公開のときは、ここに動画広告が入ります）</span>',
+): () => void {
   host.innerHTML = `<div class="ad-box dot">${label}</div>`;
   let left = AD_SECONDS;
   onTick(left);

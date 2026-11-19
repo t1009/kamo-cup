@@ -19,23 +19,102 @@ export const SFX = {
   /** 卵をタップした（コツン）。 */
   tap: { wave: 'noise', vol: 0.5, notes: [['C4', 0.05]] },
   /** 卵がかえった。 */
-  hatch: { wave: 'square', vol: 0.35, notes: [['C5', 0.07], ['E5', 0.07], ['G5', 0.07], ['C6', 0.18]] },
+  hatch: {
+    wave: 'square',
+    vol: 0.35,
+    notes: [
+      ['C5', 0.07],
+      ['E5', 0.07],
+      ['G5', 0.07],
+      ['C6', 0.18],
+    ],
+  },
   /** 調教・エサのごほうび。 */
-  reward: { wave: 'triangle', vol: 0.5, notes: [['G5', 0.06], ['C6', 0.12]] },
+  reward: {
+    wave: 'triangle',
+    vol: 0.5,
+    notes: [
+      ['G5', 0.06],
+      ['C6', 0.12],
+    ],
+  },
   /** すねた。 */
-  sulk: { wave: 'triangle', vol: 0.45, notes: [['E4', 0.1], ['C4', 0.2]] },
+  sulk: {
+    wave: 'triangle',
+    vol: 0.45,
+    notes: [
+      ['E4', 0.1],
+      ['C4', 0.2],
+    ],
+  },
   /** スタートの合図。 */
-  start: { wave: 'square', vol: 0.3, notes: [['C5', 0.12], ['-', 0.1], ['C5', 0.12], ['-', 0.1], ['C6', 0.3]] },
+  start: {
+    wave: 'square',
+    vol: 0.3,
+    notes: [
+      ['C5', 0.12],
+      ['-', 0.1],
+      ['C5', 0.12],
+      ['-', 0.1],
+      ['C6', 0.3],
+    ],
+  },
   /** 実況のひとこと。 */
-  talk: { wave: 'square', vol: 0.12, notes: [['A5', 0.025], ['D6', 0.025]] },
+  talk: {
+    wave: 'square',
+    vol: 0.12,
+    notes: [
+      ['A5', 0.025],
+      ['D6', 0.025],
+    ],
+  },
   /** 1着でゴール。 */
-  win: { wave: 'square', vol: 0.3, notes: [['G5', 0.1], ['G5', 0.1], ['G5', 0.1], ['E6', 0.35], ['-', 0.05], ['D6', 0.1], ['E6', 0.4]] },
+  win: {
+    wave: 'square',
+    vol: 0.3,
+    notes: [
+      ['G5', 0.1],
+      ['G5', 0.1],
+      ['G5', 0.1],
+      ['E6', 0.35],
+      ['-', 0.05],
+      ['D6', 0.1],
+      ['E6', 0.4],
+    ],
+  },
   /** 1着以外でゴール。 */
-  finish: { wave: 'triangle', vol: 0.45, notes: [['E5', 0.1], ['C5', 0.1], ['G4', 0.25]] },
+  finish: {
+    wave: 'triangle',
+    vol: 0.45,
+    notes: [
+      ['E5', 0.1],
+      ['C5', 0.1],
+      ['G4', 0.25],
+    ],
+  },
   /** 勝ち上がり・連続日数が増えた。 */
-  levelup: { wave: 'square', vol: 0.3, notes: [['C5', 0.06], ['E5', 0.06], ['G5', 0.06], ['C6', 0.06], ['E6', 0.06], ['G6', 0.2]] },
+  levelup: {
+    wave: 'square',
+    vol: 0.3,
+    notes: [
+      ['C5', 0.06],
+      ['E5', 0.06],
+      ['G5', 0.06],
+      ['C6', 0.06],
+      ['E6', 0.06],
+      ['G6', 0.2],
+    ],
+  },
   /** 引退カードができた。 */
-  card: { wave: 'triangle', vol: 0.5, notes: [['C6', 0.08], ['G5', 0.08], ['E6', 0.25]] },
+  card: {
+    wave: 'triangle',
+    vol: 0.5,
+    notes: [
+      ['C6', 0.08],
+      ['G5', 0.08],
+      ['E6', 0.25],
+    ],
+  },
 } satisfies Record<string, Sfx>;
 
 export type SfxName = keyof typeof SFX;
@@ -83,7 +162,8 @@ export const BGM = {
   race: {
     tempo: 152,
     vol: 0.45,
-    melody: 'C5:1 C5:1 G5:2 E5:1 G5:1 C6:2 | B5:1 A5:1 G5:2 E5:2 G5:2 | A5:1 A5:1 F5:2 A5:1 C6:1 F5:2 | G5:2 D5:2 G5:2 B5:2 | C6:1 B5:1 A5:2 G5:1 A5:1 G5:2 | E5:2 F5:2 G5:4 | A5:1 G5:1 F5:2 E5:1 F5:1 D5:2 | C5:4 G4:2 C5:2',
+    melody:
+      'C5:1 C5:1 G5:2 E5:1 G5:1 C6:2 | B5:1 A5:1 G5:2 E5:2 G5:2 | A5:1 A5:1 F5:2 A5:1 C6:1 F5:2 | G5:2 D5:2 G5:2 B5:2 | C6:1 B5:1 A5:2 G5:1 A5:1 G5:2 | E5:2 F5:2 G5:4 | A5:1 G5:1 F5:2 E5:1 F5:1 D5:2 | C5:4 G4:2 C5:2',
     bass: 'C3:1 C4:1 C3:1 C4:1 C3:1 C4:1 C3:1 C4:1 | G2:1 G3:1 G2:1 G3:1 G2:1 G3:1 G2:1 G3:1 | F2:1 F3:1 F2:1 F3:1 F2:1 F3:1 F2:1 F3:1 | G2:1 G3:1 G2:1 G3:1 G2:1 G3:1 G2:1 G3:1 | A2:1 A3:1 A2:1 A3:1 A2:1 A3:1 A2:1 A3:1 | C3:1 C4:1 C3:1 C4:1 C3:1 C4:1 C3:1 C4:1 | F2:1 F3:1 F2:1 F3:1 G2:1 G3:1 G2:1 G3:1 | C3:1 C4:1 C3:1 C4:1 C3:2 -:2',
   },
 } satisfies Record<string, Bgm>;
@@ -92,8 +172,11 @@ export type BgmName = keyof typeof BGM;
 
 /** 楽譜の文字を [音, 長さ] の並びにする。 */
 export function parseScore(score: string): Array<[string, number]> {
-  return score.split(/\s+/).filter((x) => x && x !== '|').map((tok) => {
-    const [n, d] = tok.split(':');
-    return [n ?? '-', Number(d ?? 1)];
-  });
+  return score
+    .split(/\s+/)
+    .filter((x) => x && x !== '|')
+    .map((tok) => {
+      const [n, d] = tok.split(':');
+      return [n ?? '-', Number(d ?? 1)];
+    });
 }

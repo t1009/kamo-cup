@@ -4,8 +4,51 @@
  * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
  */
 import {
-  advance, classIndex, clampMotivation, foodAvailable, foodRaceEffect, partnerAvailable, partnerEffect, type Partner, LAST_RACE_TITLE, CLASS_LABEL, CLASS_ORDER, GRADE_EARN, G1_LINE, SEASON_RACES, feed, kotsuFrom, motivationPrep, KOTSU_NEED, TICKS_PER_SEC, type Rival, type Waza, nextField, raceOptions, simulateRace, traitHint, trainingFeel, FOOD_LABEL, MOTIVATION_SPEED, SECTIONS, STAGE_LABEL, TACTICS, WEATHERS,
-  type Career, type Entrant, type Food, type FoodMood, type Motivation, type Quirk, type RaceOption, type RaceResult, type Section, type Stage, type Tactic, type Training, type Weather,
+  advance,
+  classIndex,
+  clampMotivation,
+  foodAvailable,
+  foodRaceEffect,
+  partnerAvailable,
+  partnerEffect,
+  type Partner,
+  LAST_RACE_TITLE,
+  CLASS_LABEL,
+  CLASS_ORDER,
+  GRADE_EARN,
+  G1_LINE,
+  SEASON_RACES,
+  feed,
+  kotsuFrom,
+  motivationPrep,
+  KOTSU_NEED,
+  TICKS_PER_SEC,
+  type Rival,
+  type Waza,
+  nextField,
+  raceOptions,
+  simulateRace,
+  traitHint,
+  trainingFeel,
+  FOOD_LABEL,
+  MOTIVATION_SPEED,
+  SECTIONS,
+  STAGE_LABEL,
+  TACTICS,
+  WEATHERS,
+  type Career,
+  type Entrant,
+  type Food,
+  type FoodMood,
+  type Motivation,
+  type Quirk,
+  type RaceOption,
+  type RaceResult,
+  type Section,
+  type Stage,
+  type Tactic,
+  type Training,
+  type Weather,
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
 import { cupWinHead } from './duckcup.ts';
@@ -42,12 +85,19 @@ export function validChoice(c: Career, key: string, x: unknown): x is TurnChoice
   if (!x || typeof x !== 'object') return false;
   const o = x as Record<string, unknown>;
   const n = raceOptions(c, key).length;
-  return Number.isInteger(o.option) && (o.option as number) >= 0 && (o.option as number) < n
-    && TRAININGS.includes(o.training as Training) && FOODS.includes(o.food as Food) && foodAvailable(c, o.food as Food)
-    && (o.tactic === undefined || TACTICS.includes(o.tactic as Tactic))
-    && (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0))
-    && (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0))
-    && (o.partner === undefined || (c.eggNo === 0 && !!o.partner && typeof o.partner === 'object' && partnerAvailable(c, o.partner as Partner, o.training as Training)));
+  return (
+    Number.isInteger(o.option) &&
+    (o.option as number) >= 0 &&
+    (o.option as number) < n &&
+    TRAININGS.includes(o.training as Training) &&
+    FOODS.includes(o.food as Food) &&
+    foodAvailable(c, o.food as Food) &&
+    (o.tactic === undefined || TACTICS.includes(o.tactic as Tactic)) &&
+    (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0)) &&
+    (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0)) &&
+    (o.partner === undefined ||
+      (c.eggNo === 0 && !!o.partner && typeof o.partner === 'object' && partnerAvailable(c, o.partner as Partner, o.training as Training)))
+  );
 }
 
 /** 出走前に決まること（調教の手ごたえ・性格のかけら・エサの反応・やる気・出走表）。画面の途中の表示にも使う。 */
@@ -102,7 +152,7 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   // いっしょに走る調教（D160）: 性格でやる気が上がる。格上についていくと疲れる
   const pe = partnerEffect(c, choice.partner);
   const mot = { m: clampMotivation(mot0.m + pe.mot), notes: pe.note ? [...mot0.notes, pe.note] : mot0.notes };
-  const tactic = c.stage === 'maiden' ? 'jizai' : choice.tactic ?? 'jizai';
+  const tactic = c.stage === 'maiden' ? 'jizai' : (choice.tactic ?? 'jizai');
   // 調教のコツ: そろえば、その場でわざを覚えて、このレースから効く
   const { ready, kotsu, learnedNow } = trainKotsu(c, key, t, f.mark);
   // とくべつなエサ（D158）: その1戦だけの調子と気質（ケーキで重く、ごちそうで気が強く）
@@ -160,31 +210,63 @@ export interface FixedRace {
 export function playTurn(c: Career, key: string, choice: TurnChoice, record = false, rivals: readonly Rival[] = [], fixed?: FixedRace): TurnOutcome {
   const prep0 = prepareTurn(c, key, choice, rivals);
   const prep: Prep = fixed
-    ? { ...prep0, option: { ...prep0.option, course: fixed.course, weather: fixed.weather, seed: fixed.seed }, field: fixed.field.map((e, i) => ({ ...e, isPlayer: i === fixed.me })) }
+    ? {
+        ...prep0,
+        option: { ...prep0.option, course: fixed.course, weather: fixed.weather, seed: fixed.seed },
+        field: fixed.field.map((e, i) => ({ ...e, isPlayer: i === fixed.me })),
+      }
     : prep0;
   const { option, field } = prep;
-  const result = simulateRace(field, option.seed, option.course, option.weather, record, fixed ? 'ryo' : option.going ?? 'ryo');
+  const result = simulateRace(field, option.seed, option.course, option.weather, record, fixed ? 'ryo' : (option.going ?? 'ryo'));
   const me = field.findIndex((e) => e.isPlayer);
   const place = result.order.indexOf(me) + 1;
-  const seenTraits = [...new Set<Quirk>([
-    ...result.events.filter((e) => e.i === me && e.trait).map((e) => e.trait!),
-    ...(prep.trait ? [prep.trait.trait] : []),
-  ])];
+  const seenTraits = [
+    ...new Set<Quirk>([...result.events.filter((e) => e.i === me && e.trait).map((e) => e.trait!), ...(prep.trait ? [prep.trait.trait] : [])]),
+  ];
   const beat = result.order.slice(place).filter((i) => field[i]!.owner).length;
   const seenStats = result.events.filter((e) => e.i === me && e.stat && e.dir).map((e) => ({ stat: e.stat!, dir: e.dir! }));
-  const clues: Clues = { feel: prep.feel, loveSection: prep.loveSection, sectionRanks: sectionRanks(result, me, option.course), size: field.length, weather: option.weather, place, traits: seenTraits, stats: seenStats };
+  const clues: Clues = {
+    feel: prep.feel,
+    loveSection: prep.loveSection,
+    sectionRanks: sectionRanks(result, me, option.course),
+    size: field.length,
+    weather: option.weather,
+    place,
+    traits: seenTraits,
+    stats: seenStats,
+  };
   // わざの覚え方に使う: 着差（秒）と、最初・最後の区間のタイムがいちばん速かったか
   const winner = result.order[0]!;
   const margin = (place === 1 ? result.finish[result.order[1]!]! - result.finish[me]! : result.finish[me]! - result.finish[winner]!) / TICKS_PER_SEC;
   const ranks = sectionRanks(result, me, option.course);
   const segs = option.course.segments;
   const rankOfKind = (k: Section) => ranks[SECTIONS.indexOf(k)]!;
-  const raced = advance(prep.ready, {
-    stage: option.grade ?? c.stage, ...(fixed ? (fixed.title !== undefined ? { title: fixed.title } : {}) : option.title !== undefined ? { title: option.title } : {}), ...(fixed?.cup !== undefined ? { cup: fixed.cup } : {}), place, training: choice.training, splits: result.splits[me]!, course: option.course.id, weather: option.weather, food: choice.food, clues, ...(!fixed && option.going && option.going !== 'ryo' ? { going: option.going } : {}), ...(choice.partner ? { partner: { id: choice.partner.id, step: choice.partner.step } } : {}),
-    motivation: prep.motivation, tactic: c.stage === 'maiden' ? undefined : choice.tactic ?? 'jizai', beat,
-    margin, firstBest: rankOfKind(segs[0]!.kind) === 1, lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
-    firstRank: rankOfKind(segs[0]!.kind), lastRank: rankOfKind(segs[segs.length - 1]!.kind),
-  }, !prep.learnedNow);
+  const raced = advance(
+    prep.ready,
+    {
+      stage: option.grade ?? c.stage,
+      ...(fixed ? (fixed.title !== undefined ? { title: fixed.title } : {}) : option.title !== undefined ? { title: option.title } : {}),
+      ...(fixed?.cup !== undefined ? { cup: fixed.cup } : {}),
+      place,
+      training: choice.training,
+      splits: result.splits[me]!,
+      course: option.course.id,
+      weather: option.weather,
+      food: choice.food,
+      clues,
+      ...(!fixed && option.going && option.going !== 'ryo' ? { going: option.going } : {}),
+      ...(choice.partner ? { partner: { id: choice.partner.id, step: choice.partner.step } } : {}),
+      motivation: prep.motivation,
+      tactic: c.stage === 'maiden' ? undefined : (choice.tactic ?? 'jizai'),
+      beat,
+      margin,
+      firstBest: rankOfKind(segs[0]!.kind) === 1,
+      lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
+      firstRank: rankOfKind(segs[0]!.kind),
+      lastRank: rankOfKind(segs[segs.length - 1]!.kind),
+    },
+    !prep.learnedNow,
+  );
   // 調教のコツで覚えたわざも、このレースで覚えたわざとして記録に残す
   let career = raced;
   if (prep.learnedNow) {

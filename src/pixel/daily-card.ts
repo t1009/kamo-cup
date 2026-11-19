@@ -31,7 +31,17 @@ export function renderDailyCard(d: Omit<DailyPostData, 'url'>): Raster {
   const r = new Raster(W, H, 'night');
   r.frame(12, 12, W - 24, H - 24, 8, 'yellow');
   r.frame(28, 28, W - 56, H - 56, 4, 'dusk');
-  drawWordmark(r, 'KAMO CUP', 52, 46, { scale: 3, top: 'yellow', bottom: 'orange', outline: 'ink', outlineWidth: 3, shadow: 'red', shadowOffset: 3, highlight: 'white', bold: true });
+  drawWordmark(r, 'KAMO CUP', 52, 46, {
+    scale: 3,
+    top: 'yellow',
+    bottom: 'orange',
+    outline: 'ink',
+    outlineWidth: 3,
+    shadow: 'red',
+    shadowOffset: 3,
+    highlight: 'white',
+    bold: true,
+  });
   drawRight(r, `${mdLabel(d.date)}の卵`, W - 56, 50, 'cream', 3);
 
   // 左: 朝の空の舞台と、わらの巣にのった今日の卵（12×13 を 20倍）
@@ -87,7 +97,12 @@ export function renderDailyCard(d: Omit<DailyPostData, 'url'>): Raster {
   const race = d.yesterday?.race;
   if (race && race.bets > 0) {
     // カードでは短く（投稿の文のほうは「予想した〇人のうち…」と長く書く）
-    const line = race.hits === 0 ? `昨夜は ${race.bets}人が予想、的中なし` : race.hits >= race.bets ? `昨夜は ${race.bets}人みんな的中` : `昨夜は ${race.bets}人中 ${race.hits}人が的中`;
+    const line =
+      race.hits === 0
+        ? `昨夜は ${race.bets}人が予想、的中なし`
+        : race.hits >= race.bets
+          ? `昨夜は ${race.bets}人みんな的中`
+          : `昨夜は ${race.bets}人中 ${race.hits}人が的中`;
     drawText(r, line, RX, 488, 'cream', fit(line, RW, 3, 2));
   }
   drawRight(r, 'お金を賭けないカモレース', W - 56, 556, 'cream', 2);

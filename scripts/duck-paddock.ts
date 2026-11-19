@@ -53,7 +53,14 @@ for (let i = 0; i < N; i++) {
 /** a を b で割った割合の文字（b が 0 でも割れるように）。 */
 const pc = (a: number, b: number) => `${((a / Math.max(1, b)) * 100).toFixed(1)}%`;
 const total = Object.values(by).reduce((a, x) => a + x.n, 0);
-log.info(`パドックの気配（${N}レース、CPU のカモ）\n` +
-  Object.entries(by).map(([k, x]) => `${k.padEnd(8, '　')} ${pc(x.n, total)} のカモ　1羽あたりの勝率 ${pc(x.win, x.n)}`).join('\n') +
-  `\n見かけ（D164）: ${Object.entries(look).sort((x, y) => y[1].n - x[1].n).map(([k, x]) => `${k} ${pc(x.n, total)}・勝率 ${pc(x.win, x.n)}`).join('　')}` +
-  `\n◎（本命）が負ける: ぜんぶ ${pc(fav.lose, fav.n)}　好気配のとき ${pc(fav.loseGood, fav.nGood)}　気配いまひとつ・入れ込みのとき ${pc(fav.loseBad, fav.nBad)}`);
+log.info(
+  `パドックの気配（${N}レース、CPU のカモ）\n` +
+    Object.entries(by)
+      .map(([k, x]) => `${k.padEnd(8, '　')} ${pc(x.n, total)} のカモ　1羽あたりの勝率 ${pc(x.win, x.n)}`)
+      .join('\n') +
+    `\n見かけ（D164）: ${Object.entries(look)
+      .sort((x, y) => y[1].n - x[1].n)
+      .map(([k, x]) => `${k} ${pc(x.n, total)}・勝率 ${pc(x.win, x.n)}`)
+      .join('　')}` +
+    `\n◎（本命）が負ける: ぜんぶ ${pc(fav.lose, fav.n)}　好気配のとき ${pc(fav.loseGood, fav.nGood)}　気配いまひとつ・入れ込みのとき ${pc(fav.loseBad, fav.nBad)}`,
+);

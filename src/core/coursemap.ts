@@ -42,7 +42,14 @@ export function tracePath(rows: readonly string[]): { path: MapPath; errors: str
   for (;;) {
     const cur = path[path.length - 1]!;
     if (at(cur.x, cur.y) === 'G') break;
-    const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: cur.x + dx!, y: cur.y + dy! })).filter((p) => isTrack(p.x, p.y) && !seen.has(`${p.x},${p.y}`));
+    const next = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]
+      .map(([dx, dy]) => ({ x: cur.x + dx!, y: cur.y + dy! }))
+      .filter((p) => isTrack(p.x, p.y) && !seen.has(`${p.x},${p.y}`));
     if (next.length !== 1) {
       errors.push(`走路が (${cur.x},${cur.y}) で${next.length ? '枝分かれ' : '途切れ'}しています`);
       return { path, errors };
@@ -73,7 +80,10 @@ export function checkCourseMap(course: Course, src: CourseMapSource): string[] {
     const ch = src.rows[p.y]![p.x]!;
     const kind = TRACK_KIND[ch]!;
     if (kind === 'start' || kind === 'goal') return;
-    if (!kinds(meterOf(k, n)).includes(kind)) errors.push(`${course.id}: (${p.x},${p.y}) は ${Math.round(meterOf(k, n))}m の地点で、区間は ${kindAt(course, Math.min(RACE_LEN - 0.01, meterOf(k, n)))} です（${ch} になっています）`);
+    if (!kinds(meterOf(k, n)).includes(kind))
+      errors.push(
+        `${course.id}: (${p.x},${p.y}) は ${Math.round(meterOf(k, n))}m の地点で、区間は ${kindAt(course, Math.min(RACE_LEN - 0.01, meterOf(k, n)))} です（${ch} になっています）`,
+      );
   });
   // 曲がり角と、その向き（画面は下が +y なので、外積が負なら左に曲がった。D156）
   const turns: Array<{ m: number; cross: number }> = [];
@@ -85,12 +95,16 @@ export function checkCourseMap(course: Course, src: CourseMapSource): string[] {
     if (b.x - a.x !== c.x - b.x || b.y - a.y !== c.y - b.y) turns.push({ m: meterOf(k, n), cross });
   }
   const inCurve = (m: number, cv: { from: number; to: number }) => m >= cv.from - step && m <= cv.to + step;
-  for (const t of turns) if (!course.curves.some((cv) => inCurve(t.m, cv))) errors.push(`${course.id}: ${Math.round(t.m)}m の地点で曲がっていますが、カーブではありません`);
+  for (const t of turns)
+    if (!course.curves.some((cv) => inCurve(t.m, cv))) errors.push(`${course.id}: ${Math.round(t.m)}m の地点で曲がっていますが、カーブではありません`);
   for (const cv of course.curves) {
     const here = turns.filter((t) => inCurve(t.m, cv));
     if (!here.length) errors.push(`${course.id}: ${cv.from}〜${cv.to}m のカーブで曲がっていません`);
     const net = here.reduce((a, t) => a + t.cross, 0);
-    if (here.length && (cv.dir === 'L' ? net >= 0 : net <= 0)) errors.push(`${course.id}: ${cv.from}〜${cv.to}m のカーブは ${cv.dir === 'L' ? '左' : '右'}に曲がるはずですが、コース図では${net < 0 ? '左' : net > 0 ? '右' : 'まっすぐ'}です`);
+    if (here.length && (cv.dir === 'L' ? net >= 0 : net <= 0))
+      errors.push(
+        `${course.id}: ${cv.from}〜${cv.to}m のカーブは ${cv.dir === 'L' ? '左' : '右'}に曲がるはずですが、コース図では${net < 0 ? '左' : net > 0 ? '右' : 'まっすぐ'}です`,
+      );
   }
   return errors;
 }

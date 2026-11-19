@@ -12,7 +12,10 @@ import { FEEDBACK_PER_DAY } from '../src/server/kamofeedback.ts';
 function setup(betaSeats?: number) {
   const { ctx } = makeCtx('2026-11-20T10:00:00+09:00');
   const app = createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
     getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
@@ -37,7 +40,11 @@ function browser(app: ReturnType<typeof setup>['app'], ip: string) {
   };
 }
 
-interface Beta { seats: number; taken: number; mine: number | null }
+interface Beta {
+  seats: number;
+  taken: number;
+  mine: number | null;
+}
 
 describe('ベータの席（D184）', () => {
   it('席の数がなければ、席はない（だれでも遊べる）', async () => {
@@ -51,7 +58,10 @@ describe('ベータの席（D184）', () => {
     const a = browser(s.app, '203.0.113.5');
     const b = browser(s.app, '198.51.100.7');
     const c = browser(s.app, '192.0.2.9');
-    expect((await a<{ beta: Beta; sns: string }>('/api/kamo/me')).json).toMatchObject({ beta: { seats: 2, taken: 0, mine: null }, sns: 'https://sns.example/kamo' });
+    expect((await a<{ beta: Beta; sns: string }>('/api/kamo/me')).json).toMatchObject({
+      beta: { seats: 2, taken: 0, mine: null },
+      sns: 'https://sns.example/kamo',
+    });
     expect((await a<Beta>('/api/kamo/beta/claim', {})).json).toEqual({ seats: 2, taken: 1, mine: 1 });
     // 2回とっても、席は1つのまま
     expect((await a<Beta>('/api/kamo/beta/claim', {})).json.mine).toBe(1);

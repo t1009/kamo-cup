@@ -2,7 +2,32 @@
  * わざ（遊んでいる途中で覚える特技）のテスト。
  */
 import { describe, expect, it } from 'vitest';
-import { advance, bestSection, COURSES, eggKuse, nextField, withKuseBonus, type Kuse, KOTSU_BY_TRAINING, kotsuFrom, learnWaza, makeAbility, newCareer, raceOptions, rng, simulateRace, WAZA, WAZA_MAX, WAZA_NAME, WAZA_NOTE, type Ability, type Career, type Entrant, type RaceRecord, type Waza } from '../src/core/duckrace.ts';
+import {
+  advance,
+  bestSection,
+  COURSES,
+  eggKuse,
+  nextField,
+  withKuseBonus,
+  type Kuse,
+  KOTSU_BY_TRAINING,
+  kotsuFrom,
+  learnWaza,
+  makeAbility,
+  newCareer,
+  raceOptions,
+  rng,
+  simulateRace,
+  WAZA,
+  WAZA_MAX,
+  WAZA_NAME,
+  WAZA_NOTE,
+  type Ability,
+  type Career,
+  type Entrant,
+  type RaceRecord,
+  type Waza,
+} from '../src/core/duckrace.ts';
 import { playTurn, prepareTurn, trainKotsu, type TurnChoice } from '../src/core/duckturn.ts';
 import { missingChars } from '../src/pixel/text.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
@@ -40,7 +65,12 @@ describe('わざの覚え方', () => {
       const key = `wz${k}`;
       let cc = newCareer('2026-11-14', key);
       for (let r = 0; cc.stage !== 'retired'; r++) {
-        const t: TurnChoice = { option: raceOptions(cc, key).length - 1, training: r % 2 ? 'run' : 'swim', food: 'pan', ...(cc.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) };
+        const t: TurnChoice = {
+          option: raceOptions(cc, key).length - 1,
+          training: r % 2 ? 'run' : 'swim',
+          food: 'pan',
+          ...(cc.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}),
+        };
         cc = playTurn(cc, key, t).career;
       }
       const learned = cc.races.flatMap((x) => x.learned ?? []);
@@ -115,7 +145,12 @@ describe('調教のコツ', () => {
         let cc = newCareer(new Date(Date.parse('2026-01-01T00:00:00Z') + k * 5 * 86400e3).toISOString().slice(0, 10), key);
         let learned = false;
         for (let r = 0; cc.stage !== 'retired'; r++) {
-          const out = playTurn(cc, key, { option: 0, training: pick(r), food: (['pan', 'sakana', 'aona'] as const)[r % 3]!, ...(cc.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) });
+          const out = playTurn(cc, key, {
+            option: 0,
+            training: pick(r),
+            food: (['pan', 'sakana', 'aona'] as const)[r % 3]!,
+            ...(cc.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}),
+          });
           if (out.prep.learnedNow) learned = true;
           cc = out.career;
         }
@@ -140,7 +175,20 @@ describe('わざの効き目', () => {
         const f: Entrant[] = Array.from({ length: 6 }, (_, i) => {
           // 雨が得意な自分のカモは、そのぶん区間の力を1つ下げて、ほかと並ぶようにする
           const lv = i === 0 && fav === 'ame' ? 4 : 5;
-          const ability: Ability = { ...makeAbility(rng(k * 7 + i), 1), run: lv, swim: lv, fly: lv, stamina: 5, quirk: 'majime', quirk2: undefined, weight: 0, temper: 0, wits: 0, grit: 0, weather: i === 0 ? fav : 'hare' };
+          const ability: Ability = {
+            ...makeAbility(rng(k * 7 + i), 1),
+            run: lv,
+            swim: lv,
+            fly: lv,
+            stamina: 5,
+            quirk: 'majime',
+            quirk2: undefined,
+            weight: 0,
+            temper: 0,
+            wits: 0,
+            grit: 0,
+            weather: i === 0 ? fav : 'hare',
+          };
           return { name: `カモ${i}`, lane: i + 1, ability, cond: 0, look: i, isPlayer: i === 0, ...(i === 0 ? { waza } : {}) };
         });
         sum += simulateRace(f, 300 + k, COURSES[0]!, 'ame').order.indexOf(0) + 1;
@@ -194,7 +242,12 @@ describe('わざの効き目', () => {
       const me = field.findIndex((e) => e.isPlayer);
       const course = COURSES[s % COURSES.length]!;
       const a = simulateRace(field, s, course, 'ame');
-      const b = simulateRace(field.map((e, i) => (i === me ? { ...e, kuse: ['deokure', 'amegirai'] as Kuse[] } : e)), s, course, 'ame');
+      const b = simulateRace(
+        field.map((e, i) => (i === me ? { ...e, kuse: ['deokure', 'amegirai'] as Kuse[] } : e)),
+        s,
+        course,
+        'ame',
+      );
       const pa = a.order.indexOf(me);
       const pb = b.order.indexOf(me);
       if (pb > pa) worse++;

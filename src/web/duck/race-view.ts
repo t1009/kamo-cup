@@ -23,7 +23,14 @@ const START_X = 40;
 const FINISH_X = START_X + RACE_LEN * PX;
 
 /** 粒（水しぶき・羽・土ぼこり・紙吹雪）。x は世界の座標。 */
-interface Particle { x: number; y: number; vx: number; vy: number; life: number; color: string }
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  color: string;
+}
 
 export interface PlayOptions {
   canvas: HTMLCanvasElement;
@@ -80,7 +87,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   /** カーブでレーンが内へ寄る割合（いちばん強いところで、レーンの幅がこれだけ縮む）。 */
   const SQUEEZE = 0.22;
   /** そのレーン（1から。laneCount+1 は外のふち）の上のふちの高さ。カーブでは内（上）へ寄る。p はスタートからの距離。 */
-  const laneY = (lane: number, p: number): number => LANE_TOP + Math.round((lane - 1) * LANE_H * (1 - SQUEEZE * curveAt(course, Math.max(0, Math.min(RACE_LEN, p)))));
+  const laneY = (lane: number, p: number): number =>
+    LANE_TOP + Math.round((lane - 1) * LANE_H * (1 - SQUEEZE * curveAt(course, Math.max(0, Math.min(RACE_LEN, p)))));
   /** 画面の列から、スタートからの距離。 */
   const pOf = (wx: number): number => (wx - START_X) / PX;
   const lastTick = track.length - 1;
@@ -147,10 +155,12 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     ctx.fillRect(x, y, w, h);
   };
   const drawSprite = (s: { legend: Record<string, string | null>; rows: string[] }, x: number, y: number) => {
-    s.rows.forEach((row, yy) => [...row].forEach((ch, xx) => {
-      const k = s.legend[ch];
-      if (k) put(x + xx, y + yy, k);
-    }));
+    s.rows.forEach((row, yy) =>
+      [...row].forEach((ch, xx) => {
+        const k = s.legend[ch];
+        if (k) put(x + xx, y + yy, k);
+      }),
+    );
   };
   /** 小さな「？」（3×5）。 */
   const question = (x: number, y: number) => {
@@ -163,7 +173,18 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   };
 
   /** 3×5 の数字（枠の番号の札に使う）。 */
-  const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111'];
+  const DIGITS = [
+    '111101101101111',
+    '010110010010111',
+    '111001111100111',
+    '111001111001111',
+    '101101111001001',
+    '111100111001111',
+    '111100111101111',
+    '111001010010010',
+    '111101111101111',
+    '111101111001111',
+  ];
   /**
    * 枠の番号の札（D175）: カモの背中に、枠の色の小さな札と番号。団子になっても、色だけに頼らず番号で見分けられる（赤緑の色覚でも 3赤と6緑を取りちがえない）。
    */
@@ -180,8 +201,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     });
   };
   /** 小さな絵を「1」の画素だけ置く。 */
-  const bits = (rows: string[], x: number, y: number, k: string) =>
-    rows.forEach((row, yy) => [...row].forEach((b, xx) => b === '1' && put(x + xx, y + yy, k)));
+  const bits = (rows: string[], x: number, y: number, k: string) => rows.forEach((row, yy) => [...row].forEach((b, xx) => b === '1' && put(x + xx, y + yy, k)));
   /** 火（負けずぎらいに火がついた）。2コマでゆらぐ。 */
   const flame = (x: number, y: number, t: number) => {
     const f = Math.floor(t / 2) % 2;
@@ -307,7 +327,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const drawWeather = (t: number) => {
     if (rain) {
       for (let k = 0; k < 70; k++) {
-        const x = Math.floor((hash2(k, 40) * W + t * 5 - cam * 0.2)) % W;
+        const x = Math.floor(hash2(k, 40) * W + t * 5 - cam * 0.2) % W;
         const y = Math.floor(hash2(k, 41) * VIEW_H + t * 9) % VIEW_H;
         const xx = (x + W) % W;
         put(xx, y, 'white');
@@ -316,7 +336,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     }
     if (wind) {
       for (let k = 0; k < 14; k++) {
-        const x = (Math.floor(hash2(k, 50) * W * 2 - t * 6) % W + W) % W;
+        const x = ((Math.floor(hash2(k, 50) * W * 2 - t * 6) % W) + W) % W;
         const y = Math.floor(hash2(k, 51) * VIEW_H + Math.sin(t / 3 + k) * 3);
         put(x, y, k % 2 ? 'leaf' : 'orange');
         put(x + 1, y, k % 2 ? 'moss' : 'yellow');
@@ -353,7 +373,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       if (sec === 'swim') y += 2;
       if (sec === 'fly') y += beat ? -1 : 0;
       // 突風・スリップは少し揺らす
-      const shake = effects.some((ef) => ef.i === i && (ef.kind === 'gust' || ef.kind === 'slip') && t >= ef.from && t <= ef.to) ? (Math.floor(t * 6) % 2) - 0.5 : 0;
+      const shake = effects.some((ef) => ef.i === i && (ef.kind === 'gust' || ef.kind === 'slip') && t >= ef.from && t <= ef.to)
+        ? (Math.floor(t * 6) % 2) - 0.5
+        : 0;
       ctx.drawImage(duckCanvas(e.look, e.lane, frame, C), x + Math.round(shake * 2), y);
       lanePlate(e.lane, x + Math.round(shake * 2) + 1, y + 2);
       if (e.isPlayer) mine = { x, y };
@@ -364,10 +386,18 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         const next = course.segments[s + 1]!.kind;
         const colors = next === 'swim' ? ['white', 'sky', 'white'] : next === 'fly' ? ['white', 'cream'] : ['stone', 'wood'];
         for (let k = 0; k < (next === 'swim' ? 10 : 7); k++) {
-          particles.push({ x: x + 10 + cam, y: y + 12, vx: (hash2(i * 7 + k, s) - 0.6) * 1.6, vy: -0.6 - hash2(k, i) * 1.4, life: 18 + k, color: colors[k % colors.length]! });
+          particles.push({
+            x: x + 10 + cam,
+            y: y + 12,
+            vx: (hash2(i * 7 + k, s) - 0.6) * 1.6,
+            vy: -0.6 - hash2(k, i) * 1.4,
+            life: 18 + k,
+            color: colors[k % colors.length]!,
+          });
         }
       });
-      if (sec === 'run' && p > 1 && clock % 4 === i % 4) particles.push({ x: x + 2 + cam, y: y + 14, vx: -0.4, vy: -0.15, life: 10, color: rain ? 'sea' : 'stone' });
+      if (sec === 'run' && p > 1 && clock % 4 === i % 4)
+        particles.push({ x: x + 2 + cam, y: y + 14, vx: -0.4, vy: -0.15, life: 10, color: rain ? 'sea' : 'stone' });
       // くせ・天気の演出
       for (const ef of effects) {
         if (ef.i !== i || t < ef.from || t > ef.to) continue;
@@ -444,7 +474,11 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       }
     }
     const ps = o.field.map((_, i) => posAt(i, tick));
-    if (o.onPositions) o.onPositions(ps, o.field.map((_, i) => latAt(i, tick) / Math.max(1, n - 1)));
+    if (o.onPositions)
+      o.onPositions(
+        ps,
+        o.field.map((_, i) => latAt(i, tick) / Math.max(1, n - 1)),
+      );
     const leaderP = Math.max(...ps);
     // ふだんは先頭を右寄りに映す。自分のカモが後ろで見えなくなりそうなら、自分のカモが左はしに残るまで下がる（差しで控えているときも見える。D100）
     // カーブでは、カーブの先をのぞきこむように少し前を映し、ゆっくりついていく（曲がっている感じを出す。D129）
@@ -464,7 +498,10 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const sy = (i: number) => latY(latAt(i, tick), ps[i]!) + 3;
       const main = meIdx >= 0 ? meIdx : byPos[0]!;
       const other = meIdx >= 0 ? byPos[0]! : byPos[1]!;
-      const focus = other !== undefined && other !== main && Math.abs(sx(other) - sx(main)) <= W / 2 - 28 && Math.abs(sy(other) - sy(main)) <= VIEW_H / 2 - 30 ? [main, other] : [main];
+      const focus =
+        other !== undefined && other !== main && Math.abs(sx(other) - sx(main)) <= W / 2 - 28 && Math.abs(sy(other) - sy(main)) <= VIEW_H / 2 - 30
+          ? [main, other]
+          : [main];
       const fx = focus.reduce((t, i) => t + sx(i), 0) / focus.length;
       const fy = focus.reduce((t, i) => t + sy(i), 0) / focus.length;
       const want2 = { x: Math.round(Math.max(0, Math.min(W / 2, fx - W / 4))), y: Math.round(Math.max(0, Math.min(VIEW_H / 2, fy - VIEW_H / 4))) };
@@ -478,8 +515,14 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     if (!confetti && tick >= firstFinish) {
       confetti = true;
       for (let k = 0; k < 40; k++) {
-        particles.push({ x: FINISH_X + (hash2(k, 30) - 0.5) * 30, y: 2 + hash2(k, 31) * 10, vx: (hash2(k, 32) - 0.5) * 1.4, vy: -0.4 - hash2(k, 33), life: 40 + k,
-          color: ['red', 'yellow', 'white', 'rose', 'sky'][k % 5]! });
+        particles.push({
+          x: FINISH_X + (hash2(k, 30) - 0.5) * 30,
+          y: 2 + hash2(k, 31) * 10,
+          vx: (hash2(k, 32) - 0.5) * 1.4,
+          vy: -0.4 - hash2(k, 33),
+          life: 40 + k,
+          color: ['red', 'yellow', 'white', 'rose', 'sky'][k % 5]!,
+        });
       }
     }
     drawParticles();

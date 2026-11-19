@@ -77,8 +77,13 @@ export default {
   async fetch(req: Request, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     // 引退カード・的中カード（D167）・挑戦状カード（D172）・毎日の予告カード（D180）の OGP 画像は、描くのに約50ミリ秒かかる。SNS から何度も読まれるので、Cloudflare のキャッシュに入れる（絵は変わらない）
     const url = new URL(req.url);
-    if (req.method === 'GET' && (url.pathname.startsWith('/og/k/') || url.pathname.startsWith('/og/h/') || url.pathname.startsWith('/og/c/') || url.pathname.startsWith('/og/d/'))) {
-      const cache = (globalThis as unknown as { caches: { default: { match(r: Request): Promise<Response | undefined>; put(r: Request, res: Response): Promise<void> } } }).caches.default;
+    if (
+      req.method === 'GET' &&
+      (url.pathname.startsWith('/og/k/') || url.pathname.startsWith('/og/h/') || url.pathname.startsWith('/og/c/') || url.pathname.startsWith('/og/d/'))
+    ) {
+      const cache = (
+        globalThis as unknown as { caches: { default: { match(r: Request): Promise<Response | undefined>; put(r: Request, res: Response): Promise<void> } } }
+      ).caches.default;
       const hit = await cache.match(req);
       if (hit) return hit;
       const res = await appFor(env, req.url).fetch(req, env, execCtx as never);
@@ -89,6 +94,10 @@ export default {
   },
   /** Cron（wrangler.toml の triggers。20時10分〜20時29分の1分ごと）: 今夜の通知を少しずつ送る。 */
   async scheduled(_ev: unknown, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
-    execCtx.waitUntil(sendTonight(makeCtx(env), vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN), fetch, { max: pushBatchFrom(env.KAMO_PUSH_BATCH) }));
+    execCtx.waitUntil(
+      sendTonight(makeCtx(env), vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN), fetch, {
+        max: pushBatchFrom(env.KAMO_PUSH_BATCH),
+      }),
+    );
   },
 };

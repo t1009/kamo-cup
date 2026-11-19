@@ -8,7 +8,24 @@
  * 選び方は「読みきった人」と「でたらめ」の2つ。
  * 使い方: tsx scripts/duck-food.ts（N=1日あたりの羽数）
  */
-import { BASE_FOODS, FOOD_SECTION, foodAvailable, hasTrait, newCareer, nextField, raceOptions, SECTIONS, TACTICS, type Ability, type Career, type Food, type RaceOption, type Section, type Tactic, type Training } from '../src/core/duckrace.ts';
+import {
+  BASE_FOODS,
+  FOOD_SECTION,
+  foodAvailable,
+  hasTrait,
+  newCareer,
+  nextField,
+  raceOptions,
+  SECTIONS,
+  TACTICS,
+  type Ability,
+  type Career,
+  type Food,
+  type RaceOption,
+  type Section,
+  type Tactic,
+  type Training,
+} from '../src/core/duckrace.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 import { log } from '../src/server/log.ts';
 
@@ -20,7 +37,8 @@ let seed = 5;
 const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 8) / 16777216;
 
 /** コースと天気の、そのカモへの合い方（本当の能力で）。 */
-const fit = (c: Career, o: RaceOption) => o.course.segments.reduce((t, g) => t + c.ability[g.kind] * g.len, 0) / 100 + (o.weather === c.ability.weather ? 1.5 : 0);
+const fit = (c: Career, o: RaceOption) =>
+  o.course.segments.reduce((t, g) => t + c.ability[g.kind] * g.len, 0) / 100 + (o.weather === c.ability.weather ? 1.5 : 0);
 /** コースでいちばん長い区間（読みきった人はここを調教する）。 */
 const longest = (o: RaceOption): Section => o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
 /** ほかの先行の数と気質から、合う作戦を選ぶ（先行が多ければ差し、いなければ先行）。 */

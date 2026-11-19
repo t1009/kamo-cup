@@ -35,7 +35,8 @@ export function initPwa(lang: 'ja' | 'en', onUpdate?: () => void): void {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (had) onUpdate?.();
   });
-  navigator.serviceWorker.register('/sw.js')
+  navigator.serviceWorker
+    .register('/sw.js')
     .then((reg) => {
       // 画面に戻ってきたとき（ホーム画面のアプリを開き直したときなど）に、新しい版がないか見る
       document.addEventListener('visibilitychange', () => {

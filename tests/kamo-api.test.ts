@@ -21,7 +21,10 @@ const START = '2026-11-13T10:00:00+09:00';
 function setup() {
   const { ctx, clock } = makeCtx(START);
   const app = createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
     getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
@@ -51,7 +54,12 @@ function playLocally(key: string, date: string, name = 'ガー子'): { c: Career
   let c: Career = { ...newCareer(date, key), name };
   const turns: TurnChoice[] = [];
   for (let k = 0; c.stage !== 'retired'; k++) {
-    const t: TurnChoice = { option: raceOptions(c, key).length - 1, training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!, food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) };
+    const t: TurnChoice = {
+      option: raceOptions(c, key).length - 1,
+      training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!,
+      food: 'pan',
+      ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}),
+    };
     turns.push(t);
     c = playTurn(c, key, t).career;
   }
@@ -65,13 +73,25 @@ const sundayOf = (week: string) => new Date(Date.parse(`${week}T00:00:00Z`) + 6 
 
 /** その手順の次の1戦（画面と同じ選び方。いちばん下のレース・調教は順番・エサはパン・作戦は差し）。 */
 function defaultChoice(c: Career, key: string, k: number): { turn: TurnChoice; rivals?: Rival[] } {
-  return { turn: { option: raceOptions(c, key).length - 1, training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!, food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) } };
+  return {
+    turn: {
+      option: raceOptions(c, key).length - 1,
+      training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!,
+      food: 'pan',
+      ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}),
+    },
+  };
 }
 
 /** サーバーに残ったシーズンから、画面と同じようにカモを作りなおす（自動マッチングの相手と、21時の G1 の組もふくむ）。 */
-function replaySeason(key: string, week: string, name: string, v: { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> }): Career {
+function replaySeason(
+  key: string,
+  week: string,
+  name: string,
+  v: { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> },
+): Career {
   let c: Career = { ...newCareer(week, key), name };
-  for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? v.matches[String(t.match)] ?? [] : [], t.cup ? v.cups[String(t.cup)] : undefined).career;
+  for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? (v.matches[String(t.match)] ?? []) : [], t.cup ? v.cups[String(t.cup)] : undefined).career;
   return c;
 }
 
@@ -235,7 +255,12 @@ describe('同じ卵の全員の中の順位（R3）', () => {
     for (const [i, sc] of scores.entries()) {
       await ctx.db.run(
         `INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at)
-         VALUES (?, ?, ?, 0, 'カモ', 1, ?, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-13T00:00:00Z')`, `p${i}`, net ?? `n${i}`, date, sc);
+         VALUES (?, ?, ?, 0, 'カモ', 1, ?, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-13T00:00:00Z')`,
+        `p${i}`,
+        net ?? `n${i}`,
+        date,
+        sc,
+      );
     }
   }
 
@@ -396,7 +421,11 @@ describe('今日の決勝（R5）', () => {
     f = (await (await b('/api/kamo/final/bet', { date: '2026-11-13', lane: 5 })).json()) as Final;
     expect(f.counts).toEqual([0, 0, 0, 0, 2, 0]);
     // 同じ回線から何人予想しても、数えるのは3人まで
-    for (let i = 0; i < 6; i++) await s.ctx.db.run("INSERT INTO kamo_bet (player_id, date, lane, network_key, created_at) VALUES (?, '2026-11-13', 1, 'one-net', '2026-11-13T01:00:00Z')", `x${i}`);
+    for (let i = 0; i < 6; i++)
+      await s.ctx.db.run(
+        "INSERT INTO kamo_bet (player_id, date, lane, network_key, created_at) VALUES (?, '2026-11-13', 1, 'one-net', '2026-11-13T01:00:00Z')",
+        `x${i}`,
+      );
     f = (await (await b('/api/kamo/final')).json()) as Final;
     expect(f.counts[0]).toBe(3);
     // 予想の多い枠ほど倍率が低い（1番3人・5番2人）
@@ -501,8 +530,14 @@ describe('広告の差し込み口（R13）', () => {
     expect(((await (await browser(s.app)('/api/kamo/me')).json()) as { ad: string }).ad).toBe('off');
     const { ctx } = makeCtx(START);
     const app = createApp({
-      ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example', kamoAd: 'placeholder',
-      deflate: async (raw) => new Uint8Array(deflateSync(raw)), duckHtml: async () => '', getIp: () => '203.0.113.5',
+      ctx,
+      adminToken: 'x',
+      salt: 'salt',
+      publicOrigin: 'https://kamo.example',
+      kamoAd: 'placeholder',
+      deflate: async (raw) => new Uint8Array(deflateSync(raw)),
+      duckHtml: async () => '',
+      getIp: () => '203.0.113.5',
     });
     expect(((await (await app.request('/api/kamo/me')).json()) as { ad: string }).ad).toBe('placeholder');
   });
@@ -514,8 +549,22 @@ describe('自動マッチング（D078）', () => {
     const b = browser(s.app);
     const me = (await (await b('/api/kamo/me')).json()) as { today: string };
     const week = me.today;
-    const ghost = (owner: string, stage: string, name: string) => s.ctx.db.run('INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
-      week, stage, owner, JSON.stringify({ name, look: 1, ability: { run: 5, swim: 5, fly: 5, stamina: 5, quirk: 'majime', weather: 'hare' }, cond: 0, tactic: 'jizai', owner: 'x' }), '2026-11-10T00:00:00Z');
+    const ghost = (owner: string, stage: string, name: string) =>
+      s.ctx.db.run(
+        'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
+        week,
+        stage,
+        owner,
+        JSON.stringify({
+          name,
+          look: 1,
+          ability: { run: 5, swim: 5, fly: 5, stamina: 5, quirk: 'majime', weather: 'hare' },
+          cond: 0,
+          tactic: 'jizai',
+          owner: 'x',
+        }),
+        '2026-11-10T00:00:00Z',
+      );
     await ghost('g1owner', 'kessho', 'ジーワン');
     for (let i = 0; i < 6; i++) await ghost(`gr${i}`, 'junkessho', `ジュウショウ${i}`);
     const m = (await (await b('/api/kamo/match', { date: week, eggNo: 0, raceNo: 5, stage: 'kessho' })).json()) as { rivals: Array<{ name: string }> };
@@ -550,7 +599,13 @@ describe('自動マッチング（D078）', () => {
     const { c, run } = await season(s, b, {
       name: 'ビー太',
       choose: (c, key, k) => {
-        const t: TurnChoice = { option: 0, training: 'swim', food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}), ...(k === 0 ? { match: m1.id } : {}) };
+        const t: TurnChoice = {
+          option: 0,
+          training: 'swim',
+          food: 'pan',
+          ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}),
+          ...(k === 0 ? { match: m1.id } : {}),
+        };
         if (k === 0) expect(playTurn(c, key, t, false, m1.rivals).prep.field.some((e) => e.name === 'エー子' && e.owner)).toBe(true);
         return { turn: t, rivals: k === 0 ? m1.rivals : [] };
       },
@@ -583,10 +638,15 @@ describe('先週の殿堂（D081・D106）', () => {
     for (const [i, sc] of [10, 300, 250, 120, 300].entries()) {
       await s.ctx.db.run(
         `INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at, top_percent)
-         VALUES (?, 'n', '2026-11-12', 0, ?, 1, ?, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-12T10:00:00Z', 5)`, `p${i}`, `カモ${i}`, sc);
+         VALUES (?, 'n', '2026-11-12', 0, ?, 1, ?, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-12T10:00:00Z', 5)`,
+        `p${i}`,
+        `カモ${i}`,
+        sc,
+      );
     }
     // おかわりは入らない
-    await s.ctx.db.run(`INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at)
+    await s.ctx.db
+      .run(`INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at)
       VALUES ('px', 'n', '2026-11-12', 1, 'おかわり', 1, 999, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-12T10:00:00Z')`);
     const h = (await (await browser(s.app)('/api/kamo/hall')).json()) as { date: string; entries: Array<{ name: string; owner: string }> };
     expect(h.date).toBe('2026-11-12');
@@ -598,7 +658,13 @@ describe('先週の殿堂（D081・D106）', () => {
 describe('留守のあいだの成績と宿敵（D082）', () => {
   type Rival = import('../src/core/duckrace.ts').Rival;
   type Match = { id: number; rivals: Rival[] };
-  type News = { lastId: number; races: number; wins: number; recent: Array<{ ghostName: string; racer: string }>; nemesis: { nick: string; losses: number } | null };
+  type News = {
+    lastId: number;
+    races: number;
+    wins: number;
+    recent: Array<{ ghostName: string; racer: string }>;
+    nemesis: { nick: string; losses: number } | null;
+  };
 
   it('ほかの人のレースで走った自分のカモの結果が、次に開いたときに届く。宿敵のカモは先に組まれる', async () => {
     const s = setup();
@@ -611,10 +677,21 @@ describe('留守のあいだの成績と宿敵（D082）', () => {
     const mb = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
     const m1 = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as Match;
     expect(m1.rivals[0]!.gid).toBeGreaterThan(0);
-    await (await season(s, b, {
-      name: 'ビー太',
-      choose: (c, _key, k) => ({ turn: { option: 0, training: 'run', food: 'pan', ...(c.stage !== 'maiden' ? { tactic: 'jizai' as const } : {}), ...(k === 0 ? { match: m1.id } : {}) }, rivals: k === 0 ? m1.rivals : [] }),
-    })).run();
+    await (
+      await season(s, b, {
+        name: 'ビー太',
+        choose: (c, _key, k) => ({
+          turn: {
+            option: 0,
+            training: 'run',
+            food: 'pan',
+            ...(c.stage !== 'maiden' ? { tactic: 'jizai' as const } : {}),
+            ...(k === 0 ? { match: m1.id } : {}),
+          },
+          rivals: k === 0 ? m1.rivals : [],
+        }),
+      })
+    ).run();
 
     // A さんに「留守のあいだに1レース」が届き、見たところから先だけが次に届く
     const n1 = (await (await a('/api/kamo/news')).json()) as News;
@@ -636,14 +713,24 @@ describe('留守のあいだの成績と宿敵（D082）', () => {
 describe('今週のシーズンの順位（D083・D106）', () => {
   it('今日の卵（1戦ごとに残る）を点の順に並べ、前の日は入らない（D147）', async () => {
     const s = setup();
-    const ins = (pid: string, week: string, stage: string, races: number, score: number) => s.ctx.db.run(
-      `INSERT INTO kamo_season (player_id, week, name, turns, stage, races, prize, score, updated_at) VALUES (?, ?, 'カモ', '[]', ?, ?, 0, ?, '2026-11-13T00:00:00Z')`, pid, week, stage, races, score);
+    const ins = (pid: string, week: string, stage: string, races: number, score: number) =>
+      s.ctx.db.run(
+        `INSERT INTO kamo_season (player_id, week, name, turns, stage, races, prize, score, updated_at) VALUES (?, ?, 'カモ', '[]', ?, ?, 0, ?, '2026-11-13T00:00:00Z')`,
+        pid,
+        week,
+        stage,
+        races,
+        score,
+      );
     await ins('p1', '2026-11-13', 'yosen', 3, 110);
     await ins('p2', '2026-11-13', 'junkessho', 4, 210);
     await ins('p3', '2026-11-12', 'kessho', 7, 999); // 前の日は入らない
     const w = (await (await browser(s.app)('/api/kamo/week')).json()) as { week: string; rows: Array<{ stage: string; races: number }> };
     expect(w.week).toBe('2026-11-13');
-    expect(w.rows.map((r) => [r.stage, r.races])).toEqual([['重賞', 4], ['L', 3]]);
+    expect(w.rows.map((r) => [r.stage, r.races])).toEqual([
+      ['重賞', 4],
+      ['L', 3],
+    ]);
   });
 
   it('夜おそくに出走して、送るのが0時を過ぎても、10分のあいだは前の日の1戦として受け付ける（D117・D147）', async () => {
@@ -721,11 +808,17 @@ describe('厩舎の引退したカモで対戦（D154）', () => {
     // 厩舎のカモで挑戦状
     const made = (await (await a('/api/kamo/duel', { run: rec.id })).json()) as { code: string; duck: { name: string; stable: boolean } };
     expect(made.duck).toMatchObject({ name: 'ガー子', stable: true });
-    const set = (await (await a(`/api/kamo/duel/${made.code}/set`, { prep: { training: 'run', food: 'pan', tactic: 'sashi' } })).json()) as { duck: { stage: string; hcap: number } };
+    const set = (await (await a(`/api/kamo/duel/${made.code}/set`, { prep: { training: 'run', food: 'pan', tactic: 'sashi' } })).json()) as {
+      duck: { stage: string; hcap: number };
+    };
     expect(set.duck.hcap).toBe(step);
     expect(set.duck.stage).toBe(HCAP_LABEL[step]);
     // 今日の卵を割ったばかりのカモ（段 0）で挑む: 厩舎のカモは段の差の分だけ後ろから
-    const r = (await (await b(`/api/kamo/duel/${made.code}/run`, { prep: { training: 'swim', food: 'pan', tactic: 'senko' }, name: 'ポチャ丸' })).json()) as { field: Array<{ name: string; back?: number; hcap?: number }>; ownerAt: number; me: number };
+    const r = (await (await b(`/api/kamo/duel/${made.code}/run`, { prep: { training: 'swim', food: 'pan', tactic: 'senko' }, name: 'ポチャ丸' })).json()) as {
+      field: Array<{ name: string; back?: number; hcap?: number }>;
+      ownerAt: number;
+      me: number;
+    };
     expect(r.field[r.ownerAt]!.back ?? 0).toBe(HANDICAP_BACK[step]! - HANDICAP_BACK[0]!);
     expect(r.field[r.me]!.back).toBeUndefined();
     // 厩舎のカモで招待レース
@@ -759,7 +852,10 @@ describe('いっしょに走る調教（D160）', () => {
     // ほかの人の厩舎のカモは使えない
     const bt = ((await (await b('/api/kamo/me')).json()) as { today: string }).today;
     await b('/api/kamo/season/slot', { kind: 'free' });
-    expect((await b('/api/kamo/season/turn', { week: bt, name: 'ポチャ丸', turn: { option: 0, training: 'run', food: 'pan', partner: { id: rec.id, step } } })).status).toBe(400);
+    expect(
+      (await b('/api/kamo/season/turn', { week: bt, name: 'ポチャ丸', turn: { option: 0, training: 'run', food: 'pan', partner: { id: rec.id, step } } }))
+        .status,
+    ).toBe(400);
   }, 60000);
 });
 
@@ -780,11 +876,18 @@ describe('仲間内リーグ（D084）', () => {
     expect((await b('/api/kamo/league/ZZZZZZ/join', {})).status).toBe(404);
 
     // A さんと C さん（仲間ではない）が引退する
-    for (const [br, name] of [[a, 'エー子'], [c3, 'シー助']] as const) await (await season(s, br, { name })).run();
+    for (const [br, name] of [
+      [a, 'エー子'],
+      [c3, 'シー助'],
+    ] as const)
+      await (await season(s, br, { name })).run();
     const la = (await (await a('/api/kamo/league')).json()) as League[];
     expect(la[0]!.name).toBe('カモ部');
     expect(la[0]!.members).toBe(2);
-    expect(la[0]!.rows.map((r) => [r.duck, r.me])).toEqual([['エー子', true], [null, false]]);
+    expect(la[0]!.rows.map((r) => [r.duck, r.me])).toEqual([
+      ['エー子', true],
+      [null, false],
+    ]);
 
     // B さんのマッチング: 仲間の A さんのカモが先頭で、仲間の印つき
     const mb = (await (await b('/api/kamo/me')).json()) as { today: string };
@@ -898,7 +1001,12 @@ describe('pt の使い道（D103）', () => {
     expect(Object.keys(c.kotsu ?? {})).toHaveLength(1);
     const turns: TurnChoice[] = [];
     for (let k = 0; c.stage !== 'retired'; k++) {
-      const t: TurnChoice = { option: 0, training: 'run', food: (['pan', 'sakana', 'aona'] as const)[k % 3]!, ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}) };
+      const t: TurnChoice = {
+        option: 0,
+        training: 'run',
+        food: (['pan', 'sakana', 'aona'] as const)[k % 3]!,
+        ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}),
+      };
       turns.push(t);
       c = playTurn(c, key, t).career;
     }
@@ -929,10 +1037,13 @@ describe('pt の使い道（D103）', () => {
     const vm = (await (await v('/api/kamo/me')).json()) as { key: string; today: string };
     expect((await v('/api/kamo/invite/land', { from: 'x:1' })).status).toBe(400);
     expect(((await (await v('/api/kamo/invite/land', { from: 'k:99999' })).json()) as { invited: boolean }).invited).toBe(false);
-    expect(((await (await v('/api/kamo/invite/land', { from: `k:${rec.id}` })).json()) as { invited: boolean; pt: number })).toEqual({ invited: true, pt: 100 });
+    expect((await (await v('/api/kamo/invite/land', { from: `k:${rec.id}` })).json()) as { invited: boolean; pt: number }).toEqual({ invited: true, pt: 100 });
     const p = playLocally(vm.key, vm.today, 'ポチャ丸');
     expect((await v('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
-    const r1 = (await (await v('/api/kamo/season/turn', { week: vm.today, name: 'ポチャ丸', turn: p.turns[0] })).json()) as { races: number; invite?: { status: string; amount: number } };
+    const r1 = (await (await v('/api/kamo/season/turn', { week: vm.today, name: 'ポチャ丸', turn: p.turns[0] })).json()) as {
+      races: number;
+      invite?: { status: string; amount: number };
+    };
     expect(r1.races).toBe(1);
     expect(r1.invite).toEqual({ status: 'paid', amount: 100 });
     // 2戦目からは何もしない

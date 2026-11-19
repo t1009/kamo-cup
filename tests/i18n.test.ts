@@ -4,7 +4,20 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { EN } from '../src/web/duck/strings-en.ts';
-import { QUIRK_LABEL, QUIRK_NAME, SECTION_LABEL, STAGE_LABEL, TACTIC_LABEL, TACTIC_NOTE, TRAINING_LABEL, WEATHER_LABEL, FOOD_LABEL, MOTIVATION_LABEL, COURSES, rarityTitle } from '../src/core/duckrace.ts';
+import {
+  QUIRK_LABEL,
+  QUIRK_NAME,
+  SECTION_LABEL,
+  STAGE_LABEL,
+  TACTIC_LABEL,
+  TACTIC_NOTE,
+  TRAINING_LABEL,
+  WEATHER_LABEL,
+  FOOD_LABEL,
+  MOTIVATION_LABEL,
+  COURSES,
+  rarityTitle,
+} from '../src/core/duckrace.ts';
 
 describe('英語の辞書', () => {
   it('画面の文（tr の中の日本語）が、すべて辞書にある', () => {
@@ -16,9 +29,18 @@ describe('英語の辞書', () => {
 
   it('決まった名前（区間・天気・調教・エサ・段・作戦・性格・やる気・コース・称号）が、すべて辞書にある', () => {
     const names = [
-      ...Object.values(SECTION_LABEL), ...Object.values(WEATHER_LABEL), ...Object.values(TRAINING_LABEL), ...Object.values(FOOD_LABEL),
-      ...Object.values(STAGE_LABEL), ...Object.values(TACTIC_LABEL), ...Object.values(TACTIC_NOTE), ...Object.values(QUIRK_NAME), ...Object.values(QUIRK_LABEL),
-      ...Object.values(MOTIVATION_LABEL), ...COURSES.flatMap((c) => [c.name, c.note]), ...[0.5, 3, 10, 30, 80].map(rarityTitle),
+      ...Object.values(SECTION_LABEL),
+      ...Object.values(WEATHER_LABEL),
+      ...Object.values(TRAINING_LABEL),
+      ...Object.values(FOOD_LABEL),
+      ...Object.values(STAGE_LABEL),
+      ...Object.values(TACTIC_LABEL),
+      ...Object.values(TACTIC_NOTE),
+      ...Object.values(QUIRK_NAME),
+      ...Object.values(QUIRK_LABEL),
+      ...Object.values(MOTIVATION_LABEL),
+      ...COURSES.flatMap((c) => [c.name, c.note]),
+      ...[0.5, 3, 10, 30, 80].map(rarityTitle),
     ];
     expect(names.filter((k) => !(k in EN))).toEqual([]);
   });
@@ -47,7 +69,12 @@ describe('コアの文の英語（trx.ts）', () => {
       let c = core.newCareer('2026-11-13', key);
       const history: Array<import('../src/core/duckmemo.ts').Clues> = [];
       for (let r = 0; c.stage !== 'retired'; r++) {
-        const choice = { option: 0, training: (['run', 'swim', 'fly', 'rest'] as const)[(k + r) % 4]!, food: (['pan', 'sakana', 'aona'] as const)[r % 3]!, tactic: 'sashi' as const };
+        const choice = {
+          option: 0,
+          training: (['run', 'swim', 'fly', 'rest'] as const)[(k + r) % 4]!,
+          food: (['pan', 'sakana', 'aona'] as const)[r % 3]!,
+          tactic: 'sashi' as const,
+        };
         const out = playTurn(c, key, choice);
         // 名前は日本語のままなので、英字の名前にして実況を作り直す
         const field = out.prep.field.map((e, i) => ({ ...e, name: `Duck${i}` }));

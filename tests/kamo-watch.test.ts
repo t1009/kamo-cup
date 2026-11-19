@@ -12,21 +12,26 @@ const DAY = '2026-11-10';
 function setup() {
   const { ctx, clock } = makeCtx(`${DAY}T20:00:00+09:00`);
   const app = createApp({
-    ctx, adminToken: 'x', salt: 'salt', publicOrigin: 'https://kamo.example',
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
     deflate: async (raw) => new Uint8Array(deflateSync(raw)),
     duckHtml: async () => '<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>',
-    getIp: () => '203.0.113.5', rateLimitPerMin: 10_000,
+    getIp: () => '203.0.113.5',
+    rateLimitPerMin: 10_000,
   });
   return { app, ctx, clock };
 }
 
 /** pid のプレイヤーのブラウザのふり。GET か POST を送る。 */
 function browser(app: ReturnType<typeof setup>['app'], pid: string) {
-  return async (path: string, body?: unknown) => app.request(path, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { 'content-type': 'application/json', cookie: `kc_pid=${pid}` },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  return async (path: string, body?: unknown) =>
+    app.request(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', cookie: `kc_pid=${pid}` },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
 }
 
 type Watch = { code: string; host: boolean; ready: boolean; startedAt: string | null; heat: { seed: number } | null; finalSeed: number | null; delay: number };
