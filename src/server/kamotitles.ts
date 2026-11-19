@@ -7,6 +7,7 @@ import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { LAST_RACE_TITLE, type Career } from '../core/duckrace.ts';
 import { TITLES, TITLE_GROUP_LABEL, earnedTitles, longestStreak, titleById, type TitleGroup, type TitleStats } from '../core/ducktitles.ts';
+import { hasSeat } from './kamobeta.ts';
 
 /** 記録から、称号を決めるための数を数える。 */
 export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleStats> {
@@ -14,7 +15,7 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     hits: 0, longHits: 0, hugeHits: 0, favHits: 0, soloHits: 0, exactaHits: 0, wideHits: 0, betStreak: 0, hitStreak: 0, bets: 0, recovery: 0,
     raised: 0, wins: 0, reachedL: 0, gradedWins: 0, g1Runs: 0, g1Wins: 0, cupWins: 0, finalWins: 0, top1: 0, read3: 0, nohint: 0, mishori: 0, maxGen: 1,
     rainWins: 0, heavyWins: 0, partnerRuns: 0, cider: 0, premium: 0, cake: 0, dayStreak: 0,
-    duelWins: 0, duelDefends: 0, liveWins: 0, versusWins: 0, invites: 0, seen: 0,
+    duelWins: 0, duelDefends: 0, liveWins: 0, versusWins: 0, invites: 0, seen: 0, beta: 0,
   };
   // 育成: 引退の記録（戦績の並びと、引退したときのカモ）
   const runs = await ctx.db.all<{ strip: string; end_reason: string; top_percent: number | null; read_hits: number; nohint: number; gen: number; duck: string | null }>(
@@ -90,6 +91,7 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
   s.invites = Number(inv?.n ?? 0);
   const seen = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_seen WHERE player_id = ?', playerId);
   s.seen = Number(seen?.n ?? 0);
+  s.beta = (await hasSeat(ctx, playerId)) ? 1 : 0;
   return s;
 }
 

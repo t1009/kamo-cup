@@ -62,6 +62,8 @@ export interface TitleStats {
   // みんな
   invites: number;
   seen: number;
+  /** ベータの席を持っている（1 か 0。D184）。 */
+  beta: number;
 }
 
 export type TitleGroup = 'yoso' | 'ikusei' | 'taisen' | 'minna';
@@ -131,6 +133,7 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'live10', name: 'いっせい王', group: 'taisen', note: 'いっせいレースで10回1着', check: (s) => s.liveWins >= 10 },
   { id: 'versus20', name: '勝負師', group: 'taisen', note: '人のカモに20回勝つ', check: (s) => s.versusWins >= 20 },
   // みんな
+  { id: 'beta', name: 'はじまりのカモ使い', group: 'minna', note: 'ベータの席で遊ぶ（公開のはじめの先着の人だけ）', check: (s) => s.beta >= 1 },
   { id: 'invite1', name: '呼び込み上手', group: 'minna', note: 'シェアから1人が遊びに来る', check: (s) => s.invites >= 1 },
   { id: 'invite10', name: '客寄せ名人', group: 'minna', note: 'シェアから10人が遊びに来る', check: (s) => s.invites >= 10 },
   { id: 'seen100', name: '図鑑の虫', group: 'minna', note: 'カモ図鑑に100羽', check: (s) => s.seen >= 100 },

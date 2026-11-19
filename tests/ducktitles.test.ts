@@ -13,7 +13,7 @@ const zero: TitleStats = {
   hits: 0, longHits: 0, hugeHits: 0, favHits: 0, soloHits: 0, exactaHits: 0, wideHits: 0, betStreak: 0, hitStreak: 0, bets: 0, recovery: 0,
   raised: 0, wins: 0, reachedL: 0, gradedWins: 0, g1Runs: 0, g1Wins: 0, cupWins: 0, finalWins: 0, top1: 0, read3: 0, nohint: 0, mishori: 0, maxGen: 1,
   rainWins: 0, heavyWins: 0, partnerRuns: 0, cider: 0, premium: 0, cake: 0, dayStreak: 0,
-  duelWins: 0, duelDefends: 0, liveWins: 0, versusWins: 0, invites: 0, seen: 0,
+  duelWins: 0, duelDefends: 0, liveWins: 0, versusWins: 0, invites: 0, seen: 0, beta: 0,
 };
 
 describe('称号の条件（D165）', () => {

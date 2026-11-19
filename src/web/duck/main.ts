@@ -68,6 +68,9 @@ let KEY = playerKey();
 let online = false;
 /** 運営者の名前と問い合わせ先（サーバーの環境変数から。規約のページに出す）。 */
 let operator = '';
+/** ベータの席（D184。サーバーが席を数えていなければ null）と、満席のときに案内する公式の SNS。 */
+let beta: { seats: number; taken: number; mine: number | null } | null = null;
+let snsUrl = '';
 let contact = '';
 /** Google・LINE でログイン（D120）: 使える提供元（サーバーにキーがあるもの）と、いまのプレイヤーがつないでいる提供元。 */
 let login: { providers: string[]; linked: string[] } = { providers: [], linked: [] };
@@ -1181,6 +1184,46 @@ function openPage(kind: PageKind): void {
   (el.querySelector('[data-close]') as HTMLButtonElement).focus();
 }
 
+/** ひとことを送る欄（D185）。いまの画面の上に重ねて開く。名前や連絡先は書かないよう頼む。 */
+function openFeedback(): void {
+  document.querySelector('.sheet')?.remove();
+  const screen = (app.querySelector('.res-head')?.textContent ?? '').trim().slice(0, 40);
+  const el = document.createElement('div');
+  el.className = 'sheet';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', tr('ひとことを送る'));
+  el.innerHTML = `<div class="sheet-body"><div class="sheet-head"><span class="dot">${tr('ひとことを送る')}</span><button class="btn mini" data-close>${tr('閉じる')}</button></div>
+    <div class="sheet-text feedback"><p>${tr('遊んでみての感想・分かりにくかったところ・ほしいものを、運営に送れます（500字まで）。名前や連絡先は書かないでください。')}</p>
+    <textarea class="f" data-fb-text maxlength="500" rows="6" aria-label="${tr('ひとこと')}"></textarea>
+    <div class="btns"><button class="btn yellow dot" data-fb-send>${tr('送る')}</button></div><div class="small" data-fb-msg role="status"></div></div></div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector('[data-close]')!.addEventListener('click', close);
+  el.addEventListener('click', (e) => {
+    if (e.target === el) close();
+  });
+  const send = el.querySelector<HTMLButtonElement>('[data-fb-send]')!;
+  const msg = el.querySelector<HTMLElement>('[data-fb-msg]')!;
+  send.addEventListener('click', async () => {
+    const text = el.querySelector<HTMLTextAreaElement>('[data-fb-text]')!.value.trim();
+    if (!text) {
+      msg.textContent = tr('ひとことを書いてください');
+      return;
+    }
+    send.disabled = true;
+    try {
+      await api('/api/kamo/feedback', { text, screen });
+      msg.textContent = tr('送りました。ありがとうございます');
+      el.querySelector<HTMLTextAreaElement>('[data-fb-text]')!.value = '';
+    } catch (e) {
+      msg.textContent = (e as Error).message;
+      send.disabled = false;
+    }
+  });
+  el.querySelector<HTMLTextAreaElement>('[data-fb-text]')!.focus();
+}
+
 /** 字を大きくしているか（端末に覚える）。 */
 function bigTextOn(): boolean {
   try {
@@ -1196,10 +1239,11 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop = null;
   bgm(music);
   app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="${tr('音')}" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${enPunct(html)}
-    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：効果音ラボ')}</div></footer>`;
+    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：効果音ラボ')}</div></footer>`;
   // レースを選ぶ札の小さいコース図（D155）
   paintMiniMaps(app, COLORS);
   app.querySelector('[data-lang]')!.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
+  app.querySelector('[data-feedback]')!.addEventListener('click', () => openFeedback());
   // 字を大きく（小さい説明の字と薄い字を、大きく・明るく。D140）
   document.body.classList.toggle('big', bigTextOn());
   app.querySelector('[data-bigtext]')!.addEventListener('click', (ev) => {
@@ -1233,8 +1277,11 @@ function nextDay(d: string): string {
 // ---------------------------------------------------------------- 卵（今週の卵・おかわりの卵）
 
 function eggScreen(): void {
+  // ベータの席（D184）: 席がなく満席なら、今日の卵は割れない
+  if (!eggNo && beta && beta.mine === null && beta.taken >= beta.seats) return betaFullScreen();
   mount(`
     <div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>
+    ${!eggNo && beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
     <div class="res-head dot">${eggNo ? `${jpDay(date)}${tr('の')}${tr('おかわりの卵（')}${eggNo}${tr('個目）')}` : (lang === 'en' ? `Today's egg · ${jpDay(date)}` : `${jpDay(date)}の今日の卵`)}</div>
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
@@ -1473,9 +1520,35 @@ function introScreen(): void {
       pendingDuel = null;
       return void duelScreen(code);
     }
+    if (c.eggNo === 0 && beta && beta.mine === null && online) {
+      try {
+        beta = parseBeta(await api<unknown>('/api/kamo/beta/claim', {})) ?? beta;
+      } catch (e) {
+        if (/満席|full/i.test((e as Error).message)) return void betaFullScreen();
+        app.querySelector('[data-err]')!.textContent = (e as Error).message;
+        return;
+      }
+    }
     if (c.eggNo === 0) return void startSeasonRace();
     paddock();
   });
+}
+
+/** サーバーから来たベータの席のようすを確かめる（形がちがえば null）。 */
+function parseBeta(x: unknown): { seats: number; taken: number; mine: number | null } | null {
+  const b = x as { seats?: unknown; taken?: unknown; mine?: unknown } | null;
+  if (!b || typeof b.seats !== 'number' || typeof b.taken !== 'number' || b.seats <= 0) return null;
+  return { seats: b.seats, taken: b.taken, mine: typeof b.mine === 'number' ? b.mine : null };
+}
+
+/** ベータの席が満席の画面（D184）。次の募集は公式の SNS で知らせる。 */
+function betaFullScreen(): void {
+  mount(`
+    <div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>
+    <section class="frame beta-full"><h2>${tr('ベータの席は満席です')}</h2>
+      <p>${tr('ベータの{n}羽の席は、すべて埋まりました。次の募集は、公式の SNS で知らせます。', { n: beta?.seats ?? 0 })}</p>
+      <p class="small muted">${tr('お金を賭けない、ドット絵のカモレース')}</p></section>
+    ${snsUrl ? `<div class="go-dock"><a class="go dot" href="${esc(snsUrl)}" target="_blank" rel="noopener">${tr('次の募集を見る')}</a></div>` : ''}`);
 }
 
 // ---------------------------------------------------------------- 出走前（レースを選ぶ → 調教 → エサ → 出走表）
@@ -1635,6 +1708,9 @@ function paddock(): void {
   };
   // 最初のレースは、読むものがまだないので、読みメモとレースの合いそう度を出さず、選ぶのは調教とエサだけ
   const first = c.races.length === 0;
+  // はじめての人の1戦目（D183）: 卵 → 名前 → 出走の3タップ。レース・調教・エサはおすすめで決めて、選ぶ欄はしまう（2戦目から出す）
+  const album0 = loadAlbum();
+  const easy = first && album0.days.length === 0 && album0.raised.length === 0;
   const hints = hintsOn();
   const waitText = opts.length > 1 ? tr('レース・調教・エサを選ぶと出走') : tr('調教とエサを選ぶと出走');
   const lovedFoods = new Set(c.races.filter((x) => x.food && x.clues?.loveSection).map((x) => x.food!));
@@ -1645,24 +1721,24 @@ function paddock(): void {
   };
   mount(`
     <div class="res-head dot">${esc(stageTitle(c))}</div>
-    <div class="hint-toggle"><span class="small dot">${tr('ヒント')}</span><button class="hint-sw dot" data-hints aria-pressed="${!hints}" aria-label="${hints ? tr('ヒントをなしにする') : tr('ヒントをありにする')}"><span class="${hints ? 'cur' : ''}">ON</span><span class="${hints ? '' : 'cur'}">OFF</span></button><span class="small muted">${hints ? tr('おすすめの札が出ます') : tr('自分で読む（引退カードに「自力読み」の印）')}</span></div>
+    <div class="hint-toggle adv"><span class="small dot">${tr('ヒント')}</span><button class="hint-sw dot" data-hints aria-pressed="${!hints}" aria-label="${hints ? tr('ヒントをなしにする') : tr('ヒントをありにする')}"><span class="${hints ? 'cur' : ''}">ON</span><span class="${hints ? '' : 'cur'}">OFF</span></button><span class="small muted">${hints ? tr('おすすめの札が出ます') : tr('自分で読む（引退カードに「自力読み」の印）')}</span></div>
     ${c.eggNo > 0 && c.stage === 'kessho' && online ? '<div data-extra-offer></div>' : ''}
-    ${hints ? `<div class="auto-pick"><button class="btn yellow dot" data-auto>${tr('おすすめで決める')}</button><span class="small muted">${tr('ヒントのとおりに選びます。あとは「出走！」を押すだけ')}</span></div>` : ''}
+    ${hints ? `<div class="auto-pick adv"><button class="btn yellow dot" data-auto>${tr('おすすめで決める')}</button><span class="small muted">${tr('ヒントのとおりに選びます。あとは「出走！」を押すだけ')}</span></div>` : ''}
     ${first ? `<section class="frame first-run"><h2>${duck(c.look, 0, 2)}${esc(c.name)}${tr('、はじめての出走')}</h2>
       <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note></span></div>
-      <div class="first-guide">${tr('調教とエサを選んで、')}<b>${tr('出走！')}</b>　${tr('走りを見れば、得意なことが分かってきます')}</div></section>`
+      <div class="first-guide">${easy ? `${tr('はじめは、おすすめの調教とエサで走ります。')}<b>${tr('出走！')}</b>${tr('を押すだけ。走りを見れば、得意なことが分かってきます')}` : `${tr('調教とエサを選んで、')}<b>${tr('出走！')}</b>　${tr('走りを見れば、得意なことが分かってきます')}`}</div></section>`
     : `<section class="frame"><h2>${duck(c.look, 0, 2)}${esc(c.name)}${tr('のこれまで')}</h2>${stripHtml(c)}
       <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note>${tr('好物・休み・勝利で上がる')}</span></div>
       <div class="waza-row" data-waza-row>${wazaRow(c)}</div>
       <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1} · Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `${lang === 'en' ? ' · ' : '　'}${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join(lang === 'en' ? ', ' : '・')}` : ''}${lastTraining ? `${lang === 'en' ? ' · ' : '　'}${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></section>`}
     ${first ? '' : memoHtml(memo, hints)}
-    <section class="frame step-box"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
+    <section class="frame step-box adv"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
       <div class="opts-list">${opts.map((o, i) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">
         ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title)!)}</span>` : ''}<span class="ro-head">${hasCourseMap(o.course.id) ? `<canvas class="cmap-mini" data-cmini="${o.course.id}" data-going="${o.going ?? 'ryo'}" aria-hidden="true"></canvas>` : ''}${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}${goingTag(o.going)}</span>${courseBar(o.course)}${first ? '' : !hints ? `<span class="small muted">${esc(tr(o.course.note))}</span>` : (() => {
           const fit = optionFit(memo, o);
           return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}・${tr('カーブ{n}つ', { n: o.course.curves.length })}。${esc(trx(fit.why))}</span>`;
         })()}</button>`).join('')}</div></section>
-    <section class="frame step-box"><h2><span class="stepno dot">2</span>${tr('調教（1つ選ぶ）')}</h2>
+    <section class="frame step-box adv"><h2><span class="stepno dot">2</span>${tr('調教（1つ選ぶ）')}</h2>
       <div class="small muted fx-legend">${tr('速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気')}</div>
       ${c.eggNo === 0 && online ? '<div data-partner></div>' : ''}
       <div class="train">${(['run', 'swim', 'fly', 'rest'] as Training[]).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}<span class="fx" data-fx></span></button>`).join('')}</div>
@@ -1670,14 +1746,14 @@ function paddock(): void {
       <div class="small train-hint" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-train></div></section>
-    <section class="frame step-box"><h2><span class="stepno dot">3</span>${tr('エサをあげる')}</h2>
+    <section class="frame step-box adv"><h2><span class="stepno dot">3</span>${tr('エサをあげる')}</h2>
       <div class="train">${foodChoices(c).map((f) => foodChip(c, f, !!option, fxHtml(foodFx(f, lovedFoods.has(f), foodStreak(f))))).join('')}</div>
       <div class="small">${tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
       ${foodNotes(c)}
       <div class="mini-box hide" data-mini-food><canvas data-c-food style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-food></div></section>
     <div data-field></div>
-     <div class="outlook small" data-outlook></div>
+     <div class="outlook small adv" data-outlook></div>
      <div class="go-dock"><button class="go dot" data-start disabled>${waitText}</button></div><div class="small center err" data-go-err></div>`);
   const goBtn = app.querySelector<HTMLButtonElement>('[data-start]')!;
   if (app.querySelector('[data-extra-offer]')) void fillExtraOffer();
@@ -1879,10 +1955,11 @@ function paddock(): void {
     paddock();
   });
   // おすすめで決める（D137）: ヒントの札のとおりに、レース（合いそうがいちばん高い）→ 調教（効く）→ エサ（好物。分からなければ、いちばん長い区間に合うエサ。すねるものはさける）→ 作戦（目安）を選ぶ
-  app.querySelector<HTMLButtonElement>('[data-auto]')?.addEventListener('click', (ev) => {
+  /** おすすめで決める（ボタンと、はじめての人の1戦目の両方から呼ぶ）。 */
+  const autoPick = () => {
     if (training || food) return;
-    (ev.currentTarget as HTMLButtonElement).disabled = true;
-    sfx('tap');
+    const btn = app.querySelector<HTMLButtonElement>('[data-auto]');
+    if (btn) btn.disabled = true;
     if (!option) {
       const rank = (k: number) => {
         const m = first ? '' : optionFit(memo, opts[k]!).mark;
@@ -1903,7 +1980,17 @@ function paddock(): void {
     autoTactic = true;
     app.querySelector<HTMLButtonElement>(`[data-t="${t}"]`)?.click();
     app.querySelector<HTMLButtonElement>(`[data-f="${f}"]`)?.click();
+  };
+  app.querySelector<HTMLButtonElement>('[data-auto]')?.addEventListener('click', () => {
+    sfx('tap');
+    autoPick();
   });
+  // はじめての人の1戦目: 選ぶ欄をしまって、おすすめで決める（出走表とやる気は見える。D183）
+  if (easy) {
+    app.querySelectorAll('.adv').forEach((el) => el.classList.add('hide'));
+    app.querySelector('.first-run')?.setAttribute('data-easy', '');
+    autoPick();
+  }
   goBtn.addEventListener('click', async () => {
     if (!fieldInfo || !training || !food || goBtn.dataset.done) return;
     goBtn.dataset.done = '1';
@@ -3895,6 +3982,9 @@ async function boot(): Promise<void> {
       const rules = (me as { rules?: unknown }).rules;
       if (typeof rules === 'number' && rules > RULES_LATEST) return oldVersionScreen();
       if (typeof (me as { contact?: unknown }).contact === 'string') contact = (me as { contact: string }).contact;
+      beta = parseBeta((me as { beta?: unknown }).beta);
+      const sns = (me as { sns?: unknown }).sns;
+      if (typeof sns === 'string' && /^https:\/\//.test(sns)) snsUrl = sns;
       login = parseLogin((me as { login?: unknown }).login);
       if (typeof me.key === 'string' && /^[0-9a-f]{16}$/.test(me.key)) {
         KEY = me.key;

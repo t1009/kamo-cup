@@ -66,10 +66,14 @@ async function noOverflow(page: Page, where: string): Promise<void> {
 
 /** 出走前の手順（レースを選ぶ → 調教 → エサ → 作戦）をして、出走する。 */
 async function runOneRace(page: Page, k: number, width: number): Promise<void> {
-  await page.waitForSelector('[data-t]');
+  await page.waitForSelector('[data-start]');
   await noOverflow(page, `出走前 ${k + 1}（${width}px）`);
-  // 3戦目は「おすすめで決める」の1回で出走できるか（D137）
-  if (k === 2 && await page.$('[data-auto]')) {
+  // はじめての人の1戦目（D183）: 選ぶ欄はしまってあり、おすすめで決まっている。出走を押すだけ
+  if (await page.$('[data-easy]')) {
+    assert.equal(await page.locator('[data-t]:visible').count(), 0, 'はじめての1戦目なのに調教の欄が出ている');
+    await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
+  } else if (k === 2 && await page.$('[data-auto]')) {
+    // 3戦目は「おすすめで決める」の1回で出走できるか（D137）
     await page.click('[data-auto]');
     await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
     assert.equal(await page.locator('[data-t][aria-pressed="true"]').count(), 1, 'おすすめで調教が選ばれていない');

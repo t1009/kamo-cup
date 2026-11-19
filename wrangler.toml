@@ -13,6 +13,9 @@ KAMO_OPERATOR = ""
 KAMO_CONTACT = ""
 # おかわりの卵の前の広告（off: 出さない／placeholder: 広告の枠だけ見せる。広告の会社と契約したら ads.ts を置きかえる）
 KAMO_AD = "off"
+# ベータの席の数（先着。0 で席なし。D184）と、満席のときに案内する公式の SNS の URL
+KAMO_BETA_SEATS = "30"
+KAMO_SNS_URL = ""
 # 毎晩の通知（D148）の公開鍵。秘密鍵は `npx wrangler secret put VAPID_PRIVATE_KEY`。鍵は `npx tsx scripts/make-vapid.ts` で作る（空なら通知のボタンを出さない）
 VAPID_PUBLIC_KEY = ""
 # 通知の送り主の連絡先（https の URL か mailto:）。空なら PUBLIC_ORIGIN

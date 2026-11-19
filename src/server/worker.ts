@@ -21,6 +21,8 @@ interface Env {
   KAMO_CONTACT?: string;
   /** おかわりの卵の前の広告（off / placeholder）。 */
   KAMO_AD?: string;
+  KAMO_BETA_SEATS?: string;
+  KAMO_SNS_URL?: string;
   /** Google・LINE でログインのキー（Secrets。D120）。 */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
@@ -57,6 +59,8 @@ function appFor(env: Env, origin: string): Hono {
       kamoOperator: env.KAMO_OPERATOR,
       kamoContact: env.KAMO_CONTACT,
       kamoAd: env.KAMO_AD,
+      betaSeats: Number(env.KAMO_BETA_SEATS ?? 0) || 0,
+      snsUrl: env.KAMO_SNS_URL,
       vapid: vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN),
       oauth: {
         ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),

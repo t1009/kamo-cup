@@ -28,6 +28,8 @@ import { renderDailyCard } from '../pixel/daily-card.ts';
 import { dailyPostText } from '../core/dailypost.ts';
 import { dailyDateOk, dailyPostData } from './kamodaily.ts';
 import { pressHtml } from './presskit.ts';
+import { betaView, claimSeat } from './kamobeta.ts';
+import { listFeedback, postFeedback } from './kamofeedback.ts';
 import { acceptableDates, cardDataOf, createLeague, createMatch, getAlbum, getHall, getNews, joinLeague, myLeagues, setLeagueNick, getRun, issueTransfer, jstDate, kamoKey, publicRun, rankOf, redeemTransfer, submitRun, lineageOf, parentCandidates, setLineage, studCandidates } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
@@ -48,6 +50,10 @@ export interface AppDeps {
   /** 運営者の名前と問い合わせ先（規約・プライバシーのページに出す。環境変数 KAMO_OPERATOR・KAMO_CONTACT）。 */
   kamoOperator?: string;
   kamoContact?: string;
+  /** ベータの席の数（環境変数 KAMO_BETA_SEATS。0 か未設定なら席はなく、だれでも遊べる。D184）。 */
+  betaSeats?: number;
+  /** 公式の SNS の URL（満席のときの「次の募集はこちら」。環境変数 KAMO_SNS_URL）。 */
+  snsUrl?: string;
   /** おかわりの卵の前の広告（off / placeholder。環境変数 KAMO_AD）。 */
   kamoAd?: string;
   /** 接続元の IP。 */
@@ -149,6 +155,11 @@ export function createApp(deps: AppDeps) {
     requireAdmin(c);
     return c.json(await countReport(ctx, jstDate(ctx.now()), Number(c.req.query('days') ?? 14)));
   });
+  /** 遊んだ人のひとこと（D185）。?days=7 */
+  app.get('/api/admin/kamo/feedback', async (c) => {
+    requireAdmin(c);
+    return c.json(await listFeedback(ctx, jstDate(ctx.now()), Number(c.req.query('days') ?? 7)));
+  });
   /** 毎日の投稿の下書き（P2・D180）。文と予告カードの絵の URL。?date=YYYY-MM-DD（既定は今日。今日の前後1日まで）。自動では投稿しない。 */
   app.get('/api/admin/kamo/daily-post', async (c) => {
     requireAdmin(c);
@@ -174,7 +185,19 @@ export function createApp(deps: AppDeps) {
     // 毎晩21時の KAMO CUP: 今日の出走表を決め、前の日と今日の組を、まだなら走らせる（D125）
     await cupTick(ctx, deps.salt);
     return c.json({ key: await kamoKey(deps.salt, pid), today: jstDate(ctx.now()), operator: deps.kamoOperator ?? '', contact: deps.kamoContact ?? '', ad: deps.kamoAd === 'placeholder' ? 'placeholder' : 'off', rules: RULES_LATEST,
-      login: { providers: PROVIDERS.filter((p) => deps.oauth?.[p]), linked: await linkedProviders(ctx, pid) } });
+      login: { providers: PROVIDERS.filter((p) => deps.oauth?.[p]), linked: await linkedProviders(ctx, pid) },
+      beta: deps.betaSeats ? await betaView(ctx, deps.betaSeats, pid) : null, sns: deps.snsUrl ?? '' });
+  });
+  /** ベータの席をとる（名前を決めたとき。D184）。 */
+  app.post('/api/kamo/beta/claim', async (c) => {
+    await limit(c);
+    if (!deps.betaSeats) return c.json(null);
+    return c.json(await claimSeat(ctx, deps.betaSeats, playerId(c, true)!, await netOf(c)));
+  });
+  /** ひとことを送る（D185）。 */
+  app.post('/api/kamo/feedback', async (c) => {
+    await limit(c);
+    return c.json(await postFeedback(ctx, playerId(c, true)!, jstDate(ctx.now()), await c.req.json().catch(() => null)));
   });
   /** 引退したカモの手順を送る。サーバーが再現して、結果を決めて保存する。 */
   app.post('/api/kamo/run', async (c) => {
@@ -400,6 +423,8 @@ export function createApp(deps: AppDeps) {
   app.post('/api/kamo/season/turn', async (c) => {
     await limit(c);
     const w = await who(c);
+    // ベータの席（D184）: 席がなければ、とれるならとり、満席なら走らせない
+    if (deps.betaSeats) await claimSeat(ctx, deps.betaSeats, w.playerId, await netOf(c));
     const view = await postTurn(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null));
     const invite = await afterRace(c, w.playerId);
     return c.json(invite ? { ...view, invite } : view);
