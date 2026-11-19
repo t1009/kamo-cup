@@ -9,7 +9,7 @@ compatibility_date = "2026-11-01"
 # 公開する URL（OGP の絶対 URL に使う）。ドメインを決めたら置き換える
 PUBLIC_ORIGIN = "https://kamo-cup.example"
 # 規約・プライバシーに出す運営者と問い合わせ先（公開前に入れる）
-KAMO_OPERATOR = ""
+KAMO_OPERATOR = "KAMO CUP 運営"
 KAMO_CONTACT = ""
 # おかわりの卵の前の広告（off: 出さない／placeholder: 広告の枠だけ見せる。広告の会社と契約したら ads.ts を置きかえる）
 KAMO_AD = "off"
@@ -17,7 +17,7 @@ KAMO_AD = "off"
 KAMO_BETA_SEATS = "30"
 KAMO_SNS_URL = ""
 # 毎晩の通知（D148）の公開鍵。秘密鍵は `npx wrangler secret put VAPID_PRIVATE_KEY`。鍵は `npx tsx scripts/make-vapid.ts` で作る（空なら通知のボタンを出さない）
-VAPID_PUBLIC_KEY = ""
+VAPID_PUBLIC_KEY = "BJj_75aS65czT8CZbSQvoPOuVbP6kPftyDJp9F9DWMOvjxDykpR55SMIAKGt_Rw3_38u3PzrdD-vKnlTYDHYra0"
 # 通知の送り主の連絡先（https の URL か mailto:）。空なら PUBLIC_ORIGIN
 VAPID_SUBJECT = ""
 # 通知を1回（1分）に送る数。無料の Workers は40まで、有料（Paid）なら900まで上げられる（1晩20回 × この数が、送れる人数）
