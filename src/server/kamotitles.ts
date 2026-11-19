@@ -63,7 +63,7 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
   }>('SELECT strip, end_reason, top_percent, read_hits, nohint, gen, duck FROM kamo_run WHERE player_id = ?', playerId);
   s.raised = runs.length;
   for (const r of runs) {
-    const strip = JSON.parse(r.strip) as Array<{ stage: string; place: number; title?: number }>;
+    const strip = JSON.parse(r.strip) as { stage: string; place: number; title?: number }[];
     s.wins += strip.filter((x) => x.place === 1).length;
     if (strip.some((x) => x.stage !== 'maiden') || r.end_reason === 'kanso') s.reachedL++;
     s.gradedWins += strip.filter((x) => (x.stage === 'junkessho' || x.stage === 'g2') && x.place === 1).length;
@@ -150,7 +150,7 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
 /** 称号の一覧（取ったもの・まだのもの。伏せた称号は、取るまで名前と取り方を出さない）。 */
 export interface TitlesView {
   /** unlockedAt は解除した日時（まだなら null）、rate は遊んだ人のうち解除した人の割合（%）。 */
-  titles: Array<{ id: string; name: string; group: TitleGroup; groupLabel: string; note: string; earned: boolean; unlockedAt: string | null; rate: number }>;
+  titles: { id: string; name: string; group: TitleGroup; groupLabel: string; note: string; earned: boolean; unlockedAt: string | null; rate: number }[];
   earned: number;
   total: number;
   /** 選んでいる称号（なければ null）。 */

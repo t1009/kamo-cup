@@ -271,7 +271,7 @@ async function runHeat(ctx: GameCtx, salt: string, night: LastNight, heat: numbe
   let row = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_cup_heat WHERE date = ? AND heat = ?', date, no);
   if (!row) {
     // 人のカモが出られなくなっても、組は走らせる（予想があるので。枠番は出走表のまま）
-    const seats: Array<{ pid: string | null; e: Entrant }> = [];
+    const seats: { pid: string | null; e: Entrant }[] = [];
     for (const [i, s] of seatsOf.entries()) {
       if (s.startsWith('#')) {
         const f = night.fill[Number(s.slice(1))];

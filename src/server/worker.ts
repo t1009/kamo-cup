@@ -38,7 +38,7 @@ interface Env {
 
 /** Workers の環境（D1 など）から、ゲームの処理に渡す道具一式を作る。 */
 function makeCtx(env: Env): GameCtx {
-  return { db: d1Db(env.DB), words: wordsJson as unknown as Words, now: () => Date.now() };
+  return { db: d1Db(env.DB), words: wordsJson, now: () => Date.now() };
 }
 
 // アプリは隔離環境（isolate）ごとに1回だけ作る（リクエストのたびに作ると、回数制限の記録が毎回消える）

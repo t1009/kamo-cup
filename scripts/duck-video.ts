@@ -229,7 +229,7 @@ async function startCapture(cdp: CDPSession, dir: string): Promise<() => Promise
  * ffmpeg の concat に短いコマを渡すと、時刻が1/25秒に丸められて順が乱れる（ffmpeg 4.2）ので、コマ選びは自分でする。
  * @returns 連番の画像の名前の形（ffmpeg の -i に渡す）
  */
-function toSequence(entries: Array<{ file: string; sec: number }>, dir: string, fps = 30): string {
+function toSequence(entries: { file: string; sec: number }[], dir: string, fps = 30): string {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const total = entries.reduce((a, e) => a + e.sec, 0);
@@ -250,7 +250,7 @@ function toSequence(entries: Array<{ file: string; sec: number }>, dir: string, 
 }
 
 /** 見どころの印（手元の時計の秒）。SNS 用の動画で、ここを切り出す。 */
-const marks: Array<{ name: string; w: number }> = [];
+const marks: { name: string; w: number }[] = [];
 /** 見どころの印を、今の時刻で残す。 */
 const mark = (name: string) => marks.push({ name, w: Date.now() / 1000 });
 
@@ -265,7 +265,7 @@ function cardHtml(kind: 'title' | 'end', base: string): string {
   if (kind === 'title') {
     return `${head}<div class="dev">開発中</div><div class="big">お金を賭けない<br>ドット絵の<br>カモレース</div><img src="${base}/kamo-icon-192.png" width="128" height="128" alt=""><div class="mid">つくってます</div></body></html>`;
   }
-  return `${head}<img src="${base}/kamo-cup-title.png" style="width:${'{W}'}px" alt="KAMO CUP"><div class="frame mid">毎日0時に、新しい卵<br>毎晩21時に、G1</div><div class="dev">開発中</div><div class="small">音楽：魔王魂　効果音：効果音ラボ</div></body></html>`;
+  return `${head}<img src="${base}/kamo-cup-title.png" style="width:{W}px" alt="KAMO CUP"><div class="frame mid">毎日0時に、新しい卵<br>毎晩21時に、G1</div><div class="dev">開発中</div><div class="small">音楽：魔王魂　効果音：効果音ラボ</div></body></html>`;
 }
 
 /** 字幕を出す（空なら消す）。 */
@@ -316,10 +316,16 @@ async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: bo
 }
 
 /** 切り出す1区間（札の画像か、録画のコマの区間）。cues は効果音（at は録画の時刻。札なら区間のはじめ）。 */
-type Cue = { se: string; at?: number };
+interface Cue {
+  se: string;
+  at?: number;
+}
 type Part = { img: string; sec: number; cues?: Cue[] } | { from: number; to: number; sec: number; cues?: Cue[] };
 /** 印の時刻を引く道具。 */
-type MarkAt = { at: (name: string, k?: number) => number; count: (name: string) => number };
+interface MarkAt {
+  at: (name: string, k?: number) => number;
+  count: (name: string) => number;
+}
 
 /** 15秒の切り方: つかみ → 卵 → レース → 勝ち上がり3つ → G1 のスタートとゴール → 優勝 → カード → 終わり。 */
 function parts15(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
@@ -380,8 +386,8 @@ async function makeTeaser(
   const used = parts.reduce((a, x) => a + x.sec, 0);
   parts.push({ img: cards.end, sec: Math.max(1.2, total - used) });
   // 切り出したコマを、決めた長さに合うよう速さを変えて並べる。効果音の時刻も、できあがりの時刻に直す
-  const entries: Array<{ file: string; sec: number }> = [];
-  const se: Array<[string, number]> = [];
+  const entries: { file: string; sec: number }[] = [];
+  const se: [string, number][] = [];
   let clock = 0;
   for (const part of parts) {
     if ('img' in part) {

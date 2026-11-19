@@ -16,7 +16,7 @@ describe('成績表（近走）', () => {
       for (const p of a) {
         expect(p.place).toBeGreaterThanOrEqual(1);
         expect(p.place).toBeLessThanOrEqual(6);
-        for (const r of Object.values(p.ranks)) expect(r! >= 1 && r! <= 6).toBe(true);
+        for (const r of Object.values(p.ranks)) expect(r >= 1 && r <= 6).toBe(true);
       }
     }
   });

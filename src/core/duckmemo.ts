@@ -38,14 +38,14 @@ export interface Clues {
   /** 実況や調教のひとことで見えた性格。 */
   traits?: Quirk[];
   /** 実況で見えた気質（-1 は左の端、+1 は右の端）。 */
-  stats?: Array<{ stat: Stat; dir: 1 | -1 }>;
+  stats?: { stat: Stat; dir: 1 | -1 }[];
 }
 
 export interface Memo {
   sections: Record<Section, { grade: Grade; notes: string[] }>;
   weather: Record<Weather, { grade: Grade; places: number[] }>;
   /** 見えた性格と、見えた回数（多い順）。 */
-  traits: Array<{ trait: Quirk; count: number }>;
+  traits: { trait: Quirk; count: number }[];
   /** 気質の手がかりの合計（マイナスは左の端寄り、プラスは右の端寄り、0 は分からない）。 */
   stats: Record<Stat, number>;
 }
@@ -105,7 +105,11 @@ export function readMemo(history: readonly Clues[]): Memo {
   return { sections, weather, traits, stats };
 }
 
-export type Fit = { label: '合いそう' | 'ふつう' | '合わなさそう' | 'まだ分からない'; mark: '◎' | '○' | '△' | '？'; why: string };
+export interface Fit {
+  label: '合いそう' | 'ふつう' | '合わなさそう' | 'まだ分からない';
+  mark: '◎' | '○' | '△' | '？';
+  why: string;
+}
 
 /**
  * 作戦の目安（トーナメント）。出走表のほかのカモの先行の数と、読みメモで見えた性格から。
@@ -191,6 +195,6 @@ export function raceReview(
       lines.push(`調教した${SECTION_LABEL[trained]}は${len}m。いちばん長い${SECTION_LABEL[longest]}を調教すると、もっと効いたかも`);
   }
   if (place <= 2) lines.push(`${WEATHER_LABEL[weather]}の日に${place}着。${WEATHER_LABEL[weather]}の日は得意かも`);
-  void field;
+  field;
   return lines.slice(0, 4);
 }

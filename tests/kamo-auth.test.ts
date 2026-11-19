@@ -16,7 +16,7 @@ const idToken = (claims: Record<string, unknown>) => `${b64({ alg: 'RS256' })}.$
 /** テスト用のサーバー。ログインの提供元への問い合わせは、claims で中身を決めるにせものに置きかえる。 */
 function setup(claims: (code: string) => Record<string, unknown>) {
   const { ctx, clock } = makeCtx('2026-11-13T10:00:00+09:00');
-  const calls: Array<{ url: string; body: string }> = [];
+  const calls: { url: string; body: string }[] = [];
   const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
     const body = String(init?.body ?? '');
     calls.push({ url: String(url), body });

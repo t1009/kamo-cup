@@ -20,7 +20,7 @@ import { log } from '../src/server/log.ts';
 
 const out = process.argv[2] ?? 'dist/press';
 mkdirSync(out, { recursive: true });
-const colors = PALETTES['jikkyo']!.colors;
+const colors = PALETTES.jikkyo!.colors;
 /** zip の中のファイルの日付（1980年1月1日。0 のままだと、日付がおかしいと言う道具がある）。 */
 const DOS_DATE = (0 << 9) | (1 << 5) | 1;
 
@@ -108,7 +108,7 @@ const sources: Record<string, string | (() => Promise<Uint8Array>)> = {
   'kamo-cup-teaser-15s.mp4': 'docs/sample/video/kamo-cup-teaser-15s.mp4',
 };
 
-const zipped: Array<{ name: string; data: Uint8Array }> = [];
+const zipped: { name: string; data: Uint8Array }[] = [];
 for (const f of PRESS_FILES) {
   const src = sources[f.file];
   if (src === undefined) throw new Error(`作り方のない素材: ${f.file}`);
@@ -141,7 +141,7 @@ function crc32(b: Uint8Array): number {
  * 圧縮しない zip（画像と動画はもう縮んでいるので、まとめるだけ）。ファイル名は UTF-8 の印をつける。
  * 中身・各ファイルの見出し・目次・終わりの順に並べる（zip の決まりの最小限）。
  */
-function zipStore(files: ReadonlyArray<{ name: string; data: Uint8Array }>): Uint8Array {
+function zipStore(files: readonly { name: string; data: Uint8Array }[]): Uint8Array {
   const parts: Uint8Array[] = [];
   const central: Uint8Array[] = [];
   let offset = 0;

@@ -52,11 +52,11 @@ export async function countReport(
   ctx: GameCtx,
   today: string,
   days: number,
-): Promise<Array<{ date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }>> {
+): Promise<{ date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }[]> {
   const span = Math.max(1, Math.min(60, Math.floor(days)));
   const from = daysBefore(today, span - 1);
   const rows = await ctx.db.all<{ date: string; name: string; n: number }>('SELECT date, name, n FROM kamo_count WHERE date >= ? ORDER BY date DESC', from);
-  const out: Array<{ date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }> = [];
+  const out: { date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }[] = [];
   for (let k = 0; k < span; k++) {
     const date = daysBefore(today, k);
     const counts = Object.fromEntries(COUNT_EVENTS.map((e) => [e, 0])) as Record<CountEvent, number>;

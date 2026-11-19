@@ -51,7 +51,7 @@ export interface SeasonView {
   pedigree: Pedigree | null;
   races: number;
   /** 前からの形を保つため（いつも空。1日の枠はなくなった）。 */
-  slots: Array<{ slot: number; how: string }>;
+  slots: { slot: number; how: string }[];
   /** 前からの形を保つため（いつも 0）。 */
   owed: number;
   /** いま次の1戦を走れる（G1 で夜を待っている・ファイナルレースに申し込んでいる・終わった、のときは false）。 */
@@ -236,7 +236,7 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const after = replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns, lineage }, ctx.words.ng, map, [], cups);
   const c = after.career;
   // pt で買うエサ（D158）: 1日1つ（手順の確かめで見ている）。足りなければ走らない。帳面は日付ごとに1回だけ
-  const food = (turn as TurnChoice).food as Food;
+  const food = (turn as TurnChoice).food;
   if (PREMIUM_FOODS.includes(food)) {
     const price = SPECIAL_FOODS[food as 'gochiso' | 'protein'].price;
     if ((await balance(ctx, who.playerId)) < price) throw new GameError(`pt が足りません（${FOOD_LABEL[food]}は ${price}pt）`);

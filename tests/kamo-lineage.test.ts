@@ -44,7 +44,12 @@ function browser(app: ReturnType<typeof setup>['app'], pid: string) {
     });
 }
 
-type Season = { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; lineage: Lineage | null };
+interface Season {
+  turns: TurnChoice[];
+  matches: Record<string, Rival[]>;
+  cups: Record<string, FixedRace>;
+  lineage: Lineage | null;
+}
 
 /** サーバーに残ったシーズンの手順から、カモを作りなおす。 */
 function replay(key: string, week: string, v: Season): Career {
@@ -130,7 +135,7 @@ describe('血統（D128）', () => {
     expect(pub.weather).toBeUndefined();
     // 2週目: 親の候補
     s.clock.set(`${W2}T09:00:00+09:00`);
-    const list = (await (await b('/api/kamo/parents')).json()) as { candidates: Array<{ id: number; sex: string }>; lineage: Lineage | null };
+    const list = (await (await b('/api/kamo/parents')).json()) as { candidates: { id: number; sex: string }[]; lineage: Lineage | null };
     expect(list.candidates.map((c) => c.id)).toEqual([w1.id]);
     const sex = sexOf(Number(row!.look));
     expect(list.candidates[0]!.sex).toBe(sex);
@@ -189,7 +194,7 @@ describe('血統（D128）', () => {
     const champF = await ins('8'.repeat(32), female, 'kanso', 1, null);
     s.clock.set(`${W2}T09:00:00+09:00`);
     const b = browser(s.app, 'e'.repeat(32));
-    const list = (await (await b('/api/kamo/parents')).json()) as { studs: Array<{ id: number; owner: string }> };
+    const list = (await (await b('/api/kamo/parents')).json()) as { studs: { id: number; owner: string }[] };
     expect(list.studs.map((x) => x.id)).toContain(champ);
     expect(list.studs.map((x) => x.id)).not.toContain(loser);
     expect(list.studs.map((x) => x.id)).not.toContain(champF);

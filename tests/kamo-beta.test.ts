@@ -87,10 +87,10 @@ describe('ベータの席（D184）', () => {
     const s = setup(5);
     const a = browser(s.app, '203.0.113.5');
     await a('/api/kamo/beta/claim', {});
-    const t = await a<{ titles: Array<{ id: string; earned: boolean }> }>('/api/kamo/titles');
+    const t = await a<{ titles: { id: string; earned: boolean }[] }>('/api/kamo/titles');
     expect(t.json.titles.find((x) => x.id === 'beta')?.earned).toBe(true);
     const other = browser(s.app, '198.51.100.7');
-    const t2 = await other<{ titles: Array<{ id: string; earned: boolean }> }>('/api/kamo/titles');
+    const t2 = await other<{ titles: { id: string; earned: boolean }[] }>('/api/kamo/titles');
     expect(t2.json.titles.find((x) => x.id === 'beta')?.earned).toBe(false);
   });
 });
@@ -106,7 +106,7 @@ describe('ひとことを送る（D185）', () => {
     expect((await a('/api/kamo/feedback', { text: 'もう1回' })).status).toBe(429);
     expect((await s.app.request('/api/admin/kamo/feedback')).status).toBe(401);
     const res = await s.app.request('/api/admin/kamo/feedback?days=7', { headers: { authorization: 'Bearer x' } });
-    const rows = (await res.json()) as Array<{ text: string; screen: string; who: string }>;
+    const rows = (await res.json()) as { text: string; screen: string; who: string }[];
     expect(rows.length).toBe(FEEDBACK_PER_DAY);
     expect(rows.at(-1)).toMatchObject({ text: '1戦目が分かりやすかった', screen: '今日の1戦目' });
     expect(rows[0]!.who).toHaveLength(6);

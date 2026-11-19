@@ -304,7 +304,7 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
     if (!humans.length) return;
     const seed = await heatSeed(salt, date, heat);
     // 枠番は出走表を決めたときのまま（予想は枠番で受け付けている。出られなかったカモの枠は空ける）
-    const seats: Array<{ pid: string | null; e: Entrant }> = [];
+    const seats: { pid: string | null; e: Entrant }[] = [];
     for (const [i, s] of seatsOf.entries()) {
       if (s.startsWith('#')) {
         const f = night.fill[Number(s.slice(1))];
@@ -382,7 +382,7 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
   }
   // レーティング（KAMO CUP の組だけ。走らせたその1回だけ動かす）
   if (fresh && kind === 'cup') {
-    const players = JSON.parse(row.players) as Array<string | null>;
+    const players = JSON.parse(row.players) as (string | null)[];
     const order = JSON.parse(row.places) as number[];
     const idx = players.map((p, i) => (p ? i : -1)).filter((i) => i >= 0);
     const before = await Promise.all(
@@ -495,7 +495,7 @@ export async function heatView(ctx: GameCtx, date: string, heat: number, playerI
     heat,
   );
   if (!r) return null;
-  const players = JSON.parse(r.players) as Array<string | null>;
+  const players = JSON.parse(r.players) as (string | null)[];
   return {
     id: Number(r.id),
     heat,

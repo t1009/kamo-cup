@@ -13,8 +13,8 @@ const by: Record<string, { win: number; n: number }> = {};
 /** 気配ごとに、走った数と勝った数を数える。 */
 const add = (k: string, won: boolean) => {
   by[k] ??= { win: 0, n: 0 };
-  by[k]!.n++;
-  if (won) by[k]!.win++;
+  by[k].n++;
+  if (won) by[k].win++;
 };
 const fav = { lose: 0, n: 0, loseBad: 0, nBad: 0, loseGood: 0, nGood: 0 };
 /** 出走前の見かけ（D164）: 顔・仕草ごとの勝率（パドックの札より弱い手がかりになっているか）。 */
@@ -33,8 +33,8 @@ for (let i = 0; i < N; i++) {
     const d = demeanor(e, opt.seed, field.length);
     const lk = d ? (d.tell ? `${d.face}+${d.tell}` : d.face) : '顔に出ない';
     look[lk] ??= { win: 0, n: 0 };
-    look[lk]!.n++;
-    if (res.order[0] === j) look[lk]!.win++;
+    look[lk].n++;
+    if (res.order[0] === j) look[lk].win++;
     if (marks[j] === '◎') {
       const lost = res.order[0] !== j;
       fav.n++;

@@ -61,7 +61,7 @@ function play(date: string, key: string, st: Strategy): Career {
     const opt = st === 'oracle' ? opts.reduce((x, o) => (fit(c, o) > fit(c, x) ? o : x)) : opts[Math.floor(rand() * opts.length)]!;
     let t: Training = st === 'random' ? (['run', 'swim', 'fly', 'rest'] as Training[])[Math.floor(rand() * 4)]! : longest(opt.course);
     if (st === 'oracle' && c.motivation <= -1) t = 'rest';
-    const best = SECTIONS.reduce((x, s) => (c.ability[s] > c.ability[x] ? s : x), 'run' as Section);
+    const best = SECTIONS.reduce<Section>((x, s) => (c.ability[s] > c.ability[x] ? s : x), 'run');
     const f =
       st === 'random' ? FOODS[Math.floor(rand() * 3)]! : st === 'oracle' && c.ability.fav ? c.ability.fav : FOODS.find((x) => FOOD_SECTION[x] === best)!;
     const others = nextField(c, key, t, opt).field.filter((e) => !e.isPlayer && e.tactic === 'senko').length;
@@ -72,7 +72,7 @@ function play(date: string, key: string, st: Strategy): Career {
 }
 
 // 段ごとのカモ
-const pool: Array<Array<{ c: Career; key: string }>> = HCAP_LABEL.map(() => []);
+const pool: { c: Career; key: string }[][] = HCAP_LABEL.map(() => []);
 const dates = ['2026-11-12', '2026-11-13', '2026-11-14'];
 for (const st of ['random', 'train', 'oracle'] as const) {
   for (const date of dates) {
@@ -87,7 +87,7 @@ const lines: string[] = [`段ごとのカモの数: ${HCAP_LABEL.map((l, k) => `
 
 /** 同じ考え方の手順（コースのいちばん長い区間を調教・好物・自在）。 */
 const prepFor = (c: Career, course: Course): VersusPrep => {
-  const best = SECTIONS.reduce((x, s) => (c.ability[s] > c.ability[x] ? s : x), 'run' as Section);
+  const best = SECTIONS.reduce<Section>((x, s) => (c.ability[s] > c.ability[x] ? s : x), 'run');
   return { training: longest(course), food: c.ability.fav ?? FOODS.find((x) => FOOD_SECTION[x] === best)!, tactic: 'jizai' };
 };
 /** その段のカモから、乱数で1羽を選ぶ。 */

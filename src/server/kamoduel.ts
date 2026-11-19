@@ -144,7 +144,7 @@ export interface DuelView {
   mine: boolean;
   expired: boolean;
   /** 挑んだ人たち（新しい順、20人まで）。won は挑戦した人から見た勝ち。 */
-  tries: Array<{ nick: string; duck: string; won: boolean }>;
+  tries: { nick: string; duck: string; won: boolean }[];
   wins: number;
   losses: number;
   /** 自分が挑んだ結果。 */
@@ -372,7 +372,7 @@ export interface LiveView {
   code: string | null;
   host: boolean;
   /** stage はハンデの段の言葉（D154）。 */
-  members: Array<{ nick: string; duck: string; look: number; stage: string; hcap: number | null; ready: boolean; me: boolean; host: boolean }>;
+  members: { nick: string; duck: string; look: number; stage: string; hcap: number | null; ready: boolean; me: boolean; host: boolean }[];
   /** 走ったあと: 自分の組の出走表・種・着順・自分の番号と着順・入った pt。招待レースは全体の順位も。 */
   race: (VersusResult & { pt: number; heats: number; overall: OverallRow[]; overallPlace: number }) | null;
   /** 同じ部屋の次のレース（主が作ったら）。 */
@@ -511,7 +511,7 @@ export async function getLive(ctx: GameCtx, playerId: string, id: unknown): Prom
   let race: LiveView['race'] = null;
   if (row.status === 'done' && row.field && row.result) {
     const fields = JSON.parse(row.field) as Entrant[][];
-    const heats = JSON.parse(row.result) as Array<Omit<Heat, 'field'>>;
+    const heats = JSON.parse(row.result) as Omit<Heat, 'field'>[];
     const k = ms.findIndex((m) => m.player_id === playerId);
     const hi = heats.findIndex((h) => h.members.includes(k));
     const h = heats[hi]!;
@@ -720,7 +720,7 @@ export async function prepLive(ctx: GameCtx, who: Who, key: string, id: unknown,
     who.playerId,
   );
   const { c } = await pickDuck(ctx, who, key, o.name ?? (joined ? (JSON.parse(joined.entrant) as Entrant).name : undefined), joined?.run_id ?? null);
-  const e = versusEntrant(c, key, o.prep as VersusPrep, ownerNickname(who.playerId));
+  const e = versusEntrant(c, key, o.prep, ownerNickname(who.playerId));
   await ctx.db.run('UPDATE kamo_live_member SET entrant = ?, ready = 1 WHERE live_id = ? AND player_id = ?', JSON.stringify(e), v.id, who.playerId);
   return getLive(ctx, who.playerId, v.id);
 }

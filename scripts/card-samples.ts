@@ -19,7 +19,7 @@ import { log } from '../src/server/log.ts';
 
 const out = process.argv[2] ?? 'card-samples';
 mkdirSync(out, { recursive: true });
-const colors = PALETTES['jikkyo']!.colors;
+const colors = PALETTES.jikkyo!.colors;
 /** 絵を PNG にして、見本の置き場に名前をつけて書き出す。 */
 const save = async (name: string, r: Raster) =>
   writeFileSync(join(out, `${name}.png`), await encodePng(r, colors, async (raw) => new Uint8Array(deflateSync(raw))));

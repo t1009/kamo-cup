@@ -43,26 +43,34 @@ function browser(app: ReturnType<typeof setup>['app'], ip: string) {
   };
 }
 
-type Duel = {
+interface Duel {
   code: string;
   ready: boolean;
   mine: boolean;
   wins: number;
   losses: number;
-  tries: Array<{ won: boolean }>;
+  tries: { won: boolean }[];
   myTry: { place: number; ownerPlace: number; tries: number; left: number } | null;
   duck: { name: string };
-};
-type Race = { field: Entrant[]; seed: number; course: string; weather: 'hare' | 'ame' | 'kaze'; order: number[]; me: number; place: number };
-type Live = {
+}
+interface Race {
+  field: Entrant[];
+  seed: number;
+  course: string;
+  weather: 'hare' | 'ame' | 'kaze';
+  order: number[];
+  me: number;
+  place: number;
+}
+interface Live {
   id: number;
   status: string;
   code: string | null;
   host: boolean;
   nextId: number | null;
-  members: Array<{ me: boolean; ready: boolean }>;
-  race: (Race & { pt: number; heats: number; overall: Array<{ me: boolean; time: number; heat: number }>; overallPlace: number }) | null;
-};
+  members: { me: boolean; ready: boolean }[];
+  race: (Race & { pt: number; heats: number; overall: { me: boolean; time: number; heat: number }[]; overallPlace: number }) | null;
+}
 
 const PREP = { training: 'run', food: 'sakana', tactic: 'sashi' } as const;
 
@@ -308,8 +316,12 @@ describe('仲間の部屋（D111）', () => {
 });
 
 describe('シェアのリンクから来た人のお礼（D152）', () => {
-  type Inv = { invite?: { status: string; amount: number } };
-  type Wal = { pt: number };
+  interface Inv {
+    invite?: { status: string; amount: number };
+  }
+  interface Wal {
+    pt: number;
+  }
   /** 挑戦状を作って手順まで決める（シェアする人）。 */
   async function makeDuel(a: ReturnType<typeof browser>): Promise<string> {
     await a('/api/kamo/me');

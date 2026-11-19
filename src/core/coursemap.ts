@@ -18,7 +18,7 @@ export interface CourseMapSource {
 export const TRACK_KIND: Record<string, Section | 'start' | 'goal'> = { R: 'run', W: 'swim', F: 'fly', S: 'start', G: 'goal' };
 
 /** 走路のマス（S から G への順）。 */
-export type MapPath = Array<{ x: number; y: number }>;
+export type MapPath = { x: number; y: number }[];
 
 /**
  * 走路をたどる（S から、たて・よこの隣の走路をたどって G まで）。枝分かれや途切れがあればエラーの文を返す。
@@ -28,7 +28,7 @@ export function tracePath(rows: readonly string[]): { path: MapPath; errors: str
   const at = (x: number, y: number): string => rows[y]?.[x] ?? '';
   const isTrack = (x: number, y: number) => at(x, y) in TRACK_KIND;
   const find = (ch: string) => {
-    const out: Array<{ x: number; y: number }> = [];
+    const out: { x: number; y: number }[] = [];
     rows.forEach((r, y) => [...r].forEach((c, x) => c === ch && out.push({ x, y })));
     return out;
   };
@@ -86,7 +86,7 @@ export function checkCourseMap(course: Course, src: CourseMapSource): string[] {
       );
   });
   // 曲がり角と、その向き（画面は下が +y なので、外積が負なら左に曲がった。D156）
-  const turns: Array<{ m: number; cross: number }> = [];
+  const turns: { m: number; cross: number }[] = [];
   for (let k = 1; k < n - 1; k++) {
     const a = path[k - 1]!;
     const b = path[k]!;

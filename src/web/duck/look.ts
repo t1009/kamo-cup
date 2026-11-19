@@ -18,7 +18,7 @@ interface Overlay {
   rows: string[];
 }
 interface Parts {
-  bodies: Array<{ id: string; name: string; color: string }>;
+  bodies: { id: string; name: string; color: string }[];
   heads: Overlay[];
   hats: Overlay[];
 }
@@ -26,9 +26,9 @@ const PARTS = partsJson as unknown as Parts;
 const FRAMES = framesJson as unknown as {
   legend: Record<string, string | null>;
   frames: Record<Exclude<Frame, FaceFrame>, string[]>;
-  drake: Record<string, Array<[number, number]>>;
+  drake: Record<string, [number, number][]>;
 };
-const FACES = facesJson as unknown as Record<FaceFrame, { base: Exclude<Frame, FaceFrame>; dots: Array<[number, number, string]> }>;
+const FACES = facesJson as unknown as Record<FaceFrame, { base: Exclude<Frame, FaceFrame>; dots: [number, number, string][] }>;
 /** 顔だけ変える絵（にっこり・しょんぼり）か。元の絵に目や口のドットを重ねて作る。 */
 const isFace = (f: Frame): f is FaceFrame => f === 'smile' || f === 'droopy';
 
@@ -49,7 +49,7 @@ export function lookName(look: number): string {
  * 16×16 の格子（パレットのキー、null は透明）を組み立てる。
  * @param sex オスの巻き毛を描く（D127。ロゴの絵では描かない）
  */
-export function duckGrid(look: number, lane: number, frame: Frame, sex = true): Array<Array<string | null>> {
+export function duckGrid(look: number, lane: number, frame: Frame, sex = true): (string | null)[][] {
   const p = lookParts(look);
   const body = PARTS.bodies[p.body]!.color;
   const zekken = lane >= 1 ? LANE_COLOR[lane - 1]! : body;

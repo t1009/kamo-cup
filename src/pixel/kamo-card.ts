@@ -88,7 +88,7 @@ export interface KamoCardData {
   /** ひとこと（「シルバーコレクター」「最終戦で初勝利」。D109）。あれば、見た目の名前のかわりに出す。 */
   tag?: string | null;
   tone: 'win' | 'good' | 'bad';
-  races: Array<{ stage: Stage; place: number }>;
+  races: { stage: Stage; place: number }[];
   topPercent: number;
   trials: number;
   /** 順位の二つ名（「伝説のカモ」）。 */
@@ -199,7 +199,7 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
       lines.push(cur);
       return lines;
     };
-    const lines: Array<[string, string]> = [
+    const lines: [string, string][] = [
       ...(d.waza?.length ? wrap(d.en ? 'Skills: ' : 'わざ ', d.waza).map((l) => [l, 'yellow'] as [string, string]) : []),
       ...(d.kuse?.length ? wrap(d.en ? 'Habits: ' : 'くせ ', d.kuse).map((l) => [l, 'rose'] as [string, string]) : []),
     ];

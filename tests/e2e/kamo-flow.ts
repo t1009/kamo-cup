@@ -498,7 +498,7 @@ async function cupFlow(width: number, n: number): Promise<void> {
   await toNextMorning();
   const week = jstDay(await addClock(0));
   // その日のうちに G1 に上がるプレイヤー（cookie の番号を決める）
-  const ps: Array<{ pid: string; turns: TurnChoice[] }> = [];
+  const ps: { pid: string; turns: TurnChoice[] }[] = [];
   for (let i = 1; ps.length < n && i < 9000; i++) {
     const pid = (0xc0000 + i + width * 10000).toString(16).padStart(32, '0');
     const key = await kamoKey('e2e', pid);
@@ -751,7 +751,7 @@ async function extraFlow(width: number): Promise<void> {
 async function pwaFlow(width: number): Promise<void> {
   const mf = await fetch(`${BASE}/manifest.webmanifest`);
   assert.equal(mf.headers.get('content-type'), 'application/manifest+json', 'manifest の種類が違う');
-  const m = (await mf.json()) as { display: string; start_url: string; icons: Array<{ src: string; sizes: string; purpose: string }> };
+  const m = (await mf.json()) as { display: string; start_url: string; icons: { src: string; sizes: string; purpose: string }[] };
   assert.equal(m.display, 'standalone');
   assert.ok(
     m.icons.some((i) => i.purpose === 'maskable'),
@@ -829,9 +829,9 @@ try {
   if (!pwaOnly && process.env.E2E_ONLY !== 'last') {
     // どこでやめているかの人数（D099）: 2人が卵を割り、2戦目に出て、引退し、着地ページから遊んだ
     {
-      const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=30`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as Array<{
+      const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=30`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as {
         counts: Record<string, number>;
-      }>;
+      }[];
       // 時計を何日も進めるので、日ごとの人数を足し合わせる
       const n: Record<string, number> = {};
       for (const d of rep) for (const [k, v] of Object.entries(d.counts)) n[k] = (n[k] ?? 0) + v;

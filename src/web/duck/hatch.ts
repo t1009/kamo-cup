@@ -10,7 +10,7 @@ const EGG_X = 10;
 const EGG_Y = 14;
 
 /** ヒビの画素（卵の絵の中の座標）。段階ごとに足していく。 */
-const CRACKS: Array<Array<[number, number]>> = [
+const CRACKS: [number, number][][] = [
   [
     [5, 4],
     [6, 5],

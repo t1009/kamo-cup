@@ -10,7 +10,7 @@ export interface Db {
   get<T = Record<string, unknown>>(sql: string, ...params: Param[]): Promise<T | undefined>;
   run(sql: string, ...params: Param[]): Promise<{ changes: number; lastId: number }>;
   /** まとめて実行する（どれかが失敗したら全部取り消す）。 */
-  batch(stmts: Array<{ sql: string; params: Param[] }>): Promise<void>;
+  batch(stmts: { sql: string; params: Param[] }[]): Promise<void>;
 }
 
 /** Cloudflare D1 の型（必要な分だけ）。 */

@@ -61,11 +61,11 @@ function esc(s: string): string {
  * @param contact 問い合わせ先（環境変数 KAMO_CONTACT。なければ「準備中」）
  */
 export function pressHtml(origin: string, operator: string, contact: string): string {
-  const colors = PALETTES['jikkyo']!.colors;
+  const colors = PALETTES.jikkyo!.colors;
   const vars = Object.entries(colors)
     .map(([k, v]) => `--${k}:${v}`)
     .join(';');
-  const groups: Array<[PressFile['group'], string]> = [
+  const groups: [PressFile['group'], string][] = [
     ['logo', 'ロゴ・キービジュアル'],
     ['card', 'シェアのカード'],
     ['screen', '画面（スマホ）'],
@@ -75,7 +75,7 @@ export function pressHtml(origin: string, operator: string, contact: string): st
     const img = /\.(png|gif)$/.test(f.file) ? `<img src="/press/${f.file}" alt="${esc(f.title)}" loading="lazy">` : '';
     return `<li>${img}<div><b>${esc(f.title)}</b><span>${esc(f.note)}</span><a href="/press/${f.file}" download>${esc(f.file)}</a></div></li>`;
   };
-  const facts: Array<[string, string]> = [
+  const facts: [string, string][] = [
     ['タイトル', 'KAMO CUP（カモカップ）'],
     ['ジャンル', '育成・レース（ブラウザゲーム）'],
     ['遊べるところ', 'スマホ・パソコンのブラウザ（ホーム画面に置けます）'],

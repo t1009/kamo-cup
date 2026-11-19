@@ -77,7 +77,7 @@ export function dailyPostText(d: DailyPostData): string {
   const today = `今日の卵が届きました。今週は「${d.event.name}」、コースは${GOING_LABEL[d.going]}。今夜21時は KAMO CUP。`;
   const y = d.yesterday;
   const race = y?.race;
-  const winner = race && race.winner ? `昨夜の${race.name}は ${race.winner} が1着。` : '';
+  const winner = race?.winner ? `昨夜の${race.name}は ${race.winner} が1着。` : '';
   const hl = race ? hitsLine(race.bets, race.hits) : null;
   const hits = hl ? `${hl}。` : '';
   const mabo = y && y.mabo > 0 ? `まぼろしのカモ（上位1%）は${y.mabo}羽。` : '';

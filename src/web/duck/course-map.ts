@@ -71,8 +71,8 @@ export function drawCourseMap(
       if (i !== me) dot(p, lats[i] ?? 0.5, 2, colors.ink ?? '#000');
     });
     if (me >= 0 && ps[me] !== undefined) {
-      dot(ps[me]!, lats[me] ?? 0.5, 4, colors.ink ?? '#000');
-      dot(ps[me]!, lats[me] ?? 0.5, 2, colors.red ?? '#f00');
+      dot(ps[me], lats[me] ?? 0.5, 4, colors.ink ?? '#000');
+      dot(ps[me], lats[me] ?? 0.5, 2, colors.red ?? '#f00');
     }
   };
 }

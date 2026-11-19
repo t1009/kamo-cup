@@ -10,7 +10,7 @@ export interface Sfx {
   wave: Wave;
   /** 音量（0〜1。全体の音量に掛ける）。 */
   vol: number;
-  notes: Array<[string, number]>;
+  notes: [string, number][];
 }
 
 export const SFX = {
@@ -171,7 +171,7 @@ export const BGM = {
 export type BgmName = keyof typeof BGM;
 
 /** 楽譜の文字を [音, 長さ] の並びにする。 */
-export function parseScore(score: string): Array<[string, number]> {
+export function parseScore(score: string): [string, number][] {
   return score
     .split(/\s+/)
     .filter((x) => x && x !== '|')

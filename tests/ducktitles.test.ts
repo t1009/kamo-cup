@@ -92,7 +92,12 @@ describe('称号をサーバーで数えて選ぶ（D165）', () => {
       if (set) cookie = set.split(';')[0]!;
       return { status: res.status, json: (await res.json().catch(() => ({}))) as T };
     };
-    type TV = { titles: Array<{ id: string; name: string; note: string; earned: boolean }>; earned: number; pick: string | null; fresh: string[] };
+    interface TV {
+      titles: { id: string; name: string; note: string; earned: boolean }[];
+      earned: number;
+      pick: string | null;
+      fresh: string[];
+    }
     await b('/api/kamo/me');
     const date = '2026-11-13';
     const { field, option } = dailyFinal(date);
@@ -120,10 +125,10 @@ describe('称号をサーバーで数えて選ぶ（D165）', () => {
     const me = (await b<{ key: string; today: string }>('/api/kamo/me')).json;
     await b('/api/kamo/season/slot', { kind: 'free' });
     expect((await b('/api/kamo/season/turn', { week: me.today, name: 'ガー子', turn: { option: 0, training: 'run', food: 'pan' } })).status).toBe(200);
-    const week = await b<{ rows: Array<{ me: boolean; title?: string }> }>('/api/kamo/week');
+    const week = await b<{ rows: { me: boolean; title?: string }[] }>('/api/kamo/week');
     expect(week.json.rows.find((r) => r.me)!.title).toBe('はじめての的中');
     // 実績（D166）: 解除した日と、全体の解除率（遊んだ人1人のうち1人）
-    const after = await b<{ titles: Array<{ id: string; unlockedAt: string | null; rate: number }> }>('/api/kamo/titles');
+    const after = await b<{ titles: { id: string; unlockedAt: string | null; rate: number }[] }>('/api/kamo/titles');
     const hit1 = after.json.titles.find((t) => t.id === 'hit1')!;
     expect(hit1.unlockedAt!.slice(0, 10)).toBe('2026-11-13');
     expect(hit1.rate).toBe(100);

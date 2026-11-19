@@ -16,7 +16,7 @@ const colors = PALETTES.jikkyo!.colors;
 /** PNG に書くための圧縮（node:zlib の deflate を、encodePng が受け取る形にする）。 */
 const deflate = async (raw: Uint8Array<ArrayBuffer>) => new Uint8Array(deflateSync(raw));
 const base = { trials: 500, readOf: 3 };
-const cards: Array<[string, KamoCardData]> = [
+const cards: [string, KamoCardData][] = [
   [
     'win',
     {

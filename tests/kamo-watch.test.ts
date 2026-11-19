@@ -34,7 +34,15 @@ function browser(app: ReturnType<typeof setup>['app'], pid: string) {
     });
 }
 
-type Watch = { code: string; host: boolean; ready: boolean; startedAt: string | null; heat: { seed: number } | null; finalSeed: number | null; delay: number };
+interface Watch {
+  code: string;
+  host: boolean;
+  ready: boolean;
+  startedAt: string | null;
+  heat: { seed: number } | null;
+  finalSeed: number | null;
+  delay: number;
+}
 
 describe('一緒に見る部屋（D143）', () => {
   for (const race of ['last', 'main'] as const) {

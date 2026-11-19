@@ -14,7 +14,7 @@ const who = (no: string, name: string): string => `#${no} ${name}`;
 const ordinal = (n: number): string => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
 /** 文の型と、英語の組み立て方。上から順に試す。 */
-const PATTERNS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
+const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
   // 実況
   [/^KAMO CUP (\d+)組 優勝$/, (m) => `KAMO CUP Group ${m[1]} champion`],
   [/^ファイナルレース (\d+)組$/, (m) => `Final Race Group ${m[1]}`],

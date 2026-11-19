@@ -91,7 +91,7 @@ describe('コーディング規約（D177）', () => {
   it('どのファイルも、先頭に日本語の説明コメントがある', () => {
     const bad = tsFiles.filter((f) => {
       const s = read(f).trimStart();
-      const m = s.match(/^(\/\*[\s\S]*?\*\/|(\/\/[^\n]*\n)+)/);
+      const m = /^(\/\*[\s\S]*?\*\/|(\/\/[^\n]*\n)+)/.exec(s);
       return !m || !hasJapanese(m[0]);
     });
     expect(bad).toEqual([]);
@@ -111,7 +111,7 @@ describe('コーディング規約（D177）', () => {
         // すぐ上がコメントの終わり（*/）か // の行で、そのコメントに日本語があること
         if (/\*\/\s*$/.test(prev)) {
           let k = j;
-          while (k > 0 && !/\/\*/.test(L[k]!)) k--;
+          while (k > 0 && !L[k]!.includes('/*')) k--;
           if (hasJapanese(L.slice(k, j + 1).join('\n'))) return;
         } else if (/^\s*\/\//.test(prev) && hasJapanese(prev)) return;
         hits.push(at(f, i, l));

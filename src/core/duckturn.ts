@@ -304,7 +304,7 @@ export function quizHits(c: Career, q: QuizAnswer): number {
  * 引退カードの「ひとこと」（D109。弱くても貼りたくなるように、その週の走りから1つ）。戦績（クラスと着順）だけで決まるので、サーバーの OGP の絵にも同じものが出る。
  * 当てはまるものがなければ null。
  */
-export function careerTag(races: ReadonlyArray<{ stage: Stage; place: number; title?: number }>, endReason: Career['endReason']): string | null {
+export function careerTag(races: readonly { stage: Stage; place: number; title?: number }[], endReason: Career['endReason']): string | null {
   const places = races.map((r) => r.place);
   const n = places.length;
   if (!n) return null;

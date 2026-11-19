@@ -39,7 +39,7 @@ export class Raster {
   constructor(
     readonly w: number,
     readonly h: number,
-    fill: string = 'night',
+    fill = 'night',
   ) {
     this.data = new Uint8Array(w * h).fill(keyIndex(fill));
   }

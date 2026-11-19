@@ -272,7 +272,7 @@ export interface Course {
    * カーブ（スタートからの距離。D129）。中では、かるいカモが小回りで速く、おもいカモは外にふくらむ。
    * dir は曲がる向き（進む向きから見て L 左・R 右。D156）。ラチ（フリーレーンの 0 の側）は進む向きの左なので、左のカーブはラチ沿いが内、右のカーブは外がわが内。
    */
-  curves: ReadonlyArray<{ from: number; to: number; dir: 'L' | 'R' }>;
+  curves: readonly { from: number; to: number; dir: 'L' | 'R' }[];
 }
 
 /**
@@ -446,7 +446,7 @@ export interface RaceResult {
   splits: number[][];
   events: RaceEvent[];
   /** くせ・天気の出来事（絵で見せる）。from〜to は tick。 */
-  effects: Array<{ i: number; kind: EffectKind; from: number; to: number }>;
+  effects: { i: number; kind: EffectKind; from: number; to: number }[];
 }
 
 /** 乱数（mulberry32）。同じ種なら同じ並び。 */
@@ -481,7 +481,7 @@ export function makeAbility(r: () => number, level: number, fixedSum?: number, l
   const sum = fixedSum ?? 12 + level * 5 + Math.floor(r() * 4);
   const floor = fixedSum ? EGG_FLOOR : 0.2;
   const w = [r() + floor, r() + floor, r() + floor];
-  for (const s of leans) w[(['run', 'swim', 'fly'] as const).indexOf(s as 'run' | 'swim' | 'fly')]! += PARENT_LEAN;
+  for (const s of leans) w[(['run', 'swim', 'fly'] as const).indexOf(s)]! += PARENT_LEAN;
   const ws = w[0]! + w[1]! + w[2]!;
   // 卵（合計を決めたとき）は、端数を大きい順に配って合計をちょうど sum にする（四捨五入だと ±1 ずれて、強さの合計がそろわなかった。D128）
   const apt = fixedSum
@@ -735,7 +735,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   let lastLeaderTalk = -99;
   let chaseTalked = false;
   let paceTalked = false;
-  const backAt: Array<number | undefined> = [];
+  const backAt: (number | undefined)[] = [];
   const rankAtBound: number[][] = [rankOf()];
   const talkedBound = bounds.map(() => false);
   let slipDone = false;
@@ -1164,7 +1164,7 @@ function outStreak(races: readonly Pick<RaceRecord, 'stage' | 'place'>[], stage:
  * 画面とサーバーは、どちらも週（卵の日付）から版を決めるので、同じ結果になる。古い画面のまま新しい版の週になったら、画面が開き直しを頼む（/api/kamo/me の rules）。
  * 新しい決まりのコードは `rulesOf(c) >= 2` のように版で分ける（古い版のコードは、その版の週がすべて終わるまで消さない）。
  */
-export const RULES: ReadonlyArray<{ version: number; from: string }> = [{ version: 1, from: '2026-01-05' }];
+export const RULES: readonly { version: number; from: string }[] = [{ version: 1, from: '2026-01-05' }];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;
 /** その日付（卵の日）の決まりの版。 */
@@ -1370,7 +1370,7 @@ export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: 
     endReason: null,
     motivation: 0,
     waza: [],
-    ...(hasParents ? { lineage: lineage! } : {}),
+    ...(hasParents ? { lineage: lineage } : {}),
   };
 }
 
@@ -1542,7 +1542,7 @@ export function feed(
   history: readonly Food[] = [],
   seed = 0,
 ): { cond: number; love: boolean; mood: FoodMood; text: string; hint: Section | null } {
-  const best = SECTIONS.reduce((x, s) => (a[s] > a[x] ? s : x), 'run' as Section);
+  const best = SECTIONS.reduce<Section>((x, s) => (a[s] > a[x] ? s : x), 'run');
   const fav = a.fav ?? BASE_FOODS.find((x) => FOOD_SECTION[x] === best)!;
   const love = hasTrait(a, 'kuishinbo') || f === fav;
   let streak = 0;
@@ -1578,7 +1578,7 @@ export function feed(
 
 /** やる気（-2 絶不調 〜 +2 絶好調）。画面に出し、走りの速さに少し効く。 */
 export type Motivation = -2 | -1 | 0 | 1 | 2;
-export const MOTIVATION_LABEL: Record<Motivation, string> = { 2: '絶好調', 1: '好調', 0: 'ふつう', [-1]: '不調', [-2]: '絶不調' } as Record<Motivation, string>;
+export const MOTIVATION_LABEL: Record<Motivation, string> = { 2: '絶好調', 1: '好調', 0: 'ふつう', [-1]: '不調', [-2]: '絶不調' };
 /** やる気1段あたりの速さ（区間の適性1つ分が 0.09）。 */
 export const MOTIVATION_SPEED = 0.035;
 
@@ -1714,7 +1714,7 @@ export interface RaceOption {
 }
 
 /** レース名の前半（独自の名前。実在のレース名は使わない。日本語・英語）。 */
-export const RACE_PREFIX: ReadonlyArray<readonly [string, string]> = [
+export const RACE_PREFIX: readonly (readonly [string, string])[] = [
   ['さざなみ', 'Ripple'],
   ['せせらぎ', 'Brook'],
   ['水辺', 'Waterside'],
@@ -2169,8 +2169,8 @@ export function traitChoices(a: Ability, seed: number): Quirk[] {
 /** 引退の答え合わせのひとこと（「実は水が得意でした」）。 */
 export function revealLines(a: Ability): string[] {
   const traits = [a.quirk, ...(a.quirk2 ? [a.quirk2] : [])].map((q) => QUIRK_NAME[q]).join('・');
-  const best = SECTIONS.reduce((x, s) => (a[s] > a[x] ? s : x), 'run' as Section);
-  const worst = SECTIONS.reduce((x, s) => (a[s] < a[x] ? s : x), 'run' as Section);
+  const best = SECTIONS.reduce<Section>((x, s) => (a[s] > a[x] ? s : x), 'run');
+  const worst = SECTIONS.reduce<Section>((x, s) => (a[s] < a[x] ? s : x), 'run');
   return [
     `実は${SECTION_LABEL[best]}が得意でした`,
     `${SECTION_LABEL[worst]}は苦手でした`,

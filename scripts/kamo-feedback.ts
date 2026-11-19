@@ -18,6 +18,6 @@ if (!res.ok) {
   log.error(`読めませんでした（${res.status}）`);
   process.exit(1);
 }
-const rows = (await res.json()) as Array<{ date: string; screen: string; who: string; text: string }>;
+const rows = (await res.json()) as { date: string; screen: string; who: string; text: string }[];
 if (!rows.length) process.stdout.write(`この${days}日のひとことは、まだありません\n`);
 for (const r of rows) process.stdout.write(`${r.date}  [${r.screen || '画面の名前なし'}]  ${r.who}\n  ${r.text.replace(/\n/g, '\n  ')}\n\n`);

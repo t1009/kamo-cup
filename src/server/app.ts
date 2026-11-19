@@ -658,7 +658,7 @@ export function createApp(deps: AppDeps) {
   // ---------- Google・LINE でログイン（D120）
   const OAUTH_COOKIE = 'kc_oauth';
   const secure = deps.publicOrigin.startsWith('https');
-  const keysOf = (p: string): { p: Provider; keys: OAuthKeys } | null => (isProvider(p) && deps.oauth?.[p] ? { p, keys: deps.oauth[p]! } : null);
+  const keysOf = (p: string): { p: Provider; keys: OAuthKeys } | null => (isProvider(p) && deps.oauth?.[p] ? { p, keys: deps.oauth[p] } : null);
   /** 提供元のログインの画面へ（state と PKCE の鍵は、10分だけの cookie に残す）。 */
   app.get('/auth/:provider/start', async (c) => {
     const k = keysOf(c.req.param('provider'));

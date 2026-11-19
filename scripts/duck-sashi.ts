@@ -11,7 +11,7 @@ const stages: Stage[] = ['yosen', 'junkessho', 'kessho'];
 const wins: Record<Tactic, number> = { senko: 0, sashi: 0, jizai: 0 };
 const runs: Record<Tactic, number> = { senko: 0, sashi: 0, jizai: 0 };
 // 先行の数ごと（0〜3以上）の、作戦ごとの勝ち・出走
-const byPace: Array<{ wins: Record<Tactic, number>; runs: Record<Tactic, number> }> = Array.from({ length: 4 }, () => ({
+const byPace: { wins: Record<Tactic, number>; runs: Record<Tactic, number> }[] = Array.from({ length: 4 }, () => ({
   wins: { senko: 0, sashi: 0, jizai: 0 },
   runs: { senko: 0, sashi: 0, jizai: 0 },
 }));

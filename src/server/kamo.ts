@@ -245,7 +245,7 @@ export async function cupsOf(ctx: GameCtx, playerId: string, week: string): Prom
   const map: CupMap = new Map();
   const obj: Record<string, FixedRace> = {};
   for (const r of rows) {
-    const players = JSON.parse(r.players) as Array<string | null>;
+    const players = JSON.parse(r.players) as (string | null)[];
     const me = players.indexOf(playerId);
     const course = COURSES.find((x) => x.id === r.course);
     if (me < 0 || !course) continue;
@@ -264,7 +264,7 @@ export async function cupsOf(ctx: GameCtx, playerId: string, week: string): Prom
 }
 
 /** 親にできるカモ（自分が育てた今週の卵で、前の週までに引退したもの。新しい順に20羽）。D128 */
-export async function parentCandidates(ctx: GameCtx, playerId: string, week: string): Promise<Array<Parent & { sex: Sex; date: string; head: string }>> {
+export async function parentCandidates(ctx: GameCtx, playerId: string, week: string): Promise<(Parent & { sex: Sex; date: string; head: string })[]> {
   const rows = await ctx.db.all<{ id: number; name: string; look: number; best: string; weather: string; gen: number; date: string; head: string }>(
     'SELECT id, name, look, best, weather, gen, date, head FROM kamo_run WHERE player_id = ? AND egg_no = 0 AND date < ? AND best IS NOT NULL ORDER BY date DESC, id DESC LIMIT 20',
     playerId,
@@ -288,7 +288,7 @@ export async function studCandidates(
   ctx: GameCtx,
   playerId: string,
   week: string,
-): Promise<Array<Parent & { sex: Sex; date: string; head: string; owner?: string; note?: string }>> {
+): Promise<(Parent & { sex: Sex; date: string; head: string; owner?: string; note?: string })[]> {
   const rows = await ctx.db.all<{
     id: number;
     player_id: string;
@@ -368,7 +368,7 @@ export async function lineageOf(ctx: GameCtx, playerId: string, week: string): P
       'SELECT id, name, look, best, weather, gen FROM kamo_run WHERE id = ?',
       id,
     );
-    return r && r.best && r.weather
+    return r?.best && r.weather
       ? { id: Number(r.id), name: r.name, look: Number(r.look), best: r.best as Section, weather: r.weather as Weather, gen: Number(r.gen) }
       : undefined;
   };
@@ -602,7 +602,7 @@ export function cardDataOf(
   dayLabel: string;
   head: string;
   tone: 'win' | 'good' | 'bad';
-  races: Array<{ stage: Stage; place: number }>;
+  races: { stage: Stage; place: number }[];
   topPercent: number;
   trials: number;
   title: string;
@@ -617,7 +617,7 @@ export function cardDataOf(
   stage?: string;
   tag: string | null;
 } {
-  const races = JSON.parse(run.strip) as Array<{ stage: Stage; place: number; title?: number }>;
+  const races = JSON.parse(run.strip) as { stage: Stage; place: number; title?: number }[];
   const last = races[races.length - 1];
   const tone = run.end_reason === 'mishori' ? 'bad' : run.end_reason === 'kanso' && last?.place === 1 ? 'win' : 'good';
   const top = run.top_percent ?? 100;
@@ -654,7 +654,7 @@ export function cardDataOf(
     readHits: run.read_hits,
     readOf: 3,
     losers: null,
-    waza: (JSON.parse(run.waza ?? '[]') as Array<Waza | `kuse:${Kuse}`>).filter((w): w is Waza => w in WAZA_NAME).map((w) => tx(WAZA_NAME[w])),
+    waza: (JSON.parse(run.waza ?? '[]') as (Waza | `kuse:${Kuse}`)[]).filter((w): w is Waza => w in WAZA_NAME).map((w) => tx(WAZA_NAME[w])),
     kuse: (JSON.parse(run.waza ?? '[]') as string[])
       .filter((w) => w.startsWith('kuse:'))
       .map((w) => w.slice(5) as Kuse)
@@ -808,7 +808,7 @@ export async function getAlbum(ctx: GameCtx, playerId: string): Promise<Album> {
       head: r.head,
       topPercent: r.top_percent ?? 100,
       title: rarityTitle(r.top_percent ?? 100),
-      strip: (JSON.parse(r.strip) as Array<{ place: number }>).map((x) => x.place).join('-'),
+      strip: (JSON.parse(r.strip) as { place: number }[]).map((x) => x.place).join('-'),
     })),
     seen: seen.map((x) => x.look),
   };
@@ -954,14 +954,12 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
       distinct.unshift(ng);
     }
   }
-  const rivals = distinct
-    .slice(0, rivalsFor(stage as Stage))
-    .map((g) => ({
-      ...(JSON.parse(g.rival) as Rival),
-      gid: g.id,
-      ...(nem && g.owner_player_id === nem.otherId ? { nemesis: true } : {}),
-      ...(mates.has(g.owner_player_id) ? { mate: true } : {}),
-    }));
+  const rivals = distinct.slice(0, rivalsFor(stage as Stage)).map((g) => ({
+    ...(JSON.parse(g.rival) as Rival),
+    gid: g.id,
+    ...(nem && g.owner_player_id === nem.otherId ? { nemesis: true } : {}),
+    ...(mates.has(g.owner_player_id) ? { mate: true } : {}),
+  }));
   await ctx.db.run(
     'INSERT OR IGNORE INTO kamo_match (player_id, date, egg_no, race_no, stage, rivals, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     who.playerId,
@@ -1013,7 +1011,7 @@ export interface News {
   races: number;
   wins: number;
   podium: number;
-  recent: Array<{ ghostName: string; place: number; racer: string; racerPlace: number }>;
+  recent: { ghostName: string; place: number; racer: string; racerPlace: number }[];
   nemesis: { nick: string; wins: number; losses: number } | null;
 }
 

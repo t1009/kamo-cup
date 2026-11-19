@@ -415,7 +415,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       }
     }
     // 自分のカモの目印（上下に揺れる黄色い▼。ふちを黒で囲み、どの背景でも見える大きさ）
-    const me = mine as { x: number; y: number } | null;
+    const me = mine;
     if (me) {
       const ay = me.y - 7 + (Math.floor(t * 3) % 2);
       const ax = me.x + 9;

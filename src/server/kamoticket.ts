@@ -45,7 +45,7 @@ async function raceState(
 ): Promise<{ size: number; open: boolean; closed: boolean; top3: number[] | null }> {
   if (race === 'main') {
     const v = await getMain(ctx, salt, playerId, date);
-    return { size: v.counts.length, open: v.open !== false, closed: v.closed, top3: v.top3 ?? null };
+    return { size: v.counts.length, open: v.open, closed: v.closed, top3: v.top3 ?? null };
   }
   const v = await getLastRace(ctx, salt, playerId, date);
   return { size: v.counts.length, open: v.open, closed: v.closed, top3: v.top3 };

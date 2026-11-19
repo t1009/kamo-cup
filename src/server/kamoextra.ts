@@ -84,7 +84,7 @@ export async function practiceCupsOf(ctx: GameCtx, playerId: string, date: strin
   const map: CupMap = new Map();
   const obj: Record<string, FixedRace> = {};
   for (const r of rows) {
-    const me = (JSON.parse(r.players) as Array<string | null>).indexOf(seatId(playerId));
+    const me = (JSON.parse(r.players) as (string | null)[]).indexOf(seatId(playerId));
     const course = COURSES.find((x) => x.id === r.course);
     if (me < 0 || !course) continue;
     const fixed: FixedRace = { field: JSON.parse(r.field) as Entrant[], me, seed: Number(r.seed), course, weather: r.weather as Weather, title: MAIN_TITLE };
@@ -228,7 +228,7 @@ export async function settleExtra(ctx: GameCtx, salt: string, date: string): Pro
   for (const [h, seatsOf] of night.heats.entries()) {
     const no = EXTRA_HEAT_BASE + h;
     if (await ctx.db.get('SELECT 1 FROM kamo_cup_heat WHERE date = ? AND heat = ?', date, no)) continue;
-    const seats: Array<{ pid: string | null; e: Entrant }> = [];
+    const seats: { pid: string | null; e: Entrant }[] = [];
     for (const [i, s] of seatsOf.entries()) {
       if (s.startsWith('#')) {
         const f = night.fill[Number(s.slice(1))];

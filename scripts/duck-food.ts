@@ -50,7 +50,7 @@ function bestTactic(a: Ability, otherSenko: number): Tactic {
 
 /** エサを選ぶ（いつものエサは好物。続けすぎない）。 */
 function pickFood(c: Career, policy: Policy, oracle: boolean): Food {
-  const best = SECTIONS.reduce((x, s) => (c.ability[s] > c.ability[x] ? s : x), 'run' as Section);
+  const best = SECTIONS.reduce<Section>((x, s) => (c.ability[s] > c.ability[x] ? s : x), 'run');
   const fav = oracle && c.ability.fav ? c.ability.fav : BASE_FOODS.find((x) => FOOD_SECTION[x] === best)!;
   const last2 = c.races.slice(-2).map((r) => r.food);
   const plain: Food = last2.length === 2 && last2.every((x) => x === fav) ? BASE_FOODS.find((x) => x !== fav)! : fav;

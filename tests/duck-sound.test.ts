@@ -31,7 +31,7 @@ describe('BGM の楽譜', () => {
     for (const [name, b] of Object.entries(BGM)) {
       const m = parseScore(b.melody);
       const bass = parseScore(b.bass);
-      const len = (xs: Array<[string, number]>) => xs.reduce((a, [, d]) => a + d, 0);
+      const len = (xs: [string, number][]) => xs.reduce((a, [, d]) => a + d, 0);
       expect(len(m), name).toBe(len(bass));
       expect(len(m) % 8, name).toBe(0);
       for (const [n, d] of [...m, ...bass]) {

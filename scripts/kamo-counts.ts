@@ -18,7 +18,7 @@ if (!res.ok) {
   log.error(`読めませんでした（${res.status}）`);
   process.exit(1);
 }
-const rows = (await res.json()) as Array<{ date: string; counts: Record<string, number>; rates: Record<string, number | null> }>;
+const rows = (await res.json()) as { date: string; counts: Record<string, number>; rates: Record<string, number | null> }[];
 const cols = ['open', 'land', 'land_play', 'hatch', 'race1', 'race2', 'retire', 'share', 'again', 'final_pick', 'league_join'];
 const rateCols = Object.keys(rows[0]?.rates ?? {});
 /** 表の列をそろえるため、左を空白で埋めて n 文字にする。 */

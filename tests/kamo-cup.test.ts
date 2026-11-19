@@ -54,8 +54,8 @@ function pick(c: Career, key: string): TurnChoice {
 }
 
 /** ちょうど at 戦目（1から）で G1 に上がるプレイヤーの番号を n 人さがす。 */
-async function findPlayers(n: number, at: number): Promise<Array<{ pid: string; key: string; turns: TurnChoice[] }>> {
-  const out: Array<{ pid: string; key: string; turns: TurnChoice[] }> = [];
+async function findPlayers(n: number, at: number): Promise<{ pid: string; key: string; turns: TurnChoice[] }[]> {
+  const out: { pid: string; key: string; turns: TurnChoice[] }[] = [];
   for (let i = 1; out.length < n && i < 4000; i++) {
     const pid = i.toString(16).padStart(32, '0');
     const key = await kamoKey('salt', pid);
@@ -73,7 +73,7 @@ async function findPlayers(n: number, at: number): Promise<Array<{ pid: string; 
 }
 
 /** 今日の卵（D147）を、朝10時に続けて走らせる（at 戦目まで）。 */
-async function raceUp(s: ReturnType<typeof setup>, ps: Array<{ pid: string; turns: TurnChoice[] }>): Promise<void> {
+async function raceUp(s: ReturnType<typeof setup>, ps: { pid: string; turns: TurnChoice[] }[]): Promise<void> {
   s.clock.set(`${WEEK}T10:00:00+09:00`);
   for (const p of ps) {
     const b = browser(s.app, p.pid);
@@ -85,14 +85,14 @@ async function raceUp(s: ReturnType<typeof setup>, ps: Array<{ pid: string; turn
   }
 }
 
-type Season = {
+interface Season {
   turns: TurnChoice[];
   matches: Record<string, Rival[]>;
   cups: Record<string, FixedRace>;
-  slots: Array<{ slot: number; how: string }>;
+  slots: { slot: number; how: string }[];
   finished: boolean;
   todayFree: boolean;
-};
+}
 
 /** サーバーのシーズンから、画面と同じようにカモを作りなおす。 */
 function replay(key: string, v: Season): Career {
@@ -157,7 +157,7 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
       planned: boolean;
       heat: number | null;
       heatName: string;
-      field: Array<{ me: boolean; owner: string; places: number[] }>;
+      field: { me: boolean; owner: string; places: number[] }[];
     };
     expect([m.kind, m.planned, m.heat, m.heatName]).toEqual(['cup', true, 0, '本戦']);
     expect(m.field).toHaveLength(CUP_MAX);
@@ -186,7 +186,7 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
     }
     // 1組なので、優勝は多くて1羽（本戦の1着 = KAMO CUP 優勝。足した名物のカモが1着なら、その夜は人の優勝なし。D150）。ほかは G1 の着順
     const heat = await s.ctx.db.get<{ players: string; places: string }>('SELECT players, places FROM kamo_cup_heat WHERE date = ? AND heat = 0', WEEK);
-    const humanWon = (JSON.parse(heat!.players) as Array<string | null>)[(JSON.parse(heat!.places) as number[])[0]!] !== null;
+    const humanWon = (JSON.parse(heat!.players) as (string | null)[])[(JSON.parse(heat!.places) as number[])[0]!] !== null;
     expect(heads.filter((h) => h === 'KAMO CUP 優勝')).toHaveLength(humanWon ? 1 : 0);
     expect(heads.filter((h) => /^G1 \d+着$/.test(h))).toHaveLength(humanWon ? 5 : 6);
     // レーティングは人のカモのあいだだけで動く（足した4羽は数えない）
@@ -196,7 +196,7 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
     expect(again.turns.filter((t) => t.cup)).toHaveLength(1);
     const after = (await (await viewer('/api/kamo/final')).json()) as {
       closed: boolean;
-      race: { field: Array<{ lane: number }>; order: number[] } | null;
+      race: { field: { lane: number }[]; order: number[] } | null;
       winnerLane: number;
     };
     expect(after.closed).toBe(true);
@@ -215,7 +215,7 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
     const ps = await findPlayers(3, 5);
     await raceUp(s, ps.slice(0, 2));
     s.clock.set(`${WEEK}T20:35:00+09:00`);
-    const sat = (await (await browser(s.app, ps[0]!.pid)('/api/kamo/final')).json()) as { kind: string; entries: Array<{ owner: string }>; heatName: string };
+    const sat = (await (await browser(s.app, ps[0]!.pid)('/api/kamo/final')).json()) as { kind: string; entries: { owner: string }[]; heatName: string };
     expect(sat.kind).toBe('main');
     expect(sat.heatName).toBe('メインレース');
     expect(sat.entries).toHaveLength(MAIN_SIZE);

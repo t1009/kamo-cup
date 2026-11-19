@@ -18,7 +18,7 @@ export interface WalletView {
   owned: string[];
   equip: Partial<Record<DecoSlot, string>>;
   /** 最近の出し入れ（新しい順に10件）。 */
-  recent: Array<{ kind: string; ref: string; amount: number; note: string | null; at: string }>;
+  recent: { kind: string; ref: string; amount: number; note: string | null; at: string }[];
 }
 
 /** 記帳する（同じ種類・同じ番号は1回だけ）。足したら true。 */

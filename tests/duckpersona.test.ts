@@ -113,7 +113,7 @@ describe('作戦', () => {
     const opt = raceOptions(c, 'k')[0]!;
     expect(nextField(c, 'k', 'run', opt, 0, 'senko').field.every((e) => e.tactic === 'jizai')).toBe(true);
     const t = { ...c, stage: 'junkessho' as const };
-    const f = nextField(t, 'k', 'run', raceOptions(t, 'k')[0]!, 0, 'senko').field;
+    const f = nextField(t, 'k', 'run', raceOptions(t, 'k')[0], 0, 'senko').field;
     expect(f.find((e) => e.isPlayer)!.tactic).toBe('senko');
     expect(f.some((e) => !e.isPlayer && e.tactic !== undefined)).toBe(true);
   });

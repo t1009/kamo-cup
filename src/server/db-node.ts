@@ -11,7 +11,7 @@ export function openNodeDb(path: string, migrationsDir: string): Db {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec('CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
-  const done = new Set((db.prepare('SELECT name FROM _migrations').all() as Array<{ name: string }>).map((r) => r.name));
+  const done = new Set((db.prepare('SELECT name FROM _migrations').all() as { name: string }[]).map((r) => r.name));
   for (const f of readdirSync(migrationsDir)
     .filter((x) => x.endsWith('.sql'))
     .sort()) {

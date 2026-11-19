@@ -60,15 +60,18 @@ describe('買う・払い戻し（D162）', () => {
       return { status: res.status, json: (text.startsWith('{') || text.startsWith('[') ? JSON.parse(text) : {}) as T };
     };
   }
-  type W = { pt: number; recent: Array<{ kind: string; amount: number }> };
-  type TV = {
+  interface W {
+    pt: number;
+    recent: { kind: string; amount: number }[];
+  }
+  interface TV {
     open: boolean;
     closed: boolean;
     size: number;
     mine: Record<string, { a: number; b: number }>;
     top3: number[] | null;
     results: Record<string, { hit: boolean; payout: number }>;
-  };
+  }
 
   it('1枚 100pt（組み合わせを変えても追加はなし）。足りなければ買えない。締切のあと、財布を開くと当たりが入る', async () => {
     const s = setup();

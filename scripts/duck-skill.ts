@@ -90,7 +90,7 @@ function play(date: string, key: string, st: Strategy): Career {
       t = longest(opt);
       const last = c.races.length ? c.races[c.races.length - 1]!.training : null;
       if (st === 'oracle' && (c.motivation <= -1 || t === last)) t = c.motivation <= 0 ? 'rest' : t;
-      const best = SECTIONS.reduce((x, s) => (c.ability[s] > c.ability[x] ? s : x), 'run' as Section);
+      const best = SECTIONS.reduce<Section>((x, s) => (c.ability[s] > c.ability[x] ? s : x), 'run');
       const fav = st === 'oracle' && c.ability.fav ? c.ability.fav : FOODS.find((x) => FOOD_SECTION[x] === best)!;
       const last2 = foods.slice(-2);
       f = last2.length === 2 && last2.every((x) => x === fav) ? FOODS.find((x) => x !== fav)! : fav;

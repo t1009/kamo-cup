@@ -57,16 +57,16 @@ async function findPlayer(want: 'maiden' | 'winner', from: number): Promise<{ pi
   throw new Error('見つかりません');
 }
 
-type Season = {
+interface Season {
   turns: TurnChoice[];
   matches: Record<string, Rival[]>;
   cups: Record<string, FixedRace>;
   todayFree: boolean;
   lastEntry: boolean;
-  slots: Array<{ slot: number; how: string }>;
+  slots: { slot: number; how: string }[];
   races: number;
-};
-type LastMine = {
+}
+interface LastMine {
   canEnter: boolean;
   why: string | null;
   entered: boolean;
@@ -76,8 +76,8 @@ type LastMine = {
   heats: number;
   heat: number | null;
   heatName: string | null;
-  field: Array<{ lane: number; me: boolean; owner: string }>;
-};
+  field: { lane: number; me: boolean; owner: string }[];
+}
 
 describe('ファイナルレースの決まり（D130）', () => {
   it('短評（D141）: 前走の着順と、いちばん速かった区間', () => {
@@ -223,7 +223,7 @@ describe('ファイナルレース（D130）', () => {
     const open = (await (await V('/api/kamo/last/race')).json()) as {
       open: boolean;
       entrants: number;
-      entries: Array<{ lane: number }>;
+      entries: { lane: number }[];
       counts: number[];
       heatName: string;
     };

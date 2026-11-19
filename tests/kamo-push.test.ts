@@ -23,7 +23,7 @@ async function makeVapid(): Promise<Vapid> {
 async function setup(withKey = true) {
   const { ctx, clock } = makeCtx(`${DAY}T12:00:00+09:00`);
   const vapid = withKey ? await makeVapid() : undefined;
-  const sent: Array<{ url: string; auth: string }> = [];
+  const sent: { url: string; auth: string }[] = [];
   let status = 201;
   const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
     sent.push({ url: String(url), auth: new Headers(init?.headers).get('authorization') ?? '' });

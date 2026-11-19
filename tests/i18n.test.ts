@@ -67,7 +67,7 @@ describe('コアの文の英語（trx.ts）', () => {
     for (let k = 0; k < 40; k++) {
       const key = `en${k}`;
       let c = core.newCareer('2026-11-13', key);
-      const history: Array<import('../src/core/duckmemo.ts').Clues> = [];
+      const history: import('../src/core/duckmemo.ts').Clues[] = [];
       for (let r = 0; c.stage !== 'retired'; r++) {
         const choice = {
           option: 0,
