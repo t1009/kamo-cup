@@ -13,6 +13,7 @@ import { INVITE_DAYS, INVITE_PER_DAY, INVITE_PT } from '../core/duckshop.ts';
 import { ownerNickname } from '../core/duckrace.ts';
 import { jstDate } from './kamo.ts';
 import { credit } from './kamowallet.ts';
+import { DAY_MS } from './time.ts';
 
 /** 来た人の扱い（来ただけ / 両方に pt / シェアした人は今日の上限 / シェアした人と同じ回線 / 遊ぶのが遅すぎた）。 */
 export type InviteStatus = 'land' | 'paid' | 'capped' | 'same' | 'late';
@@ -86,7 +87,7 @@ export async function playedInvite(ctx: GameCtx, visitorId: string, net: string)
   const now = ctx.now();
   const today = jstDate(now);
   let status: InviteStatus;
-  if (now - Date.parse(row.landed_at) > INVITE_DAYS * 86_400_000) status = 'late';
+  if (now - Date.parse(row.landed_at) > INVITE_DAYS * DAY_MS) status = 'late';
   else if (await ctx.db.get('SELECT 1 AS x FROM kamo_net WHERE player_id = ? AND net = ?', row.sharer_id, net)) status = 'same';
   else {
     const paid = await ctx.db.get<{ n: number }>(

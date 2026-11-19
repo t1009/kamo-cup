@@ -4,7 +4,7 @@
  * - 種カモとして、初日から父に選べる。ただし何も受け継がない（得意の寄りも天気もなし。子の読みやすさは親なしと同じ）。血統の物語（〇〇の仔・何代目）だけ。
  * 名前・見た目・紹介は、ここ1か所で直す（見た目の番号はオスのもの。tests/duckrace.test.ts で確かめる）。実在の馬の名前には似せない。
  */
-import { OPPONENT_LEVEL, hashSeed, makeAbility, rng, type Ability, type Entrant } from './duckrace.ts';
+import { OPPONENT_LEVEL, SECTIONS, hashSeed, makeAbility, rng, type Ability, type Entrant } from './duckrace.ts';
 
 export interface Star {
   /** 種カモとしての番号（引退の記録の番号と重ならないように、負の数）。 */
@@ -33,7 +33,7 @@ export function starByName(name: string): Star | undefined {
 /** 名物のカモの能力（G1 並み。区間は平ら、気質はなし。毎回同じ）。 */
 export function starAbility(star: Star): Ability {
   const base = makeAbility(rng(hashSeed(`star:${star.id}`)), OPPONENT_LEVEL.kessho);
-  const avg = Math.round((base.run + base.swim + base.fly) / 3);
+  const avg = Math.round((base.run + base.swim + base.fly) / SECTIONS.length);
   return { ...base, run: avg, swim: avg, fly: avg, weight: 0, temper: 0, wits: 0, grit: 0 };
 }
 

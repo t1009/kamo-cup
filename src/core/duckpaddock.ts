@@ -22,14 +22,18 @@ const NOISE = 0.03;
 /** これより上なら「いい」、下なら「さえない」。 */
 const GOOD = 0.025;
 const POOR = -0.025;
+/** 調子にぶれを足した値がこれより下だと、気の強いカモは入れ込む。 */
+const NERVES_LINE = -0.01;
+/** 枠ごとに気配のぶれの種を散らす掛け数。 */
+const SIGN_LANE_MIX = 0x9e3779b1;
 
 /** そのレースのそのカモの気配。 */
 export function paddockSign(e: Entrant, seed: number): PaddockSign {
-  const r = rng((seed ^ Math.imul(e.lane + 1, 0x9e3779b1)) >>> 0);
+  const r = rng((seed ^ Math.imul(e.lane + 1, SIGN_LANE_MIX)) >>> 0);
   const level = (x: number): -1 | 0 | 1 => (x > GOOD ? 1 : x < POOR ? -1 : 0);
   const coat = level(e.cond + (r() * 2 - 1) * NOISE);
   const gait = level(e.cond + (r() * 2 - 1) * NOISE);
-  const nerves = statOf(e.ability, 'temper') >= 1 && e.cond + (r() * 2 - 1) * NOISE < -0.01;
+  const nerves = statOf(e.ability, 'temper') >= 1 && e.cond + (r() * 2 - 1) * NOISE < NERVES_LINE;
   const sum = coat + gait - (nerves ? 1 : 0);
   // 好気配は、毛づやも足取りもいいときだけ（目立つ札なので、出すぎないように。5羽に1羽ほど）
   return { coat, gait, nerves, grade: sum >= 2 ? 1 : sum <= -1 ? -1 : 0 };
@@ -65,6 +69,18 @@ export interface Demeanor {
   words: string;
 }
 
+/** 枠ごとに見かけのぶれの種を散らす掛け数と、気配のぶれと別の乱数にするために混ぜる値。 */
+const FACE_LANE_MIX = 0x85ebca6b;
+const FACE_SALT = 0x27d4eb2f;
+/** 性格・気質が顔に出る見こみ（0〜1）と、ほかのカモが顔に出る見こみ（show）・好調のときキラッとする見こみ（kira）。 */
+const FACE_CHANCE = { ochoshi: 0.85, temper: 0.6, nebosuke: 0.5, sabishigari: 0.7, show: 0.5, kira: 0.5 } as const;
+/** さびしがりがしょんぼりする頭数（これ以下。羽）。 */
+const SABISHIGARI_SIZE = 6;
+/** 見かけを決めるとき調子に足すぶれの幅。 */
+const FACE_NOISE = 0.04;
+/** ぶれを足した調子がこれより上ならにこにこ、マイナスのこれより下ならさえない顔。 */
+const FACE_LINE = 0.03;
+
 /**
  * 出走前の見かけ（D164）。表情は「見かけ」で、本当の調子とはずれる（わかりやすすぎないように）。
  * - 性格でずれる: まじめは顔に出ない・お調子者はいつもにこにこ・気の強いカモは調子によらず足ぶみ・ねぼすけはよくあくび・さびしがりは頭数が少ないとしょんぼり
@@ -74,16 +90,18 @@ export interface Demeanor {
  * @returns 顔に出ないときは null
  */
 export function demeanor(e: Entrant, seed: number, size: number): Demeanor | null {
-  const r = rng(((seed ^ Math.imul(e.lane + 1, 0x85ebca6b)) >>> 0) ^ 0x27d4eb2f);
+  const r = rng(((seed ^ Math.imul(e.lane + 1, FACE_LANE_MIX)) >>> 0) ^ FACE_SALT);
   const a = e.ability;
   if (hasTrait(a, 'majime')) return null;
-  if (hasTrait(a, 'ochoshi') && r() < 0.85) return { face: 'smile', tell: null, words: 'にこにこしている' };
-  if (statOf(a, 'temper') >= 1 && r() < 0.6) return { face: 'plain', tell: 'stomp', words: '足ぶみしている' };
-  if (hasTrait(a, 'nebosuke') && r() < 0.5) return { face: 'droopy', tell: 'yawn', words: 'あくびをした' };
-  if (hasTrait(a, 'sabishigari') && size <= 6 && r() < 0.7) return { face: 'sad', tell: null, words: 'しょんぼりしている' };
-  if (r() >= 0.5) return null;
-  const s = e.cond + (r() * 2 - 1) * 0.04;
-  if (s > 0.03) return r() < 0.5 ? { face: 'smile', tell: 'kira', words: 'キラッとしている' } : { face: 'smile', tell: null, words: 'にこにこしている' };
-  if (s < -0.03) return statOf(a, 'temper') >= 1 ? { face: 'droopy', tell: 'ase', words: '汗をかいている' } : { face: 'droopy', tell: null, words: 'だるそう' };
+  if (hasTrait(a, 'ochoshi') && r() < FACE_CHANCE.ochoshi) return { face: 'smile', tell: null, words: 'にこにこしている' };
+  if (statOf(a, 'temper') >= 1 && r() < FACE_CHANCE.temper) return { face: 'plain', tell: 'stomp', words: '足ぶみしている' };
+  if (hasTrait(a, 'nebosuke') && r() < FACE_CHANCE.nebosuke) return { face: 'droopy', tell: 'yawn', words: 'あくびをした' };
+  if (hasTrait(a, 'sabishigari') && size <= SABISHIGARI_SIZE && r() < FACE_CHANCE.sabishigari) return { face: 'sad', tell: null, words: 'しょんぼりしている' };
+  if (r() >= FACE_CHANCE.show) return null;
+  const s = e.cond + (r() * 2 - 1) * FACE_NOISE;
+  if (s > FACE_LINE)
+    return r() < FACE_CHANCE.kira ? { face: 'smile', tell: 'kira', words: 'キラッとしている' } : { face: 'smile', tell: null, words: 'にこにこしている' };
+  if (s < -FACE_LINE)
+    return statOf(a, 'temper') >= 1 ? { face: 'droopy', tell: 'ase', words: '汗をかいている' } : { face: 'droopy', tell: null, words: 'だるそう' };
   return null;
 }

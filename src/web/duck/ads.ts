@@ -17,6 +17,8 @@ export function parseAdMode(x: unknown): AdMode {
 
 /** 広告の枠を待つ秒数（仮）。 */
 export const AD_SECONDS = 5;
+/** 広告の残り秒数を1つ減らす間隔（ミリ秒。1秒）。 */
+const TICK_MS = 1000;
 
 /**
  * 動画広告を見せて、見終わったら onDone を呼ぶ。
@@ -39,6 +41,6 @@ export function showRewardedAd(
       window.clearInterval(timer);
       onDone();
     }
-  }, 1000);
+  }, TICK_MS);
   return () => window.clearInterval(timer);
 }

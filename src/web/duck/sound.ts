@@ -12,6 +12,41 @@ import { BGM, SFX, noteFreq, parseScore, type BgmName, type SfxName } from './so
 /** 音の出し方（off: 出さない、se: 効果音だけ、all: 効果音と BGM）。 */
 export type SoundMode = 'off' | 'se' | 'all';
 
+// ---------------------------------------------------------------- 音の数（秒・大きさ・割合）
+
+/** 効果音の「ザッ」に使う雑音の長さ（秒）。 */
+const NOISE_SEC = 0.2;
+/** 雑音を作る種つきの乱数（線形合同法）の掛ける数。 */
+const LCG_MUL = 1103515245;
+/** 雑音を作る種つきの乱数（線形合同法）の足す数。 */
+const LCG_ADD = 12345;
+/** 32ビットの数の半分（2の31乗）。乱数を -1〜1 にそろえるのに使う。 */
+const UINT32_HALF = 0x8000_0000;
+/** 効果音の大きさ（SE_VOL に書いていない音。0〜1）。 */
+const SE_VOL_DEFAULT = 0.6;
+/** 合成の効果音を鳴らし始めるまでの余裕（秒）。 */
+const SYNTH_LEAD_SEC = 0.01;
+/** 合成の効果音で、1音の長さのうち同じ大きさで鳴らす割合（残りで消す）。 */
+const SYNTH_HOLD = 0.7;
+/** BGM を止めるとき、音を消していく速さ（秒。setTargetAtTime の時定数）。 */
+const BGM_FADE_SEC = 0.05;
+/** BGM を止めるとき、音が消えてから片づけるまでの時間（ミリ秒）。 */
+const BGM_STOP_DELAY_MS = 400;
+/** 合成の BGM の大きさ（曲ごとの大きさに掛ける）。 */
+const SYNTH_BGM_VOL = 0.06;
+/** 1分（秒）。テンポ（1分の拍数）から1拍の秒数を出すのに使う。 */
+const MINUTE_SEC = 60;
+/** 合成の BGM を鳴らし始めるまでの余裕（秒）。 */
+const SYNTH_BGM_LEAD_SEC = 0.05;
+/** 合成の BGM を、どれだけ先まで予約しておくか（秒）。 */
+const SYNTH_BGM_AHEAD_SEC = 0.25;
+/** 合成の BGM で、1音の長さのうち同じ大きさで鳴らす割合。 */
+const SYNTH_BGM_HOLD = 0.8;
+/** 合成の BGM で、1音の長さのうち音が消えきるまでの割合（そのあとは無音で、音の切れ目を作る）。 */
+const SYNTH_BGM_RELEASE = 0.95;
+/** 合成の BGM の音を予約し直す間隔（ミリ秒）。 */
+const SYNTH_BGM_TICK_MS = 60;
+
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 let mode: SoundMode = ((): SoundMode => {
@@ -66,16 +101,16 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
-/** 効果音の「ザッ」に使う0.2秒の雑音。1回だけ作って使い回す。 */
+/** 効果音の「ザッ」に使う NOISE_SEC 秒の雑音。1回だけ作って使い回す。 */
 function noiseBuffer(ac: AudioContext): AudioBuffer {
   if (!noise) {
-    noise = ac.createBuffer(1, ac.sampleRate * 0.2, ac.sampleRate);
+    noise = ac.createBuffer(1, ac.sampleRate * NOISE_SEC, ac.sampleRate);
     const d = noise.getChannelData(0);
     let x = 1;
     // 種つきの乱数（Math.random でもよいが、毎回同じ音にする）
     for (let i = 0; i < d.length; i++) {
-      x = (x * 1103515245 + 12345) >>> 0;
-      d[i] = x / 2 ** 31 - 1;
+      x = (x * LCG_MUL + LCG_ADD) >>> 0;
+      d[i] = x / UINT32_HALF - 1;
     }
   }
   return noise;
@@ -129,7 +164,7 @@ export function play(name: SfxName): void {
   const b = buffers.get(url);
   if (b instanceof AudioBuffer) {
     const g = ac.createGain();
-    g.gain.value = SE_VOL[name] ?? 0.6;
+    g.gain.value = SE_VOL[name] ?? SE_VOL_DEFAULT;
     g.connect(ac.destination);
     const src = ac.createBufferSource();
     src.buffer = b;
@@ -145,13 +180,13 @@ export function play(name: SfxName): void {
 function synth(ac: AudioContext, name: SfxName): void {
   const s = SFX[name];
   const master = 0.18;
-  let t = ac.currentTime + 0.01;
+  let t = ac.currentTime + SYNTH_LEAD_SEC;
   for (const [note, dur] of s.notes) {
     const f = noteFreq(note);
     if (note !== '-') {
       const g = ac.createGain();
       g.gain.setValueAtTime(s.vol * master, t);
-      g.gain.setValueAtTime(s.vol * master, t + dur * 0.7);
+      g.gain.setValueAtTime(s.vol * master, t + dur * SYNTH_HOLD);
       g.gain.linearRampToValueAtTime(0, t + dur);
       g.connect(ac.destination);
       if (s.wave === 'noise') {
@@ -197,13 +232,13 @@ function stopBgm(): void {
   window.clearInterval(current.timer);
   const ac = ctx;
   // ぷつっと切らず、すっと消す
-  if (ac) current.master.gain.setTargetAtTime(0, ac.currentTime, 0.05);
+  if (ac) current.master.gain.setTargetAtTime(0, ac.currentTime, BGM_FADE_SEC);
   const m = current.master;
   const src = current.src;
   window.setTimeout(() => {
     src?.stop();
     m.disconnect();
-  }, 400);
+  }, BGM_STOP_DELAY_MS);
   current = null;
 }
 
@@ -237,24 +272,24 @@ function startBgm(name: BgmName): void {
 function startSynthBgm(ac: AudioContext, name: BgmName): void {
   const song = BGM[name];
   const master = ac.createGain();
-  master.gain.value = song.vol * 0.06;
+  master.gain.value = song.vol * SYNTH_BGM_VOL;
   master.connect(ac.destination);
-  const unit = 60 / song.tempo / 2; // 8分音符の秒数
+  const unit = MINUTE_SEC / song.tempo / 2; // 8分音符の秒数
   const voices = [
-    { notes: parseScore(song.melody), wave: 'square' as OscillatorType, vol: 1, k: 0, at: ac.currentTime + 0.05 },
-    { notes: parseScore(song.bass), wave: 'triangle' as OscillatorType, vol: 1.6, k: 0, at: ac.currentTime + 0.05 },
+    { notes: parseScore(song.melody), wave: 'square' as OscillatorType, vol: 1, k: 0, at: ac.currentTime + SYNTH_BGM_LEAD_SEC },
+    { notes: parseScore(song.bass), wave: 'triangle' as OscillatorType, vol: 1.6, k: 0, at: ac.currentTime + SYNTH_BGM_LEAD_SEC },
   ];
   const tick = () => {
     for (const v of voices) {
-      while (v.at < ac.currentTime + 0.25) {
+      while (v.at < ac.currentTime + SYNTH_BGM_AHEAD_SEC) {
         const [note, len] = v.notes[v.k]!;
         const dur = len * unit;
         const f = noteFreq(note);
         if (note !== '-' && f > 0) {
           const g = ac.createGain();
           g.gain.setValueAtTime(v.vol, v.at);
-          g.gain.setValueAtTime(v.vol, v.at + dur * 0.8);
-          g.gain.linearRampToValueAtTime(0, v.at + dur * 0.95);
+          g.gain.setValueAtTime(v.vol, v.at + dur * SYNTH_BGM_HOLD);
+          g.gain.linearRampToValueAtTime(0, v.at + dur * SYNTH_BGM_RELEASE);
           g.connect(master);
           const o = ac.createOscillator();
           o.type = v.wave;
@@ -269,7 +304,7 @@ function startSynthBgm(ac: AudioContext, name: BgmName): void {
     }
   };
   tick();
-  current = { name, timer: window.setInterval(tick, 60), master };
+  current = { name, timer: window.setInterval(tick, SYNTH_BGM_TICK_MS), master };
 }
 
 // 画面を隠したら（ほかのタブ・ホーム画面）、音楽を止める。もどったら続きから鳴らす

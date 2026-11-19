@@ -19,7 +19,8 @@
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{ts,css,html}\" \"tests/**/*.ts\" \"scripts/**/*.ts\" \"*.ts\" \"*.json\"",
     "format:check": "prettier --check \"src/**/*.{ts,css,html}\" \"tests/**/*.ts\" \"scripts/**/*.ts\" \"*.ts\" \"*.json\"",
-    "check": "tsc --noEmit && eslint . && prettier --check \"src/**/*.{ts,css,html}\" \"tests/**/*.ts\" \"scripts/**/*.ts\" \"*.ts\" \"*.json\""
+    "check": "tsc --noEmit && eslint . && prettier --check \"src/**/*.{ts,css,html}\" \"tests/**/*.ts\" \"scripts/**/*.ts\" \"*.ts\" \"*.json\"",
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

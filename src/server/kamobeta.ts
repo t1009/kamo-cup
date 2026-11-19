@@ -5,6 +5,7 @@
  */
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
+import { HTTP } from './http.ts';
 
 /** 1つの回線からとれる席の数。 */
 export const SEATS_PER_NETWORK = 2;
@@ -30,9 +31,9 @@ export async function betaView(ctx: GameCtx, seats: number, playerId: string): P
 export async function claimSeat(ctx: GameCtx, seats: number, playerId: string, network: string): Promise<BetaView> {
   const v = await betaView(ctx, seats, playerId);
   if (v.mine !== null) return v;
-  if (v.taken >= seats) throw new GameError('ベータの席は満席です', 409);
+  if (v.taken >= seats) throw new GameError('ベータの席は満席です', HTTP.conflict);
   const same = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_beta WHERE network_key = ?', network);
-  if (Number(same?.n ?? 0) >= SEATS_PER_NETWORK) throw new GameError('この回線からとれるベータの席は、もういっぱいです', 409);
+  if (Number(same?.n ?? 0) >= SEATS_PER_NETWORK) throw new GameError('この回線からとれるベータの席は、もういっぱいです', HTTP.conflict);
   // 番号は、とった順（同時にとっても重ならないよう、いちばん大きい番号の次にする）
   await ctx.db.run(
     'INSERT OR IGNORE INTO kamo_beta (player_id, network_key, seat, created_at) SELECT ?, ?, COALESCE(MAX(seat), 0) + 1, ? FROM kamo_beta',
@@ -44,7 +45,7 @@ export async function claimSeat(ctx: GameCtx, seats: number, playerId: string, n
   // 同時にとって、番号が席の数を超えたら、とり消す（満席）
   if (after.mine === null || after.mine > seats) {
     await ctx.db.run('DELETE FROM kamo_beta WHERE player_id = ?', playerId);
-    throw new GameError('ベータの席は満席です', 409);
+    throw new GameError('ベータの席は満席です', HTTP.conflict);
   }
   return after;
 }

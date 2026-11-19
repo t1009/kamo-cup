@@ -62,6 +62,12 @@ export function tracePath(rows: readonly string[]): { path: MapPath; errors: str
   return { path, errors };
 }
 
+/** 区間を調べるとき、ゴールちょうどを避けて手前に寄せる幅（m）。 */
+const GOAL_MARGIN = 0.01;
+
+/** マスの左上から真ん中までの幅（マス）。 */
+const CELL_HALF = 0.5;
+
 /** 走路の k 番目のマスが、何 m の地点か（S が 0 m、G が RACE_LEN）。 */
 export const meterOf = (k: number, n: number): number => (n <= 1 ? 0 : (k / (n - 1)) * RACE_LEN);
 
@@ -75,14 +81,14 @@ export function checkCourseMap(course: Course, src: CourseMapSource): string[] {
   if (errors.length) return errors.map((e) => `${course.id}: ${e}`);
   const n = path.length;
   const step = RACE_LEN / (n - 1);
-  const kinds = (m: number) => [m - step, m, m + step].map((x) => kindAt(course, Math.max(0, Math.min(RACE_LEN - 0.01, x))));
+  const kinds = (m: number) => [m - step, m, m + step].map((x) => kindAt(course, Math.max(0, Math.min(RACE_LEN - GOAL_MARGIN, x))));
   path.forEach((p, k) => {
     const ch = src.rows[p.y]![p.x]!;
     const kind = TRACK_KIND[ch]!;
     if (kind === 'start' || kind === 'goal') return;
     if (!kinds(meterOf(k, n)).includes(kind))
       errors.push(
-        `${course.id}: (${p.x},${p.y}) は ${Math.round(meterOf(k, n))}m の地点で、区間は ${kindAt(course, Math.min(RACE_LEN - 0.01, meterOf(k, n)))} です（${ch} になっています）`,
+        `${course.id}: (${p.x},${p.y}) は ${Math.round(meterOf(k, n))}m の地点で、区間は ${kindAt(course, Math.min(RACE_LEN - GOAL_MARGIN, meterOf(k, n)))} です（${ch} になっています）`,
       );
   });
   // 曲がり角と、その向き（画面は下が +y なので、外積が負なら左に曲がった。D156）
@@ -133,5 +139,5 @@ function mapCenter(path: MapPath, meter: number): { x: number; y: number } {
   const a = path[Math.max(0, k)]!;
   const b = path[Math.min(n - 1, k + 1)]!;
   const t = f - k;
-  return { x: a.x + 0.5 + (b.x - a.x) * t, y: a.y + 0.5 + (b.y - a.y) * t };
+  return { x: a.x + CELL_HALF + (b.x - a.x) * t, y: a.y + CELL_HALF + (b.y - a.y) * t };
 }

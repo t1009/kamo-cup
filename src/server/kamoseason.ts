@@ -29,6 +29,7 @@ import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
 import { cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, replayTurns, type Pedigree } from './kamo.ts';
 import type { Lineage } from '../core/duckrace.ts';
 import { lastEntered } from './kamolast.ts';
+import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
 
 /** シーズン（今日の卵）のようす（画面に返す）。 */
 export interface SeasonView {
@@ -71,12 +72,20 @@ export interface SeasonView {
   last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; lineage: Lineage | null } | null;
 }
 
-/** 日が変わってから、前の日の1戦を受け付ける時間（D117 と同じ考え）。 */
-export const WEEK_GRACE_MS = 10 * 60_000;
+/** 日が変わってから、前の日の1戦を受け付ける時間（分。D117 と同じ考え）。 */
+const WEEK_GRACE_MINUTES = 10;
+/** 日が変わってから、前の日の1戦を受け付ける時間（ミリ秒）。 */
+export const WEEK_GRACE_MS = WEEK_GRACE_MINUTES * MINUTE_MS;
+/** いちばん上のクラス（決勝）の番号（CLASS_ORDER の最後） */
+const TOP_CLASS_INDEX = CLASS_ORDER.length - 1;
+/** careerScore で優勝に足される点（クラス × 100 ＋ 優勝 60 ＋ …） */
+const CHAMPION_SCORE = 60;
+/** 順位表に出す上位の人数 */
+const STANDINGS_TOP = 20;
 
 /** 前の日の日付。 */
 export function dayBefore(date: string): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) - 86400e3).toISOString().slice(0, 10);
+  return new Date(Date.parse(`${date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
 }
 
 /** その日の卵の自動マッチングの相手（番号 → 相手）。 */
@@ -262,8 +271,8 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
 export function seasonLabel(stage: string, score: number): string {
   if (stage !== 'retired') return (CLASS_LABEL as Readonly<Record<string, string>>)[stage] ?? stage;
   const top = Math.floor(score / 100);
-  if (top >= 3 && score - top * 100 >= 60) return '優勝';
-  return CLASS_LABEL[CLASS_ORDER[Math.min(3, Math.max(0, top))]!];
+  if (top >= TOP_CLASS_INDEX && score - top * 100 >= CHAMPION_SCORE) return '優勝';
+  return CLASS_LABEL[CLASS_ORDER[Math.min(TOP_CLASS_INDEX, Math.max(0, top))]!];
 }
 
 /** 週の順位の1行。 */
@@ -295,7 +304,7 @@ export async function seasonStandings(
   // 選んでいる称号（D165）
   const titles = await titleNames(
     ctx,
-    [...list.slice(0, 20), ...(at >= 0 ? [list[at]!] : [])].map((r) => r.player_id),
+    [...list.slice(0, STANDINGS_TOP), ...(at >= 0 ? [list[at]!] : [])].map((r) => r.player_id),
   );
   const toRow = (r: (typeof rows)[number]): SeasonRow => ({
     nick: ownerNickname(r.player_id),
@@ -306,5 +315,5 @@ export async function seasonStandings(
     me: r.player_id === playerId,
     ...(titles.has(r.player_id) ? { title: titles.get(r.player_id)! } : {}),
   });
-  return { week, rows: list.slice(0, 20).map(toRow), mine: at >= 0 ? { ...toRow(list[at]!), rank: at + 1 } : null, total: list.length };
+  return { week, rows: list.slice(0, STANDINGS_TOP).map(toRow), mine: at >= 0 ? { ...toRow(list[at]!), rank: at + 1 } : null, total: list.length };
 }

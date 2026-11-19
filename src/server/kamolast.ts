@@ -35,11 +35,16 @@ import { cupsOf, jstDate, kamoKey, lineageOf, replayTurns, PER_NETWORK } from '.
 import { matchesOf } from './kamoseason.ts';
 import { heatView, type CupEntry, type HeatView } from './kamocup.ts';
 import { log } from './log.ts';
+import { HTTP } from './http.ts';
+import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
+import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
+import { FILL_COND_CENTER, FILL_COND_RANGE, PODIUM_PLACES, STALE_MINUTES } from './numbers.ts';
+import { LOOK_TOTAL } from '../core/duckalbum.ts';
 
 /** 組を残すときの heat の番号の始まり（KAMO CUP の組 0〜 と重ならないように。100 だと G1 が1,000羽の夜に重なるので、大きく離した。D135）。 */
 export const LAST_HEAT_BASE = 10000;
 /** 走らせているとみなす時間（kamocup.ts と同じ）。 */
-const STALE_MS = 2 * 60_000;
+const STALE_MS = STALE_MINUTES * MINUTE_MS;
 
 /** ファイナルレースの調教とエサ。 */
 export interface LastPrep {
@@ -177,7 +182,14 @@ async function fillLast(ctx: GameCtx, date: string, humans: readonly string[], n
     while (used.has(nm)) nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
     used.add(nm);
     // 未勝利戦なので、作戦はみな自在（nextField と同じ）
-    out.push({ name: nm, lane: 0, ability: makeAbility(r, LAST_FILL_LEVEL), cond: (r() - 0.5) * 0.1, look: Math.floor(r() * 1000), tactic: 'jizai' });
+    out.push({
+      name: nm,
+      lane: 0,
+      ability: makeAbility(r, LAST_FILL_LEVEL),
+      cond: (r() - FILL_COND_CENTER) * FILL_COND_RANGE,
+      look: Math.floor(r() * LOOK_TOTAL),
+      tactic: 'jizai',
+    });
   }
   return out;
 }
@@ -243,7 +255,7 @@ async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: str
 
 /** 組のレースの種（秘密の塩から。21時15分までは公開しない）。 */
 async function heatSeed(salt: string, date: string, heat: number): Promise<number> {
-  return parseInt((await sha256Hex(`last:${salt}:${date}:${heat}`)).slice(0, 8), 16);
+  return parseInt((await sha256Hex(`last:${salt}:${date}:${heat}`)).slice(0, SEED_HEX_LEN), HEX_RADIX);
 }
 
 /** 1つの組を走らせて残し、出たカモのシーズンに1戦として足す（2回呼ばれても二重にしない）。 */
@@ -298,7 +310,7 @@ async function runHeat(ctx: GameCtx, salt: string, night: LastNight, heat: numbe
       nowIso,
     );
     row = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_cup_heat WHERE date = ? AND heat = ?', date, no);
-    if (!row) throw new GameError('組を残せませんでした', 500);
+    if (!row) throw new GameError('組を残せませんでした', HTTP.serverError);
   }
   const heatId = Number(row.id);
   for (const h of humans) {
@@ -370,7 +382,7 @@ export async function settleLast(ctx: GameCtx, salt: string, date: string): Prom
 /** 見回り（cupTick から）: 前の日と今日のファイナルレースを、時刻を過ぎていれば走らせる。今日の出走表も、締切を過ぎていれば決める。 */
 export async function lastTick(ctx: GameCtx, salt: string): Promise<void> {
   const today = jstDate(ctx.now());
-  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86400e3).toISOString().slice(0, 10);
+  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
   await settleLast(ctx, salt, yesterday);
   await lastNightOf(ctx, today);
   await settleLast(ctx, salt, today);
@@ -520,7 +532,7 @@ export async function getLastRace(ctx: GameCtx, salt: string, playerId: string |
     mine: mineRow ? Number(mineRow.lane) : null,
     race,
     winnerLane: race ? race.field[race.order[0]!]!.lane : null,
-    top3: race ? race.order.slice(0, 3).map((i) => race.field[i]!.lane) : null,
+    top3: race ? race.order.slice(0, PODIUM_PLACES).map((i) => race.field[i]!.lane) : null,
     course: course.id,
     weather,
   };

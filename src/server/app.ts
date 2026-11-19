@@ -81,6 +81,9 @@ import {
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
+import { HTTP } from './http.ts';
+import { DAY_HOURS, HOUR_MINUTES, MINUTE_MS, MINUTE_SECONDS } from './time.ts';
+import { HEX_BYTE_LEN, HEX_RADIX } from './encoding.ts';
 import { encodePng, type Deflate } from '../pixel/raster.ts';
 import { PALETTES } from '../generated/art.ts';
 import { sendTonight, subscribePush, unsubscribePush, type Vapid } from './kamopush.ts';
@@ -119,19 +122,53 @@ export interface AppDeps {
 
 const COOKIE = 'kc_pid';
 const THEME = 'jikkyo';
+/** プレイヤーの cookie を残す日数 */
+const COOKIE_DAYS = 400;
+/** プレイヤーの cookie の寿命（秒） */
+const COOKIE_MAX_AGE_SEC = MINUTE_SECONDS * HOUR_MINUTES * DAY_HOURS * COOKIE_DAYS;
+/** プレイヤーの番号のバイト数（16進で 32 字） */
+const PLAYER_ID_BYTES = 16;
+/** IPv4 の範囲として残す頭のオクテットの数（/24） */
+const IPV4_PREFIX_OCTETS = 3;
+/** IPv6 のアドレスのグループの数 */
+const IPV6_GROUPS = 8;
+/** IPv6 の範囲として残す頭のグループの数（/64） */
+const IPV6_PREFIX_GROUPS = 4;
+/** 端末の番号として受け取る長さの上限（字） */
+const DEVICE_ID_MAX = 64;
+/** 画面の種類の文字として受け取る長さの上限（字） */
+const CLIENT_MAX = 120;
+/** 回線の鍵（ハッシュの頭）の長さ（16進の字数） */
+const NETWORK_KEY_LEN = 32;
+/** 書き込みの回数を数える時間の幅（ミリ秒） */
+const RATE_WINDOW_MS = MINUTE_MS;
+/** 同じ回線のまとまりから1分に書き込める回数の既定 */
+const RATE_LIMIT_PER_MIN_DEFAULT = 30;
+/** 回数を数える回線の数の上限（こえたら数え直す） */
+const RATE_KEYS_MAX = 5000;
+/** 管理の数字の集計で見る日数の既定 */
+const COUNT_REPORT_DAYS_DEFAULT = 14;
+/** 管理のひとこと一覧で見る日数の既定 */
+const FEEDBACK_LIST_DAYS_DEFAULT = 7;
+/** 手順として受け取る中身の長さの上限（字） */
+const RUN_BODY_MAX = 16_000;
+/** ログインの state のバイト数 */
+const OAUTH_STATE_BYTES = 16;
+/** ログインの PKCE の code_verifier のバイト数 */
+const OAUTH_VERIFIER_BYTES = 32;
 
 /** IP の範囲（IPv4 は /24、IPv6 は /64）。 */
 export function ipPrefix(ip: string): string {
   const v4 = /(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip);
-  if (v4) return v4[1]!.split('.').slice(0, 3).join('.');
+  if (v4) return v4[1]!.split('.').slice(0, IPV4_PREFIX_OCTETS).join('.');
   if (!ip.includes(':')) return ip;
   const [head = '', tail = ''] = ip.split('::');
   const h = head ? head.split(':') : [];
   const tl = ip.includes('::') ? (tail ? tail.split(':') : []) : [];
-  const groups = ip.includes('::') ? [...h, ...Array<string>(Math.max(0, 8 - h.length - tl.length)).fill('0'), ...tl] : h;
+  const groups = ip.includes('::') ? [...h, ...Array<string>(Math.max(0, IPV6_GROUPS - h.length - tl.length)).fill('0'), ...tl] : h;
   return groups
-    .slice(0, 4)
-    .map((g) => parseInt(g || '0', 16).toString(16))
+    .slice(0, IPV6_PREFIX_GROUPS)
+    .map((g) => parseInt(g || '0', HEX_RADIX).toString(HEX_RADIX))
     .join(':');
 }
 
@@ -150,24 +187,24 @@ export function createApp(deps: AppDeps) {
     let id = getCookie(c, COOKIE) ?? null;
     if (id && !/^[0-9a-f]{32}$/.test(id)) id = null;
     if (!id && issue) {
-      const b = new Uint8Array(16);
+      const b = new Uint8Array(PLAYER_ID_BYTES);
       crypto.getRandomValues(b);
-      id = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-      setCookie(c, COOKIE, id, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: 60 * 60 * 24 * 400, secure: deps.publicOrigin.startsWith('https') });
+      id = [...b].map((x) => x.toString(HEX_RADIX).padStart(HEX_BYTE_LEN, '0')).join('');
+      setCookie(c, COOKIE, id, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: COOKIE_MAX_AGE_SEC, secure: deps.publicOrigin.startsWith('https') });
     }
     return id;
   };
 
   const who = async (c: Context): Promise<Who> => {
     const pid = playerId(c, true)!;
-    const device = (c.req.header('x-device') ?? '').slice(0, 64).replace(/[^0-9a-zA-Z-]/g, '') || `nodev-${pid}`;
-    const client = (c.req.header('x-client') ?? '').slice(0, 120);
+    const device = (c.req.header('x-device') ?? '').slice(0, DEVICE_ID_MAX).replace(/[^0-9a-zA-Z-]/g, '') || `nodev-${pid}`;
+    const client = (c.req.header('x-client') ?? '').slice(0, CLIENT_MAX);
     const fp = [ipPrefix(deps.getIp(c)), c.req.header('user-agent') ?? '', c.req.header('accept-language') ?? '', client, deps.salt].join('|');
-    return { playerId: pid, deviceId: device, networkKey: (await sha256Hex(fp)).slice(0, 32) };
+    return { playerId: pid, deviceId: device, networkKey: (await sha256Hex(fp)).slice(0, NETWORK_KEY_LEN) };
   };
 
   /** 回線（IP の頭の部分だけ。シェアした人と来た人が同じ回線かを見る。D152）。 */
-  const netOf = async (c: Context): Promise<string> => (await sha256Hex(`net|${ipPrefix(deps.getIp(c))}|${deps.salt}`)).slice(0, 32);
+  const netOf = async (c: Context): Promise<string> => (await sha256Hex(`net|${ipPrefix(deps.getIp(c))}|${deps.salt}`)).slice(0, NETWORK_KEY_LEN);
   /** 1戦走り終えたあと: 回線を覚え、リンクから来た人のはじめての1戦なら両方に pt（D152）。 */
   const afterRace = async (c: Context, pid: string) => {
     const net = await netOf(c);
@@ -180,49 +217,49 @@ export function createApp(deps: AppDeps) {
     const key = ipPrefix(deps.getIp(c));
     const now = Date.now();
     const h = hits.get(key);
-    if (!h || now - h.at > 60_000) hits.set(key, { n: 1, at: now });
-    else if (++h.n > (deps.rateLimitPerMin ?? 30)) throw new GameError('少し時間をおいてから、もう一度どうぞ', 429);
-    if (hits.size > 5000) hits.clear();
+    if (!h || now - h.at > RATE_WINDOW_MS) hits.set(key, { n: 1, at: now });
+    else if (++h.n > (deps.rateLimitPerMin ?? RATE_LIMIT_PER_MIN_DEFAULT)) throw new GameError('少し時間をおいてから、もう一度どうぞ', HTTP.tooMany);
+    if (hits.size > RATE_KEYS_MAX) hits.clear();
   };
 
   const requireAdmin = (c: Context) => {
     const auth = c.req.header('authorization') ?? '';
-    if (!deps.adminToken || auth !== `Bearer ${deps.adminToken}`) throw new GameError('管理用のトークンが違います', 401);
+    if (!deps.adminToken || auth !== `Bearer ${deps.adminToken}`) throw new GameError('管理用のトークンが違います', HTTP.unauthorized);
   };
 
   // 安全のためのヘッダー（OGP の画像は SNS から読まれるので、取得元の制限はかけない）
   app.use('*', secureHeaders({ crossOriginResourcePolicy: false, crossOriginEmbedderPolicy: false }));
 
   app.onError((err, c) => {
-    if (err instanceof GameError) return c.json({ error: err.message }, err.status as 400);
+    if (err instanceof GameError) return c.json({ error: err.message }, err.status as typeof HTTP.badRequest);
     log.error('思わぬ失敗', err);
-    return c.json({ error: 'うまくいきませんでした。時間をおいてもう一度どうぞ' }, 500);
+    return c.json({ error: 'うまくいきませんでした。時間をおいてもう一度どうぞ' }, HTTP.serverError);
   });
 
   // ---------- 管理
   /** 日ごとの人数（どこでやめているか）。?days=14 */
   app.get('/api/admin/kamo/counts', async (c) => {
     requireAdmin(c);
-    return c.json(await countReport(ctx, jstDate(ctx.now()), Number(c.req.query('days') ?? 14)));
+    return c.json(await countReport(ctx, jstDate(ctx.now()), Number(c.req.query('days') ?? COUNT_REPORT_DAYS_DEFAULT)));
   });
   /** 遊んだ人のひとこと（D185）。?days=7 */
   app.get('/api/admin/kamo/feedback', async (c) => {
     requireAdmin(c);
-    return c.json(await listFeedback(ctx, jstDate(ctx.now()), Number(c.req.query('days') ?? 7)));
+    return c.json(await listFeedback(ctx, jstDate(ctx.now()), Number(c.req.query('days') ?? FEEDBACK_LIST_DAYS_DEFAULT)));
   });
   /** 毎日の投稿の下書き（P2・D180）。文と予告カードの絵の URL。?date=YYYY-MM-DD（既定は今日。今日の前後1日まで）。自動では投稿しない。 */
   app.get('/api/admin/kamo/daily-post', async (c) => {
     requireAdmin(c);
     const today = jstDate(ctx.now());
     const date = c.req.query('date') ?? today;
-    if (!dailyDateOk(date, today)) throw new GameError('日付は今日の前後1日まで（YYYY-MM-DD）', 400);
+    if (!dailyDateOk(date, today)) throw new GameError('日付は今日の前後1日まで（YYYY-MM-DD）', HTTP.badRequest);
     const d = await dailyPostData(ctx, deps.salt, date, `${deps.publicOrigin}/`);
     return c.json({ date, text: dailyPostText(d), image: `${deps.publicOrigin}/og/d/${date}.png`, data: d });
   });
   /** 開発用: 時計を進める（ALLOW_CLOCK=1 のときだけ）。 */
   app.post('/api/admin/clock', async (c) => {
     requireAdmin(c);
-    if (!deps.shiftClock) throw new GameError('本番では時計を動かせません', 403);
+    if (!deps.shiftClock) throw new GameError('本番では時計を動かせません', HTTP.forbidden);
     const b = await c.req.json<{ addMs: number }>();
     deps.shiftClock(Number(b.addMs));
     return c.json({ now: new Date(ctx.now()).toISOString() });
@@ -261,7 +298,7 @@ export function createApp(deps: AppDeps) {
   app.post('/api/kamo/run', async (c) => {
     limit(c);
     const text = await c.req.text();
-    if (text.length > 16_000) throw new GameError('送られた中身が大きすぎます', 413);
+    if (text.length > RUN_BODY_MAX) throw new GameError('送られた中身が大きすぎます', HTTP.payloadTooLarge);
     let body: unknown = null;
     try {
       body = JSON.parse(text) as unknown;
@@ -277,7 +314,7 @@ export function createApp(deps: AppDeps) {
   });
   app.get('/api/kamo/run/:id', async (c) => {
     const run = await getRun(ctx, Number(c.req.param('id')));
-    if (!run) throw new GameError('その記録は見つかりません', 404);
+    if (!run) throw new GameError('その記録は見つかりません', HTTP.notFound);
     return c.json({ ...run, rank: await rankOf(ctx, run) });
   });
 
@@ -312,7 +349,7 @@ export function createApp(deps: AppDeps) {
   });
   app.get('/api/kamo/hitcard/:code', async (c) => {
     const h = await getHitCard(ctx, deps.salt, c.req.param('code'));
-    if (!h) throw new GameError('カードが見つかりません', 404);
+    if (!h) throw new GameError('カードが見つかりません', HTTP.notFound);
     return c.json({ code: h.code, card: h.card });
   });
   /** 称号（D165）: 自分の称号・選ぶ・新しく取った称号を知らせた。 */
@@ -424,7 +461,7 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/push', (c) => c.json({ key: deps.vapid?.publicKey ?? null }));
   app.post('/api/kamo/push/subscribe', async (c) => {
     limit(c);
-    if (!deps.vapid) throw new GameError('通知はまだ使えません', 404);
+    if (!deps.vapid) throw new GameError('通知はまだ使えません', HTTP.notFound);
     await subscribePush(ctx, playerId(c, true)!, await c.req.json().catch(() => null));
     return c.json({ ok: true });
   });
@@ -563,7 +600,7 @@ export function createApp(deps: AppDeps) {
     limit(c);
     const body = (await c.req.json().catch(() => null)) as { code?: unknown } | null;
     const pid = await redeemTransfer(ctx, body?.code);
-    setCookie(c, COOKIE, pid, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: 60 * 60 * 24 * 400, secure: deps.publicOrigin.startsWith('https') });
+    setCookie(c, COOKIE, pid, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: COOKIE_MAX_AGE_SEC, secure: deps.publicOrigin.startsWith('https') });
     return c.json({ ok: true, key: await kamoKey(deps.salt, pid) });
   });
   /** 今夜の予想レース（締切の前は人数と倍率、締切のあとはレースの種と結果）。 */
@@ -578,14 +615,14 @@ export function createApp(deps: AppDeps) {
     await placeMainBet(ctx, w, await c.req.json().catch(() => null));
     return c.json(await getMain(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
   });
-  app.all('/api/*', (c) => c.json({ error: '見つかりません' }, 404));
+  app.all('/api/*', (c) => c.json({ error: '見つかりません' }, HTTP.notFound));
 
   // ---------- 絵とページ
   /** 引退カードの画像（OGP。引退したときの数字で描くので、ずっと同じ絵）。 */
   app.get('/og/k/:file', async (c) => {
     const id = Number(c.req.param('file').replace(/\.png$/, ''));
     const run = await getRun(ctx, id);
-    if (!run) throw new GameError('画像が見つかりません', 404);
+    if (!run) throw new GameError('画像が見つかりません', HTTP.notFound);
     const png = await encodePng(renderKamoCard(cardDataOf(run, lookName(run.look))), PALETTES[THEME]!.colors, deps.deflate);
     return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800, immutable' } });
   });
@@ -625,7 +662,7 @@ export function createApp(deps: AppDeps) {
   /** 的中カードの絵（D167。夜のレースの結果は変わらないので、長くしまってよい）。 */
   app.get('/og/h/:file', async (c) => {
     const h = await getHitCard(ctx, deps.salt, c.req.param('file'));
-    if (!h) throw new GameError('画像が見つかりません', 404);
+    if (!h) throw new GameError('画像が見つかりません', HTTP.notFound);
     const png = await encodePng(renderHitCard(h.card), PALETTES[THEME]!.colors, deps.deflate);
     return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
   });
@@ -661,17 +698,17 @@ export function createApp(deps: AppDeps) {
   /** 提供元のログインの画面へ（state と PKCE の鍵は、10分だけの cookie に残す）。 */
   app.get('/auth/:provider/start', async (c) => {
     const k = keysOf(c.req.param('provider'));
-    if (!k) throw new GameError('見つかりません', 404);
+    if (!k) throw new GameError('見つかりません', HTTP.notFound);
     playerId(c, true);
-    const state = randomToken(16);
-    const verifier = randomToken(32);
+    const state = randomToken(OAUTH_STATE_BYTES);
+    const verifier = randomToken(OAUTH_VERIFIER_BYTES);
     setCookie(c, OAUTH_COOKIE, `${k.p}.${state}.${verifier}`, { httpOnly: true, sameSite: 'Lax', path: '/auth', maxAge: 600, secure });
     return c.redirect(authorizeUrl(k.p, k.keys, `${deps.publicOrigin}/auth/${k.p}/callback`, state, await codeChallenge(verifier)));
   });
   /** 提供元から戻ってきたところ: いまのプレイヤーにつなぐ（すでにつながっていれば、そのプレイヤーに切りかえる）。 */
   app.get('/auth/:provider/callback', async (c) => {
     const k = keysOf(c.req.param('provider'));
-    if (!k) throw new GameError('見つかりません', 404);
+    if (!k) throw new GameError('見つかりません', HTTP.notFound);
     const saved = (getCookie(c, OAUTH_COOKIE) ?? '').split('.');
     deleteCookie(c, OAUTH_COOKIE, { path: '/auth' });
     const code = c.req.query('code');
@@ -679,7 +716,7 @@ export function createApp(deps: AppDeps) {
     try {
       const sub = await exchangeCode(k.p, k.keys, code, saved[2], `${deps.publicOrigin}/auth/${k.p}/callback`, ctx.now(), deps.fetchFn);
       const r = await linkAccount(ctx, k.p, sub, playerId(c, true)!);
-      if (r.switched) setCookie(c, COOKIE, r.playerId, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: 60 * 60 * 24 * 400, secure });
+      if (r.switched) setCookie(c, COOKIE, r.playerId, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: COOKIE_MAX_AGE_SEC, secure });
       return c.redirect(`/duck.html?account=${r.switched ? 'switched' : 'linked'}&via=${k.p}`);
     } catch (e) {
       log.warn('ログインに失敗', { provider: k.p, error: (e as Error).message });
@@ -689,7 +726,7 @@ export function createApp(deps: AppDeps) {
   /** 毎日の予告カードの絵（P2・D180）。前の日の数字は夜のうちに決まるので、1時間しまってよい。 */
   app.get('/og/d/:file', async (c) => {
     const date = c.req.param('file').replace(/.png$/, '');
-    if (!dailyDateOk(date, jstDate(ctx.now()))) throw new GameError('画像が見つかりません', 404);
+    if (!dailyDateOk(date, jstDate(ctx.now()))) throw new GameError('画像が見つかりません', HTTP.notFound);
     const d = await dailyPostData(ctx, deps.salt, date, '');
     const png = await encodePng(renderDailyCard(d), PALETTES[THEME]!.colors, deps.deflate);
     return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
@@ -697,7 +734,7 @@ export function createApp(deps: AppDeps) {
   /** 挑戦状カードの絵（D172。カモ・クラス・コース・天気は作ったときに決まり変わらないので、長くしまってよい）。 */
   app.get('/og/c/:file', async (c) => {
     const d = await getDuel(ctx, null, c.req.param('file').replace(/.png$/, '')).catch(() => null);
-    if (!d) throw new GameError('画像が見つかりません', 404);
+    if (!d) throw new GameError('画像が見つかりません', HTTP.notFound);
     const course = COURSES.find((x) => x.id === d.course) ?? COURSES[0]!;
     const png = await encodePng(
       renderDuelCard({

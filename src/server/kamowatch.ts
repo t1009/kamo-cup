@@ -10,11 +10,21 @@ import { GameError } from './ctx.ts';
 import { jstDate } from './kamo.ts';
 import { getMain, type HeatView } from './kamocup.ts';
 import { getLastRace } from './kamolast.ts';
+import { HTTP } from './http.ts';
+import { SHORT_CODE_LEN } from './numbers.ts';
 
 /** 合言葉の文字（見まちがえやすい 0・O・1・I は使わない）。 */
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** 遅らせる秒数の選択肢: 少し（秒） */
+const WATCH_DELAY_SHORT = 5;
+/** 遅らせる秒数の選択肢: 長め（秒） */
+const WATCH_DELAY_LONG = 10;
 /** 遅らせられる秒数。 */
-export const WATCH_DELAYS = [0, 5, 10] as const;
+export const WATCH_DELAYS = [0, WATCH_DELAY_SHORT, WATCH_DELAY_LONG] as const;
+/** 遅らせられる秒数のどれか。 */
+type WatchDelay = (typeof WATCH_DELAYS)[number];
+/** 合言葉が重なったときに作り直す回数の上限 */
+const CODE_TRIES = 8;
 
 /** 部屋の様子（スタートのあとだけ、レースの中身が入る）。 */
 export interface WatchView {
@@ -39,12 +49,12 @@ export async function createWatch(ctx: GameCtx, salt: string, playerId: string, 
   const o = raw && typeof raw === 'object' ? (raw as { race?: unknown; delay?: unknown }) : {};
   const race = o.race === 'last' ? 'last' : o.race === 'main' ? 'main' : null;
   if (!race) throw new GameError('どのレースの部屋かが読めません');
-  const delay = WATCH_DELAYS.includes(o.delay as 0 | 5 | 10) ? (o.delay as number) : 0;
+  const delay = WATCH_DELAYS.includes(o.delay as WatchDelay) ? (o.delay as number) : 0;
   const date = jstDate(ctx.now());
   const have = await ctx.db.get<{ code: string }>('SELECT code FROM kamo_watch WHERE host_player_id = ? AND date = ? AND race = ?', playerId, date, race);
   if (have) return watchView(ctx, salt, have.code, playerId);
-  for (let i = 0; i < 8; i++) {
-    const bytes = new Uint8Array(6);
+  for (let i = 0; i < CODE_TRIES; i++) {
+    const bytes = new Uint8Array(SHORT_CODE_LEN);
     crypto.getRandomValues(bytes);
     const code = [...bytes].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
     const ins = await ctx.db.run(
@@ -58,13 +68,13 @@ export async function createWatch(ctx: GameCtx, salt: string, playerId: string, 
     );
     if (ins.changes > 0) return watchView(ctx, salt, code, playerId);
   }
-  throw new GameError('部屋を作れませんでした。もう一度どうぞ', 500);
+  throw new GameError('部屋を作れませんでした。もう一度どうぞ', HTTP.serverError);
 }
 
 /** 部屋の遅らせる秒数を変える（配信者だけ。スタートの前だけ）。 */
 export async function setWatchDelay(ctx: GameCtx, salt: string, playerId: string, code: string, raw: unknown): Promise<WatchView> {
   const delay = raw && typeof raw === 'object' ? (raw as { delay?: unknown }).delay : undefined;
-  if (!WATCH_DELAYS.includes(delay as 0 | 5 | 10)) throw new GameError('遅らせる秒数が読めません');
+  if (!WATCH_DELAYS.includes(delay as WatchDelay)) throw new GameError('遅らせる秒数が読めません');
   const r = await ctx.db.run('UPDATE kamo_watch SET delay = ? WHERE code = ? AND host_player_id = ? AND started_at IS NULL', delay as number, code, playerId);
   if (r.changes === 0) throw new GameError('変えられません（配信者だけ・スタートの前だけ）');
   return watchView(ctx, salt, code, playerId);
@@ -73,7 +83,7 @@ export async function setWatchDelay(ctx: GameCtx, salt: string, playerId: string
 /** スタート（配信者だけ。レースを走らせ終えてから。2回目は何もしない）。 */
 export async function startWatch(ctx: GameCtx, salt: string, playerId: string, code: string): Promise<WatchView> {
   const v = await watchView(ctx, salt, code, playerId);
-  if (!v.host) throw new GameError('スタートを押せるのは、部屋を作った人だけです', 403);
+  if (!v.host) throw new GameError('スタートを押せるのは、部屋を作った人だけです', HTTP.forbidden);
   if (!v.ready) throw new GameError('まだ発走していません。締切のあと、レースが走ってから押せます');
   await ctx.db.run('UPDATE kamo_watch SET started_at = ? WHERE code = ? AND started_at IS NULL', new Date(ctx.now()).toISOString(), code);
   return watchView(ctx, salt, code, playerId);
@@ -85,7 +95,7 @@ export async function watchView(ctx: GameCtx, salt: string, code: string, player
     'SELECT host_player_id, date, race, delay, started_at FROM kamo_watch WHERE code = ?',
     code,
   );
-  if (!row) throw new GameError('その部屋は見つかりません', 404);
+  if (!row) throw new GameError('その部屋は見つかりません', HTTP.notFound);
   const race = row.race === 'last' ? 'last' : 'main';
   let ready = false;
   let heat: HeatView | null = null;

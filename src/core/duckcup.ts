@@ -37,6 +37,11 @@ export const RATING_START = 1000;
 export const RATING_K = 32;
 /** メインレース（人が足りない夜の G1）の記録のレース名の番号（RaceRecord.title。raceTitle で「メインレース」になる）。 */
 export const MAIN_TITLE = -1;
+/** イロレーティングの期待勝率の式の底と、差の目盛り（レーティングがこれだけ上だと、勝つ見こみが底の倍になる）。 */
+const ELO_BASE = 10;
+const ELO_SCALE = 400;
+/** レーティングを小数1けたに丸める倍率。 */
+const RATING_ROUND = 10;
 
 /** その夜の種類: KAMO CUP（組あり）・メインレース（人の G1）・みんなのカモ（だれも G1 にいない）。 */
 export type NightKind = 'cup' | 'main' | 'final';
@@ -96,11 +101,11 @@ export function eloUpdate(ratings: readonly number[], order: readonly number[]):
     let delta = 0;
     for (let j = 0; j < n; j++) {
       if (j === i) continue;
-      const expected = 1 / (1 + 10 ** ((ratings[j]! - r) / 400));
+      const expected = 1 / (1 + ELO_BASE ** ((ratings[j]! - r) / ELO_SCALE));
       const won = (place.get(i) ?? n) < (place.get(j) ?? n) ? 1 : 0;
       delta += won - expected;
     }
-    return Math.round((r + (RATING_K * delta) / (n - 1)) * 10) / 10;
+    return Math.round((r + (RATING_K * delta) / (n - 1)) * RATING_ROUND) / RATING_ROUND;
   });
 }
 

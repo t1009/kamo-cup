@@ -15,6 +15,8 @@ export interface PastRun {
 
 /** 近走の数。 */
 export const FORM_RUNS = 3;
+/** 近走のレースの種（コースと天気を決めた種と、レースの乱数をずらすために混ぜる値）。 */
+const RACE_SEED_SALT = 0x5bd1e995;
 
 /** コースの短い名前（成績表用）。 */
 export const COURSE_SHORT: Record<string, string> = { ike: '池', yosui: '用水路', kawa: '川下り', okujo: '屋上', saka: '坂の町' };
@@ -42,7 +44,7 @@ export function pastRuns(e: Entrant, key: string): PastRun[] {
         tactic: e.tactic,
       })),
     ];
-    const res = simulateRace(field, seed ^ 0x5bd1e995, course, weather);
+    const res = simulateRace(field, seed ^ RACE_SEED_SALT, course, weather);
     const ranks: Partial<Record<Section, number>> = {};
     SECTIONS.forEach((s, si) => {
       if (!course.segments.some((g) => g.kind === s)) return;

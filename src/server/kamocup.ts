@@ -46,12 +46,17 @@ import {
 } from '../core/duckrace.ts';
 import { TRAININGS, prepareTurn, type TurnChoice } from '../core/duckturn.ts';
 import { sha256Hex } from '../core/commit.ts';
-import { cupsOf, finalCloseAt, getFinal, jstDate, kamoKey, lineageOf, placeFinalBet, replayTurns, PER_NETWORK, type FinalView } from './kamo.ts';
+import { cupsOf, finalCloseAt, FINAL_LANES, getFinal, jstDate, kamoKey, lineageOf, placeFinalBet, replayTurns, PER_NETWORK, type FinalView } from './kamo.ts';
 import { matchesOf } from './kamoseason.ts';
 import { log } from './log.ts';
 import { STARS, starEntrant } from '../core/duckstars.ts';
 import { lastTick } from './kamolast.ts';
 import { extraTick } from './kamoextra.ts';
+import { HTTP } from './http.ts';
+import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
+import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
+import { FILL_COND_CENTER, FILL_COND_RANGE, PODIUM_PLACES, STALE_MINUTES } from './numbers.ts';
+import { LOOK_TOTAL } from '../core/duckalbum.ts';
 
 /** その夜の出走表。 */
 export interface Night {
@@ -71,7 +76,11 @@ export interface CupPrep {
 }
 
 /** 走らせているとみなす時間（これを過ぎた settling は、止まったものとしてやり直す）。 */
-const STALE_MS = 2 * 60_000;
+const STALE_MS = STALE_MINUTES * MINUTE_MS;
+/** 名物のカモの並びを混ぜる乱数の種に混ぜる数（夜の種から別の並びを作る） */
+const STAR_SHUFFLE_SALT = 0x5bd1e995;
+/** 名無しの CPU のカモを作る乱数の種に混ぜる数 */
+const CPU_FILL_SALT = 0x27d4eb2f;
 
 /** 出走表に出す1羽（名前・見た目・持ち主・今週の着順）。能力と作戦は出さない。 */
 export interface CupEntry {
@@ -244,13 +253,13 @@ export async function fillMain(ctx: GameCtx, date: string, humans: readonly stri
   }
   // 名物のカモ（G1 並み・特徴なし。D144）を、名無しの CPU より先に。夜ごとに並びを混ぜる
   const stars = [...STARS];
-  const sr = rng(seed ^ 0x5bd1e995);
+  const sr = rng(seed ^ STAR_SHUFFLE_SALT);
   for (let i = stars.length - 1; i > 0; i--) {
     const j = Math.floor(sr() * (i + 1));
     [stars[i], stars[j]] = [stars[j]!, stars[i]!];
   }
   for (const st of stars) if (out.length < need) out.push(starEntrant(st));
-  const r = rng(seed ^ 0x27d4eb2f);
+  const r = rng(seed ^ CPU_FILL_SALT);
   const used = new Set(out.map((e) => e.name));
   while (out.length < need) {
     let nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
@@ -260,8 +269,8 @@ export async function fillMain(ctx: GameCtx, date: string, humans: readonly stri
       name: nm,
       lane: 0,
       ability: makeAbility(r, OPPONENT_LEVEL.kessho),
-      cond: (r() - 0.5) * 0.1,
-      look: Math.floor(r() * 1000),
+      cond: (r() - FILL_COND_CENTER) * FILL_COND_RANGE,
+      look: Math.floor(r() * LOOK_TOTAL),
       tactic: TACTICS[Math.floor(r() * TACTICS.length)]!,
     });
   }
@@ -270,7 +279,7 @@ export async function fillMain(ctx: GameCtx, date: string, humans: readonly stri
 
 /** 組のレースの種（秘密の塩から。21時までは公開しない）。 */
 async function heatSeed(salt: string, date: string, heat: number): Promise<number> {
-  return parseInt((await sha256Hex(`cup:${salt}:${date}:${heat}`)).slice(0, 8), 16);
+  return parseInt((await sha256Hex(`cup:${salt}:${date}:${heat}`)).slice(0, SEED_HEX_LEN), HEX_RADIX);
 }
 
 /** 1つの組を走らせて残し、出たカモのシーズンに1戦として足す（2回呼ばれても二重にしない）。 */
@@ -335,7 +344,7 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
       date,
       heat,
     );
-    if (!row) throw new GameError('組を残せませんでした', 500);
+    if (!row) throw new GameError('組を残せませんでした', HTTP.serverError);
   }
   const heatId = Number(row.id);
   for (const h of humans) {
@@ -430,7 +439,7 @@ export async function settleNight(ctx: GameCtx, salt: string, date: string): Pro
 /** 画面を開いたときの見回り: 今日の出走表を決め、前の日と今日の21時の組を、まだなら走らせる。 */
 export async function cupTick(ctx: GameCtx, salt: string): Promise<void> {
   const today = jstDate(ctx.now());
-  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86400e3).toISOString().slice(0, 10);
+  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
   // 見回りが失敗しても、開いた画面（今週のようすなど）は返す。失敗はログに残し、次に開かれたときにやり直す（D135）
   const safe = async (what: string, f: () => Promise<unknown>): Promise<void> => {
     try {
@@ -648,7 +657,7 @@ export async function getMain(ctx: GameCtx, salt: string, playerId: string | nul
     mine: mineRow ? Number(mineRow.lane) : null,
     seed: settledRace?.seed ?? null,
     winnerLane: settledRace ? settledRace.field[settledRace.order[0]!]!.lane : null,
-    top3: settledRace ? settledRace.order.slice(0, 3).map((i) => settledRace.field[i]!.lane) : null,
+    top3: settledRace ? settledRace.order.slice(0, PODIUM_PLACES).map((i) => settledRace.field[i]!.lane) : null,
     kind: night.kind,
     heatName: heatName(night.kind, 0),
     entries: settledRace ? [] : await entriesOf(ctx, salt, night, 0, playerId),
@@ -668,6 +677,6 @@ export async function placeMainBet(ctx: GameCtx, who: Who, raw: unknown): Promis
   if (ctx.now() < cupPrepCloseAt(date)) throw new GameError('今夜の予想は、出走表が決まる20時30分からです');
   const night = await nightOf(ctx, date);
   // 人のカモの夜は、メインレースの出走表の頭数まで（人が足りない夜の G1 は、足したカモもふくむ）
-  const max = !night || night.kind === 'final' ? 6 : night.heats[0]!.length;
+  const max = !night || night.kind === 'final' ? FINAL_LANES : night.heats[0]!.length;
   await placeFinalBet(ctx, who, raw, max);
 }

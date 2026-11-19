@@ -6,6 +6,7 @@
 import {
   STATS,
   QUIRKS,
+  RACE_LEN,
   SECTIONS,
   SECTION_LABEL,
   WEATHERS,
@@ -52,6 +53,33 @@ export interface Memo {
 
 const VALUE: Record<Grade, number> = { '◎': 1, '○': 0.5, '△': -0.5, '？': 0 };
 
+/** 調教の手ごたえ（◎・○・△）を、区間の点に直す値。 */
+const FEEL_SCORE = { good: 1.5, ok: 0.3, bad: -1.2 } as const;
+/** 好物に大喜びした区間の点（弱い手がかり）。 */
+const LOVE_SCORE = 0.5;
+/** 区間の順位が上の3分の1なら足し、下の3分の1なら引く点。 */
+const RANK_SCORE = 1.2;
+/** 調教した区間の順位にかける重み（その日だけ速くなっているので半分）。 */
+const TRAINED_WEIGHT = 0.5;
+/** 区間の点の平均が、これ以上なら◎、その次の値以上なら○（下は△）。 */
+const SECTION_GRADE = { good: 0.7, ok: -0.2 } as const;
+/** 着順をそろえる物差しの頭数（羽。頭数の記録がない手がかりもこの頭数とみる）。 */
+const BASE_FIELD = 6;
+/** 天気ごとの平均の着順（物差しにそろえたもの）が、これ以内なら◎、その次の値以内なら○（下は△）。 */
+const WEATHER_GRADE = { good: 2, ok: 4 } as const;
+/** 区間ごとに見せる手がかりの数（新しいほうから）。 */
+const NOTES_MAX = 3;
+/** 合いそう度で、天気のメモにかける重み。 */
+const WEATHER_WEIGHT = 0.4;
+/** 合いそう度で、手がかりのある区間の長さがこれより短く天気も分からなければ「まだ分からない」（m）。 */
+const FIT_KNOWN_MIN = 100;
+/** 合いそう度がこれ以上なら「合いそう」。 */
+const FIT_GOOD = 0.35;
+/** 区間の順位で「得意かも」「苦手かも」とする幅（頭数の何分の1か）。 */
+const RANK_PART = 3;
+/** ふりかえりのひとことの最大の数。 */
+const REVIEW_MAX = 4;
+
 /** これまでの手がかりから、読みメモを作る。 */
 export function readMemo(history: readonly Clues[]): Memo {
   const score: Record<Section, number[]> = { run: [], swim: [], fly: [] };
@@ -59,12 +87,12 @@ export function readMemo(history: readonly Clues[]): Memo {
   history.forEach((h, k) => {
     const no = `${k + 1}戦目`;
     if (h.feel) {
-      score[h.feel.section].push(h.feel.mark === '◎' ? 1.5 : h.feel.mark === '○' ? 0.3 : -1.2);
+      score[h.feel.section].push(h.feel.mark === '◎' ? FEEL_SCORE.good : h.feel.mark === '○' ? FEEL_SCORE.ok : FEEL_SCORE.bad);
       notes[h.feel.section].push(`${no}の調教の手ごたえ ${h.feel.mark}`);
     }
     if (h.loveSection) {
       // 好物と得意な区間は6割しか結びつかないので、弱い手がかりとして数える
-      score[h.loveSection].push(0.5);
+      score[h.loveSection].push(LOVE_SCORE);
       notes[h.loveSection].push(`${no}、好物に大喜び（弱い手がかり）`);
     }
     (h.sectionRanks ?? []).forEach((rank, i) => {
@@ -72,29 +100,29 @@ export function readMemo(history: readonly Clues[]): Memo {
       const s = SECTIONS[i]!;
       // 調教した区間はその日だけ速くなっているので、半分の重みで数える（自分で自分を補強しないように）
       const trained = h.feel?.section === s;
-      const n = h.size ?? 6;
-      const v = rankGood(rank, n) ? 1.2 : rankBad(rank, n) ? -1.2 : 0;
-      score[s].push(trained ? v * 0.5 : v);
+      const n = h.size ?? BASE_FIELD;
+      const v = rankGood(rank, n) ? RANK_SCORE : rankBad(rank, n) ? -RANK_SCORE : 0;
+      score[s].push(trained ? v * TRAINED_WEIGHT : v);
       notes[s].push(`${no}、${SECTION_LABEL[s]}の区間は${n}羽中${rank}番目${trained ? '（調教した区間）' : ''}`);
     });
   });
   const grade = (xs: number[]): Grade => {
     if (!xs.length) return '？';
     const avg = xs.reduce((a, b) => a + b, 0) / xs.length;
-    return avg >= 0.7 ? '◎' : avg >= -0.2 ? '○' : '△';
+    return avg >= SECTION_GRADE.good ? '◎' : avg >= SECTION_GRADE.ok ? '○' : '△';
   };
   const weather = {} as Memo['weather'];
   for (const w of WEATHERS) {
     // 印は、着順を6羽のレースの物差しにそろえて決める（8羽・10羽のレースの5着は、6羽の5着ほど悪くない。D136）。見せる着順はそのまま
     const runs = history.filter((h) => h.weather === w && h.place);
     const places = runs.map((h) => h.place!);
-    const scaled = runs.map((h) => (h.size && h.size > 1 ? 1 + ((h.place! - 1) * 5) / (h.size - 1) : h.place!));
+    const scaled = runs.map((h) => (h.size && h.size > 1 ? 1 + ((h.place! - 1) * (BASE_FIELD - 1)) / (h.size - 1) : h.place!));
     const avg = scaled.length ? scaled.reduce((a, b) => a + b, 0) / scaled.length : 0;
     // 天気は1戦では決めない（運の1戦で外れると、メモそのものが信用されなくなる）
-    weather[w] = { grade: places.length < 2 ? '？' : avg <= 2 ? '◎' : avg <= 4 ? '○' : '△', places };
+    weather[w] = { grade: places.length < 2 ? '？' : avg <= WEATHER_GRADE.good ? '◎' : avg <= WEATHER_GRADE.ok ? '○' : '△', places };
   }
   const sections = {} as Memo['sections'];
-  for (const s of SECTIONS) sections[s] = { grade: grade(score[s]), notes: notes[s].slice(-3) };
+  for (const s of SECTIONS) sections[s] = { grade: grade(score[s]), notes: notes[s].slice(-NOTES_MAX) };
   const counts = new Map<Quirk, number>();
   for (const h of history) for (const q of h.traits ?? []) counts.set(q, (counts.get(q) ?? 0) + 1);
   const traits = QUIRKS.filter((q) => counts.has(q))
@@ -138,12 +166,12 @@ export function optionFit(memo: Memo, o: RaceOption): Fit {
     sum += VALUE[gr] * g.len;
   }
   const w = memo.weather[o.weather].grade;
-  const weatherBonus = w === '？' ? 0 : VALUE[w] * 0.4;
-  if (known < 100 && w === '？') return { label: 'まだ分からない', mark: '？', why: 'まだ手がかりが少ない' };
-  const v = (known ? sum / known : 0) * (known / 300) + weatherBonus;
+  const weatherBonus = w === '？' ? 0 : VALUE[w] * WEATHER_WEIGHT;
+  if (known < FIT_KNOWN_MIN && w === '？') return { label: 'まだ分からない', mark: '？', why: 'まだ手がかりが少ない' };
+  const v = (known ? sum / known : 0) * (known / RACE_LEN) + weatherBonus;
   const longest = recommendedTraining(o.course);
   const why = `${longest ? `いちばん長いのは${SECTION_LABEL[longest]}（メモ ${memo.sections[longest].grade}）` : '3つの区間が同じ長さ'}、${WEATHER_LABEL[o.weather]}（メモ ${w}）`;
-  if (v >= 0.35) return { label: '合いそう', mark: '◎', why };
+  if (v >= FIT_GOOD) return { label: '合いそう', mark: '◎', why };
   if (v >= 0) return { label: 'ふつう', mark: '○', why };
   return { label: '合わなさそう', mark: '△', why };
 }
@@ -156,9 +184,9 @@ export function recommendedTraining(course: Course): Section | null {
 }
 
 /** 区間の順位が「得意かも」の側か（上から3分の1。6羽なら2番目まで）。 */
-export const rankGood = (rank: number, n: number): boolean => rank <= Math.ceil(n / 3);
+export const rankGood = (rank: number, n: number): boolean => rank <= Math.ceil(n / RANK_PART);
 /** 区間の順位が「苦手かも」の側か（下から3分の1。6羽なら5番目から）。 */
-export const rankBad = (rank: number, n: number): boolean => rank > n - Math.ceil(n / 3);
+export const rankBad = (rank: number, n: number): boolean => rank > n - Math.ceil(n / RANK_PART);
 
 /** 区間の種類ごとの、そのカモの順位（そのレースの頭数の中で。コースにない区間は 0）。 */
 export function sectionRanks(result: RaceResult, me: number, course: Course): number[] {
@@ -195,5 +223,5 @@ export function raceReview(
       lines.push(`調教した${SECTION_LABEL[trained]}は${len}m。いちばん長い${SECTION_LABEL[longest]}を調教すると、もっと効いたかも`);
   }
   if (place <= 2) lines.push(`${WEATHER_LABEL[weather]}の日に${place}着。${WEATHER_LABEL[weather]}の日は得意かも`);
-  return lines.slice(0, 4);
+  return lines.slice(0, REVIEW_MAX);
 }

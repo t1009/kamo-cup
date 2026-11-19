@@ -8,6 +8,16 @@ import { GameError } from './ctx.ts';
 import { LAST_RACE_TITLE, type Career } from '../core/duckrace.ts';
 import { TITLES, TITLE_GROUP_LABEL, earnedTitles, longestStreak, titleById, type TitleGroup, type TitleStats } from '../core/ducktitles.ts';
 import { hasSeat } from './kamobeta.ts';
+import { PERMILLE, PERMILLE_PER_PERCENT } from './numbers.ts';
+
+/** 読み当ての問いの数（3問ぜんぶ当てると「読み当て 3/3」） */
+const READ_QUIZZES = 3;
+/** 大穴とみなすオッズ（倍。これ以上） */
+const LONG_ODDS = 10;
+/** 超大穴とみなすオッズ（倍。これ以上） */
+const HUGE_ODDS = 30;
+/** 人気のカモとみなすオッズ（倍。これ未満） */
+const FAV_ODDS = 3;
 
 /** 記録から、称号を決めるための数を数える。 */
 export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleStats> {
@@ -71,7 +81,7 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     s.g1Wins += strip.filter((x) => x.stage === 'kessho' && x.place === 1).length;
     s.finalWins += strip.filter((x) => x.title === LAST_RACE_TITLE && x.place === 1).length;
     if (r.top_percent !== null && Number(r.top_percent) <= 1) s.top1++;
-    if (Number(r.read_hits) === 3) s.read3++;
+    if (Number(r.read_hits) === READ_QUIZZES) s.read3++;
     if (Number(r.nohint) === 1) s.nohint++;
     if (r.end_reason === 'mishori') s.mishori++;
     s.maxGen = Math.max(s.maxGen, Number(r.gen) || 1);
@@ -106,9 +116,9 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     const odds = amount / 100;
     s.hits++;
     hitDates.push(p.ref);
-    if (odds >= 10) s.longHits++;
-    if (odds >= 30) s.hugeHits++;
-    if (odds < 3) s.favHits++;
+    if (odds >= LONG_ODDS) s.longHits++;
+    if (odds >= HUGE_ODDS) s.hugeHits++;
+    if (odds < FAV_ODDS) s.favHits++;
     // 当てたのが自分だけ（同じ夜、同じ枠に予想した人が自分ひとり）
     const table = p.kind === 'final' ? 'kamo_bet' : 'kamo_last_bet';
     const n = await ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE date = ? AND lane = ?`, p.ref, Number(p.note));
@@ -184,7 +194,7 @@ export async function titlesView(ctx: GameCtx, playerId: string): Promise<Titles
   const counts = new Map(
     (await ctx.db.all<{ id: string; n: number }>('SELECT id, COUNT(*) AS n FROM kamo_achievement GROUP BY id')).map((r) => [r.id, Number(r.n)]),
   );
-  const rateOf = (id: string) => (players ? Math.min(100, Math.round(((counts.get(id) ?? 0) / players) * 1000) / 10) : 0);
+  const rateOf = (id: string) => (players ? Math.min(100, Math.round(((counts.get(id) ?? 0) / players) * PERMILLE) / PERMILLE_PER_PERCENT) : 0);
   return {
     titles: TITLES.map((t) => {
       const got = earned.has(t.id);

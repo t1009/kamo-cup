@@ -49,28 +49,46 @@ import type { Album } from '../core/duckalbum.ts';
 import { missingChars } from '../pixel/text.ts';
 import { GameError, textOf, type GameCtx, type Who } from './ctx.ts';
 import { seasonLabel } from './kamoseason.ts';
+import { HTTP } from './http.ts';
+import { DATE_DAY_START, DATE_MONTH_END, DATE_MONTH_START, DAY_MS, ISO_DATE_LEN, JST_OFFSET_MS } from './time.ts';
+import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
+import { PODIUM_PLACES, SHORT_CODE_LEN } from './numbers.ts';
 
 /** 1羽の手順の数の上限（シーズンは7戦。余裕を見て12）。 */
 const MAX_TURNS = 12;
 /** おかわりの卵の番号の上限（それより先は受け付けない）。 */
 /** おかわりの卵は1日1個まで（D145。持ち主の「1日1回まででいい」）。卵の番号は 0 が今週の卵、1 がその日のおかわり。 */
 const MAX_EGG_NO = 1;
+/** プレイヤーの KAMO CUP の鍵の長さ（16進の字数） */
+const KAMO_KEY_LEN = 16;
+/** 父カモの候補に出す、ほかの人の優勝したオスの数の上限 */
+const OTHER_SIRES_MAX = 12;
+/** 引き継ぎコードの字数 */
+const TRANSFER_CODE_LEN = 8;
+/** 引き継ぎコードの有効な時間（ミリ秒。24時間） */
+const TRANSFER_VALID_MS = DAY_MS;
+/** 相手のゴーストの候補にする、ここ何日の分（日） */
+const GHOST_RECENT_DAYS = 3;
+/** 相手が足りないときに広げる、何日前までの分（日） */
+const GHOST_OLDER_DAYS = 14;
+/** 留守のあいだの成績で、最近のレースとして見せる数 */
+const NEWS_RECENT_MAX = 5;
 
 /** プレイヤーの KAMO CUP の鍵（プレイヤーの番号と秘密の塩から決まる。画面には教えるが、画面は選べない）。 */
 export async function kamoKey(salt: string, playerId: string): Promise<string> {
-  return (await sha256Hex(`kamo:${salt}:${playerId}`)).slice(0, 16);
+  return (await sha256Hex(`kamo:${salt}:${playerId}`)).slice(0, KAMO_KEY_LEN);
 }
 
 /** 日本時間の日付（YYYY-MM-DD）。 */
 export function jstDate(ms: number): string {
-  return new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+  return new Date(ms + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN);
 }
 
 /** 受け付ける日付（今日と昨日。日付をまたいで遊んだ人のため）と、今週・先週のシーズン（月曜の日付。D106）。 */
 export function acceptableDates(now: number): string[] {
   const today = jstDate(now);
   // 今日の卵（D147）: 今日と、前の日（日が変わって終わらなかったカモを、走った分で引退させる）
-  return [...new Set([today, jstDate(now - 24 * 3600e3)])];
+  return [...new Set([today, jstDate(now - DAY_MS)])];
 }
 
 export interface RunInput {
@@ -236,7 +254,7 @@ export function replayRun(
  */
 export async function cupsOf(ctx: GameCtx, playerId: string, week: string): Promise<{ map: CupMap; obj: Record<string, FixedRace> }> {
   // 今日の卵（D147）: その日の夜の組だけ
-  const end = new Date(Date.parse(`${week}T00:00:00Z`) + 86400e3).toISOString().slice(0, 10);
+  const end = new Date(Date.parse(`${week}T00:00:00Z`) + DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
   const rows = await ctx.db.all<{ id: number; heat: number; kind: string; seed: number; course: string; weather: string; field: string; players: string }>(
     'SELECT id, heat, kind, seed, course, weather, field, players FROM kamo_cup_heat WHERE date >= ? AND date < ? AND players LIKE ?',
     week,
@@ -311,7 +329,7 @@ export async function studCandidates(
     ...stars,
     ...rows
       .filter((r) => sexOf(Number(r.look)) === 'm')
-      .slice(0, 12)
+      .slice(0, OTHER_SIRES_MAX)
       .map((r) => ({
         id: Number(r.id),
         name: r.name,
@@ -419,7 +437,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   const before = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
   if (before) return before;
   const used = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_run WHERE network_key = ? AND date = ?', who.networkKey, input.date);
-  if (Number(used?.n ?? 0) >= RUNS_PER_NETWORK_PER_DAY) throw new GameError('今日はこれ以上受け付けられません。また明日どうぞ', 429);
+  if (Number(used?.n ?? 0) >= RUNS_PER_NETWORK_PER_DAY) throw new GameError('今日はこれ以上受け付けられません。また明日どうぞ', HTTP.tooMany);
   const rows = await ctx.db.all<{ id: number; race_no: number; rivals: string }>(
     'SELECT id, race_no, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = ?',
     who.playerId,
@@ -483,7 +501,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   // ゴースト・留守のあいだの成績・図鑑: シーズンは1戦ごとに残してあるので、おかわりの卵のときだけ
   if (!season) await recordRaces(ctx, who, input.date, ghosts, faced, looks, createdAt);
   const row = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
-  if (!row) throw new GameError('保存できませんでした。もう一度どうぞ', 500);
+  if (!row) throw new GameError('保存できませんでした。もう一度どうぞ', HTTP.serverError);
   // 引退したときの順位を決めて残す（本物が30人以上なら本物、足りなければゴースト。おかわりもゴーストで出す）
   const real = await rankOf(ctx, row);
   const rank =
@@ -623,8 +641,8 @@ export function cardDataOf(
   const tone = run.end_reason === 'mishori' ? 'bad' : run.end_reason === 'kanso' && last?.place === 1 ? 'win' : 'good';
   const top = run.top_percent ?? 100;
   const en = run.lang === 'en';
-  const m = Number(run.date.slice(5, 7));
-  const day = Number(run.date.slice(8, 10));
+  const m = Number(run.date.slice(DATE_MONTH_START, DATE_MONTH_END));
+  const day = Number(run.date.slice(DATE_DAY_START, ISO_DATE_LEN));
   const tx = (s: string) => (en ? toEnglish(s) : s);
   const gen = run.gen ?? 1;
   return {
@@ -659,7 +677,7 @@ export function cardDataOf(
     waza: (JSON.parse(run.waza ?? '[]') as (Waza | `kuse:${Kuse}`)[]).filter((w): w is Waza => w in WAZA_NAME).map((w) => tx(WAZA_NAME[w])),
     kuse: (JSON.parse(run.waza ?? '[]') as string[])
       .filter((w) => w.startsWith('kuse:'))
-      .map((w) => w.slice(5) as Kuse)
+      .map((w) => w.slice('kuse:'.length) as Kuse)
       .filter((k) => k in KUSE_NAME)
       .map((k) => tx(KUSE_NAME[k])),
     nohint: run.nohint === 1,
@@ -707,6 +725,9 @@ export async function getRun(ctx: GameCtx, id: number): Promise<PublicRun | null
 /** 今夜の予想レースの締切（日本時間の21時。AGENTS.md「締切は夜の決まった時刻にそろえる」）。 */
 export const FINAL_CLOSE_HOUR_JST = 21;
 
+/** 今夜の予想レース（みんなのカモの夜）の枠の数（予想の枠は1〜6）。 */
+export const FINAL_LANES = 6;
+
 /** その日の決勝の締切の時刻（ミリ秒）。 */
 export function finalCloseAt(date: string): number {
   return Date.parse(`${date}T${String(FINAL_CLOSE_HOUR_JST).padStart(2, '0')}:00:00+09:00`);
@@ -717,7 +738,7 @@ export function finalCloseAt(date: string): number {
  * 出走表は日付で決まって公開だが、種がないと結果は計算できない（賭ける前に結果を知るずるを防ぐ）。
  */
 export async function finalSeed(salt: string, date: string): Promise<number> {
-  return parseInt((await sha256Hex(`final:${salt}:${date}`)).slice(0, 8), 16);
+  return parseInt((await sha256Hex(`final:${salt}:${date}`)).slice(0, SEED_HEX_LEN), HEX_RADIX);
 }
 
 export interface FinalView {
@@ -757,7 +778,7 @@ export async function getFinal(ctx: GameCtx, salt: string, playerId: string | nu
     seed = await finalSeed(salt, date);
     const res = simulateRace(field, seed, option.course, option.weather);
     winnerLane = field[res.order[0]!]!.lane;
-    top3 = res.order.slice(0, 3).map((i) => field[i]!.lane);
+    top3 = res.order.slice(0, PODIUM_PLACES).map((i) => field[i]!.lane);
   }
   return {
     date,
@@ -773,7 +794,7 @@ export async function getFinal(ctx: GameCtx, salt: string, playerId: string | nu
 }
 
 /** 今夜の予想レースに予想する（締切まで、1人1つ。出し直すと置きかわる）。 */
-export async function placeFinalBet(ctx: GameCtx, who: Who, raw: unknown, maxLane = 6): Promise<void> {
+export async function placeFinalBet(ctx: GameCtx, who: Who, raw: unknown, maxLane = FINAL_LANES): Promise<void> {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const { date, lane } = raw as { date?: unknown; lane?: unknown };
   if (typeof date !== 'string' || date !== jstDate(ctx.now())) throw new GameError('今夜の予想レースにだけ予想できます');
@@ -823,10 +844,10 @@ const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
 /** 引き継ぎコードを出す（24時間有効・1回だけ）。前に出したコードは消す。 */
 export async function issueTransfer(ctx: GameCtx, playerId: string): Promise<{ code: string; expiresAt: string }> {
-  const b = new Uint8Array(8);
+  const b = new Uint8Array(TRANSFER_CODE_LEN);
   crypto.getRandomValues(b);
   const code = [...b].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
-  const expiresAt = new Date(ctx.now() + 24 * 3600e3).toISOString();
+  const expiresAt = new Date(ctx.now() + TRANSFER_VALID_MS).toISOString();
   await ctx.db.batch([
     { sql: 'DELETE FROM kamo_transfer WHERE player_id = ? OR expires_at < ?', params: [playerId, new Date(ctx.now()).toISOString()] },
     { sql: 'INSERT INTO kamo_transfer (code, player_id, expires_at) VALUES (?, ?, ?)', params: [code, playerId, expiresAt] },
@@ -837,7 +858,7 @@ export async function issueTransfer(ctx: GameCtx, playerId: string): Promise<{ c
 /** 引き継ぎコードを使う。正しければ、そのプレイヤーの番号を返す（コードは消える）。 */
 export async function redeemTransfer(ctx: GameCtx, raw: unknown): Promise<string> {
   const code = typeof raw === 'string' ? raw.toUpperCase().replace(/[^0-9A-Z]/g, '') : '';
-  if (code.length !== 8) throw new GameError('コードは8文字です');
+  if (code.length !== TRANSFER_CODE_LEN) throw new GameError('コードは8文字です');
   const row = await ctx.db.get<{ player_id: string; expires_at: string }>('SELECT player_id, expires_at FROM kamo_transfer WHERE code = ?', code);
   if (!row || row.expires_at < new Date(ctx.now()).toISOString()) throw new GameError('コードが見つからないか、期限が切れています');
   await ctx.db.run('DELETE FROM kamo_transfer WHERE code = ?', code);
@@ -873,7 +894,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   if (before) return { id: before.id, rivals: JSON.parse(before.rivals) as Rival[] };
   // 候補: 同じ段・自分以外・ここ3日と今週。今日（今週）の分を先に、新しい順
   // ここ3日か今週（シーズンのゴーストは週の月曜の日付で残る）の、早いほうから
-  const since = jstDate(Date.parse(date + 'T12:00:00+09:00') - 3 * 24 * 3600e3);
+  const since = jstDate(Date.parse(date + 'T12:00:00+09:00') - GHOST_RECENT_DAYS * DAY_MS);
   const pool = await ctx.db.all<{ id: number; owner_player_id: string; rival: string }>(
     'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? ORDER BY (date = ?) DESC, id DESC LIMIT 60',
     stage as string,
@@ -885,7 +906,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   const primary = new Set(pool.map((g) => g.id));
   if (new Set(pool.map((g) => g.owner_player_id)).size < rivalsFor(stage as Stage)) {
     const lower = ({ yosen: 'maiden', junkessho: 'yosen', kessho: 'junkessho' } as Partial<Record<Stage, Stage>>)[stage as Stage];
-    const older = jstDate(Date.parse(date + 'T12:00:00+09:00') - 14 * 24 * 3600e3);
+    const older = jstDate(Date.parse(date + 'T12:00:00+09:00') - GHOST_OLDER_DAYS * DAY_MS);
     pool.push(
       ...(await ctx.db.all<{ id: number; owner_player_id: string; rival: string }>(
         'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? AND date < ? ORDER BY id DESC LIMIT 30',
@@ -975,7 +996,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     new Date(ctx.now()).toISOString(),
   );
   const row = await find();
-  if (!row) throw new GameError('相手を決められませんでした', 500);
+  if (!row) throw new GameError('相手を決められませんでした', HTTP.serverError);
   return { id: row.id, rivals: JSON.parse(row.rivals) as Rival[] };
 }
 
@@ -993,7 +1014,7 @@ export interface HallEntry {
 export async function getHall(ctx: GameCtx): Promise<{ date: string; entries: HallEntry[] }> {
   // 先週のシーズン（月曜の日付）の上位3羽（D106）
   // 今日の卵（D147）: 前の日のカモの上位3羽
-  const date = jstDate(ctx.now() - 24 * 3600e3);
+  const date = jstDate(ctx.now() - DAY_MS);
   const rows = await ctx.db.all<RunRow>('SELECT * FROM kamo_run WHERE date = ? AND egg_no = 0 ORDER BY score DESC, id ASC LIMIT 3', date);
   return { date, entries: rows.map((r) => ({ name: r.name, look: r.look, head: r.head, owner: ownerNickname(r.player_id), topPercent: r.top_percent })) };
 }
@@ -1031,8 +1052,10 @@ export async function getNews(ctx: GameCtx, playerId: string, since: number): Pr
     lastId: rows.length ? rows[0]!.id : since,
     races: rows.length,
     wins: rows.filter((r) => r.place === 1).length,
-    podium: rows.filter((r) => r.place <= 3).length,
-    recent: rows.slice(0, 5).map((r) => ({ ghostName: r.ghost_name, place: r.place, racer: ownerNickname(r.racer_player_id), racerPlace: r.racer_place })),
+    podium: rows.filter((r) => r.place <= PODIUM_PLACES).length,
+    recent: rows
+      .slice(0, NEWS_RECENT_MAX)
+      .map((r) => ({ ghostName: r.ghost_name, place: r.place, racer: ownerNickname(r.racer_player_id), racerPlace: r.racer_place })),
     nemesis: nem ? { nick: nem.nick, wins: nem.wins, losses: nem.losses } : null,
   };
 }
@@ -1064,7 +1087,7 @@ export interface LeagueView {
 
 /** リーグの合言葉（6文字）をでたらめに作る。読み違えやすい 0・1・I・L・O は使わない。 */
 function newCode(): string {
-  const b = new Uint8Array(6);
+  const b = new Uint8Array(SHORT_CODE_LEN);
   crypto.getRandomValues(b);
   return [...b].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
 }
@@ -1088,7 +1111,7 @@ export async function createLeague(ctx: GameCtx, playerId: string, raw: unknown)
 export async function joinLeague(ctx: GameCtx, playerId: string, raw: string): Promise<{ code: string; name: string }> {
   const code = raw.toUpperCase().replace(/[^0-9A-Z]/g, '');
   const lg = await ctx.db.get<{ code: string; name: string }>('SELECT code, name FROM kamo_league WHERE code = ?', code);
-  if (!lg) throw new GameError('そのリーグは見つかりません', 404);
+  if (!lg) throw new GameError('そのリーグは見つかりません', HTTP.notFound);
   const already = await ctx.db.get<{ code: string }>('SELECT code FROM kamo_league_member WHERE code = ? AND player_id = ?', code, playerId);
   if (already) return lg;
   const n = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_league_member WHERE code = ?', code);
@@ -1103,7 +1126,7 @@ export async function joinLeague(ctx: GameCtx, playerId: string, raw: string): P
 export async function setLeagueNick(ctx: GameCtx, playerId: string, rawCode: string, raw: unknown): Promise<{ nick: string }> {
   const code = rawCode.toUpperCase().replace(/[^0-9A-Z]/g, '');
   const me = await ctx.db.get<{ code: string }>('SELECT code FROM kamo_league_member WHERE code = ? AND player_id = ?', code, playerId);
-  if (!me) throw new GameError('そのリーグに入っていません', 404);
+  if (!me) throw new GameError('そのリーグに入っていません', HTTP.notFound);
   const text = raw && typeof raw === 'object' ? textOf((raw as { nick?: unknown }).nick ?? '') : '';
   if (!text.trim()) {
     await ctx.db.run('UPDATE kamo_league_member SET nick = NULL WHERE code = ? AND player_id = ?', code, playerId);

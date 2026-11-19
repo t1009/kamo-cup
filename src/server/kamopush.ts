@@ -11,6 +11,9 @@ import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { jstDate } from './kamo.ts';
 import { log } from './log.ts';
+import { HTTP } from './http.ts';
+import { HOUR_MINUTES, HOUR_SECONDS, JST_OFFSET_MS, SECOND_MS } from './time.ts';
+import { BASE64_BLOCK } from './encoding.ts';
 
 /** VAPID の鍵（公開鍵は 65 バイトの点、秘密鍵は 32 バイト。どちらも base64url）。 */
 export interface Vapid {
@@ -34,6 +37,16 @@ export const PUSH_FROM = { h: 20, m: 10 };
 export const PUSH_TO = { h: 20, m: 30 };
 /** 1人が残せる送り先の数（スマホとパソコンなど）。 */
 const PER_PLAYER = 3;
+/** 受け付ける通知の送り先（URL）の長さの上限（字） */
+const ENDPOINT_MAX = 600;
+/** P-256 の公開鍵の座標1つのバイト数（公開鍵は 0x04 の1バイト・x・y の順に並ぶ） */
+const P256_COORD_BYTES = 32;
+/** 公開鍵のうち x の終わりの位置（この位置は含まない） */
+const P256_X_END = 1 + P256_COORD_BYTES;
+/** 公開鍵のうち y の終わりの位置（この位置は含まない） */
+const P256_Y_END = P256_X_END + P256_COORD_BYTES;
+/** VAPID の JWT の有効な時間（時間） */
+const VAPID_JWT_HOURS = 12;
 /** 続けて失敗したら消す回数。 */
 const MAX_FAILS = 5;
 /** 送り先にしてよい通知サーバー（Chrome・Firefox・Safari・Edge）。 */
@@ -59,7 +72,7 @@ export async function subscribePush(ctx: GameCtx, playerId: string, raw: unknown
   } catch {
     throw new GameError('通知の送り先が読めません');
   }
-  if (endpoint.length > 600 || url.protocol !== 'https:' || !PUSH_HOST.test(url.hostname)) throw new GameError('この通知の送り先は使えません');
+  if (endpoint.length > ENDPOINT_MAX || url.protocol !== 'https:' || !PUSH_HOST.test(url.hostname)) throw new GameError('この通知の送り先は使えません');
   const lang = o.lang === 'en' ? 'en' : 'ja';
   await ctx.db.run(
     `INSERT INTO kamo_push (endpoint, player_id, lang, created_at) VALUES (?, ?, ?, ?)
@@ -81,9 +94,9 @@ export async function unsubscribePush(ctx: GameCtx, playerId: string, raw: unkno
 
 /** 今が送る時間か（日本時間の 20時10分〜20時29分）。 */
 export function inPushWindow(ms: number): boolean {
-  const d = new Date(ms + 9 * 3600e3);
-  const t = d.getUTCHours() * 60 + d.getUTCMinutes();
-  return t >= PUSH_FROM.h * 60 + PUSH_FROM.m && t < PUSH_TO.h * 60 + PUSH_TO.m;
+  const d = new Date(ms + JST_OFFSET_MS);
+  const t = d.getUTCHours() * HOUR_MINUTES + d.getUTCMinutes();
+  return t >= PUSH_FROM.h * HOUR_MINUTES + PUSH_FROM.m && t < PUSH_TO.h * HOUR_MINUTES + PUSH_TO.m;
 }
 
 /** 送った結果の数。 */
@@ -131,10 +144,10 @@ export async function sendTonight(
     } catch (e) {
       log.warn('通知を送れませんでした', e instanceof Error ? e.message : String(e));
     }
-    if (status >= 200 && status < 300) {
+    if (status >= HTTP.okMin && status < HTTP.okEnd) {
       rep.sent++;
       if (r.fails) await ctx.db.run('UPDATE kamo_push SET fails = 0 WHERE endpoint = ?', r.endpoint);
-    } else if (status === 404 || status === 410) {
+    } else if (status === HTTP.notFound || status === HTTP.gone) {
       rep.gone++;
       await ctx.db.run('DELETE FROM kamo_push WHERE endpoint = ?', r.endpoint);
     } else {
@@ -149,7 +162,7 @@ export async function sendTonight(
 
 /** base64url → バイト。 */
 export function fromB64url(s: string): Uint8Array<ArrayBuffer> {
-  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((BASE64_BLOCK - (s.length % BASE64_BLOCK)) % BASE64_BLOCK));
   const out = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
   return out;
@@ -166,7 +179,7 @@ async function signingKey(v: Vapid): Promise<CryptoKey> {
   const pub = fromB64url(v.publicKey);
   return crypto.subtle.importKey(
     'jwk',
-    { kty: 'EC', crv: 'P-256', x: toB64url(pub.slice(1, 33)), y: toB64url(pub.slice(33, 65)), d: v.privateKey, ext: true },
+    { kty: 'EC', crv: 'P-256', x: toB64url(pub.slice(1, P256_X_END)), y: toB64url(pub.slice(P256_X_END, P256_Y_END)), d: v.privateKey, ext: true },
     { name: 'ECDSA', namedCurve: 'P-256' },
     false,
     ['sign'],
@@ -177,7 +190,7 @@ async function signingKey(v: Vapid): Promise<CryptoKey> {
 export async function vapidJwt(key: CryptoKey, aud: string, sub: string, nowMs: number): Promise<string> {
   const enc = new TextEncoder();
   const head = toB64url(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
-  const body = toB64url(enc.encode(JSON.stringify({ aud, exp: Math.floor(nowMs / 1000) + 12 * 3600, sub })));
+  const body = toB64url(enc.encode(JSON.stringify({ aud, exp: Math.floor(nowMs / SECOND_MS) + VAPID_JWT_HOURS * HOUR_SECONDS, sub })));
   const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(`${head}.${body}`)));
   return `${head}.${body}.${toB64url(sig)}`;
 }

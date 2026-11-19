@@ -11,6 +11,7 @@ import { PER_NETWORK, jstDate } from './kamo.ts';
 import { getMain } from './kamocup.ts';
 import { getLastRace } from './kamolast.ts';
 import { balance, credit } from './kamowallet.ts';
+import { DAY_MS, ISO_DATE_LEN } from './time.ts';
 
 export type TicketRace = 'main' | 'last';
 const RACES: readonly TicketRace[] = ['main', 'last'];
@@ -146,7 +147,7 @@ export async function buyTicket(ctx: GameCtx, salt: string, who: Who, raw: unkno
 
 /** 払い戻し（財布を開いたとき。外れも0で記帳して、次から見に行かない）。 */
 export async function settleTickets(ctx: GameCtx, salt: string, playerId: string, today: string): Promise<void> {
-  const from = new Date(Date.parse(`${today}T00:00:00Z`) - SETTLE_DAYS * 86400e3).toISOString().slice(0, 10);
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - SETTLE_DAYS * DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
   const rows = await ctx.db.all<{ date: string; race: string; kind: string }>(
     `SELECT t.date, t.race, t.kind FROM kamo_ticket t WHERE t.player_id = ? AND t.date >= ?
      AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = t.player_id AND l.kind = 'ticketwin' AND l.ref = t.date || ':' || t.race || ':' || t.kind)`,

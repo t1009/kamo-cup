@@ -16,6 +16,13 @@ import { openNodeDb } from './db-node.ts';
 import type { GameCtx, Words } from './ctx.ts';
 import { log } from './log.ts';
 import { pushBatchFrom, sendTonight, vapidFrom } from './kamopush.ts';
+import { HTTP } from './http.ts';
+import { MINUTE_MS } from './time.ts';
+
+/** 手元で動かすときの既定のポート番号 */
+const DEFAULT_PORT = 8787;
+/** 毎晩の通知を送る時間かを見る間隔（ミリ秒） */
+const PUSH_CHECK_MS = MINUTE_MS;
 
 const root = resolve(dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
 
@@ -33,7 +40,7 @@ function loadEnv(path: string): void {
 loadEnv(join(root, '.env'));
 
 const env = process.env;
-const port = Number(env.PORT ?? 8787);
+const port = Number(env.PORT ?? DEFAULT_PORT);
 const dbPath = env.DB_PATH === ':memory:' ? ':memory:' : resolve(root, env.DB_PATH ?? 'data/kamo-cup.db');
 const publicOrigin = env.PUBLIC_ORIGIN ?? `http://localhost:${port}`;
 const adminToken = env.ADMIN_TOKEN ?? '';
@@ -94,7 +101,7 @@ app.route(
 app.use('/*', serveStatic({ root: 'dist', rewriteRequestPath: (p) => p }));
 // そのほかのパスは画面を返す
 app.get('*', async (c) => {
-  if (!existsSync(join(dist, 'duck.html'))) return c.text('画面がまだ作られていません。npm run build を実行してください', 503);
+  if (!existsSync(join(dist, 'duck.html'))) return c.text('画面がまだ作られていません。npm run build を実行してください', HTTP.unavailable);
   return c.html(await duckHtml());
 });
 
@@ -102,7 +109,7 @@ app.get('*', async (c) => {
 if (vapid)
   setInterval(
     () => void sendTonight(ctx, vapid, fetch, { max: pushBatchFrom(env.KAMO_PUSH_BATCH) }).catch((e: unknown) => log.error('通知の送信で失敗', e)),
-    60_000,
+    PUSH_CHECK_MS,
   ).unref();
 
 serve({ fetch: app.fetch, port }, (info) => {

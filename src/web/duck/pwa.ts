@@ -12,6 +12,10 @@ interface InstallPromptEvent extends Event {
 let deferred: InstallPromptEvent | null = null;
 let onInstallable: (() => void) | null = null;
 const LATER_KEY = 'kamo_install_later';
+/** Service Worker の準備を待つ時間（ミリ秒）。過ぎたら通知は使えないものとする。 */
+const SW_READY_WAIT_MS = 3000;
+/** Base64 の文字の区切り（4文字ずつ。足りない分を = で埋める）。 */
+const B64_BLOCK = 4;
 
 /**
  * 起動のときに1回: 合図を受け取る用意と、Service Worker の登録。言葉は通知の文に使う。
@@ -120,7 +124,7 @@ function serverKey(): Promise<string | null> {
 /** 登録済みの Service Worker（3秒待っても準備ができなければ null）。 */
 async function registration(): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null;
-  return Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
+  return Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => setTimeout(() => r(null), SW_READY_WAIT_MS))]);
 }
 
 let synced = false;
@@ -180,7 +184,7 @@ async function postSub(path: string, body: unknown): Promise<boolean> {
 
 /** サーバーの通知の鍵（URL 向けの Base64）をバイト列に戻す。subscribe にはこの形で渡す。 */
 function fromB64url(s: string): Uint8Array<ArrayBuffer> {
-  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((B64_BLOCK - (s.length % B64_BLOCK)) % B64_BLOCK));
   const out = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
   return out;

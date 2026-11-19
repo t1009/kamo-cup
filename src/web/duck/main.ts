@@ -89,6 +89,8 @@ import {
   G1_LINE,
   SEASON_RACES,
   DAY_RACES_MAX,
+  DAY_OUT_PLACE,
+  DAY_OUT_STREAK,
   type Career,
   type Course,
   type Entrant,
@@ -144,6 +146,167 @@ import { starByName } from '../../core/duckstars.ts';
 import { DEFAULT_PREP, HANDICAP_BACK, HCAP_LABEL, handicapStep, type VersusPrep } from '../../core/duckversus.ts';
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
 import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade, type Memo } from '../../core/duckmemo.ts';
+import {
+  ACH_TOAST_GAP_MS,
+  ACH_TOAST_OUT_MS,
+  ACH_TOAST_REMOVE_MS,
+  BUSY_DELAY_MS,
+  CARD_GIF_DELAY_MS,
+  FETCH_RETRY_WAIT_MS,
+  FETCH_TIMEOUT_MS,
+  ICS_REVOKE_DELAY_MS,
+  ISO_DATE_LEN,
+  JST_OFFSET_MS,
+  LIVE_POLL_MS,
+  LIVE_TICK_MS,
+  MATCH_DONE_PAUSE_MS,
+  MATCH_DOTS_STEP_MS,
+  MATCH_MIN_MS,
+  MATCH_ROW_STEP_MS,
+  MATCH_TIMEOUT_MS,
+  ME_TIMEOUT_MS,
+  PAINT_WAIT_MS,
+  RACE_END_PAUSE_MS,
+  RUN_POST_TIMEOUT_MS,
+  SECOND_MS,
+  WATCH_POLL_STARTED_MS,
+  WATCH_POLL_WAIT_MS,
+} from './timing.ts';
+
+// ---------------------------------------------------------------- 画面で使う数（大きさ・数の上限など。時間の数は timing.ts）
+
+/** 端末の鍵: 乱数を36進の文字にする（0〜9 と a〜z）。 */
+const KEY_RADIX = 36;
+/** 端末の鍵の文字数（乱数の文字の先頭「0.」のあとから取る）。 */
+const KEY_LEN = 8;
+
+/** カモのドット絵の倍率: 卵がかえった画面の大きなカモ。 */
+const DUCK_SCALE_HERO = 8;
+/** カモのドット絵の倍率: 画面の上に1羽だけ出すカモ（引退・結果など）。 */
+const DUCK_SCALE_INTRO = 6;
+/** カモのドット絵の倍率: 今日のカモの欄・レース結果の見出しのカモ。 */
+const DUCK_SCALE_CARD = 4;
+/** カモのドット絵の倍率: 小さな枠の中のカモ。 */
+const DUCK_SCALE_SMALL = 3;
+/** 卵の絵（hatch.ts）の倍率。 */
+const EGG_SCALE = 6;
+/** 調教とエサのアニメの倍率（狭くない画面）。 */
+const MINI_SCALE = 3;
+/** 調教とエサのアニメを2倍に落とす画面の幅（CSS ピクセル。これより狭いとき）。 */
+const MINI_NARROW_W = 360;
+/** エサの反応の「好物」のハートの倍率。 */
+const HEART_SCALE = 4;
+/** 実績解除の知らせのトロフィーの倍率。 */
+const ACH_ICON_SCALE = 3;
+/** 「ホーム画面に置く」の欄に出すカモの見た目の番号。 */
+const INSTALL_DUCK_LOOK = 530;
+/** 見た目の番号の桁数（000〜999。3桁にそろえて出す）。 */
+const LOOK_DIGITS = 3;
+
+/** レースの絵を映す横幅の上限（CSS ピクセル。配信モード）。 */
+const RACE_MAX_W_STREAM = 760;
+/** レースの絵を映す横幅の上限（CSS ピクセル。スマホの画面）。 */
+const RACE_MAX_W = 480;
+/** 配信モードで、レースの絵を3倍にする横幅（CSS ピクセル。これ以上のとき）。 */
+const RACE_BIG_W = 720;
+/** 配信モードの広い画面での、レースの絵の倍率。 */
+const RACE_SCALE_BIG = 3;
+/** レースの絵の横幅の下限（ドット）。 */
+const RACE_VIEW_MIN = 150;
+/** レースの絵の横幅の上限（ドット）。 */
+const RACE_VIEW_MAX = 240;
+
+/** 卵が割れるまでのタップの最少回数。 */
+const HATCH_TAPS_MIN = 4;
+/** 卵が割れるまでのタップの回数のばらつき（最少回数に 0〜これ未満を足す。4〜6回）。 */
+const HATCH_TAPS_SPREAD = 3;
+
+/** 最後の着順が分からないとき（まだ走っていない）の代わりの着順（6羽立てのしんがり。1着でなければよい）。 */
+const LAST_PLACE_UNKNOWN = 6;
+/** 着順のマスの色分けの数（1〜3着と、4着以下はまとめて同じ色）。 */
+const STRIP_PLACE_CLASSES = 4;
+/** 結果の画面でカモがしょんぼりする着順（これ以下）。 */
+const SAD_PLACE = 5;
+/** 近走の着順のマスの数（直近の何走か）。 */
+const RECENT_RUNS = 5;
+/** 成績表で、区間の順位を灰色にする順位（これ以下。5〜6番目）。 */
+const FORM_BAD_RANK = 5;
+/** 成績表で、区間の順位が分からないときの順位（6羽のしんがり扱い）。 */
+const FORM_RANK_UNKNOWN = 6;
+/** 先行が多いとみる羽数（これ以上で、前が競り合ってばてやすい）。 */
+const SENKO_CROWD = 3;
+
+/** 見通しの「伸び」の倍率の上限（コアの育ち方と同じ。プロテインの3倍まで）。 */
+const GROW_RATE_MAX = 3;
+/** 見通しの矢印（↑・↓）を並べる数の上限。 */
+const ARROW_MAX = 3;
+/** 同じエサが何回続くと、すねやすさが上がるか（この回数以上）。 */
+const SULK_STREAK_HIGH = 3;
+/** 同じエサを3回以上続けたときの、すねる確率の目安（割）。コアの7割。 */
+const SULK_TENTHS_HIGH = 7;
+/** 同じエサを2回続けたときの、すねる確率の目安（割）。コアの4割。 */
+const SULK_TENTHS_LOW = 4;
+/** いっしょに走る相手の欄に出す数（段の高い順）。 */
+const PARTNER_SHOW = 6;
+
+/** 出走表の印（新聞の予想）の種を、レースの種からずらす数。サーバーと同じ。 */
+const MARKS_SEED_SHIFT = 7;
+/** 観客の賭け（決勝のオッズ）の種を、レースの種からずらす数。サーバーと同じ。 */
+const CROWD_SEED_SHIFT = 11;
+/** 実況の欄に出す行の数（新しい順）。 */
+const TALK_LINES = 3;
+/** マッチング中の「...」の点の数の上限（1〜この数をくり返す）。 */
+const MATCH_DOTS_MAX = 3;
+/** ゴーストと比べるとき、1回の描画のあいだに比べる羽数。 */
+const GHOST_STEP = 60;
+/** ログインの案内を強めに出す、育てたカモの数（これ以上）。 */
+const GUARD_NUDGE_RAISED = 10;
+/** 気質の値の幅（-2〜2。答え合わせの目盛りの両はし。コアと同じ）。 */
+const STAT_MAX = 2;
+
+/** 送れなかった引退の記録を端末に覚えておく数（新しいものから）。 */
+const PENDING_MAX = 5;
+/** 見た21時の G1 の結果を端末に覚えておく組の数（新しいものから）。 */
+const CUP_SEEN_MAX = 30;
+/** ひとことに添える、いまの画面の見出しの文字数の上限。 */
+const FEEDBACK_SCREEN_MAX = 40;
+/** カモ図鑑で、育てたカモを出す数の上限（新しい順）。 */
+const ALBUM_RAISED_SHOW = 60;
+/** 引きつぎのコードを、見やすく2つに分けて出すときの前半の文字数。 */
+const TRANSFER_CODE_HALF = 4;
+/** 的中カードで「〇人中△人だけ」と言う、予想した人数の下限（これ未満は「〇人中△人が的中」。カードと同じ）。 */
+const HIT_ONLY_MIN = 5;
+/** 仲間内リーグの順位表に出す上位の数（あなたはその外でも出す）。 */
+const LEAGUE_SHOW_TOP = 50;
+/** 今日の順位に並ぶ上位の数（サーバーが返す数。あなたがその外なら「…」のあとに出す）。 */
+const WEEK_TOP_ROWS = 20;
+/** 珍しい実績とみる解除率（％。これ未満）。 */
+const ACH_RARE_RATE = 10;
+/** 引退したカモの活躍の欄に出す、最近のレースの数。 */
+const NEWS_RECENT_SHOW = 3;
+/** サーバーの不具合とみる HTTP の状態番号（これ以上なら、あとで送り直す）。 */
+const SERVER_ERROR_STATUS = 500;
+
+/** 英語の序数で、下2桁がこの範囲なら th（11th・12th・13th）。下限。 */
+const ORDINAL_TEEN_MIN = 11;
+/** 英語の序数で、下2桁がこの範囲なら th。上限。 */
+const ORDINAL_TEEN_MAX = 13;
+/** 10進の位取り（序数は下1桁で決まる）。 */
+const DECIMAL_BASE = 10;
+
+/** 一緒に見る部屋で、見る人の画面を遅らせる秒数の選択肢（サーバーの WATCH_DELAYS と同じ）。 */
+const WATCH_DELAY_SEC = { none: 0, short: 5, long: 10 } as const;
+/** 対戦の部屋で、手順を選ぶ時間の選択肢（秒。サーバーの ROOM_PREP_SECS と同じ）。 */
+const ROOM_PREP_SEC = { short: 40, normal: 60, long: 90, longest: 120 } as const;
+
+/** 印（◎・○・△）の札の色分けの番号（CSS の f1〜f3・g1〜g3・m1〜m3）。 */
+const MARK_CLASS = { '◎': 1, '○': 2, '△': 3 } as const;
+/** 調教の手ごたえの印ごとの、光る星の数。 */
+const FEEL_STARS = { '◎': 3, '○': 2, '△': 1 } as const;
+/** エサの反応ごとの、印の色分けの番号（CSS の m1〜m3）。 */
+const MOOD_CLASS: Record<FoodMood, number> = { love: 1, normal: 2, sulk: 3 };
+/** おまかせでレースを選ぶときの、合いそうの印ごとの点（大きいほど先に選ぶ。印がないときは1）。 */
+const FIT_RANK: Partial<Record<string, number>> = { '◎': 3, '○': 2, '△': 0 };
 
 applyPalette();
 const app = document.getElementById('app')!;
@@ -158,7 +321,9 @@ function playerKey(): string {
   try {
     let k = localStorage.getItem('duck_key');
     if (!k) {
-      k = Math.random().toString(36).slice(2, 10);
+      k = Math.random()
+        .toString(KEY_RADIX)
+        .slice(2, 2 + KEY_LEN);
       localStorage.setItem('duck_key', k);
     }
     return k;
@@ -186,7 +351,9 @@ const dateParam = new URLSearchParams(location.search).get('date');
 /** 遊ぶ日付（?date=YYYY-MM-DD。なければサーバーの今日。どちらもなければ端末の今日）。 */
 let date = ((): string => {
   const d = dateParam;
-  return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) ? d : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`))
+    ? d
+    : new Date(Date.now() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN);
 })();
 let career: Career | null = null;
 /** 卵の番号（0 = 今週の卵（シーズン）、1 以上はその日のおかわり）。 */
@@ -338,10 +505,10 @@ function lastSeasonScreen(): void {
   const c = career;
   mount(`
     <div class="res-head dot">${tr('昨日のカモが引退します')}</div>
-    <div class="intro">${duck(c.look, 0, 6)}</div>
+    <div class="intro">${duck(c.look, 0, DUCK_SCALE_INTRO)}</div>
     <section class="frame small center"><b>${esc(c.name)}</b> ${c.races.length}${tr('戦')}　${stripHtml(c)}<br>${tr('日が変わったので、走った分で引退です。読み当てをして、引退カードにしましょう。そのあと今日の卵へ。')}</section>
     <div class="go-dock"><button class="go dot" data-go>${tr('読み当てへ')}</button></div>`);
-  app.querySelector('[data-go]')!.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? 6), { once: true });
+  app.querySelector('[data-go]')!.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? LAST_PLACE_UNKNOWN), { once: true });
 }
 
 /**
@@ -377,11 +544,11 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   const champion = c.endReason === 'kanso';
   const st = streak(loadAlbum().days, date);
   // 引退の決まり（今のクラスのもの。D147）
-  const outN = c.stage === 'yosen' ? 3 : c.stage === 'junkessho' ? 2 : 0;
+  const outN = DAY_OUT_STREAK[c.stage] ?? 0;
   const streakNow = (() => {
     let n = 0;
     const same = (s: string) => (c.stage === 'junkessho' ? s === 'junkessho' || s === 'g2' : s === c.stage);
-    for (let k = c.races.length - 1; k >= 0 && same(c.races[k]!.stage) && c.races[k]!.place >= 4; k--) n++;
+    for (let k = c.races.length - 1; k >= 0 && same(c.races[k]!.stage) && c.races[k]!.place >= DAY_OUT_PLACE; k--) n++;
     return n;
   })();
   const rule = done
@@ -398,7 +565,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
     ${done ? '' : goingBar(v.week)}
     <section class="frame season-box">
-      <div class="season-duck">${duck(c.look, 0, 4, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>
+      <div class="season-duck">${duck(c.look, 0, DUCK_SCALE_CARD, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>
         <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${c.races.length}${tr('戦')}・${tr('賞金')} ${c.prize} pt</span></div>
         ${c.lineage ? `<div class="small lineage">${lineageLine(c.lineage)}</div>` : ''}${v.pedigree ? pedigreeHtml(c.name, v.pedigree) : ''}
         <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
@@ -429,7 +596,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   if (lastMode || lastInvite) void fillLast();
   void fillTonight();
   fillInstall();
-  app.querySelector('[data-quiz]')?.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? 6), { once: true });
+  app.querySelector('[data-quiz]')?.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? LAST_PLACE_UNKNOWN), { once: true });
   app.querySelector('[data-week]')!.addEventListener('click', () => void weekScreen());
   app.querySelector('[data-final]')!.addEventListener('click', () => void finalScreen());
   app.querySelector('[data-again]')?.addEventListener('click', () => practiceEgg());
@@ -497,7 +664,7 @@ function cupSeen(id: number): boolean {
 function markCupSeen(id: number): void {
   try {
     const list = (JSON.parse(localStorage.getItem('kamo_cup_seen') ?? '[]') as unknown[]).filter((x): x is number => typeof x === 'number');
-    localStorage.setItem('kamo_cup_seen', JSON.stringify([...list, id].slice(-30)));
+    localStorage.setItem('kamo_cup_seen', JSON.stringify([...list, id].slice(-CUP_SEEN_MAX)));
   } catch {
     /* 覚えられなくても見られる */
   }
@@ -535,7 +702,7 @@ function watchCup(v: SeasonView): void {
 
 /** 時刻（日本時間の「20:30」）。 */
 function jstTime(iso: string): string {
-  const d = new Date(Date.parse(iso) + 9 * 3600e3);
+  const d = new Date(Date.parse(iso) + JST_OFFSET_MS);
   // 英語の人は日本の外にいることが多いので、日本時間と書く（D139）
   return `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}${lang === 'en' ? ' JST' : ''}`;
 }
@@ -751,7 +918,8 @@ function fillInstall(): void {
     box.innerHTML = '';
     return;
   }
-  box.innerHTML = enPunct(`<section class="frame small install-box"><div class="install-head">${duck(530, 0, 2, 'joy')}<h2>${tr('ホーム画面に置く')}</h2></div>
+  box.innerHTML =
+    enPunct(`<section class="frame small install-box"><div class="install-head">${duck(INSTALL_DUCK_LOOK, 0, 2, 'joy')}<h2>${tr('ホーム画面に置く')}</h2></div>
     <div>${tr('アプリのように1回で開けます。20時20分の通知も受け取れます。')}</div>
     ${way === 'ios' ? `<div class="small install-how">${tr(isIos() && /ipad/i.test(navigator.userAgent) ? '画面の上の共有ボタン → 「ホーム画面に追加」' : '画面の下の共有ボタン → 「ホーム画面に追加」')}</div>` : ''}
     <div class="btns tight">${way === 'prompt' ? `<button class="btn yellow dot" data-install-go>${tr('置く')}</button>` : ''}<button class="btn dot" data-install-later>${tr('あとで')}</button></div></section>`);
@@ -781,7 +949,7 @@ function downloadIcs(): void {
     .toISOString()
     .replace(/[-:]/g, '')
     .replace(/\.\d+Z$/, 'Z');
-  const day = new Date(now.getTime() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+  const day = new Date(now.getTime() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN).replace(/-/g, '');
   const url = `${location.origin}/duck.html`;
   const lines = [
     'BEGIN:VCALENDAR',
@@ -823,7 +991,7 @@ function downloadIcs(): void {
   setTimeout(() => {
     URL.revokeObjectURL(a.href);
     a.remove();
-  }, 1000);
+  }, ICS_REVOKE_DELAY_MS);
 }
 
 // ---------------------------------------------------------------- 一緒に見る部屋（D143。配信でネタバレしない）
@@ -881,8 +1049,8 @@ function watchScreen(code: string): void {
     const raceName = v.race === 'last' ? tr('21:15 ファイナルレース') : tr('21:00 メインレース');
     const head = `<section class="frame small center"><b>${esc(raceName)}</b>${v.title && v.title !== 'ファイナルレース' && v.title !== 'メインレース' ? `<br>${esc(trx(v.title))}` : ''}<br>${jpDay(v.date)}</section>`;
     if (v.startedAt) {
-      const startAt = Date.parse(v.startedAt) + (v.host ? 0 : v.delay * 1000);
-      const left = Math.ceil((startAt - (Date.now() + skew)) / 1000);
+      const startAt = Date.parse(v.startedAt) + (v.host ? 0 : v.delay * SECOND_MS);
+      const left = Math.ceil((startAt - (Date.now() + skew)) / SECOND_MS);
       box.innerHTML = enPunct(
         `${head}<section class="frame center"><div class="dot watch-count">${left > 0 ? tr('あと {n} 秒で発走', { n: left }) : tr('発走！')}</div></section>`,
       );
@@ -895,7 +1063,9 @@ function watchScreen(code: string): void {
           ? `<section class="frame small"><h2>${tr('この部屋のリンク（コメント欄に貼る）')}</h2><div class="share-url dot">${esc(watchUrl(v.code))}</div>
         <div class="btns tight"><button class="btn dot" data-watch-copy>${tr('リンクをコピー')}</button></div>
         <div class="small">${tr('配信の遅れに合わせて、見る人の画面を遅らせる')}</div>
-        <div class="train">${[0, 5, 10].map((d) => `<button class="chip" data-watch-delay="${d}" aria-pressed="${v!.delay === d}">${d ? tr('{n}秒', { n: d }) : tr('遅らせない')}</button>`).join('')}</div></section>
+        <div class="train">${Object.values(WATCH_DELAY_SEC)
+          .map((d) => `<button class="chip" data-watch-delay="${d}" aria-pressed="${v!.delay === d}">${d ? tr('{n}秒', { n: d }) : tr('遅らせない')}</button>`)
+          .join('')}</div></section>
         <div class="go-dock"><button class="go dot" data-watch-start ${v.ready ? '' : 'disabled'}>${v.ready ? tr('スタート（全員で見る）') : tr('締切のあと、レースが走ってから押せます')}</button></div>`
           : `<section class="frame small center">${tr('配信者がスタートを押すと、全員で同時にレースを見られます。この部屋では、スタートまで結果は出ません。')}${v.delay ? `<br>${tr('配信に合わせて {n} 秒遅れて始まります', { n: v.delay })}` : ''}</section>
         <div class="go-dock"><div class="go dot off">${tr('スタートを待っています…')}</div></div>`
@@ -948,7 +1118,7 @@ function watchScreen(code: string): void {
       /* 通信できなければ、次にもう一度 */
     }
     render();
-    timer = window.setTimeout(() => void poll(), v?.startedAt ? 500 : 3000);
+    timer = window.setTimeout(() => void poll(), v?.startedAt ? WATCH_POLL_STARTED_MS : WATCH_POLL_WAIT_MS);
   };
   const play = () => {
     if (!v || played) return;
@@ -1113,7 +1283,7 @@ async function extraWaitScreen(): Promise<void> {
   if (m.settled && m.fixed && m.heatId !== null && m.prep) {
     mount(
       enPunct(`<div class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
-      <section class="frame small center">${duck(c.look, 0, 3)}<br>${esc(c.name)}${tr('のレースが終わりました')}</section>
+      <section class="frame small center">${duck(c.look, 0, DUCK_SCALE_SMALL)}<br>${esc(c.name)}${tr('のレースが終わりました')}</section>
       <div class="go-dock"><button class="go dot" data-x-watch>${tr('結果を見る')}</button></div>`),
     );
     app.querySelector('[data-x-watch]')!.addEventListener(
@@ -1151,7 +1321,7 @@ async function extraWaitScreen(): Promise<void> {
   }
   mount(
     enPunct(`<div class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
-    <section class="frame small center">${duck(c.look, 0, 3)}<br>${tr('{name}は、今夜{t}の G1 に出走します。21時を過ぎたら、おかわりの卵の続きから結果を見られます。', { name: esc(c.name), t: jstTime(m.startAt) })}</section>
+    <section class="frame small center">${duck(c.look, 0, DUCK_SCALE_SMALL)}<br>${tr('{name}は、今夜{t}の G1 に出走します。21時を過ぎたら、おかわりの卵の続きから結果を見られます。', { name: esc(c.name), t: jstTime(m.startAt) })}</section>
     ${m.closed ? `<div class="go-dock"><div class="go dot off">${tr('締め切りました。21時に発走します')}</div></div>` : `<div class="btns one"><button class="btn dot" data-x-cancel>${tr('申し込みをやめる（CPU の G1 を走る）')}</button></div>`}
     <div class="btns one"><button class="btn dot" data-x-home>${tr('はじめの画面へ')}</button></div>`),
   );
@@ -1423,7 +1593,7 @@ function loadProgress(): Progress | null {
 function pendingRuns(): unknown[] {
   try {
     const v = JSON.parse(localStorage.getItem('kamo_pending') ?? '[]') as unknown;
-    return Array.isArray(v) ? v.slice(-5) : [];
+    return Array.isArray(v) ? v.slice(-PENDING_MAX) : [];
   } catch {
     return [];
   }
@@ -1432,7 +1602,7 @@ function pendingRuns(): unknown[] {
 /** 送れなかった引退の記録を端末に覚える（新しい5件まで。空なら消す）。 */
 function setPendingRuns(list: unknown[]): void {
   try {
-    if (list.length) localStorage.setItem('kamo_pending', JSON.stringify(list.slice(-5)));
+    if (list.length) localStorage.setItem('kamo_pending', JSON.stringify(list.slice(-PENDING_MAX)));
     else localStorage.removeItem('kamo_pending');
   } catch {
     /* 保存できない端末では、送り直さない */
@@ -1461,7 +1631,7 @@ function saveAlbum(a: Album): void {
 const placeCells = (places: readonly number[]): string =>
   places.length
     ? `<span class="pcells" title="${tr('近走')}">${places
-        .slice(-5)
+        .slice(-RECENT_RUNS)
         .map((p) => `<i class="pc${p === 1 ? ' p1' : p === 2 ? ' p2' : ''}">${p}</i>`)
         .join('')}</span>`
     : '';
@@ -1507,8 +1677,10 @@ const lookLabel = (l: number): string =>
     .join(lang === 'en' ? ', ' : '・');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** 日付の見せ方（日本語は「11月12日」、英語は「Nov 12」）。 */
-const jpDay = (d: string) =>
-  lang === 'en' ? `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}` : `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`;
+const jpDay = (d: string) => {
+  const [, month = 0, day = 0] = d.slice(0, ISO_DATE_LEN).split('-').map(Number);
+  return lang === 'en' ? `${MONTHS[month - 1]} ${day}` : `${month}月${day}日`;
+};
 const WEATHER_ICON: Record<Weather, string> = { hare: 'taiyou', ame: 'icon-ame', kaze: 'icon-kaze' };
 /** 天気の札（ドット絵のアイコンと名前）。 */
 const weatherTag = (w: Weather) => `<span class="wtag ${w} dot">${px(WEATHER_ICON[w], 1)}${tr(WEATHER_LABEL[w])}</span>`;
@@ -1518,10 +1690,10 @@ const courseBar = (c: Course, marker = false) =>
 
 /** レースの絵の倍率と横幅（ドット）。どのスマホでも2倍以上で映し、横幅で画面に合わせる。 */
 function raceView(): { scale: number; width: number } {
-  const w = Math.min(window.innerWidth, streamMode() ? 760 : 480);
-  const scale = streamMode() && w >= 720 ? 3 : 2;
+  const w = Math.min(window.innerWidth, streamMode() ? RACE_MAX_W_STREAM : RACE_MAX_W);
+  const scale = streamMode() && w >= RACE_BIG_W ? RACE_SCALE_BIG : 2;
   // 横幅は偶数（ゴール前の2倍のカットインを、ちょうど整数倍にするため。D129）
-  return { scale, width: Math.max(150, Math.min(240, Math.floor(w / scale))) & ~1 };
+  return { scale, width: Math.max(RACE_VIEW_MIN, Math.min(RACE_VIEW_MAX, Math.floor(w / scale))) & ~1 };
 }
 /**
  * 配信モード（配信の画面に映しやすいよう、画面を広く・字とレースの絵を大きくする）。?stream=1 か、配信のきまりのページのボタンで入る。端末ごとに覚える。
@@ -1547,7 +1719,7 @@ function setStreamMode(on: boolean): void {
 
 /** 調教とエサのアニメの倍率（狭い画面では2倍）。 */
 function miniScale(): number {
-  return window.innerWidth < 360 ? 2 : 3;
+  return window.innerWidth < MINI_NARROW_W ? 2 : MINI_SCALE;
 }
 /** 音のボタンの中身（ドット絵のスピーカーと文字）。 */
 function soundIcon(): string {
@@ -1581,7 +1753,7 @@ function openPage(kind: PageKind): void {
 /** ひとことを送る欄（D185）。いまの画面の上に重ねて開く。名前や連絡先は書かないよう頼む。 */
 function openFeedback(): void {
   document.querySelector('.sheet')?.remove();
-  const screen = (app.querySelector('.res-head')?.textContent ?? '').trim().slice(0, 40);
+  const screen = (app.querySelector('.res-head')?.textContent ?? '').trim().slice(0, FEEDBACK_SCREEN_MAX);
   const el = document.createElement('div');
   el.className = 'sheet';
   el.setAttribute('role', 'dialog');
@@ -1665,7 +1837,7 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
 function nextDay(d: string): string {
   const x = new Date(`${d}T00:00:00Z`);
   x.setUTCDate(x.getUTCDate() + 1);
-  return x.toISOString().slice(0, 10);
+  return x.toISOString().slice(0, ISO_DATE_LEN);
 }
 
 // ---------------------------------------------------------------- 卵（今週の卵・おかわりの卵）
@@ -1680,7 +1852,7 @@ function eggScreen(): void {
     <div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>
     ${!eggNo && beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
     <div class="res-head dot">${eggNo ? `${jpDay(date)}${tr('の')}${tr('おかわりの卵（')}${eggNo}${tr('個目）')}` : lang === 'en' ? `Today's egg · ${jpDay(date)}` : `${jpDay(date)}の今日の卵`}</div>
-    <div class="egg-box"><canvas data-egg style="width:${HATCH_W * 6}px;height:${HATCH_H * 6}px"></canvas></div>
+    <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
     ${eggNo && online ? `<section class="frame items-box"><h2>${tr('道具を使う（1つまで・おかわりの卵だけ）')}</h2><div class="train" data-items>${ITEMS.map((it) => `<button class="chip" data-item="${it.id}" aria-pressed="${usedItems.includes(it.id)}" ${usedItems.length ? 'disabled' : ''}>${tr(it.name)} <span class="small">${it.price}pt</span></button>`).join('')}</div><div class="small" data-item-msg>${usedItems.length ? `${tr(ITEMS.find((x) => x.id === usedItems[0])!.name)}${tr('を使いました。卵を割ると効きます')}` : tr('割る前に選ぶ。pt を使います')}</div></section>` : ''}
     ${!eggNo && online ? '<div data-parents></div>' : ''}
@@ -1706,7 +1878,7 @@ function eggScreen(): void {
       <div class="small muted">${tr('順位に入るのは今日の卵だけ。おかわり（練習）の卵は1日1個、広告を見て遊べる。')}</div></details>`);
   // 何回で割れるかは、その日の卵で決まる（4〜6回）。今週の卵は週の月曜の日付
   const next = newCareer(date, KEY, eggNo);
-  const taps = 4 + (next.look % 3);
+  const taps = HATCH_TAPS_MIN + (next.look % HATCH_TAPS_SPREAD);
   const hint = app.querySelector<HTMLElement>('[data-hint]')!;
   const say = [tr('コツン'), tr('ピシッ'), tr('ゆらゆら'), tr('パキッ'), tr('もうすこし')];
   stop = startHatch(
@@ -1911,13 +2083,13 @@ function introScreen(): void {
   const c = career!;
   mount(`
     <div class="res-head dot">${tr('かえった！')}</div>
-    <div class="intro">${duck(c.look, 0, 8)}</div>
+    <div class="intro">${duck(c.look, 0, DUCK_SCALE_HERO)}</div>
     <section class="frame"><h2>${tr('名前をつける')}</h2>
       <div class="name-row"><input class="f dot" data-name maxlength="${DUCK_NAME_MAX}" value="${esc(c.name)}" aria-label="${tr('カモの名前')}"><button class="btn mini" data-suggest>${tr('ほかの案')}</button></div>
       <div class="small muted">${DUCK_NAME_MAX}${tr('文字まで（かな・漢字・英字）。そのままでもOK')}</div>
       <div class="err" data-err></div></section>
     <div class="center">
-      <div class="small">${tr('見た目 #')}${String(c.look).padStart(3, '0')}　${esc(lookLabel(c.look) || tr('ふつう'))}</div>
+      <div class="small">${tr('見た目 #')}${String(c.look).padStart(LOOK_DIGITS, '0')}　${esc(lookLabel(c.look) || tr('ふつう'))}</div>
       <div class="small muted">${tr('見た目は1000種類（強さとは関係なし）')}</div></div>
     ${(c.kuse ?? []).length ? `<section class="frame small kuse-box"><h2>${tr('生まれつきのくせ')}</h2>${(c.kuse ?? []).map((k) => `<div>${kuseChips([k])}　${esc(tr(KUSE_NOTE[k]))}</div>`).join('')}<div class="muted">${tr('くせがあるぶん、得意な区間が速い（くせ1つで +1）。くせが出る場面を避けるのが腕の見せどころ')}</div></section>` : ''}
     <button class="go dot" data-go>${c.eggNo === 0 ? tr('1戦目へ') : tr('未勝利戦へ')}</button>`);
@@ -2014,7 +2186,9 @@ const titleWithGrade = (stage: Stage, title: number | undefined): string => {
 
 /** これまでの着順を1戦1マスで並べる（押さえるとレースの名前）。 */
 function stripHtml(c: Career): string {
-  const cells = c.races.map((r) => `<span class="cell p${Math.min(r.place, 4)} dot" title="${esc(titleWithGrade(r.stage, r.title))}">${r.place}</span>`);
+  const cells = c.races.map(
+    (r) => `<span class="cell p${Math.min(r.place, STRIP_PLACE_CLASSES)} dot" title="${esc(titleWithGrade(r.stage, r.title))}">${r.place}</span>`,
+  );
   return `<div class="strip">${cells.join('') || tr('<span class="muted small">まだ走っていません</span>')}</div>`;
 }
 
@@ -2035,7 +2209,7 @@ async function fetchMatch(c: Career): Promise<{ id: number; rivals: Rival[] } | 
   if (!online) return null;
   try {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 3000);
+    const timer = setTimeout(() => ctl.abort(), MATCH_TIMEOUT_MS);
     const res = await fetch('/api/kamo/match', {
       method: 'POST',
       credentials: 'same-origin',
@@ -2106,9 +2280,9 @@ function paddock(): void {
       (trainFx(training).find((x) => x[0] === '速')?.[1] ?? 0) +
       (food ? (foodFx(food, lovedFoods.has(food), foodStreak(food)).find((x) => x[0] === '速')?.[1] ?? 0) : 0) +
       (pe && pe.cond < 0 ? -1 : 0);
-    const grow = training === 'rest' ? 0 : Math.min(3, growRate(food ?? undefined) * (pe?.grow ?? 1));
+    const grow = training === 'rest' ? 0 : Math.min(GROW_RATE_MAX, growRate(food ?? undefined) * (pe?.grow ?? 1));
     const m = mot - c.motivation;
-    const arrow = (v: number) => (v > 0 ? '↑'.repeat(Math.min(3, v)) : v < 0 ? '↓'.repeat(Math.min(3, -v)) : '→');
+    const arrow = (v: number) => (v > 0 ? '↑'.repeat(Math.min(ARROW_MAX, v)) : v < 0 ? '↓'.repeat(Math.min(ARROW_MAX, -v)) : '→');
     el.innerHTML = enPunct(
       `<b class="dot">${tr('見通し')}</b>　${tr('今日の速さ')} <b class="${spd > 0 ? 'up' : spd < 0 ? 'down' : ''}">${arrow(spd)}</b>　${tr('伸び')} <b>${grow ? `×${grow}` : tr('なし')}</b>　${tr('やる気')} <b class="${m > 0 ? 'up' : m < 0 ? 'down' : ''}">${arrow(m)}</b>`,
     );
@@ -2118,7 +2292,7 @@ function paddock(): void {
     const box = app.querySelector('[data-partner]');
     if (!box) return;
     const used = new Set(c.races.map((r) => r.partner?.id).filter((x): x is number => x !== undefined));
-    const list = (await loadStable()).filter((d) => !used.has(d.id)).slice(0, 6);
+    const list = (await loadStable()).filter((d) => !used.has(d.id)).slice(0, PARTNER_SHOW);
     if (!list.length) return;
     const now = careerStep(c);
     const effect = (step: number) =>
@@ -2211,7 +2385,7 @@ function paddock(): void {
               ? `<span class="small muted">${esc(tr(o.course.note))}</span>`
               : (() => {
                   const fit = optionFit(memo, o);
-                  return `<span class="fit f${fit.mark === '◎' ? 1 : fit.mark === '○' ? 2 : fit.mark === '△' ? 3 : 0} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}・${tr('カーブ{n}つ', { n: o.course.curves.length })}。${esc(trx(fit.why))}</span>`;
+                  return `<span class="fit f${fit.mark === '？' ? 0 : MARK_CLASS[fit.mark]} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}・${tr('カーブ{n}つ', { n: o.course.curves.length })}。${esc(trx(fit.why))}</span>`;
                 })()
         }</button>`,
         )
@@ -2259,7 +2433,7 @@ function paddock(): void {
   app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => {
     const f = b.dataset.f as Food;
     const st = foodStreak(f);
-    const tag = st >= 2 ? `${tr('すねる')}${st >= 3 ? 7 : 4}${tr('割')}` : lovedFoods.has(f) ? tr('好物') : '';
+    const tag = st >= 2 ? `${tr('すねる')}${st >= SULK_STREAK_HIGH ? SULK_TENTHS_HIGH : SULK_TENTHS_LOW}${tr('割')}` : lovedFoods.has(f) ? tr('好物') : '';
     if (tag) b.dataset.tag = tag;
     b.classList.toggle('risk', st >= 2);
     b.classList.toggle('rec', !st && lovedFoods.has(f));
@@ -2326,9 +2500,9 @@ function paddock(): void {
     const { field } = nextField(prepCareer(), KEY, training, option, mot * MOTIVATION_SPEED + extraCond(), tactic, match?.rivals ?? []);
     // パドックの気配の種（D157）
     const pdSeed = option.seed;
-    const marks = newspaperMarks(field, option.seed + 7, option.course);
+    const marks = newspaperMarks(field, option.seed + MARKS_SEED_SHIFT, option.course);
     const final = c.stage === 'kessho';
-    const bets = final ? crowdBets(marks, option.seed + 11) : null;
+    const bets = final ? crowdBets(marks, option.seed + CROWD_SEED_SHIFT) : null;
     const odds = bets ? parimutuelOdds(bets.stakes) : null;
     fieldInfo = { field, option, marks, odds, crowd: bets?.counts ?? null };
     const advice = tournament && hints ? tacticAdvice(field, memo) : null;
@@ -2409,13 +2583,13 @@ function paddock(): void {
         const f = trainingFeel(c.ability, t, hashFor(c, 'train'));
         feel = t === 'rest' ? null : { section: t, mark: f.mark };
         // 手ごたえの星は、文字の星の記号（スマホで絵文字になることがある）ではなく、ドット絵の星を3つ（光らない星は灰色。D177）
-        const lit = f.mark === '◎' ? 3 : f.mark === '○' ? 2 : 1;
+        const lit = FEEL_STARS[f.mark];
         const stars = [0, 1, 2].map((k) => px('star', 2, { gray: k >= lit })).join('');
         // ときどき、練習のようすに性格がのぞく（読みメモの性格の手がかり）
         const th = traitHint(c.ability, hashFor(c, 'trait'));
         traitSeen = th?.trait ?? null;
         feelEl.innerHTML = enPunct(
-          `<span class="feel-mark stars dot m${f.mark === '◎' ? 1 : f.mark === '○' ? 2 : 3}">${t === 'rest' ? 'zzz' : stars}</span><span>${esc(trx(f.text))}${t === 'rest' ? '' : `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[t])}${tr('が少し身についた')}</span>`}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
+          `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : stars}</span><span>${esc(trx(f.text))}${t === 'rest' ? '' : `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[t])}${tr('が少し身についた')}</span>`}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
         );
         // 調教のコツ（2つそろうと、わざを覚える）
         const ks = trainKotsu(c, KEY, t, f.mark);
@@ -2456,10 +2630,10 @@ function paddock(): void {
       const feelEl = app.querySelector<HTMLElement>('[data-feel-food]')!;
       app.querySelector<HTMLElement>('[data-mini-food]')!.classList.remove('hide');
       playMini(app.querySelector('[data-c-food]')!, { type: 'food', f, mood: r.mood }, c.look, COLORS, () => {
-        const mark = r.mood === 'love' ? px('heart', 4) : r.mood === 'sulk' ? '×' : '○';
+        const mark = r.mood === 'love' ? px('heart', HEART_SCALE) : r.mood === 'sulk' ? '×' : '○';
         const effect = r.mood === 'love' ? tr('＋ やる気が上がった') : r.mood === 'sulk' ? tr('－ やる気が下がった') : tr('おなかいっぱい');
         feelEl.innerHTML = enPunct(
-          `<span class="feel-mark dot m${r.mood === 'love' ? 1 : r.mood === 'sulk' ? 3 : 2}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span></span>`,
+          `<span class="feel-mark dot m${MOOD_CLASS[r.mood]}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span></span>`,
         );
         fed = true;
         sfx(r.mood === 'sulk' ? 'sulk' : 'reward');
@@ -2483,7 +2657,7 @@ function paddock(): void {
     if (!option) {
       const rank = (k: number) => {
         const m = first ? '' : optionFit(memo, opts[k]!).mark;
-        return m === '◎' ? 3 : m === '○' ? 2 : m === '△' ? 0 : 1;
+        return FIT_RANK[m] ?? 1;
       };
       let best = 0;
       for (let k = 1; k < opts.length; k++) if (rank(k) > rank(best)) best = k;
@@ -2584,9 +2758,9 @@ function paddock(): void {
     box.scrollIntoView({ block: 'center' });
     const dots = window.setInterval(() => {
       const el = app.querySelector('[data-mtitle]');
-      if (el) el.textContent = tr('マッチング中') + '.'.repeat((Math.floor(Date.now() / 300) % 3) + 1);
-    }, 300);
-    const [m] = await Promise.all([matchP, new Promise((r) => setTimeout(r, 1200))]);
+      if (el) el.textContent = tr('マッチング中') + '.'.repeat((Math.floor(Date.now() / MATCH_DOTS_STEP_MS) % MATCH_DOTS_MAX) + 1);
+    }, MATCH_DOTS_STEP_MS);
+    const [m] = await Promise.all([matchP, new Promise((r) => setTimeout(r, MATCH_MIN_MS))]);
     if (!app.contains(box)) {
       window.clearInterval(dots);
       return;
@@ -2596,7 +2770,7 @@ function paddock(): void {
     // 1羽ずつ見せる
     for (const e of field) {
       if (e.isPlayer) continue;
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, MATCH_ROW_STEP_MS));
       const row = app.querySelector<HTMLElement>(`[data-lane="${e.lane}"]`);
       if (!row) {
         window.clearInterval(dots);
@@ -2622,7 +2796,7 @@ function paddock(): void {
             : tr('いまは、ほかの人のカモがいません。CPU と走ります'),
       );
     sfx('reward');
-    await new Promise((r) => setTimeout(r, 700));
+    await new Promise((r) => setTimeout(r, MATCH_DONE_PAUSE_MS));
     matched = true;
     if (app.contains(goBtn)) {
       refresh();
@@ -2636,13 +2810,13 @@ function paddock(): void {
  * 成績表（近走3走）。1走1行で「坂の町・雨 3着　陸1 空5 水2」。区間の順位が1〜2番目なら黄色（得意そう）、5〜6番目なら灰色。
  */
 function formHtml(runs: readonly PastRun[], e: Entrant): string {
-  const cell = (s: Section, n: number) => `<span class="fk ${n <= 2 ? 'good' : n >= 5 ? 'bad' : ''}">${tr(SECTION_LABEL[s])}${n}</span>`;
+  const cell = (s: Section, n: number) => `<span class="fk ${n <= 2 ? 'good' : n >= FORM_BAD_RANK ? 'bad' : ''}">${tr(SECTION_LABEL[s])}${n}</span>`;
   const lines = runs.map((p) => {
     const c = COURSES.find((x) => x.id === p.courseId)!;
     return `<span class="fl"><span class="fc">${tr(COURSE_SHORT[p.courseId] ?? '')}・${tr(WEATHER_LABEL[p.weather])}</span><b class="fp">${p.place}${tr('着')}</b>${SECTIONS.filter(
       (k) => c.segments.some((g) => g.kind === k),
     )
-      .map((k) => cell(k, p.ranks[k] ?? 6))
+      .map((k) => cell(k, p.ranks[k] ?? FORM_RANK_UNKNOWN))
       .join('')}</span>`;
   });
   const wz = e.waza?.length ? `<span class="fl fw">${tr('わざ')} ${e.waza.map((w) => esc(tr(WAZA_NAME[w]))).join('・')}</span>` : '';
@@ -2653,7 +2827,7 @@ function formHtml(runs: readonly PastRun[], e: Entrant): string {
 function formGuide(field: readonly Entrant[]): string {
   const senko = field.filter((x) => x.tactic === 'senko').length;
   const pace =
-    senko >= 3
+    senko >= SENKO_CROWD
       ? tr('先行が多い。前がばてて、差しが届きそう')
       : senko === 1
         ? tr('先行は1羽だけ。逃げ切りに注意')
@@ -2702,7 +2876,7 @@ const RACE_PLAY_SPEED = 0.8;
 
 /** 読みメモの判定を、言葉の札にする。 */
 const gradeHtml = (g: Grade) =>
-  `<span class="grade g${g === '◎' ? 1 : g === '○' ? 2 : g === '△' ? 3 : 0} dot">${g === '◎' ? tr('得意') : g === '○' ? tr('ふつう') : g === '△' ? tr('苦手') : '？'}</span>`;
+  `<span class="grade g${g === '？' ? 0 : MARK_CLASS[g]} dot">${g === '◎' ? tr('得意') : g === '○' ? tr('ふつう') : g === '△' ? tr('苦手') : '？'}</span>`;
 
 /**
  * 読みメモ。分かったものだけマスで見せ、まだ分からないものは1行にまとめる（最初から10マス並べない）。
@@ -2862,19 +3036,19 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         .join('');
     },
     onLeader: (leaderPos) => {
-      marker.style.left = `${Math.min(100, (leaderPos / 300) * 100)}%`;
+      marker.style.left = `${Math.min(100, (leaderPos / RACE_LEN) * 100)}%`;
     },
     ...(mapDots ? { onPositions: mapDots } : {}),
     onEvent: (e) => {
       lines.unshift(`<div class="line">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${esc(trx(e.text))}</span></div>`);
-      talk.innerHTML = lines.slice(0, 3).join('');
+      talk.innerHTML = lines.slice(0, TALK_LINES).join('');
       if (e.tick > 0) sfx('talk');
     },
     onPhoto: (on) => app.querySelector('[data-photo]')?.classList.toggle('hide', !on),
     onEnd: () => {
       const meIdx = field.findIndex((x) => x.isPlayer);
       sfx(meIdx >= 0 && result.order[0] === meIdx ? 'win' : 'finish');
-      setTimeout(done, 1200);
+      setTimeout(done, RACE_END_PAUSE_MS);
     },
   });
   stop = play.stop;
@@ -2970,7 +3144,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const extraReview = [
     ...(rc.tactic
       ? [
-          `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${tr('」。このレースの先行は')}${senkoN}${tr('羽')}${senkoN >= 3 ? tr('（前が競り合ってばてやすい）') : ''}`,
+          `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${tr('」。このレースの先行は')}${senkoN}${tr('羽')}${senkoN >= SENKO_CROWD ? tr('（前が競り合ってばてやすい）') : ''}`,
         ]
       : []),
     ...seenTraits.map((q) => `${tr('性格が見えた：')}${tr(QUIRK_LABEL[q])}`),
@@ -2980,7 +3154,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     ${
       demo
         ? ''
-        : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${duck(c.look, 0, 4, happy ? 'joy' : place >= 5 ? 'sad' : 'run1')}</span>
+        : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${duck(c.look, 0, DUCK_SCALE_CARD, happy ? 'joy' : place >= SAD_PLACE ? 'sad' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
         <div class="dot hero-line${champ ? ' champ' : ''}">${champ ? `${trx(careerHead(rc.outcome!.career))}${lang === 'en' ? '!' : '！'}` : happy ? (up ? `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}` : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
         ${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${learnedLine}${albumLine}
@@ -3021,7 +3195,7 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
   const left = (c.eggNo === 0 && c.stage !== 'maiden' ? DAY_RACES_MAX : SEASON_RACES) - c.races.length;
   mount(`
     <div class="res-head dot">${debut ? tr('デビュー勝ち！') : up ? tr('勝ち上がり！') : tr('次のレースへ')}</div>
-    <div class="intro">${duck(c.look, 0, 6, up ? 'joy' : 'run1')}</div>
+    <div class="intro">${duck(c.look, 0, DUCK_SCALE_INTRO, up ? 'joy' : 'run1')}</div>
     <section class="frame small center">${
       up
         ? `${(() => {
@@ -3047,7 +3221,7 @@ function quizScreen(backers: number | null, lastPlace: number): void {
   const choices = traitChoices(c.ability, hashFor(c, 'quiz'));
   mount(`
     <div class="res-head dot">${tr('引退の前に、読み当て')}</div>
-    <div class="intro">${duck(c.look, 0, 6)}</div>
+    <div class="intro">${duck(c.look, 0, DUCK_SCALE_INTRO)}</div>
     <section class="frame"><h2>${esc(c.name)}${tr('が得意だったのは？')}</h2>
       <div class="train">${SECTIONS.map((x) => `<button class="chip big" data-qs="${x}" aria-pressed="false">${tr(SECTION_LABEL[x])}</button>`).join('')}</div></section>
     <section class="frame"><h2>${tr('得意な天気は？')}</h2>
@@ -3099,7 +3273,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
   // サーバーの GHOST_TRIALS と同じ数（D129。スマホでも数秒で終わるように）
   const TRIALS = 500;
   const saved = submitRun(c);
-  mount(`<div class="res-head dot">${tr('引退')}</div><div class="intro">${duck(c.look, 0, 6)}</div>
+  mount(`<div class="res-head dot">${tr('引退')}</div><div class="intro">${duck(c.look, 0, DUCK_SCALE_INTRO)}</div>
     <div class="boot" data-progress>${tr('同じ卵から生まれた')} ${TRIALS.toLocaleString()}${tr('羽と比べています…')}</div>`);
   // 画面が固まらないよう、少しずつ回して進み具合を見せる
   let better = 0;
@@ -3119,7 +3293,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
   });
   const step = () => {
     if (!alive || shown) return;
-    const next = Math.min(TRIALS, k + 60);
+    const next = Math.min(TRIALS, k + GHOST_STEP);
     better += ghostsBetter(c, k, next);
     k = next;
     const el = app.querySelector('[data-progress]');
@@ -3200,14 +3374,14 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
-      ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= 10) : ''}
+      ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= GUARD_NUDGE_RAISED) : ''}
       <section class="frame small tomorrow"><h2>${tr('明日の予告')}</h2>${tr('明日の卵：')}<b>${tr(eggTeaser(nextDay(c.date), KEY))}</b><br>${tr('今週のイベント：')}<b>${tr(weekEvent(nextDay(c.date)).name)}</b></section>
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${dayCount(nowStreak.count)}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
       ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${duck(c.look, 0, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('KAMO CUP であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
       <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${today ? tr('<span class="muted">（シェアには載りません）</span>') : ''}</h2>${bars}
         <div class="small">${tr('得意な天気：')}<b>${tr(WEATHER_LABEL[c.ability.weather])}</b>　${tr('性格：')}<b>${traitNames}</b></div>${(c.waza ?? []).length ? `<div class="waza-row"><span class="dot">${tr('わざ')}</span>${wazaChips(c.waza ?? [])}</div>` : ''}${(c.kuse ?? []).length ? `<div class="waza-row"><span class="dot">${tr('くせ')}</span>${kuseChips(c.kuse ?? [])}</div>` : ''}
         <details class="tips ans-more"><summary class="dot">${tr('くわしく（性格と気質）')}</summary><div class="small traits-ans">${traitsHtml}</div>
-        <div class="stat-ans"><div class="small muted">${tr('気質（生まれつき。両はしに得と損がある）')}</div>${STATS.map((s) => `<div class="sbar"><span class="dot">${tr(STAT_NAME[s])}</span><span class="small end">${tr(STAT_ENDS[s][0])}</span><span class="strack">${[-2, -1, 0, 1, 2].map((x) => `<i class="${x === statOf(c.ability, s) ? 'on' : ''}"></i>`).join('')}</span><span class="small end">${tr(STAT_ENDS[s][1])}</span></div>`).join('')}</div></details></section>
+        <div class="stat-ans"><div class="small muted">${tr('気質（生まれつき。両はしに得と損がある）')}</div>${STATS.map((s) => `<div class="sbar"><span class="dot">${tr(STAT_NAME[s])}</span><span class="small end">${tr(STAT_ENDS[s][0])}</span><span class="strack">${[-STAT_MAX, -1, 0, 1, STAT_MAX].map((x) => `<i class="${x === statOf(c.ability, s) ? 'on' : ''}"></i>`).join('')}</span><span class="small end">${tr(STAT_ENDS[s][1])}</span></div>`).join('')}</div></details></section>
       <section class="frame small">${tr('賞金')} ${c.prize} ${tr('pt ＋ 珍しさ')} ${pt} ${tr('pt（上位')}${topPercent}%）<div class="muted">${!today ? tr('おかわりの卵は順位と pt に入りません') : real ? tr('今日の卵を育てた{t}人と比べた順位', { t: trials.toLocaleString() }) : tr('まだ{n}人なので、でたらめに育てた{t}羽と比べた順位', { n: rec ? rec.total : 0, t: trials.toLocaleString() })}</div></section>
       <div class="go-dock"><button class="go dot" data-home>${online ? tr('今日のカモへ') : tr('もう1つ（おかわり）')}</button></div>
       <div class="btns">${online ? `<button class="btn dot" data-again>${tr('おかわり（練習の卵）')}</button>` : ''}<button class="btn dot" data-final>${tr('今夜の予想レースへ')}</button></div>
@@ -3259,7 +3433,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       if (prev)
         prev.outerHTML = `<a data-card-link href="${URL.createObjectURL(blob)}" target="_blank" rel="noopener" title="${tr('原寸で開く')}"><img class="card-png" data-card-img src="${URL.createObjectURL(blob)}" alt="${esc(c.name)}${tr('の引退カード')}" width="1200" height="630"></a>`;
       // 動くカードは、少し待ってから作る（先に止まったカードを見せる）
-      await new Promise((r) => setTimeout(r, 50));
+      await new Promise((r) => setTimeout(r, CARD_GIF_DELAY_MS));
       const { kamoCardGif } = await import('../../pixel/kamo-card-gif.ts');
       gif = new Blob([kamoCardGif(cardData, COLORS)], { type: 'image/gif' });
       const src = URL.createObjectURL(gif);
@@ -3307,7 +3481,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       const label = btn.textContent;
       btn.disabled = true;
       btn.textContent = tr('作っています…');
-      await new Promise((r) => setTimeout(r, 30));
+      await new Promise((r) => setTimeout(r, PAINT_WAIT_MS));
       const { kamoCardGif } = await import('../../pixel/kamo-card-gif.ts');
       const file = new File([kamoCardGif(cardData, COLORS, true)], `${fileName}-tall.gif`, { type: 'image/gif' });
       btn.disabled = false;
@@ -3468,7 +3642,7 @@ function busy(d: 1 | -1): void {
       el.setAttribute('role', 'status');
       el.innerHTML = `${tr('通信中')}<i></i><i></i><i></i>`;
       document.body.appendChild(el);
-    }, 600);
+    }, BUSY_DELAY_MS);
   }
   if (busyCount === 0) {
     if (busyTimer) clearTimeout(busyTimer);
@@ -3502,7 +3676,7 @@ async function request<T>(path: string, body: unknown): Promise<T> {
   try {
     for (let attempt = 0; ; attempt++) {
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 30_000);
+      const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
       let res: Response;
       try {
         res = await fetch(
@@ -3515,7 +3689,7 @@ async function request<T>(path: string, body: unknown): Promise<T> {
         clearTimeout(timer);
         // 読むだけの通信は、電波が一瞬切れただけのことが多いので、少し待って1回だけやり直す（送る通信は二重になるのでやり直さない）
         if (body === undefined && attempt === 0 && !ctl.signal.aborted) {
-          await new Promise((r) => setTimeout(r, 800));
+          await new Promise((r) => setTimeout(r, FETCH_RETRY_WAIT_MS));
           continue;
         }
         throw new Error(ctl.signal.aborted ? tr('通信に時間がかかっています。電波のよいところで、もう一度試してください') : tr('通信できませんでした'));
@@ -3569,7 +3743,7 @@ function lookDuck(e: Entrant, seed: number, size: number, scale: number): string
 /** 着順の書き方（日本語は「3着」、英語は「3rd」）。 */
 function placeStr(n: number): string {
   if (lang !== 'en') return `${n}着`;
-  const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  const s = n % 100 >= ORDINAL_TEEN_MIN && n % 100 <= ORDINAL_TEEN_MAX ? 'th' : (['th', 'st', 'nd', 'rd'][n % DECIMAL_BASE] ?? 'th');
   return `${n}${s}`;
 }
 
@@ -3657,7 +3831,7 @@ function bindVsPrep(p: VersusPrep, onChange: () => void): void {
 
 /** 相手のカモの札。 */
 const vsDuckRow = (name: string, look: number, sub: string) =>
-  `<div class="vs-duck">${duck(look, 0, 3)}<div><b>${esc(name)}</b><div class="small muted">${esc(sub)}</div></div></div>`;
+  `<div class="vs-duck">${duck(look, 0, DUCK_SCALE_SMALL)}<div><b>${esc(name)}</b><div class="small muted">${esc(sub)}</div></div></div>`;
 
 /** 今週のカモの名前（シーズンを走っていれば、その名前）。 */
 const myDuckName = (): string => [career?.name, season?.name].find((n) => !!n) ?? '';
@@ -3760,7 +3934,7 @@ function vsResultScreen(r: VersusRace, head: string, lines: string[], buttons: s
     .join('');
   mount(`
     <div class="res-head dot">${head}</div>
-    <div class="intro">${duck(r.field[r.me]!.look, 0, 6, r.place === 1 ? 'joy' : 'run1')}</div>
+    <div class="intro">${duck(r.field[r.me]!.look, 0, DUCK_SCALE_INTRO, r.place === 1 ? 'joy' : 'run1')}</div>
     <section class="frame small center">${lines.join('<br>')}</section>
     <section class="frame"><table class="final">${rows}</table></section>
     ${extra}
@@ -4064,8 +4238,9 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
       b.textContent = tr('スタート（{n}人）', { n: v.members.length });
       return;
     }
-    box.innerHTML =
-      enPunct(`<div class="small">${tr('手順を選ぶ時間')}</div><div class="train">${[40, 60, 90, 120].map((s) => `<button class="chip" data-psec="${s}" aria-pressed="${s === prepSec}">${s}${tr('秒')}</button>`).join('')}</div>
+    box.innerHTML = enPunct(`<div class="small">${tr('手順を選ぶ時間')}</div><div class="train">${Object.values(ROOM_PREP_SEC)
+      .map((s) => `<button class="chip" data-psec="${s}" aria-pressed="${s === prepSec}">${s}${tr('秒')}</button>`)
+      .join('')}</div>
       <button class="go dot" data-start-room ${v.members.length < 2 ? 'disabled' : ''}>${tr('スタート（{n}人）', { n: v.members.length })}</button>`);
     box.querySelectorAll<HTMLButtonElement>('[data-psec]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -4088,7 +4263,7 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
   };
   const render = () => {
     const now = Date.now() + offset;
-    const left = Math.max(0, Math.ceil(((v.status === 'lobby' ? v.lockAt : (v.prepUntil ?? v.lockAt)) - now) / 1000));
+    const left = Math.max(0, Math.ceil(((v.status === 'lobby' ? v.lockAt : (v.prepUntil ?? v.lockAt)) - now) / SECOND_MS));
     const clock = app.querySelector('[data-clock]');
     const phase = app.querySelector('[data-phase]');
     if (clock)
@@ -4187,11 +4362,11 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
   render();
   timer = window.setInterval(() => {
     render();
-  }, 500);
+  }, LIVE_TICK_MS);
   const loop = async () => {
     while (alive) {
       await poll();
-      await new Promise((res) => setTimeout(res, 1500));
+      await new Promise((res) => setTimeout(res, LIVE_POLL_MS));
     }
   };
   void loop();
@@ -4259,12 +4434,12 @@ function albumScreen(notice = '', bad = false): void {
   mount(`
     <div class="res-head dot">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</div>
     <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
-    <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(3, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
+    <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(LOOK_DIGITS, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
     ${
       al.raised.length
         ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${[...al.raised]
             .reverse()
-            .slice(0, 60)
+            .slice(0, ALBUM_RAISED_SHOW)
             .map(
               (e) =>
                 `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${e.eggNo ? `${jpDay(e.date)}${tr(' おかわり')}` : `${jpDay(e.date)}${tr('の週')}`}　${esc(e.strip)}</div></td><td class="r small">${esc(trx(e.head))}<div class="owner">${tr('上位')}${e.topPercent}% ${esc(tr(e.title))}</div>${e.id ? `<a class="card-link" href="/k/${e.id}">${tr('カードを見る')}</a>` : ''}</td></tr>`,
@@ -4308,7 +4483,8 @@ function albumScreen(notice = '', bad = false): void {
         body: '{}',
       });
       const r = (await res.json()) as { code?: unknown; error?: unknown };
-      if (res.ok && typeof r.code === 'string') app.querySelector('[data-code]')!.textContent = `${r.code.slice(0, 4)} ${r.code.slice(4)}`;
+      if (res.ok && typeof r.code === 'string')
+        app.querySelector('[data-code]')!.textContent = `${r.code.slice(0, TRANSFER_CODE_HALF)} ${r.code.slice(TRANSFER_CODE_HALF)}`;
       else msg(typeof r.error === 'string' ? r.error : tr('コードを出せませんでした'));
     } catch {
       msg(tr('通信できませんでした'));
@@ -4499,7 +4675,7 @@ const hitRare = (c: HitCard): string => {
   // カードと同じ言い方（人が少ない・全員が当てたときは「だけ」と言わない。D169）
   if (c.total <= 1) return tr('ひとりで予想して的中');
   if (c.winners >= c.total) return tr('{t}人みんな的中', { t: c.total });
-  if (c.total < 5) return tr('{t}人中 {w}人が的中', { t: c.total, w: c.winners });
+  if (c.total < HIT_ONLY_MIN) return tr('{t}人中 {w}人が的中', { t: c.total, w: c.winners });
   return c.winners === 1 ? tr('{t}人中 ひとりだけ', { t: c.total }) : tr('{t}人中 {w}人だけ', { t: c.total, w: c.winners });
 };
 
@@ -4874,10 +5050,10 @@ function lastBet(v: LastRaceView): void {
 /** 本物の予想（サーバー）。 */
 function finalLive(v: FinalView): void {
   const { field, option } = dailyFinal(v.date);
-  const marks = newspaperMarks(field, option.seed + 7, option.course);
+  const marks = newspaperMarks(field, option.seed + MARKS_SEED_SHIFT, option.course);
   const forms = field.map((e) => pastRuns(e, v.date));
   const total = v.counts.reduce((a, b) => a + b, 0);
-  const close = new Date(Date.parse(v.closeAt) + 9 * 3600e3);
+  const close = new Date(Date.parse(v.closeAt) + JST_OFFSET_MS);
   const closeLabel = `${close.getUTCHours()}:${String(close.getUTCMinutes()).padStart(2, '0')}`;
   mount(`
     ${finalTabs('main')}
@@ -4958,9 +5134,9 @@ function finalLive(v: FinalView): void {
 /** 端末だけの練習（サーバーにつながらないとき。仮の見物人300人）。 */
 function finalPractice(): void {
   const { field, option } = dailyFinal(date);
-  const marks = newspaperMarks(field, option.seed + 7, option.course);
+  const marks = newspaperMarks(field, option.seed + MARKS_SEED_SHIFT, option.course);
   const forms = field.map((e) => pastRuns(e, date));
-  const bets = crowdBets(marks, option.seed + 11);
+  const bets = crowdBets(marks, option.seed + CROWD_SEED_SHIFT);
   const odds = parimutuelOdds(bets.stakes);
   let bet: number | null = null;
   mount(`
@@ -5016,7 +5192,7 @@ async function resendPending(): Promise<void> {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(x),
       });
-      if (res.status >= 500) left.push(x);
+      if (res.status >= SERVER_ERROR_STATUS) left.push(x);
     } catch {
       left.push(x);
     }
@@ -5060,7 +5236,7 @@ async function boot(): Promise<void> {
   else document.body.classList.toggle('stream', streamMode());
   try {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 2000);
+    const timer = setTimeout(() => ctl.abort(), ME_TIMEOUT_MS);
     const res = await fetch('/api/kamo/me', { signal: ctl.signal, credentials: 'same-origin' });
     clearTimeout(timer);
     if (res.ok) {
@@ -5208,7 +5384,7 @@ function resume(): boolean {
     career = c;
     turnLog = [...p.turns];
     quizLog = null;
-    if (c.stage === 'retired') quizScreen(null, c.races[c.races.length - 1]?.place ?? 6);
+    if (c.stage === 'retired') quizScreen(null, c.races[c.races.length - 1]?.place ?? LAST_PLACE_UNKNOWN);
     // G1 のおかわりのカモは、今夜のおかわりの組に申し込んでいれば、待つ画面（21時を過ぎていれば結果）へ
     else if (c.stage === 'kessho' && online) void fetchExtra().then((m) => (m?.entered && m.eggNo === c.eggNo ? extraWaitScreen() : paddock()));
     else paddock();
@@ -5251,13 +5427,13 @@ async function leagueScreen(): Promise<void> {
         (lg) => `<section class="frame league"><h2>${esc(lg.name)} <span class="small muted">${lg.members}${tr('人')}</span></h2>
       <table class="final">${lg.rows
         .map((r, i) => ({ r, i }))
-        .filter(({ r, i }) => i < 50 || r.me)
+        .filter(({ r, i }) => i < LEAGUE_SHOW_TOP || r.me)
         .map(
           ({ r, i }) =>
             `<tr class="${r.me ? 'me' : ''}"><td class="dot">${r.duck ? i + 1 : '-'}</td><td>${titleTag(r.title)}${esc(r.nick)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}<div class="owner">${r.duck ? `${esc(r.duck)}・${esc(trx(r.head ?? ''))}` : tr('今日はまだ')}</div></td><td class="r dot">${r.topPercent !== null ? `${tr('上位')}${r.topPercent}%` : ''}</td></tr>`,
         )
         .join('')}</table>
-      ${lg.rows.length > 50 ? `<div class="small muted">${tr('上位50人と、あなたを出しています')}</div>` : ''}
+      ${lg.rows.length > LEAGUE_SHOW_TOP ? `<div class="small muted">${tr('上位50人と、あなたを出しています')}</div>` : ''}
       <div class="name-row"><input class="f" data-nick="${lg.code}" maxlength="12" value="${esc(lg.rows.find((r) => r.me)?.nick ?? '')}" aria-label="${tr('このリーグでの呼び名')}"><button class="btn mini" data-nicksave="${lg.code}">${tr('呼び名を変える')}</button></div>
       <div class="small" data-nmsg="${lg.code}">${tr('このリーグの順位表だけに出ます（英字・数字も使えます）')}</div>
       <div class="btns"><button class="btn dot" data-invite="${lg.code}">${tr('仲間を招待')}</button></div></section>`,
@@ -5482,7 +5658,7 @@ async function weekScreen(): Promise<void> {
   mount(`
     <div class="res-head dot">${tr('今日の順位')}</div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div>
-    <section class="frame">${w?.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > 20 ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今日走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今日は、まだだれも走っていません')}</div>`}
+    <section class="frame">${w?.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > WEEK_TOP_ROWS ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今日走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今日は、まだだれも走っていません')}</div>`}
       <div class="small muted">${tr('上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、毎日0時にリセット')}<br>${tr('引退カードの「上位〇%」は、今日の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です')}</div></section>
     <div class="btns"><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
@@ -5551,15 +5727,15 @@ function announceUnlocks(v: TitlesView): void {
   fresh.forEach((t, k) =>
     setTimeout(() => {
       const el = document.createElement('div');
-      el.className = `ach-toast${t.rate > 0 && t.rate < 10 ? ' rare' : ''}`;
+      el.className = `ach-toast${t.rate > 0 && t.rate < ACH_RARE_RATE ? ' rare' : ''}`;
       el.innerHTML = enPunct(
-        `<span class="ach-icon">${px('trophy', 3)}</span><span><span class="small dot">${tr('実績解除')}</span><b class="dot">${esc(trx(t.name))}</b><span class="small muted">${t.rate > 0 ? tr('全体の {r}% が解除', { r: t.rate }) : ''}</span></span>`,
+        `<span class="ach-icon">${px('trophy', ACH_ICON_SCALE)}</span><span><span class="small dot">${tr('実績解除')}</span><b class="dot">${esc(trx(t.name))}</b><span class="small muted">${t.rate > 0 ? tr('全体の {r}% が解除', { r: t.rate }) : ''}</span></span>`,
       );
       layer.appendChild(el);
       sfx('levelup');
-      setTimeout(() => el.classList.add('out'), 2600);
-      setTimeout(() => el.remove(), 2700);
-    }, k * 2900),
+      setTimeout(() => el.classList.add('out'), ACH_TOAST_OUT_MS);
+      setTimeout(() => el.remove(), ACH_TOAST_REMOVE_MS);
+    }, k * ACH_TOAST_GAP_MS),
   );
 }
 
@@ -5593,7 +5769,7 @@ async function titlesScreen(msg = ''): Promise<void> {
     ${groups
       .map((g) => {
         const list = v.titles.filter((t) => t.group === g);
-        return `<section class="frame titles"><h2>${tr(list[0]!.groupLabel)} <span class="small muted">${list.filter((t) => t.earned).length}/${list.length}</span></h2>${list.map((t) => `<div class="title-row${t.earned ? ' got' : ''}${t.rate > 0 && t.rate < 10 ? ' rare' : ''}"><span class="ach-mini">${t.earned ? px('trophy', 2) : ''}</span><span class="ach-body"><b class="dot">${esc(trx(t.name))}</b><span class="small muted block">${esc(trx(t.note))}</span><span class="small block ach-meta">${t.earned && t.unlockedAt ? `${jpDay(t.unlockedAt.slice(0, 10))}${tr('に解除')}・` : ''}${t.rate > 0 ? tr('全体の {r}% が解除', { r: t.rate }) : tr('まだだれも解除していない')}</span></span>${t.earned ? `<button class="btn mini" data-pick="${t.id}" aria-pressed="${v.pick === t.id}">${v.pick === t.id ? tr('名前の横に出している') : tr('名前の横に出す')}</button>` : ''}</div>`).join('')}</section>`;
+        return `<section class="frame titles"><h2>${tr(list[0]!.groupLabel)} <span class="small muted">${list.filter((t) => t.earned).length}/${list.length}</span></h2>${list.map((t) => `<div class="title-row${t.earned ? ' got' : ''}${t.rate > 0 && t.rate < ACH_RARE_RATE ? ' rare' : ''}"><span class="ach-mini">${t.earned ? px('trophy', 2) : ''}</span><span class="ach-body"><b class="dot">${esc(trx(t.name))}</b><span class="small muted block">${esc(trx(t.note))}</span><span class="small block ach-meta">${t.earned && t.unlockedAt ? `${jpDay(t.unlockedAt.slice(0, ISO_DATE_LEN))}${tr('に解除')}・` : ''}${t.rate > 0 ? tr('全体の {r}% が解除', { r: t.rate }) : tr('まだだれも解除していない')}</span></span>${t.earned ? `<button class="btn mini" data-pick="${t.id}" aria-pressed="${v.pick === t.id}">${v.pick === t.id ? tr('名前の横に出している') : tr('名前の横に出す')}</button>` : ''}</div>`).join('')}</section>`;
       })
       .join('')}
     <div class="btns">${v.pick ? `<button class="btn dot" data-unpick>${tr('名前の横からはずす')}</button>` : ''}<button class="btn dot" data-back>${tr('もどる')}</button></div>`);
@@ -5647,7 +5823,7 @@ async function showNews(): Promise<void> {
         ? `<div class="news-title dot">${tr('引退したカモたちの活躍')}</div>
       <div>${tr('あなたが育てたカモたちが、ゴーストとしてほかの人のレースで {n}回走り、1着 {w}回', { n: n.races, w: n.wins })}</div>
       ${n.recent
-        .slice(0, 3)
+        .slice(0, NEWS_RECENT_SHOW)
         .map((r) => `<div class="small news-row">・${esc(r.racer)}${tr('さんのレースで')} ${esc(r.ghostName)} <b>${r.place}${tr('着')}</b></div>`)
         .join('')}`
         : ''
@@ -5732,7 +5908,7 @@ async function postRun(payload: unknown): Promise<Saved | null> {
   try {
     const ctl = new AbortController();
     // サーバーは、人が少ない日はゴースト500羽と比べる（数秒かかる）ので、10秒まで待つ
-    const timer = setTimeout(() => ctl.abort(), 10000);
+    const timer = setTimeout(() => ctl.abort(), RUN_POST_TIMEOUT_MS);
     const res = await fetch('/api/kamo/run', {
       method: 'POST',
       credentials: 'same-origin',

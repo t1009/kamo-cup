@@ -25,17 +25,26 @@ export const EVENTS: readonly WeekEvent[] = [
   { id: 'saka', name: '坂の町ウィーク', note: '坂の町コースが多い週。陸が得意なカモの出番', courses: ['saka'] },
 ];
 
+/** 1週の日数。 */
+const DAYS_PER_WEEK = 7;
+/** 日曜を0とする曜日を、月曜を0にずらすために足す数。 */
+const MONDAY_SHIFT = DAYS_PER_WEEK - 1;
+/** 1日のミリ秒。 */
+const DAY_MS = 86_400_000;
+/** YYYY-MM-DD の文字数。 */
+const DATE_LEN = 10;
+
 /** 日付（YYYY-MM-DD）から、その週の月曜の日付。 */
 export function weekStart(date: string): string {
   const t = new Date(`${date}T00:00:00Z`);
-  const dow = (t.getUTCDay() + 6) % 7; // 月曜が0
+  const dow = (t.getUTCDay() + MONDAY_SHIFT) % DAYS_PER_WEEK; // 月曜が0
   t.setUTCDate(t.getUTCDate() - dow);
-  return t.toISOString().slice(0, 10);
+  return t.toISOString().slice(0, DATE_LEN);
 }
 
 /** その日のイベント（週ごと）。 */
 export function weekEvent(date: string): WeekEvent {
-  const weeks = Math.floor((Date.parse(`${weekStart(date)}T00:00:00Z`) - Date.parse('2026-11-09T00:00:00Z')) / (7 * 86400e3));
+  const weeks = Math.floor((Date.parse(`${weekStart(date)}T00:00:00Z`) - Date.parse('2026-11-09T00:00:00Z')) / (DAYS_PER_WEEK * DAY_MS));
   const n = EVENTS.length;
   return EVENTS[((weeks % n) + n) % n]!;
 }
@@ -44,5 +53,5 @@ export function weekEvent(date: string): WeekEvent {
 export function nextDate(date: string): string {
   const t = new Date(`${date}T00:00:00Z`);
   t.setUTCDate(t.getUTCDate() + 1);
-  return t.toISOString().slice(0, 10);
+  return t.toISOString().slice(0, DATE_LEN);
 }

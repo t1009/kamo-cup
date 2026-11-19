@@ -5,6 +5,8 @@
  */
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
+import { ISO_DATE_LEN } from './time.ts';
+import { PERMILLE, PERMILLE_PER_PERCENT } from './numbers.ts';
 
 /** 数える出来事（この順で、ひとつ前からどれだけ残ったかを見る）。 */
 export const COUNT_EVENTS = [
@@ -26,12 +28,14 @@ export type CountEvent = (typeof COUNT_EVENTS)[number];
 
 /** 1人1日1回を見分ける記録を残す日数。 */
 const SEEN_KEEP_DAYS = 3;
+/** 管理の集計で一度に見られる日数の上限 */
+const REPORT_DAYS_MAX = 60;
 
 /** 日付（YYYY-MM-DD）から n 日前。 */
 function daysBefore(date: string, n: number): string {
   const t = new Date(`${date}T00:00:00Z`);
   t.setUTCDate(t.getUTCDate() - n);
-  return t.toISOString().slice(0, 10);
+  return t.toISOString().slice(0, ISO_DATE_LEN);
 }
 
 /** 出来事を1つ数える（同じ人の同じ日の2回目からは数えない）。 */
@@ -53,7 +57,7 @@ export async function countReport(
   today: string,
   days: number,
 ): Promise<{ date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }[]> {
-  const span = Math.max(1, Math.min(60, Math.floor(days)));
+  const span = Math.max(1, Math.min(REPORT_DAYS_MAX, Math.floor(days)));
   const from = daysBefore(today, span - 1);
   const rows = await ctx.db.all<{ date: string; name: string; n: number }>('SELECT date, name, n FROM kamo_count WHERE date >= ? ORDER BY date DESC', from);
   const out: { date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }[] = [];
@@ -61,7 +65,7 @@ export async function countReport(
     const date = daysBefore(today, k);
     const counts = Object.fromEntries(COUNT_EVENTS.map((e) => [e, 0])) as Record<CountEvent, number>;
     for (const r of rows) if (r.date === date && r.name in counts) counts[r.name as CountEvent] = Number(r.n);
-    const rate = (a: CountEvent, b: CountEvent) => (counts[a] > 0 ? Math.round((counts[b] / counts[a]) * 1000) / 10 : null);
+    const rate = (a: CountEvent, b: CountEvent) => (counts[a] > 0 ? Math.round((counts[b] / counts[a]) * PERMILLE) / PERMILLE_PER_PERCENT : null);
     out.push({
       date,
       counts,

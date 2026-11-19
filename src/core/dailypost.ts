@@ -33,6 +33,9 @@ export function mdLabel(date: string): string {
   return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`;
 }
 
+/** この人数より少ないと「だけ」と言わない（人）。 */
+const ONLY_MIN_BETS = 5;
+
 /**
  * 当てた人の言い方（的中カードと同じ考え方。D169）。人が少ないときは「だけ」と言わない。
  * @returns 予想した人がいなければ null
@@ -41,12 +44,23 @@ export function hitsLine(bets: number, hits: number): string | null {
   if (bets <= 0) return null;
   if (hits === 0) return `予想した${bets}人、だれも当てられず`;
   if (hits >= bets) return `予想した${bets}人がみんな的中`;
-  if (bets < 5) return `予想した${bets}人のうち、当てたのは${hits}人`;
+  if (bets < ONLY_MIN_BETS) return `予想した${bets}人のうち、当てたのは${hits}人`;
   return `予想した${bets}人のうち、当てたのは${hits}人だけ`;
 }
 
 /** X の1投稿の上限（重みの合計）。 */
 export const X_LIMIT = 280;
+
+/** URL 1つの重さ（長さによらない）。 */
+const X_URL_WEIGHT = 23;
+
+/** 重さ1で数える文字の範囲（コードポイントの両端をふくむ。twitter-text の重みより）。 */
+const X_LIGHT_RANGES: readonly { lo: number; hi: number }[] = [
+  { lo: 0x0000, hi: 0x10ff },
+  { lo: 0x2000, hi: 0x200d },
+  { lo: 0x2010, hi: 0x201f },
+  { lo: 0x2032, hi: 0x2037 },
+];
 
 /**
  * X の数え方での文の重さ（日本語などの全角は1字2、英数字や記号の多くは1、URL は長さによらず23）。
@@ -56,12 +70,12 @@ export function xWeight(s: string): number {
   let w = 0;
   for (const part of s.split(/(https?:\/\/\S+)/)) {
     if (/^https?:\/\//.test(part)) {
-      w += 23;
+      w += X_URL_WEIGHT;
       continue;
     }
     for (const ch of part) {
       const c = ch.codePointAt(0)!;
-      const light = c <= 0x10ff || (c >= 0x2000 && c <= 0x200d) || (c >= 0x2010 && c <= 0x201f) || (c >= 0x2032 && c <= 0x2037);
+      const light = X_LIGHT_RANGES.some(({ lo, hi }) => c >= lo && c <= hi);
       w += light ? 1 : 2;
     }
   }

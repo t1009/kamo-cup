@@ -7,10 +7,11 @@ import { goingOf } from '../core/duckrace.ts';
 import { nextDate, weekEvent } from '../core/duckevent.ts';
 import type { DailyPostData, DailyYesterday } from '../core/dailypost.ts';
 import { raceOf } from './kamohitcard.ts';
+import { DAY_MS, ISO_DATE_LEN } from './time.ts';
 
 /** 前の日の日付。 */
 function prevDate(date: string): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) - 86400e3).toISOString().slice(0, 10);
+  return new Date(Date.parse(`${date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
 }
 
 /** 前の日の数字（だれも遊んでいなければ null）。予想レースは、締切のあとで1着が決まっているときだけ。 */

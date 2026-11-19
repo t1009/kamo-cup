@@ -7,6 +7,7 @@
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { DECOS, ITEMS, isItem, type DecoSlot, type ItemId } from '../core/duckshop.ts';
+import { DAY_MS, ISO_DATE_LEN } from './time.ts';
 
 /** 決勝の的中を見に行く日数（それより前の予想は、もう足さない）。 */
 const SETTLE_DAYS = 14;
@@ -64,7 +65,7 @@ export async function settleFinals(
   resultOf: (date: string) => Promise<{ closed: boolean; winnerLane: number | null; odds: number[] }>,
   which: keyof typeof BET_TABLE = 'final',
 ): Promise<void> {
-  const from = new Date(Date.parse(`${today}T00:00:00Z`) - SETTLE_DAYS * 86400e3).toISOString().slice(0, 10);
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - SETTLE_DAYS * DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
   const bets = await ctx.db.all<{ date: string; lane: number }>(
     `SELECT b.date, b.lane FROM ${BET_TABLE[which]} b WHERE b.player_id = ? AND b.date >= ?
      AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = b.player_id AND l.kind = ? AND l.ref = b.date)`,

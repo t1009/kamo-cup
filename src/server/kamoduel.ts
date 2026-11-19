@@ -15,6 +15,9 @@ import { missingChars } from '../pixel/text.ts';
 import { jstDate, lineageOf } from './kamo.ts';
 import { seasonDuck } from './kamoseason.ts';
 import { credit } from './kamowallet.ts';
+import { HTTP } from './http.ts';
+import { DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS } from './time.ts';
+import { ONE_DECIMAL, SHORT_CODE_LEN } from './numbers.ts';
 
 /** 人を待つ時間（最初の人が入ってから）。 */
 export const LIVE_LOBBY_MS = 30_000;
@@ -22,13 +25,23 @@ export const LIVE_LOBBY_MS = 30_000;
 export const LIVE_PREP_MS = 40_000;
 /** 1つの部屋の人数の上限。 */
 export const LIVE_MAX = 6;
+/** いっせいレースの1着の pt */
+const LIVE_PT_FIRST = 30;
+/** いっせいレースの2着の pt（LIVE_PT_SECOND_MIN_FIELD 羽以上のとき） */
+const LIVE_PT_SECOND = 10;
 /** いっせいレースの pt（1着。4羽以上なら2着にも。2つ以上の回線の人がいたときだけ。1日に pt が入るのは LIVE_PT_PER_DAY 回まで）。 */
-export const LIVE_PT = [30, 10] as const;
+export const LIVE_PT = [LIVE_PT_FIRST, LIVE_PT_SECOND] as const;
 export const LIVE_PT_PER_DAY = 5;
+/** いっせいレースで2着にも pt が入る、いちばん少ない頭数 */
+const LIVE_PT_SECOND_MIN_FIELD = 4;
+/** 入ったいっせいレースに戻れる、部屋ができてからの時間（分） */
+const LIVE_RESUME_MINUTES = 5;
 /** 挑戦状を作れる数（1日）と、挑める日数・1人が挑める回数（負けたら手順を変えて、もう一度。勝ったら終わり）。 */
 export const DUEL_PER_DAY = 10;
 export const DUEL_DAYS = 7;
 export const DUEL_TRIES = 3;
+/** 挑戦状のようすに出す、挑んだ記録の数の上限 */
+const DUEL_TRIES_SHOWN = 20;
 
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
@@ -102,7 +115,7 @@ async function pickDuck(ctx: GameCtx, who: Who, key: string, name: unknown, run:
     Number.isInteger(id) && id > 0
       ? await ctx.db.get<{ duck: string | null }>('SELECT duck FROM kamo_run WHERE id = ? AND player_id = ?', id, who.playerId)
       : undefined;
-  if (!row?.duck) throw new GameError('厩舎のカモが見つかりません', 404);
+  if (!row?.duck) throw new GameError('厩舎のカモが見つかりません', HTTP.notFound);
   return { c: JSON.parse(row.duck) as Career, runId: id };
 }
 
@@ -168,17 +181,17 @@ interface DuelRow {
 async function duelRow(ctx: GameCtx, code: unknown): Promise<DuelRow> {
   const c = textOf(code ?? '').toUpperCase();
   const row = /^[0-9A-Z]{6}$/.test(c) ? await ctx.db.get<DuelRow>('SELECT * FROM kamo_duel WHERE code = ?', c) : undefined;
-  if (!row) throw new GameError('挑戦状が見つかりません', 404);
+  if (!row) throw new GameError('挑戦状が見つかりません', HTTP.notFound);
   return row;
 }
 
 /** 挑戦状が、作ってから DUEL_DAYS 日を過ぎて期限切れか。 */
-const duelExpired = (ctx: GameCtx, row: DuelRow) => ctx.now() - Date.parse(row.created_at) > DUEL_DAYS * 86400e3;
+const duelExpired = (ctx: GameCtx, row: DuelRow) => ctx.now() - Date.parse(row.created_at) > DUEL_DAYS * DAY_MS;
 
 /** 挑戦状のようす（だれでも読める）。 */
 export async function getDuel(ctx: GameCtx, playerId: string | null, code: unknown): Promise<DuelView> {
   const row = await duelRow(ctx, code);
-  if (!row.entrant && row.player_id !== playerId) throw new GameError('挑戦状が見つかりません', 404);
+  if (!row.entrant && row.player_id !== playerId) throw new GameError('挑戦状が見つかりません', HTTP.notFound);
   const tries = await ctx.db.all<{ player_id: string; name: string; place: number; owner_place: number; tries: number }>(
     'SELECT player_id, name, place, owner_place, tries FROM kamo_duel_try WHERE code = ? ORDER BY created_at DESC',
     row.code,
@@ -200,7 +213,7 @@ export async function getDuel(ctx: GameCtx, playerId: string | null, code: unkno
     ready: !!row.entrant,
     mine: row.player_id === playerId,
     expired: duelExpired(ctx, row),
-    tries: tries.slice(0, 20).map((t) => ({ nick: ownerNickname(t.player_id), duck: t.name, won: won(t) })),
+    tries: tries.slice(0, DUEL_TRIES_SHOWN).map((t) => ({ nick: ownerNickname(t.player_id), duck: t.name, won: won(t) })),
     wins: tries.filter(won).length,
     losses: tries.filter((t) => !won(t)).length,
     myTry: mine
@@ -220,7 +233,7 @@ export async function createDuel(ctx: GameCtx, who: Who, key: string, raw: unkno
   const made = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_duel WHERE player_id = ? AND created_at >= ?', who.playerId, since);
   if (Number(made?.n ?? 0) >= DUEL_PER_DAY) throw new GameError(`挑戦状は1日${DUEL_PER_DAY}通までです`);
   const { c, runId } = await pickDuck(ctx, who, key, o.name, o.run);
-  const b = new Uint8Array(6);
+  const b = new Uint8Array(SHORT_CODE_LEN);
   crypto.getRandomValues(b);
   const code = [...b].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
   await ctx.db.run(
@@ -241,7 +254,7 @@ export async function createDuel(ctx: GameCtx, who: Who, key: string, raw: unkno
 /** 挑戦状の手順を決める（決めたら、ほかの人が挑めるようになる。あとから変えられない）。 */
 export async function setDuel(ctx: GameCtx, who: Who, key: string, code: unknown, raw: unknown): Promise<DuelView> {
   const row = await duelRow(ctx, code);
-  if (row.player_id !== who.playerId) throw new GameError('自分の挑戦状ではありません', 403);
+  if (row.player_id !== who.playerId) throw new GameError('自分の挑戦状ではありません', HTTP.forbidden);
   if (row.entrant) throw new GameError('この挑戦状の手順は、もう決まっています');
   const o = raw && typeof raw === 'object' ? (raw as { prep?: unknown; name?: unknown }) : {};
   if (!validVersusPrep(o.prep)) throw new GameError('手順が読めません');
@@ -272,7 +285,7 @@ export async function runDuel(
   raw: unknown,
 ): Promise<VersusResult & { ownerAt: number; ownerPlace: number; left: number }> {
   const row = await duelRow(ctx, code);
-  if (!row.entrant) throw new GameError('挑戦状が見つかりません', 404);
+  if (!row.entrant) throw new GameError('挑戦状が見つかりません', HTTP.notFound);
   if (row.player_id === who.playerId) throw new GameError('自分の挑戦状には挑めません');
   if (duelExpired(ctx, row)) throw new GameError('この挑戦状は期限が切れました');
   const before = await ctx.db.get<{ place: number; owner_place: number; tries: number }>(
@@ -343,10 +356,24 @@ export async function myDuels(ctx: GameCtx, playerId: string): Promise<DuelView[
 
 /** 招待レースに入れる人数（D111）。6羽をこえたら組に分ける。 */
 export const ROOM_MAX = 30;
+/** 招待レースの手順の時間の選択肢: 短い（秒） */
+const ROOM_PREP_SHORT_SEC = 40;
+/** 招待レースの手順の時間の選択肢: ふつう。既定（秒） */
+const ROOM_PREP_DEFAULT_SEC = 60;
+/** 招待レースの手順の時間の選択肢: 長い（秒） */
+const ROOM_PREP_LONG_SEC = 90;
+/** 招待レースの手順の時間の選択肢: いちばん長い（秒） */
+const ROOM_PREP_LONGEST_SEC = 120;
 /** 招待レースで、主が選べる手順の時間（秒）。 */
-export const ROOM_PREP_SECS = [40, 60, 90, 120] as const;
+export const ROOM_PREP_SECS = [ROOM_PREP_SHORT_SEC, ROOM_PREP_DEFAULT_SEC, ROOM_PREP_LONG_SEC, ROOM_PREP_LONGEST_SEC] as const;
+/** 招待レースの手順の時間の既定（ミリ秒） */
+const ROOM_PREP_DEFAULT_MS = ROOM_PREP_DEFAULT_SEC * SECOND_MS;
 /** 招待レースが、主のスタートを待ついちばん長い時間。 */
-const ROOM_LOBBY_MS = 2 * 3600e3;
+const ROOM_LOBBY_MS = 2 * HOUR_MS;
+/** 主が1日に作れる招待レースの部屋の数 */
+const ROOMS_PER_DAY = 10;
+/** 組ごとにレースの種をずらす数（素数） */
+const HEAT_SEED_STRIDE = 7919;
 
 /** 全体の順位の1行（招待レース。組をこえて、同じコース・天気のタイムで並べる）。 */
 export interface OverallRow {
@@ -432,7 +459,7 @@ export function splitHeats(n: number): number[][] {
 function runHeats(ms: readonly MemberRow[], seed: number): Heat[] {
   const { course, weather } = versusCourse(seed);
   return splitHeats(ms.length).map((g, h) => {
-    const hs = (seed + h * 7919) >>> 0;
+    const hs = (seed + h * HEAT_SEED_STRIDE) >>> 0;
     const { field, at } = versusField(
       g.map((k) => JSON.parse(ms[k]!.entrant) as Entrant),
       hs,
@@ -488,7 +515,7 @@ async function settleLive(ctx: GameCtx, row: LiveRow, ms: readonly MemberRow[], 
   for (const [j, k] of h.members.entries()) {
     const m = ms[k]!;
     const place = h.order.indexOf(h.at[j]!) + 1;
-    const amount = place === 1 ? LIVE_PT[0] : place === 2 && ms.length >= 4 ? LIVE_PT[1] : 0;
+    const amount = place === 1 ? LIVE_PT[0] : place === 2 && ms.length >= LIVE_PT_SECOND_MIN_FIELD ? LIVE_PT[1] : 0;
     if (!amount) continue;
     const got = await ctx.db.get<{ n: number }>(
       "SELECT COUNT(*) AS n FROM kamo_pt_log WHERE player_id = ? AND kind = 'live' AND created_at >= ?",
@@ -504,7 +531,7 @@ async function settleLive(ctx: GameCtx, row: LiveRow, ms: readonly MemberRow[], 
 export async function getLive(ctx: GameCtx, playerId: string, id: unknown): Promise<LiveView> {
   const n = Number(id);
   if (!Number.isInteger(n) || !(await ctx.db.get('SELECT 1 FROM kamo_live_member WHERE live_id = ? AND player_id = ?', n, playerId)))
-    throw new GameError('部屋が見つかりません', 404);
+    throw new GameError('部屋が見つかりません', HTTP.notFound);
   const row = await tick(ctx, n);
   const ms = await members(ctx, n);
   const { course, weather } = versusCourse(Number(row.seed));
@@ -528,7 +555,7 @@ export async function getLive(ctx: GameCtx, playerId: string, id: unknown): Prom
         nick: ownerNickname(ms[x.mk]!.player_id),
         duck: e.name,
         look: e.look,
-        time: Math.round((x.time / TICKS_PER_SEC) * 10) / 10,
+        time: Math.round((x.time / TICKS_PER_SEC) * ONE_DECIMAL) / ONE_DECIMAL,
         heat: x.xi + 1,
         me: x.mk === k,
       };
@@ -611,9 +638,9 @@ export async function joinLive(ctx: GameCtx, who: Who, key: string, raw: unknown
   const o = raw && typeof raw === 'object' ? (raw as { name?: unknown; code?: unknown; run?: unknown }) : {};
   if (o.code !== undefined) {
     const code = textOf(o.code).toUpperCase();
-    if (!/^[0-9A-Z]{6}$/.test(code)) throw new GameError('部屋が見つかりません', 404);
+    if (!/^[0-9A-Z]{6}$/.test(code)) throw new GameError('部屋が見つかりません', HTTP.notFound);
     const room = await ctx.db.get<LiveRow>('SELECT * FROM kamo_live WHERE code = ? ORDER BY id DESC LIMIT 1', code);
-    if (!room) throw new GameError('部屋が見つかりません', 404);
+    if (!room) throw new GameError('部屋が見つかりません', HTTP.notFound);
     if (await ctx.db.get('SELECT 1 FROM kamo_live_member WHERE live_id = ? AND player_id = ?', room.id, who.playerId))
       return getLive(ctx, who.playerId, room.id);
     if (room.status !== 'lobby' || now >= Number(room.lock_at)) throw new GameError('いまはレース中です。主が次のレースを作るまで、少し待ってください');
@@ -625,7 +652,7 @@ export async function joinLive(ctx: GameCtx, who: Who, key: string, raw: unknown
   const cur = await ctx.db.get<{ id: number }>(
     "SELECT l.id FROM kamo_live l JOIN kamo_live_member m ON m.live_id = l.id WHERE m.player_id = ? AND l.code IS NULL AND l.status IN ('lobby', 'prep') AND l.created_at > ? ORDER BY l.id DESC LIMIT 1",
     who.playerId,
-    now - 5 * 60_000,
+    now - LIVE_RESUME_MINUTES * MINUTE_MS,
   );
   if (cur) {
     const v = await getLive(ctx, who.playerId, cur.id);
@@ -661,7 +688,7 @@ export async function createRoom(ctx: GameCtx, who: Who, key: string, raw: unkno
   if (o.code !== undefined) {
     code = textOf(o.code).toUpperCase();
     const last = await ctx.db.get<LiveRow>('SELECT * FROM kamo_live WHERE code = ? ORDER BY id DESC LIMIT 1', code);
-    if (last?.host !== who.playerId) throw new GameError('次のレースを作れるのは、部屋の主だけです', 403);
+    if (last?.host !== who.playerId) throw new GameError('次のレースを作れるのは、部屋の主だけです', HTTP.forbidden);
     if (last.status === 'lobby' && now < Number(last.lock_at)) return getLive(ctx, who.playerId, last.id);
     // 今日のカモがまだいない主は、前のレースの名前のまま。カモを選び直さなければ、前のレースと同じカモ（厩舎のカモもふくむ）
     const prev = await ctx.db.get<{ entrant: string; run_id: number | null }>(
@@ -675,10 +702,10 @@ export async function createRoom(ctx: GameCtx, who: Who, key: string, raw: unkno
     const made = await ctx.db.get<{ n: number }>(
       'SELECT COUNT(DISTINCT code) AS n FROM kamo_live WHERE host = ? AND created_at > ?',
       who.playerId,
-      now - 86400e3,
+      now - DAY_MS,
     );
-    if (Number(made?.n ?? 0) >= 10) throw new GameError('部屋は1日10個までです');
-    const b = new Uint8Array(6);
+    if (Number(made?.n ?? 0) >= ROOMS_PER_DAY) throw new GameError('部屋は1日10個までです');
+    const b = new Uint8Array(SHORT_CODE_LEN);
     crypto.getRandomValues(b);
     code = [...b].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
   }
@@ -689,7 +716,7 @@ export async function createRoom(ctx: GameCtx, who: Who, key: string, raw: unkno
     now,
     code,
     who.playerId,
-    60_000,
+    ROOM_PREP_DEFAULT_MS,
   );
   await addMember(ctx, who, key, r.lastId, o.name, o.run);
   return getLive(ctx, who.playerId, r.lastId);
@@ -698,11 +725,11 @@ export async function createRoom(ctx: GameCtx, who: Who, key: string, raw: unkno
 /** 招待レースを主がスタートする（2人から。手順を選ぶ時間を決める）。 */
 export async function startRoom(ctx: GameCtx, who: Who, id: unknown, raw: unknown): Promise<LiveView> {
   const v = await getLive(ctx, who.playerId, id);
-  if (!v.code || !v.host) throw new GameError('スタートできるのは、部屋の主だけです', 403);
+  if (!v.code || !v.host) throw new GameError('スタートできるのは、部屋の主だけです', HTTP.forbidden);
   if (v.status !== 'lobby') throw new GameError('もうスタートしています');
   if (v.members.length < 2) throw new GameError('2人からスタートできます');
-  const secs = Number(raw && typeof raw === 'object' ? (raw as { prepSec?: unknown }).prepSec : 60);
-  const prep = (ROOM_PREP_SECS as readonly number[]).includes(secs) ? secs * 1000 : 60_000;
+  const secs = Number(raw && typeof raw === 'object' ? (raw as { prepSec?: unknown }).prepSec : ROOM_PREP_DEFAULT_SEC);
+  const prep = (ROOM_PREP_SECS as readonly number[]).includes(secs) ? secs * SECOND_MS : ROOM_PREP_DEFAULT_MS;
   await ctx.db.run("UPDATE kamo_live SET status = 'prep', prep_ms = ?, prep_until = ? WHERE id = ? AND status = 'lobby'", prep, ctx.now() + prep, v.id);
   return getLive(ctx, who.playerId, v.id);
 }

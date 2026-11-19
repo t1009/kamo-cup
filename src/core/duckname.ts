@@ -16,6 +16,8 @@ export function normalizeText(s: string): string {
 
 export const DUCK_NAME_MAX = 8;
 const ALLOWED = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}A-Za-zー々・〜]+$/u;
+/** 描けない文字を理由の文に出す最大の数。 */
+const MISSING_SHOW_MAX = 3;
 
 export type NameCheck = { ok: true; name: string } | { ok: false; reason: string };
 
@@ -50,7 +52,7 @@ export function checkDuckName(raw: string, ng: readonly string[], missing: (s: s
   if (len > DUCK_NAME_MAX) return { ok: false, reason: `名前は${DUCK_NAME_MAX}文字までです` };
   if (!ALLOWED.test(name)) return { ok: false, reason: 'ひらがな・カタカナ・漢字・英字だけで付けてください（数字や記号は使えません）' };
   const miss = missing(name);
-  if (miss.length) return { ok: false, reason: `「${miss.slice(0, 3).join('')}」はカードに描けない文字です` };
+  if (miss.length) return { ok: false, reason: `「${miss.slice(0, MISSING_SHOW_MAX).join('')}」はカードに描けない文字です` };
   const norm = normalizeText(name);
   if (ng.some((w) => norm.includes(normalizeText(w)))) return { ok: false, reason: 'その名前は使えません' };
   return { ok: true, name };

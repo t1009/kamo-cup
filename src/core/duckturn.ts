@@ -73,10 +73,13 @@ export interface TurnChoice {
   partner?: Partner;
 }
 
+/** 種の文字列ハッシュの掛け数。 */
+const SEED_HASH_MUL = 31;
+
 /** その日のそのレースの、調教・エサ・読み当てのくじの種（プレイヤーの鍵・日付・何戦目かで決まる）。 */
 export function turnSeed(key: string, c: Career, what: string): number {
   let h = 0;
-  for (const ch of `${key}:${c.date}:${c.races.length}:${what}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  for (const ch of `${key}:${c.date}:${c.races.length}:${what}`) h = (h * SEED_HASH_MUL + ch.charCodeAt(0)) >>> 0;
   return h;
 }
 
@@ -300,6 +303,26 @@ export function quizHits(c: Career, q: QuizAnswer): number {
   return (a[q.section] === top ? 1 : 0) + (q.weather === a.weather ? 1 : 0) + (q.trait === a.quirk || q.trait === a.quirk2 ? 1 : 0);
 }
 
+/** 引退カードのひとことを決める線（戦数・着順・回数）。 */
+const TAG_LINE = {
+  /** G1 優勝（完走）までの戦数がこれ以内なら「〇戦で頂点」。 */
+  fastTop: 5,
+  /** この数以上の連勝で「〇連勝」。 */
+  streak: 3,
+  /** 3着。 */
+  third: 3,
+  /** 最下位とみる着順（これ以下から次に1着で「大逆転」。この着の回数で「しんがり職人」）。 */
+  last: 6,
+  /** 未勝利で2着か3着がこの回数以上なら「コレクター」。 */
+  collector: 3,
+  /** 未勝利で2着と3着を合わせてこの回数以上なら「善戦マン」。 */
+  zensen: 4,
+  /** 最下位がこの回数以上なら「しんがり職人」。 */
+  shingari: 4,
+  /** 未勝利でどのレースもこの着順以下なら「のびしろしかない」。 */
+  offBoard: 4,
+} as const;
+
 /**
  * 引退カードの「ひとこと」（D109。弱くても貼りたくなるように、その週の走りから1つ）。戦績（クラスと着順）だけで決まるので、サーバーの OGP の絵にも同じものが出る。
  * 当てはまるものがなければ null。
@@ -338,20 +361,20 @@ export function careerTag(races: readonly { stage: Stage; place: number; title?:
     if (k === n - 1) promotedLast = up;
   }
   const last = races[n - 1]!;
-  if (endReason === 'kanso' && n <= 5) return `${n}戦で頂点`;
+  if (endReason === 'kanso' && n <= TAG_LINE.fastTop) return `${n}戦で頂点`;
   // 毎晩のファイナルレース（D130）を勝って、L をとばして重賞へ
   if (races.some((r) => r.title === LAST_RACE_TITLE && r.place === 1)) return 'ファイナルで一発逆転';
   if (debut >= 2) return `デビュー${debut}連勝`;
-  if (best >= 3) return `${best}連勝`;
+  if (best >= TAG_LINE.streak) return `${best}連勝`;
   if (wins === 1 && last.place === 1 && n >= SEASON_RACES) return '最終戦で初勝利';
   if (promotedLast && n >= SEASON_RACES && last.stage !== 'kessho') return `最終戦で${upTo}へ`;
-  if (places.some((p, k) => p >= 6 && places[k + 1] === 1)) return '最下位から大逆転';
-  if (wins === 0 && count(2) >= 3) return 'シルバーコレクター';
-  if (wins === 0 && count(3) >= 3) return 'ブロンズコレクター';
-  if (wins === 0 && count(2) + count(3) >= 4) return '善戦マン';
-  if (count(6) >= 4) return 'しんがり職人';
+  if (places.some((p, k) => p >= TAG_LINE.last && places[k + 1] === 1)) return '最下位から大逆転';
+  if (wins === 0 && count(2) >= TAG_LINE.collector) return 'シルバーコレクター';
+  if (wins === 0 && count(TAG_LINE.third) >= TAG_LINE.collector) return 'ブロンズコレクター';
+  if (wins === 0 && count(2) + count(TAG_LINE.third) >= TAG_LINE.zensen) return '善戦マン';
+  if (count(TAG_LINE.last) >= TAG_LINE.shingari) return 'しんがり職人';
   if (places[0] === 1) return 'デビュー勝ち';
-  if (wins === 0 && places.every((p) => p >= 4)) return 'のびしろしかない';
+  if (wins === 0 && places.every((p) => p >= TAG_LINE.offBoard)) return 'のびしろしかない';
   return null;
 }
 

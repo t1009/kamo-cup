@@ -78,6 +78,9 @@ export function duckGrid(look: number, lane: number, frame: Frame, sex = true): 
   return grid;
 }
 
+/** カモの絵の1辺のドット数（16×16）。 */
+const DUCK_PX = 16;
+
 const cache = new Map<string, HTMLCanvasElement>();
 
 /** 1倍の大きさのカモの絵（canvas）。左向きにするときは flip。 */
@@ -86,8 +89,8 @@ export function duckCanvas(look: number, lane: number, frame: Frame, colors: Rec
   const hit = cache.get(key);
   if (hit) return hit;
   const c = document.createElement('canvas');
-  c.width = 16;
-  c.height = 16;
+  c.width = DUCK_PX;
+  c.height = DUCK_PX;
   const ctx = c.getContext('2d')!;
   duckGrid(look, lane, frame).forEach((row, y) =>
     row.forEach((k, x) => {
@@ -108,5 +111,5 @@ export function duckSvg(look: number, lane: number, frame: Frame, colors: Record
       if (k) rects.push(`<rect x="${x}" y="${y}" width="1" height="1" fill="${colors[k]}"/>`);
     }),
   );
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${16 * scale}" height="${16 * scale}" viewBox="0 0 16 16" shape-rendering="crispEdges" style="image-rendering:pixelated">${rects.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${DUCK_PX * scale}" height="${DUCK_PX * scale}" viewBox="0 0 ${DUCK_PX} ${DUCK_PX}" shape-rendering="crispEdges" style="image-rendering:pixelated">${rects.join('')}</svg>`;
 }

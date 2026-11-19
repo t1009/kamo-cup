@@ -28,11 +28,14 @@ export interface VersusPrep {
   tactic: Tactic;
 }
 
+/** 段ごとのスタートを下げる距離（m）。 */
+const BACK_M = { maiden: 0, l: 14, graded: 24, g1: 32, g1win: 36 } as const;
+
 /**
  * ハンデ: 段ごとの、スタートを下げる距離（m。未勝利・L・重賞・G1・G1 優勝）。出走するカモのうち、いちばん下の段を 0 m にそろえる。
  * 段の間の能力の差は同じではない（未勝利と L の差が大きく、G1 と G1 優勝の差は小さい）ので、段ごとに決める（scripts/duck-handicap.ts。D154）。
  */
-export const HANDICAP_BACK: readonly number[] = [0, 14, 24, 32, 36];
+export const HANDICAP_BACK: readonly number[] = [BACK_M.maiden, BACK_M.l, BACK_M.graded, BACK_M.g1, BACK_M.g1win];
 /** ハンデの段の名前（引退カードに出ている段と同じ考え方）。 */
 export const HCAP_LABEL = ['未勝利', 'L', '重賞', 'G1', 'G1 優勝'] as const;
 
@@ -69,11 +72,17 @@ export function versusEntrant(c: Career, key: string, p: VersusPrep, owner: stri
   return e;
 }
 
+/** 対戦のコースと天気の種に混ぜる値（出走表の枠の乱数とずらす）。 */
+const COURSE_SEED_SALT = 0x68e31da4;
+
 /** 対戦のコースと天気（種で決まる。待っているあいだに見せて、調教を考えてもらう）。 */
 export function versusCourse(seed: number): { course: Course; weather: Weather } {
-  const r = rng(seed ^ 0x68e31da4);
+  const r = rng(seed ^ COURSE_SEED_SALT);
   return { course: COURSES[Math.floor(r() * COURSES.length)]!, weather: WEATHERS[Math.floor(r() * WEATHERS.length)]! };
 }
+
+/** 対戦の1レースの最大の頭数（羽。枠は1から）。 */
+export const VERSUS_MAX = 6;
 
 /**
  * 出走表（枠の順）。人のカモだけで走る（CPU は入れない。2〜6羽）。枠は種で決める。
@@ -84,14 +93,14 @@ export function versusCourse(seed: number): { course: Course; weather: Weather }
  */
 export function versusField(humans: readonly Entrant[], seed: number, table: readonly number[] = HANDICAP_BACK): { field: Entrant[]; at: number[] } {
   const r = rng(seed);
-  const lanes = [1, 2, 3, 4, 5, 6];
+  const lanes = Array.from({ length: VERSUS_MAX }, (_, i) => i + 1);
   for (let i = lanes.length - 1; i > 0; i--) {
     const j = Math.floor(r() * (i + 1));
     [lanes[i], lanes[j]] = [lanes[j]!, lanes[i]!];
   }
   const backOf = (h: Entrant) => table[Math.max(0, Math.min(table.length - 1, h.hcap ?? 0))]!;
-  const low = Math.min(...humans.slice(0, 6).map(backOf));
-  const list = humans.slice(0, 6).map((h, k) => {
+  const low = Math.min(...humans.slice(0, VERSUS_MAX).map(backOf));
+  const list = humans.slice(0, VERSUS_MAX).map((h, k) => {
     const back = backOf(h) - low;
     const e: Entrant = { ...h, lane: lanes[k]! };
     if (back > 0) e.back = back;

@@ -33,11 +33,14 @@ import { finalCloseAt, jstDate, kamoKey, replayTurns, type CupMap } from './kamo
 import { fillMain, nightOf } from './kamocup.ts';
 import { itemsFor } from './kamowallet.ts';
 import { log } from './log.ts';
+import { MINUTE_MS } from './time.ts';
+import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
+import { STALE_MINUTES } from './numbers.ts';
 
 /** 組を残すときの heat の番号の始まり（KAMO CUP の組・ファイナルレースと重ならないように）。 */
 export const EXTRA_HEAT_BASE = 20000;
 /** 走らせているとみなす時間。 */
-const STALE_MS = 2 * 60_000;
+const STALE_MS = STALE_MINUTES * MINUTE_MS;
 /** 組の player の書き方（今週の卵の再現に当たらないように）。 */
 const seatId = (playerId: string) => `x:${playerId}`;
 
@@ -241,7 +244,7 @@ export async function settleExtra(ctx: GameCtx, salt: string, date: string): Pro
       else log.warn('おかわりの組: 出走するカモを作れませんでした', { date });
     }
     const field = seats.map((x) => x.e);
-    const seed = parseInt((await sha256Hex(`extra:${salt}:${date}:${h}`)).slice(0, 8), 16);
+    const seed = parseInt((await sha256Hex(`extra:${salt}:${date}:${h}`)).slice(0, SEED_HEX_LEN), HEX_RADIX);
     const res = simulateRace(field, seed, course, weather);
     await ctx.db.run(
       'INSERT OR IGNORE INTO kamo_cup_heat (date, heat, kind, seed, course, weather, field, players, places, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',

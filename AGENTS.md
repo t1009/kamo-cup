@@ -60,6 +60,34 @@ KAMO CUP（カモカップ）: ドット絵のカモを育てて走らせる、�
 - この制約に反する機能は提案しない
 - コードで確かめられる決まりは tests/conventions.test.ts が毎回確かめる（D177）
 
+## コーディング規約（D189）
+
+メジャーな道具の決まりを土台にし、このプロジェクトに合わせて変えたところは、設定ファイルに理由を書く（変えるときは docs/decisions.md にも書く）。
+
+- 型: TypeScript の strict と noUncheckedIndexedAccess（tsconfig.json）
+- 書き方: ESLint ＋ typescript-eslint の strictTypeChecked と stylisticTypeChecked（eslint.config.ts）。eslint-disable は使わない（tests/conventions.test.ts が止める）。外から来る値（リクエスト・DB・JSON・localStorage・DOM）の確かめは消さず、型のほうを unknown などにして確かめる
+- 整形: Prettier（.prettierrc.json。シングルクォート・1行160字まで）。手で整えない
+- マジックナンバーを使わない: ゲームの計算（src/core）・サーバー（src/server）・画面のロジック（src/web）の数には、意味の分かる名前の定数（大文字のスネークケース）と、単位を書いた日本語のコメントをつける。調整する数は、まとまりごとに1か所に集める。-1・0・1・2・百分率の 100 はそのまま書いてよい。絵の座標（src/pixel のカード、レース・卵・ミニの絵・コース図）と音のデータは、数そのものが絵や音なので対象外
+- コメント: モジュールと、いちばん外側の関数には日本語の説明コメント（tests/conventions.test.ts）
+- ウェブの機能の使い方（CSS・HTML・アクセシビリティ・パフォーマンス）は、Modern Web Guidance（Chrome・Edge・Firefox・MDN の人たちのガイド。https://developer.chrome.com/docs/modern-web-guidance/）の考え方に合わせる。古い書き方を見つけたら新しい書き方にする
+- コミットの前に `npm run check`（tsc・ESLint・Prettier）と、ユニット・e2e のテストが通ること
+
+## テスト駆動開発（TDD。D189）
+
+t-wada さん（和田卓人さん）が広めた、テスト駆動開発の進め方で作る。
+
+1. 作るものを、小さな「テストのリスト（TODO）」に分ける
+2. Red: いちばん小さい1つのテストを先に書き、落ちることを確かめる（落ちる理由が思ったとおりであること）
+3. Green: そのテストが通る、いちばん簡単な実装を書く
+4. Refactor: テストが通ったまま、重なりや名前を整える（マジックナンバーもここで名前をつける）
+5. リストの次へ。1つずつ小さく進める
+
+- 対象: ゲームの計算（src/core）・サーバー（src/server）・道具（scripts）の、新しいロジックと直し
+- バグを直すときは、まずそのバグを再現する落ちるテストを書いてから直す
+- 画面の見た目（ドット絵・カードの配置）は、スクリーンショットで確かめる。画面の流れ（押す → 次の画面）は e2e のテストを先に書く
+- docs/decisions.md には、テストを先に書いたこと（どのテストから始めたか）も残す
+- くわしい進め方と見本は docs/tdd.md
+
 ## 判断の基準（迷ったらこの順で優先。D182 で見直し）
 
 1. 実マネーを扱わない制約を守れること

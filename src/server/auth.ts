@@ -9,6 +9,8 @@
  */
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
+import { BASE64_BLOCK } from './encoding.ts';
+import { SECOND_MS } from './time.ts';
 
 export type Provider = 'google' | 'line';
 export const PROVIDERS: readonly Provider[] = ['google', 'line'];
@@ -77,7 +79,7 @@ export function authorizeUrl(p: Provider, keys: OAuthKeys, redirectUri: string, 
 function idTokenClaims(token: string): Record<string, unknown> {
   const part = token.split('.')[1];
   if (!part) throw new GameError('ログインに失敗しました');
-  const json = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (part.length % 4)) % 4));
+  const json = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((BASE64_BLOCK - (part.length % BASE64_BLOCK)) % BASE64_BLOCK));
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(json, (ch) => ch.charCodeAt(0)))) as Record<string, unknown>;
 }
 
@@ -115,7 +117,7 @@ export async function exchangeCode(
     !ENDPOINTS[p].issuers.includes(String(c.iss)) ||
     !aud.includes(keys.clientId) ||
     typeof c.exp !== 'number' ||
-    c.exp * 1000 < now ||
+    c.exp * SECOND_MS < now ||
     typeof c.sub !== 'string' ||
     !c.sub
   ) {

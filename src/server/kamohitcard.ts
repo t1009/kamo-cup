@@ -16,6 +16,9 @@ import { getMain } from './kamocup.ts';
 import { getLastRace } from './kamolast.ts';
 import { ticketView } from './kamoticket.ts';
 
+/** 当たりのカードのコードの字数 */
+const HIT_CARD_CODE_LEN = 8;
+
 export type HitRace = 'main' | 'last';
 export type HitKind = 'win' | TicketKind;
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -157,7 +160,7 @@ export async function createHitCard(ctx: GameCtx, salt: string, playerId: string
     await ctx.db.run('UPDATE kamo_hitcard SET lang = ? WHERE code = ?', en ? 'en' : 'ja', had.code);
     return { code: had.code, card };
   }
-  const b = new Uint8Array(8);
+  const b = new Uint8Array(HIT_CARD_CODE_LEN);
   crypto.getRandomValues(b);
   const code = [...b].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
   await ctx.db.run(

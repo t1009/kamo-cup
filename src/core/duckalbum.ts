@@ -95,11 +95,14 @@ export function addDay(a: Album, d: string): Album {
   return a.days.includes(d) ? a : { ...a, days: [...a.days, d].sort() };
 }
 
+/** YYYY-MM-DD の文字数。 */
+const DATE_LEN = 10;
+
 /** 日付を1日ずらす（YYYY-MM-DD）。 */
 function shift(d: string, n: number): string {
   const t = new Date(`${d}T00:00:00Z`);
   t.setUTCDate(t.getUTCDate() + n);
-  return t.toISOString().slice(0, 10);
+  return t.toISOString().slice(0, DATE_LEN);
 }
 
 /**
