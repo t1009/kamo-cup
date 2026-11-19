@@ -71,6 +71,7 @@ async function runOneRace(page: Page, k: number, width: number): Promise<void> {
   // はじめての人の1戦目（D183）: 選ぶ欄はしまってあり、おすすめで決まっている。出走を押すだけ
   if (await page.$('[data-easy]')) {
     assert.equal(await page.locator('[data-t]:visible').count(), 0, 'はじめての1戦目なのに調教の欄が出ている');
+    assert.equal(await page.locator('.pd-tag:visible, details.paddock:visible').count(), 0, 'はじめての1戦目なのに気配の札かパドックが出ている（D187）');
     await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
   } else if (k === 2 && await page.$('[data-auto]')) {
     // 3戦目は「おすすめで決める」の1回で出走できるか（D137）

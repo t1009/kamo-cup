@@ -598,7 +598,8 @@ body.big #app .form-note { font-size: 15px; }
 .net-bar.offline { box-shadow: inset 0 4px 0 0 var(--stone); }
 @media (prefers-reduced-motion: reduce) { .net-busy i { animation: none; } }
 /* はじめての人の1戦目（D183）: 1〜3の欄をしまうので、出走表の番号も出さない */
-.first-run[data-easy] ~ [data-field] .stepno { display: none; }
+/* 気配の札とパドックも、2戦目から（はじめての人には読むものを増やさない。D187） */
+.first-run[data-easy] ~ [data-field] .stepno, .first-run[data-easy] ~ [data-field] .pd-tag, .first-run[data-easy] ~ [data-field] details.paddock { display: none; }
 /* ベータの席（D184）と、ひとことの欄（D185） */
 .beta-bar { margin: 8px 16px 0; padding: 8px 12px; text-align: center; font-size: 16px; background: var(--ink); color: var(--yellow); box-shadow: inset 0 0 0 2px var(--yellow); }
 .beta-full p { margin: 8px 0; }
