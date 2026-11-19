@@ -386,7 +386,7 @@ export const GHOST_TRIALS = 500;
 /** おかわりの卵のゴーストの数。 */
 export const GHOST_TRIALS_EXTRA = 300;
 
-/** 本物のプレイヤーだけで順位を出せる人数（これより少ないうちは、画面がゴーストで補う。CLAUDE.md の「30人で最低ライン」）。 */
+/** 本物のプレイヤーだけで順位を出せる人数（これより少ないうちは、画面がゴーストで補う。AGENTS.md の「30人で最低ライン」）。 */
 export const MIN_REAL_FOR_RANK = 30;
 
 export interface Rank {
@@ -477,7 +477,7 @@ export async function getRun(ctx: GameCtx, id: number): Promise<PublicRun | null
 
 // ---------------------------------------------------------------- 今夜の予想レース（R5）
 
-/** 今夜の予想レースの締切（日本時間の21時。CLAUDE.md「締切は夜の決まった時刻にそろえる」）。 */
+/** 今夜の予想レースの締切（日本時間の21時。AGENTS.md「締切は夜の決まった時刻にそろえる」）。 */
 export const FINAL_CLOSE_HOUR_JST = 21;
 
 /** その日の決勝の締切の時刻（ミリ秒）。 */
