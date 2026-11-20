@@ -36,7 +36,7 @@ run_worker_first = ["/", "/press", "/api/*", "/og/*", "/k/*", "/c/*", "/h/*", "/
 binding = "DB"
 database_name = "kamo-cup"
 # `npx wrangler d1 create kamo-cup` で表示される ID に置き換える
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "bb3ceb51-082d-4009-b500-fdc455bd94f9"
 migrations_dir = "migrations"
 
 # 時間で動くのは毎晩の通知だけ（D148）。レースの締切と結果は、見に来たときに時刻で判断する
