@@ -504,7 +504,7 @@ function lastSeasonScreen(): void {
   quizLog = null;
   const c = career;
   mount(`
-    <div class="res-head dot">${tr('昨日のカモが引退します')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('昨日のカモが引退します')}</div>
     <div class="intro">${duck(c.look, 0, DUCK_SCALE_INTRO)}</div>
     <section class="frame small center"><b>${esc(c.name)}</b> ${c.races.length}${tr('戦')}　${stripHtml(c)}<br>${tr('日が変わったので、走った分で引退です。読み当てをして、引退カードにしましょう。そのあと今日の卵へ。')}</section>
     <div class="go-dock"><button class="go dot" data-go>${tr('読み当てへ')}</button></div>`);
@@ -561,7 +561,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
           : tr('今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。1着なら優勝、これが最後の1戦。')
         : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
   mount(`
-    <div class="res-head dot">${lang === 'en' ? `Today's duck · ${jpDay(v.week)}` : `${jpDay(v.week)}の今日のカモ`}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${lang === 'en' ? `Today's duck · ${jpDay(v.week)}` : `${jpDay(v.week)}の今日のカモ`}</div>
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
     ${done ? '' : goingBar(v.week)}
     <section class="frame season-box">
@@ -1042,7 +1042,7 @@ function watchScreen(code: string): void {
   let v: WatchView | null = null;
   let played = false;
   let timer = 0;
-  mount(`<div class="res-head dot">${tr('一緒に見る部屋')}</div><div data-watch><div class="boot">…</div></div>`);
+  mount(`<div role="heading" aria-level="1" class="res-head dot">${tr('一緒に見る部屋')}</div><div data-watch><div class="boot">…</div></div>`);
   const box = app.querySelector<HTMLElement>('[data-watch]')!;
   const render = () => {
     if (!v || !app.contains(box)) return;
@@ -1222,7 +1222,7 @@ function extraEntryScreen(m: ExtraMine, msg = ''): void {
   const chips = (kind: 'xt' | 'xf' | 'xc', items: readonly { id: string; label: string }[], now: string | null) =>
     `<div class="train">${items.map((x) => `<button class="chip" data-${kind}="${x.id}" aria-pressed="${now === x.id}">${esc(x.label)}</button>`).join('')}</div>`;
   mount(
-    enPunct(`<div class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
+    enPunct(`<div role="heading" aria-level="1" class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
     <section class="frame cup-box"><h2>${duck(c.look, 0, 2)}${esc(c.name)}</h2>
       <div class="cup-course"><b>${esc(tr(course.name))}</b> ${weatherTag(m.weather)}</div>${courseBar(course)}
       <div class="cup-pick"><div class="small dot">${tr('調教')}</div>${chips(
@@ -1282,7 +1282,7 @@ async function extraWaitScreen(): Promise<void> {
   if (!m || !c) return goHome();
   if (m.settled && m.fixed && m.heatId !== null && m.prep) {
     mount(
-      enPunct(`<div class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
+      enPunct(`<div role="heading" aria-level="1" class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
       <section class="frame small center">${duck(c.look, 0, DUCK_SCALE_SMALL)}<br>${esc(c.name)}${tr('のレースが終わりました')}</section>
       <div class="go-dock"><button class="go dot" data-x-watch>${tr('結果を見る')}</button></div>`),
     );
@@ -1320,7 +1320,7 @@ async function extraWaitScreen(): Promise<void> {
     return;
   }
   mount(
-    enPunct(`<div class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
+    enPunct(`<div role="heading" aria-level="1" class="res-head dot">${tr('今夜21時の G1（おかわりの組）')}</div>
     <section class="frame small center">${duck(c.look, 0, DUCK_SCALE_SMALL)}<br>${tr('{name}は、今夜{t}の G1 に出走します。21時を過ぎたら、おかわりの卵の続きから結果を見られます。', { name: esc(c.name), t: jstTime(m.startAt) })}</section>
     ${m.closed ? `<div class="go-dock"><div class="go dot off">${tr('締め切りました。21時に発走します')}</div></div>` : `<div class="btns one"><button class="btn dot" data-x-cancel>${tr('申し込みをやめる（CPU の G1 を走る）')}</button></div>`}
     <div class="btns one"><button class="btn dot" data-x-home>${tr('はじめの画面へ')}</button></div>`),
@@ -1816,7 +1816,7 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop?.();
   stop = null;
   bgm(music);
-  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="${tr('音')}" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${enPunct(html)}
+  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="${tr('音')}" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header><main>${enPunct(html)}</main>
     <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：効果音ラボ')}</div></footer>`;
   // レースを選ぶ札の小さいコース図（D155）
   paintMiniMaps(app, COLORS);
@@ -1863,7 +1863,7 @@ function eggScreen(): void {
   mount(`
     <div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>
     ${!eggNo && beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
-    <div class="res-head dot">${eggNo ? `${jpDay(date)}${tr('の')}${tr('おかわりの卵（')}${eggNo}${tr('個目）')}` : lang === 'en' ? `Today's egg · ${jpDay(date)}` : `${jpDay(date)}の今日の卵`}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${eggNo ? `${jpDay(date)}${tr('の')}${tr('おかわりの卵（')}${eggNo}${tr('個目）')}` : lang === 'en' ? `Today's egg · ${jpDay(date)}` : `${jpDay(date)}の今日の卵`}</div>
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
     ${eggNo && online ? `<section class="frame items-box"><h2>${tr('道具を使う（1つまで・おかわりの卵だけ）')}</h2><div class="train" data-items>${ITEMS.map((it) => `<button class="chip" data-item="${it.id}" aria-pressed="${usedItems.includes(it.id)}" ${usedItems.length ? 'disabled' : ''}>${tr(it.name)} <span class="small">${it.price}pt</span></button>`).join('')}</div><div class="small" data-item-msg>${usedItems.length ? `${tr(ITEMS.find((x) => x.id === usedItems[0])!.name)}${tr('を使いました。卵を割ると効きます')}` : tr('割る前に選ぶ。pt を使います')}</div></section>` : ''}
@@ -2094,7 +2094,7 @@ function introScreen(): void {
   if (inherited.length && c0.eggNo === 0) career = { ...c0, name: inherited[0]! };
   const c = career!;
   mount(`
-    <div class="res-head dot">${tr('かえった！')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('かえった！')}</div>
     <div class="intro">${duck(c.look, 0, DUCK_SCALE_HERO)}</div>
     <section class="frame"><h2>${tr('名前をつける')}</h2>
       <div class="name-row"><input class="f dot" data-name maxlength="${DUCK_NAME_MAX}" value="${esc(c.name)}" aria-label="${tr('カモの名前')}"><button class="btn mini" data-suggest>${tr('ほかの案')}</button></div>
@@ -2369,7 +2369,7 @@ function paddock(): void {
     return n;
   };
   mount(`
-    <div class="res-head dot">${esc(stageTitle(c))}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${esc(stageTitle(c))}</div>
     <div class="hint-toggle adv"><span class="small dot">${tr('ヒント')}</span><button class="hint-sw dot" data-hints aria-pressed="${!hints}" aria-label="${hints ? tr('ヒントをなしにする') : tr('ヒントをありにする')}"><span class="${hints ? 'cur' : ''}">ON</span><span class="${hints ? '' : 'cur'}">OFF</span></button><span class="small muted">${hints ? tr('おすすめの札が出ます') : tr('自分で読む（引退カードに「自力読み」の印）')}</span></div>
     ${c.eggNo > 0 && c.stage === 'kessho' && online ? '<div data-extra-offer></div>' : ''}
     ${hints ? `<div class="auto-pick adv"><button class="btn yellow dot" data-auto>${tr('おすすめで決める')}</button><span class="small muted">${tr('ヒントのとおりに選びます。あとは「出走！」を押すだけ')}</span></div>` : ''}
@@ -3160,7 +3160,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     ...seenTraits.map((q) => `${tr('性格が見えた：')}${tr(QUIRK_LABEL[q])}`),
   ];
   mount(`
-    <div class="res-head dot">${esc(rc.title)} ${tr('結果')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${esc(rc.title)} ${tr('結果')}</div>
     ${
       demo
         ? ''
@@ -3204,7 +3204,7 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
   // 今日の卵（D147）: 未勝利は7戦まで、上のクラスは10戦まで（4着以下が続くと、その前に引退）
   const left = (c.eggNo === 0 && c.stage !== 'maiden' ? DAY_RACES_MAX : SEASON_RACES) - c.races.length;
   mount(`
-    <div class="res-head dot">${debut ? tr('デビュー勝ち！') : up ? tr('勝ち上がり！') : tr('次のレースへ')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${debut ? tr('デビュー勝ち！') : up ? tr('勝ち上がり！') : tr('次のレースへ')}</div>
     <div class="intro">${duck(c.look, 0, DUCK_SCALE_INTRO, up ? 'joy' : 'run1')}</div>
     <section class="frame small center">${
       up
@@ -3230,7 +3230,7 @@ function quizScreen(backers: number | null, lastPlace: number): void {
   let trait: Quirk | null = null;
   const choices = traitChoices(c.ability, hashFor(c, 'quiz'));
   mount(`
-    <div class="res-head dot">${tr('引退の前に、読み当て')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('引退の前に、読み当て')}</div>
     <div class="intro">${duck(c.look, 0, DUCK_SCALE_INTRO)}</div>
     <section class="frame"><h2>${esc(c.name)}${tr('が得意だったのは？')}</h2>
       <div class="train">${SECTIONS.map((x) => `<button class="chip big" data-qs="${x}" aria-pressed="false">${tr(SECTION_LABEL[x])}</button>`).join('')}</div></section>
@@ -3283,7 +3283,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
   // サーバーの GHOST_TRIALS と同じ数（D129。スマホでも数秒で終わるように）
   const TRIALS = 500;
   const saved = submitRun(c);
-  mount(`<div class="res-head dot">${tr('引退')}</div><div class="intro">${duck(c.look, 0, DUCK_SCALE_INTRO)}</div>
+  mount(`<div role="heading" aria-level="1" class="res-head dot">${tr('引退')}</div><div class="intro">${duck(c.look, 0, DUCK_SCALE_INTRO)}</div>
     <div class="boot" data-progress>${tr('同じ卵から生まれた')} ${TRIALS.toLocaleString()}${tr('羽と比べています…')}</div>`);
   // 画面が固まらないよう、少しずつ回して進み具合を見せる
   let better = 0;
@@ -3380,7 +3380,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       )
       .join('<br>');
     mount(`
-      <div class="res-head dot">${tr('引退カード')}</div>
+      <div role="heading" aria-level="1" class="res-head dot">${tr('引退カード')}</div>
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
@@ -3525,7 +3525,7 @@ function practiceEgg(): void {
   if (online && loadAlbum().raised.some((e) => e.date === date && e.eggNo > 0)) {
     mount(
       enPunct(
-        `<div class="res-head dot">${tr('おかわりの卵')}</div><section class="frame small center">${tr('おかわりの卵は1日1個までです。また明日どうぞ')}</section><div class="go-dock"><button class="go dot" data-back>${tr('はじめの画面へ')}</button></div>`,
+        `<div role="heading" aria-level="1" class="res-head dot">${tr('おかわりの卵')}</div><section class="frame small center">${tr('おかわりの卵は1日1個までです。また明日どうぞ')}</section><div class="go-dock"><button class="go dot" data-back>${tr('はじめの画面へ')}</button></div>`,
       ),
     );
     app.querySelector('[data-back]')!.addEventListener('click', () => void goHome(), { once: true });
@@ -3542,7 +3542,7 @@ function practiceEgg(): void {
 /** 広告を見たあとに進む画面（R13。おかわりの卵と、シーズンの1戦の取り戻し・前倒し。今週の卵の毎日の1戦には出さない）。 */
 function adScreen(title: string, note: string, label: string, next: () => void): void {
   mount(`
-    <div class="res-head dot">${title}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${title}</div>
     <section class="frame small center">${note}</section>
     <section class="frame" data-ad></section>
     <div class="go-dock"><button class="go dot" data-skip-ad disabled>${tr('あと5秒')}</button></div>`);
@@ -3940,7 +3940,7 @@ function vsResultScreen(r: VersusRace, head: string, lines: string[], buttons: s
     })
     .join('');
   mount(`
-    <div class="res-head dot">${head}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${head}</div>
     <div class="intro">${duck(r.field[r.me]!.look, 0, DUCK_SCALE_INTRO, r.place === 1 ? 'joy' : 'run1')}</div>
     <section class="frame small center">${lines.join('<br>')}</section>
     <section class="frame"><table class="final">${rows}</table></section>
@@ -3962,7 +3962,7 @@ function bindVsButtons(): void {
 /** 対戦のメニュー（D118。今週の画面のボタンを減らすため、3つの対戦をここにまとめる）。 */
 function versusMenuScreen(): void {
   mount(`
-    <div class="res-head dot">${tr('対戦（人のカモと）')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('対戦（人のカモと）')}</div>
     <section class="frame small center">${tr('今日のカモか、厩舎の引退したカモで、人と勝負します。今日の順位には入りません')}</section>
     <div data-stable></div>
     <section class="frame vs-menu">
@@ -4008,7 +4008,7 @@ async function duelNewScreen(): Promise<void> {
   const p: VersusPrep = { ...DEFAULT_PREP };
   const course = courseOf(v.course);
   mount(`
-    <div class="res-head dot">${tr('挑戦状を作る')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('挑戦状を作る')}</div>
     <section class="frame small">${vsDuckRow(v.duck.name, v.duck.look, `${tr('あなたのカモ')}・${trx(v.duck.stage)}`)}
       <div class="vs-course"><b>${esc(tr(course.name))}</b> ${weatherTag(v.weather)}</div>${courseBar(course)}
       <div class="small">${tr('このコースと天気で、あなたのカモが待ちます。調教・エサ・作戦を決めると、友だちに送れます')}</div></section>
@@ -4032,7 +4032,7 @@ function duelShareScreen(v: DuelView): void {
   const url = `${location.origin}/c/${v.code}`;
   const text = enPunct(tr('KAMO CUP の挑戦状。わたしのカモ「{name}」に勝てる？', { name: v.duck.name }));
   mount(`
-    <div class="res-head dot">${tr('挑戦状')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('挑戦状')}</div>
     <section class="frame small">${vsDuckRow(v.duck.name, v.duck.look, `${tr('あなたのカモ')}・${trx(v.duck.stage)}`)}
       <div class="vs-course"><b>${esc(tr(courseOf(v.course).name))}</b> ${weatherTag(v.weather)}</div>${courseBar(courseOf(v.course))}
       <div class="duel-link dot">${esc(url)}</div>
@@ -4072,7 +4072,7 @@ async function duelScreen(code: string): Promise<void> {
     v = await api<DuelView>(`/api/kamo/duel/${encodeURIComponent(code)}`);
   } catch (e) {
     mount(
-      `<div class="res-head dot">${tr('挑戦状')}</div><section class="frame small center">${esc((e as Error).message)}</section><div class="btns"><button class="btn dot" data-back>${tr('今日の卵へ')}</button></div>`,
+      `<div role="heading" aria-level="1" class="res-head dot">${tr('挑戦状')}</div><section class="frame small center">${esc((e as Error).message)}</section><div class="btns"><button class="btn dot" data-back>${tr('今日の卵へ')}</button></div>`,
     );
     app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
     return;
@@ -4082,7 +4082,7 @@ async function duelScreen(code: string): Promise<void> {
     return;
   }
   const course = courseOf(v.course);
-  const head = `<div class="res-head dot">${tr('「{duck}」からの挑戦状', { duck: esc(v.duck.name) })}</div>
+  const head = `<div role="heading" aria-level="1" class="res-head dot">${tr('「{duck}」からの挑戦状', { duck: esc(v.duck.name) })}</div>
     <section class="frame small">${vsDuckRow(v.duck.name, v.duck.look, `${v.owner}${tr('さんのカモ')}・${v.duck.stable ? `${tr('厩舎')}・` : ''}${trx(v.duck.stage)}`)}<div class="small hcap-line" data-hcap></div>
       <div class="vs-course"><b>${esc(tr(course.name))}</b> ${weatherTag(v.weather)}</div>${courseBar(course)}</section>${v.myTry ? '' : inviteLine()}`;
   const last = v.myTry
@@ -4199,7 +4199,7 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
   let prepSec = 60;
   const room = v.code;
   mount(`
-    <div class="res-head dot">${room ? tr('招待レース') : tr('いっせいレース')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${room ? tr('招待レース') : tr('いっせいレース')}</div>
     <section class="frame small center"><div class="dot live-clock" data-clock></div><div data-phase></div></section>
     ${
       room
@@ -4300,7 +4300,7 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
   const finish = () => {
     end();
     if (v.status === 'solo') {
-      mount(`<div class="res-head dot">${tr('いっせいレース')}</div>
+      mount(`<div role="heading" aria-level="1" class="res-head dot">${tr('いっせいレース')}</div>
         <section class="frame small center">${room ? tr('部屋が閉じました') : tr('いまは相手が見つかりませんでした。もう一度さがすか、挑戦状を友だちに送ってみましょう')}</section>
         <div class="btns"><button class="btn yellow dot" data-again>${room ? tr('招待レースを作る') : tr('もう一度さがす')}</button><button class="btn dot" data-new>${tr('挑戦状を作る')}</button><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
       app.querySelector('[data-again]')!.addEventListener('click', () => void liveScreen(room ? { kind: 'create' } : { kind: 'public' }));
@@ -4439,7 +4439,7 @@ function albumScreen(notice = '', bad = false): void {
   const st = streak(al.days, date);
   const seen = al.seen.toSorted((a, b) => a - b);
   mount(`
-    <div class="res-head dot">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</div>
     <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
     <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(LOOK_DIGITS, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
     ${
@@ -4563,7 +4563,7 @@ async function finalScreen(): Promise<void> {
   const mv = v as Partial<MainView>;
   if (mv.open === false) {
     mount(
-      enPunct(`${finalTabs('main')}<div class="res-head dot">${tr('21:00 メインレース')}</div>
+      enPunct(`${finalTabs('main')}<div role="heading" aria-level="1" class="res-head dot">${tr('21:00 メインレース')}</div>
       <section class="frame small center">${tr('今夜の出走表は{t}に決まります。その日に G1 まで上がった人のカモが走ります（いなければ、みんなのカモのレース）。予想はそこから21時まで。', { t: jstTime(mv.openAt ?? v.closeAt) })}</section>
       <div class="go-dock"><button class="go dot" data-back>${tr('卵にもどる')}</button></div>`),
     );
@@ -4703,7 +4703,7 @@ async function hitCardScreen(date: string, race: 'main' | 'last', kind: 'win' | 
     : `${h.card.lane}${tr('番')} ${h.card.name}・${h.card.odds.toFixed(1)}${tr('倍')}`;
   const text = enPunct([`KAMO CUP ${tr('的中！')} ${trx(h.card.raceName)}`, pickLine, hitRare(h.card), '#KAMOCUP'].join('\n'));
   mount(`
-    <div class="res-head dot">${tr('的中カード')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('的中カード')}</div>
     <section class="retire card-img"><img class="card-png" src="${img}" alt="${tr('的中カード')}" width="1200" height="630"></section>
     <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button></div>
     <div class="small center muted">${tr('外れた人の予想や、レースの中身は載りません')}</div>
@@ -4748,7 +4748,7 @@ async function hitLanding(code: string): Promise<void> {
     h = null;
   }
   mount(`
-    <div class="res-head dot">${h ? `${tr('的中！')} ${esc(trx(h.card.raceName))}` : 'KAMO CUP'}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${h ? `${tr('的中！')} ${esc(trx(h.card.raceName))}` : 'KAMO CUP'}</div>
     ${
       h
         ? `<section class="retire card-img"><img class="card-png" src="/og/h/${h.code}.png" alt="${tr('的中カード')}" width="1200" height="630"></section>
@@ -4803,7 +4803,7 @@ function finalMain(v: MainView): void {
   const total = v.counts.reduce((a, b) => a + b, 0);
   mount(`
     ${finalTabs('main')}
-    <div class="res-head dot">${jpDay(v.date)}${tr('のメインレース')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${jpDay(v.date)}${tr('のメインレース')}</div>
     <section class="frame small center"><b>${esc(title)}</b><br>${
       v.closed
         ? `${tr('予想は締め切りました（')}${total}${tr('人が予想）。全員で同じレースを見ます')}`
@@ -4973,7 +4973,7 @@ function lastBet(v: LastRaceView): void {
       : `${v.entrants > 0 ? tr('未勝利のカモたちの、夜のしめのレース。勝てば L をとばして重賞へ。') : tr('今夜は申し込みがなかったので、前の日までの未勝利のカモたちが走ります。')}${v.heats > 1 ? tr('今夜は{h}組で、1組を予想します。', { h: v.heats }) : ''}<br>${tr('1羽を選んで予想します（1人1つ、100pt 分。外れても減りません）。締切')} <b>${jstTime(v.closeAt)}</b>`;
   mount(`
     ${finalTabs('last')}
-    <div class="res-head dot">${jpDay(v.date)} ${esc(title)}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${jpDay(v.date)} ${esc(title)}</div>
     <section class="frame small center"><b>${esc(title)}</b><br>${lead}</section>
     ${
       v.open
@@ -5064,7 +5064,7 @@ function finalLive(v: FinalView): void {
   const closeLabel = `${close.getUTCHours()}:${String(close.getUTCMinutes()).padStart(2, '0')}`;
   mount(`
     ${finalTabs('main')}
-    <div class="res-head dot">${jpDay(v.date)}${tr('の予想レース')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${jpDay(v.date)}${tr('の予想レース')}</div>
     <section class="frame small center">${
       v.closed
         ? `${tr('予想は締め切りました（')}${total}${tr('人が予想）。全員で同じレースを見ます')}`
@@ -5147,7 +5147,7 @@ function finalPractice(): void {
   const odds = parimutuelOdds(bets.stakes);
   let bet: number | null = null;
   mount(`
-    <div class="res-head dot">${jpDay(date)}${tr('の予想レース')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${jpDay(date)}${tr('の予想レース')}</div>
     <section class="frame small center">${tr('その日の、みんなのカモが走る予想レース。1羽を選んで予想します（100pt 分。外れても減りません）。')}<br>${tr('当てた人が少ないほど高配当')}</section>
     <section class="frame"><h2>${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>${courseBar(option.course)}${formGuide(field)}
       <div class="opts-list bet-list">${field
@@ -5368,7 +5368,7 @@ function parseLogin(x: unknown): { providers: string[]; linked: string[] } {
 
 /** 画面が古いとき（サーバーの決まりのほうが新しい）。開き直してもらう。 */
 function oldVersionScreen(): void {
-  mount(`<div class="res-head dot">${tr('新しい版があります')}</div>
+  mount(`<div role="heading" aria-level="1" class="res-head dot">${tr('新しい版があります')}</div>
     <section class="frame small center">${tr('ゲームの決まりが新しくなりました。開き直すと、続きから遊べます')}</section>
     <div class="go-dock"><button class="go dot" data-reload>${tr('開き直す')}</button></div>`);
   app.querySelector('[data-reload]')!.addEventListener('click', () => location.reload());
@@ -5425,7 +5425,7 @@ async function leagueScreen(): Promise<void> {
   }
   const invite = (code: string) => `${location.origin}/duck.html?league=${code}`;
   mount(`
-    <div class="res-head dot">${tr('仲間')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('仲間')}</div>
     <section class="frame small center">${tr('仲間と今日の順位を比べます。仲間のカモは、あなたのレースに入りやすくなります')}</section>
     ${leagues
       .map(
@@ -5511,7 +5511,7 @@ async function shopScreen(fresh = true): Promise<void> {
   const back = () => void goHome();
   if (!wallet) {
     mount(
-      `<div class="res-head dot">${tr('お店')}</div><section class="frame small center">${tr('通信できませんでした')}</section><div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`,
+      `<div role="heading" aria-level="1" class="res-head dot">${tr('お店')}</div><section class="frame small center">${tr('通信できませんでした')}</section><div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`,
     );
     app.querySelector('[data-back]')!.addEventListener('click', back);
     return;
@@ -5546,7 +5546,7 @@ async function shopScreen(fresh = true): Promise<void> {
                           : esc(r.kind);
   mount(
     enPunct(`
-    <div class="res-head dot">${tr('お店')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('お店')}</div>
     <section class="frame center"><div class="dot shop-pt">${w.pt} pt</div>
       <div class="small">${tr('pt は、引退の賞金・珍しさ pt と、今夜の予想レースの的中でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません')}</div></section>
     <section class="frame"><h2>${tr('カードの飾り（pt 専用）')}</h2><div class="small muted">${tr('つけた飾りは、引退カードとシェアの絵に描かれます')}</div>
@@ -5601,7 +5601,7 @@ async function shopScreen(fresh = true): Promise<void> {
 /** 招待リンクで来たとき: リーグに入るかどうか。 */
 function leagueJoinScreen(code: string): void {
   mount(`
-    <div class="res-head dot">${tr('仲間のリーグに招待されました')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('仲間のリーグに招待されました')}</div>
     <section class="frame small center">${tr('入ると、仲間と今日の順位を比べられます。仲間のカモは、あなたのレースに入りやすくなります')}</section>
     <div class="go-dock"><button class="go dot" data-join>${tr('入る')}</button></div>
     <div class="btns"><button class="btn dot" data-skipjoin>${tr('入らずに遊ぶ')}</button></div>
@@ -5661,7 +5661,7 @@ async function weekScreen(): Promise<void> {
   const row = (r: Row, rank: number) =>
     `<tr class="${r.me ? 'me' : ''}"><td class="dot">${rank}</td><td>${esc(r.duck)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}<div class="small muted">${titleTag(r.title)}${esc(r.nick)}${tr('さん')}</div></td><td class="r"><span class="tag${r.stage === '優勝' ? ' yellow' : ''}">${esc(trx(r.stage))}</span></td><td class="r small">${r.races}/${SEASON_RACES}${tr('戦')}</td></tr>`;
   mount(`
-    <div class="res-head dot">${tr('今日の順位')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('今日の順位')}</div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div>
     <section class="frame">${w?.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > WEEK_TOP_ROWS ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今日走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今日は、まだだれも走っていません')}</div>`}
       <div class="small muted">${tr('上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、毎日0時にリセット')}<br>${tr('引退カードの「上位〇%」は、今日の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です')}</div></section>
@@ -5769,7 +5769,7 @@ async function titlesScreen(msg = ''): Promise<void> {
   }
   const groups = [...new Set(v.titles.map((t) => t.group))];
   mount(`
-    <div class="res-head dot">${px('trophy', 2)} ${tr('実績')} ${v.earned}/${v.total}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${px('trophy', 2)} ${tr('実績')} ${v.earned}/${v.total}</div>
     <section class="frame small center">${tr('解除した実績から1つ選ぶと、名前の横（今日の上位・仲間内リーグ）とシェアの文に出ます')}${msg ? `<div class="err">${esc(msg)}</div>` : ''}</section>
     ${groups
       .map((g) => {
@@ -5943,7 +5943,7 @@ async function landingScreen(id: number): Promise<void> {
   }
   const name = typeof run?.name === 'string' ? run.name : '';
   mount(`
-    <div class="res-head dot">${name ? `${esc(name)}${tr('の引退カード')}` : 'KAMO CUP'}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${name ? `${esc(name)}${tr('の引退カード')}` : 'KAMO CUP'}</div>
     ${run ? `<section class="retire card-img"><img class="card-png" src="/og/k/${id}.png" alt="${esc(name)}${tr('の引退カード')}" width="1200" height="630"></section>` : tr('<section class="frame small center">カードが見つかりませんでした</section>')}
     ${inviteLine()}
     <section class="frame small center">${tr('お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。')}<br>${tr('毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。')}<br>${tr('1戦1分ほど、登録なし。')}</section>

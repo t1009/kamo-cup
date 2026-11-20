@@ -120,6 +120,15 @@ async function runOneRace(page: Page, k: number, width: number): Promise<void> {
   await noOverflow(page, `結果（${width}px）`);
 }
 
+/** 画面のつくりのアクセシビリティ（D190。Modern Web Guidance の accessibility）: main がひとつ、いちばん上の見出しがあり、キーボードで選んだところに見える枠が出る。 */
+async function a11yBasics(page: Page, where: string): Promise<void> {
+  assert.equal(await page.locator('main').count(), 1, `${where}: main がない`);
+  assert.ok((await page.locator('h1, [role="heading"][aria-level="1"]').count()) >= 1, `${where}: いちばん上の見出しがない`);
+  await page.keyboard.press('Tab');
+  const outline = await page.evaluate(() => (document.activeElement ? getComputedStyle(document.activeElement).outlineStyle : 'none'));
+  assert.equal(outline, 'solid', `${where}: キーボードで選んだところに枠が出ない`);
+}
+
 /** 画面の幅 width で、本物の画面をはじめから終わりまで遊ぶ。 */
 async function play(width: number): Promise<void> {
   const browser = await chromium.launch({ channel: 'msedge' });
@@ -138,6 +147,7 @@ async function play(width: number): Promise<void> {
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('[data-egg]');
   await noOverflow(page, `卵（${width}px）`);
+  await a11yBasics(page, `卵（${width}px）`);
   for (let i = 0; i < 10 && !(await page.$('.intro')); i++) {
     await page.click('[data-egg]').catch(() => undefined);
     await page.waitForTimeout(150);

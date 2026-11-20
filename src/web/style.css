@@ -33,6 +33,11 @@ body {
 a {
   color: var(--yellow);
 }
+/* キーボードで選んだところの枠（D190。Modern Web Guidance の accessibility）。暗い地の上でも見えるよう、黄色の太い線 */
+:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
 button {
   font: inherit;
   color: inherit;
