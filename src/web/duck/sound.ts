@@ -1,5 +1,5 @@
 /**
- * 効果音と BGM を鳴らす。最初は消音。音のボタンは「音なし → 効果音 → 音楽も」の順に切り替わり、その端末で覚える。
+ * 効果音と BGM を鳴らす。最初は消音。音のボタンは「音なし → 音楽も → 効果音だけ」の順に切り替わり（D194）、その端末で覚える。
  * ブラウザは操作のあとでないと音を出せないので、AudioContext は最初に鳴らすときに作る。
  *
  * 音はフリー素材のファイル（D114。src/web/public/sound/。出どころとライセンスは assets/sound/SOURCES.md）:
@@ -71,9 +71,9 @@ export function soundOn(): boolean {
   return mode !== 'off';
 }
 
-/** 音のボタン: 音なし → 効果音 → 音楽も → 音なし。 */
+/** 音のボタン: 音なし → 音楽も → 効果音だけ → 音なし（はじめの1回で音楽まで鳴る。D194: 1回目が効果音だけだと、BGM がないと思われた）。 */
 export function toggleSound(): SoundMode {
-  mode = mode === 'off' ? 'se' : mode === 'se' ? 'all' : 'off';
+  mode = mode === 'off' ? 'all' : mode === 'all' ? 'se' : 'off';
   try {
     localStorage.setItem('kamo_sound', mode === 'all' ? '2' : mode === 'se' ? '1' : '0');
   } catch {

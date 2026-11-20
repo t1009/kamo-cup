@@ -3,11 +3,11 @@
  * - コースの区間（陸・水・空）の並びと長さに合わせて景色を変える。境目には岸・水しぶき・羽。
  * - 天気: 晴れは太陽、雨は雨粒と暗い空、風は飛ぶ木の葉。
  * - 先頭を追うカメラ、画面の外のカモの矢印、自分のカモの▼、くせと天気のハプニングの絵、ゴール前のスロー、写真判定、紙吹雪。
- * - カーブ（D129）: レーンが内（上）へ寄り、カモも内へ寄って団子になる。手前に矢印の看板。カメラは少し遅れて、カーブの先をのぞきこむ。
+ * - コースは全部まっすぐ（D194）。レーンも曲がらない。
  * - ゴール前は、先頭の集団に2倍でカットイン（ドット絵なので、拡大は整数倍の切りかえ）。ゴールのあとは引きの絵に戻す。
  */
 import type { Course, Entrant, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
-import { RACE_LEN, TICKS_PER_SEC, boundaries, curveAt, kindAt, type Going } from '../../core/duckrace.ts';
+import { RACE_LEN, TICKS_PER_SEC, boundaries, kindAt, type Going } from '../../core/duckrace.ts';
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
 
@@ -47,8 +47,6 @@ export interface PlayOptions {
   onOrder?: (order: number[], leaderPos: number) => void;
   /** 先頭の位置（毎フレーム。進み具合の目印用）。 */
   onLeader?: (leaderPos: number) => void;
-  /** 全員の位置（m）と横の位置（0 がラチ沿い〜1 がいちばん外）。出走表の順。毎フレーム。コース図の点用（D155・D156）。 */
-  onPositions?: (ps: readonly number[], lats: readonly number[]) => void;
   /** コースの状態（D161。やや重・重なら、陸に水たまり）。 */
   going?: Going;
   onEvent?: (e: RaceEvent) => void;
@@ -85,13 +83,6 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const laneCount = Math.max(6, ...o.field.map((e) => e.lane));
   // いちばん外のレーンのカモ（16ドット。水の区間では2ドット下がる）が、下で切れない高さにする（8羽で足が切れていた。D136）
   const LANE_H = laneCount <= 6 ? LANE_H_BASE : Math.min(Math.floor((VIEW_H - LANE_TOP) / laneCount), Math.floor((VIEW_H - LANE_TOP - 17) / (laneCount - 1)));
-  /** カーブでレーンが内へ寄る割合（いちばん強いところで、レーンの幅がこれだけ縮む）。 */
-  const SQUEEZE = 0.22;
-  /** そのレーン（1から。laneCount+1 は外のふち）の上のふちの高さ。カーブでは内（上）へ寄る。p はスタートからの距離。 */
-  const laneY = (lane: number, p: number): number =>
-    LANE_TOP + Math.round((lane - 1) * LANE_H * (1 - SQUEEZE * curveAt(course, Math.max(0, Math.min(RACE_LEN, p)))));
-  /** 画面の列から、スタートからの距離。 */
-  const pOf = (wx: number): number => (wx - START_X) / PX;
   const lastTick = track.length - 1;
   // フリーレーン（D156）: 毎 tick の横の位置（0 がラチ沿い＝いちばん上のレーン）。なければ枠のレーン
   const latTrack = o.result.lat ?? [];
@@ -104,8 +95,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     const a = latTrack[t0]![i]!;
     return a + (latTrack[t1]![i]! - a) * Math.max(0, Math.min(1, t - t0));
   };
-  /** 横の位置（小数）の、レーンの上のふちの高さ（カーブでは内へ寄る）。 */
-  const latY = (l: number, p: number): number => LANE_TOP + Math.round(l * LANE_H * (1 - SQUEEZE * curveAt(course, Math.max(0, Math.min(RACE_LEN, p)))));
+  /** 横の位置（小数）の、レーンの上のふちの高さ。 */
+  const latY = (l: number): number => LANE_TOP + Math.round(l * LANE_H);
   const firstFinish = Math.min(...finish);
   const sorted = finish.toSorted((a, b) => a - b);
   const photo = sorted[1]! - sorted[0]! < 0.6;
@@ -239,7 +230,6 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       if (wx % 8 === 0) rect(sx, LANE_TOP - 4, 1, 4, 'bark');
       put(sx, LANE_TOP - 3, 'bark');
       rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, rain ? 'bark' : 'wood');
-      for (let k = 1; k < laneCount; k++) put(sx, laneY(k + 1, pOf(wx)), rain ? 'night' : 'bark');
       for (let y = LANE_TOP + 1; y < VIEW_H; y += 3) if (hash2(wx, y) > 0.93) put(sx, y, rain ? 'sea' : 'bark');
       // コースの状態（D161）: ぬかるんだ陸に水たまり（重は多く、やや重は少し）
       if (o.going && o.going !== 'ryo') {
@@ -253,9 +243,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       if (reed > 0.55) rect(sx, 16 - Math.floor(3 + reed * 8), 1, Math.floor(3 + reed * 8), reed > 0.8 ? 'leaf' : 'moss');
       rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'sea');
       for (let y = LANE_TOP + 2; y < VIEW_H; y += 2) if ((wx + y * 5 + Math.floor(t * 3)) % (rain ? 9 : 23) === 0) put(sx, y, rain ? 'white' : 'sky');
-      for (let k = 1; k < laneCount; k++) put(sx, laneY(k + 1, pOf(wx)), (wx >> 2) % 2 ? 'red' : 'white');
       // 草の飾りは、レーンがふつうの高さのときだけ（細いと下のレーンにはみ出す）
-      for (let k = 0; k < (LANE_H >= LANE_H_BASE && curveAt(course, pOf(wx)) === 0 ? laneCount : 0); k++) {
+      for (let k = 0; k < (LANE_H >= LANE_H_BASE ? laneCount : 0); k++) {
         if (hash2(Math.floor(wx / 9), 20 + k) > 0.9) {
           const off = wx % 9;
           if (off < 5) put(sx, LANE_TOP + k * LANE_H + 13 + (off === 0 || off === 4 ? 1 : 0), off === 2 ? 'moss' : 'leaf');
@@ -263,10 +252,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         }
       }
     } else {
-      // 空: 上は濃い空、白い点線
+      // 空: 上は濃い空（レーンの区切りの線は引かない。D194）
       rect(sx, 0, 1, VIEW_H, skyBody);
       rect(sx, 0, 1, 6, skyTop);
-      for (let k = 1; k < laneCount; k++) if (wx % 6 < 2) put(sx, laneY(k + 1, pOf(wx)), 'white');
     }
   };
 
@@ -281,12 +269,6 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         if (Math.abs(p - b) < 0.5) for (let y = LANE_TOP; y < VIEW_H; y += 1) put(sx, y, (y >> 1) % 2 ? 'cream' : 'white');
       }
       if (Math.abs(wx - START_X) < 1) rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'white');
-      // カーブ: 内のふち（白と赤の縁石）と、外のふち
-      const ck = curveAt(course, p);
-      if (ck > 0) {
-        put(sx, LANE_TOP, (wx >> 1) % 2 ? 'red' : 'white');
-        put(sx, laneY(laneCount + 1, p), 'cream');
-      }
       // ゴール（市松模様）
       if (wx >= FINISH_X && wx < FINISH_X + 3) {
         for (let y = LANE_TOP; y < VIEW_H; y += 2) put(sx, y + ((wx - FINISH_X) % 2 ? 1 : 0), 'ink');
@@ -305,15 +287,6 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         if (under < 0 || under > RACE_LEN || kindAt(course, under) !== 'fly') continue;
         drawSprite(kumo, sx, LANE_TOP + Math.floor(hash2(c, 3) * (VIEW_H - LANE_TOP - 8)));
       }
-    }
-    // カーブの手前の看板（黄色い板に、内へ曲がる矢印）
-    for (const c of course.curves) {
-      const sx = Math.round(START_X + c.from * PX - 14 - cam);
-      if (sx < -10 || sx > W) continue;
-      rect(sx + 4, LANE_TOP - 4, 1, 4, 'bark');
-      rect(sx, LANE_TOP - 11, 9, 7, 'ink');
-      rect(sx + 1, LANE_TOP - 10, 7, 5, 'yellow');
-      bits(['0001000', '0011100', '0110110', '1100011', '0000000'], sx + 1, LANE_TOP - 10, 'ink');
     }
     // 晴れの太陽
     if (o.weather === 'hare' && SPRITES.taiyou) drawSprite(SPRITES.taiyou, W - 16, 2);
@@ -346,19 +319,6 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     }
   };
 
-  /** 自分のカモのレーンを、黄色い破線で上下からはさむ（カモが重なっても、どのレーンが自分か分かる）。 */
-  const drawMyLane = () => {
-    if (meIdx < 0) return;
-    const l = latAt(meIdx, tick);
-    const off = Math.floor(cam) % 6;
-    for (let x = 0; x < W; x++) {
-      if ((x + off) % 6 >= 4) continue;
-      const p = pOf(Math.round(cam) + x);
-      put(x, latY(l, p), 'yellow');
-      put(x, latY(l + 1, p), 'yellow');
-    }
-  };
-
   const drawDucks = (t: number) => {
     const ps = o.field.map((_, i) => posAt(i, t));
     const ls = o.field.map((_, i) => latAt(i, t));
@@ -368,7 +328,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const e = o.field[i]!;
       const p = ps[i]!;
       const x = Math.round(START_X + p * PX - cam) - 14;
-      let y = latY(ls[i]!, p) - 1;
+      let y = latY(ls[i]!) - 1;
       const sec = kindAt(course, Math.min(RACE_LEN - 0.01, p));
       const beat = Math.floor(t * (sec === 'fly' ? 4 : sec === 'run' ? 3 : 1.5) + i) % 2;
       const frame = `${sec}${beat + 1}` as Frame;
@@ -434,7 +394,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const x = Math.round(START_X + ps[i]! * PX - cam) - 14;
       if (x > -12) continue;
       const e = o.field[i]!;
-      const y = latY(ls[i]!, pOf(Math.round(cam))) + 4;
+      const y = latY(ls[i]!) + 4;
       const col = LANE_COLOR[e.lane - 1]!;
       for (let k = 0; k < 4; k++) rect(1 + k, y + 3 - k, 1, k * 2 + 1, col);
       rect(0, y - 1, 6, 1, 'ink');
@@ -476,19 +436,12 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       }
     }
     const ps = o.field.map((_, i) => posAt(i, tick));
-    if (o.onPositions)
-      o.onPositions(
-        ps,
-        o.field.map((_, i) => latAt(i, tick) / Math.max(1, n - 1)),
-      );
     const leaderP = Math.max(...ps);
     // ふだんは先頭を右寄りに映す。自分のカモが後ろで見えなくなりそうなら、自分のカモが左はしに残るまで下がる（差しで控えているときも見える。D100）
-    // カーブでは、カーブの先をのぞきこむように少し前を映し、ゆっくりついていく（曲がっている感じを出す。D129）
-    const lc = curveAt(course, leaderP);
-    let want = START_X + leaderP * PX - Math.round(W * (0.66 - 0.12 * lc));
+    let want = START_X + leaderP * PX - Math.round(W * 0.66);
     if (meIdx >= 0) want = Math.min(want, START_X + ps[meIdx]! * PX - Math.round(W * 0.24));
     const target = Math.max(camMin, Math.min(FINISH_X + 60 - W, want));
-    cam += (target - cam) * (lc > 0 ? 0.1 : 0.2);
+    cam += (target - cam) * 0.2;
     // ゴール前: 2倍でカットイン。ゴールのあと少しして引きの絵に戻す。
     // 自分のカモが3着以内で競っているときだけ寄る。後ろにいるときは引きのまま（自分のカモが見えるように）。見物のレースは先頭に寄る
     const byPos = [...ps.keys()].sort((a, b) => ps[b]! - ps[a]!);
@@ -497,7 +450,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     if (stretch) {
       // 2倍の枠（画面の半分）に収まる相手だけを映す。まず自分のカモ（見物なら先頭）、近ければ先頭（見物なら2着）も
       const sx = (i: number) => START_X + Math.min(ps[i]!, RACE_LEN + 4) * PX - cam - 6;
-      const sy = (i: number) => latY(latAt(i, tick), ps[i]!) + 3;
+      const sy = (i: number) => latY(latAt(i, tick)) + 3;
       const main = meIdx >= 0 ? meIdx : byPos[0]!;
       const other = meIdx >= 0 ? byPos[0] : byPos[1];
       const focus =
@@ -512,7 +465,6 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     } else zoom = null;
     clock++;
     drawWorld(tick);
-    drawMyLane();
     drawDucks(tick);
     if (!confetti && tick >= firstFinish) {
       confetti = true;

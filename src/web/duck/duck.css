@@ -1759,17 +1759,6 @@ a.go {
 .season-duck .lineage {
   color: var(--cream);
 }
-/* コースの帯のカーブの印（D129。グラデーションは使わず、破線） */
-.secbar .curve {
-  position: absolute;
-  top: -5px;
-  height: 0;
-  border-top: 3px dashed var(--yellow);
-  pointer-events: none;
-}
-.secbar {
-  margin-top: 9px;
-}
 
 /* G1 の優勝（D139） */
 .hero-line.champ {
@@ -1974,36 +1963,6 @@ body.big #app .form-note {
 .hcap-line {
   margin-top: 6px;
   color: var(--yellow);
-}
-
-/* コース図（D155）: レースの上の欄の右。1マス3ドットを、そのまま（狭い画面）か2倍で */
-.hud {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-}
-.hud-main {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.cmap {
-  flex: 0 0 auto;
-  image-rendering: pixelated;
-  border: 2px solid var(--stone);
-  background: var(--leaf);
-}
-.cmap-mini {
-  flex: 0 0 auto;
-  image-rendering: pixelated;
-  border: 1px solid var(--stone);
-  margin-right: 6px;
-  vertical-align: middle;
-}
-.ro-head .cmap-mini ~ .wtag {
-  margin-left: auto;
-}
-.ro-head:has(.cmap-mini) {
-  justify-content: flex-start;
 }
 
 /* パドック（出走前の気配。D157） */
@@ -2405,4 +2364,62 @@ body.big #app .form-note {
 .feedback textarea {
   width: 100%;
   margin-top: 8px;
+}
+/* 次に選ぶところ（D194）: 黄色の枠。全部決まったら「出走！」がゆっくり光る */
+.frame.step-box.now {
+  box-shadow:
+    0 -4px 0 0 var(--yellow),
+    0 4px 0 0 var(--yellow),
+    -4px 0 0 0 var(--yellow),
+    4px 0 0 0 var(--yellow),
+    inset 0 -4px 0 0 var(--dusk);
+}
+.go.now:not(:disabled) {
+  animation: go-now 1.2s steps(1) infinite;
+}
+@keyframes go-now {
+  50% {
+    box-shadow:
+      0 -4px 0 0 var(--yellow),
+      0 4px 0 0 var(--yellow),
+      -4px 0 0 0 var(--yellow),
+      4px 0 0 0 var(--yellow),
+      inset 0 -5px 0 0 var(--bark);
+  }
+}
+/* マウスをのせたとき（D194）: ボタンは少し浮き、選ぶ札は黄色の線で囲む（さわれる画面では出さない） */
+@media (hover: hover) {
+  .btn:not(:disabled):hover,
+  .go:not(:disabled):hover,
+  .snd:hover {
+    transform: translateY(-2px);
+  }
+  .chip:not(:disabled):hover,
+  .race-opt:hover,
+  .hint-sw:not(:disabled):hover {
+    outline: 2px solid var(--yellow);
+    outline-offset: -2px;
+  }
+  .kc-foot .link:hover {
+    color: var(--yellow);
+  }
+}
+.btn:not(:disabled):active,
+.go:not(:disabled):active {
+  transform: translateY(1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .go.now:not(:disabled) {
+    animation: none;
+  }
+}
+/* 出走前を1つずつに（D194）: まだの欄はしまい、済んだ欄は見出しと結果だけ（レースは選んだ札、調教とエサは手ごたえ・ようす） */
+.step-box.later {
+  display: none;
+}
+.step-box.done > :not(h2):not(.feel):not(.opts-list) {
+  display: none;
+}
+.step-box.done .race-opt:not([aria-pressed='true']) {
+  display: none;
 }

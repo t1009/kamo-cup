@@ -67,6 +67,8 @@ const SECTION_GRADE = { good: 0.7, ok: -0.2 } as const;
 const BASE_FIELD = 6;
 /** 天気ごとの平均の着順（物差しにそろえたもの）が、これ以内なら◎、その次の値以内なら○（下は△）。 */
 const WEATHER_GRADE = { good: 2, ok: 4 } as const;
+/** 区間の得意・苦手の印をつけるのに要る、手がかりのあったレースの数（1戦では決めない。D194: ネタばれが早すぎた）。 */
+const SECTION_MIN_RACES = 2;
 /** 区間ごとに見せる手がかりの数（新しいほうから）。 */
 const NOTES_MAX = 3;
 /** 合いそう度で、天気のメモにかける重み。 */
@@ -84,15 +86,19 @@ const REVIEW_MAX = 4;
 export function readMemo(history: readonly Clues[]): Memo {
   const score: Record<Section, number[]> = { run: [], swim: [], fly: [] };
   const notes: Record<Section, string[]> = { run: [], swim: [], fly: [] };
+  /** 区間ごとの、手がかりのあったレース（何戦目か）。 */
+  const races: Record<Section, Set<number>> = { run: new Set(), swim: new Set(), fly: new Set() };
   history.forEach((h, k) => {
     const no = `${k + 1}戦目`;
     if (h.feel) {
       score[h.feel.section].push(h.feel.mark === '◎' ? FEEL_SCORE.good : h.feel.mark === '○' ? FEEL_SCORE.ok : FEEL_SCORE.bad);
+      races[h.feel.section].add(k);
       notes[h.feel.section].push(`${no}の調教の手ごたえ ${h.feel.mark}`);
     }
     if (h.loveSection) {
       // 好物と得意な区間は6割しか結びつかないので、弱い手がかりとして数える
       score[h.loveSection].push(LOVE_SCORE);
+      races[h.loveSection].add(k);
       notes[h.loveSection].push(`${no}、好物に大喜び（弱い手がかり）`);
     }
     (h.sectionRanks ?? []).forEach((rank, i) => {
@@ -103,11 +109,12 @@ export function readMemo(history: readonly Clues[]): Memo {
       const n = h.size ?? BASE_FIELD;
       const v = rankGood(rank, n) ? RANK_SCORE : rankBad(rank, n) ? -RANK_SCORE : 0;
       score[s].push(trained ? v * TRAINED_WEIGHT : v);
+      races[s].add(k);
       notes[s].push(`${no}、${SECTION_LABEL[s]}の区間は${n}羽中${rank}番目${trained ? '（調教した区間）' : ''}`);
     });
   });
-  const grade = (xs: number[]): Grade => {
-    if (!xs.length) return '？';
+  const grade = (xs: number[], seen: number): Grade => {
+    if (!xs.length || seen < SECTION_MIN_RACES) return '？';
     const avg = xs.reduce((a, b) => a + b, 0) / xs.length;
     return avg >= SECTION_GRADE.good ? '◎' : avg >= SECTION_GRADE.ok ? '○' : '△';
   };
@@ -122,7 +129,7 @@ export function readMemo(history: readonly Clues[]): Memo {
     weather[w] = { grade: places.length < 2 ? '？' : avg <= WEATHER_GRADE.good ? '◎' : avg <= WEATHER_GRADE.ok ? '○' : '△', places };
   }
   const sections = {} as Memo['sections'];
-  for (const s of SECTIONS) sections[s] = { grade: grade(score[s]), notes: notes[s].slice(-NOTES_MAX) };
+  for (const s of SECTIONS) sections[s] = { grade: grade(score[s], races[s].size), notes: notes[s].slice(-NOTES_MAX) };
   const counts = new Map<Quirk, number>();
   for (const h of history) for (const q of h.traits ?? []) counts.set(q, (counts.get(q) ?? 0) + 1);
   const traits = QUIRKS.filter((q) => counts.has(q))

@@ -955,14 +955,12 @@ export const EN: Record<string, string> = {
   '親にできるのは、自分が育てた今週の卵のカモだけです': 'Only ducks you raised from weekly eggs can be parents',
   父はオスのカモから選びます: 'The sire must be a male duck',
   母はメスのカモから選びます: 'The dam must be a female duck',
-  // カーブ（D129）
+  // カーブの実況（D129）。コースは全部まっすぐになった（D194）が、前に保存したレースの再生のために残す
   カーブで外にふくらんだ: 'swings wide on the curve',
   'カーブを小回りで抜けた！': 'cuts the curve tight!',
   'カーブに入った！': 'Into the curve!',
   '1つ目のカーブ！': 'First curve!',
   '2つ目のカーブ！': 'Second curve!',
-  カーブ: 'Curve',
-  'カーブ{n}つ': '{n} curve(s)',
   // ファイナルレース（D130）
   終: 'Fin',
   ファイナルレース: 'Final Race',
@@ -1228,8 +1226,6 @@ export const EN: Record<string, string> = {
   'G1 優勝': 'G1 winner',
   厩舎のカモが見つかりません: "That stable duck wasn't found",
   '対戦は戦績と順位には入りません。何度でも': "Matches don't count toward records or rankings. Race as often as you like",
-  // コース図（D155）
-  コース図: 'Course map',
   // パドック（D157）
   好気配: 'Looks sharp',
   入れ込み: 'Worked up',
@@ -1525,4 +1521,9 @@ export const EN: Record<string, string> = {
   送る: 'Send',
   ひとことを書いてください: 'Please write something',
   '送りました。ありがとうございます': 'Sent. Thank you!',
+  'どこにシェアしますか？': 'Where do you want to share it?',
+  'X に投稿': 'Post on X',
+  'LINE で送る': 'Send on LINE',
+  文とリンクをコピー: 'Copy text and link',
+  '画像をつけて投稿するときは、保存した画像を投稿にそえてください': 'To post with the picture, attach the saved image to your post',
 };

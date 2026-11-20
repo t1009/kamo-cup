@@ -66,3 +66,5 @@ export const ACH_TOAST_OUT_MS = 2600;
 export const ACH_TOAST_REMOVE_MS = 2700;
 /** 実績解除の知らせを続けて出すときの間隔（ミリ秒）。 */
 export const ACH_TOAST_GAP_MS = 2900;
+/** 「おすすめで決める」で、調教のようすを見せ終わってから、エサを選ぶまでの間（ミリ秒。D194）。 */
+export const AUTO_FOOD_DELAY_MS = 500;

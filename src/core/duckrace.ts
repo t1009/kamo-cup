@@ -280,38 +280,13 @@ export interface Course {
   /** ひとことの説明（出走表に出す）。 */
   note: string;
   segments: Segment[];
-  /**
-   * カーブ（スタートからの距離。D129）。中では、かるいカモが小回りで速く、おもいカモは外にふくらむ。
-   * dir は曲がる向き（進む向きから見て L 左・R 右。D156）。ラチ（フリーレーンの 0 の側）は進む向きの左なので、左のカーブはラチ沿いが内、右のカーブは外がわが内。
-   */
-  curves: readonly { from: number; to: number; dir: 'L' | 'R' }[];
 }
 
-/**
- * カーブの強さ（0〜1。カーブの真ん中がいちばん強い。カーブの外は 0）。D129
- * レースの計算と、レースの絵（レーンが内に寄る）の両方で使う。
- */
-export function curveAt(course: Course, p: number): number {
-  for (const c of course.curves) if (p > c.from && p < c.to) return Math.sin((Math.PI * (p - c.from)) / (c.to - c.from));
-  return 0;
-}
-/** カーブで、体重1あたり変わる速さ（かるいと速く、おもいと遅い）。 */
-export const CURVE_WEIGHT = 0.03;
-/**
- * カーブで、そのとき内にいるカモが得をする分（いちばん内 +、いちばん外 −。D156 フリーレーン）。
- * 前は枠番で決まる内の得（0.04）と、差しが外を回る損（0.05）だった。今は実際の横の位置で決まる。
- */
-export const CURVE_POS = 0.07;
 /** フリーレーン（D156）: 1 tick に横へ動ける幅（レーン1つ分を 1 として）。 */
 export const LAT_SPEED = 0.06;
 /** フリーレーン: 内へ入れるのは、内の前後この距離（m）にカモがいないとき（先行は少し強引）。 */
 export const LAT_IN_GAP = 5;
 export const LAT_IN_GAP_SENKO = 3;
-/** そのカーブの向き（カーブの中でなければ null）。 */
-export function curveDirAt(course: Course, p: number): 'L' | 'R' | null {
-  for (const c of course.curves) if (p > c.from && p < c.to) return c.dir;
-  return null;
-}
 
 /**
  * コースの状態（D161）。前の晩の天気で、その日の昼のレースのコースが変わる（全員おなじ）。
@@ -360,10 +335,6 @@ export const COURSES: readonly Course[] = [
       { kind: 'swim', len: 100 },
       { kind: 'fly', len: 100 },
     ],
-    curves: [
-      { from: 70, to: 110, dir: 'L' },
-      { from: 180, to: 220, dir: 'L' },
-    ],
   },
   {
     id: 'yosui',
@@ -374,7 +345,6 @@ export const COURSES: readonly Course[] = [
       { kind: 'swim', len: 180 },
       { kind: 'fly', len: 60 },
     ],
-    curves: [{ from: 110, to: 160, dir: 'L' }],
   },
   {
     id: 'kawa',
@@ -384,10 +354,6 @@ export const COURSES: readonly Course[] = [
       { kind: 'swim', len: 150 },
       { kind: 'run', len: 70 },
       { kind: 'fly', len: 80 },
-    ],
-    curves: [
-      { from: 40, to: 80, dir: 'R' },
-      { from: 100, to: 140, dir: 'L' },
     ],
   },
   {
@@ -399,7 +365,6 @@ export const COURSES: readonly Course[] = [
       { kind: 'swim', len: 90 },
       { kind: 'run', len: 70 },
     ],
-    curves: [{ from: 160, to: 200, dir: 'R' }],
   },
   {
     id: 'saka',
@@ -409,10 +374,6 @@ export const COURSES: readonly Course[] = [
       { kind: 'run', len: 170 },
       { kind: 'fly', len: 70 },
       { kind: 'swim', len: 60 },
-    ],
-    curves: [
-      { from: 50, to: 80, dir: 'L' },
-      { from: 120, to: 150, dir: 'R' },
     ],
   },
 ];
@@ -725,9 +686,6 @@ const WITS_COAST = { lead: 3, slow: 0.03 } as const;
 /** 風よけが効き始める進み具合と、効く前のカモとの距離の上限（m。下限は 1m）。 */
 const DRAFT_FROM = 0.1;
 const DRAFT_RANGE = 6;
-/** カーブ: 1羽だけのときの内外の位置（まん中）と、実況する強さ（カーブの真ん中あたり）。 */
-const CURVE_SOLO = 0.5;
-const CURVE_TALK = 0.5;
 /** 気質で変わる速さ（体重・気性・我慢強さ・賢さの1あたり）。 */
 const STAT_SPEED = {
   /** 空で、体重1あたり遅い */
@@ -926,7 +884,6 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   const talkedBound = bounds.map(() => false);
   let slipDone = false;
   let gustDone = false;
-  const curveCalled = course.curves.map(() => false);
   for (let t = 0; t < MAX_TICKS && finish.some((f) => f === Infinity); t++) {
     if (record) {
       track.push([...pos]);
@@ -970,15 +927,6 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         talked.add(`${i}:rail`);
         say(t, 'kuma', `${name(i)}、ラチ沿いの内につけた`, i);
       }
-    }
-    // 先頭がカーブに入った（D129）
-    {
-      const lead = Math.max(...pos);
-      course.curves.forEach((c, k) => {
-        if (curveCalled[k] || lead < c.from) return;
-        curveCalled[k] = true;
-        say(t, 'kuma', course.curves.length > 1 ? `${k + 1}つ目のカーブ！` : 'カーブに入った！');
-      });
     }
     for (let i = 0; i < n; i++) {
       if (finish[i] !== Infinity) continue;
@@ -1035,20 +983,6 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         let ahead = Infinity;
         for (let j = 0; j < n; j++) if (j !== i && finish[j] === Infinity && pos[j]! > pos[i]!) ahead = Math.min(ahead, pos[j]! - pos[i]!);
         if (ahead >= 1 && ahead <= DRAFT_RANGE) v += e.tactic === 'sashi' ? DRAFT_SASHI : DRAFT;
-      }
-      // カーブ（D129）: かるいと小回りで速く、おもいと外にふくらむ。そのとき内にいるカモが得をし、外を回るカモは遅れる（D156 フリーレーン）
-      const ck = curveAt(course, pos[i]!);
-      if (ck > 0) {
-        const inside = n > 1 ? (curveDirAt(course, pos[i]!) === 'R' ? lat[i]! / latMax : 1 - lat[i]! / latMax) : CURVE_SOLO;
-        v += ck * (-CURVE_WEIGHT * W + CURVE_POS * (2 * inside - 1));
-        if (e.isPlayer && ck > CURVE_TALK && !talked.has(`${i}:curve`) && W !== 0) {
-          talked.add(`${i}:curve`);
-          events.push(
-            W >= 1
-              ? { tick: t, who: 'kitsune', text: `${name(i)}、カーブで外にふくらんだ`, i, stat: 'weight', dir: 1 }
-              : { tick: t, who: 'kuma', text: `${name(i)}、カーブを小回りで抜けた！`, i, stat: 'weight', dir: -1 },
-          );
-        }
       }
       // 気質（どれも両端に得と損がある）
       if (sec === 'fly') v -= STAT_SPEED.flyWeight * W; // かるいと空で速い、おもいと遅い

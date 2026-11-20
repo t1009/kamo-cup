@@ -123,7 +123,6 @@ import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
-import { drawCourseMap, hasCourseMap, paintMiniMaps } from './course-map.ts';
 import { demeanor, paddockSign, paddockTag, paddockWords } from '../../core/duckpaddock.ts';
 import { TICKET_LABEL, TICKET_NOTE, comboKey, ticketOdds, type TicketKind } from '../../core/ducktickets.ts';
 import { applyStartItems, INVITE_PT, DECOS, FRAME_COLORS, isItem, ITEMS, STAGE_STYLES, type ItemId } from '../../core/duckshop.ts';
@@ -171,6 +170,7 @@ import {
   SECOND_MS,
   WATCH_POLL_STARTED_MS,
   WATCH_POLL_WAIT_MS,
+  AUTO_FOOD_DELAY_MS,
 } from './timing.ts';
 
 // ---------------------------------------------------------------- 画面で使う数（大きさ・数の上限など。時間の数は timing.ts）
@@ -363,6 +363,49 @@ let fast = false;
 /** 共有・コピーの機能。型の上ではいつもあるが、古いブラウザやパソコンにはないことがあるので、ないかもしれないものとして見る。 */
 function webShare(): Partial<Pick<Navigator, 'share' | 'canShare' | 'clipboard'>> {
   return navigator;
+}
+
+/** 出走前の手順の番号（data-step。1 レース・2 調教・3 エサ・4 出走表。D194）。 */
+const PADDOCK_STEP = { race: 1, train: 2, food: 3, field: 4 } as const;
+
+/** さわって使う端末（スマホ・タブレット）か。共有は、スマホは端末の共有の画面、パソコンはこのゲームの共有の欄にする（D194）。 */
+const touchDevice = (): boolean => matchMedia('(pointer: coarse)').matches;
+
+/**
+ * シェアする（D194。持ち主の「パソコンで押すと Windows の共有の画面が出て、なにこれ」）。
+ * スマホ: 端末の共有の画面に、文・リンク・（あれば）画像をいっしょに渡す。
+ * パソコン: このゲームの共有の欄（X に投稿・LINE で送る・画像を保存・文とリンクをコピー）を重ねて開く。
+ */
+async function shareOut(text: string, url: string, file?: File | null): Promise<void> {
+  const nav = webShare();
+  if (touchDevice() && nav.share) {
+    const data: ShareData = { title: 'KAMO CUP', text, url };
+    if (file && nav.canShare?.({ files: [file] })) data.files = [file];
+    await nav.share(data).catch(() => undefined);
+    return;
+  }
+  const xUrl = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+  const lineUrl = `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+  const el = openSheet(
+    tr('シェアする'),
+    `<div class="sheet-text share-sheet"><p>${tr('どこにシェアしますか？')}</p>
+    <div class="btns"><a class="btn yellow dot" href="${esc(xUrl)}" target="_blank" rel="noopener">${tr('X に投稿')}</a><a class="btn dot" href="${esc(lineUrl)}" target="_blank" rel="noopener">${tr('LINE で送る')}</a></div>
+    <div class="btns">${file ? `<button class="btn dot" data-share-save>${tr('画像を保存')}</button>` : ''}<button class="btn dot" data-share-copy>${tr('文とリンクをコピー')}</button></div>
+    ${file ? `<p class="small muted">${tr('画像をつけて投稿するときは、保存した画像を投稿にそえてください')}</p>` : ''}<div class="small" data-share-msg role="status"></div></div>`,
+  );
+  el.querySelector('[data-share-save]')?.addEventListener('click', () => {
+    if (!file) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    a.click();
+  });
+  el.querySelector('[data-share-copy]')?.addEventListener('click', async () => {
+    await webShare()
+      .clipboard?.writeText(`${text}\n${url}`)
+      .catch(() => undefined);
+    el.querySelector('[data-share-msg]')!.textContent = tr('コピーしました');
+  });
 }
 
 /** 今週のシーズン（サーバーから。1週間7戦・1日1戦。D106）。 */
@@ -1686,7 +1729,7 @@ const WEATHER_ICON: Record<Weather, string> = { hare: 'taiyou', ame: 'icon-ame',
 const weatherTag = (w: Weather) => `<span class="wtag ${w} dot">${px(WEATHER_ICON[w], 1)}${tr(WEATHER_LABEL[w])}</span>`;
 /** コースの区間の帯（長さに比例）。 */
 const courseBar = (c: Course, marker = false) =>
-  `<div class="secbar">${c.segments.map((s) => `<span class="sec ${s.kind} dot" style="flex:${s.len}">${tr(SECTION_LABEL[s.kind])}</span>`).join('')}${c.curves.map((k) => `<i class="curve" style="left:${(k.from / RACE_LEN) * 100}%;width:${((k.to - k.from) / RACE_LEN) * 100}%" title="${tr('カーブ')}"></i>`).join('')}${marker ? '<i class="marker" data-marker></i>' : ''}</div>`;
+  `<div class="secbar">${c.segments.map((s) => `<span class="sec ${s.kind} dot" style="flex:${s.len}">${tr(SECTION_LABEL[s.kind])}</span>`).join('')}${marker ? '<i class="marker" data-marker></i>' : ''}</div>`;
 
 /** レースの絵の倍率と横幅（ドット）。どのスマホでも2倍以上で映し、横幅で画面に合わせる。 */
 function raceView(): { scale: number; width: number } {
@@ -1818,8 +1861,6 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   bgm(music);
   app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="${tr('音')}" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header><main>${enPunct(html)}</main>
     <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：効果音ラボ')}</div></footer>`;
-  // レースを選ぶ札の小さいコース図（D155）
-  paintMiniMaps(app, COLORS);
   app.querySelector('[data-lang]')!.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
   app.querySelector('[data-feedback]')!.addEventListener('click', () => openFeedback());
   // 字を大きく（小さい説明の字と薄い字を、大きく・明るく。D140）
@@ -2351,6 +2392,8 @@ function paddock(): void {
   let tactic: Tactic = 'jizai';
   /** 「おすすめで決める」を押した（出走表がそろったら、作戦も目安のとおりにする）。 */
   let autoTactic = false;
+  /** おすすめで選ぶエサ（調教のアニメーションが終わってから選ぶ。調教とエサのようすを順に見せる。D194）。 */
+  let autoFood: Food | null = null;
   /** 次に選ぶところへ画面を送る（もう見えていれば動かさない）。 */
   let lastStep: string | null = 'start';
   const nextStep = (sel: string | null) => {
@@ -2390,36 +2433,36 @@ function paddock(): void {
       <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1} · Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `${lang === 'en' ? ' · ' : '　'}${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join(lang === 'en' ? ', ' : '・')}` : ''}${lastTraining ? `${lang === 'en' ? ' · ' : '　'}${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></section>`
     }
     ${first ? '' : memoHtml(memo, hints)}
-    <section class="frame step-box adv"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
+    <section class="frame step-box adv" data-step="1"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
       <div class="opts-list">${opts
         .map(
           (o, i) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">
-        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title))}</span>` : ''}<span class="ro-head">${hasCourseMap(o.course.id) ? `<canvas class="cmap-mini" data-cmini="${o.course.id}" data-going="${o.going ?? 'ryo'}" aria-hidden="true"></canvas>` : ''}${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}${goingTag(o.going)}</span>${courseBar(o.course)}${
+        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title))}</span>` : ''}<span class="ro-head">${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}${goingTag(o.going)}</span>${courseBar(o.course)}${
           first
             ? ''
             : !hints
               ? `<span class="small muted">${esc(tr(o.course.note))}</span>`
               : (() => {
                   const fit = optionFit(memo, o);
-                  return `<span class="fit f${fit.mark === '？' ? 0 : MARK_CLASS[fit.mark]} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}・${tr('カーブ{n}つ', { n: o.course.curves.length })}。${esc(trx(fit.why))}</span>`;
+                  return `<span class="fit f${fit.mark === '？' ? 0 : MARK_CLASS[fit.mark]} dot">${tr(fit.label)}</span><span class="small muted">${esc(tr(o.course.note))}。${esc(trx(fit.why))}</span>`;
                 })()
         }</button>`,
         )
         .join('')}</div></section>
-    <section class="frame step-box adv"><h2><span class="stepno dot">2</span>${tr('調教（1つ選ぶ）')}</h2>
-      <div class="small muted fx-legend">${tr('速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気')}</div>
-      ${c.eggNo === 0 && online ? '<div data-partner></div>' : ''}
-      <div class="train">${(['run', 'swim', 'fly', 'rest'] as Training[]).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}<span class="fx" data-fx></span></button>`).join('')}</div>
-      ${hints ? `<div class="small tag-legend"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}</div>` : ''}
-      <div class="small train-hint" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
+    <section class="frame step-box" data-step="2"><h2><span class="stepno dot">2</span>${tr('調教（1つ選ぶ）')}</h2>
+      <div class="small muted fx-legend adv">${tr('速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気')}</div>
+      ${c.eggNo === 0 && online ? '<div class="adv" data-partner></div>' : ''}
+      <div class="train adv">${(['run', 'swim', 'fly', 'rest'] as Training[]).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}<span class="fx" data-fx></span></button>`).join('')}</div>
+      ${hints ? `<div class="small tag-legend adv"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}</div>` : ''}
+      <div class="small train-hint adv" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-train></div></section>
-    <section class="frame step-box adv"><h2><span class="stepno dot">3</span>${tr('エサをあげる')}</h2>
-      <div class="train">${foodChoices(c)
+    <section class="frame step-box" data-step="3"><h2><span class="stepno dot">3</span>${tr('エサをあげる')}</h2>
+      <div class="train adv">${foodChoices(c)
         .map((f) => foodChip(c, f, !!option, fxHtml(foodFx(f, lovedFoods.has(f), foodStreak(f)))))
         .join('')}</div>
-      <div class="small">${tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
-      ${foodNotes(c)}
+      <div class="small adv">${tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
+      <div class="adv">${foodNotes(c)}</div>
       <div class="mini-box hide" data-mini-food><canvas data-c-food style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-food></div></section>
     <div data-field></div>
@@ -2498,6 +2541,18 @@ function paddock(): void {
         : !trained || !fed
           ? tr('ようすを見ています…')
           : tr('マッチング中');
+    // 次に選ぶところを光らせる（D194。いま何を選ぶかが分かるように）。全部決まったら「出走！」を光らせる
+    const nowSel = !option ? '[data-o]' : !training ? '[data-t]' : !food ? '[data-f]' : null;
+    // 出走前を1つずつに（D194。持ち主の「一画面に全部入れる必要ある？」）: まだの欄はしまい、済んだ欄は選んだものだけに縮める（アニメーションが終わってから縮める）
+    const stepNow = !option ? PADDOCK_STEP.race : !trained ? PADDOCK_STEP.train : !fed ? PADDOCK_STEP.food : PADDOCK_STEP.field;
+    app.querySelectorAll<HTMLElement>('.step-box[data-step]').forEach((sec) => {
+      const k = Number(sec.dataset.step);
+      sec.classList.toggle('later', k > stepNow);
+      sec.classList.toggle('done', k < stepNow);
+    });
+    app.querySelectorAll('.step-box.now').forEach((x) => x.classList.remove('now'));
+    if (nowSel) app.querySelector(nowSel)?.closest('section')?.classList.add('now');
+    goBtn.classList.toggle('now', !!ready);
     // 選んだら、次に選ぶところへ画面を送る（下に隠れて迷わないように。D137）
     if (!ready) nextStep(!option ? null : !training ? '[data-t]' : !food ? '[data-f]' : null);
     if (!option || !training) {
@@ -2627,6 +2682,12 @@ function paddock(): void {
         sfx(ks.learnedNow ? 'levelup' : 'reward');
         showMot();
         refresh();
+        // おすすめで決めたときは、調教のようすを見せ終わってから、エサを選ぶ（D194）
+        if (autoFood) {
+          const next = autoFood;
+          autoFood = null;
+          window.setTimeout(() => app.querySelector<HTMLButtonElement>(`[data-f="${next}"]`)?.click(), AUTO_FOOD_DELAY_MS);
+        }
       });
       refresh();
     }),
@@ -2689,8 +2750,8 @@ function paddock(): void {
       BASE_FOODS.find((x) => FOOD_SECTION[x] === longest && ok(x)) ??
       BASE_FOODS.find((x) => foodStreak(x) === 0)!;
     autoTactic = true;
+    autoFood = f;
     app.querySelector<HTMLButtonElement>(`[data-t="${t}"]`)?.click();
-    app.querySelector<HTMLButtonElement>(`[data-f="${f}"]`)?.click();
   };
   app.querySelector<HTMLButtonElement>('[data-auto]')?.addEventListener('click', () => {
     sfx('tap');
@@ -2994,16 +3055,16 @@ interface RaceCtx {
   onDone?: () => void;
 }
 
-/** レースの画面。決まった結果をアニメで見せ、実況とコース図を添える。 */
+/** レースの画面。決まった結果をアニメで見せ、実況を添える。 */
 function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const { scale, width } = raceView();
   mount(
     `
-    <div class="hud"><div class="hud-main">
+    <div class="hud">
       <div class="hud-title dot">${esc(rc.title)}　${esc(tr(rc.course.name))} ${weatherTag(rc.weather)}</div>
       ${courseBar(rc.course, true)}
       <div class="order" data-order></div>
-    </div>${hasCourseMap(rc.course.id) ? `<canvas class="cmap" data-cmap aria-label="${tr('コース図')}"></canvas>` : ''}</div>
+    </div>
     <div class="race-wrap"><canvas data-canvas style="width:${width * scale}px;height:${VIEW_H * scale}px"></canvas>
       <div class="photo dot hide" data-photo>${tr('写真判定')}</div></div>
     <div class="talk" data-talk></div>
@@ -3013,18 +3074,6 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const talk = app.querySelector<HTMLElement>('[data-talk]')!;
   const orderEl = app.querySelector<HTMLElement>('[data-order]')!;
   const marker = app.querySelector<HTMLElement>('[data-marker]')!;
-  // コース図（D155）: カモの位置に点
-  const cmap = app.querySelector<HTMLCanvasElement>('[data-cmap]');
-  const mapDots = cmap
-    ? drawCourseMap(
-        cmap,
-        rc.course.id,
-        COLORS,
-        field.findIndex((x) => x.isPlayer),
-        false,
-        rc.going ?? 'ryo',
-      )
-    : null;
   const lines: string[] = [];
   let left = false;
   const done = () => {
@@ -3054,7 +3103,6 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     onLeader: (leaderPos) => {
       marker.style.left = `${Math.min(100, (leaderPos / RACE_LEN) * 100)}%`;
     },
-    ...(mapDots ? { onPositions: mapDots } : {}),
     onEvent: (e) => {
       lines.unshift(`<div class="line">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${esc(trx(e.text))}</span></div>`);
       talk.innerHTML = lines.slice(0, TALK_LINES).join('');
@@ -3469,15 +3517,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     };
     app.querySelector('[data-share]')!.addEventListener('click', async () => {
       count('share');
-      const data: ShareData = { text: shareText, url };
-      const file = cardFile();
-      const nav = webShare();
-      if (file && nav.canShare?.({ files: [file] })) data.files = [file];
-      if (nav.share) {
-        await nav.share(data).catch(() => undefined);
-      } else {
-        await navigator.clipboard.writeText(`${shareText}\n${url}`).catch(() => undefined);
-      }
+      await shareOut(shareText, url, cardFile());
     });
     app.querySelector('[data-save]')!.addEventListener('click', () => {
       count('share');
@@ -3502,7 +3542,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       const file = new File([kamoCardGif(cardData, COLORS, true)], `${fileName}-tall.gif`, { type: 'image/gif' });
       btn.disabled = false;
       btn.textContent = label;
-      if (webShare().canShare?.({ files: [file] })) {
+      // スマホは共有の画面（インスタのストーリーへ）、パソコンは保存（D194）
+      if (touchDevice() && webShare().canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] }).catch(() => undefined);
         return;
       }
@@ -4048,16 +4089,7 @@ function duelShareScreen(v: DuelView): void {
     <section class="frame"><h2>${tr('挑んだ人')}（${v.wins}${tr('勝')}${v.losses}${tr('敗')}）</h2>${v.tries.length ? `<table class="final">${v.tries.map((t) => `<tr><td>${esc(t.duck)}<div class="owner">${esc(t.nick)}${tr('さんのカモ')}</div></td><td class="r">${t.won ? `<b class="hit">${tr('あなたの勝ち')}</b>` : tr('あなたの負け')}</td></tr>`).join('')}</table>` : `<div class="small muted">${tr('まだだれも挑んでいません')}</div>`}</section>
     <div class="btns"><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
   app.querySelector('[data-share]')!.addEventListener('click', async () => {
-    try {
-      const nav = webShare();
-      if (nav.share) await nav.share({ title: 'KAMO CUP', text, url });
-      else {
-        await navigator.clipboard.writeText(`${text}\n${url}`);
-        app.querySelector('[data-copied]')!.textContent = tr('コピーしました');
-      }
-    } catch {
-      /* 閉じただけ */
-    }
+    await shareOut(text, url);
   });
   app.querySelector('[data-copy]')!.addEventListener('click', async () => {
     try {
@@ -4386,16 +4418,7 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
   if (room) {
     const text = enPunct(tr('KAMO CUP の部屋で、いっせいにカモを走らせよう。合言葉 {code}', { code: room }));
     app.querySelector('[data-invite]')?.addEventListener('click', async () => {
-      try {
-        const nav = webShare();
-        if (nav.share) await nav.share({ title: 'KAMO CUP', text, url: roomUrl(room) });
-        else {
-          await navigator.clipboard.writeText(`${text}\n${roomUrl(room)}`);
-          app.querySelector('[data-copied]')!.textContent = tr('コピーしました');
-        }
-      } catch {
-        /* 閉じただけ */
-      }
+      await shareOut(text, roomUrl(room));
     });
     app.querySelector('[data-copy-room]')?.addEventListener('click', async () => {
       try {
@@ -4725,12 +4748,7 @@ async function hitCardScreen(date: string, race: 'main' | 'last', kind: 'win' | 
   };
   app.querySelector('[data-share]')!.addEventListener('click', async () => {
     count('share');
-    const f = await file();
-    const data: ShareData = { text, url };
-    const nav = webShare();
-    if (f && nav.canShare?.({ files: [f] })) data.files = [f];
-    if (nav.share) await nav.share(data).catch(() => undefined);
-    else await navigator.clipboard.writeText(`${text}\n${url}`).catch(() => undefined);
+    await shareOut(text, url, await file());
   });
   app.querySelector('[data-save]')!.addEventListener('click', async () => {
     const f = await file();
@@ -5459,12 +5477,7 @@ async function leagueScreen(): Promise<void> {
     b.addEventListener('click', async () => {
       const url = invite(b.dataset.invite!);
       const text = tr('KAMO CUP の仲間のリーグに入って、今日の卵で勝負しよう');
-      const nav = webShare();
-      if (nav.share) await nav.share({ text, url }).catch(() => undefined);
-      else {
-        await navigator.clipboard.writeText(`${text}\n${url}`).catch(() => undefined);
-        b.textContent = tr('リンクをコピーしました');
-      }
+      await shareOut(text, url);
     }),
   );
   app.querySelectorAll<HTMLButtonElement>('[data-nicksave]').forEach((b) =>
@@ -5723,10 +5736,14 @@ function renderTitleBar(v: TitlesView): void {
   box.querySelector('[data-titles]')!.addEventListener('click', () => void titlesScreen());
 }
 
+/** もう知らせた実績（同じ実績を二重に知らせない。D194: 2つの読みが「見た」の記録より先に届くと、同じ実績が2回出た）。 */
+const announced = new Set<string>();
+
 /** 新しく解除した実績を知らせる（Steam の実績解除のように、画面の上に1つずつ。重ねない。D166・D175）。 */
 function announceUnlocks(v: TitlesView): void {
-  const fresh = v.titles.filter((t) => v.fresh.includes(t.id));
+  const fresh = v.titles.filter((t) => v.fresh.includes(t.id) && !announced.has(t.id));
   if (!fresh.length) return;
+  for (const t of fresh) announced.add(t.id);
   void api('/api/kamo/titles/seen', {}).catch(() => undefined);
   let layer = document.querySelector<HTMLElement>('.ach-layer');
   if (!layer) {

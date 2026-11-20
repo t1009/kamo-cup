@@ -16,6 +16,19 @@ describe('読みメモ', () => {
     expect(optionFit(m, { course: ike, weather: 'hare', seed: 1 }).label).toBe('まだ分からない');
   });
 
+  it('区間の得意・苦手も1戦では決めない（2戦ぶんの手がかりがそろってから。D194: ネタばれが早すぎた）', () => {
+    // 1戦目: 調教の手ごたえ ◎ と区間の順位がそろっても、まだ「？」（手がかりそのものはメモに残る）
+    const one = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }]);
+    for (const s of ['run', 'swim', 'fly'] as const) expect(one.sections[s].grade).toBe('？');
+    expect(one.sections.swim.notes.length).toBeGreaterThan(0);
+    // 2戦目で、2戦とも手がかりのある区間に印がつく
+    const two = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }, { sectionRanks: [5, 1, 0] }]);
+    expect(two.sections.swim.grade).toBe('◎');
+    expect(two.sections.run.grade).toBe('△');
+    // 空は1戦ぶんしか手がかりがない（2戦目のコースに空がなかった）ので、まだ「？」
+    expect(two.sections.fly.grade).toBe('？');
+  });
+
   it('天気は1戦では決めない', () => {
     expect(readMemo([{ weather: 'ame', place: 1 }]).weather.ame.grade).toBe('？');
   });

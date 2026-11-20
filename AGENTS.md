@@ -67,7 +67,7 @@ KAMO CUP（カモカップ）: ドット絵のカモを育てて走らせる、�
 - 型: TypeScript の strict と noUncheckedIndexedAccess（tsconfig.json）
 - 書き方: ESLint ＋ typescript-eslint の strictTypeChecked と stylisticTypeChecked（eslint.config.ts）。eslint-disable は使わない（tests/conventions.test.ts が止める）。外から来る値（リクエスト・DB・JSON・localStorage・DOM）の確かめは消さず、型のほうを unknown などにして確かめる
 - 整形: Prettier（.prettierrc.json。シングルクォート・1行160字まで）。手で整えない
-- マジックナンバーを使わない: ゲームの計算（src/core）・サーバー（src/server）・画面のロジック（src/web）の数には、意味の分かる名前の定数（大文字のスネークケース）と、単位を書いた日本語のコメントをつける。調整する数は、まとまりごとに1か所に集める。-1・0・1・2・百分率の 100 はそのまま書いてよい。絵の座標（src/pixel のカード、レース・卵・ミニの絵・コース図）と音のデータは、数そのものが絵や音なので対象外
+- マジックナンバーを使わない: ゲームの計算（src/core）・サーバー（src/server）・画面のロジック（src/web）の数には、意味の分かる名前の定数（大文字のスネークケース）と、単位を書いた日本語のコメントをつける。調整する数は、まとまりごとに1か所に集める。-1・0・1・2・百分率の 100 はそのまま書いてよい。絵の座標（src/pixel のカード、レース・卵・ミニの絵）と音のデータは、数そのものが絵や音なので対象外
 - コメント: モジュールと、いちばん外側の関数には日本語の説明コメント（tests/conventions.test.ts）
 - ウェブの機能の使い方（CSS・HTML・アクセシビリティ・パフォーマンス）は、Modern Web Guidance（Chrome・Edge・Firefox・MDN の人たちのガイド。https://developer.chrome.com/docs/modern-web-guidance/）の考え方に合わせる。古い書き方を見つけたら新しい書き方にする
 - コミットの前に `npm run check`（tsc・ESLint・Prettier）と、ユニット・e2e のテストが通ること
