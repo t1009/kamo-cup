@@ -1,13 +1,13 @@
 # KAMO CUP を Cloudflare Workers で公開するための設定（デプロイは持ち主が行う。手順は docs/deploy-kamo.md）。
 # 使い方: npx wrangler deploy
 # 秘密の値（ADMIN_TOKEN, HASH_SALT）はここに書かず、`npx wrangler secret put <名前>` で入れる。
-name = "kamo-cup"
+name = "play"
 main = "src/server/worker.ts"
 compatibility_date = "2026-11-01"
 
 [vars]
-# 公開する URL（OGP の絶対 URL に使う）。ドメインを決めたら置き換える
-PUBLIC_ORIGIN = "https://kamo-cup.example"
+# 公開する URL（OGP の絶対 URL に使う。D191: Worker の名前 play ＋ サブドメイン kamocup）。独自ドメインにしたら置き換える
+PUBLIC_ORIGIN = "https://play.kamocup.workers.dev"
 # 規約・プライバシーに出す運営者と問い合わせ先（公開前に入れる）
 KAMO_OPERATOR = "KAMO CUP 運営"
 KAMO_CONTACT = ""
