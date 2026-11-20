@@ -158,8 +158,12 @@ async function play(width: number): Promise<void> {
   await page.fill('[data-name]', 'abc123');
   await page.click('[data-go]');
   await page.waitForSelector('[data-err]:not(:empty)', { timeout: 5000 }).catch(() => assert.fail('数字の入った名前がはねられない'));
+  // はねた名前は、入れる欄に「まちがい」の印と、エラーの文へのつながり（D190。Modern Web Guidance の forms）
+  assert.equal(await page.getAttribute('[data-name]', 'aria-invalid'), 'true', 'はねた名前の欄に aria-invalid がない');
+  assert.ok(await page.getAttribute('[data-name]', 'aria-describedby'), '名前の欄がエラーの文とつながっていない');
+  // 名前を入れて Enter（スマホのキーボードの「進む」）でも、1戦目へ進める
   await page.fill('[data-name]', 'テスト丸');
-  await page.click('[data-go]');
+  await page.press('[data-name]', 'Enter');
 
   // 1戦目。走ったら今日のカモの画面
   await runOneRace(page, 0, width);

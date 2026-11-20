@@ -2096,15 +2096,17 @@ function introScreen(): void {
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('かえった！')}</div>
     <div class="intro">${duck(c.look, 0, DUCK_SCALE_HERO)}</div>
+    <form data-name-form>
     <section class="frame"><h2>${tr('名前をつける')}</h2>
-      <div class="name-row"><input class="f dot" data-name maxlength="${DUCK_NAME_MAX}" value="${esc(c.name)}" aria-label="${tr('カモの名前')}"><button class="btn mini" data-suggest>${tr('ほかの案')}</button></div>
-      <div class="small muted">${DUCK_NAME_MAX}${tr('文字まで（かな・漢字・英字）。そのままでもOK')}</div>
-      <div class="err" data-err></div></section>
+      <div class="name-row"><input class="f dot" data-name name="duck-name" maxlength="${DUCK_NAME_MAX}" value="${esc(c.name)}" aria-label="${tr('カモの名前')}" aria-describedby="name-rule name-err" autocomplete="off" enterkeyhint="go"><button type="button" class="btn mini" data-suggest>${tr('ほかの案')}</button></div>
+      <div class="small muted" id="name-rule">${DUCK_NAME_MAX}${tr('文字まで（かな・漢字・英字）。そのままでもOK')}</div>
+      <div class="err" id="name-err" data-err aria-live="polite"></div></section>
     <div class="center">
       <div class="small">${tr('見た目 #')}${String(c.look).padStart(LOOK_DIGITS, '0')}　${esc(lookLabel(c.look) || tr('ふつう'))}</div>
       <div class="small muted">${tr('見た目は1000種類（強さとは関係なし）')}</div></div>
     ${(c.kuse ?? []).length ? `<section class="frame small kuse-box"><h2>${tr('生まれつきのくせ')}</h2>${(c.kuse ?? []).map((k) => `<div>${kuseChips([k])}　${esc(tr(KUSE_NOTE[k]))}</div>`).join('')}<div class="muted">${tr('くせがあるぶん、得意な区間が速い（くせ1つで +1）。くせが出る場面を避けるのが腕の見せどころ')}</div></section>` : ''}
-    <button class="go dot" data-go>${c.eggNo === 0 ? tr('1戦目へ') : tr('未勝利戦へ')}</button>`);
+    <button type="submit" class="go dot" data-go>${c.eggNo === 0 ? tr('1戦目へ') : tr('未勝利戦へ')}</button>
+    </form>`);
   const input = app.querySelector<HTMLInputElement>('[data-name]')!;
   // ほかの案: 親の名前を受け継いだ案を先に、そのあとはふつうの名前
   const pool = [...inherited, ...DUCK_NAMES];
@@ -2113,13 +2115,17 @@ function introScreen(): void {
     k = (k + 1) % pool.length;
     input.value = pool[k]!;
   });
-  app.querySelector('[data-go]')!.addEventListener('click', async () => {
+  // 名前を決める（「1戦目へ」と、名前の欄の Enter の両方。<form> の送信で受けるので、IME の変換を決める Enter では送られない）
+  app.querySelector<HTMLFormElement>('[data-name-form]')!.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
     const { missingChars } = await import('../../pixel/text.ts');
     const res = checkDuckName(input.value, (wordsJson as { ng: string[] }).ng, missingChars);
     if (!res.ok) {
       app.querySelector('[data-err]')!.textContent = trx(res.reason);
+      input.setAttribute('aria-invalid', 'true');
       return;
     }
+    input.removeAttribute('aria-invalid');
     career = { ...c, name: res.name };
     saveProgress();
     if (c.eggNo === 0 && pendingRoom) {
