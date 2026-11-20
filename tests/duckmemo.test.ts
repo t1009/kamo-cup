@@ -2,7 +2,7 @@
  * 読みメモとふりかえり（src/core/duckmemo.ts）のテスト。手がかりから得意・苦手を読み、合うコースやおすすめの調教を出すことを確かめる。
  */
 import { describe, expect, it } from 'vitest';
-import { optionFit, raceReview, readMemo, recommendedTraining, sectionRanks } from '../src/core/duckmemo.ts';
+import { optionFit, raceReview, readMemo, recommendedTraining, sectionRanks, TRUST_MAX } from '../src/core/duckmemo.ts';
 import { COURSES, newCareer, nextField, simulateRace } from '../src/core/duckrace.ts';
 
 const ike = COURSES.find((c) => c.id === 'ike')!;
@@ -11,18 +11,18 @@ const saka = COURSES.find((c) => c.id === 'saka')!;
 
 describe('読みメモ', () => {
   it('手がかりがないうちは「？」', () => {
-    const m = readMemo([]);
+    const m = readMemo([], TRUST_MAX);
     expect(m.sections.swim.grade).toBe('？');
     expect(optionFit(m, { course: ike, weather: 'hare', seed: 1 }).label).toBe('まだ分からない');
   });
 
   it('区間の得意・苦手も1戦では決めない（2戦ぶんの手がかりがそろってから。D194: ネタばれが早すぎた）', () => {
     // 1戦目: 調教の手ごたえ ◎ と区間の順位がそろっても、まだ「？」（手がかりそのものはメモに残る）
-    const one = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }]);
+    const one = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }], TRUST_MAX);
     for (const s of ['run', 'swim', 'fly'] as const) expect(one.sections[s].grade).toBe('？');
     expect(one.sections.swim.notes.length).toBeGreaterThan(0);
     // 2戦目で、2戦とも手がかりのある区間に印がつく
-    const two = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }, { sectionRanks: [5, 1, 0] }]);
+    const two = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }, { sectionRanks: [5, 1, 0] }], TRUST_MAX);
     expect(two.sections.swim.grade).toBe('◎');
     expect(two.sections.run.grade).toBe('△');
     // 空は1戦ぶんしか手がかりがない（2戦目のコースに空がなかった）ので、まだ「？」
@@ -30,16 +30,19 @@ describe('読みメモ', () => {
   });
 
   it('天気は1戦では決めない', () => {
-    expect(readMemo([{ weather: 'ame', place: 1 }]).weather.ame.grade).toBe('？');
+    expect(readMemo([{ weather: 'ame', place: 1 }], TRUST_MAX).weather.ame.grade).toBe('？');
   });
 
   it('調教の手ごたえ・区間の順位・好物から、得意と苦手をまとめる', () => {
-    const m = readMemo([
-      { feel: { section: 'swim', mark: '◎' }, sectionRanks: [5, 1, 4], weather: 'ame', place: 2 },
-      { loveSection: 'swim', sectionRanks: [6, 2, 0], weather: 'hare', place: 5 },
-      { sectionRanks: [5, 1, 3], weather: 'ame', place: 1 },
-      { sectionRanks: [6, 2, 4], weather: 'hare', place: 6 },
-    ]);
+    const m = readMemo(
+      [
+        { feel: { section: 'swim', mark: '◎' }, sectionRanks: [5, 1, 4], weather: 'ame', place: 2 },
+        { loveSection: 'swim', sectionRanks: [6, 2, 0], weather: 'hare', place: 5 },
+        { sectionRanks: [5, 1, 3], weather: 'ame', place: 1 },
+        { sectionRanks: [6, 2, 4], weather: 'hare', place: 6 },
+      ],
+      TRUST_MAX,
+    );
     expect(m.sections.swim.grade).toBe('◎');
     expect(m.sections.run.grade).toBe('△');
     expect(m.weather.ame.grade).toBe('◎');
@@ -48,7 +51,7 @@ describe('読みメモ', () => {
   });
 
   it('水が得意なら、水の長いコースが「合いそう」、陸の長いコースは「合わなさそう」', () => {
-    const m = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }, { sectionRanks: [5, 1, 5] }]);
+    const m = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }, { sectionRanks: [5, 1, 5] }], TRUST_MAX);
     expect(optionFit(m, { course: yosui, weather: 'hare', seed: 1 }).label).toBe('合いそう');
     expect(optionFit(m, { course: saka, weather: 'hare', seed: 1 }).label).toBe('合わなさそう');
   });

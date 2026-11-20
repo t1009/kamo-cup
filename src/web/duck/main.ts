@@ -43,6 +43,7 @@ import {
   topPercentOf,
   simulateRace,
   trainingFeel,
+  trainedSection,
   traitChoices,
   traitHint,
   motivationPrep,
@@ -119,7 +120,7 @@ import { duckSvg, lookName, type Frame } from './look.ts';
 import { VIEW_H, playRace } from './race-view.ts';
 import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
-import { bgm, play as sfx, soundMode, soundOn, toggleSound } from './sound.ts';
+import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { parseAdMode, showRewardedAd, type AdMode } from './ads.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
@@ -144,7 +145,19 @@ import { LAST_TITLE, type NightKind } from '../../core/duckcup.ts';
 import { starByName } from '../../core/duckstars.ts';
 import { DEFAULT_PREP, HANDICAP_BACK, HCAP_LABEL, handicapStep, type VersusPrep } from '../../core/duckversus.ts';
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
-import { optionFit, raceReview, readMemo, recommendedTraining, tacticAdvice, type Clues, type Grade, type Memo } from '../../core/duckmemo.ts';
+import {
+  optionFit,
+  raceReview,
+  readMemo,
+  recommendedTraining,
+  tacticAdvice,
+  trustOf,
+  TRUST_FOR,
+  TRUST_MAX,
+  type Clues,
+  type Grade,
+  type Memo,
+} from '../../core/duckmemo.ts';
 import {
   ACH_TOAST_GAP_MS,
   ACH_TOAST_OUT_MS,
@@ -313,7 +326,7 @@ const app = document.getElementById('app')!;
 // ボタンを押したときの小さな音（音のボタンそのものは除く。消音なら鳴らない）
 app.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
-  if (b && !b.disabled && !b.hasAttribute('data-sound')) sfx('select');
+  if (b && !b.disabled && !b.hasAttribute('data-se')) sfx('select');
 });
 
 /** 試作で使う「あなた」の鍵（端末に保存。消えてもよい）。 */
@@ -1764,10 +1777,14 @@ function setStreamMode(on: boolean): void {
 function miniScale(): number {
   return window.innerWidth < MINI_NARROW_W ? 2 : MINI_SCALE;
 }
-/** 音のボタンの中身（ドット絵のスピーカーと文字）。 */
-function soundIcon(): string {
-  const m = soundMode();
-  return `${px(m === 'off' ? 'icon-oto-nashi' : 'icon-oto', 2)}<span class="dot">${m === 'all' ? tr('音楽も') : m === 'se' ? tr('効果音') : tr('音なし')}</span>`;
+/** BGM のボタンの中身（音符のドット絵。切っているときは灰色。D195）。 */
+function musicIcon(): string {
+  return `${px('icon-ongaku', 2, { gray: !musicEnabled() })}<span class="dot">BGM</span>`;
+}
+
+/** 効果音のボタンの中身（スピーカーのドット絵。切っているときは、音の波のないスピーカー。D195）。 */
+function seIcon(): string {
+  return `${px(soundOn() ? 'icon-oto' : 'icon-oto-nashi', 2)}<span class="dot">${tr('効果音')}</span>`;
 }
 
 /**
@@ -1859,7 +1876,7 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop?.();
   stop = null;
   bgm(music);
-  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-sound aria-label="${tr('音')}" aria-pressed="${soundOn()}">${soundIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header><main>${enPunct(html)}</main>
+  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-bgm aria-label="BGM" aria-pressed="${musicEnabled()}">${musicIcon()}</button><button class="snd" data-se aria-label="${tr('効果音')}" aria-pressed="${soundOn()}">${seIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header><main>${enPunct(html)}</main>
     <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：効果音ラボ')}</div></footer>`;
   app.querySelector('[data-lang]')!.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
   app.querySelector('[data-feedback]')!.addEventListener('click', () => openFeedback());
@@ -1878,11 +1895,16 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
     b.textContent = on ? tr('字をもとに戻す') : tr('字を大きく');
   });
   app.querySelectorAll<HTMLButtonElement>('[data-page]').forEach((b) => b.addEventListener('click', () => openPage(b.dataset.page as PageKind)));
-  const sb = app.querySelector<HTMLButtonElement>('[data-sound]')!;
-  sb.addEventListener('click', () => {
-    const now = toggleSound();
-    sb.setAttribute('aria-pressed', String(now !== 'off'));
-    sb.innerHTML = soundIcon();
+  // BGM と効果音のボタン（べつべつに入れたり切ったりする。押されているときは入っている。D195）
+  const mb = app.querySelector<HTMLButtonElement>('[data-bgm]')!;
+  mb.addEventListener('click', () => {
+    mb.setAttribute('aria-pressed', String(toggleMusic()));
+    mb.innerHTML = musicIcon();
+  });
+  const eb = app.querySelector<HTMLButtonElement>('[data-se]')!;
+  eb.addEventListener('click', () => {
+    eb.setAttribute('aria-pressed', String(toggleSe()));
+    eb.innerHTML = seIcon();
   });
   window.scrollTo(0, 0);
 }
@@ -2307,7 +2329,7 @@ function paddock(): void {
   const prepCareer = (): Career => (food ? { ...cr, ability: foodRaceEffect(cr.ability, food).ability } : cr);
   /** エサと相手で、その1戦だけ変わる調子（D158・D160）。 */
   const extraCond = (): number =>
-    (food ? foodRaceEffect(cr.ability, food).cond : 0) + (training && training !== 'rest' ? partnerEffect(c, partner ?? undefined).cond : 0);
+    (food ? foodRaceEffect(cr.ability, food).cond : 0) + (training && trainedSection(training) ? partnerEffect(c, partner ?? undefined).cond : 0);
   /** 調教の効き目（速＝今日の速さ・伸＝能力の伸び・気＝やる気。シンプルな作戦の手がかり。D163）。 */
   const trainFx = (t: Training): Fx => {
     if (!option) return [];
@@ -2316,6 +2338,14 @@ function paddock(): void {
         ['速', 1],
         ['気', 1],
       ];
+    // ふれあう（D196）: 速さも伸びもないが、信頼が上がる（読みメモが増える）
+    if (t === 'fureai')
+      return t === lastTraining
+        ? [
+            ['信', 1],
+            ['気', -1],
+          ]
+        : [['信', 1]];
     const rec = recommendedTraining(option.course);
     const on = option.course.segments.some((g) => g.kind === t);
     const out: Fx = [];
@@ -2332,12 +2362,12 @@ function paddock(): void {
       el.replaceChildren();
       return;
     }
-    const pe = training !== 'rest' ? partnerEffect(c, partner ?? undefined) : null;
+    const pe = trainedSection(training) ? partnerEffect(c, partner ?? undefined) : null;
     const spd =
       (trainFx(training).find((x) => x[0] === '速')?.[1] ?? 0) +
       (food ? (foodFx(food, lovedFoods.has(food), foodStreak(food)).find((x) => x[0] === '速')?.[1] ?? 0) : 0) +
       (pe && pe.cond < 0 ? -1 : 0);
-    const grow = training === 'rest' ? 0 : Math.min(GROW_RATE_MAX, growRate(food ?? undefined) * (pe?.grow ?? 1));
+    const grow = !trainedSection(training) ? 0 : Math.min(GROW_RATE_MAX, growRate(food ?? undefined) * (pe?.grow ?? 1));
     const m = mot - c.motivation;
     const arrow = (v: number) => (v > 0 ? '↑'.repeat(Math.min(ARROW_MAX, v)) : v < 0 ? '↓'.repeat(Math.min(ARROW_MAX, -v)) : '→');
     el.innerHTML = enPunct(
@@ -2384,7 +2414,12 @@ function paddock(): void {
       }),
     );
   };
-  const memo = readMemo(c.races.map((r) => r.clues ?? {}));
+  /** カモとの信頼（ふれあうをした数。読みメモの中身が増える。D196）。 */
+  const trust = trustOf(c.races);
+  const memo = readMemo(
+    c.races.map((r) => r.clues ?? {}),
+    trust,
+  );
   let feel: Clues['feel'] = null;
   let loveSection: Clues['loveSection'] = null;
   let traitSeen: Quirk | null = null;
@@ -2432,7 +2467,7 @@ function paddock(): void {
       <div class="waza-row" data-waza-row>${wazaRow(c)}</div>
       <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1} · Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `${lang === 'en' ? ' · ' : '　'}${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join(lang === 'en' ? ', ' : '・')}` : ''}${lastTraining ? `${lang === 'en' ? ' · ' : '　'}${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></section>`
     }
-    ${first ? '' : memoHtml(memo, hints)}
+    ${first ? '' : memoHtml(memo, hints, trust)}
     <section class="frame step-box adv" data-step="1"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
       <div class="opts-list">${opts
         .map(
@@ -2450,9 +2485,9 @@ function paddock(): void {
         )
         .join('')}</div></section>
     <section class="frame step-box" data-step="2"><h2><span class="stepno dot">2</span>${tr('調教（1つ選ぶ）')}</h2>
-      <div class="small muted fx-legend adv">${tr('速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気')}</div>
+      <div class="small muted fx-legend adv">${tr(first ? '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気' : '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気　信＝信頼（読みメモが増える）')}</div>
       ${c.eggNo === 0 && online ? '<div class="adv" data-partner></div>' : ''}
-      <div class="train adv">${(['run', 'swim', 'fly', 'rest'] as Training[]).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}<span class="fx" data-fx></span></button>`).join('')}</div>
+      <div class="train adv">${(first ? (['run', 'swim', 'fly', 'rest'] as Training[]) : (['run', 'swim', 'fly', 'rest', 'fureai'] as Training[])).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}<span class="fx" data-fx></span></button>`).join('')}</div>
       ${hints ? `<div class="small tag-legend adv"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}</div>` : ''}
       <div class="small train-hint adv" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
@@ -2639,7 +2674,7 @@ function paddock(): void {
       if (training) return;
       const t = b.dataset.t as Training;
       training = t;
-      if (t === 'rest') partner = null;
+      if (!trainedSection(t)) partner = null;
       app.querySelectorAll<HTMLButtonElement>('[data-pt]').forEach((x) => (x.disabled = true));
       app.querySelector<HTMLButtonElement>('[data-hints]')!.disabled = true;
       const auto = app.querySelector<HTMLButtonElement>('[data-auto]');
@@ -2652,7 +2687,8 @@ function paddock(): void {
       app.querySelector<HTMLElement>('[data-mini-train]')!.classList.remove('hide');
       playMini(app.querySelector('[data-c-train]')!, { type: 'train', t }, c.look, COLORS, () => {
         const f = trainingFeel(c.ability, t, hashFor(c, 'train'));
-        feel = t === 'rest' ? null : { section: t, mark: f.mark };
+        const sec = trainedSection(t);
+        feel = sec ? { section: sec, mark: f.mark } : null;
         // 手ごたえの星は、文字の星の記号（スマホで絵文字になることがある）ではなく、ドット絵の星を3つ（光らない星は灰色。D177）
         const lit = FEEL_STARS[f.mark];
         const stars = [0, 1, 2].map((k) => px('star', 2, { gray: k >= lit })).join('');
@@ -2660,7 +2696,7 @@ function paddock(): void {
         const th = traitHint(c.ability, hashFor(c, 'trait'));
         traitSeen = th?.trait ?? null;
         feelEl.innerHTML = enPunct(
-          `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : stars}</span><span>${esc(trx(f.text))}${t === 'rest' ? '' : `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[t])}${tr('が少し身についた')}</span>`}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
+          `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[sec])}${tr('が少し身についた')}</span>` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
         );
         // 調教のコツ（2つそろうと、わざを覚える）
         const ks = trainKotsu(c, KEY, t, f.mark);
@@ -2771,7 +2807,7 @@ function paddock(): void {
       option: opts.indexOf(o),
       training,
       food,
-      ...(partner && training !== 'rest' ? { partner } : {}),
+      ...(partner && trainedSection(training) ? { partner } : {}),
       ...(tournament ? { tactic } : {}),
       ...(match ? { match: match.id } : {}),
       ...(hints ? {} : { nohint: true }),
@@ -2955,11 +2991,37 @@ const RACE_PLAY_SPEED = 0.8;
 const gradeHtml = (g: Grade) =>
   `<span class="grade g${g === '？' ? 0 : MARK_CLASS[g]} dot">${g === '◎' ? tr('得意') : g === '○' ? tr('ふつう') : g === '△' ? tr('苦手') : '？'}</span>`;
 
+/** 信頼の段ごとに、読めるようになるもの（D196）。 */
+const TRUST_UNLOCK: { at: number; what: string }[] = [
+  { at: TRUST_FOR.sections, what: '区間の得意・苦手' },
+  { at: TRUST_FOR.weather, what: '天気の得意・苦手' },
+  { at: TRUST_FOR.traits, what: '性格と気質' },
+];
+
+/** 信頼の段のハート（TRUST_MAX こ。まだのハートは灰色）。 */
+function trustHearts(trust: number): string {
+  return Array.from({ length: TRUST_MAX }, (_, k) => px('heart', 2, { gray: k >= trust })).join('');
+}
+
+/** ふれあったあとのひとこと（上がった信頼のハートと、読めるようになったもの。HTML）。trust は、ふれあう前の信頼。 */
+function trustUpText(trust: number): string {
+  if (trust >= TRUST_MAX) return `<span class="small">${tr('信頼はもういちばん上。いっしょにいるだけで、うれしそう')}</span>`;
+  const now = trust + 1;
+  const got = TRUST_UNLOCK.find((u) => u.at === now);
+  return `<span class="spark dot trust-up">${tr('信頼が上がった')}<span class="hearts">${trustHearts(now)}</span></span>${got ? `<br><span class="small">${tr('読みメモで「')}${tr(got.what)}${tr('」が読めるように')}</span>` : ''}`;
+}
+
+/** 読みメモの信頼の行（ハートと、次に読めるようになるもの。D196）。 */
+function trustRow(trust: number): string {
+  const next = TRUST_UNLOCK.find((u) => u.at > trust);
+  return `<div class="memo-trust small" data-trust="${trust}"><span class="dot">${tr('信頼')}</span><span class="hearts">${trustHearts(trust)}</span>${next ? `<span>${tr('調教「ふれあう」で上がる。次は「')}${tr(next.what)}${tr('」が読める')}</span>` : `<span>${tr('メモが全部読める')}</span>`}</div>`;
+}
+
 /**
  * 読みメモ。分かったものだけマスで見せ、まだ分からないものは1行にまとめる（最初から10マス並べない）。
- * ヒントなしのときは、判定（得意・苦手）を書かず、見えた手がかりだけを並べる。
+ * ヒントなしのときは、判定（得意・苦手）を書かず、見えた手がかりだけを並べる。trust（信頼）で、印や性格が見えるようになる（D196）。
  */
-function memoHtml(memo: Memo, hints: boolean): string {
+function memoHtml(memo: Memo, hints: boolean, trust: number): string {
   const ws = ['hare', 'ame', 'kaze'] as Weather[];
   const traitsRow = memo.traits.length
     ? `<div class="memo-traits"><span class="dot">${tr('性格')}</span>${memo.traits.map((t) => `<span class="tag yellow">${tr(QUIRK_NAME[t.trait])}${t.count > 1 ? ` ×${t.count}` : ''}</span>`).join('')}</div>`
@@ -2976,7 +3038,7 @@ function memoHtml(memo: Memo, hints: boolean): string {
     ...faintStats.map((s) => `${tr(STAT_NAME[s])}${tr('：')}${tr(STAT_ENDS[s][memo.stats[s] < 0 ? 0 : 1])}${tr('の手がかりが1つ（もう1つで確か）')}`),
   ];
   if (!hints) {
-    return `<section class="frame memo"><h2>${tr('読みメモ（ヒントなし：見えた手がかりだけ）')}</h2>
+    return `<section class="frame memo"><h2>${tr('読みメモ（ヒントなし：見えた手がかりだけ）')}</h2>${trustRow(trust)}
       ${notes.length ? `<ul class="memo-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : `<div class="small">${tr('まだ手がかりがありません。区間の順位と調教の手ごたえを見ましょう。')}</div>`}${statsRow}${traitsRow}</section>`;
   }
   const knownW = ws.filter((w) => memo.weather[w].grade !== '？');
@@ -2993,9 +3055,10 @@ function memoHtml(memo: Memo, hints: boolean): string {
   ].join(lang === 'en' ? ', ' : '・');
   return `<details class="frame memo memo-fold" data-memo ${memoOpen() ? 'open' : ''}><summary><h2>${tr('読みメモ')}<span class="fold-mark dot" aria-hidden="true"></span></h2><div class="small memo-mini">${esc(mini)}</div></summary>
     <div class="small muted memo-lead">${tr('見えた手がかりから自動で書きます')}</div>
+    ${trustRow(trust)}
     <div class="memo-row">${SECTIONS.map((s) => `<span class="memo-cell"><span class="dot">${tr(SECTION_LABEL[s])}</span>${gradeHtml(memo.sections[s].grade)}</span>`).join('')}${knownW.map((w) => `<span class="memo-cell"><span class="dot">${tr(WEATHER_LABEL[w])}</span>${gradeHtml(memo.weather[w].grade)}</span>`).join('')}</div>
     ${statsRow}${traitsRow}
-    ${unknown.length ? `<div class="small memo-unknown">${tr('まだ分からない：')}${unknown.join(lang === 'en' ? ', ' : '・')}${tr('（走るうちに見えてきます）')}</div>` : ''}
+    ${unknown.length ? `<div class="small memo-unknown">${tr('まだ分からない：')}${unknown.join(lang === 'en' ? ', ' : '・')}${tr('（走って、ふれあうと見えてきます）')}</div>` : ''}
     ${notes.length ? `<details class="memo-more"><summary class="small">${tr('手がかりをくわしく見る')}</summary><ul class="memo-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}</details>`;
 }
 
@@ -3801,8 +3864,8 @@ function placeStr(n: number): string {
   return `${n}${s}`;
 }
 
-/** 効き目の並び（速＝今日の速さ・伸＝能力の伸び・気＝やる気。数は矢印の数、マイナスは下がる。D163）。 */
-type Fx = ['速' | '伸' | '気', number][];
+/** 効き目の並び（速＝今日の速さ・伸＝能力の伸び・気＝やる気・信＝信頼。数は矢印の数、マイナスは下がる。D163・D196）。 */
+type Fx = ['速' | '伸' | '気' | '信', number][];
 
 /** 効き目の印（「速↑ 伸↑」）。 */
 function fxHtml(fx: Fx): string {

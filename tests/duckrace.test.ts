@@ -80,7 +80,7 @@ describe('カモのレース', () => {
       expect(res.track.length / TICKS_PER_SEC).toBeGreaterThan(10);
       expect(res.track.length / TICKS_PER_SEC).toBeLessThan(19);
       expect(res.events[0]?.text).toContain(course.name);
-      expect(res.events.some((e) => e.text.includes('ゴール'))).toBe(true);
+      expect(res.events.some((e) => e.text.includes('1着'))).toBe(true);
       const kinds = new Set(course.segments.map((s) => s.kind));
       expect(res.splits[0]!.filter((x) => x > 0).length).toBe(kinds.size);
     }

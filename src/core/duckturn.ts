@@ -10,6 +10,7 @@ import {
   foodAvailable,
   foodRaceEffect,
   partnerAvailable,
+  trainedSection,
   partnerEffect,
   type Partner,
   LAST_RACE_TITLE,
@@ -54,7 +55,7 @@ import { sectionRanks, type Clues } from './duckmemo.ts';
 import { cupWinHead } from './duckcup.ts';
 import type { Course } from './duckrace.ts';
 
-export const TRAININGS: readonly Training[] = ['run', 'swim', 'fly', 'rest'];
+export const TRAININGS: readonly Training[] = ['run', 'swim', 'fly', 'rest', 'fureai'];
 export const FOODS: readonly Food[] = Object.keys(FOOD_LABEL) as Food[];
 
 /** 1レースで選ぶもの。option は raceOptions の何番目か。作戦はトーナメントだけ。 */
@@ -160,10 +161,11 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   const { ready, kotsu, learnedNow } = trainKotsu(c, key, t, f.mark);
   // とくべつなエサ（D158）: その1戦だけの調子と気質（ケーキで重く、ごちそうで気が強く）
   const fx = foodRaceEffect(ready.ability, choice.food);
+  const sec = trainedSection(t);
   const { field } = nextField({ ...ready, ability: fx.ability }, key, t, option, mot.m * MOTIVATION_SPEED + fx.cond + pe.cond, tactic, rivals);
   return {
     option,
-    feel: t === 'rest' ? null : { section: t, mark: f.mark },
+    feel: sec ? { section: sec, mark: f.mark } : null,
     feelText: f.text,
     trait,
     mood: fed.mood,

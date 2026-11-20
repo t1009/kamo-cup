@@ -33,6 +33,24 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^pt が足りません（(.+?)は (\d+)pt）$/, (m) => `Not enough pt (${L(m[1]!)} costs ${m[2]}pt)`],
   [/^ハンデ戦。いちばん後ろは (\d+)番 (.+?)（(\d+)m 後ろから）$/, (m) => `Handicap race: ${who(m[1]!, m[2]!)} starts furthest back (${m[3]}m)`],
   [/^(\d+)番 (.+?)が先頭に立った！$/, (m) => `${who(m[1]!, m[2]!)} takes the lead!`],
+  [/^(\d+)番 (.+?)が先頭をうばった！$/, (m) => `${who(m[1]!, m[2]!)} grabs the lead!`],
+  [/^先頭は(\d+)番 (.+?)に替わった！$/, (m) => `${who(m[1]!, m[2]!)} is the new leader!`],
+  [/^(.+?)は(晴れ|雨|風)。(\d+)羽がいっせいにスタート！$/, (m) => `${L(m[1]!)}, ${L(m[2]!).toLowerCase()}. ${m[3]} ducks are off together!`],
+  [/^(晴れ|雨|風)の(.+)。(\d+)羽のゲートが開いた！$/, (m) => `${L(m[2]!)} in the ${L(m[1]!).toLowerCase()}. The gates open for ${m[3]} ducks!`],
+  [
+    /^(\d+)番 (.+?)、(陸|水|空)で本領発揮！ うしろから追い上げる！$/,
+    (m) => `${who(m[1]!, m[2]!)} shows its true form on ${L(m[3]!).toLowerCase()}! Closing from behind!`,
+  ],
+  [
+    /^(\d+)番 (.+?)、(陸|水|空)でごぼう抜き！ (\d+)羽かわした。(陸|水|空)が得意？$/,
+    (m) => `${who(m[1]!, m[2]!)} storms through on ${L(m[3]!).toLowerCase()}, passing ${m[4]}! Strong there?`,
+  ],
+  [
+    /^(\d+)番 (.+?)、(陸|水|空)に入って見ちがえる動き！ (\d+)羽抜いた$/,
+    (m) => `${who(m[1]!, m[2]!)} looks transformed on ${L(m[3]!).toLowerCase()}! Passes ${m[4]}`,
+  ],
+  [/^(\d+)番 (.+?)、(陸|水|空)で伸びない……苦手なのかな$/, (m) => `${who(m[1]!, m[2]!)} can't pick up on ${L(m[3]!).toLowerCase()}… a weak spot?`],
+  [/^(\d+)番 (.+?)、(陸|水|空)でつらそう。どんどん下がる……$/, (m) => `${who(m[1]!, m[2]!)} is struggling on ${L(m[3]!).toLowerCase()}, dropping back…`],
   [
     /^(\d+)番 (.+?)、得意の(陸|水|空)で、うしろから追い上げてきた！$/,
     (m) => `${who(m[1]!, m[2]!)} surges from behind on its strong ${L(m[3]!).toLowerCase()}!`,

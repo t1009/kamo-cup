@@ -1,5 +1,5 @@
 /**
- * 効果音と BGM を鳴らす。最初は消音。音のボタンは「音なし → 音楽も → 効果音だけ」の順に切り替わり（D194）、その端末で覚える。
+ * 効果音と BGM を鳴らす。最初は消音。右上の「BGM」と「効果音」のボタンで、べつべつに入れたり切ったりする（D195）。その端末で覚える。
  * ブラウザは操作のあとでないと音を出せないので、AudioContext は最初に鳴らすときに作る。
  *
  * 音はフリー素材のファイル（D114。src/web/public/sound/。出どころとライセンスは assets/sound/SOURCES.md）:
@@ -10,7 +10,6 @@
 import { BGM, SFX, noteFreq, parseScore, type BgmName, type SfxName } from './sound-data.ts';
 
 /** 音の出し方（off: 出さない、se: 効果音だけ、all: 効果音と BGM）。 */
-export type SoundMode = 'off' | 'se' | 'all';
 
 // ---------------------------------------------------------------- 音の数（秒・大きさ・割合）
 
@@ -49,43 +48,64 @@ const SYNTH_BGM_TICK_MS = 60;
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
-let mode: SoundMode = ((): SoundMode => {
+/**
+ * BGM と効果音は、べつべつに入れたり切ったりする（D195。持ち主の「切りかえが分かりにくい」。1つのボタンで3段を回すのをやめた）。
+ * はじめはどちらも切ってある（ブラウザは、さわる前に音を出せない）。端末に覚える。前の版の kamo_sound（0・1 効果音だけ・2 音楽も）も読む。
+ */
+const saved = ((): { music: boolean; se: boolean } => {
   try {
-    const v = localStorage.getItem('kamo_sound');
-    // 前の版は '1' が「音あり」（効果音だけ）
-    return v === '2' ? 'all' : v === '1' ? 'se' : 'off';
+    const m = localStorage.getItem('kamo_bgm');
+    const e = localStorage.getItem('kamo_se');
+    if (m !== null || e !== null) return { music: m === '1', se: e === '1' };
+    const old = localStorage.getItem('kamo_sound');
+    return { music: old === '2', se: old === '1' || old === '2' };
   } catch {
-    return 'off';
+    return { music: false, se: false };
   }
 })();
+let musicOn = saved.music;
+let seOn = saved.se;
 /** いま鳴らしたい曲（音楽を止めていても覚えておき、音楽をつけたらすぐ鳴らす）。 */
 let wanted: BgmName | null = null;
 
-/** いまの音の設定（なし・効果音だけ・音楽も）。 */
-export function soundMode(): SoundMode {
-  return mode;
+/** BGM を鳴らす設定か。 */
+export function musicEnabled(): boolean {
+  return musicOn;
 }
 
-/** 音を出すか（効果音）。 */
+/** 効果音を鳴らす設定か。 */
 export function soundOn(): boolean {
-  return mode !== 'off';
+  return seOn;
 }
 
-/** 音のボタン: 音なし → 音楽も → 効果音だけ → 音なし（はじめの1回で音楽まで鳴る。D194: 1回目が効果音だけだと、BGM がないと思われた）。 */
-export function toggleSound(): SoundMode {
-  mode = mode === 'off' ? 'all' : mode === 'all' ? 'se' : 'off';
+/** 設定を端末に覚える（覚えられなくても、その場では効く）。 */
+function remember(): void {
   try {
-    localStorage.setItem('kamo_sound', mode === 'all' ? '2' : mode === 'se' ? '1' : '0');
+    localStorage.setItem('kamo_bgm', musicOn ? '1' : '0');
+    localStorage.setItem('kamo_se', seOn ? '1' : '0');
   } catch {
-    /* 覚えられなくても、その場では切り替わる */
+    /* その場だけ */
   }
-  if (mode !== 'off') {
+}
+
+/** BGM を入れる・切る。入れたら、いまの画面の曲をすぐ鳴らす。 */
+export function toggleMusic(): boolean {
+  musicOn = !musicOn;
+  remember();
+  if (musicOn && wanted) startBgm(wanted);
+  else stopBgm();
+  return musicOn;
+}
+
+/** 効果音を入れる・切る。入れたら、確かめの音を1つ鳴らす。 */
+export function toggleSe(): boolean {
+  seOn = !seOn;
+  remember();
+  if (seOn) {
     preloadSe();
     play('select');
   }
-  if (mode === 'all' && wanted) startBgm(wanted);
-  else stopBgm();
-  return mode;
+  return seOn;
 }
 
 /** 音を鳴らす元を返す（初めて使うときに作り、止まっていたら起こす）。作れない端末では null。 */
@@ -157,7 +177,7 @@ function preloadSe(): void {
 
 /** 効果音を鳴らす（消音なら何もしない）。ファイルが読めていなければ、合成音で鳴らす。 */
 export function play(name: SfxName): void {
-  if (mode === 'off') return;
+  if (!seOn) return;
   const ac = audio();
   if (!ac) return;
   const url = `/sound/se/${name}.mp3`;
@@ -218,7 +238,7 @@ let bgmTurn = 0;
 /** 画面ごとに、鳴らしたい曲を伝える（同じ曲なら続けて鳴らす。音楽が止まっていれば覚えるだけ）。 */
 export function bgm(name: BgmName | null): void {
   wanted = name;
-  if (mode !== 'all' || !name) {
+  if (!musicOn || !name) {
     stopBgm();
     return;
   }
@@ -250,7 +270,7 @@ function startBgm(name: BgmName): void {
   const turn = ++bgmTurn;
   void load(BGM_FILE[name]).then((buf) => {
     // 読んでいるあいだに、ほかの曲・音楽なしに切りかわっていたら鳴らさない
-    if (turn !== bgmTurn || mode !== 'all' || wanted !== name) return;
+    if (turn !== bgmTurn || !musicOn || wanted !== name) return;
     if (!buf) {
       startSynthBgm(ac, name);
       return;
@@ -311,6 +331,6 @@ function startSynthBgm(ac: AudioContext, name: BgmName): void {
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopBgm();
-    else if (mode === 'all' && wanted) startBgm(wanted);
+    else if (musicOn && wanted) startBgm(wanted);
   });
 }

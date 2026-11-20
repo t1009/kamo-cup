@@ -102,8 +102,13 @@ async function runOneRace(page: Page, k: number, width: number): Promise<void> {
     assert.equal(await page.locator('[data-f][aria-pressed="true"]').count(), 1, 'おすすめでエサが選ばれていない');
   } else {
     if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
-    await page.click(`[data-t="${['run', 'swim', 'fly', 'rest'][k % 4]}"]`);
+    // 2戦目は調教「ふれあう」で信頼を上げる（D196）。読みメモの信頼は 0 → 次の出走前に 1
+    const bond = k === 1;
+    if (bond) assert.ok(await page.$('.memo-trust[data-trust="0"]'), '2戦目の読みメモに信頼 0 の行がない');
+    if (k === 3) assert.ok(await page.$('.memo-trust[data-trust="1"]'), 'ふれあったのに、信頼が 1 にならない');
+    await page.click(`[data-t="${bond ? 'fureai' : ['run', 'swim', 'fly', 'rest'][k % 4]}"]`);
     await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
+    if (bond) assert.match((await page.textContent('[data-feel-train]')) ?? '', /信頼が上がった/, 'ふれあったあとに、信頼が上がったと出ない');
     await page.click(`[data-f="${['pan', 'sakana', 'aona'][k % 3]}"]`);
     await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
     if (await page.$('[data-tac="sashi"]')) await page.click('[data-tac="sashi"]');
@@ -148,6 +153,16 @@ async function play(width: number): Promise<void> {
   await page.waitForSelector('[data-egg]');
   await noOverflow(page, `卵（${width}px）`);
   await a11yBasics(page, `卵（${width}px）`);
+  // BGM と効果音は、べつべつのボタンで入れたり切ったりする。はじめは両方切ってあり、押すと入り、開き直しても覚えている（D195）
+  if ((await page.getAttribute('[data-bgm]', 'aria-pressed')) !== 'false' || (await page.getAttribute('[data-se]', 'aria-pressed')) !== 'false')
+    throw new Error('音のボタンが、はじめから入っている');
+  await page.click('[data-se]');
+  if ((await page.getAttribute('[data-se]', 'aria-pressed')) !== 'true') throw new Error('効果音のボタンを押しても入らない');
+  if ((await page.getAttribute('[data-bgm]', 'aria-pressed')) !== 'false') throw new Error('効果音を押したら BGM まで入った');
+  await page.reload();
+  await page.waitForSelector('[data-egg]');
+  if ((await page.getAttribute('[data-se]', 'aria-pressed')) !== 'true') throw new Error('効果音を入れたことを、開き直すと忘れる');
+  await page.click('[data-se]');
   for (let i = 0; i < 10 && !(await page.$('.intro')); i++) {
     await page.click('[data-egg]').catch(() => undefined);
     await page.waitForTimeout(150);

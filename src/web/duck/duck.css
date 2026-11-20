@@ -825,20 +825,24 @@ table.album-list td {
   border-bottom: 2px solid var(--dusk);
   vertical-align: middle;
 }
-/* 見出しの音のボタン */
+/* 見出しの BGM と効果音のボタン（べつべつ。切っているときは絵が灰色で、字も暗い。D195） */
 .top .top-r {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 .snd {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  min-height: 40px;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px 6px;
+  min-height: 44px;
+  min-width: 44px;
   font: inherit;
-  font-size: 12px;
+  font-size: 10px;
+  line-height: 1;
   color: var(--cream);
   background: transparent;
   border: 2px solid var(--dusk);
@@ -847,6 +851,9 @@ table.album-list td {
 .snd[aria-pressed='true'] {
   border-color: var(--yellow);
   color: var(--yellow);
+}
+.snd[aria-pressed='false'] {
+  color: var(--stone);
 }
 /* 調教の「読める」とエサの「すねる」の札 */
 .chip.explore {
@@ -1339,6 +1346,24 @@ div.kotsu.learned {
 .auto-pick .btn:disabled {
   background: var(--night);
   color: var(--stone);
+}
+/* 読みメモの信頼の行（ハートと、次に読めるもの。D196） */
+.memo-trust {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 6px 0;
+}
+.trust-up .hearts {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.memo-trust .hearts {
+  display: inline-flex;
+  gap: 2px;
 }
 /* 読みメモ（分かったものだけ） */
 .memo-unknown {

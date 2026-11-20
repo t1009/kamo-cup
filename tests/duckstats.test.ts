@@ -16,7 +16,7 @@ import {
   type Tactic,
   type Weather,
 } from '../src/core/duckrace.ts';
-import { readMemo } from '../src/core/duckmemo.ts';
+import { readMemo, TRUST_MAX } from '../src/core/duckmemo.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 
 /** 能力のそろった6羽。0番だけ気質を変える。 */
@@ -106,7 +106,7 @@ describe('気質: 両はしに得と損がある', () => {
     for (let k = 0; k < 30; k++) {
       const c = newCareer('2026-11-14', `m${k}`);
       const out = playTurn(c, `m${k}`, { option: 0, training: 'run', food: 'pan' });
-      const memo = readMemo([out.career.races[0]!.clues ?? {}]);
+      const memo = readMemo([out.career.races[0]!.clues ?? {}], TRUST_MAX);
       for (const s of STATS) {
         const v = memo.stats[s];
         if (v !== 0) {

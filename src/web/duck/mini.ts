@@ -75,6 +75,15 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
         sprite('kumo', (70 - t * 20) % MINI_W, 8);
         const h = Math.abs(Math.sin(t * 3)) * 16;
         duck(beat ? 'fly1' : 'fly2', 30, 22 - h);
+      } else if (kind.t === 'fureai') {
+        // ふれあう（D196）: 夕方の水べ。カモがよちよち近づいて、ハートがふわっと上がる
+        rect(0, 0, MINI_W, MINI_H, 'rose');
+        rect(0, 40, MINI_W, 24, 'leaf');
+        rect(0, 52, MINI_W, 12, 'sea');
+        for (let k = 0; k < 6; k++) put((k * 17 - t * 8 + MINI_W * 4) % MINI_W, 56 + (k % 3) * 2, 'sky');
+        duck(t > 1.2 ? 'joy' : beat ? 'run1' : 'run2', Math.min(30, 8 + t * 20), 12);
+        if (t > 0.8) heart(64, 24 - ((t * 10) % 14));
+        if (t > 1.4) heart(74, 30 - ((t * 8) % 14));
       } else {
         rect(0, 0, MINI_W, MINI_H, 'night');
         rect(0, 44, MINI_W, 20, 'dusk');

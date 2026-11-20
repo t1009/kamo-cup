@@ -19,7 +19,9 @@ import {
   type Tactic,
   type RaceResult,
   type Section,
+  type Training,
   type Weather,
+  trainedSection,
 } from './duckrace.ts';
 
 export type Grade = '◎' | '○' | '△' | '？';
@@ -82,8 +84,20 @@ const RANK_PART = 3;
 /** ふりかえりのひとことの最大の数。 */
 const REVIEW_MAX = 4;
 
-/** これまでの手がかりから、読みメモを作る。 */
-export function readMemo(history: readonly Clues[]): Memo {
+/** 信頼のいちばん上（ふれあうを3回で、読みメモが全部読める。D196）。 */
+export const TRUST_MAX = 3;
+/** 読みメモの中身ごとに、見えるようになる信頼（区間の印 → 天気の印 → 性格と気質）。手がかりの文は信頼 0 から見える。 */
+export const TRUST_FOR = { sections: 1, weather: 2, traits: 3 } as const;
+
+/** カモとの信頼（調教「ふれあう」をした数。TRUST_MAX まで。D196）。 */
+export function trustOf(races: readonly { training: Training }[]): number {
+  return Math.min(TRUST_MAX, races.filter((r) => r.training === 'fureai').length);
+}
+
+/**
+ * これまでの手がかりから、読みメモを作る。trust（信頼）が低いうちは、印や性格をまだ出さない（手がかりの文は出す。D196）。
+ */
+export function readMemo(history: readonly Clues[], trust: number): Memo {
   const score: Record<Section, number[]> = { run: [], swim: [], fly: [] };
   const notes: Record<Section, string[]> = { run: [], swim: [], fly: [] };
   /** 区間ごとの、手がかりのあったレース（何戦目か）。 */
@@ -114,7 +128,7 @@ export function readMemo(history: readonly Clues[]): Memo {
     });
   });
   const grade = (xs: number[], seen: number): Grade => {
-    if (!xs.length || seen < SECTION_MIN_RACES) return '？';
+    if (!xs.length || seen < SECTION_MIN_RACES || trust < TRUST_FOR.sections) return '？';
     const avg = xs.reduce((a, b) => a + b, 0) / xs.length;
     return avg >= SECTION_GRADE.good ? '◎' : avg >= SECTION_GRADE.ok ? '○' : '△';
   };
@@ -126,17 +140,21 @@ export function readMemo(history: readonly Clues[]): Memo {
     const scaled = runs.map((h) => (h.size && h.size > 1 ? 1 + ((h.place! - 1) * (BASE_FIELD - 1)) / (h.size - 1) : h.place!));
     const avg = scaled.length ? scaled.reduce((a, b) => a + b, 0) / scaled.length : 0;
     // 天気は1戦では決めない（運の1戦で外れると、メモそのものが信用されなくなる）
-    weather[w] = { grade: places.length < 2 ? '？' : avg <= WEATHER_GRADE.good ? '◎' : avg <= WEATHER_GRADE.ok ? '○' : '△', places };
+    weather[w] = {
+      grade: places.length < 2 || trust < TRUST_FOR.weather ? '？' : avg <= WEATHER_GRADE.good ? '◎' : avg <= WEATHER_GRADE.ok ? '○' : '△',
+      places,
+    };
   }
   const sections = {} as Memo['sections'];
   for (const s of SECTIONS) sections[s] = { grade: grade(score[s], races[s].size), notes: notes[s].slice(-NOTES_MAX) };
   const counts = new Map<Quirk, number>();
-  for (const h of history) for (const q of h.traits ?? []) counts.set(q, (counts.get(q) ?? 0) + 1);
+  const deep = trust >= TRUST_FOR.traits;
+  if (deep) for (const h of history) for (const q of h.traits ?? []) counts.set(q, (counts.get(q) ?? 0) + 1);
   const traits = QUIRKS.filter((q) => counts.has(q))
     .map((q) => ({ trait: q, count: counts.get(q)! }))
     .sort((a, b) => b.count - a.count);
   const stats = Object.fromEntries(STATS.map((s) => [s, 0])) as Record<Stat, number>;
-  for (const h of history) for (const x of h.stats ?? []) stats[x.stat] += x.dir;
+  if (deep) for (const h of history) for (const x of h.stats ?? []) stats[x.stat] += x.dir;
   return { sections, weather, traits, stats };
 }
 
@@ -205,14 +223,8 @@ export function sectionRanks(result: RaceResult, me: number, course: Course): nu
 }
 
 /** レースのふりかえり（クマとキツネのひとこと）。結果から読めることを言葉にする。 */
-export function raceReview(
-  field: readonly Entrant[],
-  result: RaceResult,
-  me: number,
-  course: Course,
-  weather: Weather,
-  trained: Section | 'rest' | null,
-): string[] {
+export function raceReview(field: readonly Entrant[], result: RaceResult, me: number, course: Course, weather: Weather, training: Training | null): string[] {
+  const trained = training ? trainedSection(training) : null;
   const ranks = sectionRanks(result, me, course);
   const lines: string[] = [];
   const place = result.order.indexOf(me) + 1;
@@ -223,7 +235,7 @@ export function raceReview(
     if (rankGood(r, n)) lines.push(`${SECTION_LABEL[s]}の区間は${n}羽中${r}番目の速さ。${SECTION_LABEL[s]}が得意かも`);
     else if (rankBad(r, n)) lines.push(`${SECTION_LABEL[s]}の区間は${n}羽中${r}番目。${SECTION_LABEL[s]}は苦手かも`);
   });
-  if (trained && trained !== 'rest') {
+  if (trained) {
     const len = course.segments.filter((g) => g.kind === trained).reduce((a, g) => a + g.len, 0);
     const longest = recommendedTraining(course);
     if (longest && trained !== longest)

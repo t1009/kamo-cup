@@ -7,6 +7,21 @@
  * - 見た目（1000種類）は強さと関係しない。
  */
 
+import {
+  pickTalk,
+  TALK_BOXED,
+  TALK_CHASE,
+  TALK_CHASE_GOOD,
+  TALK_ENTER,
+  TALK_FADE,
+  TALK_GAIN,
+  TALK_GOAL,
+  TALK_LEAD,
+  TALK_PACE,
+  TALK_RAIL,
+  TALK_SASHI,
+  TALK_START,
+} from './ducktalk.ts';
 import type { Clues } from './duckmemo.ts';
 
 import { weekEvent } from './duckevent.ts';
@@ -182,6 +197,7 @@ export const KOTSU_BY_TRAINING: Record<Training, readonly Waza[]> = {
   swim: ['mizukaki', 'amekosha'],
   fly: ['tsubasa', 'kazeyomi'],
   rest: ['serikachi', 'okiagari', 'oobutai'],
+  fureai: [],
 };
 
 /** 調教でコツがつかめる確率（手ごたえ ◎・○・△ と、ひと休み）。 */
@@ -616,11 +632,8 @@ export function genOf(lineage?: Lineage): number {
 }
 
 /** 区間ごとの、境目を越えて入ったときの実況。 */
-const ENTER_TALK: Record<Section, string> = {
-  run: '陸に上がった！ ここから走りの区間！',
-  swim: '池に飛びこんだ！ ここから水の区間！',
-  fly: '飛び立った！ ここから空の区間！',
-};
+/** 1着のゴールの実況を変える、2着との差（tick。close より小さいと「くちばしの差」、big より大きいと「ぶっちぎり」。未勝利戦でそれぞれ1割半ほど。D197）。 */
+const GOAL_MARGIN = { close: 1.2, big: 12 } as const;
 
 /** わざの効き目: 合わない場面と、カモに合った場面（D098）。 */
 export const WAZA_BASE = 0.015;
@@ -844,7 +857,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
     return rank;
   };
 
-  say(0, 'kuma', `${course.name}、天気は${WEATHER_LABEL[weather]}。${entrants.length}羽そろって、よーい……スタート！`);
+  say(0, 'kuma', pickTalk(TALK_START, seed, 'start')(course.name, WEATHER_LABEL[weather], entrants.length));
   if (going !== 'ryo') say(0, 'kitsune', `コースは${GOING_LABEL[going]}。${GOING_NOTE[going]}している`);
   // ハンデ戦（D154）: いちばん後ろからスタートするカモ（でたらめの数は使わない。ハンデのないレースは今までと同じ）
   const backMost = entrants.reduce<number>((b, e, i) => ((e.back ?? 0) > (entrants[b]?.back ?? 0) ? i : b), 0);
@@ -909,7 +922,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
           want = Math.min(latMax, Math.round(lat[i]!) + 1);
           if (e.isPlayer && !talked.has(`${i}:out`)) {
             talked.add(`${i}:out`);
-            say(t, 'kuma', `${name(i)}、前がふさがって、外へ持ち出した！`, i);
+            say(t, 'kuma', pickTalk(TALK_BOXED, seed, 'boxed', i)(name(i)), i);
           }
         }
       }
@@ -925,7 +938,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       if (free) lat[i] = next;
       if (free && e.isPlayer && e.tactic === 'senko' && lat[i] === 0 && !talked.has(`${i}:rail`)) {
         talked.add(`${i}:rail`);
-        say(t, 'kuma', `${name(i)}、ラチ沿いの内につけた`, i);
+        say(t, 'kuma', pickTalk(TALK_RAIL, seed, 'rail', i)(name(i)), i);
       }
     }
     for (let i = 0; i < n; i++) {
@@ -1133,14 +1146,14 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
     }
     const lead = rank.indexOf(0);
     if (lead !== leader && t - lastLeaderTalk > LEADER_TALK.gap && t > LEADER_TALK.from && finish.every((f) => f === Infinity)) {
-      say(t, 'kuma', `${name(lead)}が先頭に立った！`);
+      say(t, 'kuma', pickTalk(TALK_LEAD, seed, 'lead', t)(name(lead)));
       lastLeaderTalk = t;
     }
     leader = lead;
     // 最後の直線: 先行が多いと、前がばてる（差しの出番）
     if (!paceTalked && senkoCount >= 2 && Math.max(...pos) >= RACE_LEN * STRETCH && finish.every((f) => f === Infinity)) {
       paceTalked = true;
-      say(t, 'kitsune', `先行勢、苦しくなってきた！ 最後の直線！`);
+      say(t, 'kitsune', pickTalk(TALK_PACE, seed, 'pace'));
     }
     // 追い上げ（中盤に4番手以下だったカモが、終盤に2番手以内へ。1レース1回。得意な区間なら、そう言う。読みの手がかりにもなる）
     if (!chaseTalked && finish.every((f) => f === Infinity)) {
@@ -1154,10 +1167,10 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
             t,
             'kuma',
             entrants[i]!.tactic === 'sashi'
-              ? `${name(i)}、外から一気に差してきた！`
+              ? pickTalk(TALK_SASHI, seed, 'chase', i)(name(i))
               : entrants[i]!.ability[k] >= CHASE_TALK.good
-                ? `${name(i)}、得意の${SECTION_LABEL[k]}で、うしろから追い上げてきた！`
-                : `${name(i)}、うしろから追い上げてきた！`,
+                ? pickTalk(TALK_CHASE_GOOD, seed, 'chase', i)(name(i), SECTION_LABEL[k])
+                : pickTalk(TALK_CHASE, seed, 'chase', i)(name(i)),
           );
           break;
         }
@@ -1167,7 +1180,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
     bounds.slice(0, -1).forEach((line, s) => {
       if (!talkedBound[s] && pos[lead]! >= line) {
         talkedBound[s] = true;
-        say(t, 'kuma', `先頭が${ENTER_TALK[course.segments[s + 1]!.kind]}`);
+        say(t, 'kuma', `先頭が${pickTalk(TALK_ENTER[course.segments[s + 1]!.kind], seed, 'enter', s)}`);
       }
     });
     // 区間の中で順位を大きく上げた・下げた（全員がその区間を抜けたときに一度だけ判定）
@@ -1183,8 +1196,8 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         if (s === 0) continue;
         for (let i = 0; i < n; i++) {
           const gain = prev[i]! - now[i]!;
-          if (gain >= SECTION_MOVE_TALK) say(t, 'kuma', `${name(i)}、${lab}で${gain}羽抜いた！ ${lab}が得意なのかも`);
-          if (gain <= -SECTION_MOVE_TALK) say(t, 'kitsune', `${name(i)}、${lab}でずるずる後退……`);
+          if (gain >= SECTION_MOVE_TALK) say(t, 'kuma', pickTalk(TALK_GAIN, seed, 'gain', s, i)(name(i), lab, gain));
+          if (gain <= -SECTION_MOVE_TALK) say(t, 'kitsune', pickTalk(TALK_FADE, seed, 'fade', s, i)(name(i), lab));
         }
       }
     }
@@ -1194,7 +1207,10 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
     latTrack.push([...lat]);
   }
   const order = [...finish.keys()].sort((a, b) => finish[a]! - finish[b]!);
-  say(Math.ceil(finish[order[0]!]!), 'kuma', `${name(order[0]!)}、1着でゴール！`);
+  // 1着のゴール。2着との差で言いまわしを変える（くちばしの差・ふつう・ぶっちぎり。D197）
+  const margin = n > 1 ? finish[order[1]!]! - finish[order[0]!]! : Infinity;
+  const goalKind = margin < GOAL_MARGIN.close ? 'close' : margin > GOAL_MARGIN.big ? 'big' : 'normal';
+  say(Math.ceil(finish[order[0]!]!), 'kuma', pickTalk(TALK_GOAL[goalKind], seed, 'goal')(name(order[0]!)));
   const splits = cross.map((c) => {
     const out = [0, 0, 0];
     let prev = 0;
@@ -1359,8 +1375,14 @@ export const PLACE_PRIZE: Record<Exclude<Stage, 'retired'>, readonly number[]> =
 /** クラスの番号（未勝利戦 0・L 1・重賞 2・G1 3。G2 のレースも重賞の 2）。 */
 export const classIndex = (s: Stage): number => (s === 'retired' ? -1 : s === 'g2' ? 2 : CLASS_ORDER.indexOf(s));
 
-export type Training = 'run' | 'swim' | 'fly' | 'rest';
-export const TRAINING_LABEL: Record<Training, string> = { run: '走りこみ', swim: '泳ぎこみ', fly: '飛びこみ', rest: 'ひと休み' };
+/** 調教。区間を鍛える3つと、ひと休み、ふれあう（能力は育たないが、信頼が上がって読みメモが増える。D196）。 */
+export type Training = 'run' | 'swim' | 'fly' | 'rest' | 'fureai';
+export const TRAINING_LABEL: Record<Training, string> = { run: '走りこみ', swim: '泳ぎこみ', fly: '飛びこみ', rest: 'ひと休み', fureai: 'ふれあう' };
+
+/** その調教で鍛える区間（ひと休みとふれあうは、区間を鍛えないので null）。 */
+export function trainedSection(t: Training): Section | null {
+  return t === 'rest' || t === 'fureai' ? null : t;
+}
 
 export interface RaceRecord {
   stage: Stage;
@@ -1538,8 +1560,9 @@ export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: 
 
 /** 調教の当日の効果（そのレースだけ能力が1上がる。ひと休みは調子が上がる）。 */
 export function train(a: Ability, t: Training): Ability {
-  if (t === 'rest') return { ...a };
-  return { ...a, [t]: Math.min(APT_MAX, a[t] + 1) };
+  const s = trainedSection(t);
+  if (!s) return { ...a };
+  return { ...a, [s]: Math.min(APT_MAX, a[s] + 1) };
 }
 
 /** 調教で育つ分（ずっと残る）。走った数で差がつきすぎないよう小さくする。 */
@@ -1549,8 +1572,9 @@ export const GROW_ON_STAGE_UP = 0.5;
 
 /** 調教した区間の能力を、ずっと残る分だけ伸ばす（rate はエサや相手での倍率。上限は10。ひと休みは伸びない）。 */
 export function grow(a: Ability, t: Training, rate = 1): Ability {
-  if (t === 'rest') return { ...a };
-  return { ...a, [t]: Math.min(APT_MAX, a[t] + GROW_PER_TRAINING * rate) };
+  const s = trainedSection(t);
+  if (!s) return { ...a };
+  return { ...a, [s]: Math.min(APT_MAX, a[s] + GROW_PER_TRAINING * rate) };
 }
 
 /** 調教の手ごたえ: 見る目のぶれの幅（適性に ±noise/2 を足す）と、◎・○ になる値の下限。 */
@@ -1559,6 +1583,7 @@ const FEEL = { noise: 3, great: 6.5, good: 4 } as const;
 /** 調教の手ごたえ（◎○△）。隠れた能力に、見る目のぶれを足したもの（ご褒美であり、読む手がかり）。 */
 export function trainingFeel(a: Ability, t: Training, seed: number): { mark: '◎' | '○' | '△'; text: string } {
   if (t === 'rest') return { mark: '○', text: 'ぐっすり休んで、調子が上がった' };
+  if (t === 'fureai') return { mark: '○', text: 'いっしょに水べを歩いた。少し心を開いてくれた' };
   const v = a[t] + (rng(seed)() - RAND_CENTER) * FEEL.noise;
   const lab = SECTION_LABEL[t];
   if (v >= FEEL.great) return { mark: '◎', text: `${lab}の動きがいい！ 体が軽そう` };
@@ -1686,10 +1711,10 @@ export function partnerEffect(c: Career, p: Partner | undefined): { grow: number
   return { grow, cond, mot: note ? 1 : 0, note };
 }
 
-/** その相手と、いまいっしょに走れるか（休む日はだめ・同じ相手は1日1回）。 */
+/** その相手と、いまいっしょに走れるか（休む日・ふれあう日はだめ・同じ相手は1日1回）。 */
 export function partnerAvailable(c: Career, p: Partner, training: Training): boolean {
   return (
-    training !== 'rest' &&
+    trainedSection(training) !== null &&
     Number.isInteger(p.id) &&
     p.id > 0 &&
     Number.isInteger(p.step) &&

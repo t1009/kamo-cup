@@ -21,7 +21,7 @@ import {
   type Entrant,
   type Tactic,
 } from '../src/core/duckrace.ts';
-import { readMemo, tacticAdvice } from '../src/core/duckmemo.ts';
+import { readMemo, tacticAdvice, TRUST_MAX } from '../src/core/duckmemo.ts';
 import { kamoCardGif } from '../src/pixel/kamo-card-gif.ts';
 import { PALETTES } from '../src/generated/art.ts';
 import { renderKamoCard, renderKamoCardTall, KAMO_CARD_H, KAMO_CARD_W, KAMO_TALL_H, KAMO_TALL_W } from '../src/pixel/kamo-card.ts';
@@ -83,7 +83,7 @@ describe('性格', () => {
   });
 
   it('読みメモは、見えた性格を回数の多い順に並べる', () => {
-    const memo = readMemo([{ traits: ['oikomi'] }, { traits: ['majime', 'oikomi'] }, {}]);
+    const memo = readMemo([{ traits: ['oikomi'] }, { traits: ['majime', 'oikomi'] }, {}], TRUST_MAX);
     expect(memo.traits).toEqual([
       { trait: 'oikomi', count: 2 },
       { trait: 'majime', count: 1 },
@@ -129,7 +129,7 @@ describe('作戦', () => {
   });
 
   it('作戦の目安は、ほかの先行の数で変わる', () => {
-    const memo = readMemo([]);
+    const memo = readMemo([], TRUST_MAX);
     const mk = (n: number) => field(['jizai', ...Array.from({ length: 5 }, (_, i): Tactic => (i < n ? 'senko' : 'jizai'))], 1);
     expect(tacticAdvice(mk(0), memo).pick).toBe('senko');
     expect(tacticAdvice(mk(3), memo).pick).toBe('sashi');

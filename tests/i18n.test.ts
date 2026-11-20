@@ -71,7 +71,7 @@ describe('コアの文の英語（trx.ts）', () => {
       for (let r = 0; c.stage !== 'retired'; r++) {
         const choice = {
           option: 0,
-          training: (['run', 'swim', 'fly', 'rest'] as const)[(k + r) % 4]!,
+          training: (['run', 'swim', 'fly', 'rest', 'fureai'] as const)[(k + r) % 5]!,
           food: (['pan', 'sakana', 'aona'] as const)[r % 3]!,
           tactic: 'sashi' as const,
         };
@@ -87,7 +87,7 @@ describe('コアの文の英語（trx.ts）', () => {
         const me = field.findIndex((e) => e.isPlayer);
         memo.raceReview(field, res, me, out.prep.option.course, out.prep.option.weather, choice.training).forEach(check);
         history.push(out.career.races[out.career.races.length - 1]!.clues ?? {});
-        const m = memo.readMemo(history);
+        const m = memo.readMemo(history, memo.TRUST_MAX);
         core.SECTIONS.forEach((s) => m.sections[s].notes.forEach(check));
         core.raceOptions(out.career, key).forEach((o) => check(memo.optionFit(m, o).why));
         check(memo.tacticAdvice(field, m).text);
