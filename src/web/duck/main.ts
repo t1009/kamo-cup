@@ -915,7 +915,7 @@ function fillInstall(): void {
     if (app.contains(box) && !box.innerHTML) fillInstall();
   });
   if (!way) {
-    box.innerHTML = '';
+    box.replaceChildren();
     return;
   }
   box.innerHTML =
@@ -928,7 +928,7 @@ function fillInstall(): void {
     async () => {
       sfx('tap');
       await promptInstall().catch(() => false);
-      box.innerHTML = '';
+      box.replaceChildren();
     },
     { once: true },
   );
@@ -936,7 +936,7 @@ function fillInstall(): void {
     'click',
     () => {
       chooseLater();
-      box.innerHTML = '';
+      box.replaceChildren();
     },
     { once: true },
   );
@@ -1394,7 +1394,7 @@ function renderLast(box: HTMLElement, m: LastMine, open: boolean, msg = ''): voi
   }
   // 申し込んでいなくて、出られない（未勝利でない・7戦走った・締切を過ぎた）なら、欄を出さない
   if (!m.entered && !m.canEnter) {
-    box.innerHTML = '';
+    box.replaceChildren();
     return;
   }
   const head = `<h2>${px('kuma', 2)}${tr('今夜{t}', { t: jstTime(m.startAt) })}　${esc(m.heatName ? trx(m.heatName) : tr('ファイナルレース'))}</h2>
@@ -1727,48 +1727,60 @@ function soundIcon(): string {
   return `${px(m === 'off' ? 'icon-oto-nashi' : 'icon-oto', 2)}<span class="dot">${m === 'all' ? tr('音楽も') : m === 'se' ? tr('効果音') : tr('音なし')}</span>`;
 }
 
+/**
+ * 画面の上に重ねるシートを開く（D190。Modern Web Guidance の light-dismiss-a-dialog）。<dialog> を showModal で開くので、
+ * 中にフォーカスがとどまり、うしろの画面は押せず、Esc・スマホの戻るの操作・外を押すで閉じる（closedby="any"）。
+ * closedby がまだ使えないブラウザ（Safari）では、外を押したときに閉じる処理を足す。閉じたら取り除く。
+ */
+function openSheet(label: string, body: string): HTMLDialogElement {
+  // 前のシートは、閉じる知らせ（close）を待たずに、すぐ取り除く（続けて開いたとき、2枚が重ならないように）
+  document.querySelectorAll<HTMLDialogElement>('dialog.sheet').forEach((d) => {
+    d.close();
+    d.remove();
+  });
+  const el = document.createElement('dialog');
+  el.className = 'sheet';
+  el.setAttribute('closedby', 'any');
+  el.setAttribute('aria-label', label);
+  el.innerHTML = `<div class="sheet-head"><span class="dot">${label}</span><button class="btn mini" data-close>${tr('閉じる')}</button></div>${body}`;
+  document.body.appendChild(el);
+  el.addEventListener('close', () => el.remove());
+  el.querySelector('[data-close]')!.addEventListener('click', () => {
+    el.close();
+    el.remove();
+  });
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    el.addEventListener('click', (e) => {
+      // 外（うしろの暗いところ）を押したときは、シートそのものが押されたことになる。シートの枠の中なら閉じない
+      if (e.target !== el) return;
+      const r = el.getBoundingClientRect();
+      const inside = r.top <= e.clientY && e.clientY <= r.bottom && r.left <= e.clientX && e.clientX <= r.right;
+      if (!inside) el.close();
+    });
+  }
+  el.showModal();
+  return el;
+}
+
 /** 読みもののページを、いまの画面の上に重ねて開く（遊んでいる途中でも、閉じれば元にもどる）。 */
 function openPage(kind: PageKind): void {
-  document.querySelector('.sheet')?.remove();
-  const el = document.createElement('div');
-  el.className = 'sheet';
-  el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-modal', 'true');
-  el.setAttribute('aria-label', tr(PAGE_TITLE[kind]));
-  el.innerHTML = `<div class="sheet-body"><div class="sheet-head"><span class="dot">${tr(PAGE_TITLE[kind])}</span><button class="btn mini" data-close>${tr('閉じる')}</button></div>
-    <div class="sheet-text">${pageHtml(kind, esc(operator), esc(contact), lang === 'en')}</div></div>`;
-  document.body.appendChild(el);
-  const close = () => el.remove();
-  el.querySelector('[data-close]')!.addEventListener('click', close);
+  const el = openSheet(tr(PAGE_TITLE[kind]), `<div class="sheet-text">${pageHtml(kind, esc(operator), esc(contact), lang === 'en')}</div>`);
   el.querySelector('[data-stream-toggle]')?.addEventListener('click', () => {
     setStreamMode(!streamMode());
-    close();
-  });
-  el.addEventListener('click', (e) => {
-    if (e.target === el) close();
+    el.close();
   });
   el.querySelector<HTMLButtonElement>('[data-close]')!.focus();
 }
 
 /** ひとことを送る欄（D185）。いまの画面の上に重ねて開く。名前や連絡先は書かないよう頼む。 */
 function openFeedback(): void {
-  document.querySelector('.sheet')?.remove();
   const screen = (app.querySelector('.res-head')?.textContent ?? '').trim().slice(0, FEEDBACK_SCREEN_MAX);
-  const el = document.createElement('div');
-  el.className = 'sheet';
-  el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-modal', 'true');
-  el.setAttribute('aria-label', tr('ひとことを送る'));
-  el.innerHTML = `<div class="sheet-body"><div class="sheet-head"><span class="dot">${tr('ひとことを送る')}</span><button class="btn mini" data-close>${tr('閉じる')}</button></div>
-    <div class="sheet-text feedback"><p>${tr('遊んでみての感想・分かりにくかったところ・ほしいものを、運営に送れます（500字まで）。名前や連絡先は書かないでください。')}</p>
+  const el = openSheet(
+    tr('ひとことを送る'),
+    `<div class="sheet-text feedback"><p>${tr('遊んでみての感想・分かりにくかったところ・ほしいものを、運営に送れます（500字まで）。名前や連絡先は書かないでください。')}</p>
     <textarea class="f" data-fb-text maxlength="500" rows="6" aria-label="${tr('ひとこと')}"></textarea>
-    <div class="btns"><button class="btn yellow dot" data-fb-send>${tr('送る')}</button></div><div class="small" data-fb-msg role="status"></div></div></div>`;
-  document.body.appendChild(el);
-  const close = () => el.remove();
-  el.querySelector('[data-close]')!.addEventListener('click', close);
-  el.addEventListener('click', (e) => {
-    if (e.target === el) close();
-  });
+    <div class="btns"><button class="btn yellow dot" data-fb-send>${tr('送る')}</button></div><div class="small" data-fb-msg role="status"></div></div>`,
+  );
   const send = el.querySelector<HTMLButtonElement>('[data-fb-send]')!;
   const msg = el.querySelector<HTMLElement>('[data-fb-msg]')!;
   send.addEventListener('click', async () => {
@@ -2270,7 +2282,7 @@ function paddock(): void {
     const el = app.querySelector<HTMLElement>('[data-outlook]');
     if (!el) return;
     if (!option || !training) {
-      el.innerHTML = '';
+      el.replaceChildren();
       return;
     }
     const pe = training !== 'rest' ? partnerEffect(c, partner ?? undefined) : null;
@@ -2483,13 +2495,13 @@ function paddock(): void {
     // 選んだら、次に選ぶところへ画面を送る（下に隠れて迷わないように。D137）
     if (!ready) nextStep(!option ? null : !training ? '[data-t]' : !food ? '[data-f]' : null);
     if (!option || !training) {
-      app.querySelector('[data-field]')!.innerHTML = '';
+      app.querySelector('[data-field]')!.replaceChildren();
       return;
     }
     if (!matched) {
       // 調教とエサが済んでから、マッチングの演出を見せる（その前は出走表を出さない）
       if (!trained || !fed) {
-        app.querySelector('[data-field]')!.innerHTML = '';
+        app.querySelector('[data-field]')!.replaceChildren();
         return;
       }
       if (!revealing) void revealMatch(option, training);
@@ -3876,7 +3888,7 @@ async function fillStablePicker(onChange: () => void = () => undefined): Promise
   if (vsRun !== null && !list.some((d) => d.id === vsRun)) vsRun = null;
   if (!today && vsRun === null && list.length) vsRun = list[0]!.id;
   if (!list.length) {
-    box.innerHTML = '';
+    box.replaceChildren();
     return;
   }
   const chip = (id: number | null, look: number, name: string, sub: string) =>
@@ -4220,7 +4232,7 @@ async function liveScreen(entry: LiveEntry = { kind: 'public' }): Promise<void> 
     const box = app.querySelector('[data-host-box]');
     if (!box) return;
     if (!room || v.status !== 'lobby') {
-      box.innerHTML = '';
+      box.replaceChildren();
       return;
     }
     if (!v.host) {

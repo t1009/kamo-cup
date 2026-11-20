@@ -299,6 +299,15 @@ async function play(width: number): Promise<void> {
   await page.waitForSelector('.sheet');
   await noOverflow(page, `利用規約（${width}px）`);
   await page.click('[data-close]');
+  // 重ねるシートは <dialog>（D190）: Esc と、外を押すことでも閉じる
+  await page.click('[data-page="terms"]');
+  await page.waitForSelector('dialog.sheet[open]');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.sheet', { state: 'detached', timeout: 3000 });
+  await page.click('[data-page="terms"]');
+  await page.waitForSelector('dialog.sheet[open]');
+  await page.mouse.click(4, 4);
+  await page.waitForSelector('dialog.sheet', { state: 'detached', timeout: 3000 });
 
   // 次の日: 卵の画面で、育てたカモを親に選べる（血統。D128）
   await toNextMorning();
