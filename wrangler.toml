@@ -4,6 +4,9 @@
 name = "play"
 main = "src/server/worker.ts"
 compatibility_date = "2026-11-01"
+# workers.dev（https://play.kamocup.workers.dev）で公開する。版ごとの下見の URL は出さない（D193）
+workers_dev = true
+preview_urls = false
 
 [vars]
 # 公開する URL（OGP の絶対 URL に使う。D191: Worker の名前 play ＋ サブドメイン kamocup）。独自ドメインにしたら置き換える
