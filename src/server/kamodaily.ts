@@ -3,7 +3,8 @@
  * 前の日の数字（遊んだ人・まぼろしのカモ・予想レースで当てた人）は、締切と結果が出たあとの確かな数だけを使う。
  */
 import type { GameCtx } from './ctx.ts';
-import { goingOf } from '../core/duckrace.ts';
+import { ALL_EGGS_FROM, goingOf } from '../core/duckrace.ts';
+import { COUNTED_EGG_SQL } from './kamo.ts';
 import { nextDate, weekEvent } from '../core/duckevent.ts';
 import type { DailyPostData, DailyYesterday } from '../core/dailypost.ts';
 import { raceOf } from './kamohitcard.ts';
@@ -18,8 +19,10 @@ function prevDate(date: string): string {
 async function yesterdayOf(ctx: GameCtx, salt: string, date: string): Promise<DailyYesterday | null> {
   const y = prevDate(date);
   const row = await ctx.db.get<{ players: number; mabo: number }>(
-    'SELECT COUNT(*) AS players, SUM(CASE WHEN top_percent IS NOT NULL AND top_percent <= 1 THEN 1 ELSE 0 END) AS mabo FROM kamo_run WHERE date = ? AND egg_no = 0',
+    // 遊んだ人は人で数える（1日に何羽でも育てられるので、同じ人の2羽目からは数えない。D213）
+    `SELECT COUNT(DISTINCT player_id) AS players, SUM(CASE WHEN top_percent IS NOT NULL AND top_percent <= 1 THEN 1 ELSE 0 END) AS mabo FROM kamo_run WHERE date = ? AND ${COUNTED_EGG_SQL}`,
     y,
+    ALL_EGGS_FROM,
   );
   const players = Number(row?.players ?? 0);
   const r = await raceOf(ctx, salt, '', y, false).catch(() => null);

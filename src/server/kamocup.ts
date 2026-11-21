@@ -112,6 +112,7 @@ export async function nightOf(ctx: GameCtx, date: string, create = true): Promis
       state: row.state as Night['state'],
     };
   // 今日の卵（D147）: 出走表は20時30分（締切）に決める。それまでに G1 に上がった今日のカモが出る
+  // 1日に何羽でも（D213）: 出るのは、そのときシーズンの行にいる卵だけ。G1 のまま自分で引退させたカモは、行が retired になるので出ない
   if (!create || date !== jstDate(ctx.now()) || ctx.now() < cupPrepCloseAt(date)) return null;
   const week = date;
   const seasons = await ctx.db.all<{ player_id: string; prize: number; races: number }>(
@@ -194,14 +195,22 @@ export async function setCupPrep(ctx: GameCtx, playerId: string, raw: unknown): 
 /** 出走するカモを、今のシーズンから作る（手順を再現して、今夜の調教・エサ・作戦を足した1羽）。 */
 async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: string) {
   const week = date;
-  const season = await ctx.db.get<{ name: string; turns: string }>('SELECT name, turns FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
-  if (!season) return null;
+  const season = await ctx.db.get<{ name: string; turns: string; egg_no: number }>(
+    'SELECT name, turns, egg_no FROM kamo_season WHERE player_id = ? AND week = ?',
+    playerId,
+    week,
+  );
+  if (!season || season.turns === '[]') return null;
+  const eggNo = Number(season.egg_no);
+  // 出走表のあと（20時30分〜21時）に G1 のまま引退させたカモ（引退の記録がある）は出ない（D213。その枠は空ける）
+  if (await ctx.db.get('SELECT 1 FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', playerId, week, eggNo)) return null;
   const key = await kamoKey(salt, playerId);
   const turns = JSON.parse(season.turns) as TurnChoice[];
-  const matches = (await matchesOf(ctx, playerId, week)).map;
+  const matches = (await matchesOf(ctx, playerId, week, eggNo)).map;
   const cups = (await cupsOf(ctx, playerId, week)).map;
-  const lineage = await lineageOf(ctx, playerId, week);
-  const c = replayTurns(key, { date: week, eggNo: 0, name: season.name, turns, lineage }, ctx.words.ng, matches, cups).career;
+  // 親を受け継ぐのは、その日の1羽目の卵だけ（D213）
+  const lineage = eggNo === 0 ? await lineageOf(ctx, playerId, week) : undefined;
+  const c = replayTurns(key, { date: week, eggNo, name: season.name, turns, lineage }, ctx.words.ng, matches, cups).career;
   if (c.stage !== 'kessho') return null;
   const saved = await ctx.db.get<{ training: string; food: string; tactic: string }>(
     'SELECT training, food, tactic FROM kamo_cup_prep WHERE date = ? AND player_id = ?',
@@ -213,6 +222,7 @@ async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: str
   const me = prepareTurn(c, key, choice).field.find((e) => e.isPlayer)!;
   return {
     playerId,
+    eggNo,
     key,
     name: season.name,
     turns,
@@ -353,7 +363,7 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
     try {
       after = replayTurns(
         h.key,
-        { date: week, eggNo: 0, name: h.name, turns, lineage: h.lineage },
+        { date: week, eggNo: h.eggNo, name: h.name, turns, lineage: h.lineage },
         ctx.words.ng,
         h.matches,
         (await cupsOf(ctx, h.playerId, week)).map,
@@ -365,12 +375,12 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
     const c = after.career;
     // 夜の1戦の賞金も、手もちの pt へ（D210。前の賞金はシーズンの表から）
     const prev = await ctx.db.get<{ prize: number }>('SELECT prize FROM kamo_season WHERE player_id = ? AND week = ?', h.playerId, week);
-    await creditPrize(ctx, h.playerId, week, turns.length, c.prize - Number(prev?.prize ?? 0), c.name);
+    await creditPrize(ctx, h.playerId, week, h.eggNo, turns.length, c.prize - Number(prev?.prize ?? 0), c.name);
     const ghost = after.ghosts[after.ghosts.length - 1];
     await ctx.db.batch([
       {
-        sql: 'UPDATE kamo_season SET turns = ?, stage = ?, races = ?, prize = ?, score = ?, updated_at = ? WHERE player_id = ? AND week = ?',
-        params: [JSON.stringify(turns), c.stage, c.races.length, c.prize, careerScore(c), nowIso, h.playerId, week],
+        sql: 'UPDATE kamo_season SET turns = ?, stage = ?, races = ?, prize = ?, score = ?, updated_at = ? WHERE player_id = ? AND week = ? AND egg_no = ?',
+        params: [JSON.stringify(turns), c.stage, c.races.length, c.prize, careerScore(c), nowIso, h.playerId, week, h.eggNo],
       },
       {
         sql: 'INSERT OR IGNORE INTO kamo_slot (player_id, week, slot, how, created_at) VALUES (?, ?, ?, ?, ?)',

@@ -35,19 +35,27 @@ export async function credit(ctx: GameCtx, playerId: string, kind: string, ref: 
 }
 
 /**
- * 1戦ぶんの賞金を、手もちの pt に入れる（D210。走るたびに増えるのが見えるように。同じ日の同じ戦目は1回だけ）。
- * gain は、そのレースで増えた賞金（0 以下なら何もしない）。
+ * 賞金の記帳の番号の頭（D210・D213）。1羽目の卵は「日付」（前からの記録のまま）、2羽目からは「日付#卵の番号」。
+ * 番号は「頭:戦目」なので、卵ごとにぶつからない（「日付:%」は「日付#1:…」に当たらない）。
  */
-export async function creditPrize(ctx: GameCtx, playerId: string, week: string, raceNo: number, gain: number, name: string): Promise<void> {
-  if (gain > 0) await credit(ctx, playerId, 'prize', `${week}:${raceNo}`, gain, name);
+function prizeRefHead(week: string, eggNo: number): string {
+  return eggNo === 0 ? week : `${week}#${eggNo}`;
 }
 
-/** その日の今日の卵で、1戦ごとにもう入れた賞金の合計（引退のときに二重に入れないため。D210）。 */
-export async function prizeCredited(ctx: GameCtx, playerId: string, week: string): Promise<number> {
+/**
+ * 1戦ぶんの賞金を、手もちの pt に入れる（D210。走るたびに増えるのが見えるように。同じ日の同じ卵の同じ戦目は1回だけ）。
+ * gain は、そのレースで増えた賞金（0 以下なら何もしない）。eggNo はその日の何羽目の卵か（D213）。
+ */
+export async function creditPrize(ctx: GameCtx, playerId: string, week: string, eggNo: number, raceNo: number, gain: number, name: string): Promise<void> {
+  if (gain > 0) await credit(ctx, playerId, 'prize', `${prizeRefHead(week, eggNo)}:${raceNo}`, gain, name);
+}
+
+/** その日のその卵で、1戦ごとにもう入れた賞金の合計（引退のときに二重に入れないため。D210・D213）。 */
+export async function prizeCredited(ctx: GameCtx, playerId: string, week: string, eggNo: number): Promise<number> {
   const r = await ctx.db.get<{ n: number | null }>(
     "SELECT SUM(amount) AS n FROM kamo_pt_log WHERE player_id = ? AND kind = 'prize' AND ref LIKE ?",
     playerId,
-    `${week}:%`,
+    `${prizeRefHead(week, eggNo)}:%`,
   );
   return Number(r?.n ?? 0);
 }

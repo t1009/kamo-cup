@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   GROWTH,
   advance,
+  careerV2,
   closeSeason,
   growthOf,
   newCareer,
@@ -130,5 +131,31 @@ describe('格上挑戦と G1 のあと', () => {
   it('版2の G1 クラスは、G1・G2・G3 の3つの札から選べる', () => {
     const c: Career = { ...newCareer(V2, 'k'), stage: 'kessho', races: [rec('maiden', 1), rec('yosen', 1), rec('g2', 1)] };
     expect(new Set(raceOptions(c, 'k').map((o) => o.grade))).toEqual(new Set(['kessho', 'g2', 'junkessho']));
+  });
+});
+
+describe('1日に何羽でも（D213）', () => {
+  it('版2の日は、2羽目からの卵も今日の卵と同じ一生の決まり（版1の日のおかわりの卵は前のまま）', () => {
+    expect(careerV2(newCareer(V2, 'k', 1))).toBe(true);
+    expect(careerV2(newCareer(V2, 'k', 5))).toBe(true);
+    expect(careerV2(newCareer(V1, 'k', 1))).toBe(false);
+  });
+
+  it('版2の2羽目からの卵も、成長の型で生まれつきの能力が変わる（早熟は強く、晩成は弱く）', () => {
+    const sum = (t: GrowthType) => {
+      const xs = Array.from({ length: 400 }, (_, k) => newCareer(V2, `e${k}`, 1 + (k % 3)))
+        .filter((c) => growthOf(c) === t)
+        .map((c) => c.ability.run + c.ability.swim + c.ability.fly);
+      return xs.reduce((a, b) => a + b, 0) / xs.length;
+    };
+    expect(sum('soujuku') - sum('bansei')).toBeGreaterThan(GROWTH.soujuku.born - GROWTH.bansei.born);
+  });
+
+  it('2羽目からの卵は、親を受け継がず、その人だけの出走表', () => {
+    const lineage = { sire: { id: 1, name: 'チチ', look: 3, best: 'run' as const, weather: 'hare' as const, gen: 1 } };
+    expect(newCareer(V2, 'k', 1, lineage).lineage).toBeUndefined();
+    const a = raceOptions(newCareer(V2, 'k1', 1), 'k1');
+    const b = raceOptions(newCareer(V2, 'k2', 1), 'k2');
+    expect(JSON.stringify(a)).not.toBe(JSON.stringify(b));
   });
 });

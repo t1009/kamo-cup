@@ -6,13 +6,15 @@
  * - G1 に上がったら、その夜21時の KAMO CUP がそのカモの最後の1戦（src/server/kamocup.ts）。出走表は20時30分に決まるので、
  *   それより前に上がったカモは夜を待つ（画面からは走れない）。出走表のあとに上がったカモは、その場で CPU の G1 を走る。
  * - その日のうちに終わらなかったカモは、次の日に、走った分で引退（読み当てと引退カード）。
+ * - 1日に何羽でも（D213）: 今日のカモが引退したら（引退の記録を送ったら）、同じ行を次の卵（egg_no を1つ進める）に置きかえる（nextEgg）。
+ *   1羽目（egg_no 0）だけ親を受け継ぎ、みんなと同じ出走表。2羽目からは、その人だけの卵と出走表。
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError, textOf } from './ctx.ts';
-import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, careerV2, dayRaceCap, PREMIUM_FOODS, type Rival } from '../core/duckrace.ts';
+import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, careerV2, dayRaceCap, PREMIUM_FOODS, ALL_EGGS_FROM, type Rival } from '../core/duckrace.ts';
 import { titleNames } from './kamotitles.ts';
 import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
-import { cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, replayTurns, type Pedigree } from './kamo.ts';
+import { MAX_EGGS_PER_DAY, cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, replayTurns, type Pedigree } from './kamo.ts';
 import type { Career, Lineage } from '../core/duckrace.ts';
 import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
 import { creditPrize } from './kamowallet.ts';
@@ -22,6 +24,8 @@ export interface SeasonView {
   /** 今日の卵の日付（表の列 week に入っているもの。今日と同じ）。 */
   week: string;
   today: string;
+  /** その日の何羽目の卵か（0 が1羽目。引退したあとに次の卵を割ると1つ進む。D213）。 */
+  eggNo: number;
   /** 前からの形を保つため（いつも 0）。 */
   day: number;
   name: string | null;
@@ -30,7 +34,7 @@ export interface SeasonView {
   matches: Record<string, Rival[]>;
   /** 夜の G1 の組の番号 → そのプレイヤーから見た組（再現に使う。D207 で外したファイナルレースの古い組も入る）。 */
   cups: Record<string, FixedRace>;
-  /** 今日の卵の親（選んでいなければ null。D128）。 */
+  /** 今日の卵の親（選んでいなければ null。D128）。2羽目からの卵（D213）は受け継がないので null。 */
   lineage: Lineage | null;
   /** 3代の血統表（親を選んでいなければ null。D142）。 */
   pedigree: Pedigree | null;
@@ -50,12 +54,21 @@ export interface SeasonView {
   /** G1 に上がって、今夜21時の KAMO CUP を待っている。 */
   g1Wait: boolean;
   joined: number;
-  /** 今日のカモが引退した。 */
+  /** 今日のカモが引退した（自分で引退させて、引退の記録を送ったときも。D213）。 */
   finished: boolean;
   /** 引退の記録の番号（読み当てまで済んでいれば）。 */
   runId: number | null;
   /** 前の日のカモ（引退の記録にしていなければ。日が変わったので、走った分で終える）。 */
-  last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; lineage: Lineage | null } | null;
+  last: {
+    week: string;
+    /** 前の日の何羽目の卵か（D213）。 */
+    eggNo: number;
+    name: string;
+    turns: TurnChoice[];
+    matches: Record<string, Rival[]>;
+    cups: Record<string, FixedRace>;
+    lineage: Lineage | null;
+  } | null;
 }
 
 /** 日が変わってから、前の日の1戦を受け付ける時間（分。D117 と同じ考え）。 */
@@ -74,16 +87,18 @@ export function dayBefore(date: string): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
 }
 
-/** その日の卵の自動マッチングの相手（番号 → 相手）。 */
+/** その日の卵の自動マッチングの相手（番号 → 相手）。eggNo はその日の何羽目の卵か（D213）。 */
 export async function matchesOf(
   ctx: GameCtx,
   playerId: string,
   week: string,
+  eggNo = 0,
 ): Promise<{ map: Map<number, { raceNo: number; rivals: Rival[] }>; obj: Record<string, Rival[]> }> {
   const rows = await ctx.db.all<{ id: number; race_no: number; rivals: string }>(
-    'SELECT id, race_no, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = 0',
+    'SELECT id, race_no, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = ?',
     playerId,
     week,
+    eggNo,
   );
   const map = new Map(rows.map((r) => [r.id, { raceNo: r.race_no, rivals: JSON.parse(r.rivals) as Rival[] }]));
   const obj: Record<string, Rival[]> = {};
@@ -97,12 +112,18 @@ export async function matchesOf(
  */
 export async function seasonDuck(ctx: GameCtx, playerId: string, key: string): Promise<Career | null> {
   const week = jstDate(ctx.now());
-  const row = await ctx.db.get<{ name: string; turns: string }>('SELECT name, turns FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
-  if (!row) return null;
-  const { map } = await matchesOf(ctx, playerId, week);
+  const row = await ctx.db.get<{ name: string; turns: string; egg_no: number }>(
+    'SELECT name, turns, egg_no FROM kamo_season WHERE player_id = ? AND week = ?',
+    playerId,
+    week,
+  );
+  // 次の卵を割ったばかりで、まだ1戦も走っていない卵（D213）は、まだいない
+  if (!row || row.turns === '[]') return null;
+  const eggNo = Number(row.egg_no);
+  const { map } = await matchesOf(ctx, playerId, week, eggNo);
   return replayTurns(
     key,
-    { date: week, eggNo: 0, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[], lineage: await lineageOf(ctx, playerId, week) },
+    { date: week, eggNo, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[], lineage: await seasonLineage(ctx, playerId, week, eggNo) },
     ctx.words.ng,
     map,
     (await cupsOf(ctx, playerId, week)).map,
@@ -119,36 +140,59 @@ async function g1RunsNow(ctx: GameCtx, playerId: string, date: string): Promise<
   return !(JSON.parse(night.heats) as string[][]).some((h) => h.includes(playerId));
 }
 
+/** その卵の親（親を受け継ぐのは、その日の1羽目の卵だけ。D213）。 */
+async function seasonLineage(ctx: GameCtx, playerId: string, week: string, eggNo: number): Promise<Lineage | undefined> {
+  return eggNo === 0 ? lineageOf(ctx, playerId, week) : undefined;
+}
+
+/** その日のその卵の、引退の記録の番号（まだなら null）。 */
+async function runIdOf(ctx: GameCtx, playerId: string, date: string, eggNo: number): Promise<number | null> {
+  const r = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', playerId, date, eggNo);
+  return r ? Number(r.id) : null;
+}
+
 /** シーズン（今日の卵）のようす。 */
 export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonView> {
   const today = jstDate(ctx.now());
   const week = today;
-  const row = await ctx.db.get<{ name: string; turns: string; stage: string; prize: number }>(
-    'SELECT name, turns, stage, prize FROM kamo_season WHERE player_id = ? AND week = ?',
+  const row = await ctx.db.get<{ name: string; turns: string; stage: string; prize: number; egg_no: number }>(
+    'SELECT name, turns, stage, prize, egg_no FROM kamo_season WHERE player_id = ? AND week = ?',
     playerId,
     week,
   );
+  const eggNo = Number(row?.egg_no ?? 0);
   const turns = row ? (JSON.parse(row.turns) as TurnChoice[]) : [];
-  const finished = row?.stage === 'retired' || turns.length >= dayRaceCap(week);
+  const runId = row ? await runIdOf(ctx, playerId, week, eggNo) : null;
+  // 自分で引退させたカモ（D204）も、引退の記録があれば終わり（開き直しても、もう走らない。D213）
+  const finished = row?.stage === 'retired' || turns.length >= dayRaceCap(week) || runId !== null;
   // G1 に上がったら、今夜21時の KAMO CUP を待つ（出走表のあとに上がったなら、その場で CPU の G1）。
   // 版2（D204）: 待つあいだも G2・G3 は走れる（G1 の札だけ待つ）。KAMO CUP を走ったあとは待たない
-  const v2 = careerV2({ date: week, eggNo: 0 });
-  const cupDone = turns.some((t) => t.cup !== undefined);
+  // （前の卵が今夜の KAMO CUP を走ったあとに G1 に上がった、2羽目からの卵も待たない。D213）
+  const v2 = careerV2({ date: week, eggNo });
+  const cups = await cupsOf(ctx, playerId, week);
+  const cupDone = turns.some((t) => t.cup !== undefined) || Object.keys(cups.obj).length > 0;
   const g1Wait = !finished && row?.stage === 'kessho' && !(v2 && cupDone) && !(await g1RunsNow(ctx, playerId, today));
-  const run = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = 0', playerId, week);
   // 前の日のカモ（引退の記録にしていないもの）
   const lw = dayBefore(week);
-  const lastRow = await ctx.db.get<{ name: string; turns: string }>('SELECT name, turns FROM kamo_season WHERE player_id = ? AND week = ?', playerId, lw);
-  const lastRun = lastRow ? await ctx.db.get<{ id: number }>('SELECT id FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = 0', playerId, lw) : null;
-  const lineage = await lineageOf(ctx, playerId, week);
+  const lastRow = await ctx.db.get<{ name: string; turns: string; egg_no: number }>(
+    'SELECT name, turns, egg_no FROM kamo_season WHERE player_id = ? AND week = ?',
+    playerId,
+    lw,
+  );
+  const lastEgg = Number(lastRow?.egg_no ?? 0);
+  // 次の卵を割ったまま1戦も走らなかった前の日の卵は、引退させるものがない（D213）
+  const lastOpen = !!lastRow && lastRow.turns !== '[]' && (await runIdOf(ctx, playerId, lw, lastEgg)) === null;
+  const lineage = await seasonLineage(ctx, playerId, week, eggNo);
   return {
     week,
     today,
+    eggNo,
     day: 0,
-    name: row?.name ?? null,
+    // 次の卵を割ったばかりで、まだ名前のない卵は空の名前で残している（表の列は NOT NULL）
+    name: (row?.name ?? '') === '' ? null : row!.name,
     turns,
-    matches: (await matchesOf(ctx, playerId, week)).obj,
-    cups: (await cupsOf(ctx, playerId, week)).obj,
+    matches: (await matchesOf(ctx, playerId, week, eggNo)).obj,
+    cups: cups.obj,
     lineage: lineage ?? null,
     pedigree: await pedigreeOf(ctx, lineage),
     races: turns.length,
@@ -162,25 +206,50 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     g1Wait,
     joined: 0,
     finished,
-    runId: run?.id ?? null,
+    runId,
     last:
-      lastRow && !lastRun
+      lastRow && lastOpen
         ? {
             week: lw,
+            eggNo: lastEgg,
             name: lastRow.name,
             turns: JSON.parse(lastRow.turns) as TurnChoice[],
-            matches: (await matchesOf(ctx, playerId, lw)).obj,
+            matches: (await matchesOf(ctx, playerId, lw, lastEgg)).obj,
             cups: (await cupsOf(ctx, playerId, lw)).obj,
-            lineage: (await lineageOf(ctx, playerId, lw)) ?? null,
+            lineage: (await seasonLineage(ctx, playerId, lw, lastEgg)) ?? null,
           }
         : null,
   };
 }
 
+/**
+ * 次の卵を割る（D213。持ち主の「卵をもっとあけられるようにしてないの？」）。今日のカモが引退して、引退の記録があるときだけ。
+ * 今日の行を、次の番号の卵（名前なし・0戦）に置きかえる。引退したカモは、引退の記録（kamo_run）に残っている。
+ */
+export async function nextEgg(ctx: GameCtx, playerId: string): Promise<SeasonView> {
+  const week = jstDate(ctx.now());
+  if (week < ALL_EGGS_FROM) throw new GameError('この日は、1日1羽の決まりです');
+  const row = await ctx.db.get<{ egg_no: number }>('SELECT egg_no FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
+  if (!row) throw new GameError('まず今日の卵を育てましょう');
+  const eggNo = Number(row.egg_no);
+  if ((await runIdOf(ctx, playerId, week, eggNo)) === null) throw new GameError('今日のカモが引退してから、次の卵を割れます');
+  if (eggNo >= MAX_EGGS_PER_DAY) throw new GameError('今日はこれ以上卵を割れません。また明日、新しい卵で');
+  // 2回続けて押されても1つしか進まないよう、今の番号のときだけ置きかえる
+  await ctx.db.run(
+    "UPDATE kamo_season SET egg_no = ?, name = '', turns = '[]', stage = 'maiden', races = 0, prize = 0, score = 0, updated_at = ? WHERE player_id = ? AND week = ? AND egg_no = ?",
+    eggNo + 1,
+    new Date(ctx.now()).toISOString(),
+    playerId,
+    week,
+    eggNo,
+  );
+  return getSeason(ctx, playerId);
+}
+
 /** 次の1戦を走る前の確かめ（今日の卵になって1日の枠はなくなったので、走れるかを見るだけ。前からの API の形を保つ）。 */
 export async function takeSlot(ctx: GameCtx, playerId: string): Promise<SeasonView> {
   const v = await getSeason(ctx, playerId);
-  if (v.finished) throw new GameError('今日のカモは引退しました。また明日、新しい卵で');
+  if (v.finished) throw new GameError('今日のカモは引退しました。次の卵を割れます');
   if (v.g1Wait) throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
   return v;
 }
@@ -198,7 +267,7 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const today = jstDate(ctx.now());
   if (week !== today) throw new GameError('今日の卵ではありません。開き直してください');
   const v = await getSeason(ctx, who.playerId);
-  if (v.finished) throw new GameError('今日のカモは引退しました。また明日、新しい卵で');
+  if (v.finished) throw new GameError('今日のカモは引退しました。次の卵を割れます');
   const duckName = v.name ?? textOf(name ?? '');
   const prev = v.turns;
   // 夜の G1 は、サーバーが21時に走らせる（画面からは送れない。D125）
@@ -207,11 +276,12 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const food = (turn as { food?: unknown } | null)?.food;
   if (PREMIUM_FOODS.some((f) => f === food)) throw new GameError('そのエサは、もう選べません');
   const turns = [...prev, turn as TurnChoice];
-  const { map } = await matchesOf(ctx, who.playerId, v.week);
+  const eggNo = v.eggNo;
+  const { map } = await matchesOf(ctx, who.playerId, v.week, eggNo);
   const cups = (await cupsOf(ctx, who.playerId, v.week)).map;
   const lineage = v.lineage ?? undefined;
-  const before = prev.length ? replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns: prev, lineage }, ctx.words.ng, map, cups) : null;
-  const after = replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns, lineage }, ctx.words.ng, map, cups);
+  const before = prev.length ? replayTurns(key, { date: v.week, eggNo, name: duckName, turns: prev, lineage }, ctx.words.ng, map, cups) : null;
+  const after = replayTurns(key, { date: v.week, eggNo, name: duckName, turns, lineage }, ctx.words.ng, map, cups);
   const c = after.career;
   // 夜の KAMO CUP を待っているあいだ、G1 の札は走れない（版1は何も走れない。版2は G2・G3 だけ。D204）
   if (v.g1Wait && (!careerV2(c) || after.career.races[after.career.races.length - 1]?.stage === 'kessho'))
@@ -221,7 +291,7 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   await recordRaces(ctx, who, v.week, after.ghosts.slice(-1), after.faced.slice(before?.faced.length ?? 0), after.looks, createdAt);
   await ctx.db.run(
     `INSERT INTO kamo_season (player_id, week, name, turns, stage, races, prize, score, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (player_id, week) DO UPDATE SET turns = excluded.turns, stage = excluded.stage, races = excluded.races, prize = excluded.prize, score = excluded.score, updated_at = excluded.updated_at`,
+     ON CONFLICT (player_id, week) DO UPDATE SET name = excluded.name, turns = excluded.turns, stage = excluded.stage, races = excluded.races, prize = excluded.prize, score = excluded.score, updated_at = excluded.updated_at`,
     who.playerId,
     v.week,
     c.name,
@@ -233,7 +303,7 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
     createdAt,
   );
   // 賞金は1戦ごとに手もちの pt へ（D210）
-  await creditPrize(ctx, who.playerId, v.week, turns.length, c.prize - (before?.career.prize ?? 0), c.name);
+  await creditPrize(ctx, who.playerId, v.week, eggNo, turns.length, c.prize - (before?.career.prize ?? 0), c.name);
   await ctx.db.run('INSERT OR IGNORE INTO kamo_day (player_id, date) VALUES (?, ?)', who.playerId, today);
   return getSeason(ctx, who.playerId);
 }
@@ -262,17 +332,63 @@ export interface SeasonRow {
   title?: string;
 }
 
-/** 今週のシーズンの順位（点の順、上位20人と自分）。 */
+/** 今日の順位に並べる1羽（シーズンの行か、引退の記録）。 */
+interface DayDuck {
+  player_id: string;
+  name: string;
+  stage: string;
+  races: number;
+  prize: number;
+  score: number;
+  /** 並べるときの、同じ点・同じ賞金のときの順（先のほうが上）。 */
+  at: string;
+}
+
+/**
+ * その日の、一人ひとりのいちばんよいカモ（D213: 1日に何羽でも育てられるので、今の卵と、引退の記録のうちいちばんよいもの）。
+ * 点 → 賞金 → 先に走った順に並べる。
+ */
+async function bestDucksOf(ctx: GameCtx, week: string): Promise<DayDuck[]> {
+  const seasons = await ctx.db.all<{ player_id: string; name: string; stage: string; races: number; prize: number; score: number; updated_at: string }>(
+    // 次の卵を割ったばかりで、まだ走っていない卵は並べない
+    'SELECT player_id, name, stage, races, prize, score, updated_at FROM kamo_season WHERE week = ? AND races > 0',
+    week,
+  );
+  const runs =
+    week >= ALL_EGGS_FROM
+      ? await ctx.db.all<{ player_id: string; name: string; strip: string; prize: number; score: number; created_at: string }>(
+          'SELECT player_id, name, strip, prize, score, created_at FROM kamo_run WHERE date = ?',
+          week,
+        )
+      : [];
+  const all: DayDuck[] = [
+    ...seasons.map((r) => ({ ...r, races: Number(r.races), prize: Number(r.prize), score: Number(r.score), at: r.updated_at })),
+    ...runs.map((r) => ({
+      player_id: r.player_id,
+      name: r.name,
+      stage: 'retired',
+      races: (JSON.parse(r.strip) as unknown[]).length,
+      prize: Number(r.prize),
+      score: Number(r.score),
+      at: r.created_at,
+    })),
+  ].sort((a, b) => b.score - a.score || b.prize - a.prize || a.at.localeCompare(b.at));
+  const seen = new Set<string>();
+  return all.filter((d) => {
+    if (seen.has(d.player_id)) return false;
+    seen.add(d.player_id);
+    return true;
+  });
+}
+
+/** 今日の順位（一人ひとりのその日いちばんよいカモで、点の順。上位20人と自分）。 */
 export async function seasonStandings(
   ctx: GameCtx,
   playerId: string | null,
   week: string,
   only?: readonly string[],
 ): Promise<{ week: string; rows: SeasonRow[]; mine: (SeasonRow & { rank: number }) | null; total: number }> {
-  const rows = await ctx.db.all<{ player_id: string; name: string; turns: string; stage: string; races: number; prize: number; score: number }>(
-    'SELECT player_id, name, turns, stage, races, prize, score FROM kamo_season WHERE week = ? ORDER BY score DESC, prize DESC, updated_at',
-    week,
-  );
+  const rows = await bestDucksOf(ctx, week);
   const list = only ? rows.filter((r) => only.includes(r.player_id)) : rows;
   const at = playerId ? list.findIndex((r) => r.player_id === playerId) : -1;
   // 選んでいる称号（D165）

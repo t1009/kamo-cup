@@ -35,7 +35,7 @@ import {
 } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
 import { STARS } from '../core/duckstars.ts';
-import { FIELD_SIZE, rulesFor } from '../core/duckrace.ts';
+import { ALL_EGGS_FROM, FIELD_SIZE, rulesFor } from '../core/duckrace.ts';
 import { careerTitle } from '../core/ducktitle.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
@@ -54,6 +54,11 @@ import { PODIUM_PLACES } from './numbers.ts';
 
 /** 1羽の手順の数の上限（版1は1日10戦、版2は成長の型で15戦まで＋夜の G1。余裕を見て24。D204）。 */
 const MAX_TURNS = 24;
+/**
+ * 1日に割れる卵の番号の上限（羽。D213 で「いくつでも」にした。1羽は少なくとも数分かかるので、ふつうは届かない。
+ * 荒らしで行がふくらまないための、念のための上限）。
+ */
+export const MAX_EGGS_PER_DAY = 99;
 /** プレイヤーが自分で引退させられる決まりの版（D204）。 */
 const RETIRE_RULES = 2;
 /** プレイヤーの KAMO CUP の鍵の長さ（16進の字数） */
@@ -280,8 +285,9 @@ export async function cupsOf(ctx: GameCtx, playerId: string, week: string): Prom
 /** 親にできるカモ（自分が育てた今週の卵で、前の週までに引退したもの。新しい順に20羽）。D128 */
 export async function parentCandidates(ctx: GameCtx, playerId: string, week: string): Promise<(Parent & { sex: Sex; date: string; head: string })[]> {
   const rows = await ctx.db.all<{ id: number; name: string; look: number; best: string; weather: string; gen: number; date: string; head: string }>(
-    'SELECT id, name, look, best, weather, gen, date, head FROM kamo_run WHERE player_id = ? AND egg_no = 0 AND date < ? AND best IS NOT NULL ORDER BY date DESC, id DESC LIMIT 20',
+    `SELECT id, name, look, best, weather, gen, date, head FROM kamo_run WHERE player_id = ? AND ${COUNTED_EGG_SQL} AND date < ? AND best IS NOT NULL ORDER BY date DESC, id DESC LIMIT 20`,
     playerId,
+    ALL_EGGS_FROM,
     week,
   );
   return rows.map((r) => ({
@@ -314,8 +320,9 @@ export async function studCandidates(
     date: string;
     head: string;
   }>(
-    "SELECT id, player_id, name, look, best, weather, gen, date, head FROM kamo_run WHERE player_id <> ? AND egg_no = 0 AND date < ? AND end_reason = 'kanso' AND best IS NOT NULL ORDER BY date DESC, id DESC LIMIT 60",
+    `SELECT id, player_id, name, look, best, weather, gen, date, head FROM kamo_run WHERE player_id <> ? AND ${COUNTED_EGG_SQL} AND date < ? AND end_reason = 'kanso' AND best IS NOT NULL ORDER BY date DESC, id DESC LIMIT 60`,
     playerId,
+    ALL_EGGS_FROM,
     week,
   );
   // 名物のカモ（初日から選べる。何も受け継がない。D144）のあとに、ほかの人の優勝したオス
@@ -395,8 +402,10 @@ export async function lineageOf(ctx: GameCtx, playerId: string, week: string): P
 export async function setLineage(ctx: GameCtx, playerId: string, week: string, raw: unknown): Promise<Lineage | undefined> {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const { sire, dam } = raw as { sire?: unknown; dam?: unknown };
-  const started = await ctx.db.get<{ races: number }>('SELECT races FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
+  const started = await ctx.db.get<{ races: number; egg_no: number }>('SELECT races, egg_no FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);
   if (started && Number(started.races) > 0) throw new GameError('1戦目を走ったあとは、親を変えられません');
+  // 親を受け継ぐのは、その日の1羽目の卵だけ（D213。2羽目からの卵で変えると、1羽目の記録とずれる）
+  if (started && Number(started.egg_no) > 0) throw new GameError('親を選べるのは、その日の1羽目の卵だけです');
   const own = await parentCandidates(ctx, playerId, week);
   const studs = await studCandidates(ctx, playerId, week);
   const pick = (v: unknown, sex: Sex): number | null => {
@@ -428,8 +437,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const input = raw as RunInput;
   if (typeof input.date !== 'string' || !acceptableDates(ctx.now()).includes(input.date)) throw new GameError('この日の卵は、もう受け付けていません');
-  // おかわりの卵（1 以上）は D207 で外した。今日の卵（0）だけ
-  if (input.eggNo !== 0) throw new GameError('卵の番号が読めません');
+  // 1日に何羽でも（D213）: 卵の番号は、その日の今の卵（シーズンの行の egg_no）と同じものだけ（下で確かめる）
+  if (!Number.isInteger(input.eggNo) || input.eggNo < 0 || input.eggNo > MAX_EGGS_PER_DAY) throw new GameError('卵の番号が読めません');
   const before = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
   if (before) return before;
   const used = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_run WHERE network_key = ? AND date = ?', who.networkKey, input.date);
@@ -442,12 +451,18 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   );
   const matches: MatchMap = new Map(rows.map((r) => [r.id, { raceNo: r.race_no, rivals: JSON.parse(r.rivals) as Rival[] }]));
   // 今日の卵は、1戦ごとにサーバーに残した手順と同じものだけ（D106）
-  const saved = await ctx.db.get<{ turns: string }>('SELECT turns FROM kamo_season WHERE player_id = ? AND week = ?', who.playerId, input.date);
-  if (saved?.turns === undefined || saved.turns !== JSON.stringify(input.turns)) throw new GameError('シーズンの記録が合いません。開き直してください');
+  const saved = await ctx.db.get<{ turns: string; egg_no: number }>(
+    'SELECT turns, egg_no FROM kamo_season WHERE player_id = ? AND week = ?',
+    who.playerId,
+    input.date,
+  );
+  if (saved?.turns === undefined || saved.turns !== JSON.stringify(input.turns) || Number(saved.egg_no) !== input.eggNo)
+    throw new GameError('シーズンの記録が合いません。開き直してください');
   // 日が終わった今日の卵と、版2でプレイヤーが「引退させる」を押したカモは、走った分で引退にする（D204）
   const partial = input.date < jstDate(ctx.now()) || (input.retire === true && rulesFor(input.date) >= RETIRE_RULES);
   const cups = (await cupsOf(ctx, who.playerId, input.date)).map;
-  const lineage = await lineageOf(ctx, who.playerId, input.date);
+  // 親を受け継ぐのは、その日の1羽目の卵だけ（D213）
+  const lineage = input.eggNo === 0 ? await lineageOf(ctx, who.playerId, input.date) : undefined;
   const { career, readHits } = replayRun(key, input, ctx.words.ng, matches, partial, cups, lineage);
   const deco = await equipOf(ctx, who.playerId);
   // ファイナルレース（D130）の1戦は title も残す（引退カードのひとこと「ファイナルで一発逆転」に使う）
@@ -488,6 +503,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   );
   const row = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
   if (!row) throw new GameError('保存できませんでした。もう一度どうぞ', HTTP.serverError);
+  // シーズンの行も引退に（自分で引退させたカモが、夜の KAMO CUP の出走表に入らないように。次の卵を割るまで、この行は引退したカモのまま。D213）
+  await ctx.db.run("UPDATE kamo_season SET stage = 'retired' WHERE player_id = ? AND week = ? AND egg_no = ?", who.playerId, input.date, input.eggNo);
   // 引退したときの順位を決めて残す（本物が30人以上なら本物、足りなければゴースト）
   const real = await rankOf(ctx, row);
   const rank =
@@ -496,7 +513,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
       : { top: topPercentOf(ghostsBetter(career, 0, GHOST_TRIALS), GHOST_TRIALS), trials: GHOST_TRIALS, kind: 'ghost' };
   await ctx.db.run('UPDATE kamo_run SET top_percent = ?, trials = ?, rank_kind = ? WHERE id = ?', rank.top, rank.trials, rank.kind, row.id);
   // pt: 賞金と珍しさ pt（記録ごとに1回だけ。D103）。1戦ごとにもう入れた賞金は引く（D210）
-  const paid = await prizeCredited(ctx, who.playerId, input.date);
+  const paid = await prizeCredited(ctx, who.playerId, input.date, input.eggNo);
   await credit(ctx, who.playerId, 'run', String(row.id), Math.max(0, Number(row.prize) - paid) + rarityPoints(rank.top), row.name);
   return { ...row, top_percent: rank.top, trials: rank.trials, rank_kind: rank.kind };
 }
@@ -565,24 +582,39 @@ export const GHOST_TRIALS = 500;
 export const MIN_REAL_FOR_RANK = 30;
 
 export interface Rank {
-  /** その日の今日の卵（1つ目）を引退まで育てた人数。 */
+  /** その日の今日の卵を引退まで育てた人数（1人が何羽育てても1人。D213）。 */
   total: number;
-  /** 自分より点の高かった人数。 */
+  /** 自分より点の高かった人数（ほかの人は、その日いちばんよいカモで比べる）。 */
   better: number;
   /** 上位〇%（total が MIN_REAL_FOR_RANK 未満なら null。画面がゴーストで補う）。 */
   topPercent: number | null;
 }
 
-/** 同じ日の今日の卵を育てた全員の中での順位（古いおかわりの卵の記録は順位に入らない。null）。 */
+/**
+ * その日の引退の記録のうち、順位や親に数えるもの（1日に何羽でもの日（D213）からは何羽目の卵でも。それより前の古いおかわりの卵は数えない）。
+ * SQL の条件で、? には ALL_EGGS_FROM を渡す。
+ */
+export const COUNTED_EGG_SQL = '(egg_no = 0 OR date >= ?)';
+
+/**
+ * 同じ日の今日の卵を育てた全員の中での順位（古いおかわりの卵の記録は順位に入らない。null）。
+ * ほかの人は、その日いちばんよいカモ（点のいちばん高い引退の記録）で比べる（D213）。
+ */
 export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'egg_no' | 'score'>): Promise<Rank | null> {
-  if (row.egg_no !== 0) return null;
+  if (row.egg_no !== 0 && row.date < ALL_EGGS_FROM) return null;
   // 同じ回線のまとまりからは、先に来た PER_NETWORK 人までを数える（クッキーを消して低い点を足し、自分の順位を上げるずるを防ぐ）
   const r = await ctx.db.get<{ total: number; better: number; mine: number }>(
-    `WITH c AS (SELECT id, score, ROW_NUMBER() OVER (PARTITION BY network_key ORDER BY id) AS rn FROM kamo_run WHERE date = ? AND egg_no = 0)
-     SELECT COUNT(*) AS total, SUM(CASE WHEN score > ? THEN 1 ELSE 0 END) AS better, SUM(CASE WHEN id = ? THEN 1 ELSE 0 END) AS mine FROM c WHERE rn <= ?`,
-    row.date,
-    row.score,
+    `WITH me AS (SELECT player_id FROM kamo_run WHERE id = ?),
+     b AS (SELECT player_id, MIN(network_key) AS nk, MAX(score) AS score, MIN(id) AS first FROM kamo_run WHERE date = ? AND ${COUNTED_EGG_SQL} GROUP BY player_id),
+     c AS (SELECT player_id, score, ROW_NUMBER() OVER (PARTITION BY nk ORDER BY first) AS rn FROM b)
+     SELECT COUNT(*) AS total,
+       SUM(CASE WHEN score > ? AND player_id <> (SELECT player_id FROM me) THEN 1 ELSE 0 END) AS better,
+       SUM(CASE WHEN player_id = (SELECT player_id FROM me) THEN 1 ELSE 0 END) AS mine
+     FROM c WHERE rn <= ?`,
     row.id,
+    row.date,
+    ALL_EGGS_FROM,
+    row.score,
     PER_NETWORK,
   );
   // 自分が数の外でも、自分は人数に入れる
@@ -628,6 +660,8 @@ export function cardDataOf(
   const day = Number(run.date.slice(DATE_DAY_START, ISO_DATE_LEN));
   const tx = (s: string) => (en ? toEnglish(s) : s);
   const gen = run.gen ?? 1;
+  // 1日に何羽でもの日（D213）より前の、2羽目からの卵は、外したおかわりの卵
+  const extra = run.date < ALL_EGGS_FROM;
   return {
     name: run.name,
     look: run.look,
@@ -639,10 +673,10 @@ export function cardDataOf(
           .map((x) => EN[x] ?? x)
           .join(', ')
       : lookName,
-    // 今日の卵（D147）は「11月16日」。D207 で外したおかわりの卵の古い記録は「11月16日のおかわり」
+    // 今日の卵（D147）は「11月16日」。その日の2羽目からは「11月23日・2羽目」（D213）。D207 で外したおかわりの卵の古い記録は「11月16日のおかわり」
     dayLabel: en
-      ? `${MONTHS_EN[m - 1]} ${day}${run.egg_no ? ' extra egg' : ''}${gen >= 2 ? ` · Gen ${gen}` : ''}`
-      : `${m}月${day}日${run.egg_no ? 'のおかわり' : ''}${gen >= 2 ? `・${gen}代目` : ''}`,
+      ? `${MONTHS_EN[m - 1]} ${day}${run.egg_no ? (extra ? ' extra egg' : ` · Duck #${run.egg_no + 1}`) : ''}${gen >= 2 ? ` · Gen ${gen}` : ''}`
+      : `${m}月${day}日${run.egg_no ? (extra ? 'のおかわり' : `・${run.egg_no + 1}羽目`) : ''}${gen >= 2 ? `・${gen}代目` : ''}`,
     tag: (() => {
       const t = careerTag(races, run.end_reason as Career['endReason']);
       return t && en ? toEnglish(t) : t;
@@ -871,7 +905,9 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const { date, eggNo, raceNo, stage } = raw as { date?: unknown; eggNo?: unknown; raceNo?: unknown; stage?: unknown };
   if (typeof date !== 'string' || !acceptableDates(ctx.now()).includes(date)) throw new GameError('この日の卵は、もう受け付けていません');
-  if (eggNo !== 0) throw new GameError('卵の番号が読めません');
+  // 1日に何羽でも（D213）: その日の今の卵（シーズンの行の egg_no。まだ行がなければ 0）だけ
+  const cur = await ctx.db.get<{ egg_no: number }>('SELECT egg_no FROM kamo_season WHERE player_id = ? AND week = ?', who.playerId, date);
+  if (!Number.isInteger(eggNo) || eggNo !== Number(cur?.egg_no ?? 0)) throw new GameError('卵の番号が読めません');
   if (!Number.isInteger(raceNo) || (raceNo as number) < 0 || (raceNo as number) >= MAX_TURNS) throw new GameError('レースの番号が読めません');
   if (!STAGES_FOR_MATCH.includes(stage as Stage)) throw new GameError('段が読めません');
   const find = () =>
@@ -879,7 +915,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
       'SELECT id, rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = ? AND race_no = ?',
       who.playerId,
       date,
-      0,
+      eggNo,
       raceNo as number,
     );
   const before = await find();
@@ -959,7 +995,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     'INSERT OR IGNORE INTO kamo_match (player_id, date, egg_no, race_no, stage, rivals, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     who.playerId,
     date,
-    0,
+    eggNo,
     raceNo as number,
     stage as string,
     JSON.stringify(rivals),
@@ -971,6 +1007,11 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
 }
 
 // ---------------------------------------------------------------- 殿堂（D081）
+
+/** 殿堂に出すカモの数（羽） */
+const HALL_SIZE = 3;
+/** 殿堂の候補として読む記録の数（同じ人の2羽目からを外したあとに3羽残るように、多めに読む） */
+const HALL_POOL = 60;
 
 export interface HallEntry {
   name: string;
@@ -985,7 +1026,15 @@ export async function getHall(ctx: GameCtx): Promise<{ date: string; entries: Ha
   // 先週のシーズン（月曜の日付）の上位3羽（D106）
   // 今日の卵（D147）: 前の日のカモの上位3羽
   const date = jstDate(ctx.now() - DAY_MS);
-  const rows = await ctx.db.all<RunRow>('SELECT * FROM kamo_run WHERE date = ? AND egg_no = 0 ORDER BY score DESC, id ASC LIMIT 3', date);
+  // 1日に何羽でも（D213）: 1人1羽（その人のいちばんよいカモ）
+  const all = await ctx.db.all<RunRow>(
+    `SELECT * FROM kamo_run WHERE date = ? AND ${COUNTED_EGG_SQL} ORDER BY score DESC, id ASC LIMIT ?`,
+    date,
+    ALL_EGGS_FROM,
+    HALL_POOL,
+  );
+  const rows: RunRow[] = [];
+  for (const r of all) if (rows.length < HALL_SIZE && !rows.some((x) => x.player_id === r.player_id)) rows.push(r);
   return { date, entries: rows.map((r) => ({ name: r.name, look: r.look, head: r.head, owner: ownerNickname(r.player_id), topPercent: r.top_percent })) };
 }
 

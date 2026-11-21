@@ -1420,11 +1420,16 @@ export function rulesFor(date: string): number {
 export const rulesOf = (c: Pick<Career, 'date'>): number => rulesFor(c.date);
 /** 未勝利戦にも作戦が入る決まりの版（D202）。 */
 const MAIDEN_TACTIC_RULES = 2;
-/** 今日の卵の一生が版2の決まりか（D204: 1日の上限なし・成長の型と衰え・自分で引退・格上挑戦・G1 のあとも走る）。おかわりの卵は前の決まりのまま。 */
+/**
+ * 今日の卵の一生が版2の決まりか（D204: 1日の上限なし・成長の型と衰え・自分で引退・格上挑戦・G1 のあとも走る）。
+ * 版2の日は、引退したあとに割る2羽目からの卵（D213）も同じ決まり。版1の日のおかわりの卵（D207 で外した）は前の決まりのまま。
+ */
 const CAREER_RULES = 2;
-/** そのカモが版2の一生の決まりで走るか。 */
+/** 1日に何羽でも今日の卵になる始まりの日（D213。版2の始まりの日。これより前のおかわりの卵の記録は、順位や親に入れない）。 */
+export const ALL_EGGS_FROM = RULES.find((r) => r.version >= CAREER_RULES)!.from;
+/** そのカモが版2の一生の決まりで走るか（版2の日は、何羽目の卵でも）。 */
 export function careerV2(c: Pick<Career, 'date' | 'eggNo'>): boolean {
-  return c.eggNo === 0 && rulesOf(c) >= CAREER_RULES;
+  return rulesOf(c) >= CAREER_RULES;
 }
 
 /** 成長の型（D204）。早熟は生まれつき強く早く衰える、晩成は弱く生まれてよく伸び、遅く衰える。 */
@@ -1662,7 +1667,8 @@ export function lookFor(playerKey: string, date: string): number {
 
 /**
  * 新しい現役生活（卵がかえる）。
- * @param eggNo 0 = 今日の卵。1 以上はおかわりの卵（その人だけの卵。D207 で外したが、古い記録の形とシミュレーションのために残す）
+ * @param eggNo 0 = その日の1羽目の卵（親を受け継ぎ、出走表はみんなと同じ）。1 以上は、引退したあとに割る2羽目からの卵（D213。その人だけの卵と出走表。
+ *   版1の日は、D207 で外したおかわりの卵の古い記録）
  */
 export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: Lineage): Career {
   const tag = eggNo ? `${date}#${eggNo}` : date;
@@ -1673,8 +1679,8 @@ export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: 
   // 生まれつきのくせ（D115）と、その分の能力。今週の卵も一羽ずつ（D122）
   const kuse = eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : `${date}:${playerKey}`);
   const look = lookFor(playerKey, tag);
-  // 版2の今日の卵は、成長の型で生まれつきの能力が変わる（早熟は強く、晩成は弱く。D204）
-  const born = !eggNo && rulesFor(date) >= CAREER_RULES ? GROWTH[growthFor(date, eggNo, look)].born : 0;
+  // 版2の今日の卵は、成長の型で生まれつきの能力が変わる（早熟は強く、晩成は弱く。D204。2羽目からの卵も。D213）
+  const born = rulesFor(date) >= CAREER_RULES ? GROWTH[growthFor(date, eggNo, look)].born : 0;
   const ability = born ? shiftSections(withKuseBonus(base, kuse), born) : withKuseBonus(base, kuse);
   return {
     date,

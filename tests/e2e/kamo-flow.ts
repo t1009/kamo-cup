@@ -295,6 +295,13 @@ async function play(width: number): Promise<void> {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/guard-${width}.png`, fullPage: true }).catch(() => undefined);
   await page.click('[data-guard-later]');
   assert.equal(await page.locator('[data-guard]').count(), 0, '「あとで」で知らせが消えない');
+  // 1日に何羽でも（D213）: 版2の日は、引退カードから次の卵を割れる（版1の日は出ない）
+  const v2day = careerV2({ date: jstDay(await addClock(0)), eggNo: 0 });
+  assert.equal(
+    await page.locator('[data-next-egg]').count(),
+    v2day ? 1 : 0,
+    v2day ? '引退カードに「次の卵を割る」がない' : '版1の日なのに「次の卵を割る」がある',
+  );
 
   // シェアの着地ページ（OGP と、サーバーで描いた絵）
   const html = await (await fetch(`${BASE}/k/${no}`)).text();
@@ -324,10 +331,49 @@ async function play(width: number): Promise<void> {
   // 引退したあとに開き直すと、今日の卵ではなく、引退したカモ（引退カードへのリンク）。おかわりの卵は D207 で外した
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('.season-box');
-  assert.ok(await page.$(`a.go[href="/k/${no}"]`), '終わったシーズンから引退カードへ行けない');
+  assert.ok(await page.$(`a[href="/k/${no}"]`), '終わったシーズンから引退カードへ行けない');
   assert.ok(!(await page.$('[data-run]')), '今日の卵をもう一度遊べてしまう');
   assert.ok(!(await page.$('[data-again]')), 'おかわりの卵のボタンが残っている');
   say(`${width}px: 引退のあとは、引退カードへのリンク`);
+  // 1日に何羽でも（D213）: 版2の日は、今日のカモの画面の大きなボタンで次の卵 → 割る → 名前 → 1戦目 → 結果。今日の2羽目
+  if (v2day) {
+    await page.click('[data-next-egg]');
+    await page.waitForSelector('[data-egg]');
+    assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /2羽目/, '次の卵の画面に「2羽目」と出ない');
+    assert.equal(await page.locator('.parents-box').count(), 0, '2羽目の卵に、親を選ぶ欄が出ている');
+    await noOverflow(page, `2羽目の卵（${width}px）`);
+    for (let i = 0; i < 10 && !(await page.$('.intro')); i++) {
+      await page.click('[data-egg]').catch(() => undefined);
+      await page.waitForTimeout(150);
+    }
+    await page.waitForSelector('[data-name]');
+    await page.fill('[data-name]', 'ニワガモ');
+    await page.click('[data-go]');
+    await runOneRace(page, 0, width);
+    await page.click('[data-next]');
+    await toHome(page);
+    assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /2羽目/, '今日のカモの画面に「2羽目」と出ない');
+    assert.equal((await page.$$('.season-box .strip .cell')).length, 1, '2羽目の1戦目が残っていない');
+    // 開き直しても、2羽目の続きから
+    await page.reload();
+    await page.waitForSelector('.season-box');
+    assert.match((await page.textContent('.season-duck b')) ?? '', /ニワガモ/, '開き直したら2羽目の続きにならない');
+    say(`${width}px: 引退のあと、次の卵（今日の2羽目）を割って1戦目`);
+    // 2羽目も自分で引退させる（次の日に、前の日のカモが残らないように）
+    await page.click('[data-retire]');
+    await page.click('[data-yes]');
+    await page.waitForSelector('[data-qs]');
+    await page.click('[data-qs="run"]');
+    await page.click('[data-qw="hare"]');
+    await page.click('[data-qt]');
+    await page.click('[data-answer]');
+    await page.waitForSelector('[data-ending]');
+    await page.click('[data-end-skip]');
+    await page.click('[data-end-next]');
+    await page.waitForSelector('.card-png', { timeout: 60000 });
+    assert.match((await page.textContent('[data-saved]')) ?? '', /No\.\d+/, '2羽目の引退がサーバーに記録されていない');
+    assert.equal(await page.locator('[data-next-egg]').count(), 1, '2羽目の引退カードに「次の卵を割る」がない');
+  }
 
   // 今夜の予想レースに予想（受け付けは出走表が決まる20時30分から。D147）
   await toTime('20:35');

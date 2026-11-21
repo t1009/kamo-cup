@@ -38,6 +38,7 @@ import {
   trainingFeel,
   canPickTactic,
   careerV2,
+  ALL_EGGS_FROM,
   growthOf,
   GROWTH,
   GROWTH_LABEL,
@@ -412,6 +413,8 @@ async function shareOut(text: string, url: string, file?: File | null): Promise<
 interface SeasonView {
   week: string;
   today: string;
+  /** その日の何羽目の卵か（0 が1羽目。引退したあとに次の卵を割ると1つ進む。D213）。 */
+  eggNo: number;
   day: number;
   name: string | null;
   turns: TurnChoice[];
@@ -434,7 +437,15 @@ interface SeasonView {
   joined: number;
   finished: boolean;
   runId: number | null;
-  last: { week: string; name: string; turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace>; lineage: Lineage | null } | null;
+  last: {
+    week: string;
+    eggNo: number;
+    name: string;
+    turns: TurnChoice[];
+    matches: Record<string, Rival[]>;
+    cups: Record<string, FixedRace>;
+    lineage: Lineage | null;
+  } | null;
 }
 let season: SeasonView | null = null;
 /** 卵を割る前に選んだ今週の卵の親（サーバーが決めた形。D128）。 */
@@ -472,13 +483,15 @@ async function seasonPost(path: string, body: unknown): Promise<string | null> {
 /** サーバーに残った手順から、シーズンのカモを作りなおす（別の端末でも続きから）。 */
 function seasonCareer(v: {
   week: string;
+  eggNo: number;
   name: string | null;
   turns: TurnChoice[];
   matches: Record<string, Rival[]>;
   cups?: Record<string, FixedRace>;
   lineage?: Lineage | null;
 }): Career {
-  let c: Career = { ...newCareer(v.week, KEY, 0, v.lineage ?? undefined), name: v.name ?? '' };
+  // 親を受け継ぐのは、その日の1羽目の卵だけ（D213）
+  let c: Career = { ...newCareer(v.week, KEY, v.eggNo, v.eggNo === 0 ? (v.lineage ?? undefined) : undefined), name: v.name ?? '' };
   for (const t of v.turns)
     c = playTurn(c, KEY, t, false, t.match ? (v.matches[String(t.match)] ?? []) : [], t.cup ? v.cups?.[String(t.cup)] : undefined).career;
   return c;
@@ -557,6 +570,30 @@ function lastSeasonScreen(): void {
   app.querySelector('[data-go]')!.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? LAST_PLACE_UNKNOWN), { once: true });
 }
 
+/** 日付のあとにつける、その日の何羽目か（1羽目は何もつけない。引退カードの日付の欄。D213）。 */
+function eggSuffix(eggNo: number): string {
+  if (!eggNo) return '';
+  return lang === 'en' ? ` · Duck #${eggNo + 1}` : `・${eggNo + 1}羽目`;
+}
+
+/** 今日のカモの画面の見出し（2羽目からは「今日の2羽目」。D213）。 */
+function seasonTitle(week: string, eggNo: number): string {
+  if (lang === 'en') return eggNo ? `Today's duck #${eggNo + 1} · ${jpDay(week)}` : `Today's duck · ${jpDay(week)}`;
+  return eggNo ? `${jpDay(week)}の今日の${eggNo + 1}羽目` : `${jpDay(week)}の今日のカモ`;
+}
+
+/** 次の卵を割る（D213: 今日のカモが引退したら、何羽でも）。サーバーで今日の行を次の卵にしてから、卵の画面へ。 */
+async function hatchNextEgg(): Promise<void> {
+  const err = await seasonPost('/api/kamo/season/next-egg', {});
+  if (err) return seasonHome(true, err);
+  career = null;
+  turnLog = [];
+  rivalLog = {};
+  quizLog = null;
+  retiredByPlayer = false;
+  eggScreen();
+}
+
 /**
  * 今日のカモの画面（D106・D147）: カモ・クラス・戦績・引退の決まり・今日できること。
  * @param fresh サーバーから読み直す
@@ -575,11 +612,15 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   // G1 に上がって、今夜21時の KAMO CUP を待っている（出走表のあとに上がったなら、いつもの1戦で CPU の G1。D147）
   const cupMode = !done && c.stage === 'kessho' && v.g1Wait;
   const unseenFixed = unseenCup ? v.cups[String(lastT.cup)]! : null;
+  // 1日に何羽でも（D213）: 版2の日は、引退の記録を残したら次の卵を割れる（大きなボタン。引退カードへは下の小さなリンク）
+  const canNextEgg = done && v.runId !== null && careerV2(c);
   const main = unseenFixed
     ? `<button class="go dot" data-cup-watch>${unseenFixed.cup !== undefined ? tr('KAMO CUP の結果を見る') : tr('G1 メインレースの結果を見る')}</button>`
     : done
       ? v.runId
-        ? `<a class="go dot" href="/k/${v.runId}">${tr('引退カードを見る')}</a>`
+        ? canNextEgg
+          ? `<button class="go dot" data-next-egg>${tr('次の卵を割る')}</button>`
+          : `<a class="go dot" href="/k/${v.runId}">${tr('引退カードを見る')}</a>`
         : `<button class="go dot" data-quiz>${tr('読み当てと引退カードへ')}</button>`
       : v.todayFree
         ? `<button class="go dot" data-run>${c.stage === 'kessho' && !careerV2(c) ? tr('G1 を走る（CPU）') : tr('{n}戦目を走る', { n: nextNo })}</button>`
@@ -595,7 +636,9 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     return n;
   })();
   const rule = done
-    ? tr('今日のカモは引退しました。明日の0時に、新しい卵。')
+    ? canNextEgg
+      ? tr('今日のカモは引退しました。次の卵を割って、もう1羽育てられます（今日の順位は、いちばんよいカモで）。')
+      : tr('今日のカモは引退しました。明日の0時に、新しい卵。')
     : c.stage === 'maiden'
       ? tr('未勝利戦は1着で L へ。7戦で勝てなければ引退（あと{n}戦）。', { n: Math.max(0, SEASON_RACES - c.races.length) })
       : c.stage === 'kessho'
@@ -610,7 +653,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
           ? tr('4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。', { n: outN, m: streakNow })
           : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
   mount(`
-    <div role="heading" aria-level="1" class="res-head dot">${lang === 'en' ? `Today's duck · ${jpDay(v.week)}` : `${jpDay(v.week)}の今日のカモ`}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${seasonTitle(v.week, v.eggNo)}</div>
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
     ${done ? '' : goingBar(v.week)}
     <section class="frame season-box">
@@ -622,6 +665,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
       <div class="small muted">${rule}</div>
     </section>
     ${cupMode && !unseenCup ? `<div data-cup><div class="boot">…</div></div>${careerV2(c) ? `<div class="go-dock">${main}</div>` : ''}` : `<div class="go-dock">${main}</div>`}
+    ${canNextEgg && !unseenFixed ? `<div class="center"><a class="link small" href="/k/${v.runId}">${tr('引退カードを見る')}</a></div>` : ''}
     ${
       done
         ? `<section class="frame small rest-box"><h2>${champion ? tr('優勝おめでとう！ 今日はこのあと') : tr('今日はこのあと')}</h2><div>${tr('{name}のまま、人のカモと対戦できます（今日の順位には入りません）', { name: esc(c.name) })}</div><div data-stable></div>
@@ -638,6 +682,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     <div class="btns nav-small"><button class="btn dot" data-week>${tr('今日の順位')}</button>${done ? '' : `<button class="btn dot" data-versus>${tr('対戦')}</button>`}<button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button></div>
     ${!done && careerV2(c) && c.races.length > 0 && !unseenCup ? `<div class="center"><button class="link small" data-retire>${tr('このカモを引退させる')}</button></div>` : ''}`);
   app.querySelector('[data-run]')?.addEventListener('click', () => void startSeasonRace(), { once: true });
+  app.querySelector('[data-next-egg]')?.addEventListener('click', () => void hatchNextEgg(), { once: true });
   app.querySelector('[data-retire]')?.addEventListener('click', () => confirmRetire(c));
   app.querySelector('[data-cup-watch]')?.addEventListener('click', () => watchCup(v), { once: true });
   if (cupMode && !unseenCup) void fillCup();
@@ -1577,20 +1622,29 @@ function nextDay(d: string): string {
 
 // ---------------------------------------------------------------- 卵（今日の卵）
 
-/** 今日の卵の画面（タップして割る・親を選ぶ・遊び方）。 */
+/** 卵の画面の見出し（2羽目からは「今日の2羽目の卵」。D213）。 */
+function eggTitle(day: string, eggNo: number): string {
+  if (lang === 'en') return eggNo ? `Today's egg #${eggNo + 1} · ${jpDay(day)}` : `Today's egg · ${jpDay(day)}`;
+  return eggNo ? `${jpDay(day)}の今日の${eggNo + 1}羽目の卵` : `${jpDay(day)}の今日の卵`;
+}
+
+/** 今日の卵の画面（タップして割る・親を選ぶ・遊び方）。2羽目からの卵（D213）は親を選ばない。 */
 function eggScreen(): void {
   // ベータの席（D184）: 席がなく満席なら、今日の卵は割れない
   if (beta?.mine === null && beta.taken >= beta.seats) {
     betaFullScreen();
     return;
   }
+  // その日の何羽目の卵か（サーバーのシーズンから。引退したあとに次の卵を割ると1つ進む。D213）
+  const eggNo = season?.week === date ? season.eggNo : 0;
+  const parentsOk = online && eggNo === 0;
   mount(`
     <div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
-    <div role="heading" aria-level="1" class="res-head dot">${lang === 'en' ? `Today's egg · ${jpDay(date)}` : `${jpDay(date)}の今日の卵`}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${eggTitle(date, eggNo)}</div>
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
-    ${online ? '<div data-parents></div>' : ''}
+    ${parentsOk ? '<div data-parents></div>' : ''}
     <div data-news></div>
     <div data-hall></div>
     <div class="center small egg-line">${tr('お金を賭けない、ドット絵のカモレース')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('毎晩21時 KAMO CUP（G1）')}</div></div>
@@ -1612,7 +1666,7 @@ function eggScreen(): void {
         <li>${tr('実況と調教のようすに')}<b>${tr('性格')}</b>${tr('が出る。引退の前に当てよう')}</li></ol>
     </details>`);
   // 何回で割れるかは、その日の卵で決まる（4〜6回）
-  const next = newCareer(date, KEY);
+  const next = newCareer(date, KEY, eggNo);
   const taps = HATCH_TAPS_MIN + (next.look % HATCH_TAPS_SPREAD);
   const hint = app.querySelector<HTMLElement>('[data-hint]')!;
   const say = [tr('コツン'), tr('ピシッ'), tr('ゆらゆら'), tr('パキッ'), tr('もうすこし')];
@@ -1627,15 +1681,15 @@ function eggScreen(): void {
     },
     () => {
       const done = (): void => {
-        career = newCareer(date, KEY, 0, pendingLineage ?? undefined);
+        career = newCareer(date, KEY, eggNo, eggNo === 0 ? (pendingLineage ?? undefined) : undefined);
         turnLog = [];
         rivalLog = {};
         quizLog = null;
         count('hatch');
         introScreen();
       };
-      // 親の保存が終わってから、サーバーが決めた親で作る（画面とサーバーで同じカモにする。D128）
-      if (!online) {
+      // 親の保存が終わってから、サーバーが決めた親で作る（画面とサーバーで同じカモにする。D128）。2羽目からは親がない
+      if (!parentsOk) {
         done();
         return;
       }
@@ -1652,7 +1706,7 @@ function eggScreen(): void {
   app.querySelector('[data-final]')!.addEventListener('click', () => void finalScreen());
   app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
   void fillTitleBar();
-  if (online) {
+  if (parentsOk) {
     // 親の欄を読むところから、割れたときに待つ（読み終わる前に割れても、画面とサーバーで同じ親になる。D136）
     parentsLocked = false;
     parentsSaving = fillParents();
@@ -3165,7 +3219,9 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     saveAlbum(album);
     const nowStreak = streak(album.days, date);
     const streakUp = !wasStreak.playedToday;
-    const dayName = jpDay(c.date) + (c.lineage ? (lang === 'en' ? ` · Gen ${genOf(c.lineage)}` : `・${genOf(c.lineage)}代目`) : '');
+    const dayName = jpDay(c.date) + eggSuffix(c.eggNo) + (c.lineage ? (lang === 'en' ? ` · Gen ${genOf(c.lineage)}` : `・${genOf(c.lineage)}代目`) : '');
+    // 1日に何羽でも（D213）: 版2の今日のカモで、引退の記録が残ったら、次の卵を割れる
+    const nextOk = !!rec && careerV2(c) && c.date === date;
     const bestWin = [...c.races]
       .filter((x) => x.place === 1 && titleOf(x.stage, x.title))
       .sort((x, y) => classIndex(y.stage) - classIndex(x.stage) || (y.stage === 'g2' ? 1 : 0) - (x.stage === 'g2' ? 1 : 0))[0];
@@ -3210,8 +3266,13 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         <details class="tips ans-more"><summary class="dot">${tr('くわしく（性格と気質）')}</summary><div class="small traits-ans">${traitsHtml}</div>
         <div class="stat-ans"><div class="small muted">${tr('気質（生まれつき。両はしに得と損がある）')}</div>${STATS.map((s) => `<div class="sbar"><span class="dot">${tr(STAT_NAME[s])}</span><span class="small end">${tr(STAT_ENDS[s][0])}</span><span class="strack">${[-STAT_MAX, -1, 0, 1, STAT_MAX].map((x) => `<i class="${x === statOf(c.ability, s) ? 'on' : ''}"></i>`).join('')}</span><span class="small end">${tr(STAT_ENDS[s][1])}</span></div>`).join('')}</div></details></section>
       <section class="frame small">${tr('賞金')} ${c.prize} pt${tr('（1戦ごとに入っています）')} ${tr('＋ 珍しさ')} ${pt} pt${real ? `<div class="muted">${tr('今日の卵を育てた{t}人の中で、上位{p}%', { t: trials.toLocaleString(), p: topPercent })}</div>` : ''}</section>
-      <div class="go-dock"><button class="go dot" data-home>${tr('今日のカモへ')}</button></div>
-      <div class="btns"><button class="btn dot" data-final>${tr('今夜の予想レースへ')}</button></div>`);
+      ${
+        nextOk
+          ? `<div class="go-dock"><button class="go dot" data-next-egg>${tr('次の卵を割る')}</button></div>
+      <div class="btns"><button class="btn dot" data-home>${tr('今日のカモへ')}</button><button class="btn dot" data-final>${tr('今夜の予想レースへ')}</button></div>`
+          : `<div class="go-dock"><button class="go dot" data-home>${tr('今日のカモへ')}</button></div>
+      <div class="btns"><button class="btn dot" data-final>${tr('今夜の予想レースへ')}</button></div>`
+      }`);
     app.querySelector('[data-guard-later]')?.addEventListener('click', () => app.querySelector('[data-guard]')?.remove());
     // サーバーへの記録（送れたら番号を出す。送れなくても、カードとシェアはそのまま使える）
     {
@@ -3320,6 +3381,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       { once: true },
     );
     app.querySelector('[data-home]')!.addEventListener('click', () => void goHome(), { once: true });
+    app.querySelector('[data-next-egg]')?.addEventListener('click', () => void hatchNextEgg(), { once: true });
   };
 }
 
@@ -3888,7 +3950,7 @@ function albumScreen(notice = '', bad = false): void {
             .slice(0, ALBUM_RAISED_SHOW)
             .map(
               (e) =>
-                `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${e.eggNo ? `${jpDay(e.date)}${tr(' おかわり')}` : `${jpDay(e.date)}${tr('の週')}`}　${esc(e.strip)}</div></td><td class="r small">${esc(trx(e.head))}<div class="owner">${tr('上位')}${e.topPercent}% ${esc(tr(e.title))}</div>${e.id ? `<a class="card-link" href="/k/${e.id}">${tr('カードを見る')}</a>` : ''}</td></tr>`,
+                `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${e.eggNo && e.date < ALL_EGGS_FROM ? `${jpDay(e.date)}${tr(' おかわり')}` : `${jpDay(e.date)}${e.eggNo ? eggSuffix(e.eggNo) : tr('の週')}`}　${esc(e.strip)}</div></td><td class="r small">${esc(trx(e.head))}<div class="owner">${tr('上位')}${e.topPercent}% ${esc(tr(e.title))}</div>${e.id ? `<a class="card-link" href="/k/${e.id}">${tr('カードを見る')}</a>` : ''}</td></tr>`,
             )
             .join('')}</table></section>`
         : ''

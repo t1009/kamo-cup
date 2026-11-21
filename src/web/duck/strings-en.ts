@@ -1084,6 +1084,9 @@ export const EN: Record<string, string> = {
   'G1 を走る（CPU）': 'Run the G1 (CPU)',
   今夜のレースを待っています: "Waiting for tonight's race",
   '今日のカモは引退しました。明日の0時に、新しい卵。': "Today's duck has retired. A new egg at midnight (JST).",
+  '今日のカモは引退しました。次の卵を割って、もう1羽育てられます（今日の順位は、いちばんよいカモで）。':
+    "Today's duck has retired. Crack the next egg and raise another (today's ranking uses your best duck).",
+  次の卵を割る: 'Crack the next egg',
   'G1 は今夜21時の KAMO CUP。人のカモと走ります。1着なら優勝、これが最後の1戦。':
     "The G1 is tonight's 21:00 JST KAMO CUP against players' ducks. Win to be champion; it is the last race either way.",
   '今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。1着なら優勝、これが最後の1戦。':

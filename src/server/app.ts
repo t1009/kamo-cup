@@ -20,7 +20,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
-import { getSeason, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
+import { getSeason, nextEgg, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
 import { cupMine, cupTick, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
 import { createWatch, setWatchDelay, startWatch, watchView } from './kamowatch.ts';
 import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamoduel.ts';
@@ -435,6 +435,11 @@ export function createApp(deps: AppDeps) {
     const view = await postTurn(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null));
     const invite = await afterRace(c, w.playerId);
     return c.json(invite ? { ...view, invite } : view);
+  });
+  /** 次の卵を割る（D213: 今日のカモが引退したら、何羽でも）。 */
+  app.post('/api/kamo/season/next-egg', async (c) => {
+    limit(c);
+    return c.json(await nextEgg(ctx, playerId(c, true)!));
   });
   app.get('/api/kamo/week', async (c) => c.json(await seasonStandings(ctx, playerId(c, false), jstDate(ctx.now()))));
   /** 人と人の対戦（D107）: 挑戦状（作る・手順を決める・読む・挑む・自分の挑戦状の結果）。 */

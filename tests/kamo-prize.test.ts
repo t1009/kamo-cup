@@ -7,6 +7,7 @@ import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { makeCtx } from './helpers.ts';
 import type { TurnChoice } from '../src/core/duckturn.ts';
+import { rarityPoints } from '../src/core/duckrace.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -65,7 +66,7 @@ describe('賞金は1戦ごとに pt へ', () => {
     };
     // 引退で入るのは珍しさの分だけ（賞金はもう入っている）
     const after = await pt();
-    expect(after - before).toBeGreaterThanOrEqual(0);
-    expect(after).toBeLessThan(before + run.prize + 1);
+    // （賞金が 0 の1羽でも確かめられるよう、増えた分が珍しさの pt と同じかで見る。前は「賞金より少ない」で見ていて、賞金 0 のカモで落ちた）
+    expect(after - before).toBe(rarityPoints(run.top_percent));
   });
 });
