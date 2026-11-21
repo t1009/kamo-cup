@@ -116,6 +116,8 @@ describe('着せ替え（かぶりもの）', () => {
     // カードの絵はかぶった姿（王冠＝5番）。体の色と頭の模様は生まれつき
     const d = cardDataOf(run, '');
     expect(lookParts(d.look)).toEqual({ ...lookParts(born), hat: 5 });
+    // カードの戦績（D241）: 「3戦〇勝」
+    expect(d.record).toMatch(/^3戦\d勝$/);
     expect((await b(`/og/k/${run.id}.png`)).status).toBe(200);
   });
 });

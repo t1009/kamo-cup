@@ -101,6 +101,7 @@ import {
   maidenLimit,
   retireRisk,
   recordLine,
+  recordParts,
   type DuckRecord,
   DAY_RACES_MAX,
   DAY_OUT_PLACE,
@@ -3375,6 +3376,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         head: trx(head),
         tone: c.endReason === 'mishori' ? 'bad' : c.endReason === 'haitai' ? 'good' : lastPlace === 1 ? 'win' : 'good',
         races: c.races.map((x) => ({ stage: x.stage, place: x.place })),
+        // 戦績（D241）
+        ...(({ head, main }) => ({ record: head, mainWin: main }))(recordParts(c, lang === 'en')),
         topPercent,
         trials,
         title,

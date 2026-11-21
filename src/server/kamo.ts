@@ -7,6 +7,7 @@ import {
   LAST_RACE_TITLE,
   careerRecord,
   careerScore,
+  recordParts,
   closeSeason,
   dailyFinal,
   ghostsBetter,
@@ -670,6 +671,8 @@ export function cardDataOf(
   frame?: string;
   stage?: string;
   tag: string | null;
+  record: string;
+  mainWin: string | null;
 } {
   const races = JSON.parse(run.strip) as { stage: Stage; place: number; title?: number }[];
   const last = races[races.length - 1];
@@ -706,6 +709,8 @@ export function cardDataOf(
     head: tx(run.head),
     tone,
     races,
+    // 戦績（D241）: 着順の帯（レース名の番号つき）から
+    ...(({ head, main }) => ({ record: head, mainWin: main }))(recordParts({ races }, en)),
     topPercent: top,
     trials: run.trials ?? GHOST_TRIALS,
     // そのカモだけの肩書き（D211）。カモの記録が残っていない古い引退は、前の二つ名

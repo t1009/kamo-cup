@@ -2393,8 +2393,8 @@ export function raceTitle(stage: Stage, title: number | undefined, en = false): 
 /**
  * 戦績（D239。持ち主の「何戦何勝みたいなかんじ」「主な勝ち〜みたいな表示」）。何戦何勝と、主な勝ち（いちばん上の格で勝ったレース。同じ格なら新しいほう）。
  */
-export function careerRecord(c: Pick<Career, 'races'>): DuckRecord {
-  let main: RaceRecord | null = null;
+export function careerRecord(c: { races: readonly RecordRace[] }): DuckRecord {
+  let main: RecordRace | null = null;
   for (const r of c.races) if (r.place === 1 && (!main || classIndex(r.stage) >= classIndex(main.stage))) main = r;
   return {
     runs: c.races.length,
@@ -2403,13 +2403,23 @@ export function careerRecord(c: Pick<Career, 'races'>): DuckRecord {
   };
 }
 
-/** 戦績の1行（「5戦3勝・主な勝ち 〇〇」。勝ちがなければ「2戦0勝」）。en は英語。 */
-export function recordLine(c: Pick<Career, 'races'>, en = false): string {
+/** 戦績に使う1戦（着順の帯のように、格・着順・レース名の番号だけでもよい）。 */
+type RecordRace = Pick<RaceRecord, 'stage' | 'place' | 'title'>;
+
+/** 戦績を「何戦何勝」と「主な勝ち 〇〇」に分ける（D241。カードでは2行で書く。勝ちがなければ main は null）。en は英語。 */
+export function recordParts(c: { races: readonly RecordRace[] }, en = false): { head: string; main: string | null } {
   const { runs, wins, main } = careerRecord(c);
   const head = en ? `${runs} starts, ${wins} wins` : `${runs}戦${wins}勝`;
-  if (!main) return head;
+  if (!main) return { head, main: null };
   const name = raceTitle(main.stage, main.title, en) ?? (en && main.stage === 'maiden' ? 'Maiden race' : CLASS_LABEL[main.stage]);
-  return en ? `${head} · Best win: ${name}` : `${head}・主な勝ち ${name}`;
+  return { head, main: en ? `Best win: ${name}` : `主な勝ち ${name}` };
+}
+
+/** 戦績の1行（「5戦3勝・主な勝ち 〇〇」。勝ちがなければ「2戦0勝」）。en は英語。 */
+export function recordLine(c: { races: readonly RecordRace[] }, en = false): string {
+  const p = recordParts(c, en);
+  if (!p.main) return p.head;
+  return en ? `${p.head} · ${p.main}` : `${p.head}・${p.main}`;
 }
 
 /** 2戦目から（決勝のほか）選べるレースの数。 */

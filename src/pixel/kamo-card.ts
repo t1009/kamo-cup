@@ -111,6 +111,9 @@ export interface KamoCardData {
   kuse?: string[];
   /** ヒントを出さずに育てた（「自力読み」の印）。 */
   nohint?: boolean;
+  /** 戦績（D241。「12戦3勝」と「主な勝ち 〇〇」。呼ぶ側が訳して渡す。古い記録にはない）。 */
+  record?: string;
+  mainWin?: string | null;
   /** pt 専用の飾り: カードの枠と舞台の背景（src/core/duckshop.ts の id）。 */
   frame?: string;
   stage?: string;
@@ -226,6 +229,12 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   r.rect(RX, 250, hw, 72, 'ink');
   r.rect(RX + 4, 246, hw - 8, 72, badge);
   drawText(r, d.head, RX + 20, 258, 'ink', 3);
+  // 戦績（D241）: 見出しの札の右に2行（「12戦3勝」と「主な勝ち 〇〇」。入らなければ小さく）
+  if (d.record) {
+    const w = RW - hw - 16;
+    drawText(r, d.record, RX + hw + 16, 252, 'white', fitScale(d.record, w, [2, 1]));
+    if (d.mainWin) drawText(r, d.mainWin, RX + hw + 16, 290, 'yellow', fitScale(d.mainWin, w, [2, 1]));
+  }
 
   // 戦績（1レース1マス。1着は金、2着は銀色、ほかは灰）
   const BX = RX;
@@ -373,6 +382,13 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   r.rect(CX - hw / 2 + 6, y, hw - 12, 96, badge);
   drawCenter(r, d.head, CX, y + 16, 'ink', 4);
 
+  // 戦績（D241）: 「12戦3勝・主な勝ち 〇〇」を札の下に1行（入らなければ小さく）
+  if (d.record) {
+    const line = d.mainWin ? `${d.record}${d.en ? ' · ' : '・'}${d.mainWin}` : d.record;
+    drawCenter(r, line, CX, y + 120, 'white', fitScale(line, STORY_TITLE_W, [3, 2]));
+    y += 60;
+  }
+
   // 戦績（1レース1マス）
   y += 136;
   const n = Math.min(d.races.length, 9);
@@ -389,7 +405,8 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   });
 
   // そのカモだけの肩書き（いちばん大きく。D211）と、本物の順位（あるときだけ）
-  y += box + 56;
+  // マスの下の格の字と、肩書きの見出しのあいだを少しあける（D241）
+  y += box + 80;
   drawCenter(r, rankLine(d) ?? (d.en ? 'Title' : '肩書き'), CX, y, 'cream', 3);
   y += 60;
   const ts = fitScale(d.title, STORY_TITLE_W, [7, 6, 5, 4, 3]);
