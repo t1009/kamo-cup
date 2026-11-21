@@ -678,6 +678,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
               : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${seasonTitle(v.week, v.eggNo)}</div>
+    ${guide('今日のカモの画面。大きなボタンで次のレースへ。下の「予想する」は、だれでも無料の予想レース')}
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
     ${done ? '' : todayBar(v.week)}
     <section class="frame season-box">
@@ -1154,16 +1155,44 @@ interface Wallet {
 }
 let wallet: Wallet | null = null;
 
+/** 画面の説明（D230）を出すか（端末に覚える。はじめは出す）。 */
+function guideOn(): boolean {
+  try {
+    return localStorage.getItem('kamo_guide') !== '0';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * 画面の説明の1行（D230。持ち主の「画面の説明をはっきりわかるように」「画面説明のON/OFFはあるといい」）。
+ * いつも描き、OFF のときは body の印（no-guide）で隠す（切りかえても画面を描き直さない）。ja は日本語の文（英語は辞書から）。
+ */
+const guide = (ja: string): string => `<div class="guide-line" data-guide>${px('kuma', 1)}<span>${tr(ja)}</span></div>`;
+
 /** 見出しの下の pt の帯（いつも出す。D203: 「いくら pt があるか分からない」）。財布をまだ読めていなければ空で出し、読めたら入れる。 */
 function ptBarHtml(): string {
   // 左はしに言葉の切りかえ（D219。持ち主の「トップ画面で英語が欲しい」。下のリンクまで探さなくても見える）
-  return `<div class="pt-bar"><button class="lang-sw dot" data-lang-top lang="${lang === 'en' ? 'ja' : 'en'}" aria-label="${lang === 'en' ? '日本語にする' : 'Switch to English'}">${px('icon-chikyu', 2)}${lang === 'en' ? '日本語' : 'English'}</button><button class="link dot${wallet ? '' : ' hide'}" data-pt-bar aria-label="${tr('お店')}">${px('icon-coin', 2)}<span data-pt-bar-n>${wallet ? wallet.pt.toLocaleString() : ''}</span> pt</button></div>`;
+  return `<div class="pt-bar"><span class="pt-left"><button class="lang-sw dot" data-lang-top lang="${lang === 'en' ? 'ja' : 'en'}" aria-label="${lang === 'en' ? '日本語にする' : 'Switch to English'}">${px('icon-chikyu', 2)}${lang === 'en' ? '日本語' : 'English'}</button><button class="lang-sw guide-sw dot" data-guide-toggle aria-pressed="${guideOn()}">${tr('説明')} ${guideOn() ? 'ON' : 'OFF'}</button></span><button class="link dot${wallet ? '' : ' hide'}" data-pt-bar aria-label="${tr('お店')}">${px('icon-coin', 2)}<span data-pt-bar-n>${wallet ? wallet.pt.toLocaleString() : ''}</span> pt</button></div>`;
 }
 
 /** pt の帯を押すとお店へ。財布をまだ読んでいなければ読む（1画面に1回まで）。 */
 function bindPtBar(): void {
   app.querySelector('[data-pt-bar]')?.addEventListener('click', () => void shopSheet());
   app.querySelector('[data-lang-top]')?.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
+  // 画面の説明の ON/OFF（D230）
+  app.querySelector<HTMLButtonElement>('[data-guide-toggle]')?.addEventListener('click', (ev) => {
+    const on = !guideOn();
+    try {
+      localStorage.setItem('kamo_guide', on ? '1' : '0');
+    } catch {
+      /* 覚えられない端末では、その場だけ */
+    }
+    document.body.classList.toggle('no-guide', !on);
+    const b = ev.currentTarget as HTMLButtonElement;
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = `${tr('説明')} ${on ? 'ON' : 'OFF'}`;
+  });
   // 卵の画面の「日本語｜English」（D225）
   app.querySelectorAll<HTMLButtonElement>('[data-lang-set]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -1441,6 +1470,7 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   app.querySelector('[data-feedback]')!.addEventListener('click', () => openFeedback());
   // 字を大きく（小さい説明の字と薄い字を、大きく・明るく。D140）
   document.body.classList.toggle('big', bigTextOn());
+  document.body.classList.toggle('no-guide', !guideOn());
   app.querySelector('[data-bigtext]')!.addEventListener('click', (ev) => {
     const on = !bigTextOn();
     try {
@@ -1497,6 +1527,7 @@ function eggScreen(): void {
     <div class="lang-pick" role="group" aria-label="Language / 言葉">${px('icon-chikyu', 2)}<button class="dot" data-lang-set="ja" lang="ja" aria-pressed="${lang === 'ja'}">日本語</button><button class="dot" data-lang-set="en" lang="en" aria-pressed="${lang === 'en'}">English</button></div>
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
     <div role="heading" aria-level="1" class="res-head dot">${eggTitle(date, eggNo)}</div>
+    ${guide('卵をタップして割り、名前をつけたら1戦目。登録はいりません')}
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
     ${countsForRank(date, eggNo) ? '' : `<div class="small center muted" data-extra-egg>${tr('おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）')}</div>`}
@@ -1690,6 +1721,7 @@ function introScreen(): void {
   const c = career!;
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('かえった！')}</div>
+    ${guide('名前をつけて「1戦目へ」。はじめの調教とエサは、おすすめで決まります')}
     <div class="intro">${duck(c.look, 0, DUCK_SCALE_HERO)}</div>
     <form data-name-form>
     <section class="frame"><h2>${tr('名前をつける')}</h2>
@@ -1930,6 +1962,7 @@ function paddock(): void {
   };
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${hasKamoCupTicket(c) ? tr('KAMO CUP（最後の1戦）') : esc(stageTitle(c))}</div>
+    ${guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
     <div class="auto-pick adv"><button class="go dot" data-auto>${tr('おまかせで出走')}</button><span class="small muted">${tr('おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から')}</span></div>
     ${
       first
@@ -2649,6 +2682,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     </div>
     <div class="race-wrap"><canvas data-canvas style="width:${width * scale}px;height:${VIEW_H * scale}px"></canvas>
       <div class="photo dot hide" data-photo>${tr('写真判定')}</div><div class="cut-in dot hide" data-cut></div></div>
+    ${guide('レースを見よう。下は実況。「結果へ」でとばせます')}
     <div class="talk" data-talk></div>
     <div class="btns"><button class="btn dot" data-speed>${fast ? tr('ふつうの速さ') : tr('2倍で見る')}</button><button class="btn dot" data-skip>${tr('結果へ')}</button></div>`,
     'race',
@@ -2829,6 +2863,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   ];
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${esc(rc.title)} ${tr('結果')}</div>
+    ${guide('着順と、走りの手がかり（ふりかえり）。「次へ」で次のレースへ')}
     ${
       demo
         ? ''
@@ -2880,6 +2915,7 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
   const left = careerV2(c) && c.stage !== 'maiden' ? 0 : (c.stage !== 'maiden' ? DAY_RACES_MAX : SEASON_RACES) - c.races.length;
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${down ? tr('L へ降格') : debut ? tr('デビュー勝ち！') : up ? tr('勝ち上がり！') : tr('次のレースへ')}</div>
+    ${guide('「次のレースへ」で、続けて走ります')}
     <div class="intro">${myDuck(c.look, DUCK_SCALE_INTRO, up ? 'joy' : down ? 'sad' : 'run1')}</div>
     <section class="frame small center">${
       down
@@ -2920,6 +2956,7 @@ function quizScreen(backers: number | null, lastPlace: number): void {
   const choices = traitChoices(c.ability, hashFor(c, 'quiz'));
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('引退の前に、読み当て')}</div>
+    ${guide('このカモの得意な区間・天気・性格を当てよう。当たった数が引退カードに載ります')}
     <div class="intro">${myDuck(c.look, DUCK_SCALE_INTRO)}</div>
     <section class="frame"><h2>${esc(c.name)}${tr('が得意だったのは？')}</h2>
       <div class="train">${SECTIONS.map((x) => `<button class="chip big" data-qs="${x}" aria-pressed="false">${tr(SECTION_LABEL[x])}</button>`).join('')}</div></section>
@@ -3210,6 +3247,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       .join('<br>');
     mount(`
       <div role="heading" aria-level="1" class="res-head dot">${tr('引退カード')}</div>
+      ${guide('引退カードをシェアしよう（答えはカードに載りません）。「次の卵を割る」で、もう1羽')}
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
@@ -3695,6 +3733,7 @@ function bindVsButtons(): void {
 function versusMenuScreen(): void {
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('友だちと勝負')}</div>
+    ${guide('挑戦状のリンクを友だちに送ると、1対1で勝負できます')}
     <section class="frame small center">${tr('今日のカモか、育てたカモで、挑戦状を作って友だちと1対1。今日の順位には入りません')}</section>
     <div data-stable></div>
     <section class="frame vs-menu">
@@ -3891,6 +3930,7 @@ function albumScreen(notice = '', bad = false): void {
   const seen = al.seen.toSorted((a, b) => a - b);
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('記録')}</div>
+    ${guide('続けて遊んだ日・実績・出会ったカモ（図鑑）の記録')}
     <button class="album-bar title-bar" data-titles><span class="dot">${px('trophy', 1)} ${tr('実績の一覧')}</span><span class="dot">${titleCount ? `${titleCount.earned}/${titleCount.total}` : ''}</span></button>
     <h2 class="dot album-head">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</h2>
     <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
@@ -4372,6 +4412,7 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
   const done = [...(h.last ? [h.last] : []), ...h.cups.filter((c) => c.closed)];
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('予想する')}</div>
+    ${guide('1羽を選んで予想（無料）。当てた人が少ないほど、もらえる pt が多い')}
     <section class="frame small center">${tr('1羽を選んで予想します（1レースに1つ。無料で、外れても減りません）。当てた人が少ないほど高配当。')}</section>
     <div class="small err center" data-pk-msg>${esc(msg)}</div>
     ${done.map(pickDone).join('')}
@@ -4782,6 +4823,7 @@ async function shopScreen(fresh = true): Promise<void> {
   mount(
     enPunct(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('お店')}</div>
+    ${guide('レースの賞金でたまった pt で、見た目の品を買えます（強さは変わりません）')}
     <div data-shop-root>${shopBodyHtml(wallet)}</div>
     <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`),
   );
@@ -4963,6 +5005,7 @@ async function weekScreen(): Promise<void> {
     `<tr class="${r.me ? 'me' : ''}"><td class="dot">${rank}</td><td>${esc(r.duck)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}<div class="small muted">${titleTag(r.title)}${esc(r.nick)}${tr('さん')}</div></td><td class="r"><span class="tag${r.stage === '優勝' ? ' yellow' : ''}">${esc(trx(r.stage))}</span></td><td class="r small">${r.races}/${SEASON_RACES}${tr('戦')}</td></tr>`;
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('今日の順位')}</div>
+    ${guide('今日の1羽目のカモで決まる、今日の順位')}
     ${todayBar(date)}
     <section class="frame">${w?.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > WEEK_TOP_ROWS ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今日走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今日は、まだだれも走っていません')}</div>`}
       <div class="small muted">${tr('上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、毎日0時にリセット')}<br>${tr('引退カードの「上位〇%」は、今日の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です')}</div></section>
@@ -5118,6 +5161,7 @@ async function titlesScreen(msg = ''): Promise<void> {
   const groups = [...new Set(v.titles.map((t) => t.group))];
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${px('trophy', 2)} ${tr('実績')} ${v.earned}/${v.total}</div>
+    ${guide('条件を満たすと解除。名前の横に出せます')}
     <section class="frame small center">${tr('解除した実績から1つ選ぶと、名前の横（今日の上位）とシェアの文に出ます')}${msg ? `<div class="err">${esc(msg)}</div>` : ''}</section>
     ${groups
       .map((g) => {

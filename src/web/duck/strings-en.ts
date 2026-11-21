@@ -307,6 +307,26 @@ export const EN: Record<string, string> = {
   '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
+  '今日のカモの画面。大きなボタンで次のレースへ。下の「予想する」は、だれでも無料の予想レース':
+    'Your duck today. The big button starts the next race. "Predict" below is a free prediction race for everyone',
+  '卵をタップして割り、名前をつけたら1戦目。登録はいりません': 'Tap the egg to hatch it, name your duck, and run race 1. No sign-up needed',
+  '名前をつけて「1戦目へ」。はじめの調教とエサは、おすすめで決まります': 'Name your duck and tap "To race 1". Training and food are picked for you at first',
+  '上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」':
+    'From the top: pick a race, training and food, then "Go!". Not sure? Use "Auto race"',
+  'レースを見よう。下は実況。「結果へ」でとばせます': 'Watch the race. Commentary below. "To results" skips ahead',
+  '着順と、走りの手がかり（ふりかえり）。「次へ」で次のレースへ': 'Places and clues from the run (review). "Next" goes to the next race',
+  '「次のレースへ」で、続けて走ります': '"Next race" keeps your duck racing',
+  'このカモの得意な区間・天気・性格を当てよう。当たった数が引退カードに載ります':
+    "Guess your duck's best section, weather and personality. Your score goes on the retirement card",
+  '引退カードをシェアしよう（答えはカードに載りません）。「次の卵を割る」で、もう1羽':
+    'Share the retirement card (the answers are not on it). "Crack the next egg" for another duck',
+  '挑戦状のリンクを友だちに送ると、1対1で勝負できます': 'Send a challenge link to a friend and race 1 on 1',
+  '続けて遊んだ日・実績・出会ったカモ（図鑑）の記録': 'Your streak, achievements and the ducks you met (Duckdex)',
+  '1羽を選んで予想（無料）。当てた人が少ないほど、もらえる pt が多い': 'Pick one duck (free). Fewer correct picks means more pt',
+  'レースの賞金でたまった pt で、見た目の品を買えます（強さは変わりません）': 'Spend pt from race prizes on looks (they do not change strength)',
+  '今日の1羽目のカモで決まる、今日の順位': "Today's standings, decided by your first duck of the day",
+  '条件を満たすと解除。名前の横に出せます': 'Unlock by meeting the condition. You can show one next to your name',
+  説明: 'Tips',
   'KAMO CUP 優勝！': 'KAMO CUP champion!',
   '大逆転！': 'What a comeback!',
   '3日つづけて当てる': 'Hit 3 days in a row',

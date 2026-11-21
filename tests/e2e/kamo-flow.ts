@@ -200,6 +200,16 @@ async function play(width: number): Promise<void> {
   await page.click('[data-lang-set="ja"]');
   await page.waitForSelector('[data-egg]');
   await page.waitForFunction("document.documentElement.lang === 'ja' && document.body.textContent.includes('卵をタップ')");
+  // 画面の説明（D230）: はじめは ON で、画面ごとに「ここで何をするか」を1行。上の帯のボタンで OFF にでき、開き直しても覚えている
+  assert.equal(await page.getAttribute('[data-guide-toggle]', 'aria-pressed'), 'true', '画面の説明のボタンが ON でない');
+  assert.ok(await page.locator('[data-guide]').first().isVisible(), '卵の画面に説明がない');
+  await page.click('[data-guide-toggle]');
+  assert.equal(await page.locator('[data-guide]:visible').count(), 0, '説明を OFF にしても消えない');
+  await page.reload();
+  await page.waitForSelector('[data-egg]');
+  assert.equal(await page.getAttribute('[data-guide-toggle]', 'aria-pressed'), 'false', '説明の OFF を、開き直すと忘れる');
+  await page.click('[data-guide-toggle]');
+  assert.ok(await page.locator('[data-guide]').first().isVisible(), '説明を ON に戻しても出ない');
   // BGM と効果音は、べつべつのボタンで入れたり切ったりする。はじめは両方切ってあり、押すと入り、開き直しても覚えている（D195）
   if ((await page.getAttribute('[data-bgm]', 'aria-pressed')) !== 'false' || (await page.getAttribute('[data-se]', 'aria-pressed')) !== 'false')
     throw new Error('音のボタンが、はじめから入っている');
