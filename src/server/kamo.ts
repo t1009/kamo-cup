@@ -2,6 +2,7 @@
  * KAMO CUP のサーバー側。画面から届いた手順（TurnChoice の列）を、同じ鍵と種で再現して結果を決め、保存する（D068）。
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
+import { FIRST_EGG_RANK_FROM, countsForRank, prizePt } from '../core/duckrace.ts';
 import {
   LAST_RACE_TITLE,
   careerScore,
@@ -514,9 +515,18 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
       ? { top: real.topPercent, trials: real.total, kind: 'real' }
       : { top: topPercentOf(ghostsBetter(career, 0, GHOST_TRIALS), GHOST_TRIALS), trials: GHOST_TRIALS, kind: 'ghost' };
   await ctx.db.run('UPDATE kamo_run SET top_percent = ?, trials = ?, rank_kind = ? WHERE id = ?', rank.top, rank.trials, rank.kind, row.id);
-  // pt: 賞金と珍しさ pt（記録ごとに1回だけ。D103）。1戦ごとにもう入れた賞金は引く（D210）
+  // pt: 賞金と珍しさ pt（記録ごとに1回だけ。D103）。1戦ごとにもう入れた賞金は引く（D210）。
+  // 2羽目からは、賞金は3分の1で、珍しさ pt はない（順位に入らないおかわり。D221）
   const paid = await prizeCredited(ctx, who.playerId, input.date, input.eggNo);
-  await credit(ctx, who.playerId, 'run', String(row.id), Math.max(0, Number(row.prize) - paid) + rarityPoints(rank.top), row.name);
+  const counted = countsForRank(input.date, input.eggNo);
+  await credit(
+    ctx,
+    who.playerId,
+    'run',
+    String(row.id),
+    Math.max(0, prizePt(input.date, input.eggNo, Number(row.prize)) - paid) + (counted ? rarityPoints(rank.top) : 0),
+    row.name,
+  );
   return { ...row, top_percent: rank.top, trials: rank.trials, rank_kind: rank.kind };
 }
 
@@ -606,10 +616,12 @@ export const COUNTED_EGG_SQL = '(egg_no = 0 OR date >= ?)';
  */
 export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'egg_no' | 'score'>): Promise<Rank | null> {
   if (row.egg_no !== 0 && row.date < ALL_EGGS_FROM) return null;
+  // 2026-11-22 の卵からは、1羽目だけ（D221。2羽目からはおかわりで、人と比べる順位はつかない）
+  if (!countsForRank(row.date, row.egg_no)) return null;
   // 同じ回線のまとまりからは、先に来た PER_NETWORK 人までを数える（クッキーを消して低い点を足し、自分の順位を上げるずるを防ぐ）
   const r = await ctx.db.get<{ total: number; better: number; mine: number }>(
     `WITH me AS (SELECT player_id FROM kamo_run WHERE id = ?),
-     b AS (SELECT player_id, MIN(network_key) AS nk, MAX(score) AS score, MIN(id) AS first FROM kamo_run WHERE date = ? AND ${COUNTED_EGG_SQL} GROUP BY player_id),
+     b AS (SELECT player_id, MIN(network_key) AS nk, MAX(score) AS score, MIN(id) AS first FROM kamo_run WHERE date = ? AND ${COUNTED_EGG_SQL} AND (egg_no = 0 OR date < ?) GROUP BY player_id),
      c AS (SELECT player_id, score, ROW_NUMBER() OVER (PARTITION BY nk ORDER BY first) AS rn FROM b)
      SELECT COUNT(*) AS total,
        SUM(CASE WHEN score > ? AND player_id <> (SELECT player_id FROM me) THEN 1 ELSE 0 END) AS better,
@@ -618,6 +630,7 @@ export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'eg
     row.id,
     row.date,
     ALL_EGGS_FROM,
+    FIRST_EGG_RANK_FROM,
     row.score,
     PER_NETWORK,
   );

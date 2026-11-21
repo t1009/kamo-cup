@@ -72,6 +72,7 @@ import {
   TRAINING_LABEL,
   WEATHER_LABEL,
   closeSeason,
+  countsForRank,
   retireNote,
   classIndex,
   CLASS_LABEL,
@@ -648,7 +649,11 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   })();
   const rule = done
     ? canNextEgg
-      ? tr('今日のカモは引退しました。次の卵を割って、もう1羽育てられます（今日の順位は、いちばんよいカモで）。')
+      ? countsForRank(v.week, 1)
+        ? tr('今日のカモは引退しました。次の卵を割って、もう1羽育てられます（今日の順位は、いちばんよいカモで）。')
+        : tr(
+            '今日のカモは引退しました。次の卵を割って、おかわりで何羽でも育てられます（今日の順位は1羽目で決まり。2羽目からは順位に入らず、賞金の pt は3分の1）。',
+          )
       : tr('今日のカモは引退しました。明日の0時に、新しい卵。')
     : c.stage === 'maiden'
       ? tr('未勝利戦は1着で L へ。7戦で勝てなければ引退（あと{n}戦）。', { n: Math.max(0, SEASON_RACES - c.races.length) })
@@ -982,7 +987,11 @@ async function postSg(path: string, body: unknown): Promise<string | null> {
  */
 function renderSg(box: HTMLElement, m: CupMine, sg: SgMine, msg = ''): void {
   if (!sg.qualified && sg.state === 'none') {
-    box.innerHTML = enPunct(`<section class="frame small center cup-box"><h2>KAMO CUP（SG）</h2>${tr('G1 を勝つと、KAMO CUP（SG）に出られます')}</section>`);
+    // 2羽目からのカモは、G1 を勝っても出られない（D221）
+    const extra = !!career && !countsForRank(career.date, career.eggNo);
+    box.innerHTML = enPunct(
+      `<section class="frame small center cup-box"><h2>KAMO CUP（SG）</h2>${extra ? tr('KAMO CUP（SG）に出られるのは、その日の1羽目のカモだけです（2羽目からはおかわり）') : tr('G1 を勝つと、KAMO CUP（SG）に出られます')}</section>`,
+    );
     return;
   }
   const course = ALL_COURSES.find((x) => x.id === m.course) ?? ALL_COURSES[0]!;
@@ -1796,6 +1805,7 @@ function eggScreen(): void {
     <div role="heading" aria-level="1" class="res-head dot">${eggTitle(date, eggNo)}</div>
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
+    ${countsForRank(date, eggNo) ? '' : `<div class="small center muted" data-extra-egg>${tr('おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）')}</div>`}
     ${parentsOk ? '<div data-parents></div>' : ''}
     <div data-news></div>
     <div data-hall></div>

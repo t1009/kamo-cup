@@ -56,8 +56,8 @@ describe('dressedLook（着せ替えた見た目の番号）', () => {
 });
 
 describe('かぶりものの品（お店）', () => {
-  it('かぶりもの1〜9の9つ。場所は hat、値段は 0 より大きい', () => {
-    expect(HAT_DECOS).toHaveLength(9);
+  it('かぶりもの1〜16の16（10番からはお店だけの品。D222）。場所は hat、値段は 0 より大きい', () => {
+    expect(HAT_DECOS).toHaveLength(16);
     for (const d of HAT_DECOS) {
       expect(d.slot).toBe('hat');
       expect(d.price).toBeGreaterThan(0);
@@ -73,8 +73,8 @@ describe('かぶりものの品（お店）', () => {
     expect(new Set(DECOS.map((d) => d.id)).size).toBe(DECOS.length);
   });
 
-  it('品の番号から、かぶりものの番号（1〜9）が分かる。かぶりもの以外・知らない番号は null', () => {
-    expect(HAT_DECOS.map((d) => hatOfDeco(d.id))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  it('品の番号から、かぶりものの番号（1〜16）が分かる。かぶりもの以外・知らない番号は null', () => {
+    expect(HAT_DECOS.map((d) => hatOfDeco(d.id))).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
     expect(hatOfDeco('frame-kin')).toBeNull();
     expect(hatOfDeco('hat0')).toBeNull();
     expect(hatOfDeco(undefined)).toBeNull();

@@ -1491,6 +1491,24 @@ export function careerV2(c: Pick<Career, 'date' | 'eggNo'>): boolean {
   return rulesOf(c) >= CAREER_RULES;
 }
 
+/**
+ * 順位・人と比べる上位〇%・KAMO CUP（SG）の出場を、その日の1羽目（みんなと同じ出走表の今日の卵）だけにする日（D221）。
+ * 持ち主が選んだ案（docs/balance-2026-11-21.md の案A）: 卵を割るほど順位が上がり、読みのうまさより遊んだ時間で決まっていた。2羽目からは、おかわりとして何羽でも遊べる。
+ */
+export const FIRST_EGG_RANK_FROM = '2026-11-22';
+/** 2羽目からの賞金のうち、手もちの pt に入る分（賞金をこの数で割る。3分の1。D221 の案D）。 */
+const EXTRA_EGG_PRIZE_DIV = 3;
+
+/** その卵のカモが、順位・上位〇%・KAMO CUP（SG）に数えられるか（D221。前の日は何羽目でも）。 */
+export function countsForRank(date: string, eggNo: number): boolean {
+  return eggNo === 0 || date < FIRST_EGG_RANK_FROM;
+}
+
+/** 賞金のうち、手もちの pt に入る分（D221。2羽目からは3分の1、切り捨て。1戦ごとに入れるときは、一生の賞金どうしの差で入れると端数がたまらない）。 */
+export function prizePt(date: string, eggNo: number, prize: number): number {
+  return countsForRank(date, eggNo) ? prize : Math.floor(prize / EXTRA_EGG_PRIZE_DIV);
+}
+
 /** 成長の型（D204）。早熟は生まれつき強く早く衰える、晩成は弱く生まれてよく伸び、遅く衰える。 */
 export type GrowthType = 'soujuku' | 'futsu' | 'bansei';
 export const GROWTH_LABEL: Record<GrowthType, string> = { soujuku: '早熟', futsu: 'ふつう', bansei: '晩成' };

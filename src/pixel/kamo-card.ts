@@ -29,7 +29,11 @@ function frameColors(d: KamoCardData): { outer: string; inner: string } {
 function stageStyle(d: KamoCardData): { sky: string; dots: readonly string[]; sprinkle: string | null } {
   const st = d.stage ? STAGE_STYLES[d.stage] : undefined;
   if (!st) return { sky: 'dusk', dots: ['rose', 'sky', 'cream', 'leaf'], sprinkle: null };
-  return { sky: st.sky, dots: st.dots, sprinkle: d.stage === 'stage-yuki' ? 'white' : d.stage === 'stage-hoshi' ? 'yellow' : null };
+  return {
+    sky: st.sky,
+    dots: st.dots,
+    sprinkle: d.stage === 'stage-yuki' ? 'white' : d.stage === 'stage-hoshi' ? 'yellow' : d.stage === 'stage-sakura' ? 'rose' : null,
+  };
 }
 
 /** 動くカードのコマ数（0.12秒ずつ、約1秒で1周）。 */

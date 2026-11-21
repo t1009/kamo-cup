@@ -369,7 +369,8 @@ describe('決勝の賭け', () => {
 
 describe('見た目の部品（1000種類）', () => {
   it('体の色10 × 頭の模様10 × かぶりもの10。どの組み合わせも作れる', () => {
-    expect(partsJson.bodies.length * partsJson.heads.length * partsJson.hats.length).toBe(1000);
+    // かぶりものの10番からは、お店だけの着せ替え（D222）。生まれつきの見た目に出るのは先頭の10
+    expect(partsJson.bodies.length * partsJson.heads.length * partsJson.hats.slice(0, 10).length).toBe(1000);
     const seen = new Set<string>();
     for (let n = 0; n < 1000; n++) {
       const p = lookParts(n);

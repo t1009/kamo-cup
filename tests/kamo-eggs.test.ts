@@ -1,7 +1,7 @@
 /**
  * 1日に何羽でも（D213）のサーバーのテスト。持ち主の「卵をもっとあけられるようにしてないの？」。
  * 今日のカモが引退したら（引退の記録を送ったら）、すぐ次の卵を割れる。何羽目でも今日の卵と同じ決まり。
- * 今日の順位は、その人のその日いちばんよいカモで数える。
+ * 今日の順位は、その人のその日いちばんよいカモで数える（2026-11-21 まで。11-22 からは1羽目だけ。tests/kamo-first-egg.test.ts）。
  */
 import { describe, expect, it, vi } from 'vitest';
 import { deflateSync } from 'node:zlib';
@@ -12,7 +12,7 @@ import type { TurnChoice } from '../src/core/duckturn.ts';
 vi.setConfig({ testTimeout: 60_000 });
 
 const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' } as const;
-const DAY = '2026-11-23';
+const DAY = '2026-11-21';
 
 /** その日の朝10時のテスト用サーバー。 */
 function setup(day: string) {

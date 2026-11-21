@@ -1,0 +1,128 @@
+/**
+ * 順位は1羽目で・2羽目からの賞金の pt は3分の1（D221）のサーバーのテスト。
+ * 2026-11-22 の卵から: 今日の順位と上位〇%（人と比べる順位）は1羽目だけ。2羽目からの賞金は3分の1が手もちの pt に入り、珍しさ pt はない。
+ * 2羽目からは何羽でも遊べる（おかわり）。
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { deflateSync } from 'node:zlib';
+import { createApp } from '../src/server/app.ts';
+import { makeCtx } from './helpers.ts';
+import type { TurnChoice } from '../src/core/duckturn.ts';
+import { prizePt } from '../src/core/duckrace.ts';
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' } as const;
+const DAY = '2026-11-23';
+
+/** その日の朝10時のテスト用サーバー。 */
+function setup(day: string) {
+  const { ctx } = makeCtx(`${day}T10:00:00+09:00`);
+  return createApp({
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
+    deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+    duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
+    getIp: () => '203.0.113.5',
+    rateLimitPerMin: 10_000,
+  });
+}
+
+/** 1つのブラウザのふり（cookie を引き継ぐ）。 */
+function browser(app: ReturnType<typeof setup>) {
+  let cookie = '';
+  return async (path: string, body?: unknown) => {
+    const res = await app.request(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0]!;
+    return res;
+  };
+}
+
+type B = ReturnType<typeof browser>;
+
+interface Season {
+  eggNo: number;
+  name: string | null;
+  turns: TurnChoice[];
+  races: number;
+  prize: number;
+  finished: boolean;
+  runId: number | null;
+}
+
+interface Run {
+  id: number;
+  egg_no: number;
+  name: string;
+  score: number;
+  prize: number;
+  created_at: string;
+  rank: { total: number } | null;
+}
+
+/** 今日の卵のようす。 */
+const seasonOf = async (b: B) => (await (await b('/api/kamo/season')).json()) as Season;
+/** 手もちの pt。 */
+const ptOf = async (b: B) => ((await (await b('/api/kamo/wallet')).json()) as { pt: number }).pt;
+
+/** 今日のカモを n 戦走らせる（ひと休み・パン）。 */
+async function race(b: B, name: string, n: number): Promise<TurnChoice[]> {
+  const turns: TurnChoice[] = [];
+  for (let k = 0; k < n; k++) {
+    const t: TurnChoice = { option: 0, training: 'rest', food: 'pan' };
+    expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
+    expect((await b('/api/kamo/season/turn', { week: DAY, name, turn: t })).status).toBe(200);
+    turns.push(t);
+  }
+  return turns;
+}
+
+/** 「引退させる」で引退の記録を送る。 */
+async function retire(b: B, eggNo: number, name: string, turns: TurnChoice[]): Promise<Response> {
+  return b('/api/kamo/run', { date: DAY, eggNo, name, turns, quiz: QUIZ, retire: true });
+}
+
+describe('順位は1羽目で・2羽目からの賞金の pt は3分の1（D221）', () => {
+  it('2羽目は順位に入らず、今日の順位は1羽目のまま。2羽目の賞金は3分の1が pt に入り、珍しさ pt はない', async () => {
+    const b = browser(setup(DAY));
+    const t0 = await race(b, 'ガー子', 2);
+    const r0 = await retire(b, 0, 'ガー子', t0);
+    expect(r0.status).toBe(200);
+    const run0 = (await r0.json()) as Run;
+    expect(run0.rank?.total).toBe(1);
+    expect((await b('/api/kamo/season/next-egg', {})).status).toBe(200);
+    const pt0 = await ptOf(b);
+
+    // 2羽目: 1戦ごとの賞金は3分の1だけ pt に入る
+    const t1 = await race(b, 'ピー太', 3);
+    const s1 = await seasonOf(b);
+    expect(s1.prize).toBeGreaterThan(0);
+    expect(await ptOf(b)).toBe(pt0 + prizePt(DAY, 1, s1.prize));
+    // 2羽目を引退させても、人と比べる順位はつかない。引退のときに足すのは賞金の残り（3分の1の分）だけ
+    const r1 = await retire(b, 1, 'ピー太', t1);
+    expect(r1.status).toBe(200);
+    const run1 = (await r1.json()) as Run;
+    expect(run1.rank).toBeNull();
+    expect(await ptOf(b)).toBe(pt0 + prizePt(DAY, 1, run1.prize));
+
+    // 今日の順位は1羽目（2羽目のほうが点が高くても）
+    const week = (await (await b('/api/kamo/week')).json()) as { rows: { duck: string }[]; total: number; mine: { duck: string } | null };
+    expect(week.total).toBe(1);
+    expect(week.mine?.duck).toBe('ガー子');
+    expect(week.rows.map((r) => r.duck)).toEqual(['ガー子']);
+  });
+
+  it('1羽目が走っているあいだは、走っている1羽目で順位に入る', async () => {
+    const b = browser(setup(DAY));
+    await race(b, 'ガー子', 1);
+    const week = (await (await b('/api/kamo/week')).json()) as { mine: { duck: string } | null };
+    expect(week.mine?.duck).toBe('ガー子');
+  });
+});

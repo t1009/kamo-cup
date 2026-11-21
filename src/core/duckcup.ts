@@ -17,6 +17,7 @@ import {
   TACTICS,
   WEATHERS,
   careerV2,
+  countsForRank,
   coursesFor,
   hashSeed,
   makeAbility,
@@ -62,7 +63,9 @@ export const SG_START_DELAY_MIN = 15;
  * G1（stage が kessho のレース）の1着があること: CPU の G1 の札・人が少ない夜の G1 メインレース・KAMO CUP の1着のどれでもよい。
  * G1 クラスのカモが G2・G3 の札を勝っても（記録の stage は g2・junkessho）出られない。
  */
-export function sgQualified(c: { races: readonly Pick<RaceRecord, 'stage' | 'place'>[] }): boolean {
+export function sgQualified(c: { races: readonly Pick<RaceRecord, 'stage' | 'place'>[]; date?: string; eggNo?: number }): boolean {
+  // 2026-11-22 の卵からは、その日の1羽目だけ（D221。2羽目からはおかわり）
+  if (c.date !== undefined && c.eggNo !== undefined && !countsForRank(c.date, c.eggNo)) return false;
   return c.races.some((r) => r.stage === 'kessho' && r.place === 1);
 }
 

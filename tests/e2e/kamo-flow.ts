@@ -15,7 +15,7 @@ import { chromium, type Page } from 'playwright';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { kamoKey } from '../../src/server/kamo.ts';
-import { careerV2, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
+import { careerV2, countsForRank, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
 import { SG_SIZE, SG_START_DELAY_MIN, sgQualified } from '../../src/core/duckcup.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { toB64url } from '../../src/server/kamopush.ts';
@@ -383,10 +383,10 @@ async function play(width: number): Promise<void> {
   assert.ok(!(await page.$('[data-run]')), '今日の卵をもう一度遊べてしまう');
   assert.ok(!(await page.$('[data-again]')), 'おかわりの卵のボタンが残っている');
   say(`${width}px: 引退のあとは、引退カードへのリンク`);
-  // 着せ替え（D214）: お店の「着せ替え（かぶりもの）」の欄に9つ。pt が足りればシルクハットを買ってかぶる。足りなければ買うボタンが押せない
+  // 着せ替え（D214）: お店の「着せ替え（かぶりもの）」の欄に16（10番からはお店だけ。D222）。pt が足りればシルクハットを買ってかぶる。足りなければ買うボタンが押せない
   await page.click('[data-shop]');
   await page.waitForSelector('[data-hat-shop]');
-  assert.equal(await page.locator('[data-hat-shop] .hat-row').count(), 9, '着せ替えのかぶりものが9つない');
+  assert.equal(await page.locator('[data-hat-shop] .hat-row').count(), 16, '着せ替えのかぶりものが16ない');
   await noOverflow(page, `お店の着せ替え（${width}px）`);
   const shopPt = Number(((await page.textContent('.shop-pt')) ?? '').replace(/\D/g, ''));
   const silk = page.locator('[data-hat-shop] [data-buy="hat3"]');
@@ -413,6 +413,13 @@ async function play(width: number): Promise<void> {
     await page.waitForSelector('[data-egg]');
     assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /2羽目/, '次の卵の画面に「2羽目」と出ない');
     assert.equal(await page.locator('.parents-box').count(), 0, '2羽目の卵に、親を選ぶ欄が出ている');
+    // 2羽目からはおかわり（D221）: 今日の順位に入らず、賞金の pt は3分の1と知らせる
+    const extraDay = !countsForRank(jstDay(await addClock(0)), 1);
+    assert.equal(
+      await page.locator('[data-extra-egg]').count(),
+      extraDay ? 1 : 0,
+      extraDay ? '2羽目の卵に、おかわりの知らせがない' : '前の日なのに、おかわりの知らせがある',
+    );
     await noOverflow(page, `2羽目の卵（${width}px）`);
     for (let i = 0; i < 10 && !(await page.$('.intro')); i++) {
       await page.click('[data-egg]').catch(() => undefined);

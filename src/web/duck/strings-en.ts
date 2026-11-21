@@ -307,6 +307,12 @@ export const EN: Record<string, string> = {
   '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
+  '今日のカモは引退しました。次の卵を割って、おかわりで何羽でも育てられます（今日の順位は1羽目で決まり。2羽目からは順位に入らず、賞金の pt は3分の1）。':
+    "Today's duck has retired. Crack another egg and raise as many as you like (only your first duck counts for today's standings; extra ducks earn 1/3 of the prize as pt).",
+  'KAMO CUP（SG）に出られるのは、その日の1羽目のカモだけです（2羽目からはおかわり）':
+    "Only the day's first duck can enter the KAMO CUP (SG). Extra ducks are just for fun.",
+  'おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）':
+    "Extra egg: it won't count for today's standings, and it earns 1/3 of the prize as pt.",
   'いちばん乗り！ まだだれも解除していなかった': 'First ever! Nobody had unlocked this yet',
   レア: 'Rare',
   集めた実績: 'Achievements',

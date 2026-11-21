@@ -9,6 +9,7 @@
  *   組待ちが10羽そろうたびに昼の組（10羽目の15分後に発走）。夜21時の組は、20時30分の組待ちの全員を1組にして、足りない枠を埋めて10羽立て。
  *   予想は、夜21時の組（今夜の予想レース）と、組が決まった昼の組（D217。kamopick.ts）。走らせた組は、どれも kamo_cup_heat に残し、出たカモのシーズンに1戦として足す。
  */
+import { prizePt } from '../core/duckrace.ts';
 import { duckNamesFor } from '../core/ducknames.ts';
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
@@ -455,7 +456,8 @@ async function runHeat(ctx: GameCtx, salt: string, plan: HeatPlan): Promise<void
     const c = after.career;
     // 夜の1戦の賞金も、手もちの pt へ（D210。前の賞金はシーズンの表から）
     const prev = await ctx.db.get<{ prize: number }>('SELECT prize FROM kamo_season WHERE player_id = ? AND week = ?', h.playerId, week);
-    await creditPrize(ctx, h.playerId, week, h.eggNo, turns.length, c.prize - Number(prev?.prize ?? 0), c.name);
+    // 2羽目からは3分の1（D221）
+    await creditPrize(ctx, h.playerId, week, h.eggNo, turns.length, prizePt(week, h.eggNo, c.prize) - prizePt(week, h.eggNo, Number(prev?.prize ?? 0)), c.name);
     const ghost = after.ghosts[after.ghosts.length - 1];
     await ctx.db.batch([
       {
