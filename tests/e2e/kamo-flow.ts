@@ -247,7 +247,11 @@ async function play(width: number): Promise<void> {
       await page.waitForSelector('text=決めました');
       await toTonight();
       await page.reload();
-      await page.waitForSelector('.season-box');
+      // 止まったときの画面を残す（D205 の見張り）
+      await page.waitForSelector('.season-box').catch(async (e: unknown) => {
+        if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/stuck-${width}.png`, fullPage: true });
+        throw e;
+      });
       continue;
     }
     if (await page.$('[data-run]')) {

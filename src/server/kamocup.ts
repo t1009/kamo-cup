@@ -55,6 +55,7 @@ import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
 import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
 import { FILL_COND_CENTER, FILL_COND_RANGE, PODIUM_PLACES, STALE_MINUTES } from './numbers.ts';
 import { LOOK_TOTAL } from '../core/duckalbum.ts';
+import { creditPrize } from './kamowallet.ts';
 
 /** その夜の出走表。 */
 export interface Night {
@@ -362,6 +363,9 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
       continue;
     }
     const c = after.career;
+    // 夜の1戦の賞金も、手もちの pt へ（D210。前の賞金はシーズンの表から）
+    const prev = await ctx.db.get<{ prize: number }>('SELECT prize FROM kamo_season WHERE player_id = ? AND week = ?', h.playerId, week);
+    await creditPrize(ctx, h.playerId, week, turns.length, c.prize - Number(prev?.prize ?? 0), c.name);
     const ghost = after.ghosts[after.ghosts.length - 1];
     await ctx.db.batch([
       {

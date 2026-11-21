@@ -907,7 +907,9 @@ describe('pt の使い道（D103）', () => {
     expect((await b('/api/kamo/season/turn', turn('okayu'))).status).toBe(400);
     // サイダーはいつでも
     expect((await b('/api/kamo/season/turn', turn('cider'))).status).toBe(200);
-    expect(((await (await b('/api/kamo/wallet')).json()) as W).pt).toBe(300);
+    // 減ってはいない。走った1戦の賞金だけ増える（D210）
+    const prize = ((await (await b('/api/kamo/season')).json()) as { prize: number }).prize;
+    expect(((await (await b('/api/kamo/wallet')).json()) as W).pt).toBe(300 + prize);
   });
 
   it('引退カードのリンクから来た人が今日の卵の1戦を走ると、シェアした人と来た人の両方に 100pt（D152。シェアのお礼 D104 はなくした）', async () => {

@@ -982,6 +982,32 @@ details.splits-box[open] summary {
   margin-top: 8px;
 }
 /* 下の読みもののリンク */
+/* pt が増えたときの「+〇」（D210。上へ跳ねて消える。ぼかしは使わず、3コマで動かす） */
+.pt-bar .link {
+  position: relative;
+}
+.pt-pop {
+  position: absolute;
+  right: 0;
+  top: -6px;
+  color: var(--yellow);
+  font-size: 14px;
+  animation: pt-pop 1.6s steps(4) forwards;
+  pointer-events: none;
+}
+@keyframes pt-pop {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pt-pop {
+    animation: none;
+  }
+}
 /* 画面の中の小さな文字のリンク（今日のカモへ・このカモを引退させる・カレンダーに入れる。D208・D209） */
 main .link {
   font: inherit;

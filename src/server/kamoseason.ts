@@ -15,6 +15,7 @@ import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
 import { cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, replayTurns, type Pedigree } from './kamo.ts';
 import type { Career, Lineage } from '../core/duckrace.ts';
 import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
+import { creditPrize } from './kamowallet.ts';
 
 /** シーズン（今日の卵）のようす（画面に返す）。 */
 export interface SeasonView {
@@ -34,6 +35,8 @@ export interface SeasonView {
   /** 3代の血統表（親を選んでいなければ null。D142）。 */
   pedigree: Pedigree | null;
   races: number;
+  /** このカモの賞金（1戦ごとに手もちの pt に入る。D210）。 */
+  prize: number;
   /** 前からの形を保つため（いつも空。1日の枠はなくなった）。 */
   slots: { slot: number; how: string }[];
   /** 前からの形を保つため（いつも 0）。 */
@@ -120,8 +123,8 @@ async function g1RunsNow(ctx: GameCtx, playerId: string, date: string): Promise<
 export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonView> {
   const today = jstDate(ctx.now());
   const week = today;
-  const row = await ctx.db.get<{ name: string; turns: string; stage: string }>(
-    'SELECT name, turns, stage FROM kamo_season WHERE player_id = ? AND week = ?',
+  const row = await ctx.db.get<{ name: string; turns: string; stage: string; prize: number }>(
+    'SELECT name, turns, stage, prize FROM kamo_season WHERE player_id = ? AND week = ?',
     playerId,
     week,
   );
@@ -149,6 +152,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     lineage: lineage ?? null,
     pedigree: await pedigreeOf(ctx, lineage),
     races: turns.length,
+    prize: Number(row?.prize ?? 0),
     slots: [],
     owed: 0,
     todayFree: !finished && (!g1Wait || v2),
@@ -228,6 +232,8 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
     careerScore(c),
     createdAt,
   );
+  // 賞金は1戦ごとに手もちの pt へ（D210）
+  await creditPrize(ctx, who.playerId, v.week, turns.length, c.prize - (before?.career.prize ?? 0), c.name);
   await ctx.db.run('INSERT OR IGNORE INTO kamo_day (player_id, date) VALUES (?, ?)', who.playerId, today);
   return getSeason(ctx, who.playerId);
 }

@@ -180,6 +180,7 @@ import {
   WATCH_POLL_WAIT_MS,
   AUTO_FOOD_DELAY_MS,
   AUTO_GO_DELAY_MS,
+  PT_POP_MS,
 } from './timing.ts';
 
 // ---------------------------------------------------------------- 画面で使う数（大きさ・数の上限など。時間の数は timing.ts）
@@ -612,7 +613,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     ${done ? '' : goingBar(v.week)}
     <section class="frame season-box">
       <div class="season-duck">${duck(c.look, 0, DUCK_SCALE_CARD, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>
-        <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${c.races.length}${tr('戦')}・${tr('賞金')} ${c.prize} pt</span></div>
+        <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${c.races.length}${tr('戦')}・${tr('このカモの賞金')} ${c.prize} pt</span></div>
         ${c.lineage ? `<div class="small lineage">${lineageLine(c.lineage)}</div>` : ''}${v.pedigree ? pedigreeHtml(c.name, v.pedigree) : ''}
         <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
       ${stripHtml(c)}
@@ -1261,13 +1262,21 @@ function bindPtBar(): void {
   if (!wallet && online) void refreshWallet();
 }
 
-/** pt の帯の数を、いまの財布に合わせる。 */
-function showPtBar(): void {
+/** pt の帯の数を、いまの財布に合わせる。増えたときは「+〇」を小さく跳ねさせる（D210。賞金が入ったのが見えるように）。 */
+function showPtBar(before?: number): void {
   const bar = app.querySelector('.pt-bar');
   const n = app.querySelector('[data-pt-bar-n]');
   if (!bar || !n || !wallet) return;
   n.textContent = wallet.pt.toLocaleString();
   bar.classList.remove('hide');
+  if (before !== undefined && wallet.pt > before) {
+    const pop = document.createElement('span');
+    pop.className = 'pt-pop dot';
+    pop.textContent = `+${(wallet.pt - before).toLocaleString()}`;
+    bar.querySelector('.link')?.appendChild(pop);
+    sfx('reward');
+    window.setTimeout(() => pop.remove(), PT_POP_MS);
+  }
 }
 
 /** 財布を読みなおす（今日の決勝の的中も、ここでサーバーが足す）。 */
@@ -1275,8 +1284,9 @@ async function refreshWallet(): Promise<void> {
   try {
     const res = await fetch('/api/kamo/wallet', { credentials: 'same-origin' });
     if (res.ok) {
+      const before = wallet?.pt;
       wallet = (await res.json()) as Wallet;
-      showPtBar();
+      showPtBar(before);
       // 払い戻しで解除した実績（D166）
       checkUnlocks();
     }
@@ -2837,6 +2847,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>
     ${demo ? '' : betText}
     <div class="go-dock"><button class="go dot" data-next>${demo ? tr('卵にもどる') : tr('次へ')}</button></div>`);
+  // 1戦ごとの賞金が手もちの pt に入っている（D210）。上の帯を読みなおして、増えた分を見せる
+  if (online && !demo) void refreshWallet();
   app.querySelector('[data-next]')!.addEventListener('click', (ev) => {
     const btn = ev.currentTarget as HTMLButtonElement;
     if (btn.dataset.done) return;

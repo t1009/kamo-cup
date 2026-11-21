@@ -66,3 +66,5 @@ export const ACH_TOAST_GAP_MS = 2900;
 export const AUTO_FOOD_DELAY_MS = 500;
 /** 「おまかせで出走」で、選び終わってから出走するまでの間（ミリ秒。選んだ札と、調教・エサのようすを一目見せる。D208）。 */
 export const AUTO_GO_DELAY_MS = 900;
+/** pt が増えたときの「+〇」を見せる長さ（ミリ秒。D210）。 */
+export const PT_POP_MS = 1600;

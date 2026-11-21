@@ -34,6 +34,24 @@ export async function credit(ctx: GameCtx, playerId: string, kind: string, ref: 
   return r.changes > 0;
 }
 
+/**
+ * 1戦ぶんの賞金を、手もちの pt に入れる（D210。走るたびに増えるのが見えるように。同じ日の同じ戦目は1回だけ）。
+ * gain は、そのレースで増えた賞金（0 以下なら何もしない）。
+ */
+export async function creditPrize(ctx: GameCtx, playerId: string, week: string, raceNo: number, gain: number, name: string): Promise<void> {
+  if (gain > 0) await credit(ctx, playerId, 'prize', `${week}:${raceNo}`, gain, name);
+}
+
+/** その日の今日の卵で、1戦ごとにもう入れた賞金の合計（引退のときに二重に入れないため。D210）。 */
+export async function prizeCredited(ctx: GameCtx, playerId: string, week: string): Promise<number> {
+  const r = await ctx.db.get<{ n: number | null }>(
+    "SELECT SUM(amount) AS n FROM kamo_pt_log WHERE player_id = ? AND kind = 'prize' AND ref LIKE ?",
+    playerId,
+    `${week}:%`,
+  );
+  return Number(r?.n ?? 0);
+}
+
 /** いまの pt。 */
 export async function balance(ctx: GameCtx, playerId: string): Promise<number> {
   const r = await ctx.db.get<{ n: number | null }>('SELECT SUM(amount) AS n FROM kamo_pt_log WHERE player_id = ?', playerId);

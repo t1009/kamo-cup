@@ -39,7 +39,7 @@ import { FIELD_SIZE, rulesFor } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { FRAME_COLORS, STAGE_STYLES } from '../core/duckshop.ts';
-import { credit, equipOf } from './kamowallet.ts';
+import { credit, equipOf, prizeCredited } from './kamowallet.ts';
 import { EN } from '../web/duck/strings-en.ts';
 import { toEnglish } from '../web/duck/trx.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -494,8 +494,9 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
       ? { top: real.topPercent, trials: real.total, kind: 'real' }
       : { top: topPercentOf(ghostsBetter(career, 0, GHOST_TRIALS), GHOST_TRIALS), trials: GHOST_TRIALS, kind: 'ghost' };
   await ctx.db.run('UPDATE kamo_run SET top_percent = ?, trials = ?, rank_kind = ? WHERE id = ?', rank.top, rank.trials, rank.kind, row.id);
-  // pt: 賞金と珍しさ pt（記録ごとに1回だけ。D103）
-  await credit(ctx, who.playerId, 'run', String(row.id), Number(row.prize) + rarityPoints(rank.top), row.name);
+  // pt: 賞金と珍しさ pt（記録ごとに1回だけ。D103）。1戦ごとにもう入れた賞金は引く（D210）
+  const paid = await prizeCredited(ctx, who.playerId, input.date);
+  await credit(ctx, who.playerId, 'run', String(row.id), Math.max(0, Number(row.prize) - paid) + rarityPoints(rank.top), row.name);
   return { ...row, top_percent: rank.top, trials: rank.trials, rank_kind: rank.kind };
 }
 

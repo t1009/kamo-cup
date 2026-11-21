@@ -298,6 +298,7 @@ export const EN: Record<string, string> = {
   '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
+  このカモの賞金: "This duck's prize",
   このカモを引退させる: 'Retire this duck',
   今夜21時のレースを予想する: "Predict tonight's 21:00 race",
   '毎晩20時20分のお知らせを、カレンダーに入れる': 'Add the nightly 20:20 reminder to your calendar',
