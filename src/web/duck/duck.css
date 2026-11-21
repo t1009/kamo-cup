@@ -982,6 +982,22 @@ details.splits-box[open] summary {
   margin-top: 8px;
 }
 /* 下の読みもののリンク */
+/* 画面の中の小さな文字のリンク（今日のカモへ・このカモを引退させる・カレンダーに入れる。D208・D209） */
+main .link {
+  font: inherit;
+  font-size: 14px;
+  color: var(--sky);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 12px 8px;
+  min-height: 44px;
+}
+main .link.small {
+  font-size: 13px;
+  color: var(--stone);
+}
 .kc-foot {
   display: flex;
   flex-wrap: wrap;
@@ -1364,26 +1380,31 @@ div.kotsu.learned {
 .memo-more {
   margin-top: 6px;
 }
-/* たためる読みメモ（D138） */
-.memo-fold > summary {
+/* たためる読みメモ（D138）と、たためる「これまで」（D208） */
+.memo-fold > summary,
+.history-fold > summary {
   list-style: none;
   cursor: pointer;
 }
-.memo-fold > summary::-webkit-details-marker {
+.memo-fold > summary::-webkit-details-marker,
+.history-fold > summary::-webkit-details-marker {
   display: none;
 }
-.memo-fold > summary h2 {
+.memo-fold > summary h2,
+.history-fold > summary h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 4px;
 }
-.memo-fold .fold-mark::after {
+.memo-fold .fold-mark::after,
+.history-fold .fold-mark::after {
   content: '▼';
   font-size: 16px;
   color: var(--sky);
 }
-.memo-fold[open] .fold-mark::after {
+.memo-fold[open] .fold-mark::after,
+.history-fold[open] .fold-mark::after {
   content: '▲';
 }
 .memo-fold .memo-mini {

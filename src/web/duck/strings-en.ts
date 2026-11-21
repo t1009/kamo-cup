@@ -297,6 +297,14 @@ export const EN: Record<string, string> = {
   羽: '',
   '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
+  おまかせで出走: 'Auto race',
+  このカモを引退させる: 'Retire this duck',
+  今夜21時のレースを予想する: "Predict tonight's 21:00 race",
+  '毎晩20時20分のお知らせを、カレンダーに入れる': 'Add the nightly 20:20 reminder to your calendar',
+  'おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から':
+    'Picks the suggested race, training and food, and runs. To choose yourself, use the options below',
+  次のレースへ: 'Next race',
+  '調教とエサのようすを見ています…': 'Watching the training and feeding…',
   '調教（おすすめ）': 'Training (recommended)',
   'まだ{n}人なので、同じ卵をでたらめに育てた{t}羽と比べた順位': 'Only {n} players so far, so ranked against {t} random raisings of the same egg',
   '4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。':
@@ -335,7 +343,6 @@ export const EN: Record<string, string> = {
   次へ: 'Next',
   '勝って、やる気が上がった': 'Won — motivation up',
   '負けが大きくて、やる気が下がった': 'Big loss — motivation down',
-  次のレースへ: 'Next race',
   着で: ' place — on to the ',
   'へ。賞金': '. Prize',
   へ: '',

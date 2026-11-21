@@ -87,7 +87,8 @@ async function noOverflow(page: Page, where: string): Promise<void> {
 
 /** 出走前の手順（レースを選ぶ → 調教 → エサ → 作戦）をして、出走する。 */
 async function runOneRace(page: Page, k: number, width: number): Promise<void> {
-  await page.waitForSelector('[data-start]');
+  await page.waitForSelector('[data-start]', { state: 'attached' });
+  let auto = false;
   await noOverflow(page, `出走前 ${k + 1}（${width}px）`);
   // はじめての人の1戦目（D183）: 選ぶ欄はしまってあり、おすすめで決まっている。出走を押すだけ
   if (await page.$('[data-easy]')) {
@@ -95,11 +96,9 @@ async function runOneRace(page: Page, k: number, width: number): Promise<void> {
     assert.equal(await page.locator('details.paddock:visible').count(), 0, 'はじめての1戦目なのに出走表の「見かた」が出ている（D187）');
     await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
   } else if (k === 2 && (await page.$('[data-auto]'))) {
-    // 3戦目は「おすすめで決める」の1回で出走できるか（D137）
+    // 3戦目は「おまかせで出走」の1回で、選ぶのも出走もぜんぶ（D208: 2戦目からも1タップで走れる）
     await page.click('[data-auto]');
-    await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
-    assert.equal(await page.locator('[data-t][aria-pressed="true"]').count(), 1, 'おすすめで調教が選ばれていない');
-    assert.equal(await page.locator('[data-f][aria-pressed="true"]').count(), 1, 'おすすめでエサが選ばれていない');
+    auto = true;
   } else {
     if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
     // 2戦目は調教「ふれあう」で信頼を上げる（D196）。読みメモの信頼は 0 → 次の出走前に 1
@@ -113,8 +112,10 @@ async function runOneRace(page: Page, k: number, width: number): Promise<void> {
     await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
     if (await page.$('[data-tac="sashi"]')) await page.click('[data-tac="sashi"]');
   }
-  if (await page.$('[data-b="1"]')) await page.click('[data-b="1"]');
-  await page.click('[data-start]');
+  if (!auto) {
+    if (await page.$('[data-b="1"]')) await page.click('[data-b="1"]');
+    await page.click('[data-start]');
+  }
   // レースの画面（結果へのボタン）を待つ。調教の画面にも canvas があるので canvas では待たない。出ないときは、画面に出たエラーの文を見せる
   await page.waitForSelector('[data-skip]', { timeout: 15000 }).catch(async () => {
     throw new Error(`レースが始まらない: ${(await page.textContent('[data-go-err]').catch(() => null)) ?? '（エラーの文なし）'}`);
@@ -183,7 +184,11 @@ async function play(width: number): Promise<void> {
   // 1戦目。走ったら今日のカモの画面
   await runOneRace(page, 0, width);
   await page.click('[data-next]');
+  // 結果の「次へ」は、今日のカモの画面を通さず、そのまま次の出走前へ（D208。勝ち上がったときは、合間の画面から）
   if (await page.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await page.click('[data-go]');
+  await page.waitForSelector('[data-start]', { state: 'attached', timeout: 15000 });
+  assert.ok(await page.$('[data-home]'), '出走前の画面から、今日のカモへ戻るリンクがない');
+  await page.click('[data-home]');
   await page.waitForSelector('.season-box');
   await noOverflow(page, `今日のカモ（${width}px）`);
   // 開き直しても、サーバーに残った手順から続き（1戦走ったところ）
@@ -201,6 +206,12 @@ async function play(width: number): Promise<void> {
     if (await page.$('[data-qs]')) break;
     if (await page.$('[data-quiz]')) {
       await page.click('[data-quiz]');
+      continue;
+    }
+    // 結果のあとは、そのまま次の出走前（D208）
+    if (await page.$('[data-start]')) {
+      await runOneRace(page, races++, width);
+      await page.click('[data-next]');
       continue;
     }
     if (await page.$('[data-go]')) {
@@ -252,7 +263,8 @@ async function play(width: number): Promise<void> {
     await page.reload();
     await page.waitForSelector('.season-box');
   }
-  assert.ok(races <= 10, `1日に${races}戦も走れてしまう`);
+  // 版2（D204）は1日の上限がなく、成長の型の戦数（15戦まで）で衰えきって引退する
+  assert.ok(races <= 16, `1日に${races}戦も走れてしまう`);
   say(`${width}px: その日のうちに ${races} 戦＋21時の G1 ${cups} 回`);
   await page.waitForSelector('[data-qs]');
   await noOverflow(page, `読み当て（${width}px）`);
@@ -351,6 +363,9 @@ async function play(width: number): Promise<void> {
   await runOneRace(page, 0, width);
   await page.click('[data-next]');
   if (await page.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await page.click('[data-go]');
+  // 結果のあとは次の出走前（D208）。今日のカモへ戻る
+  await page.waitForSelector('[data-start]', { state: 'attached', timeout: 15000 });
+  await page.click('[data-home]');
   await page.waitForSelector('.season-box');
   assert.match((await page.textContent('.season-duck .lineage')) ?? '', /2代目/, '今日のカモの画面に血統が出ない');
   say(`${width}px: 次の日、前の日のカモを親にして2代目`);
@@ -366,7 +381,15 @@ async function openVs(page: Page): Promise<void> {
   await page.waitForSelector('[data-duel-new]');
 }
 
-/** 卵を割って名前をつけ、今日の1戦を走って、今週の画面まで（対戦の試験の下ごしらえ）。 */
+/** 結果の「次へ」のあと、今日のカモの画面へ（D208: 次へは次の出走前へ進むので、出走前の「今日のカモへ」で戻る。勝ち上がりの合間の画面もはさむ）。 */
+async function toHome(page: Page): Promise<void> {
+  if (await page.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await page.click('[data-go]');
+  await page.waitForSelector('[data-start]', { state: 'attached', timeout: 15000 });
+  await page.click('[data-home]');
+  await page.waitForSelector('.season-box');
+}
+
+/** 卵を割って名前をつけ、1戦目の出走前へ。 */
 async function hatchAndRun(page: Page, name: string): Promise<void> {
   await page.waitForSelector('[data-egg]');
   for (let i = 0; i < 10 && !(await page.$('[data-name]')); i++) {
@@ -394,7 +417,7 @@ async function versus(width: number): Promise<void> {
   await hatchAndRun(a, 'カモエー');
   await runOneRace(a, 0, width);
   await a.click('[data-next]');
-  if (await a.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await a.click('[data-go]');
+  await toHome(a);
   await openVs(a);
   await a.click('[data-duel-new]');
   await a.waitForSelector('[data-vt]');
@@ -425,14 +448,14 @@ async function versus(width: number): Promise<void> {
   await b.click('[data-back]');
   await runOneRace(b, 0, width);
   await b.click('[data-next]');
-  if (await b.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await b.click('[data-go]');
+  await toHome(b);
   await b.waitForSelector('[data-versus]');
   say(`${width}px: リンクから卵を割って挑戦状を受け、そのまま今日の1戦へ`);
-  // A の画面に、挑戦状の結果
+  // A の対戦のメニューに、挑戦状の結果（D209: 日中のホームの対戦の欄はやめて、下の「対戦」から見る）
   await a.click('[data-back]');
+  await openVs(a);
   await a.waitForSelector('.duel-row');
   // 対戦のメニューは挑戦状だけ（いっせいレース・招待レースは D207 で外した）
-  await openVs(a);
   assert.equal(await a.locator('[data-live], [data-room-new]').count(), 0, 'いっせいレース・招待レースのボタンが残っている');
   await noOverflow(a, `対戦のメニュー（${width}px）`);
   assert.deepEqual(errors, [], '画面のエラー（対戦）');
@@ -562,7 +585,8 @@ async function cupFlow(width: number, n: number): Promise<void> {
   assert.match((await page.textContent('.res-head')) ?? '', /KAMO CUP 本戦/);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup-result-${width}.png`, fullPage: true });
   await page.click('[data-next]');
-  await page.waitForSelector('.season-box, [data-qs]');
+  // 版2（D204）は KAMO CUP のあとも走れるので、そのまま次の出走前に進むこともある（D208）
+  await page.waitForSelector('.season-box, [data-qs], [data-start]');
   say(`${width}px: 毎晩21時の KAMO CUP（人のカモ ${n}羽の10羽立ての本戦。昼に決める → 20時30分に出走表 → 21時 → 結果）`);
   assert.deepEqual(errors, [], '画面のエラー（KAMO CUP）');
   await browser.close();
@@ -642,6 +666,9 @@ async function pwaFlow(width: number): Promise<void> {
   await runOneRace(page, 0, width);
   await page.click('[data-next]');
   if (await page.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await page.click('[data-go]');
+  // 結果のあとは次の出走前（D208）。今日のカモへ戻る
+  await page.waitForSelector('[data-start]', { state: 'attached', timeout: 15000 });
+  await page.click('[data-home]');
   await page.waitForSelector('.season-box');
   await page.waitForSelector('[data-push-on]', { timeout: 10000 });
   await noOverflow(page, `通知のボタン（${width}px）`);

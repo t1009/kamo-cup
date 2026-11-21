@@ -64,3 +64,5 @@ export const ACH_TOAST_REMOVE_MS = 2700;
 export const ACH_TOAST_GAP_MS = 2900;
 /** 「おすすめで決める」で、調教のようすを見せ終わってから、エサを選ぶまでの間（ミリ秒。D194）。 */
 export const AUTO_FOOD_DELAY_MS = 500;
+/** 「おまかせで出走」で、選び終わってから出走するまでの間（ミリ秒。選んだ札と、調教・エサのようすを一目見せる。D208）。 */
+export const AUTO_GO_DELAY_MS = 900;
