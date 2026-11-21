@@ -14,7 +14,7 @@ import {
   OPPONENT_LEVEL,
   SECTIONS,
   SECTION_LABEL,
-  TACTICS,
+  cpuTactic,
   WEATHERS,
   careerV2,
   countsForRank,
@@ -278,7 +278,7 @@ export function hourlyField(date: string, hour: number, ghosts: readonly Entrant
       ability: makeAbility(r, OPPONENT_LEVEL.kessho),
       cond: (r() - HOURLY_CPU_COND_CENTER) * HOURLY_CPU_COND_RANGE,
       look: Math.floor(r() * LOOK_TOTAL),
-      tactic: TACTICS[Math.floor(r() * TACTICS.length)]!,
+      tactic: cpuTactic(rulesFor(date), r()),
     });
   }
   return shuffled(out, seed ^ HOURLY_SALT.lanes).map((e, i) => ({ ...e, lane: i + 1 }));

@@ -70,6 +70,10 @@ import {
   TACTICS,
   TACTIC_LABEL,
   TACTIC_NOTE,
+  tacticsFor,
+  isFront,
+  rulesOf as rulesOfCareer,
+  kuseNote,
   TRAINING_LABEL,
   WEATHER_LABEL,
   closeSeason,
@@ -89,7 +93,6 @@ import {
   type Parent,
   RULES_LATEST,
   KUSE_NAME,
-  KUSE_NOTE,
   type Kuse,
   CLASS_ORDER,
   GRADE_EARN,
@@ -1334,7 +1337,8 @@ function wazaRow(c: Career): string {
 }
 
 /** 悪いくせの札（赤。D113）。押すと効き目が見える（title）。 */
-const kuseChips = (ks: readonly Kuse[]) => ks.map((k) => `<span class="tag kuse" title="${esc(tr(KUSE_NOTE[k]))}">${esc(tr(KUSE_NAME[k]))}</span>`).join('');
+const kuseChips = (ks: readonly Kuse[], rules = 1) =>
+  ks.map((k) => `<span class="tag kuse" title="${esc(tr(kuseNote(k, rules)))}">${esc(tr(KUSE_NAME[k]))}</span>`).join('');
 
 /** 見た目の名前（部品の名前を「・」でつないだもの）を今の言語に。 */
 const lookLabel = (l: number): string =>
@@ -1731,7 +1735,7 @@ function introScreen(): void {
     <div class="center">
       <div class="small">${tr('見た目 #')}${String(c.look).padStart(LOOK_DIGITS, '0')}　${esc(lookLabel(c.look) || tr('ふつう'))}</div>
       <div class="small muted">${tr('見た目は1000種類（強さとは関係なし）')}</div></div>
-    ${(c.kuse ?? []).length ? `<section class="frame small kuse-box"><h2>${tr('生まれつきのくせ')}</h2>${(c.kuse ?? []).map((k) => `<div>${kuseChips([k])}　${esc(tr(KUSE_NOTE[k]))}</div>`).join('')}<div class="muted">${tr('くせがあるぶん、得意な区間が速い（くせ1つで +1）。くせが出る場面を避けるのが腕の見せどころ')}</div></section>` : ''}
+    ${(c.kuse ?? []).length ? `<section class="frame small kuse-box"><h2>${tr('生まれつきのくせ')}</h2>${(c.kuse ?? []).map((k) => `<div>${kuseChips([k], rulesOfCareer(c))}　${esc(tr(kuseNote(k, rulesOfCareer(c))))}</div>`).join('')}<div class="muted">${tr('くせがあるぶん、得意な区間が速い（くせ1つで +1）。くせが出る場面を避けるのが腕の見せどころ')}</div></section>` : ''}
     <button type="submit" class="go dot" data-go>${tr('1戦目へ')}</button>
     </form>`);
   const input = app.querySelector<HTMLInputElement>('[data-name]')!;
@@ -2123,7 +2127,7 @@ function paddock(): void {
     const bets = crowdBets(marks, option.seed + CROWD_SEED_SHIFT);
     const odds = parimutuelOdds(bets.stakes);
     fieldInfo = { field, option, marks, odds, crowd: final ? bets.counts : null };
-    const advice = tournament ? tacticAdvice(field, memo) : null;
+    const advice = tournament ? tacticAdvice(field, memo, rulesOfCareer(c)) : null;
     if (advice && autoTactic) {
       autoTactic = false;
       tactic = advice.pick;
@@ -2136,14 +2140,19 @@ function paddock(): void {
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
           <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
-          ${tournament ? `<td class="tac dot ${e.tactic === 'senko' ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td></tr>`,
+          ${tournament ? `<td class="tac dot ${isFront(e.tactic) ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td></tr>`,
           )
           .join('')}</table>
         <details class="paddock"><summary class="small dot">${tr('見かた')}</summary><div class="small muted">${markLegend()}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${tr('予想オッズは、見物人300人（仮の人たち）の予想から。')}</div></details></section>
       ${
         tournament
           ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
-        <div class="train">${TACTICS.map((t) => `<button class="chip big tac-btn" data-tac="${t}" aria-pressed="${t === tactic}">${tr(TACTIC_LABEL[t])}<span class="tac-plain">${tr(TACTIC_PLAIN[t])}</span></button>`).join('')}</div>
+        <div class="train tacs">${tacticsFor(rulesOfCareer(c))
+          .map(
+            (t) =>
+              `<button class="chip big tac-btn" data-tac="${t}" aria-pressed="${t === tactic}">${tr(TACTIC_LABEL[t])}<span class="tac-plain">${tr(TACTIC_PLAIN[t])}</span></button>`,
+          )
+          .join('')}</div>
         <div class="small">${esc(tr(TACTIC_LABEL[tactic]))}${tr('：')}${esc(tr(TACTIC_NOTE[tactic]))}</div>
         ${advice ? `<div class="small train-hint">${px('kuma', 1)}${esc(trx(advice.text))}</div>` : ''}</section>`
           : ''
@@ -2480,7 +2489,7 @@ function formHtml(runs: readonly PastRun[], e: Entrant): string {
 
 /** 成績表の読み方（決勝の予想の上に1回）。先行の数も書く。 */
 function formGuide(field: readonly Entrant[]): string {
-  const senko = field.filter((x) => x.tactic === 'senko').length;
+  const senko = field.filter((x) => isFront(x.tactic)).length;
   const pace =
     senko >= SENKO_CROWD
       ? tr('先行が多い。前がばてて、差しが届きそう')
@@ -2493,7 +2502,14 @@ function formGuide(field: readonly Entrant[]): string {
 }
 
 /** 作戦の、ふつうの言葉（競馬の言葉が分からない人向け）。 */
-const TACTIC_PLAIN: Record<Tactic, string> = { senko: '前の方で粘る', sashi: '後ろから追いこむ', jizai: 'おまかせ' };
+const TACTIC_PLAIN: Record<Tactic, string> = {
+  oonige: 'はじめから飛ばす',
+  nige: '先頭で逃げる',
+  senko: '前の方で粘る',
+  jizai: 'おまかせ',
+  sashi: '後ろから追いこむ',
+  oikomi: '最後方から一気',
+};
 
 /** 記者の予想の印のドット絵（D175。フォントの ◎○▲△ はなめらかな線で、ドットの画面で浮くので、9×9 の絵にする）。 */
 const MARK_SPRITE: Record<string, string> = { '◎': 'mark-honmei', '○': 'mark-taiko', '▲': 'mark-tanana', '△': 'mark-renka' };
@@ -2828,6 +2844,11 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   }
   // このレースで覚えたわざ
   const learned = rc.outcome?.career.races[rc.outcome.career.races.length - 1]?.learned ?? [];
+  // このレースで直ったくせ（D236）
+  const cured = rc.outcome?.career.races[rc.outcome.career.races.length - 1]?.cured ?? [];
+  const curedLine = cured.length
+    ? `<div class="waza-new" data-cured><span class="dot">${tr('くせが直った！')}</span>${cured.map((k) => `<div class="small"><b>${esc(tr(KUSE_NAME[k]))}</b>　${tr('自信がついて、もう出遅れない')}</div>`).join('')}</div>`
+    : '';
   const learnedLine = learned.length
     ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>　${esc(wazaEffect(w))}</div>`).join('')}</div>`
     : '';
@@ -2847,11 +2868,12 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     : [...new Set<Quirk>([...result.events.filter((e) => e.i === me && e.trait).map((e) => e.trait!), ...(rc.traitSeen ? [rc.traitSeen] : [])])];
   // 勝ったほかの人のカモ（ゴースト）の数
   const beat = rc.outcome ? rc.outcome.beat : me >= 0 ? result.order.slice(place).filter((i) => field[i]!.owner).length : 0;
-  const senkoN = field.filter((e) => e.tactic === 'senko').length;
+  const senkoN = field.filter((e) => isFront(e.tactic)).length;
+  const sixTactics = c !== null && tacticsFor(rulesOfCareer(c)).length > TACTICS.length;
   const extraReview = [
     ...(rc.tactic
       ? [
-          `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${tr('」。このレースの先行は')}${senkoN}${tr('羽')}${senkoN >= SENKO_CROWD ? tr('（前が競り合ってばてやすい）') : ''}`,
+          `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${sixTactics ? tr('」。このレースの前に行くカモは') : tr('」。このレースの先行は')}${senkoN}${tr('羽')}${senkoN >= SENKO_CROWD ? tr('（前が競り合ってばてやすい）') : ''}`,
         ]
       : []),
     // 性格の名前は、信頼が上がってから（D201。信頼が低いうちは、かけらが見えたことだけ。くわしくは実況と読みメモの手がかりで）
@@ -2870,7 +2892,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${myDuck(c.look, DUCK_SCALE_CARD, happy ? 'joy' : place >= SAD_PLACE ? 'sad' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
         <div class="dot hero-line${champ ? ' champ' : ''}">${champ ? `${trx(careerHead(rc.outcome!.career))}${lang === 'en' ? '!' : '！'}` : happy ? (up ? (rc.outcome!.career.stage === 'retired' ? `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('に届いた！（今日はここまで）')}` : `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}`) : ticketNow ? tr('KAMO CUP の出走権を獲得！') : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
-        ${retNote ? `<div class="retire-note" data-retire-note>${tr(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${learnedLine}${albumLine}
+        ${retNote ? `<div class="retire-note" data-retire-note>${tr(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${learnedLine}${curedLine}${albumLine}
         <div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : '↓'}</span>` : ''}</div>${after.note ? `<div class="small mot-note">${esc(tr(after.note))}</div>` : ''}</div></div>`
     }
     ${demo ? betText : ''}

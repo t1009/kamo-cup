@@ -5,6 +5,7 @@
  */
 import {
   TACTIC_LABEL,
+  isFront,
   STATS,
   QUIRKS,
   RACE_LEN,
@@ -165,13 +166,29 @@ export interface Fit {
   why: string;
 }
 
+/** 作戦が6つになった決まりの版（D234）と、追い込みをすすめる前に行くカモの数。 */
+const SIX_TACTICS_RULES = 3;
+const FAST_PACE_FRONT = 3;
+
 /**
  * 作戦の目安（トーナメント）。出走表のほかのカモの先行の数と、読みメモで見えた性格から。
  * 先行が多いと競り合ってばてるので差し、先行がいなければ先行、1羽なら性格しだい。
+ * 版3（D234）は、前に行くカモ（大逃げ・逃げ・先行）の数で: 3羽以上は追い込み、2羽は差し、1羽は先行（好位差し）、いなければ逃げ。
  */
-export function tacticAdvice(field: Entrant[], memo: Memo): { pick: Tactic; text: string } {
-  const others = field.filter((e) => !e.isPlayer && e.tactic === 'senko').length;
+export function tacticAdvice(field: Entrant[], memo: Memo, rules = 2): { pick: Tactic; text: string } {
   const seen = new Set(memo.traits.map((t) => t.trait));
+  if (rules >= SIX_TACTICS_RULES) {
+    const front = field.filter((e) => !e.isPlayer && isFront(e.tactic)).length;
+    if (front >= FAST_PACE_FRONT) return { pick: 'oikomi', text: `前に行くカモが${front}羽。ペースが速くなって前がばてそうなので、「追い込み」が届きそう` };
+    if (front === 2) return { pick: 'sashi', text: '前に行くカモが2羽。前で競り合いそうなので、「差し」が届きそう' };
+    if (front === 0) {
+      if (seen.has('nonbiri')) return { pick: 'jizai', text: '前に行くカモはいないが、のんびり屋はスタートが遅い。「自在」が無難' };
+      return { pick: 'nige', text: '前に行くカモがいない。「逃げ」で先頭に立てば、だれにも競られずに残れそう' };
+    }
+    if (seen.has('oikomi')) return { pick: 'sashi', text: '前に行くカモは1羽。追いこみの性格が見えているので「差し」が合いそう' };
+    return { pick: 'senko', text: '前に行くカモは1羽。そのすぐ後ろにつける「先行」なら、直線で抜け出せそう' };
+  }
+  const others = field.filter((e) => !e.isPlayer && e.tactic === 'senko').length;
   if (others >= 2) return { pick: 'sashi', text: `ほかに先行が${others}羽。前で競り合ってばてそうなので、「差し」が届きそう` };
   if (others === 0) {
     if (seen.has('nonbiri')) return { pick: 'jizai', text: '先行がいないが、のんびり屋はスタートが遅い。「自在」が無難' };

@@ -107,6 +107,10 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
     /^ほかに先行が(\d+)羽。前で競り合ってばてそうなので、「差し」が届きそう$/,
     (m) => `${m[1]} other front-runners. They will fight and fade, so a closer should get there`,
   ],
+  [
+    /^前に行くカモが(d+)羽。ペースが速くなって前がばてそうなので、「追い込み」が届きそう$/,
+    (m) => `${m[1]} front-runners. The pace will be fast and they will fade, so a late charge should get there`,
+  ],
   // 答え合わせ
   [/^実は(.+?)の日が得意でした$/, (m) => `It actually loved ${L(m[1]!).toLowerCase()} days`],
   [/^実は(.+?)が得意でした$/, (m) => `It was actually strong on ${L(m[1]!).toLowerCase()}`],

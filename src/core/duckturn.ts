@@ -34,7 +34,7 @@ import {
   MOTIVATION_SPEED,
   SECTIONS,
   STAGE_LABEL,
-  TACTICS,
+  tacticsFor,
   WEATHERS,
   type Career,
   type Entrant,
@@ -91,7 +91,7 @@ export function validChoice(c: Career, key: string, x: unknown): x is TurnChoice
     TRAININGS.includes(o.training as Training) &&
     FOODS.includes(o.food as Food) &&
     foodAvailable(c, o.food as Food) &&
-    (o.tactic === undefined || TACTICS.includes(o.tactic as Tactic)) &&
+    (o.tactic === undefined || tacticsFor(rulesOf(c)).includes(o.tactic as Tactic)) &&
     (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0)) &&
     (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0))
   );

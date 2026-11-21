@@ -88,15 +88,50 @@ export function hasTrait(a: Ability, q: Quirk): boolean {
   return a.quirk === q || a.quirk2 === q;
 }
 
-/** 作戦（トーナメントで選ぶ）。カモの持久力と性格で、合う作戦が変わる。 */
-export type Tactic = 'senko' | 'sashi' | 'jizai';
+/** 作戦（トーナメントで選ぶ）。カモの持久力と性格で、合う作戦が変わる。大逃げ・逃げ・追い込みは決まりの版3から（D234）。 */
+export type Tactic = 'oonige' | 'nige' | 'senko' | 'jizai' | 'sashi' | 'oikomi';
+/** 版2までの作戦（前の記録の並びのまま）。 */
 export const TACTICS: readonly Tactic[] = ['senko', 'sashi', 'jizai'];
-export const TACTIC_LABEL: Record<Tactic, string> = { senko: '先行', sashi: '差し', jizai: '自在' };
+/** すべての作戦（前に行く順）。 */
+export const ALL_TACTICS: readonly Tactic[] = ['oonige', 'nige', 'senko', 'jizai', 'sashi', 'oikomi'];
+/** 前に行く作戦（ペースを速くする。D234）。 */
+export const FRONT_TACTICS: readonly Tactic[] = ['oonige', 'nige', 'senko'];
+/** 作戦を6つにした決まりの版（D234）。 */
+const SIX_TACTICS_RULES = 3;
+export const TACTIC_LABEL: Record<Tactic, string> = { oonige: '大逃げ', nige: '逃げ', senko: '先行', jizai: '自在', sashi: '差し', oikomi: '追い込み' };
 export const TACTIC_NOTE: Record<Tactic, string> = {
+  oonige: 'はじめから全力で大きく離す。だれも追ってこなければ残るが、競られると最後に大きくばてる',
+  nige: '先頭に立って逃げる。前に行くカモが多いと競り合って、最後にばてる',
   senko: '前半に飛ばして押し切る。ほかに先行が多いと競り合って、最後にばてる',
   sashi: '前半は控えて、最後に伸びる。先行が多いレースほど届く',
+  oikomi: '最後方で待って、最後の直線で一気に伸びる。前に行くカモが多いほど届き、少ないと届かない',
   jizai: '流れに任せる（得も損もない）',
 };
+
+/** その日の決まりの版で選べる作戦（D234。版3から6つ）。 */
+export function tacticsFor(rules: number): readonly Tactic[] {
+  return rules >= SIX_TACTICS_RULES ? ALL_TACTICS : TACTICS;
+}
+
+/** CPU の作戦の選ばれやすさ（版3。前に行く作戦が全体の3分の1ほどで、版2の先行の割合と同じ）。 */
+const CPU_TACTIC_WEIGHT: Record<Tactic, number> = { oonige: 1, nige: 2, senko: 2, jizai: 5, sashi: 4, oikomi: 3 };
+
+/** CPU の作戦を、0〜1 の乱数 x から選ぶ（版2までは前の3つから等しく。前の記録の並びのまま）。 */
+export function cpuTactic(rules: number, x: number): Tactic {
+  if (rules < SIX_TACTICS_RULES) return TACTICS[Math.floor(x * TACTICS.length)]!;
+  const total = ALL_TACTICS.reduce((a, t) => a + CPU_TACTIC_WEIGHT[t], 0);
+  let k = x * total;
+  for (const t of ALL_TACTICS) {
+    k -= CPU_TACTIC_WEIGHT[t];
+    if (k < 0) return t;
+  }
+  return 'jizai';
+}
+
+/** 前に行く作戦か（D234）。 */
+export const isFront = (t: Tactic | undefined): boolean => t !== undefined && FRONT_TACTICS.includes(t);
+/** 後ろで控える作戦か（差し・追い込み）。 */
+export const isCloser = (t: Tactic | undefined): boolean => t === 'sashi' || t === 'oikomi';
 
 /** 区間の適性の上限（適性は 1〜10。調教や勝ち上がりで伸びても、ここで止まる）。 */
 const APT_MAX = 10;
@@ -162,6 +197,10 @@ export const KUSE_NOTE: Record<Kuse, string> = {
   kiokure: 'ほかのカモに並ばれると縮こまる',
   yosomi: 'ときどきよそ見をして遅れる',
 };
+/** くせの効き目の説明（版3の出遅れぐせは、直り方も。D236）。 */
+export function kuseNote(k: Kuse, rules: number): string {
+  return k === 'deokure' && rules >= DEOKURE_FIX_RULES ? '出だしが遅い（はじめて勝つか、ふれあう調教で直る）' : KUSE_NOTE[k];
+}
 /** くせの効き目の強さ（1 tick あたりの速さを引く。くせごとの倍率はレースの中に）。scripts で、能力の +1 とだいたい同じになるように合わせた（D122 で卵が一羽ずつになり、くせ0・1・2 の G1 がそろうよう 0.1 → 0.13）。 */
 export const KUSE_HIT = 0.13;
 /** くせ1つで上がる能力。 */
@@ -535,6 +574,7 @@ const SEED_SALT = {
   traitChoices: 0x6c8e9cf5,
   obstacle: 0x7f4a7c15,
   tacticWits: 0x2f6b1d93,
+  gateSlip: 0x6c8e9cf5,
 } as const;
 const SEX_HASH = { mul: 0x9e3779b1, topBit: 31 } as const;
 
@@ -730,6 +770,30 @@ export const SASHI_KICK_PER = 0.15;
 /** 最後の直線の始まり（距離の割合）。 */
 export const STRETCH = 0.65;
 export const DRAFT_SASHI = 0.07;
+/**
+ * 版3の作戦の形（D234。6つの作戦。版2までは上の先行・差しの数のまま）。
+ * 前に行く作戦: push まで前半の得（early − earlyPer × 前に行くほかのカモ）、直線で fade（− fadeStamina × 持久力 ＋ fadePer × 前に行くほかのカモ）のばて。
+ * 大逃げは、前に行くほかのカモがいない（だれも追わない）と、ばてが alone 倍に小さくなる（逃げ残る）。
+ */
+export const FRONT_PLAN = {
+  oonige: { push: 0.55, early: 0.55, earlyPer: 0.03, fade: 0.5, fadeStamina: 0.03, fadePer: 0.18, alone: 0.5 },
+  nige: { push: 0.5, early: 0.42, earlyPer: 0.03, fade: 0.34, fadeStamina: 0.025, fadePer: 0.1, alone: 1 },
+  senko: { push: 0.5, early: 0.3, earlyPer: 0.04, fade: 0.3, fadeStamina: 0.02, fadePer: 0.1, alone: 1 },
+} as const;
+/** 後ろで控える作戦: wait まで控える分（early）、直線の伸び（kick ＋ kickPer × 前に行くカモ。数える上限は rivalsMax）。 */
+export const CLOSER_PLAN = {
+  sashi: { wait: 0.55, early: 0.25, kick: 0.5, kickPer: 0.15, rivalsMax: 3 },
+  oikomi: { wait: 0.65, early: 0.27, kick: 0.58, kickPer: 0.28, rivalsMax: 4 },
+} as const;
+/**
+ * 好位差し（D234。持ち主の「先行でも差しが出来るように、一辺倒な感じにならないように」）。版3の先行は、直線に入って
+ * 2〜maxRank+1 番手で、先頭との差が gap m 以内なら、ばてずに伸びる（kick − perRival × 前に行くほかのカモ）。
+ */
+export const KOUI = { maxRank: 3, gap: 3, kick: 0.2, perRival: 0.05 } as const;
+/** 脚質の向き（D234）1あたり、直線での速さの足し引き（向きは -2〜+2）。 */
+export const STYLE_FIT_PER = 0.06;
+/** 追いこみの性格が、追い込み・差しの向きに足す分。 */
+const STYLE_FIT_OIKOMI_QUIRK = 1;
 
 // ---- レースの計算の調整の数（simulateRace で使う）。速さは 1 tick に進む m（ふつうは 1 前後）、時間は tick（TICKS_PER_SEC で1秒）。
 
@@ -795,6 +859,14 @@ const MEIJIN = { from: 5, per: 0.01 } as const;
 const SERIKACHI_SPEED = 0.04;
 /** くせごとの倍率（KUSE_HIT にかける。ばてぐせ・気おくれは 1 倍）。 */
 const KUSE_RATE = { deokure: 1.6, amegirai: 0.6, yosomi: 3.2 } as const;
+/**
+ * 出遅れぐせの手直し（D236。決まりの版3から。持ち主の「遅れを小さく、追い上げも」）。出だしの遅れの倍率（start。版2の 1.6 の7割ほど）と、
+ * 中盤（出だしのあと、競り合いの前）に半分より後ろにいるときの追い上げ（catchUp。KUSE_HIT にかける）。
+ */
+const DEOKURE_FIX_RULES = 3;
+const DEOKURE_V3 = { start: 1.1, catchUp: 0.25 } as const;
+/** くせがなくても出遅れる見込み（D236。版3から。1レース・1羽あたり。持ち主の「出遅れ癖がなくても出遅れは発生する」）。遅れと追い上げは出遅れぐせと同じ。 */
+const GATE_SLIP_CHANCE = 0.05;
 /** よそ見の出る時（(tick×tickMul ＋ 添字×indexMul) を cycle で割った余りが span 未満。乱数を使わないための数）。 */
 const YOSOMI = { tickMul: 37, indexMul: 101, cycle: 97, span: 8 } as const;
 /** 性格で変わる速さ（マイナスは遅くなる）。 */
@@ -854,6 +926,36 @@ const TACTIC_KEEP = { base: 0.75, perWits: 0.1 } as const;
 /** 作戦を守る見込み（0〜1。賢さ -2 で 0.55、0 で 0.75、+2 で 0.95）。 */
 export function tacticKeepChance(wits: number): number {
   return Math.max(0, Math.min(1, TACTIC_KEEP.base + TACTIC_KEEP.perWits * wits));
+}
+
+/**
+ * 脚質の向き（D234。-2〜+2）。どの作戦が合うかは、かくれた気質で決まる（育成ゲームの「脚質の適性」の考え方。カモの数は独自）。
+ * 大逃げは気の強さ、逃げは気の強さと根性、先行は根性、差しはおっとり（気の強さの逆）と賢さ、追い込みはおっとりと追いこみの性格。自在は 0。
+ */
+export function styleFit(a: Ability, t: Tactic): number {
+  const K = statOf(a, 'temper');
+  const G = statOf(a, 'grit');
+  const S = statOf(a, 'wits');
+  const q = hasTrait(a, 'oikomi') ? STYLE_FIT_OIKOMI_QUIRK : 0;
+  const raw: Record<Tactic, number> = { oonige: K, nige: (K + G) / 2, senko: G, jizai: 0, sashi: (S - K) / 2 + q / 2, oikomi: -K + q };
+  return Math.max(-STAT_MAX, Math.min(STAT_MAX, raw[t]));
+}
+
+/**
+ * 版3の作戦の速さの足し引き（D234）。prog はレースの進み具合（0〜1）、rivals は前に行くほかのカモの数、koui は好位差しができる位置か、
+ * fit は脚質の向き（直線で、向くカモは粘る・伸びる、向かないカモはばてる・伸びない）。
+ */
+export function tacticDrive(t: Exclude<Tactic, 'jizai'>, prog: number, rivals: number, stamina: number, koui: boolean, fit: number): number {
+  const late = prog > STRETCH ? STYLE_FIT_PER * fit : 0;
+  if (t === 'sashi' || t === 'oikomi') {
+    const C = CLOSER_PLAN[t];
+    return (prog < C.wait ? -C.early : prog > STRETCH ? C.kick + C.kickPer * Math.min(C.rivalsMax, rivals) : 0) + late;
+  }
+  const F = FRONT_PLAN[t];
+  if (prog < F.push) return F.early - F.earlyPer * rivals;
+  if (prog <= STRETCH) return 0;
+  if (koui) return KOUI.kick - KOUI.perRival * rivals + late;
+  return -(F.fade - F.fadeStamina * stamina) * (rivals === 0 ? F.alone : 1) - F.fadePer * rivals + late;
 }
 
 /** 障害物を置く（陸と水の区間に1つずつ。種から決まり、レースのでたらめの数とは別の並びを使う）。 */
@@ -930,6 +1032,9 @@ export function simulateRace(
           return { ...e, tactic: 'jizai' };
         })
       : entrants0;
+  // くせがなくても、ときどき出遅れる（D236。版3から）。ほかの乱数の並びを変えないよう、別の乱数で決める
+  const rg = rng(seed ^ SEED_SALT.gateSlip);
+  const slipped = entrants.map(() => rules >= DEOKURE_FIX_RULES && rg() < GATE_SLIP_CHANCE);
   const r = rng(seed);
   const n = entrants.length;
   const bounds = boundaries(course);
@@ -992,7 +1097,8 @@ export function simulateRace(
   // 自分のカモが作戦を忘れたら、実況で知らせる（賢さを読む手がかり。D231）
   for (const i of forgot)
     sayStat(TALK_TICK.forgot, 'kitsune', i, 'wits', -1, `作戦（${TACTIC_LABEL[entrants0[i]!.tactic ?? 'jizai']}）を忘れて、自分の走りをしている`);
-  const senkoCount = entrants.filter((e) => e.tactic === 'senko').length;
+  // 前に行くカモの数（D234。版2までは先行の数と同じ）
+  const senkoCount = entrants.filter((e) => isFront(e.tactic)).length;
   // 気まぐれは、レースごとの機嫌（種で決まる）
   const whim = entrants.map((e) => (hasTrait(e.ability, 'kimagure') ? (r() - RAND_CENTER) * WHIM.spread : 0));
   const rankOf = () => {
@@ -1048,6 +1154,10 @@ export function simulateRace(
       latTrack.push([...lat]);
     }
     const rankNow = rankOf();
+    const leadPos = Math.max(...pos.filter((_, j) => finish[j] === Infinity));
+    // 好位差しができる位置か（D234。版3の先行。直線で先頭のすぐ後ろ）
+    const kouiAt = (i: number, prog: number): boolean =>
+      entrants[i]!.tactic === 'senko' && prog > STRETCH && rankNow[i]! >= 1 && rankNow[i]! <= KOUI.maxRank && leadPos - pos[i]! <= KOUI.gap;
     // フリーレーン（D156）: 先行はラチ沿いへ、差しは外めにかまえ、自在は自分の枠の1つ内あたり（D200）。どのカモも少し左右にゆれ、迷子・気まぐれは大きくふらつく。最後の直線で前がふさがったら外へ持ち出す。
     // 横に動けるのは、動く先のすぐ横（前後 1.5m）にカモがいないときだけ。前を走るカモから先に動く（でたらめの数は使わない）
     for (const i of [...pos.keys()].sort((a, b) => pos[b]! - pos[a]!)) {
@@ -1055,12 +1165,12 @@ export function simulateRace(
       const e = entrants[i]!;
       const prog = pos[i]! / RACE_LEN;
       let want = lat[i]!;
-      if (e.tactic === 'senko') want = wobbly[i] ? Math.abs(swayAt(i, t)) : 0;
-      else if (e.tactic === 'sashi') want = prog > STRETCH ? lat[i]! : Math.max(Math.min(latMax, 2), home[i]! + swayAt(i, t));
+      if (isFront(e.tactic)) want = wobbly[i] ? Math.abs(swayAt(i, t)) : 0;
+      else if (isCloser(e.tactic)) want = prog > STRETCH ? lat[i]! : Math.max(Math.min(latMax, 2), home[i]! + swayAt(i, t));
       else want = home[i]! + swayAt(i, t);
       want = Math.max(0, Math.min(latMax, want));
       if (wobbly[i] && e.isPlayer && t === SWAY.talkTick) say(t, 'kitsune', `${name(i)}、まっすぐ走れず、ふらふら……`, i);
-      if (prog > STRETCH && e.tactic !== 'senko') {
+      if (prog > STRETCH && !isFront(e.tactic)) {
         let blocked = false;
         for (let j = 0; j < n; j++)
           if (j !== i && finish[j] === Infinity && pos[j]! > pos[i]! && pos[j]! - pos[i]! < BLOCK_AHEAD && Math.abs(lat[j]! - lat[i]!) < LANE_OVERLAP)
@@ -1078,12 +1188,12 @@ export function simulateRace(
       const next = lat[i]! + dir * Math.min(LAT_SPEED, Math.abs(want - lat[i]!));
       let free = true;
       // 内へ入るのは、内の前後 LAT_IN_GAP m（先行は LAT_IN_GAP_SENKO m）にだれもいないとき。外へは、すぐ横（前後 1.5m）が空いていれば動ける（集団は2〜3羽の横並びになる）
-      const gap = dir < 0 ? (e.tactic === 'senko' ? LAT_IN_GAP_SENKO : LAT_IN_GAP) : LAT_OUT_GAP;
+      const gap = dir < 0 ? (isFront(e.tactic) ? LAT_IN_GAP_SENKO : LAT_IN_GAP) : LAT_OUT_GAP;
       for (let j = 0; j < n; j++)
         if (j !== i && finish[j] === Infinity && Math.abs(pos[j]! - pos[i]!) < gap && (lat[j]! - lat[i]!) * dir > 0 && Math.abs(lat[j]! - next) < LANE_OVERLAP)
           free = false;
       if (free) lat[i] = next;
-      if (free && e.isPlayer && e.tactic === 'senko' && lat[i] === 0 && !talked.has(`${i}:rail`)) {
+      if (free && e.isPlayer && isFront(e.tactic) && lat[i] === 0 && !talked.has(`${i}:rail`)) {
         talked.add(`${i}:rail`);
         say(t, 'kuma', pickTalk(TALK_RAIL, seed, 'rail', i)(name(i)), i);
       }
@@ -1112,7 +1222,7 @@ export function simulateRace(
       // 作戦: 先行は前半に飛ばし、最後にばてる。ほかにも先行がいると競り合って、もっとばてる。
       // 差しは前半を控えて最後に伸びる。先行が多いほど前がばてるので、よく届く（出走表の作戦を読む遊び）
       const prog = pos[i]! / RACE_LEN;
-      const rivals = senkoCount - (e.tactic === 'senko' ? 1 : 0);
+      const rivals = senkoCount - (isFront(e.tactic) ? 1 : 0);
       const W = statOf(a, 'weight');
       const K = statOf(a, 'temper');
       const S = statOf(a, 'wits');
@@ -1127,6 +1237,13 @@ export function simulateRace(
               : 0;
       if (e.tactic === 'sashi')
         td = prog < SASHI_WAIT ? -SASHI_EARLY : prog > STRETCH ? SASHI_KICK + SASHI_KICK_PER * Math.min(SASHI_KICK_RIVALS_MAX, rivals) : 0;
+      // 版3は6つの作戦の形（D234）
+      if (rules >= SIX_TACTICS_RULES && e.tactic && e.tactic !== 'jizai')
+        td = tacticDrive(e.tactic, prog, rivals, a.stamina, kouiAt(i, prog), styleFit(a, e.tactic));
+      if (rules >= SIX_TACTICS_RULES && e.isPlayer && kouiAt(i, prog) && !talked.has(`${i}:koui`)) {
+        talked.add(`${i}:koui`);
+        say(t, 'kuma', `${name(i)}、好位から抜け出しにかかる！`, i);
+      }
       // 賢いほど作戦をうまく使う（得は大きく、損は小さく）。素直なほど作戦の得は小さい
       v += td > 0 ? td * (1 + WITS_TACTIC.gain * S) : td * (1 - WITS_TACTIC.loss * S);
       // 賢いカモは、2位を大きく離して先頭に立つと手を抜く（素直なカモは最後まで全力）
@@ -1142,7 +1259,7 @@ export function simulateRace(
       if (prog > DRAFT_FROM) {
         let ahead = Infinity;
         for (let j = 0; j < n; j++) if (j !== i && finish[j] === Infinity && pos[j]! > pos[i]!) ahead = Math.min(ahead, pos[j]! - pos[i]!);
-        if (ahead >= 1 && ahead <= DRAFT_RANGE) v += e.tactic === 'sashi' ? DRAFT_SASHI : DRAFT;
+        if (ahead >= 1 && ahead <= DRAFT_RANGE) v += isCloser(e.tactic) ? DRAFT_SASHI : DRAFT;
       }
       // 気質（どれも両端に得と損がある）
       if (sec === 'fly') v -= STAT_SPEED.flyWeight * W; // かるいと空で速い、おもいと遅い
@@ -1173,10 +1290,27 @@ export function simulateRace(
         if (wz.includes('tsubasa') && sec === 'fly') v += Math.max(0, MEIJIN.per * (a.fly - MEIJIN.from));
         if (wz.includes('serikachi') && prog > PHASE.duel && nearest(i, true) <= DUEL_GAP) v += SERIKACHI_SPEED;
       }
+      // くせのない出遅れ（D236）: 出遅れぐせと同じ遅れと追い上げ（出遅れぐせがあれば、そちらだけ）
+      if (slipped[i] && !e.kuse?.includes('deokure')) {
+        if (prog < PHASE.start) v -= KUSE_HIT * DEOKURE_V3.start;
+        else if (prog < PHASE.duel && rankNow[i]! >= n / 2) v += KUSE_HIT * DEOKURE_V3.catchUp;
+        if (e.isPlayer && !talked.has(`${i}:slip`)) {
+          talked.add(`${i}:slip`);
+          say(t, 'kitsune', `${name(i)}、出遅れた！`, i);
+        }
+      }
       // 悪いくせ（D113。場面ごとに少し遅い）
       const ks = e.kuse;
       if (ks) {
-        if (ks.includes('deokure') && prog < PHASE.start) v -= KUSE_HIT * KUSE_RATE.deokure;
+        const deokureV3 = rules >= DEOKURE_FIX_RULES;
+        if (ks.includes('deokure') && prog < PHASE.start) v -= KUSE_HIT * (deokureV3 ? DEOKURE_V3.start : KUSE_RATE.deokure);
+        if (deokureV3 && ks.includes('deokure') && prog >= PHASE.start && prog < PHASE.duel && rankNow[i]! >= n / 2) {
+          v += KUSE_HIT * DEOKURE_V3.catchUp;
+          if (e.isPlayer && !talked.has(`${i}:deokure`)) {
+            talked.add(`${i}:deokure`);
+            say(t, 'kuma', `${name(i)}、出遅れから追い上げている`, i);
+          }
+        }
         if (ks.includes('batekuse') && prog > PHASE.late) v -= KUSE_HIT;
         if (ks.includes('amegirai') && weather === 'ame') v -= KUSE_HIT * KUSE_RATE.amegirai;
         if (ks.includes('kiokure') && nearest(i, true) <= 1) v -= KUSE_HIT;
@@ -1325,7 +1459,7 @@ export function simulateRace(
           say(
             t,
             'kuma',
-            entrants[i]!.tactic === 'sashi'
+            isCloser(entrants[i]!.tactic)
               ? pickTalk(TALK_SASHI, seed, 'chase', i)(name(i))
               : entrants[i]!.ability[k] >= CHASE_TALK.good
                 ? pickTalk(TALK_CHASE_GOOD, seed, 'chase', i)(name(i), SECTION_LABEL[k])
@@ -1641,6 +1775,22 @@ export const GROWTH: Record<GrowthType, { born: number; grow: number; peak: numb
   futsu: { born: 0, grow: 1, peak: 7, life: 11 },
   bansei: { born: -0.8, grow: 1.5, peak: 10, life: 15 },
 };
+/**
+ * 晩成の手直し（D235。決まりの版3から。持ち主の「晩成だと未勝利のまま終わりやすい」）。晩成は未勝利戦を MAIDEN_RACES_V3 戦まで走れ、
+ * 生まれつきの弱さは BORN_V3。育成ゲームの晩成と同じく、デビューからしばらくは勝ちにくいが、待つと伸びる。
+ */
+const GROWTH_FIX_RULES = 3;
+const MAIDEN_RACES_V3: Record<GrowthType, number> = { soujuku: 7, futsu: 8, bansei: 9 };
+const BORN_V3: Record<GrowthType, number> = { soujuku: 0.8, futsu: 0.3, bansei: -0.6 };
+/** その日の卵の、成長の型 g の生まれつきの区間の能力の足し引き。 */
+export function bornShift(date: string, g: GrowthType): number {
+  if (rulesFor(date) < CAREER_RULES) return 0;
+  return rulesFor(date) >= GROWTH_FIX_RULES ? BORN_V3[g] : GROWTH[g].born;
+}
+/** そのカモが未勝利戦を走れる数（これで勝てなければ引退）。 */
+export function maidenLimit(c: Pick<Career, 'date' | 'eggNo' | 'look'>): number {
+  return rulesFor(c.date) >= GROWTH_FIX_RULES ? MAIDEN_RACES_V3[growthOf(c)] : SEASON_RACES;
+}
 /** 衰え: peak 戦を過ぎると、1戦ごとに区間の能力がこれだけ下がる（下は MIN_APT まで）。 */
 const DECLINE_PER_RACE = 0.3;
 /** 衰えても、区間の能力はこれより下がらない。 */
@@ -1754,6 +1904,8 @@ export interface RaceRecord {
   lastRank?: number;
   /** このレースで覚えたわざ。 */
   learned?: Waza[];
+  /** このレースで直ったくせ（D236。出遅れぐせ）。 */
+  cured?: Kuse[];
   /** コースの状態（やや重・重のときだけ。D161。称号に使う）。 */
   going?: Going;
 }
@@ -1819,7 +1971,7 @@ export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: 
   const kuse = eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : `${date}:${playerKey}`);
   const look = lookFor(playerKey, tag);
   // 版2の今日の卵は、成長の型で生まれつきの能力が変わる（早熟は強く、晩成は弱く。D204。2羽目からの卵も。D213）
-  const born = rulesFor(date) >= CAREER_RULES ? GROWTH[growthFor(date, eggNo, look)].born : 0;
+  const born = bornShift(date, growthFor(date, eggNo, look));
   const ability = born ? shiftSections(withKuseBonus(base, kuse), born) : withKuseBonus(base, kuse);
   return {
     date,
@@ -2361,7 +2513,8 @@ export function nextField(
   const extraRng = rng(opt.seed ^ SEED_SALT.fieldExtra);
   // 作戦のある出走表か（L から。版2からは未勝利戦も。D202）。自分の作戦は、選べるときだけ
   const tournament = tacticsInField(c);
-  const mine = canPickTactic(c) ? tactic : 'jizai';
+  // 選べない作戦（版2の日の大逃げなど。D234）は自在で走る
+  const mine = canPickTactic(c) && tacticsFor(rulesOf(c)).includes(tactic) ? tactic : 'jizai';
   const used = new Set<string>([c.name]);
   const field: Entrant[] = [];
   let k = 0;
@@ -2393,7 +2546,7 @@ export function nextField(
     let nm = names[Math.floor(nameRng() * names.length)]!;
     while (used.has(nm)) nm = names[Math.floor(nameRng() * names.length)]!;
     used.add(nm);
-    const t = tournament ? TACTICS[Math.floor(extraRng() * TACTICS.length)]! : 'jizai';
+    const t = tournament ? cpuTactic(rulesOf(c), extraRng()) : 'jizai';
     // 自動マッチングで選ばれたほかの人のカモがいれば、その枠はその人のカモ。いなければ CPU（持ち主なし）
     const rv = rivals[k++];
     if (rv)
@@ -2438,7 +2591,7 @@ export function dailyFinal(date: string): { field: Entrant[]; option: RaceOption
     field: field.map((e) => {
       // 自分の席だった1羽も、決勝の強さのほかの人のカモにする
       if (!e.isPlayer) return e.owner ? e : { ...e, owner: owner() };
-      return { ...e, isPlayer: false, ability: makeAbility(r, OPPONENT_LEVEL.kessho), owner: owner(), tactic: TACTICS[Math.floor(r() * TACTICS.length)]! };
+      return { ...e, isPlayer: false, ability: makeAbility(r, OPPONENT_LEVEL.kessho), owner: owner(), tactic: cpuTactic(rulesOf(c), r()) };
     }),
   };
 }
@@ -2479,6 +2632,15 @@ export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
 
 /** 1レースで覚えるわざの数の上限（一度に何個も覚えると、ありがたみがない）。 */
 export const WAZA_PER_RACE = 1;
+
+/**
+ * このレースのあとに直るくせ（D236。決まりの版3から。持ち主の「なにかをきっかけに出遅れ癖がなおる」）。
+ * 出遅れぐせは、はじめて勝つ（自信がつく）か、ふれあう調教（人に慣れて、ゲートでおびえなくなる）で直る。ほかのくせは消えない。
+ */
+function kuseCured(c: Career, rec: RaceRecord): Kuse[] {
+  if (rulesOf(c) < DEOKURE_FIX_RULES || !c.kuse?.includes('deokure')) return [];
+  return rec.place === 1 || rec.training === 'fureai' ? ['deokure'] : [];
+}
 
 /**
  * 着順を受けて、次の段階へ進める。
@@ -2524,7 +2686,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       stage = 'yosen';
       earn = 0;
     }
-    if (stage === 'maiden' && races.length >= SEASON_RACES) {
+    if (stage === 'maiden' && races.length >= maidenLimit(c)) {
       stage = 'retired';
       endReason = 'mishori';
     } else if (out || races.length >= life) {
@@ -2591,8 +2753,10 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const stageUp = stage !== c.stage && stage !== 'retired';
   const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp, rec.clues?.size, { ability: c.ability, rec }).m;
   const learned = canLearn ? learnWaza(c, rec) : [];
-  const last = { ...rec, ...(learned.length ? { learned } : {}) };
-  return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak };
+  const cured = kuseCured(c, rec);
+  const last = { ...rec, ...(learned.length ? { learned } : {}), ...(cured.length ? { cured } : {}) };
+  const kuse = cured.length ? { kuse: (c.kuse ?? []).filter((k) => !cured.includes(k)) } : {};
+  return { ...c, ...kuse, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak };
 }
 
 /**
@@ -2605,8 +2769,8 @@ export function retireNote(c: Career): string {
   const last = races[races.length - 1];
   if (!last) return '';
   const tail = '、このレースで引退です';
-  if (last.stage === 'maiden' && races.length >= SEASON_RACES && races.every((r) => r.stage === 'maiden'))
-    return `未勝利戦を${SEASON_RACES}戦で勝てなかったので${tail}`;
+  if (last.stage === 'maiden' && races.length >= maidenLimit(c) && races.every((r) => r.stage === 'maiden'))
+    return `未勝利戦を${maidenLimit(c)}戦で勝てなかったので${tail}`;
   if (careerV2(c)) {
     if (races.length >= GROWTH[growthOf(c)].life) return `力を出しきって衰えたので${tail}`;
   } else {
@@ -2691,7 +2855,7 @@ export function ghostsBetter(c: Career, k0: number, k1: number): number {
       const last = g.races.length ? g.races[g.races.length - 1]!.training : null;
       const mot = motivationPrep(g.motivation, t, last, feed(g.ability, f, foods, Math.floor(r() * GHOST_FEED_SEEDS)).mood).m;
       foods.push(f);
-      const tac = g.stage === 'maiden' ? 'jizai' : TACTICS[Math.floor(r() * TACTICS.length)]!;
+      const tac = g.stage === 'maiden' ? 'jizai' : cpuTactic(rulesOf(g), r());
       const { field } = nextField(g, key, t, opt, mot * MOTIVATION_SPEED, tac);
       const res = simulateRace(field, opt.seed, opt.course, opt.weather);
       const me = field.findIndex((e) => e.isPlayer);

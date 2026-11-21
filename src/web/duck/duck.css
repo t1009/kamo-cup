@@ -2875,3 +2875,10 @@ body.big #app .form-note {
   color: var(--yellow);
   padding-left: 8px;
 }
+
+/* 狭い画面（320px）では、出走表の余白をつめて、オッズの「倍」まで入れる（D234。作戦の「追い込み」の字が長い） */
+@media (max-width: 360px) {
+  table.entries td {
+    padding: 4px 2px;
+  }
+}

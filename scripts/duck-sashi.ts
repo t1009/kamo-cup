@@ -8,12 +8,12 @@ import { newCareer, nextField, raceOptions, simulateRace, RACE_LEN, TACTICS, typ
 
 const N = Number(process.env.N ?? 3000);
 const stages: Stage[] = ['yosen', 'junkessho', 'kessho'];
-const wins: Record<Tactic, number> = { senko: 0, sashi: 0, jizai: 0 };
-const runs: Record<Tactic, number> = { senko: 0, sashi: 0, jizai: 0 };
+const wins: Record<Tactic, number> = { oonige: 0, nige: 0, senko: 0, jizai: 0, sashi: 0, oikomi: 0 };
+const runs: Record<Tactic, number> = { oonige: 0, nige: 0, senko: 0, jizai: 0, sashi: 0, oikomi: 0 };
 // 先行の数ごと（0〜3以上）の、作戦ごとの勝ち・出走
 const byPace: { wins: Record<Tactic, number>; runs: Record<Tactic, number> }[] = Array.from({ length: 4 }, () => ({
-  wins: { senko: 0, sashi: 0, jizai: 0 },
-  runs: { senko: 0, sashi: 0, jizai: 0 },
+  wins: { oonige: 0, nige: 0, senko: 0, jizai: 0, sashi: 0, oikomi: 0 },
+  runs: { oonige: 0, nige: 0, senko: 0, jizai: 0, sashi: 0, oikomi: 0 },
 }));
 let races = 0,
   backHalf = 0,

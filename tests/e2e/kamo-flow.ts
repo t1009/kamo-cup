@@ -922,6 +922,59 @@ async function kamoCupFlow(width: number): Promise<void> {
 }
 
 /**
+ * 作戦を6つに（D234）: 版3の日の2戦目の出走前に、作戦のボタンが6つ（大逃げ〜追い込み）並び、選べて、はみ出さない。
+ */
+async function tactics6Flow(width: number): Promise<void> {
+  while (!nightless(jstDay(await addClock(0)))) await toNextMorning();
+  const week = jstDay(await addClock(0));
+  const pid = (0xe6000 + width).toString(16).padStart(32, '0');
+  const api = (path: string, body?: unknown) =>
+    fetch(`${BASE}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  await api('/api/kamo/season');
+  assert.equal((await api('/api/kamo/season/slot', { kind: 'free' })).status, 200);
+  const first = await api('/api/kamo/season/turn', { week, name: 'サクセン丸', turn: { option: 0, training: 'run', food: 'pan', tactic: 'jizai' } });
+  assert.equal(first.status, 200, '1戦目を走れない');
+  const browser = await chromium.launch({ channel: 'msedge' });
+  const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
+  await ctx.addCookies([{ name: 'kc_pid', value: pid, url: BASE }]);
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-run]');
+  await page.click('[data-run]');
+  await page.waitForSelector('[data-start]', { state: 'attached' });
+  if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
+  await page.click('[data-t="swim"]');
+  await page.click('[data-t-ok]');
+  await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
+  await page.click('[data-f="sakana"]');
+  await page.click('[data-f-ok]');
+  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
+  const labels = await page.$$eval('[data-tac]', (bs) => bs.map((b) => b.getAttribute('data-tac')));
+  assert.deepEqual(labels, ['oonige', 'nige', 'senko', 'jizai', 'sashi', 'oikomi'], '版3の日の作戦のボタンが6つでない');
+  await page.click('[data-tac="oikomi"]');
+  assert.equal(await page.getAttribute('[data-tac="oikomi"]', 'aria-pressed'), 'true', '追い込みを選べない');
+  assert.match(
+    (await page
+      .locator('section', { has: page.locator('[data-tac]') })
+      .last()
+      .textContent()) ?? '',
+    /最後方で待って/,
+    '追い込みの説明が出ない',
+  );
+  await noOverflow(page, `作戦6つ（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/tactics6-${width}.png`, fullPage: true });
+  assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
+  await browser.close();
+  say(`${width}px: 版3の日は作戦が6つ（大逃げ・逃げ・先行・自在・差し・追い込み。D234）`);
+}
+
+/**
  * 毎時の予想レース（D217）: ホームの「予想する」→ 次の毎時のレースで1羽を予想 → 時計を次の0分のあとへ → 結果（当たり・はずれ）→ 結果のレースを見る。
  */
 async function hourlyFlow(width: number): Promise<void> {
@@ -1031,7 +1084,9 @@ try {
   }
   const pwaOnly = process.env.E2E_ONLY === 'pwa';
   // E2E_ONLY=hourly は、毎時の予想レース（D217）だけ
-  const hourlyOnly = process.env.E2E_ONLY === 'hourly';
+  // E2E_ONLY=tactics は、作戦6つ（D234）だけ
+  const tacticsOnly = process.env.E2E_ONLY === 'tactics';
+  const hourlyOnly = process.env.E2E_ONLY === 'hourly' || tacticsOnly;
   if (!hourlyOnly) {
     await wideFlow();
     await pwaFlow(390);
@@ -1077,11 +1132,17 @@ try {
   }
   // 毎時の予想レースと、新しい KAMO CUP（D227）は時計を日ごとに進めるので、日ごとの人数を数えたあとに
   if (!pwaOnly) {
-    await hourlyFlow(390);
-    await hourlyFlow(320);
+    if (!tacticsOnly) {
+      await hourlyFlow(390);
+      await hourlyFlow(320);
+    }
     if (!hourlyOnly) {
       await kamoCupFlow(390);
       await kamoCupFlow(320);
+    }
+    if (!hourlyOnly || tacticsOnly) {
+      await tactics6Flow(390);
+      await tactics6Flow(320);
     }
   }
   say('完了');

@@ -7,7 +7,7 @@ import { COURSES, makeAbility, rng, simulateRace, RACE_LEN, WEATHERS, type Abili
 
 /** 作戦の並びで、何度も走らせたときの作戦ごとの勝ち数と、勝ったカモが半分の地点で4番手以下だった回数。 */
 function run(tactics: Tactic[], times = 600): { wins: Record<Tactic, number>; back: number } {
-  const wins: Record<Tactic, number> = { senko: 0, sashi: 0, jizai: 0 };
+  const wins: Record<Tactic, number> = { oonige: 0, nige: 0, senko: 0, jizai: 0, sashi: 0, oikomi: 0 };
   let back = 0;
   for (let k = 0; k < times; k++) {
     const field: Entrant[] = tactics.map((t, i) => {
