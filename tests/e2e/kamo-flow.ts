@@ -239,6 +239,8 @@ async function play(width: number): Promise<void> {
 
   // 1戦目。走ったら今日のカモの画面
   await runOneRace(page, 0, width);
+  // 着順と区間タイムに、合計の列（D233）
+  assert.match((await page.textContent('table.splits')) ?? '', /合計/, '着順と区間タイムに合計がない');
   await page.click('[data-next]');
   // 結果の「次へ」は、今日のカモの画面を通さず、そのまま次の出走前へ（D208。勝ち上がったときは、合間の画面から）
   if (await page.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await page.click('[data-go]');

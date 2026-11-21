@@ -2776,7 +2776,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         const v = result.splits[i]![SECTIONS.indexOf(s)]!;
         return `<td class="r dot ${v === best[j] ? 'best' : ''}">${v.toFixed(1)}</td>`;
       })
-      .join('')}</tr>`;
+      .join('')}<td class="r dot total">${kinds.reduce((a, s) => a + result.splits[i]![SECTIONS.indexOf(s)]!, 0).toFixed(1)}</td></tr>`;
   });
   let betText = '';
   if (rc.odds && rc.crowd) {
@@ -2876,7 +2876,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     ${demo ? betText : ''}
     ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(trx(l))}</div>`).join('') || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</section>` : ''}
     <details class="frame splits-box" ${demo ? 'open' : ''}><summary class="dot">${tr('着順と区間タイム（秒）')}　${esc(tr(rc.course.name))} ${weatherTag(rc.weather)}</summary>
-      <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}</tr>${rows.join('')}</table>
+      <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}<td class="r dot total">${tr('合計')}</td></tr>${rows.join('')}</table>
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>
     ${demo ? '' : betText}
     <div class="go-dock"><button class="go dot" data-next>${demo ? tr('卵にもどる') : retiredNow ? tr('読み当てと引退カードへ') : tr('次へ')}</button></div>`);

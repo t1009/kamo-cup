@@ -10,6 +10,7 @@
  */
 import type { Course, EffectKind, Entrant, Obstacle, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
 import { RACE_LEN, TICKS_PER_SEC, boundaries, kindAt, type Going } from '../../core/duckrace.ts';
+import { goalZoomBox } from './zoom.ts';
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
 
@@ -122,6 +123,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   let cam = 0;
   /** ゴール前の2倍のカットイン（その位置。null は引きの絵）。 */
   let zoom: { x: number; y: number } | null = null;
+  /** ゴール前に一度寄ってから離れた（もう寄らない。D232）。 */
+  let zoomOff = false;
   const meIdx = o.field.findIndex((e) => e.isPlayer);
   // ハンデ戦（D154）: 後ろからスタートするカモがいれば、スタートの線より後ろも映せるようにし、はじめは全員が見えるところから
   const camMin = Math.min(0, START_X + Math.min(0, ...o.field.map((e) => -(e.back ?? 0))) * PX - 16);
@@ -567,22 +570,16 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     const myRank = meIdx >= 0 ? byPos.indexOf(meIdx) : -1;
     const stretch = leaderP > RACE_LEN * 0.92 && tick < firstFinish + 5 && (meIdx < 0 || myRank <= 2);
     if (stretch) {
-      // 2倍の枠（画面の半分）に収まる相手だけを映す。まず自分のカモ（見物なら先頭）、近ければ先頭（見物なら2着）も
       const sx = (i: number) => START_X + Math.min(ps[i]!, RACE_LEN + 4) * PX - cam - 6;
       const sy = (i: number) => latY(latAt(i, tick)) + 3;
-      // 自分のカモ（見物なら先頭）から、前にいる順に、2倍の枠に収まるだけ足す（D219。持ち主の「ゴール付近の演出で自分しか見えないのは、アップの仕方が悪い」）。
-      // 競り合う相手が1羽も枠に入らないときは寄らない（引きの絵のまま、まわりとの差が見える）
+      // 先頭と横に近いカモ（ゴールを争っているカモ）の全員が2倍の枠に入るときだけ寄る（D232。持ち主の「内と外で大きく分かれたときが、わかりにくい」）。
+      // 入らない（内と外に分かれた）・争う相手がいない・自分のカモが争いの外のときは、寄らない（引きの絵のまま、全員が見える）
       const main = meIdx >= 0 ? meIdx : byPos[0]!;
-      const focus = [main];
-      const box = { x0: sx(main), x1: sx(main), y0: sy(main), y1: sy(main) };
-      for (const i of byPos) {
-        if (i === main) continue;
-        const nb = { x0: Math.min(box.x0, sx(i)), x1: Math.max(box.x1, sx(i)), y0: Math.min(box.y0, sy(i)), y1: Math.max(box.y1, sy(i)) };
-        if (nb.x1 - nb.x0 > W / 2 - ZOOM_MARGIN_X || nb.y1 - nb.y0 > VIEW_H / 2 - ZOOM_MARGIN_Y) continue;
-        focus.push(i);
-        Object.assign(box, nb);
-      }
-      if (focus.length >= 2) {
+      const pts = ps.map((_, i) => ({ x: sx(i), y: sy(i) }));
+      const box = zoomOff ? null : goalZoomBox(pts, byPos, main, W / 2 - ZOOM_MARGIN_X, VIEW_H / 2 - ZOOM_MARGIN_Y);
+      // 一度寄ってから離れたら、そのレースはもう寄らない（枠のふちで、寄ったり離れたりをくり返さないように）
+      if (!box && zoom) zoomOff = true;
+      if (box) {
         const fx = (box.x0 + box.x1) / 2;
         const fy = (box.y0 + box.y1) / 2;
         const want2 = { x: Math.round(Math.max(0, Math.min(W / 2, fx - W / 4))), y: Math.round(Math.max(0, Math.min(VIEW_H / 2, fy - VIEW_H / 4))) };

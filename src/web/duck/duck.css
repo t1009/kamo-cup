@@ -2869,3 +2869,9 @@ body.big #app .form-note {
   border-color: var(--yellow);
   color: var(--yellow);
 }
+
+/* 着順と区間タイムの合計（D233。持ち主の「着順に関しても、合計がほしい」） */
+.splits .total {
+  color: var(--yellow);
+  padding-left: 8px;
+}

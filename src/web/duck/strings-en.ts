@@ -307,6 +307,7 @@ export const EN: Record<string, string> = {
   '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
+  合計: 'Total',
   '作戦（先行）を忘れて、自分の走りをしている': 'forgot the plan (Front) and is running its own race',
   '作戦（差し）を忘れて、自分の走りをしている': 'forgot the plan (Closer) and is running its own race',
   '作戦（先行）を忘れて、自在で走った（賢さの手がかり）': 'Forgot the plan (Front) and ran its own race (a clue to its smarts)',
