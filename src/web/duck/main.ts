@@ -1453,13 +1453,20 @@ let wallet: Wallet | null = null;
 /** 見出しの下の pt の帯（いつも出す。D203: 「いくら pt があるか分からない」）。財布をまだ読めていなければ空で出し、読めたら入れる。 */
 function ptBarHtml(): string {
   // 左はしに言葉の切りかえ（D219。持ち主の「トップ画面で英語が欲しい」。下のリンクまで探さなくても見える）
-  return `<div class="pt-bar"><button class="link lang-sw dot" data-lang-top lang="${lang === 'en' ? 'ja' : 'en'}">${lang === 'en' ? '日本語' : 'English'}</button><button class="link dot${wallet ? '' : ' hide'}" data-pt-bar aria-label="${tr('お店')}">${px('icon-coin', 2)}<span data-pt-bar-n>${wallet ? wallet.pt.toLocaleString() : ''}</span> pt</button></div>`;
+  return `<div class="pt-bar"><button class="lang-sw dot" data-lang-top lang="${lang === 'en' ? 'ja' : 'en'}" aria-label="${lang === 'en' ? '日本語にする' : 'Switch to English'}">${px('icon-chikyu', 2)}${lang === 'en' ? '日本語' : 'English'}</button><button class="link dot${wallet ? '' : ' hide'}" data-pt-bar aria-label="${tr('お店')}">${px('icon-coin', 2)}<span data-pt-bar-n>${wallet ? wallet.pt.toLocaleString() : ''}</span> pt</button></div>`;
 }
 
 /** pt の帯を押すとお店へ。財布をまだ読んでいなければ読む（1画面に1回まで）。 */
 function bindPtBar(): void {
   app.querySelector('[data-pt-bar]')?.addEventListener('click', () => void shopSheet());
   app.querySelector('[data-lang-top]')?.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
+  // 卵の画面の「日本語｜English」（D225）
+  app.querySelectorAll<HTMLButtonElement>('[data-lang-set]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const l = b.dataset.langSet;
+      if ((l === 'ja' || l === 'en') && l !== lang) setLang(l);
+    }),
+  );
   if (!wallet && online) void refreshWallet();
 }
 
@@ -1808,6 +1815,7 @@ function eggScreen(): void {
   const parentsOk = online && eggNo === 0;
   mount(`
     <div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>
+    <div class="lang-pick" role="group" aria-label="Language / 言葉">${px('icon-chikyu', 2)}<button class="dot" data-lang-set="ja" lang="ja" aria-pressed="${lang === 'ja'}">日本語</button><button class="dot" data-lang-set="en" lang="en" aria-pressed="${lang === 'en'}">English</button></div>
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
     <div role="heading" aria-level="1" class="res-head dot">${eggTitle(date, eggNo)}</div>
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
@@ -1816,7 +1824,7 @@ function eggScreen(): void {
     ${parentsOk ? '<div data-parents></div>' : ''}
     <div data-news></div>
     <div data-hall></div>
-    <div class="center small egg-line">${tr('お金を賭けない、ドット絵のカモレース')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('毎晩21時 KAMO CUP（G1）')}</div></div>
+    <div class="center small egg-line">${tr('お金を賭けない、ドット絵のカモレース')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('G1 を勝ったら KAMO CUP（SG）へ。毎晩21時にも開催')}</div></div>
     <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(weekEvent(date).name)}</b><span class="small">${tr(weekEvent(date).note)}</span></div>
     ${goingBar(date)}
     <div data-titlebar></div>
@@ -3193,7 +3201,9 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
   // 未勝利を脱出したあとの「次のレースへ」で、区切りの広告（D223。1羽に1回まで。お祝いを見せたあと）
   app.querySelector('[data-go]')!.addEventListener(
     'click',
-    () => {
+    (ev) => {
+      // 次の出走前が出るまで（広告の枠・サーバーを読むあいだ）、もう押せないことを見せる（二度押しで、入れかわる途中の画面を押さないように）
+      (ev.currentTarget as HTMLButtonElement).disabled = true;
       if (isMaidenEscape(prev, c.stage)) adBreak(adsMode, () => void nextRace());
       else void nextRace();
     },

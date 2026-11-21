@@ -1029,7 +1029,7 @@ export const EN: Record<string, string> = {
   '毎晩21時は人どうしの KAMO CUP。': 'Every night at 21:00: the players-only KAMO CUP.',
   'お金を賭けない、ドット絵のカモレース': 'Pixel-art duck racing, no money involved',
   '1日1戦、7戦で未勝利から G1 へ': 'One race a day, 7 races from rookie races to G1',
-  '毎晩21時 KAMO CUP（G1）': 'Nightly 21:00 JST KAMO CUP (G1)',
+  'G1 を勝ったら KAMO CUP（SG）へ。毎晩21時にも開催': 'Win a G1 to enter the KAMO CUP (SG). It also runs nightly at 21:00 JST',
   // セルフレビュー4（D136）
   'G1 に上がりました！ 今週は今日で終わりなので、KAMO CUP には出られません。G1 まで上がった記録は、引退カードに残ります。':
     'Promoted to G1! The week ends today, so there is no KAMO CUP for this duck. Reaching G1 stays on the retirement card.',

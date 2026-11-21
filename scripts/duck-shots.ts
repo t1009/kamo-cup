@@ -38,8 +38,14 @@ try {
   };
   /** 出走前の手順（レースを選ぶ → 調教 → エサ）。アニメが終わるのを待つ。 */
   const prepare = async (t: string, f: string, shots = false) => {
-    await page.waitForSelector('[data-t]');
-    if (await page.$('[data-o="1"]')) await page.click('[data-o="1"]');
+    await page.waitForSelector('[data-t]', { state: 'attached' });
+    // はじめての1戦目は、おすすめで決まる（D183）。出走できるまで待って、出走前の画面だけ撮る
+    if (await page.$('[data-easy]')) {
+      await page.waitForSelector('[data-start]:not([disabled])', { timeout: 20000 });
+      if (shots) await shot('d03-first-paddock');
+      return;
+    }
+    if (await page.$('[data-o="1"]:visible')) await page.click('[data-o="1"]');
     if (shots) await shot('d03-race-pick');
     await page.click(`[data-t="${t}"]`);
     await page.click('[data-t-ok]');
@@ -94,12 +100,8 @@ try {
     }
     await w.waitForSelector('.intro');
     await w.click('[data-go]');
-    await w.click('[data-t="run"]');
-    await w.click('[data-t-ok]');
-    await w.waitForSelector('[data-feel-train] .feel-mark', { timeout: 8000 });
-    await w.click('[data-f="pan"]');
-    await w.click('[data-f-ok]');
-    await w.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
+    // はじめての1戦目は、調教とエサがおすすめで決まる（D183。選ぶ欄はしまってある）
+    await w.waitForSelector('[data-start]:not([disabled])', { timeout: 20000 });
     await w.click('[data-start]');
     await w.waitForSelector('canvas');
     await w.waitForTimeout(4000);
@@ -175,6 +177,11 @@ try {
     if (await page.$('[data-go]')) {
       await shot('d11c-stage-up');
       await page.click('[data-go]');
+      // 未勝利を脱出したあとは、区切りの広告の枠（D223）。撮って、消えるまで待つ
+      if (await page.waitForSelector('[data-ad-break]', { timeout: 1000 }).catch(() => null)) {
+        if (!taken.has('d11g-ad-break')) await shot('d11g-ad-break');
+        await page.waitForSelector('[data-ad-break]', { state: 'detached', timeout: 10000 });
+      }
     }
     // 今週のシーズンの画面（D106）: 今日の1戦・休んだ日の取り戻し（広告）・明日の前倒し（広告）
     if (await page.waitForSelector('.season-box', { timeout: 1500 }).catch(() => null)) {
@@ -290,6 +297,10 @@ try {
   say('図鑑');
   // 今日の決勝（みんなのカモ）を予想して見る
   await page.click('[data-back]');
+  // 予想の画面（D217: 毎時・昼の SG・夜21時）から、夜21時の欄へ
+  await page.click('[data-predict]');
+  await page.waitForSelector('[data-final]');
+  await shot('d15c-predict');
   await page.click('[data-final]');
   await page.waitForSelector('[data-b]');
   if (!(await page.$('[data-see]'))) {
@@ -304,6 +315,7 @@ try {
       body: JSON.stringify({ addMs: Date.parse(f.closeAt) - Date.now() + 60_000 }),
     });
     await page.click('[data-back]');
+    await page.waitForSelector('[data-final]');
     await page.click('[data-final]');
   }
   await page.waitForSelector('[data-see]');

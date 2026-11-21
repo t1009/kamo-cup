@@ -1,0 +1,6 @@
+{
+  "name": "地球",
+  "note": "言葉の切りかえのアイコン（青い海と緑の陸。D225）。暗い背景で見えるよう、ふちは白。",
+  "legend": { ".": null, "w": "white", "s": "sea", "l": "leaf", "k": "sky" },
+  "rows": ["..wwww..", ".wsslsw.", "wslllssw", "wsslssss", "wssssllw", "wkssslsw", ".wkssss.", "..wwww.."]
+}

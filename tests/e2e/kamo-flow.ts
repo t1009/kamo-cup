@@ -201,6 +201,14 @@ async function play(width: number): Promise<void> {
   await page.waitForSelector('[data-egg]');
   await noOverflow(page, `卵（${width}px）`);
   await a11yBasics(page, `卵（${width}px）`);
+  // 言葉の切りかえは、最初の画面のタイトルの下にある（D225）。English を押すと英語、日本語を押すと戻る
+  assert.equal(await page.getAttribute('[data-lang-set="ja"]', 'aria-pressed'), 'true', '卵の画面に「日本語｜English」がない');
+  await page.click('[data-lang-set="en"]');
+  await page.waitForSelector('[data-egg]');
+  await page.waitForFunction("document.documentElement.lang === 'en' && document.body.textContent.includes('Tap the egg')");
+  await page.click('[data-lang-set="ja"]');
+  await page.waitForSelector('[data-egg]');
+  await page.waitForFunction("document.documentElement.lang === 'ja' && document.body.textContent.includes('卵をタップ')");
   // BGM と効果音は、べつべつのボタンで入れたり切ったりする。はじめは両方切ってあり、押すと入り、開き直しても覚えている（D195）
   if ((await page.getAttribute('[data-bgm]', 'aria-pressed')) !== 'false' || (await page.getAttribute('[data-se]', 'aria-pressed')) !== 'false')
     throw new Error('音のボタンが、はじめから入っている');
@@ -265,7 +273,8 @@ async function play(width: number): Promise<void> {
       await page.click('[data-next]');
       continue;
     }
-    if (await page.$('[data-go]')) {
+    // 押したあとの「次へ」は押せなくなる（画面が入れかわる途中）。押せるものだけ押す
+    if (await page.$('[data-go]:not([disabled])')) {
       await page.click('[data-go]');
       continue;
     }

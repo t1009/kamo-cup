@@ -1016,11 +1016,43 @@ details.splits-box[open] summary {
 .pt-bar .link {
   position: relative;
 }
-/* 言葉の切りかえ（D219） */
+/* 言葉の切りかえ（D219・D225）: 地球のアイコンつきのボタン（押せるものだと分かるように、枠をつける） */
 .pt-bar .lang-sw {
-  color: var(--sky);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 2px 8px;
+  font: inherit;
   font-size: 13px;
-  text-decoration: underline;
+  color: var(--cream);
+  background: transparent;
+  border: 2px solid var(--dusk);
+  cursor: pointer;
+}
+/* 卵の画面の「日本語｜English」（D225。はじめての人が最初に見る画面） */
+.lang-pick {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 16px 8px;
+}
+.lang-pick button {
+  min-height: 36px;
+  min-width: 88px;
+  padding: 2px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--stone);
+  background: transparent;
+  border: 2px solid var(--dusk);
+  cursor: pointer;
+}
+.lang-pick button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--yellow);
+  border-color: var(--yellow);
 }
 .pt-pop {
   position: absolute;
