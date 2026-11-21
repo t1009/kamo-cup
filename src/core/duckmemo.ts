@@ -222,25 +222,21 @@ export function sectionRanks(result: RaceResult, me: number, course: Course): nu
   });
 }
 
-/** レースのふりかえり（クマとキツネのひとこと）。結果から読めることを言葉にする。 */
-export function raceReview(field: readonly Entrant[], result: RaceResult, me: number, course: Course, weather: Weather, training: Training | null): string[] {
+/**
+ * レースのふりかえり（クマとキツネのひとこと）。見えた事実だけを短く書く（D201: 「得意かも」「苦手かも」の読みはプレイヤーにまかせる）。
+ * 区間の順位は1行にまとめる。調教のヒント（いちばん長い区間）は残す。天気は結果の画面の札で分かるので書かない。
+ */
+export function raceReview(field: readonly Entrant[], result: RaceResult, me: number, course: Course, _weather: Weather, training: Training | null): string[] {
   const trained = training ? trainedSection(training) : null;
   const ranks = sectionRanks(result, me, course);
   const lines: string[] = [];
-  const place = result.order.indexOf(me) + 1;
-  SECTIONS.forEach((s, i) => {
-    const r = ranks[i]!;
-    if (!r) return;
-    const n = field.length;
-    if (rankGood(r, n)) lines.push(`${SECTION_LABEL[s]}の区間は${n}羽中${r}番目の速さ。${SECTION_LABEL[s]}が得意かも`);
-    else if (rankBad(r, n)) lines.push(`${SECTION_LABEL[s]}の区間は${n}羽中${r}番目。${SECTION_LABEL[s]}は苦手かも`);
-  });
+  const parts = SECTIONS.flatMap((s, i) => (ranks[i] ? [`${SECTION_LABEL[s]} ${ranks[i]}番`] : []));
+  if (parts.length) lines.push(`区間の順位：${parts.join('・')}（${field.length}羽中）`);
   if (trained) {
     const len = course.segments.filter((g) => g.kind === trained).reduce((a, g) => a + g.len, 0);
     const longest = recommendedTraining(course);
     if (longest && trained !== longest)
       lines.push(`調教した${SECTION_LABEL[trained]}は${len}m。いちばん長い${SECTION_LABEL[longest]}を調教すると、もっと効いたかも`);
   }
-  if (place <= 2) lines.push(`${WEATHER_LABEL[weather]}の日に${place}着。${WEATHER_LABEL[weather]}の日は得意かも`);
   return lines.slice(0, REVIEW_MAX);
 }

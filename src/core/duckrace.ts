@@ -821,6 +821,11 @@ const SPLIT_ROUND = 10;
 /** 最後の直線で前がふさがっているとみなす距離（m）と、同じ列とみなす横の差（レーン）。 */
 const BLOCK_AHEAD = 2.5;
 const LANE_OVERLAP = 0.9;
+/**
+ * 横のふらつき（D200。レーン・ラジアン）: ふつうのカモは amp レーン、迷子・気まぐれは wobbly レーンのゆれ。
+ * freq・wobblyFreq は 1 tick に進む角度、phase はカモごとにずらす角度、talkTick は自分のカモのふらつきを実況する tick。
+ */
+const SWAY = { amp: 0.35, freq: 0.07, wobbly: 1.3, wobblyFreq: 0.12, phase: 2.4, talkTick: 40 } as const;
 /** 外へ動けるのは、すぐ横の前後この距離（m）にカモがいないとき。 */
 const LAT_OUT_GAP = 1.5;
 /** 横の位置が、ねらう位置に着いたとみなす差。 */
@@ -856,6 +861,12 @@ export function simulateRace(
   const lat = new Array<number>(n).fill(0);
   laneOrder.forEach((i, k) => (lat[i] = k));
   const latMax = Math.max(1, n - 1);
+  // 横のふらつき（D200）: みんなが内に寄らないよう、自在は自分の枠の近くを走り、少しずつ左右にゆれる。
+  // 迷子・気まぐれのカモは大きくふらふらする（まっすぐ走れない。性格を読む手がかり）。でたらめの数は使わない
+  const home = lat.map((l) => Math.max(0, l - 1));
+  const wobbly = entrants.map((e) => hasTrait(e.ability, 'maigo') || hasTrait(e.ability, 'kimagure'));
+  const swayAt = (i: number, t: number): number =>
+    wobbly[i] ? SWAY.wobbly * Math.sin(t * SWAY.wobblyFreq + i * SWAY.phase) : SWAY.amp * Math.sin(t * SWAY.freq + i * SWAY.phase);
   const finish = new Array<number>(n).fill(Infinity);
   const cross = entrants.map(() => bounds.map(() => Infinity));
   const stopUntil = new Array<number>(n).fill(-1);
@@ -954,16 +965,18 @@ export function simulateRace(
       latTrack.push([...lat]);
     }
     const rankNow = rankOf();
-    // フリーレーン（D156）: 先行はラチ沿いへ、差しは外めにかまえ、自在は空いていれば少しずつ内へ。最後の直線で前がふさがったら外へ持ち出す。
+    // フリーレーン（D156）: 先行はラチ沿いへ、差しは外めにかまえ、自在は自分の枠の1つ内あたり（D200）。どのカモも少し左右にゆれ、迷子・気まぐれは大きくふらつく。最後の直線で前がふさがったら外へ持ち出す。
     // 横に動けるのは、動く先のすぐ横（前後 1.5m）にカモがいないときだけ。前を走るカモから先に動く（でたらめの数は使わない）
     for (const i of [...pos.keys()].sort((a, b) => pos[b]! - pos[a]!)) {
       if (finish[i] !== Infinity) continue;
       const e = entrants[i]!;
       const prog = pos[i]! / RACE_LEN;
       let want = lat[i]!;
-      if (e.tactic === 'senko') want = 0;
-      else if (e.tactic === 'sashi') want = prog > STRETCH ? lat[i]! : Math.max(lat[i]!, Math.min(latMax, 2));
-      else want = Math.max(0, Math.round(lat[i]!) - 1);
+      if (e.tactic === 'senko') want = wobbly[i] ? Math.abs(swayAt(i, t)) : 0;
+      else if (e.tactic === 'sashi') want = prog > STRETCH ? lat[i]! : Math.max(Math.min(latMax, 2), home[i]! + swayAt(i, t));
+      else want = home[i]! + swayAt(i, t);
+      want = Math.max(0, Math.min(latMax, want));
+      if (wobbly[i] && e.isPlayer && t === SWAY.talkTick) say(t, 'kitsune', `${name(i)}、まっすぐ走れず、ふらふら……`, i);
       if (prog > STRETCH && e.tactic !== 'senko') {
         let blocked = false;
         for (let j = 0; j < n; j++)
@@ -1396,7 +1409,7 @@ function outStreak(races: readonly Pick<RaceRecord, 'stage' | 'place'>[], stage:
  */
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
-  // 版2（D198）: 育成レースに障害物（陸の石・水の流木）
+  // 版2（D198・D202）: 育成レースに障害物（陸の石・水の流木）。未勝利戦にも作戦
   { version: 2, from: '2026-11-23' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
@@ -1409,6 +1422,16 @@ export function rulesFor(date: string): number {
 }
 /** そのカモの決まりの版。 */
 export const rulesOf = (c: Pick<Career, 'date'>): number => rulesFor(c.date);
+/** 未勝利戦にも作戦が入る決まりの版（D202）。 */
+const MAIDEN_TACTIC_RULES = 2;
+/** 出走表のカモに作戦があるか（L から。版2からは未勝利戦も。D202）。 */
+export function tacticsInField(c: Pick<Career, 'date' | 'stage'>): boolean {
+  return c.stage !== 'maiden' || rulesOf(c) >= MAIDEN_TACTIC_RULES;
+}
+/** 自分のカモの作戦を選べるか（L から。版2からは未勝利戦の2戦目から。1戦目はおすすめのまま。D202）。 */
+export function canPickTactic(c: Pick<Career, 'date' | 'stage' | 'races'>): boolean {
+  return c.stage !== 'maiden' || (rulesOf(c) >= MAIDEN_TACTIC_RULES && c.races.length > 0);
+}
 
 /**
  * カモのクラスの順（D112。持ち主の「未勝利と L は勝たないと上がれない。G3 か G2 を勝てば、賞金上位が G1」）。
@@ -2167,7 +2190,9 @@ export function nextField(
   const nameRng = rng(opt.seed ^ SEED_SALT.fieldName);
   // 相手の作戦と持ち主は別の乱数（能力の並びを変えないため）
   const extraRng = rng(opt.seed ^ SEED_SALT.fieldExtra);
-  const tournament = c.stage !== 'maiden';
+  // 作戦のある出走表か（L から。版2からは未勝利戦も。D202）。自分の作戦は、選べるときだけ
+  const tournament = tacticsInField(c);
+  const mine = canPickTactic(c) ? tactic : 'jizai';
   const used = new Set<string>([c.name]);
   const field: Entrant[] = [];
   let k = 0;
@@ -2189,7 +2214,7 @@ export function nextField(
           (c.charm && c.stage === 'maiden' ? CHARM_COND : 0),
         look: c.look,
         isPlayer: true,
-        tactic: tournament ? tactic : 'jizai',
+        tactic: mine,
         ...(wz.length ? { waza: [...wz] } : {}),
         ...(c.kuse?.length ? { kuse: [...c.kuse] } : {}),
       });

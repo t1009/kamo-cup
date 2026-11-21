@@ -10,6 +10,7 @@ import {
   foodAvailable,
   foodRaceEffect,
   partnerAvailable,
+  canPickTactic,
   rulesOf,
   trainedSection,
   partnerEffect,
@@ -157,7 +158,7 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   // いっしょに走る調教（D160）: 性格でやる気が上がる。格上についていくと疲れる
   const pe = partnerEffect(c, choice.partner);
   const mot = { m: clampMotivation(mot0.m + pe.mot), notes: pe.note ? [...mot0.notes, pe.note] : mot0.notes };
-  const tactic = c.stage === 'maiden' ? 'jizai' : (choice.tactic ?? 'jizai');
+  const tactic = canPickTactic(c) ? (choice.tactic ?? 'jizai') : 'jizai';
   // 調教のコツ: そろえば、その場でわざを覚えて、このレースから効く
   const { ready, kotsu, learnedNow } = trainKotsu(c, key, t, f.mark);
   // とくべつなエサ（D158）: その1戦だけの調子と気質（ケーキで重く、ごちそうで気が強く）
@@ -264,7 +265,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
       ...(!fixed && option.going && option.going !== 'ryo' ? { going: option.going } : {}),
       ...(choice.partner ? { partner: { id: choice.partner.id, step: choice.partner.step } } : {}),
       motivation: prep.motivation,
-      tactic: c.stage === 'maiden' ? undefined : (choice.tactic ?? 'jizai'),
+      tactic: canPickTactic(c) ? (choice.tactic ?? 'jizai') : undefined,
       beat,
       margin,
       firstBest: rankOfKind(segs[0]!.kind) === 1,

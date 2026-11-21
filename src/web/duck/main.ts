@@ -43,6 +43,7 @@ import {
   topPercentOf,
   simulateRace,
   trainingFeel,
+  canPickTactic,
   trainedSection,
   traitChoices,
   traitHint,
@@ -2423,7 +2424,8 @@ function paddock(): void {
   let feel: Clues['feel'] = null;
   let loveSection: Clues['loveSection'] = null;
   let traitSeen: Quirk | null = null;
-  const tournament = c.stage !== 'maiden';
+  // 作戦を選べるか（L から。版2からは未勝利戦の2戦目から。D202）
+  const tournament = canPickTactic(c);
   let tactic: Tactic = 'jizai';
   /** 「おすすめで決める」を押した（出走表がそろったら、作戦も目安のとおりにする）。 */
   let autoTactic = false;
@@ -3279,7 +3281,12 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
           `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${tr('」。このレースの先行は')}${senkoN}${tr('羽')}${senkoN >= SENKO_CROWD ? tr('（前が競り合ってばてやすい）') : ''}`,
         ]
       : []),
-    ...seenTraits.map((q) => `${tr('性格が見えた：')}${tr(QUIRK_LABEL[q])}`),
+    // 性格の名前は、信頼が上がってから（D201。信頼が低いうちは、かけらが見えたことだけ。くわしくは実況と読みメモの手がかりで）
+    ...(trustOf((rc.outcome?.career ?? c)?.races ?? []) >= TRUST_FOR.traits
+      ? seenTraits.map((q) => `${tr('性格が見えた：')}${tr(QUIRK_LABEL[q])}`)
+      : seenTraits.length
+        ? [tr('性格のかけらが見えた（信頼が上がると、名前が分かる）')]
+        : []),
   ];
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${esc(rc.title)} ${tr('結果')}</div>

@@ -27,8 +27,9 @@ describe('実況の言いまわし', () => {
 
   it('レースの結果は、言いまわしを増やす前と同じ（着順・区間のタイム・実況の出る時と話し手）', () => {
     const skeleton = races().map((res) => [res.order, res.splits, res.events.map((e) => [e.tick, e.who, e.i ?? null, e.trait ?? null, e.stat ?? null])]);
-    // 言いまわしを増やす前（D196 の時点）のコードで取った値
-    expect(createHash('sha256').update(JSON.stringify(skeleton)).digest('hex')).toBe('741786907ced08cae51b55b1c800f42da0e8690b4f7f7a463497eead661810a6');
+    // 言いまわしを増やす前（D196 の時点）のコードで取った値を、D200 で取り直した（横の動きを変えて、前がふさがる・ふらふらの実況の時が変わった。
+    // 着順・タイムが変わっていないことは tests/ducklane.test.ts が確かめる）
+    expect(createHash('sha256').update(JSON.stringify(skeleton)).digest('hex')).toBe('355a92ad66148de1927028fc3dedb13bc75f8a6695a8d5c9c98e3e55060e50b1');
   });
 
   it('先頭が替わったときの実況は、30レースで4通り以上の言いまわしがある', () => {
