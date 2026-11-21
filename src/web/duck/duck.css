@@ -2882,3 +2882,62 @@ body.big #app .form-note {
     padding: 4px 2px;
   }
 }
+
+/* 先頭が画面の外にいるときの知らせ（D237）。レースの絵の右上 */
+.ahead {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 6px;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--yellow);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+/* 左上のロゴは、トップへのボタン（D237）。見た目はロゴのまま */
+.kc-home {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+.kc-home:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+/* 引退の予告（D238）。赤い帯で目立たせる */
+.risk-line {
+  margin: 8px 16px 0;
+  padding: 6px 10px;
+  font-size: 15px;
+  text-align: center;
+  color: var(--white);
+  background: var(--red);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+/* 引退の場面（D238）: 戦績は大きく。カモは手を振るようにゆっくり跳ねる（動きを減らす設定では止める） */
+.farewell-record {
+  margin: 4px 0 8px;
+  font-size: 20px;
+  color: var(--yellow);
+}
+.farewell-duck {
+  animation: farewell-wave 1.2s steps(2) infinite;
+}
+@keyframes farewell-wave {
+  50% {
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .farewell-duck {
+    animation: none;
+  }
+}

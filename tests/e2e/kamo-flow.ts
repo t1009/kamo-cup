@@ -15,7 +15,7 @@ import { chromium, type Page } from 'playwright';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { kamoKey } from '../../src/server/kamo.ts';
-import { careerV2, countsForRank, hasKamoCupTicket, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
+import { careerV2, countsForRank, hasKamoCupTicket, maidenLimit, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
 import { SG_SIZE, SG_START_DELAY_MIN, nightless, sgDay, sgQualified } from '../../src/core/duckcup.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 
@@ -266,6 +266,13 @@ async function play(width: number): Promise<void> {
     // 区切りの広告（D223）のあいだは待つ（数秒で次の出走前へ）
     if (await page.$('[data-ad-break]')) continue;
     if (await page.$('[data-qs]')) break;
+    // 引退の場面（D238）: 戦績が出て、読み当てへ
+    if (await page.$('[data-farewell-go]')) {
+      assert.match((await page.textContent('.farewell-record')) ?? '', /^\d+戦\d+勝/, '引退の場面に戦績（〇戦〇勝）がない');
+      if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/farewell-${width}.png` });
+      await page.click('[data-farewell-go]');
+      continue;
+    }
     if (await page.$('[data-quiz]')) {
       await page.click('[data-quiz]');
       continue;
@@ -915,10 +922,64 @@ async function kamoCupFlow(width: number): Promise<void> {
   await noOverflow(page, `KAMO CUP の結果（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/kamocup-result-${width}.png`, fullPage: true });
   await page.click('[data-next]');
+  // 引退の場面（D238）: 名前と「引退」、戦績（〇戦〇勝・主な勝ち）。そのあと読み当て
+  await page.waitForSelector('[data-farewell]');
+  assert.match((await page.textContent('[data-farewell]')) ?? '', /カップ丸 引退/);
+  assert.match((await page.textContent('.farewell-record')) ?? '', /^\d+戦\d+勝・主な勝ち /, '引退の場面に主な勝ちがない');
+  await noOverflow(page, `引退の場面（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/kamocup-farewell-${width}.png` });
+  await page.click('[data-farewell-go]');
   await page.waitForSelector('[data-qs]');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
   say(`${width}px: KAMO CUP の出走権 → KAMO CUP（最後の1戦）→ 引退（D227）`);
+}
+
+/**
+ * 引退の予告（D238）: 未勝利戦の最後の1戦の前に、ホームと出走前の画面に「勝てなければ、このレースで引退」が出る。
+ */
+async function retireRiskFlow(width: number): Promise<void> {
+  while (!nightless(jstDay(await addClock(0)))) await toNextMorning();
+  const week = jstDay(await addClock(0));
+  const turn: TurnChoice = { option: 0, training: 'run', food: 'pan', tactic: 'jizai' };
+  let found: { pid: string; n: number } | null = null;
+  for (let i = 1; !found && i < 3000; i++) {
+    const pid = (0xa0000 + i + width * 10000).toString(16).padStart(32, '0');
+    const key = await kamoKey('e2e', pid);
+    let c: Career = { ...newCareer(week, key), name: 'ヨコク丸' };
+    const n = maidenLimit(c) - 1;
+    for (let k = 0; k < n && c.stage === 'maiden'; k++) c = playTurn(c, key, { ...turn, food: k % 2 ? 'sakana' : 'pan' }).career;
+    if (c.stage === 'maiden' && c.races.length === n) found = { pid, n };
+  }
+  assert.ok(found, '未勝利戦の最後の1戦まで負けつづけるカモが見つからない');
+  const api = (path: string, body?: unknown) =>
+    fetch(`${BASE}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { cookie: `kc_pid=${found.pid}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  await api('/api/kamo/season');
+  for (let k = 0; k < found.n; k++) {
+    assert.equal((await api('/api/kamo/season/slot', { kind: 'free' })).status, 200);
+    assert.equal((await api('/api/kamo/season/turn', { week, name: 'ヨコク丸', turn: { ...turn, food: k % 2 ? 'sakana' : 'pan' } })).status, 200);
+  }
+  const browser = await chromium.launch({ channel: 'msedge' });
+  const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
+  await ctx.addCookies([{ name: 'kc_pid', value: found.pid, url: BASE }]);
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('.season-box');
+  assert.match((await page.textContent('[data-retire-risk]')) ?? '', /勝てなければ、このレースで引退/, 'ホームに引退の予告がない');
+  await page.click('[data-run]');
+  await page.waitForSelector('[data-start]', { state: 'attached' });
+  assert.match((await page.textContent('[data-retire-risk]')) ?? '', /勝てなければ、このレースで引退/, '出走前の画面に引退の予告がない');
+  await noOverflow(page, `引退の予告（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/retire-risk-${width}.png` });
+  assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
+  await browser.close();
+  say(`${width}px: 未勝利戦の最後の1戦の前に「勝てなければ、このレースで引退」（D238）`);
 }
 
 /**
@@ -968,6 +1029,19 @@ async function tactics6Flow(width: number): Promise<void> {
     '追い込みの説明が出ない',
   );
   await noOverflow(page, `作戦6つ（${width}px）`);
+  // 6つの作戦のレースを走れる（追い込みで後ろから。途中の絵も撮る）
+  await page.click('[data-start]');
+  await page.waitForSelector('[data-skip]', { timeout: 30000 });
+  for (let k = 0; k < 4 && process.env.E2E_SHOTS; k++) {
+    await page.waitForTimeout(2500);
+    await page.locator('.race-wrap').screenshot({ path: `${process.env.E2E_SHOTS}/tactics6-race${k}-${width}.png` });
+  }
+  await page.click('[data-skip]');
+  await page.waitForSelector('[data-next]');
+  // 左上の KAMO CUP を押すと、トップ（今日のカモ）へ戻る（D237）
+  await page.click('[data-home]');
+  await page.waitForSelector('[data-run]');
+  assert.equal(await page.locator('[data-start]').count(), 0, 'ロゴを押しても出走前の画面のまま');
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/tactics6-${width}.png`, fullPage: true });
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
@@ -1143,6 +1217,8 @@ try {
     if (!hourlyOnly || tacticsOnly) {
       await tactics6Flow(390);
       await tactics6Flow(320);
+      await retireRiskFlow(390);
+      await retireRiskFlow(320);
     }
   }
   say('完了');

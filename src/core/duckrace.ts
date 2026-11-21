@@ -2376,6 +2376,28 @@ export function raceTitle(stage: Stage, title: number | undefined, en = false): 
   return en ? `${p[1]} ${s[1]}` : `${p[0]}${s[0]}`;
 }
 
+/**
+ * 戦績（D239。持ち主の「何戦何勝みたいなかんじ」「主な勝ち〜みたいな表示」）。何戦何勝と、主な勝ち（いちばん上の格で勝ったレース。同じ格なら新しいほう）。
+ */
+export function careerRecord(c: Pick<Career, 'races'>): { runs: number; wins: number; main: { stage: Stage; title?: number } | null } {
+  let main: RaceRecord | null = null;
+  for (const r of c.races) if (r.place === 1 && (!main || classIndex(r.stage) >= classIndex(main.stage))) main = r;
+  return {
+    runs: c.races.length,
+    wins: c.races.filter((r) => r.place === 1).length,
+    main: main ? { stage: main.stage, ...(main.title === undefined ? {} : { title: main.title }) } : null,
+  };
+}
+
+/** 戦績の1行（「5戦3勝・主な勝ち 〇〇」。勝ちがなければ「2戦0勝」）。en は英語。 */
+export function recordLine(c: Pick<Career, 'races'>, en = false): string {
+  const { runs, wins, main } = careerRecord(c);
+  const head = en ? `${runs} starts, ${wins} wins` : `${runs}戦${wins}勝`;
+  if (!main) return head;
+  const name = raceTitle(main.stage, main.title, en) ?? (en && main.stage === 'maiden' ? 'Maiden race' : CLASS_LABEL[main.stage]);
+  return en ? `${head} · Best win: ${name}` : `${head}・主な勝ち ${name}`;
+}
+
 /** 2戦目から（決勝のほか）選べるレースの数。 */
 const RACE_CHOICES = 3;
 /** 今週のイベントの天気・コースに寄せる確率（1つ目のレース）。 */
@@ -2640,6 +2662,21 @@ export const WAZA_PER_RACE = 1;
 function kuseCured(c: Career, rec: RaceRecord): Kuse[] {
   if (rulesOf(c) < DEOKURE_FIX_RULES || !c.kuse?.includes('deokure')) return [];
   return rec.place === 1 || rec.training === 'fureai' ? ['deokure'] : [];
+}
+
+/** 引退の予告で試す、いちばん後ろの着順（いちばん多い頭数）。 */
+const RISK_PLACE_MAX = 10;
+
+/**
+ * 引退の予告（D238。持ち主の「引退イベントが急だよね」）。次のレースで引退になるかを、着順ごとに前もって試す（advance と同じ計算なので、予告と実際がずれない）。
+ * last は勝っても負けても最後のレース、lose は from 着以下なら引退（2 なら「勝てなければ」）。引退の心配がなければ null。
+ */
+export function retireRisk(c: Career): { kind: 'last' } | { kind: 'lose'; from: number } | null {
+  if (c.stage === 'retired') return null;
+  const out = (place: number) => advance(c, { stage: c.stage, place, training: 'rest', splits: [] }, false).stage === 'retired';
+  if (out(1)) return { kind: 'last' };
+  for (let p = 2; p <= RISK_PLACE_MAX; p++) if (out(p)) return { kind: 'lose', from: p };
+  return null;
 }
 
 /**

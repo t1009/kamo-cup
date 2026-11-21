@@ -98,6 +98,9 @@ import {
   GRADE_EARN,
   G1_LINE,
   SEASON_RACES,
+  maidenLimit,
+  retireRisk,
+  recordLine,
   DAY_RACES_MAX,
   DAY_OUT_PLACE,
   DAY_OUT_STREAK,
@@ -665,7 +668,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     : ticket
       ? tr('KAMO CUP の出走権を獲得しました！ 10羽立て（レジェンドのカモも出ます）。走ったら引退です（勝てば KAMO CUP 優勝）。')
       : c.stage === 'maiden'
-        ? tr('未勝利戦は1着で L へ。7戦で勝てなければ引退（あと{n}戦）。', { n: Math.max(0, SEASON_RACES - c.races.length) })
+        ? tr('未勝利戦は1着で L へ。{m}戦で勝てなければ引退（あと{n}戦）。', { m: maidenLimit(c), n: Math.max(0, maidenLimit(c) - c.races.length) })
         : c.stage === 'kessho'
           ? careerV2(c)
             ? v.g1Wait
@@ -691,6 +694,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
         <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
       ${stripHtml(c)}
       <div class="small muted">${rule}</div>
+      ${done ? '' : riskLine(c)}
     </section>
     ${cupMode && !unseenCup ? `<div data-cup><div class="boot">…</div></div>${careerV2(c) ? `<div class="go-dock">${main}</div>` : ''}` : `<div class="go-dock">${main}</div>`}
     ${canNextEgg && !unseenFixed ? `<div class="center"><a class="link small" href="/k/${v.runId}">${tr('引退カードを見る')}</a></div>` : ''}
@@ -1173,6 +1177,22 @@ function guideOn(): boolean {
  */
 const guide = (ja: string): string => `<div class="guide-line" data-guide>${px('kuma', 1)}<span>${tr(ja)}</span></div>`;
 
+/**
+ * 引退の予告の1行（D238。持ち主の「引退イベントが急だよね」）。次のレースで引退になりうるときだけ、ホームと出走前の画面に出す。
+ * 「最後になるかも」と分かって走るので、そのレースが見せ場になる。
+ */
+function riskLine(c: Career): string {
+  const r = retireRisk(c);
+  if (!r) return '';
+  const text =
+    r.kind === 'last'
+      ? tr('このレースが最後（走ったら引退）')
+      : r.from === 2
+        ? tr('勝てなければ、このレースで引退')
+        : tr('{p}着以下なら、このレースで引退', { p: r.from });
+  return `<div class="risk-line dot" data-retire-risk>${text}</div>`;
+}
+
 /** 見出しの下の pt の帯（いつも出す。D203: 「いくら pt があるか分からない」）。財布をまだ読めていなければ空で出し、読めたら入れる。 */
 function ptBarHtml(): string {
   // 左はしに言葉の切りかえ（D219。持ち主の「トップ画面で英語が欲しい」。下のリンクまで探さなくても見える）
@@ -1467,10 +1487,12 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop?.();
   stop = null;
   bgm(music);
-  app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-bgm aria-label="BGM" aria-pressed="${musicEnabled()}">${musicIcon()}</button><button class="snd" data-se aria-label="${tr('効果音')}" aria-pressed="${soundOn()}">${seIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${ptBarHtml()}<main>${enPunct(html)}</main>
+  app.innerHTML = `<header class="top"><button class="kc-home" data-home aria-label="${tr('トップへ')}"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"></button><span class="top-r"><button class="snd" data-bgm aria-label="BGM" aria-pressed="${musicEnabled()}">${musicIcon()}</button><button class="snd" data-se aria-label="${tr('効果音')}" aria-pressed="${soundOn()}">${seIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${ptBarHtml()}<main>${enPunct(html)}</main>
     <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材')}</div></footer>`;
   // 言葉の切りかえは、上の pt の帯と卵の画面だけ（D226。下のリンクにもあると、1画面に3つになっていた。仮想ユーザーのレビュー）
   bindPtBar();
+  // 左上の KAMO CUP を押すと、トップ（今日のカモ）へ（D237。持ち主の「左上のKAMO CUPをクリックするとトップに戻った方がいい」）
+  app.querySelector('[data-home]')!.addEventListener('click', () => void goHome());
   app.querySelector('[data-feedback]')!.addEventListener('click', () => openFeedback());
   // 字を大きく（小さい説明の字と薄い字を、大きく・明るく。D140）
   document.body.classList.toggle('big', bigTextOn());
@@ -1547,7 +1569,7 @@ function eggScreen(): void {
     })()}
     <div class="btns"><button class="btn dot" data-predict>${tr('予想する')}</button>${online ? `<button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
-      <div class="small">${tr('毎日新しい卵。その日のうちに続けて走る（最大10戦）。未勝利戦 → L は1着で上がる。重賞（G3・G2）で賞金をためると G1。G1 は夜21時の KAMO CUP で、1着なら優勝。L は4着以下3連続・重賞は2連続・未勝利は7戦で引退。引退のあと、読み当てと引退カード。')}</div>
+      <div class="small">${tr('毎日新しい卵。その日のうちに続けて走る（最大10戦）。未勝利戦 → L は1着で上がる。重賞（G3・G2）で賞金をためると G1。G1 は夜21時の KAMO CUP で、1着なら優勝。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。引退のあと、読み当てと引退カード。')}</div>
       <ol class="guide"><li><b>${tr('得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
         <li>${tr('調教は、そのコースで')}<b>${tr('いちばん長い区間')}</b>${tr('が効きやすい')}</li>
         <li><b>${tr('好物')}</b>${tr('でやる気が上がる。同じエサが続くとすねる')}</li>
@@ -1967,6 +1989,7 @@ function paddock(): void {
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${hasKamoCupTicket(c) ? tr('KAMO CUP（最後の1戦）') : esc(stageTitle(c))}</div>
     ${guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
+    ${hasKamoCupTicket(c) ? '' : riskLine(c)}
     <div class="auto-pick adv"><button class="go dot" data-auto>${tr('おまかせで出走')}</button><span class="small muted">${tr('おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から')}</span></div>
     ${
       first
@@ -2697,7 +2720,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       <div class="order" data-order></div>
     </div>
     <div class="race-wrap"><canvas data-canvas style="width:${width * scale}px;height:${VIEW_H * scale}px"></canvas>
-      <div class="photo dot hide" data-photo>${tr('写真判定')}</div><div class="cut-in dot hide" data-cut></div></div>
+      <div class="photo dot hide" data-photo>${tr('写真判定')}</div><div class="cut-in dot hide" data-cut></div><div class="ahead dot hide" data-ahead aria-live="off"></div></div>
     ${guide('レースを見よう。下は実況。「結果へ」でとばせます')}
     <div class="talk" data-talk></div>
     <div class="btns"><button class="btn dot" data-speed>${fast ? tr('ふつうの速さ') : tr('2倍で見る')}</button><button class="btn dot" data-skip>${tr('結果へ')}</button></div>`,
@@ -2735,6 +2758,13 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     },
     onLeader: (leaderPos) => {
       marker.style.left = `${Math.min(100, (leaderPos / RACE_LEN) * 100)}%`;
+    },
+    // 先頭が画面の外（右）にいるときの知らせ（D237）
+    onAhead: (a) => {
+      const el = app.querySelector<HTMLElement>('[data-ahead]');
+      if (!el) return;
+      el.classList.toggle('hide', !a);
+      if (a) el.innerHTML = `${tr('先頭')} ${laneChip(field[a.lead]!.lane)} ${a.meters}m ${tr('先')} →`;
     },
     onEvent: (e) => {
       // ハプニングの実況は、赤い札をつけて目立たせる（D198）
@@ -2910,7 +2940,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     btn.dataset.done = '1';
     if (demo || !rc.outcome) return void goHome();
     career = rc.outcome.career;
-    if (career.stage === 'retired') quizScreen(rc.crowd && me >= 0 ? rc.crowd[me]! : null, place);
+    // 引退したら、読み当ての前に引退の場面（D238。いきなり読み当てにしない）
+    if (career.stage === 'retired') farewellScreen(() => quizScreen(rc.crowd && me >= 0 ? rc.crowd[me]! : null, place));
     else if (career.stage !== c.stage) stageScreen(c.stage, place, rc.motivation ?? c.motivation);
     else void nextRace();
   });
@@ -2934,7 +2965,7 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
   const debut = up && prev === 'maiden' && c.races.length === 1;
   // 今日の卵（D147）: 未勝利は7戦まで、上のクラスは10戦まで（4着以下が続くと、その前に引退）
   // 版2（D204）は1日の上限がない（衰えるまで走れる）ので、L からは数えない
-  const left = careerV2(c) && c.stage !== 'maiden' ? 0 : (c.stage !== 'maiden' ? DAY_RACES_MAX : SEASON_RACES) - c.races.length;
+  const left = careerV2(c) && c.stage !== 'maiden' ? 0 : (c.stage !== 'maiden' ? DAY_RACES_MAX : maidenLimit(c)) - c.races.length;
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${down ? tr('L へ降格') : debut ? tr('デビュー勝ち！') : up ? tr('勝ち上がり！') : tr('次のレースへ')}</div>
     ${guide('「次のレースへ」で、続けて走ります')}
@@ -2968,6 +2999,27 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
 }
 
 // ---------------------------------------------------------------- 引退カード
+
+/**
+ * 引退の場面（D238。持ち主の「引退イベントが急だよね」）。最後のレースの結果のあと、読み当ての前に1画面。
+ * カモの絵と、戦績（何戦何勝・主な勝ち。D239）・引退のわけ・着順の帯。ボタンで読み当てへ。
+ */
+function farewellScreen(next: () => void): void {
+  const c = career!;
+  const note = retireNote(c);
+  mount(`
+    <div role="heading" aria-level="1" class="res-head dot" data-farewell>${esc(c.name)} ${tr('引退')}</div>
+    <div class="intro farewell-duck">${myDuck(c.look, DUCK_SCALE_INTRO, 'joy')}</div>
+    <section class="frame center">
+      <div class="dot farewell-record">${esc(recordLine(c, lang === 'en'))}</div>
+      ${note ? `<div class="small">${tr(note)}</div>` : ''}
+      ${stripHtml(c)}
+      <div class="small train-hint">${px('kuma', 1)}${tr('おつかれさま！ よく走りました')}</div>
+    </section>
+    <div class="go-dock"><button class="go dot" data-farewell-go>${tr('読み当てと引退カードへ')}</button></div>`);
+  sfx('reward');
+  app.querySelector('[data-farewell-go]')!.addEventListener('click', next, { once: true });
+}
 
 /** 引退の前の「読み当て」。得意な区間・得意な天気・性格を予想する（当たった数はシェアに載る。答えは載らない）。 */
 function quizScreen(backers: number | null, lastPlace: number): void {

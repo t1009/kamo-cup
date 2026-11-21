@@ -11,6 +11,7 @@
 import type { Course, EffectKind, Entrant, Obstacle, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
 import { RACE_LEN, TICKS_PER_SEC, boundaries, kindAt, type Going } from '../../core/duckrace.ts';
 import { goalZoomBox } from './zoom.ts';
+import { leaderAhead, overlapNudge } from './race-aid.ts';
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
 
@@ -60,6 +61,8 @@ export interface PlayOptions {
   onPhoto?: (on: boolean) => void;
   /** 先頭がゴールした（1回だけ。写真判定のあと。見せ場のカットインを出す。D229）。 */
   onGoal?: () => void;
+  /** 先頭が画面の右に外れたとき、先頭の添字と自分のカモから何m 先か（外れていなければ null。変わったときだけ。D237）。 */
+  onAhead?: (a: { lead: number; meters: number } | null) => void;
   onEnd?: () => void;
 }
 
@@ -140,6 +143,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   let confetti = false;
   let photoTimer = 0;
   let lastOrder = '';
+  let lastAhead = '';
 
   /** その時点の位置（ゴールしたあとも少し進ませる）。 */
   const posAt = (i: number, t: number): number => {
@@ -390,11 +394,17 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     const ls = o.field.map((_, i) => latAt(i, t));
     /** 自分のカモの▼は、ほかのカモに隠れないよう、全部のカモを描いたあとに描く（D175）。 */
     let mine: { x: number; y: number } | null = null;
-    for (const i of [...ls.keys()].sort((a, b) => ls[a]! - ls[b]!)) {
+    const drawOrder = [...ls.keys()].sort((a, b) => ls[a]! - ls[b]!);
+    // 同じところにいるカモは、あとから描くほうを少し下へずらす（D237。絵だけ。結果は変えない）
+    const nudge = overlapNudge(
+      ps.map((p, i) => ({ x: Math.round(START_X + p * PX - cam), y: latY(ls[i]!) })),
+      drawOrder,
+    );
+    for (const i of drawOrder) {
       const e = o.field[i]!;
       const p = ps[i]!;
       const x = Math.round(START_X + p * PX - cam) - 14;
-      let y = latY(ls[i]!) - 1;
+      let y = latY(ls[i]!) - 1 + nudge[i]!;
       const sec = kindAt(course, Math.min(RACE_LEN - 0.01, p));
       const beat = Math.floor(t * (sec === 'fly' ? 4 : sec === 'run' ? 3 : 1.5) + i) % 2;
       const frame = `${sec}${beat + 1}` as Frame;
@@ -622,6 +632,13 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       o.onOrder?.(order, leaderP);
     }
     o.onLeader?.(leaderP);
+    // 先頭が画面の右に外れたら知らせる（D237。持ち主の「大差がついているときって、先頭が見えない」。カメラは自分のカモを映すまま）
+    const ahead = zoom ? null : leaderAhead(ps, meIdx, (m) => START_X + m * PX - cam, W);
+    const aheadKey = ahead ? `${ahead.lead}:${ahead.meters}` : '';
+    if (aheadKey !== lastAhead) {
+      lastAhead = aheadKey;
+      o.onAhead?.(ahead);
+    }
     while (evIdx < events.length && events[evIdx]!.tick <= tick) o.onEvent?.(events[evIdx++]!);
     if (!ended && tick >= Math.max(...finish) + 6) {
       ended = true;

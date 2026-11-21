@@ -308,6 +308,10 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  'おつかれさま！ よく走りました': 'Well done! What a run',
+  トップへ: 'Home',
+  先頭: 'Leader',
+  先: 'ahead',
   大逃げ: 'Runaway',
   逃げ: 'Leader',
   追い込み: 'Late charge',
@@ -1254,11 +1258,14 @@ export const EN: Record<string, string> = {
   '明日の卵：': "Tomorrow's egg: ",
   '今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。': "It reached G1 after tonight's field was set, so it can run the CPU G1 now.",
   '毎日の卵を育てて、その日のうちに未勝利から G1 へ': 'Raise a new egg every day, from maiden to G1 the same day',
-  '毎日新しい卵。その日のうちに続けて走る（最大10戦）。未勝利戦 → L は1着で上がる。重賞（G3・G2）で賞金をためると G1。G1 は夜21時の KAMO CUP で、1着なら優勝。L は4着以下3連続・重賞は2連続・未勝利は7戦で引退。引退のあと、読み当てと引退カード。':
-    'A new egg every day; run it in a row the same day (up to 10 races). Rookie races and L: win to move up. Graded races (G3, G2): build earnings to reach G1. The G1 is the 21:00 JST KAMO CUP; win it to be champion. Retirement: 3 finishes of 4th or worse in a row in L, 2 in graded races, or no win in 7 rookie races. Then the reading quiz and retirement card.',
+  '毎日新しい卵。その日のうちに続けて走る（最大10戦）。未勝利戦 → L は1着で上がる。重賞（G3・G2）で賞金をためると G1。G1 は夜21時の KAMO CUP で、1着なら優勝。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。引退のあと、読み当てと引退カード。':
+    'A new egg every day; run it in a row the same day (up to 10 races). Rookie races and L: win to move up. Graded races (G3, G2): build earnings to reach G1. The G1 is the 21:00 JST KAMO CUP; win it to be champion. Retirement: 3 finishes of 4th or worse in a row in L, 2 in graded races, or no win in 7 to 9 rookie races (depends on growth type). Then the reading quiz and retirement card.',
   今日の: "Today's ",
   '今週のイベント：': "This week's event: ",
-  '未勝利戦は1着で L へ。7戦で勝てなければ引退（あと{n}戦）。': 'A rookie race win moves up to L. No win in 7 races means retirement ({n} left).',
+  '未勝利戦は1着で L へ。{m}戦で勝てなければ引退（あと{n}戦）。': 'A rookie race win moves up to L. No win in {m} races means retirement ({n} left).',
+  'このレースが最後（走ったら引退）': 'This is the last race (retires after it)',
+  '勝てなければ、このレースで引退': 'Retires after this race unless it wins',
+  '{p}着以下なら、このレースで引退': 'Retires after this race if it finishes {p}th or worse',
   '4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。': 'Retires after {n} finishes of 4th or worse in a row (now {m}). Up to 10 races a day.',
   '{name}を親にすると、得意を受け継ぎやすくなります': 'Choose {name} as a parent and the egg tends to inherit its strengths',
   '今夜の出走表は{t}に決まります（今のところ G1 のカモ {n}羽。5羽そろえば KAMO CUP、少なければ G1 メインレース）。':
