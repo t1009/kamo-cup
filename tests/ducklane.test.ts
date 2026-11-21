@@ -11,7 +11,7 @@ import { COURSES, hasTrait, newCareer, nextField, simulateRace, WEATHERS, type C
 /** 決まった n レースを、位置を残して走らせる。 */
 function races(n: number, prefix: string, seed0: number): { field: Entrant[]; res: RaceResult; course: Course }[] {
   return Array.from({ length: n }, (_, k) => {
-    const c = newCareer('2026-11-21', `${prefix}${k}`);
+    const c = newCareer('2026-11-14', `${prefix}${k}`);
     const course = COURSES[k % COURSES.length]!;
     const { field, option } = nextField(c, `${prefix}${k}`, 'run', { course, weather: WEATHERS[k % 3]!, seed: seed0 + k * 7 });
     return { field, course, res: simulateRace(field, option.seed, course, option.weather, true) };
@@ -21,7 +21,7 @@ function races(n: number, prefix: string, seed0: number): { field: Entrant[]; re
 describe('横の動き', () => {
   it('着順・区間タイム・ゴールの時刻は、横の動きを変える前と同じ（横の位置は速さに効かない）', () => {
     const out = races(30, 'g', 1000).map(({ res }) => [res.order, res.splits, res.finish]);
-    expect(createHash('sha256').update(JSON.stringify(out)).digest('hex')).toBe('638da73bffdcb6aa7c0260ee3b9ee591355ea8efbad7a20f7651e5a4f641957f');
+    expect(createHash('sha256').update(JSON.stringify(out)).digest('hex')).toBe('917099f82a834ee159861a7bc83c7b86ee5f934be1079ce0c8a166dfc8ba7e4b');
   });
 
   it('終盤に、みんなが内（いちばん上）に寄ってしまわない（6羽中、平均3羽まで）', () => {

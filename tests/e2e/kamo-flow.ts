@@ -13,7 +13,7 @@ import { chromium, type Page } from 'playwright';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { kamoKey } from '../../src/server/kamo.ts';
-import { newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
+import { careerV2, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { toB64url } from '../../src/server/kamopush.ts';
 
@@ -574,7 +574,11 @@ async function cupFlow(width: number, n: number): Promise<void> {
   await page.waitForSelector('[data-cup-go]');
   await noOverflow(page, `今夜の KAMO CUP（${width}px）`);
   assert.match((await page.textContent('.cup-box')) ?? '', /20:30/, '出走表が決まる時刻が出ない');
-  assert.equal(await page.locator('[data-run]').count(), 0, 'G1 で夜を待つのに、次の1戦のボタンが出ている');
+  // 版2（D204）: G1 で夜を待つあいだも、G2・G3 は走れる（次の1戦のボタンがある）。G1 の札だけが待ちになる
+  if (careerV2({ date: week, eggNo: 0 })) {
+    assert.equal(await page.locator('[data-run]').count(), 1, 'G1 で夜を待つあいだに、G2・G3 を走るボタンがない');
+    assert.equal(await page.locator('[data-retire]').count(), 1, '版2なのに「引退させる」がない');
+  } else assert.equal(await page.locator('[data-run]').count(), 0, 'G1 で夜を待つのに、次の1戦のボタンが出ている');
   await page.click('[data-ct="swim"]');
   await page.click('[data-cf="sakana"]');
   await page.click('[data-cc="sashi"]');

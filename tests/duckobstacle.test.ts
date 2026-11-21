@@ -17,9 +17,9 @@ function races(n: number, rules: number): RaceResult[] {
 }
 
 describe('障害物', () => {
-  it('決まりの版2は 2026-11-23（月曜）の卵から', () => {
-    expect(rulesFor('2026-11-22')).toBe(1);
-    expect(rulesFor('2026-11-23')).toBe(2);
+  it('決まりの版2は 2026-11-16（月曜）の卵から', () => {
+    expect(rulesFor('2026-11-15')).toBe(1);
+    expect(rulesFor('2026-11-16')).toBe(2);
   });
 
   it('版1のレースには障害物がない', () => {
@@ -65,7 +65,7 @@ describe('障害物', () => {
 
   it('育成レースは、カモの日付の版で走る（版2の日は障害物あり）', () => {
     const choice = { option: 0, training: 'run' as const, food: 'pan' as const };
-    expect(playTurn(newCareer('2026-11-22', 'p'), 'p', choice).result.obstacles).toEqual([]);
+    expect(playTurn(newCareer('2026-11-15', 'p'), 'p', choice).result.obstacles).toEqual([]);
     expect(playTurn(newCareer('2026-11-23', 'p'), 'p', choice).result.obstacles.length).toBeGreaterThan(0);
   });
 });

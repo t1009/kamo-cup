@@ -67,7 +67,7 @@ describe('版2: 自分で引退させる', () => {
   });
 
   it('版1の日は、引退していないカモの記録は受け付けない', async () => {
-    const res = await twoRacesThenRun('2026-11-22', true);
+    const res = await twoRacesThenRun('2026-11-15', true);
     expect(res.status).toBe(400);
   });
 });

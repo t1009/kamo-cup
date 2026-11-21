@@ -243,7 +243,7 @@ describe('現役生活', () => {
       weather: 'hare' as const,
     });
     const run = (stage: 'maiden' | 'yosen' | 'junkessho' | 'kessho', places: number[], recStage?: 'g2' | 'junkessho') => {
-      let c: Career = { ...newCareer('2026-11-16', 'day'), stage };
+      let c: Career = { ...newCareer('2026-11-09', 'day'), stage };
       for (const p of places) c = advance(c, rec(recStage ?? stage, p));
       return c;
     };
@@ -256,7 +256,7 @@ describe('現役生活', () => {
     // 重賞: 4着以下2連続で引退（G3・G2 をまとめて数える）
     expect(run('junkessho', [4, 3, 5]).stage).toBe('junkessho');
     expect(run('junkessho', [4, 5]).stage).toBe('retired');
-    let g: Career = { ...newCareer('2026-11-16', 'day'), stage: 'junkessho' };
+    let g: Career = { ...newCareer('2026-11-09', 'day'), stage: 'junkessho' };
     g = advance(g, rec('junkessho', 5));
     g = advance(g, rec('g2', 4));
     expect(g.stage).toBe('retired');

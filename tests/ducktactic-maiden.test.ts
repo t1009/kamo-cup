@@ -18,13 +18,13 @@ function afterOne(date: string, key: string): Career {
 
 describe('未勝利戦の作戦', () => {
   it('作戦を選べるのは、L から（版1）／版2の未勝利戦は2戦目から', () => {
-    expect(canPickTactic(newCareer('2026-11-22', 'a'))).toBe(false);
+    expect(canPickTactic(newCareer('2026-11-15', 'a'))).toBe(false);
     expect(canPickTactic(newCareer('2026-11-23', 'a'))).toBe(false);
     const two = afterOne('2026-11-23', 'b');
     expect(two.stage).toBe('maiden');
     expect(canPickTactic(two)).toBe(true);
-    expect(canPickTactic(afterOne('2026-11-22', 'b'))).toBe(false);
-    expect(canPickTactic({ ...newCareer('2026-11-22', 'c'), stage: 'yosen' })).toBe(true);
+    expect(canPickTactic(afterOne('2026-11-15', 'b'))).toBe(false);
+    expect(canPickTactic({ ...newCareer('2026-11-15', 'c'), stage: 'yosen' })).toBe(true);
   });
 
   it('版2の未勝利戦は、相手にも作戦がある（版1は全員自在）', () => {
@@ -34,7 +34,7 @@ describe('未勝利戦の作戦', () => {
           .field.filter((e) => !e.isPlayer)
           .map((e) => e.tactic ?? 'jizai'),
       ).flat();
-    expect(new Set(tacs('2026-11-22'))).toEqual(new Set(['jizai']));
+    expect(new Set(tacs('2026-11-15'))).toEqual(new Set(['jizai']));
     expect(new Set(tacs('2026-11-23')).size).toBe(3);
   });
 
@@ -42,7 +42,7 @@ describe('未勝利戦の作戦', () => {
     const v2 = afterOne('2026-11-23', 'p');
     const me2 = prepareTurn(v2, 'p', { option: 0, training: 'run', food: 'pan', tactic: 'senko' }).field.find((e) => e.isPlayer)!;
     expect(me2.tactic).toBe('senko');
-    const v1 = afterOne('2026-11-22', 'p');
+    const v1 = afterOne('2026-11-15', 'p');
     const me1 = prepareTurn(v1, 'p', { option: 0, training: 'run', food: 'pan', tactic: 'senko' }).field.find((e) => e.isPlayer)!;
     expect(me1.tactic ?? 'jizai').toBe('jizai');
   });

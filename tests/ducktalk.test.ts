@@ -10,7 +10,7 @@ import { pickTalk } from '../src/core/ducktalk.ts';
 /** 決まった30レースを走らせる。 */
 function races() {
   return Array.from({ length: 30 }, (_, k) => {
-    const c = newCareer('2026-11-21', `g${k}`);
+    const c = newCareer('2026-11-14', `g${k}`);
     const course = COURSES[k % COURSES.length]!;
     const { field, option } = nextField(c, `g${k}`, 'run', { course, weather: WEATHERS[k % 3]!, seed: 1000 + k * 7 });
     return simulateRace(field, option.seed, course, option.weather);
@@ -29,7 +29,7 @@ describe('実況の言いまわし', () => {
     const skeleton = races().map((res) => [res.order, res.splits, res.events.map((e) => [e.tick, e.who, e.i ?? null, e.trait ?? null, e.stat ?? null])]);
     // 言いまわしを増やす前（D196 の時点）のコードで取った値を、D200 で取り直した（横の動きを変えて、前がふさがる・ふらふらの実況の時が変わった。
     // 着順・タイムが変わっていないことは tests/ducklane.test.ts が確かめる）
-    expect(createHash('sha256').update(JSON.stringify(skeleton)).digest('hex')).toBe('355a92ad66148de1927028fc3dedb13bc75f8a6695a8d5c9c98e3e55060e50b1');
+    expect(createHash('sha256').update(JSON.stringify(skeleton)).digest('hex')).toBe('8f8b1f46e26ef0d95ffab586939c95ea2dd1819f8e1f546566a08d8a1f09e274');
   });
 
   it('先頭が替わったときの実況は、30レースで4通り以上の言いまわしがある', () => {
