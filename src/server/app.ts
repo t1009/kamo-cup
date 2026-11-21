@@ -21,7 +21,7 @@ import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
 import { getSeason, nextEgg, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
-import { cupMine, cupTick, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
+import { cancelSg, cupMine, cupTick, enterSg, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
 import { createWatch, setWatchDelay, startWatch, watchView } from './kamowatch.ts';
 import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamoduel.ts';
 import { COURSES, RULES_LATEST, WEATHER_LABEL } from '../core/duckrace.ts';
@@ -368,6 +368,22 @@ export function createApp(deps: AppDeps) {
     limit(c);
     const pid = playerId(c, true)!;
     await setCupPrep(ctx, pid, await c.req.json().catch(() => null));
+    return c.json(await cupMine(ctx, deps.salt, pid));
+  });
+  /** KAMO CUP（SG）（D215）: 申し込む（調教・エサ・作戦といっしょに）・取り消す（組待ちのあいだだけ）。 */
+  app.post('/api/kamo/cup/enter', async (c) => {
+    limit(c);
+    const pid = playerId(c, true)!;
+    // 前の組が走る・夜の組が決まる、を先に済ませてから申し込む
+    await cupTick(ctx, deps.salt);
+    await enterSg(ctx, deps.salt, pid, await c.req.json().catch(() => null));
+    return c.json(await cupMine(ctx, deps.salt, pid));
+  });
+  app.post('/api/kamo/cup/cancel', async (c) => {
+    limit(c);
+    const pid = playerId(c, true)!;
+    await cupTick(ctx, deps.salt);
+    await cancelSg(ctx, pid);
     return c.json(await cupMine(ctx, deps.salt, pid));
   });
   /** 毎晩20時20分ごろの通知（D148）: 鍵（ないなら null）・送り先を残す・やめる。 */

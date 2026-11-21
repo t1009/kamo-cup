@@ -3,8 +3,10 @@
  * - 毎日0時に、一人ひとりちがう今日の卵。その日のうちに、続けて何戦でも走れる（引退の決まりは src/core/duckrace.ts の advance。最大10戦）。
  *   表の列の名前は week のまま、日付（今日）が入る（作りを小さく変えるため）。
  * - 1戦ごとに、サーバーが手順を再現して残す（別の端末でも続きから。今日の順位もここから出す）。
- * - G1 に上がったら、その夜21時の KAMO CUP がそのカモの最後の1戦（src/server/kamocup.ts）。出走表は20時30分に決まるので、
+ * - 版1の日: G1 に上がったら、その夜21時の KAMO CUP がそのカモの最後の1戦（src/server/kamocup.ts）。出走表は20時30分に決まるので、
  *   それより前に上がったカモは夜を待つ（画面からは走れない）。出走表のあとに上がったカモは、その場で CPU の G1 を走る。
+ * - 版2の日（KAMO CUP（SG）。D215）: G1 クラスは G1（CPU）・G2・G3 をいつでも走れる。G1 を勝ったカモが KAMO CUP（SG）に申し込むと、
+ *   発走まではほかのレースを走れない（組待ちのあいだは取り消せる。src/server/kamosg.ts）。
  * - その日のうちに終わらなかったカモは、次の日に、走った分で引退（読み当てと引退カード）。
  * - 1日に何羽でも（D213）: 今日のカモが引退したら（引退の記録を送ったら）、同じ行を次の卵（egg_no を1つ進める）に置きかえる（nextEgg）。
  *   1羽目（egg_no 0）だけ親を受け継ぎ、みんなと同じ出走表。2羽目からは、その人だけの卵と出走表。
@@ -18,6 +20,7 @@ import { MAX_EGGS_PER_DAY, cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, 
 import type { Career, Lineage } from '../core/duckrace.ts';
 import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
 import { creditPrize } from './kamowallet.ts';
+import { liveEntry } from './kamosg.ts';
 
 /** シーズン（今日の卵）のようす（画面に返す）。 */
 export interface SeasonView {
@@ -51,7 +54,7 @@ export interface SeasonView {
   preFree: number;
   missed: number;
   advance: boolean;
-  /** G1 に上がって、今夜21時の KAMO CUP を待っている。 */
+  /** KAMO CUP を待っている（版1: G1 に上がって今夜21時を待つ。版2: KAMO CUP（SG）に申し込んで発走を待つ。D215）。 */
   g1Wait: boolean;
   joined: number;
   /** 今日のカモが引退した（自分で引退させて、引退の記録を送ったときも。D213）。 */
@@ -165,13 +168,13 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
   const runId = row ? await runIdOf(ctx, playerId, week, eggNo) : null;
   // 自分で引退させたカモ（D204）も、引退の記録があれば終わり（開き直しても、もう走らない。D213）
   const finished = row?.stage === 'retired' || turns.length >= dayRaceCap(week) || runId !== null;
-  // G1 に上がったら、今夜21時の KAMO CUP を待つ（出走表のあとに上がったなら、その場で CPU の G1）。
-  // 版2（D204）: 待つあいだも G2・G3 は走れる（G1 の札だけ待つ）。KAMO CUP を走ったあとは待たない
-  // （前の卵が今夜の KAMO CUP を走ったあとに G1 に上がった、2羽目からの卵も待たない。D213）
+  // 版1: G1 に上がったら、今夜21時の KAMO CUP を待つ（出走表のあとに上がったなら、その場で CPU の G1）。
+  // 版2（D215）: G1 の札はいつでも走れる（D204 の「G1 は KAMO CUP のあと」はやめた）。KAMO CUP（SG）に申し込んだら、発走まで待つ
   const v2 = careerV2({ date: week, eggNo });
   const cups = await cupsOf(ctx, playerId, week);
-  const cupDone = turns.some((t) => t.cup !== undefined) || Object.keys(cups.obj).length > 0;
-  const g1Wait = !finished && row?.stage === 'kessho' && !(v2 && cupDone) && !(await g1RunsNow(ctx, playerId, today));
+  const g1Wait = v2
+    ? !finished && !!row && (await liveEntry(ctx, playerId, week, eggNo)) !== undefined
+    : !finished && row?.stage === 'kessho' && !(await g1RunsNow(ctx, playerId, today));
   // 前の日のカモ（引退の記録にしていないもの）
   const lw = dayBefore(week);
   const lastRow = await ctx.db.get<{ name: string; turns: string; egg_no: number }>(
@@ -199,7 +202,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     prize: Number(row?.prize ?? 0),
     slots: [],
     owed: 0,
-    todayFree: !finished && (!g1Wait || v2),
+    todayFree: !finished && !g1Wait,
     preFree: 0,
     missed: 0,
     advance: false,
@@ -246,11 +249,18 @@ export async function nextEgg(ctx: GameCtx, playerId: string): Promise<SeasonVie
   return getSeason(ctx, playerId);
 }
 
+/** KAMO CUP を待っていて走れないときの知らせ（版1は今夜21時の G1、版2は申し込んだ KAMO CUP（SG）。D215）。 */
+function waitMessage(v: SeasonView): string {
+  return careerV2({ date: v.week, eggNo: v.eggNo })
+    ? 'KAMO CUP（SG）の発走を待っています（組が決まる前なら、申し込みを取り消すと走れます）'
+    : 'G1 は今夜21時の KAMO CUP で走ります';
+}
+
 /** 次の1戦を走る前の確かめ（今日の卵になって1日の枠はなくなったので、走れるかを見るだけ。前からの API の形を保つ）。 */
 export async function takeSlot(ctx: GameCtx, playerId: string): Promise<SeasonView> {
   const v = await getSeason(ctx, playerId);
   if (v.finished) throw new GameError('今日のカモは引退しました。次の卵を割れます');
-  if (v.g1Wait) throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
+  if (v.g1Wait) throw new GameError(waitMessage(v));
   return v;
 }
 
@@ -283,9 +293,8 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const before = prev.length ? replayTurns(key, { date: v.week, eggNo, name: duckName, turns: prev, lineage }, ctx.words.ng, map, cups) : null;
   const after = replayTurns(key, { date: v.week, eggNo, name: duckName, turns, lineage }, ctx.words.ng, map, cups);
   const c = after.career;
-  // 夜の KAMO CUP を待っているあいだ、G1 の札は走れない（版1は何も走れない。版2は G2・G3 だけ。D204）
-  if (v.g1Wait && (!careerV2(c) || after.career.races[after.career.races.length - 1]?.stage === 'kessho'))
-    throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
+  // KAMO CUP を待っているあいだは走れない（版1は今夜21時の G1。版2は申し込んだ KAMO CUP（SG）の発走まで。D215）
+  if (v.g1Wait) throw new GameError(waitMessage(v));
   const createdAt = new Date(ctx.now()).toISOString();
   // このレースの分だけを残す（ゴーストは最後の1羽、ほかの人との勝ち負けは増えた分）
   await recordRaces(ctx, who, v.week, after.ghosts.slice(-1), after.faced.slice(before?.faced.length ?? 0), after.looks, createdAt);

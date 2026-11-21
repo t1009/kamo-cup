@@ -5,6 +5,9 @@
  * - 21時を過ぎて最初に呼ばれたとき、すべての組を走らせ、各人のシーズンに1戦（TurnChoice の cup に組の番号）として残す。
  *   レースの種は秘密の塩から作るので、21時まではだれも結果を計算できない。
  * - どの夜もメインレースがある: KAMO CUP の本戦／人が足りない夜の G1（前の日までの G1 のカモと CPU で埋める）／だれもいない夜は、みんなのカモ（dailyFinal）。
+ * - KAMO CUP（SG）（D215。決まりの版2の日）: 出られるのは G1 を勝って申し込んだカモだけ（表は src/server/kamosg.ts）。
+ *   組待ちが10羽そろうたびに昼の組（10羽目の15分後に発走）。夜21時の組は、20時30分の組待ちの全員を1組にして、足りない枠を埋めて10羽立て。
+ *   予想（今夜の予想レース）は夜21時の組だけ。走らせた組は、どれも kamo_cup_heat に残し、出たカモのシーズンに1戦として足す。
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
@@ -20,6 +23,10 @@ import {
   CUP_MIN,
   MAIN_SIZE,
   RATING_START,
+  SG_SIZE,
+  SG_START_DELAY_MIN,
+  sgDay,
+  sgQualified,
   type NightKind,
 } from '../core/duckcup.ts';
 import {
@@ -56,6 +63,22 @@ import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
 import { FILL_COND_CENTER, FILL_COND_RANGE, PODIUM_PLACES, STALE_MINUTES } from './numbers.ts';
 import { LOOK_TOTAL } from '../core/duckalbum.ts';
 import { creditPrize } from './kamowallet.ts';
+import {
+  NIGHT_SG_ID,
+  SG_HEAT_BASE,
+  addEntry,
+  cancelEntry,
+  dayCupOf,
+  dueDayCups,
+  finishEntries,
+  formDayCups,
+  liveEntry,
+  seatEggs,
+  seatNight,
+  sgEntryCloseAt,
+  waitingEntries,
+  type DayCup,
+} from './kamosg.ts';
 
 /** その夜の出走表。 */
 export interface Night {
@@ -114,18 +137,7 @@ export async function nightOf(ctx: GameCtx, date: string, create = true): Promis
   // 今日の卵（D147）: 出走表は20時30分（締切）に決める。それまでに G1 に上がった今日のカモが出る
   // 1日に何羽でも（D213）: 出るのは、そのときシーズンの行にいる卵だけ。G1 のまま自分で引退させたカモは、行が retired になるので出ない
   if (!create || date !== jstDate(ctx.now()) || ctx.now() < cupPrepCloseAt(date)) return null;
-  const week = date;
-  const seasons = await ctx.db.all<{ player_id: string; prize: number; races: number }>(
-    "SELECT player_id, prize, races FROM kamo_season WHERE week = ? AND stage = 'kessho' AND races < ?",
-    week,
-    dayRaceCap(week),
-  );
-  const seats = [];
-  for (const s of seasons) {
-    const r = await ctx.db.get<{ rating: number }>('SELECT rating FROM kamo_rating WHERE player_id = ?', s.player_id);
-    seats.push({ playerId: s.player_id, rating: Number(r?.rating ?? RATING_START), prize: Number(s.prize) });
-  }
-  const plan = planNight(seats);
+  const plan = sgDay(date) ? await planSgNight(ctx, date) : await planV1Night(ctx, date);
   // 足りない枠を埋めるカモ（前の日までの G1 の人のカモ → 名物のカモ → CPU）を、ここで決めておく（予想する人が出走表を見られるように）
   // 人が少ない夜の G1 メインレースは8羽、KAMO CUP はどの組も10羽立て（D150）
   const size = plan.kind === 'cup' ? CUP_MAX : MAIN_SIZE;
@@ -152,7 +164,40 @@ export async function nightOf(ctx: GameCtx, date: string, create = true): Promis
     'open',
     new Date(ctx.now()).toISOString(),
   );
-  return nightOf(ctx, date, false);
+  const saved = await nightOf(ctx, date, false);
+  // KAMO CUP（SG）: 出走表に入った組待ちの申し込みを、夜の組に座らせる（同時に決めても、残った出走表のとおりに）
+  if (saved && sgDay(date))
+    await seatNight(
+      ctx,
+      date,
+      saved.heats.flat().filter((s) => !s.startsWith('#')),
+    );
+  return saved;
+}
+
+/** 版1の日の夜の組: G1 クラスにいる今日のカモが、みな出る（レーティング順の組。D125）。 */
+async function planV1Night(ctx: GameCtx, date: string): Promise<{ kind: NightKind; heats: string[][] }> {
+  const seasons = await ctx.db.all<{ player_id: string; prize: number; races: number }>(
+    "SELECT player_id, prize, races FROM kamo_season WHERE week = ? AND stage = 'kessho' AND races < ?",
+    date,
+    dayRaceCap(date),
+  );
+  const seats = [];
+  for (const s of seasons) {
+    const r = await ctx.db.get<{ rating: number }>('SELECT rating FROM kamo_rating WHERE player_id = ?', s.player_id);
+    seats.push({ playerId: s.player_id, rating: Number(r?.rating ?? RATING_START), prize: Number(s.prize) });
+  }
+  return planNight(seats);
+}
+
+/**
+ * KAMO CUP（SG）の日の夜21時の組（D215）: 組待ちの申し込みの全員で1組（10羽そろっていれば、先に昼の組になっている）。
+ * だれも申し込んでいない夜は、これまでどおり、みんなのカモのレース。
+ */
+async function planSgNight(ctx: GameCtx, date: string): Promise<{ kind: NightKind; heats: string[][] }> {
+  await formDayCups(ctx, date);
+  const humans = (await waitingEntries(ctx, date)).slice(0, SG_SIZE).map((e) => e.playerId);
+  return humans.length ? { kind: 'cup', heats: [humans] } : { kind: 'final', heats: [] };
 }
 
 /** おまかせの調教・エサ・作戦（コースのいちばん長い区間を調教し、その区間のエサ。作戦は自在）。隠れた能力は使わない。 */
@@ -176,6 +221,8 @@ function readPrep(raw: unknown): CupPrep {
 export async function setCupPrep(ctx: GameCtx, playerId: string, raw: unknown): Promise<void> {
   const date = jstDate(ctx.now());
   const p = readPrep(raw);
+  // KAMO CUP（SG）の日は、調教・エサ・作戦は申し込みといっしょに決める（enterSg。D215）
+  if (sgDay(date)) throw new GameError('KAMO CUP（SG）は、申し込みの欄から決めます');
   if (ctx.now() >= cupPrepCloseAt(date)) throw new GameError('今夜の KAMO CUP の締切を過ぎました');
   // 出走表は締切に決まるので、それまでは今日のカモが G1 にいれば決められる（D147）
   const s = await ctx.db.get<{ stage: string }>('SELECT stage FROM kamo_season WHERE player_id = ? AND week = ?', playerId, date);
@@ -192,8 +239,11 @@ export async function setCupPrep(ctx: GameCtx, playerId: string, raw: unknown): 
   );
 }
 
-/** 出走するカモを、今のシーズンから作る（手順を再現して、今夜の調教・エサ・作戦を足した1羽）。 */
-async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: string) {
+/**
+ * 今のシーズンのカモ（手順を再現したもの）。まだ走っていない・引退の記録がある（D213）なら null。
+ * @param eggNo 申し込んだときの卵の番号（KAMO CUP（SG）。次の卵を割っていたら null）
+ */
+async function seasonNow(ctx: GameCtx, salt: string, date: string, playerId: string, eggNo?: number) {
   const week = date;
   const season = await ctx.db.get<{ name: string; turns: string; egg_no: number }>(
     'SELECT name, turns, egg_no FROM kamo_season WHERE player_id = ? AND week = ?',
@@ -201,16 +251,29 @@ async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: str
     week,
   );
   if (!season || season.turns === '[]') return null;
-  const eggNo = Number(season.egg_no);
-  // 出走表のあと（20時30分〜21時）に G1 のまま引退させたカモ（引退の記録がある）は出ない（D213。その枠は空ける）
-  if (await ctx.db.get('SELECT 1 FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', playerId, week, eggNo)) return null;
+  const egg = Number(season.egg_no);
+  if (eggNo !== undefined && egg !== eggNo) return null;
+  // 出走表のあとに G1 のまま引退させたカモ（引退の記録がある）は出ない（D213。その枠は空ける）
+  if (await ctx.db.get('SELECT 1 FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', playerId, week, egg)) return null;
   const key = await kamoKey(salt, playerId);
   const turns = JSON.parse(season.turns) as TurnChoice[];
-  const matches = (await matchesOf(ctx, playerId, week, eggNo)).map;
+  const matches = (await matchesOf(ctx, playerId, week, egg)).map;
   const cups = (await cupsOf(ctx, playerId, week)).map;
   // 親を受け継ぐのは、その日の1羽目の卵だけ（D213）
-  const lineage = eggNo === 0 ? await lineageOf(ctx, playerId, week) : undefined;
-  const c = replayTurns(key, { date: week, eggNo, name: season.name, turns, lineage }, ctx.words.ng, matches, cups).career;
+  const lineage = egg === 0 ? await lineageOf(ctx, playerId, week) : undefined;
+  const career = replayTurns(key, { date: week, eggNo: egg, name: season.name, turns, lineage }, ctx.words.ng, matches, cups).career;
+  return { eggNo: egg, key, name: season.name, turns, matches, lineage, career };
+}
+
+/**
+ * 出走するカモを、今のシーズンから作る（手順を再現して、今夜の調教・エサ・作戦を足した1羽）。
+ * @param eggNo 申し込んだときの卵の番号（KAMO CUP（SG）。次の卵を割っていたら出ない）
+ */
+async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: string, eggNo?: number) {
+  const now = await seasonNow(ctx, salt, date, playerId, eggNo);
+  if (!now) return null;
+  const { key, turns, matches, lineage } = now;
+  const c = now.career;
   if (c.stage !== 'kessho') return null;
   const saved = await ctx.db.get<{ training: string; food: string; tactic: string }>(
     'SELECT training, food, tactic FROM kamo_cup_prep WHERE date = ? AND player_id = ?',
@@ -222,9 +285,9 @@ async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: str
   const me = prepareTurn(c, key, choice).field.find((e) => e.isPlayer)!;
   return {
     playerId,
-    eggNo,
+    eggNo: now.eggNo,
     key,
-    name: season.name,
+    name: now.name,
     turns,
     matches,
     lineage,
@@ -291,10 +354,24 @@ async function heatSeed(salt: string, date: string, heat: number): Promise<numbe
   return parseInt((await sha256Hex(`cup:${salt}:${date}:${heat}`)).slice(0, SEED_HEX_LEN), HEX_RADIX);
 }
 
+/** 走らせる1組（夜の組・KAMO CUP（SG）の昼の組）。 */
+interface HeatPlan {
+  date: string;
+  /** kamo_cup_heat に残す種類（夜は NightKind、昼の KAMO CUP（SG）は sg）。 */
+  kind: NightKind | 'sg';
+  /** kamo_cup_heat に残す組の番号（夜は 0 から、昼は SG_HEAT_BASE + 組の id）。 */
+  heat: number;
+  /** 枠順（埋めたカモは "#0" のように fill の番号）。 */
+  seats: readonly string[];
+  fill: readonly Entrant[];
+  /** KAMO CUP（SG）: 申し込んだときの卵の番号（次の卵を割ったカモは出さない）。版1の夜は undefined。 */
+  eggs?: Map<string, number>;
+}
+
 /** 1つの組を走らせて残し、出たカモのシーズンに1戦として足す（2回呼ばれても二重にしない）。 */
-async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): Promise<void> {
-  const { date, kind } = night;
-  const seatsOf = night.heats[heat]!;
+async function runHeat(ctx: GameCtx, salt: string, plan: HeatPlan): Promise<void> {
+  const { date, kind, heat, eggs } = plan;
+  const seatsOf = plan.seats;
   const week = date;
   const day = 0;
   // 1人の記録が再現できなくても（名前の NG 語が増えたなど）、その人だけ外して組は走らせる（全員の画面を止めない。D135）
@@ -302,8 +379,9 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
     await Promise.all(
       seatsOf
         .filter((s) => !s.startsWith('#'))
+        .filter((p) => !eggs || eggs.has(p))
         .map((p) =>
-          entrantOf(ctx, salt, date, p).catch((e: unknown) => {
+          entrantOf(ctx, salt, date, p, eggs?.get(p)).catch((e: unknown) => {
             log.warn('KAMO CUP: 出走するカモを作れませんでした', { date, error: (e as Error).message });
             return null;
           }),
@@ -324,7 +402,7 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
     const seats: { pid: string | null; e: Entrant }[] = [];
     for (const [i, s] of seatsOf.entries()) {
       if (s.startsWith('#')) {
-        const f = night.fill[Number(s.slice(1))];
+        const f = plan.fill[Number(s.slice(1))];
         if (f) seats.push({ pid: null, e: { ...f, lane: i + 1 } });
         continue;
       }
@@ -438,8 +516,12 @@ export async function settleNight(ctx: GameCtx, salt: string, date: string): Pro
   );
   if (claim.changes === 0) return;
   try {
-    for (const h of night.heats.keys()) await runHeat(ctx, salt, night, h);
+    // KAMO CUP（SG）の日は、夜の組に座った申し込みの卵の番号で出す（引退させた・次の卵を割ったカモの枠は空ける。D215）
+    const eggs = sgDay(date) ? await seatEggs(ctx, date, NIGHT_SG_ID) : undefined;
+    for (const [h, seats] of night.heats.entries())
+      await runHeat(ctx, salt, { date, kind: night.kind, heat: h, seats, fill: night.fill, ...(eggs ? { eggs } : {}) });
     await ctx.db.run("UPDATE kamo_cup_night SET state = 'settled', settled_at = ? WHERE date = ?", new Date(ctx.now()).toISOString(), date);
+    if (eggs) await finishEntries(ctx, date, NIGHT_SG_ID);
     log.info(`KAMO CUP を走らせました: ${date} ${night.kind} ${night.heats.length}組`);
   } catch (e) {
     log.error(`KAMO CUP を走らせられませんでした: ${date}`, e);
@@ -460,20 +542,61 @@ export async function cupTick(ctx: GameCtx, salt: string): Promise<void> {
     }
   };
   await safe(`KAMO CUP ${yesterday}`, () => settleNight(ctx, salt, yesterday));
+  await safe(`KAMO CUP（SG）の昼の組 ${yesterday}`, () => sgTick(ctx, salt, yesterday));
+  await safe(`KAMO CUP（SG）の昼の組 ${today}`, () => sgTick(ctx, salt, today));
   await safe(`KAMO CUP の出走表 ${today}`, () => nightOf(ctx, today));
   await safe(`KAMO CUP ${today}`, () => settleNight(ctx, salt, today));
 }
 
+/** KAMO CUP（SG）の見回り（D215）: 組待ちが10羽そろっていれば昼の組を作り、発走の時刻を過ぎた昼の組を走らせる。 */
+async function sgTick(ctx: GameCtx, salt: string, date: string): Promise<void> {
+  if (!sgDay(date)) return;
+  if (date === jstDate(ctx.now())) await formDayCups(ctx, date);
+  for (const cup of await dueDayCups(ctx, date)) await settleDayCup(ctx, salt, cup);
+}
+
+/** 昼の組を走らせる（すでに走らせていれば何もしない。止まった走らせかけは、しばらくしてやり直す）。 */
+async function settleDayCup(ctx: GameCtx, salt: string, cup: DayCup): Promise<void> {
+  const nowIso = new Date(ctx.now()).toISOString();
+  const claim = await ctx.db.run(
+    "UPDATE kamo_sg SET state = 'settling', settled_at = ? WHERE id = ? AND (state = 'open' OR (state = 'settling' AND settled_at < ?))",
+    nowIso,
+    cup.id,
+    new Date(ctx.now() - STALE_MS).toISOString(),
+  );
+  if (claim.changes === 0) return;
+  const eggs = await seatEggs(ctx, cup.date, cup.id);
+  await runHeat(ctx, salt, { date: cup.date, kind: 'sg', heat: SG_HEAT_BASE + cup.id, seats: cup.seats, fill: [], eggs });
+  await ctx.db.run("UPDATE kamo_sg SET state = 'settled', settled_at = ? WHERE id = ?", new Date(ctx.now()).toISOString(), cup.id);
+  await finishEntries(ctx, cup.date, cup.id);
+  log.info(`KAMO CUP（SG）の昼の組を走らせました: ${cup.date} #${cup.id}`);
+}
+
 /** 出走表に出す形にする（名前・見た目・持ち主・今週の着順）。 */
 async function entriesOf(ctx: GameCtx, salt: string, night: Night, heat: number, playerId: string | null): Promise<CupEntry[]> {
+  const eggs = sgDay(night.date) ? await seatEggs(ctx, night.date, NIGHT_SG_ID) : undefined;
+  return seatEntriesOf(ctx, salt, night.date, night.heats[heat]!, night.fill, playerId, eggs);
+}
+
+/** 枠順から、出走表に出す形にする（夜の組・KAMO CUP（SG）の昼の組）。eggs は申し込んだときの卵の番号（KAMO CUP（SG）のとき）。 */
+async function seatEntriesOf(
+  ctx: GameCtx,
+  salt: string,
+  date: string,
+  seats: readonly string[],
+  fill: readonly Entrant[],
+  playerId: string | null,
+  eggs?: Map<string, number>,
+): Promise<CupEntry[]> {
   const out: CupEntry[] = [];
-  for (const [i, s] of night.heats[heat]!.entries()) {
+  for (const [i, s] of seats.entries()) {
     if (s.startsWith('#')) {
-      const f = night.fill[Number(s.slice(1))];
+      const f = fill[Number(s.slice(1))];
       if (f) out.push({ lane: i + 1, name: f.name, look: f.look, owner: f.owner ?? '', me: false, places: [], note: fillNote(f.owner, f.name) });
       continue;
     }
-    const e = await entrantOf(ctx, salt, night.date, s).catch(() => null);
+    if (eggs && !eggs.has(s)) continue;
+    const e = await entrantOf(ctx, salt, date, s, eggs?.get(s)).catch(() => null);
     if (!e) continue;
     out.push({
       lane: i + 1,
@@ -514,7 +637,8 @@ export async function heatView(ctx: GameCtx, date: string, heat: number, playerI
   return {
     id: Number(r.id),
     heat,
-    name: heatName(r.kind as NightKind, heat),
+    // KAMO CUP（SG）の昼の組は1組だけの本戦（D215）
+    name: r.kind === 'sg' ? heatName('cup', 0) : heatName(r.kind as NightKind, heat),
     field: JSON.parse(r.field) as Entrant[],
     seed: Number(r.seed),
     course: r.course,
@@ -548,12 +672,130 @@ export interface CupMine {
   weather: Weather;
   /** 走らせたあとの自分の組。 */
   result: HeatView | null;
+  /** KAMO CUP（SG）の日（決まりの版2の日）だけ: 申し込みのようす（D215）。 */
+  sg?: SgMine;
+}
+
+/** KAMO CUP（SG）の自分のようす（D215）。 */
+export interface SgMine {
+  /** 今日のカモが出られる（G1 を勝った、引退していない今日のカモ）。 */
+  qualified: boolean;
+  /** 今日のカモが G1 クラスにいる（出られなくても「G1 を勝つと出られます」と案内する）。 */
+  g1: boolean;
+  /** 申し込み: none（していない）/ wait（組待ち。取り消せる）/ seated（組が決まった）。 */
+  state: 'none' | 'wait' | 'seated';
+  /** 組待ちの申し込みの数（自分もふくむ）。 */
+  waiting: number;
+  /** 1組の頭数（10羽そろうと開く）。 */
+  size: number;
+  /** 10羽そろってから発走までの分。 */
+  delayMinutes: number;
+  /** 今日の申し込みを受け付けている（昼の組が0時の前に発走できるあいだ）。 */
+  open: boolean;
+  closeAt: string;
+  /** 今夜21時の組の出走表が決まった（20時30分を過ぎた）。 */
+  nightPlanned: boolean;
+  /** 決まった組（seated のとき）: 発走の時刻・夜21時の組か・出走表。 */
+  cup: { startAt: string; night: boolean; field: CupEntry[] } | null;
+}
+
+/** KAMO CUP（SG）の日の、自分の KAMO CUP（D215）。夜21時の組と、昼の組（10羽そろうたび）。 */
+async function sgCupMine(ctx: GameCtx, salt: string, playerId: string, date: string, night: Night | null): Promise<CupMine> {
+  const { course, weather } = cupOption(date);
+  const saved = await ctx.db.get<{ training: string; food: string; tactic: string }>(
+    'SELECT training, food, tactic FROM kamo_cup_prep WHERE date = ? AND player_id = ?',
+    date,
+    playerId,
+  );
+  const now = await seasonNow(ctx, salt, date, playerId).catch(() => null);
+  const c = now?.career;
+  const g1 = c?.stage === 'kessho';
+  const live = now ? await liveEntry(ctx, playerId, date, now.eggNo) : undefined;
+  const waiting = (await waitingEntries(ctx, date)).length;
+  let cup: SgMine['cup'] = null;
+  if (live?.state === 'seated' && live.sgId === NIGHT_SG_ID && night) {
+    const h = night.heats.findIndex((x) => x.includes(playerId));
+    cup = { startAt: new Date(finalCloseAt(date)).toISOString(), night: true, field: h >= 0 ? await entriesOf(ctx, salt, night, h, playerId) : [] };
+  } else if (live?.state === 'seated' && live.sgId !== null) {
+    const d = await dayCupOf(ctx, live.sgId);
+    if (d) cup = { startAt: d.startAt, night: false, field: await seatEntriesOf(ctx, salt, date, d.seats, [], playerId, await seatEggs(ctx, date, d.id)) };
+  }
+  const humans = night ? night.heats.reduce((a, h) => a + h.filter((s) => !s.startsWith('#')).length, 0) : waiting;
+  return {
+    date,
+    kind: night ? night.kind : waiting > 0 ? 'cup' : 'final',
+    heats: night ? night.heats.length : 0,
+    entrants: humans,
+    planned: !!night,
+    heat: live?.state === 'seated' && live.sgId === NIGHT_SG_ID ? 0 : null,
+    heatName: null,
+    prepCloseAt: new Date(cupPrepCloseAt(date)).toISOString(),
+    startAt: new Date(finalCloseAt(date)).toISOString(),
+    prepClosed: ctx.now() >= cupPrepCloseAt(date),
+    settled: night?.state === 'settled',
+    prep: saved ? readPrep(saved) : null,
+    field: [],
+    course: course.id,
+    weather,
+    result: null,
+    sg: {
+      qualified: !!c && g1 && sgQualified(c),
+      g1,
+      state: live?.state === 'seated' ? 'seated' : live ? 'wait' : 'none',
+      waiting,
+      size: SG_SIZE,
+      delayMinutes: SG_START_DELAY_MIN,
+      open: ctx.now() < sgEntryCloseAt(date),
+      closeAt: new Date(sgEntryCloseAt(date)).toISOString(),
+      nightPlanned: !!night,
+      cup,
+    },
+  };
+}
+
+/**
+ * KAMO CUP（SG）に申し込む（D215）。G1 を勝った、引退していない今日のカモだけ。調教・エサ・作戦もいっしょに決める。
+ * 組待ちのあいだに出し直すと、調教・エサ・作戦だけ置きかわる。組待ちが10羽そろったら、その場で昼の組を作る。
+ */
+export async function enterSg(ctx: GameCtx, salt: string, playerId: string, raw: unknown): Promise<void> {
+  const date = jstDate(ctx.now());
+  if (!sgDay(date)) throw new GameError('この日は、KAMO CUP（SG）の申し込みはありません');
+  const p = readPrep(raw);
+  if (ctx.now() >= sgEntryCloseAt(date)) throw new GameError('今日の KAMO CUP（SG）の申し込みは締め切りました。また明日');
+  const now = await seasonNow(ctx, salt, date, playerId);
+  if (!now || now.career.stage === 'retired') throw new GameError('KAMO CUP（SG）に申し込めるカモがいません');
+  if (now.career.stage !== 'kessho' || !sgQualified(now.career)) throw new GameError('KAMO CUP（SG）に出られるのは、G1 を勝ったカモだけです');
+  const live = await liveEntry(ctx, playerId, date, now.eggNo);
+  if (live?.state === 'seated') throw new GameError('組が決まったので、もう変えられません');
+  await ctx.db.run(
+    `INSERT INTO kamo_cup_prep (date, player_id, training, food, tactic, created_at) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (date, player_id) DO UPDATE SET training = excluded.training, food = excluded.food, tactic = excluded.tactic, created_at = excluded.created_at`,
+    date,
+    playerId,
+    p.training,
+    p.food,
+    p.tactic,
+    new Date(ctx.now()).toISOString(),
+  );
+  if (!live) await addEntry(ctx, playerId, date, now.eggNo);
+  await formDayCups(ctx, date);
+}
+
+/** KAMO CUP（SG）の申し込みを取り消す（組待ちのあいだだけ。D215）。 */
+export async function cancelSg(ctx: GameCtx, playerId: string): Promise<void> {
+  const date = jstDate(ctx.now());
+  const row = await ctx.db.get<{ egg_no: number }>('SELECT egg_no FROM kamo_season WHERE player_id = ? AND week = ?', playerId, date);
+  const live = row ? await liveEntry(ctx, playerId, date, Number(row.egg_no)) : undefined;
+  if (!live) throw new GameError('KAMO CUP（SG）に申し込んでいません');
+  if (live.state === 'seated' || !(await cancelEntry(ctx, playerId, date, live.eggNo))) throw new GameError('組が決まったので、もう取り消せません');
 }
 
 /** 今夜の自分の KAMO CUP。 */
 export async function cupMine(ctx: GameCtx, salt: string, playerId: string): Promise<CupMine> {
   const date = jstDate(ctx.now());
   const night = await nightOf(ctx, date);
+  // KAMO CUP（SG）の日は、申し込みのようす（D215）
+  if (sgDay(date)) return sgCupMine(ctx, salt, playerId, date, night);
   const { course, weather } = cupOption(date);
   const saved0 = await ctx.db.get<{ training: string; food: string; tactic: string }>(
     'SELECT training, food, tactic FROM kamo_cup_prep WHERE date = ? AND player_id = ?',

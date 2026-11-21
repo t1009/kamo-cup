@@ -7,7 +7,7 @@
  * - 0 人なら、これまでの「みんなのカモ」のレース（dailyFinal）がメインレース。
  */
 import { starByName } from './duckstars.ts';
-import { COURSES, FIELD_SIZE, SECTIONS, SECTION_LABEL, WEATHERS, hashSeed, rng, type Course, type RaceRecord, type Weather } from './duckrace.ts';
+import { COURSES, FIELD_SIZE, SECTIONS, SECTION_LABEL, WEATHERS, careerV2, hashSeed, rng, type Course, type RaceRecord, type Weather } from './duckrace.ts';
 
 /** KAMO CUP を開く最低の人数（1組の最低の頭数でもある。「5羽中1着」くらいからが勝った手ごたえの出る線）。 */
 export const CUP_MIN = 5;
@@ -30,6 +30,27 @@ const ELO_BASE = 10;
 const ELO_SCALE = 400;
 /** レーティングを小数1けたに丸める倍率。 */
 const RATING_ROUND = 10;
+
+// ---------------------------------------------------------------- KAMO CUP（SG）（D215）
+
+/** KAMO CUP（SG）の頭数（10羽そろうたびに開く。夜21時の組も10羽立て）。 */
+export const SG_SIZE = CUP_MAX;
+/** 10羽そろってから発走までの時間（分）。 */
+export const SG_START_DELAY_MIN = 15;
+
+/**
+ * KAMO CUP（SG）に出られるか（D215。持ち主の「G1 を勝ったカモだけ」）。
+ * G1（stage が kessho のレース）の1着があること: CPU の G1 の札・人が少ない夜の G1 メインレース・KAMO CUP の1着のどれでもよい。
+ * G1 クラスのカモが G2・G3 の札を勝っても（記録の stage は g2・junkessho）出られない。
+ */
+export function sgQualified(c: { races: readonly Pick<RaceRecord, 'stage' | 'place'>[] }): boolean {
+  return c.races.some((r) => r.stage === 'kessho' && r.place === 1);
+}
+
+/** その日が KAMO CUP（SG）の決まりか（決まりの版2の日。版1の日は、G1 のカモがみな出る夜の KAMO CUP のまま）。 */
+export function sgDay(date: string): boolean {
+  return careerV2({ date, eggNo: 0 });
+}
 
 /** その夜の種類: KAMO CUP（組あり）・メインレース（人の G1）・みんなのカモ（だれも G1 にいない）。 */
 export type NightKind = 'cup' | 'main' | 'final';

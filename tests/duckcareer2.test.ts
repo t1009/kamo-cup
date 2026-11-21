@@ -12,11 +12,15 @@ import {
   growthOf,
   newCareer,
   raceOptions,
+  raceTitle,
+  RACE_PREFIX,
   type Career,
   type GrowthType,
   type RaceRecord,
   type Stage,
 } from '../src/core/duckrace.ts';
+import { sgQualified } from '../src/core/duckcup.ts';
+import { careerHead } from '../src/core/duckturn.ts';
 
 const V2 = '2026-11-23';
 const V1 = '2026-11-15';
@@ -157,5 +161,33 @@ describe('1日に何羽でも（D213）', () => {
     const a = raceOptions(newCareer(V2, 'k1', 1), 'k1');
     const b = raceOptions(newCareer(V2, 'k2', 1), 'k2');
     expect(JSON.stringify(a)).not.toBe(JSON.stringify(b));
+  });
+});
+
+describe('KAMO CUP（SG）（D215）', () => {
+  it('出られるのは G1 を勝ったカモだけ（CPU の G1 の札の1着か、KAMO CUP の1着）。G1 クラスの G2・G3 を勝っても出られない', () => {
+    const base = [rec('maiden', 1), rec('yosen', 1), rec('g2', 1)];
+    expect(sgQualified({ races: base })).toBe(false);
+    expect(sgQualified({ races: [...base, rec('kessho', 2)] })).toBe(false);
+    expect(sgQualified({ races: [...base, rec('junkessho', 1), rec('g2', 1)] })).toBe(false);
+    expect(sgQualified({ races: [...base, rec('kessho', 1, { title: 3 })] })).toBe(true);
+    expect(sgQualified({ races: [...base, rec('kessho', 1, { cup: 0 })] })).toBe(true);
+  });
+
+  it('KAMO CUP を勝ったカモは、そのあと衰えて引退しても「KAMO CUP 優勝」', () => {
+    const won = advance({ ...duckOf('futsu'), stage: 'kessho', races: [rec('maiden', 1), rec('yosen', 1)] }, rec('kessho', 1, { cup: 0 }));
+    const later = closeSeason(advance(won, rec('g2', 3)));
+    expect(later.endReason).toBe('kanso');
+    expect(careerHead(later)).toBe('KAMO CUP 優勝');
+    // CPU の G1 の札だけを勝ったカモは「G1 優勝」
+    const g1 = closeSeason(advance({ ...duckOf('futsu'), stage: 'kessho' }, rec('kessho', 1, { title: 2 })));
+    expect(careerHead(g1)).toBe('G1 優勝');
+  });
+
+  it('CPU の G1 の札は「〇〇大賞」。KAMO CUP の名前は、KAMO CUP（SG）だけ', () => {
+    expect(raceTitle('kessho', 3)).toBe(`${RACE_PREFIX[3]![0]}大賞`);
+    expect(raceTitle('kessho', 3, true)).toBe(`${RACE_PREFIX[3]![1]} Grand Prix`);
+    expect(raceTitle('kessho', undefined)).toBe('KAMO CUP');
+    expect(raceTitle('kessho', -1)).toBe('メインレース');
   });
 });

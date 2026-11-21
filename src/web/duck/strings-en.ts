@@ -337,8 +337,8 @@ export const EN: Record<string, string> = {
   'まだ{n}人なので、同じ卵をでたらめに育てた{t}羽と比べた順位': 'Only {n} players so far, so ranked against {t} random raisings of the same egg',
   '4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。':
     'Retires after {n} finishes of 4th or worse in a row (now {m}). Also retires when worn out. You can retire it any time.',
-  '今夜21時の KAMO CUP に出ます。それまでも G2・G3 を走れます（G1 の札は、KAMO CUP のあと）。衰えきるか、自分で引退させるまで走れます。':
-    "Entered in tonight's 21:00 KAMO CUP. Until then it can run G2 and G3 (G1 races open after the cup). It keeps racing until worn out or retired.",
+  'KAMO CUP（SG）に申し込みました。発走までは、ほかのレースを走れません。衰えきるか、自分で引退させるまで走れます。':
+    'Entered in the KAMO CUP (SG). It cannot run other races until the start. It keeps racing until worn out or retired.',
   'G1・G2・G3 から選んで走れます。衰えきるか、自分で引退させるまで走れます。': 'Pick from G1, G2 and G3 races. It keeps racing until worn out or retired.',
   引退させる: 'Retire',
   まだ走る: 'Keep racing',
@@ -350,7 +350,6 @@ export const EN: Record<string, string> = {
   早熟: 'Early bloomer',
   晩成: 'Late bloomer',
   'このごろ、体が重そう（衰えが見えてきた）': 'Looking a bit heavy lately (starting to decline)',
-  'G1 は今夜21時の KAMO CUP のあと': "G1 opens after tonight's 21:00 KAMO CUP",
   'のまま。': ' for now.',
   'に届いた！（今日はここまで）': ' reached! (that is all for today)',
   '性格のかけらが見えた（信頼が上がると、名前が分かる）': 'Caught a glimpse of its personality (raise trust to learn what it is)',
@@ -1016,6 +1015,33 @@ export const EN: Record<string, string> = {
   // 今夜の番組（D141）
   今夜の番組: "Tonight's races",
   'KAMO CUP（人のカモ {n}羽・{h}組）': "KAMO CUP ({n} players' ducks, {h} group(s))",
+  // ---- KAMO CUP（SG）（D215）
+  'KAMO CUP（SG）・人のカモ {n}羽': "KAMO CUP (SG) · {n} players' ducks",
+  'KAMO CUP（SG）の発走を待っています': 'Waiting for the KAMO CUP (SG) start',
+  'G1 を勝つと、KAMO CUP（SG）に出られます': 'Win a G1 to enter the KAMO CUP (SG)',
+  '申し込み {n}羽／{size}羽そろうと{m}分後に発走。今夜21時には必ず開催':
+    'Entries: {n}/{size}. It starts {m} minutes after {size} ducks enter. There is always one at 21:00 tonight.',
+  '申し込み {n}羽／{size}羽そろうと{m}分後に発走（今夜21時の組は決まりました。0時までにそろわなければ取りやめ）':
+    "Entries: {n}/{size}. It starts {m} minutes after {size} ducks enter (tonight's 21:00 field is set; called off if not full by midnight).",
+  '今夜21時の KAMO CUP（SG）。足りない枠は、名物のカモなどで埋めて10羽立て。':
+    "Tonight's 21:00 KAMO CUP (SG). Empty seats go to house ducks and others, for 10 ducks.",
+  '10羽そろいました。{t}に発走します。': '10 ducks are in. It starts at {t}. ',
+  '発走のあと、開き直すと結果を見られます。': 'Reopen after the start to see the result.',
+  申し込みを取り消す: 'Cancel entry',
+  '今日の KAMO CUP（SG）の申し込みは締め切りました。また明日': "Today's KAMO CUP (SG) entries are closed. See you tomorrow",
+  'KAMO CUP（SG）に申し込む': 'Enter the KAMO CUP (SG)',
+  '申し込むと、発走まではほかのレースを走れません（組が決まる前なら取り消せます）。':
+    'Once entered, your duck cannot run other races until the start (you can cancel until the field is set).',
+  申し込む: 'Enter',
+  'KAMO CUP（SG）に出られるのは、G1 を勝ったカモだけです': 'Only ducks that have won a G1 can enter the KAMO CUP (SG)',
+  'KAMO CUP（SG）に申し込めるカモがいません': 'No duck can enter the KAMO CUP (SG) now',
+  '組が決まったので、もう変えられません': 'The field is set, so it can no longer be changed',
+  '組が決まったので、もう取り消せません': 'The field is set, so it can no longer be cancelled',
+  'KAMO CUP（SG）に申し込んでいません': 'Not entered in the KAMO CUP (SG)',
+  'KAMO CUP（SG）の発走を待っています（組が決まる前なら、申し込みを取り消すと走れます）':
+    'Waiting for the KAMO CUP (SG) start (cancel the entry before the field is set to race again)',
+  'KAMO CUP（SG）は、申し込みの欄から決めます': 'Set this in the KAMO CUP (SG) entry box',
+  'この日は、KAMO CUP（SG）の申し込みはありません': 'There is no KAMO CUP (SG) entry on this day',
   'G1 メインレース（人のカモ {n}羽）': "G1 Main Race ({n} players' duck(s))",
   みんなのカモのレース: "Everyone's ducks race",
   予想する: 'Pick',
@@ -1334,7 +1360,7 @@ export const EN: Record<string, string> = {
   'G1 ホルダー': 'G1 Winner',
   'G1 で勝つ': 'Win a G1',
   'KAMO CUP 王者': 'KAMO CUP Champion',
-  '毎晩21時の KAMO CUP の本戦で優勝': 'Win the 21:00 KAMO CUP main race',
+  'KAMO CUP（SG）で優勝': 'Win the KAMO CUP (SG)',
   名門カモ小屋: 'Elite Stable',
   'G1 で3回勝つ': 'Win 3 G1s',
   一発逆転: 'Last-Chance Hero',

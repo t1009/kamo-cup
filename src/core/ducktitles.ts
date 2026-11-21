@@ -33,7 +33,7 @@ export interface TitleStats {
   gradedWins: number;
   g1Runs: number;
   g1Wins: number;
-  /** 毎晩21時の KAMO CUP の本戦の優勝。 */
+  /** KAMO CUP（SG）の優勝（夜21時の本戦・10羽そろうたびの昼の組。D215）。 */
   cupWins: number;
   /** 上位1%のカモ。 */
   top1: number;
@@ -97,7 +97,7 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'graded1', name: '重賞ウィナー', group: 'ikusei', note: '重賞（G3・G2）で勝つ', need: { gradedWins: 1 } },
   { id: 'g1run', name: 'G1 の舞台へ', group: 'ikusei', note: 'G1 に出る', need: { g1Runs: 1 } },
   { id: 'g1win', name: 'G1 ホルダー', group: 'ikusei', note: 'G1 で勝つ', need: { g1Wins: 1 } },
-  { id: 'cup1', name: 'KAMO CUP 王者', group: 'ikusei', note: '毎晩21時の KAMO CUP の本戦で優勝', need: { cupWins: 1 } },
+  { id: 'cup1', name: 'KAMO CUP 王者', group: 'ikusei', note: 'KAMO CUP（SG）で優勝', need: { cupWins: 1 } },
   { id: 'g1win3', name: '名門カモ小屋', group: 'ikusei', note: 'G1 で3回勝つ', need: { g1Wins: 3 } },
   { id: 'top1', name: '伝説の育て手', group: 'ikusei', note: '上位1%のカモを育てる', need: { top1: 1 } },
   { id: 'read3', name: '読み当て名人', group: 'ikusei', note: '読み当てを 3/3 で当てる', need: { read3: 1 } },

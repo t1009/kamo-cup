@@ -52,6 +52,7 @@ import {
   TICKS_PER_SEC,
   WEATHERS,
   FOOD_LABEL,
+  PLAIN_FOODS,
   QUIRK_LABEL,
   QUIRK_NAME,
   SECTION_LABEL,
@@ -610,8 +611,9 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   // 夜の G1 の結果で、まだ見ていないもの（見るまでは、いつもの1戦と同じ流れで見せる。D125）
   const lastT = v.turns[v.turns.length - 1];
   const unseenCup = lastT?.cup !== undefined && !cupSeen(lastT.cup) && !!v.cups[String(lastT.cup)];
-  // G1 に上がって、今夜21時の KAMO CUP を待っている（出走表のあとに上がったなら、いつもの1戦で CPU の G1。D147）
-  const cupMode = !done && c.stage === 'kessho' && v.g1Wait;
+  // 版1: G1 に上がって、今夜21時の KAMO CUP を待っている（出走表のあとに上がったなら、いつもの1戦で CPU の G1。D147）
+  // 版2: G1 クラスのカモには、いつも KAMO CUP（SG）の欄（G1 を勝ったら申し込める。まだなら「G1 を勝つと出られます」。D215）
+  const cupMode = !done && c.stage === 'kessho' && (v.g1Wait || careerV2(c));
   const unseenFixed = unseenCup ? v.cups[String(lastT.cup)]! : null;
   // 1日に何羽でも（D213）: 版2の日は、引退の記録を残したら次の卵を割れる（大きなボタン。引退カードへは下の小さなリンク）
   const canNextEgg = done && v.runId !== null && careerV2(c);
@@ -625,7 +627,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
         : `<button class="go dot" data-quiz>${tr('読み当てと引退カードへ')}</button>`
       : v.todayFree
         ? `<button class="go dot" data-run>${c.stage === 'kessho' && !careerV2(c) ? tr('G1 を走る（CPU）') : tr('{n}戦目を走る', { n: nextNo })}</button>`
-        : `<div class="go dot off">${tr('今夜のレースを待っています')}</div>`;
+        : `<div class="go dot off">${careerV2(c) ? tr('KAMO CUP（SG）の発走を待っています') : tr('今夜のレースを待っています')}</div>`;
   const champion = c.endReason === 'kanso';
   const st = streak(loadAlbum().days, date);
   // 引退の決まり（今のクラスのもの。D147）
@@ -645,7 +647,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
       : c.stage === 'kessho'
         ? careerV2(c)
           ? v.g1Wait
-            ? tr('今夜21時の KAMO CUP に出ます。それまでも G2・G3 を走れます（G1 の札は、KAMO CUP のあと）。衰えきるか、自分で引退させるまで走れます。')
+            ? tr('KAMO CUP（SG）に申し込みました。発走までは、ほかのレースを走れません。衰えきるか、自分で引退させるまで走れます。')
             : tr('G1・G2・G3 から選んで走れます。衰えきるか、自分で引退させるまで走れます。')
           : v.g1Wait
             ? tr('G1 は今夜21時の一発勝負（人のカモが5羽そろえば10羽立ての KAMO CUP、少なければ8羽立ての G1 メインレース）。1着なら優勝、これが最後の1戦。')
@@ -681,7 +683,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     <div data-titlebar></div>
     <button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${loadAlbum().seen.length}</b>/${LOOK_TOTAL}</span></button>
     <div class="btns nav-small"><button class="btn dot" data-week>${tr('今日の順位')}</button>${done ? '' : `<button class="btn dot" data-versus>${tr('対戦')}</button>`}<button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button></div>
-    ${!done && careerV2(c) && c.races.length > 0 && !unseenCup ? `<div class="center"><button class="link small" data-retire>${tr('このカモを引退させる')}</button></div>` : ''}`);
+    ${!done && careerV2(c) && c.races.length > 0 && !unseenCup && !v.g1Wait ? `<div class="center"><button class="link small" data-retire>${tr('このカモを引退させる')}</button></div>` : ''}`);
   app.querySelector('[data-run]')?.addEventListener('click', () => void startSeasonRace(), { once: true });
   app.querySelector('[data-next-egg]')?.addEventListener('click', () => void hatchNextEgg(), { once: true });
   app.querySelector('[data-retire]')?.addEventListener('click', () => confirmRetire(c));
@@ -737,6 +739,20 @@ interface CupMine {
   weather: Weather;
   /** 走らせたあとの自分の組（見たかどうかを、組の番号で覚えている）。 */
   result?: { id: number } | null;
+  /** KAMO CUP（SG）の日だけ: 申し込みのようす（src/server/kamocup.ts の SgMine。D215）。 */
+  sg?: SgMine;
+}
+/** KAMO CUP（SG）の自分のようす（D215）。 */
+interface SgMine {
+  qualified: boolean;
+  g1: boolean;
+  state: 'none' | 'wait' | 'seated';
+  waiting: number;
+  size: number;
+  delayMinutes: number;
+  open: boolean;
+  nightPlanned: boolean;
+  cup: { startAt: string; night: boolean; field: CupEntry[] } | null;
 }
 
 /** 組の名前（本戦・2組…）。 */
@@ -818,6 +834,10 @@ async function fillCup(): Promise<void> {
 
 /** 今夜の KAMO CUP の欄（出るか・組・出走表・コース・調教とエサと作戦・締切）。 */
 function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
+  if (m.sg) {
+    renderSg(box, m, m.sg, msg);
+    return;
+  }
   const course = COURSES.find((x) => x.id === m.course) ?? COURSES[0]!;
   if (m.heat === null) {
     // 今夜の出走表のあとに G1 に上がった（D147）: その場で CPU の G1 を走る（今週の画面のいつもの1戦のボタン）
@@ -839,12 +859,12 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
     box.querySelector('[data-cup-reload]')!.addEventListener('click', () => void seasonHome(true), { once: true });
     return;
   }
-  const sel: { training: Training | null; food: Food | null; tactic: Tactic | null } = {
+  const sel: PrepSel = {
     training: m.prep?.training ?? null,
     food: m.prep?.food ?? null,
     tactic: m.prep?.tactic ?? null,
   };
-  const fieldHtml = `<table class="entries cup-field">${m.field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.me ? myLook(e.look) : e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : starByName(e.name) ? tr('名物のカモ') : tr('CPU のカモ')}${placeCells(e.places)}</div>${e.note ? `<div class="form-note">${esc(trx(e.note))}</div>` : ''}</td></tr>`).join('')}</table>`;
+  const fieldHtml = cupFieldHtml(m.field);
   const head = `<h2>${px('kuma', 2)}${tr('今夜21時')}　${esc(title)}</h2>
     <div class="small">${!m.planned ? tr('今夜の出走表は{t}に決まります（今のところ G1 のカモ {n}羽。5羽そろえば KAMO CUP、少なければ G1 メインレース）。', { t: jstTime(m.prepCloseAt), n: m.entrants }) : m.kind === 'cup' ? (m.heats === 1 ? tr('10羽立ての KAMO CUP。人のカモが足りない枠は、前の夜までの G1 のカモと名物のカモで埋めます（今夜は本戦だけ）。') : tr('10羽立ての KAMO CUP。人のカモが足りない枠は、前の夜までの G1 のカモと名物のカモで埋めます（今夜は{h}組。いちばん上の組が本戦）。', { h: m.heats })) : tr('今夜の G1 は8羽立てのメインレース。人のカモに、前の夜までの G1 のカモと名物のカモ（足りなければ CPU）が加わります。人のカモが5羽そろう夜は、10羽立ての KAMO CUP になります。')}</div>
     <div class="cup-course"><b>${esc(tr(course.name))}</b> ${weatherTag(m.weather)}</div>${courseBar(course)}${fieldHtml}`;
@@ -855,42 +875,13 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
       <div class="go-dock"><div class="go dot off">${tr('締め切りました。21時に発走します')}</div></div>`);
     return;
   }
-  const chips = (kind: 'ct' | 'cf' | 'cc', items: readonly { id: string; label: string }[], now: string | null) =>
-    `<div class="train">${items.map((x) => `<button class="chip" data-${kind}="${x.id}" aria-pressed="${now === x.id}">${esc(x.label)}</button>`).join('')}</div>`;
   box.innerHTML = enPunct(`<section class="frame cup-box">${head}
-    <div class="cup-pick"><div class="small dot">${tr('調教')}</div>${chips(
-      'ct',
-      TRAININGS.map((t) => ({ id: t, label: tr(TRAINING_LABEL[t]) })),
-      sel.training,
-    )}
-      <div class="small dot">${tr('エサ')}</div>${chips(
-        'cf',
-        FOODS.map((f) => ({ id: f, label: tr(FOOD_LABEL[f]) })),
-        sel.food,
-      )}
-      <div class="small dot">${tr('作戦')}</div>${chips(
-        'cc',
-        TACTICS.map((t) => ({ id: t, label: tr(TACTIC_LABEL[t]) })),
-        sel.tactic,
-      )}</div>
+    ${prepPickHtml(sel)}
     <div class="small muted">${m.prep ? tr('決めました。{t}まで変えられます', { t: jstTime(m.prepCloseAt) }) : tr('{t}までに決めます。決めなければ、おまかせ（コースのいちばん長い区間を調教）で出走します', { t: jstTime(m.prepCloseAt) })}</div>
     <div class="small err" data-cup-err>${esc(msg)}</div></section>
     <div class="go-dock"><button class="go dot" data-cup-go disabled>${m.prep ? tr('決めなおす') : tr('これで出走する')}</button></div>`);
   const go = box.querySelector<HTMLButtonElement>('[data-cup-go]')!;
-  const refresh = () => (go.disabled = !(sel.training && sel.food && sel.tactic));
-  const bind = (attr: 'ct' | 'cf' | 'cc', set: (v: string) => void) =>
-    box.querySelectorAll<HTMLButtonElement>(`[data-${attr}]`).forEach((b) =>
-      b.addEventListener('click', () => {
-        set(b.dataset[attr]!);
-        box.querySelectorAll(`[data-${attr}]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-        sfx('tap');
-        refresh();
-      }),
-    );
-  bind('ct', (v) => (sel.training = v as Training));
-  bind('cf', (v) => (sel.food = v as Food));
-  bind('cc', (v) => (sel.tactic = v as Tactic));
-  refresh();
+  bindPrepPick(box, sel, go);
   go.addEventListener('click', async () => {
     if (go.disabled) return;
     go.disabled = true;
@@ -913,27 +904,159 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
   });
 }
 
+/** KAMO CUP の出走表の表（枠・カモ・持ち主・今日の着順・短評）。 */
+function cupFieldHtml(field: readonly CupEntry[]): string {
+  return `<table class="entries cup-field">${field.map((e) => `<tr class="${e.me ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${duck(e.me ? myLook(e.look) : e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : starByName(e.name) ? tr('名物のカモ') : tr('CPU のカモ')}${placeCells(e.places)}</div>${e.note ? `<div class="form-note">${esc(trx(e.note))}</div>` : ''}</td></tr>`).join('')}</table>`;
+}
+
+/** KAMO CUP の調教・エサ・作戦の選んだもの（まだなら null）。 */
+interface PrepSel {
+  training: Training | null;
+  food: Food | null;
+  tactic: Tactic | null;
+}
+
+/** 調教・エサ・作戦のチップの欄（KAMO CUP の夜の組と、KAMO CUP（SG）の申し込み）。 */
+function prepPickHtml(sel: PrepSel): string {
+  const chips = (kind: 'ct' | 'cf' | 'cc', items: readonly { id: string; label: string }[], now: string | null) =>
+    `<div class="train">${items.map((x) => `<button class="chip" data-${kind}="${x.id}" aria-pressed="${now === x.id}">${esc(x.label)}</button>`).join('')}</div>`;
+  return `<div class="cup-pick"><div class="small dot">${tr('調教')}</div>${chips(
+    'ct',
+    TRAININGS.map((t) => ({ id: t, label: tr(TRAINING_LABEL[t]) })),
+    sel.training,
+  )}
+      <div class="small dot">${tr('エサ')}</div>${chips(
+        'cf',
+        // 夜のレースの支度で選べるのは、無料のエサだけ（サーバーの readPrep と同じ）
+        PLAIN_FOODS.map((f) => ({ id: f, label: tr(FOOD_LABEL[f]) })),
+        sel.food,
+      )}
+      <div class="small dot">${tr('作戦')}</div>${chips(
+        'cc',
+        TACTICS.map((t) => ({ id: t, label: tr(TACTIC_LABEL[t]) })),
+        sel.tactic,
+      )}</div>`;
+}
+
+/** 調教・エサ・作戦のチップを押せるようにする（3つそろうと go が押せる）。 */
+function bindPrepPick(box: HTMLElement, sel: PrepSel, go: HTMLButtonElement): void {
+  const refresh = () => (go.disabled = !(sel.training && sel.food && sel.tactic));
+  const bind = (attr: 'ct' | 'cf' | 'cc', set: (v: string) => void) =>
+    box.querySelectorAll<HTMLButtonElement>(`[data-${attr}]`).forEach((b) =>
+      b.addEventListener('click', () => {
+        set(b.dataset[attr]!);
+        box.querySelectorAll(`[data-${attr}]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        sfx('tap');
+        refresh();
+      }),
+    );
+  bind('ct', (v) => (sel.training = v as Training));
+  bind('cf', (v) => (sel.food = v as Food));
+  bind('cc', (v) => (sel.tactic = v as Tactic));
+  refresh();
+}
+
+/** KAMO CUP（SG）の申し込み・取り消しを送る（うまくいけば null、だめならエラーの文）。 */
+async function postSg(path: string, body: unknown): Promise<string | null> {
+  try {
+    const res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (res.ok) return null;
+    const r = (await res.json()) as { error?: unknown };
+    return typeof r.error === 'string' ? trx(r.error) : tr('うまくいきませんでした');
+  } catch {
+    return tr('通信できませんでした');
+  }
+}
+
+/**
+ * KAMO CUP（SG）の欄（D215）: 申し込む（調教・エサ・作戦）／組待ち（取り消せる）／組が決まった（発走の時刻と出走表）。
+ * G1 を勝っていない G1 クラスのカモには「G1 を勝つと、KAMO CUP（SG）に出られます」だけ。
+ */
+function renderSg(box: HTMLElement, m: CupMine, sg: SgMine, msg = ''): void {
+  if (!sg.qualified && sg.state === 'none') {
+    box.innerHTML = enPunct(`<section class="frame small center cup-box"><h2>KAMO CUP（SG）</h2>${tr('G1 を勝つと、KAMO CUP（SG）に出られます')}</section>`);
+    return;
+  }
+  const course = COURSES.find((x) => x.id === m.course) ?? COURSES[0]!;
+  const courseHtml = `<div class="cup-course"><b>${esc(tr(course.name))}</b> ${weatherTag(m.weather)}</div>${courseBar(course)}`;
+  const counts = { n: sg.waiting, size: sg.size, m: sg.delayMinutes };
+  const status = sg.nightPlanned
+    ? tr('申し込み {n}羽／{size}羽そろうと{m}分後に発走（今夜21時の組は決まりました。0時までにそろわなければ取りやめ）', counts)
+    : tr('申し込み {n}羽／{size}羽そろうと{m}分後に発走。今夜21時には必ず開催', counts);
+  const p = m.prep;
+  const prepLine = p
+    ? `${tr('調教')} ${tr(TRAINING_LABEL[p.training])}・${tr('エサ')} ${tr(FOOD_LABEL[p.food])}・${tr('作戦')} ${tr(TACTIC_LABEL[p.tactic])}`
+    : '';
+  const err = `<div class="small err" data-cup-err>${esc(msg)}</div>`;
+  if (sg.state === 'seated' && sg.cup) {
+    const when = sg.cup.night
+      ? tr('今夜21時の KAMO CUP（SG）。足りない枠は、名物のカモなどで埋めて10羽立て。')
+      : tr('10羽そろいました。{t}に発走します。', { t: jstTime(sg.cup.startAt) });
+    box.innerHTML = enPunct(`<section class="frame cup-box" data-sg-seated><h2>${px('kuma', 2)}KAMO CUP（SG）　${jstTime(sg.cup.startAt)}</h2>
+      <div class="small">${when}${tr('発走のあと、開き直すと結果を見られます。')}</div>${courseHtml}${cupFieldHtml(sg.cup.field)}<div class="small">${prepLine}</div></section>`);
+    return;
+  }
+  if (sg.state !== 'none') {
+    box.innerHTML = enPunct(`<section class="frame cup-box" data-sg-wait><h2>${px('kuma', 2)}KAMO CUP（SG）</h2>
+      <div class="small">${status}</div>${courseHtml}<div class="small">${prepLine}</div>${err}
+      <div class="btns one"><button class="btn dot" data-sg-cancel>${tr('申し込みを取り消す')}</button></div></section>`);
+    box.querySelector('[data-sg-cancel]')!.addEventListener(
+      'click',
+      () =>
+        void postSg('/api/kamo/cup/cancel', {}).then((e) => {
+          if (e === null) return seasonHome(true);
+          renderSg(box, m, sg, e);
+        }),
+      { once: true },
+    );
+    return;
+  }
+  if (!sg.open) {
+    box.innerHTML = enPunct(
+      `<section class="frame small center cup-box"><h2>KAMO CUP（SG）</h2>${tr('今日の KAMO CUP（SG）の申し込みは締め切りました。また明日')}</section>`,
+    );
+    return;
+  }
+  const sel: PrepSel = { training: p?.training ?? null, food: p?.food ?? null, tactic: p?.tactic ?? null };
+  box.innerHTML = enPunct(`<section class="frame cup-box" data-sg-entry><h2>${px('kuma', 2)}${tr('KAMO CUP（SG）に申し込む')}</h2>
+    <div class="small">${status}</div>${courseHtml}${prepPickHtml(sel)}
+    <div class="small muted">${tr('申し込むと、発走まではほかのレースを走れません（組が決まる前なら取り消せます）。')}</div>${err}
+    <div class="btns one"><button class="btn yellow dot" data-cup-go disabled>${tr('申し込む')}</button></div></section>`);
+  const go = box.querySelector<HTMLButtonElement>('[data-cup-go]')!;
+  bindPrepPick(box, sel, go);
+  go.addEventListener('click', () => {
+    if (go.disabled) return;
+    go.disabled = true;
+    void postSg('/api/kamo/cup/enter', sel).then((e) => {
+      if (e === null) return seasonHome(true);
+      renderSg(box, m, sg, e);
+    });
+  });
+}
+
 // ---------------------------------------------------------------- 今夜の番組（D141。人数と、カレンダーに入れる）
 
 /** 今週の画面の「今夜の番組」: 21時のレースに出る人のカモの数・カレンダーに入れるボタン。 */
 async function fillTonight(): Promise<void> {
   const box = app.querySelector<HTMLElement>('[data-tonight]');
   if (!box) return;
-  let cup: { kind: NightKind; entrants: number; heats: number } | null = null;
+  let cup: { kind: NightKind; entrants: number; heats: number; sg?: unknown } | null = null;
   try {
     const a = await fetch('/api/kamo/cup', { credentials: 'same-origin' });
-    if (a.ok) cup = (await a.json()) as { kind: NightKind; entrants: number; heats: number };
+    if (a.ok) cup = (await a.json()) as { kind: NightKind; entrants: number; heats: number; sg?: unknown };
   } catch {
     /* 番組が読めなくても、カレンダーのボタンは出す */
   }
   if (!app.contains(box)) return;
   const main = !cup
     ? ''
-    : cup.kind === 'cup'
-      ? tr('KAMO CUP（人のカモ {n}羽・{h}組）', { n: cup.entrants, h: cup.heats })
-      : cup.kind === 'main'
-        ? tr('G1 メインレース（人のカモ {n}羽）', { n: cup.entrants })
-        : tr('みんなのカモのレース');
+    : cup.kind === 'cup' && cup.sg
+      ? tr('KAMO CUP（SG）・人のカモ {n}羽', { n: cup.entrants })
+      : cup.kind === 'cup'
+        ? tr('KAMO CUP（人のカモ {n}羽・{h}組）', { n: cup.entrants, h: cup.heats })
+        : cup.kind === 'main'
+          ? tr('G1 メインレース（人のカモ {n}羽）', { n: cup.entrants })
+          : tr('みんなのカモのレース');
   box.innerHTML = enPunct(`<section class="frame small tonight"><h2>${tr('今夜の番組')}</h2>
     ${main ? `<div class="tn-row"><b class="dot">21:00</b>${esc(main)}</div>` : ''}
     <div class="btns one"><button class="btn yellow dot" data-final>${tr('今夜21時のレースを予想する')}</button></div>
@@ -2040,8 +2163,6 @@ function paddock(): void {
     if (t === lastTraining) out.push(['気', -1]);
     return out;
   };
-  /** 版2（D204）: 夜の KAMO CUP を待っているあいだは、G1 の札は選べない（G2・G3 は走れる）。 */
-  const g1Blocked = (k: number): boolean => !!season?.g1Wait && opts[k]?.grade === 'kessho';
   /** カモとの信頼（ふれあうをした数。読みメモの中身が増える。D196）。 */
   const trust = trustOf(c.races);
   const memo = readMemo(
@@ -2104,7 +2225,7 @@ function paddock(): void {
           (
             o,
             i,
-          ) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}"${g1Blocked(i) ? ' disabled' : ''}>${o.grade && classIndex(o.grade) > classIndex(c.stage) ? `<span class="tag up-tag dot">${tr('格上挑戦')}</span>` : ''}${g1Blocked(i) ? `<span class="small muted">${tr('G1 は今夜21時の KAMO CUP のあと')}</span>` : ''}
+          ) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">${o.grade && classIndex(o.grade) > classIndex(c.stage) ? `<span class="tag up-tag dot">${tr('格上挑戦')}</span>` : ''}
         ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title))}</span>` : ''}<span class="ro-head">${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b>${esc(tr(o.course.name))}</b>${weatherTag(o.weather)}${goingTag(o.going)}</span>${courseBar(o.course)}${
           first
             ? ''
@@ -2393,8 +2514,8 @@ function paddock(): void {
         const m = first ? '' : optionFit(memo, opts[k]!).mark;
         return FIT_RANK[m] ?? 1;
       };
-      let best = opts.findIndex((_, k) => !g1Blocked(k));
-      for (let k = best + 1; k < opts.length; k++) if (!g1Blocked(k) && rank(k) > rank(best)) best = k;
+      let best = 0;
+      for (let k = 1; k < opts.length; k++) if (rank(k) > rank(best)) best = k;
       app.querySelector<HTMLButtonElement>(`[data-o="${best}"]`)?.click();
     }
     const o = option ?? opts[0]!;

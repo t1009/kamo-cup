@@ -373,8 +373,11 @@ export function careerTag(races: readonly { stage: Stage; place: number; title?:
 export function careerHead(c: Career): string {
   const last = c.races[c.races.length - 1];
   if (c.endReason === 'mishori' || !last) return '未勝利のまま引退';
-  // 毎晩21時の KAMO CUP の優勝は、組の名前つき（本戦なら「KAMO CUP 優勝」。D125）
-  if (c.endReason === 'kanso') return last.cup !== undefined ? cupWinHead(last.cup) : 'G1 優勝';
+  // KAMO CUP の優勝は、組の名前つき（本戦なら「KAMO CUP 優勝」。D125）。版2は KAMO CUP（SG）のあとも走るので、最後のレースでなくても見る（D215）
+  if (c.endReason === 'kanso') {
+    const cupWin = c.races.find((r) => r.cup !== undefined && r.place === 1);
+    return cupWin?.cup !== undefined ? cupWinHead(cupWin.cup) : 'G1 優勝';
+  }
   // シーズン（7戦）を走りきった: G1 に出ていれば、いちばんよい着順。出ていなければ、いちばん上まで行ったクラス（7戦目で上がった分もふくむ）
   const finals = c.races.filter((r) => r.stage === 'kessho').map((r) => r.place);
   if (finals.length) return `G1 ${Math.min(...finals)}着`;

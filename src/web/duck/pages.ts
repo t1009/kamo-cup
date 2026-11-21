@@ -53,8 +53,8 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>未勝利戦と L は、1着で上のクラスへ。<b>未勝利のまま7戦</b>で引退です。</li>
           <li>L を勝つと重賞。G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。</li>
           <li><b>L では4着以下が3回続くと、重賞では2回続くと引退</b>です（上のクラスに上がったら数え直し）。崩れなければ、10戦まで走れます。</li>
-          <li><b>G1 は毎晩21時の KAMO CUP。</b>人のカモだけで走ります。G1 に上がったら、その夜の KAMO CUP が最後の1戦（1着なら優勝）。調教・エサ・作戦は20時30分までに決め、決めなければおまかせで出走します（来られない夜も出ます）。結果は21時を過ぎて開くと見られます。</li>
-          <li>今夜の出走表は20時30分に決まります。G1 に上がった人のカモが5羽以上の夜は KAMO CUP。腕前の近い人どうしの組に分かれ、どの組も10羽立て（人のカモが足りない枠は、前の夜の G1 のカモや名物のカモ）。いちばん上の組が本戦（本戦の1着だけが「KAMO CUP 優勝」）。4羽までの夜は、前の夜の G1 のカモや名物のカモも走る8羽立ての G1（メインレース）です。重賞（G3・G2）と、ほかの G1 も8羽立てです。20時30分のあとに G1 に上がったカモは、その場で CPU の G1 を走ります。</li>
+          <li><b>KAMO CUP は G1 の上の SG。</b>G1 に上がったら、G1（CPU）・G2・G3 から選んで走れます。G1 を勝ったカモだけが KAMO CUP（SG）に申し込めます（調教・エサ・作戦もそのとき決める）。申し込んだら、発走まではほかのレースを走れません（組が決まる前なら取り消せます）。</li>
+          <li>KAMO CUP（SG）は10羽立て。申し込みが10羽そろうたびに、10羽目の15分後に発走します（昼でも夜でも）。毎晩21時には、そのとき組待ちのカモで必ず1回（20時30分に出走表が決まり、足りない枠は前の夜の G1 のカモや名物のカモで埋めます）。勝っても負けても、そのあとも走れます。重賞（G3・G2）と G1 は8羽立てです。</li>
           <li>出走前に、レースを選び、調教し、エサをあげる。L からは作戦も選ぶ。迷ったら「おすすめで決める」。</li>
           <li>カモによっては、生まれつきの「くせ」（赤）があります（出遅れぐせ・雨ぎらいなど）。くせがあるぶん、得意な区間が速くなっています。くせが出る場面（雨ぎらいなら雨のレース）を避けるのがコツ。わざ（青）はレースと調教で覚えます。</li>
           <li>引退したら「読み当て」。得意な区間・天気・性格を当てる。引退カードには、その日の走りから「ひとこと」が付き、今日の卵を育てた全員の中の順位が出ます。答えは載らないので、そのままシェアできます。</li>
@@ -80,7 +80,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ul class="guide"><li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送ります。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）。</li></ul>
         <h2>今夜の予想レース</h2>
         <p>毎晩21時のレースを、1羽予想できます（無料の pt。外れても減りません）。当てた人が少ないほど高配当です。</p>
-        <ul class="guide"><li><b>21時のメインレース</b>: KAMO CUP の本戦（G1 のカモが少ない夜は G1 のメインレース、いない夜はみんなのカモのレース）。出走表が決まる20時30分から、締切の21時まで。</li>
+        <ul class="guide"><li><b>21時のメインレース</b>: 毎晩21時の KAMO CUP（SG）（申し込みのない夜は、みんなのカモのレース。昼の KAMO CUP（SG）の予想はまだありません）。出走表が決まる20時30分から、締切の21時まで。</li>
           <li><b>pt で買う予想</b>: 2連単（1着と2着を順番どおり）とワイド（選んだ2羽がどちらも3着以内）。1枚100pt、種類ごと1枚。当てた人が少ないほど高配当（払い戻しは集まった pt の8割）。</li></ul>
         <p>締切のあと、全員で同じレースを見ます。</p>`;
     case 'terms':
@@ -181,8 +181,8 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Rookie races and L: only a win moves you up. <b>No win in 7 rookie races</b> means retirement.</li>
           <li>Win the L and you reach graded races: pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once).</li>
           <li><b>In L, 3 finishes of 4th or worse in a row means retirement; in graded races, 2 in a row</b> (the count resets when you move up). Hold on and you can run up to 10 races.</li>
-          <li><b>The G1 is the KAMO CUP, every night at 21:00 JST</b>, with players' ducks only. Once your duck reaches the G1, that night's KAMO CUP is its last race (win to be champion). Set training, food and tactic by 20:30, or it enters on auto (it races even if you can't come). See the result after 21:00.</li>
-          <li>Tonight's field is set at 20:30. With 5 or more players' G1 ducks it is the KAMO CUP: ducks are grouped by skill, and every group runs 10 ducks (empty seats go to G1 ducks from earlier nights and house ducks). The top group is the Main, and only its winner is the "KAMO CUP champion". With 4 or fewer, it is an 8-duck G1 Main Race with ducks from earlier nights and house ducks. Graded races (G3, G2) and other G1s also run 8 ducks. Ducks that reach the G1 after 20:30 run a CPU G1 right away.</li>
+          <li><b>The KAMO CUP is an SG, above the G1.</b> In the G1 class you pick from G1 (CPU), G2 and G3 races. Only ducks that have won a G1 can enter the KAMO CUP (SG), setting training, food and tactic when entering. Once entered, your duck cannot run other races until the start (you can cancel until the field is set).</li>
+          <li>The KAMO CUP (SG) runs 10 ducks. Every time 10 ducks have entered, it starts 15 minutes after the 10th entry, day or night. At 21:00 JST every night there is always one with the ducks still waiting (the field is set at 20:30; empty seats go to G1 ducks from earlier nights and house ducks). Win or lose, your duck keeps racing afterwards. Graded races (G3, G2) and G1s run 8 ducks.</li>
           <li><b>pt bets</b>: Exacta (1st and 2nd in order) and Wide (both ducks in the top 3). 100pt per ticket, one of each kind per race. Fewer winners, bigger payout (80% of the pt collected is paid back).</li>
           <li>Before each race, choose the race, training and food. From L on, also choose a tactic. Not sure? Press "Use suggestions".</li>
           <li>Some ducks are born with habits (red), like Slow starter or Hates rain. In exchange, their best section is faster. Avoid the moments a habit shows (rain races for Hates rain). Skills (blue) are learned through races and training.</li>
@@ -209,7 +209,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <ul class="guide"><li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries with a new plan if they lose; for 7 days).</li></ul>
         <h2>Tonight's prediction race</h2>
         <p>Pick one duck in the 21:00 race each night (free pt; a miss costs nothing). Fewer winners pay more.</p>
-        <ul class="guide"><li><b>21:00 Main Race</b>: the KAMO CUP Main (a G1 Main Race on nights with few G1 ducks, or a race of everyone's ducks on nights with none). Picks open at 20:30 when the field is set, and close at 21:00 (Japan time).</li></ul>
+        <ul class="guide"><li><b>21:00 Main Race</b>: the nightly 21:00 KAMO CUP (SG) (a race of everyone's ducks on nights with no entries; daytime KAMO CUP (SG) races have no picks yet). Picks open at 20:30 when the field is set, and close at 21:00 (Japan time).</li></ul>
         <p>After it closes, everyone watches the same race.</p>`;
     case 'terms':
       return `

@@ -274,7 +274,8 @@ export async function cupsOf(ctx: GameCtx, playerId: string, week: string): Prom
       seed: Number(r.seed),
       course,
       weather: r.weather as Weather,
-      ...(r.kind === 'cup' ? { cup: Number(r.heat) } : { title: r.kind === 'last' ? LAST_RACE_TITLE : MAIN_TITLE }),
+      // KAMO CUP（SG）の昼の組（D215）は、1組だけの本戦と同じ（組の番号 0）
+      ...(r.kind === 'cup' ? { cup: Number(r.heat) } : r.kind === 'sg' ? { cup: 0 } : { title: r.kind === 'last' ? LAST_RACE_TITLE : MAIN_TITLE }),
     };
     map.set(Number(r.id), fixed);
     obj[String(r.id)] = fixed;

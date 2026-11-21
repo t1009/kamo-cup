@@ -2055,8 +2055,10 @@ export const RACE_SUFFIX: Record<'yosen' | 'junkessho' | 'g2', readonly [string,
   junkessho: ['賞', 'Prize'],
   g2: ['記念', 'Memorial'],
 };
-/** G1 のレース名。 */
+/** KAMO CUP（SG）のレース名（夜21時の組と、10羽そろうたびの組。D215）。 */
 export const G1_NAME = 'KAMO CUP';
+/** 版2の G1 クラスの CPU の G1 の札のレース名の後半（D215: KAMO CUP は G1 の上の SG になったので、CPU の G1 は「〇〇大賞」）。 */
+export const G1_CARD_SUFFIX: readonly [string, string] = ['大賞', 'Grand Prix'];
 
 /** ファイナルレース（D130。D207 で外した）の記録のレース名の番号。古い記録を読むために残す。 */
 export const LAST_RACE_TITLE = -2;
@@ -2068,8 +2070,13 @@ export const LAST_RACE_TITLE = -2;
 export function raceTitle(stage: Stage, title: number | undefined, en = false): string | null {
   // 毎晩21時15分のファイナルレース（title が -2。D130。D207 で外したが、古い記録の名前に使う）
   if (title === LAST_RACE_TITLE) return en ? 'Final Race' : 'ファイナルレース';
-  // G1: 人が足りない夜のメインレース（title が -1。src/core/duckcup.ts の MAIN_TITLE）のほかは KAMO CUP
-  if (stage === 'kessho') return title === -1 ? (en ? 'Main Race' : 'メインレース') : G1_NAME;
+  // G1: 人が足りない夜のメインレース（title が -1。src/core/duckcup.ts の MAIN_TITLE）。版2の CPU の G1 の札（レース名の番号がある）は「〇〇大賞」（D215）。ほかは KAMO CUP
+  if (stage === 'kessho') {
+    if (title === -1) return en ? 'Main Race' : 'メインレース';
+    if (title === undefined || title < 0) return G1_NAME;
+    const g = RACE_PREFIX[title % RACE_PREFIX.length]!;
+    return en ? `${g[1]} ${G1_CARD_SUFFIX[1]}` : `${g[0]}${G1_CARD_SUFFIX[0]}`;
+  }
   if ((stage !== 'yosen' && stage !== 'junkessho' && stage !== 'g2') || title === undefined) return null;
   const p = RACE_PREFIX[title % RACE_PREFIX.length]!;
   const s = RACE_SUFFIX[stage];
