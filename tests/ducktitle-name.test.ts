@@ -2,10 +2,13 @@
  * カモの肩書き（D211）のテスト。持ち主の「そのカモだけの肩書きこそ、かなりパターンがあったほうがいい」「1000種類くらいあってもいい」。
  * 肩書きは「どんなカモか（前半）」と「どんな一生だったか（後半）」の組み合わせ。同じカモはいつも同じ肩書き。
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { careerTitle, TITLE_NOUNS, TITLE_PREFIXES } from '../src/core/ducktitle.ts';
 import { closeSeason, newCareer, raceOptions, type Career } from '../src/core/duckrace.ts';
 import { playTurn, TRAININGS } from '../src/core/duckturn.ts';
+
+// 300羽を引退まで走らせるので、ほかのテストと同時に流れて重いときも時間切れにならないように
+vi.setConfig({ testTimeout: 60_000 });
 
 /** k 番目のカモを、いろいろな手順で引退まで走らせる（版2の日）。 */
 function life(k: number): Career {
