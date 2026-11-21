@@ -11,7 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { deflate } from 'node:zlib';
 import { promisify } from 'node:util';
 import { Hono } from 'hono';
-import { createApp } from './app.ts';
+import { createApp, parseAdsMode } from './app.ts';
 import { openNodeDb } from './db-node.ts';
 import type { GameCtx, Words } from './ctx.ts';
 import { log } from './log.ts';
@@ -81,6 +81,7 @@ app.route(
     kamoContact: env.KAMO_CONTACT,
     betaSeats: Number(env.KAMO_BETA_SEATS ?? 0) || 0,
     snsUrl: env.KAMO_SNS_URL,
+    adsMode: parseAdsMode(env.KAMO_ADS),
     vapid,
     oauth: {
       ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),

@@ -8,6 +8,7 @@ import '../style.css';
 import './duck.css';
 import { COLORS, applyPalette, esc, px } from '../ui.ts';
 import { enPunct, lang, setLang, t as tr } from './i18n.ts';
+import { adBreak, isMaidenEscape, parseAds, type AdsMode } from './ads.ts';
 import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
 import { trx } from './trx.ts';
 import {
@@ -72,6 +73,8 @@ import {
   TRAINING_LABEL,
   WEATHER_LABEL,
   closeSeason,
+  nextIsStakesTrial,
+  STAKES_TRIAL_LAST,
   countsForRank,
   retireNote,
   classIndex,
@@ -356,6 +359,8 @@ let operator = '';
 /** ベータの席（D184。サーバーが席を数えていなければ null）と、満席のときに案内する公式の SNS。 */
 let beta: { seats: number; taken: number; mine: number | null } | null = null;
 let snsUrl = '';
+/** 区切りの広告の出し方（サーバーの KAMO_ADS。D223）。読めるまでは出さない。 */
+let adsMode: AdsMode = 'off';
 let contact = '';
 /** Google・LINE でログイン（D120）: 使える提供元（サーバーにキーがあるもの）と、いまのプレイヤーがつないでいる提供元。 */
 let login: { providers: string[]; linked: string[] } = { providers: [], linked: [] };
@@ -665,9 +670,11 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
           : v.g1Wait
             ? tr('G1 は今夜21時の一発勝負（人のカモが5羽そろえば10羽立ての KAMO CUP、少なければ8羽立ての G1 メインレース）。1着なら優勝、これが最後の1戦。')
             : tr('今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。1着なら優勝、これが最後の1戦。')
-        : careerV2(c)
-          ? tr('4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。', { n: outN, m: streakNow })
-          : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
+        : nextIsStakesTrial(c)
+          ? tr('{n}戦目までに重賞で1つ勝てないと、次から L に下がります（それまでは、負けが続いても引退しません）', { n: STAKES_TRIAL_LAST })
+          : careerV2(c)
+            ? tr('4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。', { n: outN, m: streakNow })
+            : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${seasonTitle(v.week, v.eggNo)}</div>
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
@@ -3150,7 +3157,13 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
 /** 勝ち上がり・負けの合間の画面。 */
 function stageScreen(prev: string, place: number, before: Motivation): void {
   const c = career!;
-  const up = c.stage !== prev;
+  // 早く重賞に上がったカモが、試しの戦で勝てずに L へ下がった（D224）
+  const down = c.stage !== 'retired' && prev !== 'retired' && classIndex(c.stage) < classIndex(prev as Stage);
+  const up = c.stage !== prev && !down;
+  const trialNote =
+    up && nextIsStakesTrial(c)
+      ? `<br>${tr('{n}戦目までに重賞で1つ勝てないと、次から L に下がります（それまでは、負けが続いても引退しません）', { n: STAKES_TRIAL_LAST })}`
+      : '';
   const motLine =
     c.motivation !== before
       ? `<div class="mot-row center">${tr('やる気')} ${motivationTag(before)} → ${motivationTag(c.motivation)}</div><div class="small center">${c.motivation > before ? tr('勝って、やる気が上がった') : tr('大きく負けて、少ししょんぼり。好物・ひと休み・勝利で戻ります')}</div>`
@@ -3161,21 +3174,31 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
   // 版2（D204）は1日の上限がない（衰えるまで走れる）ので、L からは数えない
   const left = careerV2(c) && c.stage !== 'maiden' ? 0 : (c.stage !== 'maiden' ? DAY_RACES_MAX : SEASON_RACES) - c.races.length;
   mount(`
-    <div role="heading" aria-level="1" class="res-head dot">${debut ? tr('デビュー勝ち！') : up ? tr('勝ち上がり！') : tr('次のレースへ')}</div>
-    <div class="intro">${myDuck(c.look, DUCK_SCALE_INTRO, up ? 'joy' : 'run1')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${down ? tr('L へ降格') : debut ? tr('デビュー勝ち！') : up ? tr('勝ち上がり！') : tr('次のレースへ')}</div>
+    <div class="intro">${myDuck(c.look, DUCK_SCALE_INTRO, up ? 'joy' : down ? 'sad' : 'run1')}</div>
     <section class="frame small center">${
-      up
-        ? `${(() => {
-            const r = c.races[c.races.length - 1];
-            const t = r ? titleOf(r.stage, r.title) : null;
-            return t ? `<b class="race-name-won">${esc(titleWithGrade(r!.stage, r!.title))}</b> ` : '';
-          })()}${placeStr(place)}${tr('で')}<b>${tr(CLASS_LABEL[c.stage])}</b>${tr('へ。賞金')} ${c.prize} pt${left > 0 ? `<br>${tr('残り {n} 戦を、このクラスから走れます', { n: left })}` : ''}`
-        : `${placeStr(place)}${tr('。')}${tr(CLASS_LABEL[c.stage])}${left > 0 ? `${tr('のまま。あと')} ${left} ${tr('戦')}` : tr('のまま。')}${ptsHtml(c, null)}`
+      down
+        ? `${placeStr(place)}${tr('。')}${tr('{n}戦目までに重賞で勝てなかったので、L に下がりました。L で勝てば、また重賞へ', { n: STAKES_TRIAL_LAST })}`
+        : up
+          ? `${(() => {
+              const r = c.races[c.races.length - 1];
+              const t = r ? titleOf(r.stage, r.title) : null;
+              return t ? `<b class="race-name-won">${esc(titleWithGrade(r!.stage, r!.title))}</b> ` : '';
+            })()}${placeStr(place)}${tr('で')}<b>${tr(CLASS_LABEL[c.stage])}</b>${tr('へ。賞金')} ${c.prize} pt${left > 0 ? `<br>${tr('残り {n} 戦を、このクラスから走れます', { n: left })}` : ''}${trialNote}`
+          : `${placeStr(place)}${tr('。')}${tr(CLASS_LABEL[c.stage])}${left > 0 ? `${tr('のまま。あと')} ${left} ${tr('戦')}` : tr('のまま。')}${ptsHtml(c, null)}`
     }</section>
     <section class="frame">${motLine}</section>
     <button class="go dot" data-go>${tr('次のレースへ')}</button>
     <div class="center"><button class="link" data-home>${tr('今日のカモへ')}</button></div>`);
-  app.querySelector('[data-go]')!.addEventListener('click', () => void nextRace(), { once: true });
+  // 未勝利を脱出したあとの「次のレースへ」で、区切りの広告（D223。1羽に1回まで。お祝いを見せたあと）
+  app.querySelector('[data-go]')!.addEventListener(
+    'click',
+    () => {
+      if (isMaidenEscape(prev, c.stage)) adBreak(adsMode, () => void nextRace());
+      else void nextRace();
+    },
+    { once: true },
+  );
   app.querySelector('[data-home]')!.addEventListener('click', () => void seasonHome(), { once: true });
 }
 
@@ -5030,6 +5053,7 @@ async function boot(): Promise<void> {
       }
       if (typeof (me as { contact?: unknown }).contact === 'string') contact = (me as { contact: string }).contact;
       beta = parseBeta((me as { beta?: unknown }).beta);
+      adsMode = parseAds((me as { ads?: unknown }).ads);
       const sns = (me as { sns?: unknown }).sns;
       if (typeof sns === 'string' && sns.startsWith('https://')) snsUrl = sns;
       login = parseLogin((me as { login?: unknown }).login);

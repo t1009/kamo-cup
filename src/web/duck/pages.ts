@@ -37,7 +37,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>挑戦状のリンクをコメント欄に貼ると、リスナーが1対1で挑めます</li>
           <li>21時の「今夜の予想レース」は、「配信で一緒に見る部屋」を作ると、配信の遅れに合わせてネタバレなしで、みんなで見られます</li>
         </ol>
-        <p>ゲームの中に広告は出していません。</p>
+        <p>未勝利戦を勝ち上がったあと、次のレースの前に数秒だけ広告の枠が出ます（いまは本物の広告ではなく、枠だけです。D223）。</p>
         <h2>音楽・効果音</h2>
         <p>音楽：魔王魂（https://maou.audio/）。効果音：こんとどぅふぇ（https://conte-de-fees.com/）・イワシロ音楽素材（https://iwashiro-sounds.work/）。配信や動画で流してかまいません（音の素材だけを取り出して配ることはできません）。</p>
         <h2>配信モード</h2>
@@ -167,9 +167,9 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Paste a challenge link in your chat, and viewers can race you one on one</li>
           <li>For tonight's 21:00 prediction race, make a "watch together" room: it follows your stream delay, so nobody gets spoiled</li>
         </ol>
-        <p>The game shows no ads.</p>
+        <p>After a duck wins its way out of the maiden races, a short ad break (a few seconds) shows before the next race. For now it is only an empty ad space, not a real ad.</p>
         <h2>Music and sound effects</h2>
-        <p>Music: MaouDamashii (https://maou.audio/). Sound effects: Soundeffect-lab (https://soundeffect-lab.info/). You can play them on streams and in videos (but you may not extract and share the sound files themselves).</p>
+        <p>Music: MaouDamashii (https://maou.audio/). Sound effects: Conte de Fees (https://conte-de-fees.com/) and Iwashiro Sounds (https://iwashiro-sounds.work/). You can play them on streams and in videos (but you may not extract and share the sound files themselves).</p>
         <h2>Stream mode</h2>
         <p>A wider screen with bigger text and race view (for PC streaming). Saved on this device.</p>
         <div class="btns"><button class="btn dot" data-stream-toggle>Toggle stream mode</button></div>`;

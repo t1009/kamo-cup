@@ -3,7 +3,7 @@
  * 設定は wrangler.toml と Secrets（ADMIN_TOKEN・HASH_SALT・VAPID_PRIVATE_KEY）。レースは見たときに結果を出す。Cron は毎晩の通知だけ（D148）。
  */
 import { Hono } from 'hono';
-import { createApp } from './app.ts';
+import { createApp, parseAdsMode } from './app.ts';
 import { d1Db, type D1Like } from './db.ts';
 import type { GameCtx } from './ctx.ts';
 import { deflateWithStream } from '../pixel/raster.ts';
@@ -21,6 +21,8 @@ interface Env {
   KAMO_CONTACT?: string;
   KAMO_BETA_SEATS?: string;
   KAMO_SNS_URL?: string;
+  /** 区切りの広告の出し方（D223。off／placeholder）。 */
+  KAMO_ADS?: string;
   /** Google・LINE でログインのキー（Secrets。D120）。 */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
@@ -58,6 +60,7 @@ function appFor(env: Env, origin: string): Hono {
       kamoContact: env.KAMO_CONTACT,
       betaSeats: Number(env.KAMO_BETA_SEATS ?? 0) || 0,
       snsUrl: env.KAMO_SNS_URL,
+      adsMode: parseAdsMode(env.KAMO_ADS),
       vapid: vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN),
       oauth: {
         ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),

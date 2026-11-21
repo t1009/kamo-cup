@@ -1509,6 +1509,48 @@ export function prizePt(date: string, eggNo: number, prize: number): number {
   return countsForRank(date, eggNo) ? prize : Math.floor(prize / EXTRA_EGG_PRIZE_DIV);
 }
 
+/**
+ * 早く勝ったら重賞へ・勝てなければ L へ（D224。持ち主の「1-2戦目で勝つと重賞クラスに上がれるように。競馬の2歳、3歳戦みたいな印象」
+ * 「3,4,5戦目で勝てなかったら6戦目からはLに降格」）。決まりの版3（2026-11-23 の卵）から。
+ */
+const EARLY_STAKES_RULES = 3;
+/** この戦目までに未勝利戦を勝てば、L をとばして重賞へ（戦）。 */
+export const EARLY_STAKES_RACES = 2;
+/** 早く重賞に上がったカモが、重賞で勝たないといけない最後の戦目（3〜この戦目。勝てなければ次から L）。 */
+export const STAKES_TRIAL_LAST = 5;
+
+/** 早く勝ったら重賞へ（D224）の決まりの日か。 */
+function earlyStakesRules(c: Pick<Career, 'date' | 'eggNo'>): boolean {
+  return rulesOf(c) >= EARLY_STAKES_RULES;
+}
+
+/**
+ * いまの1戦（races の最後）が、早く重賞に上がったカモの試しの戦（3〜5戦目）か。
+ * 未勝利戦を1・2戦目で勝って重賞に上がり、まだ L に下がっていないカモの、3〜STAKES_TRIAL_LAST 戦目。
+ */
+function stakesTrial(c: Pick<Career, 'date' | 'eggNo'>, races: readonly Pick<RaceRecord, 'stage' | 'place'>[]): boolean {
+  if (!earlyStakesRules(c)) return false;
+  const n = races.length;
+  if (n <= EARLY_STAKES_RACES || n > STAKES_TRIAL_LAST) return false;
+  const firstWin = races.findIndex((r) => r.stage === 'maiden' && r.place === 1);
+  return firstWin >= 0 && firstWin < EARLY_STAKES_RACES;
+}
+
+/** 未勝利戦を勝って上がったあとに、1着があるか（早く重賞に上がったカモが、重賞を勝ったか。D224）。 */
+function wonSincePromotion(races: readonly Pick<RaceRecord, 'stage' | 'place'>[]): boolean {
+  const firstWin = races.findIndex((r) => r.stage === 'maiden' && r.place === 1);
+  return firstWin >= 0 && races.slice(firstWin + 1).some((r) => r.place === 1);
+}
+
+/** 画面の知らせ用: 次の1戦が、早く重賞に上がったカモの試しの戦か（重賞にいて、試しの戦でまだ勝っていない）。D224 */
+export function nextIsStakesTrial(c: Career): boolean {
+  if (c.stage !== 'junkessho') return false;
+  if (wonSincePromotion(c.races)) return false;
+  // 1戦目で上がったカモは、2戦目の前から知らせる（下がるかを見るのは3〜5戦目）
+  const next = [...c.races, { stage: 'junkessho' as const, place: 0 }];
+  return stakesTrial(c, next.length > EARLY_STAKES_RACES ? next : [...next, { stage: 'junkessho', place: 0 }]);
+}
+
 /** 成長の型（D204）。早熟は生まれつき強く早く衰える、晩成は弱く生まれてよく伸び、遅く衰える。 */
 export type GrowthType = 'soujuku' | 'futsu' | 'bansei';
 export const GROWTH_LABEL: Record<GrowthType, string> = { soujuku: '早熟', futsu: 'ふつう', bansei: '晩成' };
@@ -2367,7 +2409,8 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     const grade: Exclude<Stage, 'retired'> = rec.stage === 'retired' ? stage : rec.stage;
     prize += PLACE_PRIZE[grade][rec.place - 1] ?? 0;
     const win = rec.place === 1;
-    if (stage === 'maiden' && win) stage = rec.title === LAST_RACE_TITLE ? 'junkessho' : 'yosen';
+    // 版3（D224）: 1・2戦目で勝てば、L をとばして重賞へ（2歳・3歳戦のように）
+    if (stage === 'maiden' && win) stage = rec.title === LAST_RACE_TITLE || (earlyStakesRules(c) && races.length <= EARLY_STAKES_RACES) ? 'junkessho' : 'yosen';
     else if (stage === 'yosen' && win && grade === 'junkessho') {
       // 格上挑戦の G3 を勝った: 重賞へ。勝った分の収得賞金も入る
       stage = 'junkessho';
@@ -2382,7 +2425,13 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     // 引退: 4着以下が続く（L・重賞）／未勝利のまま7戦／成長の型の戦数で衰えきる。G1 を勝っていれば優勝の引退
     const streakNeed = DAY_OUT_STREAK[c.stage];
     const life = GROWTH[growthOf(c)].life;
-    const out = stage === c.stage && streakNeed && outStreak(races, c.stage) >= streakNeed;
+    // 早く重賞に上がったカモ（D224）は、3〜5戦目は試しの戦: 4着以下が続いても引退せず、勝てなければ5戦目のあとに L へ下がる
+    const trial = stakesTrial(c, races);
+    const out = !trial && stage === c.stage && streakNeed && outStreak(races, c.stage) >= streakNeed;
+    if (trial && stage === 'junkessho' && races.length === STAKES_TRIAL_LAST && !wonSincePromotion(races)) {
+      stage = 'yosen';
+      earn = 0;
+    }
     if (stage === 'maiden' && races.length >= SEASON_RACES) {
       stage = 'retired';
       endReason = 'mishori';

@@ -56,6 +56,8 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
 /** 実績解除の知らせを押して、シートを確かめた回数（D219）。 */
 let achSheets = 0;
+/** 区切りの広告が出たときの、直前の画面の見出し（D223）。 */
+const adBreaks: string[] = [];
 
 /** サーバーの時計を進める（進めたあとの時刻を返す）。 */
 async function addClock(ms: number): Promise<number> {
@@ -172,6 +174,19 @@ async function play(width: number): Promise<void> {
   const browser = await chromium.launch({ channel: 'msedge' });
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
   const page = await ctx.newPage();
+  // 区切りの広告（D223）: 出た回数と、出た直前の画面の見出しを数える（開き直しても数えられるよう、ページの外の関数で）
+  await page.exposeFunction('kamoAdSeen', (head: string) => {
+    adBreaks.push(head);
+  });
+  await page.addInitScript(() => {
+    const w = window as unknown as { kamoAdSeen?: (head: string) => void };
+    new MutationObserver((ms) => {
+      for (const m of ms)
+        for (const n of m.addedNodes)
+          if (n instanceof HTMLElement && n.matches('[data-ad-break]'))
+            w.kamoAdSeen?.(document.querySelector('[role="heading"][aria-level="1"]')?.textContent ?? '');
+    }).observe(document, { childList: true, subtree: true });
+  });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   page.on('response', async (r) => {
@@ -237,6 +252,8 @@ async function play(width: number): Promise<void> {
   let sgEntered = false;
   for (let k = 0; k < 80; k++) {
     await page.waitForTimeout(150);
+    // 区切りの広告（D223）のあいだは待つ（数秒で次の出走前へ）
+    if (await page.$('[data-ad-break]')) continue;
     if (await page.$('[data-qs]')) break;
     if (await page.$('[data-quiz]')) {
       await page.click('[data-quiz]');
@@ -943,6 +960,10 @@ try {
     await play(390);
     await play(320);
     assert.ok(achSheets > 0, '通しのあいだに、実績解除の知らせを1回も押して確かめられなかった');
+    // 区切りの広告は、未勝利を脱出したあとの「次のレースへ」でだけ出る（1羽に1回まで）。出るかはカモの成績しだいなので、通しで1回は見る
+    assert.ok(adBreaks.length > 0, '未勝利を脱出しても、区切りの広告が出ない');
+    for (const h of adBreaks) assert.match(h, /勝ち上がり|デビュー勝ち/, `勝ち上がりのあと以外で広告が出た: ${h}`);
+    say(`区切りの広告: ${adBreaks.length} 回（${[...new Set(adBreaks)].join('・')}のあと）`);
     await versus(390);
     await versus(320);
     await loginUi(390);

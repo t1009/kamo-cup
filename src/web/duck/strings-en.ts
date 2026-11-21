@@ -307,6 +307,14 @@ export const EN: Record<string, string> = {
   '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
+  'L へ降格': 'Dropped to L',
+  '{n}戦目までに重賞で勝てなかったので、L に下がりました。L で勝てば、また重賞へ':
+    'No graded win by race {n}, so the duck drops to L. Win in L to go back up to graded races.',
+  '{n}戦目までに重賞で1つ勝てないと、次から L に下がります（それまでは、負けが続いても引退しません）':
+    "Win a graded race by race {n}, or the duck drops to L (until then, losing streaks won't retire it).",
+  広告: 'Ad',
+  '広告の枠（準備中）': 'Ad space (coming soon)',
+  'あと {n} 秒で次のレースへ': 'Next race in {n} s',
   '今日のカモは引退しました。次の卵を割って、おかわりで何羽でも育てられます（今日の順位は1羽目で決まり。2羽目からは順位に入らず、賞金の pt は3分の1）。':
     "Today's duck has retired. Crack another egg and raise as many as you like (only your first duck counts for today's standings; extra ducks earn 1/3 of the prize as pt).",
   'KAMO CUP（SG）に出られるのは、その日の1羽目のカモだけです（2羽目からはおかわり）':

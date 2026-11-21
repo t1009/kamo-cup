@@ -70,3 +70,7 @@ export const AUTO_GO_DELAY_MS = 900;
 export const PT_POP_MS = 1600;
 /** 引退のエンディングの間（ミリ秒。D212）: おつかれさま・戦績の最初のマス・次のマス・思い出の行・答え合わせの1行・肩書きのハンコ。 */
 export const ENDING_MS = { thanks: 1300, firstCell: 700, cell: 240, memory: 700, answer: 850, stamp: 1000 } as const;
+/** 区切りの広告の仮の枠を見せる長さ（ミリ秒。D223。本物の広告の会社と契約するまでの枠）。 */
+export const AD_PLACEHOLDER_MS = 3000;
+/** 区切りの広告の残り秒を数えなおす間隔（ミリ秒）。 */
+export const AD_TICK_MS = 1000;

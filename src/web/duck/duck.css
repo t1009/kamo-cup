@@ -2705,3 +2705,40 @@ body.big #app .form-note {
     display: none;
   }
 }
+
+/* 区切りの広告の仮の枠（D223）。下の画面の上に重ねる（半透明にしない。パレットの色だけ） */
+.ad-break {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  padding: 16px;
+}
+.ad-box {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  width: min(100%, 360px);
+  padding: 16px;
+  border: 2px solid var(--dusk);
+  background: var(--night);
+  color: var(--cream);
+  text-align: center;
+}
+.ad-tag {
+  justify-self: start;
+  padding: 0 6px;
+  background: var(--stone);
+  color: var(--ink);
+  font-size: 12px;
+}
+.ad-slot {
+  width: 100%;
+  aspect-ratio: 6 / 5;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--dusk);
+  color: var(--stone);
+}

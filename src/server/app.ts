@@ -68,6 +68,18 @@ import { encodePng, type Deflate } from '../pixel/raster.ts';
 import { PALETTES } from '../generated/art.ts';
 import { sendTonight, subscribePush, unsubscribePush, type Vapid } from './kamopush.ts';
 
+/**
+ * 区切りの広告の出し方（D223。持ち主の「未勝利脱出したら広告で次戦に行く」）。
+ * off: 出さない。placeholder: 数秒の仮の枠（広告の会社と契約する前。本物の広告は、契約して審査が通ったら足す）。
+ */
+export type AdsMode = 'off' | 'placeholder';
+
+/** 環境変数 KAMO_ADS を読む。なし・空は仮の枠。知らない値は出さない（まちがえた値で仮の枠が出つづけないように）。 */
+export function parseAdsMode(raw: string | undefined): AdsMode {
+  if (raw === undefined || raw === '' || raw === 'placeholder') return 'placeholder';
+  return 'off';
+}
+
 export interface AppDeps {
   ctx: GameCtx;
   adminToken: string;
@@ -84,6 +96,8 @@ export interface AppDeps {
   betaSeats?: number;
   /** 公式の SNS の URL（満席のときの「次の募集はこちら」。環境変数 KAMO_SNS_URL）。 */
   snsUrl?: string;
+  /** 区切りの広告の出し方（D223。環境変数 KAMO_ADS を parseAdsMode で読む。なければ仮の枠）。 */
+  adsMode?: AdsMode;
   /** 接続元の IP。 */
   getIp: (c: Context) => string;
   /** 開発用: 時計を進める（本番では undefined）。 */
@@ -258,6 +272,7 @@ export function createApp(deps: AppDeps) {
       login: { providers: PROVIDERS.filter((p) => deps.oauth?.[p]), linked: await linkedProviders(ctx, pid) },
       beta: deps.betaSeats ? await betaView(ctx, deps.betaSeats, pid) : null,
       sns: deps.snsUrl ?? '',
+      ads: deps.adsMode ?? 'placeholder',
     });
   });
   /** ベータの席をとる（名前を決めたとき。D184）。 */
