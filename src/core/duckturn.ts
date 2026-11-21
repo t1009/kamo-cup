@@ -90,7 +90,7 @@ export function validChoice(c: Career, key: string, x: unknown): x is TurnChoice
     (o.option as number) < n &&
     TRAININGS.includes(o.training as Training) &&
     FOODS.includes(o.food as Food) &&
-    foodAvailable(c, o.food as Food) &&
+    foodAvailable(c, o.food as Food, raceOptions(c, key)[o.option as number]?.weather) &&
     (o.tactic === undefined || tacticsFor(rulesOf(c)).includes(o.tactic as Tactic)) &&
     (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0)) &&
     (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0))

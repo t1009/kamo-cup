@@ -2073,7 +2073,7 @@ export type BaseFood = 'pan' | 'sakana' | 'aona';
  * サイダーはいつでも・おかゆはやる気が下がっているとき・お祝いケーキは勝ったあと（どれも無料）。
  * 特上ごちそう・プロテインは pt で買うエサだった（D158）。D207 で外したので選べないが、古い手順を再現するために残す。
  */
-export type Food = BaseFood | 'cider' | 'okayu' | 'cake' | 'gochiso' | 'protein';
+export type Food = BaseFood | 'cider' | 'okayu' | 'cake' | 'gochiso' | 'protein' | 'donguri' | 'hachimitsu' | 'koori' | 'kinomi';
 export const FOOD_LABEL: Record<Food, string> = {
   pan: 'パン',
   sakana: '小魚',
@@ -2083,6 +2083,10 @@ export const FOOD_LABEL: Record<Food, string> = {
   cake: 'お祝いケーキ',
   gochiso: '特上ごちそう',
   protein: 'プロテイン',
+  donguri: 'どんぐり',
+  hachimitsu: 'はちみつ湯',
+  koori: '氷のかけら',
+  kinomi: '木の実',
 };
 export const FOOD_SECTION: Record<BaseFood, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
 export const BASE_FOODS: readonly BaseFood[] = ['pan', 'sakana', 'aona'];
@@ -2096,16 +2100,30 @@ export const SPECIAL_FOODS: Record<Exclude<Food, BaseFood>, { price: number; not
   cake: { price: 0, note: '勝ったあとだけ。やる気と調子が上がる。そのかわり、このレースは体が重い' },
   gochiso: { price: 200, note: '調子がとても上がる。そのかわり、このレースは気が強くなって入れ込みやすい' },
   protein: { price: 150, note: '調教の伸びが3倍。そのかわり、おなかが重くて、このレースは調子が下がる' },
+  donguri: { price: 0, note: '根性が出て、競り合いに強い。そのかわり、このレースは出だしがのんびり' },
+  hachimitsu: { price: 0, note: '雨のレースだけ。体があたたまって調子が上がる。そのかわり、このレースは体が重い' },
+  koori: { price: 0, note: '晴れのレースだけ。頭が冷えて、入れ込まない。そのかわり、調子が少し下がる' },
+  kinomi: { price: 0, note: '調教の伸びが1.5倍。そのかわり、やる気は上がらない' },
 };
+/** 決まりの版3から出るエサ（D242。持ち主の「餌の種類もうちょっとほしい」）。 */
+export const NEW_FOODS_V3: readonly Food[] = ['donguri', 'hachimitsu', 'koori', 'kinomi'];
+/** 新しいエサを出す決まりの版。 */
+const NEW_FOODS_RULES = 3;
 /** pt で買うエサ（D158。D207 で外した。新しい1戦では受け付けない（src/server/kamoseason.ts）が、古い手順の再現のために残す）。 */
 export const PREMIUM_FOODS: readonly Food[] = ['gochiso', 'protein'];
 export const PREMIUM_PER_DAY = 1;
 /** 対戦・夜のレースの支度で選べるエサ（その場の条件がいらない無料のもの）。 */
 export const PLAIN_FOODS: readonly Food[] = ['pan', 'sakana', 'aona', 'cider'];
 
-/** そのエサを、いま選べるか（D158）。 */
-export function foodAvailable(c: Career, f: Food): boolean {
+/** そのエサを、いま選べるか（D158）。weather は選んだレースの天気（はちみつ湯・氷のかけらは天気しだい。D242）。 */
+export function foodAvailable(c: Career, f: Food, weather?: Weather): boolean {
   if (isBaseFood(f) || f === 'cider') return true;
+  if (NEW_FOODS_V3.includes(f)) {
+    if (rulesOf(c) < NEW_FOODS_RULES) return false;
+    if (f === 'hachimitsu') return weather === 'ame';
+    if (f === 'koori') return weather === 'hare';
+    return true;
+  }
   if (f === 'okayu') return c.motivation <= -1;
   if (f === 'cake') return c.races.length > 0 && c.races[c.races.length - 1]!.place === 1;
   // pt のエサ: 今日の卵だけ、1日1つ
@@ -2115,17 +2133,24 @@ export function foodAvailable(c: Career, f: Food): boolean {
 /** エサでその1戦だけ変わること（調子・気質。D158）。 */
 export function foodRaceEffect(a: Ability, f: Food): { cond: number; ability: Ability } {
   const bump = (s: Stat) => ({ ...a, [s]: Math.min(2, statOf(a, s) + 1) });
+  const lower = (x: Ability, s: Stat) => ({ ...x, [s]: Math.max(-STAT_MAX, statOf(x, s) - 1) });
   if (f === 'cake') return { cond: 0.03, ability: bump('weight') };
   if (f === 'gochiso') return { cond: 0.06, ability: bump('temper') };
   if (f === 'protein') return { cond: -0.04, ability: a };
+  // 新しいエサ（D242）
+  if (f === 'donguri') return { cond: 0, ability: lower(bump('grit'), 'temper') };
+  if (f === 'hachimitsu') return { cond: FOOD_V3_COND.hachimitsu, ability: bump('weight') };
+  if (f === 'koori') return { cond: FOOD_V3_COND.koori, ability: lower(a, 'temper') };
   return { cond: 0, ability: a };
 }
+/** 新しいエサ（D242）の、その1戦の調子（はちみつ湯は上がり、氷のかけらは少し下がる）。 */
+const FOOD_V3_COND = { hachimitsu: 0.05, koori: -0.02 } as const;
 
-/** エサでの調教の伸びの倍率（サイダーは半分・プロテインは3倍）。 */
-const FOOD_GROW = { cider: 0.5, protein: 3 } as const;
+/** エサでの調教の伸びの倍率（サイダーは半分・プロテインは3倍・木の実は1.5倍。D242）。 */
+const FOOD_GROW = { cider: 0.5, protein: 3, kinomi: 1.5 } as const;
 
 /** エサでの調教の伸びの倍率（D158）。 */
-export const growRate = (f: Food | undefined): number => (f === 'cider' ? FOOD_GROW.cider : f === 'protein' ? FOOD_GROW.protein : 1);
+export const growRate = (f: Food | undefined): number => (f === 'cider' || f === 'protein' || f === 'kinomi' ? FOOD_GROW[f] : 1);
 
 export type FoodMood = 'love' | 'normal' | 'sulk';
 
@@ -2165,7 +2190,13 @@ export function feed(
       cake: 'お祝いケーキに大喜び！ ちょっと食べすぎたかも',
       gochiso: '特上ごちそうに目の色が変わった！ 気合いが入りすぎ？',
       protein: hasTrait(a, 'kuishinbo') ? 'プロテインもぺろり！ おなかがちょっと重そう' : 'プロテインをぐびぐび。おなかがちょっと重そう',
+      donguri: 'どんぐりをかりかり。根性がついた。少しのんびりした顔',
+      hachimitsu: 'はちみつ湯で、体がぽかぽか。ちょっとおなかが重そう',
+      koori: '氷のかけらをかじって、頭がすっきり。少し寒そう',
+      kinomi: '木の実をこつこつ。体がしっかりしそう',
     };
+    // 木の実（D242）は、くいしんぼうでも大喜びしない（やる気は上がらない）
+    if (f === 'kinomi') return { cond: FOOD_COND.normal, love: false, mood: 'normal', text: SPECIAL_TEXT[f], hint: null };
     return { cond: love ? FOOD_COND.love : FOOD_COND.normal, love, mood: love ? 'love' : 'normal', text: SPECIAL_TEXT[f], hint: null };
   }
   return love

@@ -1013,8 +1013,20 @@ async function tactics6Flow(width: number): Promise<void> {
   await page.click('[data-t="swim"]');
   await page.click('[data-t-ok]');
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
-  await page.click('[data-f="sakana"]');
+  // 版3の日は新しいエサ（D242）: どんぐり・木の実はいつでも押せる。はちみつ湯・氷のかけらは札がある（天気しだいで押せる）
+  for (const f of ['donguri', 'kinomi']) assert.equal(await page.isEnabled(`[data-f="${f}"]`), true, `${f} の札が押せない`);
+  for (const f of ['hachimitsu', 'koori']) assert.ok(await page.$(`[data-f="${f}"]`), `${f} の札がない`);
+  assert.ok(
+    (await page.isEnabled('[data-f="hachimitsu"]')) !== (await page.isEnabled('[data-f="koori"]')) || !(await page.isEnabled('[data-f="hachimitsu"]')),
+    'はちみつ湯と氷のかけらが両方押せる',
+  );
+  if (process.env.E2E_SHOTS) await page.locator('[data-step="3"]').screenshot({ path: `${process.env.E2E_SHOTS}/food4-${width}.png` });
+  await page.click('[data-f="donguri"]');
   await page.click('[data-f-ok]');
+  if (process.env.E2E_SHOTS) {
+    await page.waitForTimeout(600);
+    await page.locator('[data-mini-food]').screenshot({ path: `${process.env.E2E_SHOTS}/food4-eat-${width}.png` });
+  }
   await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
   const labels = await page.$$eval('[data-tac]', (bs) => bs.map((b) => b.getAttribute('data-tac')));
   assert.deepEqual(labels, ['oonige', 'nige', 'senko', 'jizai', 'sashi', 'oikomi'], '版3の日の作戦のボタンが6つでない');

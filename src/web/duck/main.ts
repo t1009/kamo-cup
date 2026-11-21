@@ -19,6 +19,7 @@ import {
   goingOf,
   BASE_FOODS,
   SPECIAL_FOODS,
+  NEW_FOODS_V3,
   foodAvailable,
   foodRaceEffect,
   isBaseFood,
@@ -148,7 +149,6 @@ import {
   quizHits,
   trainKotsu,
   turnSeed,
-  FOODS,
   TRAININGS,
   type FixedRace,
   type QuizAnswer,
@@ -2037,7 +2037,7 @@ function paddock(): void {
       <div class="feel" data-feel-train></div></section>
     <section class="frame step-box" data-step="3"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.food)}</span>${tr('エサをあげる')}</h2>
       <div class="train adv">${foodChoices(c)
-        .map((f) => foodChip(c, f, !!option, fxHtml(foodFx(f, lovedFoods.has(f), foodStreak(f)))))
+        .map((f) => foodChip(c, f, !!option, fxHtml(foodFx(f, lovedFoods.has(f), foodStreak(f))), option?.weather))
         .join('')}</div>
       <div class="ok-row adv"><button type="button" class="btn yellow dot" data-f-ok hidden></button></div>
       <div class="small adv">${tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
@@ -2210,14 +2210,27 @@ function paddock(): void {
   };
 
   // レースを変える（D219）: 調教・エサのあとでも、出走を押すまでは選び直せる（出走表は選んだレースで描き直す）
-  app.querySelector('[data-o-change]')?.addEventListener('click', (ev) => (ev.currentTarget as HTMLElement).closest('section')?.classList.add('reopen'));
+  app.querySelector('[data-o-change]')?.addEventListener('click', (ev) => {
+    (ev.currentTarget as HTMLElement).closest('section')?.classList.add('reopen');
+    // エサを決めたあとは、そのエサを出せない天気のレースには変えられない（はちみつ湯は雨・氷のかけらは晴れ。D242）
+    if (food) {
+      const f = food;
+      app.querySelectorAll<HTMLButtonElement>('[data-o]').forEach((x) => (x.disabled = !foodAvailable(c, f, opts[Number(x.dataset.o)]?.weather)));
+    }
+  });
   app.querySelectorAll<HTMLButtonElement>('[data-o]').forEach((b) =>
     b.addEventListener('click', () => {
       b.closest('section')?.classList.remove('reopen');
       option = opts[Number(b.dataset.o)]!;
       app.querySelectorAll('[data-o]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       if (!training) app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((x) => (x.disabled = false));
-      if (!food) app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((x) => (x.disabled = x.dataset.locked === '1'));
+      // 天気しだいのエサ（はちみつ湯・氷のかけら。D242）は、選んだレースの天気で押せるかが変わる
+      if (!food)
+        app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((x) => {
+          const locked = !foodAvailable(c, x.dataset.f as Food, option?.weather);
+          x.dataset.locked = locked ? '1' : '';
+          x.disabled = locked;
+        });
       refresh();
     }),
   );
@@ -3642,21 +3655,29 @@ function foodFx(f: Food, loved: boolean, streak: number): Fx {
       ['伸', 2],
       ['速', -1],
     ],
+    donguri: [['速', 1]],
+    hachimitsu: [['速', 1]],
+    koori: [['速', -1]],
+    kinomi: [['伸', 1]],
   };
   return SP[f];
 }
 
-/** 出走前に出すエサ（D158）: いつもの3つとサイダー、その場で出るとくべつなエサ（おかゆ・お祝いケーキ）。pt のエサは D207 で外した。 */
+/**
+ * 出走前に出すエサ（D158）: いつもの3つとサイダー、その場で出るとくべつなエサ（おかゆ・お祝いケーキ）。pt のエサは D207 で外した。
+ * 版3の日（D242）は、どんぐり・木の実と、天気しだいのはちみつ湯（雨）・氷のかけら（晴れ）も（天気が合わなければ押せない札で出す）。
+ */
 function foodChoices(c: Career): Food[] {
   const list: Food[] = [...BASE_FOODS, 'cider'];
   for (const f of ['okayu', 'cake'] as const) if (foodAvailable(c, f)) list.push(f);
+  for (const f of NEW_FOODS_V3) if (foodAvailable(c, f, 'ame') || foodAvailable(c, f, 'hare')) list.push(f);
   return list;
 }
 
 /** エサの札（その場の条件で選べないなら押せない）。 */
-function foodChip(c: Career, f: Food, enabled: boolean, fx = ''): string {
+function foodChip(c: Career, f: Food, enabled: boolean, fx = '', weather?: Weather): string {
   // locked: 選べないエサ（その場の条件）。レースを選ぶ前に押せないだけのときは locked にしない
-  const locked = !foodAvailable(c, f);
+  const locked = !foodAvailable(c, f, weather);
   return `<button class="chip big${isBaseFood(f) ? '' : ' special'}" data-f="${f}" aria-pressed="false" ${enabled && !locked ? '' : 'disabled'}${locked ? ' data-locked="1"' : ''}>${tr(FOOD_LABEL[f])}${fx ? `<span class="fx">${fx}</span>` : ''}</button>`;
 }
 
@@ -3671,7 +3692,7 @@ function vsPrepHtml(p: VersusPrep): string {
   const row = (key: string, list: readonly string[], cur: string, label: (x: string) => string) =>
     `<div class="train">${list.map((x) => `<button class="chip" data-${key}="${x}" aria-pressed="${x === cur}">${label(x)}</button>`).join('')}</div>`;
   return `<section class="frame vs-prep"><h2>${tr('調教')}</h2>${row('vt', TRAININGS, p.training, (x) => tr(TRAINING_LABEL[x as Training]))}
-    <h2>${tr('エサ')}</h2>${row('vf', FOODS, p.food, (x) => tr(FOOD_LABEL[x as Food]))}
+    <h2>${tr('エサ')}</h2>${row('vf', PLAIN_FOODS, p.food, (x) => tr(FOOD_LABEL[x as Food]))}
     <h2>${tr('作戦')}</h2>${row('vc', TACTICS, p.tactic, (x) => tr(TACTIC_LABEL[x as Tactic]))}
     <div class="small muted">${tr('対戦は戦績と順位には入りません。何度でも')}</div></section>`;
 }

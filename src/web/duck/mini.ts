@@ -130,6 +130,28 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
           rect(fx, fy + 1, 5, 1, 'white');
           rect(fx, fy + 2, 5, 2, 'cream');
           rect(fx, fy + 3, 5, 1, 'rose');
+        } else if (kind.f === 'donguri') {
+          // どんぐり（ぼうしつき。D242）
+          rect(fx + 1, fy, 3, 1, 'bark');
+          rect(fx, fy + 1, 5, 1, 'bark');
+          rect(fx + 1, fy + 2, 3, 2, 'wood');
+          put(fx + 2, fy + 4, 'wood');
+        } else if (kind.f === 'hachimitsu') {
+          // はちみつ湯のカップ（湯気つき）
+          put(fx + 1, fy, 'stone');
+          rect(fx, fy + 1, 4, 4, 'white');
+          rect(fx + 1, fy + 2, 2, 2, 'yellow');
+          put(fx + 4, fy + 2, 'white');
+        } else if (kind.f === 'koori') {
+          // 氷のかけら（光る角）
+          rect(fx, fy, 4, 4, 'sky');
+          put(fx + 1, fy + 1, 'white');
+          put(fx + 3, fy, 'white');
+        } else if (kind.f === 'kinomi') {
+          // 赤い木の実（葉つき）
+          put(fx + 2, fy, 'leaf');
+          rect(fx, fy + 1, 2, 2, 'red');
+          rect(fx + 3, fy + 2, 2, 2, 'red');
         } else if (kind.f === 'gochiso') {
           // 金のお皿に、ごちそう
           rect(fx + 1, fy, 3, 2, 'orange');
@@ -144,7 +166,21 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
       } else {
         if (kind.mood === 'sulk') {
           // そっぽを向いて、エサは残ったまま。「ぷい」の線
-          rect(fx, 42, 5, 3, kind.f === 'aona' ? 'leaf' : kind.f === 'sakana' || kind.f === 'cider' ? 'sky' : kind.f === 'pan' ? 'wood' : 'stone');
+          rect(
+            fx,
+            42,
+            5,
+            3,
+            kind.f === 'aona'
+              ? 'leaf'
+              : kind.f === 'sakana' || kind.f === 'cider' || kind.f === 'koori'
+                ? 'sky'
+                : kind.f === 'pan' || kind.f === 'donguri'
+                  ? 'wood'
+                  : kind.f === 'kinomi'
+                    ? 'red'
+                    : 'stone',
+          );
           for (let k = 0; k < 3; k++) rect(8 - k * 3, 10 + k * 4, 2, 1, 'ink');
         } else {
           // もぐもぐ
