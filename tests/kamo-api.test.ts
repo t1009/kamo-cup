@@ -940,7 +940,9 @@ describe('pt の使い道（D103）', () => {
     const r2 = (await (await v('/api/kamo/season/turn', { week: vm.today, name: 'ポチャ丸', turn: p.turns[1] })).json()) as { invite?: unknown };
     expect(r2.invite).toBeUndefined();
     const wv = (await (await v('/api/kamo/wallet')).json()) as W;
-    expect(wv.pt).toBe(100);
+    // 招待の 100pt と、走った1戦の賞金（D210）
+    const vPrize = ((await (await v('/api/kamo/season')).json()) as { prize: number }).prize;
+    expect(wv.pt).toBe(100 + vPrize);
     expect(wv.recent.some((x) => x.kind === 'invited' && x.amount === 100)).toBe(true);
     expect(((await (await a('/api/kamo/wallet')).json()) as W).pt).toBe(before + 100);
     // 留守のあいだに: シェアした人には来た人数、来た人にはお礼

@@ -241,6 +241,8 @@ try {
   await p.click('[data-qw="ame"]');
   await p.click('[data-qt]');
   await p.click('[data-answer]');
+  await p.click('[data-end-skip]');
+  await p.click('[data-end-next]');
   await p.waitForSelector('.card-png', { timeout: 60000 });
   await p.waitForTimeout(1500);
   // 優勝したかは KAMO CUP の結果しだい

@@ -36,6 +36,7 @@ import {
 import { MAIN_TITLE } from '../core/duckcup.ts';
 import { STARS } from '../core/duckstars.ts';
 import { FIELD_SIZE, rulesFor } from '../core/duckrace.ts';
+import { careerTitle } from '../core/ducktitle.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { FRAME_COLORS, STAGE_STYLES } from '../core/duckshop.ts';
@@ -606,6 +607,7 @@ export function cardDataOf(
   topPercent: number;
   trials: number;
   title: string;
+  rankReal: boolean;
   readHits: number;
   readOf: number;
   losers: null;
@@ -650,7 +652,9 @@ export function cardDataOf(
     races,
     topPercent: top,
     trials: run.trials ?? GHOST_TRIALS,
-    title: tx(rarityTitle(top)),
+    // そのカモだけの肩書き（D211）。カモの記録が残っていない古い引退は、前の二つ名
+    title: (en ? run.title_en : run.title_ja) ?? tx(rarityTitle(top)),
+    rankReal: run.rank_kind === 'real',
     readHits: run.read_hits,
     readOf: 3,
     losers: null,
@@ -682,7 +686,11 @@ function decoOf(raw: string | null): { frame?: string; stage?: string } {
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** 外に出してよい記録（プレイヤーの番号・回線の符号・手順は出さない）。 */
-export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns' | 'best' | 'weather' | 'duck'>;
+export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns' | 'best' | 'weather' | 'duck'> & {
+  /** そのカモだけの肩書き（D211。カモの記録が残っていない古い引退にはない）。 */
+  title_ja?: string;
+  title_en?: string;
+};
 
 /** 外に出さない項目の名前（PublicRun で Omit したもの）。 */
 const HIDDEN_RUN_KEYS: ReadonlySet<string> = new Set(['player_id', 'network_key', 'turns', 'best', 'weather', 'duck']);
@@ -690,7 +698,10 @@ const HIDDEN_RUN_KEYS: ReadonlySet<string> = new Set(['player_id', 'network_key'
 /** 記録の行から、外に出さない項目（プレイヤーの番号・回線の符号・手順・生まれつきの得意など）を外す。 */
 export function publicRun(row: RunRow): PublicRun {
   // 生まれつきの得意（答え）は公開しない（引退カードの「答えは載らない」。D128）
-  return Object.fromEntries(Object.entries(row).filter(([k]) => !HIDDEN_RUN_KEYS.has(k))) as PublicRun;
+  const pub = Object.fromEntries(Object.entries(row).filter(([k]) => !HIDDEN_RUN_KEYS.has(k))) as PublicRun;
+  if (!row.duck) return pub;
+  const t = careerTitle(JSON.parse(row.duck) as Career);
+  return { ...pub, title_ja: t.ja, title_en: t.en };
 }
 
 /** 記録を1件読む（シェアの着地ページ・OGP 用）。 */

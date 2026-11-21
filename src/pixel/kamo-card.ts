@@ -91,8 +91,10 @@ export interface KamoCardData {
   races: { stage: Stage; place: number }[];
   topPercent: number;
   trials: number;
-  /** 順位の二つ名（「伝説のカモ」）。 */
+  /** そのカモだけの肩書き（「方向音痴の シルバーコレクター」。D211。いちばん大きく出す）。 */
   title: string;
+  /** 順位が本物のプレイヤーとの比べか（D211: 人が少ないうちの、でたらめに育てたカモとの比べは出さない）。 */
+  rankReal?: boolean;
   readHits: number;
   readOf: number;
   /** 決勝であなたのカモに賭けて外れた見物人の数（決勝に出ていなければ null）。 */
@@ -238,15 +240,9 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
     drawText(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + 12, BY + 58, 'cream', 2);
   });
 
-  // 今週の中の順位（いちばん大きく。比べる相手は、今週の本物のプレイヤーか、30人に届かないうちはあなたの卵のゴースト。D122）
-  const top = d.en ? `Top ${d.topPercent}%` : `上位 ${d.topPercent}%`;
-  drawText(r, d.en ? `Among ${d.trials.toLocaleString('en-US')} ducks` : `${d.trials.toLocaleString('en-US')}羽の中で`, RX, 438, 'cream', 2);
-  drawText(r, top, RX, 472, 'yellow', 5);
-  const tx = RX + textWidth(top) * 5 + 24;
-  if (tx + textWidth(d.title) * 2 + 24 <= RX + RW) {
-    r.rect(tx, 492, textWidth(d.title) * 2 + 24, 44, 'red');
-    drawText(r, d.title, tx + 12, 498, 'white', 2);
-  }
+  // そのカモだけの肩書き（いちばん大きく。D211）。順位は、本物のプレイヤーと比べたときだけ小さく添える（人が少ないうちの、でたらめに育てたカモとの比べは出さない）
+  drawText(r, rankLine(d) ?? (d.en ? 'Title' : '肩書き'), RX, 438, 'cream', 2);
+  drawText(r, d.title, RX, 472, 'yellow', fitScale(d.title, RW, [5, 4, 3, 2]));
 
   // 下の行: 読み当て（2つ以上当てたときだけ。外したのを見せたくない人が多い）・応援して外れた見物人
   const foot = d.en
@@ -388,15 +384,13 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
     drawCenter(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + box / 2, y + box + 6, 'cream', 3);
   });
 
-  // 上位%と二つ名（いちばん大きく）
+  // そのカモだけの肩書き（いちばん大きく。D211）と、本物の順位（あるときだけ）
   y += box + 56;
-  drawCenter(r, d.en ? `Among ${d.trials.toLocaleString('en-US')} ducks` : `${d.trials.toLocaleString('en-US')}羽の中で`, CX, y, 'cream', 3);
+  drawCenter(r, rankLine(d) ?? (d.en ? 'Title' : '肩書き'), CX, y, 'cream', 3);
   y += 60;
-  drawCenter(r, d.en ? `Top ${d.topPercent}%` : `上位 ${d.topPercent}%`, CX, y, 'yellow', 9);
+  const ts = fitScale(d.title, STORY_TITLE_W, [7, 6, 5, 4, 3]);
+  drawCenter(r, d.title, CX, y + 40, 'yellow', ts);
   y += 160;
-  const tw = textWidth(d.title) * 3 + 40;
-  r.rect(CX - tw / 2, y, tw, 64, 'red');
-  drawCenter(r, d.title, CX, y + 8, 'white', 3);
 
   // 読み当て・見物人（横のカードと同じ決まり）
   const foot = d.en
@@ -411,4 +405,18 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   r.rect(28 + 4, H - 28 - 4 - 104, W - 64, 104, 'ink');
   drawCenter(r, d.en ? 'Duck racing, no money' : 'お金を賭けないカモレース', CX, H - 28 - 4 - 104 + 32, 'cream', 3);
   return r;
+}
+
+/** 縦のカードで、肩書きを書ける幅（ドット）。 */
+const STORY_TITLE_W = 960;
+
+/** 本物のプレイヤーと比べた順位の一行（でたらめに育てたカモとの比べなら null。D211）。 */
+function rankLine(d: KamoCardData): string | null {
+  if (!d.rankReal) return null;
+  return d.en ? `Top ${d.topPercent}% of ${d.trials.toLocaleString('en-US')} players` : `${d.trials.toLocaleString('en-US')}人の中で 上位 ${d.topPercent}%`;
+}
+
+/** 文字が幅に収まる、いちばん大きい倍率（どれも収まらなければ、いちばん小さいもの）。 */
+function fitScale(text: string, width: number, scales: readonly number[]): number {
+  return scales.find((s) => textWidth(text) * s <= width) ?? scales[scales.length - 1]!;
 }

@@ -163,6 +163,8 @@ try {
       await page.click('[data-qt]');
       await shot('d12a-quiz');
       await page.click('[data-answer]');
+      await page.click('[data-end-skip]');
+      await page.click('[data-end-next]');
       break;
     }
     // 勝ち上がりの画面（勝ち上がったときだけ出る）

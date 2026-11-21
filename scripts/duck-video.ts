@@ -605,6 +605,8 @@ try {
   await tap(p, '[data-qw="ame"]', 500, 300);
   if (await p.$('[data-qt]')) await tap(p, '[data-qt]', 500, 300);
   await tap(p, '[data-answer]', 600, 0);
+  await tap(p, '[data-end-skip]', 600, 0);
+  await tap(p, '[data-end-next]', 600, 0);
   // 6. 引退カード
   await p.waitForSelector('.card-png', { timeout: 60000 });
   mark('card');

@@ -276,6 +276,13 @@ async function play(width: number): Promise<void> {
   await page.click('[data-qw="ame"]');
   await page.click('[data-qt]');
   await page.click('[data-answer]');
+  // 引退のエンディング（D212）: スポットライトのカモと「おつかれさま」。とばすと、答え合わせと肩書きまで一気に出て「引退カードへ」
+  await page.waitForSelector('[data-ending]');
+  await noOverflow(page, `エンディング（${width}px）`);
+  await page.click('[data-end-skip]');
+  assert.match((await page.textContent('[data-e-thanks]')) ?? '', /おつかれさま/, 'エンディングに「おつかれさま」がない');
+  assert.ok((await page.textContent('[data-e-stamp]'))?.includes('肩書き'), 'エンディングに肩書きのハンコがない');
+  await page.click('[data-end-next]');
   await page.waitForSelector('.card-png', { timeout: 60000 });
   await noOverflow(page, `引退カード（${width}px）`);
   const saved = (await page.textContent('[data-saved]')) ?? '';
