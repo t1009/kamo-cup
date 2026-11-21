@@ -72,6 +72,7 @@ import {
   TRAINING_LABEL,
   WEATHER_LABEL,
   closeSeason,
+  retireNote,
   classIndex,
   CLASS_LABEL,
   raceTitle,
@@ -214,6 +215,10 @@ const MINI_SCALE = 3;
 const MINI_NARROW_W = 360;
 /** エサの反応の「好物」のハートの倍率。 */
 const HEART_SCALE = 4;
+/** 実績のシートのトロフィーの倍率と、紙ふぶきの数・色の数（D219）。 */
+const ACH_SHEET_SCALE = 6;
+const ACH_CONFETTI = 12;
+const ACH_CONFETTI_COLORS = 4;
 /** 実績解除の知らせのトロフィーの倍率。 */
 const ACH_ICON_SCALE = 3;
 /** 「ホーム画面に置く」の欄に出すカモの見た目の番号。 */
@@ -1431,18 +1436,20 @@ let wallet: Wallet | null = null;
 
 /** 見出しの下の pt の帯（いつも出す。D203: 「いくら pt があるか分からない」）。財布をまだ読めていなければ空で出し、読めたら入れる。 */
 function ptBarHtml(): string {
-  return `<div class="pt-bar${wallet ? '' : ' hide'}"><button class="link dot" data-pt-bar aria-label="${tr('お店')}">${px('icon-coin', 2)}<span data-pt-bar-n>${wallet ? wallet.pt.toLocaleString() : ''}</span> pt</button></div>`;
+  // 左はしに言葉の切りかえ（D219。持ち主の「トップ画面で英語が欲しい」。下のリンクまで探さなくても見える）
+  return `<div class="pt-bar"><button class="link lang-sw dot" data-lang-top lang="${lang === 'en' ? 'ja' : 'en'}">${lang === 'en' ? '日本語' : 'English'}</button><button class="link dot${wallet ? '' : ' hide'}" data-pt-bar aria-label="${tr('お店')}">${px('icon-coin', 2)}<span data-pt-bar-n>${wallet ? wallet.pt.toLocaleString() : ''}</span> pt</button></div>`;
 }
 
 /** pt の帯を押すとお店へ。財布をまだ読んでいなければ読む（1画面に1回まで）。 */
 function bindPtBar(): void {
-  app.querySelector('[data-pt-bar]')?.addEventListener('click', () => void shopScreen());
+  app.querySelector('[data-pt-bar]')?.addEventListener('click', () => void shopSheet());
+  app.querySelector('[data-lang-top]')?.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
   if (!wallet && online) void refreshWallet();
 }
 
 /** pt の帯の数を、いまの財布に合わせる。増えたときは「+〇」を小さく跳ねさせる（D210。賞金が入ったのが見えるように）。 */
 function showPtBar(before?: number): void {
-  const bar = app.querySelector('.pt-bar');
+  const bar = app.querySelector('[data-pt-bar]');
   const n = app.querySelector('[data-pt-bar-n]');
   if (!bar || !n || !wallet) return;
   n.textContent = wallet.pt.toLocaleString();
@@ -1451,7 +1458,7 @@ function showPtBar(before?: number): void {
     const pop = document.createElement('span');
     pop.className = 'pt-pop dot';
     pop.textContent = `+${(wallet.pt - before).toLocaleString()}`;
-    bar.querySelector('.link')?.appendChild(pop);
+    bar.appendChild(pop);
     sfx('reward');
     window.setTimeout(() => pop.remove(), PT_POP_MS);
   }
@@ -1995,10 +2002,13 @@ function introScreen(): void {
     </form>`);
   const input = app.querySelector<HTMLInputElement>('[data-name]')!;
   // ほかの案: 親の名前を受け継いだ案を先に、そのあとはふつうの名前
+  // 名前の案は約1000（D220）。表の順だと「ポチャ丸・ポチャ太…」と似た名前が続くので、とびとびに出す
   const pool = [...inherited, ...DUCK_NAMES];
-  let k = pool.indexOf(c.name);
+  let k = Math.max(0, pool.indexOf(c.name));
+  let shown = 0;
   app.querySelector('[data-suggest]')!.addEventListener('click', () => {
-    k = (k + 1) % pool.length;
+    shown++;
+    k = shown <= inherited.length ? shown - 1 : (k + NAME_SUGGEST_STRIDE) % pool.length;
     input.value = pool[k]!;
   });
   // 名前を決める（「1戦目へ」と、名前の欄の Enter の両方。<form> の送信で受けるので、IME の変換を決める Enter では送られない）
@@ -2083,11 +2093,19 @@ const titleWithGrade = (stage: Stage, title: number | undefined): string => {
 
 /** これまでの着順を1戦1マスで並べる（押さえるとレースの名前）。 */
 function stripHtml(c: Career): string {
+  // 着順の下に、どの格のレースだったか（D219。持ち主の「どの格のレースに出ての成績なのかがわかるといい」）。KAMO CUP は SG
   const cells = c.races.map(
-    (r) => `<span class="cell p${Math.min(r.place, STRIP_PLACE_CLASSES)} dot" title="${esc(titleWithGrade(r.stage, r.title))}">${r.place}</span>`,
+    (r) =>
+      `<span class="sc"><span class="cell p${Math.min(r.place, STRIP_PLACE_CLASSES)} dot" title="${esc(titleWithGrade(r.stage, r.title))}">${r.place}</span><span class="sg g-${r.cup !== undefined ? 'sg' : r.stage} dot">${r.cup !== undefined ? 'SG' : tr(STRIP_GRADE[r.stage])}</span></span>`,
   );
   return `<div class="strip">${cells.join('') || tr('<span class="muted small">まだ走っていません</span>')}</div>`;
 }
+
+/** 名前の「ほかの案」で、表をとばす数（表の長さと割り切れない数。D220）。 */
+const NAME_SUGGEST_STRIDE = 97;
+
+/** 戦績の並びの、格の短い名前（D219）。 */
+const STRIP_GRADE: Record<Stage, string> = { maiden: '未', yosen: 'L', junkessho: 'G3', g2: 'G2', kessho: 'G1', retired: '' };
 
 /** 下見所の見出し（何戦目と、いまのクラス）。 */
 function stageTitle(c: Career): string {
@@ -2238,10 +2256,11 @@ function paddock(): void {
               })()
         }</button>`,
         )
-        .join('')}</div></section>
+        .join('')}${opts.length > 1 ? `<button type="button" class="link small o-change" data-o-change>${tr('レースを変える')}</button>` : ''}</div></section>
     <section class="frame step-box" data-step="2"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.train)}</span>${easy ? tr('調教（おすすめ）') : tr('調教（1つ選ぶ）')}</h2>
       <div class="small muted fx-legend adv">${tr(first ? '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気' : '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気　信＝信頼（読みメモが増える）')}</div>
       <div class="train adv">${(first ? (['run', 'swim', 'fly', 'rest'] as Training[]) : (['run', 'swim', 'fly', 'rest', 'fureai'] as Training[])).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}<span class="fx" data-fx></span></button>`).join('')}</div>
+      <div class="ok-row adv"><button type="button" class="btn yellow dot" data-t-ok hidden></button></div>
       <div class="small tag-legend adv"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}</div>
       <div class="small train-hint adv" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
@@ -2250,6 +2269,7 @@ function paddock(): void {
       <div class="train adv">${foodChoices(c)
         .map((f) => foodChip(c, f, !!option, fxHtml(foodFx(f, lovedFoods.has(f), foodStreak(f)))))
         .join('')}</div>
+      <div class="ok-row adv"><button type="button" class="btn yellow dot" data-f-ok hidden></button></div>
       <div class="small adv">${tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
       <div class="adv">${foodNotes(c)}</div>
       <div class="mini-box hide" data-mini-food><canvas data-c-food style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
@@ -2361,10 +2381,12 @@ function paddock(): void {
     // 出走前の見かけの種（D164）
     const pdSeed = option.seed;
     const marks = newspaperMarks(field, option.seed + MARKS_SEED_SHIFT, option.course);
-    const final = c.stage === 'kessho';
-    const bets = final ? crowdBets(marks, option.seed + CROWD_SEED_SHIFT) : null;
-    const odds = bets ? parimutuelOdds(bets.stakes) : null;
-    fieldInfo = { field, option, marks, odds, crowd: bets?.counts ?? null };
+    // 出走前の予想の欄は、版1の G1 だけ（版2は KAMO CUP（SG）を予想の画面で予想する。持ち主の「この画面で出走表の予想は要らない」。D219）
+    const final = c.stage === 'kessho' && !careerV2(c);
+    // 予想オッズは、どのレースの出走表にも（持ち主の「未勝利とかG2,G3とかだったら予想オッズおいてもらえるといい」。D219）
+    const bets = crowdBets(marks, option.seed + CROWD_SEED_SHIFT);
+    const odds = parimutuelOdds(bets.stakes);
+    fieldInfo = { field, option, marks, odds, crowd: final ? bets.counts : null };
     const advice = tournament ? tacticAdvice(field, memo) : null;
     if (advice && autoTactic) {
       autoTactic = false;
@@ -2378,10 +2400,10 @@ function paddock(): void {
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
           <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
-          ${tournament ? `<td class="tac dot ${e.tactic === 'senko' ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${markIcon(marks[i])}</td>${odds ? `<td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`,
+          ${tournament ? `<td class="tac dot ${e.tactic === 'senko' ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td></tr>`,
           )
           .join('')}</table>
-        <details class="paddock"><summary class="small dot">${tr('見かた')}</summary><div class="small muted">${markLegend()}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${final ? tr('倍率は見物人300人（試作の仮の人たち）の賭けから。') : ''}</div></details></section>
+        <details class="paddock"><summary class="small dot">${tr('見かた')}</summary><div class="small muted">${markLegend()}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${tr('予想オッズは、見物人300人（仮の人たち）の予想から。')}</div></details></section>
       ${
         tournament
           ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
@@ -2412,8 +2434,11 @@ function paddock(): void {
     );
   };
 
+  // レースを変える（D219）: 調教・エサのあとでも、出走を押すまでは選び直せる（出走表は選んだレースで描き直す）
+  app.querySelector('[data-o-change]')?.addEventListener('click', (ev) => (ev.currentTarget as HTMLElement).closest('section')?.classList.add('reopen'));
   app.querySelectorAll<HTMLButtonElement>('[data-o]').forEach((b) =>
     b.addEventListener('click', () => {
+      b.closest('section')?.classList.remove('reopen');
       option = opts[Number(b.dataset.o)]!;
       app.querySelectorAll('[data-o]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       if (!training) app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((x) => (x.disabled = false));
@@ -2421,95 +2446,136 @@ function paddock(): void {
       refresh();
     }),
   );
-  // 調教は1回だけ（選び直しで手ごたえを何度も見られないようにする）
-  app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) =>
-    b.addEventListener('click', () => {
-      if (training) return;
-      const t = b.dataset.t as Training;
-      training = t;
-      const auto = app.querySelector<HTMLButtonElement>('[data-auto]');
-      if (auto) auto.disabled = true;
-      app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((x) => {
-        x.setAttribute('aria-pressed', String(x === b));
-        x.disabled = x !== b;
-      });
-      const feelEl = app.querySelector<HTMLElement>('[data-feel-train]')!;
-      app.querySelector<HTMLElement>('[data-mini-train]')!.classList.remove('hide');
-      playMini(app.querySelector('[data-c-train]')!, { type: 'train', t }, myLook(c.look), COLORS, () => {
-        const f = trainingFeel(c.ability, t, hashFor(c, 'train'));
-        const sec = trainedSection(t);
-        feel = sec ? { section: sec, mark: f.mark } : null;
-        // 手ごたえの星は、文字の星の記号（スマホで絵文字になることがある）ではなく、ドット絵の星を3つ（光らない星は灰色。D177）
-        const lit = FEEL_STARS[f.mark];
-        const stars = [0, 1, 2].map((k) => px('star', 2, { gray: k >= lit })).join('');
-        // ときどき、練習のようすに性格がのぞく（読みメモの性格の手がかり）
-        const th = traitHint(c.ability, hashFor(c, 'trait'));
-        traitSeen = th?.trait ?? null;
-        feelEl.innerHTML = enPunct(
-          `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[sec])}${tr('が少し身についた')}</span>` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
+  /** おまかせ・はじめての1戦目（選ぶ札をそのまま決める。D219）。 */
+  let autoMode = false;
+  /** 選んだが、まだ決めていない調教とエサ（D219）。 */
+  let pickT: HTMLButtonElement | null = null;
+  let pickF: HTMLButtonElement | null = null;
+  /** 調教の札を押した: 選ぶだけ（「〇〇で決める」で決まる。間違えて押しても選び直せる。D219）。おまかせは、そのまま決める。 */
+  const pickTraining = (b: HTMLButtonElement) => {
+    if (training) return;
+    if (autoMode) {
+      commitTraining(b);
+      return;
+    }
+    pickT = b;
+    app.querySelectorAll('[data-t]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const ok = app.querySelector<HTMLButtonElement>('[data-t-ok]')!;
+    ok.textContent = tr('「{x}」で決める', { x: tr(TRAINING_LABEL[b.dataset.t as Training]) });
+    ok.hidden = false;
+  };
+  /** エサの札を押した: 選ぶだけ（調教と同じ。D219）。 */
+  const pickFood = (b: HTMLButtonElement) => {
+    if (food) return;
+    if (autoMode) {
+      commitFood(b);
+      return;
+    }
+    pickF = b;
+    app.querySelectorAll('[data-f]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const ok = app.querySelector<HTMLButtonElement>('[data-f-ok]')!;
+    ok.textContent = tr('「{x}」で決める', { x: tr(FOOD_LABEL[b.dataset.f as Food]) });
+    ok.hidden = false;
+  };
+  app.querySelector<HTMLButtonElement>('[data-t-ok]')!.addEventListener('click', (ev) => {
+    if (!pickT) return;
+    (ev.currentTarget as HTMLButtonElement).hidden = true;
+    commitTraining(pickT);
+  });
+  app.querySelector<HTMLButtonElement>('[data-f-ok]')!.addEventListener('click', (ev) => {
+    if (!pickF) return;
+    (ev.currentTarget as HTMLButtonElement).hidden = true;
+    commitFood(pickF);
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => b.addEventListener('click', () => pickTraining(b)));
+  app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => b.addEventListener('click', () => pickFood(b)));
+  /** 調教を決める（1回だけ。選び直しで手ごたえを何度も見られないようにする）。 */
+  function commitTraining(b: HTMLButtonElement): void {
+    if (training) return;
+    const t = b.dataset.t as Training;
+    training = t;
+    const auto = app.querySelector<HTMLButtonElement>('[data-auto]');
+    if (auto) auto.disabled = true;
+    app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((x) => {
+      x.setAttribute('aria-pressed', String(x === b));
+      x.disabled = x !== b;
+    });
+    const feelEl = app.querySelector<HTMLElement>('[data-feel-train]')!;
+    app.querySelector<HTMLElement>('[data-mini-train]')!.classList.remove('hide');
+    playMini(app.querySelector('[data-c-train]')!, { type: 'train', t }, myLook(c.look), COLORS, () => {
+      const f = trainingFeel(c.ability, t, hashFor(c, 'train'));
+      const sec = trainedSection(t);
+      feel = sec ? { section: sec, mark: f.mark } : null;
+      // 手ごたえの星は、文字の星の記号（スマホで絵文字になることがある）ではなく、ドット絵の星を3つ（光らない星は灰色。D177）
+      const lit = FEEL_STARS[f.mark];
+      const stars = [0, 1, 2].map((k) => px('star', 2, { gray: k >= lit })).join('');
+      // ときどき、練習のようすに性格がのぞく（読みメモの性格の手がかり）
+      const th = traitHint(c.ability, hashFor(c, 'trait'));
+      traitSeen = th?.trait ?? null;
+      feelEl.innerHTML = enPunct(
+        `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[sec])}${tr('が少し身についた')}</span>` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
+      );
+      // 調教のコツ（2つそろうと、わざを覚える）
+      const ks = trainKotsu(c, KEY, t, f.mark);
+      cr = ks.ready;
+      if (ks.kotsu) {
+        const name = esc(tr(WAZA_NAME[ks.kotsu.waza]));
+        feelEl.insertAdjacentHTML(
+          'beforeend',
+          enPunct(
+            ks.learnedNow
+              ? `<div class="kotsu learned"><span class="dot">${tr('わざを覚えた！')}</span> <b>${name}</b><div class="small">${esc(wazaEffect(ks.kotsu.waza))}${tr('（このレースから効く）')}</div></div>`
+              : `<div class="kotsu"><span class="dot">${tr('コツをつかんだ！')}</span> <b>${name}</b> <span class="kotsu-pips">${kotsuPips(ks.kotsu.count)}</span><div class="small muted">${tr('同じコツをもう1つつかむと覚える')}</div></div>`,
+          ),
         );
-        // 調教のコツ（2つそろうと、わざを覚える）
-        const ks = trainKotsu(c, KEY, t, f.mark);
-        cr = ks.ready;
-        if (ks.kotsu) {
-          const name = esc(tr(WAZA_NAME[ks.kotsu.waza]));
-          feelEl.insertAdjacentHTML(
-            'beforeend',
-            enPunct(
-              ks.learnedNow
-                ? `<div class="kotsu learned"><span class="dot">${tr('わざを覚えた！')}</span> <b>${name}</b><div class="small">${esc(wazaEffect(ks.kotsu.waza))}${tr('（このレースから効く）')}</div></div>`
-                : `<div class="kotsu"><span class="dot">${tr('コツをつかんだ！')}</span> <b>${name}</b> <span class="kotsu-pips">${kotsuPips(ks.kotsu.count)}</span><div class="small muted">${tr('同じコツをもう1つつかむと覚える')}</div></div>`,
-            ),
-          );
-          const row = app.querySelector('[data-waza-row]');
-          if (row) row.innerHTML = wazaRow(cr);
-        }
-        trained = true;
-        sfx(ks.learnedNow ? 'levelup' : 'reward');
-        showMot();
-        refresh();
-        // おすすめで決めたときは、調教のようすを見せ終わってから、エサを選ぶ（D194）
-        if (autoFood) {
-          const next = autoFood;
-          autoFood = null;
-          window.setTimeout(() => app.querySelector<HTMLButtonElement>(`[data-f="${next}"]`)?.click(), AUTO_FOOD_DELAY_MS);
-        }
-      });
+        const row = app.querySelector('[data-waza-row]');
+        if (row) row.innerHTML = wazaRow(cr);
+      }
+      trained = true;
+      sfx(ks.learnedNow ? 'levelup' : 'reward');
+      showMot();
       refresh();
-    }),
-  );
-  app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) =>
-    b.addEventListener('click', () => {
-      if (food) return;
-      const f = b.dataset.f as Food;
-      food = f;
-      app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((x) => {
-        x.setAttribute('aria-pressed', String(x === b));
-        x.disabled = x !== b;
-      });
-      const r = feed(c.ability, f, foodHistory, hashFor(c, 'food'));
-      mood = r.mood;
-      loveSection = r.hint;
-      const feelEl = app.querySelector<HTMLElement>('[data-feel-food]')!;
-      app.querySelector<HTMLElement>('[data-mini-food]')!.classList.remove('hide');
-      playMini(app.querySelector('[data-c-food]')!, { type: 'food', f, mood: r.mood }, myLook(c.look), COLORS, () => {
-        const mark = r.mood === 'love' ? px('heart', HEART_SCALE) : r.mood === 'sulk' ? '×' : '○';
-        const effect = r.mood === 'love' ? tr('＋ やる気が上がった') : r.mood === 'sulk' ? tr('－ やる気が下がった') : tr('おなかいっぱい');
-        feelEl.innerHTML = enPunct(
-          `<span class="feel-mark dot m${MOOD_CLASS[r.mood]}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span></span>`,
-        );
-        fed = true;
-        sfx(r.mood === 'sulk' ? 'sulk' : 'eat');
-        showMot();
-        refresh();
-      });
+      // おすすめで決めたときは、調教のようすを見せ終わってから、エサを選ぶ（D194）
+      if (autoFood) {
+        const next = autoFood;
+        autoFood = null;
+        window.setTimeout(() => app.querySelector<HTMLButtonElement>(`[data-f="${next}"]`)?.click(), AUTO_FOOD_DELAY_MS);
+      }
+    });
+    refresh();
+  }
+  /** エサを決める（1回だけ）。 */
+  function commitFood(b: HTMLButtonElement): void {
+    if (food) return;
+    const f = b.dataset.f as Food;
+    food = f;
+    app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((x) => {
+      x.setAttribute('aria-pressed', String(x === b));
+      x.disabled = x !== b;
+    });
+    const r = feed(c.ability, f, foodHistory, hashFor(c, 'food'));
+    mood = r.mood;
+    loveSection = r.hint;
+    const feelEl = app.querySelector<HTMLElement>('[data-feel-food]')!;
+    app.querySelector<HTMLElement>('[data-mini-food]')!.classList.remove('hide');
+    playMini(app.querySelector('[data-c-food]')!, { type: 'food', f, mood: r.mood }, myLook(c.look), COLORS, () => {
+      const mark = r.mood === 'love' ? px('heart', HEART_SCALE) : r.mood === 'sulk' ? '×' : '○';
+      const effect = r.mood === 'love' ? tr('＋ やる気が上がった') : r.mood === 'sulk' ? tr('－ やる気が下がった') : tr('おなかいっぱい');
+      feelEl.innerHTML = enPunct(
+        `<span class="feel-mark dot m${MOOD_CLASS[r.mood]}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span></span>`,
+      );
+      fed = true;
+      sfx(r.mood === 'sulk' ? 'sulk' : 'eat');
+      showMot();
       refresh();
-    }),
-  );
+    });
+    refresh();
+  }
   // おすすめで決める（D137）: ヒントの札のとおりに、レース（合いそうがいちばん高い）→ 調教（効く）→ エサ（好物。分からなければ、いちばん長い区間に合うエサ。すねるものはさける）→ 作戦（目安）を選ぶ
   /** おすすめで決める（ボタンと、はじめての人の1戦目の両方から呼ぶ）。 */
   const autoPick = () => {
     if (training || food) return;
+    autoMode = true;
     const btn = app.querySelector<HTMLButtonElement>('[data-auto]');
     if (btn) btn.disabled = true;
     if (!option) {
@@ -2984,6 +3050,9 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const happy = place === 1 || up;
   // G1 で1着（シーズンの優勝）。いちばんの見せ場なので、見出しをそのまま出す（D139）
   const champ = !demo && rc.outcome?.career.endReason === 'kanso';
+  // このレースで引退が決まった（D218。開き直して初めて分かる、とならないように、結果の画面で理由といっしょに知らせる）
+  const retiredNow = !demo && rc.outcome?.career.stage === 'retired';
+  const retNote = retiredNow && !champ ? retireNote(rc.outcome!.career) : '';
   if (up) sfx('levelup');
   // 的中カード（D167）: 当てたら作ってシェア
   if (rc.hitOf) {
@@ -3044,7 +3113,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${myDuck(c.look, DUCK_SCALE_CARD, happy ? 'joy' : place >= SAD_PLACE ? 'sad' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
         <div class="dot hero-line${champ ? ' champ' : ''}">${champ ? `${trx(careerHead(rc.outcome!.career))}${lang === 'en' ? '!' : '！'}` : happy ? (up ? (rc.outcome!.career.stage === 'retired' ? `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('に届いた！（今日はここまで）')}` : `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}`) : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
-        ${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${learnedLine}${albumLine}
+        ${retNote ? `<div class="retire-note" data-retire-note>${tr(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${learnedLine}${albumLine}
         <div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : '↓'}</span>` : ''}</div>${after.note ? `<div class="small mot-note">${esc(tr(after.note))}</div>` : ''}</div></div>`
     }
     ${demo ? betText : ''}
@@ -3053,7 +3122,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}</tr>${rows.join('')}</table>
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>
     ${demo ? '' : betText}
-    <div class="go-dock"><button class="go dot" data-next>${demo ? tr('卵にもどる') : tr('次へ')}</button></div>`);
+    <div class="go-dock"><button class="go dot" data-next>${demo ? tr('卵にもどる') : retiredNow ? tr('読み当てと引退カードへ') : tr('次へ')}</button></div>`);
   // 1戦ごとの賞金が手もちの pt に入っている（D210）。上の帯を読みなおして、増えた分を見せる
   if (online && !demo) void refreshWallet();
   app.querySelector('[data-next]')!.addEventListener('click', (ev) => {
@@ -5067,7 +5136,18 @@ async function shopScreen(fresh = true): Promise<void> {
     app.querySelector('[data-back]')!.addEventListener('click', back);
     return;
   }
-  const w = wallet;
+  mount(
+    enPunct(`
+    <div role="heading" aria-level="1" class="res-head dot">${tr('お店')}</div>
+    <div data-shop-root>${shopBodyHtml(wallet)}</div>
+    <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`),
+  );
+  app.querySelector('[data-back]')!.addEventListener('click', back);
+  bindShop(app.querySelector<HTMLElement>('[data-shop-root]')!);
+}
+
+/** お店の中身（pt・カードの飾り・着せ替え・最近の出し入れ）。お店の画面と、どの画面からでも開けるお店のシート（D219）の両方で使う。 */
+function shopBodyHtml(w: Wallet): string {
   const swatch = (colors: readonly string[]) => colors.map((c) => `<i class="sw" style="background:var(--${c})"></i>`).join('');
   const colorsOf = (id: string): string[] =>
     FRAME_COLORS[id] ? [FRAME_COLORS[id].outer, FRAME_COLORS[id].inner] : STAGE_STYLES[id] ? [STAGE_STYLES[id].sky, ...STAGE_STYLES[id].dots.slice(0, 2)] : [];
@@ -5101,9 +5181,7 @@ async function shopScreen(fresh = true): Promise<void> {
                             : r.kind === 'share'
                               ? tr('シェアのお礼')
                               : esc(r.kind);
-  mount(
-    enPunct(`
-    <div role="heading" aria-level="1" class="res-head dot">${tr('お店')}</div>
+  return `
     <section class="frame center"><div class="dot shop-pt">${w.pt} pt</div>
       <div class="small">${tr('pt は、レースの賞金（1戦ごと）・引退の珍しさ pt と、予想の的中でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません')}</div></section>
     <section class="frame"><h2>${tr('カードの飾り（pt 専用）')}</h2><div class="small muted">${tr('つけた飾りは、引退カードとシェアの絵に描かれます')}</div>
@@ -5121,11 +5199,16 @@ async function shopScreen(fresh = true): Promise<void> {
         .join('')}</div><div class="small" data-shop-msg></div></section>
     ${hatShopHtml(w)}
     ${w.recent.length ? `<section class="frame small"><h2>${tr('最近の出し入れ')}</h2>${w.recent.map((r) => `<div class="pt-row"><span>${kindLabel(r)}</span><b class="${r.amount > 0 ? 'hit' : ''}">${r.amount > 0 ? '+' : ''}${r.amount}pt</b></div>`).join('')}</section>` : ''}
-    <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`),
-  );
-  app.querySelector('[data-back]')!.addEventListener('click', back);
+`;
+}
+
+/**
+ * お店のボタンの動き（買う・つける・はずす）。買うときは、もう一度「買う」を押して決める（D219。持ち主の「間違えて選択すると戻れない」）。
+ * 終わったら中身を描きなおし、上の pt の帯と、画面の自分のカモの絵（着せ替え）も合わせる。
+ */
+function bindShop(root: HTMLElement): void {
   const post = async (path: string, body: unknown) => {
-    const msg = app.querySelector('[data-shop-msg]')!;
+    const msg = root.querySelector('[data-shop-msg]');
     try {
       const res = await fetch(path, {
         method: 'POST',
@@ -5135,25 +5218,56 @@ async function shopScreen(fresh = true): Promise<void> {
       });
       const r = (await res.json()) as Wallet & { error?: unknown };
       if (!res.ok) {
-        msg.textContent = typeof r.error === 'string' ? trx(r.error) : tr('できませんでした');
+        if (msg) msg.textContent = typeof r.error === 'string' ? trx(r.error) : tr('できませんでした');
         return;
       }
+      const before = wallet?.pt;
       wallet = r;
       sfx('reward');
-      void shopScreen(false);
+      root.innerHTML = enPunct(shopBodyHtml(r));
+      bindShop(root);
+      showPtBar(before);
+      redrawMyDucks();
     } catch {
-      msg.textContent = tr('通信できませんでした');
+      if (msg) msg.textContent = tr('通信できませんでした');
     }
   };
-  app
-    .querySelectorAll<HTMLButtonElement>('[data-buy]')
-    .forEach((b) => b.addEventListener('click', () => void post('/api/kamo/shop/buy', { id: b.dataset.buy })));
-  app
+  root.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (b.dataset.ask) return void post('/api/kamo/shop/buy', { id: b.dataset.buy });
+      // 1回目は確かめ: 「〇〇pt で買う？」と「やめる」
+      const label = b.textContent;
+      b.dataset.ask = '1';
+      b.classList.add('yellow');
+      b.textContent = tr('買う（{p}）', { p: label.replace(tr('で買う'), '').trim() });
+      const no = document.createElement('button');
+      no.type = 'button';
+      no.className = 'btn mini';
+      no.dataset.buyNo = '';
+      no.textContent = tr('やめる');
+      no.addEventListener('click', () => {
+        delete b.dataset.ask;
+        b.classList.remove('yellow');
+        b.textContent = label;
+        no.remove();
+      });
+      b.after(no);
+    }),
+  );
+  root
     .querySelectorAll<HTMLButtonElement>('[data-equip]')
     .forEach((b) => b.addEventListener('click', () => void post('/api/kamo/shop/equip', { slot: b.dataset.slot, id: b.dataset.equip })));
-  app
+  root
     .querySelectorAll<HTMLButtonElement>('[data-unequip]')
     .forEach((b) => b.addEventListener('click', () => void post('/api/kamo/shop/equip', { slot: b.dataset.unequip, id: null })));
+}
+
+/** どの画面からでも開けるお店（上の pt の帯から。D219: 持ち主の「レース中でもショップに行って賞金で何か買える」）。いまの画面はそのまま。 */
+async function shopSheet(): Promise<void> {
+  await refreshWallet();
+  if (!wallet) return void shopScreen();
+  const sheet = openSheet(tr('お店'), `<div class="shop-sheet" data-shop-root>${enPunct(shopBodyHtml(wallet))}</div>`);
+  bindShop(sheet.querySelector<HTMLElement>('[data-shop-root]')!);
 }
 
 /**
@@ -5280,8 +5394,15 @@ function announceUnlocks(v: TitlesView): void {
   }
   fresh.forEach((t, k) =>
     setTimeout(() => {
-      const el = document.createElement('div');
+      // 押せる知らせ（D219。持ち主の「実績解除しましたって出ると、押したくなる」）: 押すと、その実績のくわしいシート
+      const el = document.createElement('button');
+      el.type = 'button';
       el.className = `ach-toast${t.rate > 0 && t.rate < ACH_RARE_RATE ? ' rare' : ''}`;
+      el.dataset.achToast = t.id;
+      el.addEventListener('click', () => {
+        el.remove();
+        achSheet(t, v.earned, v.total);
+      });
       el.innerHTML = enPunct(
         `<span class="ach-icon">${px('trophy', ACH_ICON_SCALE)}</span><span><span class="small dot">${tr('実績解除')}</span><b class="dot">${esc(trx(t.name))}</b><span class="small muted">${t.rate > 0 && t.rate < ACH_SHOW_RATE ? tr('全体の {r}% が解除', { r: t.rate }) : ''}</span></span>`,
       );
@@ -5291,6 +5412,42 @@ function announceUnlocks(v: TitlesView): void {
       setTimeout(() => el.remove(), ACH_TOAST_REMOVE_MS);
     }, k * ACH_TOAST_GAP_MS),
   );
+}
+
+/**
+ * 解除した実績のくわしいシート（D219）: 大きなトロフィーと紙ふぶき・実績の名前・解除の条件・解除した人の割合・集めた数。
+ * 名前の横に出す（称号にする）ボタンと、実績の一覧へのボタン。いまの画面はそのまま。
+ */
+function achSheet(t: TitlesView['titles'][number], earned: number, total: number): void {
+  const rare = t.rate > 0 && t.rate < ACH_RARE_RATE;
+  const sheet = openSheet(
+    tr('実績解除'),
+    enPunct(`<div class="ach-detail${rare ? ' rare' : ''}" data-ach-detail>
+      <div class="ach-burst" aria-hidden="true">${Array.from({ length: ACH_CONFETTI }, (_, k) => `<i class="cf c${k % ACH_CONFETTI_COLORS}" style="--k:${k}"></i>`).join('')}<span class="ach-big">${px('trophy', ACH_SHEET_SCALE)}</span></div>
+      <b class="dot ach-name">${esc(trx(t.name))}</b>
+      <div class="small">${esc(trx(t.note))}</div>
+      <div class="small muted">${t.rate > 0 ? tr('全体の {r}% が解除', { r: t.rate }) : tr('いちばん乗り！ まだだれも解除していなかった')}${rare ? `<span class="tag red">${tr('レア')}</span>` : ''}</div>
+      <div class="small">${tr('集めた実績')} <b class="dot">${earned}/${total}</b></div>
+      <div class="btns"><button class="btn yellow dot" data-ach-pick>${tr('名前の横に出す')}</button><button class="btn dot" data-ach-list>${tr('実績の一覧へ')}</button></div>
+      <div class="small" data-ach-msg aria-live="polite"></div></div>`),
+  );
+  sfx('levelup');
+  sheet.querySelector('[data-ach-pick]')!.addEventListener('click', async (ev) => {
+    const b = ev.currentTarget as HTMLButtonElement;
+    b.disabled = true;
+    try {
+      await api('/api/kamo/titles/pick', { id: t.id });
+      myTitle = t.name;
+      sheet.querySelector('[data-ach-msg]')!.textContent = tr('名前の横に出しました（今日の順位やシェアに出ます）');
+    } catch {
+      b.disabled = false;
+      sheet.querySelector('[data-ach-msg]')!.textContent = tr('通信できませんでした');
+    }
+  });
+  sheet.querySelector('[data-ach-list]')!.addEventListener('click', () => {
+    sheet.close();
+    void titlesScreen();
+  });
 }
 
 /** 実績を読みに行っている途中か（続けて呼ばれても、読みに行くのは1つずつ）。 */

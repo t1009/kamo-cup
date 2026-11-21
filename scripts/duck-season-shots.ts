@@ -97,8 +97,10 @@ async function race(p: Page, st: Step, shot: (n: string) => Promise<unknown>, ta
   }
   if (opt.length > 1) await p.click(`[data-o="${st.o % opt.length}"]`);
   await p.click(`[data-t="${st.t}"]`);
+  await p.click('[data-t-ok]');
   await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
   await p.click(`[data-f="${st.f}"]`);
+  await p.click('[data-f-ok]');
   await p.waitForSelector('[data-feel-food] .feel-mark', { timeout: 10000 });
   // 作戦と決勝の予想の欄は、出走表ができてから出る
   await p.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });

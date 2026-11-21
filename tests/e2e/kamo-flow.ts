@@ -54,6 +54,8 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
 });
 /** 進み具合を1行ずつ書き出す。 */
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
+/** 実績解除の知らせを押して、シートを確かめた回数（D219）。 */
+let achSheets = 0;
 
 /** サーバーの時計を進める（進めたあとの時刻を返す）。 */
 async function addClock(ms: number): Promise<number> {
@@ -109,12 +111,31 @@ async function runOneRace(page: Page, k: number, width: number, shot?: string): 
     if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
     // 2戦目は調教「ふれあう」で信頼を上げる（D196）。読みメモの信頼は 0 → 次の出走前に 1
     const bond = k === 1;
+    // どの画面でも、上の pt の帯からお店を開ける（いまの画面のまま。D219）
+    if (bond && (await page.$('[data-pt-bar]:visible'))) {
+      await page.click('[data-pt-bar]');
+      await page.waitForSelector('dialog.sheet [data-hat-shop]');
+      if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/shop-sheet-${width}.png` });
+      await page.click('dialog.sheet [data-close]');
+      assert.ok(await page.$('[data-start]'), 'お店のシートを閉じたら、出走前の画面でなくなった');
+    }
     if (bond) assert.ok(await page.$('.memo-trust[data-trust="0"]'), '2戦目の読みメモに信頼 0 の行がない');
     if (k === 3) assert.ok(await page.$('.memo-trust[data-trust="1"]'), 'ふれあったのに、信頼が 1 にならない');
     await page.click(`[data-t="${bond ? 'fureai' : ['run', 'swim', 'fly', 'rest'][k % 4]}"]`);
+    // 押しただけでは決まらない（間違えても選び直せる。D219）。「〇〇で決める」で決まる
+    assert.equal(await page.locator('[data-feel-train] .feel-mark').count(), 0, '調教の札を押しただけで決まってしまう');
+    if (k === 1 && process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/paddock-pick-${width}.png`, fullPage: true });
+    await page.click('[data-t-ok]');
     await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
     if (bond) assert.match((await page.textContent('[data-feel-train]')) ?? '', /信頼が上がった/, 'ふれあったあとに、信頼が上がったと出ない');
     await page.click(`[data-f="${['pan', 'sakana', 'aona'][k % 3]}"]`);
+    await page.click('[data-f-ok]');
+    // レースは、調教とエサのあとでも、出走を押すまで選び直せる（D219）
+    if (k === 3 && (await page.$('[data-o-change]:visible'))) {
+      await page.click('[data-o-change]');
+      await page.click('[data-o="1"]');
+      assert.equal(await page.getAttribute('[data-o="1"]', 'aria-pressed'), 'true', 'レースを選び直せない');
+    }
     await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
     if (await page.$('[data-tac="sashi"]')) await page.click('[data-tac="sashi"]');
   }
@@ -304,6 +325,18 @@ async function play(width: number): Promise<void> {
   const no = /No\.(\d+)/.exec(saved)?.[1];
   assert.ok(no, `サーバーに記録されていない: ${saved}`);
   say(`${width}px: 引退してサーバーに記録（No.${no}）`);
+  // 実績解除の知らせは押せる。押すと、その実績のくわしいシート（D219）。解除されるかはカモの成績しだい（勝てずに引退すると出ない）なので、
+  // 出たときに確かめて数え、通しの終わりで少なくとも1回は確かめたことを見る
+  const toast = await page.waitForSelector('[data-ach-toast]', { timeout: 15000 }).catch(() => null);
+  if (toast) {
+    await toast.click();
+    await page.waitForSelector('dialog.sheet [data-ach-detail]');
+    await noOverflow(page, `実績のシート（${width}px）`);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/ach-sheet-${width}.png` });
+    await page.click('dialog.sheet [data-close]');
+    achSheets++;
+    say(`${width}px: 実績解除の知らせを押すと、くわしいシート`);
+  }
   // 記録を守る知らせ（D121）: 初めての引退で1回だけ出て、「あとで」で消える
   assert.equal(await page.locator('[data-guard] a.btn').getAttribute('href'), '/auth/google/start', '記録を守る知らせが出ない');
   // 見本の画像は、置き場所（E2E_SHOTS）を渡したときだけ（リポジトリの中に書かない）
@@ -359,6 +392,12 @@ async function play(width: number): Promise<void> {
   const silk = page.locator('[data-hat-shop] [data-buy="hat3"]');
   let dressed = false;
   if (shopPt >= 300) {
+    // 1回目は確かめだけ（間違えて買わないように。D219）。「やめる」で戻せる。もう一度押すと買う
+    await silk.click();
+    assert.equal(await page.locator('[data-hat="hat3"] .tag.yellow').count(), 0, '1回押しただけで買えてしまう');
+    await page.click('[data-buy-no]');
+    assert.equal(await page.locator('[data-buy-no]').count(), 0, '「やめる」で確かめが消えない');
+    await silk.click();
     await silk.click();
     await page.waitForSelector('[data-hat="hat3"] .tag.yellow');
     assert.equal(await page.locator('[data-hat-shop] [data-unequip="hat"]').count(), 1, 'かぶったのに「生まれつきにもどす」がない');
@@ -896,6 +935,7 @@ try {
   if (!pwaOnly && !hourlyOnly && process.env.E2E_ONLY !== 'cup' && process.env.E2E_ONLY !== 'watch') {
     await play(390);
     await play(320);
+    assert.ok(achSheets > 0, '通しのあいだに、実績解除の知らせを1回も押して確かめられなかった');
     await versus(390);
     await versus(320);
     await loginUi(390);

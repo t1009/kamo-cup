@@ -7,6 +7,7 @@
  * - 見た目（1000種類）は強さと関係しない。
  */
 
+import { OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
 import {
   pickTalk,
   TALK_BOXED,
@@ -1649,71 +1650,13 @@ export interface Career {
   peak?: number;
 }
 
-/** ゴーストの持ち主の名前（試作では架空。本番は名札の名前）。 */
-const OWNER_PREFIX = [
-  '三丁目の',
-  'お茶の間の',
-  '深夜の',
-  '最前列の',
-  'こたつの',
-  'ソファの',
-  '駅前の',
-  '屋上の',
-  '縁側の',
-  '商店街の',
-  '川べりの',
-  '公園の',
-  '坂の上の',
-  '始発の',
-  '窓ぎわの',
-  '路地裏の',
-];
-const OWNER_CORE = [
-  'たぬき',
-  'のっぽ',
-  'ちびすけ',
-  '視聴者',
-  '物知り',
-  'うっかり者',
-  'はりきり屋',
-  '見物人',
-  '早起き',
-  '夜ふかし',
-  'のんびり屋',
-  'くいしんぼ',
-  '名人',
-  'ねこ好き',
-  '寝ぐせ',
-  'あわてんぼ',
-];
+/** カモの名前（名前は自分で付けられる。src/core/duckname.ts）と、持ち主の呼び名の表は ducknames.ts（D220）。 */
+export { DUCK_NAMES } from './ducknames.ts';
 
-/** デフォルトの名前（名前は自分で付けられる。src/core/duckname.ts）。 */
-export const DUCK_NAMES = [
-  'ガー子',
-  'ポチャ丸',
-  'ヨチヨチ',
-  'ペタ',
-  'ミズキ',
-  'ソラマメ',
-  'ハネ太',
-  'ドンブラ',
-  'スイ',
-  'ピョコ',
-  'モフ',
-  'クワ蔵',
-  'アオバ',
-  'ユラリ',
-  'パタパタ',
-  'ツン',
-  'ボテ',
-  'キララ',
-  'ノッシ',
-  'ガァ兵衛',
-  'チャプ',
-  'ミナモ',
-  'フワ',
-  'ドテ',
-];
+/** 名前の表から、種の数で1つ選ぶ。 */
+function pickName(names: readonly string[], seed: number): string {
+  return names[seed % names.length]!;
+}
 
 /** 見た目の種類の数（番号は 0〜999）。 */
 const LOOK_COUNT = 1000;
@@ -1745,7 +1688,7 @@ export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: 
     eggNo,
     egg: ability,
     kuse,
-    name: DUCK_NAMES[hashSeed(`name:${playerKey}:${tag}`) % DUCK_NAMES.length]!,
+    name: pickName(duckNamesFor(date), hashSeed(`name:${playerKey}:${tag}`)),
     look,
     ability,
     stage: 'maiden',
@@ -2303,8 +2246,9 @@ export function nextField(
     const ability = makeAbility(r, level);
     const cond = (r() - RAND_CENTER) * CPU_COND_SPREAD;
     const look = Math.floor(r() * LOOK_COUNT);
-    let nm = DUCK_NAMES[Math.floor(nameRng() * DUCK_NAMES.length)]!;
-    while (used.has(nm)) nm = DUCK_NAMES[Math.floor(nameRng() * DUCK_NAMES.length)]!;
+    const names = duckNamesFor(c.date);
+    let nm = names[Math.floor(nameRng() * names.length)]!;
+    while (used.has(nm)) nm = names[Math.floor(nameRng() * names.length)]!;
     used.add(nm);
     const t = tournament ? TACTICS[Math.floor(extraRng() * TACTICS.length)]! : 'jizai';
     // 自動マッチングで選ばれたほかの人のカモがいれば、その枠はその人のカモ。いなければ CPU（持ち主なし）
@@ -2490,6 +2434,29 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const learned = canLearn ? learnWaza(c, rec) : [];
   const last = { ...rec, ...(learned.length ? { learned } : {}) };
   return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak };
+}
+
+/**
+ * 最後のレースで引退が決まったときの、理由のひとこと（D218。結果の画面に出す。持ち主の「F5を押すと引退しちゃった」）。
+ * レースの決まりで引退していなければ空（まだ走れる・自分で引退させた・G1 を勝って優勝した 版1）。
+ */
+export function retireNote(c: Career): string {
+  if (c.stage !== 'retired') return '';
+  const races = c.races;
+  const last = races[races.length - 1];
+  if (!last) return '';
+  const tail = '、このレースで引退です';
+  if (last.stage === 'maiden' && races.length >= SEASON_RACES && races.every((r) => r.stage === 'maiden'))
+    return `未勝利戦を${SEASON_RACES}戦で勝てなかったので${tail}`;
+  if (careerV2(c)) {
+    if (races.length >= GROWTH[growthOf(c)].life) return `力を出しきって衰えたので${tail}`;
+  } else {
+    if (last.stage === 'kessho') return '';
+    if (races.length >= DAY_RACES_MAX) return `今日走れる${DAY_RACES_MAX}戦に届いたので${tail}`;
+  }
+  const need = DAY_OUT_STREAK[last.stage];
+  if (need && outStreak(races, last.stage) >= need) return `${DAY_OUT_PLACE}着以下が続いたので${tail}`;
+  return '';
 }
 
 /** シーズンを、走った分のところで終える（週が終わって7戦走れなかったとき。版2は、プレイヤーが「引退させる」を押したときも。D204）。 */

@@ -6,10 +6,10 @@
  * - 1〜(CUP_MIN-1) 人なら、人のカモに前の日までの G1 のカモ（足りなければ名物のカモ・CPU）を足した8羽の G1（メインレース。KAMO CUP の名はつかない）。
  * - 0 人なら、これまでの「みんなのカモ」のレース（dailyFinal）がメインレース。
  */
+import { duckNamesFor } from './ducknames.ts';
 import { STARS, starByName, starEntrant } from './duckstars.ts';
 import {
   COURSES,
-  DUCK_NAMES,
   FIELD_SIZE,
   OPPONENT_LEVEL,
   SECTIONS,
@@ -253,8 +253,9 @@ export function hourlyField(date: string, hour: number, ghosts: readonly Entrant
   const r = rng(seed ^ HOURLY_SALT.cpu);
   const used = new Set(out.map((e) => e.name));
   while (out.length < HOURLY_SIZE) {
-    let nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
-    while (used.has(nm)) nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
+    const names = duckNamesFor(date);
+    let nm = names[Math.floor(r() * names.length)]!;
+    while (used.has(nm)) nm = names[Math.floor(r() * names.length)]!;
     used.add(nm);
     out.push({
       name: nm,

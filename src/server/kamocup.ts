@@ -9,6 +9,7 @@
  *   組待ちが10羽そろうたびに昼の組（10羽目の15分後に発走）。夜21時の組は、20時30分の組待ちの全員を1組にして、足りない枠を埋めて10羽立て。
  *   予想は、夜21時の組（今夜の予想レース）と、組が決まった昼の組（D217。kamopick.ts）。走らせた組は、どれも kamo_cup_heat に残し、出たカモのシーズンに1戦として足す。
  */
+import { duckNamesFor } from '../core/ducknames.ts';
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import {
@@ -32,7 +33,6 @@ import {
 import {
   BASE_FOODS,
   dayRaceCap,
-  DUCK_NAMES,
   FOOD_SECTION,
   PLAIN_FOODS,
   OPPONENT_LEVEL,
@@ -335,8 +335,9 @@ export async function fillMain(ctx: GameCtx, date: string, humans: readonly stri
   const r = rng(seed ^ CPU_FILL_SALT);
   const used = new Set(out.map((e) => e.name));
   while (out.length < need) {
-    let nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
-    while (used.has(nm)) nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
+    const names = duckNamesFor(date);
+    let nm = names[Math.floor(r() * names.length)]!;
+    while (used.has(nm)) nm = names[Math.floor(r() * names.length)]!;
     used.add(nm);
     out.push({
       name: nm,

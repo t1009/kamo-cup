@@ -206,13 +206,24 @@ function prefixCandidates(c: Career): TitlePrefix[] {
   return out;
 }
 
+/** 肩書きの長さの上限（日本語の字数。前半と後半のあいだの空白も数える。カードに収まる長さ）。 */
+export const TITLE_MAX_LEN = 18;
+
 /** カモの肩書き（日本語・英語と、前半・後半の日本語）。同じカモはいつも同じ。 */
 export function careerTitle(c: Career): { ja: string; en: string; prefix: string; noun: string } {
   const seed = hashSeed(`title:${c.date}:${c.eggNo}:${c.look}:${c.name}`);
   const cands = prefixCandidates(c);
-  const prefix = cands[seed % cands.length]!;
+  const prefix0 = cands[seed % cands.length]!;
   const story = titleStory(c);
   const nouns = TITLE_NOUNS.filter((x) => x.story === story);
   const noun = nouns[Math.floor(seed / cands.length) % nouns.length]!;
+  // 長すぎる組み合わせ（カードに収まらない）は、収まる前半のうち、選んだものの次から探す（D220。名前の表を増やしたら、長い組み合わせが当たるカモが出た）
+  const fits = (p: { ja: string }) => p.ja.length + 1 + noun.ja.length <= TITLE_MAX_LEN;
+  const prefix = fits(prefix0)
+    ? prefix0
+    : (cands
+        .slice(seed % cands.length)
+        .concat(cands)
+        .find(fits) ?? prefix0);
   return { ja: `${prefix.ja} ${noun.ja}`, en: `${prefix.en} ${noun.en}`, prefix: prefix.ja, noun: noun.ja };
 }

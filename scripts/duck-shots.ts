@@ -42,6 +42,7 @@ try {
     if (await page.$('[data-o="1"]')) await page.click('[data-o="1"]');
     if (shots) await shot('d03-race-pick');
     await page.click(`[data-t="${t}"]`);
+    await page.click('[data-t-ok]');
     if (shots) {
       await page.waitForTimeout(700);
       await page.locator('[data-mini-train]').scrollIntoViewIfNeeded();
@@ -50,6 +51,7 @@ try {
     await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 8000 });
     if (shots) await shot('d03c-training-feel');
     await page.click(`[data-f="${f}"]`);
+    await page.click('[data-f-ok]');
     if (shots) {
       await page.waitForTimeout(1200);
       await page.locator('[data-mini-food]').scrollIntoViewIfNeeded();
@@ -93,8 +95,10 @@ try {
     await w.waitForSelector('.intro');
     await w.click('[data-go]');
     await w.click('[data-t="run"]');
+    await w.click('[data-t-ok]');
     await w.waitForSelector('[data-feel-train] .feel-mark', { timeout: 8000 });
     await w.click('[data-f="pan"]');
+    await w.click('[data-f-ok]');
     await w.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
     await w.click('[data-start]');
     await w.waitForSelector('canvas');

@@ -16,6 +16,10 @@ import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
 /** 既定の横幅（ドット）。画面が狭いときは width で変える（どのスマホでも2倍以上で映すため）。 */
 export const VIEW_W = 192;
 export const VIEW_H = 112;
+/** ゴール前の2倍の寄りで、枠のはしに残すすきま（カモの絵の幅と高さのぶん。画素）と、カメラの追いかけの速さ（1コマで差の何割）。D219 */
+const ZOOM_MARGIN_X = 28;
+const ZOOM_MARGIN_Y = 24;
+const ZOOM_EASE = 0.3;
 const LANE_TOP = 16;
 /** 6羽までのレーンの高さ（6羽をこえたら細くする）。 */
 const LANE_H_BASE = 16;
@@ -559,17 +563,25 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       // 2倍の枠（画面の半分）に収まる相手だけを映す。まず自分のカモ（見物なら先頭）、近ければ先頭（見物なら2着）も
       const sx = (i: number) => START_X + Math.min(ps[i]!, RACE_LEN + 4) * PX - cam - 6;
       const sy = (i: number) => latY(latAt(i, tick)) + 3;
+      // 自分のカモ（見物なら先頭）から、前にいる順に、2倍の枠に収まるだけ足す（D219。持ち主の「ゴール付近の演出で自分しか見えないのは、アップの仕方が悪い」）。
+      // 競り合う相手が1羽も枠に入らないときは寄らない（引きの絵のまま、まわりとの差が見える）
       const main = meIdx >= 0 ? meIdx : byPos[0]!;
-      const other = meIdx >= 0 ? byPos[0] : byPos[1];
-      const focus =
-        other !== undefined && other !== main && Math.abs(sx(other) - sx(main)) <= W / 2 - 28 && Math.abs(sy(other) - sy(main)) <= VIEW_H / 2 - 30
-          ? [main, other]
-          : [main];
-      const fx = focus.reduce((t, i) => t + sx(i), 0) / focus.length;
-      const fy = focus.reduce((t, i) => t + sy(i), 0) / focus.length;
-      const want2 = { x: Math.round(Math.max(0, Math.min(W / 2, fx - W / 4))), y: Math.round(Math.max(0, Math.min(VIEW_H / 2, fy - VIEW_H / 4))) };
-      // 寄ったら、集団に合わせてなめらかに動かす（はじめはすぐその位置）
-      zoom = zoom ? { x: Math.round(zoom.x + (want2.x - zoom.x) * 0.3), y: Math.round(zoom.y + (want2.y - zoom.y) * 0.3) } : want2;
+      const focus = [main];
+      const box = { x0: sx(main), x1: sx(main), y0: sy(main), y1: sy(main) };
+      for (const i of byPos) {
+        if (i === main) continue;
+        const nb = { x0: Math.min(box.x0, sx(i)), x1: Math.max(box.x1, sx(i)), y0: Math.min(box.y0, sy(i)), y1: Math.max(box.y1, sy(i)) };
+        if (nb.x1 - nb.x0 > W / 2 - ZOOM_MARGIN_X || nb.y1 - nb.y0 > VIEW_H / 2 - ZOOM_MARGIN_Y) continue;
+        focus.push(i);
+        Object.assign(box, nb);
+      }
+      if (focus.length >= 2) {
+        const fx = (box.x0 + box.x1) / 2;
+        const fy = (box.y0 + box.y1) / 2;
+        const want2 = { x: Math.round(Math.max(0, Math.min(W / 2, fx - W / 4))), y: Math.round(Math.max(0, Math.min(VIEW_H / 2, fy - VIEW_H / 4))) };
+        // 寄ったら、集団に合わせてなめらかに動かす（はじめはすぐその位置）
+        zoom = zoom ? { x: Math.round(zoom.x + (want2.x - zoom.x) * ZOOM_EASE), y: Math.round(zoom.y + (want2.y - zoom.y) * ZOOM_EASE) } : want2;
+      } else zoom = null;
     } else zoom = null;
     clock++;
     drawWorld(tick);
