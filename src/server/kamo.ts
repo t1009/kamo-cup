@@ -22,7 +22,7 @@ import {
   type Career,
   type Rival,
   type Stage,
-  COURSES,
+  ALL_COURSES,
   type Entrant,
   type Weather,
   bestSection,
@@ -266,7 +266,7 @@ export async function cupsOf(ctx: GameCtx, playerId: string, week: string): Prom
   for (const r of rows) {
     const players = JSON.parse(r.players) as (string | null)[];
     const me = players.indexOf(playerId);
-    const course = COURSES.find((x) => x.id === r.course);
+    const course = ALL_COURSES.find((x) => x.id === r.course);
     if (me < 0 || !course) continue;
     const fixed: FixedRace = {
       field: JSON.parse(r.field) as Entrant[],

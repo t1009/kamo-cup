@@ -24,7 +24,7 @@ import { getSeason, nextEgg, postTurn, seasonStandings, takeSlot } from './kamos
 import { cancelSg, cupMine, cupTick, enterSg, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
 import { createWatch, setWatchDelay, startWatch, watchView } from './kamowatch.ts';
 import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamoduel.ts';
-import { COURSES, RULES_LATEST, WEATHER_LABEL } from '../core/duckrace.ts';
+import { ALL_COURSES, RULES_LATEST, WEATHER_LABEL } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, walletView } from './kamowallet.ts';
 import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts';
 import { buyTicket, settleTickets, ticketView } from './kamoticket.ts';
@@ -641,7 +641,7 @@ export function createApp(deps: AppDeps) {
   app.get('/og/c/:file', async (c) => {
     const d = await getDuel(ctx, null, c.req.param('file').replace(/.png$/, '')).catch(() => null);
     if (!d) throw new GameError('画像が見つかりません', HTTP.notFound);
-    const course = COURSES.find((x) => x.id === d.course) ?? COURSES[0]!;
+    const course = ALL_COURSES.find((x) => x.id === d.course) ?? ALL_COURSES[0]!;
     const png = await encodePng(
       renderDuelCard({
         owner: d.owner,

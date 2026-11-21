@@ -21,7 +21,7 @@ import {
   foodRaceEffect,
   isBaseFood,
   eggTeaser,
-  COURSES,
+  ALL_COURSES,
   crowdBets,
   dailyFinal,
   feed,
@@ -838,7 +838,7 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
     renderSg(box, m, m.sg, msg);
     return;
   }
-  const course = COURSES.find((x) => x.id === m.course) ?? COURSES[0]!;
+  const course = ALL_COURSES.find((x) => x.id === m.course) ?? ALL_COURSES[0]!;
   if (m.heat === null) {
     // 今夜の出走表のあとに G1 に上がった（D147）: その場で CPU の G1 を走る（今週の画面のいつもの1戦のボタン）
     box.innerHTML = enPunct(
@@ -977,7 +977,7 @@ function renderSg(box: HTMLElement, m: CupMine, sg: SgMine, msg = ''): void {
     box.innerHTML = enPunct(`<section class="frame small center cup-box"><h2>KAMO CUP（SG）</h2>${tr('G1 を勝つと、KAMO CUP（SG）に出られます')}</section>`);
     return;
   }
-  const course = COURSES.find((x) => x.id === m.course) ?? COURSES[0]!;
+  const course = ALL_COURSES.find((x) => x.id === m.course) ?? ALL_COURSES[0]!;
   const courseHtml = `<div class="cup-course"><b>${esc(tr(course.name))}</b> ${weatherTag(m.weather)}</div>${courseBar(course)}`;
   const counts = { n: sg.waiting, size: sg.size, m: sg.delayMinutes };
   const status = sg.nightPlanned
@@ -1329,7 +1329,7 @@ function watchScreen(code: string): void {
     window.clearTimeout(timer);
     const back = () => watchScreen(code);
     if (v.heat) {
-      const course = COURSES.find((x) => x.id === v!.heat!.course) ?? COURSES[0]!;
+      const course = ALL_COURSES.find((x) => x.id === v!.heat!.course) ?? ALL_COURSES[0]!;
       const field = v.heat.field.map((e) => ({ ...e, isPlayer: false }));
       raceScreen(field, simulateRace(field, v.heat.seed, course, v.heat.weather, true), {
         title: trx(v.title ?? ''),
@@ -2661,7 +2661,7 @@ function paddock(): void {
 function formHtml(runs: readonly PastRun[], e: Entrant): string {
   const cell = (s: Section, n: number) => `<span class="fk ${n <= 2 ? 'good' : n >= FORM_BAD_RANK ? 'bad' : ''}">${tr(SECTION_LABEL[s])}${n}</span>`;
   const lines = runs.map((p) => {
-    const c = COURSES.find((x) => x.id === p.courseId)!;
+    const c = ALL_COURSES.find((x) => x.id === p.courseId)!;
     return `<span class="fl"><span class="fc">${tr(COURSE_SHORT[p.courseId] ?? '')}・${tr(WEATHER_LABEL[p.weather])}</span><b class="fp">${p.place}${tr('着')}</b>${SECTIONS.filter(
       (k) => c.segments.some((g) => g.kind === k),
     )
@@ -3654,7 +3654,7 @@ async function request<T>(path: string, body: unknown): Promise<T> {
 }
 
 /** コースを名前から引く（知らない名前なら最初のコース）。 */
-const courseOf = (id: string): Course => COURSES.find((c) => c.id === id) ?? COURSES[0]!;
+const courseOf = (id: string): Course => ALL_COURSES.find((c) => c.id === id) ?? ALL_COURSES[0]!;
 
 /** コースの状態の札（D161。良なら出さない）。 */
 function goingTag(g: Going | undefined): string {
@@ -4430,7 +4430,7 @@ interface MainView extends FinalView {
 
 /** 人のカモの夜のメインレースの予想（KAMO CUP の本戦・人が足りない夜の G1。D125）。 */
 function finalMain(v: MainView): void {
-  const course = COURSES.find((x) => x.id === (v.race?.course ?? v.course)) ?? COURSES[0]!;
+  const course = ALL_COURSES.find((x) => x.id === (v.race?.course ?? v.course)) ?? ALL_COURSES[0]!;
   const weather = v.race?.weather ?? v.weatherOf ?? 'hare';
   const title = v.kind === 'cup' ? `KAMO CUP ${tr('本戦')}` : tr('G1 メインレース');
   // 出走表（走らせたあとは、残った組から）。倍率と人数は枠番の順

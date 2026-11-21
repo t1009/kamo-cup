@@ -394,6 +394,62 @@ export const COURSES: readonly Course[] = [
   },
 ];
 
+/**
+ * 版3（2026-11-23 の卵）から増えるコース（D216。持ち主の「空がないコースがあってもいい。オール水とかも」）。
+ * 区間が1つだけのコース・2つだけのコース・交互のコース。全長はどれも RACE_LEN。
+ */
+export const EXTRA_COURSES: readonly Course[] = [
+  { id: 'oike', name: '大池わたりコース', note: '水だけ', segments: [{ kind: 'swim', len: 300 }] },
+  { id: 'harappa', name: '原っぱかけっこコース', note: '陸だけ', segments: [{ kind: 'run', len: 300 }] },
+  { id: 'oozora', name: '大空わたりコース', note: '空だけ', segments: [{ kind: 'fly', len: 300 }] },
+  {
+    id: 'kawabe',
+    name: '川べりコース',
+    note: '空がない（陸と水）',
+    segments: [
+      { kind: 'run', len: 150 },
+      { kind: 'swim', len: 150 },
+    ],
+  },
+  {
+    id: 'numa',
+    name: '沼地コース',
+    note: '陸と水が交互',
+    segments: [
+      { kind: 'run', len: 75 },
+      { kind: 'swim', len: 75 },
+      { kind: 'run', len: 75 },
+      { kind: 'swim', len: 75 },
+    ],
+  },
+  {
+    id: 'oka',
+    name: '丘の上コース',
+    note: '水がない（陸と空）',
+    segments: [
+      { kind: 'run', len: 160 },
+      { kind: 'fly', len: 140 },
+    ],
+  },
+  {
+    id: 'mizuumi',
+    name: '湖と空コース',
+    note: '陸がない（水と空）',
+    segments: [
+      { kind: 'swim', len: 140 },
+      { kind: 'fly', len: 160 },
+    ],
+  },
+];
+/** ぜんぶのコース（id から探すとき。古い記録も新しい記録も）。 */
+export const ALL_COURSES: readonly Course[] = [...COURSES, ...EXTRA_COURSES];
+/** 増えたコースが出る決まりの版（D216）。 */
+const MORE_COURSES_RULES = 3;
+/** その日（卵の日）のレース表に出るコース（版3から増える。版2までは前の5コースのまま、今日までの記録の再現が変わらない）。 */
+export function coursesFor(date: string): readonly Course[] {
+  return rulesFor(date) >= MORE_COURSES_RULES ? ALL_COURSES : COURSES;
+}
+
 /** コースの、ある位置の区間。 */
 export function kindAt(course: Course, pos: number): Section {
   let x = 0;
@@ -1407,6 +1463,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
   // 版2（D198・D202・D204）: 育成レースに障害物（陸の石・水の流木）。未勝利戦にも作戦。今日の卵は1日の上限なし・成長の型と衰え・自分で引退・格上挑戦・G1 のあとも走る
   { version: 2, from: '2026-11-16' },
+  // 版3（D216）: コースが増える（水だけ・陸だけ・空だけ・空のない・交互など）
+  { version: 3, from: '2026-11-23' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;
@@ -2108,6 +2166,8 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   const r = rng(hashSeed(card));
   // 今週のイベント: その天気・コースが半分ほどの確率で出る（src/core/duckevent.ts）
   const ev = weekEvent(c.date);
+  // その日に出るコース（版3から増える。D216）
+  const pool = coursesFor(c.date);
   const used = new Set<string>();
   const out: RaceOption[] = [];
   for (let k = 0; k < count; k++) {
@@ -2117,9 +2177,9 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     const pickFavored = lean && favored.length > 0;
     // 乱数は先に1回だけ引く（find の中で引くと、比べるたびに別の数になり、どれにも当たらないことがある）
     const pick = r();
-    const favoredCourse = pickFavored ? COURSES.find((x) => x.id === favored[Math.floor(pick * favored.length)]) : undefined;
-    let course = favoredCourse ?? COURSES[Math.floor(pick * COURSES.length)]!;
-    while (used.has(course.id)) course = COURSES[Math.floor(r() * COURSES.length)]!;
+    const favoredCourse = pickFavored ? pool.find((x) => x.id === favored[Math.floor(pick * favored.length)]) : undefined;
+    let course = favoredCourse ?? pool[Math.floor(pick * pool.length)]!;
+    while (used.has(course.id)) course = pool[Math.floor(r() * pool.length)]!;
     used.add(course.id);
     const w = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
     const weather = ev.weather && lean ? ev.weather : w;
