@@ -513,6 +513,8 @@ export interface RaceResult {
   effects: { i: number; kind: EffectKind; from: number; to: number }[];
   /** コースの障害物（決まりの版2の育成レースだけ。ほかは空）。 */
   obstacles: Obstacle[];
+  /** 作戦を忘れて自在で走ったカモ（出走表の添字。決まりの版3から。D231）。 */
+  forgot?: number[];
 }
 
 /**
@@ -532,6 +534,7 @@ const SEED_SALT = {
   finalOwner: 0x1b873593,
   traitChoices: 0x6c8e9cf5,
   obstacle: 0x7f4a7c15,
+  tacticWits: 0x2f6b1d93,
 } as const;
 const SEX_HASH = { mul: 0x9e3779b1, topBit: 31 } as const;
 
@@ -841,6 +844,18 @@ const OBSTACLE = { from: 0.25, span: 0.5, half: 0.6, trip: 0.45, wits: 0.1, tick
 /** 障害物が出る決まりの版（D198）。 */
 const OBSTACLE_RULES = 2;
 
+/**
+ * 作戦を守るかは賢さしだい（D231。持ち主の「戦略通りに動いてくれるかどうかってのも、『賢さ』に応じてすすめたらいい」）。決まりの版3から。
+ * レースの始めに、先行・差しの作戦を守るかを決める。守る見込みは base + perWits × 賢さ（賢さは -2〜+2）。守らなかったカモは、そのレースは自在で走る。
+ */
+const TACTIC_WITS_RULES = 3;
+const TACTIC_KEEP = { base: 0.75, perWits: 0.1 } as const;
+
+/** 作戦を守る見込み（0〜1。賢さ -2 で 0.55、0 で 0.75、+2 で 0.95）。 */
+export function tacticKeepChance(wits: number): number {
+  return Math.max(0, Math.min(1, TACTIC_KEEP.base + TACTIC_KEEP.perWits * wits));
+}
+
 /** 障害物を置く（陸と水の区間に1つずつ。種から決まり、レースのでたらめの数とは別の並びを使う）。 */
 function placeObstacles(course: Course, ro: () => number, lanes: number): Obstacle[] {
   const out: Obstacle[] = [];
@@ -858,7 +873,7 @@ function placeObstacles(course: Course, ro: () => number, lanes: number): Obstac
 /** 性格の絵（汗・音符）を出す tick の長さ。 */
 const NOTE_TICKS = 12;
 /** 実況の時刻（tick）: スタートのあとの性格・得意な天気・気質の手がかり・まじめ。 */
-const TALK_TICK = { nebosuke: 3, kowagari: 5, kimagure: 6, nonbiri: 8, weatherFan: 10, temper: 6, wits: 12, majime: 60 } as const;
+const TALK_TICK = { forgot: 4, nebosuke: 3, kowagari: 5, kimagure: 6, nonbiri: 8, weatherFan: 10, temper: 6, wits: 12, majime: 60 } as const;
 /** 目立ちたがりの実況（from tick を過ぎ、cycle tick ごと、添字×laneStep の時）。 */
 const MEDACHI_TALK = { from: 12, cycle: 40, laneStep: 3 } as const;
 /** お調子者の実況を始める tick。 */
@@ -895,7 +910,7 @@ export function bestSection(a: Ability): Section {
  * @param rules 決まりの版（2 から障害物。育成レースだけがカモの日付の版を渡す。ほかは 1）
  */
 export function simulateRace(
-  entrants: readonly Entrant[],
+  entrants0: readonly Entrant[],
   seed: number,
   course: Course,
   weather: Weather,
@@ -903,6 +918,18 @@ export function simulateRace(
   going: Going = 'ryo',
   rules = 1,
 ): RaceResult {
+  // 作戦を守るか（D231。版3から）。忘れたカモは、このレースは自在で走る。ほかの乱数の並びを変えないよう、別の乱数で決める
+  const rt = rng(seed ^ SEED_SALT.tacticWits);
+  const forgot: number[] = [];
+  const entrants: readonly Entrant[] =
+    rules >= TACTIC_WITS_RULES
+      ? entrants0.map((e, i) => {
+          if (!e.tactic || e.tactic === 'jizai') return e;
+          if (rt() < tacticKeepChance(statOf(e.ability, 'wits'))) return e;
+          forgot.push(i);
+          return { ...e, tactic: 'jizai' };
+        })
+      : entrants0;
   const r = rng(seed);
   const n = entrants.length;
   const bounds = boundaries(course);
@@ -962,6 +989,9 @@ export function simulateRace(
     talked.add(key);
     events.push({ tick, who, text: `${name(i)}、${text}`, i, stat, dir });
   };
+  // 自分のカモが作戦を忘れたら、実況で知らせる（賢さを読む手がかり。D231）
+  for (const i of forgot)
+    sayStat(TALK_TICK.forgot, 'kitsune', i, 'wits', -1, `作戦（${TACTIC_LABEL[entrants0[i]!.tactic ?? 'jizai']}）を忘れて、自分の走りをしている`);
   const senkoCount = entrants.filter((e) => e.tactic === 'senko').length;
   // 気まぐれは、レースごとの機嫌（種で決まる）
   const whim = entrants.map((e) => (hasTrait(e.ability, 'kimagure') ? (r() - RAND_CENTER) * WHIM.spread : 0));
@@ -1350,7 +1380,7 @@ export function simulateRace(
     return out.map((x) => Math.round((x / TICKS_PER_SEC) * SPLIT_ROUND) / SPLIT_ROUND);
   });
   events.sort((a, b) => a.tick - b.tick);
-  return { track, lat: latTrack, order, finish, splits, events, effects, obstacles };
+  return { track, lat: latTrack, order, finish, splits, events, effects, obstacles, ...(rules >= TACTIC_WITS_RULES ? { forgot } : {}) };
 }
 
 // ---------------------------------------------------------------- 新聞の印と、決勝の賭け

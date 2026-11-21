@@ -307,6 +307,10 @@ export const EN: Record<string, string> = {
   '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
+  '作戦（先行）を忘れて、自分の走りをしている': 'forgot the plan (Front) and is running its own race',
+  '作戦（差し）を忘れて、自分の走りをしている': 'forgot the plan (Closer) and is running its own race',
+  '作戦（先行）を忘れて、自在で走った（賢さの手がかり）': 'Forgot the plan (Front) and ran its own race (a clue to its smarts)',
+  '作戦（差し）を忘れて、自在で走った（賢さの手がかり）': 'Forgot the plan (Closer) and ran its own race (a clue to its smarts)',
   '今日のカモの画面。大きなボタンで次のレースへ。下の「予想する」は、だれでも無料の予想レース':
     'Your duck today. The big button starts the next race. "Predict" below is a free prediction race for everyone',
   '卵をタップして割り、名前をつけたら1戦目。登録はいりません': 'Tap the egg to hatch it, name your duck, and run race 1. No sign-up needed',

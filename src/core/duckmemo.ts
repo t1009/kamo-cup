@@ -4,6 +4,7 @@
  * 隠れた能力そのものは見ない。
  */
 import {
+  TACTIC_LABEL,
   STATS,
   QUIRKS,
   RACE_LEN,
@@ -232,6 +233,9 @@ export function raceReview(field: readonly Entrant[], result: RaceResult, me: nu
   const lines: string[] = [];
   const parts = SECTIONS.flatMap((s, i) => (ranks[i] ? [`${SECTION_LABEL[s]} ${ranks[i]}位`] : []));
   if (parts.length) lines.push(`区間の順位：${parts.join('・')}（${field.length}羽中）`);
+  // 作戦を忘れて自在で走った（D231。賢さを読む手がかり）
+  const plan = field[me]?.tactic;
+  if (result.forgot?.includes(me) && plan && plan !== 'jizai') lines.push(`作戦（${TACTIC_LABEL[plan]}）を忘れて、自在で走った（賢さの手がかり）`);
   if (trained) {
     const len = course.segments.filter((g) => g.kind === trained).reduce((a, g) => a + g.len, 0);
     const longest = recommendedTraining(course);
