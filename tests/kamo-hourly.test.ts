@@ -17,7 +17,8 @@ import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 /** 版2の日（今日の卵の日付）。 */
-const DAY = '2026-11-23';
+// 11-22（版2）の決まりで確かめる（版3の 11-23 からは、21時の回と昼の KAMO CUP（SG）がない。D227）
+const DAY = '2026-11-22';
 const PREP = { training: 'swim', food: 'sakana', tactic: 'sashi' } as const;
 
 /** テスト用のサーバー（時計を動かせる）。 */
@@ -140,7 +141,7 @@ describe('毎時の予想レース（D217）', () => {
     expect((await pick(s, pidN(30), `h:${DAY}:21`, 1)).status).toBe(400);
     // 23時のあとは、次の日の0時
     s.clock.set(`${DAY}T23:30:00+09:00`);
-    expect((await hubOf(s, pidN(30))).next.race).toBe('h:2026-11-24:00');
+    expect((await hubOf(s, pidN(30))).next.race).toBe('h:2026-11-23:00');
   });
 
   it('夜21時の予想は前のまま 100pt × 倍率', async () => {

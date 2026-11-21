@@ -40,14 +40,14 @@ export const PRESS_ZIP = 'kamo-cup-press-kit.zip';
 export const PRESS_TEXT = {
   short: 'お金を賭けない、ドット絵のカモの育成レースゲーム',
   middle:
-    '毎日届く卵からカモを育て、その日のうちに G1 をめざすブラウザゲーム。隠れた得意を、走りや手ごたえから読み当てる。毎晩21時は人のカモどうしの KAMO CUP。登録なし・無料、お金は賭けません。',
+    '毎日届く卵からカモを育て、その日のうちに G1 をめざすブラウザゲーム。隠れた得意を、走りや手ごたえから読み当てる。最後の1戦は KAMO CUP。登録なし・無料、お金は賭けません。',
   long: [
     '『KAMO CUP（カモカップ）』は、ブラウザで遊べる、ドット絵のカモの育成レースゲームです。毎日0時に新しい卵が届き、かえったカモに名前をつけて、その日のうちに未勝利戦から G1 をめざします。1レースは1分ほどです。',
     'カモには、陸・水・空のどこが得意か、どんな性格かなどの能力がありますが、画面には出ません。調教の手ごたえ、好物への反応、区間ごとの順位、実況のひとことから「読みメモ」に手がかりがたまり、それを読んで調教・エサ・作戦を選びます。',
-    '毎晩21時は、その日に勝ち上がった人のカモどうしが走る KAMO CUP。だれでも無料の予想に参加でき、当てた人が少ないほど高い配当になります。結果は「上位〇%」「〇人中△人だけ」のカードになり、ネタばれせずにシェアできます。',
+    'G1 を勝てば、最後の1戦は KAMO CUP。毎時0分の予想レースは無料で予想でき、当てた人が少ないほど高配当。結果は「上位〇%」「〇人中△人だけ」のカードで、ネタばれせずにシェアできます。',
     '絵はすべて16色のパレットで1ドットずつ描いたものです。お金を賭ける要素・ガチャ・ポイントの販売はなく、登録しなくても遊べます。',
   ].join(''),
-  en: "KAMO CUP is a free browser game about raising pixel-art ducks and racing them. A new egg arrives every day at midnight (JST); hatch it, read its hidden strengths from how it runs, and take it from the maiden race to the G1 within the day. Every night at 21:00 JST, players' ducks race in the KAMO CUP. No sign-up and no money involved.",
+  en: "KAMO CUP is a free browser game about raising pixel-art ducks and racing them. A new egg arrives every day at midnight (JST); hatch it, read its hidden strengths from how it runs, and take it from the maiden race to the G1 within the day. Win a G1 and your duck's final race is the KAMO CUP. Predict the hourly race for free. No sign-up and no money involved.",
 } as const;
 
 /** HTML に埋めこめるよう、&・<・>・" を文字参照に置きかえる。 */

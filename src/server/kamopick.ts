@@ -9,6 +9,7 @@
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
+import { nightless } from '../core/duckcup.ts';
 import { CUP_PICK_PT, HOURLY_PICK_PT, cupOption, cupPrepCloseAt, fillNote, hourlyField, hourlyKey, hourlyOption, isHourlySlot } from '../core/duckcup.ts';
 import { ALL_COURSES, parimutuelOdds, simulateRace, type Entrant, type Rival, type Weather } from '../core/duckrace.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -72,7 +73,8 @@ export interface PredictHub {
   next: PickRaceView;
   last: PickRaceView | null;
   cups: PickRaceView[];
-  night: { startAt: string; openAt: string; open: boolean; closed: boolean; mine: number | null; payout: number | null };
+  /** 夜21時の予想レース（版3の日はない。D227）。 */
+  night: { startAt: string; openAt: string; open: boolean; closed: boolean; mine: number | null; payout: number | null } | null;
 }
 
 /** その時の発走の時刻（ミリ秒。日本時間のその時の0分）。 */
@@ -84,7 +86,7 @@ function slotStart(date: string, hour: number): number {
 function slotsAround(now: number): Slot[] {
   const out: Slot[] = [];
   for (const d of [jstDate(now - DAY_MS), jstDate(now), jstDate(now + DAY_MS)])
-    for (let h = 0; h < HOURS_PER_DAY; h++) if (isHourlySlot(h)) out.push({ date: d, hour: h, key: hourlyKey(d, h), start: slotStart(d, h) });
+    for (let h = 0; h < HOURS_PER_DAY; h++) if (isHourlySlot(h, d)) out.push({ date: d, hour: h, key: hourlyKey(d, h), start: slotStart(d, h) });
   return out;
 }
 
@@ -305,6 +307,20 @@ async function outcomeOf(ctx: GameCtx, salt: string, race: string): Promise<{ ba
   return { base: CUP_PICK_PT, winnerLane: res?.winnerLane ?? null, odds: oddsOf(await pickCounts(ctx, race, cup.seats.length)) };
 }
 
+/**
+ * 1つの予想レースのようす（的中カード用。D227）。毎時の予想レース（h:日付:時）と、版2の昼の KAMO CUP（sg:組）。なければ null。
+ * @returns レースのようすと、その日付（カードの日付）
+ */
+export async function pickRaceOf(ctx: GameCtx, salt: string, race: string, playerId: string): Promise<{ view: PickRaceView; date: string } | null> {
+  if (race.startsWith(HOURLY_HEAD)) {
+    const row = await hourlyRow(ctx, race);
+    return row ? { view: await hourlyView(ctx, salt, row, playerId), date: row.date } : null;
+  }
+  if (!race.startsWith(SG_HEAD)) return null;
+  const cup = await dayCupOf(ctx, Number(race.slice(SG_HEAD.length)));
+  return cup ? { view: await sgView(ctx, salt, cup, playerId), date: cup.date } : null;
+}
+
 /** 発走の過ぎた予想のうち、まだ足していない的中を足す（外れも 0 で記帳して、次から見に行かない。同じレースは1回だけ）。 */
 export async function settlePicks(ctx: GameCtx, salt: string, playerId: string): Promise<void> {
   const picks = await ctx.db.all<{ race: string; lane: number }>(
@@ -339,13 +355,15 @@ export async function predictHub(ctx: GameCtx, salt: string, playerId: string | 
     next: await hourlyView(ctx, salt, nextRow, playerId),
     last: prevRow ? await hourlyView(ctx, salt, prevRow, playerId) : null,
     cups: await Promise.all(cups.map((c) => sgView(ctx, salt, c, playerId))),
-    night: {
-      startAt: new Date(finalCloseAt(today)).toISOString(),
-      openAt: new Date(cupPrepCloseAt(today)).toISOString(),
-      open: now >= cupPrepCloseAt(today),
-      closed: now >= finalCloseAt(today),
-      mine: bet ? Number(bet.lane) : null,
-      payout: paid ? Number(paid.amount) : null,
-    },
+    night: nightless(today)
+      ? null
+      : {
+          startAt: new Date(finalCloseAt(today)).toISOString(),
+          openAt: new Date(cupPrepCloseAt(today)).toISOString(),
+          open: now >= cupPrepCloseAt(today),
+          closed: now >= finalCloseAt(today),
+          mine: bet ? Number(bet.lane) : null,
+          payout: paid ? Number(paid.amount) : null,
+        },
   };
 }

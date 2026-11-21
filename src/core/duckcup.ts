@@ -19,6 +19,8 @@ import {
   careerV2,
   countsForRank,
   coursesFor,
+  KAMO_CUP_RULES,
+  rulesFor,
   hashSeed,
   makeAbility,
   rng,
@@ -69,9 +71,15 @@ export function sgQualified(c: { races: readonly Pick<RaceRecord, 'stage' | 'pla
   return c.races.some((r) => r.stage === 'kessho' && r.place === 1);
 }
 
-/** その日が KAMO CUP（SG）の決まりか（決まりの版2の日。版1の日は、G1 のカモがみな出る夜の KAMO CUP のまま）。 */
+/** その日は21時の回（夜の KAMO CUP と夜の予想レース）がない日か（版3＝2026-11-23 から。D227。持ち主の「21時の回そのものをやめる」）。 */
+export function nightless(date: string): boolean {
+  return rulesFor(date) >= KAMO_CUP_RULES;
+}
+
+/** その日が KAMO CUP（SG）の決まりか（決まりの版2の日。版1の日は、G1 のカモがみな出る夜の KAMO CUP のまま。版3からはない）。 */
 export function sgDay(date: string): boolean {
-  return careerV2({ date, eggNo: 0 });
+  // 版3（D227）からは、KAMO CUP は出走権をとったカモの最後の1戦（待たずに走る。レジェンドのカモで埋める）
+  return careerV2({ date, eggNo: 0 }) && rulesFor(date) < KAMO_CUP_RULES;
 }
 
 /** その夜の種類: KAMO CUP（組あり）・メインレース（人の G1）・みんなのカモ（だれも G1 にいない）。 */
@@ -204,9 +212,13 @@ const HOURLY_CPU_COND_RANGE = 0.1;
 /** 毎時のレースの乱数の種に混ぜる数（人のカモの並び・名物のカモの並び・CPU・枠順を別の乱数にする）。 */
 const HOURLY_SALT = { ghosts: 0x1b873593, stars: 0x5bd1e995, cpu: 0x27d4eb2f, lanes: 0x68e31da4 } as const;
 
-/** その時に毎時の予想レースがあるか（0〜23時のうち、21時のほか）。 */
-export function isHourlySlot(hour: number): boolean {
-  return Number.isInteger(hour) && hour >= 0 && hour < HOURS_PER_DAY && hour !== HOURLY_SKIP_HOUR;
+/**
+ * その時に毎時の予想レースがあるか（0〜23時。版2までの日は、夜の KAMO CUP のある21時のほか）。
+ * @param date その日（版3＝2026-11-23 からは21時の回がないので、21時にもある。D227）。なければ前のまま21時はない
+ */
+export function isHourlySlot(hour: number, date?: string): boolean {
+  const nightless = date !== undefined && rulesFor(date) >= KAMO_CUP_RULES;
+  return Number.isInteger(hour) && hour >= 0 && hour < HOURS_PER_DAY && (nightless || hour !== HOURLY_SKIP_HOUR);
 }
 
 /** 毎時の予想レースの番号（「h:2026-11-23:14」）。予想の帳面と pt の記帳の番号に使う。 */

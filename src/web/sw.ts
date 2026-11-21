@@ -19,12 +19,6 @@ interface FetchEvt extends ExtendableEvt {
   request: Request;
   respondWith(r: Response | Promise<Response>): void;
 }
-interface MessageEvt extends ExtendableEvt {
-  data: unknown;
-}
-interface NotificationEvt extends ExtendableEvt {
-  notification: { close(): void; data: unknown };
-}
 interface WindowClientLike {
   url: string;
   focus(): Promise<unknown>;
@@ -33,7 +27,7 @@ interface WindowClientLike {
 interface SwScope {
   location: Location;
   registration: {
-    showNotification(title: string, opts: { body: string; icon: string; badge?: string; tag: string; data: unknown; lang: string }): Promise<void>;
+    pushManager?: { getSubscription(): Promise<{ unsubscribe(): Promise<boolean> } | null> };
   };
   clients: {
     claim(): Promise<void>;
@@ -41,23 +35,14 @@ interface SwScope {
     openWindow(url: string): Promise<unknown>;
   };
   skipWaiting(): Promise<void>;
-  addEventListener(t: 'install' | 'activate' | 'push', f: (e: ExtendableEvt) => void): void;
+  addEventListener(t: 'install' | 'activate', f: (e: ExtendableEvt) => void): void;
   addEventListener(t: 'fetch', f: (e: FetchEvt) => void): void;
-  addEventListener(t: 'message', f: (e: MessageEvt) => void): void;
-  addEventListener(t: 'notificationclick', f: (e: NotificationEvt) => void): void;
 }
 const sw = self as unknown as SwScope;
 
 const SHELL = `kamo-shell-${__VERSION__}`;
 const RUNTIME = 'kamo-runtime';
-const META = 'kamo-meta';
-const LANG_KEY = '/__kamo_lang';
 const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
-/** 通知の文（毎晩同じ。中身のない通知なので、ここで出す）。 */
-const NOTE = {
-  ja: { title: 'KAMO CUP 今夜のレース', body: '20時30分に今夜の出走表が決まります。G1 の調教と、今夜の予想はお早めに' },
-  en: { title: 'KAMO CUP tonight', body: "Tonight's field is set at 20:30 JST. Set your G1 plan and make your picks." },
-};
 
 sw.addEventListener('install', (e) => {
   e.waitUntil(
@@ -74,7 +59,11 @@ sw.addEventListener('activate', (e) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('kamo-shell-') && k !== SHELL).map((k) => caches.delete(k))))
-      .then(() => sw.clients.claim()),
+      .then(() => sw.clients.claim())
+      // 毎晩の通知（D148）は D227 で外した。前に受け取る設定にした端末は、送り先を消す
+      .then(() => sw.registration.pushManager?.getSubscription())
+      .then((sub) => sub?.unsubscribe())
+      .catch(() => undefined),
   );
 });
 
@@ -138,36 +127,4 @@ sw.addEventListener('fetch', (e) => {
     return;
   }
   if (FONT_HOSTS.has(url.hostname)) e.respondWith(staleWhileRevalidate(req, (p) => e.waitUntil(p)));
-});
-
-// 画面から言葉を教わる（通知の文に使う）
-sw.addEventListener('message', (e) => {
-  const d = e.data as { type?: unknown; lang?: unknown } | null;
-  if (d?.type === 'lang' && (d.lang === 'ja' || d.lang === 'en')) {
-    const lang = d.lang;
-    e.waitUntil(caches.open(META).then((c) => c.put(LANG_KEY, new Response(lang))));
-  }
-});
-
-sw.addEventListener('push', (e) => {
-  e.waitUntil(
-    (async () => {
-      const hit = await (await caches.open(META)).match(LANG_KEY);
-      const lang = (await hit?.text()) === 'en' ? 'en' : 'ja';
-      const t = NOTE[lang];
-      await sw.registration.showNotification(t.title, { body: t.body, icon: '/kamo-icon-192.png', tag: 'kamo-tonight', data: { url: '/?from=push' }, lang });
-    })(),
-  );
-});
-
-sw.addEventListener('notificationclick', (e) => {
-  e.notification.close();
-  e.waitUntil(
-    (async () => {
-      const list = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const open = list.find((c) => new URL(c.url).origin === sw.location.origin);
-      if (open) return open.focus();
-      return sw.clients.openWindow('/?from=push');
-    })(),
-  );
 });

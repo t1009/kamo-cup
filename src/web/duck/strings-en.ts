@@ -307,6 +307,15 @@ export const EN: Record<string, string> = {
   '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
+  '3日つづけて当てる': 'Hit 3 days in a row',
+  '3日連続的中': '3-day hit streak',
+  '7日つづけて予想する': 'Predict 7 days in a row',
+  予想レースを1回当てる: 'Hit a prediction race once',
+  'KAMO CUP に出走（最後の1戦）': 'Run the KAMO CUP (final race)',
+  'KAMO CUP の出走権を獲得しました！ 10羽立て（レジェンドのカモも出ます）。走ったら引退です（勝てば KAMO CUP 優勝）。':
+    'Your duck earned a KAMO CUP entry! 10 ducks, legends included. It retires after the race (a win means KAMO CUP champion).',
+  'KAMO CUP（最後の1戦）': 'KAMO CUP (final race)',
+  'KAMO CUP の出走権を獲得！': 'KAMO CUP entry earned!',
   友だちと勝負: 'Race a friend',
   '今日のカモか、育てたカモで、挑戦状を作って友だちと1対1。今日の順位には入りません':
     "Send a challenge with today's duck or one you raised, and race a friend 1 on 1. It doesn't count for today's standings",

@@ -17,12 +17,6 @@ KAMO_CONTACT = ""
 # ベータの席の数（先着。0 で席なし。D184）と、満席のときに案内する公式の SNS の URL
 KAMO_BETA_SEATS = "30"
 KAMO_SNS_URL = ""
-# 毎晩の通知（D148）の公開鍵。秘密鍵は `npx wrangler secret put VAPID_PRIVATE_KEY`。鍵は `npx tsx scripts/make-vapid.ts` で作る（空なら通知のボタンを出さない）
-VAPID_PUBLIC_KEY = "BJj_75aS65czT8CZbSQvoPOuVbP6kPftyDJp9F9DWMOvjxDykpR55SMIAKGt_Rw3_38u3PzrdD-vKnlTYDHYra0"
-# 通知の送り主の連絡先（https の URL か mailto:）。空なら PUBLIC_ORIGIN
-VAPID_SUBJECT = ""
-# 通知を1回（1分）に送る数。無料の Workers は40まで、有料（Paid）なら900まで上げられる（1晩20回 × この数が、送れる人数）
-KAMO_PUSH_BATCH = "40"
 
 [assets]
 directory = "./dist"
@@ -40,7 +34,4 @@ database_name = "kamo-cup"
 database_id = "bb3ceb51-082d-4009-b500-fdc455bd94f9"
 migrations_dir = "migrations"
 
-# 時間で動くのは毎晩の通知だけ（D148）。レースの締切と結果は、見に来たときに時刻で判断する
-# 日本時間 20時10分〜20時29分（UTC 11:10〜11:29）の1分ごとに、まだ送っていない人へ KAMO_PUSH_BATCH 件ずつ
-[triggers]
-crons = ["10-29 11 * * *"]
+# 時間で動くものはない（毎晩の通知と Cron は D227 で外した）。レースの締切と結果は、見に来たときに時刻で判断する

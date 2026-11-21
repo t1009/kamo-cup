@@ -35,14 +35,11 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ol class="guide">
           <li>今日の卵は一羽ずつちがいます（能力の合計は全員おなじ）。自分のカモの得意は、自分で読みます。レース表（コース・天気・レース名）は全員おなじなので、「今日の G2」の話ができます</li>
           <li>挑戦状のリンクをコメント欄に貼ると、リスナーが1対1で挑めます</li>
-          <li>21時の「今夜の予想レース」は、「配信で一緒に見る部屋」を作ると、配信の遅れに合わせてネタバレなしで、みんなで見られます</li>
         </ol>
         <p>未勝利戦を勝ち上がったあと、次のレースの前に数秒だけ広告の枠が出ます（いまは本物の広告ではなく、枠だけです。D223）。</p>
         <h2>音楽・効果音</h2>
         <p>音楽：魔王魂（https://maou.audio/）。効果音：こんとどぅふぇ（https://conte-de-fees.com/）・イワシロ音楽素材（https://iwashiro-sounds.work/）。配信や動画で流してかまいません（音の素材だけを取り出して配ることはできません）。</p>
-        <h2>配信モード</h2>
-        <p>画面を広く、字とレースの絵を大きくします（パソコンの配信向け）。この端末で覚えます。</p>
-        <div class="btns"><button class="btn dot" data-stream-toggle>配信モードを切りかえる</button></div>`;
+`;
     case 'how':
       return `
         <h2>1日の流れ</h2>
@@ -54,7 +51,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>L を勝つと重賞。G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。</li>
           <li><b>L では4着以下が3回続くと、重賞では2回続くと引退</b>です（上のクラスに上がったら数え直し）。崩れなければ、10戦まで走れます。</li>
           <li><b>KAMO CUP は G1 の上の SG。</b>G1 に上がったら、G1（CPU）・G2・G3 から選んで走れます。G1 を勝ったカモだけが KAMO CUP（SG）に申し込めます（調教・エサ・作戦もそのとき決める）。申し込んだら、発走まではほかのレースを走れません（組が決まる前なら取り消せます）。</li>
-          <li>KAMO CUP（SG）は10羽立て。申し込みが10羽そろうたびに、10羽目の15分後に発走します（昼でも夜でも）。毎晩21時には、そのとき組待ちのカモで必ず1回（20時30分に出走表が決まり、足りない枠は前の夜の G1 のカモや名物のカモで埋めます）。勝っても負けても、そのあとも走れます。重賞（G3・G2）と G1 は8羽立てです。</li>
+          <li>G1 を勝つと KAMO CUP の出走権。次の1戦が KAMO CUP（最後の1戦。10羽立て）で、待たずに走れます。人のカモが足りない枠は、レジェンドのカモが埋めます。走ったら引退です（勝てば KAMO CUP 優勝）。重賞（G3・G2）と G1 は8羽立てです。</li>
           <li>出走前に、レースを選び、調教し、エサをあげる。L からは作戦も選ぶ。迷ったら「おすすめで決める」。</li>
           <li>カモによっては、生まれつきの「くせ」（赤）があります（出遅れぐせ・雨ぎらいなど）。くせがあるぶん、得意な区間が速くなっています。くせが出る場面（雨ぎらいなら雨のレース）を避けるのがコツ。わざ（青）はレースと調教で覚えます。</li>
           <li>引退したら「読み当て」。得意な区間・天気・性格を当てる。引退カードには、その日の走りから「ひとこと」が付き、今日の卵を育てた全員の中の順位が出ます。答えは載らないので、そのままシェアできます。</li>
@@ -80,10 +77,9 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ul class="guide"><li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送ります。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）。</li></ul>
         <h2>予想する</h2>
         <p>ホームの「予想する」から、1レースに1羽予想できます（無料の pt。外れても減りません）。当てた人が少ないほど高配当です。</p>
-        <ul class="guide"><li><b>毎時の予想レース</b>: 毎時0分に発走（21時は KAMO CUP なのでお休み）。最近の G1・G2 を走った人のカモと名物のカモの10羽。次に発走するレースを、発走まで予想できます。当たりは 20pt × 倍率。</li>
+        <ul class="guide"><li><b>毎時の予想レース</b>: 毎時0分に発走。最近の G1・G2 を走った人のカモと名物のカモの10羽。次に発走するレースを、発走まで予想できます。当たりは 20pt × 倍率。当てたら「〇人中△人だけ」の的中カードをシェアできます。</li>
           <li><b>昼の KAMO CUP（SG）</b>: 10羽そろって組が決まってから、15分後の発走まで。当たりは 100pt × 倍率。</li>
-          <li><b>21時のメインレース</b>: 毎晩21時の KAMO CUP（SG）（申し込みのない夜は、みんなのカモのレース）。出走表が決まる20時30分から、締切の21時まで。当たりは 100pt × 倍率。</li>
-          <li><b>pt で買う予想</b>: 2連単（1着と2着を順番どおり）とワイド（選んだ2羽がどちらも3着以内）。1枚100pt、種類ごと1枚。当てた人が少ないほど高配当（払い戻しは集まった pt の8割）。</li></ul>
+</ul>
         <p>締切のあと、全員で同じレースを見ます。</p>`;
     case 'terms':
       return `
@@ -126,7 +122,6 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>シェアのリンクから来たとき: どのリンク（引退カード・挑戦状）から来たか。来た人とシェアした人の両方にお礼の pt を入れるためと、同じ人のずるを防ぐためだけに使います</li>
           <li>どこまで遊んだかの人数（卵を割った・2戦目に出た・シェアを押した、など決まった出来事だけを日ごとの人数で数えます。1人1日1回を見分けるための端末の番号は3日で消します）</li>
           <li>端末の中だけに保存するもの（音の設定・図鑑の写し）。サーバーには送りません</li>
-          <li>毎晩の通知を受け取ると決めたとき（任意）: ブラウザの会社が発行する通知の送り先（URL）と、表示の言葉。毎晩20時20分ごろの通知を送るためだけに使い、「通知をやめる」で消します。届かなくなった送り先も消します</li>
           <li>Google・LINE とつないだとき（任意）: そのアカウントの番号（提供元が決めた、あなたを見分ける番号）だけ。名前・メールアドレス・写真は受け取りません。ほかの端末で同じ記録をよびだすためだけに使います</li>
         </ul>
         <h2>2. 使う目的</h2>
@@ -165,14 +160,11 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <ol class="guide">
           <li>Every duck is different today (everyone has the same total ability). Read your own duck's strengths. The race card (course, weather, race names) is the same for everyone, so you can talk about today's G2</li>
           <li>Paste a challenge link in your chat, and viewers can race you one on one</li>
-          <li>For tonight's 21:00 prediction race, make a "watch together" room: it follows your stream delay, so nobody gets spoiled</li>
         </ol>
         <p>After a duck wins its way out of the maiden races, a short ad break (a few seconds) shows before the next race. For now it is only an empty ad space, not a real ad.</p>
         <h2>Music and sound effects</h2>
         <p>Music: MaouDamashii (https://maou.audio/). Sound effects: Conte de Fees (https://conte-de-fees.com/) and Iwashiro Sounds (https://iwashiro-sounds.work/). You can play them on streams and in videos (but you may not extract and share the sound files themselves).</p>
-        <h2>Stream mode</h2>
-        <p>A wider screen with bigger text and race view (for PC streaming). Saved on this device.</p>
-        <div class="btns"><button class="btn dot" data-stream-toggle>Toggle stream mode</button></div>`;
+`;
     case 'how':
       return `
         <h2>A day of KAMO CUP</h2>
@@ -184,8 +176,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Win the L and you reach graded races: pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once).</li>
           <li><b>In L, 3 finishes of 4th or worse in a row means retirement; in graded races, 2 in a row</b> (the count resets when you move up). Hold on and you can run up to 10 races.</li>
           <li><b>The KAMO CUP is an SG, above the G1.</b> In the G1 class you pick from G1 (CPU), G2 and G3 races. Only ducks that have won a G1 can enter the KAMO CUP (SG), setting training, food and tactic when entering. Once entered, your duck cannot run other races until the start (you can cancel until the field is set).</li>
-          <li>The KAMO CUP (SG) runs 10 ducks. Every time 10 ducks have entered, it starts 15 minutes after the 10th entry, day or night. At 21:00 JST every night there is always one with the ducks still waiting (the field is set at 20:30; empty seats go to G1 ducks from earlier nights and house ducks). Win or lose, your duck keeps racing afterwards. Graded races (G3, G2) and G1s run 8 ducks.</li>
-          <li><b>pt bets</b>: Exacta (1st and 2nd in order) and Wide (both ducks in the top 3). 100pt per ticket, one of each kind per race. Fewer winners, bigger payout (80% of the pt collected is paid back).</li>
+          <li>Win a G1 to earn a KAMO CUP entry. Your duck's next race is the KAMO CUP (its final race, 10 ducks), with no waiting. Empty seats are filled by legend ducks. Your duck retires after it (a win makes it a KAMO CUP champion). Graded races (G3, G2) and G1s run 8 ducks.</li>
           <li>Before each race, choose the race, training and food. From L on, also choose a tactic. Not sure? Press "Use suggestions".</li>
           <li>Some ducks are born with habits (red), like Slow starter or Hates rain. In exchange, their best section is faster. Avoid the moments a habit shows (rain races for Hates rain). Skills (blue) are learned through races and training.</li>
           <li>When it retires, guess its best section, favorite weather and personality. The retirement card gets a short tag from its day and shows your rank among everyone who raised today's egg. No answers are shown, so share it freely.</li>
@@ -211,9 +202,9 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <ul class="guide"><li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries with a new plan if they lose; for 7 days).</li></ul>
         <h2>Predictions</h2>
         <p>Press "Pick" on the home screen and pick one duck per race (free pt; a miss costs nothing). Fewer winners pay more.</p>
-        <ul class="guide"><li><b>Hourly race</b>: starts on the hour (none at 21:00, when the KAMO CUP runs). 10 ducks: other players' ducks from recent G1/G2 races and house ducks. Pick the next race until it starts. A hit pays 20pt × odds.</li>
+        <ul class="guide"><li><b>Hourly race</b>: starts on the hour. 10 ducks: other players' ducks from recent G1/G2 races and house ducks. Pick the next race until it starts. A hit pays 20pt × odds, and you can share a hit card ("only N of M got it").</li>
           <li><b>Daytime KAMO CUP (SG)</b>: from the moment 10 ducks fill the field until the start 15 minutes later. A hit pays 100pt × odds.</li>
-          <li><b>21:00 Main Race</b>: the nightly 21:00 KAMO CUP (SG) (a race of everyone's ducks on nights with no entries). Picks open at 20:30 when the field is set, and close at 21:00 (Japan time). A hit pays 100pt × odds.</li></ul>
+</ul>
         <p>After it closes, everyone watches the same race.</p>`;
     case 'terms':
       return `

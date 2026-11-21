@@ -9,7 +9,7 @@ import './duck.css';
 import { COLORS, applyPalette, esc, px } from '../ui.ts';
 import { enPunct, lang, setLang, t as tr } from './i18n.ts';
 import { adBreak, isMaidenEscape, parseAds, type AdsMode } from './ads.ts';
-import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
+import { chooseLater, initPwa, installWay, isIos, promptInstall, whenInstallable } from './pwa.ts';
 import { trx } from './trx.ts';
 import {
   FOOD_SECTION,
@@ -72,6 +72,7 @@ import {
   TRAINING_LABEL,
   WEATHER_LABEL,
   closeSeason,
+  hasKamoCupTicket,
   nextIsStakesTrial,
   STAKES_TRIAL_LAST,
   countsForRank,
@@ -129,7 +130,7 @@ import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from '
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
-import { TICKET_LABEL, TICKET_NOTE, comboKey, ticketOdds, type TicketKind } from '../../core/ducktickets.ts';
+import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
 import { INVITE_PT, DECOS, FRAME_COLORS, HAT_DECOS, STAGE_STYLES, hatOfDeco } from '../../core/duckshop.ts';
 import {
   careerHead,
@@ -145,7 +146,7 @@ import {
   type TurnChoice,
   type TurnOutcome,
 } from '../../core/duckturn.ts';
-import { CUP_PICK_PT, type NightKind } from '../../core/duckcup.ts';
+import { CUP_PICK_PT, sgDay, type NightKind } from '../../core/duckcup.ts';
 import { starByName } from '../../core/duckstars.ts';
 import { DEFAULT_PREP, HANDICAP_BACK, HCAP_LABEL, handicapStep, type VersusPrep } from '../../core/duckversus.ts';
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
@@ -172,7 +173,6 @@ import {
   CARD_GIF_DELAY_MS,
   FETCH_RETRY_WAIT_MS,
   FETCH_TIMEOUT_MS,
-  ICS_REVOKE_DELAY_MS,
   ISO_DATE_LEN,
   JST_OFFSET_MS,
   MATCH_DONE_PAUSE_MS,
@@ -185,8 +185,6 @@ import {
   RACE_END_PAUSE_MS,
   RUN_POST_TIMEOUT_MS,
   SECOND_MS,
-  WATCH_POLL_STARTED_MS,
-  WATCH_POLL_WAIT_MS,
   AUTO_FOOD_DELAY_MS,
   AUTO_GO_DELAY_MS,
   ENDING_MS,
@@ -231,14 +229,8 @@ const INSTALL_DUCK_LOOK = 530;
 /** 見た目の番号の桁数（000〜999。3桁にそろえて出す）。 */
 const LOOK_DIGITS = 3;
 
-/** レースの絵を映す横幅の上限（CSS ピクセル。配信モード）。 */
-const RACE_MAX_W_STREAM = 760;
 /** レースの絵を映す横幅の上限（CSS ピクセル。スマホの画面）。 */
 const RACE_MAX_W = 480;
-/** 配信モードで、レースの絵を3倍にする横幅（CSS ピクセル。これ以上のとき）。 */
-const RACE_BIG_W = 720;
-/** 配信モードの広い画面での、レースの絵の倍率。 */
-const RACE_SCALE_BIG = 3;
 /** レースの絵の横幅の下限（ドット）。 */
 const RACE_VIEW_MIN = 150;
 /** レースの絵の横幅の上限（ドット）。 */
@@ -315,9 +307,6 @@ const ORDINAL_TEEN_MIN = 11;
 const ORDINAL_TEEN_MAX = 13;
 /** 10進の位取り（序数は下1桁で決まる）。 */
 const DECIMAL_BASE = 10;
-
-/** 一緒に見る部屋で、見る人の画面を遅らせる秒数の選択肢（サーバーの WATCH_DELAYS と同じ）。 */
-const WATCH_DELAY_SEC = { none: 0, short: 5, long: 10 } as const;
 
 /** 印（◎・○・△）の札の色分けの番号（CSS の f1〜f3・g1〜g3・m1〜m3）。 */
 const MARK_CLASS = { '◎': 1, '○': 2, '△': 3 } as const;
@@ -628,7 +617,9 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   const unseenCup = lastT?.cup !== undefined && !cupSeen(lastT.cup) && !!v.cups[String(lastT.cup)];
   // 版1: G1 に上がって、今夜21時の KAMO CUP を待っている（出走表のあとに上がったなら、いつもの1戦で CPU の G1。D147）
   // 版2: G1 クラスのカモには、いつも KAMO CUP（SG）の欄（G1 を勝ったら申し込める。まだなら「G1 を勝つと出られます」。D215）
-  const cupMode = !done && c.stage === 'kessho' && (v.g1Wait || careerV2(c));
+  const cupMode = !done && c.stage === 'kessho' && (v.g1Wait || sgDay(c.date));
+  // KAMO CUP の出走権（D227。版3。G1 を勝った。次の1戦は KAMO CUP だけで、走ったら引退）
+  const ticket = hasKamoCupTicket(c);
   const unseenFixed = unseenCup ? v.cups[String(lastT.cup)]! : null;
   // 1日に何羽でも（D213）: 版2の日は、引退の記録を残したら次の卵を割れる（大きなボタン。引退カードへは下の小さなリンク）
   const canNextEgg = done && v.runId !== null && careerV2(c);
@@ -641,7 +632,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
           : `<a class="go dot" href="/k/${v.runId}">${tr('引退カードを見る')}</a>`
         : `<button class="go dot" data-quiz>${tr('読み当てと引退カードへ')}</button>`
       : v.todayFree
-        ? `<button class="go dot" data-run>${c.stage === 'kessho' && !careerV2(c) ? tr('G1 を走る（CPU）') : tr('{n}戦目を走る', { n: nextNo })}</button>`
+        ? `<button class="go dot" data-run>${ticket ? tr('KAMO CUP に出走（最後の1戦）') : c.stage === 'kessho' && !careerV2(c) ? tr('G1 を走る（CPU）') : tr('{n}戦目を走る', { n: nextNo })}</button>`
         : `<div class="go dot off">${careerV2(c) ? tr('KAMO CUP（SG）の発走を待っています') : tr('今夜のレースを待っています')}</div>`;
   const champion = c.endReason === 'kanso';
   const st = streak(loadAlbum().days, date);
@@ -661,21 +652,23 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
             '今日のカモは引退しました。次の卵を割って、おかわりで何羽でも育てられます（今日の順位は1羽目で決まり。2羽目からは順位に入らず、賞金の pt は3分の1）。',
           )
       : tr('今日のカモは引退しました。明日の0時に、新しい卵。')
-    : c.stage === 'maiden'
-      ? tr('未勝利戦は1着で L へ。7戦で勝てなければ引退（あと{n}戦）。', { n: Math.max(0, SEASON_RACES - c.races.length) })
-      : c.stage === 'kessho'
-        ? careerV2(c)
-          ? v.g1Wait
-            ? tr('KAMO CUP（SG）に申し込みました。発走までは、ほかのレースを走れません。衰えきるか、自分で引退させるまで走れます。')
-            : tr('G1・G2・G3 から選んで走れます。衰えきるか、自分で引退させるまで走れます。')
-          : v.g1Wait
-            ? tr('G1 は今夜21時の一発勝負（人のカモが5羽そろえば10羽立ての KAMO CUP、少なければ8羽立ての G1 メインレース）。1着なら優勝、これが最後の1戦。')
-            : tr('今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。1着なら優勝、これが最後の1戦。')
-        : nextIsStakesTrial(c)
-          ? tr('{n}戦目までに重賞で1つ勝てないと、次から L に下がります（それまでは、負けが続いても引退しません）', { n: STAKES_TRIAL_LAST })
-          : careerV2(c)
-            ? tr('4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。', { n: outN, m: streakNow })
-            : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
+    : ticket
+      ? tr('KAMO CUP の出走権を獲得しました！ 10羽立て（レジェンドのカモも出ます）。走ったら引退です（勝てば KAMO CUP 優勝）。')
+      : c.stage === 'maiden'
+        ? tr('未勝利戦は1着で L へ。7戦で勝てなければ引退（あと{n}戦）。', { n: Math.max(0, SEASON_RACES - c.races.length) })
+        : c.stage === 'kessho'
+          ? careerV2(c)
+            ? v.g1Wait
+              ? tr('KAMO CUP（SG）に申し込みました。発走までは、ほかのレースを走れません。衰えきるか、自分で引退させるまで走れます。')
+              : tr('G1・G2・G3 から選んで走れます。衰えきるか、自分で引退させるまで走れます。')
+            : v.g1Wait
+              ? tr('G1 は今夜21時の一発勝負（人のカモが5羽そろえば10羽立ての KAMO CUP、少なければ8羽立ての G1 メインレース）。1着なら優勝、これが最後の1戦。')
+              : tr('今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。1着なら優勝、これが最後の1戦。')
+          : nextIsStakesTrial(c)
+            ? tr('{n}戦目までに重賞で1つ勝てないと、次から L に下がります（それまでは、負けが続いても引退しません）', { n: STAKES_TRIAL_LAST })
+            : careerV2(c)
+              ? tr('4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。', { n: outN, m: streakNow })
+              : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${seasonTitle(v.week, v.eggNo)}</div>
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
@@ -691,20 +684,20 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     ${cupMode && !unseenCup ? `<div data-cup><div class="boot">…</div></div>${careerV2(c) ? `<div class="go-dock">${main}</div>` : ''}` : `<div class="go-dock">${main}</div>`}
     ${canNextEgg && !unseenFixed ? `<div class="center"><a class="link small" href="/k/${v.runId}">${tr('引退カードを見る')}</a></div>` : ''}
     ${done ? '<div data-install></div>' : ''}
-    <div data-tonight></div>
     <div data-news></div>
     <div data-hall></div>
     <button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot ach-count" data-ach-count></span><span class="dot">${tr('カモ図鑑')} <b>${loadAlbum().seen.length}</b>/${LOOK_TOTAL}</span></button>
-    <div class="btns nav-small"><button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-versus>${tr('友だちと勝負')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button></div>
+    <div class="btns nav-small"><button class="btn dot" data-predict>${tr('予想する')}</button><button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-versus>${tr('友だちと勝負')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button></div>
     ${!done && careerV2(c) && c.races.length > 0 && !unseenCup && !v.g1Wait ? `<div class="center"><button class="link small" data-retire>${tr('このカモを引退させる')}</button></div>` : ''}`);
   app.querySelector('[data-run]')?.addEventListener('click', () => void startSeasonRace(), { once: true });
   app.querySelector('[data-next-egg]')?.addEventListener('click', () => void hatchNextEgg(), { once: true });
   app.querySelector('[data-retire]')?.addEventListener('click', () => confirmRetire(c));
   app.querySelector('[data-cup-watch]')?.addEventListener('click', () => watchCup(v), { once: true });
   if (cupMode && !unseenCup) void fillCup();
-  void fillTonight();
   fillInstall();
   app.querySelector('[data-quiz]')?.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? LAST_PLACE_UNKNOWN), { once: true });
+  // 予想する（毎時の予想レース。今夜の番組の欄を外したので、ここから。D227）
+  app.querySelector('[data-predict]')!.addEventListener('click', () => void predictScreen());
   app.querySelector('[data-week]')!.addEventListener('click', () => void weekScreen());
   app.querySelector('[data-shop]')!.addEventListener('click', () => void shopScreen());
   app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
@@ -1053,79 +1046,6 @@ function renderSg(box: HTMLElement, m: CupMine, sg: SgMine, msg = ''): void {
 
 // ---------------------------------------------------------------- 今夜の番組（D141。人数と、カレンダーに入れる）
 
-/** 今週の画面の「今夜の番組」: 21時のレースに出る人のカモの数・カレンダーに入れるボタン。 */
-async function fillTonight(): Promise<void> {
-  const box = app.querySelector<HTMLElement>('[data-tonight]');
-  if (!box) return;
-  let cup: { kind: NightKind; entrants: number; heats: number; sg?: unknown } | null = null;
-  try {
-    const a = await fetch('/api/kamo/cup', { credentials: 'same-origin' });
-    if (a.ok) cup = (await a.json()) as { kind: NightKind; entrants: number; heats: number; sg?: unknown };
-  } catch {
-    /* 番組が読めなくても、カレンダーのボタンは出す */
-  }
-  if (!app.contains(box)) return;
-  const main = !cup
-    ? ''
-    : cup.kind === 'cup' && cup.sg
-      ? tr('KAMO CUP（SG）・人のカモ {n}羽', { n: cup.entrants })
-      : cup.kind === 'cup'
-        ? tr('KAMO CUP（人のカモ {n}羽・{h}組）', { n: cup.entrants, h: cup.heats })
-        : cup.kind === 'main'
-          ? tr('G1 メインレース（人のカモ {n}羽）', { n: cup.entrants })
-          : tr('みんなのカモのレース');
-  box.innerHTML = enPunct(`<section class="frame small tonight"><h2>${tr('今夜の番組')}</h2>
-    ${main ? `<div class="tn-row"><b class="dot">21:00</b>${esc(main)}</div>` : ''}
-    <div class="btns one"><button class="btn yellow dot" data-predict>${tr('予想する')}</button></div>
-    <div data-push-row></div><div class="center"><button class="link small" data-ics>${tr('毎晩20時20分のお知らせを、カレンダーに入れる')}</button></div></section>`);
-  box.querySelector('[data-predict]')!.addEventListener('click', () => void predictScreen());
-  void fillPush(box.querySelector<HTMLElement>('[data-push-row]')!);
-  box.querySelector('[data-ics]')!.addEventListener('click', () => {
-    sfx('tap');
-    downloadIcs();
-  });
-}
-
-/** 今夜の番組の、毎晩20時20分ごろの通知の行（D148。使えないブラウザでは出さない）。 */
-async function fillPush(row: HTMLElement, state?: PushState, msg = ''): Promise<void> {
-  const st = state ?? (await pushState(lang));
-  if (!app.contains(row)) return;
-  const note = msg ? `<div class="small err">${esc(msg)}</div>` : '';
-  row.innerHTML = enPunct(
-    st === 'off'
-      ? `<div class="btns one"><button class="btn yellow dot" data-push-on>${tr('20時20分に通知を受け取る')}</button></div>${note}`
-      : st === 'on'
-        ? `<div class="small push-on">${px('kuma', 1)}${tr('毎晩20時20分ごろ、この端末に通知します')}</div><div class="btns one"><button class="btn dot" data-push-off>${tr('通知をやめる')}</button></div>${note}`
-        : st === 'need-install'
-          ? `<div class="small muted">${tr('ホーム画面に置くと、20時20分の通知も受け取れます（共有ボタン →「ホーム画面に追加」）')}</div>`
-          : st === 'denied'
-            ? `<div class="small muted">${tr('通知はブラウザの設定で止められています。受け取るときは、ブラウザの設定でこのサイトの通知を許可してください')}</div>`
-            : '',
-  );
-  row.querySelector('[data-push-on]')?.addEventListener(
-    'click',
-    async (e) => {
-      (e.currentTarget as HTMLButtonElement).disabled = true;
-      sfx('tap');
-      try {
-        await fillPush(row, await pushOn(lang));
-      } catch {
-        await fillPush(row, 'off', tr('うまくいきませんでした'));
-      }
-    },
-    { once: true },
-  );
-  row.querySelector('[data-push-off]')?.addEventListener(
-    'click',
-    async (e) => {
-      (e.currentTarget as HTMLButtonElement).disabled = true;
-      sfx('tap');
-      await fillPush(row, await pushOff().catch((): PushState => 'on'));
-    },
-    { once: true },
-  );
-}
-
 /** ホーム画面に置く案内（D148）。引退のあとの今日のカモの画面に1つ。置けない・置いた・あとでにした端末では出さない。 */
 function fillInstall(): void {
   const box = app.querySelector<HTMLElement>('[data-install]');
@@ -1161,222 +1081,6 @@ function fillInstall(): void {
     },
     { once: true },
   );
-}
-
-/** 毎晩20時30分（日本時間）のお知らせを、カレンダーのファイル（.ics）にして渡す。サーバーは使わない（月額を増やさない）。 */
-function downloadIcs(): void {
-  const now = new Date();
-  const stamp = now
-    .toISOString()
-    .replace(/[-:]/g, '')
-    .replace(/\.\d+Z$/, 'Z');
-  const day = new Date(now.getTime() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN).replace(/-/g, '');
-  const url = `${location.origin}/duck.html`;
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//KAMO CUP//JP',
-    'CALSCALE:GREGORIAN',
-    'BEGIN:VTIMEZONE',
-    'TZID:Asia/Tokyo',
-    'BEGIN:STANDARD',
-    'DTSTART:19700101T000000',
-    'TZOFFSETFROM:+0900',
-    'TZOFFSETTO:+0900',
-    'TZNAME:JST',
-    'END:STANDARD',
-    'END:VTIMEZONE',
-    'BEGIN:VEVENT',
-    `UID:kamo-cup-night-${stamp}@kamo-cup`,
-    `DTSTAMP:${stamp}`,
-    `DTSTART;TZID=Asia/Tokyo:${day}T202000`,
-    'DURATION:PT30M',
-    'RRULE:FREQ=DAILY',
-    `SUMMARY:${lang === 'en' ? 'KAMO CUP tonight (21:00 JST)' : 'KAMO CUP 今夜のレース（21時）'}`,
-    `DESCRIPTION:${lang === 'en' ? "Set your G1 plan by 20:30 and pick tonight's winners. " : '20時30分までに G1 の調教を決めて、今夜の予想を。'}${url}`,
-    `URL:${url}`,
-    'BEGIN:VALARM',
-    'ACTION:DISPLAY',
-    'DESCRIPTION:KAMO CUP',
-    'TRIGGER:PT0M',
-    'END:VALARM',
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ];
-  const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'kamo-cup.ics';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(a.href);
-    a.remove();
-  }, ICS_REVOKE_DELAY_MS);
-}
-
-// ---------------------------------------------------------------- 一緒に見る部屋（D143。配信でネタバレしない）
-
-/** 一緒に見る部屋の様子（src/server/kamowatch.ts の WatchView）。 */
-interface WatchView {
-  code: string;
-  date: string;
-  race: 'main';
-  delay: number;
-  host: boolean;
-  ready: boolean;
-  startedAt: string | null;
-  now: string;
-  heat: { field: Entrant[]; seed: number; course: string; weather: Weather; order: number[] } | null;
-  finalSeed: number | null;
-  title: string | null;
-}
-
-/** 一緒に見る部屋のリンク（配信のコメント欄に貼る）。 */
-const watchUrl = (code: string) => `${location.origin}/duck.html?watch=${code}`;
-
-/** 予想の画面の下の「一緒に見る部屋を作る」。 */
-function watchNewButton(): string {
-  return `<div class="btns one watch-new"><button class="btn dot" data-watch-new>${tr('配信で一緒に見る部屋を作る')}</button></div>`;
-}
-/** 「一緒に見る部屋を作る」を押したら部屋を作って入る。作れなければボタンに理由を出す。 */
-function bindWatchNew(): void {
-  app.querySelector<HTMLButtonElement>('[data-watch-new]')?.addEventListener(
-    'click',
-    async (ev) => {
-      const b = ev.currentTarget as HTMLButtonElement;
-      b.disabled = true;
-      try {
-        const v = await api<WatchView>('/api/kamo/watch', { race: 'main' });
-        watchScreen(v.code);
-      } catch (e) {
-        b.disabled = false;
-        b.textContent = (e as Error).message;
-      }
-    },
-    { once: true },
-  );
-}
-
-/** 一緒に見る部屋（作った人はリンク・遅らせる秒数・スタート。見る人はスタートを待つ）。 */
-function watchScreen(code: string): void {
-  let v: WatchView | null = null;
-  let played = false;
-  let timer = 0;
-  mount(`<div role="heading" aria-level="1" class="res-head dot">${tr('一緒に見る部屋')}</div><div data-watch><div class="boot">…</div></div>`);
-  const box = app.querySelector<HTMLElement>('[data-watch]')!;
-  const render = () => {
-    if (!v || !app.contains(box)) return;
-    const head = `<section class="frame small center"><b>${tr('21:00 メインレース')}</b>${v.title && v.title !== 'メインレース' ? `<br>${esc(trx(v.title))}` : ''}<br>${jpDay(v.date)}</section>`;
-    if (v.startedAt) {
-      const startAt = Date.parse(v.startedAt) + (v.host ? 0 : v.delay * SECOND_MS);
-      const left = Math.ceil((startAt - (Date.now() + skew)) / SECOND_MS);
-      box.innerHTML = enPunct(
-        `${head}<section class="frame center"><div class="dot watch-count">${left > 0 ? tr('あと {n} 秒で発走', { n: left }) : tr('発走！')}</div></section>`,
-      );
-      if (left <= 0 && !played) play();
-      return;
-    }
-    box.innerHTML = enPunct(`${head}
-      ${
-        v.host
-          ? `<section class="frame small"><h2>${tr('この部屋のリンク（コメント欄に貼る）')}</h2><div class="share-url dot">${esc(watchUrl(v.code))}</div>
-        <div class="btns tight"><button class="btn dot" data-watch-copy>${tr('リンクをコピー')}</button></div>
-        <div class="small">${tr('配信の遅れに合わせて、見る人の画面を遅らせる')}</div>
-        <div class="train">${Object.values(WATCH_DELAY_SEC)
-          .map((d) => `<button class="chip" data-watch-delay="${d}" aria-pressed="${v!.delay === d}">${d ? tr('{n}秒', { n: d }) : tr('遅らせない')}</button>`)
-          .join('')}</div></section>
-        <div class="go-dock"><button class="go dot" data-watch-start ${v.ready ? '' : 'disabled'}>${v.ready ? tr('スタート（全員で見る）') : tr('締切のあと、レースが走ってから押せます')}</button></div>`
-          : `<section class="frame small center">${tr('配信者がスタートを押すと、全員で同時にレースを見られます。この部屋では、スタートまで結果は出ません。')}${v.delay ? `<br>${tr('配信に合わせて {n} 秒遅れて始まります', { n: v.delay })}` : ''}</section>
-        <div class="go-dock"><div class="go dot off">${tr('スタートを待っています…')}</div></div>`
-      }
-      <div class="small center muted">${tr('ほかの画面で結果を先に見ないでね')}</div>`);
-    box.querySelector('[data-watch-copy]')?.addEventListener('click', () => {
-      void webShare()
-        .clipboard?.writeText(watchUrl(v!.code))
-        .catch(() => undefined);
-      sfx('tap');
-    });
-    box.querySelectorAll<HTMLButtonElement>('[data-watch-delay]').forEach((b) =>
-      b.addEventListener('click', async () => {
-        try {
-          v = await api<WatchView>(`/api/kamo/watch/${code}/delay`, { delay: Number(b.dataset.watchDelay) });
-          render();
-        } catch {
-          /* 次の読み直しで戻る */
-        }
-      }),
-    );
-    box.querySelector<HTMLButtonElement>('[data-watch-start]')?.addEventListener(
-      'click',
-      async (ev) => {
-        (ev.currentTarget as HTMLButtonElement).disabled = true;
-        try {
-          v = await api<WatchView>(`/api/kamo/watch/${code}/start`, {});
-          render();
-        } catch {
-          /* 次の読み直しで戻る */
-        }
-      },
-      { once: true },
-    );
-  };
-  /** 画面の時計とサーバーの時計のずれ（全員が同じ時刻に始めるため）。 */
-  let skew = 0;
-  const poll = async () => {
-    if (!app.contains(box) || played) return;
-    try {
-      const res = await fetch(`/api/kamo/watch/${code}`, { credentials: 'same-origin' });
-      if (res.ok) {
-        v = (await res.json()) as WatchView;
-        skew = Date.parse(v.now) - Date.now();
-      } else if (!v) {
-        box.innerHTML = `<section class="frame small center">${tr('その部屋は見つかりません')}</section>`;
-        return;
-      }
-    } catch {
-      /* 通信できなければ、次にもう一度 */
-    }
-    render();
-    timer = window.setTimeout(() => void poll(), v?.startedAt ? WATCH_POLL_STARTED_MS : WATCH_POLL_WAIT_MS);
-  };
-  const play = () => {
-    if (!v || played) return;
-    played = true;
-    window.clearTimeout(timer);
-    const back = () => watchScreen(code);
-    if (v.heat) {
-      const course = ALL_COURSES.find((x) => x.id === v!.heat!.course) ?? ALL_COURSES[0]!;
-      const field = v.heat.field.map((e) => ({ ...e, isPlayer: false }));
-      raceScreen(field, simulateRace(field, v.heat.seed, course, v.heat.weather, true), {
-        title: trx(v.title ?? ''),
-        course,
-        weather: v.heat.weather,
-        training: null,
-        food: null,
-        marks: [],
-        bet: null,
-        odds: null,
-        crowd: null,
-        onDone: back,
-      });
-    } else if (v.finalSeed !== null) {
-      const { field, option } = dailyFinal(v.date);
-      raceScreen(field, simulateRace(field, v.finalSeed, option.course, option.weather, true), {
-        title: tr('みんなのカモのレース'),
-        course: option.course,
-        weather: option.weather,
-        training: null,
-        food: null,
-        marks: [],
-        bet: null,
-        odds: null,
-        crowd: null,
-        onDone: back,
-      });
-    }
-  };
-  void poll();
 }
 
 /** いまのカモの手順の記録（引退のとき、サーバーに送って再現してもらう）。 */
@@ -1618,33 +1322,11 @@ const courseBar = (c: Course, marker = false) =>
 
 /** レースの絵の倍率と横幅（ドット）。どのスマホでも2倍以上で映し、横幅で画面に合わせる。 */
 function raceView(): { scale: number; width: number } {
-  const w = Math.min(window.innerWidth, streamMode() ? RACE_MAX_W_STREAM : RACE_MAX_W);
-  const scale = streamMode() && w >= RACE_BIG_W ? RACE_SCALE_BIG : 2;
+  const w = Math.min(window.innerWidth, RACE_MAX_W);
+  const scale = 2;
   // 横幅は偶数（ゴール前の2倍のカットインを、ちょうど整数倍にするため。D129）
   return { scale, width: Math.max(RACE_VIEW_MIN, Math.min(RACE_VIEW_MAX, Math.floor(w / scale))) & ~1 };
 }
-/**
- * 配信モード（配信の画面に映しやすいよう、画面を広く・字とレースの絵を大きくする）。?stream=1 か、配信のきまりのページのボタンで入る。端末ごとに覚える。
- */
-function streamMode(): boolean {
-  try {
-    return localStorage.getItem('kamo_stream') === '1';
-  } catch {
-    return false;
-  }
-}
-
-/** 配信の画面（横に広い・大きい）にするかを切りかえ、端末に覚える。 */
-function setStreamMode(on: boolean): void {
-  try {
-    if (on) localStorage.setItem('kamo_stream', '1');
-    else localStorage.removeItem('kamo_stream');
-  } catch {
-    /* 保存できない端末では、その場かぎり */
-  }
-  document.body.classList.toggle('stream', on);
-}
-
 /** 調教とエサのアニメの倍率（狭い画面では2倍）。 */
 function miniScale(): number {
   return window.innerWidth < MINI_NARROW_W ? 2 : MINI_SCALE;
@@ -1697,10 +1379,6 @@ function openSheet(label: string, body: string): HTMLDialogElement {
 /** 読みもののページを、いまの画面の上に重ねて開く（遊んでいる途中でも、閉じれば元にもどる）。 */
 function openPage(kind: PageKind): void {
   const el = openSheet(tr(PAGE_TITLE[kind]), `<div class="sheet-text">${pageHtml(kind, esc(operator), esc(contact), lang === 'en')}</div>`);
-  el.querySelector('[data-stream-toggle]')?.addEventListener('click', () => {
-    setStreamMode(!streamMode());
-    el.close();
-  });
   el.querySelector<HTMLButtonElement>('[data-close]')!.focus();
 }
 
@@ -2243,7 +1921,7 @@ function paddock(): void {
     return n;
   };
   mount(`
-    <div role="heading" aria-level="1" class="res-head dot">${esc(stageTitle(c))}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${hasKamoCupTicket(c) ? tr('KAMO CUP（最後の1戦）') : esc(stageTitle(c))}</div>
     <div class="auto-pick adv"><button class="go dot" data-auto>${tr('おまかせで出走')}</button><span class="small muted">${tr('おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から')}</span></div>
     ${
       first
@@ -2938,7 +2616,8 @@ interface RaceCtx {
   tactic?: Tactic;
   traitSeen?: Quirk | null;
   /** 今夜の予想レースの結果のとき、どの夜のどのレースか（当てたら、的中カードを作れる。D167）。 */
-  hitOf?: { date: string; race: 'main' };
+  /** 当てたときに的中カードを作れる予想（夜の予想レースは race が main。毎時の予想レースは予想の帳面の番号。D227）。 */
+  hitOf?: { date: string; race: string };
   /** 当たりの払い戻しのもと（pt。既定は夜の100pt。毎時の予想レースは20pt。D217）。 */
   betBase?: number;
   /** 予想した人たちの呼び名（既定は「見物人」。今日の決勝では「予想した」本物の人数）。 */
@@ -3067,6 +2746,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const happy = place === 1 || up;
   // G1 で1着（シーズンの優勝）。いちばんの見せ場なので、見出しをそのまま出す（D139）
   const champ = !demo && rc.outcome?.career.endReason === 'kanso';
+  // このレース（G1 の勝ち）で KAMO CUP の出走権を獲得した（D227）
+  const ticketNow = !demo && !!rc.outcome && hasKamoCupTicket(rc.outcome.career) && !hasKamoCupTicket(c);
   // このレースで引退が決まった（D218。開き直して初めて分かる、とならないように、結果の画面で理由といっしょに知らせる）
   const retiredNow = !demo && rc.outcome?.career.stage === 'retired';
   const retNote = retiredNow && !champ ? retireNote(rc.outcome!.career) : '';
@@ -3129,7 +2810,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         ? ''
         : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${myDuck(c.look, DUCK_SCALE_CARD, happy ? 'joy' : place >= SAD_PLACE ? 'sad' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
-        <div class="dot hero-line${champ ? ' champ' : ''}">${champ ? `${trx(careerHead(rc.outcome!.career))}${lang === 'en' ? '!' : '！'}` : happy ? (up ? (rc.outcome!.career.stage === 'retired' ? `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('に届いた！（今日はここまで）')}` : `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}`) : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
+        <div class="dot hero-line${champ ? ' champ' : ''}">${champ ? `${trx(careerHead(rc.outcome!.career))}${lang === 'en' ? '!' : '！'}` : happy ? (up ? (rc.outcome!.career.stage === 'retired' ? `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('に届いた！（今日はここまで）')}` : `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}`) : ticketNow ? tr('KAMO CUP の出走権を獲得！') : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
         ${retNote ? `<div class="retire-note" data-retire-note>${tr(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${learnedLine}${albumLine}
         <div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : '↓'}</span>` : ''}</div>${after.note ? `<div class="small mot-note">${esc(tr(after.note))}</div>` : ''}</div></div>`
     }
@@ -4328,89 +4009,6 @@ async function finalScreen(): Promise<void> {
   finalLive(v);
 }
 
-/** 今夜の予想レースの、pt で買う予想のようす（src/server/kamoticket.ts の TicketView。D162）。 */
-interface TicketView {
-  date: string;
-  race: 'main';
-  size: number;
-  open: boolean;
-  closed: boolean;
-  price: number;
-  counts: Record<TicketKind, Record<string, number>>;
-  mine: Partial<Record<TicketKind, { a: number; b: number }>>;
-  top3: number[] | null;
-  results: Partial<Record<TicketKind, { hit: boolean; odds: number; payout: number }>>;
-}
-
-/**
- * pt で買う予想（2連単・ワイド）の欄を [data-tickets="race"] に描く（D162）。種類ごとに2羽を選び、倍率を見て買う。
- * 締切のあとは、当たり・外れと払い戻し。
- */
-async function fillTickets(race: 'main', rows: { lane: number; name: string }[], msg = ''): Promise<void> {
-  if (!online) return;
-  let v: TicketView;
-  try {
-    v = await api<TicketView>(`/api/kamo/ticket?race=${race}`);
-  } catch {
-    return;
-  }
-  const box = app.querySelector(`[data-tickets="${race}"]`);
-  if (!box || !v.size) return;
-  const pick: Record<TicketKind, [number | null, number | null]> = {
-    exacta: [v.mine.exacta?.a ?? null, v.mine.exacta?.b ?? null],
-    wide: [v.mine.wide?.a ?? null, v.mine.wide?.b ?? null],
-  };
-  const nameOf = (lane: number) => rows.find((r) => r.lane === lane)?.name ?? '';
-  const render = () => {
-    const part = (k: TicketKind) => {
-      const [a, b] = pick[k];
-      const res = v.results[k];
-      const mine = v.mine[k];
-      const odds = a && b && a !== b ? ticketOdds(k, v.counts[k], v.size, comboKey(k, a, b)) : null;
-      const slot = (i: 0 | 1) =>
-        `<div class="small dot">${k === 'exacta' ? (i === 0 ? tr('1着') : tr('2着')) : i === 0 ? tr('1羽目') : tr('2羽目')}</div><div class="train tk-row">${rows.map((r) => `<button class="chip tk" data-tk="${k}:${i}:${r.lane}" aria-pressed="${pick[k][i] === r.lane}" ${v.open ? '' : 'disabled'}>${laneChip(r.lane)}</button>`).join('')}</div>`;
-      const head = `<h2>${tr(TICKET_LABEL[k])} <span class="small muted">${tr(TICKET_NOTE[k])}</span></h2>`;
-      if (v.closed) {
-        return `<div class="tk-part">${head}${mine ? `<div>${tr('あなたの予想')} <b class="dot">${mine.a}-${mine.b}</b>${res ? (res.hit ? ` <b class="hit">${tr('当たり！')} +${res.payout}pt（${res.odds.toFixed(1)}${tr('倍')}）</b> <button class="btn mini yellow" data-tk-card="${k}">${tr('的中カード')}</button>` : ` ${tr('外れ')}`) : ''}</div>` : `<div class="small muted">${tr('買っていません')}</div>`}</div>`;
-      }
-      return `<div class="tk-part">${head}${slot(0)}${slot(1)}
-        <div class="tk-buy">${a && b && a !== b ? `<b class="dot">${a}-${b}</b> ${esc(nameOf(a))}・${esc(nameOf(b))}　<b class="odds dot">${odds!.toFixed(1)}${tr('倍')}</b>` : `<span class="small muted">${tr('ちがう2羽を選ぶ')}</span>`}
-        <button class="btn mini" data-tk-buy="${k}" ${a && b && a !== b ? '' : 'disabled'}>${mine ? (mine.a === a && mine.b === b ? tr('買いました') : tr('これに変える')) : `${tr('買う')} ${v.price}pt`}</button></div></div>`;
-    };
-    box.innerHTML = enPunct(`<section class="frame tickets"><h2>${tr('pt で買う予想')}</h2>
-      <div class="small muted">${tr('1枚 {p}pt（レースごとに種類ごと1枚。締切の前なら、組み合わせを変えても追加の pt はかかりません）。当てた人が少ないほど高配当', { p: v.price })}${v.top3 ? `<br>${tr('1〜3着')}: ${v.top3.join('-')}` : ''}</div>
-      ${part('exacta')}${part('wide')}<div class="small err" data-tk-msg>${esc(msg)}</div></section>`);
-    box.querySelectorAll<HTMLButtonElement>('[data-tk]').forEach((b) =>
-      b.addEventListener('click', () => {
-        const [k, i, lane] = (b.dataset.tk ?? '').split(':');
-        pick[k as TicketKind][Number(i) as 0 | 1] = Number(lane);
-        sfx('tap');
-        render();
-      }),
-    );
-    // 2連単・ワイドの的中カード（D168）
-    box
-      .querySelectorAll<HTMLButtonElement>('[data-tk-card]')
-      .forEach((b) => b.addEventListener('click', () => void hitCardScreen(v.date, race, b.dataset.tkCard as TicketKind), { once: true }));
-    box.querySelectorAll<HTMLButtonElement>('[data-tk-buy]').forEach((b) =>
-      b.addEventListener('click', async () => {
-        const k = b.dataset.tkBuy as TicketKind;
-        const [a, bb] = pick[k];
-        b.disabled = true;
-        try {
-          await api<TicketView>('/api/kamo/ticket', { race, kind: k, a, b: bb });
-          sfx('reward');
-          void refreshWallet();
-          return void fillTickets(race, rows);
-        } catch (e) {
-          return void fillTickets(race, rows, (e as Error).message);
-        }
-      }),
-    );
-  };
-  render();
-}
-
 /** 的中カードの中身（src/pixel/hit-card.ts の HitCardData）。 */
 interface HitCard {
   raceName: string;
@@ -4435,11 +4033,12 @@ const hitRare = (c: HitCard): string => {
 };
 
 /** 的中カードを作って、シェア・保存する画面（D167）。カードの絵はサーバーが描く（着地ページの OGP と同じ絵）。 */
-async function hitCardScreen(date: string, race: 'main', kind: 'win' | TicketKind = 'win'): Promise<void> {
+async function hitCardScreen(date: string, race: string, kind: 'win' | TicketKind = 'win'): Promise<void> {
   mount(`<div class="boot">${tr('的中カードを作っています…')}</div>`);
   let h: { code: string; card: HitCard };
   try {
-    h = await api<{ code: string; card: HitCard }>('/api/kamo/hitcard', { date, race, kind, lang });
+    // 毎時の予想レース（D227）は、予想の帳面の番号だけ送る
+    h = await api<{ code: string; card: HitCard }>('/api/kamo/hitcard', race === 'main' ? { date, race, kind, lang } : { race, lang });
   } catch (e) {
     return seasonHome(false, (e as Error).message);
   }
@@ -4568,13 +4167,7 @@ function finalMain(v: MainView): void {
           ? `<div class="go-dock"><button class="go dot" data-back>${tr('発走のしたくをしています。少しあとで開いてください')}</button></div>`
           : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`
     }
-    <div data-tickets="main"></div>
-    ${watchNewButton()}`);
-  bindWatchNew();
-  void fillTickets(
-    'main',
-    rows.map((e) => ({ lane: e.lane, name: e.name })),
-  );
+`);
   app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) =>
     b.addEventListener('click', async () => {
       if (v.closed) return;
@@ -4648,7 +4241,8 @@ interface PredictHub {
   next: PickRace;
   last: PickRace | null;
   cups: PickRace[];
-  night: { startAt: string; openAt: string; open: boolean; closed: boolean; mine: number | null; payout: number | null };
+  /** 夜21時の予想レース（版3の日はない。D227）。 */
+  night: { startAt: string; openAt: string; open: boolean; closed: boolean; mine: number | null; payout: number | null } | null;
 }
 
 /** サーバーから届いた予想の画面の中身か（形だけ確かめる）。 */
@@ -4656,7 +4250,7 @@ function isPredictHub(x: unknown): x is PredictHub {
   if (!x || typeof x !== 'object') return false;
   const o = x as Record<string, unknown>;
   const race = (r: unknown) => !!r && typeof r === 'object' && typeof (r as Record<string, unknown>).race === 'string';
-  return typeof o.now === 'string' && race(o.next) && Array.isArray(o.cups) && !!o.night && typeof o.night === 'object';
+  return typeof o.now === 'string' && race(o.next) && Array.isArray(o.cups) && (o.night === null || typeof o.night === 'object');
 }
 
 /** 予想の画面の1レースの名前（「15:00 毎時の予想レース」「12:15 KAMO CUP（SG）」）。 */
@@ -4705,7 +4299,7 @@ function pickDone(v: PickRace): string {
 }
 
 /** 今夜21時の KAMO CUP の欄（予想は、これまでの21時の予想の画面で）。 */
-function nightCard(n: PredictHub['night']): string {
+function nightCard(n: NonNullable<PredictHub['night']>): string {
   const state = n.closed
     ? n.mine === null
       ? tr('予想は締め切りました。')
@@ -4762,7 +4356,7 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
       .filter((c) => !c.closed)
       .map(pickSection)
       .join('')}
-    ${nightCard(h.night)}
+    ${h.night ? nightCard(h.night) : ''}
     <div class="go-dock"><button class="go dot" data-back>${tr('卵にもどる')}</button></div>`);
   if (y) window.scrollTo(0, y);
   // 発走までの残り時間を1秒ごとに。発走を過ぎたら開き直して結果を出す（1回だけ）
@@ -4817,6 +4411,8 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
           odds: field.map((e) => v.odds[e.lane - 1] ?? 1),
           crowd: field.map((e) => v.counts[e.lane - 1] ?? 0),
           crowdName: tr('予想した'),
+          // 当てたら的中カード（D227。「〇人中△人だけ」をシェア）
+          hitOf: { date: '', race: v.race },
         });
       },
       { once: true },
@@ -4856,13 +4452,7 @@ function finalLive(v: FinalView): void {
         ? tr('<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>')
         : `<div class="go-dock"><button class="go dot" data-back>${v.mine ? `${v.mine}${tr('番を予想中。卵にもどる')}` : tr('1羽選ぶと予想できます')}</button></div>`
     }
-    <div data-tickets="main"></div>
-    ${watchNewButton()}`);
-  void fillTickets(
-    'main',
-    field.map((e) => ({ lane: e.lane, name: e.name })),
-  );
-  bindWatchNew();
+`);
   app.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) =>
     b.addEventListener('click', async () => {
       if (v.closed) return;
@@ -5032,10 +4622,12 @@ async function boot(): Promise<void> {
     noticeBar('update', tr('新しい版になりました。開き直すと、新しい画面になります'), { label: tr('開き直す'), onClick: () => location.reload() }),
   );
   watchNetwork();
-  // 配信モード（?stream=1 で入り、?stream=0 で出る）
-  const sp = new URLSearchParams(location.search).get('stream');
-  if (sp === '1' || sp === '0') setStreamMode(sp === '1');
-  else document.body.classList.toggle('stream', streamMode());
+  // 配信モード（D227 で外した）を前に入れた端末の印は消す
+  try {
+    localStorage.removeItem('kamo_stream');
+  } catch {
+    /* なにもしない */
+  }
   try {
     const signal = AbortSignal.timeout(ME_TIMEOUT_MS);
     const res = await fetch('/api/kamo/me', { signal, credentials: 'same-origin' });
@@ -5088,13 +4680,8 @@ async function boot(): Promise<void> {
     );
     return;
   }
-  // 一緒に見る部屋のリンク（D143）
-  const watchCode = new URLSearchParams(location.search).get('watch');
-  if (online && watchCode && /^[0-9A-Za-z]{6}$/.test(watchCode)) {
-    history.replaceState(null, '', '/duck.html');
-    watchScreen(watchCode.toUpperCase());
-    return;
-  }
+  // 一緒に見る部屋のリンク（D143）は D227 で外した。前のリンクから来たら、ふつうのはじめの画面へ
+  if (new URLSearchParams(location.search).has('watch')) history.replaceState(null, '', '/duck.html');
   const dl = /^\/c\/([0-9A-Za-z]{6})$/.exec(location.pathname);
   if (dl) {
     if (online) {

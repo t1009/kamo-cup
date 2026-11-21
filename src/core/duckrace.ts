@@ -7,7 +7,7 @@
  * - 見た目（1000種類）は強さと関係しない。
  */
 
-import { OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
+import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
 import {
   pickTalk,
   TALK_BOXED,
@@ -1542,6 +1542,54 @@ function wonSincePromotion(races: readonly Pick<RaceRecord, 'stage' | 'place'>[]
   return firstWin >= 0 && races.slice(firstWin + 1).some((r) => r.place === 1);
 }
 
+/**
+ * KAMO CUP（D227。持ち主の「KAMOCUPはレジェンドCPUとかで埋めて」「出走権を獲得しました→出走→引退という流れ」）。決まりの版3（2026-11-23 の卵）から。
+ * G1 を勝つと出走権。次の1戦は KAMO CUP だけで、10羽立て。人のカモ（自動マッチングの相手）が足りない枠はレジェンドのカモ。走ったら引退。
+ */
+export const KAMO_CUP_RULES = 3;
+/** KAMO CUP の頭数。 */
+export const KAMO_CUP_FIELD = 10;
+/** レジェンドのカモの名前（KAMO CUP の空いた枠。名物のカモもふくむ）。 */
+export const LEGEND_NAMES: readonly string[] = LEGENDS.map((l) => l.name);
+
+/** KAMO CUP の決まりの日か（D227）。 */
+function kamoCupRules(c: Pick<Career, 'date' | 'eggNo'>): boolean {
+  return rulesOf(c) >= KAMO_CUP_RULES;
+}
+
+/** KAMO CUP の出走権があって、まだ走っていないか（G1 を勝った・版3の日。D227）。 */
+export function hasKamoCupTicket(c: Career): boolean {
+  return kamoCupRules(c) && c.stage !== 'retired' && c.races.some((r) => r.stage === 'kessho' && r.place === 1) && !c.races.some((r) => r.cup !== undefined);
+}
+
+/** KAMO CUP の札（コース・天気は、そのカモの種で決める。D227）。 */
+function kamoCupOption(c: Career, playerKey: string): RaceOption {
+  const card = `kamocup:${playerKey}:${c.date}:${c.eggNo}`;
+  const r = rng(hashSeed(card));
+  const pool = coursesFor(c.date);
+  const course = pool[Math.floor(r() * pool.length)]!;
+  const weather = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
+  return { course, weather, seed: hashSeed(`race:${card}`), grade: 'kessho', cup: 0, going: goingOf(c.date) };
+}
+
+/** レジェンドのカモを、種で混ぜた並び（KAMO CUP の空いた枠に、前から入れる）。 */
+function shuffledLegends(seed: number): { name: string; look: number }[] {
+  const out = [...LEGENDS];
+  const r = rng(seed ^ SEED_SALT.fieldName);
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/** レジェンドのカモの能力（G1 並み。区間は平ら、気質はなし。名前で毎回同じ）。 */
+function legendAbility(name: string): Ability {
+  const base = makeAbility(rng(hashSeed(`legend:${name}`)), OPPONENT_LEVEL.kessho);
+  const avg = Math.round((base.run + base.swim + base.fly) / SECTIONS.length);
+  return { ...base, run: avg, swim: avg, fly: avg, weight: 0, temper: 0, wits: 0, grit: 0 };
+}
+
 /** 画面の知らせ用: 次の1戦が、早く重賞に上がったカモの試しの戦か（重賞にいて、試しの戦でまだ勝っていない）。D224 */
 export function nextIsStakesTrial(c: Career): boolean {
   if (c.stage !== 'junkessho') return false;
@@ -2081,6 +2129,8 @@ export interface RaceOption {
   title?: number;
   /** コースの状態（D161。昼のレース。なければ良）。 */
   going?: Going;
+  /** KAMO CUP の札（D227。出走権をとったカモの最後の1戦。記録の cup になる）。 */
+  cup?: number;
 }
 
 /** レース名の前半（独自の名前。実在のレース名は使わない。日本語・英語）。 */
@@ -2159,6 +2209,7 @@ const UPGRADE_CHANCE = 0.34;
 
 export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   const no = c.races.length;
+  if (hasKamoCupTicket(c)) return [kamoCupOption(c, playerKey)];
   // 最初のレースは、まだ何も読めないので選ばせない（1つだけ。初めての人が迷わず走らせられる）
   // 2戦目からは、決勝のほかは3つから選べる（得意なコースと天気をねらう）。決勝は1つに決まっている
   const v2 = careerV2(c);
@@ -2271,7 +2322,9 @@ export function nextField(
   const grade = opt.grade ?? (c.stage === 'retired' ? 'kessho' : c.stage);
   const level = OPPONENT_LEVEL[grade];
   // 頭数はクラスごと（D126）。未勝利戦・L の6羽は、乱数の引き方も前と同じ
-  const lanes = size ?? FIELD_SIZE[grade];
+  const lanes = size ?? (opt.cup !== undefined ? KAMO_CUP_FIELD : FIELD_SIZE[grade]);
+  // KAMO CUP（D227）の、人のカモが足りない枠は、レジェンドのカモ（並びは種で混ぜる）
+  const legends = opt.cup !== undefined ? shuffledLegends(opt.seed) : [];
   const playerLane = 1 + Math.floor(r() * lanes);
   const nameRng = rng(opt.seed ^ SEED_SALT.fieldName);
   // 相手の作戦と持ち主は別の乱数（能力の並びを変えないため）
@@ -2326,7 +2379,10 @@ export function nextField(
         ...(rv.waza?.length ? { waza: rv.waza } : {}),
         ...(rv.kuse?.length ? { kuse: rv.kuse } : {}),
       });
-    else field.push({ name: nm, lane, ability, cond, look, tactic: t });
+    else if (opt.cup !== undefined) {
+      const lg = legends.shift()!;
+      field.push({ name: lg.name, lane, ability: legendAbility(lg.name), cond: 0, look: lg.look, tactic: t });
+    } else field.push({ name: nm, lane, ability, cond, look, tactic: t });
   }
   return { field, option: opt };
 }
@@ -2404,7 +2460,13 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   let earn = c.earn ?? 0;
   let peak = c.peak ?? 0;
   // シーズン制（D106・D112）: 未勝利戦と L は1着で上のクラスへ。重賞は収得賞金がたまったら G1 へ。G1 の1着は優勝でシーズン終わり。7戦走ったら終わり
-  if (stage !== 'retired' && careerV2(c)) {
+  if (stage !== 'retired' && rec.cup !== undefined && kamoCupRules(c)) {
+    // 版3（D227）: KAMO CUP は最後の1戦。走ったら、勝っても負けても引退（G1 を勝っているので優勝の引退）
+    const grade: Exclude<Stage, 'retired'> = 'kessho';
+    prize += PLACE_PRIZE[grade][rec.place - 1] ?? 0;
+    stage = 'retired';
+    endReason = 'kanso';
+  } else if (stage !== 'retired' && careerV2(c)) {
     // 版2（D204）: レースの格は記録のとおり（格上挑戦・G1 クラスの G2・G3 もある）
     const grade: Exclude<Stage, 'retired'> = rec.stage === 'retired' ? stage : rec.stage;
     prize += PLACE_PRIZE[grade][rec.place - 1] ?? 0;

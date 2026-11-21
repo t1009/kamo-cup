@@ -1,6 +1,6 @@
 /**
  * 毎日の予告カード（1200×630。P2・D180）。公式アカウントの毎朝の投稿に貼る絵。
- * 朝の空の舞台に今日の卵（tamago を20倍）と、今週のイベント・今日のコースの状態・今夜21時の KAMO CUP・昨夜の「当てたのは〇人」。
+ * 朝の空の舞台に今日の卵（tamago を20倍）と、今週のイベント・今日のコースの状態・毎時の予想レース・昨夜の「当てたのは〇人」。
  * ほかのカード（引退・的中・挑戦状・サイト）と同じ枠・ロゴ・文字・パレットでそろえる。
  */
 import { Raster } from './raster.ts';
@@ -90,7 +90,7 @@ export function renderDailyCard(d: Omit<DailyPostData, 'url'>): Raster {
   drawText(r, going, RX + 12, 322, d.going === 'ryo' ? 'ink' : 'white', 2);
   // 今夜
   r.rect(RX, 380, RW, 88, 'ink');
-  const tonight = '今夜21時 KAMO CUP';
+  const tonight = '毎時0分 予想レース';
   const ts = fit(tonight, RW - 32, 4, 2);
   drawText(r, tonight, RX + 16, 380 + Math.floor((88 - 16 * ts) / 2), 'yellow', ts);
   // 昨夜の「当てたのは〇人」

@@ -1,7 +1,7 @@
 /**
  * KAMO CUP（SG）（D215）のサーバーのテスト。持ち主の「KAMO CUP は G1 の上の SG。G1 を勝ったカモだけ」
  * 「10羽そろうたびに開催（10羽目の15分後）。毎晩21時には、そろっていなくても必ず1回」「予想は21時のレースだけ」。
- * 決まりの版2の日（2026-11-23）で確かめる（版1の日の夜の KAMO CUP は tests/kamo-cup.test.ts）。
+ * 決まりの版2の日（2026-11-22。版3の 11-23 からは、KAMO CUP は出走権をとったカモの最後の1戦。D227。tests/duckkamocup.test.ts）で確かめる（版1の日の夜の KAMO CUP は tests/kamo-cup.test.ts）。
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { deflateSync } from 'node:zlib';
@@ -15,7 +15,7 @@ import { playTurn, type FixedRace, type TurnChoice } from '../src/core/duckturn.
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 /** 版2の日（今日の卵の日付）。 */
-const DAY = '2026-11-23';
+const DAY = '2026-11-22';
 const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' } as const;
 const PREP = { training: 'swim', food: 'sakana', tactic: 'sashi' } as const;
 

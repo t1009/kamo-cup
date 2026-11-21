@@ -28,6 +28,7 @@ import {
   SG_SIZE,
   SG_START_DELAY_MIN,
   sgDay,
+  nightless,
   sgQualified,
   type NightKind,
 } from '../core/duckcup.ts';
@@ -138,6 +139,8 @@ export async function nightOf(ctx: GameCtx, date: string, create = true): Promis
   // 今日の卵（D147）: 出走表は20時30分（締切）に決める。それまでに G1 に上がった今日のカモが出る
   // 1日に何羽でも（D213）: 出るのは、そのときシーズンの行にいる卵だけ。G1 のまま自分で引退させたカモは、行が retired になるので出ない
   if (!create || date !== jstDate(ctx.now()) || ctx.now() < cupPrepCloseAt(date)) return null;
+  // 版3の日（D227）は21時の回がない
+  if (nightless(date)) return null;
   const plan = sgDay(date) ? await planSgNight(ctx, date) : await planV1Night(ctx, date);
   // 足りない枠を埋めるカモ（前の日までの G1 の人のカモ → 名物のカモ → CPU）を、ここで決めておく（予想する人が出走表を見られるように）
   // 人が少ない夜の G1 メインレースは8羽、KAMO CUP はどの組も10羽立て（D150）

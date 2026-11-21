@@ -4,12 +4,11 @@
  * 倍率は src/core/ducktickets.ts（呼び水と払い戻しの割合）。同じ回線のまとまりからは、先に買った PER_NETWORK 人までを数える（1単勝の予想と同じ）。
  * 払い戻しは、財布を開いたときに足す（今夜の予想レースの的中と同じ）。
  */
-import type { GameCtx, Who } from './ctx.ts';
-import { GameError } from './ctx.ts';
+import type { GameCtx } from './ctx.ts';
 import { TICKET_KINDS, TICKET_PRICE, comboKey, ticketHits, ticketOdds, type TicketKind } from '../core/ducktickets.ts';
 import { PER_NETWORK, jstDate } from './kamo.ts';
 import { getMain } from './kamocup.ts';
-import { balance, credit } from './kamowallet.ts';
+import { credit } from './kamowallet.ts';
 import { DAY_MS, ISO_DATE_LEN } from './time.ts';
 
 /** 予想するレース（表の列 race に残す。いまはメインレースだけ）。 */
@@ -103,41 +102,6 @@ export async function ticketView(ctx: GameCtx, salt: string, playerId: string | 
     top3: st.closed ? st.top3 : null,
     results,
   };
-}
-
-/** 買う（締切の前。1つのレースに種類ごと1枚。はじめて買うときだけ pt が減る。組み合わせは締切まで変えられる）。 */
-export async function buyTicket(ctx: GameCtx, salt: string, who: Who, raw: unknown): Promise<TicketView> {
-  if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
-  const o = raw as { race?: unknown; kind?: unknown; a?: unknown; b?: unknown };
-  const race = o.race as TicketRace;
-  const kind = o.kind as TicketKind;
-  if (!RACES.includes(race) || !TICKET_KINDS.includes(kind)) throw new GameError('予想の種類が読めません');
-  const date = jstDate(ctx.now());
-  const st = await raceState(ctx, salt, who.playerId, date);
-  if (!st.open) throw new GameError('今夜の予想は、出走表が決まる20時30分からです');
-  if (st.closed) throw new GameError('この予想は締め切りました');
-  const a = Number(o.a);
-  const b = Number(o.b);
-  if (![a, b].every((x) => Number.isInteger(x) && x >= 1 && x <= st.size) || a === b) throw new GameError('枠の番号が読めません（ちがう2羽を選んでください）');
-  const ref = `${date}:${race}:${kind}`;
-  const had = await ctx.db.get('SELECT 1 AS x FROM kamo_ticket WHERE player_id = ? AND date = ? AND race = ? AND kind = ?', who.playerId, date, race, kind);
-  if (!had) {
-    if ((await balance(ctx, who.playerId)) < TICKET_PRICE) throw new GameError(`pt が足りません（1枚 ${TICKET_PRICE}pt）`);
-    await credit(ctx, who.playerId, 'ticket', ref, -TICKET_PRICE, kind);
-  }
-  await ctx.db.run(
-    `INSERT INTO kamo_ticket (player_id, date, race, kind, a, b, network_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (player_id, date, race, kind) DO UPDATE SET a = excluded.a, b = excluded.b`,
-    who.playerId,
-    date,
-    race,
-    kind,
-    a,
-    b,
-    who.networkKey,
-    new Date(ctx.now()).toISOString(),
-  );
-  return ticketView(ctx, salt, who.playerId, race, date);
 }
 
 /** 払い戻し（財布を開いたとき。外れも0で記帳して、次から見に行かない）。 */

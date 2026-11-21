@@ -8,7 +8,6 @@ import { d1Db, type D1Like } from './db.ts';
 import type { GameCtx } from './ctx.ts';
 import { deflateWithStream } from '../pixel/raster.ts';
 import wordsJson from '../../content/words.json';
-import { pushBatchFrom, sendTonight, vapidFrom } from './kamopush.ts';
 
 interface Env {
   DB: D1Like;
@@ -61,7 +60,6 @@ function appFor(env: Env, origin: string): Hono {
       betaSeats: Number(env.KAMO_BETA_SEATS ?? 0) || 0,
       snsUrl: env.KAMO_SNS_URL,
       adsMode: parseAdsMode(env.KAMO_ADS),
-      vapid: vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN),
       oauth: {
         ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),
         ...(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET ? { line: { clientId: env.LINE_CHANNEL_ID, clientSecret: env.LINE_CHANNEL_SECRET } } : {}),
@@ -91,13 +89,5 @@ export default {
       return res;
     }
     return appFor(env, req.url).fetch(req, env, execCtx as never);
-  },
-  /** Cron（wrangler.toml の triggers。20時10分〜20時29分の1分ごと）: 今夜の通知を少しずつ送る。 */
-  scheduled(_ev: unknown, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): void {
-    execCtx.waitUntil(
-      sendTonight(makeCtx(env), vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN), fetch, {
-        max: pushBatchFrom(env.KAMO_PUSH_BATCH),
-      }),
-    );
   },
 };

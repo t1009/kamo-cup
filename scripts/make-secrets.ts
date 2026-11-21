@@ -1,17 +1,16 @@
 /**
- * 本番の秘密の値をまとめて作る（公開の手順。D188）。管理用のトークン・秘密の塩・毎晩の通知の鍵を、外と通信せずに作り、
+ * 本番の秘密の値をまとめて作る（公開の手順。D188）。管理用のトークンと秘密の塩を、外と通信せずに作り、
  * 画面には出さずに .env.production（git に入らない）へ書く。すでにあれば作り直さない（作り直すと鍵が変わってしまう）。
  * 使い方: npx tsx scripts/make-secrets.ts
  * そのあと Cloudflare に送る: npx tsx scripts/make-secrets.ts --json | npx wrangler secret bulk
- * 公開鍵（VAPID_PUBLIC_KEY）は秘密ではないので、wrangler.toml の vars に書く（このスクリプトが表示する）。
+ * 毎晩の通知の鍵（VAPID）は、通知を外したので作らない（D227）。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { toB64url } from '../src/server/kamopush.ts';
 import { log } from '../src/server/log.ts';
 
 const FILE = '.env.production';
-/** Cloudflare の Secrets に送る名前（公開鍵は vars なので入れない）。 */
-const SECRET_KEYS = ['ADMIN_TOKEN', 'HASH_SALT', 'VAPID_PRIVATE_KEY'] as const;
+/** Cloudflare の Secrets に送る名前。 */
+const SECRET_KEYS = ['ADMIN_TOKEN', 'HASH_SALT'] as const;
 
 /** .env の形（名前=値）を読む。 */
 function readEnv(path: string): Record<string, string> {
@@ -49,12 +48,6 @@ if (process.argv.includes('--json')) {
     env.HASH_SALT = randomHex(32);
     made = true;
   }
-  if (!env.VAPID_PRIVATE_KEY || !env.VAPID_PUBLIC_KEY) {
-    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
-    env.VAPID_PUBLIC_KEY = toB64url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
-    env.VAPID_PRIVATE_KEY = (await crypto.subtle.exportKey('jwk', pair.privateKey)).d ?? '';
-    made = true;
-  }
   if (made) {
     writeFileSync(
       FILE,
@@ -66,5 +59,4 @@ if (process.argv.includes('--json')) {
   } else {
     log.info(`${FILE} はもうあります（作り直しません）`);
   }
-  process.stdout.write(`VAPID_PUBLIC_KEY（wrangler.toml の vars に書く。秘密ではない）: ${env.VAPID_PUBLIC_KEY}\n`);
 }

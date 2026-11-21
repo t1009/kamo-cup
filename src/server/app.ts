@@ -22,13 +22,12 @@ import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
 import { getSeason, nextEgg, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
 import { cancelSg, cupMine, cupTick, enterSg, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
-import { createWatch, setWatchDelay, startWatch, watchView } from './kamowatch.ts';
 import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamoduel.ts';
 import { ALL_COURSES, RULES_LATEST, WEATHER_LABEL } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, walletView } from './kamowallet.ts';
 import { placePick, predictHub, settlePicks } from './kamopick.ts';
 import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts';
-import { buyTicket, settleTickets, ticketView } from './kamoticket.ts';
+import { settleTickets } from './kamoticket.ts';
 import { pickTitle, seeTitles, titlesView } from './kamotitles.ts';
 import { createHitCard, getHitCard } from './kamohitcard.ts';
 import { hitRareText, renderHitCard } from '../pixel/hit-card.ts';
@@ -66,7 +65,6 @@ import { DAY_HOURS, HOUR_MINUTES, MINUTE_MS, MINUTE_SECONDS } from './time.ts';
 import { HEX_BYTE_LEN, HEX_RADIX } from './encoding.ts';
 import { encodePng, type Deflate } from '../pixel/raster.ts';
 import { PALETTES } from '../generated/art.ts';
-import { sendTonight, subscribePush, unsubscribePush, type Vapid } from './kamopush.ts';
 
 /**
  * 区切りの広告の出し方（D223。持ち主の「未勝利脱出したら広告で次戦に行く」）。
@@ -108,8 +106,6 @@ export interface AppDeps {
   oauth?: Partial<Record<Provider, OAuthKeys>>;
   /** テスト用: 外への通信（ログインのトークン窓口）を差しかえる。 */
   fetchFn?: typeof fetch;
-  /** 毎晩の通知の鍵（環境変数 VAPID_*。ないあいだは通知のボタンを出さない。D148）。 */
-  vapid?: Vapid;
 }
 
 const COOKIE = 'kc_pid';
@@ -334,12 +330,6 @@ export function createApp(deps: AppDeps) {
     return c.json(await pickTitle(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
   });
   app.post('/api/kamo/titles/seen', async (c) => c.json(await seeTitles(ctx, playerId(c, true)!)));
-  /** 今夜の予想レースの、pt で買う予想（2連単・ワイド。D162）: ようす・買う。 */
-  app.get('/api/kamo/ticket', async (c) => c.json(await ticketView(ctx, deps.salt, playerId(c, false), c.req.query('race'))));
-  app.post('/api/kamo/ticket', async (c) => {
-    limit(c);
-    return c.json(await buyTicket(ctx, deps.salt, await who(c), await c.req.json().catch(() => null)));
-  });
   /** pt の財布（決勝の的中もここで足す）・pt 専用の飾りを買う／つける（D103）。 */
   app.get('/api/kamo/wallet', async (c) => {
     const pid = playerId(c, false);
@@ -404,42 +394,6 @@ export function createApp(deps: AppDeps) {
     await cupTick(ctx, deps.salt);
     await cancelSg(ctx, pid);
     return c.json(await cupMine(ctx, deps.salt, pid));
-  });
-  /** 毎晩20時20分ごろの通知（D148）: 鍵（ないなら null）・送り先を残す・やめる。 */
-  app.get('/api/kamo/push', (c) => c.json({ key: deps.vapid?.publicKey ?? null }));
-  app.post('/api/kamo/push/subscribe', async (c) => {
-    limit(c);
-    if (!deps.vapid) throw new GameError('通知はまだ使えません', HTTP.notFound);
-    await subscribePush(ctx, playerId(c, true)!, await c.req.json().catch(() => null));
-    return c.json({ ok: true });
-  });
-  app.post('/api/kamo/push/unsubscribe', async (c) => {
-    limit(c);
-    await unsubscribePush(ctx, playerId(c, true)!, await c.req.json().catch(() => null));
-    return c.json({ ok: true });
-  });
-  /** 管理用: 今夜の通知を今すぐ送る（送る時間でなくても。まだ送っていない人だけ）。 */
-  app.post('/api/admin/kamo/push/send', async (c) => {
-    requireAdmin(c);
-    return c.json(await sendTonight(ctx, deps.vapid, deps.fetchFn ?? fetch, { force: true }));
-  });
-  /** 一緒に見る部屋（D143）: 作る・様子・遅らせる秒数・スタート。部屋の中ではスタートまで結果を見せない。 */
-  app.post('/api/kamo/watch', async (c) => {
-    limit(c);
-    const pid = playerId(c, true)!;
-    return c.json(await createWatch(ctx, deps.salt, pid, await c.req.json().catch(() => null)));
-  });
-  app.get('/api/kamo/watch/:code', async (c) => {
-    await cupTick(ctx, deps.salt);
-    return c.json(await watchView(ctx, deps.salt, c.req.param('code').toUpperCase(), playerId(c, false)));
-  });
-  app.post('/api/kamo/watch/:code/delay', async (c) => {
-    limit(c);
-    return c.json(await setWatchDelay(ctx, deps.salt, playerId(c, true)!, c.req.param('code').toUpperCase(), await c.req.json().catch(() => null)));
-  });
-  app.post('/api/kamo/watch/:code/start', async (c) => {
-    limit(c);
-    return c.json(await startWatch(ctx, deps.salt, playerId(c, true)!, c.req.param('code').toUpperCase()));
   });
   /** 血統（D128）: 親にできるカモ（自分が育てた今週の卵）と、今週の卵の親を決める（1戦目を走るまで）。 */
   app.get('/api/kamo/parents', async (c) => {

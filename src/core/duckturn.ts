@@ -10,6 +10,7 @@ import {
   foodRaceEffect,
   canPickTactic,
   rulesOf,
+  KAMO_CUP_RULES,
   trainedSection,
   LAST_RACE_TITLE,
   CLASS_LABEL,
@@ -241,7 +242,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
     {
       stage: option.grade ?? c.stage,
       ...(fixed ? (fixed.title !== undefined ? { title: fixed.title } : {}) : option.title !== undefined ? { title: option.title } : {}),
-      ...(fixed?.cup !== undefined ? { cup: fixed.cup } : {}),
+      ...(fixed?.cup !== undefined ? { cup: fixed.cup } : option.cup !== undefined ? { cup: option.cup } : {}),
       place,
       training: choice.training,
       splits: result.splits[me]!,
@@ -376,7 +377,10 @@ export function careerHead(c: Career): string {
   // KAMO CUP の優勝は、組の名前つき（本戦なら「KAMO CUP 優勝」。D125）。版2は KAMO CUP（SG）のあとも走るので、最後のレースでなくても見る（D215）
   if (c.endReason === 'kanso') {
     const cupWin = c.races.find((r) => r.cup !== undefined && r.place === 1);
-    return cupWin?.cup !== undefined ? cupWinHead(cupWin.cup) : 'G1 優勝';
+    if (cupWin?.cup !== undefined) return cupWinHead(cupWin.cup);
+    // 版3（D227）: KAMO CUP を走って負けた（最後の1戦）
+    const cupRun = rulesOf(c) >= KAMO_CUP_RULES ? c.races.find((r) => r.cup !== undefined) : undefined;
+    return cupRun ? `KAMO CUP ${cupRun.place}着` : 'G1 優勝';
   }
   // シーズン（7戦）を走りきった: G1 に出ていれば、いちばんよい着順。出ていなければ、いちばん上まで行ったクラス（7戦目で上がった分もふくむ）
   const finals = c.races.filter((r) => r.stage === 'kessho').map((r) => r.place);

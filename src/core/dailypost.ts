@@ -1,6 +1,6 @@
 /**
  * 毎日の投稿の下書き（P2・D180）。公式アカウントが毎朝1本貼る文を、サーバーの数字から作る（自動では投稿しない。運営は見て貼るだけ）。
- * 載せるのは、だれにでも同じこと（今週のイベント・今日のコースの状態・今夜21時の KAMO CUP）と、前の日の数字（遊んだ人・まぼろしのカモ・予想レースで当てた人）。
+ * 載せるのは、だれにでも同じこと（今週のイベント・今日のコースの状態・毎時の予想レース）と、前の日の数字（遊んだ人・まぼろしのカモ・予想レースで当てた人）。
  * 卵の予告は人ごとにちがう（D122）ので載せない。今夜の天気も画面で前もって見せていないので載せない（ネタばれと、ずるの元になる）。
  */
 import { GOING_LABEL, type Going } from './duckrace.ts';
@@ -88,7 +88,7 @@ export function xWeight(s: string): number {
  */
 export function dailyPostText(d: DailyPostData): string {
   const head = `【KAMO CUP ${mdLabel(d.date)}】`;
-  const today = `今日の卵が届きました。今週は「${d.event.name}」、コースは${GOING_LABEL[d.going]}。今夜21時は KAMO CUP。`;
+  const today = `今日の卵が届きました。今週は「${d.event.name}」、コースは${GOING_LABEL[d.going]}。毎時0分は予想レース。`;
   const y = d.yesterday;
   const race = y?.race;
   const winner = race?.winner ? `昨夜の${race.name}は ${race.winner} が1着。` : '';

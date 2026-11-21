@@ -26,7 +26,7 @@ describe('毎時の予想レースの時刻', () => {
   it('21時（夜の KAMO CUP）だけは毎時のレースがない。ほかの0〜23時はある', () => {
     expect(HOURLY_SKIP_HOUR).toBe(FINAL_CLOSE_HOUR_JST);
     expect(isHourlySlot(21)).toBe(false);
-    const slots = Array.from({ length: 24 }, (_, h) => h).filter(isHourlySlot);
+    const slots = Array.from({ length: 24 }, (_, h) => h).filter((h) => isHourlySlot(h));
     expect(slots).toHaveLength(23);
     expect(isHourlySlot(0)).toBe(true);
     expect(isHourlySlot(23)).toBe(true);
@@ -70,5 +70,14 @@ describe('毎時の予想レースの出走表', () => {
     expect(f).toHaveLength(HOURLY_SIZE);
     expect(f.filter((e) => STARS.some((s) => s.name === e.name))).toHaveLength(STARS.length);
     expect(new Set(f.map((e) => e.name)).size).toBe(HOURLY_SIZE);
+  });
+});
+
+describe('版3（2026-11-23）からは21時にも毎時の予想レース（D227）', () => {
+  it('21時の回がなくなったので、0〜23時のすべてに毎時の予想レース。版2の日は前のまま21時はない', () => {
+    expect(isHourlySlot(21, '2026-11-23')).toBe(true);
+    expect(isHourlySlot(21, '2026-11-22')).toBe(false);
+    expect(isHourlySlot(20, '2026-11-22')).toBe(true);
+    expect(isHourlySlot(24, '2026-11-23')).toBe(false);
   });
 });

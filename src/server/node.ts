@@ -15,14 +15,10 @@ import { createApp, parseAdsMode } from './app.ts';
 import { openNodeDb } from './db-node.ts';
 import type { GameCtx, Words } from './ctx.ts';
 import { log } from './log.ts';
-import { pushBatchFrom, sendTonight, vapidFrom } from './kamopush.ts';
 import { HTTP } from './http.ts';
-import { MINUTE_MS } from './time.ts';
 
 /** 手元で動かすときの既定のポート番号 */
 const DEFAULT_PORT = 8787;
-/** 毎晩の通知を送る時間かを見る間隔（ミリ秒） */
-const PUSH_CHECK_MS = MINUTE_MS;
 
 const root = resolve(dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
 
@@ -59,8 +55,6 @@ const ctx: GameCtx = {
   now: () => Date.now() + offset,
 };
 
-const vapid = vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, publicOrigin);
-
 const dist = join(root, 'dist');
 /** zlib の deflate を Promise で使う形にしたもの（OGP の PNG を作るとき）。 */
 const deflateAsync = promisify(deflate);
@@ -82,7 +76,6 @@ app.route(
     betaSeats: Number(env.KAMO_BETA_SEATS ?? 0) || 0,
     snsUrl: env.KAMO_SNS_URL,
     adsMode: parseAdsMode(env.KAMO_ADS),
-    vapid,
     oauth: {
       ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),
       ...(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET ? { line: { clientId: env.LINE_CHANNEL_ID, clientSecret: env.LINE_CHANNEL_SECRET } } : {}),
@@ -104,13 +97,6 @@ app.get('*', async (c) => {
   if (!existsSync(join(dist, 'duck.html'))) return c.text('画面がまだ作られていません。npm run build を実行してください', HTTP.unavailable);
   return c.html(await duckHtml());
 });
-
-// 毎晩の通知（D148）: 1分ごとに、送る時間（20時10分〜20時29分）なら送る。本番は Cloudflare の Cron
-if (vapid)
-  setInterval(
-    () => void sendTonight(ctx, vapid, fetch, { max: pushBatchFrom(env.KAMO_PUSH_BATCH) }).catch((e: unknown) => log.error('通知の送信で失敗', e)),
-    PUSH_CHECK_MS,
-  ).unref();
 
 serve({ fetch: app.fetch, port }, (info) => {
   log.info(`KAMO CUP: http://localhost:${info.port} で起動しました（DB: ${dbPath}）`);

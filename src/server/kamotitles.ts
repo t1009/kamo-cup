@@ -8,6 +8,7 @@ import { GameError } from './ctx.ts';
 import type { Career } from '../core/duckrace.ts';
 import { TITLES, TITLE_GROUP_LABEL, earnedTitles, longestStreak, titleById, type TitleGroup, type TitleStats } from '../core/ducktitles.ts';
 import { hasSeat } from './kamobeta.ts';
+import { CUP_PICK_PT, HOURLY_PICK_PT } from '../core/duckcup.ts';
 import { PERMILLE, PERMILLE_PER_PERCENT } from './numbers.ts';
 
 /** 読み当ての問いの数（3問ぜんぶ当てると「読み当て 3/3」） */
@@ -113,10 +114,46 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     const n = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_bet WHERE date = ? AND lane = ?', p.ref, Number(p.note));
     if (Number(n?.n ?? 0) === 1) s.soloHits++;
   }
+  // 毎時の予想レースと、版2の昼の KAMO CUP の予想（D227。21時の予想レースをやめたので、予想の実績はここでも数える）。
+  // 払い戻しは「もと × 倍率」なので、倍率は払い戻し ÷ もと（毎時は HOURLY_PICK_PT、KAMO CUP は CUP_PICK_PT）
+  const picks = await ctx.db.all<{ race: string; lane: number }>('SELECT race, lane FROM kamo_pick WHERE player_id = ?', playerId);
+  const pickPaid = await ctx.db.all<{ ref: string; amount: number }>("SELECT ref, amount FROM kamo_pt_log WHERE player_id = ? AND kind = 'pick'", playerId);
+  const baseOf = (race: string) => (race.startsWith('h:') ? HOURLY_PICK_PT : CUP_PICK_PT);
+  const dayOf = async (race: string): Promise<string> => {
+    if (race.startsWith('h:')) return race.split(':')[1] ?? '';
+    const r = await ctx.db.get<{ date: string }>('SELECT date FROM kamo_sg WHERE id = ?', Number(race.split(':')[1]));
+    return r?.date ?? '';
+  };
+  let pickStakes = 0;
+  const pickDates: string[] = [];
+  for (const p of picks) {
+    pickStakes += baseOf(p.race);
+    pickDates.push(await dayOf(p.race));
+  }
+  for (const p of pickPaid) {
+    const amount = Number(p.amount);
+    payout += amount;
+    if (amount <= 0) continue;
+    const odds = amount / baseOf(p.ref);
+    s.hits++;
+    hitDates.push(await dayOf(p.ref));
+    if (odds >= LONG_ODDS) s.longHits++;
+    if (odds >= HUGE_ODDS) s.hugeHits++;
+    if (odds < FAV_ODDS) s.favHits++;
+    const mine = picks.find((x) => x.race === p.ref);
+    if (mine) {
+      const n = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_pick WHERE race = ? AND lane = ?', p.ref, Number(mine.lane));
+      if (Number(n?.n ?? 0) === 1) s.soloHits++;
+    }
+  }
   const betDates = (await ctx.db.all<{ date: string }>('SELECT date FROM kamo_bet WHERE player_id = ?', playerId)).map((d) => d.date);
   const tickets = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_ticket WHERE player_id = ?', playerId);
-  s.bets = betDates.length + Number(tickets?.n ?? 0);
-  s.recovery = s.bets ? Math.round((payout / (s.bets * 100)) * 100) : 0;
+  const nightBets = betDates.length + Number(tickets?.n ?? 0);
+  s.bets = nightBets + picks.length;
+  // 回収率は、払い戻し ÷ 予想ごとのもとの合計（夜の予想は 100pt）
+  const stakes = nightBets * CUP_PICK_PT + pickStakes;
+  s.recovery = stakes ? Math.round((payout / stakes) * 100) : 0;
+  betDates.push(...pickDates);
   s.betStreak = longestStreak(betDates);
   s.hitStreak = longestStreak(hitDates);
   // 対戦
@@ -176,8 +213,10 @@ export async function titlesView(ctx: GameCtx, playerId: string): Promise<Titles
     (await ctx.db.all<{ id: string; n: number }>('SELECT id, COUNT(*) AS n FROM kamo_achievement GROUP BY id')).map((r) => [r.id, Number(r.n)]),
   );
   const rateOf = (id: string) => (players ? Math.min(100, Math.round(((counts.get(id) ?? 0) / players) * PERMILLE) / PERMILLE_PER_PERCENT) : 0);
+  // もう取れない実績（D227）は、取った人にだけ見せ、全部の数にも入れない
+  const shown = TITLES.filter((t) => !t.retired || earned.has(t.id));
   return {
-    titles: TITLES.map((t) => {
+    titles: shown.map((t) => {
       const got = earned.has(t.id);
       return {
         id: t.id,
@@ -191,7 +230,7 @@ export async function titlesView(ctx: GameCtx, playerId: string): Promise<Titles
       };
     }),
     earned: earned.size,
-    total: TITLES.length,
+    total: shown.length,
     pick: st.pick && earned.has(st.pick) ? st.pick : null,
     fresh: [...earned].filter((id) => !st.seen.includes(id)),
   };

@@ -370,7 +370,7 @@ async function bestDucksOf(ctx: GameCtx, week: string): Promise<DayDuck[]> {
   const runs =
     week >= ALL_EGGS_FROM
       ? await ctx.db.all<{ player_id: string; name: string; strip: string; prize: number; score: number; created_at: string }>(
-          'SELECT player_id, name, strip, prize, score, created_at FROM kamo_run WHERE date = ? AND (egg_no = 0 OR date < ?)',
+          'SELECT player_id, name, strip, prize, score, created_at FROM kamo_run WHERE date = ? AND (egg_no = 0 OR date < ?) ORDER BY id',
           week,
           FIRST_EGG_RANK_FROM,
         )

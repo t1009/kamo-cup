@@ -371,3 +371,34 @@ export const OWNER_CORE: readonly string[] = [
   '旗ふり',
   '記録係',
 ];
+
+/** 名物の CPU のカモ（D144。種カモ・人が少ない G1 の埋め。名前・見た目・紹介は、ここ1か所で直す。見た目の番号はオスのもの）。 */
+export interface Star {
+  /** 種カモとしての番号（引退の記録の番号と重ならないように、負の数）。 */
+  id: number;
+  name: string;
+  /** 見た目の番号（オス）。 */
+  look: number;
+  /** ひとことの紹介（出走表の短評と、親を選ぶ欄に出す）。 */
+  note: string;
+}
+
+export const STARS: readonly Star[] = [
+  { id: -1, name: 'クロガネ', look: 100, note: 'どの区間も同じように速い' },
+  { id: -2, name: 'シロタエ', look: 231, note: '崩れない正統派' },
+  { id: -3, name: 'ハヤテマル', look: 341, note: 'いつも全力' },
+  { id: -4, name: 'ミナモオウ', look: 451, note: 'G1 の常連' },
+  { id: -5, name: 'ソラノスケ', look: 561, note: 'だれにでも同じ走り' },
+  { id: -6, name: 'ドンブラコ', look: 671, note: '夜のレースの古株' },
+];
+
+/**
+ * レジェンドのカモ（D227。KAMO CUP の、人のカモが足りない枠を埋める）: 名物のカモ6羽と、KAMO CUP だけに出る3羽。
+ * 強さは G1 並みで区間は平ら（読みで突ける弱点がない、正統派）。実在の名前には似せない。
+ */
+export const LEGENDS: readonly { name: string; look: number }[] = [
+  ...STARS.map((s) => ({ name: s.name, look: s.look })),
+  { name: 'ヨアケマル', look: 781 },
+  { name: 'ギンバネ', look: 812 },
+  { name: 'ナミノリオウ', look: 923 },
+];

@@ -6,24 +6,9 @@
  */
 import { OPPONENT_LEVEL, SECTIONS, hashSeed, makeAbility, rng, type Ability, type Entrant } from './duckrace.ts';
 
-export interface Star {
-  /** 種カモとしての番号（引退の記録の番号と重ならないように、負の数）。 */
-  id: number;
-  name: string;
-  /** 見た目の番号（オス）。 */
-  look: number;
-  /** ひとことの紹介（出走表の短評と、親を選ぶ欄に出す）。 */
-  note: string;
-}
-
-export const STARS: readonly Star[] = [
-  { id: -1, name: 'クロガネ', look: 100, note: 'どの区間も同じように速い' },
-  { id: -2, name: 'シロタエ', look: 231, note: '崩れない正統派' },
-  { id: -3, name: 'ハヤテマル', look: 341, note: 'いつも全力' },
-  { id: -4, name: 'ミナモオウ', look: 451, note: 'G1 の常連' },
-  { id: -5, name: 'ソラノスケ', look: 561, note: 'だれにでも同じ走り' },
-  { id: -6, name: 'ドンブラコ', look: 671, note: '夜のレースの古株' },
-];
+// 名物のカモのデータは ducknames.ts（KAMO CUP のレジェンドのカモにも使う。D227）
+export { STARS, type Star } from './ducknames.ts';
+import { STARS, type Star } from './ducknames.ts';
 
 /** 名物のカモか（名前で見る。持ち主のない枠だけ）。 */
 export function starByName(name: string): Star | undefined {
