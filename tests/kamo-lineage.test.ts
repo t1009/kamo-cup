@@ -7,7 +7,7 @@ import { createApp } from '../src/server/app.ts';
 import { kamoKey } from '../src/server/kamo.ts';
 import { makeCtx } from './helpers.ts';
 import { STARS } from '../src/core/duckstars.ts';
-import { bestSection, genOf, newCareer, sexOf, type Career, type Lineage, type Rival } from '../src/core/duckrace.ts';
+import { bestSection, genOf, newCareer, sexOf, type Career, type Lineage, type Rival, careerV2, GROWTH, growthOf } from '../src/core/duckrace.ts';
 import { playTurn, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -97,7 +97,8 @@ describe('血統（D128）', () => {
         const e = c.egg;
         if (e.swim === Math.max(e.run, e.swim, e.fly)) swim++;
         if (c.ability.weather === 'ame') ame++;
-        expect(e.run + e.swim + e.fly).toBeGreaterThanOrEqual(15);
+        // 版2（D204）の今日の卵は、成長の型の分だけ生まれつきの強さが変わる
+        expect(e.run + e.swim + e.fly).toBeGreaterThanOrEqual(15 + (careerV2(c) ? 3 * GROWTH[growthOf(c)].born : 0) - 1e-9);
       }
       return [swim / 3000, ame / 3000];
     };

@@ -15,7 +15,8 @@ import {
   ownerNickname,
   CLASS_LABEL,
   CLASS_ORDER,
-  DAY_RACES_MAX,
+  careerV2,
+  dayRaceCap,
   FOOD_LABEL,
   PREMIUM_FOODS,
   SPECIAL_FOODS,
@@ -144,9 +145,12 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     week,
   );
   const turns = row ? (JSON.parse(row.turns) as TurnChoice[]) : [];
-  const finished = row?.stage === 'retired' || turns.length >= DAY_RACES_MAX;
-  // G1 に上がったら、今夜21時の KAMO CUP を待つ（出走表のあとに上がったなら、その場で CPU の G1）
-  const g1Wait = !finished && row?.stage === 'kessho' && !(await g1RunsNow(ctx, playerId, today));
+  const finished = row?.stage === 'retired' || turns.length >= dayRaceCap(week);
+  // G1 に上がったら、今夜21時の KAMO CUP を待つ（出走表のあとに上がったなら、その場で CPU の G1）。
+  // 版2（D204）: 待つあいだも G2・G3 は走れる（G1 の札だけ待つ）。KAMO CUP を走ったあとは待たない
+  const v2 = careerV2({ date: week, eggNo: 0 });
+  const cupDone = turns.some((t) => t.cup !== undefined);
+  const g1Wait = !finished && row?.stage === 'kessho' && !(v2 && cupDone) && !(await g1RunsNow(ctx, playerId, today));
   // ファイナルレースに申し込んでいるあいだは、ほかの1戦は走れない（D130）
   const entered = await lastEntered(ctx, playerId, today);
   const run = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = 0', playerId, week);
@@ -168,7 +172,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     races: turns.length,
     slots: [],
     owed: 0,
-    todayFree: !finished && !g1Wait && !entered,
+    todayFree: !finished && (!g1Wait || v2) && !entered,
     preFree: 0,
     missed: 0,
     advance: false,
@@ -218,7 +222,7 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const duckName = v.name ?? textOf(name ?? '');
   const prev = v.turns;
   // 夜の G1 は、サーバーが21時に走らせる（画面からは送れない。D125）
-  if ((turn as TurnChoice | null)?.cup !== undefined || v.g1Wait) throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
+  if ((turn as TurnChoice | null)?.cup !== undefined) throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
   // いっしょに走る調教（D160）: 相手は自分の厩舎の引退したカモで、段が合っていること（段は記録から決める）
   const partner = (turn as TurnChoice | null)?.partner;
   if (partner !== undefined) {
@@ -237,6 +241,9 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const before = prev.length ? replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns: prev, lineage }, ctx.words.ng, map, [], cups) : null;
   const after = replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns, lineage }, ctx.words.ng, map, [], cups);
   const c = after.career;
+  // 夜の KAMO CUP を待っているあいだ、G1 の札は走れない（版1は何も走れない。版2は G2・G3 だけ。D204）
+  if (v.g1Wait && (!careerV2(c) || after.career.races[after.career.races.length - 1]?.stage === 'kessho'))
+    throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
   // pt で買うエサ（D158）: 1日1つ（手順の確かめで見ている）。足りなければ走らない。帳面は日付ごとに1回だけ
   const food = (turn as TurnChoice).food;
   if (PREMIUM_FOODS.includes(food)) {

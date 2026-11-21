@@ -834,6 +834,39 @@ table.album-list td {
   border-bottom: 2px solid var(--dusk);
   vertical-align: middle;
 }
+/* 引退の確かめ（D204） */
+.retire-ask {
+  padding: 8px 4px;
+}
+.btn.red {
+  background: var(--red);
+  color: var(--white);
+}
+/* 格上挑戦の札（D204） */
+.tag.up-tag {
+  background: var(--orange);
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+/* 見出しの下の pt の帯（いつも出す。押すとお店。D203） */
+.pt-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 16px;
+  margin-top: -4px;
+}
+.pt-bar .link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  color: var(--yellow);
+  text-decoration: none;
+  font-size: 14px;
+}
 /* 見出しの BGM と効果音のボタン（べつべつ。切っているときは絵が灰色で、字も暗い。D195） */
 .top .top-r {
   display: flex;

@@ -1,0 +1,6 @@
+{
+  "name": "pt",
+  "note": "pt の帯のアイコン（金色のコイン。D203）。暗い背景で見えるよう、黄色とオレンジだけ。",
+  "legend": { ".": null, "y": "yellow", "o": "orange", "w": "white" },
+  "rows": ["..oooo..", ".oyyyyo.", "oyywyyyo", "oywyyyyo", "oyyyyyyo", "oyyyyyyo", ".oyyyyo.", "..oooo.."]
+}

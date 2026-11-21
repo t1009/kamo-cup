@@ -36,7 +36,7 @@ import {
 } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
 import { STARS } from '../core/duckstars.ts';
-import { FIELD_SIZE } from '../core/duckrace.ts';
+import { FIELD_SIZE, rulesFor } from '../core/duckrace.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName, checkNick } from '../core/duckname.ts';
 import { applyStartItems, FRAME_COLORS, STAGE_STYLES, type ItemId } from '../core/duckshop.ts';
@@ -54,8 +54,10 @@ import { DATE_DAY_START, DATE_MONTH_END, DATE_MONTH_START, DAY_MS, ISO_DATE_LEN,
 import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
 import { PODIUM_PLACES, SHORT_CODE_LEN } from './numbers.ts';
 
-/** 1羽の手順の数の上限（シーズンは7戦。余裕を見て12）。 */
-const MAX_TURNS = 12;
+/** 1羽の手順の数の上限（版1は1日10戦、版2は成長の型で15戦まで＋夜の G1。余裕を見て24。D204）。 */
+const MAX_TURNS = 24;
+/** プレイヤーが自分で引退させられる決まりの版（D204）。 */
+const RETIRE_RULES = 2;
 /** おかわりの卵の番号の上限（それより先は受け付けない）。 */
 /** おかわりの卵は1日1個まで（D145。持ち主の「1日1回まででいい」）。卵の番号は 0 が今週の卵、1 がその日のおかわり。 */
 const MAX_EGG_NO = 1;
@@ -69,8 +71,8 @@ const TRANSFER_CODE_LEN = 8;
 const TRANSFER_VALID_MS = DAY_MS;
 /** 相手のゴーストの候補にする、ここ何日の分（日） */
 const GHOST_RECENT_DAYS = 3;
-/** 相手が足りないときに広げる、何日前までの分（日） */
-const GHOST_OLDER_DAYS = 14;
+/** 相手が足りないときに広げる、何日前までの分（日）。遊ぶ人が少ないうちは CPU ばかりになるので、同じクラスの人のカモを2か月前まで探す（D204） */
+const GHOST_OLDER_DAYS = 60;
 /** 留守のあいだの成績で、最近のレースとして見せる数 */
 const NEWS_RECENT_MAX = 5;
 
@@ -100,6 +102,8 @@ export interface RunInput {
   name: unknown;
   turns: TurnChoice[];
   quiz: unknown;
+  /** 版2（D204）: プレイヤーが「引退させる」を押した（走った分で引退にする）。 */
+  retire?: unknown;
 }
 
 export interface RunRow {
@@ -452,7 +456,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     const saved = await ctx.db.get<{ turns: string }>('SELECT turns FROM kamo_season WHERE player_id = ? AND week = ?', who.playerId, input.date);
     if (saved?.turns === undefined || saved.turns !== JSON.stringify(input.turns)) throw new GameError('シーズンの記録が合いません。開き直してください');
   }
-  const partial = season && input.date < jstDate(ctx.now());
+  // 日が終わった今日の卵と、版2でプレイヤーが「引退させる」を押したカモは、走った分で引退にする（D204）
+  const partial = season && (input.date < jstDate(ctx.now()) || (input.retire === true && rulesFor(input.date) >= RETIRE_RULES));
   const cups = season
     ? (await cupsOf(ctx, who.playerId, input.date)).map
     : input.eggNo > 0

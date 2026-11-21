@@ -1409,7 +1409,7 @@ function outStreak(races: readonly Pick<RaceRecord, 'stage' | 'place'>[], stage:
  */
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
-  // 版2（D198・D202）: 育成レースに障害物（陸の石・水の流木）。未勝利戦にも作戦
+  // 版2（D198・D202・D204）: 育成レースに障害物（陸の石・水の流木）。未勝利戦にも作戦。今日の卵は1日の上限なし・成長の型と衰え・自分で引退・格上挑戦・G1 のあとも走る
   { version: 2, from: '2026-11-23' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
@@ -1424,6 +1424,57 @@ export function rulesFor(date: string): number {
 export const rulesOf = (c: Pick<Career, 'date'>): number => rulesFor(c.date);
 /** 未勝利戦にも作戦が入る決まりの版（D202）。 */
 const MAIDEN_TACTIC_RULES = 2;
+/** 今日の卵の一生が版2の決まりか（D204: 1日の上限なし・成長の型と衰え・自分で引退・格上挑戦・G1 のあとも走る）。おかわりの卵は前の決まりのまま。 */
+const CAREER_RULES = 2;
+/** そのカモが版2の一生の決まりで走るか。 */
+export function careerV2(c: Pick<Career, 'date' | 'eggNo'>): boolean {
+  return c.eggNo === 0 && rulesOf(c) >= CAREER_RULES;
+}
+
+/** 成長の型（D204）。早熟は生まれつき強く早く衰える、晩成は弱く生まれてよく伸び、遅く衰える。 */
+export type GrowthType = 'soujuku' | 'futsu' | 'bansei';
+export const GROWTH_LABEL: Record<GrowthType, string> = { soujuku: '早熟', futsu: 'ふつう', bansei: '晩成' };
+/**
+ * 成長の型ごとの数: born 生まれつきの区間の能力の足し引き、grow 調教の伸びの倍率、peak この戦数までは衰えない、life この戦数で衰えきって引退。
+ * 早熟は8戦・ふつうは11戦・晩成は15戦で引退（持ち主の「7〜15戦くらい」）。
+ */
+export const GROWTH: Record<GrowthType, { born: number; grow: number; peak: number; life: number }> = {
+  soujuku: { born: 0.8, grow: 0.8, peak: 4, life: 8 },
+  futsu: { born: 0, grow: 1, peak: 7, life: 11 },
+  bansei: { born: -0.8, grow: 1.5, peak: 10, life: 15 },
+};
+/** 衰え: peak 戦を過ぎると、1戦ごとに区間の能力がこれだけ下がる（下は MIN_APT まで）。 */
+const DECLINE_PER_RACE = 0.3;
+/** 衰えても、区間の能力はこれより下がらない。 */
+const MIN_APT = 1;
+/** 成長の型の割合（早熟・ふつう・晩成。合わせて 100）。 */
+const GROWTH_SHARE = { soujuku: 30, futsu: 40 } as const;
+/** 版2の、今日の卵の1日の戦数の上限（成長の型の引退より大きい。夜の G1 の1戦と、その前後の分のゆとり）。 */
+const DAY_RACES_MAX_V2 = 20;
+
+/** 卵の日付・番号・見た目から、成長の型を決める（同じカモはいつも同じ）。 */
+function growthFor(date: string, eggNo: number, look: number): GrowthType {
+  const h = hashSeed(`growth:${date}:${eggNo}:${look}`) % 100;
+  return h < GROWTH_SHARE.soujuku ? 'soujuku' : h < GROWTH_SHARE.soujuku + GROWTH_SHARE.futsu ? 'futsu' : 'bansei';
+}
+/** そのカモの成長の型。 */
+export function growthOf(c: Pick<Career, 'date' | 'eggNo' | 'look'>): GrowthType {
+  return growthFor(c.date, c.eggNo, c.look);
+}
+/** その日の今日の卵が、1日に走れる戦数（版1は10戦。版2は衰えで引退するので、ゆとりのある上限）。 */
+export function dayRaceCap(date: string): number {
+  return rulesFor(date) >= CAREER_RULES ? DAY_RACES_MAX_V2 : DAY_RACES_MAX;
+}
+/** 区間の能力を d だけ動かす（MIN_APT〜APT_MAX）。 */
+function shiftSections(a: Ability, d: number): Ability {
+  const f = (v: number) => Math.max(MIN_APT, Math.min(APT_MAX, v + d));
+  return { ...a, run: f(a.run), swim: f(a.swim), fly: f(a.fly) };
+}
+/** G1 を勝ったことがあるか（版2は G1 を勝っても走りつづけるので、引退のときに優勝の引退にする）。 */
+function wonG1(races: readonly RaceRecord[]): boolean {
+  return races.some((r) => r.stage === 'kessho' && r.place === 1);
+}
+
 /** 出走表のカモに作戦があるか（L から。版2からは未勝利戦も。D202）。 */
 export function tacticsInField(c: Pick<Career, 'date' | 'stage'>): boolean {
   return c.stage !== 'maiden' || rulesOf(c) >= MAIDEN_TACTIC_RULES;
@@ -1629,14 +1680,17 @@ export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: 
     : weekAbility(date, playerKey, hasParents ? lineage : undefined);
   // 生まれつきのくせ（D115）と、その分の能力。今週の卵も一羽ずつ（D122）
   const kuse = eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : `${date}:${playerKey}`);
-  const ability = withKuseBonus(base, kuse);
+  const look = lookFor(playerKey, tag);
+  // 版2の今日の卵は、成長の型で生まれつきの能力が変わる（早熟は強く、晩成は弱く。D204）
+  const born = !eggNo && rulesFor(date) >= CAREER_RULES ? GROWTH[growthFor(date, eggNo, look)].born : 0;
+  const ability = born ? shiftSections(withKuseBonus(base, kuse), born) : withKuseBonus(base, kuse);
   return {
     date,
     eggNo,
     egg: ability,
     kuse,
     name: DUCK_NAMES[hashSeed(`name:${playerKey}:${tag}`) % DUCK_NAMES.length]!,
-    look: lookFor(playerKey, tag),
+    look,
     ability,
     stage: 'maiden',
     races: [],
@@ -2012,8 +2066,8 @@ export interface RaceOption {
   course: Course;
   weather: Weather;
   seed: number;
-  /** 重賞のレースの格（G3 = junkessho・G2 = g2。D112）。重賞のほかはない。 */
-  grade?: 'junkessho' | 'g2';
+  /** レースの格（重賞の G3 = junkessho・G2 = g2。D112。版2は L の格上挑戦の G3、G1 クラスの G1 = kessho もある。D204）。ないときはカモのクラス。 */
+  grade?: 'junkessho' | 'g2' | 'kessho';
   /** レース名の番号（L・重賞の「〇〇ステークス」「〇〇賞」「〇〇記念」の〇〇。RACE_PREFIX の番号。D116）。G1 は「KAMO CUP」。 */
   title?: number;
   /** コースの状態（D161。昼のレース。なければ良）。 */
@@ -2079,14 +2133,20 @@ const RACE_CHOICES = 3;
 /** 今週のイベントの天気・コースに寄せる確率（1つ目のレース）。 */
 const EVENT_LEAN = 0.5;
 
+/** 版2の L で、札の1つが格上の G3 になる確率（D204。持ち主の「3回に1回くらい」）。 */
+const UPGRADE_CHANCE = 0.34;
+
 /**
  * 次に出られるレース。未勝利戦は3つから選べる（得意なコースと天気で未勝利脱出をねらう）。トーナメントは1つに決まっている。
+ * 版2（D204）: L は格上挑戦の G3 が出ることがあり、G1 クラスは G1・G2・G3 の3つから選ぶ。
  */
+
 export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   const no = c.races.length;
   // 最初のレースは、まだ何も読めないので選ばせない（1つだけ。初めての人が迷わず走らせられる）
   // 2戦目からは、決勝のほかは3つから選べる（得意なコースと天気をねらう）。決勝は1つに決まっている
-  const count = no > 0 && c.stage !== 'kessho' ? RACE_CHOICES : 1;
+  const v2 = careerV2(c);
+  const count = no > 0 && (c.stage !== 'kessho' || v2) ? RACE_CHOICES : 1;
   // 今週の卵は、同じクラスの同じ戦目なら全員おなじレース表（D116。「今日の G2」が話題にできる。マッチングはクラスで組むので、相手の候補は分かれない）
   // おかわりの卵は、その人だけのレース表
   const card = c.eggNo === 0 ? `card:${c.date}:${c.stage}:${no}` : `opts:${playerKey}:${c.date}:${no}`;
@@ -2116,8 +2176,18 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     const g2 = Math.floor(rng(hashSeed(`grade:${card}`))() * out.length);
     out.forEach((o, k) => (o.grade = k === g2 ? 'g2' : 'junkessho'));
   }
-  // レース名（L・重賞。同じ表の中で重ならない。D116）
-  if (c.stage === 'yosen' || c.stage === 'junkessho') {
+  // 版2（D204）: L は3回に1回ほど、札の1つが格上の G3。G1 クラスは G1（CPU）・G2・G3 の3つ
+  if (v2 && c.stage === 'yosen' && count > 1) {
+    const gr = rng(hashSeed(`upgrade:${card}`));
+    if (gr() < UPGRADE_CHANCE) out[Math.floor(gr() * out.length)]!.grade = 'junkessho';
+  }
+  if (v2 && c.stage === 'kessho' && count > 1) {
+    const order: ('kessho' | 'g2' | 'junkessho')[] = ['kessho', 'g2', 'junkessho'];
+    const shift = Math.floor(rng(hashSeed(`grade:${card}`))() * order.length);
+    out.forEach((o, k) => (o.grade = order[(k + shift) % order.length]));
+  }
+  // レース名（L・重賞。同じ表の中で重ならない。D116。版2の G1 クラスの G2・G3 にも）
+  if (c.stage === 'yosen' || c.stage === 'junkessho' || (v2 && c.stage === 'kessho')) {
     const nr = rng(hashSeed(`title:${card}`));
     const used2 = new Set<number>();
     for (const o of out) {
@@ -2325,7 +2395,35 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   let earn = c.earn ?? 0;
   let peak = c.peak ?? 0;
   // シーズン制（D106・D112）: 未勝利戦と L は1着で上のクラスへ。重賞は収得賞金がたまったら G1 へ。G1 の1着は優勝でシーズン終わり。7戦走ったら終わり
-  if (stage !== 'retired') {
+  if (stage !== 'retired' && careerV2(c)) {
+    // 版2（D204）: レースの格は記録のとおり（格上挑戦・G1 クラスの G2・G3 もある）
+    const grade: Exclude<Stage, 'retired'> = rec.stage === 'retired' ? stage : rec.stage;
+    prize += PLACE_PRIZE[grade][rec.place - 1] ?? 0;
+    const win = rec.place === 1;
+    if (stage === 'maiden' && win) stage = rec.title === LAST_RACE_TITLE ? 'junkessho' : 'yosen';
+    else if (stage === 'yosen' && win && grade === 'junkessho') {
+      // 格上挑戦の G3 を勝った: 重賞へ。勝った分の収得賞金も入る
+      stage = 'junkessho';
+      earn += GRADE_EARN.junkessho[0]!;
+    } else if (stage === 'yosen' && win) stage = 'junkessho';
+    else if (stage === 'junkessho' && (grade === 'junkessho' || grade === 'g2')) {
+      earn += GRADE_EARN[grade][rec.place - 1] ?? 0;
+      if (earn >= G1_LINE) stage = 'kessho';
+    }
+    if (stage === 'junkessho' && earn >= G1_LINE) stage = 'kessho';
+    peak = Math.max(peak, classIndex(stage));
+    // 引退: 4着以下が続く（L・重賞）／未勝利のまま7戦／成長の型の戦数で衰えきる。G1 を勝っていれば優勝の引退
+    const streakNeed = DAY_OUT_STREAK[c.stage];
+    const life = GROWTH[growthOf(c)].life;
+    const out = stage === c.stage && streakNeed && outStreak(races, c.stage) >= streakNeed;
+    if (stage === 'maiden' && races.length >= SEASON_RACES) {
+      stage = 'retired';
+      endReason = 'mishori';
+    } else if (out || races.length >= life) {
+      endReason = wonG1(races) ? 'kanso' : stage === 'maiden' ? 'mishori' : 'haitai';
+      stage = 'retired';
+    }
+  } else if (stage !== 'retired') {
     // そのレースの格（重賞なら G3 か G2）
     const grade: Exclude<Stage, 'retired'> = stage === 'junkessho' && (rec.stage === 'g2' || rec.stage === 'junkessho') ? rec.stage : stage;
     prize += PLACE_PRIZE[grade][rec.place - 1] ?? 0;
@@ -2368,8 +2466,12 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       stage = 'retired';
     }
   }
-  // 伸びの倍率: エサ（D158）× いっしょに走る相手（D160）。合わせて3倍まで
-  let ability = grow(c.ability, rec.training, Math.min(GROW_RATE_MAX, growRate(rec.food) * partnerEffect(c, rec.partner).grow));
+  // 伸びの倍率: エサ（D158）× いっしょに走る相手（D160）。合わせて3倍まで。版2は成長の型の倍率もかける（D204）
+  const v2 = careerV2(c);
+  const typeGrow = v2 ? GROWTH[growthOf(c)].grow : 1;
+  let ability = grow(c.ability, rec.training, Math.min(GROW_RATE_MAX, growRate(rec.food) * partnerEffect(c, rec.partner).grow) * typeGrow);
+  // 版2: 成長の型の peak 戦を過ぎると、1戦ごとに衰える
+  if (v2 && races.length > GROWTH[growthOf(c)].peak) ability = shiftSections(ability, -DECLINE_PER_RACE);
   if (stage !== c.stage && stage !== 'retired') {
     ability = {
       ...ability,
@@ -2385,10 +2487,10 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   return { ...c, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak };
 }
 
-/** シーズンを、走った分のところで終える（週が終わって7戦走れなかったとき）。 */
+/** シーズンを、走った分のところで終える（週が終わって7戦走れなかったとき。版2は、プレイヤーが「引退させる」を押したときも。D204）。 */
 export function closeSeason(c: Career): Career {
   if (c.stage === 'retired') return c;
-  return { ...c, stage: 'retired', endReason: c.stage === 'maiden' ? 'mishori' : 'haitai' };
+  return { ...c, stage: 'retired', endReason: wonG1(c.races) ? 'kanso' : c.stage === 'maiden' ? 'mishori' : 'haitai' };
 }
 
 /**

@@ -24,7 +24,7 @@ import {
 } from '../core/duckcup.ts';
 import {
   BASE_FOODS,
-  DAY_RACES_MAX,
+  dayRaceCap,
   DUCK_NAMES,
   FOOD_SECTION,
   PLAIN_FOODS,
@@ -118,7 +118,7 @@ export async function nightOf(ctx: GameCtx, date: string, create = true): Promis
   const seasons = await ctx.db.all<{ player_id: string; prize: number; races: number }>(
     "SELECT player_id, prize, races FROM kamo_season WHERE week = ? AND stage = 'kessho' AND races < ?",
     week,
-    DAY_RACES_MAX,
+    dayRaceCap(week),
   );
   const seats = [];
   for (const s of seasons) {
