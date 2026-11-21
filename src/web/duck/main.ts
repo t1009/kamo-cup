@@ -2332,7 +2332,8 @@ function paddock(): void {
     raceScreen(out.prep.field, out.result, {
       outcome: out,
       ...(o.going ? { going: o.going } : {}),
-      title: titleOf(o.grade ?? c.stage, o.title) ? titleWithGrade(o.grade ?? c.stage, o.title) : stageTitle(c),
+      // KAMO CUP（D227）は、格をつけずに「KAMO CUP」
+      title: o.cup !== undefined ? 'KAMO CUP' : titleOf(o.grade ?? c.stage, o.title) ? titleWithGrade(o.grade ?? c.stage, o.title) : stageTitle(c),
       course: o.course,
       weather: o.weather,
       training,
