@@ -169,14 +169,23 @@ export const EN: Record<string, string> = {
   道具を使った: 'Used an item',
   'つながっていません。つながると今日の卵で遊べます': "You're offline. Connect to play today's egg.",
   再読み込み: 'Reload',
-  'pt は、引退の賞金・珍しさ pt と、今夜の予想レースの的中でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません':
-    "You earn pt from retirement prizes and rarity pt, and from correct picks in tonight's races. Picks are free and never cost pt. pt can't be bought, sold, or given to others.",
+  'pt は、レースの賞金（1戦ごと）・引退の珍しさ pt と、今夜の予想レースの的中でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません':
+    "You earn pt from race prizes (every race), retirement rarity pt, and from correct picks in tonight's races. Picks are free and never cost pt. pt can't be bought, sold, or given to others.",
   'カードの飾り（pt 専用）': 'Card decorations (pt only)',
   'つけた飾りは、引退カードとシェアの絵に描かれます': 'Equipped decorations appear on your retirement card and share image',
   で買う: ' to buy',
   はずす: 'Remove',
   つける: 'Equip',
   つけている: 'Equipped',
+  // 着せ替え（D214）
+  '着せ替え（かぶりもの）': 'Dress-up (hats)',
+  'あなたのカモの絵だけが変わります。強さ・点・順位は変わりません。引退カードにも描かれます':
+    "Only your duck's look changes. Strength, score, and rank stay the same. It also appears on your retirement card",
+  かぶる: 'Wear',
+  かぶっている: 'Wearing',
+  持っている: 'Owned',
+  生まれつきにもどす: 'Back to natural look',
+  あなたのカモがかぶる: 'Worn by your duck',
   おかわりの卵の道具: 'Items for extra eggs',
   'おかわりの卵を割る前に、卵の画面で1つ使えます（今週の卵には使えません。順位は全員おなじ条件のまま）':
     "Use one on the egg screen before cracking an extra egg (not on today's egg, so ranks stay fair)",
@@ -298,6 +307,7 @@ export const EN: Record<string, string> = {
   '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
+  レースの賞金: 'Race prize',
   'デビュー戦で、いきなり1着！': 'Won its very first race!',
   'デビュー戦は{n}着': 'Debut race: finished {n}',
   '{n}戦目で、はじめての1着': 'First win in race {n}',

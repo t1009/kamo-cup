@@ -1576,6 +1576,12 @@ body.stream #app .muted {
   height: 24px;
   box-shadow: inset 0 0 0 1px var(--ink);
 }
+/* 着せ替えの見本（D214）: いまのカモがかぶった絵（16×16 を2倍） */
+.hat-pre {
+  display: flex;
+  justify-content: center;
+  line-height: 0;
+}
 .block {
   display: block;
 }

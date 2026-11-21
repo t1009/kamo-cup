@@ -1,7 +1,7 @@
 /**
  * KAMO CUP の pt の出し入れ（D103）。pt は帳面（kamo_pt_log）の合計で、同じ種類・同じ番号の記帳は1回だけ（二重に足さない）。
  * 入るもの: 引退（賞金＋今日の卵は珍しさ pt）、今夜の予想レースの的中（100pt × 締切のときの倍率）、シェアのリンクから来た人が遊んだお礼（kamoinvite.ts）。
- * 出るもの: pt 専用の飾り（カードの枠・舞台の背景）。
+ * 出るもの: pt 専用の飾り（カードの枠・舞台の背景）と、着せ替えのかぶりもの（D214。絵が変わるだけ）。
  * pt は売らない・換金しない・ほかの人に渡せない。予想そのものは無料（外れても減らない）。
  */
 import type { GameCtx } from './ctx.ts';
@@ -66,11 +66,16 @@ export async function balance(ctx: GameCtx, playerId: string): Promise<number> {
   return Number(r?.n ?? 0);
 }
 
-/** 今の飾り（枠・背景）。 */
+/** 飾りの場所の名前か（送られた値・DB の値を確かめる）。 */
+function isSlot(x: unknown): x is DecoSlot {
+  return x === 'frame' || x === 'stage' || x === 'hat';
+}
+
+/** 今の飾り（枠・背景・かぶりもの）。 */
 export async function equipOf(ctx: GameCtx, playerId: string): Promise<Partial<Record<DecoSlot, string>>> {
   const rows = await ctx.db.all<{ slot: string; item: string }>('SELECT slot, item FROM kamo_equip WHERE player_id = ?', playerId);
   const out: Partial<Record<DecoSlot, string>> = {};
-  for (const r of rows) if (r.slot === 'frame' || r.slot === 'stage') out[r.slot] = r.item;
+  for (const r of rows) if (isSlot(r.slot)) out[r.slot] = r.item;
   return out;
 }
 
@@ -137,10 +142,10 @@ export async function buyDeco(ctx: GameCtx, playerId: string, raw: unknown): Pro
   return walletView(ctx, playerId);
 }
 
-/** 飾りをつける・はずす（id が null なら、その場所の飾りをはずす）。 */
+/** 飾りをつける・はずす（id が null なら、その場所の飾りをはずす。かぶりものは生まれつきにもどる）。 */
 export async function equipDeco(ctx: GameCtx, playerId: string, raw: unknown): Promise<WalletView> {
   const o = raw && typeof raw === 'object' ? (raw as { slot?: unknown; id?: unknown }) : {};
-  if (o.slot !== 'frame' && o.slot !== 'stage') throw new GameError('飾りの場所が読めません');
+  if (!isSlot(o.slot)) throw new GameError('飾りの場所が読めません');
   if (o.id === null) {
     await ctx.db.run('DELETE FROM kamo_equip WHERE player_id = ? AND slot = ?', playerId, o.slot);
     return walletView(ctx, playerId);

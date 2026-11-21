@@ -35,11 +35,11 @@ import {
 } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
 import { STARS } from '../core/duckstars.ts';
-import { ALL_EGGS_FROM, FIELD_SIZE, rulesFor } from '../core/duckrace.ts';
+import { ALL_EGGS_FROM, FIELD_SIZE, dressedLook, rulesFor } from '../core/duckrace.ts';
 import { careerTitle } from '../core/ducktitle.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
-import { FRAME_COLORS, STAGE_STYLES } from '../core/duckshop.ts';
+import { FRAME_COLORS, STAGE_STYLES, hatOfDeco } from '../core/duckshop.ts';
 import { credit, equipOf, prizeCredited } from './kamowallet.ts';
 import { EN } from '../web/duck/strings-en.ts';
 import { toEnglish } from '../web/duck/trx.ts';
@@ -662,9 +662,11 @@ export function cardDataOf(
   const gen = run.gen ?? 1;
   // 1日に何羽でもの日（D213）より前の、2羽目からの卵は、外したおかわりの卵
   const extra = run.date < ALL_EGGS_FROM;
+  const { hat, ...deco } = decoOf(run.deco);
   return {
     name: run.name,
-    look: run.look,
+    // 絵は着せ替えたかぶりもので描く（D214）。見た目の名前（lookName）は生まれつきのまま
+    look: dressedLook(run.look, hat ?? null),
     en,
     lookName: en
       ? lookName
@@ -699,18 +701,20 @@ export function cardDataOf(
       .filter((k) => k in KUSE_NAME)
       .map((k) => tx(KUSE_NAME[k])),
     nohint: run.nohint === 1,
-    ...decoOf(run.deco),
+    ...deco,
   };
 }
 
-/** 記録の飾り（JSON）から、カードの枠と背景。知らない名前は捨てる。 */
-function decoOf(raw: string | null): { frame?: string; stage?: string } {
+/** 記録の飾り（JSON）から、カードの枠と背景と、かぶりもの（D214。1〜9）。知らない名前は捨てる。 */
+function decoOf(raw: string | null): { frame?: string; stage?: string; hat?: number } {
   if (!raw) return {};
   try {
-    const d = JSON.parse(raw) as { frame?: unknown; stage?: unknown };
+    const d = JSON.parse(raw) as { frame?: unknown; stage?: unknown; hat?: unknown };
+    const hat = typeof d.hat === 'string' ? hatOfDeco(d.hat) : null;
     return {
       ...(typeof d.frame === 'string' && d.frame in FRAME_COLORS ? { frame: d.frame } : {}),
       ...(typeof d.stage === 'string' && d.stage in STAGE_STYLES ? { stage: d.stage } : {}),
+      ...(hat !== null ? { hat } : {}),
     };
   } catch {
     return {};

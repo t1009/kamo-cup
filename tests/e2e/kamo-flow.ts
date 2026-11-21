@@ -4,6 +4,7 @@
  * → 読み当て → 引退カード（サーバーに記録）→ シェアの着地ページ → 遊び始める
  * → 今夜の予想レースに予想 → 締切のあとに結果のレース → 次の日の卵で血統、を本物の画面で通す。
  * G1 に上がったら、毎晩21時の KAMO CUP（調教・エサ・作戦を決める → 時計を21時5分へ → 結果を見る）も通す（D125）。
+ * 着せ替え（D214）: 引退のあと、お店の「着せ替え（かぶりもの）」で、pt が足りればかぶりものを買ってかぶる（足りなければ買うボタンが押せない）。
  * PWA（D148）: manifest とアイコン、Service Worker が画面を受け持つこと、通知のボタン、つながらないときも画面が開き「つながっていません」が出ること（D207）。
  * 390px と 320px の両方で、どの画面も横にはみ出さないこと、画面のエラーが出ないことを確かめる。
  *
@@ -85,8 +86,11 @@ async function noOverflow(page: Page, where: string): Promise<void> {
   assert.ok(w[0] <= w[1], `${where}: 横にはみ出しています（${w[0]} > ${w[1]}）`);
 }
 
-/** 出走前の手順（レースを選ぶ → 調教 → エサ → 作戦）をして、出走する。 */
-async function runOneRace(page: Page, k: number, width: number): Promise<void> {
+/**
+ * 出走前の手順（レースを選ぶ → 調教 → エサ → 作戦）をして、出走する。
+ * shot を渡すと、置き場所（E2E_SHOTS）があるときだけ、出走前とレースの画面を残す（見本。リポジトリの中には書かない）。
+ */
+async function runOneRace(page: Page, k: number, width: number, shot?: string): Promise<void> {
   await page.waitForSelector('[data-start]', { state: 'attached' });
   let auto = false;
   await noOverflow(page, `出走前 ${k + 1}（${width}px）`);
@@ -114,6 +118,7 @@ async function runOneRace(page: Page, k: number, width: number): Promise<void> {
   }
   if (!auto) {
     if (await page.$('[data-b="1"]')) await page.click('[data-b="1"]');
+    if (shot && process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${shot}-paddock-${width}.png`, fullPage: true });
     await page.click('[data-start]');
   }
   // レースの画面（結果へのボタン）を待つ。調教の画面にも canvas があるので canvas では待たない。出ないときは、画面に出たエラーの文を見せる
@@ -121,6 +126,10 @@ async function runOneRace(page: Page, k: number, width: number): Promise<void> {
     throw new Error(`レースが始まらない: ${(await page.textContent('[data-go-err]').catch(() => null)) ?? '（エラーの文なし）'}`);
   });
   await noOverflow(page, `レース（${width}px）`);
+  if (shot && process.env.E2E_SHOTS) {
+    await page.waitForTimeout(2500);
+    await page.screenshot({ path: `${process.env.E2E_SHOTS}/${shot}-race-${width}.png` });
+  }
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');
   await noOverflow(page, `結果（${width}px）`);
@@ -335,6 +344,24 @@ async function play(width: number): Promise<void> {
   assert.ok(!(await page.$('[data-run]')), '今日の卵をもう一度遊べてしまう');
   assert.ok(!(await page.$('[data-again]')), 'おかわりの卵のボタンが残っている');
   say(`${width}px: 引退のあとは、引退カードへのリンク`);
+  // 着せ替え（D214）: お店の「着せ替え（かぶりもの）」の欄に9つ。pt が足りればシルクハットを買ってかぶる。足りなければ買うボタンが押せない
+  await page.click('[data-shop]');
+  await page.waitForSelector('[data-hat-shop]');
+  assert.equal(await page.locator('[data-hat-shop] .hat-row').count(), 9, '着せ替えのかぶりものが9つない');
+  await noOverflow(page, `お店の着せ替え（${width}px）`);
+  const shopPt = Number(((await page.textContent('.shop-pt')) ?? '').replace(/\D/g, ''));
+  const silk = page.locator('[data-hat-shop] [data-buy="hat3"]');
+  let dressed = false;
+  if (shopPt >= 300) {
+    await silk.click();
+    await page.waitForSelector('[data-hat="hat3"] .tag.yellow');
+    assert.equal(await page.locator('[data-hat-shop] [data-unequip="hat"]').count(), 1, 'かぶったのに「生まれつきにもどす」がない');
+    dressed = true;
+  } else assert.ok(await silk.isDisabled(), 'pt が足りないのに、かぶりものを買える');
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/dressup-shop-${width}.png`, fullPage: true });
+  await page.click('[data-back]');
+  await page.waitForSelector('.season-box');
+  say(`${width}px: お店の着せ替え（${dressed ? 'シルクハットを買ってかぶった' : 'pt が足りず、買うボタンは押せない'}。${shopPt} pt）`);
   // 1日に何羽でも（D213）: 版2の日は、今日のカモの画面の大きなボタンで次の卵 → 割る → 名前 → 1戦目 → 結果。今日の2羽目
   if (v2day) {
     await page.click('[data-next-egg]');
@@ -349,7 +376,7 @@ async function play(width: number): Promise<void> {
     await page.waitForSelector('[data-name]');
     await page.fill('[data-name]', 'ニワガモ');
     await page.click('[data-go]');
-    await runOneRace(page, 0, width);
+    await runOneRace(page, 0, width, 'dressup');
     await page.click('[data-next]');
     await toHome(page);
     assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /2羽目/, '今日のカモの画面に「2羽目」と出ない');
