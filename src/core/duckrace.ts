@@ -21,6 +21,8 @@ import {
   TALK_RAIL,
   TALK_SASHI,
   TALK_START,
+  TALK_HOP,
+  TALK_TRIP,
 } from './ducktalk.ts';
 import type { Clues } from './duckmemo.ts';
 
@@ -425,9 +427,20 @@ export interface RaceEvent {
   /** どの気質が、どちらの端に見えたか（-1 は左の端、+1 は右の端）。 */
   stat?: Stat;
   dir?: 1 | -1;
+  /** ハプニングの実況なら、何がおきたか（画面で、実況の行に絵を出す。D198）。 */
+  hap?: Happening;
 }
 
-export type EffectKind = 'zzz' | 'pan' | 'maigo' | 'slip' | 'gust' | 'fire' | 'sweat' | 'note';
+export type EffectKind = 'zzz' | 'pan' | 'maigo' | 'slip' | 'gust' | 'fire' | 'sweat' | 'note' | 'trip' | 'hop';
+/** 実況のハプニングの種類（出走の寝ぼけ・パンくず・迷子・ためらい・スリップ・突風・火がつく・障害物で転ぶ）。 */
+export type Happening = 'zzz' | 'pan' | 'maigo' | 'sweat' | 'slip' | 'gust' | 'fire' | 'trip';
+
+/** コースの障害物（D198。陸は石、水は流木）。pos は m、lat は横の位置（レーン1つ分を 1。0 がラチ沿い）。 */
+export interface Obstacle {
+  kind: 'ishi' | 'ryuboku';
+  pos: number;
+  lat: number;
+}
 
 export interface RaceResult {
   /** 毎 tick の位置（record のときだけ）。[tick][出走表の順] */
@@ -443,6 +456,8 @@ export interface RaceResult {
   events: RaceEvent[];
   /** くせ・天気の出来事（絵で見せる）。from〜to は tick。 */
   effects: { i: number; kind: EffectKind; from: number; to: number }[];
+  /** コースの障害物（決まりの版2の育成レースだけ。ほかは空）。 */
+  obstacles: Obstacle[];
 }
 
 /**
@@ -461,6 +476,7 @@ const SEED_SALT = {
   fieldExtra: 0x2545f491,
   finalOwner: 0x1b873593,
   traitChoices: 0x6c8e9cf5,
+  obstacle: 0x7f4a7c15,
 } as const;
 const SEX_HASH = { mul: 0x9e3779b1, topBit: 31 } as const;
 
@@ -764,6 +780,28 @@ const SLIP = { from: 20, chance: 0.012, ticks: 12, rate: 0.25 } as const;
  * 押し戻されたときの速さの倍率は slow ＋ 体重×slowWeight（おもいほど止まりにくい）。ticks は効いている間。
  */
 const GUST = { chance: 0.015, lucky: 0.4, luckyWits: 0.1, slow: 0.3, slowWeight: 0.08, ticks: 12 } as const;
+/**
+ * 障害物（D198）: 区間の長さの from〜from+span の割合のところに置く。障害物のレーンから half より近いカモは、
+ * trip − 賢さ×wits の確率で転び、ticks の間ほとんど止まる。転ばなければ hop tick のあいだ飛びこえる。
+ */
+const OBSTACLE = { from: 0.25, span: 0.5, half: 0.6, trip: 0.45, wits: 0.1, ticks: 10, hop: 5 } as const;
+/** 障害物が出る決まりの版（D198）。 */
+const OBSTACLE_RULES = 2;
+
+/** 障害物を置く（陸と水の区間に1つずつ。種から決まり、レースのでたらめの数とは別の並びを使う）。 */
+function placeObstacles(course: Course, ro: () => number, lanes: number): Obstacle[] {
+  const out: Obstacle[] = [];
+  let start = 0;
+  for (const g of course.segments) {
+    if (g.kind !== 'fly') {
+      const pos = start + g.len * (OBSTACLE.from + OBSTACLE.span * ro());
+      out.push({ kind: g.kind === 'run' ? 'ishi' : 'ryuboku', pos, lat: Math.floor(ro() * lanes) });
+    }
+    start += g.len;
+  }
+  return out;
+}
+
 /** 性格の絵（汗・音符）を出す tick の長さ。 */
 const NOTE_TICKS = 12;
 /** 実況の時刻（tick）: スタートのあとの性格・得意な天気・気質の手がかり・まじめ。 */
@@ -796,8 +834,17 @@ export function bestSection(a: Ability): Section {
 /**
  * レースを走らせる。同じ出走表・種・コース・天気なら、いつも同じ結果になる。
  * @param record 再生用に毎 tick の位置を残すか（大量に回すときは false）
+ * @param rules 決まりの版（2 から障害物。育成レースだけがカモの日付の版を渡す。ほかは 1）
  */
-export function simulateRace(entrants: readonly Entrant[], seed: number, course: Course, weather: Weather, record = false, going: Going = 'ryo'): RaceResult {
+export function simulateRace(
+  entrants: readonly Entrant[],
+  seed: number,
+  course: Course,
+  weather: Weather,
+  record = false,
+  going: Going = 'ryo',
+  rules = 1,
+): RaceResult {
   const r = rng(seed);
   const n = entrants.length;
   const bounds = boundaries(course);
@@ -820,14 +867,18 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
   const track: number[][] = [];
   const latTrack: number[][] = [];
   const name = (i: number) => `${entrants[i]!.lane}番 ${entrants[i]!.name}`;
-  const say = (tick: number, who: 'kuma' | 'kitsune', text: string, i?: number, trait?: Quirk) => events.push({ tick, who, text, i, trait });
+  const say = (tick: number, who: 'kuma' | 'kitsune', text: string, i?: number, trait?: Quirk, hap?: Happening) =>
+    events.push(hap ? { tick, who, text, i, trait, hap } : { tick, who, text, i, trait });
+  // 障害物（D198）。置き場所と転ぶかどうかは、レースのでたらめの数とは別の並びで決める
+  const ro = rng(seed ^ SEED_SALT.obstacle);
+  const obstacles = rules >= OBSTACLE_RULES ? placeObstacles(course, ro, n) : [];
   const talked = new Set<string>();
   /** 性格の実況は、1羽1性格につき1回まで。 */
-  const sayTrait = (tick: number, who: 'kuma' | 'kitsune', i: number, trait: Quirk, text: string) => {
+  const sayTrait = (tick: number, who: 'kuma' | 'kitsune', i: number, trait: Quirk, text: string, hap?: Happening) => {
     const key = `${i}:${trait}`;
     if (talked.has(key)) return;
     talked.add(key);
-    say(tick, who, `${name(i)}、${text}`, i, trait);
+    say(tick, who, `${name(i)}、${text}`, i, trait, hap);
   };
   const fireUntil = new Array<number>(n).fill(-1);
   /** いちばん近いカモとの距離（配列を作らずに数える。毎 tick 呼ぶので速さのため）。running ならゴールしたカモは数えない。 */
@@ -869,7 +920,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       slowUntil[i] = NEBOSUKE.ticks;
       slowRate[i] = NEBOSUKE.rate;
       effects.push({ i, kind: 'zzz', from: 0, to: NEBOSUKE.ticks });
-      sayTrait(TALK_TICK.nebosuke, 'kitsune', i, 'nebosuke', `出遅れた！ ${weather === 'hare' ? 'ぽかぽか陽気でうとうと？' : 'まだ寝ぼけてる？'}`);
+      sayTrait(TALK_TICK.nebosuke, 'kitsune', i, 'nebosuke', `出遅れた！ ${weather === 'hare' ? 'ぽかぽか陽気でうとうと？' : 'まだ寝ぼけてる？'}`, 'zzz');
     }
     if (whim[i]! > WHIM.talk) sayTrait(TALK_TICK.kimagure, 'kuma', i, 'kimagure', '今日はなんだかごきげん！');
     if (whim[i]! < -WHIM.talk) sayTrait(TALK_TICK.kimagure, 'kitsune', i, 'kimagure', '今日はむっつり。気分が乗らない？');
@@ -1081,6 +1132,18 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       if (hasTrait(a, 'majime') && t === TALK_TICK.majime) sayTrait(t, 'kuma', i, 'majime', 'いつもどおりの、安定した走り');
       const before = pos[i]!;
       pos[i] = before + Math.max(MIN_STEP, v);
+      // 障害物（D198）: そのレーンを通ったら、飛びこえるか、転ぶ（賢いほど転びにくい）
+      obstacles.forEach((ob, k) => {
+        if (!(before < ob.pos && pos[i]! >= ob.pos) || Math.abs(lat[i]! - ob.lat) >= OBSTACLE.half) return;
+        if (ro() < OBSTACLE.trip - OBSTACLE.wits * statOf(a, 'wits')) {
+          stopUntil[i] = Math.max(stopUntil[i]!, t + OBSTACLE.ticks);
+          effects.push({ i, kind: 'trip', from: t, to: t + OBSTACLE.ticks });
+          say(t, 'kitsune', pickTalk(TALK_TRIP[ob.kind], seed, 'trip', k, i)(name(i)), i, undefined, 'trip');
+        } else {
+          effects.push({ i, kind: 'hop', from: t, to: t + OBSTACLE.hop });
+          if (e.isPlayer) say(t, 'kuma', TALK_HOP[ob.kind](name(i)), i);
+        }
+      });
       // 区間の境目
       bounds.forEach((line, s) => {
         if (!(before < line && pos[i]! >= line)) return;
@@ -1094,19 +1157,19 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         if (next === 'swim' && hasTrait(a, 'kuishinbo') && r() < KUISHINBO.chance) {
           stopUntil[i] = t + KUISHINBO.ticks;
           effects.push({ i, kind: 'pan', from: t, to: t + KUISHINBO.ticks });
-          sayTrait(t, 'kitsune', i, 'kuishinbo', 'パンくずに一直線！');
+          sayTrait(t, 'kitsune', i, 'kuishinbo', 'パンくずに一直線！', 'pan');
         }
         if (next === 'fly' && hasTrait(a, 'maigo') && r() < MAIGO.chance * (1 - MAIGO.wits * statOf(a, 'wits'))) {
           slowUntil[i] = t + MAIGO.ticks;
           slowRate[i] = MAIGO.rate;
           effects.push({ i, kind: 'maigo', from: t, to: t + MAIGO.ticks });
-          sayTrait(t + 2, 'kitsune', i, 'maigo', '空でくるくる……迷子になってる！');
+          sayTrait(t + 2, 'kitsune', i, 'maigo', '空でくるくる……迷子になってる！', 'maigo');
         }
         if (next === 'fly' && hasTrait(a, 'kowagari') && r() < KOWAGARI.chance * (1 - KOWAGARI.wits * statOf(a, 'wits'))) {
           slowUntil[i] = t + KOWAGARI.ticks;
           slowRate[i] = KOWAGARI.rate;
           effects.push({ i, kind: 'sweat', from: t, to: t + KOWAGARI.sweat });
-          sayTrait(t + 1, 'kitsune', i, 'kowagari', '飛び立つのをためらった……');
+          sayTrait(t + 1, 'kitsune', i, 'kowagari', '飛び立つのをためらった……', 'sweat');
         }
       });
       // 天気のハプニング（1レースに1回まで）
@@ -1115,7 +1178,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         slowUntil[i] = t + SLIP.ticks;
         slowRate[i] = SLIP.rate;
         effects.push({ i, kind: 'slip', from: t, to: t + SLIP.ticks });
-        say(t, 'kitsune', `${name(i)}、水たまりでつるっと！`);
+        say(t, 'kitsune', `${name(i)}、水たまりでつるっと！`, undefined, undefined, 'slip');
       }
       if (weather === 'kaze' && !gustDone && sec === 'fly' && r() < GUST.chance) {
         gustDone = true;
@@ -1130,7 +1193,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
         if (!lucky && statOf(a, 'weight') <= -1) sayStat(t + 1, 'kitsune', i, 'weight', -1, '軽くて、風にあおられた！');
         if (statOf(a, 'weight') >= 1) sayStat(t + 1, 'kuma', i, 'weight', 1, 'どっしりしていて、突風にもぶれない');
         effects.push({ i, kind: 'gust', from: t, to: t + GUST.ticks });
-        say(t, lucky ? 'kuma' : 'kitsune', `突風！ ${name(i)}、${lucky ? '風に乗ってぐんぐん前へ！' : '押し戻された！'}`);
+        say(t, lucky ? 'kuma' : 'kitsune', `突風！ ${name(i)}、${lucky ? '風に乗ってぐんぐん前へ！' : '押し戻された！'}`, undefined, undefined, 'gust');
       }
     }
     // 先頭の入れ替わり
@@ -1141,7 +1204,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
       if (rank[i]! > rankNow[i]! && t >= fireUntil[i]!) {
         fireUntil[i] = t + FIRE.ticks;
         effects.push({ i, kind: 'fire', from: t, to: t + FIRE.ticks });
-        sayTrait(t, 'kuma', i, 'makezugirai', '抜かれて火がついた！');
+        sayTrait(t, 'kuma', i, 'makezugirai', '抜かれて火がついた！', 'fire');
       }
     }
     const lead = rank.indexOf(0);
@@ -1221,7 +1284,7 @@ export function simulateRace(entrants: readonly Entrant[], seed: number, course:
     return out.map((x) => Math.round((x / TICKS_PER_SEC) * SPLIT_ROUND) / SPLIT_ROUND);
   });
   events.sort((a, b) => a.tick - b.tick);
-  return { track, lat: latTrack, order, finish, splits, events, effects };
+  return { track, lat: latTrack, order, finish, splits, events, effects, obstacles };
 }
 
 // ---------------------------------------------------------------- 新聞の印と、決勝の賭け
@@ -1331,7 +1394,11 @@ function outStreak(races: readonly Pick<RaceRecord, 'stage' | 'place'>[], stage:
  * 画面とサーバーは、どちらも週（卵の日付）から版を決めるので、同じ結果になる。古い画面のまま新しい版の週になったら、画面が開き直しを頼む（/api/kamo/me の rules）。
  * 新しい決まりのコードは `rulesOf(c) >= 2` のように版で分ける（古い版のコードは、その版の週がすべて終わるまで消さない）。
  */
-export const RULES: readonly { version: number; from: string }[] = [{ version: 1, from: '2026-01-05' }];
+export const RULES: readonly { version: number; from: string }[] = [
+  { version: 1, from: '2026-01-05' },
+  // 版2（D198）: 育成レースに障害物（陸の石・水の流木）
+  { version: 2, from: '2026-11-23' },
+];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;
 /** その日付（卵の日）の決まりの版。 */

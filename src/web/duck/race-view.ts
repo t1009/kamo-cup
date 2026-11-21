@@ -3,10 +3,12 @@
  * - コースの区間（陸・水・空）の並びと長さに合わせて景色を変える。境目には岸・水しぶき・羽。
  * - 天気: 晴れは太陽、雨は雨粒と暗い空、風は飛ぶ木の葉。
  * - 先頭を追うカメラ、画面の外のカモの矢印、自分のカモの▼、くせと天気のハプニングの絵、ゴール前のスロー、写真判定、紙吹雪。
+ * - ハプニングは、カモの頭の上に吹き出し（何がおきたかの絵）を出し、自分のカモなら少しスローにする（D198）。
+ * - 障害物（陸の石・水の流木。D198）: 飛びこえると跳ね、転ぶと横だおしになって星がまわる。
  * - コースは全部まっすぐ（D194）。レーンも曲がらない。
  * - ゴール前は、先頭の集団に2倍でカットイン（ドット絵なので、拡大は整数倍の切りかえ）。ゴールのあとは引きの絵に戻す。
  */
-import type { Course, Entrant, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
+import type { Course, EffectKind, Entrant, Obstacle, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
 import { RACE_LEN, TICKS_PER_SEC, boundaries, kindAt, type Going } from '../../core/duckrace.ts';
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
@@ -35,8 +37,8 @@ interface Particle {
 export interface PlayOptions {
   canvas: HTMLCanvasElement;
   field: readonly Entrant[];
-  /** レースの結果。サーバーから読んだ古い記録には横の位置（lat）がないことがあるので、ない場合も受ける。 */
-  result: Omit<RaceResult, 'lat'> & { lat?: RaceResult['lat'] };
+  /** レースの結果。サーバーから読んだ古い記録には横の位置（lat）や障害物がないことがあるので、ない場合も受ける。 */
+  result: Omit<RaceResult, 'lat' | 'obstacles'> & { lat?: RaceResult['lat']; obstacles?: Obstacle[] };
   course: Course;
   weather: Weather;
   colors: Record<string, string>;
@@ -53,6 +55,9 @@ export interface PlayOptions {
   onPhoto?: (on: boolean) => void;
   onEnd?: () => void;
 }
+
+/** 自分のカモにおきたら、少しスローにするハプニング（D198）。 */
+const HAP_SLOW: ReadonlySet<EffectKind> = new Set<EffectKind>(['trip', 'pan', 'maigo', 'slip', 'gust']);
 
 /** 決まった並びで散らす（毎回同じ景色にする）。 */
 function hash2(x: number, y: number): number {
@@ -214,6 +219,57 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     bits(['0011', '0101', '0100', '0100', '1100', '1100'], x, y - dy, 'yellow');
   };
 
+  /** 文字の格子を、凡例の色で置く（. は置かない）。 */
+  const pix = (rows: readonly string[], x: number, y: number, legend: Record<string, string>) =>
+    rows.forEach((row, yy) =>
+      Array.from(row).forEach((ch, xx) => {
+        const k = legend[ch];
+        if (k) put(x + xx, y + yy, k);
+      }),
+    );
+  /** 吹き出しの中の絵（5×5。D198）。 */
+  const HAP_ICON: Partial<Record<EffectKind, { rows: string[]; color: string }>> = {
+    trip: { rows: ['10101', '01110', '11111', '01110', '10101'], color: 'orange' },
+    pan: { rows: ['01110', '11111', '10101', '11111', '00000'], color: 'wood' },
+    maigo: { rows: ['01110', '10001', '00110', '00000', '00100'], color: 'sea' },
+    slip: { rows: ['00100', '00100', '00100', '00000', '00100'], color: 'red' },
+    gust: { rows: ['11110', '00001', '01101', '00001', '11110'], color: 'sea' },
+    zzz: { rows: ['11111', '00010', '00100', '01000', '11111'], color: 'sea' },
+    fire: { rows: ['00100', '01110', '01110', '11111', '01110'], color: 'red' },
+  };
+  /** ハプニングの吹き出し（白い四角としっぽ、中に絵）。x, y は吹き出しの左上。 */
+  const bubble = (kind: EffectKind, x: number, y: number) => {
+    const icon = HAP_ICON[kind];
+    if (!icon) return;
+    rect(x, y, 9, 9, 'ink');
+    rect(x + 1, y + 1, 7, 7, 'white');
+    put(x + 2, y + 9, 'ink');
+    put(x + 3, y + 9, 'ink');
+    put(x + 2, y + 10, 'ink');
+    put(x + 3, y + 8, 'white');
+    bits(icon.rows, x + 2, y + 2, icon.color);
+  };
+  /** 石（10×7）と流木（14×5）。見落とさない大きさ（カモは16ドット）。 */
+  const ROCK = ['...kkkk...', '..kwwssk..', '.kwsssssk.', 'kssssssssk', 'ksssssssbk', 'kssssssbbk', '.kkkkkkkk.'];
+  const LOG = ['.kkkkkkkkkkkk.', 'kwwbwwwwwbwwwk', 'kwwwwbwwwwwbwk', 'kbbbbbbbbbbbbk', '.kkkkkkkkkkkk.'];
+  /** コースの障害物（カモより先に描く。カモが上を飛びこえる）。 */
+  const drawObstacles = (t: number) => {
+    for (const ob of o.result.obstacles ?? []) {
+      const x = Math.round(START_X + ob.pos * PX - cam) - 4;
+      if (x < -14 || x > W + 2) continue;
+      const y = latY(ob.lat);
+      if (ob.kind === 'ishi') pix(ROCK, x - 1, y + 8, { k: 'ink', s: 'stone', w: 'white', b: 'dusk' });
+      else {
+        const bob = Math.floor(t / 6) % 2;
+        pix(LOG, x - 3, y + 11 + bob, { k: 'ink', w: 'wood', b: 'bark' });
+        put(x - 5 + bob, y + 14, 'white');
+        put(x + 12 - bob, y + 14, 'white');
+      }
+    }
+  };
+  /** 転んだときの土ぼこり・しぶきを、一度だけ出す。 */
+  const burst = new Set<string>();
+
   /** 景色（1列ずつ）。区間の種類で描き分ける。 */
   const column = (sx: number, wx: number, kind: Section, t: number) => {
     if (kind === 'run') {
@@ -338,8 +394,54 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const shake = effects.some((ef) => ef.i === i && (ef.kind === 'gust' || ef.kind === 'slip') && t >= ef.from && t <= ef.to)
         ? (Math.floor(t * 6) % 2) - 0.5
         : 0;
-      ctx.drawImage(duckCanvas(e.look, e.lane, frame, C), x + Math.round(shake * 2), y);
-      lanePlate(e.lane, x + Math.round(shake * 2) + 1, y + 2);
+      // 障害物（D198）: 飛びこえるときは小さく跳ね、転んだら横だおし → しょんぼり起きあがる
+      const hopEf = effects.find((ef) => ef.i === i && ef.kind === 'hop' && t >= ef.from && t <= ef.to);
+      if (hopEf) y -= Math.round(Math.sin((Math.PI * (t - hopEf.from)) / (hopEf.to - hopEf.from)) * 6);
+      const tripEf = effects.find((ef) => ef.i === i && ef.kind === 'trip' && t >= ef.from && t <= ef.to);
+      const dx = x + Math.round(shake * 2);
+      const down = !!tripEf && (t - tripEf.from) / (tripEf.to - tripEf.from) < 0.6;
+      if (down) {
+        // 前のめりに倒れる（90度ちょうどなので、ドットはくずれない）
+        ctx.save();
+        ctx.translate(dx + 16, y + 2);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(duckCanvas(e.look, e.lane, frame, C), 0, 0);
+        ctx.restore();
+      } else ctx.drawImage(duckCanvas(e.look, e.lane, tripEf ? 'sad' : frame, C), dx, y);
+      if (!down) lanePlate(e.lane, dx + 1, y + 2);
+      if (tripEf) {
+        // 頭の上をまわる星
+        for (let k = 0; k < 3; k++) {
+          const ang = t * 0.7 + k * 2.1;
+          const sx = dx + 8 + Math.round(Math.cos(ang) * 6);
+          const sy = y + (down ? 4 : -1) + Math.round(Math.sin(ang) * 2);
+          put(sx, sy, 'yellow');
+          put(sx - 1, sy, 'orange');
+          put(sx + 1, sy, 'orange');
+          put(sx, sy - 1, 'orange');
+          put(sx, sy + 1, 'orange');
+        }
+        const key = `${i}:${tripEf.from}`;
+        if (!burst.has(key)) {
+          burst.add(key);
+          const wet = sec === 'swim';
+          for (let k = 0; k < 10; k++)
+            particles.push({
+              x: dx + 12 + cam,
+              y: y + 13,
+              vx: (hash2(i * 5 + k, 70) - 0.5) * 2,
+              vy: -0.5 - hash2(k, i + 70) * 1.5,
+              life: 14 + k,
+              color: wet ? (k % 2 ? 'white' : 'sky') : k % 2 ? 'stone' : 'cream',
+            });
+        }
+      }
+      // ハプニングの吹き出し（はじめの1秒ほど。何がおきたかを絵で。汗と音符は、いつもの小さな絵だけ）
+      for (const ef of effects) {
+        if (ef.i !== i || !HAP_ICON[ef.kind] || t < ef.from || t > Math.min(ef.to, ef.from + 18)) continue;
+        bubble(ef.kind, dx + 15, y - 11);
+        break;
+      }
       if (e.isPlayer) mine = { x, y };
       // 区間の境目の水しぶき・羽・土ぼこり
       bounds.slice(0, -1).forEach((b, s) => {
@@ -365,9 +467,13 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         if (ef.i !== i || t < ef.from || t > ef.to) continue;
         if (ef.kind === 'zzz' && SPRITES.zzz) drawSprite(SPRITES.zzz, x + 12, y - 4 - (Math.floor(t * 2) % 2));
         if (ef.kind === 'pan') {
-          rect(x + 17, y + 11, 2, 2, 'cream');
-          put(x + 19, y + 12, 'wood');
-          put(x + 16, y + 13, 'wood');
+          // 水に浮いたパンくず（4つ。ゆらゆら）
+          for (let k = 0; k < 4; k++) {
+            const px2 = x + 16 + k * 3;
+            const py2 = y + 11 + ((Math.floor(t / 4) + k) % 2);
+            rect(px2, py2, 2, 2, 'cream');
+            put(px2 + 1, py2 + 1, 'wood');
+          }
         }
         if (ef.kind === 'maigo') question(x + 6 + (Math.floor(t * 3) % 3) - 1, y + 1);
         if (ef.kind === 'slip' || ef.kind === 'gust') bang(x + 8, y - 2);
@@ -426,7 +532,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const leaderP = Math.max(...o.field.map((_, i) => posAt(i, tick)));
       // ゴール前はスロー
       const slow = leaderP > RACE_LEN - 22 && tick < firstFinish + 0.5 ? 0.45 : 1;
-      tick += dt * TICKS_PER_SEC * (o.speed?.() ?? 1) * slow;
+      // 自分のカモにハプニングがおきたら、はじめの少しのあいだスロー（見のがさないように。D198）
+      const hapSlow = meIdx >= 0 && effects.some((ef) => ef.i === meIdx && HAP_SLOW.has(ef.kind) && tick >= ef.from && tick < ef.from + 8) ? 0.5 : 1;
+      tick += dt * TICKS_PER_SEC * (o.speed?.() ?? 1) * slow * hapSlow;
       if (photo && !photoShown && tick >= firstFinish) {
         photoShown = true;
         tick = firstFinish;
@@ -465,6 +573,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     } else zoom = null;
     clock++;
     drawWorld(tick);
+    drawObstacles(tick);
     drawDucks(tick);
     if (!confetti && tick >= firstFinish) {
       confetti = true;

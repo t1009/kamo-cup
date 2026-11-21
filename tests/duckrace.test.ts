@@ -288,7 +288,8 @@ describe('現役生活', () => {
     ).toBe('デビュー2連勝');
   });
   it('決まりの版は卵の日付で決まる。新しい版は日付の順（D117・D147）', () => {
-    expect(rulesFor('2026-11-09')).toBe(RULES_LATEST);
+    expect(rulesFor('2026-11-09')).toBe(1);
+    expect(rulesFor(RULES.at(-1)!.from)).toBe(RULES_LATEST);
     expect(RULES.every((r, k) => k === 0 || r.from > RULES[k - 1]!.from)).toBe(true);
     // 新しい版を足すときは月曜から（週の途中のシーズンを変えない）
     for (const r of RULES) expect(new Date(`${r.from}T00:00:00Z`).getUTCDay()).toBe(1);

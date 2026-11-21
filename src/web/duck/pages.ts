@@ -40,7 +40,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         </ol>
         <p>広告は、「おかわり」を押したときだけ出ます。配信中に広告を出したくないときは、今日の卵だけで遊んでください。</p>
         <h2>音楽・効果音</h2>
-        <p>音楽：魔王魂（https://maou.audio/）。効果音：効果音ラボ（https://soundeffect-lab.info/）。配信や動画で流してかまいません（音の素材だけを取り出して配ることはできません）。</p>
+        <p>音楽：魔王魂（https://maou.audio/）。効果音：こんとどぅふぇ（https://conte-de-fees.com/）・イワシロ音楽素材（https://iwashiro-sounds.work/）。配信や動画で流してかまいません（音の素材だけを取り出して配ることはできません）。</p>
         <h2>配信モード</h2>
         <p>画面を広く、字とレースの絵を大きくします（パソコンの配信向け）。この端末で覚えます。</p>
         <div class="btns"><button class="btn dot" data-stream-toggle>配信モードを切りかえる</button></div>`;

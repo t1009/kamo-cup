@@ -66,7 +66,7 @@ describe('コアの文の英語（trx.ts）', () => {
     };
     for (let k = 0; k < 40; k++) {
       const key = `en${k}`;
-      let c = core.newCareer('2026-11-13', key);
+      let c = core.newCareer(k % 2 ? '2026-11-13' : '2026-11-23', key);
       const history: import('../src/core/duckmemo.ts').Clues[] = [];
       for (let r = 0; c.stage !== 'retired'; r++) {
         const choice = {
@@ -78,7 +78,7 @@ describe('コアの文の英語（trx.ts）', () => {
         const out = playTurn(c, key, choice);
         // 名前は日本語のままなので、英字の名前にして実況を作り直す
         const field = out.prep.field.map((e, i) => ({ ...e, name: `Duck${i}` }));
-        const res = core.simulateRace(field, out.prep.option.seed, out.prep.option.course, out.prep.option.weather);
+        const res = core.simulateRace(field, out.prep.option.seed, out.prep.option.course, out.prep.option.weather, false, 'ryo', core.rulesOf(c));
         res.events.forEach((e) => check(e.text));
         check(out.prep.feelText);
         check(out.prep.foodText);

@@ -205,6 +205,15 @@ table.splits td.best {
   font-size: 14px;
   padding: 3px 0;
 }
+/* ハプニングの実況の札（D198） */
+.talk .hap-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--white);
+  background: var(--red);
+}
 /* 実況の古い行は字を灰に（半透明にするとキャラの絵まで薄くなり、パレットにない色が出る。D176） */
 .talk .line + .line {
   color: var(--stone);

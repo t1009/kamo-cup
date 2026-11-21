@@ -467,6 +467,13 @@ export const EN: Record<string, string> = {
   '前のカモたち、息が上がってきた！ 最後の直線！': 'The leaders are out of breath! Into the final stretch!',
   '先行勢がばててきた！ 最後の直線、うしろの組にチャンス！': 'The front-runners are tiring! Final stretch, a chance for the closers!',
   'くちばしの差で1着！': 'wins by a beak!',
+  ハプニング: 'Mishap',
+  '石につまずいて、ころん！': 'trips on a rock and tumbles!',
+  '石につまずいた！ ごろんと一回転……': 'trips on a rock! Rolls right over…',
+  '流木にぶつかって、くるりん！': 'bumps into driftwood and spins!',
+  '流木にぶつかった！ 目がまわってる……': 'bumps into driftwood! Seeing stars…',
+  '石をぴょんと飛びこえた！': 'hops right over the rock!',
+  '流木をひょいっと乗りこえた！': 'clambers over the driftwood!',
   'ゴール前の競り合いを制して1着！': 'wins the battle to the line!',
   'そのまま1着でゴール！': 'holds on to win!',
   '先頭でゴールイン！': 'crosses the line first!',
@@ -882,7 +889,7 @@ export const EN: Record<string, string> = {
   'G3 勝ち': 'G3 winner',
   'G2 勝ち': 'G2 winner',
   // 音の素材のクレジット（D114）
-  '音楽：魔王魂　効果音：効果音ラボ': 'Music: MaouDamashii / Sound effects: Soundeffect-lab',
+  '音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材': 'Music: MaouDamashii / Sound effects: Conte de Fees, (c)Iwashiro Sounds',
   // 生まれつきのくせ（D115）
   生まれつきのくせ: 'Born with habits',
   'くせがあるぶん、得意な区間が速い（くせ1つで +1）。くせが出る場面を避けるのが腕の見せどころ':

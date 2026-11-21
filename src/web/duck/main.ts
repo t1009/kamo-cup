@@ -1877,7 +1877,7 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop = null;
   bgm(music);
   app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-bgm aria-label="BGM" aria-pressed="${musicEnabled()}">${musicIcon()}</button><button class="snd" data-se aria-label="${tr('効果音')}" aria-pressed="${soundOn()}">${seIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header><main>${enPunct(html)}</main>
-    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：効果音ラボ')}</div></footer>`;
+    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材')}</div></footer>`;
   app.querySelector('[data-lang]')!.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
   app.querySelector('[data-feedback]')!.addEventListener('click', () => openFeedback());
   // 字を大きく（小さい説明の字と薄い字を、大きく・明るく。D140）
@@ -2749,7 +2749,7 @@ function paddock(): void {
           `<span class="feel-mark dot m${MOOD_CLASS[r.mood]}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span></span>`,
         );
         fed = true;
-        sfx(r.mood === 'sulk' ? 'sulk' : 'reward');
+        sfx(r.mood === 'sulk' ? 'sulk' : 'eat');
         showMot();
         refresh();
       });
@@ -3167,9 +3167,14 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       marker.style.left = `${Math.min(100, (leaderPos / RACE_LEN) * 100)}%`;
     },
     onEvent: (e) => {
-      lines.unshift(`<div class="line">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${esc(trx(e.text))}</span></div>`);
+      // ハプニングの実況は、赤い札をつけて目立たせる（D198）
+      lines.unshift(
+        `<div class="line${e.hap ? ' hap' : ''}">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${e.hap ? `<span class="hap-tag dot">${tr('ハプニング')}</span>` : ''}${esc(trx(e.text))}</span></div>`,
+      );
       talk.innerHTML = lines.slice(0, TALK_LINES).join('');
-      if (e.tick > 0) sfx('talk');
+      // 自分のカモが転んだら「ずっこけ」の音（D198）。ほかの実況は短い文字送りの音
+      if (e.hap === 'trip' && e.i !== undefined && field[e.i]?.isPlayer) sfx('trip');
+      else if (e.tick > 0) sfx('talk');
     },
     onPhoto: (on) => app.querySelector('[data-photo]')?.classList.toggle('hide', !on),
     onEnd: () => {

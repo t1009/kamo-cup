@@ -2,27 +2,42 @@
 
 取得日: 2026-11-15。画面で使うファイルは src/web/public/sound/ にある（名前は画面の中の呼び名に変えた）。
 
-## 効果音: 効果音ラボ（https://soundeffect-lab.info/）
+## 効果音（D199。2026-11-21 に差しかえ）
 
-利用規約（https://soundeffect-lab.info/agreement/ 、2026-11-15 に読んだ）:
-- 商用利用無料（個人・法人を問わない）。報告・リンク・クレジット表記は不要（任意）。
-- 「アプリに操作音として効果音を組み込む（音源ファイルむき出しでも可）」は再配布にあたらない。
-- 再配布は禁止（素材の配布・販売、効果音を自由に鳴らせるアプリ、効果音が重要な役割のコンテンツ）。効果音ファイルへの直リンク禁止。AI の学習に使うことは禁止。
-- → ゲームの中の操作音として、自分のサーバーに置いて鳴らす。**このリポジトリを公開するときは、音のファイルを含めない**（素材の再配布になりうる）。
+持ち主が落とした2つの素材集から選んだ（前の効果音ラボの音は使わない）。
+
+### こんとどぅふぇ（https://conte-de-fees.com/se）
+
+利用のしかた（https://conte-de-fees.com/how-to-use 、2026-11-21 に読んだ。zip の README.txt も同じ）:
+- 商用利用OK・クレジット表記不要・コンテンツIDフリー。「作品の中で使うのはOK」「販売作品への組み込みもOK」。
+- 禁止: 音源ファイルそのものの再配布、素材集としての販売・公開、音源ファイルへの直リンク、自作と偽ること。
+- → ゲームの中の音として自分のサーバーに置いて鳴らす。**このリポジトリを公開するときは、音のファイルを含めない**。
+
+### イワシロ音楽素材（https://iwashiro-sounds.work/bgm/iwashiro_se1/ 「カーソル・アイテム取得等の効果音」）
+
+利用規約（https://iwashiro-sounds.work/profile/ と zip の Read_me_iwashiro.txt、2026-11-21 に読んだ）:
+- 無料・商用利用可。作品の一部として使い、販売・収益化してよい。改変してよい。
+- クレジット: サイトの規約では必須ではない。zip の説明書きは「イワシロ音楽素材」の表記を求めているので、画面の下と遊び方のページに書く。
+- 禁止: ファイルそのものの再配布・販売、生成AI・機械学習の学習やデータセットへの収録、自作と偽ること、管理団体や Content ID への登録。
+- → 同じく、リポジトリを公開するときは音のファイルを含めない。
 
 | 画面の呼び名 | 元のファイル | 元の名前（説明） |
 |---|---|---|
-| select | /sound/button/mp3/cursor7.mp3 | カーソル移動7（可愛いイメージ） |
-| tap | /sound/button/mp3/decision22.mp3 | 決定ボタンを押す22（ピコッ。可愛らしい） |
-| hatch | /sound/anime/mp3/cute-pose1.mp3 | 可愛く輝く1（魔法の音にも使える） |
-| reward | /sound/button/mp3/success1.mp3 | 成功音（ゲーム等で何かが成功した時） |
-| sulk | /sound/button/mp3/cancel6.mp3 | キャンセル6（ポップなイメージ） |
-| start | /sound/button/mp3/decision18.mp3 | 決定ボタンを押す18（RPGのゲームスタート音） |
-| talk | /sound/button/mp3/message-display3.mp3 | メッセージ表示音3（可愛いイメージ） |
-| win | /sound/anime/mp3/trumpet1.mp3 | ラッパのファンファーレ（喜びの演出に） |
-| finish | /sound/anime/mp3/chan-chan1.mp3 | ちゃんちゃん♪1（木琴で演奏。オチに使える） |
-| levelup | /sound/anime/mp3/levelup1.mp3 | レベルアップ（テッテレー） |
-| card | /sound/anime/mp3/jajean1.mp3 | ジャジャーン（紹介・登場など様々な演出に） |
+| select | イワシロ MP3/decision.mp3 | 決定 |
+| tap | イワシロ MP3/cursor_1.mp3 | カーソル1 |
+| talk | こんとどぅふぇ 8bit/text/text_10.mp3 | テキスト送り（三文字の短い送り） |
+| start | こんとどぅふぇ 8bit/whistle/whistle_01.mp3 | ホイッスル（試合開始の短いピッ） |
+| finish | こんとどぅふぇ 8bit/whistle/whistle_07.mp3 | ホイッスル（試合終了のピッピッピー） |
+| win | こんとどぅふぇ 8bit/victory/victory_04.mp3 | 勝利のジングル（小さな勝利の三音） |
+| reward | こんとどぅふぇ 8bit/item/item_04.mp3 | アイテム取得（ぽんと拾う） |
+| eat | こんとどぅふぇ 8bit/eat/eat_07.mp3 | たべる（三回もぐもぐ） |
+| levelup | こんとどぅふぇ 8bit/levelup/levelup_31.mp3 | レベルアップ（新しいスキルを覚える） |
+| hatch | こんとどぅふぇ 8bit/appear/appear_13.mp3 | あらわれる（ぽんと出現） |
+| card | こんとどぅふぇ 8bit/card/card_13.mp3 | カードをめくる（当たりカード公開） |
+| sulk | こんとどぅふぇ 8bit/wrong/wrong_13.mp3 | 不正解（小さな落ちる二音） |
+| trip | こんとどぅふぇ 8bit/stumble/stumble_13.mp3 | ずっこけ（転がって落ち着く） |
+
+選び方: 試聴できないので、素材集の説明の文（sounds.csv）で選んだ。合わなければ、同じ名前のファイルを置きかえるだけ。
 
 ## BGM: 魔王魂（https://maou.audio/）
 
@@ -37,4 +52,4 @@
 | home | maou_loop_bgm_8bit29.mp3（ループ版） | 8bit29「ファンシー？な明るい8bit曲」 作曲：森田交一 |
 | race | maou_loop_bgm_8bit08.mp3（ループ版） | 8bit08「ややアップテンポでメロディが格好良いレトロ曲」 作曲：森田交一 |
 
-選び方: どちらのサイトも、試聴しないで説明の文で選んだ。BGM は持ち主が確認ずみ（2026-11-15）。効果音は、合わなければ差しかえる（同じ名前のファイルを置きかえるだけ）。
+BGM は持ち主が確認ずみ（2026-11-15）。

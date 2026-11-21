@@ -10,6 +10,7 @@ import {
   foodAvailable,
   foodRaceEffect,
   partnerAvailable,
+  rulesOf,
   trainedSection,
   partnerEffect,
   type Partner,
@@ -222,7 +223,8 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
       }
     : prep0;
   const { option, field } = prep;
-  const result = simulateRace(field, option.seed, option.course, option.weather, record, fixed ? 'ryo' : (option.going ?? 'ryo'));
+  // 決まった組のレース（夜の KAMO CUP など）はサーバーが版1で走らせているので、ここも版1。育成レースはカモの日付の版（D198）
+  const result = simulateRace(field, option.seed, option.course, option.weather, record, fixed ? 'ryo' : (option.going ?? 'ryo'), fixed ? 1 : rulesOf(c));
   const me = field.findIndex((e) => e.isPlayer);
   const place = result.order.indexOf(me) + 1;
   const seenTraits = [

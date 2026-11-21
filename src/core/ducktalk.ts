@@ -94,6 +94,18 @@ export const TALK_BOXED: readonly ((name: string) => string)[] = [
 /** 内のラチ沿いへ。 */
 export const TALK_RAIL: readonly ((name: string) => string)[] = [(x) => `${x}、ラチ沿いの内につけた`, (x) => `${x}、内のラチぎわをするする進む`];
 
+/** 障害物で転んだ（D198。石・流木）。 */
+export const TALK_TRIP: Record<'ishi' | 'ryuboku', readonly ((name: string) => string)[]> = {
+  ishi: [(x) => `${x}、石につまずいて、ころん！`, (x) => `${x}、石につまずいた！ ごろんと一回転……`],
+  ryuboku: [(x) => `${x}、流木にぶつかって、くるりん！`, (x) => `${x}、流木にぶつかった！ 目がまわってる……`],
+};
+
+/** 障害物を飛びこえた（自分のカモだけ言う）。 */
+export const TALK_HOP: Record<'ishi' | 'ryuboku', (name: string) => string> = {
+  ishi: (x) => `${x}、石をぴょんと飛びこえた！`,
+  ryuboku: (x) => `${x}、流木をひょいっと乗りこえた！`,
+};
+
 /** 1着のゴール（2着との差で言いまわしを変える）。 */
 export const TALK_GOAL: Record<'close' | 'normal' | 'big', readonly ((name: string) => string)[]> = {
   close: [(x) => `${x}、くちばしの差で1着！`, (x) => `${x}、ゴール前の競り合いを制して1着！`],
