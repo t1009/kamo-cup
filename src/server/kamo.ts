@@ -35,12 +35,12 @@ import {
 } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
 import { STARS } from '../core/duckstars.ts';
-import { ALL_EGGS_FROM, FIELD_SIZE, dressedLook, rulesFor } from '../core/duckrace.ts';
+import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, rulesFor } from '../core/duckrace.ts';
 import { careerTitle } from '../core/ducktitle.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { FRAME_COLORS, STAGE_STYLES, hatOfDeco } from '../core/duckshop.ts';
-import { credit, equipOf, prizeCredited } from './kamowallet.ts';
+import { credit, dressFor, equipOf, prizeCredited } from './kamowallet.ts';
 import { EN } from '../web/duck/strings-en.ts';
 import { toEnglish } from '../web/duck/trx.ts';
 import { sha256Hex } from '../core/commit.ts';
@@ -204,7 +204,8 @@ export function replayTurns(
     }
     const stage = c.stage;
     const out = playTurn(c, key, choice, false, rivals, fixed);
-    for (const e of out.prep.field) looks.add(e.look);
+    // 図鑑には生まれつきの見た目で数える（出走表には持ち主のかぶりものをかぶった番号が入る。D217）
+    for (const e of out.prep.field) looks.add(bornLook(e.look));
     const me = out.prep.field[out.me]!;
     // 自分以外の枠に、先頭から rivals が入っている（nextField）。その着順を残す
     const others = out.prep.field.map((e, i) => ({ e, i })).filter((x) => !x.e.isPlayer);
@@ -532,10 +533,12 @@ export async function recordRaces(
   const input = { date };
   // 自動マッチング: 走ったカモを、ほかの人の相手として残す（持ち主の呼び名はプレイヤーの番号から作る）
   const nick = ownerNickname(who.playerId);
+  // ゴーストの見た目は、持ち主が今かぶせているかぶりもの（ほかの人のレースにも着せ替えが見える。D217）
+  const dressed = await Promise.all(ghosts.map((g) => dressFor(ctx, who.playerId, g.rival.look)));
   await ctx.db.batch(
-    ghosts.map((g) => ({
+    ghosts.map((g, i) => ({
       sql: 'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
-      params: [input.date, g.stage, who.playerId, JSON.stringify({ ...g.rival, owner: nick }), createdAt],
+      params: [input.date, g.stage, who.playerId, JSON.stringify({ ...g.rival, look: dressed[i], owner: nick }), createdAt],
     })),
   );
   // 留守のあいだの成績と、人どうしの勝ち負け（ゴーストの持ち主ごと）
@@ -565,7 +568,7 @@ export async function recordRaces(
     }
   }
   // 図鑑: 一緒に走ったカモ（自分も含む）
-  await ctx.db.batch(looks.map((l) => ({ sql: 'INSERT OR IGNORE INTO kamo_seen (player_id, look) VALUES (?, ?)', params: [who.playerId, l] })));
+  await ctx.db.batch(looks.map((l) => ({ sql: 'INSERT OR IGNORE INTO kamo_seen (player_id, look) VALUES (?, ?)', params: [who.playerId, bornLook(l)] })));
 }
 
 /** 同じ回線のまとまりから、順位と予想の人数に数える人数（家族で遊ぶ分は数える）。 */

@@ -15,6 +15,7 @@ import { jstDate, lineageOf } from './kamo.ts';
 import { seasonDuck } from './kamoseason.ts';
 import { HTTP } from './http.ts';
 import { DAY_MS } from './time.ts';
+import { dressFor } from './kamowallet.ts';
 import { SHORT_CODE_LEN } from './numbers.ts';
 
 /** 挑戦状を作れる数（1日）と、挑める日数・1人が挑める回数（負けたら手順を変えて、もう一度。勝ったら終わり）。 */
@@ -185,7 +186,8 @@ export async function getDuel(ctx: GameCtx, playerId: string | null, code: unkno
     owner: ownerNickname(row.player_id),
     duck: {
       name: row.name,
-      look: Number(row.look),
+      // 手順を決めた挑戦状は、出走するときの姿（かぶりもの。D217）
+      look: row.entrant ? (JSON.parse(row.entrant) as Entrant).look : Number(row.look),
       ...hcapOf(row.entrant ? (JSON.parse(row.entrant) as Entrant) : null, row.stage),
       stable: row.run_id !== null && row.run_id !== undefined,
     },
@@ -240,7 +242,9 @@ export async function setDuel(ctx: GameCtx, who: Who, key: string, code: unknown
   const o = raw && typeof raw === 'object' ? (raw as { prep?: unknown; name?: unknown }) : {};
   if (!validVersusPrep(o.prep)) throw new GameError('手順が読めません');
   const { c } = await pickDuck(ctx, who, key, o.name ?? row.name, row.run_id);
-  const e = versusEntrant(c, key, o.prep, ownerNickname(who.playerId));
+  // 挑戦状のカモの見た目は、持ち主が今かぶせているかぶりもの（D217。挑む人のレースに、その姿で出る）
+  const e0 = versusEntrant(c, key, o.prep, ownerNickname(who.playerId));
+  const e = { ...e0, look: await dressFor(ctx, who.playerId, e0.look) };
   await ctx.db.run('UPDATE kamo_duel SET entrant = ? WHERE code = ? AND entrant IS NULL', JSON.stringify(e), row.code);
   return getDuel(ctx, who.playerId, row.code);
 }
@@ -279,7 +283,8 @@ export async function runDuel(
   const o = raw && typeof raw === 'object' ? (raw as { prep?: unknown; name?: unknown; run?: unknown }) : {};
   if (!validVersusPrep(o.prep)) throw new GameError('手順が読めません');
   const { c } = await pickDuck(ctx, who, key, o.name, o.run);
-  const mine = versusEntrant(c, key, o.prep, ownerNickname(who.playerId));
+  const mine0 = versusEntrant(c, key, o.prep, ownerNickname(who.playerId));
+  const mine = { ...mine0, look: await dressFor(ctx, who.playerId, mine0.look) };
   const theirs = JSON.parse(row.entrant) as Entrant;
   const seed = Number(row.seed);
   const { field, at } = versusField([theirs, mine], seed);

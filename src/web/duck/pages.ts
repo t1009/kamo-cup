@@ -78,9 +78,11 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <p>今日のカモか、カモ小屋の引退したカモ（引退したときのまま）で、人と勝負できます。戦績と順位には入りません。</p>
         <p><b>ハンデ戦</b>: 強いカモほど後ろからスタートします。出走するカモのうち、いちばん下の段のカモとの差だけ下がります（未勝利 0m・L 14m・重賞 24m・G1 32m・G1 優勝 36m）。強いカモが少し有利なくらいにしてあり、未勝利のカモでも G1 優勝のカモに3回に1回ほど勝てます。</p>
         <ul class="guide"><li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送ります。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）。</li></ul>
-        <h2>今夜の予想レース</h2>
-        <p>毎晩21時のレースを、1羽予想できます（無料の pt。外れても減りません）。当てた人が少ないほど高配当です。</p>
-        <ul class="guide"><li><b>21時のメインレース</b>: 毎晩21時の KAMO CUP（SG）（申し込みのない夜は、みんなのカモのレース。昼の KAMO CUP（SG）の予想はまだありません）。出走表が決まる20時30分から、締切の21時まで。</li>
+        <h2>予想する</h2>
+        <p>ホームの「予想する」から、1レースに1羽予想できます（無料の pt。外れても減りません）。当てた人が少ないほど高配当です。</p>
+        <ul class="guide"><li><b>毎時の予想レース</b>: 毎時0分に発走（21時は KAMO CUP なのでお休み）。最近の G1・G2 を走った人のカモと名物のカモの10羽。次に発走するレースを、発走まで予想できます。当たりは 20pt × 倍率。</li>
+          <li><b>昼の KAMO CUP（SG）</b>: 10羽そろって組が決まってから、15分後の発走まで。当たりは 100pt × 倍率。</li>
+          <li><b>21時のメインレース</b>: 毎晩21時の KAMO CUP（SG）（申し込みのない夜は、みんなのカモのレース）。出走表が決まる20時30分から、締切の21時まで。当たりは 100pt × 倍率。</li>
           <li><b>pt で買う予想</b>: 2連単（1着と2着を順番どおり）とワイド（選んだ2羽がどちらも3着以内）。1枚100pt、種類ごと1枚。当てた人が少ないほど高配当（払い戻しは集まった pt の8割）。</li></ul>
         <p>締切のあと、全員で同じレースを見ます。</p>`;
     case 'terms':
@@ -207,9 +209,11 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <p>Race today's duck, or a retired duck from your stable (as it was when it retired), against other people. Versus races do not count for your records or ranking.</p>
         <p><b>Handicap</b>: stronger ducks start farther back, by the gap to the lowest-class duck in the race (Maiden 0m, L 14m, Graded 24m, G1 32m, G1 winner 36m). Strong ducks keep a small edge, and a maiden duck still beats a G1 winner about one time in three.</p>
         <ul class="guide"><li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries with a new plan if they lose; for 7 days).</li></ul>
-        <h2>Tonight's prediction race</h2>
-        <p>Pick one duck in the 21:00 race each night (free pt; a miss costs nothing). Fewer winners pay more.</p>
-        <ul class="guide"><li><b>21:00 Main Race</b>: the nightly 21:00 KAMO CUP (SG) (a race of everyone's ducks on nights with no entries; daytime KAMO CUP (SG) races have no picks yet). Picks open at 20:30 when the field is set, and close at 21:00 (Japan time).</li></ul>
+        <h2>Predictions</h2>
+        <p>Press "Pick" on the home screen and pick one duck per race (free pt; a miss costs nothing). Fewer winners pay more.</p>
+        <ul class="guide"><li><b>Hourly race</b>: starts on the hour (none at 21:00, when the KAMO CUP runs). 10 ducks: other players' ducks from recent G1/G2 races and house ducks. Pick the next race until it starts. A hit pays 20pt × odds.</li>
+          <li><b>Daytime KAMO CUP (SG)</b>: from the moment 10 ducks fill the field until the start 15 minutes later. A hit pays 100pt × odds.</li>
+          <li><b>21:00 Main Race</b>: the nightly 21:00 KAMO CUP (SG) (a race of everyone's ducks on nights with no entries). Picks open at 20:30 when the field is set, and close at 21:00 (Japan time). A hit pays 100pt × odds.</li></ul>
         <p>After it closes, everyone watches the same race.</p>`;
     case 'terms':
       return `

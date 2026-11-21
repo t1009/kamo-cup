@@ -945,6 +945,14 @@ table.album-list td {
   text-align: right;
   color: var(--cream);
 }
+/* 予想する（D217）: 発走のあとのレースの1着 */
+.pk-win {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-block: 4px;
+}
 /* 結果の区間タイムの表は、たたんでおく（ふりかえりを先に読む） */
 details.splits-box summary {
   cursor: pointer;

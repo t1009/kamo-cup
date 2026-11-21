@@ -2689,5 +2689,13 @@ export function lookParts(look: number): { body: number; head: number; hat: numb
  */
 export function dressedLook(look: number, hat: number | null): number {
   if (hat === null) return look;
-  return (look % LOOK_COUNT) + (hat + 1) * LOOK_COUNT;
+  return bornLook(look) + (hat + 1) * LOOK_COUNT;
+}
+
+/**
+ * 着せ替えた見た目の番号から、生まれつきの見た目の番号（0〜999）にもどす（D217）。生まれつきの番号はそのまま。
+ * レースの出走表には持ち主のかぶりものをかぶった番号が入るので、図鑑（一緒に走った見た目）に数えるときはこれでもどす。
+ */
+export function bornLook(look: number): number {
+  return look % LOOK_COUNT;
 }

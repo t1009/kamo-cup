@@ -190,3 +190,13 @@ export async function seatEggs(ctx: GameCtx, date: string, sgId: number): Promis
 export async function finishEntries(ctx: GameCtx, date: string, sgId: number): Promise<void> {
   await ctx.db.run("UPDATE kamo_sg_entry SET state = 'done' WHERE date = ? AND sg_id = ? AND state = 'seated'", date, sgId);
 }
+
+/** その日の昼の組（新しい順に limit 組まで。予想の画面。D217）。 */
+export async function dayCupsOn(ctx: GameCtx, date: string, limit: number): Promise<DayCup[]> {
+  const rows = await ctx.db.all<{ id: number; date: string; start_at: string; seats: string; state: string }>(
+    'SELECT id, date, start_at, seats, state FROM kamo_sg WHERE date = ? ORDER BY id DESC LIMIT ?',
+    date,
+    limit,
+  );
+  return rows.map(toDayCup);
+}

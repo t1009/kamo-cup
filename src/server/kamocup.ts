@@ -7,7 +7,7 @@
  * - どの夜もメインレースがある: KAMO CUP の本戦／人が足りない夜の G1（前の日までの G1 のカモと CPU で埋める）／だれもいない夜は、みんなのカモ（dailyFinal）。
  * - KAMO CUP（SG）（D215。決まりの版2の日）: 出られるのは G1 を勝って申し込んだカモだけ（表は src/server/kamosg.ts）。
  *   組待ちが10羽そろうたびに昼の組（10羽目の15分後に発走）。夜21時の組は、20時30分の組待ちの全員を1組にして、足りない枠を埋めて10羽立て。
- *   予想（今夜の予想レース）は夜21時の組だけ。走らせた組は、どれも kamo_cup_heat に残し、出たカモのシーズンに1戦として足す。
+ *   予想は、夜21時の組（今夜の予想レース）と、組が決まった昼の組（D217。kamopick.ts）。走らせた組は、どれも kamo_cup_heat に残し、出たカモのシーズンに1戦として足す。
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
@@ -62,7 +62,7 @@ import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
 import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
 import { FILL_COND_CENTER, FILL_COND_RANGE, PODIUM_PLACES, STALE_MINUTES } from './numbers.ts';
 import { LOOK_TOTAL } from '../core/duckalbum.ts';
-import { creditPrize } from './kamowallet.ts';
+import { creditPrize, dressFor } from './kamowallet.ts';
 import {
   NIGHT_SG_ID,
   SG_HEAT_BASE,
@@ -294,7 +294,8 @@ async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: str
     career: c,
     choice,
     prepped: !!saved,
-    entrant: { ...me, isPlayer: false, owner: ownerNickname(playerId) } as Entrant,
+    // 出走表の見た目は、持ち主が今かぶせているかぶりもの（D217。見た目はレースの結果に関係しない）
+    entrant: { ...me, isPlayer: false, owner: ownerNickname(playerId), look: await dressFor(ctx, playerId, me.look) } as Entrant,
   };
 }
 
@@ -468,7 +469,7 @@ async function runHeat(ctx: GameCtx, salt: string, plan: HeatPlan): Promise<void
         ? [
             {
               sql: 'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
-              params: [week, 'kessho', h.playerId, JSON.stringify({ ...ghost.rival, owner: ownerNickname(h.playerId) }), nowIso],
+              params: [week, 'kessho', h.playerId, JSON.stringify({ ...ghost.rival, look: h.entrant.look, owner: ownerNickname(h.playerId) }), nowIso],
             },
           ]
         : []),
@@ -601,7 +602,7 @@ async function seatEntriesOf(
     out.push({
       lane: i + 1,
       name: e.career.name,
-      look: e.career.look,
+      look: e.entrant.look,
       owner: ownerNickname(s),
       me: s === playerId,
       places: e.career.races.map((r) => r.place),
@@ -928,4 +929,9 @@ export async function placeMainBet(ctx: GameCtx, who: Who, raw: unknown): Promis
   // 人のカモの夜は、メインレースの出走表の頭数まで（人が足りない夜の G1 は、足したカモもふくむ）
   const max = !night || night.kind === 'final' ? FINAL_LANES : night.heats[0]!.length;
   await placeFinalBet(ctx, who, raw, max);
+}
+
+/** 昼の組の、走らせる前の出走表（予想の画面。D217）。 */
+export async function dayCupEntries(ctx: GameCtx, salt: string, cup: DayCup, playerId: string | null): Promise<CupEntry[]> {
+  return seatEntriesOf(ctx, salt, cup.date, cup.seats, [], playerId, await seatEggs(ctx, cup.date, cup.id));
 }

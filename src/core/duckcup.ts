@@ -6,8 +6,27 @@
  * - 1〜(CUP_MIN-1) 人なら、人のカモに前の日までの G1 のカモ（足りなければ名物のカモ・CPU）を足した8羽の G1（メインレース。KAMO CUP の名はつかない）。
  * - 0 人なら、これまでの「みんなのカモ」のレース（dailyFinal）がメインレース。
  */
-import { starByName } from './duckstars.ts';
-import { COURSES, FIELD_SIZE, SECTIONS, SECTION_LABEL, WEATHERS, careerV2, hashSeed, rng, type Course, type RaceRecord, type Weather } from './duckrace.ts';
+import { STARS, starByName, starEntrant } from './duckstars.ts';
+import {
+  COURSES,
+  DUCK_NAMES,
+  FIELD_SIZE,
+  OPPONENT_LEVEL,
+  SECTIONS,
+  SECTION_LABEL,
+  TACTICS,
+  WEATHERS,
+  careerV2,
+  coursesFor,
+  hashSeed,
+  makeAbility,
+  rng,
+  type Course,
+  type Entrant,
+  type RaceRecord,
+  type Weather,
+} from './duckrace.ts';
+import { LOOK_TOTAL } from './duckalbum.ts';
 
 /** KAMO CUP を開く最低の人数（1組の最低の頭数でもある。「5羽中1着」くらいからが勝った手ごたえの出る線）。 */
 export const CUP_MIN = 5;
@@ -153,4 +172,98 @@ export function formNote(races: readonly Pick<RaceRecord, 'place' | 'clues'>[]):
 export function fillNote(owner: string | undefined, name = ''): string {
   if (!owner) return starByName(name)?.note ?? '';
   return 'ほかの人のカモ（前の夜まで）';
+}
+
+// ---------------------------------------------------------------- 毎時の予想レース（D217）
+
+/**
+ * 毎時の予想レース（D217。持ち主の「pt の予想は21時の回だけ。どうにかなりませんか」）。
+ * 毎時0分（日本時間）に、最近の強い人のカモ（ゴースト）と名物のカモの10羽で走る。だれでも1レースに1羽、無料で予想できる。
+ * 21時は夜の KAMO CUP があるので、毎時のレースはない。出走表・コース・天気は、日付と時（と候補のカモ）だけで決まる。
+ */
+
+/** 毎時の予想レースの頭数（羽）。 */
+export const HOURLY_SIZE = CUP_MAX;
+/** 毎時の予想レースに入れる人のカモ（ゴースト）の上限（羽）。残りの枠は名物のカモ（足りなければ CPU）。 */
+export const HOURLY_HUMAN_MAX = 7;
+/** 毎時の予想レースがない時（日本時間の21時。夜の KAMO CUP の発走。kamo.ts の FINAL_CLOSE_HOUR_JST と同じ）。 */
+export const HOURLY_SKIP_HOUR = 21;
+/** 1日の時の数（0〜23時）。 */
+const HOURS_PER_DAY = 24;
+/** 毎時の予想レースの的中の払い戻しのもと（pt。払い戻しは これ × 締切のときの倍率）。1日に23回あるので、夜の100pt より小さく（仮）。 */
+export const HOURLY_PICK_PT = 20;
+/** KAMO CUP（夜21時・昼の SG）の予想の的中の払い戻しのもと（pt。払い戻しは これ × 締切のときの倍率）。 */
+export const CUP_PICK_PT = 100;
+/** 毎時のレースの CPU のカモの調子の乱数の真ん中（0〜1 の乱数から引く）。 */
+const HOURLY_CPU_COND_CENTER = 0.5;
+/** 毎時のレースの CPU のカモの調子のぶれの幅（-0.05〜+0.05 になる）。 */
+const HOURLY_CPU_COND_RANGE = 0.1;
+/** 毎時のレースの乱数の種に混ぜる数（人のカモの並び・名物のカモの並び・CPU・枠順を別の乱数にする）。 */
+const HOURLY_SALT = { ghosts: 0x1b873593, stars: 0x5bd1e995, cpu: 0x27d4eb2f, lanes: 0x68e31da4 } as const;
+
+/** その時に毎時の予想レースがあるか（0〜23時のうち、21時のほか）。 */
+export function isHourlySlot(hour: number): boolean {
+  return Number.isInteger(hour) && hour >= 0 && hour < HOURS_PER_DAY && hour !== HOURLY_SKIP_HOUR;
+}
+
+/** 毎時の予想レースの番号（「h:2026-11-23:14」）。予想の帳面と pt の記帳の番号に使う。 */
+export function hourlyKey(date: string, hour: number): string {
+  return `h:${date}:${String(hour).padStart(2, '0')}`;
+}
+
+/** 毎時の予想レースの種（日付と時だけで決まる。出走表の並び・コース・天気に使う。結果の種は別に、サーバーの秘密の塩から）。 */
+function hourlySeed(date: string, hour: number): number {
+  return hashSeed(hourlyKey(date, hour));
+}
+
+/** 毎時の予想レースのコースと天気（日付と時だけで決まる。その日のレース表に出るコースから）。 */
+export function hourlyOption(date: string, hour: number): { course: Course; weather: Weather } {
+  const r = rng(hourlySeed(date, hour));
+  const pool = coursesFor(date);
+  return { course: pool[Math.floor(r() * pool.length)]!, weather: WEATHERS[Math.floor(r() * WEATHERS.length)]! };
+}
+
+/** 種で並びを混ぜた写しを返す（もとの配列は変えない）。 */
+function shuffled<T>(xs: readonly T[], seed: number): T[] {
+  const out = [...xs];
+  const r = rng(seed);
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/**
+ * 毎時の予想レースの出走表（10羽。枠は1〜10）。同じ日付・同じ時・同じ候補なら、いつも同じ。
+ * @param ghosts 候補の人のカモ（最近の G1・G2 のゴースト。見た目は持ち主のかぶりもののまま）。時ごとに混ぜて、持ち主ごとに1羽、7羽まで
+ */
+export function hourlyField(date: string, hour: number, ghosts: readonly Entrant[]): Entrant[] {
+  const seed = hourlySeed(date, hour);
+  const out: Entrant[] = [];
+  const owners = new Set<string>();
+  for (const g of shuffled(ghosts, seed ^ HOURLY_SALT.ghosts)) {
+    if (out.length >= HOURLY_HUMAN_MAX) break;
+    const owner = g.owner ?? '';
+    if (owners.has(owner)) continue;
+    owners.add(owner);
+    out.push({ ...g, isPlayer: false });
+  }
+  for (const st of shuffled(STARS, seed ^ HOURLY_SALT.stars)) if (out.length < HOURLY_SIZE) out.push(starEntrant(st));
+  const r = rng(seed ^ HOURLY_SALT.cpu);
+  const used = new Set(out.map((e) => e.name));
+  while (out.length < HOURLY_SIZE) {
+    let nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
+    while (used.has(nm)) nm = DUCK_NAMES[Math.floor(r() * DUCK_NAMES.length)]!;
+    used.add(nm);
+    out.push({
+      name: nm,
+      lane: 0,
+      ability: makeAbility(r, OPPONENT_LEVEL.kessho),
+      cond: (r() - HOURLY_CPU_COND_CENTER) * HOURLY_CPU_COND_RANGE,
+      look: Math.floor(r() * LOOK_TOTAL),
+      tactic: TACTICS[Math.floor(r() * TACTICS.length)]!,
+    });
+  }
+  return shuffled(out, seed ^ HOURLY_SALT.lanes).map((e, i) => ({ ...e, lane: i + 1 }));
 }

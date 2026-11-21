@@ -4,10 +4,25 @@
 import { describe, expect, it } from 'vitest';
 import partsJson from '../assets/kamo/parts.json';
 import { LOOK_TOTAL } from '../src/core/duckalbum.ts';
-import { dressedLook, lookParts, sexOf } from '../src/core/duckrace.ts';
+import { bornLook, dailyFinal, dressedLook, lookParts, sexOf, simulateRace } from '../src/core/duckrace.ts';
 import { DECOS, HAT_DECOS, hatOfDeco } from '../src/core/duckshop.ts';
 
 const PARTS = partsJson as unknown as { hats: { name: string }[] };
+
+describe('bornLook（着せ替えた番号から、生まれつきの見た目の番号へ。D217）', () => {
+  it('着せ替えた番号は、生まれつきの番号（0〜999）にもどる。生まれつきの番号はそのまま', () => {
+    for (const look of [0, 45, 199, 999]) {
+      expect(bornLook(look)).toBe(look);
+      for (let hat = 0; hat < 10; hat++) expect(bornLook(dressedLook(look, hat))).toBe(look);
+    }
+  });
+
+  it('見た目はレースの結果に関係しない（出走表の見た目を着せ替えても、着順もタイムも同じ）', () => {
+    const { field, option } = dailyFinal('2026-11-23');
+    const dressed = field.map((e, i) => ({ ...e, look: dressedLook(e.look, i) }));
+    expect(simulateRace(dressed, 12345, option.course, option.weather)).toEqual(simulateRace(field, 12345, option.course, option.weather));
+  });
+});
 
 describe('dressedLook（着せ替えた見た目の番号）', () => {
   it('かぶりものを選ばなければ（null）、生まれつきのまま', () => {

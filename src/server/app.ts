@@ -26,6 +26,7 @@ import { createWatch, setWatchDelay, startWatch, watchView } from './kamowatch.t
 import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamoduel.ts';
 import { ALL_COURSES, RULES_LATEST, WEATHER_LABEL } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, walletView } from './kamowallet.ts';
+import { placePick, predictHub, settlePicks } from './kamopick.ts';
 import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts';
 import { buyTicket, settleTickets, ticketView } from './kamoticket.ts';
 import { pickTitle, seeTitles, titlesView } from './kamotitles.ts';
@@ -331,6 +332,9 @@ export function createApp(deps: AppDeps) {
     const today = jstDate(ctx.now());
     await settleFinals(ctx, pid, today, (d) => getMain(ctx, deps.salt, pid, d));
     await settleTickets(ctx, deps.salt, pid, today);
+    // 毎時の予想レース・昼の KAMO CUP（SG）の的中（D217。昼の組は見回りで走らせてから）
+    await cupTick(ctx, deps.salt);
+    await settlePicks(ctx, deps.salt, pid);
     return c.json(await walletView(ctx, pid));
   });
   app.post('/api/kamo/shop/buy', async (c) => {
@@ -521,6 +525,20 @@ export function createApp(deps: AppDeps) {
     const w = await who(c);
     await placeMainBet(ctx, w, await c.req.json().catch(() => null));
     return c.json(await getMain(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
+  });
+  /** 予想する（D217）: 次の毎時の予想レース・ひとつ前の毎時のレース・今日の昼の KAMO CUP（SG）・今夜21時のまとめと、予想（1レースに1羽）。 */
+  app.get('/api/kamo/predict', async (c) => {
+    const pid = playerId(c, false);
+    await cupTick(ctx, deps.salt);
+    if (pid) await settlePicks(ctx, deps.salt, pid);
+    return c.json(await predictHub(ctx, deps.salt, pid));
+  });
+  app.post('/api/kamo/predict/pick', async (c) => {
+    limit(c);
+    const w = await who(c);
+    await cupTick(ctx, deps.salt);
+    await placePick(ctx, w, await c.req.json().catch(() => null));
+    return c.json(await predictHub(ctx, deps.salt, w.playerId));
   });
   app.all('/api/*', (c) => c.json({ error: '見つかりません' }, HTTP.notFound));
 

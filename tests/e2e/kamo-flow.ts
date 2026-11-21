@@ -412,6 +412,8 @@ async function play(width: number): Promise<void> {
   await toTime('20:35');
   await page.reload();
   await page.waitForSelector('.season-box');
+  // ホームの「予想する」→ 予想の画面の21時の欄から（D217）
+  await page.click('[data-predict]');
   await page.click('[data-final]');
   await page.waitForSelector('[data-b]');
   await noOverflow(page, `今夜の予想レース（${width}px）`);
@@ -684,6 +686,14 @@ async function cupFlow(width: number, n: number): Promise<void> {
     assert.match((await page.textContent('[data-sg-seated]')) ?? '', /10羽そろいました。\d+:\d\dに発走します/);
     await noOverflow(page, `KAMO CUP（SG）の組（${width}px）`);
     await shot('sg-seated');
+    // 組が決まった昼の KAMO CUP（SG）は、発走まで予想できる（D217）
+    await page.click('[data-predict]');
+    await page.waitForSelector('[data-pk-race^="sg:"]');
+    assert.equal(await page.locator('[data-pk-race^="sg:"] [data-pk]').count(), SG_SIZE, '昼の KAMO CUP の予想が10羽でない');
+    await page.click('[data-pk-race^="sg:"] [data-pk$="|4"]');
+    await page.waitForSelector('text=4番を予想中');
+    await noOverflow(page, `昼の KAMO CUP（SG）の予想（${width}px）`);
+    await shot('predict-sg');
     await addClock((SG_START_DELAY_MIN + 1) * 60_000);
   } else {
     // 20時35分: 21時の組が決まる（名物のカモで10羽）。予想は21時のレースだけ
@@ -694,6 +704,7 @@ async function cupFlow(width: number, n: number): Promise<void> {
     assert.match((await page.textContent('[data-sg-seated] h2')) ?? '', /21:00/);
     await noOverflow(page, `KAMO CUP（SG）の21時の組（${width}px）`);
     await shot('sg-night');
+    await page.click('[data-predict]');
     await page.click('[data-final]');
     await page.waitForSelector('[data-b]');
     await noOverflow(page, `KAMO CUP（SG）の予想（${width}px）`);
@@ -724,6 +735,49 @@ async function cupFlow(width: number, n: number): Promise<void> {
   await browser.close();
 }
 
+/**
+ * 毎時の予想レース（D217）: ホームの「予想する」→ 次の毎時のレースで1羽を予想 → 時計を次の0分のあとへ → 結果（当たり・はずれ）→ 結果のレースを見る。
+ */
+async function hourlyFlow(width: number): Promise<void> {
+  await toNextMorning();
+  const browser = await chromium.launch({ channel: 'msedge' });
+  const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await page.goto(`${BASE}/duck.html`);
+  await page.click('[data-predict]');
+  await page.waitForSelector('[data-pk]');
+  // 10時に開いたので、次は11時のレース（10羽）
+  assert.match((await page.textContent('.pick-race h2')) ?? '', /11:00 毎時の予想レース/);
+  assert.equal(await page.locator('.pick-race').first().locator('[data-pk]').count(), 10, '毎時の予想レースが10羽でない');
+  assert.equal(await page.locator('[data-final]').count(), 1, '予想の画面に21時の欄がない');
+  await page.locator('.pick-race').first().locator('[data-pk$="|3"]').click();
+  await page.waitForSelector('text=3番を予想中');
+  await noOverflow(page, `毎時の予想レース（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/predict-hourly-${width}.png`, fullPage: true });
+  // 11時1分: 結果が出る（当たりなら pt が入る）
+  await toTime('11:01');
+  await page.goto(`${BASE}/duck.html`);
+  await page.click('[data-predict]');
+  await page.waitForSelector('[data-pk-done]');
+  const done = (await page.textContent('[data-pk-done]')) ?? '';
+  assert.match(done, /11:00 毎時の予想レースの結果/);
+  assert.match(done, /的中！ 3番 \+\d+pt|はずれ（3番）/, '毎時の予想レースの結果が出ない');
+  assert.match((await page.textContent('.pick-race h2')) ?? '', /12:00 毎時の予想レース/, '次のレースが12時になっていない');
+  await noOverflow(page, `毎時の予想レースの結果（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/predict-result-${width}.png`, fullPage: true });
+  await page.click('[data-pk-see]');
+  await page.waitForSelector('canvas');
+  await page.click('[data-skip]');
+  await page.waitForSelector('[data-next]');
+  assert.match((await page.textContent('main')) ?? '', /予想の結果/);
+  await noOverflow(page, `毎時の予想レースの結果のレース（${width}px）`);
+  say(`${width}px: 毎時の予想レース（予想する → 11時のレースで3番 → 11時1分に結果 → 結果のレース）`);
+  assert.deepEqual(errors, [], '画面のエラー（毎時の予想レース）');
+  await browser.close();
+}
+
 /** 一緒に見る部屋（D143）: 今夜の予想の画面から部屋を作る → 別の人がリンクで入る → 配信者のスタートで、見る人にもレースが始まる。 */
 async function watchFlow(width: number): Promise<void> {
   await toNextMorning();
@@ -735,8 +789,9 @@ async function watchFlow(width: number): Promise<void> {
   // 21時20分: 今夜のレースが走ったあと
   await toTime('21:20');
   await page.goto(`${BASE}/duck.html`);
-  await page.waitForSelector('[data-final]');
-  // 今夜の予想レースは21時のメインレースだけ（ファイナルレースの切りかえは D207 で外した）
+  await page.waitForSelector('[data-predict]');
+  // 今夜の予想レースは21時のメインレースだけ（ファイナルレースの切りかえは D207 で外した）。ホームの「予想する」から（D217）
+  await page.click('[data-predict]');
   await page.click('[data-final]');
   await page.waitForSelector('[data-watch-new]');
   assert.equal(await page.locator('[data-tab]').count(), 0, '今夜の予想レースに切りかえが残っている');
@@ -832,9 +887,13 @@ try {
     await new Promise((r) => setTimeout(r, 500));
   }
   const pwaOnly = process.env.E2E_ONLY === 'pwa';
-  await pwaFlow(390);
-  await pwaFlow(320);
-  if (!pwaOnly && process.env.E2E_ONLY !== 'cup' && process.env.E2E_ONLY !== 'watch') {
+  // E2E_ONLY=hourly は、毎時の予想レース（D217）だけ
+  const hourlyOnly = process.env.E2E_ONLY === 'hourly';
+  if (!hourlyOnly) {
+    await pwaFlow(390);
+    await pwaFlow(320);
+  }
+  if (!pwaOnly && !hourlyOnly && process.env.E2E_ONLY !== 'cup' && process.env.E2E_ONLY !== 'watch') {
     await play(390);
     await play(320);
     await versus(390);
@@ -842,11 +901,11 @@ try {
     await loginUi(390);
     await loginUi(320);
   }
-  if (!pwaOnly && process.env.E2E_ONLY !== 'watch') {
+  if (!pwaOnly && !hourlyOnly && process.env.E2E_ONLY !== 'watch') {
     await cupFlow(390, 10);
     await cupFlow(320, 6);
   }
-  if (!pwaOnly && process.env.E2E_ONLY !== 'watch') {
+  if (!pwaOnly && !hourlyOnly && process.env.E2E_ONLY !== 'watch') {
     // どこでやめているかの人数（D099）: 2人が卵を割り、2戦目に出て、引退し、着地ページから遊んだ
     {
       const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=30`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as {
@@ -868,8 +927,12 @@ try {
   }
   // 一緒に見る部屋は時計を日ごとに進めるので、日ごとの人数を数えたあとに
   if (!pwaOnly) {
-    await watchFlow(390);
-    await watchFlow(320);
+    await hourlyFlow(390);
+    await hourlyFlow(320);
+    if (!hourlyOnly) {
+      await watchFlow(390);
+      await watchFlow(320);
+    }
   }
   say('完了');
 } catch (e) {
