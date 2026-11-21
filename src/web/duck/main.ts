@@ -21,7 +21,6 @@ import {
   foodAvailable,
   foodRaceEffect,
   isBaseFood,
-  eggTeaser,
   ALL_COURSES,
   crowdBets,
   dailyFinal,
@@ -221,6 +220,8 @@ const MINI_NARROW_W = 360;
 const HEART_SCALE = 4;
 /** 実績のシートのトロフィーの倍率と、紙ふぶきの数・色の数（D219）。 */
 const ACH_SHEET_SCALE = 6;
+/** 区切りの広告の仮の枠の、すやすやの印の倍率（D226）。 */
+const AD_ZZZ_SCALE = 3;
 const ACH_CONFETTI = 12;
 const ACH_CONFETTI_COLORS = 4;
 /** 実績解除の知らせのトロフィーの倍率。 */
@@ -678,7 +679,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${seasonTitle(v.week, v.eggNo)}</div>
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
-    ${done ? '' : goingBar(v.week)}
+    ${done ? '' : todayBar(v.week)}
     <section class="frame season-box">
       <div class="season-duck">${myDuck(c.look, DUCK_SCALE_CARD, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>
         <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${c.races.length}${tr('戦')}・${tr('このカモの賞金')} ${c.prize} pt</span></div>
@@ -689,20 +690,12 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     </section>
     ${cupMode && !unseenCup ? `<div data-cup><div class="boot">…</div></div>${careerV2(c) ? `<div class="go-dock">${main}</div>` : ''}` : `<div class="go-dock">${main}</div>`}
     ${canNextEgg && !unseenFixed ? `<div class="center"><a class="link small" href="/k/${v.runId}">${tr('引退カードを見る')}</a></div>` : ''}
-    ${
-      done
-        ? `<section class="frame small rest-box"><h2>${champion ? tr('優勝おめでとう！ 今日はこのあと') : tr('今日はこのあと')}</h2><div>${tr('{name}のまま、人のカモと対戦できます（今日の順位には入りません）', { name: esc(c.name) })}</div><div data-stable></div>
-      <div class="btns tight"><button class="btn yellow dot" data-duel-new>${tr('挑戦状を作る')}</button></div><div data-duels></div></section>`
-        : ''
-    }
-    ${done ? `<section class="frame small tomorrow"><h2>${tr('明日の予告')}</h2>${tr('明日の卵：')}<b>${tr(eggTeaser(nextDay(v.week), KEY))}</b><br>${tr('{name}を親にすると、得意を受け継ぎやすくなります', { name: esc(c.name) })}</section>` : ''}
     ${done ? '<div data-install></div>' : ''}
     <div data-tonight></div>
     <div data-news></div>
     <div data-hall></div>
-    <div data-titlebar></div>
-    <button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${loadAlbum().seen.length}</b>/${LOOK_TOTAL}</span></button>
-    <div class="btns nav-small"><button class="btn dot" data-week>${tr('今日の順位')}</button>${done ? '' : `<button class="btn dot" data-versus>${tr('対戦')}</button>`}<button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button></div>
+    <button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot ach-count" data-ach-count></span><span class="dot">${tr('カモ図鑑')} <b>${loadAlbum().seen.length}</b>/${LOOK_TOTAL}</span></button>
+    <div class="btns nav-small"><button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-versus>${tr('友だちと勝負')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button></div>
     ${!done && careerV2(c) && c.races.length > 0 && !unseenCup && !v.g1Wait ? `<div class="center"><button class="link small" data-retire>${tr('このカモを引退させる')}</button></div>` : ''}`);
   app.querySelector('[data-run]')?.addEventListener('click', () => void startSeasonRace(), { once: true });
   app.querySelector('[data-next-egg]')?.addEventListener('click', () => void hatchNextEgg(), { once: true });
@@ -1593,7 +1586,7 @@ function wazaRow(c: Career): string {
     ks
       .map(
         ([w, n]) =>
-          `<span class="tag kotsu" title="${esc(tr(WAZA_NOTE[w]))}">${tr('コツ')} ${esc(tr(WAZA_NAME[w]))}<span class="kotsu-pips">${kotsuPips(n)}</span></span>`,
+          `<span class="tag kotsu" title="${esc(tr(WAZA_NOTE[w]))}">${tr('覚えかけ')} ${esc(tr(WAZA_NAME[w]))}<span class="kotsu-pips">${kotsuPips(n)}</span></span>`,
       )
       .join('') +
     kuseChips(c.kuse ?? [])
@@ -1756,8 +1749,8 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop = null;
   bgm(music);
   app.innerHTML = `<header class="top"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"><span class="top-r"><button class="snd" data-bgm aria-label="BGM" aria-pressed="${musicEnabled()}">${musicIcon()}</button><button class="snd" data-se aria-label="${tr('効果音')}" aria-pressed="${soundOn()}">${seIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${ptBarHtml()}<main>${enPunct(html)}</main>
-    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-lang>${lang === 'en' ? '日本語' : 'English'}</button><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材')}</div></footer>`;
-  app.querySelector('[data-lang]')!.addEventListener('click', () => setLang(lang === 'en' ? 'ja' : 'en'));
+    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材')}</div></footer>`;
+  // 言葉の切りかえは、上の pt の帯と卵の画面だけ（D226。下のリンクにもあると、1画面に3つになっていた。仮想ユーザーのレビュー）
   bindPtBar();
   app.querySelector('[data-feedback]')!.addEventListener('click', () => openFeedback());
   // 字を大きく（小さい説明の字と薄い字を、大きく・明るく。D140）
@@ -1825,13 +1818,11 @@ function eggScreen(): void {
     <div data-news></div>
     <div data-hall></div>
     <div class="center small egg-line">${tr('お金を賭けない、ドット絵のカモレース')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('G1 を勝ったら KAMO CUP（SG）へ。毎晩21時にも開催')}</div></div>
-    <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(weekEvent(date).name)}</b><span class="small">${tr(weekEvent(date).note)}</span></div>
-    ${goingBar(date)}
-    <div data-titlebar></div>
+    ${todayBar(date)}
     ${(() => {
       const al = loadAlbum();
       const st = streak(al.days, date);
-      return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
+      return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot ach-count" data-ach-count></span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
     })()}
     <div class="btns"><button class="btn dot" data-predict>${tr('予想する')}</button>${online ? `<button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
@@ -2284,7 +2275,8 @@ function paddock(): void {
         .join('')}${opts.length > 1 ? `<button type="button" class="link small o-change" data-o-change>${tr('レースを変える')}</button>` : ''}</div></section>
     <section class="frame step-box" data-step="2"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.train)}</span>${easy ? tr('調教（おすすめ）') : tr('調教（1つ選ぶ）')}</h2>
       <div class="small muted fx-legend adv">${tr(first ? '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気' : '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気　信＝信頼（読みメモが増える）')}</div>
-      <div class="train adv">${(first ? (['run', 'swim', 'fly', 'rest'] as Training[]) : (['run', 'swim', 'fly', 'rest', 'fureai'] as Training[])).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}<span class="fx" data-fx></span></button>`).join('')}</div>
+      <div class="train adv">${(first ? (['run', 'swim', 'fly', 'rest'] as Training[]) : (['run', 'swim', 'fly', 'rest', 'fureai'] as Training[])).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}${t === 'fureai' ? ` title="${esc(trustNextText(trust))}"` : ''}>${tr(TRAINING_LABEL[t])}${t === 'fureai' ? `<span class="chip-trust" data-trust="${trust}" aria-label="${tr('信頼')} ${trust}/${TRUST_MAX}">${trustHearts(trust)}</span>` : ''}<span class="fx" data-fx></span></button>`).join('')}</div>
+      ${first ? '' : `<div class="small muted adv trust-next">${px('heart', 1)} ${esc(trustNextText(trust))}</div>`}
       <div class="ok-row adv"><button type="button" class="btn yellow dot" data-t-ok hidden></button></div>
       <div class="small tag-legend adv"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}</div>
       <div class="small train-hint adv" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
@@ -2550,7 +2542,7 @@ function paddock(): void {
           enPunct(
             ks.learnedNow
               ? `<div class="kotsu learned"><span class="dot">${tr('わざを覚えた！')}</span> <b>${name}</b><div class="small">${esc(wazaEffect(ks.kotsu.waza))}${tr('（このレースから効く）')}</div></div>`
-              : `<div class="kotsu"><span class="dot">${tr('コツをつかんだ！')}</span> <b>${name}</b> <span class="kotsu-pips">${kotsuPips(ks.kotsu.count)}</span><div class="small muted">${tr('同じコツをもう1つつかむと覚える')}</div></div>`,
+              : `<div class="kotsu"><span class="dot">${tr('わざを覚えかけ！')}</span> <b>${name}</b> <span class="kotsu-pips">${kotsuPips(ks.kotsu.count)}</span><div class="small muted">${tr('同じ調教でもう一度つかむと覚える')}</div></div>`,
           ),
         );
         const row = app.querySelector('[data-waza-row]');
@@ -2839,10 +2831,10 @@ function trustUpText(trust: number): string {
   return `<span class="spark dot trust-up">${tr('信頼が上がった')}<span class="hearts">${trustHearts(now)}</span></span>${got ? `<br><span class="small">${tr('読みメモで「')}${tr(got.what)}${tr('」が読めるように')}</span>` : ''}`;
 }
 
-/** 読みメモの信頼の行（ハートと、次に読めるようになるもの。D196）。 */
-function trustRow(trust: number): string {
+/** 信頼で次に読めるようになるもの（「ふれあう」の札の説明。D196・D226）。 */
+function trustNextText(trust: number): string {
   const next = TRUST_UNLOCK.find((u) => u.at > trust);
-  return `<div class="memo-trust small" data-trust="${trust}"><span class="dot">${tr('信頼')}</span><span class="hearts">${trustHearts(trust)}</span>${next ? `<span>${tr('調教「ふれあう」で上がる。次は「')}${tr(next.what)}${tr('」が読める')}</span>` : `<span>${tr('メモが全部読める')}</span>`}</div>`;
+  return next ? `${tr('信頼（ふれあうで上がる）：次は「')}${tr(next.what)}${tr('」が読める')}` : tr('信頼はいちばん上。メモが全部読める');
 }
 
 /**
@@ -2892,7 +2884,7 @@ function memoHtml(memo: Memo, trust: number, growth = ''): string {
   ].join(lang === 'en' ? ', ' : '・');
   return `<details class="frame memo memo-fold" data-memo ${memoOpen() ? 'open' : ''}><summary><h2>${tr('読みメモ')}<span class="fold-mark dot" aria-hidden="true"></span></h2><div class="small memo-mini">${esc(mini)}</div></summary>
     <div class="small muted memo-lead">${tr('見えた手がかりから自動で書きます')}</div>
-    ${trustRow(trust)}${growth}
+    ${growth}
     <div class="memo-row">${SECTIONS.map((s) => `<span class="memo-cell"><span class="dot">${tr(SECTION_LABEL[s])}</span>${gradeHtml(memo.sections[s].grade)}</span>`).join('')}${knownW.map((w) => `<span class="memo-cell"><span class="dot">${tr(WEATHER_LABEL[w])}</span>${gradeHtml(memo.weather[w].grade)}</span>`).join('')}</div>
     ${statsRow}${traitsRow}
     ${unknown.length ? `<div class="small memo-unknown">${tr('まだ分からない：')}${unknown.join(lang === 'en' ? ', ' : '・')}${tr('（走って、ふれあうと見えてきます）')}</div>` : ''}
@@ -3204,7 +3196,7 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
     (ev) => {
       // 次の出走前が出るまで（広告の枠・サーバーを読むあいだ）、もう押せないことを見せる（二度押しで、入れかわる途中の画面を押さないように）
       (ev.currentTarget as HTMLButtonElement).disabled = true;
-      if (isMaidenEscape(prev, c.stage)) adBreak(adsMode, () => void nextRace());
+      if (isMaidenEscape(prev, c.stage)) adBreak(adsMode, () => void nextRace(), `${myDuck(c.look, DUCK_SCALE_INTRO, 'smile')}${px('zzz', AD_ZZZ_SCALE)}`);
       else void nextRace();
     },
     { once: true },
@@ -3517,7 +3509,6 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
       ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= GUARD_NUDGE_RAISED) : ''}
-      <section class="frame small tomorrow"><h2>${tr('明日の予告')}</h2>${tr('明日の卵：')}<b>${tr(eggTeaser(nextDay(c.date), KEY))}</b><br>${tr('今週のイベント：')}<b>${tr(weekEvent(nextDay(c.date)).name)}</b></section>
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${dayCount(nowStreak.count)}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
       ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${myDuck(c.look, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('KAMO CUP であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
       <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${tr('<span class="muted">（シェアには載りません）</span>')}</h2>${bars}
@@ -3528,9 +3519,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       ${
         nextOk
           ? `<div class="go-dock"><button class="go dot" data-next-egg>${tr('次の卵を割る')}</button></div>
-      <div class="btns"><button class="btn dot" data-home>${tr('今日のカモへ')}</button><button class="btn dot" data-final>${tr('今夜の予想レースへ')}</button></div>`
-          : `<div class="go-dock"><button class="go dot" data-home>${tr('今日のカモへ')}</button></div>
-      <div class="btns"><button class="btn dot" data-final>${tr('今夜の予想レースへ')}</button></div>`
+      <div class="center"><button class="link" data-home>${tr('今日のカモへ')}</button></div>`
+          : `<div class="go-dock"><button class="go dot" data-home>${tr('今日のカモへ')}</button></div>`
       }`);
     app.querySelector('[data-guard-later]')?.addEventListener('click', () => app.querySelector('[data-guard]')?.remove());
     // サーバーへの記録（送れたら番号を出す。送れなくても、カードとシェアはそのまま使える）
@@ -3632,14 +3622,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       }
       saveFile(file);
     });
-    app.querySelector('[data-final]')!.addEventListener(
-      'click',
-      () => {
-        career = null;
-        void finalScreen();
-      },
-      { once: true },
-    );
+    // 引退のあとの分かれ道は1つ（D226。次の卵を割る、か、今日のカモへ。前は「今夜の予想レースへ」もあり、ホームでもう一度同じ分かれ道を通った）
     app.querySelector('[data-home]')!.addEventListener('click', () => void goHome(), { once: true });
     app.querySelector('[data-next-egg]')?.addEventListener('click', () => void hatchNextEgg(), { once: true });
   };
@@ -3779,10 +3762,12 @@ function goingTag(g: Going | undefined): string {
   return g && g !== 'ryo' ? `<span class="tag going ${g} dot">${tr(GOING_LABEL[g])}</span>` : '';
 }
 
-/** 今日のコースの状態の行（卵と今日のカモの画面。D161）。 */
-function goingBar(day: string): string {
+/** 今日のお知らせ（今週のイベントとコースの状態。D226）の行（卵と今日のカモの画面。D161）。 */
+function todayBar(day: string): string {
+  // 今週のイベントと今日のコースの状態を1つの枠に（D226。黄色い枠が2つ並んでいた。仮想ユーザーのレビュー）
   const g = goingOf(day);
-  return `<div class="event-bar going-bar"><span class="dot ev-tag">${tr('今日のコース')}</span><b class="dot">${tr(GOING_LABEL[g])}</b><span class="small">${g === 'ryo' ? tr('ふつうのコース') : tr('昨夜の雨・風で、{note}', { note: tr(GOING_NOTE[g]) })}</span></div>`;
+  const ev = weekEvent(day);
+  return `<div class="event-bar today-bar"><span class="dot ev-tag">${tr('今日のお知らせ')}</span><div class="tb-row"><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div><div class="tb-row"><span class="small muted">${tr('コース：')}</span><b class="dot">${tr(GOING_LABEL[g])}</b><span class="small">${g === 'ryo' ? tr('ふつうのコース') : tr('昨夜の雨・風で、{note}', { note: tr(GOING_NOTE[g]) })}</span></div></div>`;
 }
 
 /** 出走前のカモの絵（見かけの顔と仕草の印。D164）。 */
@@ -4004,8 +3989,8 @@ function bindVsButtons(): void {
 /** 対戦のメニュー（D118。今週の画面のボタンを減らすため、対戦をここにまとめる。いっせいレース・招待レースは D207 で外した）。 */
 function versusMenuScreen(): void {
   mount(`
-    <div role="heading" aria-level="1" class="res-head dot">${tr('対戦（人のカモと）')}</div>
-    <section class="frame small center">${tr('今日のカモか、カモ小屋の引退したカモで、人と勝負します。今日の順位には入りません')}</section>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('友だちと勝負')}</div>
+    <section class="frame small center">${tr('今日のカモか、育てたカモで、挑戦状を作って友だちと1対1。今日の順位には入りません')}</section>
     <div data-stable></div>
     <section class="frame vs-menu">
       <button class="btn yellow dot" data-duel-new>${tr('挑戦状を作る')}</button><div class="small">${tr('リンクを送って、1対1で勝負（相手の都合のよいときに）')}</div>
@@ -4200,7 +4185,9 @@ function albumScreen(notice = '', bad = false): void {
   const st = streak(al.days, date);
   const seen = al.seen.toSorted((a, b) => a - b);
   mount(`
-    <div role="heading" aria-level="1" class="res-head dot">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('記録')}</div>
+    <button class="album-bar title-bar" data-titles><span class="dot">${px('trophy', 1)} ${tr('実績の一覧')}</span><span class="dot">${titleCount ? `${titleCount.earned}/${titleCount.total}` : ''}</span></button>
+    <h2 class="dot album-head">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</h2>
     <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
     <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(LOOK_DIGITS, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
     ${
@@ -4238,6 +4225,7 @@ function albumScreen(notice = '', bad = false): void {
     }
     <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
+  app.querySelector('[data-titles]')!.addEventListener('click', () => void titlesScreen());
   const msg = (t: string) => {
     const el = app.querySelector('[data-tmsg]');
     if (el) el.textContent = t;
@@ -5360,12 +5348,11 @@ async function weekScreen(): Promise<void> {
   } catch {
     w = null;
   }
-  const ev = weekEvent(date);
   const row = (r: Row, rank: number) =>
     `<tr class="${r.me ? 'me' : ''}"><td class="dot">${rank}</td><td>${esc(r.duck)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}<div class="small muted">${titleTag(r.title)}${esc(r.nick)}${tr('さん')}</div></td><td class="r"><span class="tag${r.stage === '優勝' ? ' yellow' : ''}">${esc(trx(r.stage))}</span></td><td class="r small">${r.races}/${SEASON_RACES}${tr('戦')}</td></tr>`;
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('今日の順位')}</div>
-    <div class="event-bar"><span class="dot ev-tag">${tr('今週のイベント')}</span><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div>
+    ${todayBar(date)}
     <section class="frame">${w?.rows.length ? `<table class="final week-table">${w.rows.map((r, i) => row(r, i + 1)).join('')}${w.mine && w.mine.rank > WEEK_TOP_ROWS ? `<tr><td colspan="4" class="center muted">…</td></tr>${row(w.mine, w.mine.rank)}` : ''}</table><div class="small">${tr('今日走っている人')} ${w.total}${tr('人')}</div>` : `<div class="small muted">${tr('今日は、まだだれも走っていません')}</div>`}
       <div class="small muted">${tr('上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、毎日0時にリセット')}<br>${tr('引退カードの「上位〇%」は、今日の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です')}</div></section>
     <div class="btns"><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
@@ -5408,16 +5395,16 @@ async function fillTitleBar(): Promise<void> {
   announceUnlocks(v);
 }
 
-/** 実績の帯を描く（数えなおしたときも、帯があれば描きなおす）。 */
+/** 解除した実績の数（記録の画面の「実績の一覧」のボタンに出す。D226）。読めるまでは null。 */
+let titleCount: { earned: number; total: number } | null = null;
+
+/** 記録の欄の実績の数を書く（数えなおしたときも、欄があれば書きなおす。D226: 実績の欄は別に出さない）。 */
 function renderTitleBar(v: TitlesView): void {
   const pick = v.titles.find((t) => t.id === v.pick);
   myTitle = pick?.name ?? null;
-  const box = app.querySelector('[data-titlebar]');
-  if (!box) return;
-  box.innerHTML = enPunct(
-    `<button class="album-bar title-bar" data-titles><span class="dot">${px('trophy', 1)} ${tr('実績')} ${pick ? `<b>${esc(trx(pick.name))}</b>` : ''}</span><span class="dot">${v.earned}/${v.total}</span></button>`,
-  );
-  box.querySelector('[data-titles]')!.addEventListener('click', () => void titlesScreen());
+  titleCount = { earned: v.earned, total: v.total };
+  const box = app.querySelector('[data-ach-count]');
+  if (box) box.innerHTML = `${px('trophy', 1)}${tr('実績')} <b>${v.earned}</b>/${v.total}`;
 }
 
 /** もう知らせた実績（同じ実績を二重に知らせない。D194: 2つの読みが「見た」の記録より先に届くと、同じ実績が2回出た）。 */

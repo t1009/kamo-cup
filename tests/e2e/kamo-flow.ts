@@ -121,8 +121,8 @@ async function runOneRace(page: Page, k: number, width: number, shot?: string): 
       await page.click('dialog.sheet [data-close]');
       assert.ok(await page.$('[data-start]'), 'お店のシートを閉じたら、出走前の画面でなくなった');
     }
-    if (bond) assert.ok(await page.$('.memo-trust[data-trust="0"]'), '2戦目の読みメモに信頼 0 の行がない');
-    if (k === 3) assert.ok(await page.$('.memo-trust[data-trust="1"]'), 'ふれあったのに、信頼が 1 にならない');
+    if (bond) assert.ok(await page.$('[data-t="fureai"] [data-trust="0"]'), '2戦目の「ふれあう」の札に信頼 0 のハートがない');
+    if (k === 3) assert.ok(await page.$('[data-t="fureai"] [data-trust="1"]'), 'ふれあったのに、信頼が 1 にならない');
     await page.click(`[data-t="${bond ? 'fureai' : ['run', 'swim', 'fly', 'rest'][k % 4]}"]`);
     // 押しただけでは決まらない（間違えても選び直せる。D219）。「〇〇で決める」で決まる
     assert.equal(await page.locator('[data-feel-train] .feel-mark').count(), 0, '調教の札を押しただけで決まってしまう');
@@ -433,6 +433,18 @@ async function play(width: number): Promise<void> {
   await page.click('[data-back]');
   await page.waitForSelector('.season-box');
   say(`${width}px: お店の着せ替え（${dressed ? 'シルクハットを買ってかぶった' : 'pt が足りず、買うボタンは押せない'}。${shopPt} pt）`);
+  // 記録（D226）: 連続・図鑑・実績は、ホームの1つの欄から。実績の一覧は記録の画面から（ホームに「0/47」の欄を別に出さない）
+  assert.equal(await page.locator('.season-box ~ [data-titlebar], [data-titlebar]').count(), 0, 'ホームに実績の欄が別にある');
+  await page.click('[data-album]');
+  await page.waitForSelector('[data-titles]');
+  await page.click('[data-titles]');
+  await page.waitForSelector('.titles');
+  await page.click('[data-back]');
+  await page.waitForSelector('.season-box');
+  // 友だちと勝負（D226）: 挑戦状と対戦は1つの入口。ホームに挑戦状の欄を別に出さない（引退したあとも）
+  assert.equal(await page.locator('.rest-box').count(), 0, '引退したあとのホームに、挑戦状の欄が別にある');
+  assert.equal(await page.locator('[data-versus]').count(), 1, 'ホームに「友だちと勝負」がない');
+  say(`${width}px: 記録（連続・図鑑・実績）と、友だちと勝負の入口`);
   // 1日に何羽でも（D213）: 版2の日は、今日のカモの画面の大きなボタンで次の卵 → 割る → 名前 → 1戦目 → 結果。今日の2羽目
   if (v2day) {
     await page.click('[data-next-egg]');

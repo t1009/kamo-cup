@@ -2625,27 +2625,6 @@ export function rarityPoints(topPercent: number): number {
         : RARITY_PT.other;
 }
 
-/** 明日の卵の予告（その卵の性格が、それとなく分かるひとこと。読み当ての手がかりになる）。 */
-const TEASER: Record<Quirk, string> = {
-  kuishinbo: '卵の中から、もぐもぐ音がする',
-  nebosuke: '卵の中から、いびきが聞こえる',
-  oikomi: 'あとになるほど、卵がよく揺れる',
-  maigo: '卵が、ときどき逆向きに転がる',
-  majime: '卵が、毎朝同じ時間に動く',
-  makezugirai: 'となりの卵に負けじと揺れる',
-  ochoshi: 'ほめると、卵が跳ねる',
-  sabishigari: 'ひとりにすると、卵が静かになる',
-  medachi: '人が見ていると、卵がつやつやする',
-  kowagari: '高い棚に置くと、卵がふるえる',
-  nonbiri: '卵が、ゆっくりゆっくり温まる',
-  kimagure: '卵の機嫌が、日によってちがう',
-};
-
-/** あなたの、その週の卵の予告（卵は一羽ずつなので、予告も人ごと。D122）。 */
-export function eggTeaser(date: string, playerKey: string): string {
-  return TEASER[weekAbility(date, playerKey).quirk];
-}
-
 /** 同じ卵の中の順位の二つ名（引退カードに載せる）。 */
 export function rarityTitle(topPercent: number): string {
   return topPercent <= RARITY_LINE.maboroshi

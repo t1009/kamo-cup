@@ -1218,6 +1218,20 @@ dialog.sheet::backdrop {
   color: var(--yellow);
   font-weight: 400;
 }
+/* 今日のお知らせ（D226）: イベントとコースの状態を1つの枠に、2行で */
+.today-bar {
+  flex-direction: column;
+  align-items: stretch;
+}
+.today-bar .ev-tag {
+  align-self: flex-start;
+}
+.today-bar .tb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
 .tomorrow b {
   color: var(--yellow);
   font-weight: 400;
@@ -2766,11 +2780,32 @@ body.big #app .form-note {
   color: var(--ink);
   font-size: 12px;
 }
-.ad-slot {
-  width: 100%;
-  aspect-ratio: 6 / 5;
-  display: grid;
-  place-items: center;
-  border: 2px dashed var(--dusk);
-  color: var(--stone);
+.ad-rest {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 0;
+}
+.ad-msg {
+  font-size: 18px;
+  color: var(--yellow);
+}
+
+/* 「ふれあう」の札の信頼のハート（D226。信頼は、ふれあうの効き目の1つとして見せる） */
+.chip-trust {
+  display: block;
+  line-height: 1;
+  margin-top: 2px;
+}
+.trust-next {
+  margin: 4px 0 0;
+}
+
+/* 記録の欄の実績の数（D226）と、記録の画面の図鑑の見出し */
+.ach-count:empty {
+  display: none;
+}
+.album-head {
+  margin: 12px 16px 0;
+  font-size: 16px;
 }

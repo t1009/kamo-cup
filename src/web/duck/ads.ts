@@ -23,8 +23,9 @@ export function isMaidenEscape(prev: string, now: string): boolean {
 /**
  * 区切りの広告を出してから、done を呼ぶ。off なら、すぐ done。
  * 仮の枠は、画面の上に重ねる（下の画面はそのまま）。数秒で消えて done。
+ * @param art 仮の枠に描く絵（ひとやすみするカモ。空っぽの点線の枠は壊れて見えたので。D226）
  */
-export function adBreak(mode: AdsMode, done: () => void): void {
+export function adBreak(mode: AdsMode, done: () => void, art = ''): void {
   if (mode === 'off') {
     done();
     return;
@@ -37,7 +38,7 @@ export function adBreak(mode: AdsMode, done: () => void): void {
   el.setAttribute('aria-label', tr('広告'));
   let left = Math.ceil(AD_PLACEHOLDER_MS / AD_TICK_MS);
   const draw = () => {
-    el.innerHTML = `<div class="ad-box"><span class="ad-tag dot">${tr('広告')}</span><div class="ad-slot dot">${tr('広告の枠（準備中）')}</div><div class="small muted" aria-live="polite">${tr('あと {n} 秒で次のレースへ', { n: left })}</div></div>`;
+    el.innerHTML = `<div class="ad-box"><span class="ad-tag dot">${tr('広告（準備中）')}</span><div class="ad-rest">${art}</div><div class="dot ad-msg">${tr('ひとやすみ…')}</div><div class="small muted" aria-live="polite">${tr('あと {n} 秒で次のレースへ', { n: left })}</div></div>`;
   };
   draw();
   document.body.appendChild(el);
