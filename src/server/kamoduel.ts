@@ -1,6 +1,6 @@
 /**
  * KAMO CUP の人と人の対戦（D107）。シーズンの戦績と順位には入らない（エキシビション）。
- * 出走表は人のカモだけ（CPU は入れない）。走るのは、今日のカモか、厩舎の引退したカモ（D154。強いカモほど後ろからスタートするハンデ戦）。
+ * 出走表は人のカモだけ（CPU は入れない）。走るのは、今日のカモか、カモ小屋の引退したカモ（D154。強いカモほど後ろからスタートするハンデ戦）。
  * - 挑戦状: 今週のカモと手順を決めて、リンクを送る。1対1のマッチレース。受けた人は、自分の今週のカモで1回だけ挑む（相手の都合のよいときに走れる）。
  * - いっせいレース: そのとき開いている人どうしで部屋に入り、同じ時間のうちに手順を選んで、全員いっせいに走る。
  *   部屋のようすは、画面が1〜2秒ごとに読みにくる（常時つなぐ仕組みを使わず、ローカルと本番で同じ作り。サーバー代も小さい）。
@@ -68,7 +68,7 @@ async function myDuck(ctx: GameCtx, who: Who, key: string, name: unknown): Promi
   return { ...newCareer(week, key, 0, await lineageOf(ctx, who.playerId, week)), name: nm.name };
 }
 
-/** 厩舎の引退したカモ（D154。引退したときのカモを残した記録だけ）。 */
+/** カモ小屋の引退したカモ（D154。引退したときのカモを残した記録だけ）。 */
 export interface StableDuck {
   /** 引退の記録の番号（対戦のときに run で送る）。 */
   id: number;
@@ -81,10 +81,10 @@ export interface StableDuck {
   head: string;
 }
 
-/** 厩舎に出せるカモの数（段の高い順・新しい順）。 */
+/** カモ小屋に出せるカモの数（段の高い順・新しい順）。 */
 export const STABLE_LIST_MAX = 60;
 
-/** 自分の厩舎（引退したカモ）。 */
+/** 自分のカモ小屋（引退したカモ）。 */
 export async function myStable(ctx: GameCtx, playerId: string): Promise<StableDuck[]> {
   const rows = await ctx.db.all<{ id: number; name: string; look: number; date: string; egg_no: number; head: string; duck: string }>(
     'SELECT id, name, look, date, egg_no, head, duck FROM kamo_run WHERE player_id = ? AND duck IS NOT NULL ORDER BY id DESC LIMIT 300',
@@ -105,8 +105,8 @@ export async function myStable(ctx: GameCtx, playerId: string): Promise<StableDu
 }
 
 /**
- * 対戦に使うカモ: run（引退の記録の番号）があれば厩舎の引退したカモ（引退したときのまま）、なければ今日のカモ。
- * @returns カモと、厩舎のカモなら記録の番号
+ * 対戦に使うカモ: run（引退の記録の番号）があればカモ小屋の引退したカモ（引退したときのまま）、なければ今日のカモ。
+ * @returns カモと、カモ小屋のカモなら記録の番号
  */
 async function pickDuck(ctx: GameCtx, who: Who, key: string, name: unknown, run: unknown): Promise<{ c: Career; runId: number | null }> {
   if (run === undefined || run === null) return { c: await myDuck(ctx, who, key, name), runId: null };
@@ -115,7 +115,7 @@ async function pickDuck(ctx: GameCtx, who: Who, key: string, name: unknown, run:
     Number.isInteger(id) && id > 0
       ? await ctx.db.get<{ duck: string | null }>('SELECT duck FROM kamo_run WHERE id = ? AND player_id = ?', id, who.playerId)
       : undefined;
-  if (!row?.duck) throw new GameError('厩舎のカモが見つかりません', HTTP.notFound);
+  if (!row?.duck) throw new GameError('カモ小屋のカモが見つかりません', HTTP.notFound);
   return { c: JSON.parse(row.duck) as Career, runId: id };
 }
 
@@ -147,7 +147,7 @@ export interface DuelView {
   code: string;
   /** 挑戦した人の呼び名と、そのカモ。 */
   owner: string;
-  /** stage はハンデの段の言葉（G1 優勝・G1・重賞・L・未勝利）。stable は厩舎の引退したカモ。 */
+  /** stage はハンデの段の言葉（G1 優勝・G1・重賞・L・未勝利）。stable はカモ小屋の引退したカモ。 */
   duck: { name: string; look: number; stage: string; hcap: number | null; stable: boolean };
   course: string;
   weather: Weather;
@@ -173,7 +173,7 @@ interface DuelRow {
   seed: number;
   entrant: string | null;
   created_at: string;
-  /** 厩舎のカモで出したときの記録の番号（読むときは、列がない行に備えて undefined もありうるとする）。 */
+  /** カモ小屋のカモで出したときの記録の番号（読むときは、列がない行に備えて undefined もありうるとする）。 */
   run_id?: number | null;
 }
 
@@ -604,7 +604,7 @@ export async function getLive(ctx: GameCtx, playerId: string, id: unknown): Prom
   };
 }
 
-/** 部屋に入る（今日のカモか、厩舎のカモ run で。名前は、まだ今日のカモがいない人のため）。 */
+/** 部屋に入る（今日のカモか、カモ小屋のカモ run で。名前は、まだ今日のカモがいない人のため）。 */
 async function addMember(ctx: GameCtx, who: Who, key: string, id: number, name: unknown, run: unknown = null): Promise<void> {
   // シーズンをまだ走っていない人が名前を送らなかったら、前に入った部屋のカモの名前のまま
   let nm = name;
@@ -690,7 +690,7 @@ export async function createRoom(ctx: GameCtx, who: Who, key: string, raw: unkno
     const last = await ctx.db.get<LiveRow>('SELECT * FROM kamo_live WHERE code = ? ORDER BY id DESC LIMIT 1', code);
     if (last?.host !== who.playerId) throw new GameError('次のレースを作れるのは、部屋の主だけです', HTTP.forbidden);
     if (last.status === 'lobby' && now < Number(last.lock_at)) return getLive(ctx, who.playerId, last.id);
-    // 今日のカモがまだいない主は、前のレースの名前のまま。カモを選び直さなければ、前のレースと同じカモ（厩舎のカモもふくむ）
+    // 今日のカモがまだいない主は、前のレースの名前のまま。カモを選び直さなければ、前のレースと同じカモ（カモ小屋のカモもふくむ）
     const prev = await ctx.db.get<{ entrant: string; run_id: number | null }>(
       'SELECT entrant, run_id FROM kamo_live_member WHERE live_id = ? AND player_id = ?',
       last.id,

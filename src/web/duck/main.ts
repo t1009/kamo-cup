@@ -300,6 +300,8 @@ const LEAGUE_SHOW_TOP = 50;
 const WEEK_TOP_ROWS = 20;
 /** 珍しい実績とみる解除率（％。これ未満）。 */
 const ACH_RARE_RATE = 10;
+/** 実績の知らせに「全体の〇%が解除」と書くのは、これより少ないとき（%。みんなが解除している実績で珍しさを打ち消さない。仮想ユーザーのレビュー 2026-11-21）。 */
+const ACH_SHOW_RATE = 50;
 /** 引退したカモの活躍の欄に出す、最近のレースの数。 */
 const NEWS_RECENT_SHOW = 3;
 /** サーバーの不具合とみる HTTP の状態番号（これ以上なら、あとで送り直す）。 */
@@ -2454,7 +2456,7 @@ function paddock(): void {
       `<b class="dot">${tr('見通し')}</b>　${tr('今日の速さ')} <b class="${spd > 0 ? 'up' : spd < 0 ? 'down' : ''}">${arrow(spd)}</b>　${tr('伸び')} <b>${grow ? `×${grow}` : tr('なし')}</b>　${tr('やる気')} <b class="${m > 0 ? 'up' : m < 0 ? 'down' : ''}">${arrow(m)}</b>`,
     );
   };
-  /** いっしょに走る相手の欄（厩舎の引退したカモ。今日もう走った相手は出さない。段の高い順に6羽。D160）。 */
+  /** いっしょに走る相手の欄（カモ小屋の引退したカモ。今日もう走った相手は出さない。段の高い順に6羽。D160）。 */
   const fillPartners = async () => {
     const box = app.querySelector('[data-partner]');
     if (!box) return;
@@ -2465,7 +2467,7 @@ function paddock(): void {
     const effect = (step: number) =>
       step > now ? tr('格上：調教の伸び1.5倍。ついていくのに疲れる') : step === now ? tr('同じ段：調教の伸び1.25倍') : tr('格下：伸びはふつう');
     box.innerHTML = enPunct(
-      `<div class="small dot">${tr('いっしょに走る相手（厩舎のカモ。なくてもよい）')}</div><div class="train partner-row"><button class="chip" data-pt="" aria-pressed="true">${tr('なし')}</button>${list
+      `<div class="small dot">${tr('いっしょに走る相手（カモ小屋のカモ。なくてもよい）')}</div><div class="train partner-row"><button class="chip" data-pt="" aria-pressed="true">${tr('なし')}</button>${list
         .map(
           (d) =>
             `<button class="chip partner" data-pt="${d.id}:${d.hcap}" aria-pressed="false">${duck(d.look, 0, 1)}${esc(d.name)}<span class="small">${hcapLabel(d.hcap)}</span><span class="fx">${fxHtml(
@@ -2527,6 +2529,8 @@ function paddock(): void {
   // はじめての人の1戦目（D183）: 卵 → 名前 → 出走の3タップ。レース・調教・エサはおすすめで決めて、選ぶ欄はしまう（2戦目から出す）
   const album0 = loadAlbum();
   const easy = first && album0.days.length === 0 && album0.raised.length === 0;
+  /** 見出しの番号（はじめての1戦目はレースの欄をしまうので、調教から 1 にする。仮想ユーザーのレビュー 2026-11-21）。 */
+  const stepNo = (k: number): number => (easy ? k - 1 : k);
   const hints = hintsOn();
   const waitText = opts.length > 1 ? tr('レース・調教・エサを選ぶと出走') : tr('調教とエサを選ぶと出走');
   const lovedFoods = new Set(c.races.filter((x) => x.food && x.clues?.loveSection).map((x) => x.food!));
@@ -2570,7 +2574,7 @@ function paddock(): void {
         }</button>`,
         )
         .join('')}</div></section>
-    <section class="frame step-box" data-step="2"><h2><span class="stepno dot">2</span>${tr('調教（1つ選ぶ）')}</h2>
+    <section class="frame step-box" data-step="2"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.train)}</span>${easy ? tr('調教（おすすめ）') : tr('調教（1つ選ぶ）')}</h2>
       <div class="small muted fx-legend adv">${tr(first ? '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気' : '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気　信＝信頼（読みメモが増える）')}</div>
       ${c.eggNo === 0 && online ? '<div class="adv" data-partner></div>' : ''}
       <div class="train adv">${(first ? (['run', 'swim', 'fly', 'rest'] as Training[]) : (['run', 'swim', 'fly', 'rest', 'fureai'] as Training[])).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}>${tr(TRAINING_LABEL[t])}<span class="fx" data-fx></span></button>`).join('')}</div>
@@ -2578,7 +2582,7 @@ function paddock(): void {
       <div class="small train-hint adv" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-train></div></section>
-    <section class="frame step-box" data-step="3"><h2><span class="stepno dot">3</span>${tr('エサをあげる')}</h2>
+    <section class="frame step-box" data-step="3"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.food)}</span>${tr('エサをあげる')}</h2>
       <div class="train adv">${foodChoices(c)
         .map((f) => foodChip(c, f, !!option, fxHtml(foodFx(f, lovedFoods.has(f), foodStreak(f)))))
         .join('')}</div>
@@ -2705,7 +2709,7 @@ function paddock(): void {
       return;
     }
     app.querySelector('[data-field]')!.innerHTML = `
-      <section class="frame"><h2><span class="stepno dot">4</span>${tr('出走表')}　${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>
+      <section class="frame"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.field)}</span>${tr('出走表')}　${esc(tr(option.course.name))} ${weatherTag(option.weather)}</h2>
         <table class="entries">${field
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
@@ -2945,7 +2949,7 @@ function paddock(): void {
     // 枠の並び（自分の枠は相手によらず決まる）
     const base = nextField(prepCareer(), KEY, tr0, o, mot * MOTIVATION_SPEED + extraCond(), tactic).field;
     box.innerHTML =
-      enPunct(`<section class="frame matching"><h2><span class="stepno dot">4</span>${tr('出走表')}　<span class="dot match-title" data-mtitle>${tr('マッチング中')}</span></h2>
+      enPunct(`<section class="frame matching"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.field)}</span>${tr('出走表')}　<span class="dot match-title" data-mtitle>${tr('マッチング中')}</span></h2>
       <table class="entries">${base
         .map(
           (e) => `<tr class="${e.isPlayer ? 'me' : 'waiting'}" data-lane="${e.lane}"><td>${laneChip(e.lane)}</td>
@@ -3545,7 +3549,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
   setTimeout(step, 0);
 
   const showCard = (topPercent: number, trials: number, real: boolean, rec: Saved | null) => {
-    // 厩舎に1羽ふえた（D154）。引退で解除した実績を知らせる（D166）
+    // カモ小屋に1羽ふえた（D154）。引退で解除した実績を知らせる（D166）
     stableList = null;
     if (rec) checkUnlocks();
     const pt = rarityPoints(topPercent);
@@ -3623,7 +3627,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         <div class="small">${tr('得意な天気：')}<b>${tr(WEATHER_LABEL[c.ability.weather])}</b>　${tr('性格：')}<b>${traitNames}</b></div>${(c.waza ?? []).length ? `<div class="waza-row"><span class="dot">${tr('わざ')}</span>${wazaChips(c.waza ?? [])}</div>` : ''}${(c.kuse ?? []).length ? `<div class="waza-row"><span class="dot">${tr('くせ')}</span>${kuseChips(c.kuse ?? [])}</div>` : ''}
         <details class="tips ans-more"><summary class="dot">${tr('くわしく（性格と気質）')}</summary><div class="small traits-ans">${traitsHtml}</div>
         <div class="stat-ans"><div class="small muted">${tr('気質（生まれつき。両はしに得と損がある）')}</div>${STATS.map((s) => `<div class="sbar"><span class="dot">${tr(STAT_NAME[s])}</span><span class="small end">${tr(STAT_ENDS[s][0])}</span><span class="strack">${[-STAT_MAX, -1, 0, 1, STAT_MAX].map((x) => `<i class="${x === statOf(c.ability, s) ? 'on' : ''}"></i>`).join('')}</span><span class="small end">${tr(STAT_ENDS[s][1])}</span></div>`).join('')}</div></details></section>
-      <section class="frame small">${tr('賞金')} ${c.prize} ${tr('pt ＋ 珍しさ')} ${pt} ${tr('pt（上位')}${topPercent}%）<div class="muted">${!today ? tr('おかわりの卵は順位と pt に入りません') : real ? tr('今日の卵を育てた{t}人と比べた順位', { t: trials.toLocaleString() }) : tr('まだ{n}人なので、でたらめに育てた{t}羽と比べた順位', { n: rec ? rec.total : 0, t: trials.toLocaleString() })}</div></section>
+      <section class="frame small">${tr('賞金')} ${c.prize} ${tr('pt ＋ 珍しさ')} ${pt} ${tr('pt（上位')}${topPercent}%）<div class="muted">${!today ? tr('おかわりの卵は順位と pt に入りません') : real ? tr('今日の卵を育てた{t}人と比べた順位', { t: trials.toLocaleString() }) : tr('まだ{n}人なので、同じ卵をでたらめに育てた{t}羽と比べた順位', { n: rec ? rec.total : 0, t: trials.toLocaleString() })}</div></section>
       <div class="go-dock"><button class="go dot" data-home>${online ? tr('今日のカモへ') : tr('もう1つ（おかわり）')}</button></div>
       <div class="btns">${online ? `<button class="btn dot" data-again>${tr('おかわり（練習の卵）')}</button>` : ''}<button class="btn dot" data-final>${tr('今夜の予想レースへ')}</button></div>
       <div class="small muted center" style="margin:6px 16px 0">${tr('おかわりの卵は毎回ちがう練習の卵です。広告を見て遊べ、順位には入りません。')}</div>`);
@@ -4067,7 +4071,7 @@ const vsDuckRow = (name: string, look: number, sub: string) =>
 /** 今週のカモの名前（シーズンを走っていれば、その名前）。 */
 const myDuckName = (): string => [career?.name, season?.name].find((n) => !!n) ?? '';
 
-/** 厩舎の引退したカモ（サーバーの /api/kamo/stable。D154）。 */
+/** カモ小屋の引退したカモ（サーバーの /api/kamo/stable。D154）。 */
 interface StableDuck {
   id: number;
   name: string;
@@ -4077,11 +4081,11 @@ interface StableDuck {
   hcap: number;
   head: string;
 }
-/** 対戦で走るカモ（厩舎のカモの記録の番号。null は今日のカモ）。 */
+/** 対戦で走るカモ（カモ小屋のカモの記録の番号。null は今日のカモ）。 */
 let vsRun: number | null = null;
 let stableList: StableDuck[] | null = null;
 
-/** 厩舎を読む（一度読んだら、引退したときに読み直す）。 */
+/** カモ小屋を読む（一度読んだら、引退したときに読み直す）。 */
 async function loadStable(force = false): Promise<StableDuck[]> {
   if (!online) return [];
   if (stableList && !force) return stableList;
@@ -4100,8 +4104,8 @@ const runBody = (): { run?: number } => (vsRun === null ? {} : { run: vsRun });
 const hcapLabel = (k: number | null): string => (k === null ? '' : tr(HCAP_LABEL[k] ?? ''));
 
 /**
- * 走るカモを選ぶ欄（今日のカモと、厩舎の引退したカモ）を [data-stable] に描く。厩舎が空なら何も出さない。
- * 今日のカモがいなければ、厩舎のいちばん上のカモを選んでおく。
+ * 走るカモを選ぶ欄（今日のカモと、カモ小屋の引退したカモ）を [data-stable] に描く。カモ小屋が空なら何も出さない。
+ * 今日のカモがいなければ、カモ小屋のいちばん上のカモを選んでおく。
  * @param onChange 選び直したとき
  */
 async function fillStablePicker(onChange: () => void = () => undefined): Promise<void> {
@@ -4118,7 +4122,7 @@ async function fillStablePicker(onChange: () => void = () => undefined): Promise
   const chip = (id: number | null, look: number, name: string, sub: string) =>
     `<button class="stable-chip" data-stable-run="${id ?? ''}" aria-pressed="${vsRun === id}">${duck(look, 0, 2)}<span><b>${esc(name)}</b><span class="small">${esc(sub)}</span></span></button>`;
   box.innerHTML =
-    enPunct(`<section class="frame stable-pick"><h2>${tr('走るカモ')}</h2><div class="stable-row">${today ? chip(null, career?.look ?? 0, today, tr('今日のカモ')) : ''}${list.map((d) => chip(d.id, d.look, d.name, `${tr('厩舎')}・${hcapLabel(d.hcap)}`)).join('')}</div>
+    enPunct(`<section class="frame stable-pick"><h2>${tr('走るカモ')}</h2><div class="stable-row">${today ? chip(null, career?.look ?? 0, today, tr('今日のカモ')) : ''}${list.map((d) => chip(d.id, d.look, d.name, `${tr('カモ小屋')}・${hcapLabel(d.hcap)}`)).join('')}</div>
     <div class="small muted">${tr('ハンデ戦：強いカモほど後ろからスタート（いちばん下のカモとの差）。')}${HCAP_LABEL.map((l, k) => `${tr(l)} ${HANDICAP_BACK[k]}m`).join('・')}</div></section>`);
   box.querySelectorAll<HTMLButtonElement>('[data-stable-run]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -4130,7 +4134,7 @@ async function fillStablePicker(onChange: () => void = () => undefined): Promise
   );
 }
 
-/** 走るカモのハンデの段（選んだ厩舎のカモ、なければ今日のカモ）。 */
+/** 走るカモのハンデの段（選んだカモ小屋のカモ、なければ今日のカモ）。 */
 function myHcap(): number {
   const d = vsRun === null ? null : stableList?.find((x) => x.id === vsRun);
   if (d) return d.hcap;
@@ -4187,7 +4191,7 @@ function bindVsButtons(): void {
 function versusMenuScreen(): void {
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('対戦（人のカモと）')}</div>
-    <section class="frame small center">${tr('今日のカモか、厩舎の引退したカモで、人と勝負します。今日の順位には入りません')}</section>
+    <section class="frame small center">${tr('今日のカモか、カモ小屋の引退したカモで、人と勝負します。今日の順位には入りません')}</section>
     <div data-stable></div>
     <section class="frame vs-menu">
       <button class="btn yellow dot" data-live>${tr('いっせいレース')}</button><div class="small">${tr('いま開いている人どうしで、同時に走る（人のカモだけ・2〜6羽）')}</div><div class="small muted" data-vs-wait></div>
@@ -4298,7 +4302,7 @@ async function duelScreen(code: string): Promise<void> {
   }
   const course = courseOf(v.course);
   const head = `<div role="heading" aria-level="1" class="res-head dot">${tr('「{duck}」からの挑戦状', { duck: esc(v.duck.name) })}</div>
-    <section class="frame small">${vsDuckRow(v.duck.name, v.duck.look, `${v.owner}${tr('さんのカモ')}・${v.duck.stable ? `${tr('厩舎')}・` : ''}${trx(v.duck.stage)}`)}<div class="small hcap-line" data-hcap></div>
+    <section class="frame small">${vsDuckRow(v.duck.name, v.duck.look, `${v.owner}${tr('さんのカモ')}・${v.duck.stable ? `${tr('カモ小屋')}・` : ''}${trx(v.duck.stage)}`)}<div class="small hcap-line" data-hcap></div>
       <div class="vs-course"><b>${esc(tr(course.name))}</b> ${weatherTag(v.weather)}</div>${courseBar(course)}</section>${v.myTry ? '' : inviteLine()}`;
   const last = v.myTry
     ? `${v.myTry.place < v.myTry.ownerPlace ? `<b class="hit">${tr('あなたの勝ち')}</b>` : tr('あなたの負け')}（${tr('あなた')} ${placeStr(v.myTry.place)}・${esc(v.duck.name)} ${placeStr(v.myTry.ownerPlace)}）`
@@ -4310,7 +4314,7 @@ async function duelScreen(code: string): Promise<void> {
     app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
     return;
   }
-  // まだカモがいなければ、今日の卵を割って名前をつけてから（厩舎に引退したカモがいれば、そのカモでも受けられる）
+  // まだカモがいなければ、今日の卵を割って名前をつけてから（カモ小屋に引退したカモがいれば、そのカモでも受けられる）
   if (!myDuckName()) {
     season ??= await fetchSeason();
     if (!season?.name && !(await loadStable()).length) {
@@ -5959,7 +5963,7 @@ function announceUnlocks(v: TitlesView): void {
       const el = document.createElement('div');
       el.className = `ach-toast${t.rate > 0 && t.rate < ACH_RARE_RATE ? ' rare' : ''}`;
       el.innerHTML = enPunct(
-        `<span class="ach-icon">${px('trophy', ACH_ICON_SCALE)}</span><span><span class="small dot">${tr('実績解除')}</span><b class="dot">${esc(trx(t.name))}</b><span class="small muted">${t.rate > 0 ? tr('全体の {r}% が解除', { r: t.rate }) : ''}</span></span>`,
+        `<span class="ach-icon">${px('trophy', ACH_ICON_SCALE)}</span><span><span class="small dot">${tr('実績解除')}</span><b class="dot">${esc(trx(t.name))}</b><span class="small muted">${t.rate > 0 && t.rate < ACH_SHOW_RATE ? tr('全体の {r}% が解除', { r: t.rate }) : ''}</span></span>`,
       );
       layer.appendChild(el);
       sfx('levelup');

@@ -230,7 +230,7 @@ export function raceReview(field: readonly Entrant[], result: RaceResult, me: nu
   const trained = training ? trainedSection(training) : null;
   const ranks = sectionRanks(result, me, course);
   const lines: string[] = [];
-  const parts = SECTIONS.flatMap((s, i) => (ranks[i] ? [`${SECTION_LABEL[s]} ${ranks[i]}番`] : []));
+  const parts = SECTIONS.flatMap((s, i) => (ranks[i] ? [`${SECTION_LABEL[s]} ${ranks[i]}位`] : []));
   if (parts.length) lines.push(`区間の順位：${parts.join('・')}（${field.length}羽中）`);
   if (trained) {
     const len = course.segments.filter((g) => g.kind === trained).reduce((a, g) => a + g.len, 0);

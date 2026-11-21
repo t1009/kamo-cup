@@ -799,8 +799,8 @@ describe('今週のシーズンの順位（D083・D106）', () => {
   });
 });
 
-describe('厩舎の引退したカモで対戦（D154）', () => {
-  it('引退したカモが厩舎に入り、挑戦状と部屋に出せる（ハンデは段の差の分だけ後ろから）。ほかの人の厩舎のカモは使えない', async () => {
+describe('カモ小屋の引退したカモで対戦（D154）', () => {
+  it('引退したカモがカモ小屋に入り、挑戦状と部屋に出せる（ハンデは段の差の分だけ後ろから）。ほかの人のカモ小屋のカモは使えない', async () => {
     const s = setup();
     const a = browser(s.app, '203.0.113.5');
     const b = browser(s.app, '198.51.100.7');
@@ -820,10 +820,10 @@ describe('厩舎の引退したカモで対戦（D154）', () => {
     const stable = (await (await a('/api/kamo/stable')).json()) as { id: number; name: string; hcap: number }[];
     expect(stable).toEqual([expect.objectContaining({ id: rec.id, name: 'ガー子', hcap: step })]);
     expect((await (await b('/api/kamo/stable')).json()) as unknown[]).toEqual([]);
-    // ほかの人の厩舎のカモは使えない
+    // ほかの人のカモ小屋のカモは使えない
     await b('/api/kamo/me');
     expect((await b('/api/kamo/duel', { name: 'ポチャ丸', run: rec.id })).status).toBe(404);
-    // 厩舎のカモで挑戦状
+    // カモ小屋のカモで挑戦状
     const made = (await (await a('/api/kamo/duel', { run: rec.id })).json()) as { code: string; duck: { name: string; stable: boolean } };
     expect(made.duck).toMatchObject({ name: 'ガー子', stable: true });
     const set = (await (await a(`/api/kamo/duel/${made.code}/set`, { prep: { training: 'run', food: 'pan', tactic: 'sashi' } })).json()) as {
@@ -831,7 +831,7 @@ describe('厩舎の引退したカモで対戦（D154）', () => {
     };
     expect(set.duck.hcap).toBe(step);
     expect(set.duck.stage).toBe(HCAP_LABEL[step]);
-    // 今日の卵を割ったばかりのカモ（段 0）で挑む: 厩舎のカモは段の差の分だけ後ろから
+    // 今日の卵を割ったばかりのカモ（段 0）で挑む: カモ小屋のカモは段の差の分だけ後ろから
     const r = (await (await b(`/api/kamo/duel/${made.code}/run`, { prep: { training: 'swim', food: 'pan', tactic: 'senko' }, name: 'ポチャ丸' })).json()) as {
       field: { name: string; back?: number; hcap?: number }[];
       ownerAt: number;
@@ -839,14 +839,14 @@ describe('厩舎の引退したカモで対戦（D154）', () => {
     };
     expect(r.field[r.ownerAt]!.back ?? 0).toBe(HANDICAP_BACK[step]! - HANDICAP_BACK[0]!);
     expect(r.field[r.me]!.back).toBeUndefined();
-    // 厩舎のカモで招待レース
+    // カモ小屋のカモで招待レース
     const room = (await (await a('/api/kamo/live/room', { run: rec.id })).json()) as { members: { me: boolean; duck: string; hcap: number }[] };
     expect(room.members.find((m) => m.me)).toMatchObject({ duck: 'ガー子', hcap: step });
   }, 60000);
 });
 
 describe('いっしょに走る調教（D160）', () => {
-  it('相手は自分の厩舎のカモで、段が合っていること。ほかの人のカモ・ちがう段は走れない', async () => {
+  it('相手は自分のカモ小屋のカモで、段が合っていること。ほかの人のカモ・ちがう段は走れない', async () => {
     const s = setup();
     const a = browser(s.app, '203.0.113.5');
     const b = browser(s.app, '198.51.100.7');
@@ -867,7 +867,7 @@ describe('いっしょに走る調教（D160）', () => {
     expect(ok.status, await ok.clone().text()).toBe(200);
     const v = (await (await a('/api/kamo/season')).json()) as { turns: TurnChoice[] };
     expect(v.turns[0]!.partner).toEqual({ id: rec.id, step });
-    // ほかの人の厩舎のカモは使えない
+    // ほかの人のカモ小屋のカモは使えない
     const bt = ((await (await b('/api/kamo/me')).json()) as { today: string }).today;
     await b('/api/kamo/season/slot', { kind: 'free' });
     expect(

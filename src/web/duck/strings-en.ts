@@ -38,7 +38,7 @@ export const EN: Record<string, string> = {
   追いこみ: 'Late charger',
   まいご: 'Lost-in-the-sky',
   まじめ: 'Steady',
-  負けずぎらい: 'Sore loser',
+  負けずぎらい: 'Competitive',
   お調子者: 'Show-off',
   寂しがり: 'Lonely',
   目立ちたがり: 'Attention seeker',
@@ -92,7 +92,7 @@ export const EN: Record<string, string> = {
   連続: 'Streak',
   日: ' days',
   '（今日で続く）': ' (play today to keep it)',
-  カモ図鑑: 'Duck book',
+  カモ図鑑: 'Duckdex',
   今夜の予想レース: "Tonight's prediction race",
   今夜の予想レースへ: "To tonight's prediction race",
   '<button class="btn dot" data-next-day>別の日の卵</button>': '<button class="btn dot" data-next-day>Another day</button>',
@@ -319,6 +319,8 @@ export const EN: Record<string, string> = {
   羽: '',
   '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
+  '調教（おすすめ）': 'Training (recommended)',
+  'まだ{n}人なので、同じ卵をでたらめに育てた{t}羽と比べた順位': 'Only {n} players so far, so ranked against {t} random raisings of the same egg',
   '4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。':
     'Retires after {n} finishes of 4th or worse in a row (now {m}). Also retires when worn out. You can retire it any time.',
   '今夜21時の KAMO CUP に出ます。それまでも G2・G3 を走れます（G1 の札は、KAMO CUP のあと）。衰えきるか、自分で引退させるまで走れます。':
@@ -911,7 +913,7 @@ export const EN: Record<string, string> = {
   // 音の素材のクレジット（D114）
   '音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材': 'Music: MaouDamashii / Sound effects: Conte de Fees, (c)Iwashiro Sounds',
   // 生まれつきのくせ（D115）
-  生まれつきのくせ: 'Born with habits',
+  生まれつきのくせ: 'Quirks',
   'くせがあるぶん、得意な区間が速い（くせ1つで +1）。くせが出る場面を避けるのが腕の見せどころ':
     'Habits come with extra speed in its best section (+1 per habit). Avoiding the moments a habit shows is where skill comes in',
   出だしが遅い: 'Slow out of the start',
@@ -1077,7 +1079,7 @@ export const EN: Record<string, string> = {
   おすすめの札が出ます: 'Suggestion tags are shown',
   '自分で読む（引退カードに「自力読み」の印）': 'Read it yourself (the retirement card gets a "self-read" mark)',
   おすすめで決める: 'Use suggestions',
-  'ヒントのとおりに選びます。あとは「出走！」を押すだけ': 'Picks everything the hints suggest. Then just press "Start!"',
+  'ヒントのとおりに選びます。あとは「出走！」を押すだけ': 'Picks everything the hints suggest. Then just press "Race!"',
   レース: 'race',
   '{x}を選ぶと出走': 'Choose {x} to start',
   'ようすを見ています…': 'Watching your duck…',
@@ -1165,7 +1167,7 @@ export const EN: Record<string, string> = {
   // 今日の卵（D147）の言い方
   'おかわりのカモも、今夜21時の G1（おかわりの組）に出られます。人のカモと走ります（今日の卵の KAMO CUP とは別の組。順位には入りません）。申し込みは{t}まで。':
     "Extra-egg ducks can run in tonight's 21:00 JST G1 (extra-egg group) against other players' ducks (separate from the weekly KAMO CUP; not ranked). Entries close at {t}.",
-  今日のカモへ: "To today's season",
+  今日のカモへ: "To today's duck",
   '順位は、上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ → 平均の着順、の順で、今日の卵を育てた全員と比べます':
     "Rank: class reached, then G1 place, then graded earnings, then how fast you moved up, then average place, against everyone who raised today's egg",
   '比べる相手は、今日の卵を育てた': 'Compared with the ',
@@ -1271,19 +1273,19 @@ export const EN: Record<string, string> = {
   'おかわりの卵は順位と pt に入りません': "Extra eggs don't count for ranks or pt",
   '今日の卵を育てた{t}人と比べた順位': "Rank among the {t} players who raised today's egg",
   'まだ{n}人なので、でたらめに育てた{t}羽と比べた順位': 'Only {n} players so far, so ranked against {t} randomly raised ducks',
-  // 厩舎のカモで対戦・ハンデ戦（D154）
+  // カモ小屋のカモで対戦・ハンデ戦（D154）
   走るカモ: 'Your runner',
   今日のカモ: "Today's duck",
-  厩舎: 'Stable',
+  カモ小屋: 'Stable',
   'ハンデ戦：強いカモほど後ろからスタート（いちばん下のカモとの差）。': 'Handicap race: stronger ducks start farther back (compared with the lowest duck). ',
-  '今日のカモか、厩舎の引退したカモで、人と勝負します。今日の順位には入りません':
+  '今日のカモか、カモ小屋の引退したカモで、人と勝負します。今日の順位には入りません':
     "Race other players with today's duck or a retired duck from your stable. It doesn't count toward today's ranking",
   'ハンデなし（同じ段）': 'No handicap (same class)',
   'ハンデ：あなた {a}m・相手 {b}m 後ろからスタート': 'Handicap: you start {a}m back, they start {b}m back',
   '{m}m 後ろから': 'starts {m}m back',
   未勝利: 'Maiden',
   'G1 優勝': 'G1 winner',
-  厩舎のカモが見つかりません: "That stable duck wasn't found",
+  カモ小屋のカモが見つかりません: "That stable duck wasn't found",
   '対戦は戦績と順位には入りません。何度でも': "Matches don't count toward records or rankings. Race as often as you like",
   // パドック（D157）
   好気配: 'Looks sharp',
@@ -1347,7 +1349,7 @@ export const EN: Record<string, string> = {
   '格上：調教の伸び1.5倍。ついていくのに疲れる': 'Higher class: training grows 1.5x, but keeping up is tiring',
   '同じ段：調教の伸び1.25倍': 'Same class: training grows 1.25x',
   '格下：伸びはふつう': 'Lower class: normal growth',
-  'いっしょに走る相手（厩舎のカモ。なくてもよい）': 'Training partner (a stable duck, optional)',
+  'いっしょに走る相手（カモ小屋のカモ。なくてもよい）': 'Training partner (a stable duck, optional)',
   '（休む日は、いっしょに走れません）': ' (no partner on a rest day)',
   '格上の相手に、負けじと張り切った': 'Fired up to keep up with a stronger partner',
   'ひとりじゃなくて、うれしそう': 'Happy not to train alone',
@@ -1465,7 +1467,7 @@ export const EN: Record<string, string> = {
   'G1 で勝つ': 'Win a G1',
   'KAMO CUP 王者': 'KAMO CUP Champion',
   '毎晩21時の KAMO CUP の本戦で優勝': 'Win the 21:00 KAMO CUP main race',
-  名門厩舎: 'Elite Stable',
+  名門カモ小屋: 'Elite Stable',
   'G1 で3回勝つ': 'Win 3 G1s',
   一発逆転: 'Last-Chance Hero',
   ファイナルレースで1着: 'Win the Final Race',

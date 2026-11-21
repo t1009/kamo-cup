@@ -137,7 +137,7 @@ export interface RunRow {
   deco: string | null;
   /** 血統（D128）: 生まれつきの得意な区間と天気（公開しない）・代・父と母の記録の番号。 */
   best: string | null;
-  /** 引退したときのカモ（Career の JSON。厩舎のカモで対戦するとき。公開しない。D154）。 */
+  /** 引退したときのカモ（Career の JSON。カモ小屋のカモで対戦するとき。公開しない。D154）。 */
   duck?: string | null;
   weather: string | null;
   /** 代（列は NOT NULL だが、読むときは念のため null もありうるとして 1 とみなす）。 */
@@ -500,7 +500,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     season ? genOf(lineage) : 1,
     lineage?.sire?.id ?? null,
     lineage?.dam?.id ?? null,
-    // 厩舎のカモで対戦するときの、引退したときのカモ（D154。公開しない）
+    // カモ小屋のカモで対戦するときの、引退したときのカモ（D154。公開しない）
     JSON.stringify(career),
   );
   // ゴースト・留守のあいだの成績・図鑑: シーズンは1戦ごとに残してあるので、おかわりの卵のときだけ

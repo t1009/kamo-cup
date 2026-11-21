@@ -19,7 +19,7 @@ export interface DuelCardData {
   name: string;
   look: number;
   stage: string;
-  /** 厩舎の引退したカモ。 */
+  /** カモ小屋の引退したカモ。 */
   stable: boolean;
   /** コースの名前と天気の言葉（晴れ・雨・風）。 */
   courseName: string;
@@ -93,7 +93,7 @@ export function renderDuelCard(d: DuelCardData): Raster {
   drawText(r, '挑戦状', RX, 140, 'red', 5);
   const from = `${d.owner}さんから`;
   drawText(r, from, RX + 16 * 5 * 3 + 24, 172, 'cream', fit(from, RW - 16 * 15 - 24, 2));
-  drawText(r, d.stable ? '厩舎の引退カモ' : '今日のカモ', RX, 236, 'cream', 2);
+  drawText(r, d.stable ? 'カモ小屋の引退カモ' : '今日のカモ', RX, 236, 'cream', 2);
   const nm = d.name;
   const ns = fit(nm, RW - textWidth(d.stage) * 2 - 48, 4, 2);
   drawText(r, nm, RX, 268, 'white', ns);

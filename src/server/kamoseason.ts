@@ -223,7 +223,7 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const prev = v.turns;
   // 夜の G1 は、サーバーが21時に走らせる（画面からは送れない。D125）
   if ((turn as TurnChoice | null)?.cup !== undefined) throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
-  // いっしょに走る調教（D160）: 相手は自分の厩舎の引退したカモで、段が合っていること（段は記録から決める）
+  // いっしょに走る調教（D160）: 相手は自分のカモ小屋の引退したカモで、段が合っていること（段は記録から決める）
   const partner = (turn as TurnChoice | null)?.partner;
   if (partner !== undefined) {
     const id = Number((partner as { id?: unknown } | null)?.id);

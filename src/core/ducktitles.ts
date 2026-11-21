@@ -105,7 +105,7 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'g1run', name: 'G1 の舞台へ', group: 'ikusei', note: 'G1 に出る', need: { g1Runs: 1 } },
   { id: 'g1win', name: 'G1 ホルダー', group: 'ikusei', note: 'G1 で勝つ', need: { g1Wins: 1 } },
   { id: 'cup1', name: 'KAMO CUP 王者', group: 'ikusei', note: '毎晩21時の KAMO CUP の本戦で優勝', need: { cupWins: 1 } },
-  { id: 'g1win3', name: '名門厩舎', group: 'ikusei', note: 'G1 で3回勝つ', need: { g1Wins: 3 } },
+  { id: 'g1win3', name: '名門カモ小屋', group: 'ikusei', note: 'G1 で3回勝つ', need: { g1Wins: 3 } },
   { id: 'final1', name: '一発逆転', group: 'ikusei', note: 'ファイナルレースで1着', need: { finalWins: 1 } },
   { id: 'top1', name: '伝説の育て手', group: 'ikusei', note: '上位1%のカモを育てる', need: { top1: 1 } },
   { id: 'read3', name: '読み当て名人', group: 'ikusei', note: '読み当てを 3/3 で当てる', need: { read3: 1 } },

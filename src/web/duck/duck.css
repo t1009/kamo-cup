@@ -1015,8 +1015,9 @@ dialog.sheet {
   border-top: 4px solid var(--yellow);
   padding: 12px 16px 24px;
 }
+/* 後ろの画面を、墨色のドットの網（市松）で半分だけ隠す。真っ黒だと壊れて見えた（仮想ユーザーのレビュー 2026-11-21）。色はパレットの ink（#14141f） */
 dialog.sheet::backdrop {
-  background: var(--ink);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%2314141f'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%2314141f'/%3E%3C/svg%3E");
 }
 .sheet-head {
   display: flex;
@@ -1992,7 +1993,7 @@ body.big #app .form-note {
   margin-top: 6px;
 }
 
-/* 走るカモ（今日のカモと厩舎の引退したカモ。D154） */
+/* 走るカモ（今日のカモとカモ小屋の引退したカモ。D154） */
 .stable-row {
   display: flex;
   gap: 8px;
@@ -2234,7 +2235,7 @@ body.big #app .form-note {
   position: fixed;
   left: 0;
   right: 0;
-  top: 12px;
+  top: 72px;
   z-index: 70;
   display: flex;
   flex-direction: column;

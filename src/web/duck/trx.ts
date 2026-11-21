@@ -95,7 +95,7 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
         .split('・')
         .map((p) => {
           const [lab = '', no = ''] = p.split(' ');
-          return `${L(lab)} ${ordinal(Number(no))}`;
+          return `${L(lab)} ${ordinal(Number(no.replace('位', '')))}`;
         })
         .join(', ')} (of ${m[2]})`,
   ],

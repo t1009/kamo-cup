@@ -1556,7 +1556,7 @@ export interface RaceRecord {
   lastRank?: number;
   /** このレースで覚えたわざ。 */
   learned?: Waza[];
-  /** いっしょに走る調教の相手（厩舎のカモの記録の番号と、その段。D160）。 */
+  /** いっしょに走る調教の相手（カモ小屋のカモの記録の番号と、その段。D160）。 */
   partner?: Partner;
   /** コースの状態（やや重・重のときだけ。D161。称号に使う）。 */
   going?: Going;
@@ -1820,7 +1820,7 @@ export function foodRaceEffect(a: Ability, f: Food): { cond: number; ability: Ab
 /** 調教の相手のハンデの段の上限（0〜4）。 */
 const PARTNER_STEP_MAX = 4;
 
-/** いっしょに走る調教の相手（厩舎の引退したカモ。id は引退の記録の番号、step はハンデの段 0〜4。D160）。 */
+/** いっしょに走る調教の相手（カモ小屋の引退したカモ。id は引退の記録の番号、step はハンデの段 0〜4。D160）。 */
 export interface Partner {
   id: number;
   step: number;

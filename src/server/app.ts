@@ -539,7 +539,7 @@ export function createApp(deps: AppDeps) {
     return c.json(res);
   });
   app.get('/api/kamo/duels', async (c) => c.json(await myDuels(ctx, playerId(c, true)!)));
-  /** 厩舎（対戦に出せる、引退したカモ。D154）。 */
+  /** カモ小屋（対戦に出せる、引退したカモ。D154）。 */
   app.get('/api/kamo/stable', async (c) => {
     const pid = playerId(c, false);
     return c.json(pid ? await myStable(ctx, pid) : []);
