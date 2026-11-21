@@ -4,13 +4,16 @@
  * どちらも丸く切られて表示されるので、カモは真ん中の円の中に収める。
  * - docs/sns/kamocup-x-400.png      … X のプロフィール画像（400×400。夜の空と地面にカモ1羽）
  * - docs/sns/kamocup-gmail-512.png  … Gmail（Google アカウント）のプロフィール写真（512×512。小さく出ても分かるよう、空色の地にカモの頭を大きく）
+ * - docs/sns/kamocup-x-header-1500x500.png … X のヘッダー（夜の空にロゴとひとこと、池のふちを走るカモたち。左下はアイコンが重なるので、カモは真ん中から右に）
  * 使い方: npx tsx scripts/build-sns-icons.ts
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { Raster, encodePng } from '../src/pixel/raster.ts';
 import { PALETTES } from '../src/generated/art.ts';
-import { duckGrid } from '../src/web/duck/look.ts';
+import { duckGrid, type Frame } from '../src/web/duck/look.ts';
+import { drawWordmark, type WordmarkStyle } from '../src/pixel/logo.ts';
+import { drawText, textWidth } from '../src/pixel/text.ts';
 
 const colors = PALETTES.jikkyo!.colors;
 /** PNG に書くための圧縮。 */
@@ -75,7 +78,65 @@ async function gmailIcon(): Promise<void> {
   writeFileSync(`${OUT}/kamocup-gmail-512.png`, await encodePng(r, colors, deflate));
 }
 
+/** ロゴの字の幅（build-logo.ts と同じ数え方）。 */
+function markWidth(text: string, scale: number): number {
+  const chars = Array.from(text);
+  return (chars.reduce((a, ch) => a + textWidth(ch), 0) + (chars.length - 1) + 1) * scale;
+}
+
+/** X のヘッダー（1500×500）。夜の空に星・ロゴ・ひとこと、池のふちを走るカモ5羽。 */
+async function xHeader(): Promise<void> {
+  const W = 1500;
+  const H = 500;
+  const ground = 392;
+  const r = new Raster(W, H, 'night');
+  // 星（ドットの大きさは2つ。決まった並び）
+  for (let k = 0; k < 46; k++) {
+    const x = (k * 337 + 71) % W;
+    const y = (k * 151 + 23) % 300;
+    const d = k % 3 ? 6 : 10;
+    r.rect(x, y, d, d, k % 4 ? 'cream' : 'yellow');
+  }
+  // 池のふち: 陸の帯と、水の帯にさざなみ
+  r.rect(0, ground, W, 18, 'moss');
+  r.rect(0, ground + 18, W, H - ground - 18, 'sea');
+  for (let k = 0; k < 30; k++) r.rect(((k * 211) % W) + 20, ground + 38 + ((k * 37) % 60), 36, 6, 'sky');
+  // ロゴ（真ん中）とひとこと
+  const gold: WordmarkStyle = {
+    scale: 9,
+    top: 'yellow',
+    bottom: 'orange',
+    outline: 'ink',
+    outlineWidth: 6,
+    shadow: 'red',
+    shadowOffset: 7,
+    highlight: 'white',
+    bold: true,
+  };
+  const mw = markWidth('KAMO CUP', gold.scale);
+  const top = 40;
+  drawWordmark(r, 'KAMO CUP', Math.round((W - mw) / 2), top, gold);
+  const sub = 'お金を賭けない、ドット絵のカモレース';
+  const subScale = 3;
+  drawText(r, sub, Math.round((W - textWidth(sub) * subScale) / 2), top + 17 * gold.scale + 24, 'cream', subScale);
+  // 走るカモ（左下のアイコンにかからないよう、真ん中から右へ。みんな右向き）
+  const scale = 6;
+  const ducks: [number, number, Frame][] = [
+    [505, 560, 'run1'],
+    [110, 720, 'run2'],
+    [530, 880, 'run1'],
+    [342, 1040, 'run2'],
+    [777, 1200, 'run1'],
+  ];
+  for (const [look, x, frame] of ducks)
+    duckGrid(look, 0, frame, false).forEach((row, yy) =>
+      row.forEach((k, xx) => k && r.rect(x + xx * scale, ground - 15 * scale + yy * scale, scale, scale, k)),
+    );
+  writeFileSync(`${OUT}/kamocup-x-header-1500x500.png`, await encodePng(r, colors, deflate));
+}
+
 mkdirSync(OUT, { recursive: true });
 await xIcon();
 await gmailIcon();
-process.stdout.write(`アイコン: ${OUT}/kamocup-x-400.png / ${OUT}/kamocup-gmail-512.png\n`);
+await xHeader();
+process.stdout.write(`アイコン: ${OUT}/kamocup-x-400.png / ${OUT}/kamocup-gmail-512.png / ${OUT}/kamocup-x-header-1500x500.png\n`);
