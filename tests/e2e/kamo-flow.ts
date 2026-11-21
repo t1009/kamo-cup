@@ -1018,6 +1018,9 @@ async function tactics6Flow(width: number): Promise<void> {
   await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
   const labels = await page.$$eval('[data-tac]', (bs) => bs.map((b) => b.getAttribute('data-tac')));
   assert.deepEqual(labels, ['oonige', 'nige', 'senko', 'jizai', 'sashi', 'oikomi'], '版3の日の作戦のボタンが6つでない');
+  // 出走表のどのカモにも戦績（〇戦〇勝。D240）
+  const recs = await page.$$eval('table.entries tr', (rows) => rows.map((r) => r.querySelector('[data-rec]')?.textContent ?? ''));
+  assert.ok(recs.length >= 6 && recs.every((t) => /^\d+戦\d+勝$/.test(t)), `出走表に戦績がない: ${recs.join(',')}`);
   await page.click('[data-tac="oikomi"]');
   assert.equal(await page.getAttribute('[data-tac="oikomi"]', 'aria-pressed'), 'true', '追い込みを選べない');
   assert.match(
@@ -1029,6 +1032,7 @@ async function tactics6Flow(width: number): Promise<void> {
     '追い込みの説明が出ない',
   );
   await noOverflow(page, `作戦6つ（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/tactics6-${width}.png`, fullPage: true });
   // 6つの作戦のレースを走れる（追い込みで後ろから。途中の絵も撮る）
   await page.click('[data-start]');
   await page.waitForSelector('[data-skip]', { timeout: 30000 });
@@ -1039,10 +1043,9 @@ async function tactics6Flow(width: number): Promise<void> {
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');
   // 左上の KAMO CUP を押すと、トップ（今日のカモ）へ戻る（D237）
-  await page.click('[data-home]');
+  await page.click('[data-logo-home]');
   await page.waitForSelector('[data-run]');
   assert.equal(await page.locator('[data-start]').count(), 0, 'ロゴを押しても出走前の画面のまま');
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/tactics6-${width}.png`, fullPage: true });
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
   say(`${width}px: 版3の日は作戦が6つ（大逃げ・逃げ・先行・自在・差し・追い込み。D234）`);

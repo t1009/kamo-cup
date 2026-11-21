@@ -101,6 +101,7 @@ import {
   maidenLimit,
   retireRisk,
   recordLine,
+  type DuckRecord,
   DAY_RACES_MAX,
   DAY_OUT_PLACE,
   DAY_OUT_STREAK,
@@ -689,7 +690,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     ${done ? '' : todayBar(v.week)}
     <section class="frame season-box">
       <div class="season-duck">${myDuck(c.look, DUCK_SCALE_CARD, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>
-        <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${c.races.length}${tr('戦')}・${tr('このカモの賞金')} ${c.prize} pt</span></div>
+        <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${esc(recordLine(c, lang === 'en'))}・${tr('このカモの賞金')} ${c.prize} pt</span></div>
         ${c.lineage ? `<div class="small lineage">${lineageLine(c.lineage)}</div>` : ''}${v.pedigree ? pedigreeHtml(c.name, v.pedigree) : ''}
         <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
       ${stripHtml(c)}
@@ -1193,6 +1194,11 @@ function riskLine(c: Career): string {
   return `<div class="risk-line dot" data-retire-risk>${text}</div>`;
 }
 
+/** 出走表の戦績の短い形（D240。「3戦1勝」。英語は「1W 3R」＝勝ち・戦数）。 */
+function recShort(r: DuckRecord): string {
+  return lang === 'en' ? `${r.wins}W ${r.runs}R` : `${r.runs}戦${r.wins}勝`;
+}
+
 /** 見出しの下の pt の帯（いつも出す。D203: 「いくら pt があるか分からない」）。財布をまだ読めていなければ空で出し、読めたら入れる。 */
 function ptBarHtml(): string {
   // 左はしに言葉の切りかえ（D219。持ち主の「トップ画面で英語が欲しい」。下のリンクまで探さなくても見える）
@@ -1487,12 +1493,12 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop?.();
   stop = null;
   bgm(music);
-  app.innerHTML = `<header class="top"><button class="kc-home" data-home aria-label="${tr('トップへ')}"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"></button><span class="top-r"><button class="snd" data-bgm aria-label="BGM" aria-pressed="${musicEnabled()}">${musicIcon()}</button><button class="snd" data-se aria-label="${tr('効果音')}" aria-pressed="${soundOn()}">${seIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${ptBarHtml()}<main>${enPunct(html)}</main>
+  app.innerHTML = `<header class="top"><button class="kc-home" data-logo-home aria-label="${tr('トップへ')}"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"></button><span class="top-r"><button class="snd" data-bgm aria-label="BGM" aria-pressed="${musicEnabled()}">${musicIcon()}</button><button class="snd" data-se aria-label="${tr('効果音')}" aria-pressed="${soundOn()}">${seIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${ptBarHtml()}<main>${enPunct(html)}</main>
     <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材')}</div></footer>`;
   // 言葉の切りかえは、上の pt の帯と卵の画面だけ（D226。下のリンクにもあると、1画面に3つになっていた。仮想ユーザーのレビュー）
   bindPtBar();
   // 左上の KAMO CUP を押すと、トップ（今日のカモ）へ（D237。持ち主の「左上のKAMO CUPをクリックするとトップに戻った方がいい」）
-  app.querySelector('[data-home]')!.addEventListener('click', () => void goHome());
+  app.querySelector('[data-logo-home]')!.addEventListener('click', () => void goHome());
   app.querySelector('[data-feedback]')!.addEventListener('click', () => openFeedback());
   // 字を大きく（小さい説明の字と薄い字を、大きく・明るく。D140）
   document.body.classList.toggle('big', bigTextOn());
@@ -1996,7 +2002,7 @@ function paddock(): void {
         ? `<section class="frame first-run"><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('、はじめての出走')}</h2>
       <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note></span></div>
       <div class="first-guide">${easy ? `${tr('はじめは、おすすめの調教とエサで走ります。')}<b>${tr('出走！')}</b>${tr('を押すだけ。走りを見れば、得意なことが分かってきます')}` : `${tr('調教とエサを選んで、')}<b>${tr('出走！')}</b>　${tr('走りを見れば、得意なことが分かってきます')}`}</div></section>`
-        : `<details class="frame history-fold"><summary><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('のこれまで')}<span class="fold-mark dot" aria-hidden="true"></span></h2>${stripHtml(c)}</summary>
+        : `<details class="frame history-fold"><summary><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('のこれまで')}<span class="fold-mark dot" aria-hidden="true"></span></h2>${c.races.length ? `<div class="small rec-line">${esc(recordLine(c, lang === 'en'))}</div>` : ''}${stripHtml(c)}</summary>
       <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note>${tr('好物・休み・勝利で上がる')}</span></div>
       <div class="waza-row" data-waza-row>${wazaRow(c)}</div>
       <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1} · Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `${lang === 'en' ? ' · ' : '　'}${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join(lang === 'en' ? ', ' : '・')}` : ''}${lastTraining ? `${lang === 'en' ? ' · ' : '　'}${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></details>`
@@ -2162,7 +2168,7 @@ function paddock(): void {
         <table class="entries">${field
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
-          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>
+          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.record ? `<span class="rec dot" data-rec>${recShort(e.record)}</span>` : ''}</div></td>
           ${tournament ? `<td class="tac dot ${isFront(e.tactic) ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td></tr>`,
           )
           .join('')}</table>
@@ -4581,7 +4587,7 @@ function finalLive(v: FinalView): void {
         .map(
           (e, i) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="${v.mine === e.lane}" ${v.closed ? 'disabled' : ''}>
         <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
-        <span><b>${esc(e.name)}</b><span class="owner">${esc(e.owner ?? '')}${tr('さんのカモ・')}${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}${tr('・予想')} ${v.counts[i] ?? 0}${tr('人')}</span></span>
+        <span><b>${esc(e.name)}</b><span class="owner">${esc(e.owner ?? '')}${tr('さんのカモ・')}${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}${e.record ? `・${recShort(e.record)}` : ''}${tr('・予想')} ${v.counts[i] ?? 0}${tr('人')}</span></span>
         <span class="mark dot">${markIcon(marks[i])}</span><span class="odds dot">${(v.odds[i] ?? 1).toFixed(1)}${tr('倍')}</span>${formHtml(forms[i]!, e)}</button>`,
         )
         .join('')}</div>
@@ -4653,7 +4659,7 @@ function finalPractice(): void {
         .map(
           (e, i) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="false">
         <span class="br-duck">${laneChip(e.lane)}${duck(e.look, e.lane, 2)}</span>
-        <span><b>${esc(e.name)}</b><span class="owner">${esc(e.owner ?? '')}${tr('さんのカモ・')}${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</span></span>
+        <span><b>${esc(e.name)}</b><span class="owner">${esc(e.owner ?? '')}${tr('さんのカモ・')}${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}${e.record ? `・${recShort(e.record)}` : ''}</span></span>
         <span class="mark dot">${markIcon(marks[i])}</span><span class="odds dot">${odds[i]!.toFixed(1)}${tr('倍')}</span>${formHtml(forms[i]!, e)}</button>`,
         )
         .join('')}</div>

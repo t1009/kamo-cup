@@ -298,9 +298,18 @@ export interface Ability {
   fav?: BaseFood;
 }
 
+/** 戦績（D239）: 何戦何勝と、主な勝ち（いちばん上の格で勝ったレース）。 */
+export interface DuckRecord {
+  runs: number;
+  wins: number;
+  main: { stage: Stage; title?: number } | null;
+}
+
 export interface Entrant {
   /** 宿敵のカモ（自動マッチングで、あなたがいちばん負けている人のカモ）。 */
   nemesis?: boolean;
+  /** 出走表に出す戦績（D240。版3から）。 */
+  record?: DuckRecord;
   /** 覚えているわざ。 */
   waza?: Waza[];
   /** ついている悪いくせ（D113）。 */
@@ -575,6 +584,7 @@ const SEED_SALT = {
   obstacle: 0x7f4a7c15,
   tacticWits: 0x2f6b1d93,
   gateSlip: 0x6c8e9cf5,
+  fieldRecord: 0x3a91c5e7,
 } as const;
 const SEX_HASH = { mul: 0x9e3779b1, topBit: 31 } as const;
 
@@ -1521,6 +1531,8 @@ export function simulateRace(
 
 /** 新聞の見積もり: 持久力1あたりの点（stamina）、記者の読み違いの幅（noise）、自分のカモを見るときの持久力（卵の平均 playerStamina）。 */
 const PAPER = { stamina: 0.4, noise: 6, playerStamina: 5.5 } as const;
+/** 印の点に足す戦績の重み（D240。勝ちの割合（(勝ち+1)/(戦数+2)）にかける）。 */
+const PAPER_RECORD = 8;
 
 /**
  * 新聞の印（◎○▲△）。コースに合わせた能力の見積もりに、記者の読み違い（乱れ）を足して順位を付ける。くせと得意な天気は知らない。
@@ -1535,7 +1547,9 @@ export function newspaperMarks(entrants: readonly Entrant[], seed: number, cours
   };
   const score = entrants.map((e) => {
     const a = view(e);
-    return course.segments.reduce((s, g) => s + a[g.kind] * (g.len / 100), 0) + a.stamina * PAPER.stamina + (r() - RAND_CENTER) * PAPER.noise;
+    // 戦績のある出走表（版3。D240）は、勝ちの割合のよいカモほど点が高い（見物人も戦績を見て賭ける）
+    const form = e.record ? (PAPER_RECORD * (e.record.wins + 1)) / (e.record.runs + 2) : 0;
+    return course.segments.reduce((s, g) => s + a[g.kind] * (g.len / 100), 0) + a.stamina * PAPER.stamina + form + (r() - RAND_CENTER) * PAPER.noise;
   });
   const idx = [...score.keys()].sort((a, b) => score[b]! - score[a]!);
   const marks = new Array<string>(entrants.length).fill('');
@@ -2379,7 +2393,7 @@ export function raceTitle(stage: Stage, title: number | undefined, en = false): 
 /**
  * 戦績（D239。持ち主の「何戦何勝みたいなかんじ」「主な勝ち〜みたいな表示」）。何戦何勝と、主な勝ち（いちばん上の格で勝ったレース。同じ格なら新しいほう）。
  */
-export function careerRecord(c: Pick<Career, 'races'>): { runs: number; wins: number; main: { stage: Stage; title?: number } | null } {
+export function careerRecord(c: Pick<Career, 'races'>): DuckRecord {
   let main: RaceRecord | null = null;
   for (const r of c.races) if (r.place === 1 && (!main || classIndex(r.stage) >= classIndex(main.stage))) main = r;
   return {
@@ -2493,6 +2507,36 @@ export interface Rival {
   waza?: Waza[];
   /** ついていた悪いくせ（D113）。 */
   kuse?: Kuse[];
+  /** そのレースの前の戦績（D240。古いゴーストにはない）。 */
+  record?: DuckRecord;
+}
+
+/** 出走表に戦績を出す決まりの版（D240）。 */
+const FIELD_RECORD_RULES = 3;
+/**
+ * CPU（と戦績のない古いゴースト）の戦績の作り方（D240）: 格ごとの勝ちの数（base）に、強いほど勝ちを足す（区間の能力の平均が from を超えた分、最大 extraMax）。
+ * 負けは 0〜lossMax。主な勝ちは、ひとつ下の格のレース（名前の番号は titles 通り）。
+ */
+const CPU_RECORD = {
+  base: { maiden: 0, yosen: 1, junkessho: 2, g2: 2, kessho: 3, retired: 0 } as Record<Stage, number>,
+  from: 4,
+  extraMax: 4,
+  lossMax: 6,
+  titles: 100,
+} as const;
+/** ひとつ下の格（主な勝ちに使う）。 */
+const CLASS_BELOW: Record<Stage, Stage | null> = { maiden: null, yosen: 'maiden', junkessho: 'yosen', g2: 'junkessho', kessho: 'junkessho', retired: null };
+
+/** CPU の戦績（D240）。格と能力から、種ごとに決まる（能力の乱数の並びは変えない）。 */
+export function cpuRecord(stage: Stage, a: Ability, seed: number): DuckRecord {
+  const r = rng(seed ^ SEED_SALT.fieldRecord);
+  const mean = (a.run + a.swim + a.fly) / SECTIONS.length;
+  const extra = Math.floor(r() * (Math.min(CPU_RECORD.extraMax, Math.max(0, mean - CPU_RECORD.from)) + 1));
+  const wins = CPU_RECORD.base[stage] + (stage === 'maiden' ? 0 : extra);
+  const runs = wins + Math.floor(r() * (CPU_RECORD.lossMax + 1));
+  const below = CLASS_BELOW[stage];
+  const title = Math.floor(r() * CPU_RECORD.titles);
+  return { runs, wins, main: wins > 0 && below ? { stage: below, ...(below === 'maiden' ? {} : { title }) } : null };
 }
 
 /** プレイヤーの番号などから、持ち主の呼び名を作る（「三丁目のたぬき」）。 */
@@ -2540,6 +2584,9 @@ export function nextField(
   const used = new Set<string>([c.name]);
   const field: Entrant[] = [];
   let k = 0;
+  // 戦績（D240。版3から）: 自分は本当の戦績、ゴーストは走ったときの戦績、CPU は格と能力から
+  const withRecord = rulesOf(c) >= FIELD_RECORD_RULES;
+  const rec = (rv: DuckRecord | undefined, a: Ability, lane: number) => (withRecord ? { record: rv ?? cpuRecord(grade, a, opt.seed + lane) } : {});
   for (let lane = 1; lane <= lanes; lane++) {
     if (lane === playerLane) {
       const wz = c.waza ?? [];
@@ -2557,6 +2604,7 @@ export function nextField(
         tactic: mine,
         ...(wz.length ? { waza: [...wz] } : {}),
         ...(c.kuse?.length ? { kuse: [...c.kuse] } : {}),
+        ...(withRecord ? { record: careerRecord(c) } : {}),
       });
       continue;
     }
@@ -2583,11 +2631,13 @@ export function nextField(
         ...(rv.nemesis ? { nemesis: true } : {}),
         ...(rv.waza?.length ? { waza: rv.waza } : {}),
         ...(rv.kuse?.length ? { kuse: rv.kuse } : {}),
+        ...rec(rv.record, rv.ability, lane),
       });
     else if (opt.cup !== undefined) {
       const lg = legends.shift()!;
-      field.push({ name: lg.name, lane, ability: legendAbility(lg.name), cond: 0, look: lg.look, tactic: t });
-    } else field.push({ name: nm, lane, ability, cond, look, tactic: t });
+      const la = legendAbility(lg.name);
+      field.push({ name: lg.name, lane, ability: la, cond: 0, look: lg.look, tactic: t, ...rec(undefined, la, lane) });
+    } else field.push({ name: nm, lane, ability, cond, look, tactic: t, ...rec(undefined, ability, lane) });
   }
   return { field, option: opt };
 }

@@ -5,6 +5,7 @@
 import { FIRST_EGG_RANK_FROM, countsForRank, prizePt } from '../core/duckrace.ts';
 import {
   LAST_RACE_TITLE,
+  careerRecord,
   careerScore,
   closeSeason,
   dailyFinal,
@@ -224,6 +225,8 @@ export function replayTurns(
         tactic: me.tactic ?? 'jizai',
         ...(me.waza?.length ? { waza: me.waza } : {}),
         ...(me.kuse?.length ? { kuse: me.kuse } : {}),
+        // そのレースの前の戦績（D240。出走表に出す）
+        record: careerRecord(c),
       },
     });
     c = out.career;

@@ -2941,3 +2941,13 @@ body.big #app .form-note {
     animation: none;
   }
 }
+
+/* 出走表の戦績（D240）。持ち主の行のあとに小さく */
+.entries .rec {
+  display: block;
+  color: var(--yellow);
+}
+.rec-line {
+  margin: 4px 0;
+  color: var(--yellow);
+}
