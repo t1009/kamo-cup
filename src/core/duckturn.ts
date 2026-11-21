@@ -6,15 +6,11 @@
 import {
   advance,
   classIndex,
-  clampMotivation,
   foodAvailable,
   foodRaceEffect,
-  partnerAvailable,
   canPickTactic,
   rulesOf,
   trainedSection,
-  partnerEffect,
-  type Partner,
   LAST_RACE_TITLE,
   CLASS_LABEL,
   CLASS_ORDER,
@@ -70,10 +66,6 @@ export interface TurnChoice {
   match?: number;
   /** 毎晩21時の G1 の組の番号（サーバーが走らせた組。D125）。 */
   cup?: number;
-  /** ヒントを出さずに選んだ（表示だけの記録。レースの結果には関係しない。引退カードの「自力読み」に使う）。 */
-  nohint?: boolean;
-  /** いっしょに走る調教の相手（D160。サーバーが、自分のカモ小屋のカモで段が合っているかを確かめる）。 */
-  partner?: Partner;
 }
 
 /** 種の文字列ハッシュの掛け数。 */
@@ -100,9 +92,7 @@ export function validChoice(c: Career, key: string, x: unknown): x is TurnChoice
     foodAvailable(c, o.food as Food) &&
     (o.tactic === undefined || TACTICS.includes(o.tactic as Tactic)) &&
     (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0)) &&
-    (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0)) &&
-    (o.partner === undefined ||
-      (c.eggNo === 0 && !!o.partner && typeof o.partner === 'object' && partnerAvailable(c, o.partner as Partner, o.training as Training)))
+    (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0))
   );
 }
 
@@ -154,17 +144,14 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   const foodHistory = c.races.map((r) => r.food).filter((x): x is Food => !!x);
   const fed = feed(c.ability, choice.food, foodHistory, turnSeed(key, c, 'food'));
   const lastTraining = c.races.length ? c.races[c.races.length - 1]!.training : null;
-  const mot0 = motivationPrep(c.motivation, t, lastTraining, fed.mood, choice.food, c.ability);
-  // いっしょに走る調教（D160）: 性格でやる気が上がる。格上についていくと疲れる
-  const pe = partnerEffect(c, choice.partner);
-  const mot = { m: clampMotivation(mot0.m + pe.mot), notes: pe.note ? [...mot0.notes, pe.note] : mot0.notes };
+  const mot = motivationPrep(c.motivation, t, lastTraining, fed.mood, choice.food, c.ability);
   const tactic = canPickTactic(c) ? (choice.tactic ?? 'jizai') : 'jizai';
   // 調教のコツ: そろえば、その場でわざを覚えて、このレースから効く
   const { ready, kotsu, learnedNow } = trainKotsu(c, key, t, f.mark);
   // とくべつなエサ（D158）: その1戦だけの調子と気質（ケーキで重く、ごちそうで気が強く）
   const fx = foodRaceEffect(ready.ability, choice.food);
   const sec = trainedSection(t);
-  const { field } = nextField({ ...ready, ability: fx.ability }, key, t, option, mot.m * MOTIVATION_SPEED + fx.cond + pe.cond, tactic, rivals);
+  const { field } = nextField({ ...ready, ability: fx.ability }, key, t, option, mot.m * MOTIVATION_SPEED + fx.cond, tactic, rivals);
   return {
     option,
     feel: sec ? { section: sec, mark: f.mark } : null,
@@ -263,7 +250,6 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
       food: choice.food,
       clues,
       ...(!fixed && option.going && option.going !== 'ryo' ? { going: option.going } : {}),
-      ...(choice.partner ? { partner: { id: choice.partner.id, step: choice.partner.step } } : {}),
       motivation: prep.motivation,
       tactic: canPickTactic(c) ? (choice.tactic ?? 'jizai') : undefined,
       beat,

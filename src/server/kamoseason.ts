@@ -5,31 +5,15 @@
  * - 1戦ごとに、サーバーが手順を再現して残す（別の端末でも続きから。今日の順位もここから出す）。
  * - G1 に上がったら、その夜21時の KAMO CUP がそのカモの最後の1戦（src/server/kamocup.ts）。出走表は20時30分に決まるので、
  *   それより前に上がったカモは夜を待つ（画面からは走れない）。出走表のあとに上がったカモは、その場で CPU の G1 を走る。
- * - 未勝利のカモが今夜のファイナルレースに申し込んだら、その結果が出るまで、ほかの1戦は走れない（src/server/kamolast.ts。D130）。
  * - その日のうちに終わらなかったカモは、次の日に、走った分で引退（読み当てと引退カード）。
  */
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError, textOf } from './ctx.ts';
-import {
-  careerScore,
-  ownerNickname,
-  CLASS_LABEL,
-  CLASS_ORDER,
-  careerV2,
-  dayRaceCap,
-  FOOD_LABEL,
-  PREMIUM_FOODS,
-  SPECIAL_FOODS,
-  type Career,
-  type Rival,
-} from '../core/duckrace.ts';
-import { balance, credit } from './kamowallet.ts';
-import { handicapStep } from '../core/duckversus.ts';
+import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, careerV2, dayRaceCap, PREMIUM_FOODS, type Rival } from '../core/duckrace.ts';
 import { titleNames } from './kamotitles.ts';
 import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
 import { cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, replayTurns, type Pedigree } from './kamo.ts';
-import type { Lineage } from '../core/duckrace.ts';
-import { lastEntered } from './kamolast.ts';
+import type { Career, Lineage } from '../core/duckrace.ts';
 import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
 
 /** シーズン（今日の卵）のようす（画面に返す）。 */
@@ -43,7 +27,7 @@ export interface SeasonView {
   turns: TurnChoice[];
   /** 自動マッチングの番号 → 相手（別の端末で続きを再現するため）。 */
   matches: Record<string, Rival[]>;
-  /** 夜の G1・ファイナルレースの組の番号 → そのプレイヤーから見た組（再現に使う）。 */
+  /** 夜の G1 の組の番号 → そのプレイヤーから見た組（再現に使う。D207 で外したファイナルレースの古い組も入る）。 */
   cups: Record<string, FixedRace>;
   /** 今日の卵の親（選んでいなければ null。D128）。 */
   lineage: Lineage | null;
@@ -54,14 +38,12 @@ export interface SeasonView {
   slots: { slot: number; how: string }[];
   /** 前からの形を保つため（いつも 0）。 */
   owed: number;
-  /** いま次の1戦を走れる（G1 で夜を待っている・ファイナルレースに申し込んでいる・終わった、のときは false）。 */
+  /** いま次の1戦を走れる（G1 で夜を待っている・終わった、のときは false）。 */
   todayFree: boolean;
   /** 前からの形を保つため（いつも 0・false）。 */
   preFree: number;
   missed: number;
   advance: boolean;
-  /** 今夜のファイナルレースに申し込んでいる（D130）。 */
-  lastEntry: boolean;
   /** G1 に上がって、今夜21時の KAMO CUP を待っている。 */
   g1Wait: boolean;
   joined: number;
@@ -120,7 +102,6 @@ export async function seasonDuck(ctx: GameCtx, playerId: string, key: string): P
     { date: week, eggNo: 0, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[], lineage: await lineageOf(ctx, playerId, week) },
     ctx.words.ng,
     map,
-    [],
     (await cupsOf(ctx, playerId, week)).map,
   ).career;
 }
@@ -151,8 +132,6 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
   const v2 = careerV2({ date: week, eggNo: 0 });
   const cupDone = turns.some((t) => t.cup !== undefined);
   const g1Wait = !finished && row?.stage === 'kessho' && !(v2 && cupDone) && !(await g1RunsNow(ctx, playerId, today));
-  // ファイナルレースに申し込んでいるあいだは、ほかの1戦は走れない（D130）
-  const entered = await lastEntered(ctx, playerId, today);
   const run = await ctx.db.get<{ id: number }>('SELECT id FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = 0', playerId, week);
   // 前の日のカモ（引退の記録にしていないもの）
   const lw = dayBefore(week);
@@ -172,11 +151,10 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     races: turns.length,
     slots: [],
     owed: 0,
-    todayFree: !finished && (!g1Wait || v2) && !entered,
+    todayFree: !finished && (!g1Wait || v2),
     preFree: 0,
     missed: 0,
     advance: false,
-    lastEntry: entered,
     g1Wait,
     joined: 0,
     finished,
@@ -200,7 +178,6 @@ export async function takeSlot(ctx: GameCtx, playerId: string): Promise<SeasonVi
   const v = await getSeason(ctx, playerId);
   if (v.finished) throw new GameError('今日のカモは引退しました。また明日、新しい卵で');
   if (v.g1Wait) throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
-  if (v.lastEntry) throw new GameError('今夜のファイナルレースに申し込んでいます（やめると、いつもの1戦を走れます）');
   return v;
 }
 
@@ -218,39 +195,23 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   if (week !== today) throw new GameError('今日の卵ではありません。開き直してください');
   const v = await getSeason(ctx, who.playerId);
   if (v.finished) throw new GameError('今日のカモは引退しました。また明日、新しい卵で');
-  if (v.lastEntry) throw new GameError('今夜のファイナルレースに申し込んでいます（やめると、いつもの1戦を走れます）');
   const duckName = v.name ?? textOf(name ?? '');
   const prev = v.turns;
   // 夜の G1 は、サーバーが21時に走らせる（画面からは送れない。D125）
   if ((turn as TurnChoice | null)?.cup !== undefined) throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
-  // いっしょに走る調教（D160）: 相手は自分のカモ小屋の引退したカモで、段が合っていること（段は記録から決める）
-  const partner = (turn as TurnChoice | null)?.partner;
-  if (partner !== undefined) {
-    const id = Number((partner as { id?: unknown } | null)?.id);
-    const row =
-      Number.isInteger(id) && id > 0
-        ? await ctx.db.get<{ duck: string | null }>('SELECT duck FROM kamo_run WHERE id = ? AND player_id = ?', id, who.playerId)
-        : undefined;
-    if (!row?.duck || handicapStep(JSON.parse(row.duck) as Career) !== Number((partner as { step?: unknown }).step))
-      throw new GameError('いっしょに走る相手が見つかりません');
-  }
+  // pt で買うエサ（D158）は D207 で外した。前に残した手順の再現のために core には残るが、新しい1戦では受け付けない
+  const food = (turn as { food?: unknown } | null)?.food;
+  if (PREMIUM_FOODS.some((f) => f === food)) throw new GameError('そのエサは、もう選べません');
   const turns = [...prev, turn as TurnChoice];
   const { map } = await matchesOf(ctx, who.playerId, v.week);
   const cups = (await cupsOf(ctx, who.playerId, v.week)).map;
   const lineage = v.lineage ?? undefined;
-  const before = prev.length ? replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns: prev, lineage }, ctx.words.ng, map, [], cups) : null;
-  const after = replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns, lineage }, ctx.words.ng, map, [], cups);
+  const before = prev.length ? replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns: prev, lineage }, ctx.words.ng, map, cups) : null;
+  const after = replayTurns(key, { date: v.week, eggNo: 0, name: duckName, turns, lineage }, ctx.words.ng, map, cups);
   const c = after.career;
   // 夜の KAMO CUP を待っているあいだ、G1 の札は走れない（版1は何も走れない。版2は G2・G3 だけ。D204）
   if (v.g1Wait && (!careerV2(c) || after.career.races[after.career.races.length - 1]?.stage === 'kessho'))
     throw new GameError('G1 は今夜21時の KAMO CUP で走ります');
-  // pt で買うエサ（D158）: 1日1つ（手順の確かめで見ている）。足りなければ走らない。帳面は日付ごとに1回だけ
-  const food = (turn as TurnChoice).food;
-  if (PREMIUM_FOODS.includes(food)) {
-    const price = SPECIAL_FOODS[food as 'gochiso' | 'protein'].price;
-    if ((await balance(ctx, who.playerId)) < price) throw new GameError(`pt が足りません（${FOOD_LABEL[food]}は ${price}pt）`);
-    if (!(await credit(ctx, who.playerId, 'food', v.week, -price, food))) throw new GameError('pt のエサは1日1つまでです');
-  }
   const createdAt = new Date(ctx.now()).toISOString();
   // このレースの分だけを残す（ゴーストは最後の1羽、ほかの人との勝ち負けは増えた分）
   await recordRaces(ctx, who, v.week, after.ghosts.slice(-1), after.faced.slice(before?.faced.length ?? 0), after.looks, createdAt);

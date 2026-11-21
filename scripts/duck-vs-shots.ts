@@ -1,5 +1,5 @@
 /**
- * 人と人の対戦（挑戦状・いっせいレース。D107）の画面を撮る（確認用）。2人ぶんのブラウザで遊ぶ。
+ * 人と人の対戦（挑戦状。D107）の画面を撮る（確認用）。2人ぶんのブラウザで遊ぶ。いっせいレース・招待レースは D207 で外した。
  * 使い方: npm run build してから tsx scripts/duck-vs-shots.ts [出力先]
  */
 import { chromium, type Page } from 'playwright';
@@ -21,9 +21,9 @@ const LANG = process.env.DUCK_LANG ? `?lang=${process.env.DUCK_LANG}` : '';
 
 /** 今週の画面から、対戦のメニューを開く（D118。対戦のボタンはメニューにまとめた）。 */
 async function openVs(page: Page): Promise<void> {
-  await page.waitForSelector('[data-versus], [data-live]');
+  await page.waitForSelector('[data-versus], [data-duel-new]');
   if (await page.$('[data-versus]')) await page.click('[data-versus]');
-  await page.waitForSelector('[data-live]');
+  await page.waitForSelector('[data-duel-new]');
 }
 
 /** 卵を割って名前をつける。 */
@@ -112,53 +112,6 @@ try {
   await a.waitForSelector('.duel-row');
   await a.locator('.vs-box').scrollIntoViewIfNeeded();
   await a.screenshot({ path: `${OUT}/v08-vs-box-result.png` });
-  // いっせいレース
-  await openVs(a);
-  await a.click('[data-live]');
-  await a.waitForSelector('[data-ready]');
-  await openVs(b);
-  await b.click('[data-live]');
-  await b.waitForSelector('[data-ready]');
-  await a.waitForFunction(() => document.querySelectorAll('.live-members tr').length === 2, undefined, { timeout: 5000 });
-  await a.click('[data-vt="fly"]');
-  await a.click('[data-ready]');
-  await a.waitForTimeout(1800);
-  await a.screenshot({ path: `${OUT}/v09-live-lobby.png` });
-  await fetch(`${BASE}/api/admin/clock`, {
-    method: 'POST',
-    headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
-    body: JSON.stringify({ addMs: 31_000 }),
-  });
-  await b.waitForSelector('text=手順を決める時間', { timeout: 5000 }).catch(() => undefined);
-  await b.waitForTimeout(600);
-  await b.screenshot({ path: `${OUT}/v10-live-prep.png` });
-  await b.click('[data-ready]');
-  for (const [k, p] of [a, b].entries()) {
-    await p.waitForSelector('canvas', { timeout: 10000 });
-    if (k === 0) {
-      await p.waitForTimeout(4000);
-      await p.screenshot({ path: `${OUT}/v11-live-race.png` });
-    }
-    await p.click('[data-skip]');
-    await p.waitForSelector('.res-head');
-  }
-  await a.waitForTimeout(300);
-  await a.screenshot({ path: `${OUT}/v12-live-result.png`, fullPage: true });
-  say('いっせいレース');
-  // 仲間の部屋（D111）
-  await a.click('[data-back]');
-  await openVs(a);
-  await a.click('[data-room-new]');
-  await a.waitForSelector('.room-code');
-  const code = ((await a.textContent('.room-code')) ?? '').trim();
-  await b.click('[data-back]');
-  await b.goto(`${BASE}/duck.html?room=${code}${LANG ? `&${LANG.slice(1)}` : ''}`);
-  await b.waitForSelector('.room-code');
-  await a.waitForSelector('[data-start-room]:not([disabled])', { timeout: 5000 });
-  await a.waitForTimeout(600);
-  await a.screenshot({ path: `${OUT}/v13-room-lobby.png`, fullPage: true });
-  await b.screenshot({ path: `${OUT}/v14-room-guest.png` });
-  say('仲間の部屋');
   await browser.close();
   if (errors.length) throw new Error(`画面のエラー: ${errors.join('\n')}`);
   say('完了');

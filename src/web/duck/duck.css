@@ -1060,19 +1060,6 @@ dialog.sheet::backdrop {
   color: var(--white);
   font-size: 14px;
 }
-/* 広告の枠（仮） */
-.ad-box {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  height: 180px;
-  border: 4px dashed var(--stone);
-  color: var(--stone);
-  font-size: 16px;
-  text-align: center;
-}
-
 /* マッチングの演出: 見つかる前は黒い影がはずむ。見つかった行は一瞬光る */
 .matching .shadow .px {
   filter: brightness(0);
@@ -1209,16 +1196,6 @@ dialog.sheet::backdrop {
   margin-left: 4px;
 }
 
-/* 仲間内リーグ */
-.tag.sky {
-  border-color: var(--sky);
-  color: var(--ink);
-  background: var(--sky);
-}
-.league h2 .muted {
-  font-size: 12px;
-}
-
 /* 気質: 読みメモの欄と、答え合わせの目盛り */
 .memo-stats {
   display: grid;
@@ -1345,35 +1322,6 @@ div.kotsu.learned {
 }
 .entries .owner {
   font-size: 12px;
-}
-/* ヒントの切りかえ */
-.hint-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 4px 16px 0;
-}
-/* ヒントのスイッチ（今の状態に色がつく。D137） */
-.hint-sw {
-  display: inline-flex;
-  padding: 0;
-  border: 2px solid var(--stone);
-  background: var(--ink);
-  cursor: pointer;
-}
-.hint-sw span {
-  padding: 3px 10px;
-  font-size: 16px;
-  color: var(--stone);
-}
-.hint-sw span.cur {
-  background: var(--yellow);
-  color: var(--ink);
-}
-.hint-sw:disabled {
-  color: var(--stone);
-  cursor: default;
 }
 .auto-pick {
   display: flex;
@@ -1590,10 +1538,6 @@ body.stream #app .muted {
   gap: 8px;
   padding: 2px 0;
 }
-.items-box .chip[aria-pressed='true'] {
-  background: var(--yellow);
-  color: var(--ink);
-}
 
 /* 今日のカモの画面（D106・D147） */
 .btns.one {
@@ -1667,14 +1611,6 @@ a.go {
   word-break: break-all;
   box-shadow: inset 0 0 0 2px var(--ink);
 }
-.live-clock {
-  font-size: 24px;
-  color: var(--yellow);
-  margin-bottom: 4px;
-}
-.live-members td {
-  vertical-align: middle;
-}
 .vs-box [data-duels] {
   margin-top: 10px;
 }
@@ -1699,19 +1635,6 @@ a.go {
 .pts-row .pips i.on {
   background: var(--yellow);
   box-shadow: inset 0 0 0 2px var(--orange);
-}
-/* 仲間の部屋（D111） */
-.room-code {
-  font-size: 24px;
-  color: var(--yellow);
-  letter-spacing: 2px;
-}
-.room-box [data-host-box] {
-  margin-top: 8px;
-}
-.room-box [data-host-box] .go {
-  width: 100%;
-  margin: 8px 0 0;
 }
 /* 重賞の格の札（D112） */
 .tag.grade {
@@ -1958,14 +1881,6 @@ body.big #app .form-note {
   padding: 12px 0;
 }
 
-/* おかわりの組（D145） */
-.extra-offer {
-  margin-top: 8px;
-}
-.extra-offer h2 {
-  margin-bottom: 4px;
-}
-
 /* PWA（D148）: ホーム画面に置く欄と、通知の行 */
 .install-box .install-head {
   display: flex;
@@ -2033,11 +1948,7 @@ body.big #app .form-note {
   color: var(--yellow);
 }
 
-/* パドック（出走前の気配。D157） */
-.tag.gray {
-  background: var(--stone);
-  color: var(--ink);
-}
+/* たたむ欄（出走表の「見かた」。D157 のパドックの欄の形。気配の札と欄は D207 で外した） */
 .paddock {
   margin: 6px 0 4px;
 }
@@ -2052,17 +1963,13 @@ body.big #app .form-note {
 .paddock[open] summary::before {
   content: '－ ';
 }
+/* 血統表の行（D157 のパドックの欄の行と同じ形が上書きしていたので、見た目を変えないよう残す） */
 .pd-row {
   display: flex;
   gap: 6px;
   align-items: center;
   flex-wrap: wrap;
   margin-top: 4px;
-}
-.tag.good {
-  background: var(--leaf);
-  color: var(--ink);
-  border-color: var(--leaf);
 }
 
 /* とくべつなエサ（D158） */
@@ -2083,13 +1990,6 @@ body.big #app .form-note {
 .food-notes[open] summary::before {
   content: '－ ';
 }
-/* いっしょに走る相手（D160） */
-.partner-row .chip.partner {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-}
-
 /* コースの状態（D161） */
 .tag.going {
   background: var(--bark);
@@ -2406,9 +2306,8 @@ body.big #app .form-note {
   }
 }
 /* はじめての人の1戦目（D183）: 1〜3の欄をしまうので、出走表の番号も出さない */
-/* 気配の札とパドックも、2戦目から（はじめての人には読むものを増やさない。D187） */
+/* 出走表の「見かた」も、2戦目から（はじめての人には読むものを増やさない。D187） */
 .first-run[data-easy] ~ [data-field] .stepno,
-.first-run[data-easy] ~ [data-field] .pd-tag,
 .first-run[data-easy] ~ [data-field] details.paddock {
   display: none;
 }
@@ -2463,8 +2362,7 @@ body.big #app .form-note {
     transform: translateY(-2px);
   }
   .chip:not(:disabled):hover,
-  .race-opt:hover,
-  .hint-sw:not(:disabled):hover {
+  .race-opt:hover {
     outline: 2px solid var(--yellow);
     outline-offset: -2px;
   }

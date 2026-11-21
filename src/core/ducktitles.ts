@@ -1,6 +1,6 @@
 /**
  * プレイヤーの称号（D165）。予想・育成・対戦・みんな の4つの分け方で、遊んだ記録から決まる。いくつかは取るまで名前を伏せる（secret）。
- * 1つを選んで、順位表・仲間内リーグ・今日のカモの画面・シェアの文に出せる。
+ * 1つを選んで、順位表・今日のカモの画面・シェアの文に出せる。
  * 条件は TitleStats（サーバーが記録から数える）だけで決める。名前と条件は、ここ1か所で直す。
  * 「馬」の字は使わない（D159）。
  */
@@ -8,7 +8,7 @@
 /** 称号を決めるための数（サーバーが記録から数える）。 */
 export interface TitleStats {
   // 予想
-  /** 単勝（今夜のメインレース・ファイナルレース）の的中の数。 */
+  /** 単勝（今夜のメインレース）の的中の数。 */
   hits: number;
   /** 10倍以上・30倍以上で当てた数、3倍未満（人気）で当てた数。 */
   longHits: number;
@@ -35,29 +35,22 @@ export interface TitleStats {
   g1Wins: number;
   /** 毎晩21時の KAMO CUP の本戦の優勝。 */
   cupWins: number;
-  /** ファイナルレースの1着。 */
-  finalWins: number;
   /** 上位1%のカモ。 */
   top1: number;
   /** 読み当て 3/3。 */
   read3: number;
-  /** ヒントなしで育てきったカモ。 */
-  nohint: number;
   /** 未勝利のまま引退したカモ。 */
   mishori: number;
   maxGen: number;
   rainWins: number;
   heavyWins: number;
-  partnerRuns: number;
   cider: number;
-  premium: number;
   cake: number;
   /** 遊んだ日が続いたいちばん長い日数。 */
   dayStreak: number;
   // 対戦
   duelWins: number;
   duelDefends: number;
-  liveWins: number;
   versusWins: number;
   // みんな
   invites: number;
@@ -106,11 +99,9 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'g1win', name: 'G1 ホルダー', group: 'ikusei', note: 'G1 で勝つ', need: { g1Wins: 1 } },
   { id: 'cup1', name: 'KAMO CUP 王者', group: 'ikusei', note: '毎晩21時の KAMO CUP の本戦で優勝', need: { cupWins: 1 } },
   { id: 'g1win3', name: '名門カモ小屋', group: 'ikusei', note: 'G1 で3回勝つ', need: { g1Wins: 3 } },
-  { id: 'final1', name: '一発逆転', group: 'ikusei', note: 'ファイナルレースで1着', need: { finalWins: 1 } },
   { id: 'top1', name: '伝説の育て手', group: 'ikusei', note: '上位1%のカモを育てる', need: { top1: 1 } },
   { id: 'read3', name: '読み当て名人', group: 'ikusei', note: '読み当てを 3/3 で当てる', need: { read3: 1 } },
   { id: 'read10', name: '心が読める', group: 'ikusei', note: '読み当て 3/3 を10回', need: { read3: 10 } },
-  { id: 'nohint', name: 'ヒントいらず', group: 'ikusei', note: 'ヒントなしで引退まで育てる', need: { nohint: 1 } },
   { id: 'raised10', name: 'カモ好き', group: 'ikusei', note: 'カモを10羽育てる', need: { raised: 10 } },
   { id: 'raised50', name: 'カモ牧場', group: 'ikusei', note: '50羽育てる', need: { raised: 50 } },
   { id: 'raised100', name: 'カモの親代わり', group: 'ikusei', note: '100羽育てる', need: { raised: 100 } },
@@ -118,9 +109,7 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'gen5', name: '血統書つき', group: 'ikusei', note: '5代目のカモを育てる', need: { maxGen: 5 } },
   { id: 'rain3', name: '雨カモ使い', group: 'ikusei', note: '雨のレースで3回勝つ', need: { rainWins: 3 } },
   { id: 'heavy1', name: 'どろんこ名人', group: 'ikusei', note: '重のコースで勝つ', secret: true, need: { heavyWins: 1 } },
-  { id: 'partner10', name: '面倒見がいい', group: 'ikusei', note: 'いっしょに走る調教を10回', need: { partnerRuns: 10 } },
   { id: 'cider10', name: 'しゅわしゅわ党', group: 'ikusei', note: 'サイダーを10回あげる', need: { cider: 10 } },
-  { id: 'premium5', name: 'グルメ', group: 'ikusei', note: 'pt のエサを5回あげる', need: { premium: 5 } },
   { id: 'cake3', name: 'お祝い上手', group: 'ikusei', note: 'お祝いケーキを3回あげる', need: { cake: 3 } },
   { id: 'mishori10', name: '負けても負けても', group: 'ikusei', note: '未勝利のまま引退を10回', secret: true, need: { mishori: 10 } },
   { id: 'day7', name: '7日つづけて', group: 'ikusei', note: '7日つづけて遊ぶ', need: { dayStreak: 7 } },
@@ -130,8 +119,6 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'duel1', name: '挑戦者', group: 'taisen', note: '挑戦状に勝つ', need: { duelWins: 1 } },
   { id: 'duel10', name: '道場やぶり', group: 'taisen', note: '挑戦状に10回勝つ', need: { duelWins: 10 } },
   { id: 'defend5', name: '門番', group: 'taisen', note: '自分の挑戦状で5回返りうち', need: { duelDefends: 5 } },
-  { id: 'live1', name: 'いっせいの星', group: 'taisen', note: 'いっせいレースで1着', need: { liveWins: 1 } },
-  { id: 'live10', name: 'いっせい王', group: 'taisen', note: 'いっせいレースで10回1着', need: { liveWins: 10 } },
   { id: 'versus20', name: '勝負師', group: 'taisen', note: '人のカモに20回勝つ', need: { versusWins: 20 } },
   // みんな
   { id: 'beta', name: 'はじまりのカモ使い', group: 'minna', note: 'ベータの席で遊ぶ（公開のはじめの先着の人だけ）', need: { beta: 1 } },

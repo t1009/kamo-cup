@@ -39,10 +39,6 @@ export const ICS_REVOKE_DELAY_MS = 1000;
 export const WATCH_POLL_STARTED_MS = 500;
 /** 一緒に見る部屋: スタートを待つあいだ、サーバーを読み直す間隔（ミリ秒）。 */
 export const WATCH_POLL_WAIT_MS = 3000;
-/** 対戦の部屋: 残り時間の表示を描き直す間隔（ミリ秒）。 */
-export const LIVE_TICK_MS = 500;
-/** 対戦の部屋: サーバーを読み直す間隔（ミリ秒）。 */
-export const LIVE_POLL_MS = 1500;
 
 // ---------------------------------------------------------------- 演出の間
 

@@ -3,8 +3,7 @@
  * - なし: いつものエサだけ（好物）
  * - サイダー: やる気がふつう以下ならサイダー
  * - 無料のとくべつ: おかゆ・お祝いケーキが出たら使う＋サイダー
- * - ごちそう（pt）: はじめての重賞で特上ごちそう（ほかは無料のとくべつ）
- * - プロテイン（pt）: 1戦目でプロテイン（ほかは無料のとくべつ）
+ * pt で買うエサ（特上ごちそう・プロテイン）は D207 で外したので、測らない。
  * 選び方は「読みきった人」と「でたらめ」の2つ。
  * 使い方: tsx scripts/duck-food.ts（N=1日あたりの羽数）
  */
@@ -31,7 +30,7 @@ import { log } from '../src/server/log.ts';
 
 const N = Number(process.env.N ?? 1000);
 const dates = ['2026-11-12', '2026-11-13', '2026-11-14'];
-type Policy = 'none' | 'cider' | 'free' | 'gochiso' | 'protein';
+type Policy = 'none' | 'cider' | 'free';
 let seed = 5;
 /** 決まった種から毎回同じ並びを出す乱数（0 以上 1 未満）。 */
 const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 8) / 16777216;
@@ -55,8 +54,6 @@ function pickFood(c: Career, policy: Policy, oracle: boolean): Food {
   const last2 = c.races.slice(-2).map((r) => r.food);
   const plain: Food = last2.length === 2 && last2.every((x) => x === fav) ? BASE_FOODS.find((x) => x !== fav)! : fav;
   if (policy === 'none') return plain;
-  if (policy === 'protein' && c.races.length === 0 && foodAvailable(c, 'protein')) return 'protein';
-  if (policy === 'gochiso' && (c.stage === 'junkessho' || c.stage === 'g2') && foodAvailable(c, 'gochiso')) return 'gochiso';
   if (policy !== 'cider') {
     if (foodAvailable(c, 'okayu')) return 'okayu';
     if (foodAvailable(c, 'cake')) return 'cake';
@@ -84,7 +81,7 @@ function play(date: string, key: string, oracle: boolean, policy: Policy): Caree
 
 const lines: string[] = [];
 for (const oracle of [true, false]) {
-  for (const policy of ['none', 'cider', 'free', 'gochiso', 'protein'] as const) {
+  for (const policy of ['none', 'cider', 'free'] as const) {
     let g1 = 0;
     let win = 0;
     let all = 0;

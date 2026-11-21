@@ -18,11 +18,8 @@ export const COUNT_EVENTS = [
   'race2', // 2レース目に出走した
   'retire', // 引退した（今日の卵）
   'share', // シェア・画像の保存・縦の画像・文のコピーのどれかを押した
-  'again', // おかわりの卵を始めた
   'final_pick', // 今夜の予想レースを予想した
-  'league_join', // 招待リンクからリーグに入った
   'duel_run', // 挑戦状に挑んだ（D107）
-  'live_join', // いっせいレースに入った（D107）
 ] as const;
 export type CountEvent = (typeof COUNT_EVENTS)[number];
 
@@ -76,7 +73,6 @@ export async function countReport(
         '1戦目→2戦目': rate('race1', 'race2'),
         '卵→引退': rate('hatch', 'retire'),
         '引退→シェア': rate('retire', 'share'),
-        '引退→おかわり': rate('retire', 'again'),
       },
     });
   }

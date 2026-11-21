@@ -79,7 +79,6 @@ app.route(
     duckHtml,
     kamoOperator: env.KAMO_OPERATOR,
     kamoContact: env.KAMO_CONTACT,
-    kamoAd: env.KAMO_AD,
     betaSeats: Number(env.KAMO_BETA_SEATS ?? 0) || 0,
     snsUrl: env.KAMO_SNS_URL,
     vapid,

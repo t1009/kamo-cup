@@ -1,6 +1,6 @@
 /**
  * 一緒に見る部屋（D143。疑似ユーザーの声 第3回の F さん「遅れのある配信だと、21時の結果がコメント欄でネタバレされる」）。
- * - 配信者が、今夜のメインレース（21時）かファイナルレース（21時15分）の部屋を作る。リンク（6文字の合言葉）をコメント欄に貼る。
+ * - 配信者が、今夜のメインレース（21時）の部屋を作る。リンク（6文字の合言葉）をコメント欄に貼る（ファイナルレースの部屋は D207 で外した）。
  * - 部屋の中では、配信者が「スタート」を押すまで結果を見せない（レースの種と着順を返さない）。押したら、全員が同じ時刻から同じレースを見る。
  * - 配信の遅れに合わせて、見る人の画面を 0・5・10 秒遅らせられる。スタートは、レースを走らせたあと（締切のあと）だけ。
  * - 部屋はその夜だけ。月額を増やさない（見る人は数秒ごとに部屋の様子を読むだけ）。
@@ -9,7 +9,6 @@ import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { jstDate } from './kamo.ts';
 import { getMain, type HeatView } from './kamocup.ts';
-import { getLastRace } from './kamolast.ts';
 import { HTTP } from './http.ts';
 import { SHORT_CODE_LEN } from './numbers.ts';
 
@@ -30,7 +29,8 @@ const CODE_TRIES = 8;
 export interface WatchView {
   code: string;
   date: string;
-  race: 'main' | 'last';
+  /** いつも main（前からの形を保つため）。 */
+  race: 'main';
   delay: number;
   host: boolean;
   /** レースを走らせ終えた（スタートを押せる）。 */
@@ -47,8 +47,8 @@ export interface WatchView {
 /** 今夜の部屋を作る（1人1夜1レースに1つ。もう作っていれば、それを返す）。 */
 export async function createWatch(ctx: GameCtx, salt: string, playerId: string, raw: unknown): Promise<WatchView> {
   const o = raw && typeof raw === 'object' ? (raw as { race?: unknown; delay?: unknown }) : {};
-  const race = o.race === 'last' ? 'last' : o.race === 'main' ? 'main' : null;
-  if (!race) throw new GameError('どのレースの部屋かが読めません');
+  if (o.race !== 'main') throw new GameError('どのレースの部屋かが読めません');
+  const race = 'main';
   const delay = WATCH_DELAYS.includes(o.delay as WatchDelay) ? (o.delay as number) : 0;
   const date = jstDate(ctx.now());
   const have = await ctx.db.get<{ code: string }>('SELECT code FROM kamo_watch WHERE host_player_id = ? AND date = ? AND race = ?', playerId, date, race);
@@ -96,36 +96,19 @@ export async function watchView(ctx: GameCtx, salt: string, code: string, player
     code,
   );
   if (!row) throw new GameError('その部屋は見つかりません', HTTP.notFound);
-  const race = row.race === 'last' ? 'last' : 'main';
-  let ready = false;
-  let heat: HeatView | null = null;
-  let finalSeed: number | null = null;
-  let title: string | null = null;
-  if (race === 'main') {
-    const m = await getMain(ctx, salt, null, row.date);
-    ready = m.kind === 'final' ? m.closed && m.seed !== null : !!m.race;
-    title = m.heatName ?? null;
-    if (row.started_at) {
-      heat = m.race;
-      finalSeed = m.kind === 'final' ? m.seed : null;
-    }
-  } else {
-    const l = await getLastRace(ctx, salt, null, row.date);
-    ready = !!l.race;
-    title = l.heatName;
-    if (row.started_at) heat = l.race;
-  }
+  const m = await getMain(ctx, salt, null, row.date);
+  const ready = m.kind === 'final' ? m.closed && m.seed !== null : !!m.race;
   return {
     code,
     date: row.date,
-    race,
+    race: 'main',
     delay: Number(row.delay),
     host: playerId === row.host_player_id,
     ready,
     startedAt: row.started_at,
     now: new Date(ctx.now()).toISOString(),
-    heat,
-    finalSeed,
-    title,
+    heat: row.started_at ? m.race : null,
+    finalSeed: row.started_at && m.kind === 'final' ? m.seed : null,
+    title: m.heatName ?? null,
   };
 }

@@ -28,22 +28,17 @@ const zero: TitleStats = {
   g1Runs: 0,
   g1Wins: 0,
   cupWins: 0,
-  finalWins: 0,
   top1: 0,
   read3: 0,
-  nohint: 0,
   mishori: 0,
   maxGen: 1,
   rainWins: 0,
   heavyWins: 0,
-  partnerRuns: 0,
   cider: 0,
-  premium: 0,
   cake: 0,
   dayStreak: 0,
   duelWins: 0,
   duelDefends: 0,
-  liveWins: 0,
   versusWins: 0,
   invites: 0,
   seen: 0,
@@ -58,7 +53,8 @@ describe('称号の条件（D165）', () => {
     expect(earnedTitles({ ...zero, bets: 19, recovery: 300 })).not.toContain('recovery');
     expect(new Set(TITLES.map((t) => t.id)).size).toBe(TITLES.length);
     expect(new Set(TITLES.map((t) => t.name)).size).toBe(TITLES.length);
-    expect(TITLES.length).toBeGreaterThanOrEqual(50);
+    // D207 で、もう取れない6つ（ファイナルレース・いっせいレース・いっしょに走る調教・pt のエサ・ヒントなし）を外して47
+    expect(TITLES.length).toBeGreaterThanOrEqual(45);
     expect(TITLES.every((t) => !t.name.includes('馬') && !t.note.includes('馬'))).toBe(true);
   });
 

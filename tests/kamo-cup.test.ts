@@ -6,9 +6,9 @@ import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { kamoKey } from '../src/server/kamo.ts';
 import { makeCtx } from './helpers.ts';
-import { CUP_MAX, CUP_MIN, MAIN_SIZE, eloUpdate, planNight } from '../src/core/duckcup.ts';
-import { newCareer, raceOptions, type Career, type Rival } from '../src/core/duckrace.ts';
-import { careerHead, playTurn, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
+import { CUP_MAX, CUP_MIN, MAIN_SIZE, cupOption, eloUpdate, formNote, planNight } from '../src/core/duckcup.ts';
+import { LAST_RACE_TITLE, newCareer, raceOptions, raceTitle, type Career, type Rival } from '../src/core/duckrace.ts';
+import { careerHead, careerTag, playTurn, prepareTurn, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -100,6 +100,29 @@ function replay(key: string, v: Season): Career {
   for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? (v.matches[String(t.match)] ?? []) : [], t.cup ? v.cups[String(t.cup)] : undefined).career;
   return c;
 }
+
+describe('出走表の短評と、古いファイナルレースの記録', () => {
+  it('短評（D141）: 前走の着順と、いちばん速かった区間', () => {
+    expect(formNote([])).toBe('');
+    expect(formNote([{ place: 3, clues: { sectionRanks: [2, 1, 0] } }])).toBe('前走 3着・水の区間1番');
+    expect(formNote([{ place: 1, clues: { sectionRanks: [1, 3, 1] } }])).toBe('前走 1着・陸の区間1番');
+    expect(formNote([{ place: 5 }])).toBe('前走 5着');
+  });
+
+  it('ファイナルレース（D130。D207 で外した）の古い記録: 1着なら L をとばして重賞へ。名前とひとことも読める', () => {
+    const key = 'k-last';
+    const first: TurnChoice = { option: 0, training: 'rest', food: 'pan' };
+    const c: Career = { ...newCareer(WEEK, key), name: 'ガー子' };
+    const me = prepareTurn(c, key, first).field.find((e) => e.isPlayer)!;
+    const { course, weather } = cupOption(WEEK);
+    const solo: FixedRace = { field: [{ ...me, isPlayer: false, lane: 1 }], me: 0, seed: 1, course, weather };
+    const won = playTurn(c, key, first, false, [], { ...solo, title: LAST_RACE_TITLE }).career;
+    expect(won.stage).toBe('junkessho');
+    expect(raceTitle(won.races[0]!.stage, won.races[0]!.title)).toBe('ファイナルレース');
+    expect(careerTag(won.races, won.endReason)).toBe('ファイナルで一発逆転');
+    expect(playTurn(c, key, first, false, [], solo).career.stage).toBe('yosen');
+  });
+});
 
 describe('毎晩21時の KAMO CUP（D125）', () => {
   it('組の分け方: 0人はみんなのカモ、CUP_MIN 未満は人の G1、それ以上はレーティング順に10羽までの組（できるだけ同じ頭数）', () => {

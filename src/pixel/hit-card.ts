@@ -17,7 +17,7 @@ export interface HitCardData {
   en?: boolean;
   /** 「11月13日の夜」。 */
   dayLabel: string;
-  /** 「KAMO CUP 本戦」「ファイナルレース」など。 */
+  /** 「KAMO CUP 本戦」「G1 メインレース」など。 */
   raceName: string;
   /** 予想の種類（なければ単勝）。 */
   kind?: 'win' | 'exacta' | 'wide';

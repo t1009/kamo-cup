@@ -50,8 +50,6 @@ import { cupsOf, finalCloseAt, FINAL_LANES, getFinal, jstDate, kamoKey, lineageO
 import { matchesOf } from './kamoseason.ts';
 import { log } from './log.ts';
 import { STARS, starEntrant } from '../core/duckstars.ts';
-import { lastTick } from './kamolast.ts';
-import { extraTick } from './kamoextra.ts';
 import { HTTP } from './http.ts';
 import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
 import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
@@ -202,7 +200,7 @@ async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: str
   const matches = (await matchesOf(ctx, playerId, week)).map;
   const cups = (await cupsOf(ctx, playerId, week)).map;
   const lineage = await lineageOf(ctx, playerId, week);
-  const c = replayTurns(key, { date: week, eggNo: 0, name: season.name, turns, lineage }, ctx.words.ng, matches, [], cups).career;
+  const c = replayTurns(key, { date: week, eggNo: 0, name: season.name, turns, lineage }, ctx.words.ng, matches, cups).career;
   if (c.stage !== 'kessho') return null;
   const saved = await ctx.db.get<{ training: string; food: string; tactic: string }>(
     'SELECT training, food, tactic FROM kamo_cup_prep WHERE date = ? AND player_id = ?',
@@ -357,7 +355,6 @@ async function runHeat(ctx: GameCtx, salt: string, night: Night, heat: number): 
         { date: week, eggNo: 0, name: h.name, turns, lineage: h.lineage },
         ctx.words.ng,
         h.matches,
-        [],
         (await cupsOf(ctx, h.playerId, week)).map,
       );
     } catch (e) {
@@ -451,10 +448,6 @@ export async function cupTick(ctx: GameCtx, salt: string): Promise<void> {
   await safe(`KAMO CUP ${yesterday}`, () => settleNight(ctx, salt, yesterday));
   await safe(`KAMO CUP の出走表 ${today}`, () => nightOf(ctx, today));
   await safe(`KAMO CUP ${today}`, () => settleNight(ctx, salt, today));
-  // 21時15分のファイナルレース（D130）
-  await safe('ファイナルレース', () => lastTick(ctx, salt));
-  // おかわりの組（D145）
-  await safe('おかわりの組', () => extraTick(ctx, salt));
 }
 
 /** 出走表に出す形にする（名前・見た目・持ち主・今週の着順）。 */
@@ -463,7 +456,7 @@ async function entriesOf(ctx: GameCtx, salt: string, night: Night, heat: number,
   for (const [i, s] of night.heats[heat]!.entries()) {
     if (s.startsWith('#')) {
       const f = night.fill[Number(s.slice(1))];
-      if (f) out.push({ lane: i + 1, name: f.name, look: f.look, owner: f.owner ?? '', me: false, places: [], note: fillNote(f.owner, false, f.name) });
+      if (f) out.push({ lane: i + 1, name: f.name, look: f.look, owner: f.owner ?? '', me: false, places: [], note: fillNote(f.owner, f.name) });
       continue;
     }
     const e = await entrantOf(ctx, salt, night.date, s).catch(() => null);
@@ -507,7 +500,7 @@ export async function heatView(ctx: GameCtx, date: string, heat: number, playerI
   return {
     id: Number(r.id),
     heat,
-    name: r.kind === 'last' ? 'ファイナルレース' : heatName(r.kind as NightKind, heat),
+    name: heatName(r.kind as NightKind, heat),
     field: JSON.parse(r.field) as Entrant[],
     seed: Number(r.seed),
     course: r.course,

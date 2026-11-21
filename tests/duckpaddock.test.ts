@@ -1,9 +1,9 @@
 /**
- * パドックの気配と、勝ち負けのほかのやる気（D157）のテスト。
+ * 出走前の見かけ（D164）と、勝ち負けのほかのやる気（D157）のテスト。
  */
 import { describe, expect, it } from 'vitest';
 import { motivationAfterRace, newCareer, rng, makeAbility, type Ability, type Entrant, type Quirk } from '../src/core/duckrace.ts';
-import { demeanor, paddockSign, paddockTag, paddockWords } from '../src/core/duckpaddock.ts';
+import { demeanor } from '../src/core/duckpaddock.ts';
 
 /** テスト用の、出走するカモ（調子・枠・能力を変えられる）。 */
 const entrant = (cond: number, lane = 1, ability?: Ability): Entrant => ({
@@ -12,39 +12,6 @@ const entrant = (cond: number, lane = 1, ability?: Ability): Entrant => ({
   cond,
   look: 1,
   ability: ability ?? makeAbility(rng(lane), 1),
-});
-
-describe('パドックの気配（D157）', () => {
-  it('同じレース・同じ枠なら、だれが見ても同じ気配', () => {
-    const e = entrant(0.03, 3);
-    expect(paddockSign(e, 42)).toEqual(paddockSign(e, 42));
-  });
-
-  it('調子のいいカモほど好気配が多く、悪いカモほど気配いまひとつが多い（ぶれはある）', () => {
-    let goodHigh = 0;
-    let goodLow = 0;
-    let badHigh = 0;
-    let badLow = 0;
-    for (let s = 0; s < 400; s++) {
-      const hi = paddockSign(entrant(0.05, 1 + (s % 6)), s);
-      const lo = paddockSign(entrant(-0.05, 1 + (s % 6)), s);
-      if (hi.grade > 0) goodHigh++;
-      if (lo.grade > 0) goodLow++;
-      if (hi.grade < 0) badHigh++;
-      if (lo.grade < 0) badLow++;
-    }
-    expect(goodHigh).toBeGreaterThan(goodLow * 3);
-    expect(badLow).toBeGreaterThan(badHigh * 3);
-    // ぶれがあるので、いつも同じではない
-    expect(goodHigh).toBeLessThan(400);
-  });
-
-  it('札と言葉', () => {
-    expect(paddockTag({ coat: 1, gait: 1, nerves: false, grade: 1 })).toEqual({ text: '好気配', tone: 'good' });
-    expect(paddockTag({ coat: 0, gait: 0, nerves: true, grade: -1 })?.text).toBe('入れ込み');
-    expect(paddockTag({ coat: 0, gait: 0, nerves: false, grade: 0 })).toBeNull();
-    expect(paddockWords({ coat: 1, gait: -1, nerves: false, grade: 0 })).toEqual(['毛づやがいい', '足取りが重い']);
-  });
 });
 
 describe('勝ち負けのほかのやる気（D157）', () => {

@@ -7,29 +7,17 @@
  * - 0 人なら、これまでの「みんなのカモ」のレース（dailyFinal）がメインレース。
  */
 import { starByName } from './duckstars.ts';
-import {
-  COURSES,
-  FIELD_SIZE,
-  LAST_RACE_TITLE,
-  SECTIONS,
-  SECTION_LABEL,
-  WEATHERS,
-  hashSeed,
-  rng,
-  type Course,
-  type RaceRecord,
-  type Weather,
-} from './duckrace.ts';
+import { COURSES, FIELD_SIZE, SECTIONS, SECTION_LABEL, WEATHERS, hashSeed, rng, type Course, type RaceRecord, type Weather } from './duckrace.ts';
 
 /** KAMO CUP を開く最低の人数（1組の最低の頭数でもある。「5羽中1着」くらいからが勝った手ごたえの出る線）。 */
 export const CUP_MIN = 5;
 /** KAMO CUP の1組の頭数（人は10羽まで。足りない枠は埋めて、いつも10羽立て。D150）。 */
 export const CUP_MAX = 10;
-/** 人が足りない夜のメインレース（G1）とおかわりの組の頭数（重賞と同じ8羽。D150）。 */
+/** 人が足りない夜のメインレース（G1）の頭数（重賞と同じ8羽。D150）。 */
 export const MAIN_SIZE = FIELD_SIZE.kessho;
 /**
  * 調教・エサ・作戦を決められる締切（日本時間）。発走は21時（kamo.ts の FINAL_CLOSE_HOUR_JST）。
- * 今日の卵（D147）では、この時刻に今夜の出走表を決める（それまでに G1 に上がったカモが出る）。予想はここから。ファイナルレース・おかわりの組の申し込みも同じ締切。
+ * 今日の卵（D147）では、この時刻に今夜の出走表を決める（それまでに G1 に上がったカモが出る）。予想はここから。
  */
 export const CUP_PREP_CLOSE = { hour: 20, minute: 30 } as const;
 /** レーティングのはじめの値と、1レースで動く大きさ。 */
@@ -122,69 +110,6 @@ export function cupPrepCloseAt(date: string): number {
   return Date.parse(`${date}T${hh}:${mm}:00+09:00`);
 }
 
-// ---------------------------------------------------------------- 毎晩21時15分のファイナルレース（D130）
-/*
- * 持ち主の「G1 だけじゃなくて、高知の最終レースのようなファイナルレースがあってもいい」。
- * その夜のしめに、まだ未勝利の今週のカモだけが出る人どうしのレース（出るかは自分で決める。出ると、その日の1戦がファイナルレース）。
- * 1着なら L をとばして重賞へ（一発逆転）。負けたら、いつもの未勝利戦の負けと同じ。
- */
-
-/** ファイナルレースの1組の頭数（未勝利戦と同じ。人が足りなければ、ほかの人の未勝利のカモと CPU で埋める）。 */
-export const LAST_SIZE = 6;
-/** ファイナルレースの発走（日本時間）。出走の申し込みと調教・エサは KAMO CUP と同じ 20時30分（CUP_PREP_CLOSE）まで。 */
-export const LAST_START = { hour: 21, minute: 15 } as const;
-/** ファイナルレースの記録のレース名の番号（RaceRecord.title。raceTitle で「ファイナルレース」になる。advance で、1着なら重賞へ）。 */
-export const LAST_TITLE = LAST_RACE_TITLE;
-/**
- * 人が足りない組を埋める CPU の強さ（makeAbility の level）。未勝利戦の CPU（0.72）とほぼ同じ。作戦は未勝利戦なので自在。
- * 1羽だけで出ても、人が6羽そろった組と同じくらいの勝ちにくさ（6分の1前後）になるようにした（scripts/duck-final-race.ts。作戦を自在にそろえて測り直して、0.72 で 17.4%、0.75 で 15.2%、0.9 で 10.1%）。
- */
-export const LAST_FILL_LEVEL = 0.73;
-
-/** ファイナルレースの発走の時刻（ミリ秒）。 */
-export function lastStartAt(date: string): number {
-  const hh = String(LAST_START.hour).padStart(2, '0');
-  const mm = String(LAST_START.minute).padStart(2, '0');
-  return Date.parse(`${date}T${hh}:${mm}:00+09:00`);
-}
-
-/** その夜のファイナルレースのコースと天気（日付だけで決まる。全部の組で同じ。KAMO CUP とは別に引く）。 */
-export function lastOption(date: string): { course: Course; weather: Weather } {
-  const r = rng(hashSeed(`last:${date}`));
-  return { course: COURSES[Math.floor(r() * COURSES.length)]!, weather: WEATHERS[Math.floor(r() * WEATHERS.length)]! };
-}
-
-/**
- * ファイナルレースの組を決める。申し込んだ人を日付の種で混ぜ、LAST_SIZE 羽までの組に、できるだけ同じ頭数で分ける
- * （未勝利どうしなので、レーティングでは分けない。どの組も1着なら重賞へ）。
- * @returns 組ごとのプレイヤー（いちばん上の組が先頭）
- */
-export function planLast(date: string, players: readonly string[]): string[][] {
-  const list = players.toSorted();
-  const r = rng(hashSeed(`lastplan:${date}`));
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [list[i], list[j]] = [list[j]!, list[i]!];
-  }
-  if (!list.length) return [];
-  const k = Math.ceil(list.length / LAST_SIZE);
-  const base = Math.floor(list.length / k);
-  const extra = list.length % k;
-  const heats: string[][] = [];
-  let at = 0;
-  for (let h = 0; h < k; h++) {
-    const size = base + (h < extra ? 1 : 0);
-    heats.push(list.slice(at, at + size));
-    at += size;
-  }
-  return heats;
-}
-
-/** ファイナルレースの組の名前（1組だけなら「ファイナルレース」、組があれば「ファイナルレース 2組」）。 */
-export function lastHeatName(heat: number, heats: number): string {
-  return heats <= 1 ? 'ファイナルレース' : `ファイナルレース ${heat + 1}組`;
-}
-
 // ---------------------------------------------------------------- 出走表の短評（D141）
 
 /**
@@ -204,7 +129,7 @@ export function formNote(races: readonly Pick<RaceRecord, 'place' | 'clues'>[]):
 }
 
 /** 人が足りない組を埋めたカモの短評（持ち主がいれば、ほかの人のカモ。名物のカモなら、その紹介。D144）。 */
-export function fillNote(owner: string | undefined, last: boolean, name = ''): string {
+export function fillNote(owner: string | undefined, name = ''): string {
   if (!owner) return starByName(name)?.note ?? '';
-  return last ? 'ほかの人の未勝利のカモ' : 'ほかの人のカモ（前の夜まで）';
+  return 'ほかの人のカモ（前の夜まで）';
 }

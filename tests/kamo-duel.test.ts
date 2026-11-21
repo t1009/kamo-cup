@@ -1,5 +1,5 @@
 /**
- * 人と人の対戦（D107）のテスト: 挑戦状と、いっせいレース。
+ * 人と人の対戦（D107）のテスト: 挑戦状（いっせいレース・招待レースは D207 で外した）。
  */
 import { describe, expect, it, vi } from 'vitest';
 import { deflateSync } from 'node:zlib';
@@ -7,7 +7,6 @@ import { createApp } from '../src/server/app.ts';
 import { makeCtx, type Reply } from './helpers.ts';
 import { COURSES, newCareer, simulateRace, type Entrant } from '../src/core/duckrace.ts';
 import { DEFAULT_PREP, HANDICAP_BACK, handicapStep, versusCourse, versusEntrant, versusField } from '../src/core/duckversus.ts';
-import { LIVE_LOBBY_MS, LIVE_PREP_MS } from '../src/server/kamoduel.ts';
 import { toEnglish } from '../src/web/duck/trx.ts';
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -62,16 +61,6 @@ interface Race {
   me: number;
   place: number;
 }
-interface Live {
-  id: number;
-  status: string;
-  code: string | null;
-  host: boolean;
-  nextId: number | null;
-  members: { me: boolean; ready: boolean }[];
-  race: (Race & { pt: number; heats: number; overall: { me: boolean; time: number; heat: number }[]; overallPlace: number }) | null;
-}
-
 const PREP = { training: 'run', food: 'sakana', tactic: 'sashi' } as const;
 
 /** 画面と同じように、返った出走表と種でレースを作りなおし、サーバーの着順と同じになるか。 */
@@ -171,147 +160,6 @@ describe('挑戦状（D107）', () => {
     await c('/api/kamo/me');
     s.clock.t += 8 * 86400e3;
     expect((await c(`/api/kamo/duel/${code}/run`, { prep: PREP, name: 'ハネ太' })).status).toBe(400);
-  });
-});
-
-describe('いっせいレース（D107）', () => {
-  it('同じ時間に入った人は同じ部屋。全員が手順を決めると走り、全員に同じレース。1着・2着に pt', async () => {
-    const s = setup();
-    const a = browser(s.app, '203.0.113.5');
-    const b = browser(s.app, '198.51.100.7');
-    await a('/api/kamo/me');
-    await b('/api/kamo/me');
-    const ja = await a<Live>('/api/kamo/live/join', { name: 'ガー子' });
-    expect(ja.json.status).toBe('lobby');
-    const jb = await b<Live>('/api/kamo/live/join', { name: 'ポチャ丸' });
-    expect(jb.json.id).toBe(ja.json.id);
-    expect(jb.json.members).toHaveLength(2);
-    // 待っている人数
-    expect((await a<{ waiting: number }>('/api/kamo/live/waiting')).json.waiting).toBe(2);
-    // ほかの人の部屋は読めない
-    const c = browser(s.app, '192.0.2.9');
-    await c('/api/kamo/me');
-    expect((await c(`/api/kamo/live/${ja.json.id}`)).status).toBe(404);
-    // 人を待つ時間が過ぎると、手順を選ぶ時間に
-    s.clock.t += LIVE_LOBBY_MS + 1;
-    expect((await a<Live>(`/api/kamo/live/${ja.json.id}`)).json.status).toBe('prep');
-    await a(`/api/kamo/live/${ja.json.id}/prep`, { prep: PREP });
-    const mid = await b<Live>(`/api/kamo/live/${ja.json.id}`);
-    expect(mid.json.status).toBe('prep');
-    expect(mid.json.members.filter((m) => m.ready)).toHaveLength(1);
-    const done = await b<Live>(`/api/kamo/live/${ja.json.id}/prep`, { prep: { training: 'fly', food: 'aona', tactic: 'senko' } });
-    expect(done.json.status).toBe('done');
-    const ra = (await a<Live>(`/api/kamo/live/${ja.json.id}`)).json.race!;
-    const rb = done.json.race!;
-    expect(ra.order).toEqual(rb.order);
-    expect(ra.me).not.toBe(rb.me);
-    expect(sameRace(ra) && sameRace(rb)).toBe(true);
-    // 出走表は2人のカモだけ。2つの回線の人がいたので、1着の人に pt（2着に入るのは4羽以上のとき）
-    expect(ra.field).toHaveLength(2);
-    expect([ra.place, rb.place].sort()).toEqual([1, 2]);
-    for (const r of [ra, rb]) expect(r.pt).toBe(r.place === 1 ? 30 : 0);
-    // 走り終わったら、次に入ると新しい部屋
-    expect((await a<Live>('/api/kamo/live/join', { name: 'ガー子' })).json.id).not.toBe(ja.json.id);
-  });
-
-  it('相手が来なければ「相手なし」。手順を選ぶ時間が過ぎたら、選ばなかった人は休ませて走る', async () => {
-    const s = setup();
-    const a = browser(s.app, '203.0.113.5');
-    await a('/api/kamo/me');
-    const solo = await a<Live>('/api/kamo/live/join', { name: 'ガー子' });
-    s.clock.t += LIVE_LOBBY_MS + 1;
-    expect((await a<Live>(`/api/kamo/live/${solo.json.id}`)).json.status).toBe('solo');
-    // 2人入って、どちらも選ばないまま時間切れ
-    const b = browser(s.app, '198.51.100.7');
-    await b('/api/kamo/me');
-    const r1 = await a<Live>('/api/kamo/live/join', { name: 'ガー子' });
-    await b<Live>('/api/kamo/live/join', { name: 'ポチャ丸' });
-    s.clock.t += LIVE_LOBBY_MS + LIVE_PREP_MS + 2;
-    const v = await b<Live>(`/api/kamo/live/${r1.json.id}`);
-    expect(v.json.status).toBe('done');
-    expect(v.json.race!.field.filter((e) => e.owner)).toHaveLength(2);
-    // 締切のあとは手順を変えられない
-    expect((await a(`/api/kamo/live/${r1.json.id}/prep`, { prep: PREP })).status).toBe(400);
-  });
-
-  it('同じ回線だけの部屋では pt は入らない（自分で2つ開いて pt を集めるずるを防ぐ）', async () => {
-    const s = setup();
-    const a = browser(s.app, '203.0.113.5');
-    const b = browser(s.app, '203.0.113.5');
-    await a('/api/kamo/me');
-    await b('/api/kamo/me');
-    const r = await a<Live>('/api/kamo/live/join', { name: 'ガー子' });
-    await b('/api/kamo/live/join', { name: 'ポチャ丸' });
-    s.clock.t += LIVE_LOBBY_MS + 1;
-    await a(`/api/kamo/live/${r.json.id}/prep`, { prep: PREP });
-    await b(`/api/kamo/live/${r.json.id}/prep`, { prep: PREP });
-    const v = await a<Live>(`/api/kamo/live/${r.json.id}`);
-    expect(v.json.status).toBe('done');
-    expect(v.json.race!.pt).toBe(0);
-  });
-});
-
-describe('仲間の部屋（D111）', () => {
-  it('主が部屋を作り、合言葉で仲間が入る。主がスタートし、全員が決めると走る。pt はない。主は同じ部屋の次のレースを作れる', async () => {
-    const s = setup();
-    const host = browser(s.app, '203.0.113.5');
-    const guest = browser(s.app, '198.51.100.7');
-    await host('/api/kamo/me');
-    await guest('/api/kamo/me');
-    const room = await host<Live>('/api/kamo/live/room', { name: 'ガー子' });
-    expect(room.json.code).toMatch(/^[0-9A-Z]{6}$/);
-    expect(room.json.host).toBe(true);
-    // だれでも入れる部屋の待ち人数には入らない
-    expect((await host<{ waiting: number }>('/api/kamo/live/waiting')).json.waiting).toBe(0);
-    // 1人ではスタートできない。主でない人もスタートできない
-    expect((await host(`/api/kamo/live/${room.json.id}/start`, { prepSec: 90 })).status).toBe(400);
-    const joined = await guest<Live>('/api/kamo/live/join', { name: 'ポチャ丸', code: room.json.code!.toLowerCase() });
-    expect(joined.json.id).toBe(room.json.id);
-    expect(joined.json.host).toBe(false);
-    expect((await guest(`/api/kamo/live/${room.json.id}/start`, {})).status).toBe(403);
-    // 主が決めないかぎり、時間がたっても始まらない（だれでも入れる部屋とちがう）
-    s.clock.t += LIVE_LOBBY_MS + 1;
-    expect((await guest<Live>(`/api/kamo/live/${room.json.id}`)).json.status).toBe('lobby');
-    const started = await host<Live>(`/api/kamo/live/${room.json.id}/start`, { prepSec: 90 });
-    expect(started.json.status).toBe('prep');
-    // スタートしたあとは、新しい人は入れない
-    const late = browser(s.app, '192.0.2.9');
-    await late('/api/kamo/me');
-    expect((await late('/api/kamo/live/join', { name: 'ハネ太', code: room.json.code })).status).toBe(400);
-    await host(`/api/kamo/live/${room.json.id}/prep`, { prep: PREP });
-    const done = await guest<Live>(`/api/kamo/live/${room.json.id}/prep`, { prep: PREP });
-    expect(done.json.status).toBe('done');
-    expect(done.json.race!.pt).toBe(0);
-    expect(done.json.race!.overall).toHaveLength(2);
-    // 次のレース: 主だけが作れ、前のレースから見える。仲間は合言葉で入りなおす
-    expect((await guest('/api/kamo/live/room', { code: room.json.code })).status).toBe(403);
-    const next = await host<Live>('/api/kamo/live/room', { code: room.json.code });
-    expect(next.json.id).not.toBe(room.json.id);
-    expect(next.json.code).toBe(room.json.code);
-    expect((await guest<Live>(`/api/kamo/live/${room.json.id}`)).json.nextId).toBe(next.json.id);
-    expect((await guest<Live>('/api/kamo/live/join', { code: room.json.code })).json.id).toBe(next.json.id);
-  });
-
-  it('8人なら4羽ずつの2組に分けて走り、全体の順位は同じコースのタイムの順', async () => {
-    const s = setup();
-    const bs = Array.from({ length: 8 }, (_, i) => browser(s.app, `198.51.100.${i + 1}`));
-    for (const b of bs) await b('/api/kamo/me');
-    const room = await bs[0]!<Live>('/api/kamo/live/room', { name: 'カモゼロ' });
-    for (const [i, b] of bs.slice(1).entries())
-      expect((await b<Live>('/api/kamo/live/join', { name: `カモ${'イニサンシゴロクナナ'.slice(i, i + 1)}`, code: room.json.code })).status).toBe(200);
-    await bs[0]!(`/api/kamo/live/${room.json.id}/start`, { prepSec: 40 });
-    s.clock.t += 41_000;
-    const v = await bs[3]!<Live>(`/api/kamo/live/${room.json.id}`);
-    expect(v.json.status).toBe('done');
-    const r = v.json.race!;
-    expect(r.heats).toBe(2);
-    expect(r.field).toHaveLength(4);
-    expect(sameRace(r)).toBe(true);
-    expect(r.overall).toHaveLength(8);
-    expect(r.overall.filter((x) => x.me)).toHaveLength(1);
-    const times = r.overall.map((x) => x.time);
-    expect([...times].sort((a, b) => a - b)).toEqual(times);
-    expect(new Set(r.overall.map((x) => x.heat))).toEqual(new Set([1, 2]));
   });
 });
 

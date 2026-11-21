@@ -9,7 +9,6 @@ import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { makeCtx } from './helpers.ts';
 import { careerScore, closeSeason, newCareer, raceOptions, type Career, type Rival } from '../src/core/duckrace.ts';
-import { applyStartItems } from '../src/core/duckshop.ts';
 import { HANDICAP_BACK, HCAP_LABEL, handicapStep } from '../src/core/duckversus.ts';
 import { credit } from '../src/server/kamowallet.ts';
 import { careerHead, playTurn, quizHits, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
@@ -194,18 +193,13 @@ describe('KAMO CUP のサーバー', () => {
     expect(pub.player_id).toBeUndefined();
   });
 
-  it('すべてのレースをヒントなしで選んだときだけ「自力読み」が残る（結果は同じ）', async () => {
+  it('ヒントはいつも出すので、画面が「ヒントなし」を送っても「自力読み」は残らない（D207。結果は同じ）', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { c, run } = await season(s, b, { map: (t) => ({ ...t, nohint: true }) });
+    const { c, run } = await season(s, b, { map: (t) => ({ ...t, nohint: true }) as TurnChoice });
     const row = (await (await run()).json()) as { nohint: number; score: number };
-    expect(row.nohint).toBe(1);
+    expect(row.nohint).toBe(0);
     expect(row.score).toBeCloseTo(careerScore(c));
-    // 1つでもヒントありのレースがあれば付かない（別の人で確かめる）
-    const b2 = browser(s.app);
-    const p2 = await season(s, b2, { map: (t, k) => (k === 0 ? t : { ...t, nohint: true }) });
-    const row2 = (await (await p2.run()).json()) as { nohint: number };
-    expect(row2.nohint).toBe(0);
   });
 
   it('ほかの人の鍵で遊んだ手順は、その人の結果にならない（鍵はサーバーが決める）', async () => {
@@ -297,7 +291,7 @@ describe('同じ卵の全員の中の順位（R3）', () => {
     expect(row.turns).toBeUndefined();
   });
 
-  it('おかわりの卵は順位に入らない', async () => {
+  it('おかわりの卵（D207 で外した）は受け付けない。引退の記録も自動マッチングも今日の卵だけ', async () => {
     const s = setup();
     const b = browser(s.app);
     const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
@@ -308,10 +302,8 @@ describe('同じ卵の全員の中の順位（R3）', () => {
       turns.push(t);
       c = playTurn(c, key, t).career;
     }
-    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 1, name: 'ガー子', turns, quiz: QUIZ })).json()) as { rank: unknown };
-    expect(row.rank).toBeNull();
-    // おかわりの卵は1日1個まで（D145）: 2個目は受け付けない
-    expect((await b('/api/kamo/run', { date: today, eggNo: 2, name: 'ガー子', turns, quiz: QUIZ })).status).toBe(400);
+    expect((await b('/api/kamo/run', { date: today, eggNo: 1, name: 'ガー子', turns, quiz: QUIZ })).status).toBe(400);
+    expect((await b('/api/kamo/match', { date: today, eggNo: 1, raceNo: 0, stage: 'maiden' })).status).toBe(400);
   });
 });
 
@@ -531,25 +523,6 @@ describe('本番の設定（R12）', () => {
   });
 });
 
-describe('広告の差し込み口（R13）', () => {
-  it('既定は広告なし。設定すると画面に「枠を見せる」と伝える', async () => {
-    const s = setup();
-    expect(((await (await browser(s.app)('/api/kamo/me')).json()) as { ad: string }).ad).toBe('off');
-    const { ctx } = makeCtx(START);
-    const app = createApp({
-      ctx,
-      adminToken: 'x',
-      salt: 'salt',
-      publicOrigin: 'https://kamo.example',
-      kamoAd: 'placeholder',
-      deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
-      duckHtml: () => Promise.resolve(''),
-      getIp: () => '203.0.113.5',
-    });
-    expect(((await (await app.request('/api/kamo/me')).json()) as { ad: string }).ad).toBe('placeholder');
-  });
-});
-
 describe('自動マッチング（D078）', () => {
   it('G1 のカモが足りなければ、重賞のカモ（代わりのカモ）で埋める。同じクラスのカモがいれば先に入る（D116）', async () => {
     const s = setup();
@@ -654,7 +627,7 @@ describe('先週の殿堂（D081・D106）', () => {
         sc,
       );
     }
-    // おかわりは入らない
+    // 古いおかわりの卵の記録（D207 で外した）は入らない
     await s.ctx.db
       .run(`INSERT INTO kamo_run (player_id, network_key, date, egg_no, name, look, score, head, end_reason, strip, read_hits, beat, prize, turns, created_at)
       VALUES ('px', 'n', '2026-11-12', 1, 'おかわり', 1, 999, '決勝 1着', 'kanso', '[]', 0, 0, 0, '[]', '2026-11-12T10:00:00Z')`);
@@ -717,7 +690,8 @@ describe('留守のあいだの成績と宿敵（D082）', () => {
     await s.ctx.db.run("UPDATE kamo_versus SET losses = 5, wins = 0 WHERE player_id = (SELECT player_id FROM kamo_season WHERE name = 'ビー太')");
     const nb = (await (await b('/api/kamo/news')).json()) as News;
     expect(nb.nemesis?.losses).toBe(5);
-    const m2 = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 1, raceNo: 0, stage: 'maiden' })).json()) as Match;
+    // まだ組んでいないレースの番号で、次のマッチングを頼む
+    const m2 = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 0, raceNo: 20, stage: 'maiden' })).json()) as Match;
     expect(m2.rivals[0]!.nemesis).toBe(true);
     expect(m2.rivals[0]!.name).toBe('エー子');
   });
@@ -800,19 +774,14 @@ describe('今週のシーズンの順位（D083・D106）', () => {
 });
 
 describe('カモ小屋の引退したカモで対戦（D154）', () => {
-  it('引退したカモがカモ小屋に入り、挑戦状と部屋に出せる（ハンデは段の差の分だけ後ろから）。ほかの人のカモ小屋のカモは使えない', async () => {
+  it('引退したカモがカモ小屋に入り、挑戦状に出せる（ハンデは段の差の分だけ後ろから）。ほかの人のカモ小屋のカモは使えない', async () => {
     const s = setup();
     const a = browser(s.app, '203.0.113.5');
     const b = browser(s.app, '198.51.100.7');
-    const { key, today } = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
-    let c: Career = { ...newCareer(today, key, 1), name: 'ガー子' };
-    const turns: TurnChoice[] = [];
-    for (let k = 0; c.stage !== 'retired'; k++) {
-      const t = defaultChoice(c, key, k).turn;
-      turns.push(t);
-      c = playTurn(c, key, t).career;
-    }
-    const rec = (await (await a('/api/kamo/run', { date: today, eggNo: 1, name: 'ガー子', turns, quiz: QUIZ })).json()) as { id: number; duck?: unknown };
+    // 今日の卵を引退まで育てる
+    const p = await season(s, a);
+    const c = p.c;
+    const rec = (await (await p.run()).json()) as { id: number; duck?: unknown };
     // 引退したときのカモ（隠れた能力をふくむ）は、記録の公開の形には出さない
     expect(rec.duck).toBeUndefined();
     expect(((await (await a(`/api/kamo/run/${rec.id}`)).json()) as { duck?: unknown }).duck).toBeUndefined();
@@ -839,107 +808,39 @@ describe('カモ小屋の引退したカモで対戦（D154）', () => {
     };
     expect(r.field[r.ownerAt]!.back ?? 0).toBe(HANDICAP_BACK[step]! - HANDICAP_BACK[0]!);
     expect(r.field[r.me]!.back).toBeUndefined();
-    // カモ小屋のカモで招待レース
-    const room = (await (await a('/api/kamo/live/room', { run: rec.id })).json()) as { members: { me: boolean; duck: string; hcap: number }[] };
-    expect(room.members.find((m) => m.me)).toMatchObject({ duck: 'ガー子', hcap: step });
   }, 60000);
 });
 
-describe('いっしょに走る調教（D160）', () => {
-  it('相手は自分のカモ小屋のカモで、段が合っていること。ほかの人のカモ・ちがう段は走れない', async () => {
+describe('外した要素（D207）', () => {
+  it('ファイナルレース・おかわりの組・いっせいレース・招待レース・リーグ・道具の API はもうない', async () => {
     const s = setup();
-    const a = browser(s.app, '203.0.113.5');
-    const b = browser(s.app, '198.51.100.7');
-    const { key, today } = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
-    let c: Career = { ...newCareer(today, key, 1), name: 'ガー子' };
-    const turns: TurnChoice[] = [];
-    for (let k = 0; c.stage !== 'retired'; k++) {
-      const t = defaultChoice(c, key, k).turn;
-      turns.push(t);
-      c = playTurn(c, key, t).career;
-    }
-    const rec = (await (await a('/api/kamo/run', { date: today, eggNo: 1, name: 'ガー子', turns, quiz: QUIZ })).json()) as { id: number };
-    const step = handicapStep(c);
-    const turn = (partner: unknown) => ({ week: today, name: 'ガーニ', turn: { option: 0, training: 'run', food: 'pan', partner } });
-    await a('/api/kamo/season/slot', { kind: 'free' });
-    expect((await a('/api/kamo/season/turn', turn({ id: rec.id, step: (step + 1) % 5 }))).status).toBe(400);
-    const ok = await a('/api/kamo/season/turn', turn({ id: rec.id, step }));
-    expect(ok.status, await ok.clone().text()).toBe(200);
-    const v = (await (await a('/api/kamo/season')).json()) as { turns: TurnChoice[] };
-    expect(v.turns[0]!.partner).toEqual({ id: rec.id, step });
-    // ほかの人のカモ小屋のカモは使えない
-    const bt = ((await (await b('/api/kamo/me')).json()) as { today: string }).today;
-    await b('/api/kamo/season/slot', { kind: 'free' });
-    expect(
-      (await b('/api/kamo/season/turn', { week: bt, name: 'ポチャ丸', turn: { option: 0, training: 'run', food: 'pan', partner: { id: rec.id, step } } }))
-        .status,
-    ).toBe(400);
-  }, 60000);
-});
-
-describe('仲間内リーグ（D084）', () => {
-  type Rival = import('../src/core/duckrace.ts').Rival;
-  interface League {
-    code: string;
-    name: string;
-    members: number;
-    rows: { duck: string | null; me: boolean }[];
-  }
-
-  it('リーグを作って招待コードで入ると、今日の卵の仲間の順位が見え、仲間のカモがマッチングで先に入る', async () => {
-    const s = setup();
-    const a = browser(s.app, '203.0.113.5');
-    const b = browser(s.app, '198.51.100.7');
-    const c3 = browser(s.app, '192.0.2.9');
-    const { code } = (await (await a('/api/kamo/league', { name: 'カモ部' })).json()) as { code: string };
-    expect(code).toMatch(/^[2-9A-HJKMNP-Z]{6}$/);
-    expect((await b(`/api/kamo/league/${code.toLowerCase()}/join`, {})).status).toBe(200);
-    // 名前の NG・ない番号
-    expect((await a('/api/kamo/league', { name: 'abc1' })).status).toBe(400);
-    expect((await b('/api/kamo/league/ZZZZZZ/join', {})).status).toBe(404);
-
-    // A さんと C さん（仲間ではない）が引退する
-    for (const [br, name] of [
-      [a, 'エー子'],
-      [c3, 'シー助'],
-    ] as const)
-      await (await season(s, br, { name })).run();
-    const la = (await (await a('/api/kamo/league')).json()) as League[];
-    expect(la[0]!.name).toBe('カモ部');
-    expect(la[0]!.members).toBe(2);
-    expect(la[0]!.rows.map((r) => [r.duck, r.me])).toEqual([
-      ['エー子', true],
-      [null, false],
-    ]);
-
-    // B さんのマッチング: 仲間の A さんのカモが先頭で、仲間の印つき
-    const mb = (await (await b('/api/kamo/me')).json()) as { today: string };
-    const m = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 0, raceNo: 0, stage: 'maiden' })).json()) as { rivals: Rival[] };
-    expect(m.rivals[0]!.name).toBe('エー子');
-    expect(m.rivals[0]!.mate).toBe(true);
-    expect(m.rivals.find((r) => r.name === 'シー助')?.mate).toBeUndefined();
+    const b = browser(s.app);
+    await b('/api/kamo/me');
+    for (const path of ['/api/kamo/last', '/api/kamo/last/race', '/api/kamo/extra', '/api/kamo/league', '/api/kamo/live/waiting'])
+      expect((await b(path)).status, path).toBe(404);
+    for (const path of [
+      '/api/kamo/last/entry',
+      '/api/kamo/last/bet',
+      '/api/kamo/extra/entry',
+      '/api/kamo/live/join',
+      '/api/kamo/live/room',
+      '/api/kamo/league',
+      '/api/kamo/item/use',
+    ])
+      expect((await b(path, {})).status, path).toBe(404);
   });
 
-  it('リーグの中だけの呼び名を付けられる（英字もよい。NG・記号ははねる。入っていないリーグは変えられない）', async () => {
+  it('いっしょに走る調教の相手を送っても、結果は相手なしと同じ（D207。core も相手を見ない）', async () => {
     const s = setup();
-    const a = browser(s.app, '203.0.113.5');
-    const b = browser(s.app, '198.51.100.7');
-    const { code } = (await (await a('/api/kamo/league', { name: 'リスナー' })).json()) as { code: string };
-    interface Nicked {
-      rows: { nick: string; me: boolean }[];
-    }
-    expect((await a(`/api/kamo/league/${code}/nick`, { nick: 'kamo_fan01' })).status).toBe(200);
-    const la = (await (await a('/api/kamo/league')).json()) as Nicked[];
-    expect(la[0]!.rows.find((r) => r.me)!.nick).toBe('kamo_fan01');
-    expect((await a(`/api/kamo/league/${code}/nick`, { nick: 'バカ' })).status).toBe(400);
-    expect((await a(`/api/kamo/league/${code}/nick`, { nick: 'http://x.example' })).status).toBe(400);
-    expect((await a(`/api/kamo/league/${code}/nick`, { nick: 'あ'.repeat(13) })).status).toBe(400);
-    // 入っていない人は変えられない
-    expect((await b(`/api/kamo/league/${code}/nick`, { nick: 'よこどり' })).status).toBe(404);
-    // 空にすると自動の呼び名に戻る
-    const back = (await (await a(`/api/kamo/league/${code}/nick`, { nick: '' })).json()) as { nick: string };
-    expect(back.nick).not.toBe('kamo_fan01');
-    expect(back.nick.length).toBeGreaterThan(0);
+    const a = browser(s.app);
+    const { key, today } = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
+    const plain: TurnChoice = { option: 0, training: 'run', food: 'pan' };
+    await a('/api/kamo/season/slot', { kind: 'free' });
+    const ok = await a('/api/kamo/season/turn', { week: today, name: 'ガーニ', turn: { ...plain, partner: { id: 1, step: 4 } } });
+    expect(ok.status, await ok.clone().text()).toBe(200);
+    const v = (await (await a('/api/kamo/season')).json()) as { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> };
+    const c = replaySeason(key, today, 'ガーニ', v);
+    expect(c.races[0]!.place).toBe(playTurn({ ...newCareer(today, key), name: 'ガーニ' }, key, plain).place);
   });
 });
 
@@ -989,76 +890,32 @@ describe('pt の使い道（D103）', () => {
     expect(w2.equip.frame).toBeUndefined();
   }, 60000);
 
-  it('pt のエサ（D158）: 今日の卵で1日1つ。走ったときに pt が減る。足りなければ走れない。おかゆはやる気が下がっていないと選べない', async () => {
+  it('pt で買うエサ（D158）は D207 で外した: 特上ごちそう・プロテインは pt があっても選べず、pt も減らない。無料のとくべつなエサは選べる', async () => {
     const s = setup();
     const b = browser(s.app);
     const { today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
     await credit(s.ctx, await pidOf(s, b), 'test', '1', 300);
     const turn = (food: string) => ({ week: today, name: 'ガー子', turn: { option: 0, training: 'run', food } });
-    // やる気がふつうのときは、おかゆは選べない
     expect((await b('/api/kamo/season/slot', { kind: 'free' })).status).toBe(200);
+    for (const food of ['gochiso', 'protein']) {
+      const r = await b('/api/kamo/season/turn', turn(food));
+      expect(r.status, food).toBe(400);
+      expect(((await r.json()) as { error: string }).error).toContain('もう選べません');
+    }
+    expect(((await (await b('/api/kamo/wallet')).json()) as W).pt).toBe(300);
+    // やる気がふつうのときは、おかゆは選べない
     expect((await b('/api/kamo/season/turn', turn('okayu'))).status).toBe(400);
-    expect((await b('/api/kamo/season/turn', turn('gochiso'))).status).toBe(200);
-    const w = (await (await b('/api/kamo/wallet')).json()) as W & { recent: { kind: string; amount: number; note?: string | null }[] };
-    expect(w.pt).toBe(100);
-    expect(w.recent.some((x) => x.kind === 'food' && x.amount === -200)).toBe(true);
-    // 2つ目の pt のエサは、同じ日には選べない
-    await b('/api/kamo/season/slot', { kind: 'free' });
-    expect((await b('/api/kamo/season/turn', turn('protein'))).status).toBe(400);
     // サイダーはいつでも
     expect((await b('/api/kamo/season/turn', turn('cider'))).status).toBe(200);
-    expect(((await (await b('/api/kamo/wallet')).json()) as W).pt).toBe(100);
-    // pt が足りない人は走れない
-    const p = browser(s.app, '198.51.100.7');
-    const t2 = ((await (await p('/api/kamo/me')).json()) as { today: string }).today;
-    await p('/api/kamo/season/slot', { kind: 'free' });
-    const r = await p('/api/kamo/season/turn', { week: t2, name: 'ポチャ丸', turn: { option: 0, training: 'run', food: 'protein' } });
-    expect(r.status).toBe(400);
-    expect(((await r.json()) as { error: string }).error).toContain('pt が足りません');
+    expect(((await (await b('/api/kamo/wallet')).json()) as W).pt).toBe(300);
   });
-
-  it('道具はおかわりの卵だけ・1つの卵に1つ。サーバーも同じ道具で再現する', async () => {
-    const s = setup();
-    const b = browser(s.app);
-    const { key, today } = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-    await credit(s.ctx, await pidOf(s, b), 'test', '1', 1000);
-    expect((await b('/api/kamo/item/use', { date: today, eggNo: 0, item: 'kotsu' })).status).toBe(400);
-    const w = (await (await b('/api/kamo/item/use', { date: today, eggNo: 1, item: 'kotsu' })).json()) as W;
-    expect(w.pt).toBe(800);
-    expect((await b('/api/kamo/item/use', { date: today, eggNo: 1, item: 'gochiso' })).status).toBe(400);
-    // 画面と同じように、道具を足したカモで遊ぶ
-    let c: Career = applyStartItems({ ...newCareer(today, key, 1), name: 'ガー子' }, ['kotsu'], key);
-    expect(Object.keys(c.kotsu ?? {})).toHaveLength(1);
-    const turns: TurnChoice[] = [];
-    for (let k = 0; c.stage !== 'retired'; k++) {
-      const t: TurnChoice = {
-        option: 0,
-        training: 'run',
-        food: (['pan', 'sakana', 'aona'] as const)[k % 3]!,
-        ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}),
-      };
-      turns.push(t);
-      c = playTurn(c, key, t).career;
-    }
-    const row = (await (await b('/api/kamo/run', { date: today, eggNo: 1, name: 'ガー子', turns, quiz: QUIZ })).json()) as { score: number; head: string };
-    expect(row.score).toBeCloseTo(careerScore(c));
-    expect(row.head).toBe(careerHead(c));
-  }, 60000);
 
   it('引退カードのリンクから来た人が今日の卵の1戦を走ると、シェアした人と来た人の両方に 100pt（D152。シェアのお礼 D104 はなくした）', async () => {
     const s = setup();
     const a = browser(s.app, '203.0.113.5');
     const v = browser(s.app, '198.51.100.7');
-    // シェアした人: おかわりの卵を引退まで育てて、カードの記録を残す
-    const { key, today } = (await (await a('/api/kamo/me')).json()) as { key: string; today: string };
-    let c: Career = { ...newCareer(today, key, 1), name: 'ガー子' };
-    const turns: TurnChoice[] = [];
-    for (let k = 0; c.stage !== 'retired'; k++) {
-      const t = defaultChoice(c, key, k).turn;
-      turns.push(t);
-      c = playTurn(c, key, t).career;
-    }
-    const rec = (await (await a('/api/kamo/run', { date: today, eggNo: 1, name: 'ガー子', turns, quiz: QUIZ })).json()) as { id: number };
+    // シェアした人: 今日の卵を引退まで育てて、カードの記録を残す
+    const rec = (await (await (await season(s, a)).run()).json()) as { id: number };
     const before = ((await (await a('/api/kamo/wallet')).json()) as W).pt;
     expect((await a('/api/kamo/share', {})).status).toBe(404);
     // 自分のカードから来ても数えない

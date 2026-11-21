@@ -14,8 +14,6 @@ PUBLIC_ORIGIN = "https://play.kamocup.workers.dev"
 # 規約・プライバシーに出す運営者と問い合わせ先（公開前に入れる）
 KAMO_OPERATOR = "KAMO CUP 運営"
 KAMO_CONTACT = ""
-# おかわりの卵の前の広告（off: 出さない／placeholder: 広告の枠だけ見せる。広告の会社と契約したら ads.ts を置きかえる）
-KAMO_AD = "off"
 # ベータの席の数（先着。0 で席なし。D184）と、満席のときに案内する公式の SNS の URL
 KAMO_BETA_SEATS = "30"
 KAMO_SNS_URL = ""

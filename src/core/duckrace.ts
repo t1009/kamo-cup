@@ -265,8 +265,6 @@ export interface Entrant {
   waza?: Waza[];
   /** ついている悪いくせ（D113）。 */
   kuse?: Kuse[];
-  /** 仲間（同じリーグの人）のカモ。 */
-  mate?: boolean;
   name: string;
   /** 枠番（1〜6）。 */
   lane: number;
@@ -308,7 +306,7 @@ export const LAT_IN_GAP_SENKO = 3;
 
 /**
  * コースの状態（D161）。前の晩の天気で、その日の昼のレースのコースが変わる（全員おなじ）。
- * 良はふつう。やや重・重は、陸がぬかるんで遅く（重いカモほど沈む）、水は増水して速い。夜のレース（KAMO CUP・ファイナル）と対戦は、整えたコースで良。
+ * 良はふつう。やや重・重は、陸がぬかるんで遅く（重いカモほど沈む）、水は増水して速い。夜のレース（KAMO CUP）と対戦は、整えたコースで良。
  */
 export type Going = 'ryo' | 'yayaomo' | 'omo';
 export const GOING_LABEL: Record<Going, string> = { ryo: '良', yayaomo: 'やや重', omo: '重' };
@@ -656,8 +654,6 @@ export const WAZA_BASE = 0.015;
 export const WAZA_FIT = 0.07;
 /** 風よけ（すぐ前にカモがいるとき）の速さ。差しは大きめ。 */
 export const DRAFT = 0.04;
-/** お守り（おかわりの卵の道具）の、未勝利戦での調子のよさ（D103）。 */
-export const CHARM_COND = 0.04;
 /**
  * 作戦の形（D100。競馬のように差しが決まる）: 先行は前半に飛ばして前に出て、最後の直線でばてる。ほかの先行が多いほど、よけいにばてる。
  * 差しは前半を後ろで控え、最後の直線（残り35%）で一気に伸びる。先行が多い（ペースが速い）ほど、よく伸びる。
@@ -1556,8 +1552,6 @@ export interface RaceRecord {
   lastRank?: number;
   /** このレースで覚えたわざ。 */
   learned?: Waza[];
-  /** いっしょに走る調教の相手（カモ小屋のカモの記録の番号と、その段。D160）。 */
-  partner?: Partner;
   /** コースの状態（やや重・重のときだけ。D161。称号に使う）。 */
   going?: Going;
 }
@@ -1566,7 +1560,7 @@ export interface Career {
   /** 血統（今週の卵で、親を選んだとき。D128）。 */
   lineage?: Lineage;
   date: string;
-  /** その日の何個目の卵か（0 = 今日の卵。全員同じで、順位と pt に入る。1 以上は「おかわり」で毎回ちがう卵）。 */
+  /** その日の何個目の卵か（0 = 今日の卵。1 以上は D207 で外した「おかわり」の古い記録だけ）。 */
   eggNo: number;
   /** かえったときの能力（育つ前。珍しさの比べに使う）。 */
   egg: Ability;
@@ -1584,8 +1578,6 @@ export interface Career {
   waza?: Waza[];
   /** わざのコツ（KOTSU_NEED つで覚える）。 */
   kotsu?: Partial<Record<Waza, number>>;
-  /** お守り（おかわりの卵の道具。未勝利戦のあいだ調子が少しよい。D103）。 */
-  charm?: boolean;
   /** 生まれつきのくせ（D115）。 */
   kuse?: Kuse[];
   /** 重賞でためた収得賞金（G1_LINE で G1 へ。D112）。 */
@@ -1670,7 +1662,7 @@ export function lookFor(playerKey: string, date: string): number {
 
 /**
  * 新しい現役生活（卵がかえる）。
- * @param eggNo 0 = 今日の卵（全員同じ）。1 以上はおかわり（その人だけの、毎回ちがう卵。順位と pt には入らない）
+ * @param eggNo 0 = 今日の卵。1 以上はおかわりの卵（その人だけの卵。D207 で外したが、古い記録の形とシミュレーションのために残す）
  */
 export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: Lineage): Career {
   const tag = eggNo ? `${date}#${eggNo}` : date;
@@ -1767,7 +1759,8 @@ export function traitHint(a: Ability, seed: number): { trait: Quirk; text: strin
 export type BaseFood = 'pan' | 'sakana' | 'aona';
 /**
  * エサ。いつものエサ3つと、とくべつなエサ（D158）。とくべつなエサは一長一短で、区間とは結びつかない。
- * サイダーはいつでも・おかゆはやる気が下がっているとき・お祝いケーキは勝ったあと（どれも無料）。特上ごちそう・プロテインは pt で買う（今日の卵だけ、1日1つ）。
+ * サイダーはいつでも・おかゆはやる気が下がっているとき・お祝いケーキは勝ったあと（どれも無料）。
+ * 特上ごちそう・プロテインは pt で買うエサだった（D158）。D207 で外したので選べないが、古い手順を再現するために残す。
  */
 export type Food = BaseFood | 'cider' | 'okayu' | 'cake' | 'gochiso' | 'protein';
 export const FOOD_LABEL: Record<Food, string> = {
@@ -1793,7 +1786,7 @@ export const SPECIAL_FOODS: Record<Exclude<Food, BaseFood>, { price: number; not
   gochiso: { price: 200, note: '調子がとても上がる。そのかわり、このレースは気が強くなって入れ込みやすい' },
   protein: { price: 150, note: '調教の伸びが3倍。そのかわり、おなかが重くて、このレースは調子が下がる' },
 };
-/** pt で買うエサ（今日の卵だけ。1日 PREMIUM_PER_DAY つまで）。 */
+/** pt で買うエサ（D158。D207 で外した。新しい1戦では受け付けない（src/server/kamoseason.ts）が、古い手順の再現のために残す）。 */
 export const PREMIUM_FOODS: readonly Food[] = ['gochiso', 'protein'];
 export const PREMIUM_PER_DAY = 1;
 /** 対戦・夜のレースの支度で選べるエサ（その場の条件がいらない無料のもの）。 */
@@ -1815,57 +1808,6 @@ export function foodRaceEffect(a: Ability, f: Food): { cond: number; ability: Ab
   if (f === 'gochiso') return { cond: 0.06, ability: bump('temper') };
   if (f === 'protein') return { cond: -0.04, ability: a };
   return { cond: 0, ability: a };
-}
-
-/** 調教の相手のハンデの段の上限（0〜4）。 */
-const PARTNER_STEP_MAX = 4;
-
-/** いっしょに走る調教の相手（カモ小屋の引退したカモ。id は引退の記録の番号、step はハンデの段 0〜4。D160）。 */
-export interface Partner {
-  id: number;
-  step: number;
-}
-
-/** いまのカモの段（未勝利 0・L 1・重賞 2・G1 3。相手の段とくらべる）。 */
-export const careerStep = (c: Career): number => Math.max(c.peak ?? 0, classIndex(c.stage), 0);
-
-/** いっしょに走る調教の伸びの倍率（相手が上の段 growUp・同じ段 growSame）と、上の段の相手に疲れて下がる調子（tiredCond）。 */
-const PARTNER = { growUp: 1.5, growSame: 1.25, tiredCond: -0.02 } as const;
-
-/**
- * いっしょに走る調教の効き方（D160）。
- * - 相手がいまのカモより上の段: 調教の伸び 1.5 倍。そのかわり、ついていくのに疲れて、このレースの調子 -0.02（がまん強いカモは平気）
- * - 同じ段: 伸び 1.25 倍。下の段: 伸びはふつう
- * - 性格: 負けず嫌いは上の段の相手に燃える・さびしがりは相手がいるとうれしい・お調子者は下の段の相手に先輩気分（どれもやる気 +1）
- */
-export function partnerEffect(c: Career, p: Partner | undefined): { grow: number; cond: number; mot: number; note: string | null } {
-  if (!p) return { grow: 1, cond: 0, mot: 0, note: null };
-  const a = c.ability;
-  const diff = p.step - careerStep(c);
-  const grow = diff >= 1 ? PARTNER.growUp : diff === 0 ? PARTNER.growSame : 1;
-  const cond = diff >= 1 && statOf(a, 'grit') < 1 ? PARTNER.tiredCond : 0;
-  const note =
-    hasTrait(a, 'makezugirai') && diff >= 1
-      ? '格上の相手に、負けじと張り切った'
-      : hasTrait(a, 'sabishigari')
-        ? 'ひとりじゃなくて、うれしそう'
-        : hasTrait(a, 'ochoshi') && diff <= -1
-          ? '先輩気分で、ご機嫌'
-          : null;
-  return { grow, cond, mot: note ? 1 : 0, note };
-}
-
-/** その相手と、いまいっしょに走れるか（休む日・ふれあう日はだめ・同じ相手は1日1回）。 */
-export function partnerAvailable(c: Career, p: Partner, training: Training): boolean {
-  return (
-    trainedSection(training) !== null &&
-    Number.isInteger(p.id) &&
-    p.id > 0 &&
-    Number.isInteger(p.step) &&
-    p.step >= 0 &&
-    p.step <= PARTNER_STEP_MAX &&
-    !c.races.some((r) => r.partner?.id === p.id)
-  );
 }
 
 /** エサでの調教の伸びの倍率（サイダーは半分・プロテインは3倍）。 */
@@ -2110,7 +2052,7 @@ export const RACE_SUFFIX: Record<'yosen' | 'junkessho' | 'g2', readonly [string,
 /** G1 のレース名。 */
 export const G1_NAME = 'KAMO CUP';
 
-/** ファイナルレース（D130）の記録のレース名の番号（src/core/duckcup.ts の LAST_TITLE と同じ。duckcup.ts がこのファイルを読むので、ここでは数で持つ）。 */
+/** ファイナルレース（D130。D207 で外した）の記録のレース名の番号。古い記録を読むために残す。 */
 export const LAST_RACE_TITLE = -2;
 
 /**
@@ -2118,7 +2060,7 @@ export const LAST_RACE_TITLE = -2;
  * @param stage そのレースの格（L = yosen・G3 = junkessho・G2 = g2・G1 = kessho）
  */
 export function raceTitle(stage: Stage, title: number | undefined, en = false): string | null {
-  // 毎晩21時15分のファイナルレース（title が -2。src/core/duckcup.ts の LAST_TITLE。D130）
+  // 毎晩21時15分のファイナルレース（title が -2。D130。D207 で外したが、古い記録の名前に使う）
   if (title === LAST_RACE_TITLE) return en ? 'Final Race' : 'ファイナルレース';
   // G1: 人が足りない夜のメインレース（title が -1。src/core/duckcup.ts の MAIN_TITLE）のほかは KAMO CUP
   if (stage === 'kessho') return title === -1 ? (en ? 'Main Race' : 'メインレース') : G1_NAME;
@@ -2216,8 +2158,6 @@ export interface Rival {
   gid?: number;
   /** あなたの宿敵のカモ。 */
   nemesis?: boolean;
-  /** 仲間（同じリーグの人）のカモ。 */
-  mate?: boolean;
   /** 覚えていたわざ。 */
   waza?: Waza[];
   /** ついていた悪いくせ（D113）。 */
@@ -2277,11 +2217,7 @@ export function nextField(
         name: c.name,
         lane,
         ability: train(c.ability, training),
-        cond:
-          (training === 'rest' ? PLAYER_COND.rest : (r() - RAND_CENTER) * PLAYER_COND.spread) +
-          extraCond +
-          wazaCond +
-          (c.charm && c.stage === 'maiden' ? CHARM_COND : 0),
+        cond: (training === 'rest' ? PLAYER_COND.rest : (r() - RAND_CENTER) * PLAYER_COND.spread) + extraCond + wazaCond,
         look: c.look,
         isPlayer: true,
         tactic: mine,
@@ -2310,7 +2246,6 @@ export function nextField(
         tactic: tournament ? rv.tactic : 'jizai',
         owner: rv.owner,
         ...(rv.nemesis ? { nemesis: true } : {}),
-        ...(rv.mate ? { mate: true } : {}),
         ...(rv.waza?.length ? { waza: rv.waza } : {}),
         ...(rv.kuse?.length ? { kuse: rv.kuse } : {}),
       });
@@ -2381,9 +2316,6 @@ export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
 
 /** 1レースで覚えるわざの数の上限（一度に何個も覚えると、ありがたみがない）。 */
 export const WAZA_PER_RACE = 1;
-
-/** 1レースの調教の伸びの倍率の上限（エサ × いっしょに走る相手）。 */
-const GROW_RATE_MAX = 3;
 
 /**
  * 着順を受けて、次の段階へ進める。
@@ -2466,10 +2398,10 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       stage = 'retired';
     }
   }
-  // 伸びの倍率: エサ（D158）× いっしょに走る相手（D160）。合わせて3倍まで。版2は成長の型の倍率もかける（D204）
+  // 伸びの倍率: エサ（D158）。版2は成長の型の倍率もかける（D204）
   const v2 = careerV2(c);
   const typeGrow = v2 ? GROWTH[growthOf(c)].grow : 1;
-  let ability = grow(c.ability, rec.training, Math.min(GROW_RATE_MAX, growRate(rec.food) * partnerEffect(c, rec.partner).grow) * typeGrow);
+  let ability = grow(c.ability, rec.training, growRate(rec.food) * typeGrow);
   // 版2: 成長の型の peak 戦を過ぎると、1戦ごとに衰える
   if (v2 && races.length > GROWTH[growthOf(c)].peak) ability = shiftSections(ability, -DECLINE_PER_RACE);
   if (stage !== c.stage && stage !== 'retired') {

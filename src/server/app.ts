@@ -22,26 +22,10 @@ import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
 import { getSeason, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
 import { cupMine, cupTick, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
-import { cancelLast, enterLast, getLastRace, lastMine, placeLastBet } from './kamolast.ts';
 import { createWatch, setWatchDelay, startWatch, watchView } from './kamowatch.ts';
-import { cancelExtra, enterExtra, extraMine } from './kamoextra.ts';
-import {
-  createDuel,
-  createRoom,
-  getDuel,
-  getLive,
-  joinLive,
-  leaveLive,
-  liveWaiting,
-  myDuels,
-  myStable,
-  prepLive,
-  runDuel,
-  setDuel,
-  startRoom,
-} from './kamoduel.ts';
+import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamoduel.ts';
 import { COURSES, RULES_LATEST, WEATHER_LABEL } from '../core/duckrace.ts';
-import { buyDeco, equipDeco, settleFinals, useItem, walletView } from './kamowallet.ts';
+import { buyDeco, equipDeco, settleFinals, walletView } from './kamowallet.ts';
 import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts';
 import { buyTicket, settleTickets, ticketView } from './kamoticket.ts';
 import { pickTitle, seeTitles, titlesView } from './kamotitles.ts';
@@ -55,16 +39,11 @@ import { pressHtml } from './presskit.ts';
 import { betaView, claimSeat } from './kamobeta.ts';
 import { listFeedback, postFeedback } from './kamofeedback.ts';
 import {
-  acceptableDates,
   cardDataOf,
-  createLeague,
   createMatch,
   getAlbum,
   getHall,
   getNews,
-  joinLeague,
-  myLeagues,
-  setLeagueNick,
   getRun,
   issueTransfer,
   jstDate,
@@ -104,8 +83,6 @@ export interface AppDeps {
   betaSeats?: number;
   /** 公式の SNS の URL（満席のときの「次の募集はこちら」。環境変数 KAMO_SNS_URL）。 */
   snsUrl?: string;
-  /** おかわりの卵の前の広告（off / placeholder。環境変数 KAMO_AD）。 */
-  kamoAd?: string;
   /** 接続元の IP。 */
   getIp: (c: Context) => string;
   /** 開発用: 時計を進める（本番では undefined）。 */
@@ -276,7 +253,6 @@ export function createApp(deps: AppDeps) {
       today: jstDate(ctx.now()),
       operator: deps.kamoOperator ?? '',
       contact: deps.kamoContact ?? '',
-      ad: deps.kamoAd === 'placeholder' ? 'placeholder' : 'off',
       rules: RULES_LATEST,
       login: { providers: PROVIDERS.filter((p) => deps.oauth?.[p]), linked: await linkedProviders(ctx, pid) },
       beta: deps.betaSeats ? await betaView(ctx, deps.betaSeats, pid) : null,
@@ -325,23 +301,6 @@ export function createApp(deps: AppDeps) {
     if (!pid) return c.json({ lastId: since, races: 0, wins: 0, podium: 0, recent: [], nemesis: null, invite: { total: 0, paid: 0, welcomedBy: null } });
     return c.json({ ...(await getNews(ctx, pid, since)), invite: await inviteStats(ctx, pid) });
   });
-  /** 仲間内リーグ: 自分のリーグと今日の順位・作る・入る・呼び名。 */
-  app.get('/api/kamo/league', async (c) => {
-    const pid = playerId(c, false);
-    return c.json(pid ? await myLeagues(ctx, pid, jstDate(ctx.now())) : []);
-  });
-  app.post('/api/kamo/league', async (c) => {
-    limit(c);
-    return c.json(await createLeague(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
-  });
-  app.post('/api/kamo/league/:code/join', async (c) => {
-    limit(c);
-    return c.json(await joinLeague(ctx, playerId(c, true)!, c.req.param('code')));
-  });
-  app.post('/api/kamo/league/:code/nick', async (c) => {
-    limit(c);
-    return c.json(await setLeagueNick(ctx, playerId(c, true)!, c.req.param('code'), await c.req.json().catch(() => null)));
-  });
   /** 的中カード（D167）: 作る（当てた人だけ）・読む（だれでも）。 */
   app.post('/api/kamo/hitcard', async (c) => {
     limit(c);
@@ -365,13 +324,12 @@ export function createApp(deps: AppDeps) {
     limit(c);
     return c.json(await buyTicket(ctx, deps.salt, await who(c), await c.req.json().catch(() => null)));
   });
-  /** pt の財布（決勝の的中もここで足す）・pt 専用の飾りを買う／つける・おかわりの卵の道具を使う（D103）。 */
+  /** pt の財布（決勝の的中もここで足す）・pt 専用の飾りを買う／つける（D103）。 */
   app.get('/api/kamo/wallet', async (c) => {
     const pid = playerId(c, false);
     if (!pid) return c.json({ pt: 0, owned: [], equip: {}, recent: [] });
     const today = jstDate(ctx.now());
     await settleFinals(ctx, pid, today, (d) => getMain(ctx, deps.salt, pid, d));
-    await settleFinals(ctx, pid, today, (d) => getLastRace(ctx, deps.salt, pid, d), 'last');
     await settleTickets(ctx, deps.salt, pid, today);
     return c.json(await walletView(ctx, pid));
   });
@@ -388,10 +346,6 @@ export function createApp(deps: AppDeps) {
     limit(c);
     const body = (await c.req.json().catch(() => null)) as { from?: unknown } | null;
     return c.json(await landInvite(ctx, playerId(c, true)!, body?.from));
-  });
-  app.post('/api/kamo/item/use', async (c) => {
-    limit(c);
-    return c.json(await useItem(ctx, playerId(c, true)!, acceptableDates(ctx.now()), await c.req.json().catch(() => null)));
   });
   /** どこでやめているかを数える（決まった名前の出来事だけ。1人1日1回）。 */
   app.post('/api/kamo/ev', async (c) => {
@@ -415,47 +369,6 @@ export function createApp(deps: AppDeps) {
     const pid = playerId(c, true)!;
     await setCupPrep(ctx, pid, await c.req.json().catch(() => null));
     return c.json(await cupMine(ctx, deps.salt, pid));
-  });
-  /** 毎晩21時15分のファイナルレース（D130）: 今夜の自分の欄・申し込む（調教とエサ）・やめる。 */
-  app.get('/api/kamo/last', async (c) => {
-    const pid = playerId(c, true)!;
-    await cupTick(ctx, deps.salt);
-    return c.json(await lastMine(ctx, deps.salt, pid));
-  });
-  app.post('/api/kamo/last/entry', async (c) => {
-    limit(c);
-    const pid = playerId(c, true)!;
-    await enterLast(ctx, deps.salt, pid, await c.req.json().catch(() => null));
-    return c.json(await lastMine(ctx, deps.salt, pid));
-  });
-  /** ファイナルレースの予想（D131）: 1組の出走表・人数・倍率・結果と、予想する（20時30分から21時15分まで）。 */
-  app.get('/api/kamo/last/race', async (c) => {
-    await cupTick(ctx, deps.salt);
-    return c.json(await getLastRace(ctx, deps.salt, playerId(c, false), jstDate(ctx.now())));
-  });
-  app.post('/api/kamo/last/bet', async (c) => {
-    limit(c);
-    const w = await who(c);
-    await placeLastBet(ctx, w, await c.req.json().catch(() => null));
-    return c.json(await getLastRace(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
-  });
-  /** おかわりの組（D145）: 今夜の自分の欄・申し込む（手順と調教・エサ・作戦）・やめる。 */
-  app.get('/api/kamo/extra', async (c) => {
-    const pid = playerId(c, true)!;
-    await cupTick(ctx, deps.salt);
-    return c.json(await extraMine(ctx, pid));
-  });
-  app.post('/api/kamo/extra/entry', async (c) => {
-    limit(c);
-    const w = await who(c);
-    await enterExtra(ctx, deps.salt, w, await c.req.json().catch(() => null));
-    return c.json(await extraMine(ctx, w.playerId));
-  });
-  app.post('/api/kamo/extra/cancel', async (c) => {
-    limit(c);
-    const pid = playerId(c, true)!;
-    await cancelExtra(ctx, pid);
-    return c.json(await extraMine(ctx, pid));
   });
   /** 毎晩20時20分ごろの通知（D148）: 鍵（ないなら null）・送り先を残す・やめる。 */
   app.get('/api/kamo/push', (c) => c.json({ key: deps.vapid?.publicKey ?? null }));
@@ -492,12 +405,6 @@ export function createApp(deps: AppDeps) {
   app.post('/api/kamo/watch/:code/start', async (c) => {
     limit(c);
     return c.json(await startWatch(ctx, deps.salt, playerId(c, true)!, c.req.param('code').toUpperCase()));
-  });
-  app.post('/api/kamo/last/cancel', async (c) => {
-    limit(c);
-    const pid = playerId(c, true)!;
-    await cancelLast(ctx, pid);
-    return c.json(await lastMine(ctx, deps.salt, pid));
   });
   /** 血統（D128）: 親にできるカモ（自分が育てた今週の卵）と、今週の卵の親を決める（1戦目を走るまで）。 */
   app.get('/api/kamo/parents', async (c) => {
@@ -557,27 +464,6 @@ export function createApp(deps: AppDeps) {
     const invite = await afterRace(c, w.playerId);
     return c.json(invite ? { ...res, invite } : res);
   });
-  /** いっせいレース（D107）: 入る・読む（1〜2秒ごと。回数の制限はかけない）・手順を決める・抜ける・待っている人数。 */
-  app.post('/api/kamo/live/join', async (c) => {
-    limit(c);
-    const w = await who(c);
-    return c.json(await joinLive(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
-  });
-  app.get('/api/kamo/live/waiting', async (c) => c.json(await liveWaiting(ctx)));
-  /** 招待レース（D111）: 作る（code を渡すと同じ部屋の次のレース）・主がスタートする。入るのは /api/kamo/live/join に code を渡す。 */
-  app.post('/api/kamo/live/room', async (c) => {
-    limit(c);
-    const w = await who(c);
-    return c.json(await createRoom(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null)));
-  });
-  app.post('/api/kamo/live/:id/start', async (c) => c.json(await startRoom(ctx, await who(c), c.req.param('id'), await c.req.json().catch(() => null))));
-  app.get('/api/kamo/live/:id', async (c) => c.json(await getLive(ctx, playerId(c, true)!, c.req.param('id'))));
-  app.post('/api/kamo/live/:id/prep', async (c) => {
-    limit(c);
-    const w = await who(c);
-    return c.json(await prepLive(ctx, w, await kamoKey(deps.salt, w.playerId), c.req.param('id'), await c.req.json().catch(() => null)));
-  });
-  app.post('/api/kamo/live/:id/leave', async (c) => c.json(await leaveLive(ctx, await who(c), c.req.param('id'))));
   /** 先週の殿堂（シーズンのトップ3）。 */
   app.get('/api/kamo/hall', async (c) => c.json(await getHall(ctx)));
   /** 自動マッチング: 1レースの相手（ほかの人のカモ）を決める。 */
@@ -631,8 +517,7 @@ export function createApp(deps: AppDeps) {
     const run = id === null ? null : await getRun(ctx, id);
     let title = 'KAMO CUP カモカップ';
     // 主な利用者は、競馬・ボートレース好きでお金は賭けたくない人（D132）
-    let desc =
-      'お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。毎晩21時は人どうしの KAMO CUP、21時15分は未勝利のファイナルレース。登録なし。';
+    let desc = 'お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。毎晩21時は人どうしの KAMO CUP。登録なし。';
     // 引退カードがないときは、サイトのカード（D173。1200×630）
     let img = `${deps.publicOrigin}/kamo-cup-og.png`;
     if (run) {

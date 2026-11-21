@@ -19,7 +19,6 @@ const ordinal = (n: number): string => `${n}${ORDINAL_SUFFIX[n] ?? 'th'}`;
 const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
   // 実況
   [/^KAMO CUP (\d+)組 優勝$/, (m) => `KAMO CUP Group ${m[1]} champion`],
-  [/^ファイナルレース (\d+)組$/, (m) => `Final Race Group ${m[1]}`],
   [/^前走 (\d+)着・(.+?)の区間(\d+)番$/, (m) => `Last race: ${ordinal(Number(m[1]))}, ${ordinal(Number(m[3]))} on ${L(m[2]!).toLowerCase()}`],
   [/^前走 (\d+)着$/, (m) => `Last race: ${ordinal(Number(m[1]))}`],
   [

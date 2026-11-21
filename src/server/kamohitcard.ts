@@ -2,7 +2,8 @@
  * 的中カード（D167・D168）: 今夜の予想レースを当てた人が、「〇人中△人だけ」をシェアするカード。
  * 単勝（無料の予想）と、pt で買う2連単・ワイド（D162）。当てたかどうかは、締切のあとのレースの様子（予想・着順・倍率・人数）から確かめる。
  * カードは合言葉（8文字）で開け、/h/合言葉 がシェアの着地ページ、/og/h/合言葉.png が絵。
- * kamo_hitcard.race は、単勝なら main・last、2連単・ワイドなら main:exacta のように種類をつなげて残す（同じ夜・同じレース・同じ種類は1枚）。
+ * kamo_hitcard.race は、単勝なら main、2連単・ワイドなら main:exacta のように種類をつなげて残す（同じ夜・同じレース・同じ種類は1枚）。
+ * D207 で外したファイナルレースのカード（last）は、もう開けない。
  */
 import type { GameCtx } from './ctx.ts';
 import { GameError, textOf } from './ctx.ts';
@@ -13,13 +14,13 @@ import { EN } from '../web/duck/strings-en.ts';
 import type { HitCardData } from '../pixel/hit-card.ts';
 import { acceptableDates } from './kamo.ts';
 import { getMain } from './kamocup.ts';
-import { getLastRace } from './kamolast.ts';
 import { ticketView } from './kamoticket.ts';
 
 /** 当たりのカードのコードの字数 */
 const HIT_CARD_CODE_LEN = 8;
 
-export type HitRace = 'main' | 'last';
+/** 当てたレース（いまはメインレースだけ。表の列 race に残す）。 */
+export type HitRace = 'main';
 export type HitKind = 'win' | TicketKind;
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
@@ -31,39 +32,32 @@ interface HitRow {
   lang: string;
 }
 
-/** その夜のそのレースの名前と、枠ごとのカモ（締切のあと、走らせたあとだけ）。 */
+/** その夜のメインレースの名前と、枠ごとのカモ（締切のあと、走らせたあとだけ）。 */
 export async function raceOf(
   ctx: GameCtx,
   salt: string,
   playerId: string,
   date: string,
-  race: HitRace,
   en: boolean,
 ): Promise<{
   raceName: string;
   duckOf: (lane: number) => { name: string; look: number } | undefined;
   win: { closed: boolean; winnerLane: number | null; mine: number | null; odds: number[]; counts: number[] };
 } | null> {
-  if (race === 'main') {
-    const v = await getMain(ctx, salt, playerId, date);
-    const field = v.kind === 'final' ? dailyFinal(date).field : v.race?.field;
-    if (!field) return null;
-    const raceName =
-      v.kind === 'cup'
-        ? 'KAMO CUP' + (en ? ' main race' : ' 本戦')
-        : v.kind === 'main'
-          ? en
-            ? 'G1 main race'
-            : 'G1 メインレース'
-          : en
-            ? "Everyone's duck race"
-            : 'みんなのカモのレース';
-    return { raceName, duckOf: (lane) => field.find((e) => e.lane === lane), win: v };
-  }
-  const v = await getLastRace(ctx, salt, playerId, date);
-  if (!v.race) return null;
-  const field = v.race.field;
-  return { raceName: en ? 'Final Race' : 'ファイナルレース', duckOf: (lane) => field.find((e) => e.lane === lane), win: v };
+  const v = await getMain(ctx, salt, playerId, date);
+  const field = v.kind === 'final' ? dailyFinal(date).field : v.race?.field;
+  if (!field) return null;
+  const raceName =
+    v.kind === 'cup'
+      ? 'KAMO CUP' + (en ? ' main race' : ' 本戦')
+      : v.kind === 'main'
+        ? en
+          ? 'G1 main race'
+          : 'G1 メインレース'
+        : en
+          ? "Everyone's duck race"
+          : 'みんなのカモのレース';
+  return { raceName, duckOf: (lane) => field.find((e) => e.lane === lane), win: v };
 }
 
 /** その夜のそのレースのその種類で、その人が当てたなら、カードに載せる中身（当てていなければ null）。 */
@@ -72,7 +66,7 @@ async function hitOf(ctx: GameCtx, salt: string, playerId: string, date: string,
   const dayLabel = en
     ? `${md.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })} ${md.getUTCDate()} night`
     : `${md.getUTCMonth() + 1}月${md.getUTCDate()}日の夜`;
-  const r = await raceOf(ctx, salt, playerId, date, race, en);
+  const r = await raceOf(ctx, salt, playerId, date, en);
   if (!r) return null;
   if (kind === 'win') {
     const v = r.win;
@@ -132,12 +126,12 @@ async function pickedTitle(ctx: GameCtx, playerId: string, en: boolean): Promise
   return t ? (en ? (EN[t.name] ?? t.name) : t.name) : null;
 }
 
-/** 残すときのレースの名前（単勝は main・last、ほかは main:exacta など）と、その読み方。 */
+/** 残すときのレースの名前（単勝は main、ほかは main:exacta など）と、その読み方。 */
 const keyOf = (race: HitRace, kind: HitKind) => (kind === 'win' ? race : `${race}:${kind}`);
-/** keyOf で作った名前を、レースと種類に戻す（読めない部分は main・win とみなす）。 */
-const parseKey = (key: string): { race: HitRace; kind: HitKind } => {
+/** keyOf で作った名前を、レースと種類に戻す（読めない種類は win とみなす。メインレースでなければ null）。 */
+const parseKey = (key: string): { race: HitRace; kind: HitKind } | null => {
   const [r, k] = key.split(':');
-  return { race: r === 'last' ? 'last' : 'main', kind: k === 'exacta' || k === 'wide' ? k : 'win' };
+  return r === 'main' ? { race: r, kind: k === 'exacta' || k === 'wide' ? k : 'win' } : null;
 };
 
 /**
@@ -147,7 +141,7 @@ const parseKey = (key: string): { race: HitRace; kind: HitKind } => {
 export async function createHitCard(ctx: GameCtx, salt: string, playerId: string, raw: unknown): Promise<{ code: string; card: HitCardData }> {
   const o = raw && typeof raw === 'object' ? (raw as { date?: unknown; race?: unknown; kind?: unknown; lang?: unknown }) : {};
   const date = textOf(o.date ?? '');
-  const race: HitRace = o.race === 'last' ? 'last' : 'main';
+  const race: HitRace = 'main';
   const kind: HitKind = o.kind === 'exacta' || o.kind === 'wide' ? o.kind : 'win';
   const en = o.lang === 'en';
   if (!acceptableDates(ctx.now()).includes(date)) throw new GameError('この夜のカードは、もう作れません');
@@ -184,8 +178,9 @@ export async function getHitCard(ctx: GameCtx, salt: string, code: unknown): Pro
   const row = await ctx.db.get<HitRow>('SELECT * FROM kamo_hitcard WHERE code = ?', c);
   if (!row) return null;
   const en = row.lang === 'en';
-  const { race, kind } = parseKey(row.race);
-  const card = await hitOf(ctx, salt, row.player_id, row.date, race, kind, en);
+  const parsed = parseKey(row.race);
+  if (!parsed) return null;
+  const card = await hitOf(ctx, salt, row.player_id, row.date, parsed.race, parsed.kind, en);
   if (!card) return null;
   card.title = await pickedTitle(ctx, row.player_id, en);
   return { code: row.code, playerId: row.player_id, card };

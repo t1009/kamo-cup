@@ -10,8 +10,6 @@ export const SHORT_CODE_LEN = 6;
 export const PERMILLE = 1000;
 /** 千分率から、小数第1位までのパーセントにするときに割る数 */
 export const PERMILLE_PER_PERCENT = 10;
-/** 小数第1位で丸めるための倍率 */
-export const ONE_DECIMAL = 10;
 /** 埋めのカモの調子の乱数の真ん中（0〜1 の乱数から引く） */
 export const FILL_COND_CENTER = 0.5;
 /** 埋めのカモの調子のぶれの幅（-0.05〜+0.05 になる） */

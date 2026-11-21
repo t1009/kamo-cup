@@ -5,7 +5,7 @@
  */
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
-import { LAST_RACE_TITLE, type Career } from '../core/duckrace.ts';
+import type { Career } from '../core/duckrace.ts';
 import { TITLES, TITLE_GROUP_LABEL, earnedTitles, longestStreak, titleById, type TitleGroup, type TitleStats } from '../core/ducktitles.ts';
 import { hasSeat } from './kamobeta.ts';
 import { PERMILLE, PERMILLE_PER_PERCENT } from './numbers.ts';
@@ -40,22 +40,17 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     g1Runs: 0,
     g1Wins: 0,
     cupWins: 0,
-    finalWins: 0,
     top1: 0,
     read3: 0,
-    nohint: 0,
     mishori: 0,
     maxGen: 1,
     rainWins: 0,
     heavyWins: 0,
-    partnerRuns: 0,
     cider: 0,
-    premium: 0,
     cake: 0,
     dayStreak: 0,
     duelWins: 0,
     duelDefends: 0,
-    liveWins: 0,
     versusWins: 0,
     invites: 0,
     seen: 0,
@@ -67,22 +62,19 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     end_reason: string;
     top_percent: number | null;
     read_hits: number;
-    nohint: number;
     gen: number;
     duck: string | null;
-  }>('SELECT strip, end_reason, top_percent, read_hits, nohint, gen, duck FROM kamo_run WHERE player_id = ?', playerId);
+  }>('SELECT strip, end_reason, top_percent, read_hits, gen, duck FROM kamo_run WHERE player_id = ?', playerId);
   s.raised = runs.length;
   for (const r of runs) {
-    const strip = JSON.parse(r.strip) as { stage: string; place: number; title?: number }[];
+    const strip = JSON.parse(r.strip) as { stage: string; place: number }[];
     s.wins += strip.filter((x) => x.place === 1).length;
     if (strip.some((x) => x.stage !== 'maiden') || r.end_reason === 'kanso') s.reachedL++;
     s.gradedWins += strip.filter((x) => (x.stage === 'junkessho' || x.stage === 'g2') && x.place === 1).length;
     if (strip.some((x) => x.stage === 'kessho')) s.g1Runs++;
     s.g1Wins += strip.filter((x) => x.stage === 'kessho' && x.place === 1).length;
-    s.finalWins += strip.filter((x) => x.title === LAST_RACE_TITLE && x.place === 1).length;
     if (r.top_percent !== null && Number(r.top_percent) <= 1) s.top1++;
     if (Number(r.read_hits) === READ_QUIZZES) s.read3++;
-    if (Number(r.nohint) === 1) s.nohint++;
     if (r.end_reason === 'mishori') s.mishori++;
     s.maxGen = Math.max(s.maxGen, Number(r.gen) || 1);
     if (!r.duck) continue;
@@ -90,16 +82,14 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
       if (x.cup === 0 && x.stage === 'kessho' && x.place === 1) s.cupWins++;
       if (x.weather === 'ame' && x.place === 1) s.rainWins++;
       if (x.going === 'omo' && x.place === 1) s.heavyWins++;
-      if (x.partner) s.partnerRuns++;
       if (x.food === 'cider') s.cider++;
       if (x.food === 'cake') s.cake++;
-      if (x.food === 'gochiso' || x.food === 'protein') s.premium++;
     }
   }
   s.dayStreak = longestStreak((await ctx.db.all<{ date: string }>('SELECT date FROM kamo_day WHERE player_id = ?', playerId)).map((d) => d.date));
   // 予想: 払い戻しの帳面（単勝は 100pt × 倍率。外れは 0 で記帳）と、予想の記録
   const paid = await ctx.db.all<{ kind: string; ref: string; amount: number; note: string | null }>(
-    "SELECT kind, ref, amount, note FROM kamo_pt_log WHERE player_id = ? AND kind IN ('final', 'last', 'ticketwin')",
+    "SELECT kind, ref, amount, note FROM kamo_pt_log WHERE player_id = ? AND kind IN ('final', 'ticketwin')",
     playerId,
   );
   const hitDates: string[] = [];
@@ -120,17 +110,10 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     if (odds >= HUGE_ODDS) s.hugeHits++;
     if (odds < FAV_ODDS) s.favHits++;
     // 当てたのが自分だけ（同じ夜、同じ枠に予想した人が自分ひとり）
-    const table = p.kind === 'final' ? 'kamo_bet' : 'kamo_last_bet';
-    const n = await ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE date = ? AND lane = ?`, p.ref, Number(p.note));
+    const n = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_bet WHERE date = ? AND lane = ?', p.ref, Number(p.note));
     if (Number(n?.n ?? 0) === 1) s.soloHits++;
   }
-  const betDates = (
-    await ctx.db.all<{ date: string }>(
-      'SELECT date FROM kamo_bet WHERE player_id = ? UNION ALL SELECT date FROM kamo_last_bet WHERE player_id = ?',
-      playerId,
-      playerId,
-    )
-  ).map((d) => d.date);
+  const betDates = (await ctx.db.all<{ date: string }>('SELECT date FROM kamo_bet WHERE player_id = ?', playerId)).map((d) => d.date);
   const tickets = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_ticket WHERE player_id = ?', playerId);
   s.bets = betDates.length + Number(tickets?.n ?? 0);
   s.recovery = s.bets ? Math.round((payout / (s.bets * 100)) * 100) : 0;
@@ -144,8 +127,6 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     playerId,
   );
   s.duelDefends = Number(defend?.n ?? 0);
-  const live = await ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM kamo_pt_log WHERE player_id = ? AND kind = 'live' AND note LIKE '%1着'", playerId);
-  s.liveWins = Number(live?.n ?? 0);
   const vs = await ctx.db.get<{ n: number | null }>('SELECT SUM(wins) AS n FROM kamo_versus WHERE player_id = ?', playerId);
   s.versusWins = Number(vs?.n ?? 0);
   // みんな
@@ -244,7 +225,7 @@ export async function seeTitles(ctx: GameCtx, playerId: string): Promise<{ ok: t
   return { ok: true };
 }
 
-/** 何人かの、選んでいる称号の名前（順位表・リーグに出す）。 */
+/** 何人かの、選んでいる称号の名前（順位表に出す）。 */
 export async function titleNames(ctx: GameCtx, playerIds: readonly string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (!playerIds.length) return out;

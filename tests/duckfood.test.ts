@@ -1,5 +1,6 @@
 /**
  * とくべつなエサ（D158）のテスト: 選べるとき・一長一短の効き方。
+ * pt のエサ（特上ごちそう・プロテイン）は D207 で画面とサーバーから外したが、前に残した手順を再現するため core には残るので、その効き方も確かめる。
  */
 import { describe, expect, it } from 'vitest';
 import { foodAvailable, foodRaceEffect, grow, growRate, motivationPrep, newCareer, statOf, type Career } from '../src/core/duckrace.ts';

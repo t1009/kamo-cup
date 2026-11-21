@@ -1,18 +1,16 @@
 /**
  * KAMO CUP の pt の出し入れ（D103）。pt は帳面（kamo_pt_log）の合計で、同じ種類・同じ番号の記帳は1回だけ（二重に足さない）。
  * 入るもの: 引退（賞金＋今日の卵は珍しさ pt）、今夜の予想レースの的中（100pt × 締切のときの倍率）、シェアのリンクから来た人が遊んだお礼（kamoinvite.ts）。
- * 出るもの: pt 専用の飾り（カードの枠・舞台の背景）、おかわりの卵の道具（1つの卵に1つ）。
+ * 出るもの: pt 専用の飾り（カードの枠・舞台の背景）。
  * pt は売らない・換金しない・ほかの人に渡せない。予想そのものは無料（外れても減らない）。
  */
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
-import { DECOS, ITEMS, isItem, type DecoSlot, type ItemId } from '../core/duckshop.ts';
+import { DECOS, type DecoSlot } from '../core/duckshop.ts';
 import { DAY_MS, ISO_DATE_LEN } from './time.ts';
 
 /** 決勝の的中を見に行く日数（それより前の予想は、もう足さない）。 */
 const SETTLE_DAYS = 14;
-/** おかわりの卵の番号の上限（kamo.ts の MAX_EGG_NO と同じ。1日1個。D145）。 */
-const MAX_EGG = 1;
 
 export interface WalletView {
   pt: number;
@@ -50,28 +48,23 @@ export async function equipOf(ctx: GameCtx, playerId: string): Promise<Partial<R
   return out;
 }
 
-/** 予想の帳面（メインレースは kamo_bet、ファイナルレースは kamo_last_bet。D131）。pt の記帳の種類も同じ名前。 */
-const BET_TABLE = { final: 'kamo_bet', last: 'kamo_last_bet' } as const;
-
 /**
  * 締切の過ぎた今夜の予想レースの予想のうち、まだ足していない的中を足す。
- * @param resultOf その日の1着の枠と倍率（枠番の順）を返す（kamocup.ts の getMain、kamolast.ts の getLastRace から）
- * @param which メインレース（final）かファイナルレース（last）か
+ * 予想の帳面は kamo_bet、pt の記帳の種類は final。
+ * @param resultOf その日の1着の枠と倍率（枠番の順）を返す（kamocup.ts の getMain から）
  */
 export async function settleFinals(
   ctx: GameCtx,
   playerId: string,
   today: string,
   resultOf: (date: string) => Promise<{ closed: boolean; winnerLane: number | null; odds: number[] }>,
-  which: keyof typeof BET_TABLE = 'final',
 ): Promise<void> {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - SETTLE_DAYS * DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
   const bets = await ctx.db.all<{ date: string; lane: number }>(
-    `SELECT b.date, b.lane FROM ${BET_TABLE[which]} b WHERE b.player_id = ? AND b.date >= ?
-     AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = b.player_id AND l.kind = ? AND l.ref = b.date)`,
+    `SELECT b.date, b.lane FROM kamo_bet b WHERE b.player_id = ? AND b.date >= ?
+     AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = b.player_id AND l.kind = 'final' AND l.ref = b.date)`,
     playerId,
     from,
-    which,
   );
   for (const b of bets) {
     const res = await resultOf(b.date);
@@ -79,7 +72,7 @@ export async function settleFinals(
     // 外れも0で記帳して、次から見に行かない
     const won = b.lane === res.winnerLane;
     // 倍率は枠番の順（みんなのカモの夜も、人のカモの夜も、1枠から。D125）
-    await credit(ctx, playerId, which, b.date, won ? Math.floor(100 * (res.odds[b.lane - 1] ?? 1)) : 0, won ? `${b.lane}` : null);
+    await credit(ctx, playerId, 'final', b.date, won ? Math.floor(100 * (res.odds[b.lane - 1] ?? 1)) : 0, won ? `${b.lane}` : null);
   }
 }
 
@@ -137,30 +130,4 @@ export async function equipDeco(ctx: GameCtx, playerId: string, raw: unknown): P
     deco.id,
   );
   return walletView(ctx, playerId);
-}
-
-/**
- * おかわりの卵で道具を使う（卵を割る前。1つの卵に1つ。今日の卵には使えない）。
- * @param dates 受け付ける日付（kamo.ts の acceptableDates）
- */
-export async function useItem(ctx: GameCtx, playerId: string, dates: readonly string[], raw: unknown): Promise<WalletView> {
-  const o = raw && typeof raw === 'object' ? (raw as { date?: unknown; eggNo?: unknown; item?: unknown }) : {};
-  if (typeof o.date !== 'string' || !dates.includes(o.date)) throw new GameError('この日の卵には使えません');
-  if (!Number.isInteger(o.eggNo) || (o.eggNo as number) < 1 || (o.eggNo as number) > MAX_EGG) throw new GameError('道具は、おかわりの卵にだけ使えます');
-  if (!isItem(o.item)) throw new GameError('その道具はありません');
-  const item = ITEMS.find((i) => i.id === o.item)!;
-  if ((await balance(ctx, playerId)) < item.price) throw new GameError('pt が足りません');
-  if (!(await credit(ctx, playerId, 'item', `${o.date}:${o.eggNo as number}`, -item.price, item.id))) throw new GameError('この卵には、もう道具を使いました');
-  return walletView(ctx, playerId);
-}
-
-/** その卵で使った道具（サーバーの再現に使う）。 */
-export async function itemsFor(ctx: GameCtx, playerId: string, date: string, eggNo: number): Promise<ItemId[]> {
-  if (eggNo === 0) return [];
-  const r = await ctx.db.get<{ note: string | null }>(
-    "SELECT note FROM kamo_pt_log WHERE player_id = ? AND kind = 'item' AND ref = ?",
-    playerId,
-    `${date}:${eggNo}`,
-  );
-  return r?.note && isItem(r.note) ? [r.note] : [];
 }

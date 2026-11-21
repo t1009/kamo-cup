@@ -11,7 +11,7 @@ const PORT = 8796;
 const BASE = `http://localhost:${PORT}`;
 mkdirSync(OUT, { recursive: true });
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
-  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: 'x', ALLOW_CLOCK: '1', KAMO_AD: 'placeholder' },
+  env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: 'x', ALLOW_CLOCK: '1' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 /** 進み具合を1行ずつ書き出す。 */
@@ -190,11 +190,6 @@ try {
             : null;
       if (!b) break;
       await page.click(b);
-      if (await page.waitForSelector('[data-skip-ad]', { timeout: 1500 }).catch(() => null)) {
-        if (!taken.has('d17b-season-ad')) await shot('d17b-season-ad');
-        await page.waitForSelector('[data-skip-ad]:not([disabled])', { timeout: 10000 });
-        await page.click('[data-skip-ad]');
-      }
       await page.waitForSelector('[data-t]');
     }
     if (await page.$('[data-t]')) {
@@ -206,16 +201,6 @@ try {
         if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
         await page.locator('[data-train-hint]').scrollIntoViewIfNeeded();
         await shot('d11b-train-hint');
-        // ヒントなしに切りかえた画面（撮ったら、ヒントありに戻す）
-        await page.click('[data-hints]');
-        await page.waitForSelector('[data-hints][aria-pressed="true"]');
-        await page.locator('.memo').scrollIntoViewIfNeeded();
-        await shot('d11g-nohint-memo');
-        if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
-        await page.locator('[data-train-hint]').scrollIntoViewIfNeeded();
-        await shot('d11h-nohint-train');
-        await page.click('[data-hints]');
-        await page.waitForSelector('[data-hints][aria-pressed="false"]');
       }
       // コツのつかみかけ（下見所のわざの行。出たときだけ撮る）
       if (!kotsuRowShot && (await page.$('.tag.kotsu'))) {
@@ -274,21 +259,9 @@ try {
     await p3.close();
     say('着地ページ');
   }
-  // おかわりの卵の画面（連続日数と図鑑の入口）→ 図鑑
-  await page.click('[data-again]');
-  // おかわりの卵の前の広告の枠（KAMO_AD=placeholder のとき）
-  if (await page.waitForSelector('[data-skip-ad]', { timeout: 3000 }).catch(() => null)) {
-    await shot('d13a-ad');
-    await page.waitForSelector('[data-skip-ad]:not([disabled])', { timeout: 10000 });
-    await page.click('[data-skip-ad]');
-  }
+  // 今日のカモの画面（終わったカモ）→ お店（D103）
+  await page.click('[data-home]');
   await page.waitForSelector('[data-album]');
-  await shot('d13-egg-again');
-  // おかわりの卵の道具と、お店（D103）
-  if (await page.$('[data-items]')) {
-    await page.locator('[data-items]').scrollIntoViewIfNeeded();
-    await shot('d13b-items');
-  }
   await page.click('[data-shop]');
   await page.waitForSelector('.shop-pt');
   await page.waitForTimeout(200);
@@ -362,7 +335,7 @@ try {
   await browser.close();
   if (errors.length) throw new Error(`画面のエラー: ${errors.join('\n')}`);
   // 勝ち上がらなかった回は、トーナメントの画面が撮れない（古い画像が残るので、知らせる）
-  const missed = ['d17-season', 'd17b-season-ad', 'd11c-stage-up', 'd11d-tactic', 'd11-final-bet', 'd11e-kotsu', 'd11f-kotsu-row'].filter((n) => !taken.has(n));
+  const missed = ['d17-season', 'd11c-stage-up', 'd11d-tactic', 'd11-final-bet', 'd11e-kotsu', 'd11f-kotsu-row'].filter((n) => !taken.has(n));
   if (missed.length) say(`撮れなかった画面（前の画像のまま）: ${missed.join(' ')}`);
   say('完了');
 } catch (e) {

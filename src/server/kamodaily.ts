@@ -22,7 +22,7 @@ async function yesterdayOf(ctx: GameCtx, salt: string, date: string): Promise<Da
     y,
   );
   const players = Number(row?.players ?? 0);
-  const r = await raceOf(ctx, salt, '', y, 'main', false).catch(() => null);
+  const r = await raceOf(ctx, salt, '', y, false).catch(() => null);
   const w = r?.win;
   const race =
     r && w && w.closed && w.winnerLane !== null

@@ -1,5 +1,5 @@
 /**
- * 今夜の予想レースの、pt で買う予想（D162）: 2連単とワイド。メインレース（21時）とファイナルレース（21時15分）に、それぞれ1枚ずつ。
+ * 今夜の予想レースの、pt で買う予想（D162）: 2連単とワイド。メインレース（21時）に、種類ごとに1枚ずつ（ファイナルレースは D207 で外した）。
  * 買うと TICKET_PRICE pt が減る（締切の前なら、組み合わせを変えても追加では減らない）。当たれば TICKET_PRICE × 倍率。
  * 倍率は src/core/ducktickets.ts（呼び水と払い戻しの割合）。同じ回線のまとまりからは、先に買った PER_NETWORK 人までを数える（1単勝の予想と同じ）。
  * 払い戻しは、財布を開いたときに足す（今夜の予想レースの的中と同じ）。
@@ -9,12 +9,12 @@ import { GameError } from './ctx.ts';
 import { TICKET_KINDS, TICKET_PRICE, comboKey, ticketHits, ticketOdds, type TicketKind } from '../core/ducktickets.ts';
 import { PER_NETWORK, jstDate } from './kamo.ts';
 import { getMain } from './kamocup.ts';
-import { getLastRace } from './kamolast.ts';
 import { balance, credit } from './kamowallet.ts';
 import { DAY_MS, ISO_DATE_LEN } from './time.ts';
 
-export type TicketRace = 'main' | 'last';
-const RACES: readonly TicketRace[] = ['main', 'last'];
+/** 予想するレース（表の列 race に残す。いまはメインレースだけ）。 */
+export type TicketRace = 'main';
+const RACES: readonly TicketRace[] = ['main'];
 /** 払い戻しを見に行く日数。 */
 const SETTLE_DAYS = 14;
 
@@ -41,15 +41,10 @@ async function raceState(
   ctx: GameCtx,
   salt: string,
   playerId: string | null,
-  race: TicketRace,
   date: string,
 ): Promise<{ size: number; open: boolean; closed: boolean; top3: number[] | null }> {
-  if (race === 'main') {
-    const v = await getMain(ctx, salt, playerId, date);
-    return { size: v.counts.length, open: v.open, closed: v.closed, top3: v.top3 ?? null };
-  }
-  const v = await getLastRace(ctx, salt, playerId, date);
-  return { size: v.counts.length, open: v.open, closed: v.closed, top3: v.top3 };
+  const v = await getMain(ctx, salt, playerId, date);
+  return { size: v.counts.length, open: v.open, closed: v.closed, top3: v.top3 ?? null };
 }
 
 /** 組み合わせごとの人数（同じ回線のまとまりからは PER_NETWORK 人まで）。 */
@@ -74,7 +69,7 @@ async function countsOf(ctx: GameCtx, date: string, race: TicketRace): Promise<R
 /** 今夜のそのレースの、pt で買う予想のようす。 */
 export async function ticketView(ctx: GameCtx, salt: string, playerId: string | null, raw: unknown, date = jstDate(ctx.now())): Promise<TicketView> {
   const race = RACES.includes(raw as TicketRace) ? (raw as TicketRace) : 'main';
-  const st = await raceState(ctx, salt, playerId, race, date);
+  const st = await raceState(ctx, salt, playerId, date);
   const counts = await countsOf(ctx, date, race);
   const mineRows = playerId
     ? await ctx.db.all<{ kind: string; a: number; b: number }>(
@@ -118,7 +113,7 @@ export async function buyTicket(ctx: GameCtx, salt: string, who: Who, raw: unkno
   const kind = o.kind as TicketKind;
   if (!RACES.includes(race) || !TICKET_KINDS.includes(kind)) throw new GameError('予想の種類が読めません');
   const date = jstDate(ctx.now());
-  const st = await raceState(ctx, salt, who.playerId, race, date);
+  const st = await raceState(ctx, salt, who.playerId, date);
   if (!st.open) throw new GameError('今夜の予想は、出走表が決まる20時30分からです');
   if (st.closed) throw new GameError('この予想は締め切りました');
   const a = Number(o.a);
@@ -149,7 +144,7 @@ export async function buyTicket(ctx: GameCtx, salt: string, who: Who, raw: unkno
 export async function settleTickets(ctx: GameCtx, salt: string, playerId: string, today: string): Promise<void> {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - SETTLE_DAYS * DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
   const rows = await ctx.db.all<{ date: string; race: string; kind: string }>(
-    `SELECT t.date, t.race, t.kind FROM kamo_ticket t WHERE t.player_id = ? AND t.date >= ?
+    `SELECT t.date, t.race, t.kind FROM kamo_ticket t WHERE t.player_id = ? AND t.date >= ? AND t.race = 'main'
      AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = t.player_id AND l.kind = 'ticketwin' AND l.ref = t.date || ':' || t.race || ':' || t.kind)`,
     playerId,
     from,
