@@ -74,3 +74,5 @@ export const ENDING_MS = { thanks: 1300, firstCell: 700, cell: 240, memory: 700,
 export const AD_PLACEHOLDER_MS = 3000;
 /** 区切りの広告の残り秒を数えなおす間隔（ミリ秒）。 */
 export const AD_TICK_MS = 1000;
+/** 見せ場のカットイン（大逆転・KAMO CUP 優勝）を見せる長さ（ミリ秒。D229）。 */
+export const CUT_IN_MS = 2200;

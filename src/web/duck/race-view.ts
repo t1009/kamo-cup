@@ -57,6 +57,8 @@ export interface PlayOptions {
   going?: Going;
   onEvent?: (e: RaceEvent) => void;
   onPhoto?: (on: boolean) => void;
+  /** 先頭がゴールした（1回だけ。写真判定のあと。見せ場のカットインを出す。D229）。 */
+  onGoal?: () => void;
   onEnd?: () => void;
 }
 
@@ -129,6 +131,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   let raf = 0;
   let pausedUntil = 0;
   let photoShown = false;
+  let goalShown = false;
   let ended = false;
   let clock = 0;
   let confetti = false;
@@ -545,6 +548,10 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         pausedUntil = now + 1600;
         o.onPhoto?.(true);
         photoTimer = window.setTimeout(() => o.onPhoto?.(false), 1600);
+      }
+      if (!goalShown && tick >= firstFinish && now >= pausedUntil) {
+        goalShown = true;
+        o.onGoal?.();
       }
     }
     const ps = o.field.map((_, i) => posAt(i, tick));

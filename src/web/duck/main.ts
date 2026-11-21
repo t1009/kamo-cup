@@ -9,6 +9,7 @@ import './duck.css';
 import { COLORS, applyPalette, esc, px } from '../ui.ts';
 import { enPunct, lang, setLang, t as tr } from './i18n.ts';
 import { adBreak, isMaidenEscape, parseAds, type AdsMode } from './ads.ts';
+import { raceHighlight } from '../../core/duckhighlight.ts';
 import { chooseLater, initPwa, installWay, isIos, promptInstall, whenInstallable } from './pwa.ts';
 import { trx } from './trx.ts';
 import {
@@ -187,6 +188,7 @@ import {
   SECOND_MS,
   AUTO_FOOD_DELAY_MS,
   AUTO_GO_DELAY_MS,
+  CUT_IN_MS,
   ENDING_MS,
   PT_POP_MS,
 } from './timing.ts';
@@ -231,6 +233,11 @@ const LOOK_DIGITS = 3;
 
 /** レースの絵を映す横幅の上限（CSS ピクセル。スマホの画面）。 */
 const RACE_MAX_W = 480;
+/** 広い画面（パソコン）の条件（D229。duck.css の広い画面と同じ）。配信の画面で読めるよう、切りかえのボタンなしで大きくする。 */
+const WIDE_QUERY = '(min-width: 1000px) and (pointer: fine)';
+/** 広い画面で、レースの絵を映す横幅の上限（CSS ピクセル）と、絵の倍率。 */
+const RACE_MAX_W_WIDE = 760;
+const RACE_SCALE_WIDE = 3;
 /** レースの絵の横幅の下限（ドット）。 */
 const RACE_VIEW_MIN = 150;
 /** レースの絵の横幅の上限（ドット）。 */
@@ -1322,8 +1329,9 @@ const courseBar = (c: Course, marker = false) =>
 
 /** レースの絵の倍率と横幅（ドット）。どのスマホでも2倍以上で映し、横幅で画面に合わせる。 */
 function raceView(): { scale: number; width: number } {
-  const w = Math.min(window.innerWidth, RACE_MAX_W);
-  const scale = 2;
+  const wide = window.matchMedia(WIDE_QUERY).matches;
+  const w = Math.min(window.innerWidth, wide ? RACE_MAX_W_WIDE : RACE_MAX_W);
+  const scale = wide ? RACE_SCALE_WIDE : 2;
   // 横幅は偶数（ゴール前の2倍のカットインを、ちょうど整数倍にするため。D129）
   return { scale, width: Math.max(RACE_VIEW_MIN, Math.min(RACE_VIEW_MAX, Math.floor(w / scale))) & ~1 };
 }
@@ -2640,7 +2648,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       <div class="order" data-order></div>
     </div>
     <div class="race-wrap"><canvas data-canvas style="width:${width * scale}px;height:${VIEW_H * scale}px"></canvas>
-      <div class="photo dot hide" data-photo>${tr('写真判定')}</div></div>
+      <div class="photo dot hide" data-photo>${tr('写真判定')}</div><div class="cut-in dot hide" data-cut></div></div>
     <div class="talk" data-talk></div>
     <div class="btns"><button class="btn dot" data-speed>${fast ? tr('ふつうの速さ') : tr('2倍で見る')}</button><button class="btn dot" data-skip>${tr('結果へ')}</button></div>`,
     'race',
@@ -2689,6 +2697,21 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       else if (e.tick > 0) sfx('talk');
     },
     onPhoto: (on) => app.querySelector('[data-photo]')?.classList.toggle('hide', !on),
+    // 見せ場のカットイン（D229。大逆転・KAMO CUP 優勝。配信で切り抜きたくなる瞬間）
+    onGoal: () => {
+      const hl = raceHighlight(
+        result,
+        field.findIndex((x) => x.isPlayer),
+        rc.title === 'KAMO CUP',
+      );
+      const cut = app.querySelector<HTMLElement>('[data-cut]');
+      if (!hl || !cut) return;
+      cut.textContent = hl === 'kamocup' ? tr('KAMO CUP 優勝！') : tr('大逆転！');
+      cut.dataset.cut = hl;
+      cut.classList.remove('hide');
+      sfx('levelup');
+      window.setTimeout(() => cut.classList.add('hide'), CUT_IN_MS);
+    },
     onEnd: () => {
       const meIdx = field.findIndex((x) => x.isPlayer);
       sfx(meIdx >= 0 && result.order[0] === meIdx ? 'win' : 'finish');

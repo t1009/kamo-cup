@@ -307,6 +307,8 @@ export const EN: Record<string, string> = {
   '（前が競り合ってばてやすい）': ' (they will fight and fade)',
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
+  'KAMO CUP 優勝！': 'KAMO CUP champion!',
+  '大逆転！': 'What a comeback!',
   '3日つづけて当てる': 'Hit 3 days in a row',
   '3日連続的中': '3-day hit streak',
   '7日つづけて予想する': 'Predict 7 days in a row',

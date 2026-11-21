@@ -168,6 +168,39 @@ table.splits td.best {
   image-rendering: pixelated;
   display: block;
 }
+/* 見せ場のカットイン（D229）: 大逆転は赤、KAMO CUP 優勝は金。コマ送りで飛びこむ */
+.cut-in {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  padding: 10px 24px;
+  font-size: 32px;
+  white-space: nowrap;
+  background: var(--red);
+  color: var(--white);
+  box-shadow:
+    0 -4px 0 0 var(--ink),
+    0 4px 0 0 var(--ink),
+    -4px 0 0 0 var(--ink),
+    4px 0 0 0 var(--ink);
+  animation: cut-in 0.4s steps(4);
+}
+.cut-in[data-cut='kamocup'] {
+  background: var(--yellow);
+  color: var(--ink);
+}
+@keyframes cut-in {
+  from {
+    left: 120%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cut-in {
+    animation: none;
+  }
+}
 .photo {
   position: absolute;
   left: 50%;
@@ -1565,15 +1598,18 @@ div.kotsu.learned {
   margin-right: 4px;
 }
 /* 配信モード（D096）: 画面を広く、字を大きく。レースの絵は raceView() で3倍に */
-body.stream #app {
-  max-width: 760px;
-}
-body.stream {
-  font-size: 18px;
-}
-body.stream #app .small,
-body.stream #app .muted {
-  font-size: 16px;
+/* 広い画面（パソコン）では、画面を広く・字を大きく（D229。配信の画面で読めるように。切りかえのボタンはなし。main.ts の WIDE_QUERY と同じ条件） */
+@media (min-width: 1000px) and (pointer: fine) {
+  #app {
+    max-width: 760px;
+  }
+  body {
+    font-size: 18px;
+  }
+  #app .small,
+  #app .muted {
+    font-size: 16px;
+  }
 }
 /* 成績表（近走。D101） */
 .form {

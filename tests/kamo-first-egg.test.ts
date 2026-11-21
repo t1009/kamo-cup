@@ -30,9 +30,9 @@ function setup(day: string) {
   });
 }
 
-/** 1つのブラウザのふり（cookie を引き継ぐ）。 */
+/** 1つのブラウザのふり（cookie を引き継ぐ）。プレイヤーの番号は決めておく（毎回同じ結果になるように）。 */
 function browser(app: ReturnType<typeof setup>) {
-  let cookie = '';
+  let cookie = 'kc_pid=' + 'f1e9'.padStart(32, '0');
   return async (path: string, body?: unknown) => {
     const res = await app.request(path, {
       method: body === undefined ? 'GET' : 'POST',
@@ -101,8 +101,13 @@ describe('順位は1羽目で・2羽目からの賞金の pt は3分の1（D221�
     const pt0 = await ptOf(b);
 
     // 2羽目: 1戦ごとの賞金は3分の1だけ pt に入る
-    const t1 = await race(b, 'ピー太', 3);
-    const s1 = await seasonOf(b);
+    // プレイヤーの番号は毎回でたらめなので、賞金が入るまで走らせる（未勝利のまま7戦で引退しないよう、6戦まで）
+    const t1: TurnChoice[] = [];
+    let s1 = await seasonOf(b);
+    for (let k = 0; k < 6 && s1.prize === 0; k++) {
+      t1.push(...(await race(b, 'ピー太', 1)));
+      s1 = await seasonOf(b);
+    }
     expect(s1.prize).toBeGreaterThan(0);
     expect(await ptOf(b)).toBe(pt0 + prizePt(DAY, 1, s1.prize));
     // 2羽目を引退させても、人と比べる順位はつかない。引退のときに足すのは賞金の残り（3分の1の分）だけ

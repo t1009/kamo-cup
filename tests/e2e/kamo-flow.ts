@@ -570,6 +570,33 @@ async function hatchAndRun(page: Page, name: string): Promise<void> {
   await page.click('[data-go]');
 }
 
+/**
+ * 広い画面で大きく（D229。配信者が実況しやすいように）: パソコンの広い画面では、切りかえのボタンなしで、
+ * 画面の幅を広げ、レースの絵を3倍に。スマホの幅では前のまま。
+ */
+async function wideFlow(): Promise<void> {
+  await toNextMorning();
+  const browser = await chromium.launch({ channel: 'msedge' });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ja-JP' });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await page.goto(`${BASE}/duck.html`);
+  await hatchAndRun(page, 'ハイシン');
+  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 20000 });
+  const appW = await page.evaluate(() => document.querySelector('#app')!.getBoundingClientRect().width);
+  assert.ok(appW >= 700, `広い画面なのに、画面の幅が広がらない（${appW}px）`);
+  await page.click('[data-start]');
+  await page.waitForSelector('[data-skip]');
+  const canvasW = await page.evaluate(() => Math.max(...[...document.querySelectorAll('canvas')].map((c) => c.getBoundingClientRect().width)));
+  assert.ok(canvasW >= 700, `広い画面なのに、レースの絵が大きくならない（${canvasW}px）`);
+  await noOverflow(page, '広い画面（1280px）');
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/wide-race-1280.png` });
+  assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
+  await browser.close();
+  say(`広い画面（1280px）: 画面 ${Math.round(appW)}px・レースの絵 ${Math.round(canvasW)}px（D229）`);
+}
+
 /** 人と人の対戦（D107）: 挑戦状を作って別の人が受ける。 */
 async function versus(width: number): Promise<void> {
   const browser = await chromium.launch({ channel: 'msedge' });
@@ -994,6 +1021,7 @@ try {
   // E2E_ONLY=hourly は、毎時の予想レース（D217）だけ
   const hourlyOnly = process.env.E2E_ONLY === 'hourly';
   if (!hourlyOnly) {
+    await wideFlow();
     await pwaFlow(390);
     await pwaFlow(320);
   }
