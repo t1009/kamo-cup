@@ -16,7 +16,7 @@ KAMO_OPERATOR = "KAMO CUP 運営"
 KAMO_CONTACT = "kamocup.game@gmail.com"
 # ベータの席の数（先着。0 で席なし。D184）と、満席のときに案内する公式の SNS の URL
 KAMO_BETA_SEATS = "30"
-KAMO_SNS_URL = ""
+KAMO_SNS_URL = "https://x.com/kamocup"
 
 [assets]
 directory = "./dist"
