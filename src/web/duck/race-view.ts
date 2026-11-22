@@ -373,10 +373,12 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     if (rain) {
       for (let k = 0; k < 70; k++) {
         const x = Math.floor(hash2(k, 40) * W + t * 5 - cam * 0.2) % W;
-        const y = Math.floor(hash2(k, 41) * VIEW_H + t * 9) % VIEW_H;
+        const y = Math.floor(hash2(k, 41) * VIEW_H + t * 14) % VIEW_H;
         const xx = (x + W) % W;
-        put(xx, y, 'white');
+        // 雨は斜めの3ドットの筋（白い点だと雪に見えた。D260。レビューの「雨が雪に見える」）
+        put(xx, y, 'sky');
         put(xx - 1, y - 1, 'sky');
+        put(xx - 1, y - 2, 'sea');
       }
     }
     if (wind) {

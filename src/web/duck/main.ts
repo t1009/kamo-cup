@@ -1533,16 +1533,16 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop = null;
   bgm(music);
   app.innerHTML = `<header class="top"><button class="kc-home" data-logo-home aria-label="${tr('トップへ')}"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"></button><span class="top-r"><button class="snd" data-bgm aria-label="BGM" aria-pressed="${musicEnabled()}">${musicIcon()}</button><button class="snd" data-se aria-label="${tr('効果音')}" aria-pressed="${soundOn()}">${seIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${ptBarHtml()}<main>${enPunct(html)}</main>
-    <footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材')}</div></footer>`;
+    ${music === 'race' ? '' : `<footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材')}</div></footer>`}`;
   // 言葉の切りかえは、上の pt の帯と卵の画面だけ（D226。下のリンクにもあると、1画面に3つになっていた。仮想ユーザーのレビュー）
   bindPtBar();
   // 左上の KAMO CUP を押すと、トップ（今日のカモ）へ（D237。持ち主の「左上のKAMO CUPをクリックするとトップに戻った方がいい」）
   app.querySelector('[data-logo-home]')!.addEventListener('click', () => void goHome());
-  app.querySelector('[data-feedback]')!.addEventListener('click', () => openFeedback());
+  app.querySelector('[data-feedback]')?.addEventListener('click', () => openFeedback());
   // 字を大きく（小さい説明の字と薄い字を、大きく・明るく。D140）
   document.body.classList.toggle('big', bigTextOn());
   document.body.classList.toggle('no-guide', !guideOn());
-  app.querySelector('[data-bigtext]')!.addEventListener('click', (ev) => {
+  app.querySelector('[data-bigtext]')?.addEventListener('click', (ev) => {
     const on = !bigTextOn();
     try {
       localStorage.setItem('kamo_bigtext', on ? '1' : '0');
@@ -1876,13 +1876,13 @@ function motivationTag(m: Motivation): string {
 }
 
 /**
- * 上のクラスへの進み具合（D112）。未勝利戦・L は「1着で〇〇へ」。重賞は G1 までの収得賞金（●●○ あと1）。
+ * 上のクラスへの進み具合（D112）。未勝利戦・L は「上がるには 1着で〇〇へ」（「昇級」と書くと、昇級したように読めた。D260）。重賞は G1 までの収得賞金（●●○ あと1）。
  * @param gained このレースで入った収得賞金（出さないときは null）
  */
 function ptsHtml(c: Career, gained: number | null): string {
   const stage = c.stage;
   if (stage === 'maiden' || stage === 'yosen')
-    return `<div class="small pts-row"><span class="dot">${tr('昇級')}</span><span>${tr('1着で {cls} へ', { cls: tr(CLASS_LABEL[CLASS_ORDER[classIndex(stage) + 1]!]) })}</span></div>`;
+    return `<div class="small pts-row"><span class="dot">${tr('上がるには')}</span><span>${tr('1着で {cls} へ', { cls: tr(CLASS_LABEL[CLASS_ORDER[classIndex(stage) + 1]!]) })}</span></div>`;
   if (stage !== 'junkessho') return '';
   const e = Math.min(G1_LINE, c.earn ?? 0);
   const pips = Array.from({ length: G1_LINE }, (_, k) => `<i class="${k < e ? 'on' : ''}"></i>`).join('');
@@ -2233,7 +2233,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
           )
           .join('')}</div>
         <div class="small">${esc(tr(TACTIC_LABEL[tactic]))}${tr('：')}${esc(tr(TACTIC_NOTE[tactic]))}</div>
-        ${advice ? `<div class="small train-hint">${px('kuma', 1)}${esc(trx(advice.text))}</div>` : ''}</section>`
+        ${advice ? `<div class="small train-hint">${px('kuma', 1)}${esc(trx(advice.text))}${advice.pick !== tactic ? ` <button type="button" class="link small" data-tac-advice="${advice.pick}">${tr('「{t}」にする', { t: tr(TACTIC_LABEL[advice.pick]) })}</button>` : ''}</div>` : ''}</section>`
           : ''
       }
       ${
@@ -2256,6 +2256,11 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         refresh();
       }),
     );
+    // 選んだ作戦がクマのおすすめとちがうとき、おすすめにするボタン（D260。レビューの「クマの助言と選んだ作戦がちがう」）
+    app.querySelector<HTMLButtonElement>('[data-tac-advice]')?.addEventListener('click', (ev) => {
+      tactic = (ev.currentTarget as HTMLButtonElement).dataset.tacAdvice as Tactic;
+      refresh();
+    });
   };
 
   // みんなで予想（D244）: 配信者なら、リスナーの予想の人数
@@ -3419,6 +3424,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
           : `<div class="go-dock"><button class="go dot" data-home>${tr('今日のカモへ')}</button></div>`
       }`);
     app.querySelector('[data-guard-later]')?.addEventListener('click', () => app.querySelector('[data-guard]')?.remove());
+    // 引退の珍しさ pt は、記録を送ったときにサーバーが足す。上の pt の数を読みなおして合わせる（D260。レビューの「珍しさの pt が上の数に入らない」）
+    if (rec) void refreshWallet();
     // サーバーへの記録（送れたら番号を出す。送れなくても、カードとシェアはそのまま使える）
     {
       const el = app.querySelector('[data-saved]');
@@ -4653,22 +4660,25 @@ const countdownText = (ms: number): string => {
   return `${Math.floor(sec / MINUTE_SEC)}:${String(sec % MINUTE_SEC).padStart(2, '0')}`;
 };
 
-/** 発走の前のレース: 出走表から1羽を選ぶ（倍率と予想した人数つき）。 */
+/**
+ * 発走の前のレース: 出走表から1羽を選ぶ（当たったらもらえる pt と、予想した人数つき）。
+ * 倍率ではなく、もらえる pt で見せる（D260。レビューの「× 倍率が賭けごとっぽい」。サーバーの払い戻しと同じく、切り捨て）。
+ */
 function pickSection(v: PickRace): string {
   const course = ALL_COURSES.find((x) => x.id === v.course) ?? ALL_COURSES[0]!;
   const total = v.counts.reduce((a, b) => a + b, 0);
   return `<section class="frame pick-race" data-pk-race="${esc(v.race)}"><h2>${esc(pickTitle(v))}</h2>
-    <div class="small">${tr('発走まで')} <b class="dot" data-countdown="${esc(v.startAt)}">${countdownText(Date.parse(v.startAt) - Date.now())}</b>${tr('・当たりは {b}pt × 倍率', { b: v.base })}</div>
+    <div class="small">${tr('発走まで')} <b class="dot" data-countdown="${esc(v.startAt)}">${countdownText(Date.parse(v.startAt) - Date.now())}</b>${tr('・当てた人が少ないほど、もらえる pt が多い')}</div>
     <div class="small muted"><span class="nobr">${esc(tr(course.name))}</span> ${weatherTag(v.weather)}</div>${courseBar(course)}
     <div class="opts-list bet-list">${v.entries
       .map(
         (e) => `<button class="race-opt bet-row" data-pk="${esc(v.race)}|${e.lane}" aria-pressed="${v.mine === e.lane}">
       <span class="br-duck">${laneChip(e.lane)}${duck(e.me ? myLook(e.look) : e.look, e.lane, 2)}</span>
       <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : starByName(e.name) ? tr('名物のカモ') : tr('CPU のカモ')}${placeCells(e.places)}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span>${e.note ? `<span class="form-note">${esc(trx(e.note))}</span>` : ''}</span>
-      <span class="mark dot"></span><span class="odds dot">${total ? `${(v.odds[e.lane - 1] ?? 1).toFixed(1)}${tr('倍')}` : '—'}</span></button>`,
+      <span class="mark dot"></span><span class="odds dot">${total ? `${Math.floor(v.base * (v.odds[e.lane - 1] ?? 1))}pt` : '—'}</span></button>`,
       )
       .join('')}</div>
-    <div class="small muted">${total ? '' : tr('まだだれも予想していません。最初の予想で倍率が出ます。')}${v.mine ? tr('{n}番を予想中（発走までは変えられます）', { n: v.mine }) : tr('1羽選ぶと予想できます')}</div></section>`;
+    <div class="small muted">${total ? '' : tr('まだだれも予想していません。最初の予想で、もらえる pt が出ます。')}${v.mine ? tr('{n}番を予想中（発走までは変えられます）', { n: v.mine }) : tr('1羽選ぶと予想できます')}</div></section>`;
 }
 
 /** 発走のあとのレース: 1着と、自分の予想の結果（当たりの pt）。結果のレースを見られる。 */

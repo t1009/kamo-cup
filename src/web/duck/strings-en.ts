@@ -308,6 +308,9 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  '「{t}」にする': 'Use {t}',
+  '・当てた人が少ないほど、もらえる pt が多い': ' · Fewer winners means more pt',
+  'まだだれも予想していません。最初の予想で、もらえる pt が出ます。': 'No picks yet. The pt you could win show up after the first pick.',
   '着順と、走りの手がかり（ふりかえり）。このカモは、このレースで引退です': 'Finishing order and clues from the race. This was its final race.',
   自分で選んで出走します: 'You are choosing yourself',
   'かぶりものは、これから育てるカモにもかぶせます。いつでも替えたり、生まれつきにもどしたりできます。':
@@ -1020,7 +1023,7 @@ export const EN: Record<string, string> = {
   G2: 'G2',
   G1: 'G1',
   'へ昇級！': ' - promoted!',
-  昇級: 'Promotion:',
+  上がるには: 'To move up:',
   最終戦を走る: 'Run the last race',
   'L からは出走表の': "From L on, check the race card's ",
   '今週の卵は一羽ずつちがう。1日1戦、7戦で未勝利から G1 をめざす。':
@@ -1676,7 +1679,6 @@ export const EN: Record<string, string> = {
   毎時の予想レース: 'Hourly race',
   'KAMO CUP（SG）': 'KAMO CUP (SG)',
   発走まで: 'Starts in',
-  '・当たりは {b}pt × 倍率': ' · a hit pays {b}pt × odds',
   '{n}番を予想中（発走までは変えられます）': 'Your pick: No.{n} (you can change it until the start)',
   '{n}番を予想（集計中）': 'Your pick: No.{n} (counting)',
   '{n}番': 'No.{n}',
