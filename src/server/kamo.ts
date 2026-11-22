@@ -939,6 +939,8 @@ const rivalsFor = (stage: Stage): number => FIELD_SIZE[stage === 'retired' ? 'ke
 const STAGES_FOR_MATCH: Stage[] = ['maiden', 'yosen', 'junkessho', 'g2', 'kessho'];
 /** 相手にするゴーストの、戦数のちがいの上限（D250。これより離れたゴーストは、育ち方がちがいすぎるので入れない）。 */
 const GHOST_RUN_GAP = 3;
+/** 未勝利戦で、戦数の離れた（育った）ゴーストを1羽まぜる見込み（D250。強い相手がいないのも不自然なので、5回に1回くらい）。 */
+const STRONG_RIVAL_CHANCE = 0.2;
 
 /**
  * 1レースの相手を決める。同じ段を走ったほかの人のカモを、今日の分から優先して最大5羽。足りない枠は画面とサーバーの両方で CPU が埋める。
@@ -1005,6 +1007,9 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   };
   // 離れすぎたものを外すのは未勝利戦だけ（上のクラスは人が少ないので、ほかの人のカモを残す。近いものを先にするだけ）
   const near = pool.filter((g) => stage !== 'maiden' || runsGap(g) <= GHOST_RUN_GAP).sort((a, b) => runsGap(a) - runsGap(b));
+  // ただし未勝利戦でも、ときどき（STRONG_RIVAL_CHANCE）は、戦数の離れた育ったゴーストを1羽まぜる（持ち主の「未勝利クラスでも強いのはでる」）
+  const far = pool.filter((g) => !near.includes(g)).sort((a, b) => runsGap(a) - runsGap(b));
+  if (far[0] && Math.random() < STRONG_RIVAL_CHANCE) near.push(far[0]);
   pool.splice(0, pool.length, ...near);
   // 同じ人のカモは1羽まで（いちばん戦数の近いもの）。候補の中からでたらめに選ぶ（同じクラスの今週の分を先に入れてある）
   const seen = new Set<string>();

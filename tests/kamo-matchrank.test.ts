@@ -49,8 +49,8 @@ function setup() {
 }
 
 /** プレイヤーの端末で、未勝利戦の raceNo 戦目の相手を決める。 */
-async function rivalsAt(app: ReturnType<typeof setup>['app'], raceNo: number): Promise<Rival[]> {
-  const cookie = `kc_pid=${'b1'.padStart(32, '0')}`;
+async function rivalsAt(app: ReturnType<typeof setup>['app'], raceNo: number, pid = 'b1'): Promise<Rival[]> {
+  const cookie = `kc_pid=${pid.padStart(32, '0')}`;
   await app.request('/api/kamo/season', { headers: { cookie } });
   const res = await app.request('/api/kamo/match', {
     method: 'POST',
@@ -70,10 +70,14 @@ describe('相手のゴーストは、同じくらいの戦数のとき（D250）
     expect(rivals[0]!.record?.runs).toBe(1);
   });
 
-  it('戦数が離れすぎたゴーストしかいなければ、入れない（CPU で埋める）', async () => {
+  it('戦数が離れすぎたゴーストは、ふだんは入れない（CPU で埋める）。でも、ときどき（5回に1回くらい）強い相手として1羽まじる（持ち主の「未勝利クラスでも強いのはでる」）', async () => {
     const { app, ghost } = setup();
     await ghost('owner-a', 7);
-    expect(await rivalsAt(app, 0)).toHaveLength(0);
+    let mixed = 0;
+    const tries = 60;
+    for (let k = 0; k < tries; k++) if ((await rivalsAt(app, 0, `c${k}`)).length) mixed++;
+    expect(mixed).toBeGreaterThan(0);
+    expect(mixed).toBeLessThan(tries * 0.45);
   });
 
   it('戦数の近いゴーストは、ほかの人のものも入る（人ごとに1羽）', async () => {
@@ -82,6 +86,10 @@ describe('相手のゴーストは、同じくらいの戦数のとき（D250）
     await ghost('owner-b', 3);
     await ghost('owner-c', 8);
     const rivals = await rivalsAt(app, 2);
-    expect(rivals.map((r) => r.record?.runs).sort()).toEqual([2, 3]);
+    // 近い2羽は必ず入る。離れた8戦目は、ときどき強い相手として1羽まじる（下のテスト）
+    const runs = rivals.map((r) => r.record?.runs);
+    expect(runs).toContain(2);
+    expect(runs).toContain(3);
+    expect(runs.filter((x) => x === 8).length).toBeLessThanOrEqual(1);
   });
 });
