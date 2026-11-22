@@ -3355,7 +3355,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
-      ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= GUARD_NUDGE_RAISED) : ''}
+      ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= GUARD_NUDGE_RAISED) || guardLine() : ''}
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${dayCount(nowStreak.count)}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
       ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${myDuck(c.look, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('KAMO CUP であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
       <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${tr('<span class="muted">（シェアには載りません）</span>')}</h2>${bars}
@@ -4195,25 +4195,10 @@ function albumScreen(notice = '', bad = false): void {
   const raisedLooks = new Set(al.raised.map((e) => e.look));
   const st = streak(al.days, date);
   const seen = al.seen.toSorted((a, b) => a - b);
+  // 記録を守る（ログイン・引き継ぎ）は、いちばん上に（D251。持ち主の「ホームの記録の中でいちばん上に」）
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('記録')}</div>
     ${guide('続けて遊んだ日・実績・出会ったカモ（図鑑）の記録')}
-    <button class="album-bar title-bar" data-titles><span class="dot">${px('trophy', 1)} ${tr('実績の一覧')}</span><span class="dot">${titleCount ? `${titleCount.earned}/${titleCount.total}` : ''}</span></button>
-    <h2 class="dot album-head">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</h2>
-    <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
-    <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(LOOK_DIGITS, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
-    ${
-      al.raised.length
-        ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${al.raised
-            .toReversed()
-            .slice(0, ALBUM_RAISED_SHOW)
-            .map(
-              (e) =>
-                `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${e.eggNo && e.date < ALL_EGGS_FROM ? `${jpDay(e.date)}${tr(' おかわり')}` : `${jpDay(e.date)}${e.eggNo ? eggSuffix(e.eggNo) : tr('の週')}`}　${esc(e.strip)}</div></td><td class="r small">${esc(trx(e.head))}<div class="owner">${tr('上位')}${e.topPercent}% ${esc(tr(e.title))}</div>${e.id ? `<a class="card-link" href="/k/${e.id}">${tr('カードを見る')}</a>` : ''}</td></tr>`,
-            )
-            .join('')}</table></section>`
-        : ''
-    }
     ${
       online && login.providers.length
         ? `<section class="frame login-box"><h2>${tr('記録を守る')}</h2>
@@ -4233,6 +4218,22 @@ function albumScreen(notice = '', bad = false): void {
       <div class="dot code-out" data-code></div>
       <div class="name-row"><input class="f dot" data-redeem maxlength="9" placeholder="${tr('コード8文字')}" aria-label="${tr('引き継ぎコード')}" autocomplete="off"><button class="btn mini" data-use>${tr('入れる')}</button></div>
       <div class="small" data-tmsg></div></section>`
+        : ''
+    }
+    <button class="album-bar title-bar" data-titles><span class="dot">${px('trophy', 1)} ${tr('実績の一覧')}</span><span class="dot">${titleCount ? `${titleCount.earned}/${titleCount.total}` : ''}</span></button>
+    <h2 class="dot album-head">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</h2>
+    <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
+    <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(LOOK_DIGITS, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
+    ${
+      al.raised.length
+        ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${al.raised
+            .toReversed()
+            .slice(0, ALBUM_RAISED_SHOW)
+            .map(
+              (e) =>
+                `<tr><td>${duck(e.look, 0, 2)}</td><td>${esc(e.name)}<div class="owner">${e.eggNo && e.date < ALL_EGGS_FROM ? `${jpDay(e.date)}${tr(' おかわり')}` : `${jpDay(e.date)}${e.eggNo ? eggSuffix(e.eggNo) : tr('の週')}`}　${esc(e.strip)}</div></td><td class="r small">${esc(trx(e.head))}<div class="owner">${tr('上位')}${e.topPercent}% ${esc(tr(e.title))}</div>${e.id ? `<a class="card-link" href="/k/${e.id}">${tr('カードを見る')}</a>` : ''}</td></tr>`,
+            )
+            .join('')}</table></section>`
         : ''
     }
     <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
@@ -5059,6 +5060,15 @@ function guardNudge(big: boolean): string {
     <div>${tr('{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます（名前・メールは受け取りません）。').replace('{0}', login.providers.map((p) => PROVIDER_NAME[p] ?? p).join(tr(' か ')))}</div>
     <div class="btns">${login.providers.map((p) => `<a class="btn dot" href="/auth/${p}/start">${tr('{0} とつなぐ').replace('{0}', PROVIDER_NAME[p] ?? p)}</a>`).join('')}<button class="btn dot" data-guard-later>${tr('あとで')}</button></div>
     <div class="muted">${tr('このカードは、図鑑からいつでもひらけます。あとでつなぐときも図鑑から')}</div></section>`;
+}
+
+/**
+ * 引退の画面の、記録を守る1行（D251。持ち主の「引退画面に入れる」）。大きな知らせ（guardNudge）を出さない回は、いつもこの1行を出す。
+ * つないでいない・つなげる提供元があるときだけ。
+ */
+function guardLine(): string {
+  if (!online || !login.providers.length || login.linked.length) return '';
+  return `<div class="small center guard-line" data-guard-line>${tr('この記録を守る')}${tr('：')}${login.providers.map((p) => `<a class="link" href="/auth/${p}/start">${tr('{0} とつなぐ').replace('{0}', PROVIDER_NAME[p] ?? p)}</a>`).join(' ')}</div>`;
 }
 
 /** /api/kamo/me の login（使える提供元・つないでいる提供元）を読む。おかしな値は空に。 */
