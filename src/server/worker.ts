@@ -27,6 +27,8 @@ interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   LINE_CHANNEL_ID?: string;
   LINE_CHANNEL_SECRET?: string;
+  X_CLIENT_ID?: string;
+  X_CLIENT_SECRET?: string;
   /** 毎晩の通知の鍵（公開鍵は vars、秘密鍵は Secrets。D148）。 */
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
@@ -63,6 +65,7 @@ function appFor(env: Env, origin: string): Hono {
       oauth: {
         ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),
         ...(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET ? { line: { clientId: env.LINE_CHANNEL_ID, clientSecret: env.LINE_CHANNEL_SECRET } } : {}),
+        ...(env.X_CLIENT_ID && env.X_CLIENT_SECRET ? { x: { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET } } : {}),
       },
       getIp: (c) => c.req.header('cf-connecting-ip') ?? '0.0.0.0',
     }),

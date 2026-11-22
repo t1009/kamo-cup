@@ -367,9 +367,9 @@ let snsUrl = '';
 /** 区切りの広告の出し方（サーバーの KAMO_ADS。D223）。読めるまでは出さない。 */
 let adsMode: AdsMode = 'off';
 let contact = '';
-/** Google・LINE でログイン（D120）: 使える提供元（サーバーにキーがあるもの）と、いまのプレイヤーがつないでいる提供元。 */
+/** Google・LINE・X でログイン（D120・D246）: 使える提供元（サーバーにキーがあるもの）と、いまのプレイヤーがつないでいる提供元。 */
 let login: { providers: string[]; linked: string[] } = { providers: [], linked: [] };
-const PROVIDER_NAME: Record<string, string> = { google: 'Google', line: 'LINE' };
+const PROVIDER_NAME: Record<string, string> = { google: 'Google', line: 'LINE', x: 'X' };
 /** ?date= で日付を決めたか（開発用。サーバーの今日より優先する）。 */
 const dateParam = new URLSearchParams(location.search).get('date');
 /** 遊ぶ日付（?date=YYYY-MM-DD。なければサーバーの今日。どちらもなければ端末の今日）。 */

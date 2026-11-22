@@ -79,6 +79,7 @@ app.route(
     oauth: {
       ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),
       ...(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET ? { line: { clientId: env.LINE_CHANNEL_ID, clientSecret: env.LINE_CHANNEL_SECRET } } : {}),
+      ...(env.X_CLIENT_ID && env.X_CLIENT_SECRET ? { x: { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET } } : {}),
     },
     getIp: (c) => {
       try {

@@ -5,15 +5,17 @@
  *
  * - OpenID Connect の認可コードフロー＋PKCE（S256）。スコープは openid だけ（名前・メール・写真は受け取らない）。残すのは提供元の番号（sub）だけ。
  * - ID トークンは、トークン窓口から TLS で直接受け取るので、署名の検証のかわりに iss・aud・exp を確かめる（OpenID Connect Core 3.1.3.7）。
- * - キー（client ID・secret）は環境変数（GOOGLE_CLIENT_ID・GOOGLE_CLIENT_SECRET・LINE_CHANNEL_ID・LINE_CHANNEL_SECRET）。ないあいだは、その提供元のボタンを出さない。
+ * - キー（client ID・secret）は環境変数（GOOGLE_CLIENT_ID・GOOGLE_CLIENT_SECRET・LINE_CHANNEL_ID・LINE_CHANNEL_SECRET・X_CLIENT_ID・X_CLIENT_SECRET）。ないあいだは、その提供元のボタンを出さない。
+ * - X（D246）は OpenID Connect ではないので、アクセストークンで「自分」の窓口（/2/users/me）を1回呼び、アカウントの番号（id）だけを受け取る。
+ *   スコープは X が求めるいちばん小さいもの（tweet.read users.read）。名前・ユーザー名は受け取っても残さない。
  */
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { BASE64_BLOCK } from './encoding.ts';
 import { SECOND_MS } from './time.ts';
 
-export type Provider = 'google' | 'line';
-export const PROVIDERS: readonly Provider[] = ['google', 'line'];
+export type Provider = 'google' | 'line' | 'x';
+export const PROVIDERS: readonly Provider[] = ['google', 'line', 'x'];
 
 /** 提供元ごとのキー（環境変数から）。 */
 export interface OAuthKeys {
@@ -22,20 +24,32 @@ export interface OAuthKeys {
 }
 
 /** 提供元ごとの窓口。 */
-const ENDPOINTS: Record<Provider, { authorize: string; token: string; issuers: readonly string[]; extra: Record<string, string> }> = {
+const ENDPOINTS: Record<Provider, { authorize: string; token: string; issuers: readonly string[]; scope: string; extra: Record<string, string> }> = {
   google: {
     authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
     token: 'https://oauth2.googleapis.com/token',
     issuers: ['https://accounts.google.com', 'accounts.google.com'],
+    scope: 'openid',
     extra: { prompt: 'select_account' },
   },
   line: {
     authorize: 'https://access.line.me/oauth2/v2.1/authorize',
     token: 'https://api.line.me/oauth2/v2.1/token',
     issuers: ['https://access.line.me'],
+    scope: 'openid',
+    extra: {},
+  },
+  // X（D246）: ID トークンはない。トークンのあと、ME で番号を受け取る
+  x: {
+    authorize: 'https://x.com/i/oauth2/authorize',
+    token: 'https://api.x.com/2/oauth2/token',
+    issuers: [],
+    scope: 'tweet.read users.read',
     extra: {},
   },
 };
+/** X の「自分」の窓口（アカウントの番号を受け取る）。 */
+const X_ME = 'https://api.x.com/2/users/me';
 
 /** 送られた文字が提供元の名前か。 */
 export const isProvider = (x: string): x is Provider => (PROVIDERS as readonly string[]).includes(x);
@@ -66,7 +80,7 @@ export function authorizeUrl(p: Provider, keys: OAuthKeys, redirectUri: string, 
     response_type: 'code',
     client_id: keys.clientId,
     redirect_uri: redirectUri,
-    scope: 'openid',
+    scope: e.scope,
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
@@ -96,6 +110,7 @@ export async function exchangeCode(
   now: number,
   fetchFn: typeof fetch = fetch,
 ): Promise<string> {
+  if (p === 'x') return exchangeX(keys, code, verifier, redirectUri, fetchFn);
   const res = await fetchFn(ENDPOINTS[p].token, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -124,6 +139,31 @@ export async function exchangeCode(
     throw new GameError('ログインに失敗しました');
   }
   return c.sub;
+}
+
+/**
+ * X（D246）: 認可コードをアクセストークンに換え（キーは Basic で送る。秘密のキーを本文には入れない）、「自分」の窓口でアカウントの番号を受け取る。
+ */
+async function exchangeX(keys: OAuthKeys, code: string, verifier: string, redirectUri: string, fetchFn: typeof fetch): Promise<string> {
+  const res = await fetchFn(ENDPOINTS.x.token, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: `Basic ${btoa(`${keys.clientId}:${keys.clientSecret}`)}` },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: redirectUri,
+      client_id: keys.clientId,
+      code_verifier: verifier,
+    }).toString(),
+  });
+  if (!res.ok) throw new GameError('ログインに失敗しました');
+  const tok = (await res.json()) as { access_token?: unknown };
+  if (typeof tok.access_token !== 'string' || !tok.access_token) throw new GameError('ログインに失敗しました');
+  const me = await fetchFn(X_ME, { headers: { authorization: `Bearer ${tok.access_token}` } });
+  if (!me.ok) throw new GameError('ログインに失敗しました');
+  const id = ((await me.json()) as { data?: { id?: unknown } }).data?.id;
+  if (typeof id !== 'string' || !id) throw new GameError('ログインに失敗しました');
+  return id;
 }
 
 /**
