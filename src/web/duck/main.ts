@@ -1905,7 +1905,7 @@ function stripHtml(c: Career): string {
   // 着順の下に、どの格のレースだったか（D219。持ち主の「どの格のレースに出ての成績なのかがわかるといい」）。KAMO CUP は SG
   const cells = c.races.map(
     (r) =>
-      `<span class="sc"><span class="cell p${Math.min(r.place, STRIP_PLACE_CLASSES)} dot" title="${esc(titleWithGrade(r.stage, r.title))}">${r.place}</span><span class="sg g-${r.cup !== undefined ? 'sg' : r.stage} dot">${r.cup !== undefined ? 'CUP' : tr(STRIP_GRADE[r.stage])}</span></span>`,
+      `<span class="sc"><span class="cell p${Math.min(r.place, STRIP_PLACE_CLASSES)} dot" title="${esc(titleWithGrade(r.stage, r.title))}">${r.place}</span><span class="sg g-${r.cup !== undefined ? 'sg' : r.stage} dot">${r.cup !== undefined ? 'SG' : tr(STRIP_GRADE[r.stage])}</span></span>`,
   );
   return `<div class="strip">${cells.join('') || tr('<span class="muted small">まだ走っていません</span>')}</div>`;
 }
@@ -2066,7 +2066,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
             o,
             i,
           ) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">${o.grade && classIndex(o.grade) > classIndex(c.stage) ? `<span class="tag up-tag dot">${tr('格上挑戦')}</span>` : ''}
-        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title))}</span>` : ''}<span class="ro-head">${o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b><span class="nobr">${esc(tr(o.course.name))}</span></b>${weatherTag(o.weather)}${goingTag(o.going)}</span>${courseBar(o.course)}${
+        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title))}</span>` : ''}<span class="ro-head">${o.cup !== undefined ? '<span class="tag grade kessho">SG</span>' : o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b><span class="nobr">${esc(tr(o.course.name))}</span></b>${weatherTag(o.weather)}${goingTag(o.going)}</span>${courseBar(o.course)}${
           first
             ? ''
             : (() => {
@@ -3477,7 +3477,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         dayLabel: dayName,
         head: trx(head),
         tone: c.endReason === 'mishori' ? 'bad' : c.endReason === 'haitai' ? 'good' : lastPlace === 1 ? 'win' : 'good',
-        races: c.races.map((x) => ({ stage: x.stage, place: x.place })),
+        races: c.races.map((x) => ({ stage: x.stage, place: x.place, ...(x.cup === undefined ? {} : { cup: x.cup }) })),
         // 戦績（D241）
         ...(({ head, main }) => ({ record: head, mainWin: main }))(recordParts(c, lang === 'en')),
         topPercent,

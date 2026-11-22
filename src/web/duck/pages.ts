@@ -60,12 +60,12 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>L</li>
           <li>重賞<small>G3・G2</small></li>
           <li>G1</li>
-          <li class="cup">KAMO CUP</li>
+          <li class="cup">KAMO CUP<small>SG</small></li>
         </ol>
         <ul class="guide">
           <li><b>未勝利・L</b>: 1着で次のクラスへ。1・2戦目で勝てば、L をとばして重賞へ（そのときは5戦目までに重賞で勝てないと L に下がります）。</li>
           <li><b>重賞</b>: G3 か G2 を選ぶ。賞金（G3 の1着で2・G2 の1着で3・2着で1）が3たまると G1 へ。G2 を勝てばすぐ G1。</li>
-          <li><b>G1</b>: 勝つと KAMO CUP の出走権。KAMO CUP は最後の1戦で、走ったら引退です（勝てば KAMO CUP 優勝）。出るかはレースの前に選べます。まだ出ないなら G1・G2・G3 を走りつづけて、あとで出られます（出る前に衰えきると、出られずに引退）。</li>
+          <li><b>G1</b>: 勝つと KAMO CUP（SG）の出走権。KAMO CUP は最後の1戦で、走ったら引退です（勝てば KAMO CUP 優勝）。出るかはレースの前に選べます。まだ出ないなら G1・G2・G3 を走りつづけて、あとで出られます（出る前に衰えきると、出られずに引退）。</li>
           <li>重賞と G1 は8羽立て、KAMO CUP は10羽立て。人のカモが足りない枠は、名物のカモが埋めます。</li>
         </ul>
 
@@ -276,12 +276,12 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>L</li>
           <li>Graded<small>G3/G2</small></li>
           <li>G1</li>
-          <li class="cup">KAMO CUP</li>
+          <li class="cup">KAMO CUP<small>SG</small></li>
         </ol>
         <ul class="guide">
           <li><b>Maiden and L</b>: a win moves you up. Win race 1 or 2 to skip L and jump to graded races (then no graded win by race 5 sends you back to L).</li>
           <li><b>Graded</b>: pick a G3 or G2. Earnings (G3 win 2, G2 win 3, 2nd place 1): at 3 you enter the G1. A G2 win gets you there at once.</li>
-          <li><b>G1</b>: a win earns a KAMO CUP entry. The KAMO CUP is the final race; your duck retires after it (a win makes it a KAMO CUP champion). You choose before each race whether to enter. Not yet? Keep running G1, G2 and G3 races and enter later (if it fades first, it retires without the cup).</li>
+          <li><b>G1</b>: a win earns a KAMO CUP (SG) entry. The KAMO CUP is the final race; your duck retires after it (a win makes it a KAMO CUP champion). You choose before each race whether to enter. Not yet? Keep running G1, G2 and G3 races and enter later (if it fades first, it retires without the cup).</li>
           <li>Graded races and G1s run 8 ducks, the KAMO CUP 10. Empty seats are filled by house ducks.</li>
         </ul>
 

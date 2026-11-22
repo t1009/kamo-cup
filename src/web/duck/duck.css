@@ -3158,3 +3158,8 @@ details.how-more[open] {
 .memo-hint {
   color: var(--yellow);
 }
+
+/* はしごの KAMO CUP（黄色の札）の小さな字「SG」は、墨色で読めるように（D264） */
+.how-ladder li.cup small {
+  color: var(--ink);
+}

@@ -2,7 +2,7 @@
  * KAMO CUP のサーバー側。画面から届いた手順（TurnChoice の列）を、同じ鍵と種で再現して結果を決め、保存する（D068）。
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
-import { FIRST_EGG_RANK_FROM, countsForRank, prizePt } from '../core/duckrace.ts';
+import { FIRST_EGG_RANK_FROM, countsForRank, prizePt, type RaceRecord } from '../core/duckrace.ts';
 import {
   LAST_RACE_TITLE,
   careerRecord,
@@ -155,6 +155,18 @@ export interface RunRow {
 export type MatchMap = Map<number, { raceNo: number; rivals: Rival[] }>;
 /** 毎晩21時の G1 の組（組の番号 → そのプレイヤーから見た組。D125）。 */
 export type CupMap = Map<number, FixedRace>;
+
+/** 引退の記録の着順の帯（格・着順・レース名の番号・KAMO CUP の戦か。D264）。JSON の文字で残す。 */
+export function stripOf(races: readonly Pick<RaceRecord, 'stage' | 'place' | 'title' | 'cup'>[]): string {
+  return JSON.stringify(
+    races.map((r) => ({
+      stage: r.stage,
+      place: r.place,
+      ...(r.title === undefined ? {} : { title: r.title }),
+      ...(r.cup === undefined ? {} : { cup: r.cup }),
+    })),
+  );
+}
 
 /**
  * 共有カードの戦績（D245）。着順の帯にレース名の番号が残っていない前の記録（D245 より前）は、主な勝ちを出さない
@@ -485,7 +497,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   const { career, readHits } = replayRun(key, input, ctx.words.ng, matches, partial, cups, lineage);
   const deco = await equipOf(ctx, who.playerId);
   // レース名の番号（title）も残す（引退カードのひとこと「ファイナルで一発逆転」と、共有カードの「主な勝ち」に使う。D130・D245）
-  const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place, ...(r.title === undefined ? {} : { title: r.title }) })));
+  const strip = stripOf(career.races);
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
   await ctx.db.run(
@@ -668,7 +680,7 @@ export function cardDataOf(
   dayLabel: string;
   head: string;
   tone: 'win' | 'good' | 'bad';
-  races: { stage: Stage; place: number }[];
+  races: { stage: Stage; place: number; cup?: number }[];
   topPercent: number;
   trials: number;
   title: string;
@@ -686,7 +698,7 @@ export function cardDataOf(
   record: string;
   mainWin: string | null;
 } {
-  const races = JSON.parse(run.strip) as { stage: Stage; place: number; title?: number }[];
+  const races = JSON.parse(run.strip) as { stage: Stage; place: number; title?: number; cup?: number }[];
   const last = races[races.length - 1];
   const tone = run.end_reason === 'mishori' ? 'bad' : run.end_reason === 'kanso' && last?.place === 1 ? 'win' : 'good';
   const top = run.top_percent ?? 100;

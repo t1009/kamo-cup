@@ -92,7 +92,8 @@ export interface KamoCardData {
   /** ひとこと（「シルバーコレクター」「最終戦で初勝利」。D109）。あれば、見た目の名前のかわりに出す。 */
   tag?: string | null;
   tone: 'win' | 'good' | 'bad';
-  races: { stage: Stage; place: number }[];
+  /** 着順の帯（cup があれば KAMO CUP の戦。D264）。 */
+  races: { stage: Stage; place: number; cup?: number }[];
   topPercent: number;
   trials: number;
   /** そのカモだけの肩書き（「方向音痴の シルバーコレクター」。D211。いちばん大きく出す）。 */
@@ -121,6 +122,14 @@ export interface KamoCardData {
 
 const STAGE_SHORT: Record<Stage, string> = { maiden: '未', yosen: 'L', junkessho: 'G3', g2: 'G2', kessho: 'G1', retired: '' };
 const STAGE_SHORT_EN: Record<Stage, string> = { maiden: 'R', yosen: 'L', junkessho: 'G3', g2: 'G2', kessho: 'G1', retired: '' };
+/** KAMO CUP の戦の札（D264。持ち主の「KAMOCUPはSG扱いに」。記録の格は G1 のまま、見せる札だけ）。 */
+const CUP_SHORT = 'SG';
+
+/** 戦績のマスの下の札（未・L・G3・G2・G1。KAMO CUP の戦は SG）。 */
+export function stageLabel(rc: { stage: Stage; place: number; cup?: number }, en = false): string {
+  if (rc.cup !== undefined) return CUP_SHORT;
+  return (en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage];
+}
 
 /**
  * 戦績のマスの並べ方（D248）。1マスの間隔（step）とマスの大きさ（box）。max まではそのまま、戦が多くて幅に入らないときは小さくして全部を入れる。
@@ -268,7 +277,7 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
     const ps = String(rc.place);
     const sc = textWidth(ps) * 3 <= inner ? 3 : textWidth(ps) * 2 <= inner ? 2 : 1;
     drawText(r, ps, x + 4 + Math.round((inner - textWidth(ps) * sc) / 2), BY + 4 + Math.round((48 - 16 * sc) / 2), 'ink', sc);
-    const lab = (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage];
+    const lab = stageLabel(rc, d.en ?? false);
     const ls = textWidth(lab) * 2 <= L.step ? 2 : 1;
     drawText(r, lab, x + Math.round((L.box - textWidth(lab) * ls) / 2), BY + 58, 'cream', ls);
   });
@@ -423,7 +432,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
     r.rect(x, y, box, box, 'ink');
     r.rect(x + 6, y + 6, box - 12, box - 12, col);
     drawCenter(r, String(rc.place), x + box / 2, y + Math.round((box - 16 * sc) / 2), 'ink', sc);
-    drawCenter(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + box / 2, y + box + 6, 'cream', sc);
+    drawCenter(r, stageLabel(rc, d.en ?? false), x + box / 2, y + box + 6, 'cream', sc);
   });
 
   // そのカモだけの肩書き（いちばん大きく。D211）と、本物の順位（あるときだけ）

@@ -966,6 +966,8 @@ async function kamoCupFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-start]', { state: 'attached' });
   assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /KAMO CUP（最後の1戦）/);
   assert.equal(await page.locator('[data-o]').count(), 1, 'KAMO CUP に出るのに、ほかの札もある');
+  // KAMO CUP は SG（D264）: レースの札の格は「SG」
+  assert.equal((await page.textContent('.race-opt .tag.grade'))?.trim(), 'SG', 'KAMO CUP のレースの札が SG でない');
   await page.click('[data-auto]');
   await page.waitForSelector('[data-skip]', { timeout: 30000 });
   await page.click('[data-skip]');
