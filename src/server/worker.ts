@@ -4,6 +4,7 @@
  */
 import { Hono } from 'hono';
 import { createApp, parseAdsMode } from './app.ts';
+import { canonicalRedirect } from './canonical.ts';
 import { d1Db, type D1Like } from './db.ts';
 import type { GameCtx } from './ctx.ts';
 import { deflateWithStream } from '../pixel/raster.ts';
@@ -78,6 +79,11 @@ export default {
   async fetch(req: Request, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     // 引退カード・的中カード（D167）・挑戦状カード（D172）・毎日の予告カード（D180）の OGP 画像は、描くのに約50ミリ秒かかる。SNS から何度も読まれるので、Cloudflare のキャッシュに入れる（絵は変わらない）
     const url = new URL(req.url);
+    // 古いアドレス（play.kamocup.workers.dev）のページは、正式なアドレス（kamocup.app）へ案内する（D249）
+    const go = canonicalRedirect(url, req.method, env.PUBLIC_ORIGIN);
+    if (go) return Response.redirect(go.location, go.status);
+    // duck.html は、上の案内のために Worker を通す（wrangler.toml の run_worker_first）。正式なアドレスでは、作ったファイルをそのまま返す
+    if (url.pathname === '/duck.html') return env.ASSETS.fetch(req);
     if (
       req.method === 'GET' &&
       (url.pathname.startsWith('/og/k/') || url.pathname.startsWith('/og/h/') || url.pathname.startsWith('/og/c/') || url.pathname.startsWith('/og/d/'))

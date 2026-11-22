@@ -59,6 +59,11 @@ async function addClock(ms: number): Promise<number> {
   });
   return Date.parse(((await r.json()) as { now: string }).now);
 }
+/**
+ * ブラウザを開く。広告（AdSense）のサーバーにはつながない（D249。テストのパソコンから広告の script を読みに行くと、ページの読み込みの完了が遅れて、待ちきれずに落ちる）。
+ */
+const launchBrowser = () =>
+  chromium.launch({ channel: 'msedge', args: ['--host-resolver-rules=MAP pagead2.googlesyndication.com 127.0.0.1, MAP *.googlesyndication.com 127.0.0.1'] });
 /** 日本時間の日付。 */
 const jstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 /** 次の日の10時へ（毎日の卵。D147）。 */
@@ -162,7 +167,7 @@ async function a11yBasics(page: Page, where: string): Promise<void> {
 
 /** 画面の幅 width で、本物の画面をはじめから終わりまで遊ぶ。 */
 async function play(width: number): Promise<void> {
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchBrowser();
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
   const page = await ctx.newPage();
   // 区切りの広告（D223）: 出た回数と、出た直前の画面の見出しを数える（開き直しても数えられるよう、ページの外の関数で）
@@ -595,7 +600,7 @@ async function hatchAndRun(page: Page, name: string): Promise<void> {
  */
 async function wideFlow(): Promise<void> {
   await toNextMorning();
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchBrowser();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ja-JP' });
   const page = await ctx.newPage();
   const errors: string[] = [];
@@ -618,7 +623,7 @@ async function wideFlow(): Promise<void> {
 
 /** 人と人の対戦（D107）: 挑戦状を作って別の人が受ける。 */
 async function versus(width: number): Promise<void> {
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchBrowser();
   const errors: string[] = [];
   const open = async () => {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
@@ -680,7 +685,7 @@ async function versus(width: number): Promise<void> {
 
 /** 記録を守る（Google でログイン。D120）: 図鑑にボタンが出る。ログインから戻ったときの知らせが出て、URL が片づく（Google の画面へは行かない）。 */
 async function loginUi(width: number): Promise<void> {
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchBrowser();
   const page = await browser.newPage({ viewport: { width, height: 800 } });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -768,7 +773,7 @@ async function cupFlow(width: number, n: number): Promise<void> {
       assert.equal((await api(p.pid, '/api/kamo/season/turn', { week, name: 'カップ丸', turn: t })).status, 200);
     }
   }
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchBrowser();
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
   await ctx.addCookies([{ name: 'kc_pid', value: ps[0]!.pid, url: BASE }]);
   const page = await ctx.newPage();
@@ -897,7 +902,7 @@ async function kamoCupFlow(width: number): Promise<void> {
     assert.equal((await api('/api/kamo/season/slot', { kind: 'free' })).status, 200);
     assert.equal((await api('/api/kamo/season/turn', { week, name: 'カップ丸', turn: t })).status, 200);
   }
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchBrowser();
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
   await ctx.addCookies([{ name: 'kc_pid', value: found.pid, url: BASE }]);
   const page = await ctx.newPage();
@@ -939,7 +944,7 @@ async function kamoCupFlow(width: number): Promise<void> {
  * リスナー参戦（D243）: 配信者が「友だちと勝負」で部屋を作る → リスナーが参加のリンク（?join=合言葉）で開いて入る → 配信者の欄でリスナーが1人に。
  */
 async function roomFlow(width: number): Promise<void> {
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchBrowser();
   const open = async (pid: string) => {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
     await ctx.addCookies([{ name: 'kc_pid', value: pid, url: BASE }]);
@@ -1029,7 +1034,7 @@ async function retireRiskFlow(width: number): Promise<void> {
     assert.equal((await api('/api/kamo/season/slot', { kind: 'free' })).status, 200);
     assert.equal((await api('/api/kamo/season/turn', { week, name: 'ヨコク丸', turn: { ...turn, food: k % 2 ? 'sakana' : 'pan' } })).status, 200);
   }
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchBrowser();
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
   await ctx.addCookies([{ name: 'kc_pid', value: found.pid, url: BASE }]);
   const page = await ctx.newPage();
@@ -1065,7 +1070,7 @@ async function tactics6Flow(width: number): Promise<void> {
   assert.equal((await api('/api/kamo/season/slot', { kind: 'free' })).status, 200);
   const first = await api('/api/kamo/season/turn', { week, name: 'サクセン丸', turn: { option: 0, training: 'run', food: 'pan', tactic: 'jizai' } });
   assert.equal(first.status, 200, '1戦目を走れない');
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchBrowser();
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
   await ctx.addCookies([{ name: 'kc_pid', value: pid, url: BASE }]);
   const page = await ctx.newPage();
@@ -1134,7 +1139,7 @@ async function tactics6Flow(width: number): Promise<void> {
  */
 async function hourlyFlow(width: number): Promise<void> {
   await toNextMorning();
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchBrowser();
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
   const page = await ctx.newPage();
   const errors: string[] = [];
@@ -1186,7 +1191,7 @@ async function pwaFlow(width: number): Promise<void> {
   );
   for (const i of m.icons) assert.equal((await fetch(`${BASE}${i.src}`)).headers.get('content-type'), 'image/png', `アイコンがない: ${i.src}`);
   assert.equal((await fetch(`${BASE}/kamo-apple-touch-icon.png`)).status, 200);
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await launchBrowser();
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
   const page = await ctx.newPage();
   const errors: string[] = [];

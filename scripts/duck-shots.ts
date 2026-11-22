@@ -28,7 +28,10 @@ try {
     }
     await new Promise((r) => setTimeout(r, 500));
   }
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await chromium.launch({
+    channel: 'msedge',
+    args: ['--host-resolver-rules=MAP pagead2.googlesyndication.com 127.0.0.1, MAP *.googlesyndication.com 127.0.0.1'],
+  });
   const ctx = await browser.newContext({ viewport: { width: Number(process.env.DUCK_W ?? 390), height: 844 }, deviceScaleFactor: 2, locale: 'ja-JP' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
