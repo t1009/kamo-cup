@@ -4,7 +4,7 @@
  * 自分のカモは、隠れた得意がオッズから読めないように、平らな能力で見る（記者の印と同じ考え方。D140）。
  */
 import { describe, expect, it } from 'vitest';
-import { ODDS_PAYBACK, ODDS_MIN, simOdds } from '../src/core/duckodds.ts';
+import { ODDS_PAYBACK, ODDS_MIN, oddsMarks, simOdds } from '../src/core/duckodds.ts';
 import { newCareer, nextField, raceOptions, type Entrant } from '../src/core/duckrace.ts';
 
 /** G1 クラスのカモの出走表（自分のカモと7羽）。 */
@@ -47,5 +47,33 @@ describe('コンピューターの予想オッズ（D266）', () => {
       i === me ? { ...e, ability: { ...a, run: a.fly, swim: a.run, fly: a.swim, weather: a.weather === 'ame' ? ('hare' as const) : ('ame' as const) } } : e,
     );
     expect(oddsOf(shuffled, opt)[me]).toBe(oddsOf(field, opt)[me]);
+  });
+});
+
+describe('印はオッズの順・人気のぶれ（D272）', () => {
+  it('印は予想オッズの低い順に ◎○▲△（同じオッズなら前の枠から）。5番目からは印なし', () => {
+    expect(oddsMarks([3.6, 99.9, 1.1, 95.6, 57.7, 55.7])).toEqual(['○', '', '◎', '', '△', '▲']);
+    expect(oddsMarks([2, 2, 5])).toEqual(['◎', '○', '▲']);
+  });
+
+  it('いちばん強いカモが9割勝つ出走表でも、予想オッズは 1.2 倍より上（人気のぶれ。持ち主の「1.1倍は偏りすぎ」）', () => {
+    const { field, opt } = g1Field('odds4');
+    const k = field.findIndex((e) => !e.isPlayer);
+    const strong = field.map((e, i) =>
+      i === k ? { ...e, ability: { ...e.ability, run: e.ability.run + 6, swim: e.ability.swim + 6, fly: e.ability.fly + 6 } } : e,
+    );
+    expect(oddsOf(strong, opt)[k]!).toBeGreaterThan(1.2);
+  });
+});
+
+describe('自分の選び方でオッズが変わらない（D272）', () => {
+  it('自分のカモの作戦・調子（調教とエサとやる気）を変えても、オッズは同じ（持ち主の「作戦を変えるとオッズが変わるとバレちゃう」）', () => {
+    const { field, opt } = g1Field('odds5');
+    const me = field.findIndex((e) => e.isPlayer);
+    const base = oddsOf(field, opt);
+    for (const tactic of ['nige', 'oikomi', 'senko'] as const) {
+      const changed = field.map((e, i) => (i === me ? { ...e, tactic, cond: e.cond + 0.08 } : e));
+      expect(oddsOf(changed, opt)).toEqual(base);
+    }
   });
 });

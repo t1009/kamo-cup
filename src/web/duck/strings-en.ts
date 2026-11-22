@@ -308,6 +308,9 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  '予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみに、人気のぶれを足したもの（あなたのカモは、隠れた得意を知らないものとして）。印は、予想オッズの低い順。':
+    'Odds come from the computer running this race many times, softened like a crowd would (treating your duck as if its hidden strengths were unknown). Marks follow the odds.',
+  '予想の印：': 'Pick marks: ',
   'SG 予想レース（G1 を勝ったカモ）': 'SG pick race (G1 winners)',
   '未勝利戦は1着で L へ。7〜9戦（成長の型で変わる）で勝てなければ引退。':
     'Maiden races: a win moves you up to L. No win in 7 to 9 races (depends on growth type) means retirement.',

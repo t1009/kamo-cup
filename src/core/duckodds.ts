@@ -29,11 +29,23 @@ const ODDS_SALT = 0x2f6e_1a9d;
 const SIM_STEP = 7919;
 /** 自分のカモを見るときの持久力（卵の平均。記者の印と同じ）。 */
 const PLAYER_STAMINA = 5.5;
+/**
+ * 人気のぶれ（D272。持ち主の「オッズ1.1倍は偏りすぎな気がする」）: 予想オッズは本当の勝つ見こみではなく、みんなの予想。
+ * 見こみを均等（1 / 頭数）へ、この割合だけ寄せてからオッズにする（9割勝つカモでも 1.5 倍前後）。
+ */
+const CROWD_BLEND = 0.5;
+/** 印（いちばん人気から順に）。 */
+const MARKS = ['◎', '○', '▲', '△'] as const;
+
 /** 正規分布のくじ（Box-Muller）で使う 2π と、対数にかける数（-2）。 */
 const TWO_PI = 2 * Math.PI;
 const BOX_MULLER_LOG = -2;
 
-/** 自分のカモの、オッズで見る平らな能力（区間は合計を3つに等しく・持久力は卵の平均・得意な天気はこのレースの天気でない・性格と気質はなし）。 */
+/**
+ * 自分のカモの、オッズで見る平らな能力（区間は合計を3つに等しく・持久力は卵の平均・得意な天気はこのレースの天気でない・性格と気質はなし）。
+ * 作戦はいつも自在・調子はふつう（D272。持ち主の「作戦を変えるとオッズが変わるとバレちゃう」。選び方でオッズが動くと、合う作戦や効く調教が読めてしまう）。
+ * 調教で上がった分は、画面のほうで調教の前の能力を渡す（fieldOdds）。
+ */
 function publicView(e: Entrant, weather: Weather): Entrant {
   if (!e.isPlayer) return e;
   const a = e.ability;
@@ -43,6 +55,8 @@ function publicView(e: Entrant, weather: Weather): Entrant {
   delete rest.quirk2;
   return {
     ...e,
+    tactic: 'jizai',
+    cond: 0,
     ability: { ...rest, run: avg, swim: avg, fly: avg, stamina: PLAYER_STAMINA, weather: other, quirk: 'majime', weight: 0, temper: 0, wits: 0, grit: 0 },
   };
 }
@@ -79,7 +93,19 @@ export function simOdds(field: readonly Entrant[], course: Course, weather: Weat
     wins[best]! += 1;
   }
   return wins.map((w) => {
-    const p = (w + WIN_PRIOR) / (ODDS_DRAWS + WIN_PRIOR * n);
+    const sim = (w + WIN_PRIOR) / (ODDS_DRAWS + WIN_PRIOR * n);
+    const p = (1 - CROWD_BLEND) * sim + CROWD_BLEND / n;
     return Math.min(ODDS_MAX, Math.max(ODDS_MIN, Math.round((ODDS_PAYBACK / p) * ODDS_ROUND) / ODDS_ROUND));
   });
+}
+
+/** 予想の印（D272）: 予想オッズの低い順に ◎○▲△（同じオッズなら前の枠から）。印とオッズが食い違わないように、オッズから決める。 */
+export function oddsMarks(odds: readonly number[]): string[] {
+  const order = [...odds.keys()].sort((a, b) => odds[a]! - odds[b]! || a - b);
+  const marks = new Array<string>(odds.length).fill('');
+  MARKS.forEach((m, k) => {
+    const i = order[k];
+    if (i !== undefined) marks[i] = m;
+  });
+  return marks;
 }

@@ -392,10 +392,6 @@ function seg(from: number, to: number, cues?: Cue[]): Part {
   return { from, to, sec: to - from, ...(cues ? { cues } : {}) };
 }
 
-/**
- * 15秒の切り方（6場面。すべて等速）: つかみ → 卵がかえる → 勝ち上がり（G1 へ）→ 出場しますか？ → KAMO CUP のゴール前と優勝（見せ場を長めに）→ 引退カード → 終わり。
- * 前は11場面（平均1.3秒・短いものは0.6秒）で、字幕が読めなかった。1場面は2秒くらいから、見せ場は4秒。
- */
 /** 動画の札（つかみ・終わり・紹介動画の説明と終わり）の画像の置き場。 */
 interface Cards {
   title: string;
@@ -439,6 +435,10 @@ function partsIntro(m: MarkAt, cards: Cards): Part[] {
   ];
 }
 
+/**
+ * 15秒の切り方（6場面。すべて等速）: つかみ → 卵がかえる → 勝ち上がり（G1 へ）→ 出場しますか？ → KAMO CUP のゴール前と優勝（見せ場を長めに）→ 引退カード → 終わり。
+ * 前は11場面（平均1.3秒・短いものは0.6秒）で、字幕が読めなかった。1場面は2秒くらいから、見せ場は4秒。
+ */
 function parts15(m: MarkAt, cards: Cards): Part[] {
   const { at, count } = m;
   const lastUp = Math.max(0, count('up') - 1);

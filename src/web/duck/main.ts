@@ -110,6 +110,7 @@ import {
   DAY_OUT_STREAK,
   type Career,
   type Course,
+  type Ability,
   type Entrant,
   type Rival,
   type Stage,
@@ -139,7 +140,7 @@ import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
-import { simOdds } from '../../core/duckodds.ts';
+import { oddsMarks, simOdds } from '../../core/duckodds.ts';
 import { sourceOf, type SourceKind } from '../../core/duckcount.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
@@ -1984,12 +1985,17 @@ async function fetchMatch(c: Career): Promise<{ id: number; rivals: Rival[] } | 
 const ODDS_CACHE_MAX = 32;
 /** 出走表の予想オッズのしまい場所（同じ出走表なら計算しなおさない。D266。1回に数百ミリ秒かかる）。 */
 const oddsCache = new Map<string, number[]>();
-/** 出走表の予想オッズ（コンピューターが何度も走らせた勝つ見こみから。D266）。 */
-function fieldOdds(field: Entrant[], option: RaceOption, rules: number): number[] {
-  const key = `${option.seed}:${JSON.stringify(field.map((e) => [e.ability, e.cond, e.tactic, e.kuse, e.waza]))}`;
+/**
+ * 出走表の予想オッズ（コンピューターが何度も走らせた勝つ見こみから。D266）。
+ * 自分のカモは、調教の前の能力で見る（D272。調教・エサ・作戦を変えてもオッズが動かないように。作戦と調子は simOdds がそろえる）。
+ * @param base 自分のカモの、調教の前の能力
+ */
+function fieldOdds(field: Entrant[], option: RaceOption, rules: number, base: Ability): number[] {
+  const view = field.map((e) => (e.isPlayer ? { ...e, ability: base } : e));
+  const key = `${option.seed}:${JSON.stringify(view.map((e) => (e.isPlayer ? [e.ability] : [e.ability, e.cond, e.tactic, e.kuse, e.waza])))}`;
   const hit = oddsCache.get(key);
   if (hit) return hit;
-  const odds = simOdds(field, option.course, option.weather, option.going ?? 'ryo', rules, option.seed);
+  const odds = simOdds(view, option.course, option.weather, option.going ?? 'ryo', rules, option.seed);
   if (oddsCache.size > ODDS_CACHE_MAX) oddsCache.clear();
   oddsCache.set(key, odds);
   return odds;
@@ -2248,7 +2254,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     const { field } = nextField(prepCareer(), KEY, training, option, mot * MOTIVATION_SPEED + extraCond(), tactic, match?.rivals ?? []);
     // 出走前の見かけの種（D164）
     const pdSeed = option.seed;
-    const marks = newspaperMarks(field, option.seed + MARKS_SEED_SHIFT, option.course);
+    // 印は、予想オッズの低い順（D272。持ち主の「しるしとオッズが全然あってない」）。予想オッズを出さない段（未勝利戦）と版1の G1 は前のまま
+    let marks = newspaperMarks(field, option.seed + MARKS_SEED_SHIFT, option.course);
     // 記者の印と予想オッズは、未勝利戦を勝ち上がってから（D248。レビューの「1戦目から倍率と印が並んで、賭けごとっぽい」。はじめの数戦は、カモと戦績だけ）
     const oddsShown = c.stage !== 'maiden';
     // 出走前の予想の欄は、版1の G1 だけ（版2は KAMO CUP（SG）を予想の画面で予想する。持ち主の「この画面で出走表の予想は要らない」。D219）
@@ -2256,7 +2263,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     // 予想オッズは、どのレースの出走表にも（持ち主の「未勝利とかG2,G3とかだったら予想オッズおいてもらえるといい」。D219）
     const bets = crowdBets(marks, option.seed + CROWD_SEED_SHIFT);
     // 予想オッズは、出走表のレースを何度か走らせた勝つ見こみから（D266。持ち主の「オッズに信憑性を感じない」。前は見物人の人気の作り話）
-    const odds = oddsShown ? fieldOdds(field, option, rulesOfCareer(c)) : parimutuelOdds(bets.stakes);
+    const odds = oddsShown ? fieldOdds(field, option, rulesOfCareer(c), c.ability) : parimutuelOdds(bets.stakes);
+    if (oddsShown && !final) marks = oddsMarks(odds);
     fieldInfo = { field, option, marks, odds, crowd: final ? bets.counts : null };
     const advice = tournament ? tacticAdvice(field, memo, rulesOfCareer(c)) : null;
     if (advice && autoTactic) {
@@ -2274,7 +2282,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
           ${tournament ? `<td class="tac dot ${isFront(e.tactic) ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}${oddsShown ? `<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`,
           )
           .join('')}</table>
-        <details class="paddock"><summary class="small dot">${tr('見かた')}</summary><div class="small muted">${oddsShown ? markLegend() : ''}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${oddsShown ? tr('予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみから（あなたのカモは、隠れた得意を知らないものとして）。記者の印とは別です。') : tr('印と予想オッズは、未勝利戦を勝ち上がると出ます。')}</div></details></section>
+        <details class="paddock"><summary class="small dot">${tr('見かた')}</summary><div class="small muted">${oddsShown ? markLegend() : ''}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${oddsShown ? tr('予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみに、人気のぶれを足したもの（あなたのカモは、隠れた得意を知らないものとして）。印は、予想オッズの低い順。') : tr('印と予想オッズは、未勝利戦を勝ち上がると出ます。')}</div></details></section>
       ${
         tournament
           ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
@@ -2677,7 +2685,7 @@ const markIcon = (m: string | undefined): string => (m && MARK_SPRITE[m] ? px(MA
 /** 出走表の印の意味（1行）。 */
 function markLegend(): string {
   const item = (m: string, w: string) => `<span class="ml">${markIcon(m)}${tr(w)}</span>`;
-  return `<span class="mark-legend">${tr('記者の予想の印：')}${item('◎', 'いちばん強そう')}${item('○', '2番手')}${item('▲', '3番手')}${item('△', '穴')}</span><br>`;
+  return `<span class="mark-legend">${tr('予想の印：')}${item('◎', 'いちばん強そう')}${item('○', '2番手')}${item('▲', '3番手')}${item('△', '穴')}</span><br>`;
 }
 
 /** 自動の見回り（検索エンジン・広告の審査・SNS のリンクの下見など）の名前。 */
