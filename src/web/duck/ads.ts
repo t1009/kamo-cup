@@ -2,7 +2,8 @@
  * 区切りの広告（D223。持ち主の「未勝利脱出したら広告で次戦に行く。が一番いい」）。
  * 出すのは、未勝利を脱出したあとの「次のレースへ」だけ（1羽に1回まで）。はじめての1戦目・レースの途中・お祝いの途中には出さない。
  * 広告は報酬ではなく区切り: 見ても見なくても、強さ・pt・順位は変わらない（AGENTS.md の課金の決まり）。
- * いまは広告の会社と契約していないので、数秒の仮の枠（placeholder）。サーバーの KAMO_ADS が off なら出さない。
+ * いまは広告の会社と契約していないので、広告ではない「ひとやすみ」（ゲームのコツを1つ。D254。持ち主の「まだ本物の広告になっていないから、広告の枠って書かないで、違う枠に」）。
+ * 「次のレースへ」ですぐ進める（何もしなくても数秒で進む）。本物の広告が通ったら、同じ場所を広告に切りかえる。サーバーの KAMO_ADS が off なら出さない。
  */
 import { t as tr } from './i18n.ts';
 import { AD_PLACEHOLDER_MS, AD_TICK_MS } from './timing.ts';
@@ -20,6 +21,20 @@ export function isMaidenEscape(prev: string, now: string): boolean {
   return prev === 'maiden' && now !== 'maiden' && now !== 'retired';
 }
 
+/** ひとやすみで見せる、ゲームのコツ（D254。読むと次のレースから役に立つもの）。 */
+export const REST_TIPS: readonly string[] = [
+  '前に行くカモ（大逃げ・逃げ・先行）が多いレースは、差し・追い込みが届きやすい',
+  '前に行くカモがいないレースは、逃げが残りやすい',
+  '得意な区間が長いコースを選ぶと、勝ちやすい',
+  '同じエサが続くと、すねることがある。好物はやる気が上がる',
+  '「ふれあう」で信頼が上がると、読みメモの手がかりが増える',
+  '出遅れぐせは、はじめて勝つか「ふれあう」で直る',
+  'はちみつ湯は雨のレース、氷のかけらは晴れのレースだけ出せる',
+  '先行のカモは、直線で先頭のすぐ後ろにいれば抜け出せる',
+  '晩成のカモは、未勝利戦を9戦まで走れる。あせらずに',
+  '引退がかかるレースの前には、黄色の枠で知らせが出る',
+];
+
 /**
  * 区切りの広告を出してから、done を呼ぶ。off なら、すぐ done。
  * 仮の枠は、画面の上に重ねる（下の画面はそのまま）。数秒で消えて done。
@@ -35,10 +50,21 @@ export function adBreak(mode: AdsMode, done: () => void, art = ''): void {
   el.dataset.adBreak = '';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
-  el.setAttribute('aria-label', tr('広告'));
+  el.setAttribute('aria-label', tr('ひとやすみ'));
+  // コツは日ごとではなく、出すたびに選ぶ（何度見ても同じにならないように）
+  const tip = REST_TIPS[Math.floor(Math.random() * REST_TIPS.length)]!;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    window.clearInterval(tick);
+    el.remove();
+    done();
+  };
   let left = Math.ceil(AD_PLACEHOLDER_MS / AD_TICK_MS);
   const draw = () => {
-    el.innerHTML = `<div class="ad-box"><span class="ad-tag dot">${tr('広告（準備中）')}</span><div class="ad-rest">${art}</div><div class="dot ad-msg">${tr('ひとやすみ…')}</div><div class="small muted" aria-live="polite">${tr('あと {n} 秒で次のレースへ', { n: left })}</div></div>`;
+    el.innerHTML = `<div class="ad-box"><span class="ad-tag dot">${tr('ひとやすみ')}</span><div class="ad-rest">${art}</div><div class="small ad-tip">${tr('コツ')}${tr('：')}${tr(tip)}</div><button type="button" class="btn dot" data-ad-skip>${tr('次のレースへ')}</button><div class="small muted" aria-live="polite">${tr('あと {n} 秒で次のレースへ', { n: left })}</div></div>`;
+    el.querySelector('[data-ad-skip]')?.addEventListener('click', close, { once: true });
   };
   draw();
   document.body.appendChild(el);
@@ -48,8 +74,6 @@ export function adBreak(mode: AdsMode, done: () => void, art = ''): void {
       draw();
       return;
     }
-    window.clearInterval(tick);
-    el.remove();
-    done();
+    close();
   }, AD_TICK_MS);
 }

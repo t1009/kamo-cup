@@ -70,8 +70,8 @@ export const AUTO_GO_DELAY_MS = 900;
 export const PT_POP_MS = 1600;
 /** 引退のエンディングの間（ミリ秒。D212）: おつかれさま・戦績の最初のマス・次のマス・思い出の行・答え合わせの1行・肩書きのハンコ。 */
 export const ENDING_MS = { thanks: 1300, firstCell: 700, cell: 240, memory: 700, answer: 850, stamp: 1000 } as const;
-/** 区切りの広告の仮の枠を見せる長さ（ミリ秒。D223。本物の広告の会社と契約するまでの枠）。 */
-export const AD_PLACEHOLDER_MS = 3000;
+/** ひとやすみ（区切りの広告の場所。D223・D254）を見せる長さ（ミリ秒）。コツを読めるように6秒。「次のレースへ」ですぐ進める。 */
+export const AD_PLACEHOLDER_MS = 6000;
 /** 区切りの広告の残り秒を数えなおす間隔（ミリ秒）。 */
 export const AD_TICK_MS = 1000;
 /** 見せ場のカットイン（大逆転・KAMO CUP 優勝）を見せる長さ（ミリ秒。D229）。 */

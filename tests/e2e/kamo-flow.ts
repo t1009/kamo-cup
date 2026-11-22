@@ -266,10 +266,19 @@ async function play(width: number): Promise<void> {
   let waits = 0;
   // KAMO CUP（SG）に申し込むのは1回だけ（21時のあとに申し込むと、10羽そろわないので発走しない。D215）
   let sgEntered = false;
+  let restShot = false;
   for (let k = 0; k < 80; k++) {
     await page.waitForTimeout(150);
     // 区切りの広告（D223）のあいだは待つ（数秒で次の出走前へ）
-    if (await page.$('[data-ad-break]')) continue;
+    // ひとやすみ（D254。区切りの広告の場所）は、撮ってから「次のレースへ」で進む
+    if (await page.$('[data-ad-break]')) {
+      if (process.env.E2E_SHOTS && !restShot) {
+        restShot = true;
+        await page.screenshot({ path: `${process.env.E2E_SHOTS}/rest-break-${width}.png` });
+      }
+      await page.click('[data-ad-skip]').catch(() => undefined);
+      continue;
+    }
     if (await page.$('[data-qs]')) break;
     // 引退の場面（D238）: 戦績が出て、読み当てへ
     if (await page.$('[data-farewell-go]')) {
@@ -1104,6 +1113,8 @@ async function tactics6Flow(width: number): Promise<void> {
   // 出走表のどのカモにも戦績（〇戦〇勝。D240）
   const recs = await page.$$eval('table.entries tr', (rows) => rows.map((r) => r.querySelector('[data-rec]')?.textContent ?? ''));
   assert.ok(recs.length >= 6 && recs.every((t) => /^\d+戦\d+勝$/.test(t)), `出走表に戦績がない: ${recs.join(',')}`);
+  // 自分のカモの行に近走（D253。1戦走ったので1つ）
+  assert.match((await page.textContent('table.entries tr.me [data-recent]')) ?? '', /近走\s*\d+着/, '出走表の自分の行に近走がない');
   await page.click('[data-tac="oikomi"]');
   assert.equal(await page.getAttribute('[data-tac="oikomi"]', 'aria-pressed'), 'true', '追い込みを選べない');
   assert.match(

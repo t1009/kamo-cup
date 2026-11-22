@@ -308,6 +308,18 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  ひとやすみ: 'Break',
+  '前に行くカモ（大逃げ・逃げ・先行）が多いレースは、差し・追い込みが届きやすい':
+    'With many front-runners (Runaway, Leader, Front), closers and late chargers get there',
+  '前に行くカモがいないレースは、逃げが残りやすい': 'With no front-runners, a leader tends to hold on',
+  '得意な区間が長いコースを選ぶと、勝ちやすい': 'Pick courses where its best section is long',
+  '同じエサが続くと、すねることがある。好物はやる気が上がる': 'The same food too often can make it sulk. Its favorite lifts motivation',
+  '「ふれあう」で信頼が上がると、読みメモの手がかりが増える': 'Bonding raises trust, and your notes get more clues',
+  '出遅れぐせは、はじめて勝つか「ふれあう」で直る': 'Slow starter goes away after a first win or bonding',
+  'はちみつ湯は雨のレース、氷のかけらは晴れのレースだけ出せる': 'Honey drink is for rain races only; ice chips for sunny races only',
+  '先行のカモは、直線で先頭のすぐ後ろにいれば抜け出せる': 'A Front duck just behind the leader can break out in the straight',
+  '晩成のカモは、未勝利戦を9戦まで走れる。あせらずに': 'Late bloomers get up to 9 maiden races. Take your time',
+  '引退がかかるレースの前には、黄色の枠で知らせが出る': 'A yellow notice warns you before a race that could end its career',
   '{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます。':
     'Link {0} to keep your records even if you change devices or clear your browser data.',
   '受け取るのはアカウントの番号だけ。名前・メール・写真は受け取りません。投稿もしません。':

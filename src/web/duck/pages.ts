@@ -39,7 +39,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li><b>みんなで予想</b>: 部屋のリスナーは、あなたのカモの次のレースの着（勝つ・2・3着・4着以下）を無料で予想できます。出走前の画面に「みんなの予想」の人数が出るので、読み上げてから走ると盛り上がります</li>
           <li>パソコンの広い画面では、自動で大きく映ります。大逆転や KAMO CUP 優勝のときは、画面に大きく出ます</li>
         </ol>
-        <p>未勝利戦を勝ち上がったあと、次のレースの前に数秒だけ広告の枠が出ます（いまは本物の広告ではなく、枠だけです。D223）。</p>
+        <p>未勝利戦を勝ち上がったあと、次のレースの前に数秒だけ「ひとやすみ」（ゲームのコツ）の画面が出ます。</p>
         <h2>音楽・効果音</h2>
         <p>音楽：魔王魂（https://maou.audio/）。効果音：こんとどぅふぇ（https://conte-de-fees.com/）・イワシロ音楽素材（https://iwashiro-sounds.work/）。配信や動画で流してかまいません（音の素材だけを取り出して配ることはできません）。</p>
 `;
@@ -170,7 +170,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li><b>Viewer picks</b>: viewers in your room can pick how your duck will do in its next race (Win, 2nd-3rd, 4th or lower) for free. The pre-race screen shows the counts, so read them out before you start</li>
           <li>On a wide PC screen the game is shown large automatically. Big comebacks and KAMO CUP wins pop up on screen</li>
         </ol>
-        <p>After a duck wins its way out of the maiden races, a short ad break (a few seconds) shows before the next race. For now it is only an empty ad space, not a real ad.</p>
+        <p>After a duck wins its way out of the maiden races, a short "break" screen with a game tip shows for a few seconds before the next race.</p>
         <h2>Music and sound effects</h2>
         <p>Music: MaouDamashii (https://maou.audio/). Sound effects: Conte de Fees (https://conte-de-fees.com/) and Iwashiro Sounds (https://iwashiro-sounds.work/). You can play them on streams and in videos (but you may not extract and share the sound files themselves).</p>
 `;

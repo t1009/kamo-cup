@@ -3000,3 +3000,19 @@ body.big #app .form-note {
   margin-top: 4px;
   font-size: 16px;
 }
+
+/* 出走表の近走（D253） */
+.entries .recent {
+  display: block;
+  font-size: 12px;
+  color: var(--cream);
+}
+.entries .recent .rp.win {
+  color: var(--yellow);
+}
+
+/* ひとやすみのコツ（D254） */
+.ad-tip {
+  margin: 8px 0;
+  color: var(--cream);
+}

@@ -102,6 +102,7 @@ import {
   retireRisk,
   recordLine,
   recordParts,
+  sectionOrder,
   type DuckRecord,
   DAY_RACES_MAX,
   DAY_OUT_PLACE,
@@ -1195,6 +1196,11 @@ function riskLine(c: Career, stage: Stage = c.stage): string {
   return `<div class="risk-line dot" data-retire-risk role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${text}</span></div>`;
 }
 
+/** 出走表の近走（D253。最近の3戦の着順。新しい順。1着は黄色の字）。 */
+function recentHtml(recent: readonly number[]): string {
+  return `<span class="recent dot" data-recent>${tr('近走')} ${recent.map((p) => `<b class="rp${p === 1 ? ' win' : ''}">${placeStr(p)}</b>`).join(' ')}</span>`;
+}
+
 /** 出走表の戦績の短い形（D240。「3戦1勝」。英語は「1W 3R」＝勝ち・戦数）。 */
 function recShort(r: DuckRecord): string {
   return lang === 'en' ? `${r.wins}W ${r.runs}R` : `${r.runs}戦${r.wins}勝`;
@@ -2173,7 +2179,7 @@ function paddock(): void {
         <table class="entries">${field
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
-          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.listener ? `<span class="tag yellow" data-listener>${tr('リスナー')}</span>` : ''}${e.streamer ? `<span class="tag yellow" data-streamer>${tr('配信者')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.record ? `<span class="rec dot" data-rec>${recShort(e.record)}</span>` : ''}</div></td>
+          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.listener ? `<span class="tag yellow" data-listener>${tr('リスナー')}</span>` : ''}${e.streamer ? `<span class="tag yellow" data-streamer>${tr('配信者')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.record ? `<span class="rec dot" data-rec>${recShort(e.record)}</span>` : ''}${e.record?.recent?.length ? recentHtml(e.record.recent) : ''}</div></td>
           ${tournament ? `<td class="tac dot ${isFront(e.tactic) ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}${oddsShown ? `<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`,
           )
           .join('')}</table>
@@ -2842,7 +2848,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   if (career?.races.length === 1) count('race1');
   const me = field.findIndex((e) => e.isPlayer);
   const place = me >= 0 ? result.order.indexOf(me) + 1 : 0;
-  const kinds = SECTIONS.filter((s) => rc.course.segments.some((g) => g.kind === s));
+  // 列はコースの順（D255。前は、いつも陸・水・空の順だった）
+  const kinds = sectionOrder(rc.course);
   const best = kinds.map((s) => Math.min(...result.splits.map((x) => x[SECTIONS.indexOf(s)]!)));
   const rows = result.order.map((i, k) => {
     const e = field[i]!;

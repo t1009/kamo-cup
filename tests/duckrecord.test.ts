@@ -28,7 +28,7 @@ describe('戦績（D239）', () => {
 
   it('勝っていなければ、主な勝ちはない', () => {
     const rec = careerRecord({ races: [r('maiden', 2), r('maiden', 5)] });
-    expect(rec).toEqual({ runs: 2, wins: 0, main: null });
+    expect(rec).toEqual({ runs: 2, wins: 0, main: null, recent: [5, 2] });
   });
 
   it('1行の文: 「5戦3勝・主な勝ち 〇〇」。未勝利戦だけの勝ちは「未勝利戦」。勝ちがなければ戦数だけ', () => {

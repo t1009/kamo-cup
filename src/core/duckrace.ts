@@ -313,7 +313,11 @@ export interface DuckRecord {
   runs: number;
   wins: number;
   main: { stage: Stage; title?: number } | null;
+  /** 近走（D253）: 最近の RECENT_RUNS 戦の着順（新しい順）。古いゴーストにはない。 */
+  recent?: number[];
 }
+/** 近走に出す戦の数。 */
+export const RECENT_RUNS = 3;
 
 export interface Entrant {
   /** 宿敵のカモ（自動マッチングで、あなたがいちばん負けている人のカモ）。 */
@@ -510,6 +514,13 @@ const MORE_COURSES_RULES = 3;
 /** その日（卵の日）のレース表に出るコース（版3から増える。版2までは前の5コースのまま、今日までの記録の再現が変わらない）。 */
 export function coursesFor(date: string): readonly Course[] {
   return rulesFor(date) >= MORE_COURSES_RULES ? ALL_COURSES : COURSES;
+}
+
+/** コースの区間の順（D255。初めて出てくる順。同じ区間が何度出ても1つ）。着順と区間タイムの表の列に使う。 */
+export function sectionOrder(course: Course): Section[] {
+  const out: Section[] = [];
+  for (const g of course.segments) if (!out.includes(g.kind)) out.push(g.kind);
+  return out;
 }
 
 /** コースの、ある位置の区間。 */
@@ -2444,6 +2455,10 @@ export function careerRecord(c: { races: readonly RecordRace[] }): DuckRecord {
     runs: c.races.length,
     wins: c.races.filter((r) => r.place === 1).length,
     main: main ? { stage: main.stage, ...(main.title === undefined ? {} : { title: main.title }) } : null,
+    recent: c.races
+      .slice(-RECENT_RUNS)
+      .map((r) => r.place)
+      .reverse(),
   };
 }
 
@@ -2580,6 +2595,9 @@ const CPU_RECORD = {
   from: 4,
   extraMax: 4,
   lossMax: 6,
+  /** 近走の負けの着順（lossFrom 着〜lossFrom+lossSpread-1 着）。 */
+  lossFrom: 2,
+  lossSpread: 5,
   titles: 100,
 } as const;
 /** ひとつ下の格（主な勝ちに使う）。 */
@@ -2594,7 +2612,19 @@ export function cpuRecord(stage: Stage, a: Ability, seed: number): DuckRecord {
   const runs = wins + Math.floor(r() * (CPU_RECORD.lossMax + 1));
   const below = CLASS_BELOW[stage];
   const title = Math.floor(r() * CPU_RECORD.titles);
-  return { runs, wins, main: wins > 0 && below ? { stage: below, ...(below === 'maiden' ? {} : { title }) } : null };
+  // 近走（D253）: 戦績と食いちがわないように、最近の戦の勝ちの数を、勝ち・負けの数の中におさめる
+  const n = Math.min(RECENT_RUNS, runs);
+  const lo = Math.max(0, n - (runs - wins));
+  const hi = Math.min(n, wins);
+  let recentWins = lo + Math.floor(r() * (hi - lo + 1));
+  const recent: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const left = n - k;
+    const win = recentWins > 0 && (recentWins >= left || r() < recentWins / left);
+    if (win) recentWins--;
+    recent.push(win ? 1 : CPU_RECORD.lossFrom + Math.floor(r() * CPU_RECORD.lossSpread));
+  }
+  return { runs, wins, main: wins > 0 && below ? { stage: below, ...(below === 'maiden' ? {} : { title }) } : null, recent };
 }
 
 /** プレイヤーの番号などから、持ち主の呼び名を作る（「三丁目のたぬき」）。 */

@@ -88,3 +88,26 @@ describe('戦績に合ったオッズ（D240）', () => {
     expect(newspaperMarks(plain, 5)).toEqual(newspaperMarks(plain, 5));
   });
 });
+
+describe('出走表の近走（D253）', () => {
+  it('自分とゴーストの近走は、本当の最近3戦の着順（新しい順）', () => {
+    const races: RaceRecord[] = [5, 4, 1, 2, 6].map((place) => ({ stage: 'maiden', place, training: 'run', splits: [10, 10, 10] }));
+    expect(careerRecord({ races }).recent).toEqual([6, 2, 1]);
+    expect(careerRecord({ races: races.slice(0, 1) }).recent).toEqual([5]);
+    expect(careerRecord({ races: [] }).recent).toEqual([]);
+  });
+
+  it('CPU の近走は、戦績（何戦何勝）と食いちがわない', async () => {
+    const { cpuRecord } = await import('../src/core/duckrace.ts');
+    for (let k = 0; k < 300; k++) {
+      const stage = (['maiden', 'yosen', 'junkessho', 'kessho'] as const)[k % 4]!;
+      const rec = cpuRecord(stage, makeAbility(rng(k), 1), k * 7);
+      const recent = rec.recent ?? [];
+      expect(recent.length).toBe(Math.min(3, rec.runs));
+      const w = recent.filter((p) => p === 1).length;
+      expect(w).toBeLessThanOrEqual(rec.wins);
+      expect(recent.length - w).toBeLessThanOrEqual(rec.runs - rec.wins);
+      for (const p of recent) expect(p).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
