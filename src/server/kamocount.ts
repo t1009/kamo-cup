@@ -7,6 +7,9 @@ import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { ISO_DATE_LEN } from './time.ts';
 import { PERMILLE, PERMILLE_PER_PERCENT } from './numbers.ts';
+import { SOURCE_KINDS } from '../core/duckcount.ts';
+
+export { SOURCE_KINDS, sourceOf } from '../core/duckcount.ts';
 
 /** 数える出来事（この順で、ひとつ前からどれだけ残ったかを見る）。 */
 export const COUNT_EVENTS = [
@@ -20,7 +23,13 @@ export const COUNT_EVENTS = [
   'share', // シェア・画像の保存・縦の画像・文のコピーのどれかを押した
   'final_pick', // 今夜の予想レースを予想した
   'duel_run', // 挑戦状に挑んだ（D107）
+  // D270（持ち主の「だめだったら何がダメだったのかとかわかるようにしていきたい」）
+  'return', // 前の日にも開いた端末が、また開いた（次の日も来た。北極星。サーバーが open から数える）
+  'egg_view', // 今日の卵の画面を見た（開いた → 卵を割った のあいだ）
+  ...SOURCE_KINDS, // 開いたときの来た元（5つの分け方だけ）
 ] as const;
+/** 画面からは送れない出来事（サーバーが数える）。 */
+const SERVER_ONLY: readonly CountEvent[] = ['return'];
 export type CountEvent = (typeof COUNT_EVENTS)[number];
 
 /** 1人1日1回を見分ける記録を残す日数。 */
@@ -35,15 +44,31 @@ function daysBefore(date: string, n: number): string {
   return t.toISOString().slice(0, ISO_DATE_LEN);
 }
 
+/** 出来事を1回だけ数える（同じ人の同じ日の2回目からは数えない）。数えたら true。 */
+async function countOnce(ctx: GameCtx, playerId: string, date: string, name: CountEvent): Promise<boolean> {
+  const res = await ctx.db.run('INSERT OR IGNORE INTO kamo_count_seen (date, name, player_id) VALUES (?, ?, ?)', date, name, playerId);
+  if (res.changes === 0) return false;
+  await ctx.db.run('INSERT INTO kamo_count (date, name, n) VALUES (?, ?, 1) ON CONFLICT (date, name) DO UPDATE SET n = n + 1', date, name);
+  return true;
+}
+
 /** 出来事を1つ数える（同じ人の同じ日の2回目からは数えない）。 */
 export async function countEvent(ctx: GameCtx, playerId: string, date: string, raw: unknown): Promise<{ ok: true }> {
   const name = raw && typeof raw === 'object' ? (raw as { name?: unknown }).name : undefined;
-  if (typeof name !== 'string' || !(COUNT_EVENTS as readonly string[]).includes(name)) throw new GameError('数えられない出来事です');
-  const res = await ctx.db.run('INSERT OR IGNORE INTO kamo_count_seen (date, name, player_id) VALUES (?, ?, ?)', date, name, playerId);
-  if (res.changes > 0) {
-    await ctx.db.run('INSERT INTO kamo_count (date, name, n) VALUES (?, ?, 1) ON CONFLICT (date, name) DO UPDATE SET n = n + 1', date, name);
+  if (typeof name !== 'string' || !(COUNT_EVENTS as readonly string[]).includes(name) || SERVER_ONLY.includes(name as CountEvent))
+    throw new GameError('数えられない出来事です');
+  const first = await countOnce(ctx, playerId, date, name as CountEvent);
+  if (first && name === 'open') {
     // その日の最初の1件のときだけ、古い見分けの記録を消す（毎回は消さない）
-    if (name === 'open') await ctx.db.run('DELETE FROM kamo_count_seen WHERE date < ?', daysBefore(date, SEEN_KEEP_DAYS));
+    await ctx.db.run('DELETE FROM kamo_count_seen WHERE date < ?', daysBefore(date, SEEN_KEEP_DAYS));
+    // 前の日にも開いていれば、次の日も来た（D270。見分けの記録は3日残るので、前の日の分はある）
+    const yesterday = await ctx.db.get(
+      'SELECT 1 AS x FROM kamo_count_seen WHERE date = ? AND name = ? AND player_id = ?',
+      daysBefore(date, 1),
+      'open',
+      playerId,
+    );
+    if (yesterday) await countOnce(ctx, playerId, date, 'return');
   }
   return { ok: true };
 }
@@ -56,7 +81,12 @@ export async function countReport(
 ): Promise<{ date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }[]> {
   const span = Math.max(1, Math.min(REPORT_DAYS_MAX, Math.floor(days)));
   const from = daysBefore(today, span - 1);
-  const rows = await ctx.db.all<{ date: string; name: string; n: number }>('SELECT date, name, n FROM kamo_count WHERE date >= ? ORDER BY date DESC', from);
+  // 次の日も来た割合は、前の日に開いた人数とくらべるので、1日前から読む
+  const rows = await ctx.db.all<{ date: string; name: string; n: number }>(
+    'SELECT date, name, n FROM kamo_count WHERE date >= ? ORDER BY date DESC',
+    daysBefore(from, 1),
+  );
+  const openOn = (d: string) => Number(rows.find((r) => r.date === d && r.name === 'open')?.n ?? 0);
   const out: { date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }[] = [];
   for (let k = 0; k < span; k++) {
     const date = daysBefore(today, k);
@@ -73,6 +103,10 @@ export async function countReport(
         '1戦目→2戦目': rate('race1', 'race2'),
         '卵→引退': rate('hatch', 'retire'),
         '引退→シェア': rate('retire', 'share'),
+        '開いた→卵の画面': rate('open', 'egg_view'),
+        '卵の画面→卵': rate('egg_view', 'hatch'),
+        // 北極星（D270）: 前の日に開いた人のうち、今日も来た人
+        次の日も来た: openOn(daysBefore(date, 1)) > 0 ? Math.round((counts.return / openOn(daysBefore(date, 1))) * PERMILLE) / PERMILLE_PER_PERCENT : null,
       },
     });
   }

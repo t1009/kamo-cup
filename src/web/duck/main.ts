@@ -140,6 +140,7 @@ import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from './sound.ts';
 import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { simOdds } from '../../core/duckodds.ts';
+import { sourceOf, type SourceKind } from '../../core/duckcount.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
@@ -1623,6 +1624,8 @@ function eggScreen(): void {
     betaFullScreen();
     return;
   }
+  // 卵の画面まで来た（D270。開いた → 卵を割った のあいだのどこで帰ったかを分ける）
+  count('egg_view');
   // その日の何羽目の卵か（サーバーのシーズンから。引退したあとに次の卵を割ると1つ進む。D213）
   const eggNo = season?.week === date ? season.eggNo : 0;
   const parentsOk = online && eggNo === 0;
@@ -2677,11 +2680,18 @@ function markLegend(): string {
   return `<span class="mark-legend">${tr('記者の予想の印：')}${item('◎', 'いちばん強そう')}${item('○', '2番手')}${item('▲', '3番手')}${item('△', '穴')}</span><br>`;
 }
 
+/** 自動の見回り（検索エンジン・広告の審査・SNS のリンクの下見など）の名前。 */
+const BOT_UA = /bot|crawl|spider|slurp|mediapartners|adsbot|lighthouse|facebookexternalhit|embedly|preview/i;
+
 /**
  * どこでやめているかを数える出来事を送る（D099。返事は待たない。送れなくても遊びは止めない）。
  * 1人1日1回だけ数えるので、何度呼んでもよい。
  */
-function count(name: 'open' | 'land' | 'land_play' | 'hatch' | 'race1' | 'race2' | 'retire' | 'share' | 'final_pick' | 'duel_run'): void {
+function count(
+  name: 'open' | 'land' | 'land_play' | 'hatch' | 'race1' | 'race2' | 'retire' | 'share' | 'final_pick' | 'duel_run' | 'egg_view' | SourceKind,
+): void {
+  // 検索エンジンなどの自動の見回りは数えない（D270。人の数を見たいので）
+  if (BOT_UA.test(navigator.userAgent)) return;
   try {
     void fetch('/api/kamo/ev', {
       method: 'POST',
@@ -5211,6 +5221,8 @@ async function boot(): Promise<void> {
     const res = await fetch('/api/kamo/me', { signal, credentials: 'same-origin' });
     if (res.ok) {
       count('open');
+      // 来た元（D270。5つの分け方だけ。アドレスは送らない）
+      count(sourceOf(document.referrer, location.pathname, location.host));
       const me = (await res.json()) as { key?: unknown; today?: unknown };
       if (typeof (me as { operator?: unknown }).operator === 'string') operator = (me as { operator: string }).operator;
       // 決まりの版（D117）: サーバーのほうが新しければ、この画面は古い。開き直してもらう（古い決まりで走ると、サーバーではねられる）

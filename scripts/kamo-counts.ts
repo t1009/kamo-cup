@@ -19,7 +19,9 @@ if (!res.ok) {
   process.exit(1);
 }
 const rows = (await res.json()) as { date: string; counts: Record<string, number>; rates: Record<string, number | null> }[];
-const cols = ['open', 'land', 'land_play', 'hatch', 'race1', 'race2', 'retire', 'share', 'final_pick', 'duel_run'];
+const cols = ['open', 'return', 'egg_view', 'land', 'land_play', 'hatch', 'race1', 'race2', 'retire', 'share', 'final_pick', 'duel_run'];
+/** 来た元（D270。5つの分け方）。 */
+const srcCols = ['src_x', 'src_sns', 'src_search', 'src_link', 'src_direct'];
 const rateCols = Object.keys(rows[0]?.rates ?? {});
 /** 表の列をそろえるため、左を空白で埋めて n 文字にする。 */
 const pad = (s: string, n: number) => s.padStart(n);
@@ -27,3 +29,5 @@ process.stdout.write(`日付        ${cols.map((c) => pad(c, 11)).join('')}\n`);
 for (const r of rows) process.stdout.write(`${r.date}  ${cols.map((c) => pad(String(r.counts[c] ?? 0), 11)).join('')}\n`);
 process.stdout.write(`\n日付        ${rateCols.map((c) => pad(c, 12)).join('')}\n`);
 for (const r of rows) process.stdout.write(`${r.date}  ${rateCols.map((c) => pad(r.rates[c] === null ? '-' : `${r.rates[c]}%`, 12)).join('')}\n`);
+process.stdout.write(`\n来た元      ${srcCols.map((c) => pad(c, 11)).join('')}\n`);
+for (const r of rows) process.stdout.write(`${r.date}  ${srcCols.map((c) => pad(String(r.counts[c] ?? 0), 11)).join('')}\n`);
