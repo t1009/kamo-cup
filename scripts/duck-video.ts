@@ -375,45 +375,52 @@ interface MarkAt {
   count: (name: string) => number;
 }
 
-/** 15秒の切り方: つかみ → 卵 → 1戦目のスタート → 勝ち上がり → G1 優勝 → 出場しますか？ → KAMO CUP のゴール前と優勝 → 引退カード → 終わり。 */
-function parts15(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
-  const { at, count } = m;
-  const p: Part[] = [{ img: cards.title, sec: 1.4 }];
-  p.push({ from: at('egg') + 0.4, to: at('hatched') + 0.6, sec: 1.3, cues: [{ se: 'hatch', at: at('hatched') }] });
-  p.push({ from: at('race') + 0.2, to: at('race') + 2.4, sec: 1.8, cues: [{ se: 'start' }] });
-  for (let k = 0; k < Math.min(2, count('up')); k++)
-    p.push({ from: at('up', k) + 0.15, to: at('up', k) + 0.8, sec: 0.6, cues: k === 0 ? [{ se: 'levelup' }] : [] });
-  p.push({ from: at('g1Goal') - 0.6, to: at('g1End') + 1.0, sec: 1.3, cues: [{ se: 'win', at: at('g1Goal') }] });
-  p.push({ from: at('cupAsk') + 0.3, to: at('cupAsk') + 1.6, sec: 1.2 });
-  // ゴールのあと結果の画面までは止まっているので、ゴールの少し前からカットイン（KAMO CUP 優勝！）までと、結果の画面を別に
-  p.push({ from: at('cupGoal') - 2.6, to: at('cupGoal') + 0.9, sec: 2.7, cues: [{ se: 'win', at: at('cupGoal') }] });
-  p.push({ from: at('cupEnd') + 0.1, to: at('cupEnd') + 1.0, sec: 0.7 });
-  // 引退カードは、実績の知らせ（2.6秒で消える）が消えてから
-  p.push({ from: at('card') + 2.9, to: at('card') + 4.3, sec: 1.4, cues: [{ se: 'card' }] });
-  return p;
+/**
+ * 等速の1区間（録画のとおりの速さ。速回しにしない）。
+ * 前は区間を決めた秒数に詰めて速回しにしていて、カモの動きがせわしなく、字幕も読めなかった（持ち主の「テンポ早すぎる」）。
+ */
+function seg(from: number, to: number, cues?: Cue[]): Part {
+  return { from, to, sec: to - from, ...(cues ? { cues } : {}) };
 }
 
-/** 30秒の切り方: 15秒に、名前・2戦目の出走前の選び方（レース・調教・エサ・作戦）・KAMO CUP のスタート・引退の場面を足して、ゆっくりめに。 */
+/**
+ * 15秒の切り方（6場面。すべて等速）: つかみ → 卵がかえる → 勝ち上がり（G1 へ）→ 出場しますか？ → KAMO CUP のゴール前と優勝（見せ場を長めに）→ 引退カード → 終わり。
+ * 前は11場面（平均1.3秒・短いものは0.6秒）で、字幕が読めなかった。1場面は2秒くらいから、見せ場は4秒。
+ */
+function parts15(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
+  const { at, count } = m;
+  const lastUp = Math.max(0, count('up') - 1);
+  return [
+    { img: cards.title, sec: 1.4 },
+    seg(at('hatched') - 0.8, at('hatched') + 1.0, [{ se: 'hatch', at: at('hatched') }]),
+    seg(at('up', lastUp) + 0.1, at('up', lastUp) + 1.7, [{ se: 'levelup', at: at('up', lastUp) + 0.1 }]),
+    seg(at('cupAsk') + 0.2, at('cupAsk') + 2.1),
+    // ゴールの少し前からカットイン（KAMO CUP 優勝！）まで
+    seg(at('cupGoal') - 3.0, at('cupGoal') + 1.0, [{ se: 'win', at: at('cupGoal') }]),
+    // 引退カードは、実績の知らせ（2.6秒で消える）が消えてから
+    seg(at('card') + 2.9, at('card') + 5.2, [{ se: 'card', at: at('card') + 2.9 }]),
+  ];
+}
+
+/**
+ * 30秒の切り方（すべて等速）: 15秒に、1戦目のスタート・2戦目の出走前（はじめの3.5秒だけ）・G1 のゴール・KAMO CUP のゴール前を長めに・引退の場面を足す。
+ * 前は出走前の選び方（15秒ほど）を3.6秒に縮めていて、いちばんせわしなかった。
+ */
 function parts30(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
   const { at, count } = m;
-  const p: Part[] = [{ img: cards.title, sec: 2.0 }];
-  p.push({ from: at('egg') - 0.4, to: at('hatched') + 0.9, sec: 2.2, cues: [{ se: 'hatch', at: at('hatched') }] });
-  // 名前をつける（字幕「一羽ずつ能力がちがう」）
-  p.push({ from: at('hatched') + 1.2, to: at('named'), sec: 1.6 });
-  p.push({ from: at('race') + 0.2, to: at('race') + 3.0, sec: 2.2, cues: [{ se: 'start' }] });
-  // 2戦目の出走前: レース・調教・エサ・作戦を選ぶ（速めに）
-  p.push({ from: at('paddock2'), to: at('race', 1) - 0.2, sec: 3.6 });
-  for (let k = 0; k < Math.min(3, count('up')); k++)
-    p.push({ from: at('up', k) + 0.1, to: at('up', k) + 1.0, sec: 0.8, cues: k === 0 ? [{ se: 'levelup' }] : [] });
-  p.push({ from: at('g1Goal') - 1.6, to: at('g1End') + 1.4, sec: 2.2, cues: [{ se: 'win', at: at('g1Goal') }] });
-  p.push({ from: at('cupAsk') + 0.2, to: at('cupAsk') + 2.4, sec: 2.0 });
-  p.push({ from: at('cupStart') + 0.2, to: at('cupStart') + 1.8, sec: 1.4, cues: [{ se: 'start' }] });
-  p.push({ from: at('cupGoal') - 4.2, to: at('cupGoal') + 1.0, sec: 4.2, cues: [{ se: 'win', at: at('cupGoal') }] });
-  p.push({ from: at('cupEnd') + 0.1, to: at('cupEnd') + 1.4, sec: 1.2 });
-  p.push({ from: at('farewell') + 0.2, to: at('farewell') + 1.6, sec: 1.2 });
-  // 引退カードは、実績の知らせ（2.6秒で消える）が消えてから
-  p.push({ from: at('card') + 2.8, to: at('card') + 4.8, sec: 2.4, cues: [{ se: 'card' }] });
-  return p;
+  const lastUp = Math.max(0, count('up') - 1);
+  return [
+    { img: cards.title, sec: 2.0 },
+    seg(at('hatched') - 1.2, at('hatched') + 1.2, [{ se: 'hatch', at: at('hatched') }]),
+    seg(at('race') + 0.2, at('race') + 3.0, [{ se: 'start', at: at('race') + 0.2 }]),
+    seg(at('paddock2'), at('paddock2') + 3.5),
+    seg(at('up', lastUp) + 0.1, at('up', lastUp) + 1.8, [{ se: 'levelup', at: at('up', lastUp) + 0.1 }]),
+    seg(at('g1Goal') - 1.4, at('g1Goal') + 1.0, [{ se: 'win', at: at('g1Goal') }]),
+    seg(at('cupAsk') + 0.2, at('cupAsk') + 2.6),
+    seg(at('cupGoal') - 4.5, at('cupGoal') + 1.0, [{ se: 'win', at: at('cupGoal') }]),
+    seg(at('farewell') + 0.2, at('farewell') + 2.0),
+    seg(at('card') + 2.8, at('card') + 5.4, [{ se: 'card', at: at('card') + 2.8 }]),
+  ];
 }
 
 /**
