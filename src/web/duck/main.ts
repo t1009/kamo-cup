@@ -4766,7 +4766,8 @@ async function fillPush(row: HTMLElement, state?: PushState, msg = ''): Promise<
             ? `<div class="small muted">${tr('通知はブラウザの設定で止められています。受け取るときは、ブラウザの設定でこのサイトの通知を許可してください')}</div>`
             : '',
   );
-  if (!row.innerHTML) row.remove();
+  // 状態が分かるまでは隠しておく（空の枠を見せない）。使えないブラウザでは出さない
+  row.hidden = !row.innerHTML;
   row.querySelector('[data-push-on]')?.addEventListener(
     'click',
     async (e) => {
@@ -4829,7 +4830,7 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
     <div class="small err center" data-pk-msg>${esc(msg)}</div>
     ${done.map(pickDone).join('')}
     ${pickSection(h.next)}
-    ${h.next.mine !== null && !h.next.closed ? '<div class="frame small push-box" data-push-row></div>' : ''}
+    ${h.next.mine !== null && !h.next.closed ? '<div class="frame small push-box" data-push-row hidden></div>' : ''}
     ${h.cups
       .filter((c) => !c.closed)
       .map(pickSection)

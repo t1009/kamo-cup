@@ -170,7 +170,9 @@ sw.addEventListener('notificationclick', (e) => {
       const open = list.find((c) => new URL(c.url).origin === sw.location.origin);
       if (open) {
         await open.focus();
-        return open.navigate(OPEN_URL);
+        // この Service Worker の管理下にないタブは navigate できない。そのときは新しく開く
+        const moved = await open.navigate(OPEN_URL).catch(() => null);
+        if (moved) return moved;
       }
       return sw.clients.openWindow(OPEN_URL);
     })(),
