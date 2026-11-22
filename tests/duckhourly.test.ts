@@ -76,8 +76,8 @@ describe('毎時の予想レースの出走表', () => {
 describe('版3（2026-11-23）からは21時にも毎時の予想レース（D227）', () => {
   it('21時の回がなくなったので、0〜23時のすべてに毎時の予想レース。版2の日は前のまま21時はない', () => {
     expect(isHourlySlot(21, '2026-11-23')).toBe(true);
-    expect(isHourlySlot(21, '2026-11-22')).toBe(false);
-    expect(isHourlySlot(20, '2026-11-22')).toBe(true);
+    expect(isHourlySlot(21, '2026-11-21')).toBe(false);
+    expect(isHourlySlot(20, '2026-11-21')).toBe(true);
     expect(isHourlySlot(24, '2026-11-23')).toBe(false);
   });
 });

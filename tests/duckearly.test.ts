@@ -16,7 +16,7 @@ import {
 } from '../src/core/duckrace.ts';
 
 const V3 = '2026-11-23';
-const V2 = '2026-11-22';
+const V2 = '2026-11-21';
 
 /** そのクラスの1戦の記録。 */
 const rec = (stage: Stage, place: number): RaceRecord => ({ stage, place, training: 'rest', splits: [1, 1, 1] });

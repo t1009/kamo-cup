@@ -23,7 +23,7 @@ describe('版1・版2で走るレースに、版3の作戦を入れない（D245
 
   it('版2のレースに入った版3のゴースト（日をまたいだとき）は、前の作戦で走る', () => {
     const rv: Rival = { name: 'オイコミ', look: 1, ability: makeAbility(rng(2), 0), cond: 0, tactic: 'oikomi', owner: 'となりのたぬき' };
-    const c = { ...newCareer('2026-11-22', 'rv'), stage: 'yosen' as const };
+    const c = { ...newCareer('2026-11-21', 'rv'), stage: 'yosen' as const };
     const e = nextField(c, 'rv', 'run', undefined, 0, 'jizai', [rv]).field.find((x) => x.owner === 'となりのたぬき');
     expect(e?.tactic).toBe('sashi');
   });

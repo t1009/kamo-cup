@@ -75,7 +75,7 @@ describe('出遅れぐせが直る（D236）', () => {
 
   it('勝たず、ふれあわなければ、直らない。版2の日は、勝っても直らない（くせは消えない）', () => {
     expect(advance(withDeokure('2026-11-23'), rec(4, 'run')).kuse).toEqual(['deokure', 'amegirai']);
-    const v2 = advance(withDeokure('2026-11-22'), rec(1, 'fureai'));
+    const v2 = advance(withDeokure('2026-11-21'), rec(1, 'fureai'));
     expect(v2.kuse).toEqual(['deokure', 'amegirai']);
     expect(v2.races.at(-1)?.cured).toBeUndefined();
   });

@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { ALL_COURSES, COURSES, RACE_LEN, coursesFor, newCareer, raceOptions, rulesFor, simulateRace, nextField, type Career } from '../src/core/duckrace.ts';
 
 describe('コースの種類', () => {
-  it('決まりの版3は 2026-11-23 から。版2の日は前の5コース、版3の日は新しいコースも', () => {
-    expect(rulesFor('2026-11-22')).toBe(2);
-    expect(rulesFor('2026-11-23')).toBe(3);
-    expect(coursesFor('2026-11-22')).toEqual(COURSES);
+  it('決まりの版3は 2026-11-22 から。版2の日は前の5コース、版3の日は新しいコースも', () => {
+    expect(rulesFor('2026-11-21')).toBe(2);
+    expect(rulesFor('2026-11-22')).toBe(3);
+    expect(coursesFor('2026-11-21')).toEqual(COURSES);
     expect(coursesFor('2026-11-23').length).toBeGreaterThan(COURSES.length + 4);
   });
 

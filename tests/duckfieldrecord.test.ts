@@ -37,7 +37,7 @@ describe('出走表の戦績（D240）', () => {
   });
 
   it('版2の出走表には、戦績がない（前のまま）', () => {
-    const { field } = nextField(inL('2026-11-22', 'fr'), 'fr', 'run');
+    const { field } = nextField(inL('2026-11-21', 'fr'), 'fr', 'run');
     expect(field.every((e) => e.record === undefined)).toBe(true);
   });
 

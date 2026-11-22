@@ -4748,7 +4748,8 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
       { once: true },
     ),
   );
-  app.querySelector('[data-final]')!.addEventListener('click', () => void finalScreen(), { once: true });
+  // 21時の欄は、21時の回がある日だけ（版3からはない。D227・D247）
+  app.querySelector('[data-final]')?.addEventListener('click', () => void finalScreen(), { once: true });
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome(), { once: true });
 }
 

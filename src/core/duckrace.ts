@@ -1656,7 +1656,7 @@ export const RULES: readonly { version: number; from: string }[] = [
   // 版2（D198・D202・D204）: 育成レースに障害物（陸の石・水の流木）。未勝利戦にも作戦。今日の卵は1日の上限なし・成長の型と衰え・自分で引退・格上挑戦・G1 のあとも走る
   { version: 2, from: '2026-11-16' },
   // 版3（D216）: コースが増える（水だけ・陸だけ・空だけ・空のない・交互など）
-  { version: 3, from: '2026-11-23' },
+  { version: 3, from: '2026-11-22' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;

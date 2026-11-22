@@ -62,7 +62,7 @@ describe('作戦を6つに（D234）', () => {
     const seen2 = new Set<Tactic>();
     for (let k = 0; k < 40; k++) {
       const c3 = { ...newCareer('2026-11-23', `t${k}`), stage: 'yosen' as const };
-      const c2 = { ...newCareer('2026-11-22', `t${k}`), stage: 'yosen' as const };
+      const c2 = { ...newCareer('2026-11-21', `t${k}`), stage: 'yosen' as const };
       for (const e of nextField(c3, `t${k}`, 'run').field) if (!e.isPlayer && e.tactic) seen3.add(e.tactic);
       for (const e of nextField(c2, `t${k}`, 'run').field) if (!e.isPlayer && e.tactic) seen2.add(e.tactic);
     }

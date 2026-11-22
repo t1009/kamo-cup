@@ -8,7 +8,7 @@ import { feed, foodAvailable, foodRaceEffect, growRate, makeAbility, newCareer, 
 import { validChoice } from '../src/core/duckturn.ts';
 
 const V3 = newCareer('2026-11-23', 'food4');
-const V2 = newCareer('2026-11-22', 'food4');
+const V2 = newCareer('2026-11-21', 'food4');
 /** 気質がみな 0 の能力（くいしんぼうでない）。 */
 const plain: Ability = { ...makeAbility(rng(4), 0), temper: 0, grit: 0, weight: 0, wits: 0, quirk: 'majime', quirk2: 'majime' };
 

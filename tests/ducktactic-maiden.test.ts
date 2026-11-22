@@ -35,7 +35,7 @@ describe('未勝利戦の作戦', () => {
           .map((e) => e.tactic ?? 'jizai'),
       ).flat();
     expect(new Set(tacs('2026-11-15'))).toEqual(new Set(['jizai']));
-    expect(new Set(tacs('2026-11-22')).size).toBe(3);
+    expect(new Set(tacs('2026-11-21')).size).toBe(3);
     // 版3（D234）は6つ
     expect(new Set(tacs('2026-11-23')).size).toBe(6);
   });

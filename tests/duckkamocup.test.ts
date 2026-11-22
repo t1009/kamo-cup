@@ -21,7 +21,7 @@ import { careerHead } from '../src/core/duckturn.ts';
 import { missingChars } from '../src/pixel/text.ts';
 
 const V3 = '2026-11-23';
-const V2 = '2026-11-22';
+const V2 = '2026-11-21';
 
 /** そのクラスの1戦の記録。 */
 const rec = (stage: Stage, place: number, extra: Partial<RaceRecord> = {}): RaceRecord => ({ stage, place, training: 'rest', splits: [1, 1, 1], ...extra });

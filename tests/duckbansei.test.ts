@@ -24,15 +24,15 @@ describe('晩成のカモの手直し（D235）', () => {
   });
 
   it('版2の日は、どの型も未勝利戦は7戦（前のまま）', () => {
-    for (let k = 0; k < 60; k++) expect(maidenLimit(newCareer('2026-11-22', `v2-${k}`))).toBe(SEASON_RACES);
+    for (let k = 0; k < 60; k++) expect(maidenLimit(newCareer('2026-11-21', `v2-${k}`))).toBe(SEASON_RACES);
   });
 
   it('版3の晩成は、生まれつきの弱さが版2より小さい', () => {
-    expect(bornShift('2026-11-23', 'bansei')).toBeGreaterThan(bornShift('2026-11-22', 'bansei'));
+    expect(bornShift('2026-11-23', 'bansei')).toBeGreaterThan(bornShift('2026-11-21', 'bansei'));
     expect(bornShift('2026-11-23', 'bansei')).toBeLessThan(0);
-    expect(bornShift('2026-11-23', 'soujuku')).toBe(bornShift('2026-11-22', 'soujuku'));
+    expect(bornShift('2026-11-23', 'soujuku')).toBe(bornShift('2026-11-21', 'soujuku'));
     // ふつうは少し強く生まれる（早熟と晩成のあいだ）
-    expect(bornShift('2026-11-23', 'futsu')).toBeGreaterThan(bornShift('2026-11-22', 'futsu'));
+    expect(bornShift('2026-11-23', 'futsu')).toBeGreaterThan(bornShift('2026-11-21', 'futsu'));
     expect(bornShift('2026-11-23', 'futsu')).toBeLessThan(bornShift('2026-11-23', 'soujuku'));
   });
 
