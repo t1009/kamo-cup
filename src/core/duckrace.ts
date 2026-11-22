@@ -1746,7 +1746,8 @@ function wonSincePromotion(races: readonly Pick<RaceRecord, 'stage' | 'place'>[]
 
 /**
  * KAMO CUP（D227。持ち主の「KAMOCUPはレジェンドCPUとかで埋めて」「出走権を獲得しました→出走→引退という流れ」）。決まりの版3（2026-11-23 の卵）から。
- * G1 を勝つと出走権。次の1戦は KAMO CUP だけで、10羽立て。人のカモ（自動マッチングの相手）が足りない枠はレジェンドのカモ。走ったら引退。
+ * G1 を勝つと出走権。KAMO CUP は10羽立て。人のカモ（自動マッチングの相手）が足りない枠はレジェンドのカモ。走ったら引退。
+ * 出るかは出走前に選べる（D257。持ち主の「G1に勝ったらKAMOCUPに出場しますか？というダイアログ」）。出ないなら G1・G2・G3 を走りつづけ、出る前に衰えきると出られずに引退。
  */
 export const KAMO_CUP_RULES = 3;
 /** KAMO CUP の頭数。 */
@@ -2496,7 +2497,8 @@ const UPGRADE_CHANCE = 0.34;
 
 export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   const no = c.races.length;
-  if (hasKamoCupTicket(c)) return [kamoCupOption(c, playerKey)];
+  // KAMO CUP の出走権（D227・D257）: 1つ目が KAMO CUP、そのあとにいつもの札（出るかは選べる。前に記録した「0番＝KAMO CUP」の手順も、同じに再現できる）
+  const cup = hasKamoCupTicket(c) ? [kamoCupOption(c, playerKey)] : [];
   // 最初のレースは、まだ何も読めないので選ばせない（1つだけ。初めての人が迷わず走らせられる）
   // 2戦目からは、決勝のほかは3つから選べる（得意なコースと天気をねらう）。決勝は1つに決まっている
   const v2 = careerV2(c);
@@ -2553,7 +2555,7 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
       o.title = t;
     }
   }
-  return out;
+  return [...cup, ...out];
 }
 
 /**

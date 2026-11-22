@@ -557,12 +557,41 @@ async function startSeasonRace(): Promise<void> {
   if (season?.todayFree) {
     const err = await seasonPost('/api/kamo/season/slot', { kind: 'free' });
     if (!err) {
-      paddock();
+      // KAMO CUP の出走権があれば、出るかを先に聞く（D257）
+      if (career && hasKamoCupTicket(career)) askKamoCup(career);
+      else paddock();
       return;
     }
     return seasonHome(false, err);
   }
   return seasonHome(false);
+}
+
+/**
+ * KAMO CUP に出るかを聞く（D257。持ち主の「G1に勝ったらKAMOCUPに出場しますか？というダイアログ」）。
+ * 出る → KAMO CUP の出走前。まだ走る → いつもの札の出走前（出走権は残る）。どちらも選ばずに閉じたら、今日のカモの画面へ。
+ */
+function askKamoCup(c: Career): void {
+  // 次のいつものレースで衰えきるなら、KAMO CUP に出られるのは、いまだけ
+  const lastChance = retireRisk(c)?.kind === 'last';
+  const sheet = openSheet(
+    tr('KAMO CUP の出走権'),
+    `<div class="retire-ask" data-cup-ask><p>${tr('{name}は G1 を勝ったので、KAMO CUP に出られます。出場しますか？', { name: esc(c.name) })}</p>
+    <p class="small muted">${tr('KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。まだ走るなら、G1・G2・G3 を走りつづけて、あとで出られます。ただし、出る前に衰えきると、出られずに引退です。')}</p>
+    ${lastChance ? `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${tr('次のレースで衰えきります。KAMO CUP に出られるのは、いまだけです')}</span></div>` : ''}
+    <div class="btns"><button class="btn dot" data-cup-later>${tr('まだ走る')}</button><button class="btn yellow dot" data-cup-go>${tr('KAMO CUP に出る')}</button></div></div>`,
+  );
+  let chosen = false;
+  const pick = (cup: boolean) => {
+    chosen = true;
+    sheet.close();
+    paddock(cup ? 'cup' : 'other');
+  };
+  sheet.querySelector('[data-cup-go]')!.addEventListener('click', () => pick(true), { once: true });
+  sheet.querySelector('[data-cup-later]')!.addEventListener('click', () => pick(false), { once: true });
+  sheet.addEventListener('close', () => {
+    if (!chosen) void seasonHome(false);
+  });
 }
 
 /**
@@ -633,7 +662,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   // 版1: G1 に上がって、今夜21時の KAMO CUP を待っている（出走表のあとに上がったなら、いつもの1戦で CPU の G1。D147）
   // 版2: G1 クラスのカモには、いつも KAMO CUP（SG）の欄（G1 を勝ったら申し込める。まだなら「G1 を勝つと出られます」。D215）
   const cupMode = !done && c.stage === 'kessho' && (v.g1Wait || sgDay(c.date));
-  // KAMO CUP の出走権（D227。版3。G1 を勝った。次の1戦は KAMO CUP だけで、走ったら引退）
+  // KAMO CUP の出走権（D227。版3。G1 を勝った。出るかは次のレースの前に選ぶ。D257。走ったら引退）
   const ticket = hasKamoCupTicket(c);
   const unseenFixed = unseenCup ? v.cups[String(lastT.cup)]! : null;
   // 1日に何羽でも（D213）: 版2の日は、引退の記録を残したら次の卵を割れる（大きなボタン。引退カードへは下の小さなリンク）
@@ -647,7 +676,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
           : `<a class="go dot" href="/k/${v.runId}">${tr('引退カードを見る')}</a>`
         : `<button class="go dot" data-quiz>${tr('読み当てと引退カードへ')}</button>`
       : v.todayFree
-        ? `<button class="go dot" data-run>${ticket ? tr('KAMO CUP に出走（最後の1戦）') : c.stage === 'kessho' && !careerV2(c) ? tr('G1 を走る（CPU）') : tr('{n}戦目を走る', { n: nextNo })}</button>`
+        ? `<button class="go dot" data-run>${ticket ? tr('次のレースへ（KAMO CUP に出られます）') : c.stage === 'kessho' && !careerV2(c) ? tr('G1 を走る（CPU）') : tr('{n}戦目を走る', { n: nextNo })}</button>`
         : `<div class="go dot off">${careerV2(c) ? tr('KAMO CUP（SG）の発走を待っています') : tr('今夜のレースを待っています')}</div>`;
   const champion = c.endReason === 'kanso';
   const st = streak(loadAlbum().days, date);
@@ -668,7 +697,9 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
           )
       : tr('今日のカモは引退しました。明日の0時に、新しい卵。')
     : ticket
-      ? tr('KAMO CUP の出走権を獲得しました！ 10羽立て（名物のカモも出ます）。走ったら引退です（勝てば KAMO CUP 優勝）。')
+      ? tr(
+          'KAMO CUP の出走権を獲得しました！ 次のレースの前に、出るかを選べます。KAMO CUP は10羽立て（名物のカモも出ます）で、走ったら引退です（勝てば KAMO CUP 優勝）。出る前に衰えきると、出られずに引退です。',
+        )
       : c.stage === 'maiden'
         ? tr('未勝利戦は1着で L へ。{m}戦で勝てなければ引退（あと{n}戦）。', { m: maidenLimit(c), n: Math.max(0, maidenLimit(c) - c.races.length) })
         : c.stage === 'kessho'
@@ -1912,10 +1943,17 @@ async function fetchMatch(c: Career): Promise<{ id: number; rivals: Rival[] } | 
   }
 }
 
-/** 下見所。出るレース・調教・エサを選んで、出走表を見てから走らせる（相手はサーバーに先に聞いておく）。 */
-function paddock(): void {
+/**
+ * 下見所。出るレース・調教・エサを選んで、出走表を見てから走らせる（相手はサーバーに先に聞いておく）。
+ * @param cupPick KAMO CUP の出走権があるとき、KAMO CUP に出る（cup）か、いつもの札で走る（other）か（D257）
+ */
+function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const c = career!;
-  const opts = raceOptions(c, KEY);
+  const all = raceOptions(c, KEY);
+  // KAMO CUP の出走権（D257）: 出る → KAMO CUP の札だけ。まだ走る → いつもの札だけ（サーバーへ送る番号は all の中の番号）
+  const ticket = hasKamoCupTicket(c);
+  const cupRace = ticket && cupPick === 'cup';
+  const opts = ticket ? (cupRace ? all.slice(0, 1) : all.slice(1)) : all;
   // 自動マッチング: 開いたらすぐサーバーに相手を聞いておき、出走表を初めて出すときに「マッチング中」の演出で見せる
   let match: { id: number; rivals: Rival[] } | null = null;
   let matched = false;
@@ -2001,9 +2039,9 @@ function paddock(): void {
     return n;
   };
   mount(`
-    <div role="heading" aria-level="1" class="res-head dot">${hasKamoCupTicket(c) ? tr('KAMO CUP（最後の1戦）') : esc(stageTitle(c))}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${cupRace ? tr('KAMO CUP（最後の1戦）') : esc(stageTitle(c))}</div>
     ${guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
-    <div data-risk-slot>${hasKamoCupTicket(c) ? '' : riskLine(c, option?.grade ?? c.stage)}</div>
+    <div data-risk-slot>${cupRace ? '' : riskLine(c, option?.grade ?? c.stage)}</div>
     <div data-room-votes></div>
     <div class="auto-pick adv"><button class="go dot" data-auto>${tr('おまかせで出走')}</button><span class="small muted">${tr('おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から')}</span></div>
     ${
@@ -2236,7 +2274,7 @@ function paddock(): void {
       option = opts[Number(b.dataset.o)]!;
       // 引退の予告は、選んだレースの格で出し直す（格上のレースは、4着以下の続きに数えない。D245）
       const slot = app.querySelector('[data-risk-slot]');
-      if (slot && !hasKamoCupTicket(c)) slot.innerHTML = riskLine(c, option.grade ?? c.stage);
+      if (slot && !cupRace) slot.innerHTML = riskLine(c, option.grade ?? c.stage);
       app.querySelectorAll('[data-o]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       if (!training) app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((x) => (x.disabled = false));
       // 天気しだいのエサ（はちみつ湯・氷のかけら。D242）は、選んだレースの天気で押せるかが変わる
@@ -2419,7 +2457,7 @@ function paddock(): void {
     goBtn.dataset.done = '1';
     const o = fieldInfo.option;
     const choice: TurnChoice = {
-      option: opts.indexOf(o),
+      option: all.indexOf(o),
       training,
       food,
       ...(tournament ? { tactic } : {}),

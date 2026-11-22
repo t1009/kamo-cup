@@ -3016,3 +3016,90 @@ body.big #app .form-note {
   margin: 8px 0;
   color: var(--cream);
 }
+
+/* 遊び方を読みやすく（D256。持ち主の「あそびかたがよみづらい」）: 冒頭の一文・3つの手順・クラスのはしご・見出しの区切り・たたんだくわしい話 */
+.sheet-text .how-lead {
+  font-size: 15px;
+  color: var(--white);
+  margin: 4px 0 8px;
+}
+.sheet-text h2 {
+  margin-top: 20px;
+  padding-top: 10px;
+  border-top: 2px dashed var(--stone);
+}
+.sheet-text .guide {
+  font-size: 14px;
+  margin: 4px 0 8px;
+}
+.sheet-text .guide li {
+  margin-bottom: 6px;
+}
+.sheet-text .guide b {
+  color: var(--yellow);
+}
+.sheet-text .how-steps {
+  font-size: 15px;
+}
+.how-ladder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 0;
+  align-items: center;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.how-ladder li {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 8px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.how-ladder li small {
+  font-size: 11px;
+  color: var(--cream);
+}
+/* はしごの段のあいだの矢印 */
+.how-ladder li + li {
+  position: relative;
+  margin-left: 14px;
+}
+.how-ladder li + li::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  translate: 0 -50%;
+  border-left: 6px solid var(--cream);
+  border-block: 4px solid transparent;
+}
+.how-ladder li.cup {
+  background: var(--yellow);
+  color: var(--ink);
+}
+details.how-more {
+  margin: 6px 0;
+  background: var(--ink);
+  padding: 0 10px;
+}
+details.how-more summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 8px 0;
+  color: var(--yellow);
+  font-size: 14px;
+}
+details.how-more summary::before {
+  content: '＋ ';
+}
+details.how-more[open] summary::before {
+  content: '－ ';
+}
+details.how-more[open] {
+  padding-bottom: 6px;
+}

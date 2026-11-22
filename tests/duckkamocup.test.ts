@@ -1,7 +1,7 @@
 /**
  * KAMO CUP は、出走権をとったカモの最後の1戦（D227）のテスト。持ち主の声（2026-11-21）:
  * 「21時の回そのものをやめる」「KAMOCUPはレジェンドCPUとかで埋めてください。KAMOCUPに出走権を獲得しました→出走→引退という流れ」。
- * 決まりの版3（2026-11-23 の卵）から。G1 を勝つと出走権 → 次の1戦は KAMO CUP だけ（10羽立て。人のカモが足りない枠はレジェンドのカモ）→ 走ったら引退。
+ * 決まりの版3から。G1 を勝つと出走権 → KAMO CUP（10羽立て。人のカモが足りない枠はレジェンドのカモ）→ 走ったら引退。出るかは選べる（D257。tests/duckkamocupask.test.ts）。
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -40,9 +40,8 @@ describe('KAMO CUP の出走権（D227）', () => {
     expect(hasKamoCupTicket(g1Winner(V2, 'k3'))).toBe(false);
   });
 
-  it('出走権のあるカモの次のレースは、KAMO CUP の1つだけ', () => {
+  it('出走権のあるカモの1つ目の札は KAMO CUP（ほかの札も選べる。D257）', () => {
     const opts = raceOptions(g1Winner(V3, 'k4'), 'k4');
-    expect(opts).toHaveLength(1);
     expect(opts[0]!.cup).toBe(0);
     expect(opts[0]!.grade).toBe('kessho');
   });

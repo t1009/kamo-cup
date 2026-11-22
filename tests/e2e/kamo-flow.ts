@@ -880,7 +880,8 @@ async function cupFlow(width: number, n: number): Promise<void> {
 
 /**
  * KAMO CUP は、出走権をとったカモの最後の1戦（D227）: 版3の日に、G1 を勝つ手順をサーバーに送っておき（手順は core で探す）、
- * 画面で「KAMO CUP に出走（最後の1戦）」→ 出走前の見出し「KAMO CUP（最後の1戦）」と10羽の出走表 → 出走 → 結果 → 引退（読み当て）。
+ * 画面で「次のレースへ」→ 出るかを聞くダイアログ（D257）→「まだ走る」ならいつもの札（出走権は残る）→ もどって「KAMO CUP に出る」
+ * → 出走前の見出し「KAMO CUP（最後の1戦）」と10羽の出走表 → 出走 → 結果 → 引退（読み当て）。
  */
 async function kamoCupFlow(width: number): Promise<void> {
   await toNextMorning();
@@ -919,14 +920,29 @@ async function kamoCupFlow(width: number): Promise<void> {
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('.season-box');
-  assert.match((await page.textContent('[data-run]')) ?? '', /KAMO CUP に出走（最後の1戦）/, '出走権をとったのに「KAMO CUP に出走」がない');
+  assert.match((await page.textContent('[data-run]')) ?? '', /KAMO CUP に出られます/, '出走権をとったのに「KAMO CUP に出られます」がない');
   assert.match((await page.textContent('.season-box')) ?? '', /KAMO CUP の出走権を獲得しました/);
   assert.equal(await page.locator('[data-sg-entry]').count(), 0, '版3の日なのに、10羽を待つ KAMO CUP（SG）の申し込みの欄がある');
   await noOverflow(page, `KAMO CUP の出走権（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/kamocup-home-${width}.png`, fullPage: true });
+  // 出るかを聞く（D257）: まだ走る → いつもの札（KAMO CUP の見出しではない）。今日のカモへもどっても、出走権は残る
   await page.click('[data-run]');
+  await page.waitForSelector('[data-cup-ask]');
+  await noOverflow(page, `KAMO CUP に出るか（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/kamocup-ask-${width}.png` });
+  await page.click('[data-cup-later]');
+  await page.waitForSelector('[data-start]', { state: 'attached' });
+  assert.doesNotMatch((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /KAMO CUP/, '「まだ走る」なのに KAMO CUP の出走前になった');
+  assert.ok((await page.locator('[data-o]').count()) > 1, '「まだ走る」なのに、いつもの札が選べない');
+  await page.click('[data-home]');
+  await page.waitForSelector('.season-box');
+  assert.match((await page.textContent('.season-box')) ?? '', /KAMO CUP の出走権を獲得しました/, '「まだ走る」で出走権がなくなった');
+  await page.click('[data-run]');
+  await page.waitForSelector('[data-cup-ask]');
+  await page.click('[data-cup-go]');
   await page.waitForSelector('[data-start]', { state: 'attached' });
   assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /KAMO CUP（最後の1戦）/);
+  assert.equal(await page.locator('[data-o]').count(), 1, 'KAMO CUP に出るのに、ほかの札もある');
   await page.click('[data-auto]');
   await page.waitForSelector('[data-skip]', { timeout: 30000 });
   await page.click('[data-skip]');
@@ -946,7 +962,7 @@ async function kamoCupFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-qs]');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
-  say(`${width}px: KAMO CUP の出走権 → KAMO CUP（最後の1戦）→ 引退（D227）`);
+  say(`${width}px: KAMO CUP の出走権 → 出るかを聞く（まだ走る → もどって出る。D257）→ KAMO CUP（最後の1戦）→ 引退（D227）`);
 }
 
 /**
@@ -1257,7 +1273,9 @@ try {
   // E2E_ONLY=hourly は、毎時の予想レース（D217）だけ
   // E2E_ONLY=tactics は、作戦6つ（D234）だけ
   const tacticsOnly = process.env.E2E_ONLY === 'tactics';
-  const hourlyOnly = process.env.E2E_ONLY === 'hourly' || tacticsOnly;
+  // E2E_ONLY=kamocup は、KAMO CUP の出走権とダイアログ（D227・D257）だけ
+  const kamocupOnly = process.env.E2E_ONLY === 'kamocup';
+  const hourlyOnly = process.env.E2E_ONLY === 'hourly' || tacticsOnly || kamocupOnly;
   if (!hourlyOnly) {
     await wideFlow();
     await pwaFlow(390);
@@ -1303,11 +1321,11 @@ try {
   }
   // 毎時の予想レースと、新しい KAMO CUP（D227）は時計を日ごとに進めるので、日ごとの人数を数えたあとに
   if (!pwaOnly) {
-    if (!tacticsOnly) {
+    if (!tacticsOnly && !kamocupOnly) {
       await hourlyFlow(390);
       await hourlyFlow(320);
     }
-    if (!hourlyOnly) {
+    if (!hourlyOnly || kamocupOnly) {
       await kamoCupFlow(390);
       await kamoCupFlow(320);
     }

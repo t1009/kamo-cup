@@ -308,6 +308,12 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  'KAMO CUP の出走権': 'KAMO CUP entry',
+  '{name}は G1 を勝ったので、KAMO CUP に出られます。出場しますか？': '{name} won a G1, so it can enter the KAMO CUP. Enter now?',
+  'KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。まだ走るなら、G1・G2・G3 を走りつづけて、あとで出られます。ただし、出る前に衰えきると、出られずに引退です。':
+    'The KAMO CUP is the final race (10 ducks). Your duck retires after it (a win means KAMO CUP champion). Not yet? Keep running G1, G2 and G3 races and enter later. But if it fades first, it retires without the cup.',
+  '次のレースで衰えきります。KAMO CUP に出られるのは、いまだけです': 'It fades after the next race. This is your last chance to enter the KAMO CUP',
+  'KAMO CUP に出る': 'Enter the KAMO CUP',
   ひとやすみ: 'Break',
   '前に行くカモ（大逃げ・逃げ・先行）が多いレースは、差し・追い込みが届きやすい':
     'With many front-runners (Runaway, Leader, Front), closers and late chargers get there',
@@ -432,9 +438,9 @@ export const EN: Record<string, string> = {
   '3日連続的中': '3-day hit streak',
   '7日つづけて予想する': 'Predict 7 days in a row',
   予想レースを1回当てる: 'Hit a prediction race once',
-  'KAMO CUP に出走（最後の1戦）': 'Run the KAMO CUP (final race)',
-  'KAMO CUP の出走権を獲得しました！ 10羽立て（名物のカモも出ます）。走ったら引退です（勝てば KAMO CUP 優勝）。':
-    'Your duck earned a KAMO CUP entry! 10 ducks, house ducks included. It retires after the race (a win means KAMO CUP champion).',
+  '次のレースへ（KAMO CUP に出られます）': 'Next race (KAMO CUP open)',
+  'KAMO CUP の出走権を獲得しました！ 次のレースの前に、出るかを選べます。KAMO CUP は10羽立て（名物のカモも出ます）で、走ったら引退です（勝てば KAMO CUP 優勝）。出る前に衰えきると、出られずに引退です。':
+    'Your duck earned a KAMO CUP entry! Before each race you choose whether to enter. The KAMO CUP runs 10 ducks (house ducks included), and your duck retires after it (a win means KAMO CUP champion). If it fades before entering, it retires without the cup.',
   'KAMO CUP（最後の1戦）': 'KAMO CUP (final race)',
   'KAMO CUP の出走権を獲得！': 'KAMO CUP entry earned!',
   友だちと勝負: 'Race a friend',
@@ -449,15 +455,12 @@ export const EN: Record<string, string> = {
   同じ調教でもう一度つかむと覚える: 'Do the same training once more to learn it',
   今日のお知らせ: 'Today',
   'コース：': 'Course: ',
-  '広告（準備中）': 'Ad (coming soon)',
-  'ひとやすみ…': 'Taking a short break…',
   'L へ降格': 'Dropped to L',
   '{n}戦目までに重賞で勝てなかったので、L に下がりました。L で勝てば、また重賞へ':
     'No graded win by race {n}, so the duck drops to L. Win in L to go back up to graded races.',
   '{n}戦目までに重賞で1つ勝てないと、次から L に下がります（それまでは、負けが続いても引退しません）':
     "Win a graded race by race {n}, or the duck drops to L (until then, losing streaks won't retire it).",
   広告: 'Ad',
-  '広告の枠（準備中）': 'Ad space (coming soon)',
   'あと {n} 秒で次のレースへ': 'Next race in {n} s',
   '今日のカモは引退しました。次の卵を割って、おかわりで何羽でも育てられます（今日の順位は1羽目で決まり。2羽目からは順位に入らず、賞金の pt は3分の1）。':
     "Today's duck has retired. Crack another egg and raise as many as you like (only your first duck counts for today's standings; extra ducks earn 1/3 of the prize as pt).",
@@ -883,7 +886,6 @@ export const EN: Record<string, string> = {
   '（このレースから効く）': ' (works from this race)',
   'わざを覚えた！': 'New skill!',
   // 1週間7戦のシーズン（D106）
-  広告の枠: 'Ad slot',
   'デビュー勝ち！': 'Debut win!',
   '残り {n} 戦を、このクラスから走れます': 'Your other {n} races start from this class',
   うまくいきませんでした: 'That did not work',

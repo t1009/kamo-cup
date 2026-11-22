@@ -45,44 +45,128 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 `;
     case 'how':
       return `
-        <h2>1日の流れ</h2>
-        <ol class="guide">
-          <li><b>毎日0時に、新しい今日の卵。</b>タップして割る。<b>卵は一羽ずつちがいます</b>（能力の合計は全員おなじ）。得意な区間・天気・好物・性格・くせは隠れています。オスとメスがいて、オスはしっぽの上に巻き毛があります（強さとは関係なし）。</li>
-          <li><b>血統</b>: 卵を割る前に、自分が育てたカモを親に選べます（父はオス・母はメス。父には種カモも）。親の得意な区間と天気を受け継ぎやすくなり、何代目かが引退カードに載ります。強さの合計は全員おなじなので、親の得意を知っているほど読みやすい、という差だけです。毎日、昨日のカモの子が生まれていきます。</li>
-          <li><b>その日のうちに、続けて走ります</b>（1戦1分ほど）。</li>
-          <li>未勝利戦と L は、1着で上のクラスへ（1・2戦目で勝てば、L をとばして重賞へ。5戦目までに重賞で勝てないと L に下がります）。<b>未勝利戦は7〜9戦</b>（成長の型で変わる。早熟7・ふつう8・晩成9）で勝てなければ引退です。</li>
-          <li>L を勝つと重賞。G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。</li>
-          <li><b>L では4着以下が3回続くと、重賞では2回続くと引退</b>です（上のクラスに上がったら数え直し）。成長の型の戦数（早熟8・ふつう11・晩成15戦）で衰えきっても引退です。引退がかかるレースの前には、赤い帯で知らせます。</li>
-          <li>G1 を勝つと KAMO CUP の出走権。次の1戦が KAMO CUP（最後の1戦。10羽立て）で、待たずに走れます。人のカモが足りない枠は、名物のカモが埋めます。走ったら引退です（勝てば KAMO CUP 優勝）。重賞（G3・G2）と G1 は8羽立てです。</li>
-          <li>出走前に、レースを選び、調教し、エサをあげ、作戦を選ぶ（作戦は2戦目から）。迷ったら「おまかせで出走」。</li>
-          <li>カモによっては、生まれつきの「くせ」（赤）があります（出遅れぐせ・雨ぎらいなど）。くせがあるぶん、得意な区間が速くなっています。くせが出る場面（雨ぎらいなら雨のレース）を避けるのがコツ。出遅れぐせは、はじめて勝つか「ふれあう」調教で直ります。わざ（青）はレースと調教で覚えます。</li>
-          <li>引退したら「読み当て」。得意な区間・天気・性格を当てる。引退カードには、その日の走りから「ひとこと」が付き、今日の卵を育てた全員の中の順位が出ます。答えは載らないので、そのままシェアできます。</li>
-          <li>その日のうちに引退しなかったカモは、次の日に、走った分で引退します。引退したカモは、ゴーストとしてほかの人のレースを走り続け、その結果が届きます。</li>
+        <p class="how-lead">毎日0時にかえる卵からカモを育てて、その日のうちに G1 をめざすゲームです。1戦は1分ほど。</p>
+        <h2>まずはこれだけ</h2>
+        <ol class="guide how-steps">
+          <li><b>卵をタップ</b>して割る</li>
+          <li><b>名前</b>をつける</li>
+          <li><b>出走</b>。迷ったら「おまかせで出走」</li>
         </ol>
-        <h2>うまくなるコツ</h2>
-        <ol class="guide">
-          <li>区間の順位と調教の手ごたえから、得意な区間を読む。<b>得意な区間が長いコース</b>を選ぶ。</li>
-          <li>調教は「効く（今日のレースに効く）」か「読める（まだ分からない区間を知る）」かを選ぶ。</li>
-          <li>好物でやる気が上がる。同じエサが続くとすねる。</li>
-          <li><b>とくべつなエサ</b>（どれも一長一短）: サイダー（やる気が上がるが、調教の伸びは半分）・おかゆ（やる気が下がっているとき）・お祝いケーキ（勝ったあと。やる気と調子が上がるが体が重い）・どんぐり（根性が出るが出だしがのんびり）・はちみつ湯（雨のレースだけ。調子が上がるが体が重い）・氷のかけら（晴れのレースだけ。落ち着くが調子が少し下がる）・木の実（調教の伸びが1.5倍。やる気は上がらない）。性格で反応が変わる。</li>
-          <li>やる気は勝ち負けのほかにも動く。区間で一番速かった・好きな天気で走れた・性格に合った出来事（負けず嫌いの惜しい2着、お調子者が先頭を走った、さびしがりが大勢と、目立ちたがりが大きなレースで）なら、負けても上がる。まじめなカモは大負けしても下がらない。</li>
-          <li><b>出走前の表情</b>: 出走表のカモの表情や仕草（にっこり・半目・足ぶみ・あくび）が、今日の調子の手がかり。ただし半分しか顔に出ず、性格でずれる（お調子者はいつもにこにこ、まじめは顔に出ない、など）。</li>
-          <li><b>作戦は6つ</b>（大逃げ・逃げ・先行・自在・差し・追い込み）。出走表で、前に行くカモ（大逃げ・逃げ・先行）の数を見る。<b>前に行くカモが多いと前がばてて、差し・追い込みが届く</b>。いなければ逃げが残る。先行は、直線で先頭のすぐ後ろにいれば抜け出せる。カモの気質で合う作戦がちがう（気が強いと逃げ、おっとりなら追い込み）。</li>
-          <li>出走表の「〇戦〇勝」は、そのカモの戦績。戦績のよいカモほど人気になる（未勝利戦では、印と予想オッズは出しません）。</li>
-          <li><b>コースの状態</b>: 前の晩が雨だと、次の日のコースは「重」か「やや重」（風のあとは、ときどき「やや重」）。陸がぬかるんで遅く、重いカモほど沈み、水は増水して速い。全員おなじ。対戦は整えたコース（良）。</li>
-          <li><b>コース</b>: どのコースもまっすぐ。違うのは、陸・水・空の長さと順番だけ（コースの帯で分かる）。</li>
-          <li><b>位置取り（フリーレーン）</b>: スタートしたら枠は関係なし。先行はラチ沿いの内へ寄り、差しは外めにかまえ、ほかは空いていれば少しずつ内へ。ゴール前で前がふさがると、外へ持ち出す。</li>
-          <li>実況と調教のようすに、性格が出る。</li>
+        <p>勝てば上のクラスへ。負けが続くと引退です。</p>
+
+        <h2>クラスの上がり方</h2>
+        <ol class="how-ladder">
+          <li>未勝利</li>
+          <li>L</li>
+          <li>重賞<small>G3・G2</small></li>
+          <li>G1</li>
+          <li class="cup">KAMO CUP</li>
         </ol>
+        <ul class="guide">
+          <li><b>未勝利・L</b>: 1着で次のクラスへ。1・2戦目で勝てば、L をとばして重賞へ（そのときは5戦目までに重賞で勝てないと L に下がります）。</li>
+          <li><b>重賞</b>: G3 か G2 を選ぶ。賞金（G3 の1着で2・G2 の1着で3・2着で1）が3たまると G1 へ。G2 を勝てばすぐ G1。</li>
+          <li><b>G1</b>: 勝つと KAMO CUP の出走権。KAMO CUP は最後の1戦で、走ったら引退です（勝てば KAMO CUP 優勝）。出るかはレースの前に選べます。まだ出ないなら G1・G2・G3 を走りつづけて、あとで出られます（出る前に衰えきると、出られずに引退）。</li>
+          <li>重賞と G1 は8羽立て、KAMO CUP は10羽立て。人のカモが足りない枠は、名物のカモが埋めます。</li>
+        </ul>
+
+        <h2>引退するとき</h2>
+        <ul class="guide">
+          <li>未勝利戦で勝てないまま、7〜9戦走った（早熟7・ふつう8・晩成9）</li>
+          <li>4着以下が続いた（L で3回・重賞で2回。上のクラスに上がると数え直し）</li>
+          <li>衰えきった（早熟8・ふつう11・晩成15戦）</li>
+          <li>KAMO CUP を走った</li>
+        </ul>
+        <p>引退がかかるレースの前には、黄色の「！」で知らせます。その日のうちに引退しなかったカモは、次の日に引退します。</p>
+
+        <h2>引退したら</h2>
+        <ul class="guide">
+          <li><b>読み当て</b>: 得意な区間・天気・性格を当てる</li>
+          <li><b>引退カード</b>: 今日の卵を育てた全員の中の順位と「ひとこと」。答えは載らないので、そのままシェアできます</li>
+          <li>引退したカモは、ゴーストとしてほかの人のレースを走り、その結果が届きます</li>
+        </ul>
+
+        <h2>カモのひみつ</h2>
+        <ul class="guide">
+          <li>卵は一羽ずつちがいます。<b>能力の合計は全員おなじ</b></li>
+          <li>得意な区間・天気・好物・性格・くせは隠れています。走りと調教の手ごたえから読みます</li>
+          <li><b>くせ</b>（赤）: 出遅れぐせ・雨ぎらいなど。そのぶん得意な区間が速い。出遅れぐせは、はじめて勝つか「ふれあう」で直ります</li>
+          <li><b>わざ</b>（青）: レースと調教で覚えます</li>
+          <li>オスは、しっぽの上に巻き毛があります（強さとは関係なし）</li>
+        </ul>
+
+        <h2>出走前にすること</h2>
+        <ul class="guide">
+          <li><b>レース</b>: 得意な区間が長いコースを選ぶ。コースはどれもまっすぐで、陸・水・空の長さと順番だけがちがいます</li>
+          <li><b>調教</b>: 「効く」（今日のレースに効く）か「読める」（まだ分からない区間が分かる）</li>
+          <li><b>エサ</b>: 好物でやる気が上がる。同じエサが続くとすねる</li>
+          <li><b>作戦</b>（2戦目から）: 下の「作戦の読み方」</li>
+        </ul>
+
+        <h2>作戦の読み方</h2>
+        <ul class="guide">
+          <li>作戦は6つ: 大逃げ・逃げ・先行・自在・差し・追い込み</li>
+          <li>出走表で、前に行くカモ（大逃げ・逃げ・先行）を数える</li>
+          <li><b>多いと前がばてて、差し・追い込みが届く</b>。いなければ逃げが残る</li>
+          <li>先行は、直線で先頭のすぐ後ろにいれば抜け出せる</li>
+          <li>気質で合う作戦がちがう（気が強いと逃げ、おっとりなら追い込み）</li>
+        </ul>
+
+        <h2>もっとくわしく</h2>
+        <details class="how-more"><summary>とくべつなエサ</summary>
+          <p>どれも一長一短。性格で反応が変わります。</p>
+          <ul class="guide">
+            <li><b>サイダー</b>: やる気が上がる。調教の伸びは半分</li>
+            <li><b>おかゆ</b>: やる気が下がっているときに</li>
+            <li><b>お祝いケーキ</b>: 勝ったあと。やる気と調子が上がるが、体が重い</li>
+            <li><b>どんぐり</b>: 根性が出るが、出だしがのんびり</li>
+            <li><b>はちみつ湯</b>: 雨のレースだけ。調子が上がるが、体が重い</li>
+            <li><b>氷のかけら</b>: 晴れのレースだけ。落ち着くが、調子が少し下がる</li>
+            <li><b>木の実</b>: 調教の伸びが1.5倍。やる気は上がらない</li>
+          </ul>
+        </details>
+        <details class="how-more"><summary>やる気の動き</summary>
+          <ul class="guide">
+            <li>勝ち負けのほかにも動きます</li>
+            <li>区間で一番速かった・好きな天気で走れた・性格に合った出来事があると、負けても上がる（負けず嫌いの惜しい2着、お調子者が先頭を走った、など）</li>
+            <li>まじめなカモは、大負けしても下がらない</li>
+          </ul>
+        </details>
+        <details class="how-more"><summary>出走表の見かた</summary>
+          <ul class="guide">
+            <li><b>表情</b>: にっこり・半目・足ぶみ・あくびが、今日の調子の手がかり。ただし半分しか顔に出ず、性格でずれる（お調子者はいつもにこにこ、まじめは顔に出ない）</li>
+            <li><b>戦績</b>: 「〇戦〇勝」と近走の着順。戦績のよいカモほど人気になる</li>
+            <li>未勝利戦では、印と予想オッズは出しません</li>
+          </ul>
+        </details>
+        <details class="how-more"><summary>コースの状態と位置取り</summary>
+          <ul class="guide">
+            <li>前の晩が雨だと、次の日のコースは「重」か「やや重」（風のあとは、ときどき「やや重」）。陸がぬかるんで遅く、重いカモほど沈み、水は増水して速い。全員おなじです</li>
+            <li>スタートしたら枠は関係なし。先行は内へ寄り、差しは外めにかまえる。ゴール前で前がふさがると、外へ持ち出します</li>
+            <li>実況と調教のようすに、性格が出ます</li>
+          </ul>
+        </details>
+        <details class="how-more"><summary>血統（親を選ぶ）</summary>
+          <ul class="guide">
+            <li>卵を割る前に、自分が育てたカモを親に選べます（父はオス・母はメス。父には種カモも）</li>
+            <li>親の得意な区間と天気を受け継ぎやすくなり、何代目かが引退カードに載ります</li>
+            <li>強さの合計は全員おなじ。親の得意を知っているほど読みやすい、という差だけです</li>
+          </ul>
+        </details>
+
         <h2>対戦（人のカモと）</h2>
-        <p>今日のカモか、カモ小屋の引退したカモ（引退したときのまま）で、人と勝負できます。戦績と順位には入りません。</p>
-        <p><b>ハンデ戦</b>: 強いカモほど後ろからスタートします。出走するカモのうち、いちばん下の段のカモとの差だけ下がります（未勝利 0m・L 14m・重賞 24m・G1 32m・G1 優勝 36m）。強いカモが少し有利なくらいにしてあり、未勝利のカモでも G1 優勝のカモに3回に1回ほど勝てます。</p>
-        <ul class="guide"><li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送ります。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）。</li></ul>
+        <ul class="guide">
+          <li>今日のカモか、カモ小屋の引退したカモで、人と勝負できます。戦績と順位には入りません</li>
+          <li><b>ハンデ戦</b>: 強いカモほど後ろからスタート（未勝利 0m・L 14m・重賞 24m・G1 32m・G1 優勝 36m。いちばん下の段との差だけ下がる）。未勝利のカモでも、G1 優勝のカモに3回に1回ほど勝てます</li>
+          <li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送る。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）</li>
+        </ul>
+
         <h2>予想する</h2>
-        <p>ホームの「予想する」から、1レースに1羽予想できます（無料の pt。外れても減りません）。当てた人が少ないほど、もらえる pt が多いです。</p>
-        <ul class="guide"><li><b>毎時の予想レース</b>: 毎時0分に発走。最近の G1・G2 を走った人のカモと名物のカモの10羽。次に発走するレースを、発走まで予想できます。当たりは 20pt × 倍率。当てたら「〇人中△人だけ」の的中カードをシェアできます。</li>
-</ul>
-        <p>締切のあと、全員で同じレースを見ます。</p>`;
+        <ul class="guide">
+          <li>ホームの「予想する」から、1レースに1羽を予想（無料の pt。外れても減りません）</li>
+          <li><b>毎時の予想レース</b>: 毎時0分に発走。最近の G1・G2 を走った人のカモと名物のカモの10羽</li>
+          <li>当てた人が少ないほど、もらえる pt が多い（20pt × 倍率）。当てたら「〇人中△人だけ」の的中カードをシェアできます</li>
+          <li>締切のあと、全員で同じレースを見ます</li>
+        </ul>`;
     case 'terms':
       return `
         <p>この規約は、KAMO CUP（以下「本サービス」）を使うときの決まりです。本サービスを使った人は、この規約に同意したものとします。</p>
@@ -176,44 +260,128 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
 `;
     case 'how':
       return `
-        <h2>A day of KAMO CUP</h2>
-        <ol class="guide">
-          <li><b>A new egg every day at midnight (JST).</b> Tap to crack it. <b>Every egg is different</b> (everyone has the same total ability). Best section, weather, favorite food, personality and quirks are hidden. Ducks are male or female; males have a curled tail feather (no effect on strength).</li>
-          <li><b>Bloodline</b>: before cracking the egg, you can choose ducks you raised as parents (sire: male, dam: female; champion sires can be sires too). The egg tends to inherit their best section and weather, and the generation appears on the retirement card. Total ability stays the same for everyone, so knowing the parents only helps you read. Each day, yesterday's duck can have a chick.</li>
-          <li><b>Run its races in a row the same day</b> (about a minute each).</li>
-          <li>Rookie races and L: only a win moves you up (win race 1 or 2 to skip L and jump to graded races; no graded win by race 5 sends you back to L). <b>No win in 7 to 9 rookie races</b> (depends on growth type: early 7, normal 8, late 9) means retirement.</li>
-          <li>Win the L and you reach graded races: pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once).</li>
-          <li><b>In L, 3 finishes of 4th or worse in a row means retirement; in graded races, 2 in a row</b> (the count resets when you move up). A duck also retires when it has faded (early 8, normal 11, late 15 races). A red banner warns you before a race that could end its career.</li>
-          <li>Win a G1 to earn a KAMO CUP entry. Your duck's next race is the KAMO CUP (its final race, 10 ducks), with no waiting. Empty seats are filled by house ducks. Your duck retires after it (a win makes it a KAMO CUP champion). Graded races (G3, G2) and G1s run 8 ducks.</li>
-          <li>Before each race, choose the race, training, food and tactic (tactics from race 2). Not sure? Press "Auto race".</li>
-          <li>Some ducks are born with habits (red), like Slow starter or Hates rain. In exchange, their best section is faster. Avoid the moments a habit shows (rain races for Hates rain). Slow starter goes away after a first win or bonding training. Skills (blue) are learned through races and training.</li>
-          <li>When it retires, guess its best section, favorite weather and personality. The retirement card gets a short tag from its day and shows your rank among everyone who raised today's egg. No answers are shown, so share it freely.</li>
-          <li>A duck that doesn't retire by the end of the day retires the next day with the races it ran. Retired ducks keep racing as ghosts in other players' races, and you hear how they did.</li>
+        <p class="how-lead">Raise a duck from the egg that hatches every day at midnight (JST), and aim for a G1 the same day. Each race takes about a minute.</p>
+        <h2>Just this to start</h2>
+        <ol class="guide how-steps">
+          <li><b>Tap the egg</b> to crack it</li>
+          <li><b>Name</b> your duck</li>
+          <li><b>Race</b>. Not sure? Press "Auto race"</li>
         </ol>
-        <h2>Tips</h2>
-        <ol class="guide">
-          <li>Read section ranks and training feel. <b>Pick courses whose longest section suits your duck.</b></li>
-          <li>Training: "Boost" helps today's race, "Reveal" teaches you about an untrained section.</li>
-          <li>Favorite food raises motivation. The same food too often makes it sulk.</li>
-          <li><b>Special food</b> (each has a catch): Soda (lifts motivation, but training grows half as much), Rice porridge (when motivation is down), Celebration cake (after a win; lifts motivation and condition, but the duck runs heavy), Acorn (more grit, slower start), Honey drink (rain races only; better condition, runs heavy), Ice chips (sunny races only; calmer, condition drops a little), Berries (training grows 1.5x; no motivation boost). Personality changes the reaction.</li>
-          <li>Motivation moves with more than wins: being fastest on a section, running in its favorite weather, or a moment that suits its personality (a sore loser's close 2nd, a show-off leading, a lonely duck in a big field, an attention-seeker in a big race) lifts it even after a loss. Serious ducks don't lose motivation after a big defeat.</li>
-          <li><b>Pre-race looks</b>: faces and habits in the field (smiling, half-closed eyes, stamping, yawning) hint at today's condition, but they show only about half the time and personality throws them off (a show-off always smiles, a serious duck never shows anything).</li>
-          <li><b>Six tactics</b> (Runaway, Leader, Front, Flexible, Closer, Late charge). Count the front-runners (Runaway, Leader, Front) in the field. <b>Many front-runners tire, so closers and late chargers get there</b>; with none, a leader holds on. A Front duck sitting just behind the leader can break out in the straight. Each duck suits some tactics better (strong-tempered ducks lead, calm ones charge late).</li>
-          <li>"N starts, M wins" in the field is each duck's record. Better records make a duck more popular (no marks or odds in maiden races).</li>
-          <li><b>Course condition</b>: if it rained the night before, the next day's course is Heavy or Soft (sometimes Soft after wind). The land gets muddy and slow, heavier ducks sink more, and the high water is faster. The same for everyone. Versus races use a groomed course (Good).</li>
-          <li><b>Courses</b>: every course is straight. They differ only in the length and order of land, water and air (shown on the course bar).</li>
-          <li><b>Positions (free lanes)</b>: after the start, lanes no longer matter. Front-runners move to the rail, closers sit wide, and the rest drift inside when there is room. If a duck is boxed in near the finish, it swings out wide.</li>
-          <li>Commentary and training reveal its personality.</li>
+        <p>Win to move up a class. Lose too often and it retires.</p>
+
+        <h2>Moving up</h2>
+        <ol class="how-ladder">
+          <li>Maiden</li>
+          <li>L</li>
+          <li>Graded<small>G3/G2</small></li>
+          <li>G1</li>
+          <li class="cup">KAMO CUP</li>
         </ol>
+        <ul class="guide">
+          <li><b>Maiden and L</b>: a win moves you up. Win race 1 or 2 to skip L and jump to graded races (then no graded win by race 5 sends you back to L).</li>
+          <li><b>Graded</b>: pick a G3 or G2. Earnings (G3 win 2, G2 win 3, 2nd place 1): at 3 you enter the G1. A G2 win gets you there at once.</li>
+          <li><b>G1</b>: a win earns a KAMO CUP entry. The KAMO CUP is the final race; your duck retires after it (a win makes it a KAMO CUP champion). You choose before each race whether to enter. Not yet? Keep running G1, G2 and G3 races and enter later (if it fades first, it retires without the cup).</li>
+          <li>Graded races and G1s run 8 ducks, the KAMO CUP 10. Empty seats are filled by house ducks.</li>
+        </ul>
+
+        <h2>When a duck retires</h2>
+        <ul class="guide">
+          <li>No win in 7 to 9 maiden races (early 7, normal 8, late 9)</li>
+          <li>4th or worse in a row (3 times in L, 2 in graded races; the count resets when you move up)</li>
+          <li>It has faded (early 8, normal 11, late 15 races)</li>
+          <li>It ran the KAMO CUP</li>
+        </ul>
+        <p>A yellow "!" warns you before a race that could end its career. A duck that doesn't retire by the end of the day retires the next day.</p>
+
+        <h2>After it retires</h2>
+        <ul class="guide">
+          <li><b>Guess</b> its best section, favorite weather and personality</li>
+          <li><b>Retirement card</b>: your rank among everyone who raised today's egg, plus a short tag. No answers are shown, so share it freely</li>
+          <li>Retired ducks keep racing as ghosts in other players' races, and you hear how they did</li>
+        </ul>
+
+        <h2>Hidden traits</h2>
+        <ul class="guide">
+          <li>Every egg is different. <b>Everyone has the same total ability</b></li>
+          <li>Best section, weather, favorite food, personality and habits are hidden. Read them from races and training</li>
+          <li><b>Habits</b> (red): Slow starter, Hates rain and more. In exchange, the best section is faster. Slow starter goes away after a first win or bonding</li>
+          <li><b>Skills</b> (blue): learned through races and training</li>
+          <li>Males have a curled tail feather (no effect on strength)</li>
+        </ul>
+
+        <h2>Before each race</h2>
+        <ul class="guide">
+          <li><b>Race</b>: pick a course where its best section is long. Every course is straight; only the length and order of land, water and air differ</li>
+          <li><b>Training</b>: "Boost" helps today's race, "Reveal" shows a section you don't know yet</li>
+          <li><b>Food</b>: its favorite lifts motivation. The same food too often makes it sulk</li>
+          <li><b>Tactic</b> (from race 2): see "Reading tactics" below</li>
+        </ul>
+
+        <h2>Reading tactics</h2>
+        <ul class="guide">
+          <li>Six tactics: Runaway, Leader, Front, Flexible, Closer, Late charge</li>
+          <li>Count the front-runners (Runaway, Leader, Front) in the field</li>
+          <li><b>Many front-runners tire, so closers and late chargers get there</b>. With none, a leader holds on</li>
+          <li>A Front duck just behind the leader can break out in the straight</li>
+          <li>Each duck suits some tactics better (strong-tempered ducks lead, calm ones charge late)</li>
+        </ul>
+
+        <h2>More details</h2>
+        <details class="how-more"><summary>Special food</summary>
+          <p>Each has a catch. Personality changes the reaction.</p>
+          <ul class="guide">
+            <li><b>Soda</b>: lifts motivation; training grows half as much</li>
+            <li><b>Rice porridge</b>: for when motivation is down</li>
+            <li><b>Celebration cake</b>: after a win; lifts motivation and condition, but the duck runs heavy</li>
+            <li><b>Acorn</b>: more grit, slower start</li>
+            <li><b>Honey drink</b>: rain races only; better condition, runs heavy</li>
+            <li><b>Ice chips</b>: sunny races only; calmer, condition drops a little</li>
+            <li><b>Berries</b>: training grows 1.5x; no motivation boost</li>
+          </ul>
+        </details>
+        <details class="how-more"><summary>How motivation moves</summary>
+          <ul class="guide">
+            <li>It moves with more than wins</li>
+            <li>Being fastest on a section, running in its favorite weather, or a moment that suits its personality lifts it even after a loss (a sore loser's close 2nd, a show-off leading, and so on)</li>
+            <li>Serious ducks don't lose motivation after a big defeat</li>
+          </ul>
+        </details>
+        <details class="how-more"><summary>Reading the field</summary>
+          <ul class="guide">
+            <li><b>Looks</b>: smiling, half-closed eyes, stamping, yawning hint at today's condition, but show only about half the time and personality throws them off</li>
+            <li><b>Record</b>: "N starts, M wins" and recent finishes. Better records make a duck more popular</li>
+            <li>No marks or odds in maiden races</li>
+          </ul>
+        </details>
+        <details class="how-more"><summary>Course condition and positions</summary>
+          <ul class="guide">
+            <li>If it rained the night before, the next day's course is Heavy or Soft (sometimes Soft after wind). The land gets muddy and slow, heavier ducks sink more, and the high water is faster. The same for everyone</li>
+            <li>After the start, lanes no longer matter. Front-runners move to the rail, closers sit wide. A duck boxed in near the finish swings out wide</li>
+            <li>Commentary and training reveal its personality</li>
+          </ul>
+        </details>
+        <details class="how-more"><summary>Bloodline (choosing parents)</summary>
+          <ul class="guide">
+            <li>Before cracking the egg, you can choose ducks you raised as parents (sire: male, dam: female; champion sires too)</li>
+            <li>The egg tends to inherit their best section and weather, and the generation appears on the retirement card</li>
+            <li>Total ability stays the same for everyone; knowing the parents only helps you read</li>
+          </ul>
+        </details>
+
         <h2>Versus (other players' ducks)</h2>
-        <p>Race today's duck, or a retired duck from your stable (as it was when it retired), against other people. Versus races do not count for your records or ranking.</p>
-        <p><b>Handicap</b>: stronger ducks start farther back, by the gap to the lowest-class duck in the race (Maiden 0m, L 14m, Graded 24m, G1 32m, G1 winner 36m). Strong ducks keep a small edge, and a maiden duck still beats a G1 winner about one time in three.</p>
-        <ul class="guide"><li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries with a new plan if they lose; for 7 days).</li></ul>
+        <ul class="guide">
+          <li>Race today's duck or a retired duck from your stable against other people. It does not count for your records or ranking</li>
+          <li><b>Handicap</b>: stronger ducks start farther back (Maiden 0m, L 14m, Graded 24m, G1 32m, G1 winner 36m, by the gap to the lowest class). A maiden duck still beats a G1 winner about one time in three</li>
+          <li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries if they lose; for 7 days)</li>
+        </ul>
+
         <h2>Predictions</h2>
-        <p>Press "Pick" on the home screen and pick one duck per race (free pt; a miss costs nothing). Fewer winners means more pt.</p>
-        <ul class="guide"><li><b>Hourly race</b>: starts on the hour. 10 ducks: other players' ducks from recent G1/G2 races and house ducks. Pick the next race until it starts. A hit pays 20pt × odds, and you can share a hit card ("only N of M got it").</li>
-</ul>
-        <p>After it closes, everyone watches the same race.</p>`;
+        <ul class="guide">
+          <li>Press "Pick" on the home screen and pick one duck per race (free pt; a miss costs nothing)</li>
+          <li><b>Hourly race</b>: starts on the hour. 10 ducks: other players' ducks from recent G1/G2 races and house ducks</li>
+          <li>Fewer winners means more pt (20pt × odds). A hit gives you a hit card to share ("only N of M got it")</li>
+          <li>After it closes, everyone watches the same race</li>
+        </ul>`;
     case 'terms':
       return `
         <p class="muted">This is an English summary. The Japanese terms prevail.</p>
