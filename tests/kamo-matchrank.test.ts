@@ -48,14 +48,14 @@ function setup() {
   return { app, ghost };
 }
 
-/** プレイヤーの端末で、未勝利戦の raceNo 戦目の相手を決める。 */
-async function rivalsAt(app: ReturnType<typeof setup>['app'], raceNo: number, pid = 'b1'): Promise<Rival[]> {
+/** プレイヤーの端末で、raceNo 戦目の相手を決める（stage はそのレースの段。既定は未勝利戦）。 */
+async function rivalsAt(app: ReturnType<typeof setup>['app'], raceNo: number, pid = 'b1', stage = 'maiden'): Promise<Rival[]> {
   const cookie = `kc_pid=${pid.padStart(32, '0')}`;
   await app.request('/api/kamo/season', { headers: { cookie } });
   const res = await app.request('/api/kamo/match', {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie },
-    body: JSON.stringify({ date: DAY, eggNo: 0, raceNo, stage: 'maiden' }),
+    body: JSON.stringify({ date: DAY, eggNo: 0, raceNo, stage }),
   });
   expect(res.status, await res.clone().text()).toBe(200);
   return ((await res.json()) as { rivals: Rival[] }).rivals;
@@ -91,5 +91,18 @@ describe('相手のゴーストは、同じくらいの戦数のとき（D250）
     expect(runs).toContain(2);
     expect(runs).toContain(3);
     expect(runs.filter((x) => x === 8).length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('上のクラスで借りる下のクラスのゴースト（D262）', () => {
+  it('L の相手に、まだ1戦も走っていないとき（0戦）の未勝利戦のゴーストは入れない（出走表で「0戦0勝」に印がついていた）', async () => {
+    const { app, ghost } = setup();
+    await ghost('owner-a', 0);
+    await ghost('owner-b', 3);
+    for (let k = 0; k < 10; k++) {
+      const runs = (await rivalsAt(app, 4, `L${k}`, 'yosen')).map((r) => r.record?.runs);
+      expect(runs).not.toContain(0);
+      expect(runs).toContain(3);
+    }
   });
 });

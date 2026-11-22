@@ -1006,9 +1006,11 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     return runs === undefined ? GHOST_RUN_GAP : Math.abs(runs - (raceNo as number));
   };
   // 離れすぎたものを外すのは未勝利戦だけ（上のクラスは人が少ないので、ほかの人のカモを残す。近いものを先にするだけ）
-  const near = pool.filter((g) => stage !== 'maiden' || runsGap(g) <= GHOST_RUN_GAP).sort((a, b) => runsGap(a) - runsGap(b));
+  // 上のクラスでは、まだ1戦も走っていないとき（0戦）のゴーストは入れない（下のクラスから借りたとき、出走表で「0戦0勝」に印がついていた。D262）
+  const neverRan = (g: { rival: string }): boolean => (JSON.parse(g.rival) as Rival).record?.runs === 0;
+  const near = pool.filter((g) => (stage === 'maiden' ? runsGap(g) <= GHOST_RUN_GAP : !neverRan(g))).sort((a, b) => runsGap(a) - runsGap(b));
   // ただし未勝利戦でも、ときどき（STRONG_RIVAL_CHANCE）は、戦数の離れた育ったゴーストを1羽まぜる（持ち主の「未勝利クラスでも強いのはでる」）
-  const far = pool.filter((g) => !near.includes(g)).sort((a, b) => runsGap(a) - runsGap(b));
+  const far = stage === 'maiden' ? pool.filter((g) => !near.includes(g)).sort((a, b) => runsGap(a) - runsGap(b)) : [];
   if (far[0] && Math.random() < STRONG_RIVAL_CHANCE) near.push(far[0]);
   pool.splice(0, pool.length, ...near);
   // 同じ人のカモは1羽まで（いちばん戦数の近いもの）。候補の中からでたらめに選ぶ（同じクラスの今週の分を先に入れてある）

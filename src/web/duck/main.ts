@@ -2722,18 +2722,38 @@ function memoHtml(memo: Memo, trust: number, growth = ''): string {
     ...(memo.traits.length ? [] : [tr('性格')]),
   ];
   // たたんだときの1行（区間と、分かった天気の印だけ）。レースの「合いそう」にも同じ読みが出ているので、はじめはたたんでおく（D138）
+  // 信頼が足りなくて区間が「？」のままのときは、たたんでいても理由を出す（D262。レビューの「何戦しても？のまま」）
   const word = (g: Grade) => (g === '◎' ? tr('得意') : g === '○' ? tr('ふつう') : g === '△' ? tr('苦手') : '？');
   const mini = [
     ...SECTIONS.map((s) => `${tr(SECTION_LABEL[s])} ${word(memo.sections[s].grade)}`),
     ...knownW.map((w) => `${tr(WEATHER_LABEL[w])} ${word(memo.weather[w].grade)}`),
   ].join(lang === 'en' ? ', ' : '・');
-  return `<details class="frame memo memo-fold" data-memo ${memoOpen() ? 'open' : ''}><summary><h2>${tr('読みメモ')}<span class="fold-mark dot" aria-hidden="true"></span></h2><div class="small memo-mini">${esc(mini)}</div></summary>
+  return `<details class="frame memo memo-fold" data-memo ${memoOpen() ? 'open' : ''}><summary><h2>${tr('読みメモ')}<span class="fold-mark dot" aria-hidden="true"></span></h2><div class="small memo-mini">${esc(mini)}</div>${trust < TRUST_FOR.sections ? `<div class="small memo-hint">${tr('区間の得意・苦手は、調教の「ふれあう」で信頼を上げると読めます')}</div>` : ''}</summary>
     <div class="small muted memo-lead">${tr('見えた手がかりから自動で書きます')}</div>
     ${growth}
     <div class="memo-row">${SECTIONS.map((s) => `<span class="memo-cell"><span class="dot">${tr(SECTION_LABEL[s])}</span>${gradeHtml(memo.sections[s].grade)}</span>`).join('')}${knownW.map((w) => `<span class="memo-cell"><span class="dot">${tr(WEATHER_LABEL[w])}</span>${gradeHtml(memo.weather[w].grade)}</span>`).join('')}</div>
     ${statsRow}${traitsRow}
     ${unknown.length ? `<div class="small memo-unknown">${tr('まだ分からない：')}${unknown.join(lang === 'en' ? ', ' : '・')}${tr('（走って、ふれあうと見えてきます）')}</div>` : ''}
     ${notes.length ? `<details class="memo-more"><summary class="small">${tr('手がかりをくわしく見る')}</summary><ul class="memo-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}</details>`;
+}
+
+/** 前に図鑑を見たときの、出会ったカモの数（端末に覚える。D262）。 */
+function albumViewed(): number {
+  try {
+    const n = Number(localStorage.getItem('kamo_album_viewed') ?? '');
+    return Number.isInteger(n) && n >= 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** 図鑑を見たときの、出会ったカモの数を覚える。 */
+function setAlbumViewed(n: number): void {
+  try {
+    localStorage.setItem('kamo_album_viewed', String(n));
+  } catch {
+    /* 覚えられなくても図鑑は見られる */
+  }
 }
 
 /** 読みメモをひらいておくか（一度ひらいた人は、次からもひらいたまま。はじめはたたむ。D138）。 */
@@ -4264,6 +4284,9 @@ function albumScreen(notice = '', bad = false): void {
   const raisedLooks = new Set(al.raised.map((e) => e.look));
   const st = streak(al.days, date);
   const seen = al.seen.toSorted((a, b) => a - b);
+  // 前に図鑑を見たときより後に出会ったカモに「NEW」（D262。レビューの「図鑑に NEW がない」）。見たら、いまの数を覚える
+  const fresh = new Set(al.seen.slice(albumViewed()));
+  setAlbumViewed(al.seen.length);
   // 記録を守る（ログイン・引き継ぎ）は、いちばん上に（D251。持ち主の「ホームの記録の中でいちばん上に」）
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('記録')}</div>
@@ -4292,7 +4315,7 @@ function albumScreen(notice = '', bad = false): void {
     <button class="album-bar title-bar" data-titles><span class="dot">${px('trophy', 1)} ${tr('実績の一覧')}</span><span class="dot">${titleCount ? `${titleCount.earned}/${titleCount.total}` : ''}</span></button>
     <h2 class="dot album-head">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</h2>
     <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠と右上の三角は、あなたが育てたカモ')}</span></section>
-    <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(LOOK_DIGITS, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
+    <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}${fresh.has(l) ? ' new' : ''}" title="#${String(l).padStart(LOOK_DIGITS, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
     ${
       al.raised.length
         ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${al.raised

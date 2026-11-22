@@ -308,6 +308,8 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  '区間の得意・苦手は、調教の「ふれあう」で信頼を上げると読めます':
+    'Bond with your duck in training to raise trust, and its strong and weak sections show up here',
   発走したら通知で知らせる: 'Notify me when it starts',
   '予想したレースが発走したとき、この端末に通知します（画面を閉じていても）':
     'We will notify this device when the race you picked starts (even if the page is closed)',

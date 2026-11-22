@@ -3138,3 +3138,23 @@ details.how-more[open] {
 .push-box .btns {
   margin-top: 0;
 }
+
+/* 図鑑の、前に見たときより後に出会ったカモ（D262） */
+.album-cell.new {
+  position: relative;
+}
+.album-cell.new::before {
+  content: 'NEW';
+  position: absolute;
+  top: -4px;
+  left: -2px;
+  padding: 0 2px;
+  font-size: 9px;
+  line-height: 1.2;
+  color: var(--ink);
+  background: var(--yellow);
+}
+/* 読みメモが「？」のままの理由（D262） */
+.memo-hint {
+  color: var(--yellow);
+}
