@@ -37,6 +37,9 @@ const OUT = process.argv[2] ?? 'docs/sample/video/kamo-cup-sample.mp4';
 const RAW = join(dirname(OUT), 'raw');
 /** SNS 用の動画（15秒・30秒）。 */
 const TEASERS = [15, 30].map((sec) => ({ sec, out: join(dirname(OUT), `kamo-cup-teaser-${sec}s.mp4`) }));
+/** 紹介動画（どういうゲームか。説明の札と場面を順に。D263 の追記）の長さ（秒）と置き場。 */
+const INTRO_SEC = 36;
+const INTRO_OUT = join(dirname(OUT), 'kamo-cup-intro.mp4');
 const PORT = 8796;
 const BASE = `http://localhost:${PORT}`;
 const SALT = 'video';
@@ -285,11 +288,17 @@ img{image-rendering:pixelated}
 .url{font-size:22px;color:#ffc94a;letter-spacing:1px}
 .frame{padding:14px 16px;box-shadow:inset 0 0 0 3px #ffc94a,0 4px 0 #000;background:#14141f}`;
 /** はじめ（title）か終わり（end）の札の HTML を作る。 */
-function cardHtml(kind: 'title' | 'end', base: string): string {
+function cardHtml(kind: 'title' | 'end' | 'endIntro' | 'explain', base: string, text = ''): string {
   const head = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>${CARD_CSS}</style></head><body>`;
   if (kind === 'title') {
-    return `${head}<img src="${base}/kamo-icon-192.png" width="192" height="192" alt=""><div class="big">お金を賭けない<br>ドット絵の<br>カモレース</div></body></html>`;
+    return `${head}<img src="${base}/kamo-icon-192.png" width="192" height="192" alt=""><div class="big">ドット絵の<br>カモを育てて<br>レースに出す</div></body></html>`;
   }
+  // 説明の札（紹介動画。大きな字だけ。上に小さなカモ）
+  if (kind === 'explain')
+    return `${head}<img src="${base}/kamo-icon-192.png" width="96" height="96" alt=""><div class="big">${text.split('\n').join('<br>')}</div></body></html>`;
+  // 紹介動画の終わりの札（何のゲームか・登録なし・無料。持ち主の「カモを育ててレースに出走ってのがメインゲーム」。「お金を賭けない」は、かえって賭けごとを思わせるので出さない）
+  if (kind === 'endIntro')
+    return `${head}<img src="${base}/kamo-cup-title.png" style="width:{W}px" alt="KAMO CUP"><div class="frame mid">カモを育てて走らせる<br>登録なし・無料<br>スマホで1日3分</div><div class="url">kamocup.app</div><div class="small">${CREDIT}</div></body></html>`;
   return `${head}<img src="${base}/kamo-cup-title.png" style="width:{W}px" alt="KAMO CUP"><div class="frame mid">毎日0時に、新しい卵<br>G1 を勝ったら KAMO CUP</div><div class="url">kamocup.app</div><div class="small">${CREDIT}</div></body></html>`;
 }
 
@@ -387,7 +396,50 @@ function seg(from: number, to: number, cues?: Cue[]): Part {
  * 15秒の切り方（6場面。すべて等速）: つかみ → 卵がかえる → 勝ち上がり（G1 へ）→ 出場しますか？ → KAMO CUP のゴール前と優勝（見せ場を長めに）→ 引退カード → 終わり。
  * 前は11場面（平均1.3秒・短いものは0.6秒）で、字幕が読めなかった。1場面は2秒くらいから、見せ場は4秒。
  */
-function parts15(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
+/** 動画の札（つかみ・終わり・紹介動画の説明と終わり）の画像の置き場。 */
+interface Cards {
+  title: string;
+  end: string;
+  endIntro: string;
+  explain: string[];
+}
+
+/** 紹介動画の説明の札（順に。場面の前に1枚ずつ）。 */
+const EXPLAIN = [
+  '毎日0時に\n新しい卵が\nとどく',
+  '名前をつけて\n出走！\n1戦は1分ほど',
+  '陸・水・空の\n3つの区間\n得意は隠れている',
+  '調教・エサ・作戦で\n得意を読んで\n勝ち上がる',
+  'G1 を勝ったら\n最後の1戦\nKAMO CUP',
+  '引退したら\n上位〇%の\nカードにのこる',
+];
+
+/**
+ * 紹介動画の切り方（約35秒。すべて等速）: どういうゲームかを、説明の札 → その場面、の順に6つ見せる。
+ * 持ち主の「どういうゲームなのかの紹介をする動画がいいんじゃないかな。最初は」。終わりの札は「カモを育てて走らせる・登録なし・無料」。
+ */
+function partsIntro(m: MarkAt, cards: Cards): Part[] {
+  const { at } = m;
+  const card = (k: number): Part => ({ img: cards.explain[k]!, sec: 1.9 });
+  return [
+    { img: cards.title, sec: 2.0 },
+    card(0),
+    seg(at('hatched') - 1.2, at('hatched') + 1.2, [{ se: 'hatch', at: at('hatched') }]),
+    card(1),
+    seg(at('race') + 0.2, at('race') + 3.2, [{ se: 'start', at: at('race') + 0.2 }]),
+    card(2),
+    // 1戦目のレースは録画で数秒で飛ばすので、レースの途中は KAMO CUP のスタートのあと（区間の帯と、走るカモが見える）
+    seg(at('cupStart') + 0.8, at('cupStart') + 3.8),
+    card(3),
+    seg(at('paddock2'), at('paddock2') + 3.5),
+    card(4),
+    seg(at('cupGoal') - 3.5, at('cupGoal') + 1.0, [{ se: 'win', at: at('cupGoal') }]),
+    card(5),
+    seg(at('card') + 2.9, at('card') + 5.5, [{ se: 'card', at: at('card') + 2.9 }]),
+  ];
+}
+
+function parts15(m: MarkAt, cards: Cards): Part[] {
   const { at, count } = m;
   const lastUp = Math.max(0, count('up') - 1);
   return [
@@ -406,7 +458,7 @@ function parts15(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
  * 30秒の切り方（すべて等速）: 15秒に、1戦目のスタート・2戦目の出走前（はじめの3.5秒だけ）・G1 のゴール・KAMO CUP のゴール前を長めに・引退の場面を足す。
  * 前は出走前の選び方（15秒ほど）を3.6秒に縮めていて、いちばんせわしなかった。
  */
-function parts30(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
+function parts30(m: MarkAt, cards: Cards): Part[] {
   const { at, count } = m;
   const lastUp = Math.max(0, count('up') - 1);
   return [
@@ -427,13 +479,7 @@ function parts30(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
  * SNS 用の動画を作る（15秒・30秒）。録画のコマから見どころを切り出し（速さを変えて長さを合わせる）、はじめと終わりの札をつけ、BGM と効果音を重ねる。
  * @param build 切り方（parts15 / parts30）。終わりの札は、残りの秒数（1.2秒以上）
  */
-function makeTeaser(
-  frames: Frame[],
-  cards: Record<'title' | 'end', string>,
-  total: number,
-  build: (m: MarkAt, c: Record<'title' | 'end', string>) => Part[],
-  out: string,
-): void {
+function makeTeaser(frames: Frame[], cards: Cards, total: number, build: (m: MarkAt, c: Cards) => Part[], out: string, endImg: string = cards.end): void {
   // 手元の時計（印）→ コマの時刻
   const off = frames.reduce((a, f) => a + (f.t - f.w), 0) / frames.length;
   const at = (name: string, k = 0): number => {
@@ -444,7 +490,7 @@ function makeTeaser(
   const count = (name: string) => marks.filter((x) => x.name === name).length;
   const parts = build({ at, count }, cards);
   const used = parts.reduce((a, x) => a + x.sec, 0);
-  parts.push({ img: cards.end, sec: Math.max(1.2, total - used) });
+  parts.push({ img: endImg, sec: Math.max(1.2, total - used) });
   // 切り出したコマを、決めた長さに合うよう速さを変えて並べる。効果音の時刻も、できあがりの時刻に直す
   const entries: { file: string; sec: number }[] = [];
   const se: [string, number][] = [];
@@ -541,7 +587,7 @@ try {
   await p.waitForSelector('[data-egg]');
   await p.evaluate(() => document.fonts.ready);
   const stopCapture = await startCapture(await ctx.newCDPSession(p), RAW);
-  await cap(p, 'お金を賭けない、ドット絵のカモレース\n毎日0時に、新しい「今日の卵」');
+  await cap(p, 'ドット絵のカモを育てて、レースに出す\n毎日0時に、新しい「今日の卵」');
   await wait(p, 2600);
   mark('egg');
   for (let i = 0; i < 12 && !(await p.$('[data-name]')); i++) {
@@ -666,12 +712,22 @@ try {
   // SNS 用の札（字幕や印を重ねない、別の窓で撮る）
   const cardCtx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3 });
   const cp = await cardCtx.newPage();
-  const cards: Record<'title' | 'end', string> = { title: join(RAW, 'card-title.jpg'), end: join(RAW, 'card-end.jpg') };
-  for (const kind of ['title', 'end'] as const) {
-    await cp.setContent(cardHtml(kind, BASE).replace('{W}', '312'), { waitUntil: 'networkidle' });
+  const cards: Cards = {
+    title: join(RAW, 'card-title.jpg'),
+    end: join(RAW, 'card-end.jpg'),
+    endIntro: join(RAW, 'card-end-intro.jpg'),
+    explain: EXPLAIN.map((_, k) => join(RAW, `card-explain-${k}.jpg`)),
+  };
+  /** 札を1枚撮る。 */
+  const shoot = async (html: string, path: string) => {
+    await cp.setContent(html.replace('{W}', '312'), { waitUntil: 'networkidle' });
     await cp.evaluate(() => document.fonts.ready);
-    await cp.screenshot({ path: cards[kind], type: 'jpeg', quality: 95 });
-  }
+    await cp.screenshot({ path, type: 'jpeg', quality: 95 });
+  };
+  await shoot(cardHtml('title', BASE), cards.title);
+  await shoot(cardHtml('end', BASE), cards.end);
+  await shoot(cardHtml('endIntro', BASE), cards.endIntro);
+  for (const [k, text] of EXPLAIN.entries()) await shoot(cardHtml('explain', BASE, text), cards.explain[k]!);
   await cardCtx.close();
   await ctx.close();
   await browser.close();
@@ -720,6 +776,9 @@ try {
     makeTeaser(frames, cards, t.sec, t.sec === 15 ? parts15 : parts30, t.out);
     say(`SNS 用（${t.sec}秒）: ${t.out}${existsSync(t.out) ? '' : '（見つかりません）'}`);
   }
+  // 紹介動画（どういうゲームか。最初の投稿用）
+  makeTeaser(frames, cards, INTRO_SEC, partsIntro, INTRO_OUT, cards.endIntro);
+  say(`紹介動画（${INTRO_SEC}秒）: ${INTRO_OUT}${existsSync(INTRO_OUT) ? '' : '（見つかりません）'}`);
   if (!process.env.KEEP_RAW) rmSync(RAW, { recursive: true, force: true });
   say('完了');
 } catch (e) {
