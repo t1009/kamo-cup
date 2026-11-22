@@ -98,7 +98,6 @@ import {
   CLASS_ORDER,
   GRADE_EARN,
   G1_LINE,
-  SEASON_RACES,
   maidenLimit,
   retireRisk,
   recordLine,
@@ -668,7 +667,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
           )
       : tr('今日のカモは引退しました。明日の0時に、新しい卵。')
     : ticket
-      ? tr('KAMO CUP の出走権を獲得しました！ 10羽立て（レジェンドのカモも出ます）。走ったら引退です（勝てば KAMO CUP 優勝）。')
+      ? tr('KAMO CUP の出走権を獲得しました！ 10羽立て（名物のカモも出ます）。走ったら引退です（勝てば KAMO CUP 優勝）。')
       : c.stage === 'maiden'
         ? tr('未勝利戦は1着で L へ。{m}戦で勝てなければ引退（あと{n}戦）。', { m: maidenLimit(c), n: Math.max(0, maidenLimit(c) - c.races.length) })
         : c.stage === 'kessho'
@@ -693,7 +692,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
       <div class="season-duck">${myDuck(c.look, DUCK_SCALE_CARD, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>
         <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${esc(recordLine(c, lang === 'en'))}・${tr('このカモの賞金')} ${c.prize} pt</span></div>
         ${c.lineage ? `<div class="small lineage">${lineageLine(c.lineage)}</div>` : ''}${v.pedigree ? pedigreeHtml(c.name, v.pedigree) : ''}
-        <div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
+        ${done ? '' : `<div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>`}${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
       ${stripHtml(c)}
       <div class="small muted">${rule}</div>
       ${done ? '' : riskLine(c)}
@@ -3933,7 +3932,14 @@ async function fillRoomPredict(anchor = '[data-news]'): Promise<void> {
     sec.querySelectorAll<HTMLButtonElement>('[data-rp]').forEach((b) =>
       b.addEventListener('click', () => {
         void api<RoomPredict>('/api/kamo/room/predict', { choice: b.dataset.rp })
-          .then(draw)
+          .then((x) => {
+            draw(x);
+            // 受け付けたことを知らせる（D252。レビューの「押したあとが分からない」）
+            sec.insertAdjacentHTML(
+              'beforeend',
+              `<div class="small hit" data-rp-ok>${tr('予想を受け付けました。配信者が走ったあと、ここに当たり・はずれが出ます')}</div>`,
+            );
+          })
           .catch(() => undefined);
       }),
     );
@@ -4202,7 +4208,7 @@ function albumScreen(notice = '', bad = false): void {
     ${
       online && login.providers.length
         ? `<section class="frame login-box"><h2>${tr('記録を守る')}</h2>
-      <div class="small">${tr('{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます。受け取るのはアカウントの番号だけです（名前・メールは受け取りません）。').replace('{0}', login.providers.map((p) => PROVIDER_NAME[p] ?? p).join(tr(' か ')))}</div>
+      <div class="small">${tr('{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます。').replace('{0}', login.providers.map((p) => PROVIDER_NAME[p] ?? p).join(tr(' か ')))}<br><b>${tr('受け取るのはアカウントの番号だけ。名前・メール・写真は受け取りません。投稿もしません。')}</b></div>
       <div class="btns one">${login.providers.map((p) => (login.linked.includes(p) ? `<div class="small hit center">${tr('{0} とつないであります').replace('{0}', PROVIDER_NAME[p] ?? p)}</div>` : `<a class="btn dot" href="/auth/${p}/start">${tr('{0} とつなぐ').replace('{0}', PROVIDER_NAME[p] ?? p)}</a>`)).join('')}</div>
       <div class="small muted">${tr('ほかの端末で同じボタンを押すと、この記録をよびだせます（その端末でいま遊んでいる記録とは入れかわります）。')}</div>
       <div class="small ${bad ? 'err' : 'hit'}" data-amsg>${esc(notice)}</div></section>`
@@ -4222,7 +4228,7 @@ function albumScreen(notice = '', bad = false): void {
     }
     <button class="album-bar title-bar" data-titles><span class="dot">${px('trophy', 1)} ${tr('実績の一覧')}</span><span class="dot">${titleCount ? `${titleCount.earned}/${titleCount.total}` : ''}</span></button>
     <h2 class="dot album-head">${tr('カモ図鑑')} ${al.seen.length}/${LOOK_TOTAL}</h2>
-    <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ')}</span></section>
+    <section class="frame small center">${tr('連続')} <b class="hit">${dayCount(st.count)}</b>　${tr('育てたカモ')} ${al.raised.length}${tr('羽')}<br><span class="muted">${tr('一緒に走ったカモも図鑑に入ります。黄色の枠と右上の三角は、あなたが育てたカモ')}</span></section>
     <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}" title="#${String(l).padStart(LOOK_DIGITS, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
     ${
       al.raised.length
@@ -5286,7 +5292,7 @@ async function weekScreen(): Promise<void> {
     w = null;
   }
   const row = (r: Row, rank: number) =>
-    `<tr class="${r.me ? 'me' : ''}"><td class="dot">${rank}</td><td>${esc(r.duck)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}<div class="small muted">${titleTag(r.title)}${esc(r.nick)}${tr('さん')}</div></td><td class="r"><span class="tag${r.stage === '優勝' ? ' yellow' : ''}">${esc(trx(r.stage))}</span></td><td class="r small">${r.races}/${SEASON_RACES}${tr('戦')}</td></tr>`;
+    `<tr class="${r.me ? 'me' : ''}"><td class="dot">${rank}</td><td>${esc(r.duck)}${r.me ? `<span class="tag yellow">${tr('あなた')}</span>` : ''}<div class="small muted">${titleTag(r.title)}${esc(r.nick)}${tr('さん')}</div></td><td class="r"><span class="tag${r.stage === '優勝' ? ' yellow' : ''}">${esc(trx(r.stage))}</span></td><td class="r small">${r.races}${tr('戦')}</td></tr>`;
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('今日の順位')}</div>
     ${guide('今日の1羽目のカモで決まる、今日の順位')}

@@ -308,6 +308,11 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  '{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます。':
+    'Link {0} to keep your records even if you change devices or clear your browser data.',
+  '受け取るのはアカウントの番号だけ。名前・メール・写真は受け取りません。投稿もしません。':
+    'We only receive an account ID. No name, email or photo, and we never post anything.',
+  '予想を受け付けました。配信者が走ったあと、ここに当たり・はずれが出ます': 'Pick received. After the streamer runs, your result shows here',
   '印と予想オッズは、未勝利戦を勝ち上がると出ます。': 'Marks and odds appear once your duck wins a maiden race.',
   ほか: ' and more',
   勝つ: 'Win',
@@ -416,8 +421,8 @@ export const EN: Record<string, string> = {
   '7日つづけて予想する': 'Predict 7 days in a row',
   予想レースを1回当てる: 'Hit a prediction race once',
   'KAMO CUP に出走（最後の1戦）': 'Run the KAMO CUP (final race)',
-  'KAMO CUP の出走権を獲得しました！ 10羽立て（レジェンドのカモも出ます）。走ったら引退です（勝てば KAMO CUP 優勝）。':
-    'Your duck earned a KAMO CUP entry! 10 ducks, legends included. It retires after the race (a win means KAMO CUP champion).',
+  'KAMO CUP の出走権を獲得しました！ 10羽立て（名物のカモも出ます）。走ったら引退です（勝てば KAMO CUP 優勝）。':
+    'Your duck earned a KAMO CUP entry! 10 ducks, house ducks included. It retires after the race (a win means KAMO CUP champion).',
   'KAMO CUP（最後の1戦）': 'KAMO CUP (final race)',
   'KAMO CUP の出走権を獲得！': 'KAMO CUP entry earned!',
   友だちと勝負: 'Race a friend',
@@ -589,7 +594,8 @@ export const EN: Record<string, string> = {
   // ---- 広告・図鑑・引き継ぎ
   おかわりの卵: 'Extra egg',
   あと: '',
-  '一緒に走ったカモも図鑑に入ります。黄色の枠は、あなたが育てたカモ': 'Ducks you raced against are added too. Yellow frames are ducks you raised',
+  '一緒に走ったカモも図鑑に入ります。黄色の枠と右上の三角は、あなたが育てたカモ':
+    'Ducks you raced with join the book too. A yellow frame with a corner mark means you raised that duck',
   '<div class="small muted">まだいません。卵をかえして走らせましょう</div>': '<div class="small muted">None yet. Hatch an egg and race!</div>',
   育てたカモ: 'Ducks you raised',
   端末の引き継ぎ: 'Move to another device',

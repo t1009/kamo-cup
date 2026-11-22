@@ -53,7 +53,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>未勝利戦と L は、1着で上のクラスへ（1・2戦目で勝てば、L をとばして重賞へ。5戦目までに重賞で勝てないと L に下がります）。<b>未勝利戦は7〜9戦</b>（成長の型で変わる。早熟7・ふつう8・晩成9）で勝てなければ引退です。</li>
           <li>L を勝つと重賞。G3 と G2 のレースから選びます。G3 1着で賞金2・G2 1着で3・2着で1がたまり、3たまると G1 へ（G2 を勝てばすぐ）。</li>
           <li><b>L では4着以下が3回続くと、重賞では2回続くと引退</b>です（上のクラスに上がったら数え直し）。成長の型の戦数（早熟8・ふつう11・晩成15戦）で衰えきっても引退です。引退がかかるレースの前には、赤い帯で知らせます。</li>
-          <li>G1 を勝つと KAMO CUP の出走権。次の1戦が KAMO CUP（最後の1戦。10羽立て）で、待たずに走れます。人のカモが足りない枠は、レジェンドのカモが埋めます。走ったら引退です（勝てば KAMO CUP 優勝）。重賞（G3・G2）と G1 は8羽立てです。</li>
+          <li>G1 を勝つと KAMO CUP の出走権。次の1戦が KAMO CUP（最後の1戦。10羽立て）で、待たずに走れます。人のカモが足りない枠は、名物のカモが埋めます。走ったら引退です（勝てば KAMO CUP 優勝）。重賞（G3・G2）と G1 は8羽立てです。</li>
           <li>出走前に、レースを選び、調教し、エサをあげ、作戦を選ぶ（作戦は2戦目から）。迷ったら「おまかせで出走」。</li>
           <li>カモによっては、生まれつきの「くせ」（赤）があります（出遅れぐせ・雨ぎらいなど）。くせがあるぶん、得意な区間が速くなっています。くせが出る場面（雨ぎらいなら雨のレース）を避けるのがコツ。出遅れぐせは、はじめて勝つか「ふれあう」調教で直ります。わざ（青）はレースと調教で覚えます。</li>
           <li>引退したら「読み当て」。得意な区間・天気・性格を当てる。引退カードには、その日の走りから「ひとこと」が付き、今日の卵を育てた全員の中の順位が出ます。答えは載らないので、そのままシェアできます。</li>
@@ -184,7 +184,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Rookie races and L: only a win moves you up (win race 1 or 2 to skip L and jump to graded races; no graded win by race 5 sends you back to L). <b>No win in 7 to 9 rookie races</b> (depends on growth type: early 7, normal 8, late 9) means retirement.</li>
           <li>Win the L and you reach graded races: pick a G3 or G2. Earnings: G3 win 2, G2 win 3, 2nd place 1. At 3 you enter the G1 (a G2 win gets you there at once).</li>
           <li><b>In L, 3 finishes of 4th or worse in a row means retirement; in graded races, 2 in a row</b> (the count resets when you move up). A duck also retires when it has faded (early 8, normal 11, late 15 races). A red banner warns you before a race that could end its career.</li>
-          <li>Win a G1 to earn a KAMO CUP entry. Your duck's next race is the KAMO CUP (its final race, 10 ducks), with no waiting. Empty seats are filled by legend ducks. Your duck retires after it (a win makes it a KAMO CUP champion). Graded races (G3, G2) and G1s run 8 ducks.</li>
+          <li>Win a G1 to earn a KAMO CUP entry. Your duck's next race is the KAMO CUP (its final race, 10 ducks), with no waiting. Empty seats are filled by house ducks. Your duck retires after it (a win makes it a KAMO CUP champion). Graded races (G3, G2) and G1s run 8 ducks.</li>
           <li>Before each race, choose the race, training, food and tactic (tactics from race 2). Not sure? Press "Auto race".</li>
           <li>Some ducks are born with habits (red), like Slow starter or Hates rain. In exchange, their best section is faster. Avoid the moments a habit shows (rain races for Hates rain). Slow starter goes away after a first win or bonding training. Skills (blue) are learned through races and training.</li>
           <li>When it retires, guess its best section, favorite weather and personality. The retirement card gets a short tag from its day and shows your rank among everyone who raised today's egg. No answers are shown, so share it freely.</li>

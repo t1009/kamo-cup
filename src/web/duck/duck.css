@@ -877,7 +877,17 @@ details.tips[open] summary {
   border: 2px solid var(--ink);
 }
 .album-cell.mine {
+  position: relative;
   border-color: var(--yellow);
+}
+/* 育てたカモは、黄色の枠に加えて右上に三角の印（D252。色だけで分けない） */
+.album-cell.mine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-top: 8px solid var(--yellow);
+  border-left: 8px solid transparent;
 }
 table.album-list {
   width: 100%;
