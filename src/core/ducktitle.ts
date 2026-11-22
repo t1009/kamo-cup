@@ -31,6 +31,7 @@ export type TitleStory =
   | 'oneWin'
   | 'listed'
   | 'gradedRegular'
+  | 'gradedTry'
   | 'free';
 
 /** 肩書きの後半（どんな一生だったか）。 */
@@ -140,11 +141,15 @@ export const TITLE_NOUNS: readonly TitleNoun[] = [
   { story: 'gradedRegular', ja: '重賞の常連', en: 'Graded Regular' },
   { story: 'gradedRegular', ja: 'あと一歩のカモ', en: 'So-close Duck' },
   { story: 'gradedRegular', ja: '重賞の壁に挑んだカモ', en: 'Wall Challenger' },
+  // 重賞を1戦だけ走った（D259。「重賞の常連」と呼ぶには少ない）
+  { story: 'gradedTry', ja: '重賞に届いたカモ', en: 'Graded Arrival' },
+  { story: 'gradedTry', ja: '重賞の壁に挑んだカモ', en: 'Wall Challenger' },
+  { story: 'gradedTry', ja: 'あと一歩のカモ', en: 'So-close Duck' },
   { story: 'free', ja: '気ままなカモ', en: 'Free Spirit' },
 ];
 
 /** 一生の型を決める数（3着・連勝・2着や3着を集めた数・長く走った・早く引退した・しんがり・着外の線）。 */
-const STORY_LINE = { third: 3, unbeaten: 2, streak: 3, collector: 3, ironman: 12, early: 3, lastPlace: 6, offBoard: 4 } as const;
+const STORY_LINE = { third: 3, unbeaten: 2, streak: 3, collector: 3, ironman: 12, early: 3, lastPlace: 6, offBoard: 4, gradedRegular: 2 } as const;
 
 /** 戦績から、一生の型を決める（上から順に当てはまるもの）。 */
 export function titleStory(c: Career): TitleStory {
@@ -183,7 +188,8 @@ export function titleStory(c: Career): TitleStory {
   if (wins === 1) return 'oneWin';
   const top = Math.max(c.peak ?? 0, ...c.races.map((r) => classIndex(r.stage)));
   if (top === 1) return 'listed';
-  if (top === 2) return 'gradedRegular';
+  // 「重賞の常連」は、重賞を STORY_LINE.gradedRegular 戦以上走ったカモだけ（D259）
+  if (top === 2) return c.races.filter((r) => r.stage === 'junkessho' || r.stage === 'g2').length >= STORY_LINE.gradedRegular ? 'gradedRegular' : 'gradedTry';
   return 'free';
 }
 

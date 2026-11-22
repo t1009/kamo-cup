@@ -308,6 +308,11 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  '着順と、走りの手がかり（ふりかえり）。このカモは、このレースで引退です': 'Finishing order and clues from the race. This was its final race.',
+  自分で選んで出走します: 'You are choosing yourself',
+  'かぶりものは、これから育てるカモにもかぶせます。いつでも替えたり、生まれつきにもどしたりできます。':
+    'The hat stays on for the ducks you raise next. Change it or go back to the natural look any time.',
+  'お店で、ほかのかぶりものを見る': 'See more hats in the shop',
   着せ替え: 'Dress up',
   'かぶりものは、これから育てるカモにもかぶせます。いつでも替えたり、生まれつきにもどしたりできます（今日のカモの画面の「着せ替え」から）':
     'The hat stays on for the ducks you raise next. Change it or go back to the natural look any time ("Dress up" on the duck screen)',
@@ -324,10 +329,10 @@ export const EN: Record<string, string> = {
   '得意な区間が長いコースを選ぶと、勝ちやすい': 'Pick courses where its best section is long',
   '同じエサが続くと、すねることがある。好物はやる気が上がる': 'The same food too often can make it sulk. Its favorite lifts motivation',
   '「ふれあう」で信頼が上がると、読みメモの手がかりが増える': 'Bonding raises trust, and your notes get more clues',
-  '出遅れぐせは、はじめて勝つか「ふれあう」で直る': 'Slow starter goes away after a first win or bonding',
+  'L では、4着以下が3回続くと引退。勝てそうなレースを選ぶ': 'In L, three finishes of 4th or worse in a row means retirement. Pick races you can win',
   'はちみつ湯は雨のレース、氷のかけらは晴れのレースだけ出せる': 'Honey drink is for rain races only; ice chips for sunny races only',
   '先行のカモは、直線で先頭のすぐ後ろにいれば抜け出せる': 'A Front duck just behind the leader can break out in the straight',
-  '晩成のカモは、未勝利戦を9戦まで走れる。あせらずに': 'Late bloomers get up to 9 maiden races. Take your time',
+  '重賞は、G2 を勝てばすぐ G1 へ。G3 は賞金をためる': 'In graded races, a G2 win takes you straight to the G1. G3s build up earnings',
   '引退がかかるレースの前には、黄色の枠で知らせが出る': 'A yellow notice warns you before a race that could end its career',
   '{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます。':
     'Link {0} to keep your records even if you change devices or clear your browser data.',
@@ -1095,8 +1100,6 @@ export const EN: Record<string, string> = {
   'ログインできませんでした。もう一度おためしください': 'Could not sign in. Please try again',
   // 記録を守る知らせ（D121）
   この記録を守る: 'Keep this record',
-  '{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます（名前・メールは受け取りません）。':
-    'Link {0} to keep your records even if you change devices or clear browser data (we never receive your name or email).',
   あとで: 'Later',
   'このカードは、図鑑からいつでもひらけます。あとでつなぐときも図鑑から': 'You can open this card from the duck book anytime, and link from there later',
   // 毎晩21時の KAMO CUP（D125）

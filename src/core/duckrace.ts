@@ -230,6 +230,18 @@ export function eggKuse(seed: string): Kuse[] {
   return out;
 }
 
+/**
+ * くせと得意が食い違わない（D259。仮想ユーザーのレビューの「雨ぎらいなのに、得意な天気が雨で、雨巧者」）。この日の卵から:
+ * 雨が得意なカモには雨ぎらいをつけない・雨ぎらいのカモは雨巧者を覚えない。前の日の卵は、走った記録を同じに再現するため前のまま。
+ */
+export const KUSE_FIT_FROM = '2026-11-23';
+
+/** 生まれつきのくせから、得意と食い違うものを外す（KUSE_FIT_FROM の日の卵から）。 */
+function fitKuse(date: string, kuse: Kuse[], a: Ability): Kuse[] {
+  if (date < KUSE_FIT_FROM) return kuse;
+  return kuse.filter((k) => !(k === 'amegirai' && a.weather === 'ame'));
+}
+
 /** くせの分だけ能力を上げる（1つめは得意な区間、2つめは2番目に得意な区間を +1。10まで）。 */
 export function withKuseBonus(a: Ability, kuse: readonly Kuse[]): Ability {
   const order = SECTIONS.toSorted((x, y) => a[y] - a[x]);
@@ -2007,7 +2019,7 @@ export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: 
     ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM)
     : weekAbility(date, playerKey, hasParents ? lineage : undefined);
   // 生まれつきのくせ（D115）と、その分の能力。今週の卵も一羽ずつ（D122）
-  const kuse = eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : `${date}:${playerKey}`);
+  const kuse = fitKuse(date, eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : `${date}:${playerKey}`), base);
   const look = lookFor(playerKey, tag);
   // 版2の今日の卵は、成長の型で生まれつきの能力が変わる（早熟は強く、晩成は弱く。D204。2羽目からの卵も。D213）
   const born = bornShift(date, growthFor(date, eggNo, look));
@@ -2780,7 +2792,8 @@ export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
   if (room <= 0) return [];
   const prev = c.races[c.races.length - 1];
   const ok: Record<Waza, boolean> = {
-    amekosha: rec.weather === 'ame' && rec.place <= WAZA_WEATHER_PLACE,
+    // 雨ぎらいのカモは、雨巧者を覚えない（D259。KUSE_FIT_FROM の日の卵から）
+    amekosha: rec.weather === 'ame' && rec.place <= WAZA_WEATHER_PLACE && !(c.date >= KUSE_FIT_FROM && c.kuse?.includes('amegirai')),
     kazeyomi: rec.weather === 'kaze' && rec.place <= WAZA_WEATHER_PLACE,
     suashi: rec.lastBest === true,
     dash: rec.firstBest === true,

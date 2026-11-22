@@ -83,7 +83,8 @@
 .train {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  /* 札（上にはみ出す）が、上の段にかぶらないように、段のあいだは広め（D259） */
+  gap: 16px 8px;
 }
 table.entries {
   width: 100%;
@@ -1098,10 +1099,12 @@ details.splits-box[open] summary {
   background: var(--yellow);
   border-color: var(--yellow);
 }
+/* 増えた pt は数字の左に出す（数字にかぶらないように。D259） */
 .pt-pop {
   position: absolute;
-  right: 0;
-  top: -6px;
+  right: calc(100% + 6px);
+  top: 0;
+  white-space: nowrap;
   color: var(--yellow);
   font-size: 14px;
   animation: pt-pop 1.6s steps(4) forwards;
@@ -2250,8 +2253,9 @@ body.big #app .form-note {
 .outlook:empty {
   display: none;
 }
+/* 下の札の「効く」「読める」（上にはみ出す）が、この行の字にかぶらないように、下をあける（D259） */
 .fx-legend {
-  margin-top: 4px;
+  margin: 4px 0 14px;
 }
 
 /* 出走前の見かけ（表情と仕草。D164） */
@@ -3102,4 +3106,10 @@ details.how-more[open] summary::before {
 }
 details.how-more[open] {
   padding-bottom: 6px;
+}
+
+/* 言葉の途中で折らない（コースの名前など。入らないときだけ途中で切る。D259。レビューの「大／空わたりコース」） */
+.nobr {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }

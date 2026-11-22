@@ -935,7 +935,7 @@ async function kamoCupFlow(width: number): Promise<void> {
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('.season-box');
-  assert.match((await page.textContent('[data-run]')) ?? '', /KAMO CUP に出られます/, '出走権をとったのに「KAMO CUP に出られます」がない');
+  assert.match((await page.textContent('[data-run]')) ?? '', /KAMO\sCUP に出られます/, '出走権をとったのに「KAMO CUP に出られます」がない');
   assert.match((await page.textContent('.season-box')) ?? '', /KAMO CUP の出走権を獲得しました/);
   assert.equal(await page.locator('[data-sg-entry]').count(), 0, '版3の日なのに、10羽を待つ KAMO CUP（SG）の申し込みの欄がある');
   await noOverflow(page, `KAMO CUP の出走権（${width}px）`);
