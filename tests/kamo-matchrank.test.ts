@@ -1,0 +1,87 @@
+/**
+ * 相手のゴーストは、同じくらいの戦数のときのもの（D250）のテスト。持ち主の「未勝利クラスなのにライバルがクラスレベル以上の強さだったりする」。
+ * 未勝利戦を7〜8戦走って調教で育ったゴースト（能力の合計 19.6。卵のはじめは 15）が、1〜2戦目のカモの相手に入っていた（いちばん新しいゴーストを先に選んでいた）。
+ * → 自分の戦数に近いときのゴーストを選ぶ。離れすぎたゴーストしかいなければ、入れずに CPU で埋める。
+ */
+import { describe, expect, it } from 'vitest';
+import { deflateSync } from 'node:zlib';
+import { createApp } from '../src/server/app.ts';
+import { makeCtx } from './helpers.ts';
+import { makeAbility, rng, type Rival } from '../src/core/duckrace.ts';
+
+const DAY = '2026-11-23';
+
+/** テスト用のサーバーと、DB に直接ゴーストを入れる道具。 */
+function setup() {
+  const { ctx } = makeCtx(`${DAY}T10:00:00+09:00`);
+  const app = createApp({
+    ctx,
+    adminToken: 'x',
+    salt: 'salt',
+    publicOrigin: 'https://kamo.example',
+    deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
+    duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
+    getIp: () => '203.0.113.5',
+    rateLimitPerMin: 10_000,
+  });
+  /** owner のカモの、runs 戦走ったときの未勝利戦のゴースト（能力は戦数ぶん育てたことにする）。 */
+  const ghost = (owner: string, runs: number) => {
+    const a = makeAbility(rng(runs + 1), 0);
+    const rival: Omit<Rival, 'owner'> & { owner: string } = {
+      name: `ゴースト${'アイウエオカキクケコ'[runs]!}`,
+      look: runs,
+      ability: { ...a, run: a.run + runs * 0.5 },
+      cond: 0,
+      tactic: 'jizai',
+      owner: 'となりのたぬき',
+      record: { runs, wins: 0, main: null },
+    };
+    return ctx.db.run(
+      'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
+      DAY,
+      'maiden',
+      owner,
+      JSON.stringify(rival),
+      new Date().toISOString(),
+    );
+  };
+  return { app, ghost };
+}
+
+/** プレイヤーの端末で、未勝利戦の raceNo 戦目の相手を決める。 */
+async function rivalsAt(app: ReturnType<typeof setup>['app'], raceNo: number): Promise<Rival[]> {
+  const cookie = `kc_pid=${'b1'.padStart(32, '0')}`;
+  await app.request('/api/kamo/season', { headers: { cookie } });
+  const res = await app.request('/api/kamo/match', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ date: DAY, eggNo: 0, raceNo, stage: 'maiden' }),
+  });
+  expect(res.status, await res.clone().text()).toBe(200);
+  return ((await res.json()) as { rivals: Rival[] }).rivals;
+}
+
+describe('相手のゴーストは、同じくらいの戦数のとき（D250）', () => {
+  it('同じ人のゴーストが何戦ぶんもあるとき、自分の戦数にいちばん近いときのものを選ぶ（いちばん新しい＝育ちきったものではなく）', async () => {
+    const { app, ghost } = setup();
+    for (let k = 0; k <= 7; k++) await ghost('owner-a', k);
+    const rivals = await rivalsAt(app, 1);
+    expect(rivals).toHaveLength(1);
+    expect(rivals[0]!.record?.runs).toBe(1);
+  });
+
+  it('戦数が離れすぎたゴーストしかいなければ、入れない（CPU で埋める）', async () => {
+    const { app, ghost } = setup();
+    await ghost('owner-a', 7);
+    expect(await rivalsAt(app, 0)).toHaveLength(0);
+  });
+
+  it('戦数の近いゴーストは、ほかの人のものも入る（人ごとに1羽）', async () => {
+    const { app, ghost } = setup();
+    await ghost('owner-a', 2);
+    await ghost('owner-b', 3);
+    await ghost('owner-c', 8);
+    const rivals = await rivalsAt(app, 2);
+    expect(rivals.map((r) => r.record?.runs).sort()).toEqual([2, 3]);
+  });
+});

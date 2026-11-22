@@ -937,6 +937,8 @@ export async function redeemTransfer(ctx: GameCtx, raw: unknown): Promise<string
 /** 1レースの相手の数（自分のほかの枠。重賞は8羽、G1 は10羽。D126）。 */
 const rivalsFor = (stage: Stage): number => FIELD_SIZE[stage === 'retired' ? 'kessho' : stage] - 1;
 const STAGES_FOR_MATCH: Stage[] = ['maiden', 'yosen', 'junkessho', 'g2', 'kessho'];
+/** 相手にするゴーストの、戦数のちがいの上限（D250。これより離れたゴーストは、育ち方がちがいすぎるので入れない）。 */
+const GHOST_RUN_GAP = 3;
 
 /**
  * 1レースの相手を決める。同じ段を走ったほかの人のカモを、今日の分から優先して最大5羽。足りない枠は画面とサーバーの両方で CPU が埋める。
@@ -995,7 +997,16 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
         )),
       );
   }
-  // 同じ人のカモは1羽まで。候補の中からでたらめに選ぶ（同じクラスの今週の分を先に入れてある）
+  // 自分の戦数に近いときのゴーストを選ぶ（D250。育ちきったゴーストが1〜2戦目の相手に入っていた）。未勝利戦では、離れすぎたものは入れない（CPU で埋める）。
+  // 戦績を残していない古いゴーストは、離れていないものとして、近いものの後ろに並べる
+  const runsGap = (g: { rival: string }): number => {
+    const runs = (JSON.parse(g.rival) as Rival).record?.runs;
+    return runs === undefined ? GHOST_RUN_GAP : Math.abs(runs - (raceNo as number));
+  };
+  // 離れすぎたものを外すのは未勝利戦だけ（上のクラスは人が少ないので、ほかの人のカモを残す。近いものを先にするだけ）
+  const near = pool.filter((g) => stage !== 'maiden' || runsGap(g) <= GHOST_RUN_GAP).sort((a, b) => runsGap(a) - runsGap(b));
+  pool.splice(0, pool.length, ...near);
+  // 同じ人のカモは1羽まで（いちばん戦数の近いもの）。候補の中からでたらめに選ぶ（同じクラスの今週の分を先に入れてある）
   const seen = new Set<string>();
   const distinct = pool.filter((g) => {
     if (seen.has(g.owner_player_id)) return false;
