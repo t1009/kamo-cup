@@ -15,6 +15,7 @@ import { chromium, type Page } from 'playwright';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { kamoKey } from '../../src/server/kamo.ts';
+import { toB64url } from '../../src/server/kamopush.ts';
 import { careerV2, countsForRank, hasKamoCupTicket, maidenLimit, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
 import { SG_SIZE, SG_START_DELAY_MIN, nightless, sgDay, sgQualified } from '../../src/core/duckcup.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
@@ -24,6 +25,11 @@ const BASE = `http://localhost:${PORT}`;
 const TOKEN = 'e2e-token';
 // 試験の「今」を 2026-11-13（金）10:00 にそろえる（今夜の予想レースの締切 21時より前）
 const offset = Date.parse('2026-11-13T10:00:00+09:00') - Date.now();
+
+// 発走の通知（D261）の試験用の鍵（その場で作る。外の通知サーバーへは送らない）
+const vapidPair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const VAPID_PUB = toB64url(new Uint8Array(await crypto.subtle.exportKey('raw', vapidPair.publicKey)));
+const VAPID_PRIV = (await crypto.subtle.exportKey('jwk', vapidPair.privateKey)).d ?? '';
 
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
   env: {
@@ -40,6 +46,8 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
     GOOGLE_CLIENT_SECRET: 'e2e-secret',
     LINE_CHANNEL_ID: '',
     LINE_CHANNEL_SECRET: '',
+    VAPID_PUBLIC_KEY: VAPID_PUB,
+    VAPID_PRIVATE_KEY: VAPID_PRIV,
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -1197,13 +1205,16 @@ async function hourlyFlow(width: number): Promise<void> {
   assert.equal(await page.locator('[data-final]').count(), night ? 1 : 0, night ? '予想の画面に21時の欄がない' : '21時の回がない日なのに、21時の欄がある');
   await page.locator('.pick-race').first().locator('[data-pk$="|3"]').click();
   await page.waitForSelector('text=3番を予想中');
+  // 予想したら、発走の通知を受け取るボタン（D261。押すとブラウザの許可を聞くので、ここでは押さない）
+  await page.waitForSelector('[data-push-on]', { timeout: 10000 });
+  assert.match((await page.textContent('[data-push-row]')) ?? '', /発走したら通知で知らせる/);
   await noOverflow(page, `毎時の予想レース（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/predict-hourly-${width}.png`, fullPage: true });
-  // 11時1分: 結果が出る（当たりなら pt が入る）
+  // 11時1分: 結果が出る（当たりなら pt が入る）。発走の通知を押したときと同じ道（?from=push）で、予想の画面がすぐ開く（D261）
   await toTime('11:01');
-  await page.goto(`${BASE}/duck.html`);
-  await page.click('[data-predict]');
+  await page.goto(`${BASE}/duck.html?from=push`);
   await page.waitForSelector('[data-pk-done]');
+  assert.equal(new URL(page.url()).search, '', '通知から来たときの URL が片づかない');
   const done = (await page.textContent('[data-pk-done]')) ?? '';
   assert.match(done, /11:00 毎時の予想レースの結果/);
   assert.match(done, /的中！ 3番 \+\d+pt|はずれ（3番）/, '毎時の予想レースの結果が出ない');

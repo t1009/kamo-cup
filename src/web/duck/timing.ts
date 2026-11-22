@@ -8,7 +8,7 @@
 /** 1秒（ミリ秒）。秒とミリ秒の換算に使う。 */
 export const SECOND_MS = 1000;
 /** 1時間（ミリ秒）。 */
-const HOUR_MS = 3_600_000;
+export const HOUR_MS = 3_600_000;
 /** 日本時間が UTC より進んでいる時間（時間）。 */
 const JST_OFFSET_HOURS = 9;
 /** 日本時間が UTC より進んでいる分（ミリ秒）。UTC の時刻に足すと、getUTC〜 や toISOString で日本時間が読める。 */
@@ -76,3 +76,7 @@ export const AD_PLACEHOLDER_MS = 6000;
 export const AD_TICK_MS = 1000;
 /** 見せ場のカットイン（大逆転・KAMO CUP 優勝）を見せる長さ（ミリ秒。D229）。 */
 export const CUT_IN_MS = 2200;
+/** 発走の知らせ（D261）を、発走の時刻からこれだけ遅らせて出す（ミリ秒。サーバーが発走を決めるのを待つ）。 */
+export const RACE_START_DELAY_MS = 3000;
+/** 発走の知らせを出しておく時間（ミリ秒）。 */
+export const RACE_START_TOAST_MS = 30000;

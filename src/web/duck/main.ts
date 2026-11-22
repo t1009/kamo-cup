@@ -10,7 +10,7 @@ import { COLORS, applyPalette, esc, px } from '../ui.ts';
 import { enPunct, lang, setLang, t as tr } from './i18n.ts';
 import { adBreak, isMaidenEscape, parseAds, type AdsMode } from './ads.ts';
 import { raceHighlight } from '../../core/duckhighlight.ts';
-import { chooseLater, initPwa, installWay, isIos, promptInstall, whenInstallable } from './pwa.ts';
+import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
 import { trx } from './trx.ts';
 import {
   FOOD_SECTION,
@@ -199,6 +199,9 @@ import {
   CUT_IN_MS,
   ENDING_MS,
   PT_POP_MS,
+  HOUR_MS,
+  RACE_START_DELAY_MS,
+  RACE_START_TOAST_MS,
 } from './timing.ts';
 
 // ---------------------------------------------------------------- 画面で使う数（大きさ・数の上限など。時間の数は timing.ts）
@@ -4743,6 +4746,78 @@ async function predictScreen(msg = '', keepScroll = false): Promise<void> {
   renderPredict(h, msg, y);
 }
 
+/**
+ * 予想したレースの発走の通知の行（D261。持ち主の「発走時に通知してあげて見られるようにするべき」）。使えないブラウザでは出さない。
+ * @param state わかっている状態（なければ調べる）
+ * @param msg 下に出すまちがいの知らせ
+ */
+async function fillPush(row: HTMLElement, state?: PushState, msg = ''): Promise<void> {
+  const st = state ?? (await pushState(lang));
+  if (!app.contains(row)) return;
+  const note = msg ? `<div class="small err">${esc(msg)}</div>` : '';
+  row.innerHTML = enPunct(
+    st === 'off'
+      ? `<div class="btns one"><button class="btn yellow dot" data-push-on>${tr('発走したら通知で知らせる')}</button></div><div class="small muted">${tr('予想したレースが発走したとき、この端末に通知します（画面を閉じていても）')}</div>${note}`
+      : st === 'on'
+        ? `<div class="small push-on">${px('kuma', 1)}${tr('予想したレースが発走したら、この端末に通知します')}</div><div class="btns one"><button class="btn dot" data-push-off>${tr('通知をやめる')}</button></div>${note}`
+        : st === 'need-install'
+          ? `<div class="small muted">${tr('ホーム画面に置くと、発走の通知も受け取れます（共有ボタン →「ホーム画面に追加」）')}</div>`
+          : st === 'denied'
+            ? `<div class="small muted">${tr('通知はブラウザの設定で止められています。受け取るときは、ブラウザの設定でこのサイトの通知を許可してください')}</div>`
+            : '',
+  );
+  if (!row.innerHTML) row.remove();
+  row.querySelector('[data-push-on]')?.addEventListener(
+    'click',
+    async (e) => {
+      (e.currentTarget as HTMLButtonElement).disabled = true;
+      sfx('tap');
+      try {
+        await fillPush(row, await pushOn(lang));
+      } catch {
+        await fillPush(row, 'off', tr('うまくいきませんでした'));
+      }
+    },
+    { once: true },
+  );
+  row.querySelector('[data-push-off]')?.addEventListener(
+    'click',
+    async (e) => {
+      (e.currentTarget as HTMLButtonElement).disabled = true;
+      sfx('tap');
+      await fillPush(row, await pushOff().catch((): PushState => 'on'));
+    },
+    { once: true },
+  );
+}
+
+/** 予想したレースの発走の知らせの予約（ほかの画面にいるとき用。D261）。 */
+let raceStartTimer: number | null = null;
+/** 発走の知らせを、発走の時刻（この端末の時計で）に出すよう予約する（1時間より先・過ぎたものは予約しない）。 */
+function watchRaceStart(startMs: number): void {
+  if (raceStartTimer !== null) window.clearTimeout(raceStartTimer);
+  raceStartTimer = null;
+  const wait = startMs - Date.now();
+  if (wait <= 0 || wait > HOUR_MS) return;
+  raceStartTimer = window.setTimeout(() => {
+    raceStartTimer = null;
+    // 予想の画面にいるときは、その画面が自分で結果を出す
+    if (app.querySelector('[data-pk-race], [data-pk-done]')) return;
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'race-start-toast dot';
+    el.dataset.raceStart = '';
+    el.innerHTML = `${tr('発走！')}<span class="small">${tr('予想したレースを見る')}</span>`;
+    el.addEventListener('click', () => {
+      el.remove();
+      void predictScreen();
+    });
+    document.body.appendChild(el);
+    sfx('levelup');
+    window.setTimeout(() => el.remove(), RACE_START_TOAST_MS);
+  }, wait + RACE_START_DELAY_MS);
+}
+
 /** 予想の画面を描く（y は描いたあとに戻すスクロールの位置）。 */
 function renderPredict(h: PredictHub, msg: string, y: number): void {
   const skew = Date.parse(h.now) - Date.now();
@@ -4754,6 +4829,7 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
     <div class="small err center" data-pk-msg>${esc(msg)}</div>
     ${done.map(pickDone).join('')}
     ${pickSection(h.next)}
+    ${h.next.mine !== null && !h.next.closed ? '<div class="frame small push-box" data-push-row></div>' : ''}
     ${h.cups
       .filter((c) => !c.closed)
       .map(pickSection)
@@ -4761,6 +4837,10 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
     ${h.night ? nightCard(h.night) : ''}
     <div class="go-dock"><button class="go dot" data-back>${tr('卵にもどる')}</button></div>`);
   if (y) window.scrollTo(0, y);
+  // 予想したレースの発走を知らせる（D261）: 通知の行と、ほかの画面にいるときの知らせ
+  const pushRow = app.querySelector<HTMLElement>('[data-push-row]');
+  if (pushRow) void fillPush(pushRow);
+  if (h.next.mine !== null && !h.next.closed) watchRaceStart(Date.parse(h.next.startAt) - skew);
   // 発走までの残り時間を1秒ごとに。発走を過ぎたら開き直して結果を出す（1回だけ）
   let reloaded = false;
   const tick = () => {
@@ -5088,6 +5168,11 @@ async function boot(): Promise<void> {
   if (join && online) {
     history.replaceState(null, '', '/duck.html');
     return joinRoomScreen(join);
+  }
+  // 発走の通知から来たら、予想の画面へ（D261）
+  if (new URLSearchParams(location.search).get('from') === 'push' && online) {
+    history.replaceState(null, '', '/duck.html');
+    return predictScreen();
   }
   // 一緒に見る部屋のリンク（D143）は D227 で外した。前のリンクから来たら、ふつうのはじめの画面へ
   if (new URLSearchParams(location.search).has('watch')) history.replaceState(null, '', '/duck.html');

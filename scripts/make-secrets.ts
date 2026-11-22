@@ -3,7 +3,7 @@
  * 画面には出さずに .env.production（git に入らない）へ書く。すでにあれば作り直さない（作り直すと鍵が変わってしまう）。
  * 使い方: npx tsx scripts/make-secrets.ts
  * そのあと Cloudflare に送る: npx tsx scripts/make-secrets.ts --json | npx wrangler secret bulk
- * 毎晩の通知の鍵（VAPID）は、通知を外したので作らない（D227）。
+ * 発走の通知の鍵（VAPID）は scripts/make-vapid.ts で作る（D261。秘密鍵は .env.production の VAPID_PRIVATE_KEY から Secrets へ）。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { log } from '../src/server/log.ts';

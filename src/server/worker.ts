@@ -9,6 +9,7 @@ import { d1Db, type D1Like } from './db.ts';
 import type { GameCtx } from './ctx.ts';
 import { deflateWithStream } from '../pixel/raster.ts';
 import wordsJson from '../../content/words.json';
+import { pushBatchFrom, sendRaceStart, vapidFrom } from './kamopush.ts';
 
 interface Env {
   DB: D1Like;
@@ -30,7 +31,7 @@ interface Env {
   LINE_CHANNEL_SECRET?: string;
   X_CLIENT_ID?: string;
   X_CLIENT_SECRET?: string;
-  /** 毎晩の通知の鍵（公開鍵は vars、秘密鍵は Secrets。D148）。 */
+  /** 発走の通知の鍵（公開鍵は vars、秘密鍵は Secrets。D261）。 */
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
@@ -63,6 +64,7 @@ function appFor(env: Env, origin: string): Hono {
       betaSeats: Number(env.KAMO_BETA_SEATS ?? 0) || 0,
       snsUrl: env.KAMO_SNS_URL,
       adsMode: parseAdsMode(env.KAMO_ADS),
+      vapid: vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN),
       oauth: {
         ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),
         ...(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET ? { line: { clientId: env.LINE_CHANNEL_ID, clientSecret: env.LINE_CHANNEL_SECRET } } : {}),
@@ -98,5 +100,10 @@ export default {
       return res;
     }
     return appFor(env, req.url).fetch(req, env, execCtx as never);
+  },
+  /** 発走の通知（D261）: Cron（毎時0〜4分の1分ごと。wrangler.toml）で、発走したレースを予想した人に送る。 */
+  scheduled(_ev: unknown, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): void {
+    const vapid = vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN);
+    execCtx.waitUntil(sendRaceStart(makeCtx(env), vapid, fetch, { max: pushBatchFrom(env.KAMO_PUSH_BATCH) }));
   },
 };

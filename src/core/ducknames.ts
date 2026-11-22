@@ -389,7 +389,7 @@ export const STARS: readonly Star[] = [
   { id: -3, name: 'ハヤテマル', look: 341, note: 'いつも全力' },
   { id: -4, name: 'ミナモオウ', look: 451, note: 'G1 の常連' },
   { id: -5, name: 'ソラノスケ', look: 561, note: 'だれにでも同じ走り' },
-  { id: -6, name: 'ドンブラコ', look: 671, note: '夜のレースの古株' },
+  { id: -6, name: 'ドンブラコ', look: 671, note: 'いちばんの古株' },
 ];
 
 /**

@@ -79,6 +79,6 @@ export function renderSiteCard(): Raster {
   });
 
   // 毎日の予定
-  drawCenter(r, '毎日0時に新しい卵　毎晩21時に G1　登録なし', 548, 'yellow', 2);
+  drawCenter(r, '毎日0時に新しい卵　毎時0分は予想レース　登録なし', 548, 'yellow', 2);
   return r;
 }

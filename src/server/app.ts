@@ -59,6 +59,7 @@ import {
 } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { joinRoom, openRoom, placeRoomPick, roomPredictView, roomState } from './kamoroom.ts';
+import { subscribePush, unsubscribePush, type Vapid } from './kamopush.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { HTTP } from './http.ts';
@@ -105,8 +106,10 @@ export interface AppDeps {
   rateLimitPerMin?: number;
   /** Google・LINE でログインのキー（環境変数から。ないものはボタンを出さない。D120）。 */
   oauth?: Partial<Record<Provider, OAuthKeys>>;
-  /** テスト用: 外への通信（ログインのトークン窓口）を差しかえる。 */
+  /** テスト用: 外への通信（ログインのトークン窓口・通知）を差しかえる。 */
   fetchFn?: typeof fetch;
+  /** 発走の通知の鍵（環境変数 VAPID_*。ないあいだは通知のボタンを出さない。D261）。 */
+  vapid?: Vapid;
 }
 
 const COOKIE = 'kc_pid';
@@ -538,6 +541,20 @@ export function createApp(deps: AppDeps) {
     await placePick(ctx, w, await c.req.json().catch(() => null));
     return c.json(await predictHub(ctx, deps.salt, w.playerId));
   });
+  /** 発走の通知（D261）: 公開鍵・送り先を受け取る・やめる。鍵がなければ受け付けない。 */
+  app.get('/api/kamo/push', (c) => c.json({ key: deps.vapid?.publicKey ?? null }));
+  app.post('/api/kamo/push/subscribe', async (c) => {
+    limit(c);
+    if (!deps.vapid) throw new GameError('通知はまだ使えません', HTTP.notFound);
+    await subscribePush(ctx, (await who(c)).playerId, await c.req.json().catch(() => null));
+    return c.json({ ok: true });
+  });
+  app.post('/api/kamo/push/unsubscribe', async (c) => {
+    limit(c);
+    const pid = playerId(c, false);
+    if (pid) await unsubscribePush(ctx, pid, await c.req.json().catch(() => null));
+    return c.json({ ok: true });
+  });
   app.all('/api/*', (c) => c.json({ error: '見つかりません' }, HTTP.notFound));
 
   // ---------- 絵とページ
@@ -554,7 +571,8 @@ export function createApp(deps: AppDeps) {
     const run = id === null ? null : await getRun(ctx, id);
     let title = 'KAMO CUP カモカップ';
     // 主な利用者は、競馬・ボートレース好きでお金は賭けたくない人（D132）
-    let desc = 'お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。毎晩21時は人どうしの KAMO CUP。登録なし。';
+    let desc =
+      'お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。G1 を勝ったカモは最後の1戦 KAMO CUP へ。毎時0分は予想レース。登録なし。';
     // 引退カードがないときは、サイトのカード（D173。1200×630）
     let img = `${deps.publicOrigin}/kamo-cup-og.png`;
     if (run) {

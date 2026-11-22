@@ -99,6 +99,12 @@ function hourlyNow(now: number): { next: Slot; openAt: number; prev: Slot | null
   return { next: slots[i]!, openAt: prev ? prev.start : now - HOUR_MS, prev };
 }
 
+/** いちばん新しく発走した毎時のレース（番号と発走の時刻。発走の通知に使う。D261）。 */
+export function startedHourly(now: number): { key: string; start: number } | null {
+  const prev = hourlyNow(now).prev;
+  return prev ? { key: prev.key, start: prev.start } : null;
+}
+
 /** レースの結果の種（秘密の塩から。発走までは公開しない）。 */
 async function pickSeed(salt: string, race: string): Promise<number> {
   return parseInt((await sha256Hex(`pick:${salt}:${race}`)).slice(0, SEED_HEX_LEN), HEX_RADIX);

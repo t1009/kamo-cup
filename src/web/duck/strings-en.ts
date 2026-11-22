@@ -308,6 +308,13 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  発走したら通知で知らせる: 'Notify me when it starts',
+  '予想したレースが発走したとき、この端末に通知します（画面を閉じていても）':
+    'We will notify this device when the race you picked starts (even if the page is closed)',
+  '予想したレースが発走したら、この端末に通知します': 'This device gets a notification when the race you picked starts',
+  'ホーム画面に置くと、発走の通知も受け取れます（共有ボタン →「ホーム画面に追加」）':
+    'Add this to your Home Screen to get race-start notifications (Share → "Add to Home Screen")',
+  予想したレースを見る: 'Watch the race you picked',
   '「{t}」にする': 'Use {t}',
   '・当てた人が少ないほど、もらえる pt が多い': ' · Fewer winners means more pt',
   'まだだれも予想していません。最初の予想で、もらえる pt が出ます。': 'No picks yet. The pt you could win show up after the first pick.',
@@ -1276,7 +1283,7 @@ export const EN: Record<string, string> = {
   いつも全力: 'Always flat out',
   'G1 の常連': 'A G1 regular',
   だれにでも同じ走り: 'Runs the same against anyone',
-  夜のレースの古株: 'A veteran of the night races',
+  いちばんの古株: 'The oldest hand',
   '今夜の KAMO CUP は終わりました。明日の夜21時にまた出ます': "Tonight's KAMO CUP is over. Your duck runs again tomorrow at 21:00 JST",
   名物のカモ: 'House duck',
   // おかわりの組（D145）

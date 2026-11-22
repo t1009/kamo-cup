@@ -208,6 +208,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>シェアのリンクから来たとき: どのリンク（引退カード・挑戦状）から来たか。来た人とシェアした人の両方にお礼の pt を入れるためと、同じ人のずるを防ぐためだけに使います</li>
           <li>どこまで遊んだかの人数（卵を割った・2戦目に出た・シェアを押した、など決まった出来事だけを日ごとの人数で数えます。1人1日1回を見分けるための端末の番号は3日で消します）</li>
           <li>端末の中だけに保存するもの（音の設定・図鑑の写し）。サーバーには送りません</li>
+          <li>発走の通知を受け取ると決めたとき（任意）: ブラウザの会社が発行する通知の送り先（URL）と、表示の言葉。予想したレースの発走を知らせるためだけに使い、「通知をやめる」で消します。届かなくなった送り先も消します</li>
           <li>Google・LINE・X とつないだとき（任意）: そのアカウントの番号（提供元が決めた、あなたを見分ける番号）だけを残します。名前・メールアドレス・写真は残しません（X は、番号を受け取る窓口が名前とユーザー名もいっしょに返しますが、残しません。投稿の権限は求めません）。ほかの端末で同じ記録をよびだすためだけに使います</li>
         </ul>
         <h2>2. 使う目的</h2>
@@ -398,6 +399,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <p><b>We do not collect names, email addresses, phone numbers or other personal details.</b></p>
         <h2>What we handle</h2>
         <ul class="guide"><li>A random device ID (cookie)</li><li>A one-way code made from part of your IP address and browser, used only against abuse</li><li>Your game records (duck name, look, choices, results, ranks, bets)</li><li>If you came from a shared link: which link (retirement card or challenge) you came from. Used only to give the welcome pt to you and the person who shared, and to stop abuse</li><li>Daily counts of how far people play (fixed events such as hatching an egg, reaching race 2 or pressing share; only the number of people per day is kept, and the device ID used to count each person once is deleted after 3 days)</li><li>Settings kept only on your device (sound, a copy of your duck book)</li><li>If you turn on the nightly reminder (optional): the notification address your browser's company issues, and your display language. Used only to send the reminder around 20:20 JST, and deleted when you stop reminders or it stops working</li><li>If you link Google, LINE or X (optional): we keep only that account's ID number. We do not keep your name, email or photo (X returns your name and username together with the ID, but we do not keep them, and we never ask for permission to post). It is used only to load your records on other devices</li></ul>
+        <p>If you choose to get race-start notifications (optional), we keep the push address issued by your browser vendor and your display language, only to tell you when a race you picked starts. "Stop notifications" deletes it.</p>
         <h2>Use and sharing</h2>
         <p>To decide and save results, show ranks and bet counts, prevent abuse, and improve the service with anonymous totals. We do not share data except as required by law.</p>
         <h2>Ads</h2>
