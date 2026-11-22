@@ -2951,3 +2951,15 @@ body.big #app .form-note {
   margin: 4px 0;
   color: var(--yellow);
 }
+
+/* リスナー参戦の合言葉（D243）。大きく、配信の画面でも読めるように */
+.room-code {
+  margin: 8px 0;
+  font-size: 32px;
+  letter-spacing: 4px;
+  text-align: center;
+  color: var(--yellow);
+}
+.room-url {
+  overflow-wrap: anywhere;
+}

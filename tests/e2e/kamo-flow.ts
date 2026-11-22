@@ -936,6 +936,58 @@ async function kamoCupFlow(width: number): Promise<void> {
 }
 
 /**
+ * リスナー参戦（D243）: 配信者が「友だちと勝負」で部屋を作る → リスナーが参加のリンク（?join=合言葉）で開いて入る → 配信者の欄でリスナーが1人に。
+ */
+async function roomFlow(width: number): Promise<void> {
+  const browser = await chromium.launch({ channel: 'msedge' });
+  const open = async (pid: string) => {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
+    await ctx.addCookies([{ name: 'kc_pid', value: pid, url: BASE }]);
+    return ctx.newPage();
+  };
+  // 配信者は今日のカモで1戦走っておく（ホームに「友だちと勝負」が出る）
+  const hostPid = (0xb0000 + width).toString(16).padStart(32, '0');
+  const week = jstDay(await addClock(0));
+  const hapi = (path: string, body?: unknown) =>
+    fetch(`${BASE}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { cookie: `kc_pid=${hostPid}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  await hapi('/api/kamo/season');
+  assert.equal((await hapi('/api/kamo/season/slot', { kind: 'free' })).status, 200);
+  assert.equal((await hapi('/api/kamo/season/turn', { week, name: 'ハイシン', turn: { option: 0, training: 'run', food: 'pan' } })).status, 200);
+  const host = await open(hostPid);
+  const errors: string[] = [];
+  host.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await host.goto(`${BASE}/duck.html`);
+  await host.waitForSelector('[data-versus]');
+  await host.click('[data-versus]');
+  await host.waitForSelector('[data-room-open]');
+  await host.click('[data-room-open]');
+  await host.waitForSelector('[data-room-code]');
+  const code = ((await host.textContent('[data-room-code]')) ?? '').trim();
+  assert.match(code, /^[0-9A-Z]{6}$/, '合言葉が出ない');
+  await noOverflow(host, `リスナー参戦の部屋（${width}px）`);
+  if (process.env.E2E_SHOTS) await host.locator('[data-room]').screenshot({ path: `${process.env.E2E_SHOTS}/room-host-${width}.png` });
+  const fan = await open((0xb1000 + width).toString(16).padStart(32, '0'));
+  fan.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await fan.goto(`${BASE}/duck.html?join=${code}`);
+  await fan.waitForSelector('[data-room-joined]');
+  assert.match((await fan.textContent('main')) ?? '', /さんの部屋に入りました/, 'リスナーが部屋に入れない');
+  await fan.click('[data-to-home]');
+  await fan.waitForSelector('[data-egg], .season-box, [data-run]');
+  await host.reload();
+  await host.waitForSelector('[data-versus]');
+  await host.click('[data-versus]');
+  await host.waitForSelector('[data-room-code]');
+  assert.match((await host.textContent('[data-room-info]')) ?? '', /入ったリスナー\s*1\s*人/, '配信者の欄でリスナーが1人にならない');
+  assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
+  await browser.close();
+  say(`${width}px: リスナー参戦（部屋を作る → リンクで入る → リスナー1人。D243）`);
+}
+
+/**
  * 引退の予告（D238）: 未勝利戦の最後の1戦の前に、ホームと出走前の画面に「勝てなければ、このレースで引退」が出る。
  */
 async function retireRiskFlow(width: number): Promise<void> {
@@ -1234,6 +1286,8 @@ try {
       await tactics6Flow(320);
       await retireRiskFlow(390);
       await retireRiskFlow(320);
+      await roomFlow(390);
+      await roomFlow(320);
     }
   }
   say('完了');

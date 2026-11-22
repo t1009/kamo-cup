@@ -50,6 +50,7 @@ import { sha256Hex } from '../core/commit.ts';
 import type { Album } from '../core/duckalbum.ts';
 import { missingChars } from '../pixel/text.ts';
 import { GameError, textOf, type GameCtx, type Who } from './ctx.ts';
+import { roomMates } from './kamoroom.ts';
 import { HTTP } from './http.ts';
 import { DATE_DAY_START, DATE_MONTH_END, DATE_MONTH_START, DAY_MS, ISO_DATE_LEN, JST_OFFSET_MS } from './time.ts';
 import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
@@ -1015,10 +1016,27 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
       distinct.unshift(ng);
     }
   }
+  // リスナー参戦（D243）: 部屋の仲間（配信者ならリスナー、リスナーなら配信者）の、同じ段のいちばん新しいカモを、宿敵よりも先に入れる
+  const mates = await roomMates(ctx, who.playerId, date);
+  const role = new Map(mates.map((m) => [m.playerId, m.role]));
+  for (const m of [...mates].reverse()) {
+    const g = await ctx.db.get<{ id: number; owner_player_id: string; rival: string }>(
+      'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id = ? AND date = ? ORDER BY id DESC LIMIT 1',
+      stage as string,
+      m.playerId,
+      date,
+    );
+    if (!g) continue;
+    const at = distinct.findIndex((x) => x.owner_player_id === g.owner_player_id);
+    if (at >= 0) distinct.splice(at, 1);
+    distinct.unshift(g);
+  }
   const rivals = distinct.slice(0, rivalsFor(stage as Stage)).map((g) => ({
     ...(JSON.parse(g.rival) as Rival),
     gid: g.id,
     ...(nem?.otherId === g.owner_player_id ? { nemesis: true } : {}),
+    ...(role.get(g.owner_player_id) === 'listener' ? { listener: true } : {}),
+    ...(role.get(g.owner_player_id) === 'streamer' ? { streamer: true } : {}),
   }));
   await ctx.db.run(
     'INSERT OR IGNORE INTO kamo_match (player_id, date, egg_no, race_no, stage, rivals, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',

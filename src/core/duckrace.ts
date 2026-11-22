@@ -310,6 +310,9 @@ export interface Entrant {
   nemesis?: boolean;
   /** 出走表に出す戦績（D240。版3から）。 */
   record?: DuckRecord;
+  /** リスナー参戦（D243）の札: リスナーのカモ・配信者のカモ。 */
+  listener?: boolean;
+  streamer?: boolean;
   /** 覚えているわざ。 */
   waza?: Waza[];
   /** ついている悪いくせ（D113）。 */
@@ -2550,6 +2553,10 @@ export interface Rival {
   kuse?: Kuse[];
   /** そのレースの前の戦績（D240。古いゴーストにはない）。 */
   record?: DuckRecord;
+  /** リスナー参戦（D243）: 配信者の部屋に入ったリスナーのカモ（配信者から見て）。 */
+  listener?: boolean;
+  /** リスナー参戦（D243）: 入った部屋の配信者のカモ（リスナーから見て）。 */
+  streamer?: boolean;
 }
 
 /** 出走表に戦績を出す決まりの版（D240）。 */
@@ -2670,6 +2677,8 @@ export function nextField(
         tactic: tournament ? rv.tactic : 'jizai',
         owner: rv.owner,
         ...(rv.nemesis ? { nemesis: true } : {}),
+        ...(rv.listener ? { listener: true } : {}),
+        ...(rv.streamer ? { streamer: true } : {}),
         ...(rv.waza?.length ? { waza: rv.waza } : {}),
         ...(rv.kuse?.length ? { kuse: rv.kuse } : {}),
         ...rec(rv.record, rv.ability, lane),

@@ -58,6 +58,7 @@ import {
   studCandidates,
 } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
+import { joinRoom, openRoom, roomState } from './kamoroom.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { HTTP } from './http.ts';
@@ -469,6 +470,22 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/album', async (c) => {
     const pid = playerId(c, false);
     return c.json(pid ? await getAlbum(ctx, pid) : { days: [], raised: [], seen: [] });
+  });
+  /** リスナー参戦（D243）: 部屋を作る（配信者。その日は同じ合言葉）。 */
+  app.post('/api/kamo/room', async (c) => {
+    limit(c);
+    return c.json(await openRoom(ctx, playerId(c, true)!));
+  });
+  /** リスナー参戦: 今日の部屋のようす（配信者なら合言葉とリスナーの数、リスナーなら入った部屋）。 */
+  app.get('/api/kamo/room', async (c) => {
+    const pid = playerId(c, false);
+    return c.json(pid ? await roomState(ctx, pid) : { code: null, members: 0, joined: null });
+  });
+  /** リスナー参戦: 合言葉で部屋に入る（リスナー）。 */
+  app.post('/api/kamo/room/join', async (c) => {
+    limit(c);
+    const body = (await c.req.json().catch(() => null)) as { code?: unknown } | null;
+    return c.json(await joinRoom(ctx, playerId(c, true)!, body?.code));
   });
   /** 引き継ぎコードを出す（この端末の記録を、別の端末へ）。 */
   app.post('/api/kamo/transfer', async (c) => {

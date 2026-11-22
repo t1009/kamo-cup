@@ -2169,7 +2169,7 @@ function paddock(): void {
         <table class="entries">${field
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
-          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.record ? `<span class="rec dot" data-rec>${recShort(e.record)}</span>` : ''}</div></td>
+          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.listener ? `<span class="tag yellow" data-listener>${tr('リスナー')}</span>` : ''}${e.streamer ? `<span class="tag yellow" data-streamer>${tr('配信者')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.record ? `<span class="rec dot" data-rec>${recShort(e.record)}</span>` : ''}</div></td>
           ${tournament ? `<td class="tac dot ${isFront(e.tactic) ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td></tr>`,
           )
           .join('')}</table>
@@ -2485,7 +2485,7 @@ function paddock(): void {
       }
       row.className = 'found';
       row.innerHTML = enPunct(
-        `<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>`,
+        `<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.listener ? `<span class="tag yellow" data-listener>${tr('リスナー')}</span>` : ''}${e.streamer ? `<span class="tag yellow" data-streamer>${tr('配信者')}</span>` : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>`,
       );
       sfx('talk');
     }
@@ -3844,11 +3844,86 @@ function versusMenuScreen(): void {
       <button class="btn yellow dot" data-duel-new>${tr('挑戦状を作る')}</button><div class="small">${tr('リンクを送って、1対1で勝負（相手の都合のよいときに）')}</div>
       <div data-duels></div>
     </section>
+    <section class="frame vs-menu" data-room>
+      <h2>${tr('リスナー参戦（配信者向け）')}</h2>
+      <div class="small">${tr('部屋を作ってリンクを配ると、入ったリスナーのカモが、今日のあなたのレースの相手に出ます。あなたのカモも、リスナーのレースに出ます（今日だけ）')}</div>
+      <div data-room-info></div>
+    </section>
     <div class="btns"><button class="btn dot" data-back>${tr('もどる')}</button></div>`);
   bindVsButtons();
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
   void fillVsBox();
   void fillStablePicker();
+  void fillRoomBox();
+}
+
+/** 部屋のようす（D243）。 */
+interface RoomState {
+  code: string | null;
+  members: number;
+  joined: { code: string; host: string } | null;
+}
+
+/** 「リスナー参戦」の欄: 部屋がなければ作るボタン、あれば合言葉・リンク・リスナーの数。入っている部屋も出す。 */
+async function fillRoomBox(): Promise<void> {
+  const box = app.querySelector<HTMLElement>('[data-room-info]');
+  if (!box) return;
+  let st: RoomState;
+  try {
+    st = await api<RoomState>('/api/kamo/room');
+  } catch {
+    box.innerHTML = `<div class="small muted">${tr('つながっていないので、部屋は作れません')}</div>`;
+    return;
+  }
+  const draw = (s: RoomState) => {
+    const joined = s.joined ? `<div class="small">${esc(tr('{0}さんの部屋に入っています').replace('{0}', s.joined.host))}</div>` : '';
+    if (!s.code) {
+      box.innerHTML = `${joined}<button class="btn yellow dot" data-room-open>${tr('部屋を作る')}</button>`;
+      box.querySelector('[data-room-open]')!.addEventListener(
+        'click',
+        () =>
+          void api<{ code: string; members: number }>('/api/kamo/room', {})
+            .then((r) => draw({ ...s, code: r.code, members: r.members }))
+            .catch(() => undefined),
+        { once: true },
+      );
+      return;
+    }
+    const url = `${location.origin}/duck.html?join=${s.code}`;
+    box.innerHTML = `${joined}<div class="room-code dot" data-room-code>${esc(s.code)}</div>
+      <div class="small">${tr('参加のリンク')}: <span class="room-url">${esc(url)}</span></div>
+      <div class="small">${tr('入ったリスナー')} <b>${s.members}</b>${tr('人')}</div>
+      <button class="btn dot" data-room-copy>${tr('リンクをコピー')}</button>`;
+    box.querySelector<HTMLButtonElement>('[data-room-copy]')!.addEventListener('click', (ev) => {
+      const b = ev.currentTarget as HTMLButtonElement;
+      void navigator.clipboard
+        .writeText(url)
+        .then(() => (b.textContent = tr('コピーしました')))
+        .catch(() => undefined);
+    });
+  };
+  draw(st);
+}
+
+/** 部屋のリンク（?join=合言葉）から来たリスナー（D243）: 部屋に入って、どうなるかを知らせる。 */
+async function joinRoomScreen(code: string): Promise<void> {
+  let text: string;
+  let ok = false;
+  try {
+    const r = await api<{ host: string }>('/api/kamo/room/join', { code });
+    text = tr('{0}さんの部屋に入りました。今日、あなたのカモは{0}さんのレースの相手に出ます。{0}さんのカモも、あなたのレースに出ます').replaceAll(
+      '{0}',
+      r.host,
+    );
+    ok = true;
+  } catch (e) {
+    text = e instanceof Error ? e.message : tr('部屋に入れませんでした');
+  }
+  mount(`
+    <div role="heading" aria-level="1" class="res-head dot" data-room-joined>${tr('リスナー参戦')}</div>
+    <section class="frame small center${ok ? '' : ' err'}">${esc(text)}</section>
+    <div class="go-dock"><button class="go dot" data-to-home>${tr('今日のカモへ')}</button></div>`);
+  app.querySelector('[data-to-home]')!.addEventListener('click', () => void goHome(), { once: true });
 }
 
 /** シーズンの画面の「対戦」の欄（自分の挑戦状の結果）。 */
@@ -4848,6 +4923,12 @@ async function boot(): Promise<void> {
       account !== 'linked' && account !== 'switched',
     );
     return;
+  }
+  // リスナー参戦の部屋のリンク（D243）
+  const join = new URLSearchParams(location.search).get('join');
+  if (join && online) {
+    history.replaceState(null, '', '/duck.html');
+    return joinRoomScreen(join);
   }
   // 一緒に見る部屋のリンク（D143）は D227 で外した。前のリンクから来たら、ふつうのはじめの画面へ
   if (new URLSearchParams(location.search).has('watch')) history.replaceState(null, '', '/duck.html');
