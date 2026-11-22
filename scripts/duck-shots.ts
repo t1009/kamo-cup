@@ -85,14 +85,14 @@ try {
   await shot('d00b-terms');
   await page.click('[data-close]');
   await page.click('[data-page="stream"]');
-  await page.waitForSelector('[data-stream-toggle]');
+  await page.waitForSelector('.sheet');
   await shot('d00c-stream');
-  // 配信モード（横長の画面で、レースの絵まで撮る。撮ったら戻す）
+  // 広い画面（パソコン。D229 で配信モードのかわりに、自動で大きく出す）で、レースの絵まで撮る
   {
     const wide = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale: 'ja-JP' });
     const w = await wide.newPage();
     w.on('pageerror', (e) => errors.push(e.stack ?? e.message));
-    await w.goto(`${BASE}/duck.html?stream=1`);
+    await w.goto(`${BASE}/duck.html`);
     await w.waitForSelector('[data-egg]');
     for (let k = 0; k < 8 && !(await w.$('.intro')); k++) {
       await w.click('[data-egg]').catch(() => undefined);
@@ -160,6 +160,13 @@ try {
     const next = await page.$('[data-next]');
     if (next) {
       await next.click();
+      await page.waitForTimeout(300);
+    }
+    // 引退の場面（D238。読み当ての前に1画面）。撮って、読み当てへ
+    if (await page.$('[data-farewell-go]')) {
+      await page.waitForTimeout(300);
+      await shot('d12c-farewell');
+      await page.click('[data-farewell-go]');
       await page.waitForTimeout(300);
     }
     // 引退の前の読み当て
@@ -299,32 +306,36 @@ try {
   await page.click('[data-back]');
   // 予想の画面（D217: 毎時・昼の SG・夜21時）から、夜21時の欄へ
   await page.click('[data-predict]');
-  await page.waitForSelector('[data-final]');
+  // 毎時の予想レースの札（版3の日は21時の回がないので、夜21時の欄は出ない。D227・D247）
+  await page.waitForSelector('[data-pk], [data-final]');
+  await page.waitForTimeout(300);
   await shot('d15c-predict');
-  await page.click('[data-final]');
-  await page.waitForSelector('[data-b]');
-  if (!(await page.$('[data-see]'))) {
-    // 締切の前: 予想する → サーバーの時計を締切のあとへ進める → もう一度ひらいて、結果のレースを見る
-    await page.click('[data-b="2"]');
-    await page.waitForSelector('[data-b="2"][aria-pressed="true"]');
-    await shot('d15-final');
-    const f = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closeAt: string };
-    await fetch(`${BASE}/api/admin/clock`, {
-      method: 'POST',
-      headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
-      body: JSON.stringify({ addMs: Date.parse(f.closeAt) - Date.now() + 60_000 }),
-    });
-    await page.click('[data-back]');
-    await page.waitForSelector('[data-final]');
+  if (await page.$('[data-final]')) {
     await page.click('[data-final]');
+    await page.waitForSelector('[data-b]');
+    if (!(await page.$('[data-see]'))) {
+      // 締切の前: 予想する → サーバーの時計を締切のあとへ進める → もう一度ひらいて、結果のレースを見る
+      await page.click('[data-b="2"]');
+      await page.waitForSelector('[data-b="2"][aria-pressed="true"]');
+      await shot('d15-final');
+      const f = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closeAt: string };
+      await fetch(`${BASE}/api/admin/clock`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
+        body: JSON.stringify({ addMs: Date.parse(f.closeAt) - Date.now() + 60_000 }),
+      });
+      await page.click('[data-back]');
+      await page.waitForSelector('[data-final]');
+      await page.click('[data-final]');
+    }
+    await page.waitForSelector('[data-see]');
+    await shot('d15a-final-closed');
+    await page.click('[data-see]');
+    await page.waitForSelector('canvas');
+    await page.click('[data-skip]');
+    await page.waitForSelector('[data-next]');
+    await page.screenshot({ path: `${OUT}/d15b-final-result.png`, fullPage: true });
   }
-  await page.waitForSelector('[data-see]');
-  await shot('d15a-final-closed');
-  await page.click('[data-see]');
-  await page.waitForSelector('canvas');
-  await page.click('[data-skip]');
-  await page.waitForSelector('[data-next]');
-  await page.screenshot({ path: `${OUT}/d15b-final-result.png`, fullPage: true });
   say('今日の決勝');
 
   await ctx.close();
@@ -335,22 +346,28 @@ try {
   // サーバーにつながらないときの練習の決勝（すぐにレースが見られる）
   await p2.route('**/api/kamo/**', (r) => r.abort());
   await p2.goto(`${BASE}/duck.html?date=2026-11-14`);
-  await p2.click('[data-final]');
-  await p2.click('[data-b="3"]');
-  await p2.click('[data-start]');
-  await p2.waitForSelector('canvas');
-  for (const [ms, name] of [
-    [2500, 'r1'],
-    [3000, 'r2'],
-    [3000, 'r3'],
-    [3000, 'r4'],
-    [2500, 'r5'],
-  ] as const) {
-    await p2.waitForTimeout(ms);
-    const c = await p2.$('.race-wrap');
-    await c?.screenshot({ path: `${OUT}/${name}.png` });
+  // つながらないときの練習の決勝は D207 で外した（「つながっていません」の画面）。ないときは、大きなレースの絵は撮らない
+  if (!(await p2.waitForSelector('[data-final]', { timeout: 5000 }).catch(() => null))) {
+    await browser.close();
+    say('（大きなレースの絵は、練習の決勝がないので撮らない。広い画面のレースは d21-stream-race）');
+  } else {
+    await p2.click('[data-final]');
+    await p2.click('[data-b="3"]');
+    await p2.click('[data-start]');
+    await p2.waitForSelector('canvas');
+    for (const [ms, name] of [
+      [2500, 'r1'],
+      [3000, 'r2'],
+      [3000, 'r3'],
+      [3000, 'r4'],
+      [2500, 'r5'],
+    ] as const) {
+      await p2.waitForTimeout(ms);
+      const c = await p2.$('.race-wrap');
+      await c?.screenshot({ path: `${OUT}/${name}.png` });
+    }
+    await browser.close();
   }
-  await browser.close();
   if (errors.length) throw new Error(`画面のエラー: ${errors.join('\n')}`);
   // 勝ち上がらなかった回は、トーナメントの画面が撮れない（古い画像が残るので、知らせる）
   const missed = ['d17-season', 'd11c-stage-up', 'd11d-tactic', 'd11-final-bet', 'd11e-kotsu', 'd11f-kotsu-row'].filter((n) => !taken.has(n));
