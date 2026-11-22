@@ -1,13 +1,14 @@
 /**
- * KAMO CUP のサンプル動画を撮る（縦 1080×1920・mp4。音なし）。
- * 今日の卵を割る → 名前 → 出走前（レース・調教・エサ）→ レース → 続けて勝ち上がる → 夜21時の KAMO CUP → 読み当て → 引退カード、を本物の画面で遊んで録る。
- * G1 まで行くカモは、手順を先に計算して探す。夜の G1 の結果は、画面を使わない下見（別のサーバーで同じ日・同じ手順）で確かめ、勝つカモを録る。
+ * KAMO CUP のサンプル動画を撮る（縦 1080×1920・mp4）。版3の決まり（D227。その日のうちに未勝利 → L → 重賞 → G1、G1 を勝ったら最後の1戦 KAMO CUP）の流れを、本物の画面で遊んで録る。
+ * 今日の卵を割る → 名前 → 1戦目（おすすめで出走）→ 2戦目から出走前（レース・調教・エサ・作戦）→ 続けて勝ち上がる → G1 優勝
+ * →「KAMO CUP に出場しますか？」→ KAMO CUP（10羽立て。人が足りない枠は名物のカモ）→ 引退の場面 → 読み当て → 引退カード。
+ * 新しいサーバー（DB は空）ではゴーストがいないので、出走表は CPU と名物のカモだけ。同じ塩・同じ日・同じ手順なら結果も同じなので、
+ * KAMO CUP で優勝する手順を core（playTurn）で先に探してから録る。
  * 画面の上に短い説明（字幕）と、押した場所の印を重ねる（画面のコードは変えない。録画のときだけ差し込む）。
  * 録画は Chrome の画面の配信（CDP の Page.startScreencast）で、3倍の画素のまま1コマずつ受け取り、時刻どおりに ffmpeg でつなぐ
  * （Playwright の録画は CSS の大きさのままで、拡大されないため）。
- * 同じ録画から、SNS 用の15秒・30秒の「開発中」動画（kamo-cup-teaser-15s.mp4・-30s.mp4。15秒はつかみの札 → 卵 → レース → 勝ち上がり → 21時の G1 で優勝 → 引退カード → 終わりの札。
- * BGM と効果音つき）も作る。見どころの時刻は、遊びながら印（mark）を残しておき、そこを切り出す。
- * 音はゲームと同じ素材（BGM: 魔王魂・効果音: 効果音ラボ。D114）。魔王魂はクレジットが要るので、終わりの札に入れる（投稿の文にも入れる）。
+ * 同じ録画から、SNS 用の15秒・30秒の宣伝動画（kamo-cup-teaser-15s.mp4・-30s.mp4。BGM と効果音つき）も作る。見どころの時刻は、遊びながら印（mark）を残しておき、そこを切り出す。
+ * 音はゲームと同じ素材（BGM: 魔王魂・効果音: こんとどぅふぇ・イワシロ音楽素材）。クレジットは終わりの札に入れる（投稿の文にも入れる）。
  * 使い方: npm run build してから npx tsx scripts/duck-video.ts [出力先の mp4]（ffmpeg が要る。環境変数 FFMPEG で場所を指定できる）
  */
 import { chromium, type CDPSession, type Page } from 'playwright';
@@ -15,8 +16,21 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync, rmSync, existsSync, writeFileSync, linkSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
-import { newCareer, raceOptions, type Career, type Food, type Tactic, type Training } from '../src/core/duckrace.ts';
-import { cupOption } from '../src/core/duckcup.ts';
+import {
+  BASE_FOODS,
+  FOOD_SECTION,
+  SECTIONS,
+  canPickTactic,
+  hasKamoCupTicket,
+  newCareer,
+  raceOptions,
+  rulesOf,
+  tacticsFor,
+  type Career,
+  type Food,
+  type Section,
+  type Training,
+} from '../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
 
 const OUT = process.argv[2] ?? 'docs/sample/video/kamo-cup-sample.mp4';
@@ -30,63 +44,121 @@ const NAME = 'ガー子';
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
 // 9:16。CSS の 360×640 を3倍で録る（ドット絵が整数倍のまま）
 const VIEW = { width: 360, height: 640 };
+/** 1日のうちに走れるいつものレースの数（KAMO CUP の前まで。動画が長くなりすぎないよう、この戦数までに G1 を勝つカモを選ぶ）。 */
+const MAX_TURNS_BEFORE_CUP = 8;
+/** 手順を探すプレイヤーの数の上限。 */
+const SEARCH_LIMIT = 20000;
+/** 優勝の手順が見つからないときに、ここまでの着順で妥協する。 */
+const FALLBACK_PLACE = 2;
+/** 日付の1日（ミリ秒）と、日本時間のずれ（ミリ秒）。 */
+const DAY_MS = 86400e3;
+const JST_MS = 9 * 3600e3;
 /** 進み具合を1行ずつ書き出す。 */
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
 mkdirSync(RAW, { recursive: true });
 
 /** 時刻（ミリ秒）を日本時間の日付（YYYY-MM-DD）にする。 */
-const jstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
-/** 遊ぶ日（明日から数日のうち、夜の G1 を勝てる日を下見で選ぶ。下見のサーバーと録画のサーバーで同じ日・10時にそろえる）。 */
-let START = 0;
-let DAY = '';
-/** 遊ぶ日を、今日から offset 日あとの10時（日本時間）にそろえる。 */
-function setDay(offset: number): void {
-  START = Date.parse(`${jstDay(Date.now() + offset * 86400e3)}T10:00:00+09:00`);
-  DAY = jstDay(START);
-}
+const jstDay = (ms: number) => new Date(ms + JST_MS).toISOString().slice(0, 10);
+/** 遊ぶ日（明日の10時。日本時間）。版3の日（KAMO CUP は出走権をとったカモの最後の1戦）。 */
+const START = Date.parse(`${jstDay(Date.now() + DAY_MS)}T10:00:00+09:00`);
+const DAY = jstDay(START);
 
-/** 読みきった選び方（本当の能力から。tests/e2e の oraclePick と同じ）。 */
-function oraclePick(c: Career, key: string): TurnChoice {
+/** いちばん長い区間（調教のおすすめ。同じ長さなら前の区間）。 */
+const longestOf = (o: { course: { segments: readonly { kind: Section; len: number }[] } }): Section =>
+  o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
+
+/**
+ * 画面と同じ手順の選び方。1戦目は、はじめての人の「おすすめ」（画面の autoPick と同じ: いちばん長い区間の調教と、その区間のエサ。作戦はない）。
+ * 2戦目からは、本当の能力から読みきった選び方（G1 クラスでは G1 の札。tests/e2e の g1Pick と同じ）。作戦を選べるレースでは先行。
+ */
+function videoPick(c: Career, key: string): TurnChoice {
   const opts = raceOptions(c, key);
-  const fit = (k: number) =>
-    opts[k]!.course.segments.reduce((x, g) => x + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
+  if (c.races.length === 0) {
+    const longest = longestOf(opts[0]!);
+    return { option: 0, training: longest, food: BASE_FOODS.find((f) => FOOD_SECTION[f] === longest)! };
+  }
   let best = 0;
-  for (let k = 1; k < opts.length; k++) if (fit(k) > fit(best)) best = k;
-  const longest = opts[best]!.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
-  return { option: best, training: longest, food: c.ability.fav ?? 'aona', ...(c.stage !== 'maiden' ? { tactic: 'senko' as const } : {}) };
+  if (c.stage === 'kessho')
+    best = Math.max(
+      0,
+      opts.findIndex((o) => o.grade === 'kessho'),
+    );
+  else {
+    const fit = (k: number) =>
+      opts[k]!.course.segments.reduce((x, g) => x + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
+    for (let k = 1; k < opts.length; k++) if (fit(k) > fit(best)) best = k;
+  }
+  return { option: best, training: longestOf(opts[best]!), food: c.ability.fav ?? 'aona', ...(canPickTactic(c) ? { tactic: 'senko' as const } : {}) };
 }
 
 interface Plan {
   pid: string;
+  /** KAMO CUP の前までの手順（最後が G1 の優勝）。 */
   turns: TurnChoice[];
+  /** KAMO CUP の手順（札は 0 番）。 */
+  cup: TurnChoice;
+  /** KAMO CUP の着順（core で計算した見込み）。 */
+  place: number;
   stages: string[];
-  prep: { training: Training; food: Food; tactic: Tactic };
+  /** 勝ち上がった先のクラス（勝ち上がりの画面の字幕に使う）。 */
+  ups: string[];
+  /** 読み当てで選ぶ答え（いちばん得意な区間と天気）。 */
+  quiz: { section: Section; weather: string };
 }
 
-/** G1 まで5〜7戦で届くプレイヤーを n 人（夜の調教・エサ・作戦も、読みきった選び方で決めておく）。 */
-function candidates(n: number): Plan[] {
-  const out: Plan[] = [];
-  const { course } = cupOption(DAY);
-  const longest = course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
-  for (let i = 0; out.length < n && i < 20000; i++) {
+/**
+ * KAMO CUP の出走権を MAX_TURNS_BEFORE_CUP 戦までにとり、KAMO CUP で優勝する（見つからなければ FALLBACK_PLACE 着以内の）プレイヤーと手順を探す。
+ * KAMO CUP の調教・エサ・作戦は、ふつうの選び方（いちばん長い区間・好物・先行）から先に試す。
+ */
+function findPlan(): Plan {
+  let fallback: Plan | null = null;
+  for (let i = 0; i < SEARCH_LIMIT; i++) {
     const pid = randomBytes(16).toString('hex');
     const key = createHash('sha256').update(`kamo:${SALT}:${pid}`).digest('hex').slice(0, 16);
     let c: Career = { ...newCareer(DAY, key, 0), name: NAME };
     const turns: TurnChoice[] = [];
-    const stages: string[] = [];
-    while (c.stage !== 'kessho' && c.stage !== 'retired') {
-      stages.push(c.stage);
-      const t = oraclePick(c, key);
+    const ups: string[] = [];
+    while (!hasKamoCupTicket(c) && c.stage !== 'retired' && turns.length < MAX_TURNS_BEFORE_CUP) {
+      const t = videoPick(c, key);
       turns.push(t);
+      const before = c.stage;
       c = playTurn(c, key, t).career;
+      if (c.stage !== before && c.stage !== 'retired') ups.push(c.stage);
     }
-    if (c.stage === 'kessho' && turns.length >= 5 && turns.length <= 7)
-      out.push({ pid, turns, stages, prep: { training: longest, food: c.ability.fav ?? 'aona', tactic: 'senko' } });
+    if (!hasKamoCupTicket(c)) continue;
+    const cupOpt = raceOptions(c, key)[0]!;
+    const fav: Food = c.ability.fav ?? 'aona';
+    const trainings: Training[] = [longestOf(cupOpt), ...(['run', 'swim', 'fly', 'rest', 'fureai'] as const)];
+    const foods: Food[] = [fav, ...BASE_FOODS, 'cider'];
+    const tactics = ['senko' as const, ...tacticsFor(rulesOf(c))];
+    let best: { cup: TurnChoice; place: number } | null = null;
+    for (const training of trainings)
+      for (const food of foods)
+        for (const tactic of tactics) {
+          if (best?.place === 1) break;
+          const cup: TurnChoice = { option: 0, training, food, tactic };
+          const { place } = playTurn(c, key, cup);
+          if (!best || place < best.place) best = { cup, place };
+        }
+    if (!best) continue;
+    const section = SECTIONS.reduce((x, k) => (c.ability[k] > c.ability[x] ? k : x), SECTIONS[0]!);
+    const plan: Plan = {
+      pid,
+      turns,
+      cup: best.cup,
+      place: best.place,
+      stages: c.races.map((r) => `${r.stage}${r.place}`),
+      ups,
+      quiz: { section, weather: c.ability.weather },
+    };
+    if (best.place === 1) return plan;
+    if (best.place <= FALLBACK_PLACE && (!fallback || plan.place < fallback.place)) fallback = plan;
   }
-  return out;
+  if (fallback) return fallback;
+  throw new Error('KAMO CUP まで行くカモが見つかりませんでした');
 }
 
-/** サーバーを起こす（時計は START にそろえる）。 */
+/** サーバーを起こす（時計は START にそろえる。区切りの「ひとやすみ」は出さない）。 */
 function startServer(port: number): ChildProcess {
   return spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
     env: {
@@ -98,6 +170,7 @@ function startServer(port: number): ChildProcess {
       RATE_LIMIT_PER_MIN: '10000',
       ALLOW_CLOCK: '1',
       CLOCK_OFFSET_MS: String(START - Date.now()),
+      KAMO_ADS: 'off',
       VAPID_PUBLIC_KEY: '',
       VAPID_PRIVATE_KEY: '',
     },
@@ -116,87 +189,36 @@ async function ready(base: string): Promise<void> {
   }
   throw new Error('サーバーが起きません');
 }
-/** base のサーバーの時計を、今日（日本時間）の hh:mm まで進める。 */
-async function clockTo(base: string, hhmm: string): Promise<void> {
-  const post = (ms: number) =>
-    fetch(`${base}/api/admin/clock`, {
-      method: 'POST',
-      headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
-      body: JSON.stringify({ addMs: Math.max(0, ms) }),
-    });
-  const now = Date.parse(((await (await post(0)).json()) as { now: string }).now);
-  await post(Date.parse(`${jstDay(now)}T${hhmm}:00+09:00`) - now);
-}
-
-/** 下見: 画面を使わずに同じ手順で遊び、夜の G1 を勝つかを確かめる（同じ塩・同じ日・同じ手順なら、夜の結果も同じ）。 */
-async function dryRun(plan: Plan, port: number): Promise<number> {
-  const base = `http://localhost:${port}`;
-  const srv = startServer(port);
-  try {
-    await ready(base);
-    const api = (path: string, body?: unknown) =>
-      fetch(`${base}${path}`, {
-        method: body === undefined ? 'GET' : 'POST',
-        headers: { cookie: `kc_pid=${plan.pid}`, 'content-type': 'application/json' },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-    await api('/api/kamo/season');
-    for (const t of plan.turns) {
-      await api('/api/kamo/season/slot', { kind: 'free' });
-      if (!(await api('/api/kamo/season/turn', { week: DAY, name: NAME, turn: t })).ok) return 99;
-    }
-    await api('/api/kamo/cup/prep', plan.prep);
-    await clockTo(base, '21:05');
-    const m = (await (await api('/api/kamo/cup')).json()) as { result: { order: number[]; me: number } | null };
-    return m.result && m.result.me >= 0 ? m.result.order.indexOf(m.result.me) + 1 : 99;
-  } finally {
-    srv.kill();
-  }
-}
 
 let server: ChildProcess | null = null;
 
-/** 録画のサーバーの時計を進める（進めたあとの時刻を返す）。 */
-async function addClock(ms: number): Promise<number> {
-  const r = await fetch(`${BASE}/api/admin/clock`, {
-    method: 'POST',
-    headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
-    body: JSON.stringify({ addMs: Math.max(0, ms) }),
-  });
-  return Date.parse(((await r.json()) as { now: string }).now);
-}
-/** 録画のサーバーの時計を、今日（日本時間）の hh:mm まで進める。 */
-async function toTime(hhmm: string): Promise<void> {
-  const now = await addClock(0);
-  await addClock(Date.parse(`${jstDay(now)}T${hhmm}:00+09:00`) - now);
-}
-
-/** 録画のときだけ重ねるもの: 上の字幕と、押した場所の印（ドット絵らしく四角）。開き直しても残るよう、ページを開くたびに差し込む。 */
+/**
+ * 録画のときだけ重ねるもの: 上の字幕と、押した場所の印（ドット絵らしく四角）。開き直しても残るよう、ページを開くたびに差し込む。
+ * 字幕と印は popover（いちばん上の層）にして、出しなおすたびに、開いているダイアログ（KAMO CUP に出るか）より上に出す。
+ */
 const OVERLAY = `(() => {
   const css = document.createElement('style');
-  css.textContent = '#kcap{position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#14141f;color:#ffc94a;font:700 17px/1.45 "DotGothic16",monospace;padding:9px 10px;box-shadow:inset 0 0 0 3px #ffc94a,0 4px 0 #000;text-align:center;pointer-events:none;display:none;white-space:pre-line}'
-    + '.ktap{position:fixed;width:30px;height:30px;margin:-15px 0 0 -15px;box-shadow:inset 0 0 0 4px #ffc94a;z-index:99999;pointer-events:none}'
-    + '#kdev{position:fixed;right:8px;bottom:8px;z-index:99999;background:#e0453a;color:#fbfaf4;font:700 13px/1 "DotGothic16",monospace;padding:6px 8px;box-shadow:inset 0 0 0 2px #14141f,0 3px 0 #000;pointer-events:none}';
+  css.textContent = '#kcap{position:fixed;inset:8px 8px auto 8px;margin:0;border:0;z-index:99999;background:#14141f;color:#ffc94a;font:700 17px/1.45 "DotGothic16",monospace;padding:9px 10px;box-shadow:inset 0 0 0 3px #ffc94a,0 4px 0 #000;text-align:center;pointer-events:none;white-space:pre-line;overflow:visible}'
+    + '.ktap{position:fixed;inset:auto;width:30px;height:30px;margin:-15px 0 0 -15px;padding:0;border:0;background:transparent;box-shadow:inset 0 0 0 4px #ffc94a;z-index:99999;pointer-events:none;overflow:visible}';
   const add = () => {
     document.head.appendChild(css);
     const el = document.createElement('div');
     el.id = 'kcap';
+    el.popover = 'manual';
     document.body.appendChild(el);
     const t = sessionStorage.getItem('kcap') || '';
     el.textContent = t;
-    el.style.display = t ? 'block' : 'none';
-    const dev = document.createElement('div');
-    dev.id = 'kdev';
-    dev.textContent = '開発中';
-    document.body.appendChild(dev);
+    if (t) el.showPopover();
   };
   if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
   document.addEventListener('pointerdown', (e) => {
     const d = document.createElement('div');
     d.className = 'ktap';
+    d.popover = 'manual';
     d.style.left = e.clientX + 'px';
     d.style.top = e.clientY + 'px';
     document.body.appendChild(d);
+    d.showPopover();
     setTimeout(() => d.remove(), 420);
   }, true);
 })();`;
@@ -254,29 +276,32 @@ const marks: { name: string; w: number }[] = [];
 /** 見どころの印を、今の時刻で残す。 */
 const mark = (name: string) => marks.push({ name, w: Date.now() / 1000 });
 
+/** 音のクレジット（ゲームの下のクレジットと同じ）。 */
+const CREDIT = '音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材';
 /** SNS 用の動画の、はじめと終わりの札（ゲームと同じ字・色・ロゴ。360×640 を3倍で撮る）。 */
 const CARD_CSS = `body{margin:0;width:360px;height:640px;background:#1e2140;color:#f3ead2;font-family:'DotGothic16',monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;overflow:hidden}
-img{image-rendering:pixelated}.dev{background:#e0453a;color:#fbfaf4;padding:8px 12px;font-size:20px;box-shadow:inset 0 0 0 3px #14141f,0 4px 0 #000}
-.big{font-size:30px;line-height:1.45;color:#ffc94a;text-shadow:0 3px 0 #14141f}.mid{font-size:20px;line-height:1.6}.small{font-size:12px;color:#8a8fae}
+img{image-rendering:pixelated}
+.big{font-size:30px;line-height:1.45;color:#ffc94a;text-shadow:0 3px 0 #14141f}.mid{font-size:20px;line-height:1.6}.small{font-size:11px;color:#8a8fae}
+.url{font-size:22px;color:#ffc94a;letter-spacing:1px}
 .frame{padding:14px 16px;box-shadow:inset 0 0 0 3px #ffc94a,0 4px 0 #000;background:#14141f}`;
 /** はじめ（title）か終わり（end）の札の HTML を作る。 */
 function cardHtml(kind: 'title' | 'end', base: string): string {
   const head = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>${CARD_CSS}</style></head><body>`;
   if (kind === 'title') {
-    return `${head}<div class="dev">開発中</div><div class="big">お金を賭けない<br>ドット絵の<br>カモレース</div><img src="${base}/kamo-icon-192.png" width="128" height="128" alt=""><div class="mid">つくってます</div></body></html>`;
+    return `${head}<img src="${base}/kamo-icon-192.png" width="192" height="192" alt=""><div class="big">お金を賭けない<br>ドット絵の<br>カモレース</div></body></html>`;
   }
-  return `${head}<img src="${base}/kamo-cup-title.png" style="width:{W}px" alt="KAMO CUP"><div class="frame mid">毎日0時に、新しい卵<br>毎晩21時に、G1</div><div class="dev">開発中</div><div class="small">音楽：魔王魂　効果音：効果音ラボ</div></body></html>`;
+  return `${head}<img src="${base}/kamo-cup-title.png" style="width:{W}px" alt="KAMO CUP"><div class="frame mid">毎日0時に、新しい卵<br>G1 を勝ったら KAMO CUP</div><div class="url">kamocup.app</div><div class="small">${CREDIT}</div></body></html>`;
 }
 
-/** 字幕を出す（空なら消す）。 */
+/** 字幕を出す（空なら消す）。出しなおすので、開いているダイアログより上に出る。 */
 async function cap(p: Page, text: string): Promise<void> {
   await p.evaluate((t) => {
     sessionStorage.setItem('kcap', t);
     const el = document.getElementById('kcap');
-    if (el) {
-      el.textContent = t;
-      el.style.display = t ? 'block' : 'none';
-    }
+    if (!el) return;
+    el.textContent = t;
+    if (el.matches(':popover-open')) el.hidePopover();
+    if (t) el.showPopover();
   }, text);
 }
 
@@ -291,22 +316,45 @@ async function tap(p: Page, sel: string, before = 450, after = 350): Promise<voi
   await wait(p, after);
 }
 
-/** 出走前: レース・調教・エサ・作戦を選んで走らせる。full なら最後まで見せる、そうでなければ少し見て飛ばす。 */
-async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: boolean }): Promise<void> {
-  await p.waitForSelector('[data-t]');
-  const pace = opts.slow ? 650 : 220;
-  const opt = await p.$$('[data-o]');
-  if (opt.length > 1) await tap(p, `[data-o="${st.option}"]`, pace, pace);
-  await tap(p, `[data-t="${st.training}"]`, pace, pace);
-  await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
-  if (opts.slow) await wait(p, 900);
-  await tap(p, `[data-f="${st.food}"]`, pace, pace);
-  await p.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
-  if (st.tactic && (await p.$('[data-tac]'))) await tap(p, `[data-tac="${st.tactic}"]`, pace, pace);
-  if (await p.$('[data-b]')) await tap(p, '[data-b="1"]', pace, pace);
+/**
+ * 出走前: レース・調教・エサ・作戦を選んで走らせる（はじめての1戦目は、おすすめで決まるので出走を押すだけ）。
+ * full なら最後まで見せる（goal を渡すと、自分のカモが1着でゴールした時刻に印。start はスタートの印の名前）、そうでなければ少し見て飛ばす。
+ */
+async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: boolean; goal?: string; start?: string }): Promise<void> {
+  await p.waitForSelector('[data-start]', { state: 'attached' });
+  const pace = opts.slow ? 700 : 220;
+  if (await p.$('[data-easy]')) {
+    await p.waitForSelector('[data-start]:not([disabled])', { timeout: 20000 });
+    await wait(p, 700);
+  } else {
+    if ((await p.$$('[data-o]')).length > 1) await tap(p, `[data-o="${st.option}"]`, pace, pace);
+    await tap(p, `[data-t="${st.training}"]`, pace, pace / 2);
+    await tap(p, '[data-t-ok]', pace / 2, pace);
+    await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
+    if (opts.slow) await wait(p, 900);
+    await tap(p, `[data-f="${st.food}"]`, pace, pace / 2);
+    await tap(p, '[data-f-ok]', pace / 2, pace);
+    await p.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
+    if (st.tactic && (await p.$('[data-tac]'))) await tap(p, `[data-tac="${st.tactic}"]`, pace, pace);
+  }
   await tap(p, '[data-start]', opts.slow ? 600 : 250, 0);
-  await p.waitForSelector('canvas');
-  mark('race');
+  await p.waitForSelector('[data-skip]', { timeout: 15000 });
+  mark(opts.start ?? 'race');
+  if (opts.goal) {
+    const goal = opts.goal;
+    // ゴールの瞬間（実況に1着のゴール〔ducktalk の TALK_GOAL〕か、見せ場のカットインが出たとき）
+    await p
+      .waitForFunction(
+        () => /1着|ゴールイン/.test(document.querySelector('[data-talk]')?.textContent ?? '') || !!document.querySelector('[data-cut]:not(.hide)'),
+        undefined,
+        {
+          timeout: 120000,
+          polling: 50,
+        },
+      )
+      .then(() => mark(goal))
+      .catch(() => say(`ゴールの印（${goal}）がとれませんでした`));
+  }
   if (opts.full) await p.waitForSelector('[data-next]', { timeout: 120000 });
   else {
     await wait(p, 3200);
@@ -327,39 +375,44 @@ interface MarkAt {
   count: (name: string) => number;
 }
 
-/** 15秒の切り方: つかみ → 卵 → レース → 勝ち上がり3つ → G1 のスタートとゴール → 優勝 → カード → 終わり。 */
+/** 15秒の切り方: つかみ → 卵 → 1戦目のスタート → 勝ち上がり → G1 優勝 → 出場しますか？ → KAMO CUP のゴール前と優勝 → 引退カード → 終わり。 */
 function parts15(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
   const { at, count } = m;
   const p: Part[] = [{ img: cards.title, sec: 1.4 }];
-  p.push({ from: at('egg'), to: at('hatched') + 0.6, sec: 1.6, cues: [{ se: 'hatch', at: at('hatched') }] });
-  p.push({ from: at('race') + 0.2, to: at('race') + 2.7, sec: 2.3, cues: [{ se: 'start' }] });
-  for (let k = 0; k < Math.min(3, count('up')); k++) p.push({ from: at('up', k) + 0.15, to: at('up', k) + 0.75, sec: 0.6 });
-  p.push({ from: at('cupStart') + 0.3, to: at('cupStart') + 1.1, sec: 0.8 });
-  // ゴールのあと結果の画面までは止まっているので、ゴールの3秒前からゴールまでと、結果の画面を別に
-  p.push({ from: at('cupGoal') - 3.2, to: at('cupGoal') + 0.5, sec: 3.0, cues: [{ se: 'win', at: at('cupGoal') }] });
-  p.push({ from: at('cupEnd') + 0.1, to: at('cupEnd') + 1.2, sec: 1.0 });
-  p.push({ from: at('card') + 0.3, to: at('card') + 1.8, sec: 1.4, cues: [{ se: 'card' }] });
+  p.push({ from: at('egg') + 0.4, to: at('hatched') + 0.6, sec: 1.3, cues: [{ se: 'hatch', at: at('hatched') }] });
+  p.push({ from: at('race') + 0.2, to: at('race') + 2.4, sec: 1.8, cues: [{ se: 'start' }] });
+  for (let k = 0; k < Math.min(2, count('up')); k++)
+    p.push({ from: at('up', k) + 0.15, to: at('up', k) + 0.8, sec: 0.6, cues: k === 0 ? [{ se: 'levelup' }] : [] });
+  p.push({ from: at('g1Goal') - 0.6, to: at('g1End') + 1.0, sec: 1.3, cues: [{ se: 'win', at: at('g1Goal') }] });
+  p.push({ from: at('cupAsk') + 0.3, to: at('cupAsk') + 1.6, sec: 1.2 });
+  // ゴールのあと結果の画面までは止まっているので、ゴールの少し前からカットイン（KAMO CUP 優勝！）までと、結果の画面を別に
+  p.push({ from: at('cupGoal') - 2.6, to: at('cupGoal') + 0.9, sec: 2.7, cues: [{ se: 'win', at: at('cupGoal') }] });
+  p.push({ from: at('cupEnd') + 0.1, to: at('cupEnd') + 1.0, sec: 0.7 });
+  // 引退カードは、実績の知らせ（2.6秒で消える）が消えてから
+  p.push({ from: at('card') + 2.9, to: at('card') + 4.3, sec: 1.4, cues: [{ se: 'card' }] });
   return p;
 }
 
-/** 30秒の切り方: 15秒に、名前・出走前の選び方・夜の G1 の支度・カードの中身を足して、ゆっくりめに。 */
+/** 30秒の切り方: 15秒に、名前・2戦目の出走前の選び方（レース・調教・エサ・作戦）・KAMO CUP のスタート・引退の場面を足して、ゆっくりめに。 */
 function parts30(m: MarkAt, cards: Record<'title' | 'end', string>): Part[] {
   const { at, count } = m;
-  const p: Part[] = [{ img: cards.title, sec: 2.2 }];
-  p.push({ from: at('egg') - 0.6, to: at('hatched') + 0.9, sec: 2.6, cues: [{ se: 'hatch', at: at('hatched') }] });
+  const p: Part[] = [{ img: cards.title, sec: 2.0 }];
+  p.push({ from: at('egg') - 0.4, to: at('hatched') + 0.9, sec: 2.2, cues: [{ se: 'hatch', at: at('hatched') }] });
   // 名前をつける（字幕「一羽ずつ能力がちがう」）
-  p.push({ from: at('hatched') + 1.2, to: at('named'), sec: 2.0 });
-  // 出走前: レース・調教・エサを選ぶ（速めに）
-  p.push({ from: at('paddock'), to: at('race') - 0.2, sec: 2.6 });
-  p.push({ from: at('race') + 0.2, to: at('race') + 3.4, sec: 3.0, cues: [{ se: 'start' }] });
-  for (let k = 0; k < Math.min(4, count('up')); k++)
+  p.push({ from: at('hatched') + 1.2, to: at('named'), sec: 1.6 });
+  p.push({ from: at('race') + 0.2, to: at('race') + 3.0, sec: 2.2, cues: [{ se: 'start' }] });
+  // 2戦目の出走前: レース・調教・エサ・作戦を選ぶ（速めに）
+  p.push({ from: at('paddock2'), to: at('race', 1) - 0.2, sec: 3.6 });
+  for (let k = 0; k < Math.min(3, count('up')); k++)
     p.push({ from: at('up', k) + 0.1, to: at('up', k) + 1.0, sec: 0.8, cues: k === 0 ? [{ se: 'levelup' }] : [] });
-  // 夜の G1 の支度（字幕「G1 は毎晩21時の一発勝負」）と「……そして夜21時」
-  p.push({ from: at('cupPrep'), to: at('night') + 1.2, sec: 2.6 });
-  p.push({ from: at('cupStart') + 0.2, to: at('cupStart') + 1.8, sec: 1.6, cues: [{ se: 'start' }] });
-  p.push({ from: at('cupGoal') - 4.6, to: at('cupGoal') + 0.6, sec: 4.6, cues: [{ se: 'win', at: at('cupGoal') }] });
-  p.push({ from: at('cupEnd') + 0.1, to: at('cupEnd') + 1.6, sec: 1.5 });
-  p.push({ from: at('card') + 0.3, to: at('card') + 3.0, sec: 2.6, cues: [{ se: 'card' }] });
+  p.push({ from: at('g1Goal') - 1.6, to: at('g1End') + 1.4, sec: 2.2, cues: [{ se: 'win', at: at('g1Goal') }] });
+  p.push({ from: at('cupAsk') + 0.2, to: at('cupAsk') + 2.4, sec: 2.0 });
+  p.push({ from: at('cupStart') + 0.2, to: at('cupStart') + 1.8, sec: 1.4, cues: [{ se: 'start' }] });
+  p.push({ from: at('cupGoal') - 4.2, to: at('cupGoal') + 1.0, sec: 4.2, cues: [{ se: 'win', at: at('cupGoal') }] });
+  p.push({ from: at('cupEnd') + 0.1, to: at('cupEnd') + 1.4, sec: 1.2 });
+  p.push({ from: at('farewell') + 0.2, to: at('farewell') + 1.6, sec: 1.2 });
+  // 引退カードは、実績の知らせ（2.6秒で消える）が消えてから
+  p.push({ from: at('card') + 2.8, to: at('card') + 4.8, sec: 2.4, cues: [{ se: 'card' }] });
   return p;
 }
 
@@ -451,34 +504,25 @@ function makeTeaser(
   if (r.status !== 0) throw new Error(`ffmpeg で SNS 用の動画（${total}秒）を作れませんでした`);
 }
 
+/** 勝ち上がった先のクラスの呼び名。 */
+const CLASS_LABEL: Partial<Record<string, string>> = { yosen: 'L', junkessho: '重賞', kessho: 'G1' };
+/** いつもの字幕（勝ち上がりのあいだ）。 */
+const CLIMB = 'その日のうちに\n未勝利 → L → 重賞 → G1';
+
 try {
-  // 下見: 夜の G1 を勝つ日とカモを探す（夜のコース・天気・種・名物のカモの並びは日で決まるので、日を変えながら1日3羽ずつ）
-  let found: Plan | null = null;
-  let bestPlace = 99;
-  let bestDay = 1;
-  let port = PORT + 1;
-  for (let d = 1; d <= 14 && bestPlace > 1; d++) {
-    setDay(d);
-    for (const plan of candidates(3)) {
-      const place = await dryRun(plan, port++);
-      say(`下見 ${DAY}: ${plan.stages.length}戦で G1 → 夜の G1 ${place}着`);
-      if (place < bestPlace) {
-        bestPlace = place;
-        found = plan;
-        bestDay = d;
-      }
-      if (place === 1) break;
-    }
-  }
-  if (!found) throw new Error('G1 まで行くカモが見つかりませんでした');
-  setDay(bestDay);
+  // KAMO CUP で優勝する手順を、core で先に探す（新しいサーバーにはゴーストがいないので、結果は core と同じ）
+  const plan = findPlan();
+  say(`プレイヤー ${plan.pid.slice(0, 8)}…（${DAY}。${plan.stages.join('→')} → KAMO CUP ${plan.place}着の見込み。勝ち上がり ${plan.ups.join('・')}）`);
   server = startServer(PORT);
   await ready(BASE);
-  say(`プレイヤー ${found.pid.slice(0, 8)}…（${found.stages.join('→')}→G1。夜の G1 は ${bestPlace}着の見込み）`);
 
-  const browser = await chromium.launch({ channel: 'msedge' });
+  // 広告のサーバーにはつながない（tests/e2e と同じ。読み込みの完了が遅れる）
+  const browser = await chromium.launch({
+    channel: 'msedge',
+    args: ['--host-resolver-rules=MAP pagead2.googlesyndication.com 127.0.0.1, MAP *.googlesyndication.com 127.0.0.1'],
+  });
   const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3, locale: 'ja-JP' });
-  await ctx.addCookies([{ name: 'kc_pid', value: found.pid, url: BASE }]);
+  await ctx.addCookies([{ name: 'kc_pid', value: plan.pid, url: BASE }]);
   await ctx.addInitScript(OVERLAY);
   const p = await ctx.newPage();
   const errors: string[] = [];
@@ -508,101 +552,93 @@ try {
   mark('named');
   await tap(p, '[data-go]');
 
-  // 3. 1戦目（ゆっくり、レースは最後まで）
-  await cap(p, 'レース・調教・エサを選んで、得意を読む');
-  await p.waitForSelector('[data-t]');
-  mark('paddock');
-  await raceTurn(p, found.turns[0]!, { slow: true, full: false });
+  // 3. 1戦目（おすすめの調教とエサで、出走を押すだけ）
+  await cap(p, 'はじめは「出走！」を押すだけ');
+  await raceTurn(p, plan.turns[0]!, { slow: true, full: false });
   await cap(p, '');
-  await wait(p, 2200);
-  await cap(p, 'その日のうちに、続けて最大10戦');
+  await wait(p, 2000);
 
-  // 4. 続けて勝ち上がる（G1 まで）
+  // 4. 続けて勝ち上がる（2戦目は出走前の選び方をゆっくり見せる。最後の1戦（G1 の優勝）は最後まで見せる）
   let k = 1;
   let cupDone = false;
-  for (let guard = 0; guard < 80; guard++) {
+  let upNo = 0;
+  for (let guard = 0; guard < 120; guard++) {
     await wait(p, 200);
     if (await p.$('[data-qs]')) break;
-    if (await p.$('[data-t]')) {
-      // 重賞からは作戦も。2戦目は最後まで見せる
-      await raceTurn(p, found.turns[k++]!, { slow: false, full: false });
-      await wait(p, 1300);
+    // KAMO CUP に出るかを聞くダイアログ（D257）→ 出る
+    if (await p.$('[data-cup-ask]')) {
+      mark('cupAsk');
+      await cap(p, 'G1 を勝ったら、KAMO CUP の出走権\n走ったら引退の、最後の1戦');
+      await wait(p, 2800);
+      await tap(p, '[data-cup-go]', 300, 200);
+      // KAMO CUP の出走前（10羽立て。人が足りない枠は名物のカモ）
+      await cap(p, 'KAMO CUP は10羽立て\n名物のカモも出てくる');
+      mark('cupPaddock');
+      await raceTurn(p, plan.cup, { slow: false, full: true, goal: 'cupGoal', start: 'cupStart' });
+      mark('cupEnd');
+      cupDone = true;
+      await cap(p, '');
+      await wait(p, 2600);
+      await tap(p, '[data-next]', 300, 200);
+      continue;
+    }
+    // 引退の場面（D238）
+    if (await p.$('[data-farewell-go]')) {
+      mark('farewell');
+      await cap(p, 'KAMO CUP を走ったら引退');
+      await wait(p, 2600);
+      await tap(p, '[data-farewell-go]', 300, 200);
+      continue;
+    }
+    if (await p.$('[data-start]')) {
+      const st = plan.turns[k];
+      if (!st) throw new Error('手順より多く走ろうとしました');
+      const last = k === plan.turns.length - 1;
+      if (k === 1) {
+        await cap(p, '2戦目から、レース・調教・エサ・作戦を選んで\n隠れた得意を読む');
+        mark('paddock2');
+      } else if (last) await cap(p, 'G1 を勝てば、KAMO CUP の出走権');
+      await raceTurn(p, st, { slow: k === 1, full: last, ...(last ? { goal: 'g1Goal' } : {}) });
+      if (last) {
+        mark('g1End');
+        await cap(p, 'G1 優勝！\nKAMO CUP の出走権を獲得');
+        await wait(p, 2600);
+      } else await wait(p, 1300);
+      if (k === 1) await cap(p, CLIMB);
+      k++;
       continue;
     }
     if (await p.$('[data-next]')) {
       await tap(p, '[data-next]', 300, 200);
       continue;
     }
-    if (await p.$('[data-go]')) {
-      const head = (await p.textContent('.res-head').catch(() => '')) ?? '';
-      const h = head.trim();
-      if (/L|重賞|G1|昇級|上が/.test(h)) await cap(p, /[！!]$/.test(h) ? h : `${h}！`);
+    if (await p.$('[data-go]:not([disabled])')) {
+      const h = ((await p.textContent('.res-head').catch(() => '')) ?? '').trim();
+      const to = CLASS_LABEL[plan.ups[upNo++] ?? ''];
+      await cap(p, to ? `勝ち上がり！ ${to} へ` : /[！!]$/.test(h) ? h : `${h}！`);
       mark('up');
       await wait(p, 1800);
       await tap(p, '[data-go]', 200, 200);
-      await cap(p, 'その日のうちに、続けて最大10戦');
+      await cap(p, CLIMB);
       continue;
     }
     if (await p.$('[data-quiz]')) {
       await tap(p, '[data-quiz]');
       continue;
     }
-    // 夜21時の KAMO CUP の結果
-    if (await p.$('[data-cup-watch]')) {
-      await cap(p, '21:00 今夜の G1 発走！');
-      await tap(p, '[data-cup-watch]', 900, 0);
-      await p.waitForSelector('canvas');
-      mark('cupStart');
-      // ゴールの瞬間（実況に「1着でゴール」が出たとき）
-      await p.waitForFunction(() => document.body.innerText.includes('1着でゴール'), undefined, { timeout: 120000, polling: 50 });
-      mark('cupGoal');
-      await p.waitForSelector('[data-next]', { timeout: 120000 });
-      mark('cupEnd');
-      await cap(p, '');
-      await wait(p, 3000);
-      cupDone = true;
-      continue;
-    }
-    // G1 に上がった: 今夜の調教・エサ・作戦を決めて、21時5分へ
-    if (await p.$('[data-cup-go]')) {
-      await cap(p, 'G1 は毎晩21時の一発勝負\n人のカモが5羽そろえば KAMO CUP');
-      mark('cupPrep');
-      await p.locator('.cup-box').scrollIntoViewIfNeeded();
-      await wait(p, 2600);
-      await tap(p, `[data-ct="${found.prep.training}"]`, 500, 300);
-      await tap(p, `[data-cf="${found.prep.food}"]`, 400, 300);
-      await tap(p, `[data-cc="${found.prep.tactic}"]`, 400, 300);
-      await Promise.all([p.waitForResponse((r) => r.url().includes('/api/kamo/cup/prep')), tap(p, '[data-cup-go]', 400, 0)]);
-      await wait(p, 1200);
-      await toTime('21:05');
-      await cap(p, '……そして夜21時');
-      mark('night');
-      await wait(p, 1500);
-      await p.reload();
-      await p.waitForSelector('[data-cup-watch], .season-box', { timeout: 10000 });
-      continue;
-    }
-    if (await p.$('.season-box')) {
-      if (await p.$('[data-cup] .boot')) continue;
-      if (await p.$('[data-run]')) {
-        await wait(p, 700);
-        await tap(p, '[data-run]', 300, 200);
-        continue;
-      }
-      if (!(await p.$('[data-cup-go]')) && !cupDone) {
-        await toTime('21:05');
-        await p.reload();
-        await p.waitForSelector('.season-box, [data-qs], [data-quiz]', { timeout: 10000 });
-      }
+    if (await p.$('[data-run]')) {
+      await wait(p, 700);
+      await tap(p, '[data-run]', 300, 200);
     }
   }
+  if (!cupDone) throw new Error('KAMO CUP を走れませんでした');
 
-  // 5. 読み当て
+  // 5. 読み当て（いちばん得意な区間と天気）
   await p.waitForSelector('[data-qs]');
   await cap(p, '引退したら、隠れた得意を読み当て');
   await wait(p, 1800);
-  await tap(p, '[data-qs="swim"]', 500, 300);
-  await tap(p, '[data-qw="ame"]', 500, 300);
+  await tap(p, `[data-qs="${plan.quiz.section}"]`, 500, 300);
+  await tap(p, `[data-qw="${plan.quiz.weather}"]`, 500, 300);
   if (await p.$('[data-qt]')) await tap(p, '[data-qt]', 500, 300);
   await tap(p, '[data-answer]', 600, 0);
   await tap(p, '[data-end-skip]', 600, 0);
@@ -612,10 +648,10 @@ try {
   mark('card');
   await cap(p, '結果は「上位〇%」の引退カードに\n答えは載らないので、そのままシェア');
   await p.locator('.card-png').scrollIntoViewIfNeeded();
-  await wait(p, 4500);
+  await wait(p, 5500);
   await p.mouse.wheel(0, 500);
   await wait(p, 2200);
-  await cap(p, 'KAMO CUP（カモカップ）\n毎日の卵と、毎晩21時のレース');
+  await cap(p, 'KAMO CUP（カモカップ）\n毎日0時に新しい卵・G1 を勝ったら KAMO CUP');
   await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
   await wait(p, 3500);
 
@@ -632,7 +668,7 @@ try {
   await cardCtx.close();
   await ctx.close();
   await browser.close();
-  say(`録画 ${Math.round((Date.now() - started) / 1000)} 秒・${frames.length} コマ`);
+  say(`録画 ${Math.round((Date.now() - started) / 1000)} 秒・${frames.length} コマ・印 ${marks.map((x) => x.name).join(',')}`);
   if (errors.length) throw new Error(`画面のエラー: ${errors.join('\n')}`);
   if (frames.length < 2) throw new Error('コマが届きませんでした');
   // コマを届いた時刻どおりに並べる（画面が変わらないあいだはコマが来ないので、前のコマを長く出す）
@@ -677,7 +713,7 @@ try {
     makeTeaser(frames, cards, t.sec, t.sec === 15 ? parts15 : parts30, t.out);
     say(`SNS 用（${t.sec}秒）: ${t.out}${existsSync(t.out) ? '' : '（見つかりません）'}`);
   }
-  rmSync(RAW, { recursive: true, force: true });
+  if (!process.env.KEEP_RAW) rmSync(RAW, { recursive: true, force: true });
   say('完了');
 } catch (e) {
   process.stderr.write(`${(e as Error).stack}\n`);
