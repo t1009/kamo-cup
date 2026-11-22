@@ -17,8 +17,8 @@ PUBLIC_ORIGIN = "https://kamocup.app"
 # 規約・プライバシーに出す運営者と問い合わせ先（公開前に入れる）
 KAMO_OPERATOR = "KAMO CUP 運営"
 KAMO_CONTACT = "kamocup.game@gmail.com"
-# ベータの席の数（先着。0 で席なし。D184）と、満席のときに案内する公式の SNS の URL
-KAMO_BETA_SEATS = "30"
+# ベータの席の数（先着。0 で席なし。D184）と、満席のときに案内する公式の SNS の URL。宣伝を始めるので席はやめた（D271。だれでも遊べる）
+KAMO_BETA_SEATS = "0"
 KAMO_SNS_URL = "https://x.com/kamocup"
 # 発走の通知（D261）の公開鍵。秘密鍵は Secrets の VAPID_PRIVATE_KEY。鍵は `npx tsx scripts/make-vapid.ts` で作る（空なら通知のボタンを出さない）
 VAPID_PUBLIC_KEY = "BJj_75aS65czT8CZbSQvoPOuVbP6kPftyDJp9F9DWMOvjxDykpR55SMIAKGt_Rw3_38u3PzrdD-vKnlTYDHYra0"
