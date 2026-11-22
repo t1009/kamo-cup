@@ -724,6 +724,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   if (done) void fillStablePicker();
   void fillVsBox();
   void showHall();
+  void fillRoomPredict();
   void showNews();
   void refreshWallet().then(() => {
     const el = app.querySelector('[data-pt]');
@@ -1630,6 +1631,7 @@ function eggScreen(): void {
     parentsSaving = fillParents();
   }
   void showHall();
+  void fillRoomPredict();
   void showNews();
   app.querySelector('[data-week]')?.addEventListener('click', () => void weekScreen());
   app.querySelector('[data-shop]')?.addEventListener('click', () => void shopScreen());
@@ -1997,6 +1999,7 @@ function paddock(): void {
     <div role="heading" aria-level="1" class="res-head dot">${hasKamoCupTicket(c) ? tr('KAMO CUP（最後の1戦）') : esc(stageTitle(c))}</div>
     ${guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
     <div data-risk-slot>${hasKamoCupTicket(c) ? '' : riskLine(c, option?.grade ?? c.stage)}</div>
+    <div data-room-votes></div>
     <div class="auto-pick adv"><button class="go dot" data-auto>${tr('おまかせで出走')}</button><span class="small muted">${tr('おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から')}</span></div>
     ${
       first
@@ -2209,6 +2212,8 @@ function paddock(): void {
     );
   };
 
+  // みんなで予想（D244）: 配信者なら、リスナーの予想の人数
+  void fillRoomVotes();
   // レースを変える（D219）: 調教・エサのあとでも、出走を押すまでは選び直せる（出走表は選んだレースで描き直す）
   app.querySelector('[data-o-change]')?.addEventListener('click', (ev) => {
     (ev.currentTarget as HTMLElement).closest('section')?.classList.add('reopen');
@@ -3860,11 +3865,87 @@ function versusMenuScreen(): void {
   void fillRoomBox();
 }
 
+/** みんなで予想（D244）の選びかたと、画面の言葉。 */
+type RoomChoice = 'win' | 'top3' | 'out';
+const ROOM_CHOICES: readonly RoomChoice[] = ['win', 'top3', 'out'];
+const ROOM_CHOICE_LABEL: Record<RoomChoice, string> = { win: '勝つ', top3: '2・3着', out: '4着以下' };
+
+/** みんなで予想の人数の1行（「勝つ 3人・2・3着 1人・4着以下 0人」）。 */
+function roomVotesLine(counts: Record<RoomChoice, number>): string {
+  return ROOM_CHOICES.map((c) => `${tr(ROOM_CHOICE_LABEL[c])} <b>${counts[c]}</b>${tr('人')}`).join('　');
+}
+
+/** 出走前の画面: 配信者に、部屋のリスナーの予想の人数を出す（実況で読み上げられるように。部屋がなければ出さない）。 */
+async function fillRoomVotes(): Promise<void> {
+  try {
+    const st = await api<RoomState>('/api/kamo/room');
+    const box = app.querySelector<HTMLElement>('[data-room-votes]');
+    if (!box || !st.predict) return;
+    box.innerHTML = `<section class="frame small room-votes">${px('kuma', 1)}${tr('みんなの予想')}（${st.predict.raceNo + 1}${tr('戦目')}）<div class="room-votes-line">${roomVotesLine(st.predict.counts)}</div></section>`;
+  } catch {
+    /* 出さない */
+  }
+}
+
+/** リスナーの「みんなで予想」の中身（サーバーから）。 */
+interface RoomPredict {
+  open: { host: string; raceNo: number; counts: Record<RoomChoice, number>; mine: RoomChoice | null } | null;
+  results: { raceNo: number; place: number; mine: RoomChoice; won: boolean; pt: number }[];
+}
+
+/** 当たり・はずれを見せる、終わったレースの数。 */
+const ROOM_RESULTS_SHOWN = 3;
+
+/** ホーム: 部屋に入っているリスナーの「みんなで予想」の欄（配信者のカモの次のレースの着を予想。D244）。 */
+async function fillRoomPredict(anchor = '[data-news]'): Promise<void> {
+  let v: RoomPredict;
+  try {
+    v = await api<RoomPredict>('/api/kamo/room/predict');
+  } catch {
+    return;
+  }
+  if (!v.open && !v.results.length) return;
+  const news = app.querySelector(anchor);
+  if (!news) return;
+  const sec = document.createElement('section');
+  sec.className = 'frame room-predict';
+  sec.dataset.roomPredict = '';
+  news.insertAdjacentElement('beforebegin', sec);
+  const draw = (x: RoomPredict) => {
+    const open = x.open
+      ? `<div class="small">${esc(
+          tr('{0}さんのカモの次のレース（{1}戦目）は？')
+            .replace('{0}', x.open.host)
+            .replace('{1}', String(x.open.raceNo + 1)),
+        )}</div>
+        <div class="train">${ROOM_CHOICES.map((c) => `<button class="chip big" data-rp="${c}" aria-pressed="${x.open?.mine === c}">${tr(ROOM_CHOICE_LABEL[c])}<span class="fx">${x.open?.counts[c] ?? 0}${tr('人')}</span></button>`).join('')}</div>`
+      : `<div class="small">${tr('配信者のカモは引退しました。次の卵を待ちましょう')}</div>`;
+    const res = x.results
+      .slice(0, ROOM_RESULTS_SHOWN)
+      .map(
+        (r) =>
+          `<div class="small">${r.raceNo + 1}${tr('戦目')}　${placeStr(r.place)}　${tr(ROOM_CHOICE_LABEL[r.mine])}${tr('と予想')} → ${r.won ? `<b class="hit">${tr('当たり')} +${r.pt} pt</b>` : tr('はずれ')}</div>`,
+      )
+      .join('');
+    sec.innerHTML = enPunct(`<h2>${tr('みんなで予想')}</h2>${open}${res}`);
+    sec.querySelectorAll<HTMLButtonElement>('[data-rp]').forEach((b) =>
+      b.addEventListener('click', () => {
+        void api<RoomPredict>('/api/kamo/room/predict', { choice: b.dataset.rp })
+          .then(draw)
+          .catch(() => undefined);
+      }),
+    );
+  };
+  draw(v);
+}
+
 /** 部屋のようす（D243）。 */
 interface RoomState {
   code: string | null;
   members: number;
   joined: { code: string; host: string } | null;
+  /** みんなで予想（D244）の人数（配信者のとき）。 */
+  predict?: { raceNo: number; counts: Record<RoomChoice, number> } | null;
 }
 
 /** 「リスナー参戦」の欄: 部屋がなければ作るボタン、あれば合言葉・リンク・リスナーの数。入っている部屋も出す。 */
@@ -3925,7 +4006,9 @@ async function joinRoomScreen(code: string): Promise<void> {
   mount(`
     <div role="heading" aria-level="1" class="res-head dot" data-room-joined>${tr('リスナー参戦')}</div>
     <section class="frame small center${ok ? '' : ' err'}">${esc(text)}</section>
+    <div data-rp-anchor></div>
     <div class="go-dock"><button class="go dot" data-to-home>${tr('今日のカモへ')}</button></div>`);
+  if (ok) void fillRoomPredict('[data-rp-anchor]');
   app.querySelector('[data-to-home]')!.addEventListener('click', () => void goHome(), { once: true });
 }
 

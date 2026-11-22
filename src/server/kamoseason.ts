@@ -13,6 +13,7 @@
  */
 import { FIRST_EGG_RANK_FROM, prizePt } from '../core/duckrace.ts';
 import type { GameCtx, Who } from './ctx.ts';
+import { recordRoomResult } from './kamoroom.ts';
 import { GameError, textOf } from './ctx.ts';
 import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, careerV2, dayRaceCap, PREMIUM_FOODS, ALL_EGGS_FROM, type Rival } from '../core/duckrace.ts';
 import { titleNames } from './kamotitles.ts';
@@ -316,6 +317,9 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   const gain = prizePt(v.week, eggNo, c.prize) - prizePt(v.week, eggNo, before?.career.prize ?? 0);
   await creditPrize(ctx, who.playerId, v.week, eggNo, turns.length, gain, c.name);
   await ctx.db.run('INSERT OR IGNORE INTO kamo_day (player_id, date) VALUES (?, ?)', who.playerId, today);
+  // みんなで予想（D244）: 部屋のある配信者なら、このレースの着を残す（予想の締め切りと精算）
+  const lastRace = c.races[c.races.length - 1];
+  if (lastRace) await recordRoomResult(ctx, who.playerId, v.week, eggNo, turns.length - 1, lastRace.place);
   return getSeason(ctx, who.playerId);
 }
 

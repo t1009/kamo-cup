@@ -58,7 +58,7 @@ import {
   studCandidates,
 } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
-import { joinRoom, openRoom, roomState } from './kamoroom.ts';
+import { joinRoom, openRoom, placeRoomPick, roomPredictView, roomState } from './kamoroom.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { HTTP } from './http.ts';
@@ -480,6 +480,18 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/room', async (c) => {
     const pid = playerId(c, false);
     return c.json(pid ? await roomState(ctx, pid) : { code: null, members: 0, joined: null });
+  });
+  /** みんなで予想（D244）: リスナーの予想の画面（終わったレースは精算する）。 */
+  app.get('/api/kamo/room/predict', async (c) => {
+    const pid = playerId(c, false);
+    return c.json(pid ? await roomPredictView(ctx, pid) : { open: null, results: [] });
+  });
+  /** みんなで予想: 配信者の次のレースを予想する（{ choice: 'win' | 'top3' | 'out' }）。 */
+  app.post('/api/kamo/room/predict', async (c) => {
+    limit(c);
+    const w = await who(c);
+    await placeRoomPick(ctx, w, await c.req.json().catch(() => null));
+    return c.json(await roomPredictView(ctx, w.playerId));
   });
   /** リスナー参戦: 合言葉で部屋に入る（リスナー）。 */
   app.post('/api/kamo/room/join', async (c) => {

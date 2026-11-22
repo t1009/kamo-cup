@@ -2963,3 +2963,17 @@ body.big #app .form-note {
 .room-url {
   overflow-wrap: anywhere;
 }
+
+/* みんなで予想（D244）。配信者の出走前の人数は、目立つ黄色の字 */
+.room-votes b,
+.room-predict .fx {
+  color: var(--yellow);
+}
+/* 押した札（黄色の地）の人数は、黒い字で */
+.room-predict [aria-pressed='true'] .fx {
+  color: var(--ink);
+}
+.room-votes-line {
+  margin-top: 4px;
+  font-size: 16px;
+}

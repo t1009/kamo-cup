@@ -975,6 +975,13 @@ async function roomFlow(width: number): Promise<void> {
   await fan.goto(`${BASE}/duck.html?join=${code}`);
   await fan.waitForSelector('[data-room-joined]');
   assert.match((await fan.textContent('main')) ?? '', /さんの部屋に入りました/, 'リスナーが部屋に入れない');
+  // みんなで予想（D244）: 入ってすぐ、配信者のカモの次のレース（2戦目）を「勝つ」と予想できる
+  await fan.waitForSelector('[data-rp="win"]');
+  assert.match((await fan.textContent('[data-room-predict]')) ?? '', /2戦目/, 'みんなで予想に、配信者の次のレースが出ない');
+  await fan.click('[data-rp="win"]');
+  await fan.waitForSelector('[data-rp="win"][aria-pressed="true"]');
+  await noOverflow(fan, `みんなで予想（${width}px）`);
+  if (process.env.E2E_SHOTS) await fan.locator('[data-room-predict]').screenshot({ path: `${process.env.E2E_SHOTS}/room-predict-${width}.png` });
   await fan.click('[data-to-home]');
   await fan.waitForSelector('[data-egg], .season-box, [data-run]');
   await host.reload();
@@ -982,6 +989,13 @@ async function roomFlow(width: number): Promise<void> {
   await host.click('[data-versus]');
   await host.waitForSelector('[data-room-code]');
   assert.match((await host.textContent('[data-room-info]')) ?? '', /入ったリスナー\s*1\s*人/, '配信者の欄でリスナーが1人にならない');
+  // 配信者の出走前の画面に、みんなの予想の人数（実況で読み上げる）
+  await host.goto(`${BASE}/duck.html`);
+  await host.waitForSelector('[data-run]');
+  await host.click('[data-run]');
+  await host.waitForSelector('.room-votes');
+  assert.match((await host.textContent('.room-votes')) ?? '', /勝つ\s*1\s*人/, '配信者の出走前に、みんなの予想の人数が出ない');
+  if (process.env.E2E_SHOTS) await host.locator('.room-votes').screenshot({ path: `${process.env.E2E_SHOTS}/room-votes-${width}.png` });
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
   say(`${width}px: リスナー参戦（部屋を作る → リンクで入る → リスナー1人。D243）`);
