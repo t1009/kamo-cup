@@ -621,6 +621,7 @@ const SEED_SALT = {
   tacticWits: 0x2f6b1d93,
   gateSlip: 0x5d2b7a13,
   fieldRecord: 0x3a91c5e7,
+  daySwing: 0x4f1bbcdd,
 } as const;
 const SEX_HASH = { mul: 0x9e3779b1, topBit: 31 } as const;
 
@@ -650,6 +651,25 @@ export function hashSeed(s: string): number {
 const CPU_APT = { base: 12, perLevel: 5, spread: 4 } as const;
 /** CPU の相手の区間の重みの下限（卵は EGG_FLOOR）。 */
 const CPU_FLOOR = 0.2;
+/**
+ * 決まりの版4（D273）の CPU: 区間の適性の合計のでたらめの幅（spread）をせまく、重みの下限（floor）を上げて、陸・水・空の片寄りをおさえる。
+ * 上限（10）をこえた分は、ほかの区間に回す（削ると、かえって弱いカモになって幅が広がっていた）。同じクラスの強さがそろう。
+ */
+const CPU_APT_V4 = { floor: 0.6 } as const;
+/**
+ * 版4の CPU の区間の適性の合計の平均（クラスの強さ。版3の CPU の平均にそろえる。版3は上限で削られた分だけ平均が下がっていた）。
+ * 合計は、この平均の切り捨てか切り上げのどちらか（平均がちょうどになる割合で）。クラスごと。
+ */
+const CPU_SUM_V4: Record<Exclude<Stage, 'retired'>, number> = { maiden: 17.0, yosen: 19.9, junkessho: 20.4, g2: 21.55, kessho: 23.75 };
+/** CPU の強さをそろえ、その日の調子のぶれを大きくする決まりの版（D273）。 */
+export const FIELD_BALANCE_RULES = 4;
+/**
+ * その日の調子のぶれ（D273。決まりの版4から）: 出走表の全員の調子に、レースごとに足す乱れの大きさ（3つの乱数の和で山なりに。±DAY_SWING×3 まで）。
+ * 能力の差がそのまま着順になりすぎていた（いちばん人気の勝率 68%）のを、46〜53% くらいに。出走前の表情は、この調子を手がかりにする。
+ */
+const DAY_SWING = 0.1;
+/** 3つの乱数の和の真ん中（0〜3 の真ん中）。 */
+const SWING_CENTER = 1.5;
 /** 卵の持久力（base ＋ 0〜spread-1 のでたらめ）。 */
 const EGG_STAMINA = { base: 5, spread: 2 } as const;
 /** CPU の相手の持久力（base ＋ 0〜spread-1 のでたらめ ＋ level×perLevel を丸めたもの。1〜10）。 */
@@ -657,25 +677,38 @@ const CPU_STAMINA = { base: 3, spread: 5, perLevel: 2 } as const;
 /** 好物が得意な区間のエサになる割合（残りはほかの2つのどちらか）。 */
 const FAV_MATCH = 0.6;
 
+/** CPU の区間の適性の合計（roll は 0〜1 の乱数。版4は平均 v4Mean の切り捨てか切り上げ、版3までは base ＋ level×perLevel ＋ でたらめ）。 */
+function cpuSum(roll: number, level: number, v4Mean: number | undefined): number {
+  if (v4Mean === undefined) return CPU_APT.base + level * CPU_APT.perLevel + Math.floor(roll * CPU_APT.spread);
+  return Math.floor(v4Mean) + (roll < v4Mean - Math.floor(v4Mean) ? 1 : 0);
+}
+
 /**
  * 能力を作る。
  * @param level 0 = 弱い相手、1 = 強い相手
  * @param fixedSum 区間の適性の合計（卵は一定にして、当たり外れの日をつくりすぎない）
  * @param leans 寄せる区間（血統。親の得意な区間ごとに重みを PARENT_LEAN だけ足す。D128）
+ * @param balanced 決まりの版4の CPU（D273。強さの幅と片寄りをおさえる）
  */
-export function makeAbility(r: () => number, level: number, fixedSum?: number, leans: readonly Section[] = []): Ability {
-  const sum = fixedSum ?? CPU_APT.base + level * CPU_APT.perLevel + Math.floor(r() * CPU_APT.spread);
-  const floor = fixedSum ? EGG_FLOOR : CPU_FLOOR;
+export function makeAbility(r: () => number, level: number, fixedSum?: number, leans: readonly Section[] = [], balanced = false): Ability {
+  // クラスは、強さ（OPPONENT_LEVEL）から引く
+  const cls = balanced ? (Object.keys(OPPONENT_LEVEL) as (keyof typeof OPPONENT_LEVEL)[]).find((k) => OPPONENT_LEVEL[k] === level) : undefined;
+  const v4Mean = cls ? CPU_SUM_V4[cls] : undefined;
+  // 合計のでたらめは、卵（fixedSum）では引かない（乱数の並びを前のままに）
+  const sum = fixedSum ?? cpuSum(r(), level, v4Mean);
+  const floor = fixedSum ? EGG_FLOOR : balanced ? CPU_APT_V4.floor : CPU_FLOOR;
   const w = [r() + floor, r() + floor, r() + floor];
   for (const s of leans) w[(['run', 'swim', 'fly'] as const).indexOf(s)]! += PARENT_LEAN;
   const ws = w[0]! + w[1]! + w[2]!;
   // 卵（合計を決めたとき）は、端数を大きい順に配って合計をちょうど sum にする（四捨五入だと ±1 ずれて、強さの合計がそろわなかった。D128）
-  const apt = fixedSum
-    ? exactSplit(
-        w.map((x) => (x / ws) * sum),
-        sum,
-      )
-    : w.map((x) => Math.max(1, Math.min(APT_MAX, Math.round((x / ws) * sum))));
+  // 版4の CPU（D273）も、合計をちょうどにして上限をこえた分をほかへ回す
+  const apt =
+    fixedSum || balanced
+      ? exactSplit(
+          w.map((x) => (x / ws) * sum),
+          Math.round(sum),
+        )
+      : w.map((x) => Math.max(1, Math.min(APT_MAX, Math.round((x / ws) * sum))));
   return {
     run: apt[0]!,
     swim: apt[1]!,
@@ -1680,6 +1713,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: 2, from: '2026-11-16' },
   // 版3（D216）: コースが増える（水だけ・陸だけ・空だけ・空のない・交互など）
   { version: 3, from: '2026-11-22' },
+  // 版4（D273）: 同じクラスの CPU の強さをそろえ、その日の調子のぶれを大きくする（能力の差がそのまま着順になりすぎていた）
+  { version: 4, from: '2026-11-24' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;
@@ -2693,6 +2728,8 @@ export function nextField(
   const extraRng = rng(opt.seed ^ SEED_SALT.fieldExtra);
   // 作戦のある出走表か（L から。版2からは未勝利戦も。D202）。自分の作戦は、選べるときだけ
   const tournament = tacticsInField(c);
+  // 決まりの版4（D273）: CPU の強さをそろえ、その日の調子のぶれを足す
+  const balanced = rulesOf(c) >= FIELD_BALANCE_RULES;
   // 選べない作戦（版2の日の大逃げなど。D234）は自在で走る
   const mine = canPickTactic(c) && tacticsFor(rulesOf(c)).includes(tactic) ? tactic : 'jizai';
   const used = new Set<string>([c.name]);
@@ -2723,7 +2760,7 @@ export function nextField(
       continue;
     }
     // 能力・調子・見た目を先に引き、名前は別の乱数で選ぶ（自分のカモの名前で、相手の強さが変わらないように）
-    const ability = makeAbility(r, level);
+    const ability = makeAbility(r, level, undefined, [], balanced);
     const cond = (r() - RAND_CENTER) * CPU_COND_SPREAD;
     const look = Math.floor(r() * LOOK_COUNT);
     const names = duckNamesFor(c.date);
@@ -2755,6 +2792,11 @@ export function nextField(
       const la = legendAbility(lg.name);
       field.push({ name: lg.name, lane, ability: la, cond: 0, look: lg.look, tactic: t, ...rec(undefined, la, lane) });
     } else field.push({ name: nm, lane, ability, cond, look, tactic: t, ...rec(undefined, ability, lane) });
+  }
+  // その日の調子のぶれ（D273。版4から）: 全員の調子に、レースごとの乱れを足す（別の乱数で。ほかの並びは変えない）
+  if (balanced) {
+    const sw = rng(opt.seed ^ SEED_SALT.daySwing);
+    for (const e of field) e.cond += (sw() + sw() + sw() - SWING_CENTER) * 2 * DAY_SWING;
   }
   return { field, option: opt };
 }

@@ -289,9 +289,8 @@ describe('現役生活', () => {
     expect(rulesFor('2026-11-09')).toBe(1);
     expect(rulesFor(RULES.at(-1)!.from)).toBe(RULES_LATEST);
     expect(RULES.every((r, k) => k === 0 || r.from > RULES[k - 1]!.from)).toBe(true);
-    // 新しい版を足すときは月曜から（週の途中のシーズンを変えない）。版3は、毎日の卵（D147）になってからの版で、
-    // プレイヤーが持ち主だけのうちに1日早めた（2026-11-22 の日曜から。D247）
-    for (const r of RULES) if (r.version !== 3) expect(new Date(`${r.from}T00:00:00Z`).getUTCDay()).toBe(1);
+    // 版2までは月曜から（1週間のシーズンの途中を変えない）。版3からは毎日の卵（D147）なので、どの曜日からでもよい（版3は日曜、版4は火曜。D247・D273）
+    for (const r of RULES) if (r.version <= 2) expect(new Date(`${r.from}T00:00:00Z`).getUTCDay()).toBe(1);
     expect(RULES.find((r) => r.version === 3)?.from).toBe('2026-11-22');
   });
 

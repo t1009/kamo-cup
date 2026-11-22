@@ -1,0 +1,60 @@
+/**
+ * 決まりの版4（D273。持ち主の「同じクラスなはずなのに実力差が大きすぎませんか」「この出走表はみていて面白くない」）のテスト。
+ * 2026-11-24 の卵から: CPU の区間の能力の幅と割り振りの片寄りをおさえ（同じクラスの強さをそろえる）、その日の調子のぶれを大きくする
+ * （能力の差がそのまま着順になりすぎていた。いちばん人気の勝率 68%、7割以上勝つカモがいるレースが約半分）。前の日の卵の出走表は前のまま。
+ */
+import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { newCareer, nextField, raceOptions, rulesFor, type Career, type Stage } from '../src/core/duckrace.ts';
+
+const STAGES: Stage[] = ['maiden', 'yosen', 'junkessho', 'kessho'];
+
+/** その日の卵の、i 番目のカモ（クラスを順に替える。未勝利戦より上は1戦勝ったことにする）。 */
+function duck(date: string, i: number): { c: Career; key: string } {
+  const key = `fp-${i}`;
+  const c = {
+    ...newCareer(date, key),
+    stage: STAGES[i % STAGES.length]!,
+    races: i % STAGES.length ? [{ stage: 'maiden' as const, place: 1, training: 'rest' as const, splits: [1, 1, 1] }] : [],
+  };
+  return { c, key };
+}
+
+describe('決まりの版4（D273）', () => {
+  it('2026-11-24 の卵から版4', () => {
+    expect(rulesFor('2026-11-23')).toBe(3);
+    expect(rulesFor('2026-11-24')).toBe(4);
+  });
+
+  it('版3の日の出走表は前のまま（走った記録を同じに再現するため）', () => {
+    const h = createHash('sha256');
+    for (let i = 0; i < 40; i++) {
+      const { c, key } = duck('2026-11-23', i);
+      for (const opt of raceOptions(c, key)) h.update(JSON.stringify(nextField(c, key, 'run', opt).field));
+    }
+    expect(h.digest('hex').slice(0, 16)).toBe('bc01070462669915');
+  });
+
+  it('版4の G1 の CPU は、区間の能力の合計が せまい幅にそろう（版3は 17〜28 と開いていた）', () => {
+    const sums: number[] = [];
+    for (let i = 0; i < 200; i++) {
+      const key = `b4-${i}`;
+      const c: Career = { ...newCareer('2026-11-24', key), stage: 'kessho', races: [{ stage: 'maiden', place: 1, training: 'rest', splits: [1, 1, 1] }] };
+      for (const e of nextField(c, key, 'run', raceOptions(c, key)[0]).field) if (!e.isPlayer) sums.push(e.ability.run + e.ability.swim + e.ability.fly);
+    }
+    expect(Math.max(...sums) - Math.min(...sums)).toBeLessThanOrEqual(5);
+  });
+
+  it('版4は、その日の調子のぶれが大きい（CPU の調子の幅が版3より広い）', () => {
+    const spread = (date: string) => {
+      const conds: number[] = [];
+      for (let i = 0; i < 60; i++) {
+        const key = `j-${i}`;
+        const c: Career = { ...newCareer(date, key), stage: 'yosen', races: [{ stage: 'maiden', place: 1, training: 'rest', splits: [1, 1, 1] }] };
+        for (const e of nextField(c, key, 'run', raceOptions(c, key)[0]).field) if (!e.isPlayer) conds.push(e.cond);
+      }
+      return Math.max(...conds) - Math.min(...conds);
+    };
+    expect(spread('2026-11-24')).toBeGreaterThan(spread('2026-11-23') * 2);
+  });
+});
