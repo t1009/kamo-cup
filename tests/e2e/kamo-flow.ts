@@ -456,7 +456,22 @@ async function play(width: number): Promise<void> {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/dressup-shop-${width}.png`, fullPage: true });
   await page.click('[data-back]');
   await page.waitForSelector('.season-box');
-  say(`${width}px: お店の着せ替え（${dressed ? 'シルクハットを買ってかぶった' : 'pt が足りず、買うボタンは押せない'}。${shopPt} pt）`);
+  // 今日のカモの画面から着せ替え（D258）: かぶりものを持っていれば「着せ替え」。生まれつきにもどして、またかぶる
+  if (dressed) {
+    await page.click('[data-dress]');
+    await page.waitForSelector('dialog.sheet [data-hat-shop]');
+    await noOverflow(page, `今日のカモの画面からの着せ替え（${width}px）`);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/dressup-home-${width}.png` });
+    await page.click('dialog.sheet [data-unequip="hat"]');
+    await page.waitForFunction(() => !document.querySelector('dialog.sheet [data-hat="hat3"] .tag.yellow'));
+    assert.equal(await page.locator('dialog.sheet [data-unequip="hat"]').count(), 0, '生まれつきにもどしたのに「生まれつきにもどす」が残る');
+    await page.click('dialog.sheet [data-equip="hat3"]');
+    await page.waitForSelector('dialog.sheet [data-hat="hat3"] .tag.yellow');
+    await page.click('dialog.sheet [data-close]');
+  } else assert.equal(await page.locator('[data-dress]').count(), 0, 'かぶりものを持っていないのに「着せ替え」がある');
+  say(
+    `${width}px: お店の着せ替え（${dressed ? 'シルクハットを買ってかぶった → 今日のカモの画面から、生まれつきにもどして、またかぶった' : 'pt が足りず、買うボタンは押せない'}。${shopPt} pt）`,
+  );
   // 記録（D226）: 連続・図鑑・実績は、ホームの1つの欄から。実績の一覧は記録の画面から（ホームに「0/47」の欄を別に出さない）
   assert.equal(await page.locator('.season-box ~ [data-titlebar], [data-titlebar]').count(), 0, 'ホームに実績の欄が別にある');
   await page.click('[data-album]');

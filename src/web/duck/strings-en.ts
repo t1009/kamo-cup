@@ -308,6 +308,9 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  着せ替え: 'Dress up',
+  'かぶりものは、これから育てるカモにもかぶせます。いつでも替えたり、生まれつきにもどしたりできます（今日のカモの画面の「着せ替え」から）':
+    'The hat stays on for the ducks you raise next. Change it or go back to the natural look any time ("Dress up" on the duck screen)',
   'KAMO CUP の出走権': 'KAMO CUP entry',
   '{name}は G1 を勝ったので、KAMO CUP に出られます。出場しますか？': '{name} won a G1, so it can enter the KAMO CUP. Enter now?',
   'KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。まだ走るなら、G1・G2・G3 を走りつづけて、あとで出られます。ただし、出る前に衰えきると、出られずに引退です。':

@@ -721,7 +721,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
     ${done ? '' : todayBar(v.week)}
     <section class="frame season-box">
-      <div class="season-duck">${myDuck(c.look, DUCK_SCALE_CARD, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>
+      <div class="season-duck">${myDuck(c.look, DUCK_SCALE_CARD, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>${hasHats() ? ` <button class="btn mini" data-dress>${tr('着せ替え')}</button>` : ''}
         <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${esc(recordLine(c, lang === 'en'))}・${tr('このカモの賞金')} ${c.prize} pt</span></div>
         ${c.lineage ? `<div class="small lineage">${lineageLine(c.lineage)}</div>` : ''}${v.pedigree ? pedigreeHtml(c.name, v.pedigree) : ''}
         ${done ? '' : `<div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>`}${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
@@ -738,6 +738,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     <div class="btns nav-small"><button class="btn dot" data-predict>${tr('予想する')}</button><button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-versus>${tr('友だちと勝負')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button></div>
     ${!done && careerV2(c) && c.races.length > 0 && !unseenCup && !v.g1Wait ? `<div class="center"><button class="link small" data-retire>${tr('このカモを引退させる')}</button></div>` : ''}`);
   app.querySelector('[data-run]')?.addEventListener('click', () => void startSeasonRace(), { once: true });
+  app.querySelector('[data-dress]')?.addEventListener('click', () => void dressSheet());
   app.querySelector('[data-next-egg]')?.addEventListener('click', () => void hatchNextEgg(), { once: true });
   app.querySelector('[data-retire]')?.addEventListener('click', () => confirmRetire(c));
   app.querySelector('[data-cup-watch]')?.addEventListener('click', () => watchCup(v), { once: true });
@@ -5225,8 +5226,9 @@ function shopBodyHtml(w: Wallet): string {
 /**
  * お店のボタンの動き（買う・つける・はずす）。買うときは、もう一度「買う」を押して決める（D219。持ち主の「間違えて選択すると戻れない」）。
  * 終わったら中身を描きなおし、上の pt の帯と、画面の自分のカモの絵（着せ替え）も合わせる。
+ * @param render 描きなおす中身（お店ぜんぶ・着せ替えのシートは、かぶりものの欄だけ）
  */
-function bindShop(root: HTMLElement): void {
+function bindShop(root: HTMLElement, render: (w: Wallet) => string = shopBodyHtml): void {
   const post = async (path: string, body: unknown) => {
     const msg = root.querySelector('[data-shop-msg]');
     try {
@@ -5244,8 +5246,8 @@ function bindShop(root: HTMLElement): void {
       const before = wallet?.pt;
       wallet = r;
       sfx('reward');
-      root.innerHTML = enPunct(shopBodyHtml(r));
-      bindShop(root);
+      root.innerHTML = enPunct(render(r));
+      bindShop(root, render);
       showPtBar(before);
       redrawMyDucks();
     } catch {
@@ -5290,6 +5292,19 @@ async function shopSheet(): Promise<void> {
   bindShop(sheet.querySelector<HTMLElement>('[data-shop-root]')!);
 }
 
+/** かぶりものを1つでも持っているか（今日のカモの画面に「着せ替え」を出すか。D258）。 */
+function hasHats(): boolean {
+  return !!wallet && HAT_DECOS.some((d) => wallet!.owned.includes(d.id));
+}
+
+/** 着せ替えのシート（D258。今日のカモの画面から。かぶりものを替える・生まれつきにもどす。お店へ行かなくてよい）。 */
+async function dressSheet(): Promise<void> {
+  await refreshWallet();
+  if (!wallet) return;
+  const sheet = openSheet(tr('着せ替え'), `<div class="shop-sheet" data-shop-root>${enPunct(hatShopHtml(wallet))}</div>`);
+  bindShop(sheet.querySelector<HTMLElement>('[data-shop-root]')!, hatShopHtml);
+}
+
 /**
  * お店の「着せ替え（かぶりもの）」の欄（D214）。いまのカモがそれぞれをかぶった絵・値段・買う／かぶるのボタンと、生まれつきにもどすボタン。
  * カモをまだ育てていなければ、ふつうのカモ（見た目 0）で見せる。ボタンの動きは shopScreen の data-buy・data-equip・data-unequip と同じ。
@@ -5306,7 +5321,7 @@ function hatShopHtml(w: Wallet): string {
         : `<button class="btn mini" data-equip="${d.id}" data-slot="hat">${tr('かぶる')}</button>`;
     return `<div class="shop-row hat-row" data-hat="${d.id}"><span class="hat-pre">${duck(dressedLook(base, hatOfDeco(d.id)), 0, 2)}</span><span><b>${tr(d.name)}</b>${on ? `<span class="tag yellow">${tr('かぶっている')}</span>` : own ? `<span class="tag">${tr('持っている')}</span>` : ''}</span>${btn}</div>`;
   }).join('');
-  return `<section class="frame" data-hat-shop><h2>${tr('着せ替え（かぶりもの）')}</h2><div class="small muted">${tr('あなたのカモの絵だけが変わります。強さ・点・順位は変わりません。引退カードにも描かれます')}</div>
+  return `<section class="frame" data-hat-shop><h2>${tr('着せ替え（かぶりもの）')}</h2><div class="small muted">${tr('あなたのカモの絵だけが変わります。強さ・点・順位は変わりません。引退カードにも描かれます')}</div><div class="small muted">${tr('かぶりものは、これから育てるカモにもかぶせます。いつでも替えたり、生まれつきにもどしたりできます（今日のカモの画面の「着せ替え」から）')}</div><div class="small err" data-shop-msg></div>
       <div class="shop-list">${rows}</div>
       ${w.equip.hat ? `<div class="btns"><button class="btn mini" data-unequip="hat">${tr('生まれつきにもどす')}</button></div>` : ''}</section>`;
 }
