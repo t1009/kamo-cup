@@ -1183,8 +1183,8 @@ const guide = (ja: string): string => `<div class="guide-line" data-guide>${px('
  * 引退の予告の1行（D238。持ち主の「引退イベントが急だよね」）。次のレースで引退になりうるときだけ、ホームと出走前の画面に出す。
  * 「最後になるかも」と分かって走るので、そのレースが見せ場になる。
  */
-function riskLine(c: Career): string {
-  const r = retireRisk(c);
+function riskLine(c: Career, stage: Stage = c.stage): string {
+  const r = retireRisk(c, stage);
   if (!r) return '';
   const text =
     r.kind === 'last'
@@ -1996,7 +1996,7 @@ function paddock(): void {
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${hasKamoCupTicket(c) ? tr('KAMO CUP（最後の1戦）') : esc(stageTitle(c))}</div>
     ${guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
-    ${hasKamoCupTicket(c) ? '' : riskLine(c)}
+    <div data-risk-slot>${hasKamoCupTicket(c) ? '' : riskLine(c, option?.grade ?? c.stage)}</div>
     <div class="auto-pick adv"><button class="go dot" data-auto>${tr('おまかせで出走')}</button><span class="small muted">${tr('おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から')}</span></div>
     ${
       first
@@ -2222,6 +2222,9 @@ function paddock(): void {
     b.addEventListener('click', () => {
       b.closest('section')?.classList.remove('reopen');
       option = opts[Number(b.dataset.o)]!;
+      // 引退の予告は、選んだレースの格で出し直す（格上のレースは、4着以下の続きに数えない。D245）
+      const slot = app.querySelector('[data-risk-slot]');
+      if (slot && !hasKamoCupTicket(c)) slot.innerHTML = riskLine(c, option.grade ?? c.stage);
       app.querySelectorAll('[data-o]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       if (!training) app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((x) => (x.disabled = false));
       // 天気しだいのエサ（はちみつ湯・氷のかけら。D242）は、選んだレースの天気で押せるかが変わる

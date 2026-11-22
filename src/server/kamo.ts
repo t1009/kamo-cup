@@ -156,6 +156,17 @@ export type MatchMap = Map<number, { raceNo: number; rivals: Rival[] }>;
 /** 毎晩21時の G1 の組（組の番号 → そのプレイヤーから見た組。D125）。 */
 export type CupMap = Map<number, FixedRace>;
 
+/**
+ * 共有カードの戦績（D245）。着順の帯にレース名の番号が残っていない前の記録（D245 より前）は、主な勝ちを出さない
+ * （G1 の勝ちを KAMO CUP とまちがえないように。未勝利戦だけの勝ちは名前がいらないので出す）。
+ */
+export function cardRecordOf(races: readonly { stage: Stage; place: number; title?: number }[], en = false): { record: string; mainWin: string | null } {
+  const { head, main } = recordParts({ races }, en);
+  const titled = races.some((r) => r.stage !== 'maiden' && r.title !== undefined && r.title !== LAST_RACE_TITLE);
+  const best = careerRecord({ races }).main;
+  return { record: head, mainWin: titled || best?.stage === 'maiden' ? main : null };
+}
+
 /** 再現したとき、1レースごとの自分のカモ（ほかの人の相手として残す）。 */
 export interface GhostOut {
   stage: Stage;
@@ -473,8 +484,8 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   const lineage = input.eggNo === 0 ? await lineageOf(ctx, who.playerId, input.date) : undefined;
   const { career, readHits } = replayRun(key, input, ctx.words.ng, matches, partial, cups, lineage);
   const deco = await equipOf(ctx, who.playerId);
-  // ファイナルレース（D130）の1戦は title も残す（引退カードのひとこと「ファイナルで一発逆転」に使う）
-  const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place, ...(r.title === LAST_RACE_TITLE ? { title: r.title } : {}) })));
+  // レース名の番号（title）も残す（引退カードのひとこと「ファイナルで一発逆転」と、共有カードの「主な勝ち」に使う。D130・D245）
+  const strip = JSON.stringify(career.races.map((r) => ({ stage: r.stage, place: r.place, ...(r.title === undefined ? {} : { title: r.title }) })));
   const beat = career.races.reduce((a, r) => a + (r.beat ?? 0), 0);
   const createdAt = new Date(ctx.now()).toISOString();
   await ctx.db.run(
@@ -710,8 +721,8 @@ export function cardDataOf(
     head: tx(run.head),
     tone,
     races,
-    // 戦績（D241）: 着順の帯（レース名の番号つき）から
-    ...(({ head, main }) => ({ record: head, mainWin: main }))(recordParts({ races }, en)),
+    // 戦績（D241・D245）: 着順の帯（レース名の番号つき）から
+    ...cardRecordOf(races, en),
     topPercent: top,
     trials: run.trials ?? GHOST_TRIALS,
     // そのカモだけの肩書き（D211）。カモの記録が残っていない古い引退は、前の二つ名

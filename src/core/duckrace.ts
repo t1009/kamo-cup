@@ -128,6 +128,16 @@ export function cpuTactic(rules: number, x: number): Tactic {
   return 'jizai';
 }
 
+/**
+ * 版3の作戦を、前の3つの作戦に読みかえる（D245）。版1の計算で走らせるレース（毎時の予想レースなど）と、版2までのレースに入ったときに使う。
+ * 大逃げ・逃げは先行、追い込みは差し。
+ */
+export function legacyTactic(t: Tactic): Tactic {
+  return t === 'oonige' || t === 'nige' ? 'senko' : t === 'oikomi' ? 'sashi' : t;
+}
+/** 版1の計算で走らせるレース（毎時の予想レース・昼と夜の KAMO CUP の組・前の夜の決勝）の決まりの版（作戦は前の3つ）。 */
+export const LEGACY_SIM_RULES = 1;
+
 /** 前に行く作戦か（D234）。 */
 export const isFront = (t: Tactic | undefined): boolean => t !== undefined && FRONT_TACTICS.includes(t);
 /** 後ろで控える作戦か（差し・追い込み）。 */
@@ -586,7 +596,7 @@ const SEED_SALT = {
   traitChoices: 0x6c8e9cf5,
   obstacle: 0x7f4a7c15,
   tacticWits: 0x2f6b1d93,
-  gateSlip: 0x6c8e9cf5,
+  gateSlip: 0x5d2b7a13,
   fieldRecord: 0x3a91c5e7,
 } as const;
 const SEX_HASH = { mul: 0x9e3779b1, topBit: 31 } as const;
@@ -2674,7 +2684,8 @@ export function nextField(
         ability: rv.ability,
         cond: rv.cond,
         look: rv.look,
-        tactic: tournament ? rv.tactic : 'jizai',
+        // 版2までのレースに入った版3のゴースト（日をまたいだとき）は、前の作戦で走る（D245）
+        tactic: tournament ? (tacticsFor(rulesOf(c)).includes(rv.tactic) ? rv.tactic : legacyTactic(rv.tactic)) : 'jizai',
         owner: rv.owner,
         ...(rv.nemesis ? { nemesis: true } : {}),
         ...(rv.listener ? { listener: true } : {}),
@@ -2713,7 +2724,7 @@ export function dailyFinal(date: string): { field: Entrant[]; option: RaceOption
     field: field.map((e) => {
       // 自分の席だった1羽も、決勝の強さのほかの人のカモにする
       if (!e.isPlayer) return e.owner ? e : { ...e, owner: owner() };
-      return { ...e, isPlayer: false, ability: makeAbility(r, OPPONENT_LEVEL.kessho), owner: owner(), tactic: cpuTactic(rulesOf(c), r()) };
+      return { ...e, isPlayer: false, ability: makeAbility(r, OPPONENT_LEVEL.kessho), owner: owner(), tactic: legacyTactic(cpuTactic(rulesOf(c), r())) };
     }),
   };
 }
@@ -2771,9 +2782,10 @@ const RISK_PLACE_MAX = 10;
  * 引退の予告（D238。持ち主の「引退イベントが急だよね」）。次のレースで引退になるかを、着順ごとに前もって試す（advance と同じ計算なので、予告と実際がずれない）。
  * last は勝っても負けても最後のレース、lose は from 着以下なら引退（2 なら「勝てなければ」）。引退の心配がなければ null。
  */
-export function retireRisk(c: Career): { kind: 'last' } | { kind: 'lose'; from: number } | null {
+export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } | { kind: 'lose'; from: number } | null {
   if (c.stage === 'retired') return null;
-  const out = (place: number) => advance(c, { stage: c.stage, place, training: 'rest', splits: [] }, false).stage === 'retired';
+  // stage は走るレースの格（選んだレースの格。格上のレースは、4着以下の続きに数えない。D245）
+  const out = (place: number) => advance(c, { stage, place, training: 'rest', splits: [] }, false).stage === 'retired';
   if (out(1)) return { kind: 'last' };
   for (let p = 2; p <= RISK_PLACE_MAX; p++) if (out(p)) return { kind: 'lose', from: p };
   return null;
@@ -2994,7 +3006,8 @@ export function ghostsBetter(c: Career, k0: number, k1: number): number {
       foods.push(f);
       const tac = g.stage === 'maiden' ? 'jizai' : cpuTactic(rulesOf(g), r());
       const { field } = nextField(g, key, t, opt, mot * MOTIVATION_SPEED, tac);
-      const res = simulateRace(field, opt.seed, opt.course, opt.weather);
+      // 版3の日（D245）は、版3の計算で走らせる（版2までは前のまま、版1の計算）
+      const res = simulateRace(field, opt.seed, opt.course, opt.weather, false, 'ryo', rulesOf(g) >= SIX_TACTICS_RULES ? rulesOf(g) : LEGACY_SIM_RULES);
       const me = field.findIndex((e) => e.isPlayer);
       g = advance(g, { stage: g.stage, place: res.order.indexOf(me) + 1, training: t, splits: res.splits[me]!, food: f, motivation: mot });
     }

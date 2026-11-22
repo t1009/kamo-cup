@@ -9,7 +9,7 @@
  *   組待ちが10羽そろうたびに昼の組（10羽目の15分後に発走）。夜21時の組は、20時30分の組待ちの全員を1組にして、足りない枠を埋めて10羽立て。
  *   予想は、夜21時の組（今夜の予想レース）と、組が決まった昼の組（D217。kamopick.ts）。走らせた組は、どれも kamo_cup_heat に残し、出たカモのシーズンに1戦として足す。
  */
-import { prizePt } from '../core/duckrace.ts';
+import { legacyTactic, prizePt } from '../core/duckrace.ts';
 import { duckNamesFor } from '../core/ducknames.ts';
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
@@ -322,7 +322,8 @@ export async function fillMain(ctx: GameCtx, date: string, humans: readonly stri
       ability: g.ability,
       cond: g.cond,
       look: g.look,
-      tactic: g.tactic,
+      // 版1の計算で走るので、版3の作戦は前の作戦に読みかえる（D245）
+      tactic: legacyTactic(g.tactic),
       owner: g.owner,
       ...(g.waza?.length ? { waza: g.waza } : {}),
       ...(g.kuse?.length ? { kuse: g.kuse } : {}),

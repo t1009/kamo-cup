@@ -11,7 +11,7 @@ import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { nightless } from '../core/duckcup.ts';
 import { CUP_PICK_PT, HOURLY_PICK_PT, cupOption, cupPrepCloseAt, fillNote, hourlyField, hourlyKey, hourlyOption, isHourlySlot } from '../core/duckcup.ts';
-import { ALL_COURSES, parimutuelOdds, simulateRace, type Entrant, type Rival, type Weather } from '../core/duckrace.ts';
+import { ALL_COURSES, legacyTactic, parimutuelOdds, simulateRace, type Entrant, type Rival, type Weather } from '../core/duckrace.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { finalCloseAt, jstDate, PER_NETWORK } from './kamo.ts';
 import { credit } from './kamowallet.ts';
@@ -144,7 +144,8 @@ async function ensureHourly(ctx: GameCtx, slot: Slot, openAt: number): Promise<H
       ability: g.ability,
       cond: g.cond,
       look: g.look,
-      tactic: g.tactic,
+      // 版1の計算で走るので、版3の作戦は前の作戦に読みかえる（D245）
+      tactic: legacyTactic(g.tactic),
       owner: g.owner,
       ...(g.waza?.length ? { waza: g.waza } : {}),
       ...(g.kuse?.length ? { kuse: g.kuse } : {}),

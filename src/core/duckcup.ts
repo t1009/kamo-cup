@@ -15,6 +15,8 @@ import {
   SECTIONS,
   SECTION_LABEL,
   cpuTactic,
+  legacyTactic,
+  LEGACY_SIM_RULES,
   WEATHERS,
   careerV2,
   countsForRank,
@@ -262,7 +264,7 @@ export function hourlyField(date: string, hour: number, ghosts: readonly Entrant
     const owner = g.owner ?? '';
     if (owners.has(owner)) continue;
     owners.add(owner);
-    out.push({ ...g, isPlayer: false });
+    out.push({ ...g, isPlayer: false, ...(g.tactic ? { tactic: legacyTactic(g.tactic) } : {}) });
   }
   for (const st of shuffled(STARS, seed ^ HOURLY_SALT.stars)) if (out.length < HOURLY_SIZE) out.push(starEntrant(st));
   const r = rng(seed ^ HOURLY_SALT.cpu);
@@ -278,7 +280,8 @@ export function hourlyField(date: string, hour: number, ghosts: readonly Entrant
       ability: makeAbility(r, OPPONENT_LEVEL.kessho),
       cond: (r() - HOURLY_CPU_COND_CENTER) * HOURLY_CPU_COND_RANGE,
       look: Math.floor(r() * LOOK_TOTAL),
-      tactic: cpuTactic(rulesFor(date), r()),
+      // 毎時の予想レースは版1の計算で走るので、作戦は前の3つ（D245）
+      tactic: cpuTactic(LEGACY_SIM_RULES, r()),
     });
   }
   return shuffled(out, seed ^ HOURLY_SALT.lanes).map((e, i) => ({ ...e, lane: i + 1 }));
