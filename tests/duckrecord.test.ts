@@ -46,3 +46,14 @@ describe('カードの戦績（D241）', () => {
     expect(recordParts({ races: [{ stage: 'maiden', place: 1 }] }, true)).toEqual({ head: '1 starts, 1 wins', main: 'Best win: Maiden race' });
   });
 });
+
+describe('引退カードの戦績のマス（D248）', () => {
+  it('9戦までは前と同じ大きさ。それより多いときは、マスを小さくして全部を幅に入れる', async () => {
+    const { boxLayout } = await import('../src/pixel/kamo-card.ts');
+    expect(boxLayout(7, 640, 64)).toEqual({ step: 64, box: 56 });
+    const l = boxLayout(15, 640, 64);
+    expect(l.step * 15).toBeLessThanOrEqual(640);
+    expect(l.box).toBeLessThan(56);
+    expect(l.box).toBeGreaterThanOrEqual(28);
+  });
+});

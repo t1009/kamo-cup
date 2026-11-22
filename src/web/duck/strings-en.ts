@@ -308,6 +308,8 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  '印と予想オッズは、未勝利戦を勝ち上がると出ます。': 'Marks and odds appear once your duck wins a maiden race.',
+  ほか: ' and more',
   勝つ: 'Win',
   '2・3着': '2nd-3rd',
   '4着以下': '4th or lower',
@@ -1151,10 +1153,10 @@ export const EN: Record<string, string> = {
   // 主な利用者に合わせた言葉（D132）
   'お金を賭けない、ドット絵のカモレース。今週の卵を育てて、1日1戦で未勝利から G1 へ。':
     "Pixel-art duck racing, no money involved. Raise this week's egg and climb from maiden to G1, one race a day.",
-  '毎晩21時は人どうしの KAMO CUP。': 'Every night at 21:00: the players-only KAMO CUP.',
+  'G1 を勝つと、最後の1戦の KAMO CUP へ。': 'Win a G1 to earn one last race: the KAMO CUP.',
   'お金を賭けない、ドット絵のカモレース': 'Pixel-art duck racing, no money involved',
   '1日1戦、7戦で未勝利から G1 へ': 'One race a day, 7 races from rookie races to G1',
-  'G1 を勝ったら KAMO CUP（SG）へ。毎晩21時にも開催': 'Win a G1 to enter the KAMO CUP (SG). It also runs nightly at 21:00 JST',
+  'G1 を勝つと、最後の1戦の KAMO CUP へ': 'Win a G1 to earn one last race: the KAMO CUP',
   // セルフレビュー4（D136）
   'G1 に上がりました！ 今週は今日で終わりなので、KAMO CUP には出られません。G1 まで上がった記録は、引退カードに残ります。':
     'Promoted to G1! The week ends today, so there is no KAMO CUP for this duck. Reaching G1 stays on the retirement card.',
@@ -1300,8 +1302,8 @@ export const EN: Record<string, string> = {
   '明日の卵：': "Tomorrow's egg: ",
   '今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。': "It reached G1 after tonight's field was set, so it can run the CPU G1 now.",
   '毎日の卵を育てて、その日のうちに未勝利から G1 へ': 'Raise a new egg every day, from maiden to G1 the same day',
-  '毎日新しい卵。その日のうちに続けて走る（最大10戦）。未勝利戦 → L は1着で上がる。重賞（G3・G2）で賞金をためると G1。G1 は夜21時の KAMO CUP で、1着なら優勝。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。引退のあと、読み当てと引退カード。':
-    'A new egg every day; run it in a row the same day (up to 10 races). Rookie races and L: win to move up. Graded races (G3, G2): build earnings to reach G1. The G1 is the 21:00 JST KAMO CUP; win it to be champion. Retirement: 3 finishes of 4th or worse in a row in L, 2 in graded races, or no win in 7 to 9 rookie races (depends on growth type). Then the reading quiz and retirement card.',
+  '毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ（1・2戦目で勝てば重賞へ）。重賞（G3・G2）で賞金をためると G1。G1 を勝つと KAMO CUP の出走権（最後の1戦）。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。衰えきっても引退。引退のあと、読み当てと引退カード。':
+    'A new egg every day; race it as many times as you like that day. Win a maiden race to move up (win race 1 or 2 to jump to graded races). Build earnings in graded races (G3, G2) to reach G1. Win a G1 to earn the KAMO CUP, your last race. Retirement: 3 finishes of 4th or worse in a row in L, 2 in graded races, no win in 7 to 9 maiden races (depends on growth type), or when the duck has faded. Then the reading quiz and retirement card.',
   今日の: "Today's ",
   '今週のイベント：': "This week's event: ",
   '未勝利戦は1着で L へ。{m}戦で勝てなければ引退（あと{n}戦）。': 'A rookie race win moves up to L. No win in {m} races means retirement ({n} left).',
@@ -1604,8 +1606,8 @@ export const EN: Record<string, string> = {
   '{t}人中 ひとりだけ': 'Only 1 of {t} hit it',
   '{t}人中 {w}人だけ': 'Only {w} of {t} hit it',
   '外れた人の予想や、レースの中身は載りません': "Other people's picks and race details aren't shown",
-  '毎晩21時の KAMO CUP を、だれでも無料で予想できます。当てた人が少ないほど高配当。':
-    'Anyone can pick the 21:00 KAMO CUP for free every night. Fewer winners, bigger payout.',
+  '毎時0分の予想レースを、だれでも無料で予想できます。当てた人が少ないほど、もらえる pt が多い。':
+    'Anyone can pick the hourly race for free. Fewer winners means more pt.',
   今夜の予想に参加する: "Join tonight's picks",
   カードが見つかりませんでした: 'Card not found',
   'この夜のカードは、もう作れません': "You can't make a card for that night anymore",
@@ -1663,8 +1665,8 @@ export const EN: Record<string, string> = {
   '21時のレースの結果': "Tonight's 21:00 result",
   '21時のレースを予想する': 'Pick the 21:00 race',
   '<div class="boot">予想のレースをひらいています…</div>': '<div class="boot">Opening the races…</div>',
-  '1羽を選んで予想します（1レースに1つ。無料で、外れても減りません）。当てた人が少ないほど高配当。':
-    'Pick one duck per race. It is free, and a miss costs nothing. Fewer winners, bigger payout.',
+  '1羽を選んで予想します（1レースに1つ。無料で、外れても減りません）。当てた人が少ないほど、もらえる pt が多い。':
+    'Pick one duck (one per race; free, and you lose nothing if wrong). Fewer winners means more pt.',
   予想の的中: 'Pick hit',
   'pt は、レースの賞金（1戦ごと）・引退の珍しさ pt と、予想の的中でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません':
     'You earn pt from race prize money (each race), rarity pt at retirement, and prediction hits. Picks are free, and a miss costs nothing. pt cannot be bought, sold or given to others.',

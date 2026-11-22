@@ -624,8 +624,9 @@ table.splits td.best {
   padding: 1px 8px;
   background: var(--ink);
 }
+/* 絶好調: 字は黄色（黒い地の赤い字は、色の見分けにくい人に読みにくい。D248）。枠は赤のまま */
 .mot.m4 {
-  color: var(--red);
+  color: var(--yellow);
   box-shadow: inset 0 0 0 2px var(--red);
 }
 .mot.m3 {
@@ -2306,7 +2307,8 @@ body.big #app .form-note {
   position: fixed;
   left: 0;
   right: 0;
-  top: 72px;
+  /* 画面の下（大きなボタンの上）。上のボタン（pt・言葉・説明）にかぶらない（D248） */
+  bottom: calc(96px + env(safe-area-inset-bottom));
   z-index: 70;
   display: flex;
   flex-direction: column;
@@ -2911,15 +2913,26 @@ body.big #app .form-note {
   outline-offset: 2px;
 }
 
-/* 引退の予告（D238）。赤い帯で目立たせる */
+/* 引退の予告（D238）。下の赤いボタンとまちがえないよう、黒い地に黄色の枠と「！」の印（D248。色の見分けにくい人にも、形で分かるように） */
 .risk-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
   margin: 8px 16px 0;
   padding: 6px 10px;
   font-size: 15px;
+  color: var(--yellow);
+  background: var(--ink);
+  border: 3px solid var(--yellow);
+}
+.risk-line .risk-mark {
+  display: inline-block;
+  width: 22px;
+  line-height: 22px;
   text-align: center;
-  color: var(--white);
-  background: var(--red);
-  box-shadow: 0 0 0 2px var(--ink);
+  color: var(--ink);
+  background: var(--yellow);
 }
 
 /* 引退の場面（D238）: 戦績は大きく。カモは手を振るようにゆっくり跳ねる（動きを減らす設定では止める） */

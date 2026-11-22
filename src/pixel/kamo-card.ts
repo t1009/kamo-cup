@@ -122,6 +122,18 @@ export interface KamoCardData {
 const STAGE_SHORT: Record<Stage, string> = { maiden: '未', yosen: 'L', junkessho: 'G3', g2: 'G2', kessho: 'G1', retired: '' };
 const STAGE_SHORT_EN: Record<Stage, string> = { maiden: 'R', yosen: 'L', junkessho: 'G3', g2: 'G2', kessho: 'G1', retired: '' };
 
+/**
+ * 戦績のマスの並べ方（D248）。1マスの間隔（step）とマスの大きさ（box）。max まではそのまま、戦が多くて幅に入らないときは小さくして全部を入れる。
+ * マスとマスのすきまは max の8分の1。
+ */
+export function boxLayout(n: number, avail: number, max: number): { step: number; box: number } {
+  const step = Math.min(max, Math.floor(avail / Math.max(1, n)));
+  return { step, box: step - Math.round(max / 8) };
+}
+
+/** 横のカードで、見出し「戦績」をつけたまま、前の大きさのマスで入る戦の数。 */
+const CARD_FULL_BOXES = 9;
+
 /** 文字を右寄せで書く。 */
 function drawRight(r: Raster, s: string, right: number, y: number, key: string, scale: number): void {
   drawText(r, s, right - textWidth(s) * scale, y, key, scale);
@@ -239,18 +251,26 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   // 戦績（1レース1マス。1着は金、2着は銀色、ほかは灰）
   const BX = RX;
   const BY = 346;
-  const recLabel = d.en ? 'Record' : '戦績';
-  drawText(r, recLabel, BX, BY + 16, 'cream', 2);
-  const boxX = BX + textWidth(recLabel) * 2 + 16;
-  d.races.slice(0, 9).forEach((rc, k) => {
-    const x = boxX + k * 64;
+  // 戦が多いとき（10戦から）は、見出しを外してマスの幅を空ける（D248）
+  const recLabel = d.races.length > CARD_FULL_BOXES ? '' : d.en ? 'Record' : '戦績';
+  if (recLabel) drawText(r, recLabel, BX, BY + 16, 'cream', 2);
+  const boxX = recLabel ? BX + textWidth(recLabel) * 2 + 16 : BX;
+  // 全部の戦を入れる（多いときはマスを小さく。D248。前は9戦で切れていた）
+  const L = boxLayout(d.races.length, W - 56 - boxX, 64);
+  d.races.forEach((rc, k) => {
+    const x = boxX + k * L.step;
     const col = rc.place === 1 ? 'yellow' : rc.place === 2 ? 'cream' : 'stone';
-    r.rect(x, BY, 56, 56, 'ink');
-    r.rect(x + 4, BY + 4, 48, 48, col);
-    // 着順は3倍でマスいっぱいに、クラスの字はクリーム色（灰色は縮むと消える。D174）
+    // 高さはいつも同じ（56）。幅だけ細くする
+    const inner = L.box - 8;
+    r.rect(x, BY, L.box, 56, 'ink');
+    r.rect(x + 4, BY + 4, inner, 48, col);
+    // 着順は、マスの幅に入るいちばん大きな字で。クラスの字はクリーム色（灰色は縮むと消える。D174）
     const ps = String(rc.place);
-    drawText(r, ps, x + 4 + Math.round((48 - textWidth(ps) * 3) / 2), BY + 4, 'ink', 3);
-    drawText(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + 12, BY + 58, 'cream', 2);
+    const sc = textWidth(ps) * 3 <= inner ? 3 : textWidth(ps) * 2 <= inner ? 2 : 1;
+    drawText(r, ps, x + 4 + Math.round((inner - textWidth(ps) * sc) / 2), BY + 4 + Math.round((48 - 16 * sc) / 2), 'ink', sc);
+    const lab = (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage];
+    const ls = textWidth(lab) * 2 <= L.step ? 2 : 1;
+    drawText(r, lab, x + Math.round((L.box - textWidth(lab) * ls) / 2), BY + 58, 'cream', ls);
   });
 
   // そのカモだけの肩書き（いちばん大きく。D211）。順位は、本物のプレイヤーと比べたときだけ小さく添える（人が少ないうちの、でたらめに育てたカモとの比べは出さない）
@@ -391,17 +411,19 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
 
   // 戦績（1レース1マス）
   y += 136;
-  const n = Math.min(d.races.length, 9);
-  const box = 84;
-  const gap = 12;
-  const bx = CX - Math.round((n * box + (n - 1) * gap) / 2);
-  d.races.slice(0, 9).forEach((rc, k) => {
-    const x = bx + k * (box + gap);
+  // 全部の戦を入れる（多いときはマスを小さく。D248）
+  const n = d.races.length;
+  const TL = boxLayout(n, STORY_TITLE_W, 96);
+  const box = TL.box;
+  const bx = CX - Math.round((n * TL.step - (TL.step - box)) / 2);
+  d.races.forEach((rc, k) => {
+    const x = bx + k * TL.step;
     const col = rc.place === 1 ? 'yellow' : rc.place === 2 ? 'cream' : 'stone';
+    const sc = box >= 72 ? 3 : 2;
     r.rect(x, y, box, box, 'ink');
     r.rect(x + 6, y + 6, box - 12, box - 12, col);
-    drawCenter(r, String(rc.place), x + box / 2, y + 18, 'ink', 3);
-    drawCenter(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + box / 2, y + box + 6, 'cream', 3);
+    drawCenter(r, String(rc.place), x + box / 2, y + Math.round((box - 16 * sc) / 2), 'ink', sc);
+    drawCenter(r, (d.en ? STAGE_SHORT_EN : STAGE_SHORT)[rc.stage], x + box / 2, y + box + 6, 'cream', sc);
   });
 
   // そのカモだけの肩書き（いちばん大きく。D211）と、本物の順位（あるときだけ）

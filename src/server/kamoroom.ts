@@ -13,7 +13,8 @@ import { jstDate } from './kamo.ts';
 
 /** 合言葉の長さと、使う字（まぎらわしい字を除く）。 */
 const ROOM_CODE_LEN = 6;
-const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+// 配信の画面で読み上げたり写したりしやすいよう、まぎらわしい字（0・O・1・I・L・2・Z・5・S・8・B）を除く（D248）
+const CODE_CHARS = '34679ACDEFGHJKMNPQRTUVWXY';
 
 /** 新しい合言葉。 */
 function newRoomCode(): string {

@@ -633,7 +633,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     }
     o.onLeader?.(leaderP);
     // 先頭が画面の右に外れたら知らせる（D237。持ち主の「大差がついているときって、先頭が見えない」。カメラは自分のカモを映すまま）
-    const ahead = zoom ? null : leaderAhead(ps, meIdx, (m) => START_X + m * PX - cam, W);
+    // ゴールのあとは出さない（D248。ゴールの線が見えているのに「先」と出ていた）
+    const ahead = zoom || tick >= firstFinish ? null : leaderAhead(ps, meIdx, (m) => START_X + m * PX - cam, W);
     const aheadKey = ahead ? `${ahead.lead}:${ahead.meters}` : '';
     if (aheadKey !== lastAhead) {
       lastAhead = aheadKey;

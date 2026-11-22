@@ -1193,7 +1193,7 @@ function riskLine(c: Career, stage: Stage = c.stage): string {
       : r.from === 2
         ? tr('勝てなければ、このレースで引退')
         : tr('{p}着以下なら、このレースで引退', { p: r.from });
-  return `<div class="risk-line dot" data-retire-risk>${text}</div>`;
+  return `<div class="risk-line dot" data-retire-risk role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${text}</span></div>`;
 }
 
 /** 出走表の戦績の短い形（D240。「3戦1勝」。英語は「1W 3R」＝勝ち・戦数）。 */
@@ -1568,7 +1568,7 @@ function eggScreen(): void {
     ${parentsOk ? '<div data-parents></div>' : ''}
     <div data-news></div>
     <div data-hall></div>
-    <div class="center small egg-line">${tr('お金を賭けない、ドット絵のカモレース')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('G1 を勝ったら KAMO CUP（SG）へ。毎晩21時にも開催')}</div></div>
+    <div class="center small egg-line">${tr('お金を賭けない、ドット絵のカモレース')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('G1 を勝つと、最後の1戦の KAMO CUP へ')}</div></div>
     ${todayBar(date)}
     ${(() => {
       const al = loadAlbum();
@@ -1577,7 +1577,7 @@ function eggScreen(): void {
     })()}
     <div class="btns"><button class="btn dot" data-predict>${tr('予想する')}</button>${online ? `<button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
-      <div class="small">${tr('毎日新しい卵。その日のうちに続けて走る（最大10戦）。未勝利戦 → L は1着で上がる。重賞（G3・G2）で賞金をためると G1。G1 は夜21時の KAMO CUP で、1着なら優勝。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。引退のあと、読み当てと引退カード。')}</div>
+      <div class="small">${tr('毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ（1・2戦目で勝てば重賞へ）。重賞（G3・G2）で賞金をためると G1。G1 を勝つと KAMO CUP の出走権（最後の1戦）。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。衰えきっても引退。引退のあと、読み当てと引退カード。')}</div>
       <ol class="guide"><li><b>${tr('得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
         <li>${tr('調教は、そのコースで')}<b>${tr('いちばん長い区間')}</b>${tr('が効きやすい')}</li>
         <li><b>${tr('好物')}</b>${tr('でやる気が上がる。同じエサが続くとすねる')}</li>
@@ -2154,6 +2154,8 @@ function paddock(): void {
     // 出走前の見かけの種（D164）
     const pdSeed = option.seed;
     const marks = newspaperMarks(field, option.seed + MARKS_SEED_SHIFT, option.course);
+    // 記者の印と予想オッズは、未勝利戦を勝ち上がってから（D248。レビューの「1戦目から倍率と印が並んで、賭けごとっぽい」。はじめの数戦は、カモと戦績だけ）
+    const oddsShown = c.stage !== 'maiden';
     // 出走前の予想の欄は、版1の G1 だけ（版2は KAMO CUP（SG）を予想の画面で予想する。持ち主の「この画面で出走表の予想は要らない」。D219）
     const final = c.stage === 'kessho' && !careerV2(c);
     // 予想オッズは、どのレースの出走表にも（持ち主の「未勝利とかG2,G3とかだったら予想オッズおいてもらえるといい」。D219）
@@ -2173,10 +2175,10 @@ function paddock(): void {
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
           <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.listener ? `<span class="tag yellow" data-listener>${tr('リスナー')}</span>` : ''}${e.streamer ? `<span class="tag yellow" data-streamer>${tr('配信者')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.record ? `<span class="rec dot" data-rec>${recShort(e.record)}</span>` : ''}</div></td>
-          ${tournament ? `<td class="tac dot ${isFront(e.tactic) ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td></tr>`,
+          ${tournament ? `<td class="tac dot ${isFront(e.tactic) ? 'senko' : ''}">${tr(TACTIC_LABEL[e.tactic ?? 'jizai'])}</td>` : ''}${oddsShown ? `<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`,
           )
           .join('')}</table>
-        <details class="paddock"><summary class="small dot">${tr('見かた')}</summary><div class="small muted">${markLegend()}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${tr('予想オッズは、見物人300人（仮の人たち）の予想から。')}</div></details></section>
+        <details class="paddock"><summary class="small dot">${tr('見かた')}</summary><div class="small muted">${oddsShown ? markLegend() : ''}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${oddsShown ? tr('予想オッズは、見物人300人（仮の人たち）の予想から。') : tr('印と予想オッズは、未勝利戦を勝ち上がると出ます。')}</div></details></section>
       ${
         tournament
           ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
@@ -4423,7 +4425,7 @@ async function hitLanding(code: string): Promise<void> {
     ${
       h
         ? `<section class="retire card-img"><img class="card-png" src="/og/h/${h.code}.png" alt="${tr('的中カード')}" width="1200" height="630"></section>
-      <section class="frame small center"><b class="hit">${esc(hitRare(h.card))}</b><br>${tr('毎晩21時の KAMO CUP を、だれでも無料で予想できます。当てた人が少ないほど高配当。')}</section>`
+      <section class="frame small center"><b class="hit">${esc(hitRare(h.card))}</b><br>${tr('毎時0分の予想レースを、だれでも無料で予想できます。当てた人が少ないほど、もらえる pt が多い。')}</section>`
         : `<section class="frame small center">${tr('カードが見つかりませんでした')}</section>`
     }
     ${inviteLine()}
@@ -4678,7 +4680,7 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('予想する')}</div>
     ${guide('1羽を選んで予想（無料）。当てた人が少ないほど、もらえる pt が多い')}
-    <section class="frame small center">${tr('1羽を選んで予想します（1レースに1つ。無料で、外れても減りません）。当てた人が少ないほど高配当。')}</section>
+    <section class="frame small center">${tr('1羽を選んで予想します（1レースに1つ。無料で、外れても減りません）。当てた人が少ないほど、もらえる pt が多い。')}</section>
     <div class="small err center" data-pk-msg>${esc(msg)}</div>
     ${done.map(pickDone).join('')}
     ${pickSection(h.next)}
@@ -5336,7 +5338,10 @@ function renderTitleBar(v: TitlesView): void {
 /** もう知らせた実績（同じ実績を二重に知らせない。D194: 2つの読みが「見た」の記録より先に届くと、同じ実績が2回出た）。 */
 const announced = new Set<string>();
 
-/** 新しく解除した実績を知らせる（Steam の実績解除のように、画面の上に1つずつ。重ねない。D166・D175）。 */
+/**
+ * 新しく解除した実績を知らせる（Steam の実績解除のように。D166・D175）。画面の下（大きなボタンの上）に出し、上のボタンにかぶらない。
+ * いくつも同時に解除したときは、1つの知らせにまとめる（D248。レビューの「知らせが上に出たままで、ボタンを隠す」）。
+ */
 function announceUnlocks(v: TitlesView): void {
   const fresh = v.titles.filter((t) => v.fresh.includes(t.id) && !announced.has(t.id));
   if (!fresh.length) return;
@@ -5349,7 +5354,9 @@ function announceUnlocks(v: TitlesView): void {
     layer.setAttribute('role', 'status');
     document.body.appendChild(layer);
   }
-  fresh.forEach((t, k) =>
+  // まとめて1つ（いちばん珍しい実績を見出しに）
+  const head = [...fresh].sort((a, b) => (a.rate || Infinity) - (b.rate || Infinity))[0]!;
+  [head].forEach((t, k) =>
     setTimeout(() => {
       // 押せる知らせ（D219。持ち主の「実績解除しましたって出ると、押したくなる」）: 押すと、その実績のくわしいシート
       const el = document.createElement('button');
@@ -5361,7 +5368,7 @@ function announceUnlocks(v: TitlesView): void {
         achSheet(t, v.earned, v.total);
       });
       el.innerHTML = enPunct(
-        `<span class="ach-icon">${px('trophy', ACH_ICON_SCALE)}</span><span><span class="small dot">${tr('実績解除')}</span><b class="dot">${esc(trx(t.name))}</b><span class="small muted">${t.rate > 0 && t.rate < ACH_SHOW_RATE ? tr('全体の {r}% が解除', { r: t.rate }) : ''}</span></span>`,
+        `<span class="ach-icon">${px('trophy', ACH_ICON_SCALE)}</span><span><span class="small dot">${tr('実績解除')}${fresh.length > 1 ? ` ×${fresh.length}` : ''}</span><b class="dot">${esc(trx(t.name))}${fresh.length > 1 ? `<span class="small">${tr('ほか')}</span>` : ''}</b><span class="small muted">${t.rate > 0 && t.rate < ACH_SHOW_RATE ? tr('全体の {r}% が解除', { r: t.rate }) : ''}</span></span>`,
       );
       layer.appendChild(el);
       sfx('levelup');
@@ -5611,7 +5618,7 @@ async function landingScreen(id: number): Promise<void> {
     <div role="heading" aria-level="1" class="res-head dot">${name ? `${esc(name)}${tr('の引退カード')}` : 'KAMO CUP'}</div>
     ${run ? `<section class="retire card-img"><img class="card-png" src="/og/k/${id}.png" alt="${esc(name)}${tr('の引退カード')}" width="1200" height="630"></section>` : tr('<section class="frame small center">カードが見つかりませんでした</section>')}
     ${inviteLine()}
-    <section class="frame small center">${tr('お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。')}<br>${tr('毎晩21時は人どうしの KAMO CUP。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
+    <section class="frame small center">${tr('お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。')}<br>${tr('G1 を勝つと、最後の1戦の KAMO CUP へ。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
     <div class="go-dock"><button class="go dot" data-play>${tr('今日の卵で遊ぶ')}</button></div>`);
   app.querySelector('[data-play]')!.addEventListener(
     'click',
