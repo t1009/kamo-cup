@@ -3163,3 +3163,19 @@ details.how-more[open] {
 .how-ladder li.cup small {
   color: var(--ink);
 }
+
+/* 予想の画面のカモ柱（D267）: 戦績・近走・作戦と、コンピューターの見立て */
+.kamo-form {
+  display: block;
+  color: var(--cream);
+}
+.kamo-form .kf-head,
+.kamo-form .kf-fit {
+  display: block;
+}
+.kamo-form .kf-fit {
+  color: var(--sky);
+}
+.kamo-form .rp.win {
+  color: var(--yellow);
+}

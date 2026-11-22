@@ -223,6 +223,29 @@ export function isHourlySlot(hour: number, date?: string): boolean {
   return Number.isInteger(hour) && hour >= 0 && hour < HOURS_PER_DAY && (nightless || hour !== HOURLY_SKIP_HOUR);
 }
 
+/**
+ * SG の予想レース（D268。持ち主の「SGの予想レースも作ってください」）: 毎日この時の毎時の予想レースは、
+ * G1 を勝ったカモ（KAMO CUP の出走権をとったカモ）の記録だけが走る回。足りない枠は名物のカモ。当たりのもとは SG_PICK_PT。
+ */
+/** SG の予想レースの時（日本時間。昼・夕方・夜）。 */
+const SG_HOUR = { noon: 12, evening: 18, night: 21 } as const;
+export const SG_PICK_HOURS: readonly number[] = [SG_HOUR.noon, SG_HOUR.evening, SG_HOUR.night];
+/** SG の予想レースを始めた日（前の日の回の払い戻しは前のまま）。 */
+export const SG_PICK_FROM = '2026-11-23';
+/** SG の予想レースの的中の払い戻しのもと（pt。ふつうの回の HOURLY_PICK_PT より大きく）。 */
+export const SG_PICK_PT = 50;
+
+/** その日・その時の毎時の予想レースが SG の回か（D268）。 */
+export function isSgPickSlot(date: string, hour: number): boolean {
+  return date >= SG_PICK_FROM && SG_PICK_HOURS.includes(hour);
+}
+
+/** 毎時の予想レースの番号から、的中の払い戻しのもと（pt）。SG の回は SG_PICK_PT、ほかは HOURLY_PICK_PT（D268）。 */
+export function pickBaseOf(race: string): number {
+  const m = /^h:(\d{4}-\d{2}-\d{2}):(\d{2})$/.exec(race);
+  return m && isSgPickSlot(m[1]!, Number(m[2])) ? SG_PICK_PT : HOURLY_PICK_PT;
+}
+
 /** 毎時の予想レースの番号（「h:2026-11-23:14」）。予想の帳面と pt の記帳の番号に使う。 */
 export function hourlyKey(date: string, hour: number): string {
   return `h:${date}:${String(hour).padStart(2, '0')}`;

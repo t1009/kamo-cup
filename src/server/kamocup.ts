@@ -9,7 +9,7 @@
  *   組待ちが10羽そろうたびに昼の組（10羽目の15分後に発走）。夜21時の組は、20時30分の組待ちの全員を1組にして、足りない枠を埋めて10羽立て。
  *   予想は、夜21時の組（今夜の予想レース）と、組が決まった昼の組（D217。kamopick.ts）。走らせた組は、どれも kamo_cup_heat に残し、出たカモのシーズンに1戦として足す。
  */
-import { legacyTactic, prizePt } from '../core/duckrace.ts';
+import { legacyTactic, prizePt, type Section } from '../core/duckrace.ts';
 import { duckNamesFor } from '../core/ducknames.ts';
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
@@ -117,6 +117,21 @@ export interface CupEntry {
   places: number[];
   /** 短評（前走の着順と、いちばん速かった区間。D141）。 */
   note: string;
+  /** カモ柱（D267。毎時の予想レース）: 戦績・近走・作戦・コンピューターの見立て。 */
+  form?: EntryForm;
+}
+
+/** カモ柱の1羽分（D267）。runs・wins は戦績のないカモ（名物のカモ・CPU）では null。自分のカモは、得意・苦手・天気を出さない（隠れた得意）。 */
+export interface EntryForm {
+  runs: number | null;
+  wins: number | null;
+  /** 近走（新しい順）。 */
+  recent: number[];
+  tactic: Tactic;
+  /** 得意な区間・苦手な区間（ほかの2つよりはっきり速い・遅いものだけ）。 */
+  strong: Section[];
+  weak: Section[];
+  weather: Weather | null;
 }
 
 /**

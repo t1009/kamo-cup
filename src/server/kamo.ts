@@ -1042,8 +1042,9 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   };
   const ordered = [...shuffle(distinct.filter((g) => primary.has(g.id))), ...shuffle(distinct.filter((g) => !primary.has(g.id)))];
   distinct.splice(0, distinct.length, ...ordered);
-  // 宿敵（いちばん負けている人）のカモが同じ段にいれば、先に入れる
-  const nem = await nemesisOf(ctx, who.playerId);
+  // 宿敵（いちばん負けている人）のカモが同じ段にいれば、ときどき（NEMESIS_CHANCE）先に入れる（D269。毎回だと同じカモが出すぎた）
+  // 宿敵の札も、その回だけ（たまたま出走表に入っただけの回は、ふつうの相手。人が少ないうちは同じカモがよく入るので、札が出すぎた）
+  const nem = (await nemesisOf(ctx, who.playerId)) && Math.random() < NEMESIS_CHANCE ? await nemesisOf(ctx, who.playerId) : null;
   if (nem) {
     const ng = await ctx.db.get<{ id: number; owner_player_id: string; rival: string }>(
       'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id = ? AND date >= ? ORDER BY id DESC LIMIT 1',
@@ -1127,6 +1128,9 @@ export async function getHall(ctx: GameCtx): Promise<{ date: string; entries: Ha
 }
 
 // ---------------------------------------------------------------- 留守のあいだの成績・宿敵（D082）
+
+/** 宿敵のカモを出走表に入れる確率（D269。持ち主の「宿敵に同じカモが出すぎかも」。3回に1回くらい）。 */
+const NEMESIS_CHANCE = 0.35;
 
 /** 宿敵: いちばん負けている人（2敗以上で、負けが勝ちより多い人。同じなら最近の人）。 */
 export async function nemesisOf(ctx: GameCtx, playerId: string): Promise<{ otherId: string; nick: string; wins: number; losses: number } | null> {

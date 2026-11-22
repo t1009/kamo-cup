@@ -1762,6 +1762,11 @@ function wonSincePromotion(races: readonly Pick<RaceRecord, 'stage' | 'place'>[]
  * 出るかは出走前に選べる（D257。持ち主の「G1に勝ったらKAMOCUPに出場しますか？というダイアログ」）。出ないなら G1・G2・G3 を走りつづけ、出る前に衰えきると出られずに引退。
  */
 export const KAMO_CUP_RULES = 3;
+/**
+ * 衰えきる最後の1戦で G1 を勝ったカモは、引退の前に KAMO CUP の1戦だけ走れる（D265。持ち主の「引退レースでG1勝ったらKAMOCUPに出させてあげたいね」）。
+ * この日の卵から（前の日の卵は、走った記録を同じに再現するため前のまま）。
+ */
+export const LAST_G1_CUP_FROM = '2026-11-23';
 /** KAMO CUP の頭数。 */
 export const KAMO_CUP_FIELD = 10;
 /** レジェンドのカモの名前（KAMO CUP の空いた枠。名物のカモもふくむ）。 */
@@ -1775,6 +1780,11 @@ function kamoCupRules(c: Pick<Career, 'date' | 'eggNo'>): boolean {
 /** KAMO CUP の出走権があって、まだ走っていないか（G1 を勝った・版3の日。D227）。 */
 export function hasKamoCupTicket(c: Career): boolean {
   return kamoCupRules(c) && c.stage !== 'retired' && c.races.some((r) => r.stage === 'kessho' && r.place === 1) && !c.races.some((r) => r.cup !== undefined);
+}
+
+/** 衰えきる戦数に届いていて、KAMO CUP だけが残っているか（D265。最後の1戦で G1 を勝ったカモ）。 */
+export function kamoCupOnly(c: Career): boolean {
+  return hasKamoCupTicket(c) && c.date >= LAST_G1_CUP_FROM && c.races.length >= GROWTH[growthOf(c)].life;
 }
 
 /** KAMO CUP の札（コース・天気は、そのカモの種で決める。D227）。 */
@@ -2511,6 +2521,8 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   const no = c.races.length;
   // KAMO CUP の出走権（D227・D257）: 1つ目が KAMO CUP、そのあとにいつもの札（出るかは選べる。前に記録した「0番＝KAMO CUP」の手順も、同じに再現できる）
   const cup = hasKamoCupTicket(c) ? [kamoCupOption(c, playerKey)] : [];
+  // 衰えきる戦数に届いたカモ（最後の1戦で G1 を勝った。D265）は、KAMO CUP だけ
+  if (cup.length && kamoCupOnly(c)) return cup;
   // 最初のレースは、まだ何も読めないので選ばせない（1つだけ。初めての人が迷わず走らせられる）
   // 2戦目からは、決勝のほかは3つから選べる（得意なコースと天気をねらう）。決勝は1つに決まっている
   const v2 = careerV2(c);
@@ -2829,6 +2841,8 @@ const RISK_PLACE_MAX = 10;
  */
 export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } | { kind: 'lose'; from: number } | null {
   if (c.stage === 'retired') return null;
+  // KAMO CUP だけが残っているカモ（D265）は、次の1戦（KAMO CUP）で必ず引退
+  if (kamoCupOnly(c)) return { kind: 'last' };
   // stage は走るレースの格（選んだレースの格。格上のレースは、4着以下の続きに数えない。D245）
   const out = (place: number) => advance(c, { stage, place, training: 'rest', splits: [] }, false).stage === 'retired';
   if (out(1)) return { kind: 'last' };
@@ -2880,10 +2894,13 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       stage = 'yosen';
       earn = 0;
     }
+    // 衰えきる最後の1戦で G1 を勝ったら、引退の前に KAMO CUP の1戦だけ走れる（D265）
+    const lastG1 =
+      c.date >= LAST_G1_CUP_FROM && kamoCupRules(c) && !out && rec.stage === 'kessho' && rec.place === 1 && !races.some((r) => r.cup !== undefined);
     if (stage === 'maiden' && races.length >= maidenLimit(c)) {
       stage = 'retired';
       endReason = 'mishori';
-    } else if (out || races.length >= life) {
+    } else if (out || (races.length >= life && !lastG1)) {
       endReason = wonG1(races) ? 'kanso' : stage === 'maiden' ? 'mishori' : 'haitai';
       stage = 'retired';
     }

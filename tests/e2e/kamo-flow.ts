@@ -16,7 +16,7 @@ import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { kamoKey } from '../../src/server/kamo.ts';
 import { toB64url } from '../../src/server/kamopush.ts';
-import { careerV2, countsForRank, hasKamoCupTicket, maidenLimit, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
+import { careerV2, countsForRank, hasKamoCupTicket, kamoCupOnly, maidenLimit, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
 import { SG_SIZE, SG_START_DELAY_MIN, nightless, sgDay, sgQualified } from '../../src/core/duckcup.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 
@@ -921,7 +921,8 @@ async function kamoCupFlow(width: number): Promise<void> {
       turns.push(t);
       c = playTurn(c, key, t).career;
     }
-    if (hasKamoCupTicket(c)) found = { pid, turns };
+    // 衰えきる最後の1戦で出走権をとったカモ（D265。KAMO CUP だけが残る）ではなく、「まだ走る」も選べるカモを探す
+    if (hasKamoCupTicket(c) && !kamoCupOnly(c)) found = { pid, turns };
   }
   assert.ok(found, 'KAMO CUP の出走権をとるカモが見つからない');
   const api = (path: string, body?: unknown) =>

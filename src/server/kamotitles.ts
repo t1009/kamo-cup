@@ -8,7 +8,7 @@ import { GameError } from './ctx.ts';
 import type { Career } from '../core/duckrace.ts';
 import { TITLES, TITLE_GROUP_LABEL, earnedTitles, longestStreak, titleById, type TitleGroup, type TitleStats } from '../core/ducktitles.ts';
 import { hasSeat } from './kamobeta.ts';
-import { CUP_PICK_PT, HOURLY_PICK_PT } from '../core/duckcup.ts';
+import { CUP_PICK_PT, pickBaseOf } from '../core/duckcup.ts';
 import { PERMILLE, PERMILLE_PER_PERCENT } from './numbers.ts';
 
 /** 読み当ての問いの数（3問ぜんぶ当てると「読み当て 3/3」） */
@@ -115,10 +115,10 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     if (Number(n?.n ?? 0) === 1) s.soloHits++;
   }
   // 毎時の予想レースと、版2の昼の KAMO CUP の予想（D227。21時の予想レースをやめたので、予想の実績はここでも数える）。
-  // 払い戻しは「もと × 倍率」なので、倍率は払い戻し ÷ もと（毎時は HOURLY_PICK_PT、KAMO CUP は CUP_PICK_PT）
+  // 払い戻しは「もと × 倍率」なので、倍率は払い戻し ÷ もと（毎時は HOURLY_PICK_PT、SG の回は SG_PICK_PT（D268）、KAMO CUP は CUP_PICK_PT）
   const picks = await ctx.db.all<{ race: string; lane: number }>('SELECT race, lane FROM kamo_pick WHERE player_id = ?', playerId);
   const pickPaid = await ctx.db.all<{ ref: string; amount: number }>("SELECT ref, amount FROM kamo_pt_log WHERE player_id = ? AND kind = 'pick'", playerId);
-  const baseOf = (race: string) => (race.startsWith('h:') ? HOURLY_PICK_PT : CUP_PICK_PT);
+  const baseOf = (race: string) => (race.startsWith('h:') ? pickBaseOf(race) : CUP_PICK_PT);
   const dayOf = async (race: string): Promise<string> => {
     if (race.startsWith('h:')) return race.split(':')[1] ?? '';
     const r = await ctx.db.get<{ date: string }>('SELECT date FROM kamo_sg WHERE id = ?', Number(race.split(':')[1]));

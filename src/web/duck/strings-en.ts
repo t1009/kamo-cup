@@ -308,6 +308,18 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  'SG 予想レース（G1 を勝ったカモ）': 'SG pick race (G1 winners)',
+  '未勝利戦は1着で L へ。7〜9戦（成長の型で変わる）で勝てなければ引退。':
+    'Maiden races: a win moves you up to L. No win in 7 to 9 races (depends on growth type) means retirement.',
+  '名物のカモ（G1 並み）': 'House duck (G1 level)',
+  どの区間も同じ: 'Even on every section',
+  が得意: ' lover',
+  '予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみから（あなたのカモは、隠れた得意を知らないものとして）。記者の印とは別です。':
+    'Odds come from the computer running this race many times (treating your duck as if its hidden strengths were unknown). They are separate from the reporter marks.',
+  '最後の1戦で G1 を勝ったので、引退の前に KAMO CUP の1戦だけ走れます': 'It won a G1 in its final race, so it can run one KAMO CUP before retiring',
+  出ずに引退する: 'Retire without entering',
+  'KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。':
+    'The KAMO CUP is the final race (10 ducks). Your duck retires after it (a win means KAMO CUP champion).',
   '区間の得意・苦手は、調教の「ふれあう」で信頼を上げると読めます':
     'Bond with your duck in training to raise trust, and its strong and weak sections show up here',
   発走したら通知で知らせる: 'Notify me when it starts',

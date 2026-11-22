@@ -10,12 +10,23 @@
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { nightless } from '../core/duckcup.ts';
-import { CUP_PICK_PT, HOURLY_PICK_PT, cupOption, cupPrepCloseAt, fillNote, hourlyField, hourlyKey, hourlyOption, isHourlySlot } from '../core/duckcup.ts';
-import { ALL_COURSES, legacyTactic, parimutuelOdds, simulateRace, type Entrant, type Rival, type Weather } from '../core/duckrace.ts';
+import {
+  CUP_PICK_PT,
+  cupOption,
+  cupPrepCloseAt,
+  fillNote,
+  hourlyField,
+  hourlyKey,
+  hourlyOption,
+  isHourlySlot,
+  isSgPickSlot,
+  pickBaseOf,
+} from '../core/duckcup.ts';
+import { ALL_COURSES, SECTIONS, legacyTactic, parimutuelOdds, simulateRace, type Entrant, type Rival, type Weather } from '../core/duckrace.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { finalCloseAt, jstDate, PER_NETWORK } from './kamo.ts';
 import { credit } from './kamowallet.ts';
-import { dayCupEntries, heatView, type CupEntry } from './kamocup.ts';
+import { dayCupEntries, heatView, type CupEntry, type EntryForm } from './kamocup.ts';
 import { SG_HEAT_BASE, dayCupOf, dayCupsOn, type DayCup } from './kamosg.ts';
 import { DAY_MS, HOUR_MS } from './time.ts';
 import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
@@ -36,6 +47,28 @@ const SG_HEAD = 'sg:';
 /** 人のカモの短評（毎時のレース。最近の G1・G2 を走ったゴースト）。 */
 const GHOST_NOTE = 'ほかの人のカモ（最近の G1・G2）';
 
+/** 得意・苦手と見る、区間の能力の差（まん中の区間とくらべて、これより離れていれば）。 */
+const FORM_GAP = 1;
+
+/**
+ * カモ柱の1羽分（D267。持ち主の「予想にはカモ柱あったほうがいい。得意なコース形態も書いてほしい」）。
+ * 区間の能力は、まん中の区間より FORM_GAP 以上速い区間を得意、遅い区間を苦手にする（名物のカモは平らなので、どちらもない）。
+ * @param me 予想する人自身のカモ（隠れた得意を出さない）
+ */
+export function entryForm(e: Entrant, me: boolean): EntryForm {
+  const v = SECTIONS.map((s) => e.ability[s]);
+  const mid = v.toSorted((a, b) => a - b)[1]!;
+  return {
+    runs: e.record?.runs ?? null,
+    wins: e.record?.wins ?? null,
+    recent: e.record?.recent ?? [],
+    tactic: e.tactic ?? 'jizai',
+    strong: me ? [] : SECTIONS.filter((s) => e.ability[s] - mid >= FORM_GAP),
+    weak: me ? [] : SECTIONS.filter((s) => mid - e.ability[s] >= FORM_GAP),
+    weather: me ? null : e.ability.weather,
+  };
+}
+
 /** 毎時のレースの1つの時（日付・時・発走の時刻）。 */
 interface Slot {
   date: string;
@@ -48,6 +81,8 @@ interface Slot {
 export interface PickRaceView {
   race: string;
   kind: 'hourly' | 'sg';
+  /** SG の予想レースの回か（D268。毎時のレースのうち、G1 を勝ったカモだけの回）。 */
+  sg?: boolean;
   startAt: string;
   /** 発走した（予想は締め切り）。 */
   closed: boolean;
@@ -141,7 +176,10 @@ async function ensureHourly(ctx: GameCtx, slot: Slot, openAt: number): Promise<H
     HOURLY_GHOST_POOL,
   );
   const pidOf = new Map<string, string>();
-  const ghosts: Entrant[] = rows.map((r) => {
+  // SG の回（D268）は、G1 を勝ったカモ（KAMO CUP の出走権をとったカモ）の記録だけ
+  const sg = isSgPickSlot(slot.date, slot.hour);
+  const pool = sg ? rows.filter((r) => (JSON.parse(r.rival) as Rival).record?.main?.stage === 'kessho') : rows;
+  const ghosts: Entrant[] = pool.map((r) => {
     const g = JSON.parse(r.rival) as Rival;
     pidOf.set(`${g.owner}\u0000${g.name}`, r.owner_player_id);
     return {
@@ -155,6 +193,8 @@ async function ensureHourly(ctx: GameCtx, slot: Slot, openAt: number): Promise<H
       owner: g.owner,
       ...(g.waza?.length ? { waza: g.waza } : {}),
       ...(g.kuse?.length ? { kuse: g.kuse } : {}),
+      // 戦績（カモ柱に出す。D267）
+      ...(g.record ? { record: g.record } : {}),
     };
   });
   const field = hourlyField(slot.date, slot.hour, ghosts);
@@ -227,7 +267,8 @@ async function hourlyView(ctx: GameCtx, salt: string, row: HourlyRow, playerId: 
     kind: 'hourly',
     startAt: row.start_at,
     closed,
-    base: HOURLY_PICK_PT,
+    base: pickBaseOf(row.race),
+    sg: isSgPickSlot(row.date, row.hour),
     entries: field.map((e, i) => ({
       lane: e.lane,
       name: e.name,
@@ -236,6 +277,7 @@ async function hourlyView(ctx: GameCtx, salt: string, row: HourlyRow, playerId: 
       me: !!playerId && players[i] === playerId,
       places: [],
       note: e.owner ? GHOST_NOTE : fillNote(undefined, e.name),
+      form: entryForm(e, !!playerId && players[i] === playerId),
     })),
     counts,
     odds: oddsOf(counts),
@@ -305,7 +347,7 @@ async function outcomeOf(ctx: GameCtx, salt: string, race: string): Promise<{ ba
     const row = await hourlyRow(ctx, race);
     if (!row || ctx.now() < Date.parse(row.start_at)) return null;
     const res = await hourlyResult(salt, row);
-    return { base: HOURLY_PICK_PT, winnerLane: res.winnerLane, odds: oddsOf(await pickCounts(ctx, race, (JSON.parse(row.field) as Entrant[]).length)) };
+    return { base: pickBaseOf(race), winnerLane: res.winnerLane, odds: oddsOf(await pickCounts(ctx, race, (JSON.parse(row.field) as Entrant[]).length)) };
   }
   const cup = await dayCupOf(ctx, Number(race.slice(SG_HEAD.length)));
   if (cup?.state !== 'settled') return null;
