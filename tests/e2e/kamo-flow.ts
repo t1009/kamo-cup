@@ -73,7 +73,14 @@ async function addClock(ms: number): Promise<number> {
  * ブラウザを開く。広告（AdSense）のサーバーにはつながない（D249。テストのパソコンから広告の script を読みに行くと、ページの読み込みの完了が遅れて、待ちきれずに落ちる）。
  */
 const launchBrowser = () =>
-  chromium.launch({ channel: 'msedge', args: ['--host-resolver-rules=MAP pagead2.googlesyndication.com 127.0.0.1, MAP *.googlesyndication.com 127.0.0.1'] });
+  chromium.launch({
+    channel: 'msedge',
+    // 自動操作の目印（navigator.webdriver）を消す（D303。画面は自動操作のブラウザを数えないが、e2e では人数の数えを確かめる）
+    args: [
+      '--host-resolver-rules=MAP pagead2.googlesyndication.com 127.0.0.1, MAP *.googlesyndication.com 127.0.0.1',
+      '--disable-blink-features=AutomationControlled',
+    ],
+  });
 /** 日本時間の日付。 */
 const jstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 /** 次の日の10時へ（毎日の卵。D147）。 */

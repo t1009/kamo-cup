@@ -2747,6 +2747,8 @@ function count(
 ): void {
   // 検索エンジンなどの自動の見回りは数えない（D270。人の数を見たいので）
   if (BOT_UA.test(navigator.userAgent)) return;
+  // 自動操作のブラウザ（navigator.webdriver）も数えない（D303。画面の見えない自動のブラウザが、ブラウザのふりをして画面を動かし、人として数えに入っていた）
+  if (navigator.webdriver) return;
   try {
     void fetch('/api/kamo/ev', {
       method: 'POST',
