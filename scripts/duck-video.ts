@@ -610,7 +610,7 @@ function makeShorts(
     const cap = captions.get(part.caption);
     // レースの場面: 真ん中を切り出して2倍（1080×cropH*2）。下に夜の色の地。上に字幕の帯
     const base = part.race
-      ? `color=c=0x1e2140:s=1080x1920:d=${sec.toFixed(3)}[bg];[0:v]crop=${SHORTS_CROP.w}:${cropH}:${SHORTS_CROP.x}:${cropY},scale=${SHORTS_CROP.w * 2}:${cropH * 2}:flags=neighbor[rc];[bg][rc]overlay=0:${SHORTS_BAND + 24}[m]`
+      ? `color=c=0x1e2140:s=1080x1920:d=${sec.toFixed(3)}[bg];[0:v]scale=1080:1920:flags=neighbor,crop=${SHORTS_CROP.w}:${cropH}:${SHORTS_CROP.x}:${cropY},scale=${SHORTS_CROP.w * 2}:${cropH * 2}:flags=neighbor[rc];[bg][rc]overlay=0:${SHORTS_BAND + 24}[m]`
       : '[0:v]scale=1080:1920:flags=neighbor[m]';
     const filter = cap ? `${base};[m][1:v]overlay=0:0,format=yuv420p[v]` : `${base};[m]format=yuv420p[v]`;
     const r = spawnSync(
