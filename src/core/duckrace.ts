@@ -896,6 +896,13 @@ export const CLOSER_PLAN = {
  * 2〜maxRank+1 番手で、先頭との差が gap m 以内なら、ばてずに伸びる（kick − perRival × 前に行くほかのカモ）。
  */
 export const KOUI = { maxRank: 3, gap: 3, kick: 0.2, perRival: 0.05 } as const;
+/**
+ * 作戦の速さの差を本物の競走に近づける決まりの版（D278。持ち主の「50m差を差し切るってなかなかなスピード差」）。
+ * 版4までは、追い込みの直線の伸びがふだんの速さの8割ほどあり、直線の入り口で 50〜70m 後ろから勝っていた。
+ */
+const REAL_TACTIC_RULES = 5;
+/** 版5の作戦の速さの差の倍率（前半の控え・飛ばし、直線の伸び・ばてをまとめて小さくする）。 */
+const TACTIC_SCALE_V5 = 0.3;
 /** 脚質の向き（D234）1あたり、直線での速さの足し引き（向きは -2〜+2）。 */
 export const STYLE_FIT_PER = 0.06;
 /** 追いこみの性格が、追い込み・差しの向きに足す分。 */
@@ -1350,6 +1357,8 @@ export function simulateRace(
         talked.add(`${i}:koui`);
         say(t, 'kuma', `${name(i)}、好位から抜け出しにかかる！`, i);
       }
+      // 版5は作戦の速さの差を小さく（D278。直線で 50m 差を差し切るような、ありえない速さの差にしない）
+      if (rules >= REAL_TACTIC_RULES) td *= TACTIC_SCALE_V5;
       // 賢いほど作戦をうまく使う（得は大きく、損は小さく）。素直なほど作戦の得は小さい
       v += td > 0 ? td * (1 + WITS_TACTIC.gain * S) : td * (1 - WITS_TACTIC.loss * S);
       // 賢いカモは、2位を大きく離して先頭に立つと手を抜く（素直なカモは最後まで全力）
