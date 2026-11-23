@@ -430,6 +430,11 @@ export const EN: Record<string, string> = {
   先頭で逃げる: 'lead from the front',
   最後方から一気: 'all-in from the back',
   '会心の調教！': 'Breakthrough training!',
+  '重賞を勝ったカモは、6着以下で引退（4着・5着なら走りつづけます）。いつでも自分で引退させられます。':
+    'A graded-race winner retires if it finishes 6th or worse (4th and 5th are fine). You can retire it any time.',
+  '4着以下が{n}回続くと引退（いま{m}回）。いつでも自分で引退させられます。':
+    'Retires after {n} finishes of 4th or worse in a row (now {m}). You can retire it any time.',
+  'G1・G2・G3 から選んで走れます。': 'Choose a G1, G2 or G3 race. ',
   自分の引退カード: 'My retirement cards',
   自分の引退カードをすべて見る: 'See all my retirement cards',
   '育てたカモの引退カード（新しい順）。押すと大きく見られて、シェアもできます':

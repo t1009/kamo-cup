@@ -21,9 +21,9 @@ function duck(date: string, i: number): { c: Career; key: string } {
 }
 
 describe('決まりの版4（D273）', () => {
-  it('2026-11-24 の卵から版4', () => {
+  it('2026-11-24 の卵から版4の中身（版5を同じ日から始めたので、版は5。D300）', () => {
     expect(rulesFor('2026-11-23')).toBe(3);
-    expect(rulesFor('2026-11-24')).toBe(4);
+    expect(rulesFor('2026-11-24')).toBe(5);
   });
 
   it('版3の日の出走表は前のまま（走った記録を同じに再現するため）', () => {

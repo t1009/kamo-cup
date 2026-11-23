@@ -55,7 +55,7 @@ describe('KAMO CUP の人が足りない枠（D292・版5）', () => {
     const v5 = (await fillMain(ctx, '2026-11-25', [], 4, 1)).map((e) => e.name);
     expect(v5).toContain('ジーワン');
     expect(v5).not.toContain('ジュウショウ');
-    const v4 = (await fillMain(ctx, '2026-11-24', [], 4, 1)).map((e) => e.name);
+    const v4 = (await fillMain(ctx, '2026-11-23', [], 4, 1)).map((e) => e.name);
     expect(v4).toContain('ジュウショウ');
   });
 });

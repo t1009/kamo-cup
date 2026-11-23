@@ -25,8 +25,9 @@ import {
   type Training,
 } from '../src/core/duckrace.ts';
 
-const V4 = '2026-11-24';
-const V5 = '2026-11-25';
+/** 版4まで（版5は 11/24 から。D300）と、版5の日。 */
+const V4 = '2026-11-23';
+const V5 = '2026-11-24';
 const TRAININGS: Training[] = ['run', 'swim', 'fly', 'rest', 'fureai'];
 const FOODS: Food[] = ['pan', 'sakana', 'aona', 'cider', 'donguri', 'kinomi', 'hachimitsu', 'koori'];
 
@@ -41,12 +42,12 @@ const rec = (training: Training, food: Food, place = 4, weather?: 'hare' | 'ame'
 });
 
 describe('決まりの版5（D277）', () => {
-  it('2026-11-25 の卵から版5', () => {
-    expect(rulesFor(V4)).toBe(4);
+  it('2026-11-24 の卵から版5（D300）', () => {
+    expect(rulesFor(V4)).toBe(3);
     expect(rulesFor(V5)).toBe(5);
   });
 
-  it('版4の日の卵・伸び・エサの反応・出走表は前のまま', () => {
+  it('版4まで（11/23 の卵）の卵・伸び・エサの反応・出走表は前のまま', () => {
     const h = createHash('sha256');
     for (let i = 0; i < 30; i++) {
       const key = `f5-${i}`;
@@ -59,7 +60,8 @@ describe('決まりの版5（D277）', () => {
         h.update(JSON.stringify(nextField(c, key, 'run', opt).field));
       }
     }
-    expect(h.digest('hex').slice(0, 16)).toBe('96b075a11cb478b1');
+    // 版5を 11/24 から始めたので（D300）、版4まで（11/23 の卵。版3）の指紋をとり直した（版3の指紋は tests/duckbalance4.test.ts でも確かめている）
+    expect(h.digest('hex').slice(0, 16)).toBe('8d12b37d8004fa2b');
   });
 });
 

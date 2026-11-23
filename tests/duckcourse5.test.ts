@@ -7,13 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { ALL_COURSES, courseById, courseLen, coursesFor, newCareer, nextField, raceOptions, simulateRace } from '../src/core/duckrace.ts';
 
 describe('コースの距離（D293）', () => {
-  it('版5のコースは、コースごとに 240〜420m（3つ以上の距離がある）。版4は前のまま全部 300m', () => {
+  it('版5のコースは、コースごとに 240〜420m（3つ以上の距離がある）。版4まで（11/23 の卵）は全部 300m', () => {
     const v5 = coursesFor('2026-11-25');
     const lens = new Set(v5.map(courseLen));
     expect(lens.size).toBeGreaterThanOrEqual(3);
     expect(Math.min(...lens)).toBeGreaterThanOrEqual(240);
     expect(Math.max(...lens)).toBeLessThanOrEqual(420);
-    expect(coursesFor('2026-11-24').every((c) => courseLen(c) === 300)).toBe(true);
+    expect(coursesFor('2026-11-23').every((c) => courseLen(c) === 300)).toBe(true);
   });
 
   it('同じコースの形（区間の順と割合）のまま、名前で前のコースも新しいコースも引ける', () => {

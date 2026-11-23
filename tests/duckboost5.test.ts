@@ -29,12 +29,12 @@ describe('会心の調教（D294）', () => {
     expect(BOOST.mult).toBeGreaterThan(2);
   });
 
-  it('ひと休み・ふれあいでは起きない。版4では起きない', () => {
+  it('ひと休み・ふれあいでは起きない。版4まで（11/23 の卵）では起きない', () => {
     for (let i = 0; i < 200; i++) {
       const c = newCareer('2026-11-25', `boost-${i}`, 0);
       expect(advance(c, rec('rest')).races.at(-1)?.boost).toBeUndefined();
     }
-    expect(runs('2026-11-24').some((x) => x.boost)).toBe(false);
+    expect(runs('2026-11-23').some((x) => x.boost)).toBe(false);
   });
 
   it('同じカモ・同じ戦目なら、いつも同じ（サーバーと画面で同じになる）', () => {

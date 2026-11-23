@@ -1836,6 +1836,34 @@ export const DAY_RACES_MAX = 10;
 export const DAY_OUT_PLACE = 4;
 /** 引退までの連続の回数（L・重賞）。 */
 export const DAY_OUT_STREAK: Partial<Record<Stage, number>> = { yosen: 3, junkessho: 2 };
+/**
+ * 引退を急にしない決まりの版（D299。持ち主の「2連続で4着以下→引退で、急に引退するかんじにしない」「重賞勝ちのカモは6着以下を取ると引退」
+ * 「8戦目、10戦目、15戦目みたいな感じにしなくていい」）。版5は、成長の型の戦数（衰えきる戦数）では引退しない。
+ */
+const RESULT_RETIRE_RULES = 5;
+/** 版5の、4着以下が続いたら引退する回数（重賞を勝っていないカモ。L・重賞・G1 のクラスで同じ）。 */
+const OUT_STREAK_V5: Partial<Record<Stage, number>> = { yosen: 3, junkessho: 3, kessho: 3 };
+/** 版5の、重賞を勝ったカモが引退する着順（この着順より下を1回とったら）。 */
+const GRADED_WINNER_OUT_PLACE = 6;
+/** 引退が成績だけで決まる（衰えきる戦数で引退しない）カモか（D299。画面の説明に使う）。 */
+export function retireByResults(c: Pick<Career, 'date'>): boolean {
+  return rulesFor(c.date) >= RESULT_RETIRE_RULES;
+}
+
+/** 4着以下が続いたら引退する回数（そのクラス。0 なら続いても引退しない）。版5は3回（D299）。 */
+export function outStreakNeed(c: Pick<Career, 'date' | 'stage'>): number {
+  return (retireByResults(c) ? OUT_STREAK_V5[c.stage] : DAY_OUT_STREAK[c.stage]) ?? 0;
+}
+
+/** 重賞を勝ったことのあるカモか（D299。版5は6着以下で引退）。 */
+export function gradedWinner(c: Pick<Career, 'races'>): boolean {
+  return wonGraded(c.races);
+}
+
+/** 重賞（G3・G2・G1）を勝ったことがあるか（D299）。 */
+function wonGraded(races: readonly Pick<RaceRecord, 'stage' | 'place'>[]): boolean {
+  return races.some((r) => r.place === 1 && (r.stage === 'junkessho' || r.stage === 'g2' || r.stage === 'kessho'));
+}
 
 /** 同じクラスの中で、最後から何回続けて DAY_OUT_PLACE 着以下か（重賞は G3・G2 をまとめて数える）。 */
 function outStreak(races: readonly Pick<RaceRecord, 'stage' | 'place'>[], stage: Stage): number {
@@ -1855,10 +1883,12 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: 2, from: '2026-11-16' },
   // 版3（D216）: コースが増える（水だけ・陸だけ・空だけ・空のない・交互など）
   { version: 3, from: '2026-11-22' },
-  // 版4（D273）: 同じクラスの CPU の強さをそろえ、その日の調子のぶれを大きくする（能力の差がそのまま着順になりすぎていた）
+  // 版4（D273）: 同じクラスの CPU の強さをそろえ、その日の調子のぶれを大きくする（能力の差がそのまま着順になりすぎていた）。
+  // 版5を同じ日から始めた（D300）ので、版4だけの日はない（版4の中身は版5に入っている）
   { version: 4, from: '2026-11-24' },
-  // 版5（D277）: エサの好みが増え（とくべつなエサの好物・きらいなエサ）、いつものエサと同じ区間の調教は伸びが大きく、くせがエサと調教で直る
-  { version: 5, from: '2026-11-25' },
+  // 版5（D277〜D299）: エサの好み・くせが直る・作戦と開き・ライバルの戦績・コースの距離・会心の調教・わざ・区間の途中のハプニング・引退の決まり。
+  // 持ち主の「11/24の0時でやればいいんじゃないですか？」で、11/25 から 11/24 に早めた（D300。11/24 の卵はまだだれも走っていない）
+  { version: 5, from: '2026-11-24' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;
@@ -3168,11 +3198,16 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     if (stage === 'junkessho' && earn >= G1_LINE) stage = 'kessho';
     peak = Math.max(peak, classIndex(stage));
     // 引退: 4着以下が続く（L・重賞）／未勝利のまま7戦／成長の型の戦数で衰えきる。G1 を勝っていれば優勝の引退
-    const streakNeed = DAY_OUT_STREAK[c.stage];
+    const resultRetire = rulesOf(c) >= RESULT_RETIRE_RULES;
+    const streakNeed = resultRetire ? OUT_STREAK_V5[c.stage] : DAY_OUT_STREAK[c.stage];
     const life = GROWTH[growthOf(c)].life;
     // 早く重賞に上がったカモ（D224）は、3〜5戦目は試しの戦: 4着以下が続いても引退せず、勝てなければ5戦目のあとに L へ下がる
     const trial = stakesTrial(c, races);
-    const out = !trial && stage === c.stage && streakNeed && outStreak(races, c.stage) >= streakNeed;
+    // 版5（D299）: 重賞を勝ったカモは、4着以下が続いても引退せず、6着以下を1回とったら引退。勝っていないカモは、4着以下が3回続いたら
+    const out =
+      resultRetire && wonGraded(c.races)
+        ? rec.place >= GRADED_WINNER_OUT_PLACE
+        : !trial && stage === c.stage && streakNeed && outStreak(races, c.stage) >= streakNeed;
     if (trial && stage === 'junkessho' && races.length === STAKES_TRIAL_LAST && !wonSincePromotion(races)) {
       stage = 'yosen';
       earn = 0;
@@ -3183,7 +3218,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     if (stage === 'maiden' && races.length >= maidenLimit(c)) {
       stage = 'retired';
       endReason = 'mishori';
-    } else if (out || (races.length >= life && !lastG1)) {
+    } else if (out || (resultRetire ? races.length >= DAY_RACES_MAX_V2 : races.length >= life && !lastG1)) {
       endReason = wonG1(races) ? 'kanso' : stage === 'maiden' ? 'mishori' : 'haitai';
       stage = 'retired';
     }

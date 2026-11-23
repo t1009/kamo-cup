@@ -6,8 +6,8 @@
 import { GHOST_TRIALS_MAX, ghostScores, type Career } from '../core/duckrace.ts';
 import type { GameCtx } from './ctx.ts';
 
-/** 1戦ごとに足すゴーストの数。1羽が8〜10戦走るので、1回あたり手元で1.5秒ほど。7戦ほどで500羽たまる。 */
-export const GHOST_CHUNK = 70;
+/** 1戦ごとに足すゴーストの数。版5の1羽は15戦ほど走る（D299）。本番の CPU が1戦あたり7秒ほどになったので、70 から 50 に（10戦ほどで500羽たまる）。 */
+export const GHOST_CHUNK = 50;
 /** ためたゴーストを残す日数（引退しなかった卵の分を消す）。 */
 const GHOST_KEEP_DAYS = 2;
 /** 1日のミリ秒。 */

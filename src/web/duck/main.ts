@@ -116,7 +116,9 @@ import {
   type DuckRecord,
   DAY_RACES_MAX,
   DAY_OUT_PLACE,
-  DAY_OUT_STREAK,
+  gradedWinner,
+  outStreakNeed,
+  retireByResults,
   type Career,
   type Course,
   type Ability,
@@ -711,7 +713,11 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   const champion = c.endReason === 'kanso';
   const st = streak(loadAlbum().days, date);
   // 引退の決まり（今のクラスのもの。D147）
-  const outN = DAY_OUT_STREAK[c.stage] ?? 0;
+  const outN = outStreakNeed(c);
+  // 版5（D299）: 衰えきる戦数では引退しない。重賞を勝ったカモは6着以下で引退
+  const byResults = retireByResults(c);
+  const retireRule =
+    byResults && gradedWinner(c) ? tr('重賞を勝ったカモは、6着以下で引退（4着・5着なら走りつづけます）。いつでも自分で引退させられます。') : null;
   const streakNow = (() => {
     let n = 0;
     const same = (s: string) => (c.stage === 'junkessho' ? s === 'junkessho' || s === 'g2' : s === c.stage);
@@ -741,14 +747,18 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
             ? careerV2(c)
               ? v.g1Wait
                 ? tr('KAMO CUP（SG）に申し込みました。発走までは、ほかのレースを走れません。衰えきるか、自分で引退させるまで走れます。')
-                : tr('G1・G2・G3 から選んで走れます。衰えきるか、自分で引退させるまで走れます。')
+                : byResults
+                  ? `${tr('G1・G2・G3 から選んで走れます。')}${retireRule ?? tr('4着以下が{n}回続くと引退（いま{m}回）。いつでも自分で引退させられます。', { n: outN, m: streakNow })}`
+                  : tr('G1・G2・G3 から選んで走れます。衰えきるか、自分で引退させるまで走れます。')
               : v.g1Wait
                 ? tr('G1 は今夜21時の一発勝負（人のカモが5羽そろえば10羽立ての KAMO CUP、少なければ8羽立ての G1 メインレース）。1着なら優勝、これが最後の1戦。')
                 : tr('今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。1着なら優勝、これが最後の1戦。')
             : nextIsStakesTrial(c)
               ? tr('{n}戦目までに重賞で1つ勝てないと、次から L に下がります（それまでは、負けが続いても引退しません）', { n: STAKES_TRIAL_LAST })
               : careerV2(c)
-                ? tr('4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。', { n: outN, m: streakNow })
+                ? byResults
+                  ? (retireRule ?? tr('4着以下が{n}回続くと引退（いま{m}回）。いつでも自分で引退させられます。', { n: outN, m: streakNow }))
+                  : tr('4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。', { n: outN, m: streakNow })
                 : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${seasonTitle(v.week, v.eggNo)}</div>

@@ -72,10 +72,12 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <h2>引退するとき</h2>
         <ul class="guide">
           <li>未勝利戦で勝てないまま、7〜9戦走った（早熟7・ふつう8・晩成9）</li>
-          <li>4着以下が続いた（L で3回・重賞で2回。上のクラスに上がると数え直し）</li>
-          <li>衰えきった（早熟8・ふつう11・晩成15戦）</li>
+          <li>4着以下が3回続いた（L・重賞・G1。上のクラスに上がると数え直し）</li>
+          <li>重賞を勝ったカモが、6着以下をとった（4着・5着なら走りつづけます）</li>
+          <li>1日に20戦走った</li>
           <li>KAMO CUP を走った</li>
         </ul>
+        <p class="small muted">2026年11月23日までの卵は前の決まり（重賞は4着以下が2回続いたら・衰えきったら〈早熟8・ふつう11・晩成15戦〉引退）。</p>
         <p>引退がかかるレースの前には、黄色の「！」で知らせます。その日のうちに引退しなかったカモは、次の日に引退します。</p>
 
         <h2>引退したら</h2>
@@ -290,10 +292,12 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <h2>When a duck retires</h2>
         <ul class="guide">
           <li>No win in 7 to 9 maiden races (early 7, normal 8, late 9)</li>
-          <li>4th or worse in a row (3 times in L, 2 in graded races; the count resets when you move up)</li>
-          <li>It has faded (early 8, normal 11, late 15 races)</li>
+          <li>4th or worse 3 times in a row (L, graded races and G1; the count resets when you move up)</li>
+          <li>A graded-race winner finishes 6th or worse (4th and 5th are fine)</li>
+          <li>It ran 20 races in a day</li>
           <li>It ran the KAMO CUP</li>
         </ul>
+        <p class="small muted">Eggs up to Nov 23, 2026 follow the old rules (2 in a row in graded races, and retirement when it fades: early 8, normal 11, late 15 races).</p>
         <p>A yellow "!" warns you before a race that could end its career. A duck that doesn't retire by the end of the day retires the next day.</p>
 
         <h2>After it retires</h2>
