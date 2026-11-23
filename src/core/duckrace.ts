@@ -946,6 +946,12 @@ const TACTIC_SCALE_V5 = 0.3;
 const REAL_GAP_RULES = 5;
 /** 版5の、その区間のみんなの平均の速さからの差を縮める倍率（転ぶ・炎・ダッシュなどのできごとの速さは縮めない）。 */
 const GAP_SCALE_V5 = 0.3;
+/**
+ * 能力の差が距離に出すぎないようにする（D305。持ち主の「能力差が距離に出すぎている。100m差が出来るようなことにはなってほしくない」）。
+ * 開きを縮めるレース（版5・2026-11-24 からの予想レースなど）で、みんなの平均からの速さの差を、頭打ちにする（差 d を cap × tanh(d ÷ cap) に）。
+ * 小さい差はほぼそのまま、大きく離れた能力ほど差が伸びない。1 tick あたり cap m より大きくは離れない。
+ */
+const SPEED_GAP_CAP = 0.06;
 /** 予想レース（毎時・SG）・KAMO CUP・夜のレースの開きを縮めはじめる時刻（D289。日本時間 2026-11-24 0時。それより前のレースは前のまま再現する）。 */
 const REAL_GAP_FROM_MS = Date.parse('2026-11-24T00:00:00+09:00');
 
@@ -1539,7 +1545,11 @@ export function simulateRace(
         }
       }
       // 版5（D287）・2026-11-24 からの予想レースなど（D289）: その区間のみんなの平均の速さからの差を縮める（並びの変わり方はそのままで、開きだけ小さく）
-      if (gapScale !== 1) v = gapRef[sec] + (v - gapRef[sec]) * gapScale;
+      if (gapScale !== 1) {
+        const d = (v - gapRef[sec]) * gapScale;
+        // 頭打ち（D305）: 大きく離れた能力ほど、速さの差が伸びない
+        v = gapRef[sec] + SPEED_GAP_CAP * Math.tanh(d / SPEED_GAP_CAP);
+      }
       if (t < fireUntil[i]!) v += FIRE.speed;
       if (t < slowUntil[i]!) v *= slowRate[i]!;
       if (t < stopUntil[i]!) v = STOP_SPEED;
