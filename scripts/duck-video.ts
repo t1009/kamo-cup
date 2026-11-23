@@ -8,6 +8,8 @@
  * 録画は Chrome の画面の配信（CDP の Page.startScreencast）で、3倍の画素のまま1コマずつ受け取り、時刻どおりに ffmpeg でつなぐ
  * （Playwright の録画は CSS の大きさのままで、拡大されないため）。
  * 同じ録画から、SNS 用の15秒・30秒の宣伝動画（kamo-cup-teaser-15s.mp4・-30s.mp4。BGM と効果音つき）も作る。見どころの時刻は、遊びながら印（mark）を残しておき、そこを切り出す。
+ * YouTube 用のトレーラー（kamo-cup-trailer-youtube.mp4。横 3840×2160・約42秒。D288）も作る。縦の録画（1080×1920）を縮めずに真ん中に置き、左にロゴ、右に場面ごとの説明を大きな字で出す。
+ * 遊ぶ日は、環境変数 VIDEO_DAY（YYYY-MM-DD）で決められる（なければ明日）。
  * 音はゲームと同じ素材（BGM: 魔王魂・効果音: こんとどぅふぇ・イワシロ音楽素材）。クレジットは終わりの札に入れる（投稿の文にも入れる）。
  * 使い方: npm run build してから npx tsx scripts/duck-video.ts [出力先の mp4]（ffmpeg が要る。環境変数 FFMPEG で場所を指定できる）
  */
@@ -40,6 +42,11 @@ const TEASERS = [15, 30].map((sec) => ({ sec, out: join(dirname(OUT), `kamo-cup-
 /** 紹介動画（どういうゲームか。説明の札と場面を順に。D263 の追記）の長さ（秒）と置き場。 */
 const INTRO_SEC = 36;
 const INTRO_OUT = join(dirname(OUT), 'kamo-cup-intro.mp4');
+/** YouTube 用のトレーラーの長さ（秒）と置き場（D288）。 */
+const TRAILER_SEC = 42;
+const TRAILER_OUT = join(dirname(OUT), 'kamo-cup-trailer-youtube.mp4');
+/** トレーラーの横長の札・背景を撮る大きさ（CSS。2倍で 3840×2160。真ん中の 540×960 に縦の録画 1080×1920 がそのまま入る）。 */
+const WIDE = { width: 1920, height: 1080 };
 const PORT = 8796;
 const BASE = `http://localhost:${PORT}`;
 const SALT = 'video';
@@ -63,7 +70,7 @@ mkdirSync(RAW, { recursive: true });
 /** 時刻（ミリ秒）を日本時間の日付（YYYY-MM-DD）にする。 */
 const jstDay = (ms: number) => new Date(ms + JST_MS).toISOString().slice(0, 10);
 /** 遊ぶ日（明日の10時。日本時間）。版3の日（KAMO CUP は出走権をとったカモの最後の1戦）。 */
-const START = Date.parse(`${jstDay(Date.now() + DAY_MS)}T10:00:00+09:00`);
+const START = Date.parse(`${process.env.VIDEO_DAY ?? jstDay(Date.now() + DAY_MS)}T10:00:00+09:00`);
 const DAY = jstDay(START);
 
 /** いちばん長い区間（調教のおすすめ。同じ長さなら前の区間）。 */
@@ -377,7 +384,7 @@ interface Cue {
   se: string;
   at?: number;
 }
-type Part = { img: string; sec: number; cues?: Cue[] } | { from: number; to: number; sec: number; cues?: Cue[] };
+type Part = { img: string; sec: number; cues?: Cue[] } | { from: number; to: number; sec: number; cues?: Cue[]; side?: number };
 /** 印の時刻を引く道具。 */
 interface MarkAt {
   at: (name: string, k?: number) => number;
@@ -388,8 +395,8 @@ interface MarkAt {
  * 等速の1区間（録画のとおりの速さ。速回しにしない）。
  * 前は区間を決めた秒数に詰めて速回しにしていて、カモの動きがせわしなく、字幕も読めなかった（持ち主の「テンポ早すぎる」）。
  */
-function seg(from: number, to: number, cues?: Cue[]): Part {
-  return { from, to, sec: to - from, ...(cues ? { cues } : {}) };
+function seg(from: number, to: number, cues?: Cue[], side?: number): Part {
+  return { from, to, sec: to - from, ...(cues ? { cues } : {}), ...(side !== undefined ? { side } : {}) };
 }
 
 /** 動画の札（つかみ・終わり・紹介動画の説明と終わり）の画像の置き場。 */
@@ -398,6 +405,43 @@ interface Cards {
   end: string;
   endIntro: string;
   explain: string[];
+  /** トレーラー（D288）: 横長のはじめ・終わりの札と、場面ごとの左右の背景（真ん中は録画が入る）。 */
+  wideTitle: string;
+  wideEnd: string;
+  wideSide: string[];
+}
+
+/** トレーラーの右に出す、場面ごとの説明（D288）。 */
+const TRAILER_TEXT = [
+  '毎日0時に\n新しい卵が\nとどく',
+  '名前をつけて\n出走！',
+  '陸・水・空\n得意な区間は\n隠れている',
+  '調教・エサ・作戦で\n得意を読む',
+  'その日のうちに\n未勝利から\nG1 へ',
+  'G1 を勝ったら\n最後の1戦\nKAMO CUP',
+  '引退したら\n上位〇%の\nカードに',
+];
+
+/** トレーラーの横長の札・背景の CSS（1920×1080。左 690・真ん中 540×960 の穴・右 690）。 */
+const WIDE_CSS = `body{margin:0;width:1920px;height:1080px;background:#1e2140;color:#f3ead2;font-family:'DotGothic16',monospace;overflow:hidden;position:relative}
+img{image-rendering:pixelated;display:block}
+.col{position:absolute;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;text-align:center}
+.l{left:0;width:690px}.r{right:0;width:690px}.c{left:0;right:0}
+.hole{position:absolute;left:690px;top:60px;width:540px;height:960px;background:#14141f}
+.big{font-size:64px;line-height:1.5;color:#ffc94a;text-shadow:0 6px 0 #14141f}
+.mid{font-size:40px;line-height:1.6}.small{font-size:20px;color:#8a8fae}
+.url{font-size:44px;color:#ffc94a;letter-spacing:2px}
+.frame{padding:24px 36px;box-shadow:inset 0 0 0 6px #ffc94a,0 8px 0 #000;background:#14141f}`;
+
+/** トレーラーの横長の札・背景の HTML（CSS 1920×1080。2倍で撮る）。side は、真ん中に録画が入る背景。 */
+function wideHtml(kind: 'title' | 'end' | 'side', base: string, text = ''): string {
+  const head = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>${WIDE_CSS}</style></head><body>`;
+  const logo = (w: number) => `<img src="${base}/kamo-cup-title.png" style="width:${w}px" alt="KAMO CUP">`;
+  if (kind === 'title')
+    return `${head}<div class="col c">${logo(624)}<div class="big">ドット絵のカモを育てて<br>レースに出す</div><div class="small">スマホのブラウザで・登録なし・無料</div></div></body></html>`;
+  if (kind === 'end')
+    return `${head}<div class="col c">${logo(624)}<div class="frame mid">毎日0時に新しい卵<br>G1 を勝ったら KAMO CUP<br>登録なし・無料</div><div class="url">kamocup.app</div><div class="small">${CREDIT}</div></div></body></html>`;
+  return `${head}<div class="col l">${logo(312)}<div class="url">kamocup.app</div></div><div class="hole"></div><div class="col r"><div class="big">${text.split('\n').join('<br>')}</div></div></body></html>`;
 }
 
 /** 紹介動画の説明の札（順に。場面の前に1枚ずつ）。 */
@@ -432,6 +476,26 @@ function partsIntro(m: MarkAt, cards: Cards): Part[] {
     seg(at('cupGoal') - 3.5, at('cupGoal') + 1.0, [{ se: 'win', at: at('cupGoal') }]),
     card(5),
     seg(at('card') + 2.9, at('card') + 5.5, [{ se: 'card', at: at('card') + 2.9 }]),
+  ];
+}
+
+/**
+ * トレーラーの切り方（約42秒。すべて等速。D288）: つかみの札 → 場面ごとに右の説明を替えながら、卵 → 出走 → 区間 → 出走前 → 勝ち上がりと G1 → KAMO CUP → 引退カード → 終わりの札。
+ */
+function partsTrailer(m: MarkAt, cards: Cards): Part[] {
+  const { at, count } = m;
+  const lastUp = Math.max(0, count('up') - 1);
+  return [
+    { img: cards.wideTitle, sec: 3.0 },
+    seg(at('hatched') - 1.6, at('hatched') + 2.2, [{ se: 'hatch', at: at('hatched') }], 0),
+    seg(at('race') + 0.2, at('race') + 4.2, [{ se: 'start', at: at('race') + 0.2 }], 1),
+    seg(at('cupStart') + 0.8, at('cupStart') + 5.3, undefined, 2),
+    seg(at('paddock2'), at('paddock2') + 4.5, undefined, 3),
+    seg(at('up', lastUp) + 0.1, at('up', lastUp) + 2.0, [{ se: 'levelup', at: at('up', lastUp) + 0.1 }], 4),
+    seg(at('g1Goal') - 1.6, at('g1Goal') + 1.2, [{ se: 'win', at: at('g1Goal') }], 4),
+    seg(at('cupAsk') + 0.2, at('cupAsk') + 2.6, undefined, 5),
+    seg(at('cupGoal') - 6.0, at('cupGoal') + 1.5, [{ se: 'win', at: at('cupGoal') }], 5),
+    seg(at('card') + 2.8, at('card') + 5.8, [{ se: 'card', at: at('card') + 2.8 }], 6),
   ];
 }
 
@@ -479,7 +543,15 @@ function parts30(m: MarkAt, cards: Cards): Part[] {
  * SNS 用の動画を作る（15秒・30秒）。録画のコマから見どころを切り出し（速さを変えて長さを合わせる）、はじめと終わりの札をつけ、BGM と効果音を重ねる。
  * @param build 切り方（parts15 / parts30）。終わりの札は、残りの秒数（1.2秒以上）
  */
-function makeTeaser(frames: Frame[], cards: Cards, total: number, build: (m: MarkAt, c: Cards) => Part[], out: string, endImg: string = cards.end): void {
+function makeTeaser(
+  frames: Frame[],
+  cards: Cards,
+  total: number,
+  build: (m: MarkAt, c: Cards) => Part[],
+  out: string,
+  endImg: string = cards.end,
+  wide = false,
+): void {
   // 手元の時計（印）→ コマの時刻
   const off = frames.reduce((a, f) => a + (f.t - f.w), 0) / frames.length;
   const at = (name: string, k = 0): number => {
@@ -493,11 +565,16 @@ function makeTeaser(frames: Frame[], cards: Cards, total: number, build: (m: Mar
   parts.push({ img: endImg, sec: Math.max(1.2, total - used) });
   // 切り出したコマを、決めた長さに合うよう速さを変えて並べる。効果音の時刻も、できあがりの時刻に直す
   const entries: { file: string; sec: number }[] = [];
+  // トレーラー（wide）: 後ろの横長の絵（札か、左右の背景）と、録画を出す時間（札のあいだは出さない）
+  const back: { file: string; sec: number }[] = [];
+  const shows: [number, number][] = [];
+  const blank = frames[0]!.file;
   const se: [string, number][] = [];
   let clock = 0;
   for (const part of parts) {
     if ('img' in part) {
-      entries.push({ file: part.img, sec: part.sec });
+      entries.push({ file: wide ? blank : part.img, sec: part.sec });
+      back.push({ file: part.img, sec: part.sec });
       for (const c of part.cues ?? []) se.push([c.se, clock]);
     } else {
       const speed = (part.to - part.from) / part.sec;
@@ -510,16 +587,33 @@ function makeTeaser(frames: Frame[], cards: Cards, total: number, build: (m: Mar
         if (b > a) entries.push({ file: f.file, sec: (b - a) / speed });
       });
       for (const c of part.cues ?? []) se.push([c.se, clock + ((c.at ?? part.from) - part.from) / speed]);
+      back.push({ file: cards.wideSide[part.side ?? 0]!, sec: part.sec });
+      shows.push([clock, clock + part.sec]);
     }
     clock += part.sec;
   }
-  const seq = toSequence(entries, join(RAW, `teaser${total}`));
+  const seq = toSequence(entries, join(RAW, `${wide ? 'trailer' : 'teaser'}${total}`));
+  const backSeq = wide ? toSequence(back, join(RAW, `trailer-back${total}`)) : '';
   // 音: レースの BGM（はじめから、終わりで消える）と効果音
   const snd = (f: string) => resolve('src/web/public/sound', f);
-  const inputs = ['-framerate', '30', '-i', seq, '-i', snd('bgm/race.mp3'), ...se.flatMap(([f]) => ['-i', snd(`se/${f}.mp3`)])];
+  const inputs = [
+    '-framerate',
+    '30',
+    '-i',
+    seq,
+    '-i',
+    snd('bgm/race.mp3'),
+    ...se.flatMap(([f]) => ['-i', snd(`se/${f}.mp3`)]),
+    ...(wide ? ['-framerate', '30', '-i', backSeq] : []),
+  ];
   const mix = se.map(([, t], i) => `[${i + 2}:a]adelay=${Math.round(t * 1000)}|${Math.round(t * 1000)},volume=0.9[s${i}]`).join(';');
+  // トレーラー: 横長の絵の真ん中に、縦の録画を縮めずに重ねる（札のあいだは重ねない）
+  const on = shows.map(([a, b]) => `between(t,${a.toFixed(3)},${(b - 0.001).toFixed(3)})`).join('+');
+  const video = wide
+    ? `[${se.length + 2}:v]scale=3840:2160:flags=neighbor[bk];[0:v]scale=1080:1920:flags=neighbor[gm];[bk][gm]overlay=(W-w)/2:(H-h)/2:enable='${on}',format=yuv420p[v]`
+    : '[0:v]scale=1080:1920:flags=neighbor,format=yuv420p[v]';
   // ffmpeg 4.2 の amix には normalize がないので、足したあとで入力の数だけ大きくする
-  const filter = `[0:v]scale=1080:1920:flags=neighbor,format=yuv420p[v];[1:a]volume=0.55,afade=t=out:st=${total - 1.2}:d=1.2[bgm];${mix};[bgm]${se.map((_, i) => `[s${i}]`).join('')}amix=inputs=${se.length + 1}:duration=first:dropout_transition=0,volume=${se.length + 1}[a]`;
+  const filter = `${video};[1:a]volume=0.55,afade=t=out:st=${total - 1.2}:d=1.2[bgm];${mix};[bgm]${se.map((_, i) => `[s${i}]`).join('')}amix=inputs=${se.length + 1}:duration=first:dropout_transition=0,volume=${se.length + 1}[a]`;
   const r = spawnSync(
     FFMPEG,
     [
@@ -717,6 +811,9 @@ try {
     end: join(RAW, 'card-end.jpg'),
     endIntro: join(RAW, 'card-end-intro.jpg'),
     explain: EXPLAIN.map((_, k) => join(RAW, `card-explain-${k}.jpg`)),
+    wideTitle: join(RAW, 'wide-title.jpg'),
+    wideEnd: join(RAW, 'wide-end.jpg'),
+    wideSide: TRAILER_TEXT.map((_, k) => join(RAW, `wide-side-${k}.jpg`)),
   };
   /** 札を1枚撮る。 */
   const shoot = async (html: string, path: string) => {
@@ -729,6 +826,19 @@ try {
   await shoot(cardHtml('endIntro', BASE), cards.endIntro);
   for (const [k, text] of EXPLAIN.entries()) await shoot(cardHtml('explain', BASE, text), cards.explain[k]!);
   await cardCtx.close();
+  // トレーラーの横長の札と背景（D288。2倍で 3840×2160）
+  const wideCtx = await browser.newContext({ viewport: WIDE, deviceScaleFactor: 2 });
+  const wp = await wideCtx.newPage();
+  /** 横長の札を1枚撮る。 */
+  const shootWide = async (html: string, path: string) => {
+    await wp.setContent(html, { waitUntil: 'networkidle' });
+    await wp.evaluate(() => document.fonts.ready);
+    await wp.screenshot({ path, type: 'jpeg', quality: 95 });
+  };
+  await shootWide(wideHtml('title', BASE), cards.wideTitle);
+  await shootWide(wideHtml('end', BASE), cards.wideEnd);
+  for (const [k, text] of TRAILER_TEXT.entries()) await shootWide(wideHtml('side', BASE, text), cards.wideSide[k]!);
+  await wideCtx.close();
   await ctx.close();
   await browser.close();
   say(`録画 ${Math.round((Date.now() - started) / 1000)} 秒・${frames.length} コマ・印 ${marks.map((x) => x.name).join(',')}`);
@@ -779,6 +889,9 @@ try {
   // 紹介動画（どういうゲームか。最初の投稿用）
   makeTeaser(frames, cards, INTRO_SEC, partsIntro, INTRO_OUT, cards.endIntro);
   say(`紹介動画（${INTRO_SEC}秒）: ${INTRO_OUT}${existsSync(INTRO_OUT) ? '' : '（見つかりません）'}`);
+  // YouTube 用のトレーラー（D288。横 3840×2160）
+  makeTeaser(frames, cards, TRAILER_SEC, partsTrailer, TRAILER_OUT, cards.wideEnd, true);
+  say(`トレーラー（${TRAILER_SEC}秒）: ${TRAILER_OUT}${existsSync(TRAILER_OUT) ? '' : '（見つかりません）'}`);
   if (!process.env.KEEP_RAW) rmSync(RAW, { recursive: true, force: true });
   say('完了');
 } catch (e) {
