@@ -1772,7 +1772,7 @@ function lineageLine(l: Lineage): string {
   return parts.join(lang === 'en' ? ' · ' : '・');
 }
 
-/** 卵の画面の「親を選ぶ」欄（今週の卵。自分が育てたカモから、父はオス・母はメス。はじめは前回のカモ）。 */
+/** 卵の画面の「親を選ぶ」欄（今週の卵。自分が育てたカモから、父はオス・母はメス。はじめは前回のカモ）。選んでいる親を1行で出し、一覧は「親を変える」で開く（D308）。 */
 async function fillParents(): Promise<void> {
   const box = app.querySelector<HTMLElement>('[data-parents]');
   if (!box) return;
@@ -1800,6 +1800,14 @@ async function fillParents(): Promise<void> {
       if (el) el.textContent = (e as Error).message;
     }
   };
+  // 一覧を開いているか（D308。はじめは閉じて、選んでいる親だけを1行で出す）
+  let open = false;
+  const all = [...data.candidates, ...(data.studs ?? [])];
+  /** 選んでいる親の1行（「父 〇〇・母 なし」）。 */
+  const now = (slot: 'sire' | 'dam'): string => {
+    const c = all.find((x) => x.id === sel[slot]);
+    return `<span class="par-now-one">${slot === 'sire' ? tr('父') : tr('母')} ${c ? `${duck(c.look, 0, 2)}<b>${esc(c.name)}</b>` : tr('なし')}</span>`;
+  };
   const render = () => {
     const row = (slot: 'sire' | 'dam', sex: 'm' | 'f') => {
       // 父は、自分のオスのあとに種カモ（ほかの人の優勝したオス。D142）
@@ -1807,9 +1815,14 @@ async function fillParents(): Promise<void> {
       return `<div class="small dot">${slot === 'sire' ? tr('父（オス）') : tr('母（メス）')}</div><div class="par-list">${list.length ? [`<button class="chip" data-par="${slot}:" aria-pressed="${sel[slot] === null}">${tr('なし')}</button>`, ...list.map((c) => `<button class="chip par" data-par="${slot}:${c.id}" aria-pressed="${sel[slot] === c.id}">${duck(c.look, 0, 2)}<span>${esc(c.name)}${c.owner || c.note ? `<span class="tag yellow stud-tag">${tr('種カモ')}</span>` : ''}<span class="owner">${c.note ? esc(trx(c.note)) : `${c.owner ? `${esc(c.owner)}${tr('さんのカモ')}・` : ''}${jpDay(c.date)}${tr('の週')}・${esc(trx(c.head))}${c.gen >= 2 ? `・${tr('{n}代目', { n: c.gen })}` : ''}`}</span></span></button>`)].join('') : `<span class="small muted">${sex === 'm' ? tr('オスのカモをまだ育てていません') : tr('メスのカモをまだ育てていません')}</span>`}</div>`;
     };
     box.innerHTML = enPunct(`<section class="frame parents-box"><h2>${tr('親を選ぶ（血統）')}</h2>
+      <div class="par-now dot" data-par-now>${now('sire')}${now('dam')}</div>
+      <details class="par-more" data-par-more${open ? ' open' : ''}><summary class="btn mini dot" data-par-open>${tr('親を変える')}</summary>
       <div class="small">${tr('育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。父には、ほかの人が育てた優勝したオス（種カモ）も選べます。名物のカモは何も受け継がず、名前と代だけ。親の得意を知っているほど、読みやすい。')}</div>
-      ${row('sire', 'm')}${row('dam', 'f')}
+      ${row('sire', 'm')}${row('dam', 'f')}</details>
       <div class="small err" data-par-err></div></section>`);
+    box.querySelector<HTMLDetailsElement>('[data-par-more]')!.addEventListener('toggle', (ev) => {
+      open = (ev.currentTarget as HTMLDetailsElement).open;
+    });
     box.querySelectorAll<HTMLButtonElement>('[data-par]').forEach((b) =>
       b.addEventListener('click', () => {
         const [slot, id] = b.dataset.par!.split(':') as ['sire' | 'dam', string];

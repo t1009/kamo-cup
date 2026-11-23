@@ -1216,6 +1216,7 @@ export const EN: Record<string, string> = {
   父: 'Sire',
   母: 'Dam',
   '父（オス）': 'Sire (male)',
+  親を変える: 'Change parents',
   '母（メス）': 'Dam (female)',
   なし: 'None',
   オスのカモをまだ育てていません: 'No male ducks raised yet',

@@ -594,6 +594,11 @@ async function play(width: number): Promise<void> {
   // 次の日: 卵の画面で、育てたカモを親に選べる（血統。D128）
   await toNextMorning();
   await page.goto(`${BASE}/duck.html`);
+  // 親は1行にまとめて出し、一覧は「変える」で開く（D308。持ち主の「たくさんつくるとめんどくさい」）
+  await page.waitForSelector('[data-par-now]');
+  assert.match((await page.textContent('[data-par-now]')) ?? '', /父.*母/, '選んでいる親が1行で出ない');
+  assert.equal(await page.locator('.parents-box .chip.par').first().isVisible(), false, '親の一覧が、はじめから開いている');
+  await page.click('[data-par-open]');
   await page.waitForSelector('.parents-box .chip.par');
   assert.equal(await page.locator('.parents-box .chip.par[aria-pressed="true"]').count(), 1, '前回のカモが親になっていない');
   await noOverflow(page, `親を選ぶ（${width}px）`);

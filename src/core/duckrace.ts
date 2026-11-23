@@ -1078,12 +1078,14 @@ const FIRE = { from: 15, ticks: 10, speed: 0.25 } as const;
 const BOOST_SPEED = 0.5;
 /** くいしんぼうがパンくずで止まっている間の速さ。 */
 const STOP_SPEED = 0.15;
+/** 版6（D307）の、ハプニングで遅くなる・止まる分にかける倍率（1 で前のまま。出遅れ・パンくず・迷子・転ぶ・スリップなど）。 */
+const HAP_SOFT = 0.15;
 /** 追いこみの実況をする順位（0 が先頭。この順位まで）。 */
 const OIKOMI_TALK_RANK = 3;
-/** ねぼすけの出遅れ: 晴れの日・ほかの日の確率と、遅くなる tick と速さの倍率。 */
-const NEBOSUKE = { chanceHare: 0.65, chance: 0.45, ticks: 22, rate: 0.4 } as const;
-/** くいしんぼうが水の区間の入り口でパンくずに寄る確率と、止まる tick。 */
-const KUISHINBO = { chance: 0.45, ticks: 16 } as const;
+/** ねぼすけの出遅れ: 晴れの日・ほかの日の確率と、遅くなる tick と速さの倍率（ticksV6 は版6の遅くなる tick。D307）。 */
+const NEBOSUKE = { chanceHare: 0.65, chance: 0.45, ticks: 22, rate: 0.4, ticksV6: 12 } as const;
+/** くいしんぼうが水の区間の入り口でパンくずに寄る確率と、止まる tick（ticksV6 は版6。D307）。 */
+const KUISHINBO = { chance: 0.45, ticks: 16, ticksV6: 10 } as const;
 /** まいごが空の区間で迷う確率（賢さ1あたり wits の割合で減る）と、遅くなる tick と速さの倍率。 */
 const MAIGO = { chance: 0.35, wits: 0.2, ticks: 15, rate: 0.35 } as const;
 /** くいしんぼうのパンくず・まいごの迷子を、区間の途中でも起こす決まりの版（D296。持ち主の「ゾーンの途中で発生してもいい」）。 */
@@ -1282,6 +1284,8 @@ export function simulateRace(
       }
     });
   }
+  // 版6（D307）: パンくずで止まる間も短く
+  const panTicks = speedCap ? KUISHINBO.ticksV6 : KUISHINBO.ticks;
   const talked = new Set<string>();
   /** 性格の実況は、1羽1性格につき1回まで。 */
   const sayTrait = (tick: number, who: 'kuma' | 'kitsune', i: number, trait: Quirk, text: string, hap?: Happening) => {
@@ -1331,9 +1335,11 @@ export function simulateRace(
   // スタートの出来事（ねぼすけ。晴れの日はうとうとしやすい）
   entrants.forEach((e, i) => {
     if (hasTrait(e.ability, 'nebosuke') && r() < (weather === 'hare' ? NEBOSUKE.chanceHare : NEBOSUKE.chance)) {
-      slowUntil[i] = NEBOSUKE.ticks;
+      // 版6（D307）: 出だしで遅れると、そのあと前が詰まって取り返しにくいので、寝ぼけている間も短く
+      const zzzTicks = speedCap ? NEBOSUKE.ticksV6 : NEBOSUKE.ticks;
+      slowUntil[i] = zzzTicks;
       slowRate[i] = NEBOSUKE.rate;
-      effects.push({ i, kind: 'zzz', from: 0, to: NEBOSUKE.ticks });
+      effects.push({ i, kind: 'zzz', from: 0, to: zzzTicks });
       sayTrait(TALK_TICK.nebosuke, 'kitsune', i, 'nebosuke', `出遅れた！ ${weather === 'hare' ? 'ぽかぽか陽気でうとうと？' : 'まだ寝ぼけてる？'}`, 'zzz');
     }
     if (whim[i]! > WHIM.talk) sayTrait(TALK_TICK.kimagure, 'kuma', i, 'kimagure', '今日はなんだかごきげん！');
@@ -1566,8 +1572,10 @@ export function simulateRace(
         v = gapRef[sec] + (speedCap ? SPEED_GAP_CAP * Math.tanh(d / SPEED_GAP_CAP) : d);
       }
       if (t < fireUntil[i]!) v += FIRE.speed;
-      if (t < slowUntil[i]!) v *= slowRate[i]!;
-      if (t < stopUntil[i]!) v = STOP_SPEED;
+      // 版6・11/25 からの予想レースなど（D307）: 開きを縮めたぶん、ハプニングで遅くなる・止まる分も小さく（当たると勝てない、にしない）
+      const soft = speedCap ? HAP_SOFT : 1;
+      if (t < slowUntil[i]!) v *= 1 - (1 - slowRate[i]!) * soft;
+      if (t < stopUntil[i]!) v -= (v - STOP_SPEED) * soft;
       if (t < boostUntil[i]!) v += BOOST_SPEED;
       if (hasTrait(a, 'oikomi') && pos[i]! >= bounds[bounds.length - 2]! && rankNow[i]! >= 2) {
         v += TRAIT_SPEED.oikomi;
@@ -1600,8 +1608,8 @@ export function simulateRace(
       for (const z of zoneEvents) {
         if (z.i !== i || !(before < z.at && pos[i]! >= z.at)) continue;
         if (z.kind === 'pan') {
-          stopUntil[i] = t + KUISHINBO.ticks;
-          effects.push({ i, kind: 'pan', from: t, to: t + KUISHINBO.ticks });
+          stopUntil[i] = t + panTicks;
+          effects.push({ i, kind: 'pan', from: t, to: t + panTicks });
           sayTrait(t, 'kitsune', i, 'kuishinbo', 'パンくずに一直線！', 'pan');
         } else {
           slowUntil[i] = t + MAIGO.ticks;
@@ -1621,8 +1629,8 @@ export function simulateRace(
         }
         const next = course.segments[s + 1]!.kind;
         if (rules < MID_ZONE_RULES && next === 'swim' && hasTrait(a, 'kuishinbo') && r() < KUISHINBO.chance) {
-          stopUntil[i] = t + KUISHINBO.ticks;
-          effects.push({ i, kind: 'pan', from: t, to: t + KUISHINBO.ticks });
+          stopUntil[i] = t + panTicks;
+          effects.push({ i, kind: 'pan', from: t, to: t + panTicks });
           sayTrait(t, 'kitsune', i, 'kuishinbo', 'パンくずに一直線！', 'pan');
         }
         if (rules < MID_ZONE_RULES && next === 'fly' && hasTrait(a, 'maigo') && r() < MAIGO.chance * (1 - MAIGO.wits * statOf(a, 'wits'))) {

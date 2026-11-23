@@ -1912,6 +1912,27 @@ a.go {
 .parents-box .chip.par .owner {
   display: block;
 }
+/* 選んでいる親の1行と、一覧を開く「親を変える」（D308） */
+.parents-box .par-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 6px 0 8px;
+}
+.parents-box .par-now-one {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.parents-box .par-more > summary {
+  list-style: none;
+  display: inline-block;
+  margin-bottom: 8px;
+}
+.parents-box .par-more > summary::-webkit-details-marker {
+  display: none;
+}
 .season-duck .lineage {
   color: var(--cream);
 }
