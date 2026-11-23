@@ -523,6 +523,10 @@ table.splits td.best {
   image-rendering: pixelated;
   cursor: pointer;
 }
+/* 卵の絵の上は、殻が飛び散る・カモが飛び出すための空き（はじめは透明）。上の説明に重ねて、卵を縦の短い画面でも見えるところに上げる（D279） */
+.egg-box {
+  margin-top: -30px;
+}
 .hatch-hint {
   color: var(--yellow);
   font-size: 16px;
@@ -1074,30 +1078,6 @@ details.splits-box[open] summary {
   background: transparent;
   border: 2px solid var(--dusk);
   cursor: pointer;
-}
-/* 卵の画面の「日本語｜English」（D225。はじめての人が最初に見る画面） */
-.lang-pick {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  margin: 4px 16px 8px;
-}
-.lang-pick button {
-  min-height: 36px;
-  min-width: 88px;
-  padding: 2px 10px;
-  font: inherit;
-  font-size: 14px;
-  color: var(--stone);
-  background: transparent;
-  border: 2px solid var(--dusk);
-  cursor: pointer;
-}
-.lang-pick button[aria-pressed='true'] {
-  color: var(--ink);
-  background: var(--yellow);
-  border-color: var(--yellow);
 }
 /* 増えた pt は数字の左に出す（数字にかぶらないように。D259） */
 .pt-pop {

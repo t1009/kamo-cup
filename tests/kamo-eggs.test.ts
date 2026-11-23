@@ -151,17 +151,19 @@ describe('引退したら次の卵（D213）', () => {
 
     // 今日の順位: その人のいちばんよいカモ（点 → 賞金 → 先に引退した順）
     const best = [run0, run1].sort((x, y) => y.score - x.score || y.prize - x.prize || x.created_at.localeCompare(y.created_at))[0]!;
+    // 点も賞金も引退の時刻（テストの時計は止まっている）も同じなら、どちらも「いちばんよいカモ」（D279。たまに落ちていた）
+    const bests = [run0, run1].filter((r) => r.score === best.score && r.prize === best.prize && r.created_at === best.created_at).map((r) => r.name);
     const week = (await (await b('/api/kamo/week')).json()) as { rows: { duck: string; me: boolean }[]; total: number; mine: { duck: string } | null };
     expect(week.total).toBe(1);
     expect(week.rows.length).toBe(1);
-    expect(week.mine?.duck).toBe(best.name);
+    expect(bests).toContain(week.mine?.duck);
 
     // 3羽目も割れる（いくつでも）
     const s3 = (await (await b('/api/kamo/season/next-egg', {})).json()) as Season;
     expect(s3.eggNo).toBe(2);
     // 3羽目が走りはじめる前でも、今日の順位はいちばんよいカモのまま
     const week2 = (await (await b('/api/kamo/week')).json()) as { mine: { duck: string } | null };
-    expect(week2.mine?.duck).toBe(best.name);
+    expect(bests).toContain(week2.mine?.duck);
   });
 
   it('自分で引退させたカモは、開き直しても引退したまま（もう走れない）', async () => {

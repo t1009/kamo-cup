@@ -53,6 +53,8 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
 });
 /** 進み具合を1行ずつ書き出す。 */
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
+/** アプリの中のブラウザ（X・LINE など）で、はじめに見える縦の高さ（px。上下の帯をのぞいた、スマホのおおよそ）。 */
+const IN_APP_HEIGHT = 600;
 /** 実績解除の知らせを押して、シートを確かめた回数（D219）。 */
 let achSheets = 0;
 /** 区切りの広告が出たときの、直前の画面の見出し（D223）。 */
@@ -205,12 +207,15 @@ async function play(width: number): Promise<void> {
   await page.waitForSelector('[data-egg]');
   await noOverflow(page, `卵（${width}px）`);
   await a11yBasics(page, `卵（${width}px）`);
-  // 言葉の切りかえは、最初の画面のタイトルの下にある（D225）。English を押すと英語、日本語を押すと戻る
-  assert.equal(await page.getAttribute('[data-lang-set="ja"]', 'aria-pressed'), 'true', '卵の画面に「日本語｜English」がない');
-  await page.click('[data-lang-set="en"]');
+  // アプリの中のブラウザ（X・LINE。縦が600pxほど）でも、卵と「卵をタップして割ろう」がはじめから見える（D279）
+  const eggBottom = await page.evaluate<number>("document.querySelector('[data-hint]').getBoundingClientRect().bottom + window.scrollY");
+  assert.ok(eggBottom <= IN_APP_HEIGHT, `卵の画面（${width}px）: 「卵をタップして割ろう」が縦${IN_APP_HEIGHT}pxに入らない（${Math.round(eggBottom)}px）`);
+  // 言葉の切りかえは、上の帯の1つだけ（D279。タイトルの下の「日本語｜English」と重なっていた）。English を押すと英語、日本語を押すと戻る
+  assert.equal(await page.locator('[data-lang-set]').count(), 0, '卵の画面に言葉の切りかえが2つある');
+  await page.click('[data-lang-top]');
   await page.waitForSelector('[data-egg]');
   await page.waitForFunction("document.documentElement.lang === 'en' && document.body.textContent.includes('Tap the egg')");
-  await page.click('[data-lang-set="ja"]');
+  await page.click('[data-lang-top]');
   await page.waitForSelector('[data-egg]');
   await page.waitForFunction("document.documentElement.lang === 'ja' && document.body.textContent.includes('卵をタップ')");
   // 画面の説明（D230）: はじめは ON で、画面ごとに「ここで何をするか」を1行。上の帯のボタンで OFF にでき、開き直しても覚えている

@@ -8,6 +8,16 @@ export const HATCH_W = 32;
 export const HATCH_H = 32;
 const EGG_X = 10;
 const EGG_Y = 14;
+/** タップしたときに揺れる長さ（ミリ秒） */
+const TAP_SHAKE_MS = 220;
+/** タップの揺れの1コマ（ミリ秒） */
+const TAP_SHAKE_FRAME_MS = 40;
+/** まだ1回も押していない卵が、押せる物だと分かるように揺れる間隔（ミリ秒。D279） */
+const IDLE_WOBBLE_EVERY_MS = 2400;
+/** その揺れの長さ（ミリ秒） */
+const IDLE_WOBBLE_MS = 480;
+/** その揺れの1コマ（ミリ秒。タップより ゆっくり） */
+const IDLE_WOBBLE_FRAME_MS = 120;
 
 /** ヒビの画素（卵の絵の中の座標）。段階ごとに足していく。 */
 const CRACKS: [number, number][][] = [
@@ -78,19 +88,22 @@ export function startHatch(
   let raf = 0;
   let hatchTimer = 0;
   const pieces: Piece[] = [];
+  // 動きを減らす設定の人には、待っているあいだの揺れを出さない
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const put = (x: number, y: number, k: string) => {
     ctx.fillStyle = colors[k]!;
     ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
   };
 
   const draw = (now: number) => {
-    ctx.fillStyle = colors.night!;
-    ctx.fillRect(0, 0, HATCH_W, HATCH_H);
+    // 背景は透明（画面の上の説明に重ねて置くため。D279）
+    ctx.clearRect(0, 0, HATCH_W, HATCH_H);
     // 巣（わら）
     for (let x = 6; x < 26; x++) put(x, 27 + ((x * 7) % 3 === 0 ? 1 : 0), x % 3 ? 'wood' : 'bark');
     for (let x = 8; x < 24; x++) put(x, 28, 'bark');
     if (!broken) {
-      const shake = now < shakeUntil ? (Math.floor(now / 40) % 2 ? 1 : -1) : 0;
+      const idle = count === 0 && !still && now % IDLE_WOBBLE_EVERY_MS < IDLE_WOBBLE_MS;
+      const shake = now < shakeUntil ? (Math.floor(now / TAP_SHAKE_FRAME_MS) % 2 ? 1 : -1) : idle ? (Math.floor(now / IDLE_WOBBLE_FRAME_MS) % 2 ? 1 : -1) : 0;
       const ox = EGG_X + shake;
       egg.rows.forEach((row, y) =>
         Array.from(row).forEach((ch, x) => {
@@ -129,7 +142,7 @@ export function startHatch(
     if (broken) return;
     count++;
     const now = performance.now();
-    shakeUntil = now + 220;
+    shakeUntil = now + TAP_SHAKE_MS;
     // 小さな殻のかけら
     for (let k = 0; k < 3; k++)
       pieces.push({ x: EGG_X + 6, y: EGG_Y + 4, vx: (Math.random() - 0.5) * 1.2, vy: -0.6 - Math.random() * 0.5, life: 14, k: 'cream' });

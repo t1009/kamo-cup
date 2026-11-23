@@ -1303,13 +1303,6 @@ function bindPtBar(): void {
     b.setAttribute('aria-pressed', String(on));
     b.textContent = `${tr('説明')} ${on ? 'ON' : 'OFF'}`;
   });
-  // 卵の画面の「日本語｜English」（D225）
-  app.querySelectorAll<HTMLButtonElement>('[data-lang-set]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const l = b.dataset.langSet;
-      if ((l === 'ja' || l === 'en') && l !== lang) setLang(l);
-    }),
-  );
   if (!wallet && online) void refreshWallet();
 }
 
@@ -1645,7 +1638,6 @@ function eggScreen(): void {
   const parentsOk = online && eggNo === 0;
   mount(`
     <div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>
-    <div class="lang-pick" role="group" aria-label="Language / 言葉">${px('icon-chikyu', 2)}<button class="dot" data-lang-set="ja" lang="ja" aria-pressed="${lang === 'ja'}">日本語</button><button class="dot" data-lang-set="en" lang="en" aria-pressed="${lang === 'en'}">English</button></div>
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
     <div role="heading" aria-level="1" class="res-head dot">${eggTitle(date, eggNo)}</div>
     ${guide('卵をタップして割り、名前をつけたら1戦目。登録はいりません')}
