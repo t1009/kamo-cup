@@ -10,6 +10,7 @@ import type { GameCtx } from './ctx.ts';
 import { deflateWithStream } from '../pixel/raster.ts';
 import wordsJson from '../../content/words.json';
 import { pushBatchFrom, sendRaceStart, vapidFrom } from './kamopush.ts';
+import { log } from './log.ts';
 
 interface Env {
   DB: D1Like;
@@ -104,6 +105,11 @@ export default {
   /** 発走の通知（D261）: Cron（毎時0〜4分の1分ごと。wrangler.toml）で、発走したレースを予想した人に送る。 */
   scheduled(_ev: unknown, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): void {
     const vapid = vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN);
-    execCtx.waitUntil(sendRaceStart(makeCtx(env), vapid, fetch, { max: pushBatchFrom(env.KAMO_PUSH_BATCH) }));
+    // 失敗してもログに残す（D275。前は Cron の失敗がどこにも出なかった）
+    execCtx.waitUntil(
+      sendRaceStart(makeCtx(env), vapid, fetch, { max: pushBatchFrom(env.KAMO_PUSH_BATCH) }).catch((e: unknown) => {
+        log.error('発走の通知を送れませんでした', e instanceof Error ? e.message : String(e));
+      }),
+    );
   },
 };

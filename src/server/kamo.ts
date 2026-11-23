@@ -1023,7 +1023,8 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   const near = pool.filter((g) => (stage === 'maiden' ? runsGap(g) <= GHOST_RUN_GAP : !neverRan(g))).sort((a, b) => runsGap(a) - runsGap(b));
   // ただし未勝利戦でも、ときどき（STRONG_RIVAL_CHANCE）は、戦数の離れた育ったゴーストを1羽まぜる（持ち主の「未勝利クラスでも強いのはでる」）
   const far = stage === 'maiden' ? pool.filter((g) => !near.includes(g)).sort((a, b) => runsGap(a) - runsGap(b)) : [];
-  if (far[0] && Math.random() < STRONG_RIVAL_CHANCE) near.push(far[0]);
+  // どの強いカモを入れるかは、候補からでたらめに（D275。持ち主の「出てくる強敵が同じカモばっかり」。前は戦数のいちばん近いものを毎回選んでいた）
+  if (far.length && Math.random() < STRONG_RIVAL_CHANCE) near.push(far[Math.floor(Math.random() * far.length)]!);
   pool.splice(0, pool.length, ...near);
   // 同じ人のカモは1羽まで（いちばん戦数の近いもの）。候補の中からでたらめに選ぶ（同じクラスの今週の分を先に入れてある）
   const seen = new Set<string>();
@@ -1040,24 +1041,32 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     }
     return xs;
   };
-  const ordered = [...shuffle(distinct.filter((g) => primary.has(g.id))), ...shuffle(distinct.filter((g) => !primary.has(g.id)))];
+  // 同じ卵の前のレースで当たったカモ（持ち主と名前）は、ほかの候補のあとに（D275。人が少ないうちは同じカモが続けて出ていた）
+  const facedRows = await ctx.db.all<{ rivals: string }>(
+    'SELECT rivals FROM kamo_match WHERE player_id = ? AND date = ? AND egg_no = ?',
+    who.playerId,
+    date,
+    eggNo,
+  );
+  const faced = new Set(facedRows.flatMap((r) => (JSON.parse(r.rivals) as Rival[]).map((x) => `${x.owner}\u0000${x.name}`)));
+  const fresh = (g: { rival: string }) => {
+    const x = JSON.parse(g.rival) as Rival;
+    return !faced.has(`${x.owner}\u0000${x.name}`);
+  };
+  const ordered = [
+    ...shuffle(distinct.filter((g) => primary.has(g.id) && fresh(g))),
+    ...shuffle(distinct.filter((g) => !primary.has(g.id) && fresh(g))),
+    ...shuffle(distinct.filter((g) => !fresh(g))),
+  ];
   distinct.splice(0, distinct.length, ...ordered);
   // 宿敵（いちばん負けている人）のカモが同じ段にいれば、ときどき（NEMESIS_CHANCE）先に入れる（D269。毎回だと同じカモが出すぎた）
   // 宿敵の札も、その回だけ（たまたま出走表に入っただけの回は、ふつうの相手。人が少ないうちは同じカモがよく入るので、札が出すぎた）
-  const nem = (await nemesisOf(ctx, who.playerId)) && Math.random() < NEMESIS_CHANCE ? await nemesisOf(ctx, who.playerId) : null;
-  if (nem) {
-    const ng = await ctx.db.get<{ id: number; owner_player_id: string; rival: string }>(
-      'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id = ? AND date >= ? ORDER BY id DESC LIMIT 1',
-      stage as string,
-      nem.otherId,
-      since,
-    );
-    if (ng) {
-      const at = distinct.findIndex((g) => g.owner_player_id === ng.owner_player_id);
-      if (at >= 0) distinct.splice(at, 1);
-      distinct.unshift(ng);
-    }
-  }
+  // 宿敵のカモは、絞りこみ（戦数の近さ・0戦を入れない）を通った候補の中から（D275。前は別に引いていて、育ちきったカモが入ることがあった）
+  const nemAll = await nemesisOf(ctx, who.playerId);
+  const nem = nemAll && Math.random() < NEMESIS_CHANCE ? nemAll : null;
+  const nemAt = nem ? distinct.findIndex((g) => g.owner_player_id === nem.otherId) : -1;
+  if (nemAt > 0) distinct.unshift(...distinct.splice(nemAt, 1));
+  const nemOn = nemAt >= 0;
   // リスナー参戦（D243）: 部屋の仲間（配信者ならリスナー、リスナーなら配信者）の、同じ段のいちばん新しいカモを、宿敵よりも先に入れる
   const mates = await roomMates(ctx, who.playerId, date);
   const role = new Map(mates.map((m) => [m.playerId, m.role]));
@@ -1076,7 +1085,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   const rivals = distinct.slice(0, rivalsFor(stage as Stage)).map((g) => ({
     ...(JSON.parse(g.rival) as Rival),
     gid: g.id,
-    ...(nem?.otherId === g.owner_player_id ? { nemesis: true } : {}),
+    ...(nemOn && nem?.otherId === g.owner_player_id ? { nemesis: true } : {}),
     ...(role.get(g.owner_player_id) === 'listener' ? { listener: true } : {}),
     ...(role.get(g.owner_player_id) === 'streamer' ? { streamer: true } : {}),
   }));

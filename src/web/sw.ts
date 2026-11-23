@@ -28,12 +28,15 @@ interface NotificationEvt extends ExtendableEvt {
 interface WindowClientLike {
   url: string;
   focus(): Promise<unknown>;
-  navigate(url: string): Promise<unknown>;
+  navigate(url: string): Promise<WindowClientLike | null>;
 }
 interface SwScope {
   location: Location;
   registration: {
-    showNotification(title: string, opts: { body: string; icon: string; badge?: string; tag: string; data: unknown; lang: string }): Promise<void>;
+    showNotification(
+      title: string,
+      opts: { body: string; icon: string; badge?: string; tag: string; renotify?: boolean; data: unknown; lang: string },
+    ): Promise<void>;
   };
   clients: {
     claim(): Promise<void>;
@@ -151,13 +154,21 @@ sw.addEventListener('message', (e) => {
   }
 });
 
+// 同じ tag の通知が残っていても、新しいレースのたびに鳴らす（renotify。D275。前は2回目から音もふるえもなかった）
 sw.addEventListener('push', (e) => {
   e.waitUntil(
     (async () => {
       const hit = await (await caches.open(META)).match(LANG_KEY);
       const lang = (await hit?.text()) === 'en' ? 'en' : 'ja';
       const t = NOTE[lang];
-      await sw.registration.showNotification(t.title, { body: t.body, icon: '/kamo-icon-192.png', tag: 'kamo-race', data: { url: OPEN_URL }, lang });
+      await sw.registration.showNotification(t.title, {
+        body: t.body,
+        icon: '/kamo-icon-192.png',
+        tag: 'kamo-race',
+        renotify: true,
+        data: { url: OPEN_URL },
+        lang,
+      });
     })(),
   );
 });
@@ -168,12 +179,10 @@ sw.addEventListener('notificationclick', (e) => {
     (async () => {
       const list = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const open = list.find((c) => new URL(c.url).origin === sw.location.origin);
-      if (open) {
-        await open.focus();
-        // この Service Worker の管理下にないタブは navigate できない。そのときは新しく開く
-        const moved = await open.navigate(OPEN_URL).catch(() => null);
-        if (moved) return moved;
-      }
+      // 先に予想の画面へ移してから前に出す（D275。先に前に出すと、押した手ごたえを使い切って、新しく開けないことがある）
+      // この Service Worker の管理下にないタブは navigate できない。そのときは新しく開く
+      const moved = open ? await open.navigate(OPEN_URL).catch(() => null) : null;
+      if (moved) return moved.focus().catch(() => null);
       return sw.clients.openWindow(OPEN_URL);
     })(),
   );

@@ -123,6 +123,8 @@ export interface CupEntry {
 
 /** カモ柱の1羽分（D267）。runs・wins は戦績のないカモ（名物のカモ・CPU）では null。自分のカモは、得意・苦手・天気を出さない（隠れた得意）。 */
 export interface EntryForm {
+  /** 人のカモ・名物のカモ・CPU（D275。戦績がないだけで名物と決めていた）。 */
+  kind: 'ghost' | 'star' | 'cpu';
   runs: number | null;
   wins: number | null;
   /** 近走（新しい順）。 */

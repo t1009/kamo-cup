@@ -51,7 +51,7 @@ describe('決まりの版4（D273）', () => {
       for (let i = 0; i < 60; i++) {
         const key = `j-${i}`;
         const c: Career = { ...newCareer(date, key), stage: 'yosen', races: [{ stage: 'maiden', place: 1, training: 'rest', splits: [1, 1, 1] }] };
-        for (const e of nextField(c, key, 'run', raceOptions(c, key)[0]).field) if (!e.isPlayer) conds.push(e.cond);
+        for (const e of nextField(c, key, 'run', raceOptions(c, key)[0]).field) if (!e.isPlayer) conds.push(e.cond + (e.swing ?? 0));
       }
       return Math.max(...conds) - Math.min(...conds);
     };
@@ -71,5 +71,33 @@ describe('版4の CPU の作戦（D274）', () => {
     expect(share(3)).toBeCloseTo(5 / 17, 2);
     expect(share(4)).toBeGreaterThan(0.21);
     expect(share(4)).toBeLessThan(0.25);
+  });
+});
+
+describe('版4のぶれは記録に残さない・休んでも相手は同じ（D275）', () => {
+  it('その日の調子のぶれは cond に混ぜず swing に持つ（ゴーストに残すのは cond だけ）。版3は swing なし', async () => {
+    const { simulateRace } = await import('../src/core/duckrace.ts');
+    const at = (date: string) => {
+      const key = 'sw-1';
+      const c: Career = { ...newCareer(date, key), stage: 'yosen', races: [{ stage: 'maiden', place: 1, training: 'rest', splits: [1, 1, 1] }] };
+      const opt = raceOptions(c, key)[0]!;
+      return { field: nextField(c, key, 'run', opt).field, opt };
+    };
+    const v4 = at('2026-11-24');
+    expect(v4.field.some((e) => (e.swing ?? 0) !== 0)).toBe(true);
+    for (const e of v4.field) if (!e.isPlayer) expect(Math.abs(e.cond)).toBeLessThanOrEqual(0.05 + 1e-9);
+    expect(at('2026-11-23').field.every((e) => e.swing === undefined)).toBe(true);
+    // ぶれはレースの計算に効く（ぶれをなくすと結果が変わる）
+    const r1 = simulateRace(v4.field, v4.opt.seed, v4.opt.course, v4.opt.weather, false, 'ryo', 4).finish;
+    const flat = v4.field.map((e) => ({ ...e, swing: 0 }));
+    expect(simulateRace(flat, v4.opt.seed, v4.opt.course, v4.opt.weather, false, 'ryo', 4).finish).not.toEqual(r1);
+  });
+
+  it('版4は、調教を休ませても走らせても、相手の CPU は同じ（休むときだけ乱数を引かず、相手が入れかわっていた）', () => {
+    const key = 'rest-1';
+    const c: Career = { ...newCareer('2026-11-24', key), stage: 'kessho', races: [{ stage: 'maiden', place: 1, training: 'rest', splits: [1, 1, 1] }] };
+    const opt = raceOptions(c, key)[0]!;
+    const others = (t: 'rest' | 'run') => nextField(c, key, t, opt).field.filter((e) => !e.isPlayer);
+    expect(others('rest')).toEqual(others('run'));
   });
 });

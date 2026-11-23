@@ -246,6 +246,17 @@ export function pickBaseOf(race: string): number {
   return m && isSgPickSlot(m[1]!, Number(m[2])) ? SG_PICK_PT : HOURLY_PICK_PT;
 }
 
+/** 倍率を 0.1 倍の整数にするための数（払い戻しの計算で、小数の誤差をなくす）。 */
+const PAYOUT_TENTHS = 10;
+
+/**
+ * 的中の払い戻し（pt。もと × 倍率を切り捨て。D275）。倍率は 0.1 倍きざみなので、10倍した整数で計算する（50 × 2.3 が 114.999… になり、1pt 少なく出ていた）。
+ * サーバーの払い戻し・予想の画面の「もらえる pt」・結果の文の3か所で同じものを使う。
+ */
+export function pickPayout(base: number, odds: number): number {
+  return Math.floor((base * Math.round(odds * PAYOUT_TENTHS)) / PAYOUT_TENTHS);
+}
+
 /** 毎時の予想レースの番号（「h:2026-11-23:14」）。予想の帳面と pt の記帳の番号に使う。 */
 export function hourlyKey(date: string, hour: number): string {
   return `h:${date}:${String(hour).padStart(2, '0')}`;

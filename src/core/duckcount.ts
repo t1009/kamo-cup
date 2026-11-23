@@ -15,6 +15,14 @@ const SNS_HOSTS =
   /(^|\.)(slack\.com|facebook\.com|instagram\.com|line\.me|discord\.com|threads\.net|bsky\.app|reddit\.com|tiktok\.com|youtube\.com|note\.com|mastodon\.social)$/;
 /** 検索。 */
 const SEARCH_HOSTS = /(^|\.)(google\.[a-z.]+|bing\.com|yahoo\.co\.jp|yahoo\.com|duckduckgo\.com)$/;
+/** ログインの窓口（ログインから戻ったときの来た元。来た元にしないで直接にする。D275）。 */
+const LOGIN_HOSTS = /^(accounts\.google\.[a-z.]+|access\.line\.me|appleid\.apple\.com)$/;
+/** Android のアプリの名前（android-app://アプリの名前/ で来る。D275。前はほかのサイトと同じ「シェアのリンク」になっていた）。 */
+const X_APPS = /^com\.twitter\.android(\.|$)/i;
+const SNS_APPS =
+  /^(jp\.naver\.line\.android|com\.slack|com\.facebook\.|com\.instagram\.|com\.discord|com\.reddit\.|com\.zhiliaoapp\.musically|com\.google\.android\.youtube|com\.bsky\.|net\.threads\.)/i;
+const SEARCH_APPS = /^(com\.google\.android\.googlequicksearchbox|jp\.co\.yahoo\.|com\.microsoft\.bing)/i;
+
 /** シェアの着地ページ（引退カード・的中カード・挑戦状・毎日の予告）。 */
 const SHARE_PATH = /^\/(k|h|c|d)\//;
 /** このサイトの名前（自分のサイトの中から来たときは直接）。 */
@@ -34,6 +42,13 @@ export function sourceOf(referrer: string, path: string, self = SELF_HOST): Sour
     ref = null;
   }
   const host = ref?.hostname ?? '';
+  if (ref?.protocol === 'android-app:') {
+    if (X_APPS.test(host)) return 'src_x';
+    if (SNS_APPS.test(host)) return 'src_sns';
+    if (SEARCH_APPS.test(host)) return 'src_search';
+    return 'src_link';
+  }
+  if (LOGIN_HOSTS.test(host)) return 'src_direct';
   if (X_HOSTS.test(host)) return 'src_x';
   if (SNS_HOSTS.test(host)) return 'src_sns';
   if (SEARCH_HOSTS.test(host)) return 'src_search';

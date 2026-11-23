@@ -80,11 +80,14 @@ import {
   closeSeason,
   hasKamoCupTicket,
   kamoCupOnly,
+  LAST_G1_CUP_FROM,
   nextIsStakesTrial,
   STAKES_TRIAL_LAST,
   countsForRank,
   retireNote,
   classIndex,
+  EARLY_STAKES_RACES,
+  earlyStakesRules,
   CLASS_LABEL,
   raceTitle,
   RACE_LEN,
@@ -159,7 +162,7 @@ import {
   type TurnChoice,
   type TurnOutcome,
 } from '../../core/duckturn.ts';
-import { CUP_PICK_PT, sgDay, type NightKind } from '../../core/duckcup.ts';
+import { CUP_PICK_PT, pickPayout, sgDay, type NightKind } from '../../core/duckcup.ts';
 import { starByName } from '../../core/duckstars.ts';
 import { DEFAULT_PREP, HANDICAP_BACK, HCAP_LABEL, handicapStep, type VersusPrep } from '../../core/duckversus.ts';
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
@@ -345,6 +348,8 @@ const app = document.getElementById('app')!;
 app.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
   if (b && !b.disabled && !b.hasAttribute('data-se')) sfx('select');
+  // 今日のカモの画面の「着せ替え」（財布をあとから読んで出すこともあるので、画面全体で受ける。D275）
+  if (b?.hasAttribute('data-dress')) void dressSheet();
 });
 
 /** 試作で使う「あなた」の鍵（端末に保存。消えてもよい）。 */
@@ -580,14 +585,15 @@ async function startSeasonRace(): Promise<void> {
  */
 function askKamoCup(c: Career): void {
   // 次のいつものレースで衰えきるなら、KAMO CUP に出られるのは、いまだけ
-  const lastChance = retireRisk(c)?.kind === 'last';
+  // retireRisk は G1 の札で試すので、最後の1戦の G1 を勝てば引退しない決まり（D265）のある日は 'last' にならない。衰えきる戦数で見る（D275）
+  const lastChance = c.races.length + 1 >= GROWTH[growthOf(c)].life;
   // 衰えきる最後の1戦で G1 を勝ったカモ（D265）は、KAMO CUP に出るか、出ずに引退するか
   const only = kamoCupOnly(c);
   const sheet = openSheet(
     tr('KAMO CUP の出走権'),
     `<div class="retire-ask" data-cup-ask><p>${tr('{name}は G1 を勝ったので、KAMO CUP に出られます。出場しますか？', { name: esc(c.name) })}</p>
-    <p class="small muted">${only ? tr('KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。') : tr('KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。まだ走るなら、G1・G2・G3 を走りつづけて、あとで出られます。ただし、出る前に衰えきると、出られずに引退です。')}</p>
-    ${only ? `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${tr('最後の1戦で G1 を勝ったので、引退の前に KAMO CUP の1戦だけ走れます')}</span></div>` : lastChance ? `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${tr('次のレースで衰えきります。KAMO CUP に出られるのは、いまだけです')}</span></div>` : ''}
+    <p class="small muted">${only ? tr('KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。') : tr('KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。「まだ走る」を選んでも出走権はなくなりません。G1・G2・G3 を走りつづけて、次のレースの前にも、また聞きます。ただし、出る前に衰えきると、出られずに引退です。')}</p>
+    ${only ? `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${tr('最後の1戦で G1 を勝ったので、引退の前に KAMO CUP の1戦だけ走れます')}</span></div>` : lastChance ? `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${c.date >= LAST_G1_CUP_FROM ? tr('次のレースで衰えきります。KAMO CUP に出られるのは、いまだけです（G1 を勝てば、そのあと1戦だけ出られます）') : tr('次のレースで衰えきります。KAMO CUP に出られるのは、いまだけです')}</span></div>` : ''}
     <div class="btns">${only ? `<button class="btn dot" data-cup-retire>${tr('出ずに引退する')}</button>` : `<button class="btn dot" data-cup-later>${tr('まだ走る')}</button>`}<button class="btn yellow dot" data-cup-go>${tr('KAMO CUP に出る')}</button></div></div>`,
   );
   let chosen = false;
@@ -603,7 +609,7 @@ function askKamoCup(c: Career): void {
     () => {
       chosen = true;
       sheet.close();
-      confirmRetire(c);
+      confirmRetire(c, () => askKamoCup(c));
     },
     { once: true },
   );
@@ -744,7 +750,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
     ${done ? '' : todayBar(v.week)}
     <section class="frame season-box">
-      <div class="season-duck">${myDuck(c.look, DUCK_SCALE_CARD, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span>${hasHats() ? ` <button class="btn mini" data-dress>${tr('着せ替え')}</button>` : ''}
+      <div class="season-duck">${myDuck(c.look, DUCK_SCALE_CARD, champion ? 'joy' : 'run1')}<div><b class="dot">${esc(c.name)}</b> <span class="small muted">${tr(SEX_LABEL[sexOf(c.look)])}</span><span data-dress-slot>${dressBtn()}</span>
         <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${esc(recordLine(c, lang === 'en'))}・${tr('このカモの賞金')} ${c.prize} pt</span></div>
         ${c.lineage ? `<div class="small lineage">${lineageLine(c.lineage)}</div>` : ''}${v.pedigree ? pedigreeHtml(c.name, v.pedigree) : ''}
         ${done ? '' : `<div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>`}${!done && c.stage !== 'kessho' ? ptsHtml(c, null) : ''}</div></div>
@@ -761,7 +767,6 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     <div class="btns nav-small"><button class="btn dot" data-predict>${tr('予想する')}</button><button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-versus>${tr('友だちと勝負')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button></div>
     ${!done && careerV2(c) && c.races.length > 0 && !unseenCup && !v.g1Wait ? `<div class="center"><button class="link small" data-retire>${tr('このカモを引退させる')}</button></div>` : ''}`);
   app.querySelector('[data-run]')?.addEventListener('click', () => void startSeasonRace(), { once: true });
-  app.querySelector('[data-dress]')?.addEventListener('click', () => void dressSheet());
   app.querySelector('[data-next-egg]')?.addEventListener('click', () => void hatchNextEgg(), { once: true });
   app.querySelector('[data-retire]')?.addEventListener('click', () => confirmRetire(c));
   app.querySelector('[data-cup-watch]')?.addEventListener('click', () => watchCup(v), { once: true });
@@ -803,6 +808,7 @@ interface CupEntry {
 }
 /** カモ柱の1羽分（src/server/kamocup.ts の EntryForm）。 */
 interface EntryForm {
+  kind: 'ghost' | 'star' | 'cpu';
   runs: number | null;
   wins: number | null;
   recent: number[];
@@ -1403,8 +1409,14 @@ const entLook = (e: { look: number; isPlayer?: boolean }): number => (e.isPlayer
 /** 自分のカモの絵（着せ替えたかぶりもの）。財布をあとから読めたら redrawMyDucks で描きなおす。 */
 const myDuck = (look: number, scale: number, frame: Frame = 'run1') =>
   `<span class="px" data-my-duck="${look}:${scale}:${frame}">${duckSvg(myLook(look), 0, frame, COLORS, scale)}</span>`;
+/** 今日のカモの画面の「着せ替え」のボタン（かぶりものを持っているときだけ。押したときは画面全体で受ける）。 */
+const dressBtn = () => (hasHats() ? ` <button class="btn mini" data-dress>${tr('着せ替え')}</button>` : '');
 /** 画面の自分のカモの絵を、いまの着せ替えで描きなおす（財布を読むのが画面より後になったとき）。 */
 function redrawMyDucks(): void {
+  // 財布があとから読めたときも「着せ替え」のボタンを出す（D275。前は財布を読む前に描いた画面に出なかった）
+  app.querySelectorAll<HTMLElement>('[data-dress-slot]').forEach((el) => {
+    if (!el.querySelector('[data-dress]')) el.innerHTML = dressBtn();
+  });
   app.querySelectorAll<HTMLElement>('[data-my-duck]').forEach((el) => {
     const [look, scale, frame] = (el.dataset.myDuck ?? '').split(':');
     el.innerHTML = duckSvg(myLook(Number(look)), 0, frame as Frame, COLORS, Number(scale));
@@ -1918,8 +1930,10 @@ function motivationTag(m: Motivation): string {
  */
 function ptsHtml(c: Career, gained: number | null): string {
   const stage = c.stage;
+  // 決まりの版3から、1・2戦目の未勝利戦は勝てば L をとばして重賞へ（D224）。そのときは「1着で重賞へ」（D275）
+  const next = stage === 'maiden' && earlyStakesRules(c) && c.races.length < EARLY_STAKES_RACES ? 'junkessho' : CLASS_ORDER[classIndex(stage) + 1]!;
   if (stage === 'maiden' || stage === 'yosen')
-    return `<div class="small pts-row"><span class="dot">${tr('上がるには')}</span><span>${tr('1着で {cls} へ', { cls: tr(CLASS_LABEL[CLASS_ORDER[classIndex(stage) + 1]!]) })}</span></div>`;
+    return `<div class="small pts-row"><span class="dot">${tr('上がるには')}</span><span>${tr('1着で {cls} へ', { cls: next === 'junkessho' && stage === 'maiden' ? tr('重賞') : tr(CLASS_LABEL[next]) })}</span></div>`;
   if (stage !== 'junkessho') return '';
   const e = Math.min(G1_LINE, c.earn ?? 0);
   const pips = Array.from({ length: G1_LINE }, (_, k) => `<i class="${k < e ? 'on' : ''}"></i>`).join('');
@@ -2689,7 +2703,24 @@ function markLegend(): string {
 }
 
 /** 自動の見回り（検索エンジン・広告の審査・SNS のリンクの下見など）の名前。 */
-const BOT_UA = /bot|crawl|spider|slurp|mediapartners|adsbot|lighthouse|facebookexternalhit|embedly|preview/i;
+// 語の切れ目で見る（D275。「Cubot」のような端末の名前を外さないように。「preview」は人のブラウザにも入るので外した）
+const BOT_UA = /bot\/|bot;|\bbot\b|crawl|spider|slurp|mediapartners|lighthouse|facebookexternalhit|embedly|inspectiontool|googleother/i;
+
+/** 「開いた」を送った日（日本時間）。開いたまま日をまたいで戻ってきたら、その日の「開いた」も送る（D275）。 */
+let openedOn = '';
+
+/** 開いたまま日をまたいで画面に戻ってきたら、その日の「開いた」を送る（次の日も来た を取りこぼさないように。D275）。 */
+function watchDayChange(): void {
+  const again = () => {
+    if (document.visibilityState !== 'visible' || !openedOn) return;
+    const today = new Date(Date.now() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN);
+    if (today === openedOn) return;
+    openedOn = today;
+    count('open');
+  };
+  document.addEventListener('visibilitychange', again);
+  window.addEventListener('pageshow', again);
+}
 
 /**
  * どこでやめているかを数える出来事を送る（D099。返事は待たない。送れなくても遊びは止めない）。
@@ -3002,7 +3033,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     const losers = rc.crowd.reduce((a, b) => a + b, 0) - rc.crowd[winIdx]!;
     const meCrowd = me >= 0 ? rc.crowd[me]! : 0;
     betText = `<section class="frame"><h2>${tr('予想の結果')}</h2><div class="small">
-      ${rc.bet === null ? tr('予想はしませんでした。') : rc.bet === winner.lane ? `<b class="hit">${tr('的中！')}</b> ${winner.lane}${tr('番に')}${rc.betBase ?? CUP_PICK_PT}pt → ${Math.floor((rc.betBase ?? CUP_PICK_PT) * rc.odds[winIdx]!)}pt${rc.hitOf && online ? `<br><button class="btn yellow dot hit-btn" data-hitcard>${tr('的中カードをシェア')}</button>` : ''}` : `${tr('はずれ（')}${rc.bet}${tr('番）。')}`}<br>
+      ${rc.bet === null ? tr('予想はしませんでした。') : rc.bet === winner.lane ? `<b class="hit">${tr('的中！')}</b> ${winner.lane}${tr('番に')}${rc.betBase ?? CUP_PICK_PT}pt → ${pickPayout(rc.betBase ?? CUP_PICK_PT, rc.odds[winIdx]!)}pt${rc.hitOf && online ? `<br><button class="btn yellow dot hit-btn" data-hitcard>${tr('的中カードをシェア')}</button>` : ''}` : `${tr('はずれ（')}${rc.bet}${tr('番）。')}`}<br>
       ${rc.crowdName ?? tr('見物人')}${rc.crowd.reduce((a, b) => a + b, 0)}${tr('人のうち、当てたのは')} ${rc.crowd[winIdx]}${tr('人。')}${losers}${tr('人は外れました。')}<br>
       ${me >= 0 && place !== 1 && meCrowd > 0 ? `${tr('あなたのカモを選んだ')} ${meCrowd}${tr('人は、泣きました。')}` : ''}${me >= 0 && place === 1 ? `${tr('あなたのカモを選んだ')} ${meCrowd}${tr('人が当てました。')}` : ''}</div></section>`;
   }
@@ -4751,7 +4782,13 @@ function isPredictHub(x: unknown): x is PredictHub {
 function entryFormHtml(f: EntryForm | undefined): string {
   if (!f) return '';
   const head = [
-    f.runs !== null && f.wins !== null ? (lang === 'en' ? `${f.wins}W ${f.runs}R` : `${f.runs}${tr('戦')}${f.wins}${tr('勝')}`) : tr('名物のカモ（G1 並み）'),
+    f.runs !== null && f.wins !== null
+      ? lang === 'en'
+        ? `${f.wins}W ${f.runs}R`
+        : `${f.runs}${tr('戦')}${f.wins}${tr('勝')}`
+      : f.kind === 'star'
+        ? tr('名物のカモ（G1 並み）')
+        : '',
     f.recent.length ? `${tr('近走')} ${f.recent.map((p) => `<b class="rp${p === 1 ? ' win' : ''}">${placeStr(p)}</b>`).join(' ')}` : '',
     tr(TACTIC_LABEL[f.tactic]),
   ].filter(Boolean);
@@ -4759,7 +4796,7 @@ function entryFormHtml(f: EntryForm | undefined): string {
   const fit = [
     f.strong.length ? `${tr('得意')} ${sec(f.strong)}` : '',
     f.weak.length ? `${tr('苦手')} ${sec(f.weak)}` : '',
-    f.runs === null && !f.strong.length && !f.weak.length ? tr('どの区間も同じ') : '',
+    f.kind === 'star' && !f.strong.length && !f.weak.length ? tr('どの区間も同じ') : '',
     f.weather ? `${tr(WEATHER_LABEL[f.weather])}${tr('が得意')}` : '',
   ].filter(Boolean);
   return `<span class="kamo-form small"><span class="kf-head">${head.join(lang === 'en' ? ' · ' : '・')}</span>${fit.length ? `<span class="kf-fit">${fit.join(lang === 'en' ? ' · ' : '・')}</span>` : ''}</span>`;
@@ -4790,7 +4827,7 @@ function pickSection(v: PickRace): string {
         (e) => `<button class="race-opt bet-row" data-pk="${esc(v.race)}|${e.lane}" aria-pressed="${v.mine === e.lane}">
       <span class="br-duck">${laneChip(e.lane)}${duck(e.me ? myLook(e.look) : e.look, e.lane, 2)}</span>
       <span><b>${esc(e.name)}</b>${e.me ? tr('<span class="tag yellow">あなた</span>') : ''}<span class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : starByName(e.name) ? tr('名物のカモ') : tr('CPU のカモ')}${placeCells(e.places)}${tr('・予想')} ${v.counts[e.lane - 1] ?? 0}${tr('人')}</span>${e.note ? `<span class="form-note">${esc(trx(e.note))}</span>` : ''}${entryFormHtml(e.form)}</span>
-      <span class="mark dot"></span><span class="odds dot">${total ? `${Math.floor(v.base * (v.odds[e.lane - 1] ?? 1))}pt` : '—'}</span></button>`,
+      <span class="mark dot"></span><span class="odds dot">${total ? `${pickPayout(v.base, v.odds[e.lane - 1] ?? 1)}pt` : '—'}</span></button>`,
       )
       .join('')}</div>
     <div class="small muted">${total ? '' : tr('まだだれも予想していません。最初の予想で、もらえる pt が出ます。')}${v.mine ? tr('{n}番を予想中（発走までは変えられます）', { n: v.mine }) : tr('1羽選ぶと予想できます')}</div></section>`;
@@ -5145,16 +5182,23 @@ function finalPractice(): void {
 /**
  * 「引退させる」の確かめ（D204。持ち主の「本当に引退しますか？で聞いてから」）。はいなら、走った分で引退にして、読み当てと引退カードへ。
  */
-function confirmRetire(c: Career): void {
+function confirmRetire(c: Career, onCancel?: () => void): void {
+  let done = false;
   const sheet = openSheet(
     tr('引退させる'),
     `<div class="retire-ask"><p>${tr('{name}を、本当に引退させますか？', { name: esc(c.name) })}</p><p class="small muted">${tr('引退すると、このカモはもう走れません。いまの戦績で引退カードになります。')}</p>
-    <div class="btns"><button class="btn dot" data-no>${tr('まだ走る')}</button><button class="btn red dot" data-yes>${tr('引退させる')}</button></div></div>`,
+    <div class="btns"><button class="btn dot" data-no>${onCancel ? tr('やめる') : tr('まだ走る')}</button><button class="btn red dot" data-yes>${tr('引退させる')}</button></div></div>`,
   );
   sheet.querySelector('[data-no]')!.addEventListener('click', () => sheet.close());
+  // やめたとき（やめる・閉じる・外を押す）は、呼んだところへもどす（D275。KAMO CUP のダイアログから来たとき、画面が先へ進めなくなっていた）
+  if (onCancel)
+    sheet.addEventListener('close', () => {
+      if (!done) onCancel();
+    });
   sheet.querySelector('[data-yes]')!.addEventListener(
     'click',
     () => {
+      done = true;
       sheet.close();
       career = closeSeason(c);
       retiredByPlayer = true;
@@ -5218,6 +5262,7 @@ async function boot(): Promise<void> {
     noticeBar('update', tr('新しい版になりました。開き直すと、新しい画面になります'), { label: tr('開き直す'), onClick: () => location.reload() }),
   );
   watchNetwork();
+  watchDayChange();
   // 配信モード（D227 で外した）を前に入れた端末の印は消す
   try {
     localStorage.removeItem('kamo_stream');
@@ -5229,8 +5274,10 @@ async function boot(): Promise<void> {
     const res = await fetch('/api/kamo/me', { signal, credentials: 'same-origin' });
     if (res.ok) {
       count('open');
-      // 来た元（D270。5つの分け方だけ。アドレスは送らない）
-      count(sourceOf(document.referrer, location.pathname, location.host));
+      openedOn = new Date(Date.now() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN);
+      // 来た元（D270。5つの分け方だけ。アドレスは送らない）。ログインから戻ったとき・通知から開いたときは来た元を数えない（D275）
+      const qs = new URLSearchParams(location.search);
+      if (!qs.has('account') && !qs.has('from')) count(sourceOf(document.referrer, location.pathname, location.host));
       const me = (await res.json()) as { key?: unknown; today?: unknown };
       if (typeof (me as { operator?: unknown }).operator === 'string') operator = (me as { operator: string }).operator;
       // 決まりの版（D117）: サーバーのほうが新しければ、この画面は古い。開き直してもらう（古い決まりで走ると、サーバーではねられる）

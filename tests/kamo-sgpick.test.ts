@@ -83,3 +83,12 @@ describe('SG の予想レース（D268）', () => {
     expect(n.next.entries.map((e) => e.name)).toContain('ジースリー');
   });
 });
+
+describe('払い戻しの pt の誤差（D275）', () => {
+  it('もと × 倍率を、小数の誤差なく切り捨てる（50 × 2.3 は 114 ではなく 115）', async () => {
+    const { pickPayout } = await import('../src/core/duckcup.ts');
+    expect(pickPayout(50, 2.3)).toBe(115);
+    expect(pickPayout(20, 11)).toBe(220);
+    expect(pickPayout(100, 1.15)).toBe(120);
+  });
+});

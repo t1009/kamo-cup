@@ -16,7 +16,7 @@ interface Row {
   lane: number;
   name: string;
   me: boolean;
-  form?: { runs: number | null; wins: number | null; recent: number[]; tactic: string; strong: string[]; weak: string[]; weather: string | null };
+  form?: { kind: string; runs: number | null; wins: number | null; recent: number[]; tactic: string; strong: string[]; weak: string[]; weather: string | null };
 }
 
 describe('予想の画面のカモ柱（D267）', () => {
@@ -55,7 +55,9 @@ describe('予想の画面のカモ柱（D267）', () => {
     const ghost = hub.next.entries.find((e) => e.name === 'ハシリダケ');
     expect(ghost?.form).toMatchObject({ runs: 9, wins: 3, recent: [1, 4, 2], strong: ['run'], weak: ['swim'], weather: 'ame' });
     expect(ghost?.form?.tactic).toBeTruthy();
-    const legend = hub.next.entries.find((e) => !e.me && e.name !== 'ハシリダケ' && e.form?.runs === null);
+    expect(ghost?.form?.kind).toBe('ghost');
+    // 名物のカモと CPU は見分ける（D275。戦績がないだけで名物と決めていた）
+    const legend = hub.next.entries.find((e) => e.form?.kind === 'star');
     expect(legend?.form?.strong).toEqual([]);
     expect(legend?.form?.weak).toEqual([]);
   });

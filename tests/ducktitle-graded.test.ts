@@ -25,3 +25,10 @@ describe('肩書き「重賞の常連」（D259）', () => {
     expect(titleStory(gradedRuns(2))).toBe('gradedRegular');
   });
 });
+
+describe('前の引退カードの肩書きは変えない（D275）', () => {
+  it('D259 より前の日（2026-11-21 まで）の卵は、重賞が1戦でも前のまま「重賞の常連」の型', () => {
+    const old = { ...gradedRuns(1), date: '2026-11-21' };
+    expect(titleStory(old)).toBe('gradedRegular');
+  });
+});

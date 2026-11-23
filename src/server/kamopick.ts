@@ -21,12 +21,14 @@ import {
   isHourlySlot,
   isSgPickSlot,
   pickBaseOf,
+  pickPayout,
 } from '../core/duckcup.ts';
 import { ALL_COURSES, SECTIONS, legacyTactic, parimutuelOdds, simulateRace, type Entrant, type Rival, type Weather } from '../core/duckrace.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { finalCloseAt, jstDate, PER_NETWORK } from './kamo.ts';
 import { credit } from './kamowallet.ts';
 import { dayCupEntries, heatView, type CupEntry, type EntryForm } from './kamocup.ts';
+import { starByName } from '../core/duckstars.ts';
 import { SG_HEAT_BASE, dayCupOf, dayCupsOn, type DayCup } from './kamosg.ts';
 import { DAY_MS, HOUR_MS } from './time.ts';
 import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
@@ -59,6 +61,7 @@ export function entryForm(e: Entrant, me: boolean): EntryForm {
   const v = SECTIONS.map((s) => e.ability[s]);
   const mid = v.toSorted((a, b) => a - b)[1]!;
   return {
+    kind: e.owner ? 'ghost' : starByName(e.name) ? 'star' : 'cpu',
     runs: e.record?.runs ?? null,
     wins: e.record?.wins ?? null,
     recent: e.record?.recent ?? [],
@@ -169,8 +172,10 @@ async function hourlyRow(ctx: GameCtx, race: string): Promise<HourlyRow | undefi
 async function ensureHourly(ctx: GameCtx, slot: Slot, openAt: number): Promise<HourlyRow> {
   const have = await hourlyRow(ctx, slot.key);
   if (have) return have;
+  // SG の回（D268）は、G1 を勝ったカモ（戦績の主な勝ちが G1）に SQL の側で絞ってから LIMIT（D275。あとで絞ると、人が増えたとき入らなくなる）
+  const sgSlot = isSgPickSlot(slot.date, slot.hour);
   const rows = await ctx.db.all<{ owner_player_id: string; rival: string }>(
-    "SELECT owner_player_id, rival FROM kamo_ghost WHERE stage IN ('kessho', 'g2') AND created_at >= ? AND created_at < ? ORDER BY id DESC LIMIT ?",
+    `SELECT owner_player_id, rival FROM kamo_ghost WHERE stage IN ('kessho', 'g2') AND created_at >= ? AND created_at < ?${sgSlot ? " AND json_extract(rival, '$.record.main.stage') = 'kessho'" : ''} ORDER BY id DESC LIMIT ?`,
     new Date(openAt - HOURLY_GHOST_DAYS * DAY_MS).toISOString(),
     new Date(openAt).toISOString(),
     HOURLY_GHOST_POOL,
@@ -383,7 +388,7 @@ export async function settlePicks(ctx: GameCtx, salt: string, playerId: string):
     if (!o) continue;
     const lane = Number(p.lane);
     const won = lane === o.winnerLane;
-    await credit(ctx, playerId, 'pick', p.race, won ? Math.floor(o.base * (o.odds[lane - 1] ?? 1)) : 0, won ? `${lane}` : null);
+    await credit(ctx, playerId, 'pick', p.race, won ? pickPayout(o.base, o.odds[lane - 1] ?? 1) : 0, won ? `${lane}` : null);
   }
 }
 

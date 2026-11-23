@@ -353,8 +353,12 @@ export interface Entrant {
   /** 枠番（1〜6）。 */
   lane: number;
   ability: Ability;
-  /** その日の調子（-0.06〜+0.10）。 */
+  /** その日の調子（-0.06〜+0.10。ゴーストに残す・出走前の表情の手がかりにする）。 */
   cond: number;
+  /**
+   * そのレースだけの調子のぶれ（D273・D275。決まりの版4から）。レースの計算にだけ足し、cond には混ぜない（ゴーストに残すと、ぶれのよかった回のカモがずっと強いままになっていた）。
+   */
+  swing?: number;
   /** 見た目の番号（0〜999）。 */
   look: number;
   isPlayer?: boolean;
@@ -1288,7 +1292,7 @@ export function simulateRace(
       const e = entrants[i]!;
       const a = e.ability;
       const sec = kindAt(course, pos[i]!);
-      let v = 1 + SPEED_PER_APT * a[sec] + e.cond;
+      let v = 1 + SPEED_PER_APT * a[sec] + e.cond + (e.swing ?? 0);
       if (sec === lastKind && pos[i]! >= bounds[bounds.length - 2]!) v *= STAMINA_FADE.base + STAMINA_FADE.perStamina * a.stamina;
       // 天気
       if (weather === 'ame' && sec === 'run') v -= WEATHER_SPEED.ameRun;
@@ -1775,7 +1779,7 @@ export const EARLY_STAKES_RACES = 2;
 export const STAKES_TRIAL_LAST = 5;
 
 /** 早く勝ったら重賞へ（D224）の決まりの日か。 */
-function earlyStakesRules(c: Pick<Career, 'date' | 'eggNo'>): boolean {
+export function earlyStakesRules(c: Pick<Career, 'date' | 'eggNo'>): boolean {
   return rulesOf(c) >= EARLY_STAKES_RULES;
 }
 
@@ -2755,7 +2759,8 @@ export function nextField(
         name: c.name,
         lane,
         ability: train(c.ability, training),
-        cond: (training === 'rest' ? PLAYER_COND.rest : (r() - RAND_CENTER) * PLAYER_COND.spread) + extraCond + wazaCond,
+        // 版4（D275）は、休ませるときも乱数を1回引く（引かないと、後ろの枠の CPU が入れかわっていた）
+        cond: (training === 'rest' ? (balanced && r(), PLAYER_COND.rest) : (r() - RAND_CENTER) * PLAYER_COND.spread) + extraCond + wazaCond,
         look: c.look,
         isPlayer: true,
         tactic: mine,
@@ -2799,10 +2804,10 @@ export function nextField(
       field.push({ name: lg.name, lane, ability: la, cond: 0, look: lg.look, tactic: t, ...rec(undefined, la, lane) });
     } else field.push({ name: nm, lane, ability, cond, look, tactic: t, ...rec(undefined, ability, lane) });
   }
-  // その日の調子のぶれ（D273。版4から）: 全員の調子に、レースごとの乱れを足す（別の乱数で。ほかの並びは変えない）
+  // その日の調子のぶれ（D273。版4から）: 全員に、レースごとの乱れ（swing）をつける（別の乱数で。ほかの並びは変えない。cond には混ぜない。D275）
   if (balanced) {
     const sw = rng(opt.seed ^ SEED_SALT.daySwing);
-    for (const e of field) e.cond += (sw() + sw() + sw() - SWING_CENTER) * 2 * DAY_SWING;
+    for (const e of field) e.swing = (sw() + sw() + sw() - SWING_CENTER) * 2 * DAY_SWING;
   }
   return { field, option: opt };
 }

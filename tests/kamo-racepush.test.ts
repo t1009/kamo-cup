@@ -125,7 +125,8 @@ describe('発走の通知（D261）', () => {
     await s.pick(A, RACE14);
     s.clock.set(`${DAY}T14:00:30+09:00`);
     expect(await sendRaceStart(s.ctx, s.vapid, s.fetchFn)).toEqual({ sent: 0, gone: 1, failed: 0 });
-    s.setStatus(500);
+    // 断られた（4xx。鍵の食い違いなど）が5回続いたら消す（一時的なエラーは数えない。D275）
+    s.setStatus(403);
     for (let h = 15; h < 20; h++) {
       await s.pick(B, `h:${DAY}:${h}`);
       s.clock.set(`${DAY}T${h}:00:30+09:00`);
@@ -150,6 +151,43 @@ describe('発走の通知（D261）', () => {
     const key = await crypto.subtle.importKey('raw', fromB64url(s.vapid!.publicKey), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
     const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, fromB64url(sig), new TextEncoder().encode(`${head}.${body}`));
     expect(ok).toBe(true);
+  });
+
+  it('一時的なエラー（通信の失敗・429・5xx）は、送ったことにしないで次の分にもう一度送る。失敗の数にも入れない（D275）', async () => {
+    const s = await setup();
+    await s.as(A)('/api/kamo/push/subscribe', { endpoint: `${FCM}a` });
+    await s.pick(A, RACE14);
+    s.clock.set(`${DAY}T14:00:30+09:00`);
+    s.setStatus(503);
+    expect((await sendRaceStart(s.ctx, s.vapid, s.fetchFn)).failed).toBe(1);
+    s.setStatus(201);
+    s.clock.set(`${DAY}T14:01:30+09:00`);
+    expect((await sendRaceStart(s.ctx, s.vapid, s.fetchFn)).sent).toBe(1);
+    expect(await s.ctx.db.get('SELECT fails FROM kamo_push')).toEqual({ fails: 0 });
+    // 送れたあとは、もう送らない
+    expect((await sendRaceStart(s.ctx, s.vapid, s.fetchFn)).sent).toBe(0);
+  });
+
+  it('DB への問い合わせは、送る数によらず少ない（取り置き1回・結果の書きこみ1回。D275。D1 の1回の問い合わせの数の上限）', async () => {
+    const s = await setup();
+    const pids = Array.from({ length: 6 }, (_, i) => String(i).repeat(32));
+    for (const p of pids) {
+      await s.as(p)('/api/kamo/push/subscribe', { endpoint: `${FCM}${p.slice(0, 4)}` });
+      await s.pick(p, RACE14);
+    }
+    s.clock.set(`${DAY}T14:00:30+09:00`);
+    let calls = 0;
+    const db = s.ctx.db;
+    const counted: typeof db = {
+      all: (...a) => (calls++, db.all(...a)),
+      get: (...a) => (calls++, db.get(...a)),
+      run: (...a) => (calls++, db.run(...a)),
+      batch: (...a) => (calls++, db.batch(...a)),
+    };
+    s.setStatus(410);
+    const rep = await sendRaceStart({ ...s.ctx, db: counted }, s.vapid, s.fetchFn);
+    expect(rep.gone).toBe(6);
+    expect(calls).toBeLessThanOrEqual(2);
   });
 
   it('形のおかしな鍵は使わない', () => {

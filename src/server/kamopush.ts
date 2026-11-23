@@ -110,9 +110,14 @@ export async function sendRaceStart(ctx: GameCtx, vapid: Vapid | undefined, fetc
   const now = ctx.now();
   const race = startedHourly(now);
   if (!vapid || !race || now - race.start >= PUSH_LATE_MIN * MINUTE_MS) return rep;
+  // 取り置き（このレースで送ったと書く）は1回の問い合わせで（D275。前は1件ずつで、D1 の1回の問い合わせの数の上限に近づいていた）
   const rows = await ctx.db.all<{ endpoint: string; fails: number }>(
-    `SELECT p.endpoint, p.fails FROM kamo_push p JOIN kamo_pick k ON k.player_id = p.player_id
-     WHERE k.race = ? AND p.sent_race <> ? ORDER BY p.created_at, p.endpoint LIMIT ?`,
+    `UPDATE kamo_push SET sent_race = ? WHERE sent_race <> ? AND endpoint IN (
+       SELECT p.endpoint FROM kamo_push p JOIN kamo_pick k ON k.player_id = p.player_id
+       WHERE k.race = ? AND p.sent_race <> ? ORDER BY p.created_at, p.endpoint LIMIT ?)
+     RETURNING endpoint, fails`,
+    race.key,
+    race.key,
     race.key,
     race.key,
     opts.max ?? PUSH_BATCH,
@@ -121,9 +126,9 @@ export async function sendRaceStart(ctx: GameCtx, vapid: Vapid | undefined, fetc
   const key = await signingKey(vapid);
   // 署名は送り先のサーバーごとに1回（同じ呼び出しのあいだは使い回す。CPU を節約）
   const jwts = new Map<string, string>();
+  // 結果の書きこみは、最後にまとめて1回で
+  const writes: { sql: string; params: string[] }[] = [];
   for (const r of rows) {
-    const claimed = await ctx.db.run('UPDATE kamo_push SET sent_race = ? WHERE endpoint = ? AND sent_race <> ?', race.key, r.endpoint, race.key);
-    if (claimed.changes === 0) continue;
     let status = 0;
     try {
       const aud = new URL(r.endpoint).origin;
@@ -137,18 +142,23 @@ export async function sendRaceStart(ctx: GameCtx, vapid: Vapid | undefined, fetc
     } catch (e) {
       log.warn('通知を送れませんでした', e instanceof Error ? e.message : String(e));
     }
+    const del = { sql: 'DELETE FROM kamo_push WHERE endpoint = ?', params: [r.endpoint] };
     if (status >= HTTP.okMin && status < HTTP.okEnd) {
       rep.sent++;
-      if (r.fails) await ctx.db.run('UPDATE kamo_push SET fails = 0 WHERE endpoint = ?', r.endpoint);
+      if (r.fails) writes.push({ sql: 'UPDATE kamo_push SET fails = 0 WHERE endpoint = ?', params: [r.endpoint] });
     } else if (status === HTTP.notFound || status === HTTP.gone) {
       rep.gone++;
-      await ctx.db.run('DELETE FROM kamo_push WHERE endpoint = ?', r.endpoint);
+      writes.push(del);
+    } else if (status === 0 || status === HTTP.tooMany || status >= HTTP.serverError) {
+      // 一時的なエラー（通信の失敗・混みあい・相手のサーバーの不調）: 送ったことにしないで、次の分にもう一度（D275。失敗の数にも入れない）
+      rep.failed++;
+      writes.push({ sql: "UPDATE kamo_push SET sent_race = '' WHERE endpoint = ? AND sent_race = ?", params: [r.endpoint, race.key] });
     } else {
       rep.failed++;
-      if (r.fails + 1 >= MAX_FAILS) await ctx.db.run('DELETE FROM kamo_push WHERE endpoint = ?', r.endpoint);
-      else await ctx.db.run('UPDATE kamo_push SET fails = fails + 1 WHERE endpoint = ?', r.endpoint);
+      writes.push(r.fails + 1 >= MAX_FAILS ? del : { sql: 'UPDATE kamo_push SET fails = fails + 1 WHERE endpoint = ?', params: [r.endpoint] });
     }
   }
+  if (writes.length) await ctx.db.batch(writes);
   log.info(`発走の通知（${race.key}）: 送った ${rep.sent}・消えた送り先 ${rep.gone}・失敗 ${rep.failed}`);
   return rep;
 }

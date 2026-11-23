@@ -308,6 +308,10 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
+  'KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。「まだ走る」を選んでも出走権はなくなりません。G1・G2・G3 を走りつづけて、次のレースの前にも、また聞きます。ただし、出る前に衰えきると、出られずに引退です。':
+    'The KAMO CUP is the final race (10 ducks). Your duck retires after it (a win means KAMO CUP champion). Choosing "Not yet" keeps the entry: keep running G1, G2 and G3 races, and we will ask again before each race. But if it fades before entering, it retires without the cup.',
+  '次のレースで衰えきります。KAMO CUP に出られるのは、いまだけです（G1 を勝てば、そのあと1戦だけ出られます）':
+    'It fades after the next race. This is your last chance to enter the KAMO CUP (win a G1 and it can still run one KAMO CUP)',
   '予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみに、人気のぶれを足したもの（あなたのカモは、隠れた得意を知らないものとして）。印は、予想オッズの低い順。':
     'Odds come from the computer running this race many times, softened like a crowd would (treating your duck as if its hidden strengths were unknown). Marks follow the odds.',
   '予想の印：': 'Pick marks: ',

@@ -151,6 +151,9 @@ export const TITLE_NOUNS: readonly TitleNoun[] = [
 /** 一生の型を決める数（3着・連勝・2着や3着を集めた数・長く走った・早く引退した・しんがり・着外の線）。 */
 const STORY_LINE = { third: 3, unbeaten: 2, streak: 3, collector: 3, ironman: 12, early: 3, lastPlace: 6, offBoard: 4, gradedRegular: 2 } as const;
 
+/** 「重賞に届いた」の型を使いはじめた卵の日（D259 を出した日）。 */
+const GRADED_TRY_FROM = '2026-11-22';
+
 /** 戦績から、一生の型を決める（上から順に当てはまるもの）。 */
 export function titleStory(c: Career): TitleStory {
   const places = c.races.map((r) => r.place);
@@ -189,7 +192,11 @@ export function titleStory(c: Career): TitleStory {
   const top = Math.max(c.peak ?? 0, ...c.races.map((r) => classIndex(r.stage)));
   if (top === 1) return 'listed';
   // 「重賞の常連」は、重賞を STORY_LINE.gradedRegular 戦以上走ったカモだけ（D259）
-  if (top === 2) return c.races.filter((r) => r.stage === 'junkessho' || r.stage === 'g2').length >= STORY_LINE.gradedRegular ? 'gradedRegular' : 'gradedTry';
+  // 前の日の卵（GRADED_TRY_FROM より前）は前のまま（D275。前に出した引退カードの肩書きが変わらないように）
+  if (top === 2)
+    return c.date < GRADED_TRY_FROM || c.races.filter((r) => r.stage === 'junkessho' || r.stage === 'g2').length >= STORY_LINE.gradedRegular
+      ? 'gradedRegular'
+      : 'gradedTry';
   return 'free';
 }
 

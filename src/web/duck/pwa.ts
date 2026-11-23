@@ -117,7 +117,11 @@ function serverKey(): Promise<string | null> {
       const k = r.ok ? ((await r.json()) as { key?: unknown }).key : null;
       return typeof k === 'string' && k ? k : null;
     })
-    .catch(() => null);
+    .catch(() => {
+      // 通信の失敗は覚えない（D275。前は一度つながらないと、開き直すまで「使えない」のままだった）
+      keyCache = null;
+      return null;
+    });
   return keyCache;
 }
 

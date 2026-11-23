@@ -46,3 +46,17 @@ describe('次の日も来た・来た元・卵の画面（D270）', () => {
     await expect(countEvent(ctx, A, '2026-11-23', { name: 'src_unknown' })).rejects.toThrow();
   });
 });
+
+describe('来た元の見分けの直し（D275）', () => {
+  it('Android のアプリから来た人は、アプリの名前で分ける（前は「シェアのリンク」になっていた）', () => {
+    expect(sourceOf('android-app://com.twitter.android/', '/duck.html')).toBe('src_x');
+    expect(sourceOf('android-app://jp.naver.line.android/', '/duck.html')).toBe('src_sns');
+    expect(sourceOf('android-app://com.Slack/', '/duck.html')).toBe('src_sns');
+    expect(sourceOf('android-app://com.google.android.googlequicksearchbox/', '/duck.html')).toBe('src_search');
+  });
+
+  it('ログインから戻ったときは、ログインの窓口を来た元にしない（直接）', () => {
+    expect(sourceOf('https://accounts.google.com/', '/duck.html')).toBe('src_direct');
+    expect(sourceOf('https://access.line.me/', '/duck.html')).toBe('src_direct');
+  });
+});
