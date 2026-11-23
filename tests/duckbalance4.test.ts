@@ -58,3 +58,18 @@ describe('決まりの版4（D273）', () => {
     expect(spread('2026-11-24')).toBeGreaterThan(spread('2026-11-23') * 2);
   });
 });
+
+describe('版4の CPU の作戦（D274）', () => {
+  it('前に行く作戦（大逃げ・逃げ・先行）を選ぶ CPU は、版3の約29%から約23%に（持ち主の「追い込みが有利なようにみえる」）', async () => {
+    const { cpuTactic, isFront } = await import('../src/core/duckrace.ts');
+    const share = (rules: number) => {
+      let front = 0;
+      const n = 10000;
+      for (let k = 0; k < n; k++) if (isFront(cpuTactic(rules, (k + 0.5) / n))) front++;
+      return front / n;
+    };
+    expect(share(3)).toBeCloseTo(5 / 17, 2);
+    expect(share(4)).toBeGreaterThan(0.21);
+    expect(share(4)).toBeLessThan(0.25);
+  });
+});

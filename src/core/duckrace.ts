@@ -115,14 +115,20 @@ export function tacticsFor(rules: number): readonly Tactic[] {
 
 /** CPU の作戦の選ばれやすさ（版3。前に行く作戦が全体の3分の1ほどで、版2の先行の割合と同じ）。 */
 const CPU_TACTIC_WEIGHT: Record<Tactic, number> = { oonige: 1, nige: 2, senko: 2, jizai: 5, sashi: 4, oikomi: 3 };
+/**
+ * 版4（D274。持ち主の「追い込みが有利なようにみえる」）: 前に行く作戦を全体の約23%に下げる（版3は約29%で、前に行くカモが2羽以上のレースが6割。
+ * 差し・追い込みが正解のレースばかりになっていた）。前に行くカモが0〜1羽のレース（逃げ・先行が勝ちやすい）が、G1 で約半分になる。
+ */
+const CPU_TACTIC_WEIGHT_V4: Record<Tactic, number> = { oonige: 1, nige: 2, senko: 2, jizai: 6, sashi: 6, oikomi: 5 };
 
 /** CPU の作戦を、0〜1 の乱数 x から選ぶ（版2までは前の3つから等しく。前の記録の並びのまま）。 */
 export function cpuTactic(rules: number, x: number): Tactic {
   if (rules < SIX_TACTICS_RULES) return TACTICS[Math.floor(x * TACTICS.length)]!;
-  const total = ALL_TACTICS.reduce((a, t) => a + CPU_TACTIC_WEIGHT[t], 0);
+  const weight = rules >= FIELD_BALANCE_RULES ? CPU_TACTIC_WEIGHT_V4 : CPU_TACTIC_WEIGHT;
+  const total = ALL_TACTICS.reduce((a, t) => a + weight[t], 0);
   let k = x * total;
   for (const t of ALL_TACTICS) {
-    k -= CPU_TACTIC_WEIGHT[t];
+    k -= weight[t];
     if (k < 0) return t;
   }
   return 'jizai';
