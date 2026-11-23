@@ -8,7 +8,7 @@ import {
   isFront,
   STATS,
   QUIRKS,
-  RACE_LEN,
+  courseLen,
   SECTIONS,
   SECTION_LABEL,
   WEATHERS,
@@ -213,7 +213,7 @@ export function optionFit(memo: Memo, o: RaceOption): Fit {
   const w = memo.weather[o.weather].grade;
   const weatherBonus = w === '？' ? 0 : VALUE[w] * WEATHER_WEIGHT;
   if (known < FIT_KNOWN_MIN && w === '？') return { label: 'まだ分からない', mark: '？', why: 'まだ手がかりが少ない' };
-  const v = (known ? sum / known : 0) * (known / RACE_LEN) + weatherBonus;
+  const v = (known ? sum / known : 0) * (known / courseLen(o.course)) + weatherBonus;
   const longest = recommendedTraining(o.course);
   const why = `${longest ? `いちばん長いのは${SECTION_LABEL[longest]}（メモ ${memo.sections[longest].grade}）` : '3つの区間が同じ長さ'}、${WEATHER_LABEL[o.weather]}（メモ ${w}）`;
   if (v >= FIT_GOOD) return { label: '合いそう', mark: '◎', why };

@@ -4,7 +4,7 @@
  * 300m のレースで、走っている途中の先頭から最後方までが中央 75〜110m、大逃げと追い込みのあいだが中央 50m（版3・4）開いていた。
  */
 import { describe, expect, it } from 'vitest';
-import { ALL_TACTICS, RACE_LEN, newCareer, nextField, raceOptions, simulateRace, type Career, type Stage } from '../src/core/duckrace.ts';
+import { ALL_TACTICS, RACE_LEN, courseLen, newCareer, nextField, raceOptions, simulateRace, type Career, type Stage } from '../src/core/duckrace.ts';
 
 const STAGES: Stage[] = ['yosen', 'junkessho', 'kessho'];
 
@@ -19,16 +19,17 @@ function spreads(date: string, rules: number): number[] {
     const res = simulateRace(field, opt.seed, opt.course, opt.weather, true, opt.going ?? 'ryo', rules);
     let most = 0;
     for (const row of res.track) {
-      if (Math.max(...row) >= RACE_LEN) break;
+      if (Math.max(...row) >= courseLen(opt.course)) break;
       most = Math.max(most, Math.max(...row) - Math.min(...row));
     }
-    out.push(most);
+    // 版5はコースによって 240〜420m（D293）なので、300m のレースに直した開きで比べる
+    out.push((most * RACE_LEN) / courseLen(opt.course));
   }
   return out.sort((a, b) => a - b);
 }
 
 describe('版5のレース中の開き（D287）', () => {
-  it('版5は、先頭から最後方までが中央 35m 以内（300m のレースで）', () => {
+  it('版5は、先頭から最後方までが中央 35m 以内（300m のレースに直して）', () => {
     const s = spreads('2026-11-25', 5);
     expect(s[Math.floor(s.length / 2)]!).toBeLessThan(35);
   });

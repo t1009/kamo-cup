@@ -23,7 +23,7 @@ export function raceHighlight(result: RaceResult, me: number, cup: boolean): Hig
   const winner = result.order[0];
   if (winner === undefined) return null;
   if (cup && winner === me) return 'kamocup';
-  const at = result.track.find((row) => Math.max(...row) >= RACE_LEN * COMEBACK_AT);
+  const at = result.track.find((row) => Math.max(...row) >= (result.len ?? RACE_LEN) * COMEBACK_AT);
   if (!at) return null;
   const rank = [...at.keys()].sort((a, b) => at[b]! - at[a]!).indexOf(winner);
   return rank >= COMEBACK_RANK ? 'comeback' : null;

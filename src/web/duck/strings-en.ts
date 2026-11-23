@@ -429,6 +429,8 @@ export const EN: Record<string, string> = {
   はじめから飛ばす: 'flat out from the start',
   先頭で逃げる: 'lead from the front',
   最後方から一気: 'all-in from the back',
+  '会心の調教！': 'Breakthrough training!',
+  '{t}で、いつもよりぐんと伸びた': '{t} paid off far more than usual',
   'くせが直った！': 'Habit fixed!',
   '自信がついて、もう出遅れない': 'Full of confidence. No more slow starts',
   '」。このレースの前に行くカモは': '". Front-runners in this race: ',

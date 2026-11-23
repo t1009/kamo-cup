@@ -9,7 +9,7 @@
  * - ゴール前は、先頭の集団に2倍でカットイン（ドット絵なので、拡大は整数倍の切りかえ）。ゴールのあとは引きの絵に戻す。
  */
 import type { Course, EffectKind, Entrant, Obstacle, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
-import { RACE_LEN, TICKS_PER_SEC, boundaries, kindAt, type Going } from '../../core/duckrace.ts';
+import { TICKS_PER_SEC, boundaries, courseLen, kindAt, type Going } from '../../core/duckrace.ts';
 import { goalZoomBox } from './zoom.ts';
 import { leaderAhead, overlapNudge } from './race-aid.ts';
 import { SPRITES } from '../../generated/art.ts';
@@ -28,7 +28,6 @@ const LANE_H_BASE = 16;
 /** 距離1あたりのドット数。 */
 const PX = 4;
 const START_X = 40;
-const FINISH_X = START_X + RACE_LEN * PX;
 
 /** 粒（水しぶき・羽・土ぼこり・紙吹雪）。x は世界の座標。 */
 interface Particle {
@@ -93,6 +92,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const { track, finish, events, effects } = o.result;
   const course = o.course;
   const bounds = boundaries(course);
+  // 全長とゴールの位置（D293。版5はコースによって 240〜420m）
+  const RACE_LEN = courseLen(course);
+  const FINISH_X = START_X + RACE_LEN * PX;
   const n = o.field.length;
   // 6羽をこえるとき（毎晩21時の KAMO CUP は10羽まで。D125）は、レーンを細くして同じ高さに収める（少し重なって、団子で走る絵になる）
   const laneCount = Math.max(6, ...o.field.map((e) => e.lane));

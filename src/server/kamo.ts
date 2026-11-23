@@ -25,10 +25,10 @@ import {
   type Career,
   type Rival,
   type Stage,
-  ALL_COURSES,
   type Entrant,
   type Weather,
   bestSection,
+  courseById,
   genOf,
   sexOf,
   type Lineage,
@@ -297,7 +297,7 @@ export async function cupsOf(ctx: GameCtx, playerId: string, week: string): Prom
   for (const r of rows) {
     const players = JSON.parse(r.players) as (string | null)[];
     const me = players.indexOf(playerId);
-    const course = ALL_COURSES.find((x) => x.id === r.course);
+    const course = courseById(r.course);
     if (me < 0 || !course) continue;
     const fixed: FixedRace = {
       field: JSON.parse(r.field) as Entrant[],
@@ -1010,7 +1010,8 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
         since,
       )),
     );
-    if (lower)
+    // 版5の日（D292）は、1つ下のクラスのカモを借りない（L を勝っていないカモが重賞に、重賞を勝っていないカモが G1 に入っていた）
+    if (lower && rulesFor(date) < NO_LOWER_RIVAL_RULES)
       pool.push(
         ...(await ctx.db.all<{ id: number; owner_player_id: string; rival: string }>(
           'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? ORDER BY id DESC LIMIT 30',
@@ -1058,10 +1059,22 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     eggNo,
   );
   const faced = new Set(facedRows.flatMap((r) => (JSON.parse(r.rivals) as Rival[]).map((x) => `${x.owner}\u0000${x.name}`)));
+  // 同じカモは1日に MAX_SAME_RIVAL_PER_DAY 回まで（D291。その日のどの卵の出走表でも数える）。こえたカモは入れない
+  const dayRows = await ctx.db.all<{ rivals: string }>('SELECT rivals FROM kamo_match WHERE player_id = ? AND date = ?', who.playerId, date);
+  const times = new Map<string, number>();
+  for (const r of dayRows)
+    for (const x of JSON.parse(r.rivals) as Rival[]) times.set(`${x.owner}\u0000${x.name}`, (times.get(`${x.owner}\u0000${x.name}`) ?? 0) + 1);
+  const tooMany = (g: { rival: string }) => {
+    const x = JSON.parse(g.rival) as Rival;
+    return (times.get(`${x.owner}\u0000${x.name}`) ?? 0) >= MAX_SAME_RIVAL_PER_DAY;
+  };
+  // この卵で、もう宿敵の札を出したか（D291。1羽の卵で1回まで）
+  const nemesisShown = facedRows.some((r) => (JSON.parse(r.rivals) as Rival[]).some((x) => x.nemesis));
   const fresh = (g: { rival: string }) => {
     const x = JSON.parse(g.rival) as Rival;
     return !faced.has(`${x.owner}\u0000${x.name}`);
   };
+  distinct.splice(0, distinct.length, ...distinct.filter((g) => !tooMany(g)));
   const ordered = [
     ...shuffle(distinct.filter((g) => primary.has(g.id) && fresh(g))),
     ...shuffle(distinct.filter((g) => !primary.has(g.id) && fresh(g))),
@@ -1072,7 +1085,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   // 宿敵の札も、その回だけ（たまたま出走表に入っただけの回は、ふつうの相手。人が少ないうちは同じカモがよく入るので、札が出すぎた）
   // 宿敵のカモは、絞りこみ（戦数の近さ・0戦を入れない）を通った候補の中から（D275。前は別に引いていて、育ちきったカモが入ることがあった）
   const nemAll = await nemesisOf(ctx, who.playerId);
-  const nem = nemAll && Math.random() < NEMESIS_CHANCE ? nemAll : null;
+  const nem = nemAll && !nemesisShown && Math.random() < NEMESIS_CHANCE ? nemAll : null;
   const nemAt = nem ? distinct.findIndex((g) => g.owner_player_id === nem.otherId) : -1;
   if (nemAt > 0) distinct.unshift(...distinct.splice(nemAt, 1));
   const nemOn = nemAt >= 0;
@@ -1147,7 +1160,13 @@ export async function getHall(ctx: GameCtx): Promise<{ date: string; entries: Ha
 
 // ---------------------------------------------------------------- 留守のあいだの成績・宿敵（D082）
 
-/** 宿敵のカモを出走表に入れる確率（D269。持ち主の「宿敵に同じカモが出すぎかも」。3回に1回くらい）。 */
+/** 1つ下のクラスのカモを相手に借りない決まりの版（D292）。 */
+const NO_LOWER_RIVAL_RULES = 5;
+
+/** 同じカモ（持ち主と名前）を、1人の出走表に入れる1日の回数の上限（D291。持ち主の「ムクベエとポコ兵衛に当たりすぎ」。こえたら CPU で埋める）。 */
+export const MAX_SAME_RIVAL_PER_DAY = 3;
+
+/** 宿敵のカモを出走表に入れる確率（D269。持ち主の「宿敵に同じカモが出すぎかも」。3回に1回くらい）。1羽の卵で1回まで（D291）。 */
 const NEMESIS_CHANCE = 0.35;
 
 /** 宿敵: いちばん負けている人（2敗以上で、負けが勝ちより多い人。同じなら最近の人）。 */

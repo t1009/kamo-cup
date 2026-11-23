@@ -543,10 +543,43 @@ export const EXTRA_COURSES: readonly Course[] = [
 ];
 /** ぜんぶのコース（id から探すとき。古い記録も新しい記録も）。 */
 export const ALL_COURSES: readonly Course[] = [...COURSES, ...EXTRA_COURSES];
+
+/** コースの全長（m。区間の長さの合計。D293）。 */
+export function courseLen(course: Course): number {
+  return course.segments.reduce((a, s) => a + s.len, 0);
+}
+
+/** 同じ形（区間の順と割合）のまま、全長を len m にしたコース（名前の番号は「元の番号-長さ」。D293）。 */
+function scaleCourse(c: Course, len: number): Course {
+  const base = courseLen(c);
+  let used = 0;
+  const segments = c.segments.map((s, k) => {
+    const l = k === c.segments.length - 1 ? len - used : Math.round((s.len * len) / base);
+    used += l;
+    return { ...s, len: l };
+  });
+  return { ...c, id: `${c.id}-${len}`, segments };
+}
+
+/** コースによって距離が変わる決まりの版（D293。持ち主の「コースによって距離が変わるようにするべき。距離を書いててもいい」）。 */
+const VARIED_LEN_RULES = 5;
+/** 版5のコースの全長（m）。短い・ふつう・やや長い・長い。 */
+const VARIED_LEN = { short: 240, base: 300, mid: 360, long: 420 } as const;
+/** コースの並びの順に、この順でくり返す。 */
+const VARIED_LENS = [VARIED_LEN.base, VARIED_LEN.mid, VARIED_LEN.long, VARIED_LEN.short];
+
+/** 版5のコース（いまのコースと同じ形で、全長が 240〜420m）。 */
+export const VARIED_COURSES: readonly Course[] = ALL_COURSES.map((c, k) => scaleCourse(c, VARIED_LENS[k % VARIED_LENS.length]!));
+
+/** コースを名前の番号で引く（前のコースと、版5の距離のちがうコース。D293）。 */
+export function courseById(id: string): Course | undefined {
+  return ALL_COURSES.find((c) => c.id === id) ?? VARIED_COURSES.find((c) => c.id === id);
+}
 /** 増えたコースが出る決まりの版（D216）。 */
 const MORE_COURSES_RULES = 3;
 /** その日（卵の日）のレース表に出るコース（版3から増える。版2までは前の5コースのまま、今日までの記録の再現が変わらない）。 */
 export function coursesFor(date: string): readonly Course[] {
+  if (rulesFor(date) >= VARIED_LEN_RULES) return VARIED_COURSES;
   return rulesFor(date) >= MORE_COURSES_RULES ? ALL_COURSES : COURSES;
 }
 
@@ -624,6 +657,8 @@ export interface RaceResult {
   effects: { i: number; kind: EffectKind; from: number; to: number }[];
   /** コースの障害物（決まりの版2の育成レースだけ。ほかは空）。 */
   obstacles: Obstacle[];
+  /** コースの全長（m。D293。版4まではいつも RACE_LEN）。 */
+  len?: number;
   /** 作戦を忘れて自在で走ったカモ（出走表の添字。決まりの版3から。D231）。 */
   forgot?: number[];
 }
@@ -649,6 +684,7 @@ const SEED_SALT = {
   gateSlip: 0x5d2b7a13,
   fieldRecord: 0x3a91c5e7,
   daySwing: 0x4f1bbcdd,
+  zoneEvent: 0x6a09e667,
 } as const;
 const SEX_HASH = { mul: 0x9e3779b1, topBit: 31 } as const;
 
@@ -1031,6 +1067,10 @@ const NEBOSUKE = { chanceHare: 0.65, chance: 0.45, ticks: 22, rate: 0.4 } as con
 const KUISHINBO = { chance: 0.45, ticks: 16 } as const;
 /** まいごが空の区間で迷う確率（賢さ1あたり wits の割合で減る）と、遅くなる tick と速さの倍率。 */
 const MAIGO = { chance: 0.35, wits: 0.2, ticks: 15, rate: 0.35 } as const;
+/** くいしんぼうのパンくず・まいごの迷子を、区間の途中でも起こす決まりの版（D296。持ち主の「ゾーンの途中で発生してもいい」）。 */
+const MID_ZONE_RULES = 5;
+/** 版5の、区間の中でハプニングが起きる位置（区間の長さの from〜from+span の割合のところ）。 */
+const ZONE_EVENT = { from: 0.1, span: 0.7 } as const;
 /** こわがりが飛び立つのをためらう確率（賢さ1あたり wits の割合で減る）と、遅くなる tick・速さの倍率・汗の絵の tick。 */
 const KOWAGARI = { chance: 0.6, wits: 0.15, ticks: 8, rate: 0.5, sweat: 10 } as const;
 /** 雨のスリップ（陸で from m より先、1 tick あたりの確率）と、遅くなる tick と速さの倍率。 */
@@ -1172,6 +1212,8 @@ export function simulateRace(
   const r = rng(seed);
   const n = entrants.length;
   const bounds = boundaries(course);
+  // 全長（D293。版4まではどのコースも RACE_LEN）
+  const raceLen = courseLen(course);
   const lastKind = course.segments[course.segments.length - 1]!.kind;
   // 対戦のハンデ（D154）: 強いカモほど後ろからスタートする
   const pos = entrants.map((e) => -(e.back ?? 0));
@@ -1205,6 +1247,20 @@ export function simulateRace(
   // 障害物（D198）。置き場所と転ぶかどうかは、レースのでたらめの数とは別の並びで決める
   const ro = rng(seed ^ SEED_SALT.obstacle);
   const obstacles = rules >= OBSTACLE_RULES ? placeObstacles(course, ro, n) : [];
+  // 版5（D296）: くいしんぼうのパンくずは水の区間、まいごの迷子は空の区間の、途中のどこかで起きる（区間ごとに1回まで）
+  const zoneEvents: { i: number; at: number; kind: 'pan' | 'maigo' }[] = [];
+  if (rules >= MID_ZONE_RULES) {
+    const rz = rng(seed ^ SEED_SALT.zoneEvent);
+    entrants.forEach((e, i) => {
+      let start = 0;
+      for (const g of course.segments) {
+        const kind = g.kind === 'swim' && hasTrait(e.ability, 'kuishinbo') ? 'pan' : g.kind === 'fly' && hasTrait(e.ability, 'maigo') ? 'maigo' : null;
+        const chance = kind === 'pan' ? KUISHINBO.chance : kind === 'maigo' ? MAIGO.chance * (1 - MAIGO.wits * statOf(e.ability, 'wits')) : 0;
+        if (kind && rz() < chance) zoneEvents.push({ i, at: start + g.len * (ZONE_EVENT.from + ZONE_EVENT.span * rz()), kind });
+        start += g.len;
+      }
+    });
+  }
   const talked = new Set<string>();
   /** 性格の実況は、1羽1性格につき1回まで。 */
   const sayTrait = (tick: number, who: 'kuma' | 'kitsune', i: number, trait: Quirk, text: string, hap?: Happening) => {
@@ -1300,7 +1356,7 @@ export function simulateRace(
     for (const i of [...pos.keys()].sort((a, b) => pos[b]! - pos[a]!)) {
       if (finish[i] !== Infinity) continue;
       const e = entrants[i]!;
-      const prog = pos[i]! / RACE_LEN;
+      const prog = pos[i]! / raceLen;
       let want = lat[i]!;
       if (isFront(e.tactic)) want = wobbly[i] ? Math.abs(swayAt(i, t)) : 0;
       else if (isCloser(e.tactic)) want = prog > STRETCH ? lat[i]! : Math.max(Math.min(latMax, 2), home[i]! + swayAt(i, t));
@@ -1358,7 +1414,7 @@ export function simulateRace(
       v += whim[i]!;
       // 作戦: 先行は前半に飛ばし、最後にばてる。ほかにも先行がいると競り合って、もっとばてる。
       // 差しは前半を控えて最後に伸びる。先行が多いほど前がばてるので、よく届く（出走表の作戦を読む遊び）
-      const prog = pos[i]! / RACE_LEN;
+      const prog = pos[i]! / raceLen;
       const rivals = senkoCount - (isFront(e.tactic) ? 1 : 0);
       const W = statOf(a, 'weight');
       const K = statOf(a, 'temper');
@@ -1515,6 +1571,20 @@ export function simulateRace(
           if (e.isPlayer) say(t, 'kuma', TALK_HOP[ob.kind](name(i)), i);
         }
       });
+      // 区間の途中のハプニング（D296。版5）
+      for (const z of zoneEvents) {
+        if (z.i !== i || !(before < z.at && pos[i]! >= z.at)) continue;
+        if (z.kind === 'pan') {
+          stopUntil[i] = t + KUISHINBO.ticks;
+          effects.push({ i, kind: 'pan', from: t, to: t + KUISHINBO.ticks });
+          sayTrait(t, 'kitsune', i, 'kuishinbo', 'パンくずに一直線！', 'pan');
+        } else {
+          slowUntil[i] = t + MAIGO.ticks;
+          slowRate[i] = MAIGO.rate;
+          effects.push({ i, kind: 'maigo', from: t, to: t + MAIGO.ticks });
+          sayTrait(t + 2, 'kitsune', i, 'maigo', '空でくるくる……迷子になってる！', 'maigo');
+        }
+      }
       // 区間の境目
       bounds.forEach((line, s) => {
         if (!(before < line && pos[i]! >= line)) return;
@@ -1525,12 +1595,12 @@ export function simulateRace(
           return;
         }
         const next = course.segments[s + 1]!.kind;
-        if (next === 'swim' && hasTrait(a, 'kuishinbo') && r() < KUISHINBO.chance) {
+        if (rules < MID_ZONE_RULES && next === 'swim' && hasTrait(a, 'kuishinbo') && r() < KUISHINBO.chance) {
           stopUntil[i] = t + KUISHINBO.ticks;
           effects.push({ i, kind: 'pan', from: t, to: t + KUISHINBO.ticks });
           sayTrait(t, 'kitsune', i, 'kuishinbo', 'パンくずに一直線！', 'pan');
         }
-        if (next === 'fly' && hasTrait(a, 'maigo') && r() < MAIGO.chance * (1 - MAIGO.wits * statOf(a, 'wits'))) {
+        if (rules < MID_ZONE_RULES && next === 'fly' && hasTrait(a, 'maigo') && r() < MAIGO.chance * (1 - MAIGO.wits * statOf(a, 'wits'))) {
           slowUntil[i] = t + MAIGO.ticks;
           slowRate[i] = MAIGO.rate;
           effects.push({ i, kind: 'maigo', from: t, to: t + MAIGO.ticks });
@@ -1585,14 +1655,14 @@ export function simulateRace(
     }
     leader = lead;
     // 最後の直線: 先行が多いと、前がばてる（差しの出番）
-    if (!paceTalked && senkoCount >= 2 && Math.max(...pos) >= RACE_LEN * STRETCH && finish.every((f) => f === Infinity)) {
+    if (!paceTalked && senkoCount >= 2 && Math.max(...pos) >= raceLen * STRETCH && finish.every((f) => f === Infinity)) {
       paceTalked = true;
       say(t, 'kitsune', pickTalk(TALK_PACE, seed, 'pace'));
     }
     // 追い上げ（中盤に4番手以下だったカモが、終盤に2番手以内へ。1レース1回。得意な区間なら、そう言う。読みの手がかりにもなる）
     if (!chaseTalked && finish.every((f) => f === Infinity)) {
       for (let i = 0; i < n; i++) {
-        const p = pos[i]! / RACE_LEN;
+        const p = pos[i]! / raceLen;
         if (p > CHASE_TALK.mid && backAt[i] === undefined) backAt[i] = rank[i]!;
         if (p > CHASE_TALK.late && (backAt[i] ?? 0) >= CHASE_TALK.backRank && rank[i]! <= 1) {
           chaseTalked = true;
@@ -1665,7 +1735,7 @@ export function simulateRace(
     return out.map((x) => x / SPLIT_ROUND);
   });
   events.sort((a, b) => a.tick - b.tick);
-  return { track, lat: latTrack, order, finish, splits, table, events, effects, obstacles, ...(rules >= TACTIC_WITS_RULES ? { forgot } : {}) };
+  return { track, lat: latTrack, order, finish, splits, table, events, effects, obstacles, len: raceLen, ...(rules >= TACTIC_WITS_RULES ? { forgot } : {}) };
 }
 
 // ---------------------------------------------------------------- 新聞の印と、決勝の賭け
@@ -2076,6 +2146,8 @@ export interface RaceRecord {
   learned?: Waza[];
   /** このレースで直ったくせ（D236。出遅れぐせ）。 */
   cured?: Kuse[];
+  /** 会心の調教で、大きく伸びた（D294。版5から）。 */
+  boost?: true;
   /** コースの状態（やや重・重のときだけ。D161。称号に使う）。 */
   going?: Going;
 }
@@ -2274,6 +2346,21 @@ const LIKE_SPECIALS: readonly Food[] = ['donguri', 'kinomi', 'cider'];
 const LIKE_ODDS = { special: 0.25, dislike: 0.5 } as const;
 /** いつものエサと同じ区間の調教の、伸びの倍率（版5。小魚 × 泳ぎこみ など）。 */
 export const FOOD_MATCH_GROW = 1.4;
+/**
+ * 会心の調教（D294。持ち主の「たまに調教でかなり成長するようにもしてほしい」）: 版5から、区間の調教（走りこみ・泳ぎこみ・飛びこみ）で、
+ * chance の見込みで、その調教の伸びが mult 倍。起きるかは、卵の日・何羽目・見た目・何戦目で決まる（サーバーと画面で同じ）。
+ */
+export const BOOST = { chance: 0.12, mult: 2.5 } as const;
+/** 会心の調教がある決まりの版。 */
+const BOOST_RULES = 5;
+/** 会心の調教が起きる調教（区間の調教）。 */
+const BOOST_TRAININGS: readonly Training[] = ['run', 'swim', 'fly'];
+
+/** この1戦の調教が、会心の調教になるか（D294）。 */
+function boostAt(c: Career, training: Training): boolean {
+  if (rulesOf(c) < BOOST_RULES || !BOOST_TRAININGS.includes(training)) return false;
+  return rng(hashSeed(`boost:${c.date}:${c.eggNo}:${c.look}:${c.races.length}`))() < BOOST.chance;
+}
 
 /** 版5の好み（好物をとくべつなエサにすることがある・きらいなエサ）。卵の能力とは別の乱数で決める。 */
 function withLikes(a: Ability, seed: string): Ability {
@@ -2770,14 +2857,24 @@ const CPU_RECORD = {
   lossSpread: 5,
   titles: 100,
 } as const;
+/**
+ * ライバルの戦績をクラスに合わせる決まりの版（D292。持ち主の「L だったら1勝か2勝、重賞なら L 勝ったカモ・重賞勝ち負けくらい、G1 なら重賞ウィナー」）。
+ * 版4までは、強いほど勝ちを最大4つ足していて、L で5勝・重賞で6勝のカモが出ていた。
+ */
+const CLASS_RECORD_RULES = 5;
+/** 版5の、格ごとに足せる勝ちの数の上限（L は1〜2勝・重賞は2〜3勝・G1 は3〜5勝）と、重賞から上の近走の負けの着順の幅（2〜4着。勝ち負け）。 */
+const CPU_RECORD_V5 = { extraMax: { maiden: 0, yosen: 1, junkessho: 1, g2: 1, kessho: 2, retired: 0 } as Record<Stage, number>, gradedLossSpread: 3 } as const;
 /** ひとつ下の格（主な勝ちに使う）。 */
 const CLASS_BELOW: Record<Stage, Stage | null> = { maiden: null, yosen: 'maiden', junkessho: 'yosen', g2: 'junkessho', kessho: 'junkessho', retired: null };
 
-/** CPU の戦績（D240）。格と能力から、種ごとに決まる（能力の乱数の並びは変えない）。 */
-export function cpuRecord(stage: Stage, a: Ability, seed: number): DuckRecord {
+/** CPU の戦績（D240）。格と能力から、種ごとに決まる（能力の乱数の並びは変えない）。版5からは、クラスに合った勝ちの数（D292）。 */
+export function cpuRecord(stage: Stage, a: Ability, seed: number, rules = 1): DuckRecord {
+  const v5 = rules >= CLASS_RECORD_RULES;
+  const extraMax = v5 ? CPU_RECORD_V5.extraMax[stage] : CPU_RECORD.extraMax;
+  const lossSpread = v5 && classIndex(stage) >= classIndex('junkessho') ? CPU_RECORD_V5.gradedLossSpread : CPU_RECORD.lossSpread;
   const r = rng(seed ^ SEED_SALT.fieldRecord);
   const mean = (a.run + a.swim + a.fly) / SECTIONS.length;
-  const extra = Math.floor(r() * (Math.min(CPU_RECORD.extraMax, Math.max(0, mean - CPU_RECORD.from)) + 1));
+  const extra = Math.floor(r() * (Math.min(extraMax, Math.max(0, mean - CPU_RECORD.from)) + 1));
   const wins = CPU_RECORD.base[stage] + (stage === 'maiden' ? 0 : extra);
   const runs = wins + Math.floor(r() * (CPU_RECORD.lossMax + 1));
   const below = CLASS_BELOW[stage];
@@ -2792,7 +2889,7 @@ export function cpuRecord(stage: Stage, a: Ability, seed: number): DuckRecord {
     const left = n - k;
     const win = recentWins > 0 && (recentWins >= left || r() < recentWins / left);
     if (win) recentWins--;
-    recent.push(win ? 1 : CPU_RECORD.lossFrom + Math.floor(r() * CPU_RECORD.lossSpread));
+    recent.push(win ? 1 : CPU_RECORD.lossFrom + Math.floor(r() * lossSpread));
   }
   return { runs, wins, main: wins > 0 && below ? { stage: below, ...(below === 'maiden' ? {} : { title }) } : null, recent };
 }
@@ -2846,7 +2943,7 @@ export function nextField(
   let k = 0;
   // 戦績（D240。版3から）: 自分は本当の戦績、ゴーストは走ったときの戦績、CPU は格と能力から
   const withRecord = rulesOf(c) >= FIELD_RECORD_RULES;
-  const rec = (rv: DuckRecord | undefined, a: Ability, lane: number) => (withRecord ? { record: rv ?? cpuRecord(grade, a, opt.seed + lane) } : {});
+  const rec = (rv: DuckRecord | undefined, a: Ability, lane: number) => (withRecord ? { record: rv ?? cpuRecord(grade, a, opt.seed + lane, rulesOf(c)) } : {});
   for (let lane = 1; lane <= lanes; lane++) {
     if (lane === playerLane) {
       const wz = c.waza ?? [];
@@ -2969,9 +3066,28 @@ export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
     oobutai: rec.stage === 'kessho',
     okiagari: !!prev && badPlace(prev.place, prev.clues?.size) && rec.place <= 2,
   };
-  return WAZA.filter((w) => ok[w] && !have.has(w)).slice(0, Math.min(room, WAZA_PER_RACE));
+  const can = WAZA.filter((w) => ok[w] && !have.has(w));
+  if (rulesOf(c) < WAZA_MIX_RULES) return can.slice(0, Math.min(room, WAZA_PER_RACE));
+  // 版5（D295）: 覚えるかはくじ。覚えるなら、条件を満たしたわざの中から重みつきのくじで（条件のきびしいわざほど選ばれやすい）
+  if (!can.length) return [];
+  const r = rng(hashSeed(`waza:${c.date}:${c.eggNo}:${c.look}:${c.races.length}`));
+  if (r() >= WAZA_MIX.learn) return [];
+  const total = can.reduce((a, w) => a + WAZA_MIX.weight[w], 0);
+  let x = r() * total;
+  for (const w of can) {
+    x -= WAZA_MIX.weight[w];
+    if (x < 0) return [w];
+  }
+  return [can[can.length - 1]!];
 }
 
+/** 覚えるわざをばらけさせる決まりの版（D295。持ち主の「おぼえるわざが一辺倒すぎる」。版4までは条件を満たしたわざの並びの先頭を毎回覚えていた）。 */
+const WAZA_MIX_RULES = 5;
+/** 版5の、条件を満たしたときに覚える見込みと、わざごとの選ばれやすさ（条件のゆるいラストスパート・スタートダッシュは小さく）。 */
+const WAZA_MIX = {
+  learn: 0.6,
+  weight: { amekosha: 3, kazeyomi: 3, suashi: 1, dash: 1, serikachi: 2, idaten: 1, mizukaki: 1, tsubasa: 1, oobutai: 2, okiagari: 3 } as Record<Waza, number>,
+} as const;
 /** 1レースで覚えるわざの数の上限（一度に何個も覚えると、ありがたみがない）。 */
 export const WAZA_PER_RACE = 1;
 
@@ -3119,7 +3235,9 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const typeGrow = v2 ? GROWTH[growthOf(c)].grow : 1;
   // 版5: いつものエサと同じ区間の調教は、伸びが大きい（D277。小魚 × 泳ぎこみ など）
   const matchGrow = rulesOf(c) >= FOOD_LIKE_RULES && foodMatches(rec.food, rec.training) ? FOOD_MATCH_GROW : 1;
-  let ability = grow(c.ability, rec.training, growRate(rec.food) * typeGrow * matchGrow);
+  // 版5: ときどき、会心の調教で大きく伸びる（D294）
+  const boost = boostAt(c, rec.training);
+  let ability = grow(c.ability, rec.training, growRate(rec.food) * typeGrow * matchGrow * (boost ? BOOST.mult : 1));
   // 版2: 成長の型の peak 戦を過ぎると、1戦ごとに衰える
   if (v2 && races.length > GROWTH[growthOf(c)].peak) ability = shiftSections(ability, -DECLINE_PER_RACE);
   if (stage !== c.stage && stage !== 'retired') {
@@ -3134,7 +3252,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp, rec.clues?.size, { ability: c.ability, rec }).m;
   const learned = canLearn ? learnWaza(c, rec) : [];
   const cured = kuseCured(c, rec);
-  const last = { ...rec, ...(learned.length ? { learned } : {}), ...(cured.length ? { cured } : {}) };
+  const last = { ...rec, ...(learned.length ? { learned } : {}), ...(cured.length ? { cured } : {}), ...(boost ? { boost: true as const } : {}) };
   const kuse = cured.length ? { kuse: (c.kuse ?? []).filter((k) => !cured.includes(k)) } : {};
   return { ...c, ...kuse, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak };
 }

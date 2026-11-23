@@ -95,7 +95,8 @@ import {
   earlyStakesRules,
   CLASS_LABEL,
   raceTitle,
-  RACE_LEN,
+  courseById,
+  courseLen,
   SEX_LABEL,
   sexOf,
   genOf,
@@ -940,7 +941,7 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
     renderSg(box, m, m.sg, msg);
     return;
   }
-  const course = ALL_COURSES.find((x) => x.id === m.course) ?? ALL_COURSES[0]!;
+  const course = courseOf(m.course);
   if (m.heat === null) {
     // 今夜の出走表のあとに G1 に上がった（D147）: その場で CPU の G1 を走る（今週の画面のいつもの1戦のボタン）
     box.innerHTML = enPunct(
@@ -969,7 +970,7 @@ function renderCup(box: HTMLElement, m: CupMine, msg = ''): void {
   const fieldHtml = cupFieldHtml(m.field);
   const head = `<h2>${px('kuma', 2)}${tr('今夜21時')}　${esc(title)}</h2>
     <div class="small">${!m.planned ? tr('今夜の出走表は{t}に決まります（今のところ G1 のカモ {n}羽。5羽そろえば KAMO CUP、少なければ G1 メインレース）。', { t: jstTime(m.prepCloseAt), n: m.entrants }) : m.kind === 'cup' ? (m.heats === 1 ? tr('10羽立ての KAMO CUP。人のカモが足りない枠は、前の夜までの G1 のカモと名物のカモで埋めます（今夜は本戦だけ）。') : tr('10羽立ての KAMO CUP。人のカモが足りない枠は、前の夜までの G1 のカモと名物のカモで埋めます（今夜は{h}組。いちばん上の組が本戦）。', { h: m.heats })) : tr('今夜の G1 は8羽立てのメインレース。人のカモに、前の夜までの G1 のカモと名物のカモ（足りなければ CPU）が加わります。人のカモが5羽そろう夜は、10羽立ての KAMO CUP になります。')}</div>
-    <div class="cup-course"><b><span class="nobr">${esc(tr(course.name))}</span></b> ${weatherTag(m.weather)}</div>${courseBar(course)}${fieldHtml}`;
+    <div class="cup-course"><b><span class="nobr">${esc(courseLabel(course))}</span></b> ${weatherTag(m.weather)}</div>${courseBar(course)}${fieldHtml}`;
   if (m.prepClosed) {
     const p = m.prep;
     box.innerHTML =
@@ -1083,8 +1084,8 @@ function renderSg(box: HTMLElement, m: CupMine, sg: SgMine, msg = ''): void {
     );
     return;
   }
-  const course = ALL_COURSES.find((x) => x.id === m.course) ?? ALL_COURSES[0]!;
-  const courseHtml = `<div class="cup-course"><b><span class="nobr">${esc(tr(course.name))}</span></b> ${weatherTag(m.weather)}</div>${courseBar(course)}`;
+  const course = courseOf(m.course);
+  const courseHtml = `<div class="cup-course"><b><span class="nobr">${esc(courseLabel(course))}</span></b> ${weatherTag(m.weather)}</div>${courseBar(course)}`;
   const counts = { n: sg.waiting, size: sg.size, m: sg.delayMinutes };
   const status = sg.nightPlanned
     ? tr('申し込み {n}羽／{size}羽そろうと{m}分後に発走（今夜21時の組は決まりました。0時までにそろわなければ取りやめ）', counts)
@@ -2133,7 +2134,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
             o,
             i,
           ) => `<button class="race-opt" data-o="${i}" aria-pressed="${opts.length === 1}">${o.grade && classIndex(o.grade) > classIndex(c.stage) ? `<span class="tag up-tag dot">${tr('格上挑戦')}</span>` : ''}
-        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title))}</span>` : ''}<span class="ro-head">${o.cup !== undefined ? '<span class="tag grade kessho">SG</span>' : o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b><span class="nobr">${esc(tr(o.course.name))}</span></b>${weatherTag(o.weather)}${goingTag(o.going)}</span>${courseBar(o.course)}${
+        ${titleOf(o.grade ?? c.stage, o.title) ? `<span class="race-name dot">${esc(titleOf(o.grade ?? c.stage, o.title))}</span>` : ''}<span class="ro-head">${o.cup !== undefined ? '<span class="tag grade kessho">SG</span>' : o.grade || c.stage === 'yosen' || c.stage === 'kessho' ? `<span class="tag grade ${o.grade ?? c.stage}">${STAGE_LABEL[o.grade ?? c.stage]}</span>` : ''}<b><span class="nobr">${esc(courseLabel(o.course))}</span></b>${weatherTag(o.weather)}${goingTag(o.going)}</span>${courseBar(o.course)}${
           first
             ? ''
             : (() => {
@@ -2293,7 +2294,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       return;
     }
     app.querySelector('[data-field]')!.innerHTML = `
-      <section class="frame"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.field)}</span>${tr('出走表')}　<span class="nobr">${esc(tr(option.course.name))}</span> ${weatherTag(option.weather)}</h2>
+      <section class="frame"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.field)}</span>${tr('出走表')}　<span class="nobr">${esc(courseLabel(option.course))}</span> ${weatherTag(option.weather)}</h2>
         <table class="entries">${field
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
@@ -2661,7 +2662,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
 function formHtml(runs: readonly PastRun[], e: Entrant): string {
   const cell = (s: Section, n: number) => `<span class="fk ${n <= 2 ? 'good' : n >= FORM_BAD_RANK ? 'bad' : ''}">${tr(SECTION_LABEL[s])}${n}</span>`;
   const lines = runs.map((p) => {
-    const c = ALL_COURSES.find((x) => x.id === p.courseId)!;
+    const c = courseOf(p.courseId);
     return `<span class="fl"><span class="fc">${tr(COURSE_SHORT[p.courseId] ?? '')}・${tr(WEATHER_LABEL[p.weather])}</span><b class="fp">${p.place}${tr('着')}</b>${SECTIONS.filter(
       (k) => c.segments.some((g) => g.kind === k),
     )
@@ -2921,7 +2922,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   mount(
     `
     <div class="hud">
-      <div class="hud-title dot">${esc(rc.title)}　<span class="nobr">${esc(tr(rc.course.name))}</span> ${weatherTag(rc.weather)}</div>
+      <div class="hud-title dot">${esc(rc.title)}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}</div>
       ${courseBar(rc.course, true)}
       <div class="order" data-order></div>
     </div>
@@ -2963,7 +2964,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         .join('');
     },
     onLeader: (leaderPos) => {
-      marker.style.left = `${Math.min(100, (leaderPos / RACE_LEN) * 100)}%`;
+      marker.style.left = `${Math.min(100, (leaderPos / courseLen(rc.course)) * 100)}%`;
     },
     // 先頭が画面の外（右）にいるときの知らせ（D237）
     onAhead: (a) => {
@@ -3086,6 +3087,12 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const curedLine = cured.length
     ? `<div class="waza-new" data-cured><span class="dot">${tr('くせが直った！')}</span>${cured.map((k) => `<div class="small"><b>${esc(tr(KUSE_NAME[k]))}</b>　${tr(CURED_TEXT[k])}</div>`).join('')}</div>`
     : '';
+  // 会心の調教（D294）: このレースの調教で、大きく伸びた
+  const boostRec = rc.outcome?.career.races[rc.outcome.career.races.length - 1];
+  const boostLine = boostRec?.boost
+    ? `<div class="waza-new" data-boost><span class="dot">${tr('会心の調教！')}</span><div class="small">${tr('{t}で、いつもよりぐんと伸びた', { t: tr(TRAINING_LABEL[boostRec.training]) })}</div></div>`
+    : '';
+  if (boostRec?.boost) sfx('levelup');
   const learnedLine = learned.length
     ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>　${esc(wazaEffect(w))}</div>`).join('')}</div>`
     : '';
@@ -3129,12 +3136,12 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${myDuck(c.look, DUCK_SCALE_CARD, happy ? 'joy' : place >= SAD_PLACE ? 'sad' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
         <div class="dot hero-line${champ ? ' champ' : ''}">${champ ? `${trx(careerHead(rc.outcome!.career))}${lang === 'en' ? '!' : '！'}` : happy ? (up ? (rc.outcome!.career.stage === 'retired' ? `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('に届いた！（今日はここまで）')}` : `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}`) : ticketNow ? tr('KAMO CUP の出走権を獲得！') : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
-        ${retNote ? `<div class="retire-note" data-retire-note>${tr(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${learnedLine}${curedLine}${albumLine}
+        ${retNote ? `<div class="retire-note" data-retire-note>${tr(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${boostLine}${learnedLine}${curedLine}${albumLine}
         ${retiredNow ? '' : `<div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : '↓'}</span>` : ''}</div>${after.note ? `<div class="small mot-note">${esc(tr(after.note))}</div>` : ''}`}</div></div>`
     }
     ${demo ? betText : ''}
     ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(trx(l))}</div>`).join('') || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</section>` : ''}
-    <details class="frame splits-box" ${demo ? 'open' : ''}><summary class="dot">${tr('着順と区間タイム（秒）')}　<span class="nobr">${esc(tr(rc.course.name))}</span> ${weatherTag(rc.weather)}</summary>
+    <details class="frame splits-box" ${demo ? 'open' : ''}><summary class="dot">${tr('着順と区間タイム（秒）')}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}</summary>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}<td class="r dot total">${tr('合計')}</td></tr>${rows.join('')}</table>
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>
     ${demo ? '' : betText}
@@ -3822,7 +3829,9 @@ async function request<T>(path: string, body: unknown): Promise<T> {
 }
 
 /** コースを名前から引く（知らない名前なら最初のコース）。 */
-const courseOf = (id: string): Course => ALL_COURSES.find((c) => c.id === id) ?? ALL_COURSES[0]!;
+const courseOf = (id: string): Course => courseById(id) ?? ALL_COURSES[0]!;
+/** コースの名前と全長（D293。「公園の池コース 360m」）。 */
+const courseLabel = (c: Course): string => `${tr(c.name)} ${courseLen(c)}m`;
 
 /** コースの状態の札（D161。良なら出さない）。 */
 function goingTag(g: Going | undefined): string {
@@ -4288,7 +4297,7 @@ async function duelNewScreen(): Promise<void> {
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('挑戦状を作る')}</div>
     <section class="frame small">${vsDuckRow(v.duck.name, myLook(v.duck.look), `${tr('あなたのカモ')}・${trx(v.duck.stage)}`)}
-      <div class="vs-course"><b><span class="nobr">${esc(tr(course.name))}</span></b> ${weatherTag(v.weather)}</div>${courseBar(course)}
+      <div class="vs-course"><b><span class="nobr">${esc(courseLabel(course))}</span></b> ${weatherTag(v.weather)}</div>${courseBar(course)}
       <div class="small">${tr('このコースと天気で、あなたのカモが待ちます。調教・エサ・作戦を決めると、友だちに送れます')}</div></section>
     ${vsPrepHtml(p)}
     <div class="go-dock"><button class="go dot" data-go>${tr('この手順で挑戦状を出す')}</button></div><div class="small center err" data-err></div>`);
@@ -4312,7 +4321,7 @@ function duelShareScreen(v: DuelView): void {
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('挑戦状')}</div>
     <section class="frame small">${vsDuckRow(v.duck.name, myLook(v.duck.look), `${tr('あなたのカモ')}・${trx(v.duck.stage)}`)}
-      <div class="vs-course"><b>${esc(tr(courseOf(v.course).name))}</b> ${weatherTag(v.weather)}</div>${courseBar(courseOf(v.course))}
+      <div class="vs-course"><b>${esc(courseLabel(courseOf(v.course)))}</b> ${weatherTag(v.weather)}</div>${courseBar(courseOf(v.course))}
       <div class="duel-link dot">${esc(url)}</div>
       <div class="center">${tr('リンクを開いた人は、自分の今日のカモで挑めます（負けたら手順を変えて3回まで・7日まで）。何人でも')}</div></section>
     <div class="btns"><button class="btn yellow dot" data-share>${tr('挑戦状を送る')}</button><button class="btn dot" data-copy>${tr('リンクをコピー')}</button></div>
@@ -4353,7 +4362,7 @@ async function duelScreen(code: string): Promise<void> {
   const course = courseOf(v.course);
   const head = `<div role="heading" aria-level="1" class="res-head dot">${tr('「{duck}」からの挑戦状', { duck: esc(v.duck.name) })}</div>
     <section class="frame small">${vsDuckRow(v.duck.name, v.duck.look, `${v.owner}${tr('さんのカモ')}・${v.duck.stable ? `${tr('カモ小屋')}・` : ''}${trx(v.duck.stage)}`)}<div class="small hcap-line" data-hcap></div>
-      <div class="vs-course"><b><span class="nobr">${esc(tr(course.name))}</span></b> ${weatherTag(v.weather)}</div>${courseBar(course)}</section>${v.myTry ? '' : inviteLine()}`;
+      <div class="vs-course"><b><span class="nobr">${esc(courseLabel(course))}</span></b> ${weatherTag(v.weather)}</div>${courseBar(course)}</section>${v.myTry ? '' : inviteLine()}`;
   const last = v.myTry
     ? `${v.myTry.place < v.myTry.ownerPlace ? `<b class="hit">${tr('あなたの勝ち')}</b>` : tr('あなたの負け')}（${tr('あなた')} ${placeStr(v.myTry.place)}・${esc(v.duck.name)} ${placeStr(v.myTry.ownerPlace)}）`
     : '';
@@ -4714,7 +4723,7 @@ interface MainView extends FinalView {
 
 /** 人のカモの夜のメインレースの予想（KAMO CUP の本戦・人が足りない夜の G1。D125）。 */
 function finalMain(v: MainView): void {
-  const course = ALL_COURSES.find((x) => x.id === (v.race?.course ?? v.course)) ?? ALL_COURSES[0]!;
+  const course = courseOf(v.race?.course ?? v.course ?? '');
   const weather = v.race?.weather ?? v.weatherOf ?? 'hare';
   const title = v.kind === 'cup' ? `KAMO CUP ${tr('本戦')}` : tr('G1 メインレース');
   // 出走表（走らせたあとは、残った組から）。倍率と人数は枠番の順
@@ -4729,7 +4738,7 @@ function finalMain(v: MainView): void {
         ? `${tr('予想は締め切りました（')}${total}${tr('人が予想）。全員で同じレースを見ます')}`
         : `${v.kind === 'cup' ? (v.heats === 1 ? tr('人のカモだけの G1。今夜は本戦だけです。') : tr('人のカモだけの G1。今夜は{h}組で、いちばん上の組（本戦）を予想します。', { h: v.heats })) : tr('今夜の G1。前の日までの G1 のカモも走ります。')}<br>${tr('1羽を選んで予想します（1人1つ、100pt 分。外れても減りません）。締切')} <b>${jstTime(v.closeAt)}</b>`
     }</section>
-    <section class="frame"><h2><span class="nobr">${esc(tr(course.name))}</span> ${weatherTag(weather)}</h2>${courseBar(course)}
+    <section class="frame"><h2><span class="nobr">${esc(courseLabel(course))}</span> ${weatherTag(weather)}</h2>${courseBar(course)}
       <div class="opts-list bet-list">${rows
         .map(
           (e) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="${v.mine === e.lane}" ${v.closed ? 'disabled' : ''}>
@@ -4876,11 +4885,11 @@ const countdownText = (ms: number): string => {
  * 倍率ではなく、もらえる pt で見せる（D260。レビューの「× 倍率が賭けごとっぽい」。サーバーの払い戻しと同じく、切り捨て）。
  */
 function pickSection(v: PickRace): string {
-  const course = ALL_COURSES.find((x) => x.id === v.course) ?? ALL_COURSES[0]!;
+  const course = courseOf(v.course);
   const total = v.counts.reduce((a, b) => a + b, 0);
   return `<section class="frame pick-race" data-pk-race="${esc(v.race)}"><h2>${esc(pickTitle(v))}</h2>
     <div class="small">${tr('発走まで')} <b class="dot" data-countdown="${esc(v.startAt)}">${countdownText(Date.parse(v.startAt) - Date.now())}</b>${tr('・当てた人が少ないほど、もらえる pt が多い')}</div>
-    <div class="small muted"><span class="nobr">${esc(tr(course.name))}</span> ${weatherTag(v.weather)}</div>${courseBar(course)}
+    <div class="small muted"><span class="nobr">${esc(courseLabel(course))}</span> ${weatherTag(v.weather)}</div>${courseBar(course)}
     <div class="opts-list bet-list">${v.entries
       .map(
         (e) => `<button class="race-opt bet-row" data-pk="${esc(v.race)}|${e.lane}" aria-pressed="${v.mine === e.lane}">
@@ -5087,7 +5096,7 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
         const v = done.find((x) => x.race === b.dataset.pkSee);
         const r = v?.result;
         if (!v || !r) return;
-        const course = ALL_COURSES.find((x) => x.id === v.course) ?? ALL_COURSES[0]!;
+        const course = courseOf(v.course);
         // 見物人として見る（予想の画面のレースは、だれのシーズンにも入らない）
         const field = r.field.map((e) => ({ ...e, isPlayer: false }));
         raceScreen(field, simulateRace(field, r.seed, course, v.weather, true, 'ryo', 1, raceGapAt(Date.parse(v.startAt))), {
@@ -5129,7 +5138,7 @@ function finalLive(v: FinalView): void {
         ? `${tr('予想は締め切りました（')}${total}${tr('人が予想）。全員で同じレースを見ます')}`
         : `${tr('みんなのカモが走る予想レース。1羽を選んで予想します（1人1つ、100pt 分。締切までは変えられ、外れても減りません）。')}<br>${tr('締切')} <b>${closeLabel}</b>${tr('。結果は締切のあと、全員で同じレースを見ます')}`
     }</section>
-    <section class="frame"><h2><span class="nobr">${esc(tr(option.course.name))}</span> ${weatherTag(option.weather)}</h2>${courseBar(option.course)}${formGuide(field)}
+    <section class="frame"><h2><span class="nobr">${esc(courseLabel(option.course))}</span> ${weatherTag(option.weather)}</h2>${courseBar(option.course)}${formGuide(field)}
       <div class="opts-list bet-list">${field
         .map(
           (e, i) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="${v.mine === e.lane}" ${v.closed ? 'disabled' : ''}>
@@ -5201,7 +5210,7 @@ function finalPractice(): void {
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${jpDay(date)}${tr('の予想レース')}</div>
     <section class="frame small center">${tr('その日の、みんなのカモが走る予想レース。1羽を選んで予想します（100pt 分。外れても減りません）。')}<br>${tr('当てた人が少ないほど高配当')}</section>
-    <section class="frame"><h2><span class="nobr">${esc(tr(option.course.name))}</span> ${weatherTag(option.weather)}</h2>${courseBar(option.course)}${formGuide(field)}
+    <section class="frame"><h2><span class="nobr">${esc(courseLabel(option.course))}</span> ${weatherTag(option.weather)}</h2>${courseBar(option.course)}${formGuide(field)}
       <div class="opts-list bet-list">${field
         .map(
           (e, i) => `<button class="race-opt bet-row" data-b="${e.lane}" aria-pressed="false">

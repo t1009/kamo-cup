@@ -9,7 +9,7 @@
  *   組待ちが10羽そろうたびに昼の組（10羽目の15分後に発走）。夜21時の組は、20時30分の組待ちの全員を1組にして、足りない枠を埋めて10羽立て。
  *   予想は、夜21時の組（今夜の予想レース）と、組が決まった昼の組（D217。kamopick.ts）。走らせた組は、どれも kamo_cup_heat に残し、出たカモのシーズンに1戦として足す。
  */
-import { legacyTactic, prizePt, raceGapOn, type Section } from '../core/duckrace.ts';
+import { legacyTactic, prizePt, raceGapOn, rulesFor, type Section } from '../core/duckrace.ts';
 import { duckNamesFor } from '../core/ducknames.ts';
 import type { GameCtx, Who } from './ctx.ts';
 import { GameError } from './ctx.ts';
@@ -321,6 +321,10 @@ async function entrantOf(ctx: GameCtx, salt: string, date: string, playerId: str
 }
 
 /** 人が足りない夜の G1 の残りの枠（前の日までの G1 のカモ。足りなければ CPU）。 */
+/** KAMO CUP の人が足りない枠に、G1 を勝ったほかの人のカモだけを入れる決まりの版（D292）。 */
+const G1_ONLY_FILL_RULES = 5;
+
+/** 人が足りない夜の枠を埋めるカモ（ほかの人のカモ → 名物のカモ → 名無しの CPU）。 */
 export async function fillMain(ctx: GameCtx, date: string, humans: readonly string[], need: number, seed: number): Promise<Entrant[]> {
   const out: Entrant[] = [];
   if (need <= 0) return out;
@@ -333,6 +337,8 @@ export async function fillMain(ctx: GameCtx, date: string, humans: readonly stri
     if (out.length >= need || owners.has(r.owner_player_id)) continue;
     owners.add(r.owner_player_id);
     const g = JSON.parse(r.rival) as Rival;
+    // 版5の日（D292）: KAMO CUP は全羽 G1 を勝ったカモ。ほかの人のカモは、戦績に G1 の勝ちがあるものだけ
+    if (rulesFor(date) >= G1_ONLY_FILL_RULES && g.record?.main?.stage !== 'kessho') continue;
     out.push({
       name: g.name,
       lane: 0,
