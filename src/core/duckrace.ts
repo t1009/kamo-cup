@@ -903,6 +903,13 @@ export const KOUI = { maxRank: 3, gap: 3, kick: 0.2, perRival: 0.05 } as const;
 const REAL_TACTIC_RULES = 5;
 /** 版5の作戦の速さの差の倍率（前半の控え・飛ばし、直線の伸び・ばてをまとめて小さくする）。 */
 const TACTIC_SCALE_V5 = 0.3;
+/**
+ * カモどうしの速さの差そのものを縮める決まりの版（D287。持ち主の「m が長すぎる。競馬でも50m差はそうそう起こらない」）。
+ * 300m のレースで、走っている途中の先頭から最後方までが中央 75m（版5の D278 のあと）〜110m（版3）開いていた。
+ */
+const REAL_GAP_RULES = 5;
+/** 版5の、その区間のみんなの平均の速さからの差を縮める倍率（転ぶ・炎・ダッシュなどのできごとの速さは縮めない）。 */
+const GAP_SCALE_V5 = 0.3;
 /** 脚質の向き（D234）1あたり、直線での速さの足し引き（向きは -2〜+2）。 */
 export const STYLE_FIT_PER = 0.06;
 /** 追いこみの性格が、追い込み・差しの向きに足す分。 */
@@ -1154,6 +1161,9 @@ export function simulateRace(
   const lastKind = course.segments[course.segments.length - 1]!.kind;
   // 対戦のハンデ（D154）: 強いカモほど後ろからスタートする
   const pos = entrants.map((e) => -(e.back ?? 0));
+  // 区間ごとの、みんなの平均のふだんの速さ（D287。版5で、速さの差を縮めるときの真ん中）
+  const avgOf = (s: Section) => entrants.reduce((sum, e) => sum + 1 + SPEED_PER_APT * e.ability[s] + e.cond + (e.swing ?? 0), 0) / Math.max(1, entrants.length);
+  const gapRef: Record<Section, number> = { run: avgOf('run'), swim: avgOf('swim'), fly: avgOf('fly') };
   // フリーレーン（D156）: 横の位置。0 がラチ沿い（進む向きの左）。はじめは枠の順（1枠がラチ沿い）
   const laneOrder = [...entrants.keys()].sort((a, b) => entrants[a]!.lane - entrants[b]!.lane);
   const lat = new Array<number>(n).fill(0);
@@ -1458,6 +1468,8 @@ export function simulateRace(
           sayTrait(t, 'kitsune', i, 'sabishigari', 'ひとりぼっちで元気がない……');
         }
       }
+      // 版5（D287）: その区間のみんなの平均の速さからの差を縮める（並びの変わり方はそのままで、開きだけ小さく）
+      if (rules >= REAL_GAP_RULES) v = gapRef[sec] + (v - gapRef[sec]) * GAP_SCALE_V5;
       if (t < fireUntil[i]!) v += FIRE.speed;
       if (t < slowUntil[i]!) v *= slowRate[i]!;
       if (t < stopUntil[i]!) v = STOP_SPEED;

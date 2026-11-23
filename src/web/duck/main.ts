@@ -3283,6 +3283,11 @@ function quizScreen(backers: number | null, lastPlace: number): void {
   );
 }
 
+/** エンディングの思い出の行（D286）: まずまずの出だしとするデビュー戦の着（これ以内）。 */
+const GOOD_DEBUT_PLACE = 3;
+/** 初勝利の行を「〇戦勝てずに、ついに」にする、負けた数（これ以上）。 */
+const LONG_WAIT_LOSSES = 3;
+
 /**
  * 引退のエンディング（D212。持ち主の「エンディングがあっさりすぎる」）。スポットライトのカモ →「おつかれさま」→ 戦績のマスが1つずつ →
  * 思い出の行 → 答え合わせ（読み当ての〇×）→ そのカモだけの肩書きのハンコ → 引退カードへ。「とばす」で、いつでも最後まで。
@@ -3295,18 +3300,47 @@ function runEnding(c: Career, quiz: QuizAnswer | null, done: () => void): () => 
   const top = Math.max(...SECTIONS.map((x) => a[x]));
   const best = SECTIONS.filter((x) => a[x] === top).map((x) => tr(SECTION_LABEL[x]));
   const traits = [a.quirk, ...(a.quirk2 ? [a.quirk2] : [])].map((q) => tr(QUIRK_NAME[q]));
-  const memText = (m: Memory): string =>
-    m.key === 'debutWin'
-      ? tr('デビュー戦で、いきなり1着！')
-      : m.key === 'debut'
-        ? tr('デビュー戦は{n}着', { n: m.n ?? 0 })
-        : m.key === 'firstWin'
-          ? tr('{n}戦目で、はじめての1着', { n: m.n ?? 0 })
-          : m.key === 'reach'
-            ? tr('{n}戦目から{c}へ', { n: m.n ?? 0, c: tr(m.label ?? '') })
-            : m.key === 'g1win'
-              ? tr('G1 で1着！ 頂点に立った')
-              : tr('ぜんぶで{n}戦、走りきった', { n: m.n ?? 0 });
+  const memText = (m: Memory): string => {
+    const n = m.n ?? 0;
+    // 見せ場のレースの呼び名（名前があれば名前、なければ「〇戦目」）
+    const race = (m.stage ? titleOf(m.stage, m.title) : null) ?? tr('{n}戦目', { n });
+    switch (m.key) {
+      case 'debutWin':
+        return tr('デビュー戦で、いきなり1着！');
+      case 'debut':
+        return n <= GOOD_DEBUT_PLACE ? tr('デビュー戦は{n}着。まずまずの出だし', { n }) : tr('デビュー戦は{n}着。ほろにがいスタート', { n });
+      case 'firstWin':
+        return (m.losses ?? 0) >= LONG_WAIT_LOSSES ? tr('{l}戦勝てずに、{n}戦目でついに1着', { l: m.losses ?? 0, n }) : tr('{n}戦目で、はじめての1着', { n });
+      case 'reach':
+        return tr('{n}戦目から{c}へ', { n, c: tr(m.label ?? '') });
+      case 'climb':
+        return tr('{c}と、{n}戦目までにかけ上がった', { n, c: (m.labels ?? []).map((x) => tr(x)).join(lang === 'en' ? ', ' : '・') });
+      case 'comeback':
+        return tr('{r}は、出だしでおくれながら差し切った', { r: race });
+      case 'bigWin':
+        return tr('{r}で、{m}秒ちぎって圧勝', { r: race, m: (m.margin ?? 0).toFixed(1) });
+      case 'photoWin':
+        return tr('{r}は、クチバシ差で勝ちきった', { r: race });
+      case 'streak':
+        return tr('{w}連勝。止まらない勢いだった', { w: m.wins ?? 0 });
+      case 'photoLoss':
+        return tr('{r}は、クチバシ差の2着。くやしい', { r: race });
+      case 'waza':
+        return tr('{r}で、わざ「{w}」を覚えた', { r: race, w: m.waza ? tr(WAZA_NAME[m.waza]) : '' });
+      case 'cured':
+        return tr('{r}で、{k}が直った', { r: race, k: m.kuse ? tr(KUSE_NAME[m.kuse]) : '' });
+      case 'g1win':
+        return tr('G1 で1着！ 頂点に立った');
+      case 'races': {
+        const w = m.wins ?? 0;
+        return w === 0
+          ? tr('ぜんぶで{n}戦。勝てなかったけれど、最後まで走った', { n })
+          : w === 1
+            ? tr('ぜんぶで{n}戦1勝。その1勝が宝もの', { n })
+            : tr('{n}戦{w}勝。よく走りきった', { n, w });
+      }
+    }
+  };
   mount(`<section class="ending" data-ending>
       <div class="end-stage"><svg class="end-light" viewBox="0 0 32 6" shape-rendering="crispEdges" aria-hidden="true"><rect x="10" y="0" width="12" height="1"/><rect x="5" y="1" width="22" height="1"/><rect x="2" y="2" width="28" height="2"/><rect x="5" y="4" width="22" height="1"/><rect x="10" y="5" width="12" height="1"/></svg><div class="end-duck">${myDuck(c.look, DUCK_SCALE_INTRO, 'run1')}</div></div>
       <div role="heading" aria-level="1" class="end-thanks dot" data-e-thanks hidden>${tr('{name}、おつかれさま', { name: esc(c.name) })}</div>

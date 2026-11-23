@@ -1,8 +1,8 @@
 /**
  * 引退のエンディング（D212）の中身。持ち主の「エンディングがあっさりすぎる。もうちょっと演出を」。
- * 読み当ての問題ごとの〇×と、一生の思い出の行（デビュー・初勝利・昇級・G1・走った数）。画面の演出は src/web/duck/main.ts。
+ * 読み当ての問題ごとの〇×と、一生の思い出の行（デビュー・初勝利・昇級・見せ場・G1・走った数。D286）。画面の演出は src/web/duck/main.ts。
  */
-import { CLASS_LABEL, CLASS_ORDER, SECTIONS, classIndex, type Career } from './duckrace.ts';
+import { CLASS_LABEL, CLASS_ORDER, SECTIONS, classIndex, type Career, type Kuse, type RaceRecord, type Stage, type Waza } from './duckrace.ts';
 import type { QuizAnswer } from './duckturn.ts';
 
 /** 読み当ての問題ごとの当たり外れ（quizHits と同じ決まり。いちばん得意な区間が同点なら、どれでも当たり）。 */
@@ -12,27 +12,106 @@ export function quizMarks(c: Career, q: QuizAnswer): { section: boolean; weather
   return { section: a[q.section] === top, weather: q.weather === a.weather, trait: q.trait === a.quirk || q.trait === a.quirk2 };
 }
 
-/** 思い出の1行（key で文を決める。n は何戦目・何着、label はクラスの名前）。 */
+/** 見せ場の種類（D286）。 */
+export type ShineKey = 'comeback' | 'bigWin' | 'photoWin' | 'streak' | 'photoLoss' | 'waza' | 'cured';
+
+/** 思い出の1行（key で文を決める。n は何戦目・何着・何戦、label はクラスの名前。見せ場は、そのレースの格・名前の番号・着差など）。 */
 export interface Memory {
-  key: 'debut' | 'debutWin' | 'firstWin' | 'reach' | 'g1win' | 'races';
+  key: 'debut' | 'debutWin' | 'firstWin' | 'reach' | 'climb' | 'g1win' | 'races' | ShineKey;
   n?: number;
   label?: string;
+  /** 初勝利の前に負けた数。 */
+  losses?: number;
+  /** まとめて上がったクラスの名前（下から順）。 */
+  labels?: string[];
+  /** 見せ場のレースの格と名前の番号（raceTitle で名前にする）。 */
+  stage?: Stage;
+  title?: number;
+  /** 着差（秒）。 */
+  margin?: number;
+  /** 連勝の数。 */
+  wins?: number;
+  waza?: Waza;
+  kuse?: Kuse;
 }
 
-/** 一生の思い出の行（上から順に、ふりかえる順）。 */
+/** 大差の勝ちとする着差（秒）。 */
+const BIG_WIN_SEC = 0.5;
+/** クチバシ差とする着差（秒）。 */
+const PHOTO_SEC = 0.1;
+/** 出だしでおくれたとする、最初の区間の速さの順位（これより下）。 */
+const COMEBACK_FIRST_RANK = 4;
+/** 連勝として出す数（これ以上）。 */
+const STREAK_MIN = 2;
+/** 見せ場を選ぶとき、上のクラスのレースを先にするための重み（着差や区間の順位より大きい数）。 */
+const CLASS_WEIGHT = 10;
+/** 見せ場の行の数の上限。 */
+const SHINE_MAX = 2;
+/** 見せ場を選ぶ順（前ほど先に選ぶ）。 */
+const SHINE_ORDER: readonly ShineKey[] = ['comeback', 'bigWin', 'photoWin', 'streak', 'photoLoss', 'waza', 'cured'];
+
+/** レースの見せ場の行（そのレースの格・名前の番号つき）。 */
+function shineOf(key: ShineKey, i: number, r: RaceRecord, more: Partial<Memory> = {}): Memory & { key: ShineKey } {
+  return { n: i + 1, stage: r.stage, ...(r.title !== undefined ? { title: r.title } : {}), ...more, key };
+}
+
+/** 一生の見せ場の候補（種類ごとに1つ。上のクラスのレース・大きい差を選ぶ）。 */
+function shines(races: readonly RaceRecord[]): Memory[] {
+  const pick = new Map<ShineKey, { m: Memory; w: number }>();
+  const offer = (m: Memory & { key: ShineKey }, w: number) => {
+    const old = pick.get(m.key);
+    if (!old || w > old.w) pick.set(m.key, { m, w });
+  };
+  let run = 0;
+  races.forEach((r, i) => {
+    const lvl = classIndex(r.stage);
+    const margin = r.margin ?? 0;
+    if (r.place === 1) {
+      run++;
+      if (run >= STREAK_MIN) offer({ key: 'streak', n: i + 1, wins: run, stage: r.stage }, run);
+      if ((r.firstRank ?? 0) >= COMEBACK_FIRST_RANK) offer(shineOf('comeback', i, r, { margin }), lvl * CLASS_WEIGHT + (r.firstRank ?? 0));
+      if (margin >= BIG_WIN_SEC) offer(shineOf('bigWin', i, r, { margin }), lvl * CLASS_WEIGHT + margin);
+      if (r.margin !== undefined && margin < PHOTO_SEC) offer(shineOf('photoWin', i, r, { margin }), lvl);
+    } else {
+      run = 0;
+      if (r.place === 2 && r.margin !== undefined && margin < PHOTO_SEC) offer(shineOf('photoLoss', i, r, { margin }), lvl);
+    }
+    const w = r.learned?.[0];
+    if (w && !pick.has('waza')) offer(shineOf('waza', i, r, { waza: w }), 0);
+    const k = r.cured?.[0];
+    if (k && !pick.has('cured')) offer(shineOf('cured', i, r, { kuse: k }), 0);
+  });
+  return SHINE_ORDER.flatMap((k) => {
+    const v = pick.get(k);
+    return v ? [v.m] : [];
+  });
+}
+
+/**
+ * 一生の思い出の行（上から順に、ふりかえる順）。D286: デビュー → 初勝利（連敗のあとなら、その数）→ 昇級（2つ以上はまとめて1行）→
+ * 見せ場（差し切り・大差・クチバシ差・連勝・わざ・くせが直った から2つまで）→ G1 の勝ち → 走った数と勝った数。
+ */
 export function careerMemories(c: Career): Memory[] {
   const out: Memory[] = [];
   const first = c.races[0];
   if (!first) return out;
   out.push(first.place === 1 ? { key: 'debutWin' } : { key: 'debut', n: first.place });
   const firstWin = c.races.findIndex((r) => r.place === 1);
-  if (firstWin > 0) out.push({ key: 'firstWin', n: firstWin + 1 });
-  // 上のクラスで走りはじめた戦目（L・重賞・G1）
+  if (firstWin > 0) out.push({ key: 'firstWin', n: firstWin + 1, losses: firstWin });
+  // 上のクラスで走りはじめた戦目（L・重賞・G1）。2つ以上なら、まとめて1行
+  const reach: { n: number; label: string }[] = [];
   for (let level = 1; level < CLASS_ORDER.length; level++) {
     const k = c.races.findIndex((r) => classIndex(r.stage) >= level);
-    if (k > 0) out.push({ key: 'reach', n: k + 1, label: CLASS_LABEL[CLASS_ORDER[level]!] });
+    if (k > 0) reach.push({ n: k + 1, label: CLASS_LABEL[CLASS_ORDER[level]!] });
   }
+  if (reach.length === 1) out.push({ key: 'reach', n: reach[0]!.n, label: reach[0]!.label });
+  if (reach.length > 1) out.push({ key: 'climb', n: reach.at(-1)!.n, labels: reach.map((x) => x.label) });
+  out.push(
+    ...shines(c.races)
+      .slice(0, SHINE_MAX)
+      .sort((x, y) => (x.n ?? 0) - (y.n ?? 0)),
+  );
   if (c.races.some((r) => r.stage === 'kessho' && r.place === 1)) out.push({ key: 'g1win' });
-  out.push({ key: 'races', n: c.races.length });
+  out.push({ key: 'races', n: c.races.length, wins: c.races.filter((r) => r.place === 1).length });
   return out;
 }

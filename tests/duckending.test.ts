@@ -7,8 +7,10 @@ import { careerMemories, quizMarks } from '../src/core/duckending.ts';
 import { newCareer, SECTIONS, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
 import { quizHits } from '../src/core/duckturn.ts';
 
-/** その格の1戦。 */
-const rec = (stage: Stage, place: number): RaceRecord => ({ stage, place, training: 'run', splits: [1, 1, 1] });
+/** その格の1戦（着差・出だしの区間の順位・名前の番号・覚えたわざ・直ったくせは、渡したときだけ）。 */
+const rec = (stage: Stage, place: number, more: Partial<RaceRecord> = {}): RaceRecord => ({ stage, place, training: 'run', splits: [1, 1, 1], ...more });
+/** 思い出の行の key の並び。 */
+const keys = (races: RaceRecord[]) => careerMemories({ ...newCareer('2026-11-23', 'mem3'), races }).map((m) => m.key);
 
 describe('エンディング', () => {
   it('読み当ての〇×は、当たった数（quizHits）と合う', () => {
@@ -30,7 +32,7 @@ describe('エンディング', () => {
     const ms = careerMemories(c).map((m) => m.key);
     expect(ms[0]).toBe('debut');
     expect(ms).toContain('firstWin');
-    expect(ms).toContain('reach');
+    expect(ms).toContain('climb');
     expect(ms).toContain('g1win');
     expect(ms[ms.length - 1]).toBe('races');
     expect(careerMemories(c).find((m) => m.key === 'firstWin')?.n).toBe(2);
@@ -41,5 +43,49 @@ describe('エンディング', () => {
     const ms = careerMemories(c).map((m) => m.key);
     expect(ms[0]).toBe('debutWin');
     expect(ms).not.toContain('firstWin');
+  });
+});
+
+describe('思い出の行を、そのカモだけの場面に（D286。持ち主の「このカードの書き方が単調」）', () => {
+  it('連敗のあとの初勝利は、負けた数を持つ', () => {
+    const m = careerMemories({ ...newCareer('2026-11-23', 'mem4'), races: [rec('maiden', 4), rec('maiden', 5), rec('maiden', 3), rec('maiden', 1)] });
+    expect(m.find((x) => x.key === 'firstWin')).toMatchObject({ n: 4, losses: 3 });
+  });
+
+  it('上のクラスへ2つ以上上がったら、1行にまとめる（いちばん上のクラスと、その戦目）', () => {
+    const m = careerMemories({ ...newCareer('2026-11-23', 'mem5'), races: [rec('maiden', 1), rec('yosen', 1), rec('junkessho', 2), rec('kessho', 5)] });
+    expect(m.filter((x) => x.key === 'reach' || x.key === 'climb').length).toBe(1);
+    expect(m.find((x) => x.key === 'climb')).toMatchObject({ n: 4, labels: ['L', '重賞', 'G1'] });
+    // 1つだけなら、前のとおり
+    expect(keys([rec('maiden', 1), rec('yosen', 4)])).toContain('reach');
+  });
+
+  it('見せ場: 大差の勝ち・クチバシ差の勝ち・出だしでおくれての差し切り・クチバシ差の2着・連勝・わざ・くせが直った', () => {
+    expect(keys([rec('maiden', 1, { margin: 0.8 })])).toContain('bigWin');
+    expect(keys([rec('maiden', 1, { margin: 0.05 })])).toContain('photoWin');
+    expect(keys([rec('maiden', 1, { margin: 0.3, firstRank: 5 })])).toContain('comeback');
+    expect(keys([rec('maiden', 2, { margin: 0.04 })])).toContain('photoLoss');
+    expect(keys([rec('maiden', 1, { margin: 0.3 }), rec('yosen', 1, { margin: 0.3 }), rec('yosen', 1, { margin: 0.3 })])).toContain('streak');
+    expect(keys([rec('maiden', 3, { learned: ['dash'] })])).toContain('waza');
+    expect(keys([rec('maiden', 3, { cured: ['deokure'] })])).toContain('cured');
+  });
+
+  it('見せ場は2つまで。G1 の勝ちは見せ場より先。いちばん下は、走った数と勝った数', () => {
+    const races = [
+      rec('maiden', 1, { margin: 0.9 }),
+      rec('yosen', 1, { margin: 0.05 }),
+      rec('junkessho', 2, { margin: 0.03, learned: ['dash'] }),
+      rec('kessho', 1, { margin: 0.4, firstRank: 6, cured: ['deokure'] }),
+    ];
+    const m = careerMemories({ ...newCareer('2026-11-23', 'mem6'), races });
+    const shine = ['bigWin', 'photoWin', 'comeback', 'photoLoss', 'streak', 'waza', 'cured'];
+    expect(m.filter((x) => shine.includes(x.key)).length).toBe(2);
+    expect(m.map((x) => x.key)).toContain('g1win');
+    expect(m.at(-1)).toMatchObject({ key: 'races', n: 4, wins: 3 });
+  });
+
+  it('見せ場には、何戦目か（とレース名の番号）を持たせる', () => {
+    const m = careerMemories({ ...newCareer('2026-11-23', 'mem7'), races: [rec('maiden', 3), rec('yosen', 1, { margin: 1.2, title: 7 })] });
+    expect(m.find((x) => x.key === 'bigWin')).toMatchObject({ n: 2, stage: 'yosen', title: 7, margin: 1.2 });
   });
 });
