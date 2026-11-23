@@ -910,6 +910,18 @@ const TACTIC_SCALE_V5 = 0.3;
 const REAL_GAP_RULES = 5;
 /** 版5の、その区間のみんなの平均の速さからの差を縮める倍率（転ぶ・炎・ダッシュなどのできごとの速さは縮めない）。 */
 const GAP_SCALE_V5 = 0.3;
+/** 予想レース（毎時・SG）・KAMO CUP・夜のレースの開きを縮めはじめる時刻（D289。日本時間 2026-11-24 0時。それより前のレースは前のまま再現する）。 */
+const REAL_GAP_FROM_MS = Date.parse('2026-11-24T00:00:00+09:00');
+
+/** その時刻に走るレース（版1で走る予想レース・KAMO CUP・夜のレース）の、開きを縮める倍率（D289）。サーバーと画面で同じものを使う。 */
+export function raceGapAt(ms: number): number {
+  return ms >= REAL_GAP_FROM_MS ? GAP_SCALE_V5 : 1;
+}
+
+/** その日（YYYY-MM-DD）の KAMO CUP・夜のレースの、開きを縮める倍率（D289。その日の0時で決める）。 */
+export function raceGapOn(date: string): number {
+  return raceGapAt(Date.parse(`${date}T00:00:00+09:00`));
+}
 /** 脚質の向き（D234）1あたり、直線での速さの足し引き（向きは -2〜+2）。 */
 export const STYLE_FIT_PER = 0.06;
 /** 追いこみの性格が、追い込み・差しの向きに足す分。 */
@@ -1130,6 +1142,7 @@ export function bestSection(a: Ability): Section {
  * レースを走らせる。同じ出走表・種・コース・天気なら、いつも同じ結果になる。
  * @param record 再生用に毎 tick の位置を残すか（大量に回すときは false）
  * @param rules 決まりの版（2 から障害物。育成レースだけがカモの日付の版を渡す。ほかは 1）
+ * @param gapScale カモどうしの速さの差を縮める倍率（D287・D289。版5の育成レースと、2026-11-24 からの予想レース・KAMO CUP・夜のレースは 0.3）
  */
 export function simulateRace(
   entrants0: readonly Entrant[],
@@ -1139,6 +1152,7 @@ export function simulateRace(
   record = false,
   going: Going = 'ryo',
   rules = 1,
+  gapScale = rules >= REAL_GAP_RULES ? GAP_SCALE_V5 : 1,
 ): RaceResult {
   // 作戦を守るか（D231。版3から）。忘れたカモは、このレースは自在で走る。ほかの乱数の並びを変えないよう、別の乱数で決める
   const rt = rng(seed ^ SEED_SALT.tacticWits);
@@ -1468,8 +1482,8 @@ export function simulateRace(
           sayTrait(t, 'kitsune', i, 'sabishigari', 'ひとりぼっちで元気がない……');
         }
       }
-      // 版5（D287）: その区間のみんなの平均の速さからの差を縮める（並びの変わり方はそのままで、開きだけ小さく）
-      if (rules >= REAL_GAP_RULES) v = gapRef[sec] + (v - gapRef[sec]) * GAP_SCALE_V5;
+      // 版5（D287）・2026-11-24 からの予想レースなど（D289）: その区間のみんなの平均の速さからの差を縮める（並びの変わり方はそのままで、開きだけ小さく）
+      if (gapScale !== 1) v = gapRef[sec] + (v - gapRef[sec]) * gapScale;
       if (t < fireUntil[i]!) v += FIRE.speed;
       if (t < slowUntil[i]!) v *= slowRate[i]!;
       if (t < stopUntil[i]!) v = STOP_SPEED;

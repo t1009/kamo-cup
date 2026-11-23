@@ -23,7 +23,7 @@ import {
   pickBaseOf,
   pickPayout,
 } from '../core/duckcup.ts';
-import { ALL_COURSES, SECTIONS, legacyTactic, parimutuelOdds, simulateRace, type Entrant, type Rival, type Weather } from '../core/duckrace.ts';
+import { ALL_COURSES, SECTIONS, legacyTactic, parimutuelOdds, raceGapAt, simulateRace, type Entrant, type Rival, type Weather } from '../core/duckrace.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { finalCloseAt, jstDate, PER_NETWORK } from './kamo.ts';
 import { credit } from './kamowallet.ts';
@@ -241,7 +241,7 @@ async function hourlyResult(salt: string, row: HourlyRow): Promise<NonNullable<P
   const field = JSON.parse(row.field) as Entrant[];
   const course = ALL_COURSES.find((c) => c.id === row.course) ?? ALL_COURSES[0]!;
   const seed = await pickSeed(salt, row.race);
-  const res = simulateRace(field, seed, course, row.weather as Weather);
+  const res = simulateRace(field, seed, course, row.weather as Weather, false, 'ryo', 1, raceGapAt(Date.parse(row.start_at)));
   return { field, seed, order: res.order, winnerLane: field[res.order[0]!]!.lane };
 }
 

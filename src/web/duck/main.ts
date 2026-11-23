@@ -38,6 +38,8 @@ import {
   raceOptions,
   rarityPoints,
   topPercentOf,
+  raceGapAt,
+  raceGapOn,
   simulateRace,
   trainingFeel,
   canPickTactic,
@@ -4775,7 +4777,7 @@ function finalMain(v: MainView): void {
       const r = v.race!;
       // 予想の画面から見るときは、見物人として（自分のカモの記録は、今週の画面から見る）
       const field = r.field.map((e) => ({ ...e, isPlayer: false }));
-      raceScreen(field, simulateRace(field, r.seed, course, r.weather, true), {
+      raceScreen(field, simulateRace(field, r.seed, course, r.weather, true, 'ryo', 1, raceGapOn(v.date)), {
         title,
         course,
         weather: r.weather,
@@ -5088,7 +5090,7 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
         const course = ALL_COURSES.find((x) => x.id === v.course) ?? ALL_COURSES[0]!;
         // 見物人として見る（予想の画面のレースは、だれのシーズンにも入らない）
         const field = r.field.map((e) => ({ ...e, isPlayer: false }));
-        raceScreen(field, simulateRace(field, r.seed, course, v.weather, true), {
+        raceScreen(field, simulateRace(field, r.seed, course, v.weather, true, 'ryo', 1, raceGapAt(Date.parse(v.startAt))), {
           title: pickTitle(v),
           course,
           weather: v.weather,
@@ -5170,7 +5172,7 @@ function finalLive(v: FinalView): void {
   app.querySelector('[data-see]')?.addEventListener(
     'click',
     () => {
-      raceScreen(field, simulateRace(field, v.seed!, option.course, option.weather, true), {
+      raceScreen(field, simulateRace(field, v.seed!, option.course, option.weather, true, 'ryo', 1, raceGapOn(v.date)), {
         title: `${jpDay(v.date)}${tr('の予想レース')}`,
         course: option.course,
         weather: option.weather,
@@ -5222,7 +5224,7 @@ function finalPractice(): void {
   go.addEventListener('click', () => {
     if (bet === null || go.dataset.done) return;
     go.dataset.done = '1';
-    raceScreen(field, simulateRace(field, option.seed, option.course, option.weather, true), {
+    raceScreen(field, simulateRace(field, option.seed, option.course, option.weather, true, 'ryo', 1, raceGapOn(date)), {
       title: `${jpDay(date)}${tr('の予想レース')}`,
       course: option.course,
       weather: option.weather,
