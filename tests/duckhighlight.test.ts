@@ -19,7 +19,7 @@ function race(progress: readonly number[], order: readonly number[]): RaceResult
       return p * RACE_LEN + ((RACE_LEN * (1 + (n - rank) * 0.01) - p * RACE_LEN) * (t - atTick)) / (ticks - atTick);
     }),
   );
-  return { track, lat: [], order: [...order], finish: order.map(() => ticks), splits: [], events: [], effects: [], obstacles: [] };
+  return { track, lat: [], order: [...order], finish: order.map(() => ticks), splits: [], table: [], events: [], effects: [], obstacles: [] };
 }
 
 describe('レースの見せ場（D229）', () => {

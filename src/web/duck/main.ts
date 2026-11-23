@@ -1152,7 +1152,7 @@ function fillInstall(): void {
   }
   box.innerHTML =
     enPunct(`<section class="frame small install-box"><div class="install-head">${duck(INSTALL_DUCK_LOOK, 0, 2, 'joy')}<h2>${tr('ホーム画面に置く')}</h2></div>
-    <div>${tr('アプリのように1回で開けます。20時20分の通知も受け取れます。')}</div>
+    <div>${tr('ホーム画面から、アプリのように1回で開けます。予想したレースの発走の通知も受け取れます（iPhone はホーム画面に置いたときだけ）。')}</div>
     ${way === 'ios' ? `<div class="small install-how">${tr(isIos() && /ipad/i.test(navigator.userAgent) ? '画面の上の共有ボタン → 「ホーム画面に追加」' : '画面の下の共有ボタン → 「ホーム画面に追加」')}</div>` : ''}
     <div class="btns tight">${way === 'prompt' ? `<button class="btn yellow dot" data-install-go>${tr('置く')}</button>` : ''}<button class="btn dot" data-install-later>${tr('あとで')}</button></div></section>`);
   box.querySelector('[data-install-go]')?.addEventListener(
@@ -3016,15 +3016,15 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const place = me >= 0 ? result.order.indexOf(me) + 1 : 0;
   // 列はコースの順（D255。前は、いつも陸・水・空の順だった）
   const kinds = sectionOrder(rc.course);
-  const best = kinds.map((s) => Math.min(...result.splits.map((x) => x[SECTIONS.indexOf(s)]!)));
+  const best = kinds.map((s) => Math.min(...result.table.map((x) => x[SECTIONS.indexOf(s)]!)));
   const rows = result.order.map((i, k) => {
     const e = field[i]!;
     return `<tr class="${e.isPlayer ? 'me' : ''}"><td class="dot">${k + 1}</td><td>${laneChip(e.lane)}</td><td>${esc(e.name)}</td>${kinds
       .map((s, j) => {
-        const v = result.splits[i]![SECTIONS.indexOf(s)]!;
+        const v = result.table[i]![SECTIONS.indexOf(s)]!;
         return `<td class="r dot ${v === best[j] ? 'best' : ''}">${v.toFixed(1)}</td>`;
       })
-      .join('')}<td class="r dot total">${kinds.reduce((a, s) => a + result.splits[i]![SECTIONS.indexOf(s)]!, 0).toFixed(1)}</td></tr>`;
+      .join('')}<td class="r dot total">${kinds.reduce((a, s) => a + result.table[i]![SECTIONS.indexOf(s)]!, 0).toFixed(1)}</td></tr>`;
   });
   let betText = '';
   if (rc.odds && rc.crowd) {

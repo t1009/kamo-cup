@@ -602,6 +602,11 @@ export interface RaceResult {
   finish: number[];
   /** 区間の種類ごとのタイム（秒）。[出走表の順][陸, 水, 空]（コースにない区間は 0） */
   splits: number[][];
+  /**
+   * 表に出す区間タイム（秒。D276）。並びは splits と同じ。境目を通った時刻（スタートからの通算）を 0.1 秒で四捨五入してから差をとるので、
+   * 足すとゴールの時刻に合い、合計は着順どおりに並ぶ（splits は区間ごとに四捨五入していて、合計に誤差がたまる。読みメモの手がかりは前のまま splits で）。
+   */
+  table: number[][];
   events: RaceEvent[];
   /** くせ・天気の出来事（絵で見せる）。from〜to は tick。 */
   effects: { i: number; kind: EffectKind; from: number; to: number }[];
@@ -1602,8 +1607,18 @@ export function simulateRace(
     });
     return out.map((x) => Math.round((x / TICKS_PER_SEC) * SPLIT_ROUND) / SPLIT_ROUND);
   });
+  const table = cross.map((c) => {
+    const out = [0, 0, 0];
+    let prev = 0;
+    course.segments.forEach((s, k) => {
+      const at = Math.round((c[k]! / TICKS_PER_SEC) * SPLIT_ROUND);
+      out[SECTIONS.indexOf(s.kind)]! += at - prev;
+      prev = at;
+    });
+    return out.map((x) => x / SPLIT_ROUND);
+  });
   events.sort((a, b) => a.tick - b.tick);
-  return { track, lat: latTrack, order, finish, splits, events, effects, obstacles, ...(rules >= TACTIC_WITS_RULES ? { forgot } : {}) };
+  return { track, lat: latTrack, order, finish, splits, table, events, effects, obstacles, ...(rules >= TACTIC_WITS_RULES ? { forgot } : {}) };
 }
 
 // ---------------------------------------------------------------- 新聞の印と、決勝の賭け

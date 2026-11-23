@@ -556,7 +556,6 @@ export const EN: Record<string, string> = {
   このカモの賞金: "This duck's prize",
   このカモを引退させる: 'Retire this duck',
   今夜21時のレースを予想する: "Predict tonight's 21:00 race",
-  '毎晩20時20分のお知らせを、カレンダーに入れる': 'Add the nightly 20:20 reminder to your calendar',
   'おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から':
     'Picks the suggested race, training and food, and runs. To choose yourself, use the options below',
   次のレースへ: 'Next race',
@@ -1272,7 +1271,6 @@ export const EN: Record<string, string> = {
   みんなのカモのレース: "Everyone's ducks race",
   予想する: 'Pick',
   カレンダーへ: 'Add to calendar',
-  '毎晩20時20分のお知らせを、スマホのカレンダーに入れます（毎日くり返し）': 'Adds a daily 20:20 JST reminder to your phone calendar',
   // 血統を深く（D142）
   種カモ: 'Champion sire',
   '血統表（3代）': 'Pedigree (3 generations)',
@@ -1377,15 +1375,12 @@ export const EN: Record<string, string> = {
   'あなたが育てたカモたちが、ゴーストとしてほかの人のレースで {n}回走り、1着 {w}回':
     "Ducks you raised ran {n} time(s) as ghosts in other players' races and won {w}",
   // PWA（D148）
-  '20時20分に通知を受け取る': 'Get a 20:20 JST reminder',
-  '毎晩20時20分ごろ、この端末に通知します': 'This device gets a reminder around 20:20 JST every night',
-  通知をやめる: 'Stop reminders',
-  'ホーム画面に置くと、20時20分の通知も受け取れます（共有ボタン →「ホーム画面に追加」）':
-    'Add it to your Home Screen to get the 20:20 JST reminder (Share button, then "Add to Home Screen")',
+  通知をやめる: 'Stop notifications',
   '通知はブラウザの設定で止められています。受け取るときは、ブラウザの設定でこのサイトの通知を許可してください':
-    'Notifications are blocked in your browser settings. To get reminders, allow notifications for this site there.',
+    'Notifications are blocked in your browser settings. To get notifications, allow them for this site there.',
   ホーム画面に置く: 'Add to Home Screen',
-  'アプリのように1回で開けます。20時20分の通知も受け取れます。': 'Open it in one tap like an app, and get the 20:20 JST reminder.',
+  'ホーム画面から、アプリのように1回で開けます。予想したレースの発走の通知も受け取れます（iPhone はホーム画面に置いたときだけ）。':
+    'Open it from your Home Screen in one tap, like an app. You can also get a notice when a race you picked starts (on iPhone, only after adding it to the Home Screen).',
   '画面の上の共有ボタン → 「ホーム画面に追加」': 'Share button at the top, then "Add to Home Screen"',
   '画面の下の共有ボタン → 「ホーム画面に追加」': 'Share button at the bottom, then "Add to Home Screen"',
   置く: 'Add',
