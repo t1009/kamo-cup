@@ -3117,11 +3117,17 @@ export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
   if (!flash && r() >= WAZA_MIX.learn) return [];
   const total = pool.reduce((a, w) => a + WAZA_MIX.weight[w], 0);
   let x = r() * total;
+  let pick = pool[pool.length - 1]!;
   for (const w of pool) {
     x -= WAZA_MIX.weight[w];
-    if (x < 0) return [w];
+    if (x < 0) {
+      pick = w;
+      break;
+    }
   }
-  return [pool[pool.length - 1]!];
+  // 条件のゆるいわざ（スタートダッシュ・ラストスパート）は、選ばれても common の見込みでしか覚えない（D305。ほかに条件を満たすわざがないときも、決まりきらないように）
+  if (!flash && WAZA_COMMON.includes(pick) && r() >= WAZA_MIX.common) return [];
+  return [pick];
 }
 
 /** 覚えるわざをばらけさせる決まりの版（D295。持ち主の「おぼえるわざが一辺倒すぎる」。版4までは条件を満たしたわざの並びの先頭を毎回覚えていた）。 */
@@ -3132,9 +3138,16 @@ const WAZA_MIX = {
   learn: 0.3,
   /** ひらめきで、条件と関係なく1つ覚える見込み（1戦ごと。D304）。 */
   flash: 0.06,
-  // D304: よく出る雨巧者・風よみを下げ、競り勝ち・大舞台・おきあがり・名人を上げた
-  weight: { amekosha: 1, kazeyomi: 1, suashi: 1, dash: 1, serikachi: 3, idaten: 2, mizukaki: 2, tsubasa: 2, oobutai: 3, okiagari: 3 } as Record<Waza, number>,
+  /** 条件のゆるいわざを、選ばれたあとに覚える見込み（D305）。 */
+  common: 0.6,
+  // D304: よく出る雨巧者・風よみを下げ、競り勝ち・大舞台・おきあがり・名人を上げた。D305 で開きが小さくなり、条件のゆるいスタートダッシュ・ラストスパートがまた増えたので 0.6 に
+  weight: { amekosha: 1, kazeyomi: 1, suashi: 0.6, dash: 0.6, serikachi: 3, idaten: 2, mizukaki: 2, tsubasa: 2, oobutai: 3, okiagari: 3 } as Record<
+    Waza,
+    number
+  >,
 } as const;
+/** 条件のゆるいわざ（最初・最後の区間がいちばん速い）。 */
+const WAZA_COMMON: readonly Waza[] = ['suashi', 'dash'];
 /** 1レースで覚えるわざの数の上限（一度に何個も覚えると、ありがたみがない）。 */
 export const WAZA_PER_RACE = 1;
 
