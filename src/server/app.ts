@@ -602,10 +602,11 @@ export function createApp(deps: AppDeps) {
   /** 画面に OGP を差し込んで返す（id があれば、その引退カードの OGP）。 */
   const kamoPage = async (c: Context, id: number | null) => {
     const run = id === null ? null : await getRun(ctx, id);
-    let title = 'KAMO CUP カモカップ';
-    // 主な利用者は、競馬・ボートレース好きでお金は賭けたくない人（D132）
+    // 検索結果で、同じ名前のほかの大会と見分けられるように、何のゲームかを書く（D310）
+    let title = 'KAMO CUP カモカップ｜ドット絵のカモを育てて走らせるブラウザゲーム';
+    // 最初の一言は「カモを育てて、レースに出す・1日3分・登録なし」（D310。sns-strategy.md。「お金を賭けない」は、かえって賭けごとを思わせるので先に出さない）
     let desc =
-      'お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。G1 を勝ったカモは最後の1戦 KAMO CUP へ。毎時0分は予想レース。登録なし。';
+      'ドット絵のカモを育てて、レースに出すブラウザゲーム。毎日0時に新しい卵。名前をつけたら出走、1日3分・登録なし。G1 を勝ったカモは最後の1戦 KAMO CUP へ。毎時0分は予想レース。';
     // 引退カードがないときは、サイトのカード（D173。1200×630）
     let img = `${deps.publicOrigin}/kamo-cup-og.png`;
     if (run) {
@@ -613,7 +614,7 @@ export function createApp(deps: AppDeps) {
       title = d.en ? `${run.name}: ${d.head} | KAMO CUP` : `${run.name}：${run.head}｜KAMO CUP`;
       desc = d.en
         ? `Top ${d.topPercent}% (${d.title}) of ${d.trials.toLocaleString('en-US')} ducks. Duck racing in pixel art, no money involved. Want to raise one?`
-        : `${d.trials.toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。お金を賭けない、ドット絵のカモレース。あなたも育ててみる？`;
+        : `${d.trials.toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。ドット絵のカモを育てて走らせるゲーム。あなたも育ててみる？`;
       img = `${deps.publicOrigin}/og/k/${run.id}.png`;
     }
     const meta = [
@@ -647,8 +648,8 @@ export function createApp(deps: AppDeps) {
     const desc = d
       ? d.en
         ? `${hitRareText(d).main}: ${d.name} (${d.odds.toFixed(1)}x). Duck racing in pixel art, no money involved.`
-        : `${hitRareText(d).main}。${d.name}（倍率 ${d.odds.toFixed(1)}倍）。お金を賭けない、ドット絵のカモレース。今夜の予想は無料。`
-      : 'お金を賭けない、ドット絵のカモレース。登録なし。';
+        : `${hitRareText(d).main}。${d.name}（倍率 ${d.odds.toFixed(1)}倍）。ドット絵のカモを育てて走らせるゲーム。予想は無料。`
+      : 'ドット絵のカモを育てて、レースに出すブラウザゲーム。1日3分・登録なし。';
     const img = h ? `${deps.publicOrigin}/og/h/${h.code}.png` : `${deps.publicOrigin}/kamo-cup-og.png`;
     const meta = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,
@@ -730,8 +731,8 @@ export function createApp(deps: AppDeps) {
     const d = await getDuel(ctx, null, c.req.param('code')).catch(() => null);
     const title = d ? `カモ「${d.duck.name}」からの挑戦状｜KAMO CUP` : 'KAMO CUP カモカップ';
     const desc = d
-      ? `カモ「${d.duck.name}」（${d.duck.stage}）に勝てる？ お金を賭けない、ドット絵のカモレース。登録なし、1分で勝負。`
-      : 'お金を賭けない、ドット絵のカモレース。登録なし。';
+      ? `カモ「${d.duck.name}」（${d.duck.stage}）に勝てる？ ドット絵のカモを育てて走らせるゲーム。登録なし、1分で勝負。`
+      : 'ドット絵のカモを育てて、レースに出すブラウザゲーム。1日3分・登録なし。';
     const meta = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(desc)}">`,
