@@ -98,7 +98,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ul class="guide">
           <li><b>レース</b>: 得意な区間が長いコースを選ぶ。コースはどれもまっすぐで、陸・水・空の長さと順番だけがちがいます</li>
           <li><b>調教</b>: 「効く」（今日のレースに効く）か「読める」（まだ分からない区間が分かる）</li>
-          <li><b>エサ</b>: 好物でやる気が上がる。同じエサが続くとすねる</li>
+          <li><b>エサ</b>: 好物でやる気が上がる。きらいなエサや、同じエサが続くとすねる。パン・小魚・青菜は、同じ区間の調教（飛びこみ・泳ぎこみ・走りこみ）といっしょだと、調教の伸びが大きい。くせも、エサと調教の組み合わせで直ることがある</li>
           <li><b>作戦</b>（2戦目から）: 下の「作戦の読み方」</li>
         </ul>
 
@@ -315,7 +315,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <ul class="guide">
           <li><b>Race</b>: pick a course where its best section is long. Every course is straight; only the length and order of land, water and air differ</li>
           <li><b>Training</b>: "Boost" helps today's race, "Reveal" shows a section you don't know yet</li>
-          <li><b>Food</b>: its favorite lifts motivation. The same food too often makes it sulk</li>
+          <li><b>Food</b>: its favorite lifts motivation. A disliked food or the same food too often makes it sulk. Bread, small fish and greens grow more with the matching training (fly, swim, run). Some food and training combos can cure a habit</li>
           <li><b>Tactic</b> (from race 2): see "Reading tactics" below</li>
         </ul>
 

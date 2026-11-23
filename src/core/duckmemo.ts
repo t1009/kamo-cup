@@ -34,6 +34,8 @@ export interface Clues {
   feel?: { section: Section; mark: '◎' | '○' | '△' } | null;
   /** 好物だったエサが結びつく区間（好物でなければ null）。 */
   loveSection?: Section | null;
+  /** そのエサが好物だった・きらいだった（版5。D277。エサの札に「好物」「きらい」と出す）。 */
+  liked?: 'love' | 'dislike';
   /** 区間の種類ごとの、そのレースの頭数の中での順位（コースにない区間は 0）。 */
   sectionRanks?: number[];
   /** そのレースの頭数（重賞は8羽・G1 は10羽。D126。記録になければ6羽）。 */

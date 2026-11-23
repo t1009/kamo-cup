@@ -87,6 +87,7 @@ import {
   retireNote,
   classIndex,
   EARLY_STAKES_RACES,
+  FOOD_LIKE_RULES,
   earlyStakesRules,
   CLASS_LABEL,
   raceTitle,
@@ -2104,7 +2105,9 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   /** 見出しの番号（はじめての1戦目はレースの欄をしまうので、調教から 1 にする。仮想ユーザーのレビュー 2026-11-21）。 */
   const stepNo = (k: number): number => (easy ? k - 1 : k);
   const waitText = opts.length > 1 ? tr('レース・調教・エサを選ぶと出走') : tr('調教とエサを選ぶと出走');
-  const lovedFoods = new Set(c.races.filter((x) => x.food && x.clues?.loveSection).map((x) => x.food!));
+  // 分かっている好物ときらいなエサ（版5は、とくべつなエサの好物ときらいなエサも。D277）
+  const lovedFoods = new Set(c.races.filter((x) => x.food && (Boolean(x.clues?.loveSection) || x.clues?.liked === 'love')).map((x) => x.food!));
+  const dislikedFoods = new Set(c.races.filter((x) => x.food && x.clues?.liked === 'dislike').map((x) => x.food!));
   const foodStreak = (f: Food) => {
     let n = 0;
     for (let k = foodHistory.length - 1; k >= 0 && foodHistory[k] === f; k--) n++;
@@ -2155,10 +2158,10 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       <div class="feel" data-feel-train></div></section>
     <section class="frame step-box" data-step="3"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.food)}</span>${tr('エサをあげる')}</h2>
       <div class="train adv">${foodChoices(c)
-        .map((f) => foodChip(c, f, !!option, fxHtml(foodFx(f, lovedFoods.has(f), foodStreak(f))), option?.weather))
+        .map((f) => foodChip(c, f, !!option, fxHtml(dislikedFoods.has(f) ? [['気', -1]] : foodFx(f, lovedFoods.has(f), foodStreak(f))), option?.weather))
         .join('')}</div>
       <div class="ok-row adv"><button type="button" class="btn yellow dot" data-f-ok hidden></button></div>
-      <div class="small adv">${tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
+      <div class="small adv">${rulesOfCareer(c) >= FOOD_LIKE_RULES ? tr('パンは飛びこみ・小魚は泳ぎこみ・青菜は走りこみといっしょだと、調教の伸びが大きい。好物ならやる気が上がり、きらいなエサや、同じエサが続くとすねる') : tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
       <div class="adv">${foodNotes(c)}</div>
       <div class="mini-box hide" data-mini-food><canvas data-c-food style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-food></div></section>
@@ -2186,9 +2189,15 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => {
     const f = b.dataset.f as Food;
     const st = foodStreak(f);
-    const tag = st >= 2 ? `${tr('すねる')}${st >= SULK_STREAK_HIGH ? SULK_TENTHS_HIGH : SULK_TENTHS_LOW}${tr('割')}` : lovedFoods.has(f) ? tr('好物') : '';
+    const tag = dislikedFoods.has(f)
+      ? tr('きらい')
+      : st >= 2
+        ? `${tr('すねる')}${st >= SULK_STREAK_HIGH ? SULK_TENTHS_HIGH : SULK_TENTHS_LOW}${tr('割')}`
+        : lovedFoods.has(f)
+          ? tr('好物')
+          : '';
     if (tag) b.dataset.tag = tag;
-    b.classList.toggle('risk', st >= 2);
+    b.classList.toggle('risk', st >= 2 || dislikedFoods.has(f));
     b.classList.toggle('rec', !st && lovedFoods.has(f));
   });
   const refresh = () => {
@@ -3079,7 +3088,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   // このレースで直ったくせ（D236）
   const cured = rc.outcome?.career.races[rc.outcome.career.races.length - 1]?.cured ?? [];
   const curedLine = cured.length
-    ? `<div class="waza-new" data-cured><span class="dot">${tr('くせが直った！')}</span>${cured.map((k) => `<div class="small"><b>${esc(tr(KUSE_NAME[k]))}</b>　${tr('自信がついて、もう出遅れない')}</div>`).join('')}</div>`
+    ? `<div class="waza-new" data-cured><span class="dot">${tr('くせが直った！')}</span>${cured.map((k) => `<div class="small"><b>${esc(tr(KUSE_NAME[k]))}</b>　${tr(CURED_TEXT[k])}</div>`).join('')}</div>`
     : '';
   const learnedLine = learned.length
     ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>　${esc(wazaEffect(w))}</div>`).join('')}</div>`
@@ -3813,6 +3822,15 @@ function placeStr(n: number): string {
   return `${n}${s}`;
 }
 
+/** くせが直ったときのひとこと（D236・D277）。 */
+const CURED_TEXT: Record<Kuse, string> = {
+  deokure: '自信がついて、もう出遅れない',
+  batekuse: '体がしっかりして、最後までばてない',
+  amegirai: '雨の日も、平気で走れるようになった',
+  kiokure: '根性がついて、並ばれても縮こまらない',
+  yosomi: '気持ちが落ち着いて、もうよそ見しない',
+};
+
 /** 効き目の並び（速＝今日の速さ・伸＝能力の伸び・気＝やる気・信＝信頼。数は矢印の数、マイナスは下がる。D163・D196）。 */
 type Fx = ['速' | '伸' | '気' | '信', number][];
 
@@ -3828,6 +3846,13 @@ function fxHtml(fx: Fx): string {
 function foodFx(f: Food, loved: boolean, streak: number): Fx {
   if (streak >= 2) return [['気', -1]];
   if (isBaseFood(f)) return loved ? [['気', 1]] : [];
+  // 好物と分かっているとくべつなエサ（版5。D277）は、やる気も上がる
+  const sp = specialFx(f);
+  return loved && !sp.some(([k]) => k === '気') ? [['気', 1], ...sp] : sp;
+}
+
+/** とくべつなエサの効き目（一長一短）。 */
+function specialFx(f: Exclude<Food, BaseFood>): Fx {
   const SP: Record<Exclude<Food, BaseFood>, Fx> = {
     cider: [
       ['気', 1],

@@ -1098,6 +1098,20 @@ export const EN: Record<string, string> = {
   '雨の日に遅い（晴れと風なら関係ない）': 'Slow on rainy days (fine in sun or wind)',
   ほかのカモに並ばれると縮こまる: 'Shrinks when another duck draws level',
   ときどきよそ見をして遅れる: 'Sometimes looks away and loses ground',
+  // 版5のくせの直り方の手がかり（D277）
+  '最後の区間で遅い（体をしっかりさせるエサで走りこむと、直るかも）': 'Slow in the last section (a food that builds the body plus run training might cure it)',
+  '雨の日に遅い（晴れと風なら関係ない）（雨の日に体をあたためて走ると、直るかも）':
+    'Slow on rainy days (fine in sun or wind) (warming up before a rainy race might cure it)',
+  'ほかのカモに並ばれると縮こまる（根性のつくエサで上位に入ると、直るかも）':
+    'Shrinks when another duck draws level (a gritty food and a top finish might cure it)',
+  'ときどきよそ見をして遅れる（頭を冷やすエサで、ゆっくり休むと直るかも）': 'Sometimes looks away and loses ground (a cooling food and a rest might cure it)',
+  きらい: 'Dislikes',
+  '体がしっかりして、最後までばてない': 'Its body is stronger now; it no longer fades at the end',
+  '雨の日も、平気で走れるようになった': 'It now runs happily in the rain too',
+  '根性がついて、並ばれても縮こまらない': 'It found its grit and no longer shrinks when caught',
+  '気持ちが落ち着いて、もうよそ見しない': 'It is calmer now and no longer looks away',
+  'パンは飛びこみ・小魚は泳ぎこみ・青菜は走りこみといっしょだと、調教の伸びが大きい。好物ならやる気が上がり、きらいなエサや、同じエサが続くとすねる':
+    'Bread with fly training, small fish with swim training and greens with run training grow more. A favorite lifts motivation; a disliked food or the same food too often makes it sulk',
   // レース名（D116）
   勝ったレース: 'Won:',
   // 決まりの版（D117）

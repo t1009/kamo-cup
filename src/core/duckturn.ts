@@ -10,6 +10,7 @@ import {
   foodRaceEffect,
   canPickTactic,
   rulesOf,
+  FOOD_LIKE_RULES,
   KAMO_CUP_RULES,
   trainedSection,
   LAST_RACE_TITLE,
@@ -106,6 +107,8 @@ export interface Prep {
   mood: FoodMood;
   foodText: string;
   loveSection: Section | null;
+  /** そのエサが好物だった・きらいだった（版5だけ。D277）。 */
+  foodLike: 'love' | 'dislike' | null;
   motivation: Motivation;
   motivationNotes: string[];
   field: Entrant[];
@@ -161,6 +164,7 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
     mood: fed.mood,
     foodText: fed.text,
     loveSection: fed.hint,
+    foodLike: rulesOf(c) >= FOOD_LIKE_RULES ? (fed.dislike ? 'dislike' : fed.mood === 'love' ? 'love' : null) : null,
     motivation: mot.m,
     motivationNotes: mot.notes,
     field,
@@ -224,6 +228,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
   const clues: Clues = {
     feel: prep.feel,
     loveSection: prep.loveSection,
+    ...(prep.foodLike ? { liked: prep.foodLike } : {}),
     sectionRanks: sectionRanks(result, me, option.course),
     size: field.length,
     weather: option.weather,

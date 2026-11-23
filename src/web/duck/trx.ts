@@ -72,6 +72,8 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^また(.+?)？ ぷいっとそっぽを向いた……$/, (m) => `${L(m[1]!)} again? It turns away in a huff…`],
   [/^(.+?)をぺろり！ 何でもよく食べる$/, (m) => `Gobbled the ${L(m[1]!).toLowerCase()}! Eats anything`],
   [/^(.+?)が大好物みたい！$/, (m) => `Loves ${L(m[1]!).toLowerCase()}!`],
+  // きらいなエサ（版5。D277）
+  [/^(.+?)は口に合わないみたい……$/, (m) => `It does not seem to like ${L(m[1]!).toLowerCase()}…`],
   [/^(.+?)をもぐもぐ$/, (m) => `Munching ${L(m[1]!).toLowerCase()}`],
   // 読みメモ
   [/^(\d+)戦目の調教の手ごたえ (.)$/, (m) => `Race ${m[1]}: training feel ${m[2]}`],

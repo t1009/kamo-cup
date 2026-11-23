@@ -215,8 +215,18 @@ export const KUSE_NOTE: Record<Kuse, string> = {
 };
 /** くせの効き目の説明（版3の出遅れぐせは、直り方も。D236）。 */
 export function kuseNote(k: Kuse, rules: number): string {
-  return k === 'deokure' && rules >= DEOKURE_FIX_RULES ? '出だしが遅い（はじめて勝つか、ふれあう調教で直る）' : KUSE_NOTE[k];
+  if (k === 'deokure' && rules >= DEOKURE_FIX_RULES) return '出だしが遅い（はじめて勝つか、ふれあう調教で直る）';
+  // 版5（D277）: 直り方の手がかり（答えそのものは書かない）
+  return rules >= FOOD_LIKE_RULES ? `${KUSE_NOTE[k]}（${KUSE_CURE_HINT[k]}）` : KUSE_NOTE[k];
 }
+/** 版5のくせの直り方の手がかり（D277）。 */
+const KUSE_CURE_HINT: Record<Kuse, string> = {
+  deokure: 'はじめて勝つか、ふれあう調教で直る',
+  batekuse: '体をしっかりさせるエサで走りこむと、直るかも',
+  amegirai: '雨の日に体をあたためて走ると、直るかも',
+  kiokure: '根性のつくエサで上位に入ると、直るかも',
+  yosomi: '頭を冷やすエサで、ゆっくり休むと直るかも',
+};
 /** くせの効き目の強さ（1 tick あたりの速さを引く。くせごとの倍率はレースの中に）。scripts で、能力の +1 とだいたい同じになるように合わせた（D122 で卵が一羽ずつになり、くせ0・1・2 の G1 がそろうよう 0.1 → 0.13）。 */
 export const KUSE_HIT = 0.13;
 /** くせ1つで上がる能力。 */
@@ -322,8 +332,10 @@ export interface Ability {
   quirk2?: Quirk;
   /** 得意な天気（その天気だと少し速い）。 */
   weather: Weather;
-  /** 好物のエサ（得意な区間と結びつくのは6割。答えそのものにはしない）。省略時は得意な区間のエサ。 */
-  fav?: BaseFood;
+  /** 好物のエサ（得意な区間と結びつくのは6割。答えそのものにはしない）。省略時は得意な区間のエサ。版5はとくべつなエサのこともある（D277）。 */
+  fav?: Food;
+  /** きらいなエサ（版5から。D277。食べるとやる気が下がる。くいしんぼうにはない）。 */
+  dislike?: Food;
 }
 
 /** 戦績（D239）: 何戦何勝と、主な勝ち（いちばん上の格で勝ったレース）。 */
@@ -1740,6 +1752,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: 3, from: '2026-11-22' },
   // 版4（D273）: 同じクラスの CPU の強さをそろえ、その日の調子のぶれを大きくする（能力の差がそのまま着順になりすぎていた）
   { version: 4, from: '2026-11-24' },
+  // 版5（D277）: エサの好みが増え（とくべつなエサの好物・きらいなエサ）、いつものエサと同じ区間の調教は伸びが大きく、くせがエサと調教で直る
+  { version: 5, from: '2026-11-25' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;
@@ -2093,7 +2107,9 @@ export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: 
   const look = lookFor(playerKey, tag);
   // 版2の今日の卵は、成長の型で生まれつきの能力が変わる（早熟は強く、晩成は弱く。D204。2羽目からの卵も。D213）
   const born = bornShift(date, growthFor(date, eggNo, look));
-  const ability = born ? shiftSections(withKuseBonus(base, kuse), born) : withKuseBonus(base, kuse);
+  const grown = born ? shiftSections(withKuseBonus(base, kuse), born) : withKuseBonus(base, kuse);
+  // 版5は、好物がとくべつなエサのことも・きらいなエサもある（D277。別の乱数で決めて、版4までの卵は前のまま）
+  const ability = rulesFor(date) >= FOOD_LIKE_RULES ? withLikes(grown, `${date}:${playerKey}:${eggNo}`) : grown;
   return {
     date,
     eggNo,
@@ -2212,6 +2228,35 @@ export const SPECIAL_FOODS: Record<Exclude<Food, BaseFood>, { price: number; not
   koori: { price: 0, note: '晴れのレースだけ。頭が冷えて、入れ込まない。そのかわり、調子が少し下がる' },
   kinomi: { price: 0, note: '調教の伸びが1.5倍。そのかわり、やる気は上がらない' },
 };
+/**
+ * エサの好みとエサの組み合わせの決まりの版（D277。持ち主の「このみはもうちょっとパターンが欲しい」「ほかの餌でも好物あってもいい」
+ * 「餌と調教の組み合わせによっては、くせが治る」）。
+ */
+export const FOOD_LIKE_RULES = 5;
+/** 好物にもなるとくべつなエサ（いつでも選べるものだけ。天気しだいのエサは好物にしない）。 */
+const LIKE_SPECIALS: readonly Food[] = ['donguri', 'kinomi', 'cider'];
+/** 好物がとくべつなエサになる割合・きらいなエサがある割合（版5）。 */
+const LIKE_ODDS = { special: 0.25, dislike: 0.5 } as const;
+/** いつものエサと同じ区間の調教の、伸びの倍率（版5。小魚 × 泳ぎこみ など）。 */
+export const FOOD_MATCH_GROW = 1.4;
+
+/** 版5の好み（好物をとくべつなエサにすることがある・きらいなエサ）。卵の能力とは別の乱数で決める。 */
+function withLikes(a: Ability, seed: string): Ability {
+  const r = rng(hashSeed(`like:${seed}`));
+  const fav =
+    r() < LIKE_ODDS.special
+      ? LIKE_SPECIALS[Math.floor(r() * LIKE_SPECIALS.length)]!
+      : (a.fav ?? BASE_FOODS.find((x) => FOOD_SECTION[x] === SECTIONS.reduce<Section>((m, k) => (a[k] > a[m] ? k : m), 'run'))!);
+  const pool = [...BASE_FOODS, ...LIKE_SPECIALS].filter((f) => f !== fav);
+  const dislike = !hasTrait(a, 'kuishinbo') && r() < LIKE_ODDS.dislike ? pool[Math.floor(r() * pool.length)] : undefined;
+  return { ...a, fav, ...(dislike ? { dislike } : {}) };
+}
+
+/** その調教と同じ区間の、いつものエサか（版5は伸びが大きい。D277）。 */
+export function foodMatches(f: Food | undefined, t: Training): boolean {
+  return f !== undefined && isBaseFood(f) && FOOD_SECTION[f] === trainedSection(t);
+}
+
 /** 決まりの版3から出るエサ（D242。持ち主の「餌の種類もうちょっとほしい」）。 */
 export const NEW_FOODS_V3: readonly Food[] = ['donguri', 'hachimitsu', 'koori', 'kinomi'];
 /** 新しいエサを出す決まりの版。 */
@@ -2277,10 +2322,13 @@ export function feed(
   f: Food,
   history: readonly Food[] = [],
   seed = 0,
-): { cond: number; love: boolean; mood: FoodMood; text: string; hint: Section | null } {
+): { cond: number; love: boolean; mood: FoodMood; text: string; hint: Section | null; dislike?: true } {
   const best = SECTIONS.reduce<Section>((x, s) => (a[s] > a[x] ? s : x), 'run');
   const fav = a.fav ?? BASE_FOODS.find((x) => FOOD_SECTION[x] === best)!;
   const love = hasTrait(a, 'kuishinbo') || f === fav;
+  // きらいなエサ（版5。D277）: やる気が下がる。くいしんぼうにはない
+  if (a.dislike === f && !hasTrait(a, 'kuishinbo'))
+    return { cond: FOOD_COND.sulk, love: false, mood: 'sulk', text: `${FOOD_LABEL[f]}は口に合わないみたい……`, hint: null, dislike: true };
   let streak = 0;
   for (let k = history.length - 1; k >= 0 && history[k] === f; k--) streak++;
   // 気が強いとすねやすく、おっとりだとすねにくい
@@ -2303,7 +2351,8 @@ export function feed(
       kinomi: '木の実をこつこつ。体がしっかりしそう',
     };
     // 木の実（D242）は、くいしんぼうでも大喜びしない（やる気は上がらない）
-    if (f === 'kinomi') return { cond: FOOD_COND.normal, love: false, mood: 'normal', text: SPECIAL_TEXT[f], hint: null };
+    // 好物が木の実のカモ（版5。D277）は喜ぶ
+    if (f === 'kinomi' && f !== a.fav) return { cond: FOOD_COND.normal, love: false, mood: 'normal', text: SPECIAL_TEXT[f], hint: null };
     return { cond: love ? FOOD_COND.love : FOOD_COND.normal, love, mood: love ? 'love' : 'normal', text: SPECIAL_TEXT[f], hint: null };
   }
   return love
@@ -2893,12 +2942,27 @@ export const WAZA_PER_RACE = 1;
 
 /**
  * このレースのあとに直るくせ（D236。決まりの版3から。持ち主の「なにかをきっかけに出遅れ癖がなおる」）。
- * 出遅れぐせは、はじめて勝つ（自信がつく）か、ふれあう調教（人に慣れて、ゲートでおびえなくなる）で直る。ほかのくせは消えない。
+ * 出遅れぐせは、はじめて勝つ（自信がつく）か、ふれあう調教（人に慣れて、ゲートでおびえなくなる）で直る。
+ * 版5（D277）は、ほかのくせも直る: ばてぐせ＝木の実で走りこみ・雨ぎらい＝雨のレースではちみつ湯・気おくれ＝どんぐりで3着まで・よそ見ぐせ＝氷のかけらでひと休み。
  */
 function kuseCured(c: Career, rec: RaceRecord): Kuse[] {
-  if (rulesOf(c) < DEOKURE_FIX_RULES || !c.kuse?.includes('deokure')) return [];
-  return rec.place === 1 || rec.training === 'fureai' ? ['deokure'] : [];
+  const v = rulesOf(c);
+  const ok: Partial<Record<Kuse, boolean>> = {
+    deokure: v >= DEOKURE_FIX_RULES && (rec.place === 1 || rec.training === 'fureai'),
+    // 版5（D277）: ほかのくせも、エサと調教・レースの組み合わせで直る
+    ...(v >= FOOD_LIKE_RULES
+      ? {
+          batekuse: rec.food === 'kinomi' && rec.training === 'run',
+          amegirai: rec.food === 'hachimitsu' && rec.weather === 'ame',
+          kiokure: rec.food === 'donguri' && rec.place <= KIOKURE_CURE_PLACE,
+          yosomi: rec.food === 'koori' && rec.training === 'rest',
+        }
+      : {}),
+  };
+  return (c.kuse ?? []).filter((k) => ok[k]);
 }
+/** 気おくれが直る着順（この着までに入れば、どんぐりの根性で自信がつく。D277）。 */
+const KIOKURE_CURE_PLACE = 3;
 
 /** 引退の予告で試す、いちばん後ろの着順（いちばん多い頭数）。 */
 const RISK_PLACE_MAX = 10;
@@ -3018,7 +3082,9 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   // 伸びの倍率: エサ（D158）。版2は成長の型の倍率もかける（D204）
   const v2 = careerV2(c);
   const typeGrow = v2 ? GROWTH[growthOf(c)].grow : 1;
-  let ability = grow(c.ability, rec.training, growRate(rec.food) * typeGrow);
+  // 版5: いつものエサと同じ区間の調教は、伸びが大きい（D277。小魚 × 泳ぎこみ など）
+  const matchGrow = rulesOf(c) >= FOOD_LIKE_RULES && foodMatches(rec.food, rec.training) ? FOOD_MATCH_GROW : 1;
+  let ability = grow(c.ability, rec.training, growRate(rec.food) * typeGrow * matchGrow);
   // 版2: 成長の型の peak 戦を過ぎると、1戦ごとに衰える
   if (v2 && races.length > GROWTH[growthOf(c)].peak) ability = shiftSections(ability, -DECLINE_PER_RACE);
   if (stage !== c.stage && stage !== 'retired') {
