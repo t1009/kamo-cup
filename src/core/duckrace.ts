@@ -952,6 +952,19 @@ const GAP_SCALE_V5 = 0.3;
  * 小さい差はほぼそのまま、大きく離れた能力ほど差が伸びない。1 tick あたり cap m より大きくは離れない。
  */
 const SPEED_GAP_CAP = 0.06;
+/** 頭打ちが入る決まりの版（D306。11/25 の卵から）と、予想レース・KAMO CUP・夜のレースで入る時刻（日本時間 11/25 0時）。 */
+const SPEED_CAP_RULES = 6;
+const SPEED_CAP_FROM_MS = Date.parse('2026-11-25T00:00:00+09:00');
+
+/** その時刻に走るレース（版1で走る予想レース・KAMO CUP・夜のレース）で、速さの差を頭打ちにするか（D306）。 */
+export function raceCapAt(ms: number): boolean {
+  return ms >= SPEED_CAP_FROM_MS;
+}
+
+/** その日（YYYY-MM-DD）の KAMO CUP・夜のレースで、速さの差を頭打ちにするか（D306。その日の0時で決める）。 */
+export function raceCapOn(date: string): boolean {
+  return raceCapAt(Date.parse(`${date}T00:00:00+09:00`));
+}
 /** 予想レース（毎時・SG）・KAMO CUP・夜のレースの開きを縮めはじめる時刻（D289。日本時間 2026-11-24 0時。それより前のレースは前のまま再現する）。 */
 const REAL_GAP_FROM_MS = Date.parse('2026-11-24T00:00:00+09:00');
 
@@ -1188,6 +1201,7 @@ export function bestSection(a: Ability): Section {
  * レースを走らせる。同じ出走表・種・コース・天気なら、いつも同じ結果になる。
  * @param record 再生用に毎 tick の位置を残すか（大量に回すときは false）
  * @param rules 決まりの版（2 から障害物。育成レースだけがカモの日付の版を渡す。ほかは 1）
+ * @param speedCap 速さの差を頭打ちにするか（D305・D306。版6の育成レースと、11/25 からの予想レース・KAMO CUP・夜のレース）
  * @param gapScale カモどうしの速さの差を縮める倍率（D287・D289。版5の育成レースと、2026-11-24 からの予想レース・KAMO CUP・夜のレースは 0.3）
  */
 export function simulateRace(
@@ -1199,6 +1213,7 @@ export function simulateRace(
   going: Going = 'ryo',
   rules = 1,
   gapScale = rules >= REAL_GAP_RULES ? GAP_SCALE_V5 : 1,
+  speedCap = rules >= SPEED_CAP_RULES,
 ): RaceResult {
   // 作戦を守るか（D231。版3から）。忘れたカモは、このレースは自在で走る。ほかの乱数の並びを変えないよう、別の乱数で決める
   const rt = rng(seed ^ SEED_SALT.tacticWits);
@@ -1548,7 +1563,7 @@ export function simulateRace(
       if (gapScale !== 1) {
         const d = (v - gapRef[sec]) * gapScale;
         // 頭打ち（D305）: 大きく離れた能力ほど、速さの差が伸びない
-        v = gapRef[sec] + SPEED_GAP_CAP * Math.tanh(d / SPEED_GAP_CAP);
+        v = gapRef[sec] + (speedCap ? SPEED_GAP_CAP * Math.tanh(d / SPEED_GAP_CAP) : d);
       }
       if (t < fireUntil[i]!) v += FIRE.speed;
       if (t < slowUntil[i]!) v *= slowRate[i]!;
@@ -1899,6 +1914,9 @@ export const RULES: readonly { version: number; from: string }[] = [
   // 版5（D277〜D299）: エサの好み・くせが直る・作戦と開き・ライバルの戦績・コースの距離・会心の調教・わざ・区間の途中のハプニング・引退の決まり。
   // 持ち主の「11/24の0時でやればいいんじゃないですか？」で、11/25 から 11/24 に早めた（D300。11/24 の卵はまだだれも走っていない）
   { version: 5, from: '2026-11-24' },
+  // 版6（D305・D306）: 能力の差が距離に出すぎないよう、速さの差を頭打ちに。条件のゆるいわざ（スタートダッシュ・ラストスパート）を決まりきらないように。
+  // 版5の 11/24 0時に間に合わなかったので、11/25 の卵から（D306）
+  { version: 6, from: '2026-11-25' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;
@@ -3115,18 +3133,20 @@ export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
   const pool = flash ? WAZA.filter((w) => !have.has(w)) : can;
   if (!pool.length) return [];
   if (!flash && r() >= WAZA_MIX.learn) return [];
-  const total = pool.reduce((a, w) => a + WAZA_MIX.weight[w], 0);
+  const v6 = rulesOf(c) >= WAZA_COMMON_RULES;
+  const weightOf = (w: Waza): number => (v6 && WAZA_COMMON.includes(w) ? WAZA_MIX.commonWeight : WAZA_MIX.weight[w]);
+  const total = pool.reduce((a, w) => a + weightOf(w), 0);
   let x = r() * total;
   let pick = pool[pool.length - 1]!;
   for (const w of pool) {
-    x -= WAZA_MIX.weight[w];
+    x -= weightOf(w);
     if (x < 0) {
       pick = w;
       break;
     }
   }
   // 条件のゆるいわざ（スタートダッシュ・ラストスパート）は、選ばれても common の見込みでしか覚えない（D305。ほかに条件を満たすわざがないときも、決まりきらないように）
-  if (!flash && WAZA_COMMON.includes(pick) && r() >= WAZA_MIX.common) return [];
+  if (!flash && v6 && WAZA_COMMON.includes(pick) && r() >= WAZA_MIX.common) return [];
   return [pick];
 }
 
@@ -3138,16 +3158,15 @@ const WAZA_MIX = {
   learn: 0.3,
   /** ひらめきで、条件と関係なく1つ覚える見込み（1戦ごと。D304）。 */
   flash: 0.06,
-  /** 条件のゆるいわざを、選ばれたあとに覚える見込み（D305）。 */
+  /** 条件のゆるいわざを、選ばれたあとに覚える見込みと、選ばれやすさ（版6。D305・D306）。 */
   common: 0.6,
-  // D304: よく出る雨巧者・風よみを下げ、競り勝ち・大舞台・おきあがり・名人を上げた。D305 で開きが小さくなり、条件のゆるいスタートダッシュ・ラストスパートがまた増えたので 0.6 に
-  weight: { amekosha: 1, kazeyomi: 1, suashi: 0.6, dash: 0.6, serikachi: 3, idaten: 2, mizukaki: 2, tsubasa: 2, oobutai: 3, okiagari: 3 } as Record<
-    Waza,
-    number
-  >,
+  commonWeight: 0.6,
+  // D304: よく出る雨巧者・風よみを下げ、競り勝ち・大舞台・おきあがり・名人を上げた。版6（D305・D306）は、条件のゆるいスタートダッシュ・ラストスパートを commonWeight にする
+  weight: { amekosha: 1, kazeyomi: 1, suashi: 1, dash: 1, serikachi: 3, idaten: 2, mizukaki: 2, tsubasa: 2, oobutai: 3, okiagari: 3 } as Record<Waza, number>,
 } as const;
-/** 条件のゆるいわざ（最初・最後の区間がいちばん速い）。 */
+/** 条件のゆるいわざ（最初・最後の区間がいちばん速い）。版6から、選ばれやすさを WAZA_MIX.commonWeight にし、選ばれても common の見込みでしか覚えない（D305・D306）。 */
 const WAZA_COMMON: readonly Waza[] = ['suashi', 'dash'];
+const WAZA_COMMON_RULES = 6;
 /** 1レースで覚えるわざの数の上限（一度に何個も覚えると、ありがたみがない）。 */
 export const WAZA_PER_RACE = 1;
 

@@ -38,7 +38,7 @@ import {
 } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
 import { STARS } from '../core/duckstars.ts';
-import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceGapOn, rulesFor } from '../core/duckrace.ts';
+import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceCapOn, raceGapOn, rulesFor } from '../core/duckrace.ts';
 import { careerTitle } from '../core/ducktitle.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
@@ -863,7 +863,7 @@ export async function getFinal(ctx: GameCtx, salt: string, playerId: string | nu
   let top3: number[] | null = null;
   if (closed) {
     seed = await finalSeed(salt, date);
-    const res = simulateRace(field, seed, option.course, option.weather, false, 'ryo', 1, raceGapOn(date));
+    const res = simulateRace(field, seed, option.course, option.weather, false, 'ryo', 1, raceGapOn(date), raceCapOn(date));
     winnerLane = field[res.order[0]!]!.lane;
     top3 = res.order.slice(0, PODIUM_PLACES).map((i) => field[i]!.lane);
   }

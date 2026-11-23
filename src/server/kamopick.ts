@@ -29,6 +29,7 @@ import {
   courseById,
   legacyTactic,
   parimutuelOdds,
+  raceCapAt,
   raceGapAt,
   simulateRace,
   type Entrant,
@@ -252,7 +253,17 @@ async function hourlyResult(salt: string, row: HourlyRow): Promise<NonNullable<P
   const field = JSON.parse(row.field) as Entrant[];
   const course = courseById(row.course) ?? ALL_COURSES[0]!;
   const seed = await pickSeed(salt, row.race);
-  const res = simulateRace(field, seed, course, row.weather as Weather, false, 'ryo', 1, raceGapAt(Date.parse(row.start_at)));
+  const res = simulateRace(
+    field,
+    seed,
+    course,
+    row.weather as Weather,
+    false,
+    'ryo',
+    1,
+    raceGapAt(Date.parse(row.start_at)),
+    raceCapAt(Date.parse(row.start_at)),
+  );
   return { field, seed, order: res.order, winnerLane: field[res.order[0]!]!.lane };
 }
 
