@@ -11,13 +11,14 @@
  * - 1日に何羽でも（D213）: 今日のカモが引退したら（引退の記録を送ったら）、同じ行を次の卵（egg_no を1つ進める）に置きかえる（nextEgg）。
  *   1羽目（egg_no 0）だけ親を受け継ぎ、みんなと同じ出走表。2羽目からは、その人だけの卵と出走表。
  */
-import { FIRST_EGG_RANK_FROM, prizePt } from '../core/duckrace.ts';
+import { FIRST_EGG_RANK_FROM, newCareer, prizePt } from '../core/duckrace.ts';
 import type { GameCtx, Who } from './ctx.ts';
 import { recordRoomResult } from './kamoroom.ts';
 import { GameError, textOf } from './ctx.ts';
 import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, careerV2, dayRaceCap, PREMIUM_FOODS, ALL_EGGS_FROM, type Rival } from '../core/duckrace.ts';
 import { titleNames } from './kamotitles.ts';
 import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
+import { fillGhosts } from './kamoghost.ts';
 import { MAX_EGGS_PER_DAY, cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, replayTurns, type Pedigree } from './kamo.ts';
 import type { Career, Lineage } from '../core/duckrace.ts';
 import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
@@ -424,4 +425,11 @@ export async function seasonStandings(
     ...(titles.has(r.player_id) ? { title: titles.get(r.player_id)! } : {}),
   });
   return { week, rows: list.slice(0, STANDINGS_TOP).map(toRow), mine: at >= 0 ? { ...toRow(list[at]!), rank: at + 1 } : null, total: list.length };
+}
+
+/** 今の卵（今日のシーズン）のゴーストを足す（1戦を走ったあと、返事のあとで呼ぶ）。引退していれば、なにもしない。 */
+export async function fillGhostsFor(ctx: GameCtx, playerId: string, key: string): Promise<void> {
+  const v = await getSeason(ctx, playerId);
+  if (v.finished) return;
+  await fillGhosts(ctx, playerId, v.week, v.eggNo, newCareer(v.week, key, v.eggNo, v.lineage ?? undefined));
 }

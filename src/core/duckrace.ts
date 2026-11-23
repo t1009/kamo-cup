@@ -3189,36 +3189,90 @@ export function topPercentOf(better: number, trials: number): number {
 const GHOST_FEED_SEEDS = 1e9;
 
 /**
+ * ゴーストと比べるときに走らせるレースの数の上限（D284）。500羽を最後まで走らせると、1羽が8〜10戦するので本番の Workers で20秒をこえ、
+ * 画面の待ち時間（10秒）に間に合わなかった。走らせたレースの数で区切る（Workers の時計は計算のあいだ進まないので、時間でなく数で決める）。
+ */
+export const GHOST_RACE_BUDGET = 600;
+/** ゴーストの数の上限（現役生活の短い日でも、これより多くは比べない）。 */
+export const GHOST_TRIALS_MAX = 500;
+/** ゴーストの数の下限（上位1% を出せるように、99羽より多く比べる。topPercentOf を見る）。 */
+export const GHOST_TRIALS_MIN = 100;
+
+/** k 番目のゴースト（同じ卵から生まれ、育て方・レースの選び方がでたらめのカモ）の、引退までの現役生活。 */
+export function ghostCareer(c: Career, k: number): Career {
+  const choices: Training[] = ['run', 'swim', 'fly', 'rest'];
+  const key = `ghost-${k}`;
+  let g: Career = { ...newCareer(c.date, key), ability: c.egg, egg: c.egg };
+  const r = rng(hashSeed(`ghost:${c.date}:${k}`));
+  const foods: Food[] = [];
+  while (g.stage !== 'retired') {
+    const t = choices[Math.floor(r() * choices.length)]!;
+    const f: Food = BASE_FOODS[Math.floor(r() * BASE_FOODS.length)]!;
+    const opts = raceOptions(g, key);
+    const opt = opts[Math.floor(r() * opts.length)]!;
+    const last = g.races.length ? g.races[g.races.length - 1]!.training : null;
+    const mot = motivationPrep(g.motivation, t, last, feed(g.ability, f, foods, Math.floor(r() * GHOST_FEED_SEEDS)).mood).m;
+    foods.push(f);
+    const tac = g.stage === 'maiden' ? 'jizai' : cpuTactic(rulesOf(g), r());
+    const { field } = nextField(g, key, t, opt, mot * MOTIVATION_SPEED, tac);
+    // 版3の日（D245）は、版3の計算で走らせる（版2までは前のまま、版1の計算）
+    const res = simulateRace(field, opt.seed, opt.course, opt.weather, false, 'ryo', rulesOf(g) >= SIX_TACTICS_RULES ? rulesOf(g) : LEGACY_SIM_RULES);
+    const me = field.findIndex((e) => e.isPlayer);
+    g = advance(g, { stage: g.stage, place: res.order.indexOf(me) + 1, training: t, splits: res.splits[me]!, food: f, motivation: mot });
+  }
+  return g;
+}
+
+/**
  * 同じ卵の別のカモ（k0 番目から k1 番目の手前まで）のうち、自分より上だった数。
  * 画面が固まらないよう、画面側はこれを少しずつ呼ぶ。
  */
 export function ghostsBetter(c: Career, k0: number, k1: number): number {
   const mine = careerScore(c);
   let better = 0;
-  const choices: Training[] = ['run', 'swim', 'fly', 'rest'];
-  for (let k = k0; k < k1; k++) {
-    const key = `ghost-${k}`;
-    let g: Career = { ...newCareer(c.date, key), ability: c.egg, egg: c.egg };
-    const r = rng(hashSeed(`ghost:${c.date}:${k}`));
-    const foods: Food[] = [];
-    while (g.stage !== 'retired') {
-      const t = choices[Math.floor(r() * choices.length)]!;
-      const f: Food = BASE_FOODS[Math.floor(r() * BASE_FOODS.length)]!;
-      const opts = raceOptions(g, key);
-      const opt = opts[Math.floor(r() * opts.length)]!;
-      const last = g.races.length ? g.races[g.races.length - 1]!.training : null;
-      const mot = motivationPrep(g.motivation, t, last, feed(g.ability, f, foods, Math.floor(r() * GHOST_FEED_SEEDS)).mood).m;
-      foods.push(f);
-      const tac = g.stage === 'maiden' ? 'jizai' : cpuTactic(rulesOf(g), r());
-      const { field } = nextField(g, key, t, opt, mot * MOTIVATION_SPEED, tac);
-      // 版3の日（D245）は、版3の計算で走らせる（版2までは前のまま、版1の計算）
-      const res = simulateRace(field, opt.seed, opt.course, opt.weather, false, 'ryo', rulesOf(g) >= SIX_TACTICS_RULES ? rulesOf(g) : LEGACY_SIM_RULES);
-      const me = field.findIndex((e) => e.isPlayer);
-      g = advance(g, { stage: g.stage, place: res.order.indexOf(me) + 1, training: t, splits: res.splits[me]!, food: f, motivation: mot });
-    }
-    if (careerScore(g) > mine) better++;
-  }
+  for (let k = k0; k < k1; k++) if (careerScore(ghostCareer(c, k)) > mine) better++;
   return better;
+}
+
+/** k0 番目から k1 番目の手前までのゴーストの点（careerScore）。ためておくのに使う（D285）。 */
+export function ghostScores(c: Career, k0: number, k1: number): number[] {
+  const out: number[] = [];
+  for (let k = k0; k < k1; k++) out.push(careerScore(ghostCareer(c, k)));
+  return out;
+}
+
+/**
+ * ためておいたゴーストの点（scores。0 番目から順）と比べる（D285）。ためていなければ ghostRank と同じ。
+ * 少しだけたまっていれば（GHOST_TRIALS_MIN 羽より少なければ）、続きのゴーストを GHOST_TRIALS_MIN 羽まで走らせる。
+ */
+export function poolRank(c: Career, scores: readonly number[]): { better: number; trials: number } {
+  if (!scores.length) return ghostRank(c);
+  const mine = careerScore(c);
+  const pool = scores.slice(0, GHOST_TRIALS_MAX);
+  let better = pool.filter((s) => s > mine).length;
+  let k = pool.length;
+  for (; k < GHOST_TRIALS_MIN; k++) if (careerScore(ghostCareer(c, k)) > mine) better++;
+  return { better, trials: k };
+}
+
+/** k 羽のゴーストで、あわせて races 戦走らせたら、比べるのをやめてよいか（D284。少なくとも GHOST_TRIALS_MIN 羽、そこからは走らせたレースの数が予算に届くまで）。 */
+export function ghostEnough(k: number, races: number, budget = GHOST_RACE_BUDGET): boolean {
+  return k >= GHOST_TRIALS_MAX || (k >= GHOST_TRIALS_MIN && races >= budget);
+}
+
+/** ゴーストと比べ、自分より上だった数と、比べた数を返す（D284。どこまで比べるかは ghostEnough）。 */
+export function ghostRank(c: Career, budget = GHOST_RACE_BUDGET): { better: number; trials: number } {
+  const mine = careerScore(c);
+  let better = 0;
+  let races = 0;
+  let k = 0;
+  while (!ghostEnough(k, races, budget)) {
+    const g = ghostCareer(c, k);
+    races += g.races.length;
+    if (careerScore(g) > mine) better++;
+    k++;
+  }
+  return { better, trials: k };
 }
 
 /** 引退カードの珍しさの区切り（上位何%以内か）と、それぞれでもらえる pt。 */

@@ -10,7 +10,7 @@ import {
   recordParts,
   closeSeason,
   dailyFinal,
-  ghostsBetter,
+  poolRank,
   newCareer,
   ownerNickname,
   parimutuelOdds,
@@ -50,6 +50,7 @@ import { sha256Hex } from '../core/commit.ts';
 import type { Album } from '../core/duckalbum.ts';
 import { missingChars } from '../pixel/text.ts';
 import { GameError, textOf, type GameCtx, type Who } from './ctx.ts';
+import { ghostPool } from './kamoghost.ts';
 import { roomMates } from './kamoroom.ts';
 import { HTTP } from './http.ts';
 import { DATE_DAY_START, DATE_MONTH_END, DATE_MONTH_START, DAY_MS, ISO_DATE_LEN, JST_OFFSET_MS } from './time.ts';
@@ -538,10 +539,17 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   await ctx.db.run("UPDATE kamo_season SET stage = 'retired' WHERE player_id = ? AND week = ? AND egg_no = ?", who.playerId, input.date, input.eggNo);
   // 引退したときの順位を決めて残す（本物が30人以上なら本物、足りなければゴースト）
   const real = await rankOf(ctx, row);
-  const rank =
-    real && real.topPercent !== null
-      ? { top: real.topPercent, trials: real.total, kind: 'real' }
-      : { top: topPercentOf(ghostsBetter(career, 0, GHOST_TRIALS), GHOST_TRIALS), trials: GHOST_TRIALS, kind: 'ghost' };
+  // 画面の時間切れのあとの送り直しでは、前に決めたゴーストの順位をそのまま使う（重い計算をくり返さない。D284）
+  const ghost = (): { top: number; trials: number; kind: string } | null => {
+    if (row.rank_kind === 'ghost' && row.top_percent !== null && row.trials !== null) return { top: row.top_percent, trials: row.trials, kind: 'ghost' };
+    return null;
+  };
+  // ためておいたゴースト（D285。1戦ごとに少しずつ走らせた点）と比べる。足りなければ続きを走らせる
+  const fresh = async (): Promise<{ top: number; trials: number; kind: string }> => {
+    const g = poolRank(career, await ghostPool(ctx, who.playerId, input.date, input.eggNo));
+    return { top: topPercentOf(g.better, g.trials), trials: g.trials, kind: 'ghost' };
+  };
+  const rank = real && real.topPercent !== null ? { top: real.topPercent, trials: real.total, kind: 'real' } : (ghost() ?? (await fresh()));
   await ctx.db.run('UPDATE kamo_run SET top_percent = ?, trials = ?, rank_kind = ? WHERE id = ?', rank.top, rank.trials, rank.kind, row.id);
   // pt: 賞金と珍しさ pt（記録ごとに1回だけ。D103）。1戦ごとにもう入れた賞金は引く（D210）。
   // 2羽目からは、賞金は3分の1で、珍しさ pt はない（順位に入らないおかわり。D221）
@@ -616,7 +624,8 @@ export const RUNS_PER_NETWORK_PER_DAY = 200;
 
 /**
  * ゴーストの数（本物が30人に届くまでの日だけ計算する）。D129: 重賞8羽・G1 10羽と（当時の）カーブで1羽あたり約5.8ミリ秒になり、
- * 1,500羽では8秒をこえて画面の待ち時間（10秒）に届きかけたので、500羽（約3秒、順位の刻みは0.2%）にした。画面の手元の比べも同じ数。
+ * 1,500羽では8秒をこえて画面の待ち時間（10秒）に届きかけたので、500羽（約3秒、順位の刻みは0.2%）にした。
+ * D284 からは、走らせたレースの数で区切る（ghostRank。100羽ほど）。この数は、比べた数の残っていない古い記録に使う。
  */
 export const GHOST_TRIALS = 500;
 

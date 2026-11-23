@@ -20,7 +20,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
 import { countEvent, countReport } from './kamocount.ts';
-import { getSeason, nextEgg, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
+import { fillGhostsFor, getSeason, nextEgg, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
 import { cancelSg, cupMine, cupTick, enterSg, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
 import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamoduel.ts';
 import { ALL_COURSES, RULES_LATEST, WEATHER_LABEL } from '../core/duckrace.ts';
@@ -100,6 +100,8 @@ export interface AppDeps {
   adsMode?: AdsMode;
   /** 接続元の IP。 */
   getIp: (c: Context) => string;
+  /** 返事を返したあとに続ける仕事（D285。テスト用。なければ Workers の waitUntil、それもなければそのまま走らせる）。 */
+  defer?: (p: Promise<unknown>) => void;
   /** 接続元の回線の持ち主の名前（Cloudflare の AS の名前）。データセンターからは数えない（D283）。なければ数える。 */
   getNetwork?: (c: Context) => string;
   /** 開発用: 時計を進める（本番では undefined）。 */
@@ -198,6 +200,22 @@ export function createApp(deps: AppDeps) {
   };
 
   /** 回線（IP の頭の部分だけ。シェアした人と来た人が同じ回線かを見る。D152）。 */
+  /** 返事を返したあとに続ける仕事（D285）。失敗してもログに残すだけ（遊びは止めない）。 */
+  const later = (c: Context, p: Promise<unknown>): void => {
+    const job = p.catch((e: unknown) => {
+      log.error('あとの仕事に失敗', e);
+    });
+    if (deps.defer) {
+      deps.defer(job);
+      return;
+    }
+    try {
+      c.executionCtx.waitUntil(job);
+    } catch {
+      // Workers でないとき（node のサーバー）は、そのまま走らせる
+      void job;
+    }
+  };
   const netOf = async (c: Context): Promise<string> => (await sha256Hex(`net|${ipPrefix(deps.getIp(c))}|${deps.salt}`)).slice(0, NETWORK_KEY_LEN);
   /** 1戦走り終えたあと: 回線を覚え、リンクから来た人のはじめての1戦なら両方に pt（D152）。 */
   const afterRace = async (c: Context, pid: string) => {
@@ -427,7 +445,10 @@ export function createApp(deps: AppDeps) {
     const w = await who(c);
     // ベータの席（D184）: 席がなければ、とれるならとり、満席なら走らせない
     if (deps.betaSeats) await claimSeat(ctx, deps.betaSeats, w.playerId, await netOf(c));
-    const view = await postTurn(ctx, w, await kamoKey(deps.salt, w.playerId), await c.req.json().catch(() => null));
+    const key = await kamoKey(deps.salt, w.playerId);
+    const view = await postTurn(ctx, w, key, await c.req.json().catch(() => null));
+    // 引退の順位のためのゴーストを、返事のあとで少しずつためる（D285）
+    later(c, fillGhostsFor(ctx, w.playerId, key));
     const invite = await afterRace(c, w.playerId);
     return c.json(invite ? { ...view, invite } : view);
   });

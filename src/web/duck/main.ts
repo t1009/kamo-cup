@@ -27,7 +27,9 @@ import {
   crowdBets,
   dailyFinal,
   feed,
-  ghostsBetter,
+  careerScore,
+  ghostCareer,
+  ghostEnough,
   motivationAfterRace,
   newCareer,
   newspaperMarks,
@@ -297,8 +299,8 @@ const CROWD_SEED_SHIFT = 11;
 const TALK_LINES = 3;
 /** マッチング中の「...」の点の数の上限（1〜この数をくり返す）。 */
 const MATCH_DOTS_MAX = 3;
-/** ゴーストと比べるとき、1回の描画のあいだに比べる羽数。 */
-const GHOST_STEP = 60;
+/** ゴーストと比べるとき、1回の描画のあいだに比べる羽数（1羽が8〜10戦走るので、少しずつ。D284）。 */
+const GHOST_STEP = 4;
 /** ログインの案内を強めに出す、育てたカモの数（これ以上）。 */
 const GUARD_NUDGE_RAISED = 10;
 /** 気質の値の幅（-2〜2。答え合わせの目盛りの両はし。コアと同じ）。 */
@@ -3400,11 +3402,9 @@ function runEnding(c: Career, quiz: QuizAnswer | null, done: () => void): () => 
   return () => window.clearTimeout(timer);
 }
 
-/** 引退の画面。エンディング（D212）のあと、引退カード。順位はサーバーが決める（つながらなければ、手元で500羽と比べる）。 */
+/** 引退の画面。エンディング（D212）のあと、引退カード。順位はサーバーが決める（つながらなければ、手元でゴーストと比べる。D284）。 */
 function retireScreen(backers: number | null, lastPlace: number, readHits: number): void {
   const c = career!;
-  // サーバーの GHOST_TRIALS と同じ数（D129。スマホでも数秒で終わるように）
-  const TRIALS = 500;
   const saved = submitRun(c);
   // エンディング（D212）を見せているあいだに、記録を送り、手元でも比べておく（つながらないときの順位）
   let endDone = false;
@@ -3421,8 +3421,11 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       }
     }
   });
+  // 手元でのゴーストとの比べ（サーバーと同じ決まり。走らせたレースの数で区切る。D284）
+  const mineScore = careerScore(c);
   let better = 0;
   let k = 0;
+  let ghostRaces = 0;
   let alive = true;
   stop = () => {
     alive = false;
@@ -3444,14 +3447,17 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
   });
   const step = () => {
     if (!alive || shown) return;
-    const next = Math.min(TRIALS, k + GHOST_STEP);
-    better += ghostsBetter(c, k, next);
-    k = next;
-    if (k < TRIALS) setTimeout(step, 0);
+    for (let i = 0; i < GHOST_STEP && !ghostEnough(k, ghostRaces); i++) {
+      const g = ghostCareer(c, k);
+      ghostRaces += g.races.length;
+      if (careerScore(g) > mineScore) better++;
+      k++;
+    }
+    if (!ghostEnough(k, ghostRaces)) setTimeout(step, 0);
     else {
-      const ghostTop = topPercentOf(better, TRIALS);
-      // サーバーの返事（4秒で切る）を待ってから、手元のゴーストの順位で出す
-      void saved.then((r) => (r ? show(r.topPercent, r.trials, r.real, r) : show(ghostTop, TRIALS, false, null)));
+      const ghostTop = topPercentOf(better, k);
+      // サーバーの返事を待ってから、手元のゴーストの順位で出す
+      void saved.then((r) => (r ? show(r.topPercent, r.trials, r.real, r) : show(ghostTop, k, false, null)));
     }
   };
   setTimeout(step, 0);

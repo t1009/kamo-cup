@@ -8,7 +8,7 @@ vi.setConfig({ testTimeout: 30_000 });
 import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { makeCtx } from './helpers.ts';
-import { careerScore, closeSeason, newCareer, raceOptions, type Career, type Rival } from '../src/core/duckrace.ts';
+import { GHOST_TRIALS_MAX, GHOST_TRIALS_MIN, careerScore, closeSeason, newCareer, raceOptions, type Career, type Rival } from '../src/core/duckrace.ts';
 import { HANDICAP_BACK, HCAP_LABEL, handicapStep } from '../src/core/duckversus.ts';
 import { credit } from '../src/server/kamowallet.ts';
 import { careerHead, playTurn, quizHits, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
@@ -313,9 +313,11 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     const b = browser(s.app);
     const { run } = await season(s, b, { name: 'ポチャ丸' });
     const row = (await (await run()).json()) as { id: number; top_percent: number; trials: number; rank_kind: string };
-    // 人が少ないので、ゴースト500羽と比べた順位が残る（D129）
+    // 人が少ないので、ゴーストと比べた順位が残る（D129）
     expect(row.rank_kind).toBe('ghost');
-    expect(row.trials).toBe(500);
+    // ゴーストは100羽〜500羽（D284・D285。1戦ごとにためた数か、走らせたレースの数で区切った数）
+    expect(row.trials).toBeGreaterThanOrEqual(GHOST_TRIALS_MIN);
+    expect(row.trials).toBeLessThanOrEqual(GHOST_TRIALS_MAX);
     expect(row.top_percent).toBeGreaterThanOrEqual(1);
     const page = await b(`/k/${row.id}`);
     expect(page.status).toBe(200);
