@@ -222,6 +222,10 @@ const OVERLAY = `(() => {
     if (t) el.showPopover();
   };
   if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+  // 実況に「火がついた」が出たら、見どころの印（ショートの案3。D301）
+  new MutationObserver((ms) => {
+    for (const m of ms) for (const n of m.addedNodes) if ((n.textContent || '').includes('火がついた')) window.kamoHap?.('fire');
+  }).observe(document, { childList: true, subtree: true });
   document.addEventListener('pointerdown', (e) => {
     const d = document.createElement('div');
     d.className = 'ktap';
@@ -514,6 +518,10 @@ const SHORTS_OUT = join(dirname(OUT), 'kamo-cup-shorts.mp4');
 const SHORTS_BAND = 288;
 /** レースの絵を切り出す幅（録画の画素。真ん中から。2倍にして横 1080 にする）と、縦に使う割合（上の空を少し落とす）。 */
 const SHORTS_CROP = { w: 540, x: 270, topCut: 0.1, keep: 0.85 } as const;
+/** 案3のアップ（D301）: 切り出す幅（4倍にして横 1080）と、真ん中にする位置（レースの絵の左からの割合。先頭は 0.66 あたりに映る）。 */
+const SHORTS_ZOOM = { w: 270, at: 0.62 } as const;
+/** 案3のショートの置き場。 */
+const SHORTS_V3_OUT = { a: join(dirname(OUT), 'kamo-cup-shorts-v3a.mp4'), b: join(dirname(OUT), 'kamo-cup-shorts-v3b.mp4') } as const;
 
 /** ショートの1場面（録画の区間か止めた1コマ。レースの絵だけを切り出して2倍にするか。上の字幕）。 */
 interface ShortsPart {
@@ -521,9 +529,11 @@ interface ShortsPart {
   to: number;
   /** 止めた1コマを sec 秒出す（なければ区間を等速で）。 */
   hold?: number;
-  /** 札の画像（あれば録画の代わりにこれを出す）。 */
+  /** 札の名前（あれば録画の代わりに、その札の画像を出す）。 */
   img?: string;
   race: boolean;
+  /** レースの絵の大きさ（2: 真ん中を2倍・4: 先頭のあたりを4倍のアップ。D301）。 */
+  zoom?: 2 | 4;
   caption: string;
   cues?: Cue[];
 }
@@ -548,9 +558,61 @@ function partsShorts(m: MarkAt): ShortsPart[] {
   ];
 }
 
-/** ショートの字幕の帯（1080×SHORTS_BAND。CSS 360×96 を3倍で撮る）の HTML。 */
-function shortsCaptionHtml(text: string): string {
+/** KAMO CUP のレースの中で、名前の印のいちばんはじめ（なければ null）。 */
+function markInCup(m: MarkAt, name: string): number | null {
+  const from = m.at('cupStart');
+  const to = m.at('cupGoal');
+  for (let k = 0; k < m.count(name); k++) {
+    const w = m.at(name, k);
+    if (w >= from && w <= to) return w;
+  }
+  return null;
+}
+
+/**
+ * ショートの案3-A（約11秒。D301。案2は最初の1〜2秒で87%がスワイプした）: 「カモに火がついた」から入り（先頭のあたりを2倍）、
+ * ゴール前 → 写真判定の手前で止めて「勝ったのは何番？」→ 終わりの札「答えは固定コメントで」。炎がなければ、ゴール前から。4倍のアップはカモを外したのでやめた。
+ */
+function partsShortsV3a(m: MarkAt): ShortsPart[] {
+  const goal = m.at('cupGoal');
+  const fire = markInCup(m, 'fire');
+  const open: ShortsPart =
+    fire !== null
+      ? { from: fire - 0.6, to: fire + 2.2, race: true, zoom: 2, caption: 'カモに\n火がついた', cues: [{ se: 'start', at: fire - 0.6 }] }
+      : { from: goal - 5.6, to: goal - 3.0, race: true, zoom: 2, caption: 'ゴール前の\nカモのアップ', cues: [{ se: 'start', at: goal - 5.6 }] };
+  return [
+    open,
+    { from: goal - 3.0, to: goal - 0.5, race: true, zoom: 2, caption: 'ゴール前' },
+    { from: goal - 0.5, to: goal - 0.5, hold: 2.2, race: true, zoom: 2, caption: '勝ったのは何番？' },
+    { from: 0, to: 0, hold: 3.0, img: 'endA', race: false, caption: '' },
+  ];
+}
+
+/**
+ * ショートの案3-B（約12秒。D301）: カモのアップ（4倍）で「全部ドット絵」→ 写真判定からゴールとカットイン（2倍）→ 終わりの札「このカモに名前をつけるなら？」。
+ * 名づけは正解がないので、だれでもコメントを書ける（レビューの「名前をつけて」）。
+ */
+function partsShortsV3b(m: MarkAt): ShortsPart[] {
+  const start = m.at('cupStart');
+  const goal = m.at('cupGoal');
+  return [
+    { from: start + 1.2, to: start + 3.8, race: true, zoom: 2, caption: 'ドット絵の\nカモのレース', cues: [{ se: 'start', at: start + 1.2 }] },
+    { from: goal - 3.6, to: goal - 1.0, race: true, zoom: 2, caption: 'ゴール前の\nたたき合い' },
+    { from: goal - 1.0, to: goal + 1.6, race: true, zoom: 2, caption: '写真判定！', cues: [{ se: 'win', at: goal }] },
+    { from: 0, to: 0, hold: 3.0, img: 'endB', race: false, caption: '' },
+  ];
+}
+
+/** ショートの字幕の帯（1080×SHORTS_BAND。CSS 360×96 を3倍で撮る）の HTML。bright は案3の明るい帯（D301）。 */
+function shortsCaptionHtml(text: string, bright = false): string {
+  if (bright)
+    return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>body{margin:0;width:360px;height:96px;background:#f3ead2;color:#14141f;font-family:'DotGothic16',monospace;display:flex;align-items:center;justify-content:center;text-align:center;font-size:30px;line-height:1.25;box-shadow:inset 0 -5px 0 #14141f}</style></head><body><div>${text.split('\n').join('<br>')}</div></body></html>`;
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>body{margin:0;width:360px;height:96px;background:#14141f;color:#ffc94a;font-family:'DotGothic16',monospace;display:flex;align-items:center;justify-content:center;text-align:center;font-size:28px;line-height:1.3;text-shadow:0 3px 0 #000;box-shadow:inset 0 -4px 0 #ffc94a}</style></head><body><div>${text.split('\n').join('<br>')}</div></body></html>`;
+}
+
+/** 案3の終わりの札（明るい地に問いかけ・kamocup.app を上半分に。D301）。 */
+function shortsEndHtmlV3(base: string, question: string): string {
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>body{margin:0;width:360px;height:640px;background:#6fb2e6;color:#14141f;font-family:'DotGothic16',monospace;display:flex;flex-direction:column;align-items:center;gap:16px;padding-top:60px;box-sizing:border-box;text-align:center}img{image-rendering:pixelated}.q{font-size:28px;line-height:1.3;background:#f3ead2;padding:12px 16px;box-shadow:inset 0 0 0 4px #14141f}.url{font-size:30px}.small{font-size:15px}.credit{font-size:10px}</style></head><body><div class="q">${question.split('\n').join('<br>')}</div><img src="${base}/kamo-cup-title.png" style="width:312px" alt="KAMO CUP"><div class="url">kamocup.app</div><div class="small">ブラウザで無料・登録なし<br>毎日0時に新しい卵</div><div class="credit">${CREDIT}</div></body></html>`;
 }
 
 /** ショートの終わりの札（kamocup.app を上半分に。下 20% と右の端はショートのボタンが重なるのであける）。 */
@@ -566,8 +628,10 @@ function makeShorts(
   frames: Frame[],
   rect: { x: number; y: number; width: number; height: number },
   captions: Map<string, string>,
-  endImg: string,
+  ends: Map<string, string>,
   out: string,
+  build: (m: MarkAt) => ShortsPart[] = partsShorts,
+  tag = 'shorts',
 ): void {
   const off = frames.reduce((a, f) => a + (f.t - f.w), 0) / frames.length;
   const at = (name: string, k = 0): number => {
@@ -576,7 +640,7 @@ function makeShorts(
     return mk.w + off;
   };
   const count = (name: string) => marks.filter((x) => x.name === name).length;
-  const parts = partsShorts({ at, count });
+  const parts = build({ at, count });
   const scale = 3;
   const cropY = Math.round((rect.y + rect.height * SHORTS_CROP.topCut) * scale);
   const cropH = Math.floor((rect.height * SHORTS_CROP.keep * scale) / 2) * 2;
@@ -588,7 +652,7 @@ function makeShorts(
     let sec: number;
     if (part.img) {
       sec = part.hold ?? 2;
-      entries.push({ file: endImg, sec });
+      entries.push({ file: ends.get(part.img) ?? ends.get('end')!, sec });
     } else if (part.hold) {
       sec = part.hold;
       const f = frames.filter((x) => x.t <= part.from).at(-1) ?? frames[0]!;
@@ -605,12 +669,22 @@ function makeShorts(
     }
     for (const c of part.cues ?? []) se.push([c.se, clock + Math.max(0, (c.at ?? part.from) - part.from)]);
     clock += sec;
-    const seq = toSequence(entries, join(RAW, `shorts-${k}`));
-    const clip = join(RAW, `shorts-${k}.mp4`);
+    const seq = toSequence(entries, join(RAW, `${tag}-${k}`));
+    const clip = join(RAW, `${tag}-${k}.mp4`);
     const cap = captions.get(part.caption);
     // レースの場面: 真ん中を切り出して2倍（1080×cropH*2）。下に夜の色の地。上に字幕の帯
+    // アップ（4倍。D301）: 先頭のあたり（レースの絵の左から SHORTS_ZOOM.at の割合）を、横 270・縦 cropH/2 で切り出す
+    const zx = Math.round((rect.x + rect.width * SHORTS_ZOOM.at) * scale - SHORTS_ZOOM.w / 2);
+    const zh = Math.floor(cropH / 4) * 2;
+    // 案3（D301）の2倍は、先頭のあたり（右寄り）を真ん中にする（真ん中を切ると、先頭と勝ったカモが外れていた）
+    const leadX = Math.max(0, Math.min(1080 - SHORTS_CROP.w, Math.round((rect.x + rect.width * SHORTS_ZOOM.at) * scale - SHORTS_CROP.w / 2)));
+    const crop =
+      part.zoom === 4
+        ? `crop=${SHORTS_ZOOM.w}:${zh}:${zx}:${cropY + Math.round(cropH / 4)},scale=1080:${zh * 4}`
+        : `crop=${SHORTS_CROP.w}:${cropH}:${tag === 'shorts' ? SHORTS_CROP.x : leadX}:${cropY},scale=${SHORTS_CROP.w * 2}:${cropH * 2}`;
+    const bgColor = tag === 'shorts' ? '0x1e2140' : '0x6fb2e6';
     const base = part.race
-      ? `color=c=0x1e2140:s=1080x1920:d=${sec.toFixed(3)}[bg];[0:v]scale=1080:1920:flags=neighbor,crop=${SHORTS_CROP.w}:${cropH}:${SHORTS_CROP.x}:${cropY},scale=${SHORTS_CROP.w * 2}:${cropH * 2}:flags=neighbor[rc];[bg][rc]overlay=0:${SHORTS_BAND + 24}[m]`
+      ? `color=c=${bgColor}:s=1080x1920:d=${sec.toFixed(3)}[bg];[0:v]scale=1080:1920:flags=neighbor,${crop}:flags=neighbor[rc];[bg][rc]overlay=0:${SHORTS_BAND + 24}[m]`
       : '[0:v]scale=1080:1920:flags=neighbor[m]';
     const filter = cap ? `${base};[m][1:v]overlay=0:0,format=yuv420p[v]` : `${base};[m]format=yuv420p[v]`;
     const r = spawnSync(
@@ -648,7 +722,7 @@ function makeShorts(
     if (r.status !== 0) throw new Error(`ffmpeg でショートの場面（${k}）を作れませんでした`);
     clips.push(clip);
   });
-  const list = join(RAW, 'shorts-list.txt');
+  const list = join(RAW, `${tag}-list.txt`);
   writeFileSync(list, clips.map((c) => `file '${resolve(c).replace(/\\/g, '/')}'`).join('\n'));
   const total = clock;
   const snd = (f: string) => resolve('src/web/public/sound', f);
@@ -864,6 +938,10 @@ try {
   });
   const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3, locale: 'ja-JP' });
   await ctx.addCookies([{ name: 'kc_pid', value: plan.pid, url: BASE }]);
+  // 実況の見どころ（炎など）の印を、ページから残す（D301）
+  await ctx.exposeFunction('kamoHap', (name: string) => {
+    mark(name);
+  });
   await ctx.addInitScript(OVERLAY);
   const p = await ctx.newPage();
   const errors: string[] = [];
@@ -1037,7 +1115,20 @@ try {
   const capCtx = await browser.newContext({ viewport: { width: VIEW.width, height: SHORTS_BAND / 3 }, deviceScaleFactor: 3 });
   const capPage = await capCtx.newPage();
   const captions = new Map<string, string>();
-  const capTexts = [...new Set(partsShorts({ at: () => 0, count: () => 0 }).map((x) => x.caption))].filter(Boolean);
+  const captionsV3 = new Map<string, string>();
+  const dummy: MarkAt = { at: () => 0, count: () => 1 };
+  const capTexts = [...new Set(partsShorts(dummy).map((x) => x.caption))].filter(Boolean);
+  // 案3-A は炎がないときの入り（ゴール前のアップ）の字幕も撮っておく
+  const capTextsV3 = [...new Set([...partsShortsV3a(dummy), ...partsShortsV3b(dummy)].map((x) => x.caption).concat('ゴール前の\nカモのアップ'))].filter(
+    Boolean,
+  );
+  for (const [k, text] of capTextsV3.entries()) {
+    const path = join(RAW, `shorts3-cap-${k}.png`);
+    await capPage.setContent(shortsCaptionHtml(text, true), { waitUntil: 'networkidle' });
+    await capPage.evaluate(() => document.fonts.ready);
+    await capPage.screenshot({ path });
+    captionsV3.set(text, path);
+  }
   for (const [k, text] of capTexts.entries()) {
     const path = join(RAW, `shorts-cap-${k}.png`);
     await capPage.setContent(shortsCaptionHtml(text), { waitUntil: 'networkidle' });
@@ -1052,6 +1143,18 @@ try {
   await endPage.setContent(shortsEndHtml(BASE), { waitUntil: 'networkidle' });
   await endPage.evaluate(() => document.fonts.ready);
   await endPage.screenshot({ path: shortsEnd, type: 'jpeg', quality: 95 });
+  // 案3の終わりの札（D301）
+  const endsV3 = new Map<string, string>();
+  for (const [key, q] of [
+    ['endA', '勝ったのは何番？\n答えは固定コメントで'],
+    ['endB', 'このカモに\n名前をつけるなら？'],
+  ] as const) {
+    const path = join(RAW, `shorts3-${key}.jpg`);
+    await endPage.setContent(shortsEndHtmlV3(BASE, q), { waitUntil: 'networkidle' });
+    await endPage.evaluate(() => document.fonts.ready);
+    await endPage.screenshot({ path, type: 'jpeg', quality: 95 });
+    endsV3.set(key, path);
+  }
   await endCtx.close();
   await ctx.close();
   await browser.close();
@@ -1109,7 +1212,11 @@ try {
   // YouTube ショート（D298）
   const rect = recordedRect();
   if (!rect) throw new Error('KAMO CUP のレースの絵の場所がとれませんでした');
-  makeShorts(frames, rect, captions, shortsEnd, SHORTS_OUT);
+  makeShorts(frames, rect, captions, new Map([['end', shortsEnd]]), SHORTS_OUT);
+  // 案3（D301）
+  makeShorts(frames, rect, captionsV3, endsV3, SHORTS_V3_OUT.a, partsShortsV3a, 'shorts3a');
+  makeShorts(frames, rect, captionsV3, endsV3, SHORTS_V3_OUT.b, partsShortsV3b, 'shorts3b');
+  say(`ショート案3: ${SHORTS_V3_OUT.a}・${SHORTS_V3_OUT.b}`);
 
   say(`ショート: ${SHORTS_OUT}${existsSync(SHORTS_OUT) ? '' : '（見つかりません）'}`);
   if (!process.env.KEEP_RAW) rmSync(RAW, { recursive: true, force: true });
