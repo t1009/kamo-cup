@@ -100,6 +100,8 @@ export interface AppDeps {
   adsMode?: AdsMode;
   /** 接続元の IP。 */
   getIp: (c: Context) => string;
+  /** 接続元の回線の持ち主の名前（Cloudflare の AS の名前）。データセンターからは数えない（D283）。なければ数える。 */
+  getNetwork?: (c: Context) => string;
   /** 開発用: 時計を進める（本番では undefined）。 */
   shiftClock?: (ms: number) => void;
   /** 同じ回線のまとまりから1分に書き込める回数（既定 30）。 */
@@ -363,7 +365,7 @@ export function createApp(deps: AppDeps) {
   /** どこでやめているかを数える（決まった名前の出来事だけ。1人1日1回）。 */
   app.post('/api/kamo/ev', async (c) => {
     limit(c);
-    return c.json(await countEvent(ctx, playerId(c, true)!, jstDate(ctx.now()), await c.req.json().catch(() => null)));
+    return c.json(await countEvent(ctx, playerId(c, true)!, jstDate(ctx.now()), await c.req.json().catch(() => null), deps.getNetwork?.(c) ?? ''));
   });
   /** 今日の卵（D106・D147）: ようす・1戦を始める・1戦を残す・今日の順位。 */
   app.get('/api/kamo/season', async (c) => {

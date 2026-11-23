@@ -72,6 +72,12 @@ function appFor(env: Env, origin: string): Hono {
         ...(env.X_CLIENT_ID && env.X_CLIENT_SECRET ? { x: { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET } } : {}),
       },
       getIp: (c) => c.req.header('cf-connecting-ip') ?? '0.0.0.0',
+      // 回線の持ち主の名前（D283。Cloudflare がリクエストにつける cf の asOrganization）
+      getNetwork: (c) => {
+        const cf: unknown = (c.req.raw as Request & { cf?: unknown }).cf;
+        const org = cf && typeof cf === 'object' ? (cf as { asOrganization?: unknown }).asOrganization : undefined;
+        return typeof org === 'string' ? org : '';
+      },
     }),
   );
   cached = { env, app };

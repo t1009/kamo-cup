@@ -52,11 +52,25 @@ async function countOnce(ctx: GameCtx, playerId: string, date: string, name: Cou
   return true;
 }
 
-/** 出来事を1つ数える（同じ人の同じ日の2回目からは数えない）。 */
-export async function countEvent(ctx: GameCtx, playerId: string, date: string, raw: unknown): Promise<{ ok: true }> {
+/**
+ * データセンター（クラウド・レンタルサーバー）の回線の持ち主の名前（D283）。ブラウザのふりをした自動のプログラムは、ここから来る。
+ * Workers Logs（D280）で見つけた Contabo・Hetzner・OVH・Microsoft のほか、よくある大手を入れた。家や携帯の回線の会社は入れない。
+ * iPhone のプライベートリレー（Akamai・Cloudflare・Fastly から出る）や WARP（Cloudflare）を使う人は本物の人なので、その会社は入れない。
+ */
+const HOSTING_ORG =
+  /contabo|hetzner|\bovh|microsoft|amazon|\baws\b|google(?! fiber)|digitalocean|akamai connected cloud|linode|vultr|choopa|oracle|alibaba|tencent|huawei cloud|scaleway|online s\.a\.s|leaseweb|\bm247\b|datacamp|cdn77|hostinger|ionos|netcup|kamatera|hostwinds|colocrossing|psychz|quadranet|servers\.com|zenlayer|g-core|gcore|sakura internet|gmo internet|xserver|idc frontier|kagoya/i;
+
+/** 回線の持ち主の名前（Cloudflare の AS の名前）が、データセンターのものか（D283）。 */
+export function fromHosting(org: string): boolean {
+  return HOSTING_ORG.test(org);
+}
+
+/** 出来事を1つ数える（同じ人の同じ日の2回目からは数えない）。データセンターの回線からは数えない（D283）。 */
+export async function countEvent(ctx: GameCtx, playerId: string, date: string, raw: unknown, network = ''): Promise<{ ok: true }> {
   const name = raw && typeof raw === 'object' ? (raw as { name?: unknown }).name : undefined;
   if (typeof name !== 'string' || !(COUNT_EVENTS as readonly string[]).includes(name) || SERVER_ONLY.includes(name as CountEvent))
     throw new GameError('数えられない出来事です');
+  if (fromHosting(network)) return { ok: true };
   const first = await countOnce(ctx, playerId, date, name as CountEvent);
   if (first && name === 'open') {
     // その日の最初の1件のときだけ、古い見分けの記録を消す（毎回は消さない）
