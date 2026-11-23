@@ -424,6 +424,12 @@ async function play(width: number): Promise<void> {
   await p2.goto(`${BASE}/k/${no}`);
   await p2.waitForSelector('[data-play]');
   await noOverflow(p2, `着地ページ（${width}px）`);
+  // 自分のカモのカードなら、自分の引退カードをすべて見られる（D297）
+  await p2.click('[data-my-cards]');
+  await p2.waitForSelector(`.my-card[href="/k/${no}"]`);
+  await noOverflow(p2, `自分の引退カード（${width}px）`);
+  await p2.goto(`${BASE}/k/${no}`);
+  await p2.waitForSelector('[data-play]');
   await p2.click('[data-play]');
   await p2.waitForSelector('.season-box, [data-egg]');
   await p2.close();
@@ -434,6 +440,7 @@ async function play(width: number): Promise<void> {
   p3.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   await p3.goto(`${BASE}/k/${no}`);
   await p3.waitForSelector('.invite-line');
+  assert.equal(await p3.locator('[data-my-cards]').count(), 0, 'ほかの人のカードに「自分の引退カード」が出ている');
   await noOverflow(p3, `着地ページ・はじめての人（${width}px）`);
   if (process.env.E2E_SHOTS) await p3.screenshot({ path: `${process.env.E2E_SHOTS}/invite-${width}.png`, fullPage: true }).catch(() => undefined);
   await vctx.close();

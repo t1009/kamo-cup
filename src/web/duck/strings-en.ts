@@ -430,6 +430,11 @@ export const EN: Record<string, string> = {
   先頭で逃げる: 'lead from the front',
   最後方から一気: 'all-in from the back',
   '会心の調教！': 'Breakthrough training!',
+  自分の引退カード: 'My retirement cards',
+  自分の引退カードをすべて見る: 'See all my retirement cards',
+  '育てたカモの引退カード（新しい順）。押すと大きく見られて、シェアもできます':
+    'Retirement cards of the ducks you raised (newest first). Tap one to see it large and share it',
+  まだ引退カードがありません: 'No retirement cards yet',
   '{t}で、いつもよりぐんと伸びた': '{t} paid off far more than usual',
   'くせが直った！': 'Habit fixed!',
   '自信がついて、もう出遅れない': 'Full of confidence. No more slow starts',

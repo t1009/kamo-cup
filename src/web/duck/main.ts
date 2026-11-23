@@ -4442,6 +4442,30 @@ async function duelScreen(code: string): Promise<void> {
 
 // ---------------------------------------------------------------- カモ図鑑
 
+/** 自分の引退カード（D297。持ち主の「自分の引退カードを全部見たい」）: 育てたカモの引退カードを、新しい順にすべて。サーバーの図鑑とあわせてから出す。 */
+async function myCardsScreen(): Promise<void> {
+  mount(tr('<div class="boot">引退カードをひらいています…</div>'));
+  await syncAlbum();
+  const cards = loadAlbum()
+    .raised.filter((e) => e.id !== undefined)
+    .toReversed();
+  mount(`
+    <div role="heading" aria-level="1" class="res-head dot">${tr('自分の引退カード')}</div>
+    ${guide('育てたカモの引退カード（新しい順）。押すと大きく見られて、シェアもできます')}
+    ${
+      cards.length
+        ? cards
+            .map(
+              (e) =>
+                `<a class="my-card" href="/k/${e.id}"><img class="card-png" src="/og/k/${e.id}.png" alt="${esc(e.name)}${tr('の引退カード')}" width="1200" height="630" loading="lazy"><span class="small">${jpDay(e.date)}　<b>${esc(e.name)}</b>　${esc(trx(e.head))}</span></a>`,
+            )
+            .join('')
+        : `<section class="frame small center">${tr('まだ引退カードがありません')}</section>`
+    }
+    <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
+  app.querySelector('[data-back]')?.addEventListener('click', () => void goHome());
+}
+
 /** カモ図鑑。出会った見た目を番号順に並べ、育てたカモには印をつける。下に育てたカモの記録。 */
 function albumScreen(notice = '', bad = false): void {
   const al = loadAlbum();
@@ -4482,7 +4506,7 @@ function albumScreen(notice = '', bad = false): void {
     <section class="frame">${seen.length ? `<div class="album-grid">${seen.map((l) => `<span class="album-cell ${raisedLooks.has(l) ? 'mine' : ''}${fresh.has(l) ? ' new' : ''}" title="#${String(l).padStart(LOOK_DIGITS, '0')} ${esc(lookLabel(l) || tr('ふつう'))}">${duck(l, 0, 2)}</span>`).join('')}</div>` : tr('<div class="small muted">まだいません。卵をかえして走らせましょう</div>')}</section>
     ${
       al.raised.length
-        ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><table class="album-list">${al.raised
+        ? `<section class="frame"><h2>${tr('育てたカモ')}</h2><div class="btns one"><button class="btn dot" data-my-cards>${tr('自分の引退カードをすべて見る')}</button></div><table class="album-list">${al.raised
             .toReversed()
             .slice(0, ALBUM_RAISED_SHOW)
             .map(
@@ -4495,6 +4519,7 @@ function albumScreen(notice = '', bad = false): void {
     <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
   app.querySelector('[data-titles]')!.addEventListener('click', () => void titlesScreen());
+  app.querySelector('[data-my-cards]')?.addEventListener('click', () => void myCardsScreen());
   const msg = (t: string) => {
     const el = app.querySelector('[data-tmsg]');
     if (el) el.textContent = t;
@@ -6020,10 +6045,10 @@ async function postRun(payload: unknown): Promise<Saved | null> {
 async function landingScreen(id: number): Promise<void> {
   count('land');
   mount(tr('<div class="boot">引退カードをひらいています…</div>'));
-  let run: { name?: unknown; head?: unknown } | null = null;
+  let run: { name?: unknown; head?: unknown; mine?: unknown } | null = null;
   try {
     const res = await fetch(`/api/kamo/run/${id}`, { credentials: 'same-origin' });
-    if (res.ok) run = (await res.json()) as { name?: unknown; head?: unknown };
+    if (res.ok) run = (await res.json()) as { name?: unknown; head?: unknown; mine?: unknown };
   } catch {
     run = null;
   }
@@ -6033,7 +6058,13 @@ async function landingScreen(id: number): Promise<void> {
     ${run ? `<section class="retire card-img"><img class="card-png" src="/og/k/${id}.png" alt="${esc(name)}${tr('の引退カード')}" width="1200" height="630"></section>` : tr('<section class="frame small center">カードが見つかりませんでした</section>')}
     ${inviteLine()}
     <section class="frame small center">${tr('お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。')}<br>${tr('G1 を勝つと、最後の1戦の KAMO CUP へ。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
+    ${run?.mine === true ? `<div class="btns one"><button class="btn dot" data-my-cards>${tr('自分の引退カードをすべて見る')}</button></div>` : ''}
     <div class="go-dock"><button class="go dot" data-play>${tr('今日の卵で遊ぶ')}</button></div>`);
+  // 自分のカモのカードなら、ほかの引退カードへ（D297）
+  app.querySelector('[data-my-cards]')?.addEventListener('click', () => {
+    history.replaceState(null, '', '/duck.html');
+    void myCardsScreen();
+  });
   app.querySelector('[data-play]')!.addEventListener(
     'click',
     () => {

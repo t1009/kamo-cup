@@ -201,20 +201,26 @@ export function createApp(deps: AppDeps) {
 
   /** 回線（IP の頭の部分だけ。シェアした人と来た人が同じ回線かを見る。D152）。 */
   /** 返事を返したあとに続ける仕事（D285）。失敗してもログに残すだけ（遊びは止めない）。 */
-  const later = (c: Context, p: Promise<unknown>): void => {
-    const job = p.catch((e: unknown) => {
-      log.error('あとの仕事に失敗', e);
-    });
+  const later = (c: Context, run: () => Promise<unknown>): void => {
+    /** 仕事を始める（失敗してもログに残すだけ）。 */
+    const start = () =>
+      run().catch((e: unknown) => {
+        log.error('あとの仕事に失敗', e);
+      });
     if (deps.defer) {
-      deps.defer(job);
+      deps.defer(start());
       return;
     }
+    let wait: ((p: Promise<unknown>) => void) | null = null;
     try {
-      c.executionCtx.waitUntil(job);
+      const ec = c.executionCtx;
+      wait = (p) => {
+        ec.waitUntil(p);
+      };
     } catch {
-      // Workers でないとき（node のサーバー）は、そのまま走らせる
-      void job;
+      // Workers でないとき（node のサーバー・テスト）は、待つ人がいないので始めない（テストのあとに DB へ書いたり、ほかのテストの時間を食ったりしないように）
     }
+    if (wait) wait(start());
   };
   const netOf = async (c: Context): Promise<string> => (await sha256Hex(`net|${ipPrefix(deps.getIp(c))}|${deps.salt}`)).slice(0, NETWORK_KEY_LEN);
   /** 1戦走り終えたあと: 回線を覚え、リンクから来た人のはじめての1戦なら両方に pt（D152）。 */
@@ -327,7 +333,11 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/run/:id', async (c) => {
     const run = await getRun(ctx, Number(c.req.param('id')));
     if (!run) throw new GameError('その記録は見つかりません', HTTP.notFound);
-    return c.json({ ...run, rank: await rankOf(ctx, run) });
+    // 見ている人のカモか（D297。自分のカモなら、画面がほかの引退カードへの入口を出す）
+    const pid = playerId(c, false);
+    const owned = pid ? await ctx.db.get<{ x: number }>('SELECT 1 AS x FROM kamo_run WHERE id = ? AND player_id = ?', run.id, pid) : null;
+    const mine = owned !== null && owned !== undefined;
+    return c.json({ ...run, rank: await rankOf(ctx, run), mine });
   });
 
   /** 留守のあいだの成績と宿敵（since より新しい分）と、シェアから来た人（D152）。 */
@@ -448,7 +458,7 @@ export function createApp(deps: AppDeps) {
     const key = await kamoKey(deps.salt, w.playerId);
     const view = await postTurn(ctx, w, key, await c.req.json().catch(() => null));
     // 引退の順位のためのゴーストを、返事のあとで少しずつためる（D285）
-    later(c, fillGhostsFor(ctx, w.playerId, key));
+    later(c, () => fillGhostsFor(ctx, w.playerId, key));
     const invite = await afterRace(c, w.playerId);
     return c.json(invite ? { ...view, invite } : view);
   });

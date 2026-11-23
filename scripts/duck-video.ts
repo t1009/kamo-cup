@@ -9,6 +9,7 @@
  * （Playwright の録画は CSS の大きさのままで、拡大されないため）。
  * 同じ録画から、SNS 用の15秒・30秒の宣伝動画（kamo-cup-teaser-15s.mp4・-30s.mp4。BGM と効果音つき）も作る。見どころの時刻は、遊びながら印（mark）を残しておき、そこを切り出す。
  * YouTube 用のトレーラー（kamo-cup-trailer-youtube.mp4。横 3840×2160・約42秒。D288）も作る。縦の録画（1080×1920）を縮めずに真ん中に置き、左にロゴ、右に場面ごとの説明を大きな字で出す。
+ * YouTube ショート（kamo-cup-shorts.mp4。縦 1080×1920・約22秒。D298）も作る。5組のレビューを受けた台本（docs/sns/youtube-shorts.md の案2）で、レースの絵だけを切り出して2倍にし、上に大きな字幕の帯を出す。
  * 遊ぶ日は、環境変数 VIDEO_DAY（YYYY-MM-DD）で決められる（なければ明日）。
  * 音はゲームと同じ素材（BGM: 魔王魂・効果音: こんとどぅふぇ・イワシロ音楽素材）。クレジットは終わりの札に入れる（投稿の文にも入れる）。
  * 使い方: npm run build してから npx tsx scripts/duck-video.ts [出力先の mp4]（ffmpeg が要る。環境変数 FFMPEG で場所を指定できる）
@@ -283,6 +284,12 @@ function toSequence(entries: { file: string; sec: number }[], dir: string, fps =
 
 /** 見どころの印（手元の時計の秒）。SNS 用の動画で、ここを切り出す。 */
 const marks: { name: string; w: number }[] = [];
+/** KAMO CUP のレースの絵の場所（CSS の座標。ショートで切り出す。D298）。 */
+let raceRect: { x: number; y: number; width: number; height: number } | null = null;
+/** 覚えたレースの絵の場所（録画のあとで読む。D298）。 */
+function recordedRect(): { x: number; y: number; width: number; height: number } | null {
+  return raceRect;
+}
 /** 見どころの印を、今の時刻で残す。 */
 const mark = (name: string) => marks.push({ name, w: Date.now() / 1000 });
 
@@ -356,6 +363,8 @@ async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: bo
   await tap(p, '[data-start]', opts.slow ? 600 : 250, 0);
   await p.waitForSelector('[data-skip]', { timeout: 15000 });
   mark(opts.start ?? 'race');
+  // KAMO CUP のレースの絵の場所を覚える（ショートで切り出す。D298）
+  if (opts.start) raceRect = await p.locator('[data-canvas]').boundingBox();
   if (opts.goal) {
     const goal = opts.goal;
     // ゴールの瞬間（実況に1着のゴール〔ducktalk の TALK_GOAL〕か、見せ場のカットインが出たとき）
@@ -497,6 +506,191 @@ function partsTrailer(m: MarkAt, cards: Cards): Part[] {
     seg(at('cupGoal') - 6.0, at('cupGoal') + 1.5, [{ se: 'win', at: at('cupGoal') }], 5),
     seg(at('card') + 2.8, at('card') + 5.8, [{ se: 'card', at: at('card') + 2.8 }], 6),
   ];
+}
+
+/** ショートの長さの目安（秒）と置き場（D298。YouTube ショート。縦 1080×1920）。 */
+const SHORTS_OUT = join(dirname(OUT), 'kamo-cup-shorts.mp4');
+/** ショートの字幕の帯の高さ（録画の画素。上 15% に字幕。もとの画面の上のボタンを隠す）。 */
+const SHORTS_BAND = 288;
+/** レースの絵を切り出す幅（録画の画素。真ん中から。2倍にして横 1080 にする）と、縦に使う割合（上の空を少し落とす）。 */
+const SHORTS_CROP = { w: 540, x: 270, topCut: 0.1, keep: 0.85 } as const;
+
+/** ショートの1場面（録画の区間か止めた1コマ。レースの絵だけを切り出して2倍にするか。上の字幕）。 */
+interface ShortsPart {
+  from: number;
+  to: number;
+  /** 止めた1コマを sec 秒出す（なければ区間を等速で）。 */
+  hold?: number;
+  /** 札の画像（あれば録画の代わりにこれを出す）。 */
+  img?: string;
+  race: boolean;
+  caption: string;
+  cues?: Cue[];
+}
+
+/**
+ * ショートの切り方（約22秒。D298。5組のレビューを受けた案2。docs/sns/youtube-shorts.md）:
+ * 最後の直線「▼のカモ、勝てる？」→ ゴールの直前で止めて「勝つ？負ける？ コメントで」→ 卵 → 出走前 → レース → 引退カード → 終わりの札 → 答え。
+ * 答えは最後に出し、終わりからはじめにつながるようにする（くり返し見てもらう）。
+ */
+function partsShorts(m: MarkAt): ShortsPart[] {
+  const { at } = m;
+  const goal = at('cupGoal');
+  return [
+    { from: goal - 4.8, to: goal - 0.4, race: true, caption: '▼のカモ、勝てる？', cues: [{ se: 'start', at: goal - 4.8 }] },
+    { from: goal - 0.4, to: goal - 0.4, hold: 3.0, race: true, caption: '勝つ？ 負ける？\nコメントで' },
+    { from: at('hatched') - 1.2, to: at('hatched') + 1.0, race: false, caption: 'ドット絵のカモを育てる', cues: [{ se: 'hatch', at: at('hatched') }] },
+    { from: at('paddock2'), to: at('paddock2') + 2.5, race: false, caption: '1戦は1分' },
+    { from: at('cupStart') + 1.0, to: at('cupStart') + 3.5, race: true, caption: '陸・水・空を走る' },
+    { from: at('card') + 2.9, to: at('card') + 5.4, race: false, caption: '結果はカードに', cues: [{ se: 'card', at: at('card') + 2.9 }] },
+    { from: 0, to: 0, hold: 2.6, img: 'end', race: false, caption: '' },
+    { from: goal - 0.4, to: goal + 2.0, race: true, caption: '答え：勝った！', cues: [{ se: 'win', at: goal }] },
+  ];
+}
+
+/** ショートの字幕の帯（1080×SHORTS_BAND。CSS 360×96 を3倍で撮る）の HTML。 */
+function shortsCaptionHtml(text: string): string {
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>body{margin:0;width:360px;height:96px;background:#14141f;color:#ffc94a;font-family:'DotGothic16',monospace;display:flex;align-items:center;justify-content:center;text-align:center;font-size:28px;line-height:1.3;text-shadow:0 3px 0 #000;box-shadow:inset 0 -4px 0 #ffc94a}</style></head><body><div>${text.split('\n').join('<br>')}</div></body></html>`;
+}
+
+/** ショートの終わりの札（kamocup.app を上半分に。下 20% と右の端はショートのボタンが重なるのであける）。 */
+function shortsEndHtml(base: string): string {
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>${CARD_CSS}body{justify-content:flex-start;padding-top:90px;box-sizing:border-box}</style></head><body><img src="${base}/kamo-cup-title.png" style="width:312px" alt="KAMO CUP"><div class="url">kamocup.app</div><div class="frame mid">ブラウザで無料<br>登録なし</div><div class="small">${CREDIT}</div></body></html>`;
+}
+
+/**
+ * ショートを作る（D298）。場面ごとに短い動画を作ってつなぎ、BGM と効果音を重ねる。
+ * レースの場面は、録画のレースの絵（rect。CSS の座標）の真ん中を切り出して2倍にする（ドット絵は整数倍のまま）。どの場面も上に字幕の帯。
+ */
+function makeShorts(
+  frames: Frame[],
+  rect: { x: number; y: number; width: number; height: number },
+  captions: Map<string, string>,
+  endImg: string,
+  out: string,
+): void {
+  const off = frames.reduce((a, f) => a + (f.t - f.w), 0) / frames.length;
+  const at = (name: string, k = 0): number => {
+    const mk = marks.filter((x) => x.name === name)[k];
+    if (!mk) throw new Error(`印がありません: ${name}`);
+    return mk.w + off;
+  };
+  const count = (name: string) => marks.filter((x) => x.name === name).length;
+  const parts = partsShorts({ at, count });
+  const scale = 3;
+  const cropY = Math.round((rect.y + rect.height * SHORTS_CROP.topCut) * scale);
+  const cropH = Math.floor((rect.height * SHORTS_CROP.keep * scale) / 2) * 2;
+  const clips: string[] = [];
+  const se: [string, number][] = [];
+  let clock = 0;
+  parts.forEach((part, k) => {
+    const entries: { file: string; sec: number }[] = [];
+    let sec: number;
+    if (part.img) {
+      sec = part.hold ?? 2;
+      entries.push({ file: endImg, sec });
+    } else if (part.hold) {
+      sec = part.hold;
+      const f = frames.filter((x) => x.t <= part.from).at(-1) ?? frames[0]!;
+      entries.push({ file: f.file, sec });
+    } else {
+      sec = part.to - part.from;
+      const startIdx = Math.max(0, frames.findIndex((f) => f.t > part.from) - 1);
+      const sel = frames.slice(startIdx).filter((f, j) => j === 0 || f.t < part.to);
+      sel.forEach((f, j) => {
+        const a = Math.max(f.t, part.from);
+        const b = Math.min(sel[j + 1]?.t ?? part.to, part.to);
+        if (b > a) entries.push({ file: f.file, sec: b - a });
+      });
+    }
+    for (const c of part.cues ?? []) se.push([c.se, clock + Math.max(0, (c.at ?? part.from) - part.from)]);
+    clock += sec;
+    const seq = toSequence(entries, join(RAW, `shorts-${k}`));
+    const clip = join(RAW, `shorts-${k}.mp4`);
+    const cap = captions.get(part.caption);
+    // レースの場面: 真ん中を切り出して2倍（1080×cropH*2）。下に夜の色の地。上に字幕の帯
+    const base = part.race
+      ? `color=c=0x1e2140:s=1080x1920:d=${sec.toFixed(3)}[bg];[0:v]crop=${SHORTS_CROP.w}:${cropH}:${SHORTS_CROP.x}:${cropY},scale=${SHORTS_CROP.w * 2}:${cropH * 2}:flags=neighbor[rc];[bg][rc]overlay=0:${SHORTS_BAND + 24}[m]`
+      : '[0:v]scale=1080:1920:flags=neighbor[m]';
+    const filter = cap ? `${base};[m][1:v]overlay=0:0,format=yuv420p[v]` : `${base};[m]format=yuv420p[v]`;
+    const r = spawnSync(
+      FFMPEG,
+      [
+        '-y',
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-framerate',
+        '30',
+        '-i',
+        seq,
+        ...(cap ? ['-i', cap] : []),
+        '-filter_complex',
+        filter,
+        '-map',
+        '[v]',
+        '-t',
+        sec.toFixed(3),
+        '-r',
+        '30',
+        '-c:v',
+        'libx264',
+        '-preset',
+        'medium',
+        '-crf',
+        '20',
+        '-tune',
+        'animation',
+        clip,
+      ],
+      { stdio: 'inherit' },
+    );
+    if (r.status !== 0) throw new Error(`ffmpeg でショートの場面（${k}）を作れませんでした`);
+    clips.push(clip);
+  });
+  const list = join(RAW, 'shorts-list.txt');
+  writeFileSync(list, clips.map((c) => `file '${resolve(c).replace(/\\/g, '/')}'`).join('\n'));
+  const total = clock;
+  const snd = (f: string) => resolve('src/web/public/sound', f);
+  const mix = se.map(([, t], i) => `[${i + 2}:a]adelay=${Math.round(t * 1000)}|${Math.round(t * 1000)},volume=0.9[s${i}]`).join(';');
+  const filter = `[1:a]volume=0.55,afade=t=out:st=${(total - 1.2).toFixed(2)}:d=1.2[bgm];${mix};[bgm]${se.map((_, i) => `[s${i}]`).join('')}amix=inputs=${se.length + 1}:duration=first:dropout_transition=0,volume=${se.length + 1}[a]`;
+  const r = spawnSync(
+    FFMPEG,
+    [
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'concat',
+      '-safe',
+      '0',
+      '-i',
+      list,
+      '-i',
+      snd('bgm/race.mp3'),
+      ...se.flatMap(([f]) => ['-i', snd(`se/${f}.mp3`)]),
+      '-filter_complex',
+      filter,
+      '-map',
+      '0:v',
+      '-map',
+      '[a]',
+      '-t',
+      total.toFixed(3),
+      '-c:v',
+      'copy',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '160k',
+      '-movflags',
+      '+faststart',
+      out,
+    ],
+    { stdio: 'inherit' },
+  );
+  if (r.status !== 0) throw new Error('ffmpeg でショートをつなげませんでした');
 }
 
 /**
@@ -839,6 +1033,26 @@ try {
   await shootWide(wideHtml('end', BASE), cards.wideEnd);
   for (const [k, text] of TRAILER_TEXT.entries()) await shootWide(wideHtml('side', BASE, text), cards.wideSide[k]!);
   await wideCtx.close();
+  // ショートの字幕の帯（CSS 360×96 を3倍）と終わりの札（D298）
+  const capCtx = await browser.newContext({ viewport: { width: VIEW.width, height: SHORTS_BAND / 3 }, deviceScaleFactor: 3 });
+  const capPage = await capCtx.newPage();
+  const captions = new Map<string, string>();
+  const capTexts = [...new Set(partsShorts({ at: () => 0, count: () => 0 }).map((x) => x.caption))].filter(Boolean);
+  for (const [k, text] of capTexts.entries()) {
+    const path = join(RAW, `shorts-cap-${k}.png`);
+    await capPage.setContent(shortsCaptionHtml(text), { waitUntil: 'networkidle' });
+    await capPage.evaluate(() => document.fonts.ready);
+    await capPage.screenshot({ path });
+    captions.set(text, path);
+  }
+  await capCtx.close();
+  const shortsEnd = join(RAW, 'shorts-end.jpg');
+  const endCtx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3 });
+  const endPage = await endCtx.newPage();
+  await endPage.setContent(shortsEndHtml(BASE), { waitUntil: 'networkidle' });
+  await endPage.evaluate(() => document.fonts.ready);
+  await endPage.screenshot({ path: shortsEnd, type: 'jpeg', quality: 95 });
+  await endCtx.close();
   await ctx.close();
   await browser.close();
   say(`録画 ${Math.round((Date.now() - started) / 1000)} 秒・${frames.length} コマ・印 ${marks.map((x) => x.name).join(',')}`);
@@ -892,6 +1106,12 @@ try {
   // YouTube 用のトレーラー（D288。横 3840×2160）
   makeTeaser(frames, cards, TRAILER_SEC, partsTrailer, TRAILER_OUT, cards.wideEnd, true);
   say(`トレーラー（${TRAILER_SEC}秒）: ${TRAILER_OUT}${existsSync(TRAILER_OUT) ? '' : '（見つかりません）'}`);
+  // YouTube ショート（D298）
+  const rect = recordedRect();
+  if (!rect) throw new Error('KAMO CUP のレースの絵の場所がとれませんでした');
+  makeShorts(frames, rect, captions, shortsEnd, SHORTS_OUT);
+
+  say(`ショート: ${SHORTS_OUT}${existsSync(SHORTS_OUT) ? '' : '（見つかりません）'}`);
   if (!process.env.KEEP_RAW) rmSync(RAW, { recursive: true, force: true });
   say('完了');
 } catch (e) {
