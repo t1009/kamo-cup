@@ -3,7 +3,8 @@
  * 版4までは、条件を満たしたわざのうち、並びの先頭（ラストスパート・スタートダッシュなど条件のゆるいもの）を毎回覚えていた。
  */
 import { describe, expect, it } from 'vitest';
-import { WAZA, learnWaza, newCareer, type RaceRecord, type Waza } from '../src/core/duckrace.ts';
+import { ALL_TACTICS, WAZA, learnWaza, newCareer, raceOptions, type RaceRecord, type Waza } from '../src/core/duckrace.ts';
+import { playTurn } from '../src/core/duckturn.ts';
 
 /** どのわざの条件も満たす1戦（雨・最後と最初の区間がいちばん速い・0.1秒差で1着・G1）。 */
 const rich: RaceRecord = { stage: 'kessho', place: 1, training: 'run', splits: [1, 1, 1], weather: 'ame', lastBest: true, firstBest: true, margin: 0.1 };
@@ -32,4 +33,30 @@ describe('覚えるわざ（D295）', () => {
     const m = learned('2026-11-23', 50);
     expect((m.get(WAZA[0]!) ?? 0) / 50).toBeGreaterThan(0.8);
   });
+});
+
+describe('引退までのわざのばらけ（D304）', () => {
+  it('版5は、引退までに覚えるわざがばらける（どのわざも、覚えるカモが45%以下）', () => {
+    const F = ['pan', 'sakana', 'aona'] as const;
+    const T = ['run', 'swim', 'fly', 'rest'] as const;
+    const N = 120;
+    const cnt = new Map<Waza, number>();
+    for (let i = 0; i < N; i++) {
+      const key = `wzd${i}`;
+      let c = newCareer('2026-11-25', key, 0);
+      for (let r = 0; c.stage !== 'retired' && r < 25; r++) {
+        const opts = raceOptions(c, key);
+        c = playTurn(c, key, {
+          option: (i + r) % opts.length,
+          training: T[(i * 3 + r) % 4]!,
+          food: F[(i + r) % 3]!,
+          ...(c.stage !== 'maiden' ? { tactic: ALL_TACTICS[(i + r) % 6]! } : {}),
+        }).career;
+      }
+      for (const w of c.waza ?? []) cnt.set(w, (cnt.get(w) ?? 0) + 1);
+    }
+    for (const [w, n] of cnt) expect(n / N, w).toBeLessThanOrEqual(0.45);
+    // ひらめき: 条件のないわざも、ときどき覚える
+    expect(cnt.size).toBeGreaterThanOrEqual(8);
+  }, 120_000);
 });

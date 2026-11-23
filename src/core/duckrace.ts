@@ -3099,24 +3099,31 @@ export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
   const can = WAZA.filter((w) => ok[w] && !have.has(w));
   if (rulesOf(c) < WAZA_MIX_RULES) return can.slice(0, Math.min(room, WAZA_PER_RACE));
   // 版5（D295）: 覚えるかはくじ。覚えるなら、条件を満たしたわざの中から重みつきのくじで（条件のきびしいわざほど選ばれやすい）
-  if (!can.length) return [];
   const r = rng(hashSeed(`waza:${c.date}:${c.eggNo}:${c.look}:${c.races.length}`));
-  if (r() >= WAZA_MIX.learn) return [];
-  const total = can.reduce((a, w) => a + WAZA_MIX.weight[w], 0);
+  // ひらめき（D304）: 条件と関係なく、まだ持っていないわざを1つ覚えることがある
+  const flash = r() < WAZA_MIX.flash;
+  const pool = flash ? WAZA.filter((w) => !have.has(w)) : can;
+  if (!pool.length) return [];
+  if (!flash && r() >= WAZA_MIX.learn) return [];
+  const total = pool.reduce((a, w) => a + WAZA_MIX.weight[w], 0);
   let x = r() * total;
-  for (const w of can) {
+  for (const w of pool) {
     x -= WAZA_MIX.weight[w];
     if (x < 0) return [w];
   }
-  return [can[can.length - 1]!];
+  return [pool[pool.length - 1]!];
 }
 
 /** 覚えるわざをばらけさせる決まりの版（D295。持ち主の「おぼえるわざが一辺倒すぎる」。版4までは条件を満たしたわざの並びの先頭を毎回覚えていた）。 */
 const WAZA_MIX_RULES = 5;
 /** 版5の、条件を満たしたときに覚える見込みと、わざごとの選ばれやすさ（条件のゆるいラストスパート・スタートダッシュは小さく）。 */
 const WAZA_MIX = {
-  learn: 0.6,
-  weight: { amekosha: 3, kazeyomi: 3, suashi: 1, dash: 1, serikachi: 2, idaten: 1, mizukaki: 1, tsubasa: 1, oobutai: 2, okiagari: 3 } as Record<Waza, number>,
+  // D304: 60% → 30%（早く4つの枠が埋まって、よく出るわざに決まりきっていた。版5は戦数で引退しないので、条件を満たす回数も多い）
+  learn: 0.3,
+  /** ひらめきで、条件と関係なく1つ覚える見込み（1戦ごと。D304）。 */
+  flash: 0.06,
+  // D304: よく出る雨巧者・風よみを下げ、競り勝ち・大舞台・おきあがり・名人を上げた
+  weight: { amekosha: 1, kazeyomi: 1, suashi: 1, dash: 1, serikachi: 3, idaten: 2, mizukaki: 2, tsubasa: 2, oobutai: 3, okiagari: 3 } as Record<Waza, number>,
 } as const;
 /** 1レースで覚えるわざの数の上限（一度に何個も覚えると、ありがたみがない）。 */
 export const WAZA_PER_RACE = 1;
