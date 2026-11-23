@@ -30,6 +30,9 @@ describe('データセンターからのアクセスを数えない（D283）', 
       'Leaseweb Netherlands B.V.',
       'M247 Europe SRL',
       'Choopa, LLC',
+      'HostPapa',
+      'EGIHosting',
+      'TECHOFF SRV LIMITED',
     ])
       expect(fromHosting(org), org).toBe(true);
     for (const org of [

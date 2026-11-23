@@ -58,7 +58,7 @@ async function countOnce(ctx: GameCtx, playerId: string, date: string, name: Cou
  * iPhone のプライベートリレー（Akamai・Cloudflare・Fastly から出る）や WARP（Cloudflare）を使う人は本物の人なので、その会社は入れない。
  */
 const HOSTING_ORG =
-  /contabo|hetzner|\bovh|microsoft|amazon|\baws\b|google(?! fiber)|digitalocean|akamai connected cloud|linode|vultr|choopa|oracle|alibaba|tencent|huawei cloud|scaleway|online s\.a\.s|leaseweb|\bm247\b|datacamp|cdn77|hostinger|ionos|netcup|kamatera|hostwinds|colocrossing|psychz|quadranet|servers\.com|zenlayer|g-core|gcore|sakura internet|gmo internet|xserver|idc frontier|kagoya/i;
+  /contabo|hetzner|\bovh|microsoft|amazon|\baws\b|google(?! fiber)|digitalocean|akamai connected cloud|linode|vultr|choopa|oracle|alibaba|tencent|huawei cloud|scaleway|online s\.a\.s|leaseweb|\bm247\b|datacamp|cdn77|hostinger|ionos|netcup|kamatera|hostwinds|colocrossing|psychz|quadranet|servers\.com|zenlayer|g-core|gcore|sakura internet|gmo internet|xserver|idc frontier|kagoya|hostpapa|egihosting|techoff|hostroyale/i;
 
 /** 回線の持ち主の名前（Cloudflare の AS の名前）が、データセンターのものか（D283）。 */
 export function fromHosting(org: string): boolean {
