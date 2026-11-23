@@ -208,6 +208,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>遊んだ記録（カモの名前・見た目・選んだ手順・戦績・順位・毎時の予想レースの予想）</li>
           <li>シェアのリンクから来たとき: どのリンク（引退カード・挑戦状）から来たか。来た人とシェアした人の両方にお礼の pt を入れるためと、同じ人のずるを防ぐためだけに使います</li>
           <li>どこまで遊んだかの人数（卵を割った・2戦目に出た・シェアを押した、など決まった出来事だけを日ごとの人数で数えます。前の日にも来たか、どこから来たか（X・そのほかの SNS・検索・リンク・直接の5つの分け方だけ。来たページのアドレスは残しません）も、日ごとの人数だけを数えます。1人1日1回を見分けるための端末の番号は3日で消します）</li>
+          <li>アクセスの記録: ページやデータを取りに来た時刻・アドレス・ブラウザの種類・国、IP アドレスなど。サーバーを置いている Cloudflare の仕組みに7日間だけ残り、不具合の調べと、来た人の数の把握だけに使います</li>
           <li>端末の中だけに保存するもの（音の設定・図鑑の写し）。サーバーには送りません</li>
           <li>発走の通知を受け取ると決めたとき（任意）: ブラウザの会社が発行する通知の送り先（URL）と、表示の言葉。予想したレースの発走を知らせるためだけに使い、「通知をやめる」で消します。届かなくなった送り先も消します</li>
           <li>Google・LINE・X とつないだとき（任意）: そのアカウントの番号（提供元が決めた、あなたを見分ける番号）だけを残します。名前・メールアドレス・写真は残しません（X は、番号を受け取る窓口が名前とユーザー名もいっしょに返しますが、残しません。投稿の権限は求めません）。ほかの端末で同じ記録をよびだすためだけに使います</li>
@@ -221,7 +222,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <p>見る人に合わせた広告は、<a href="https://adssettings.google.com/" target="_blank" rel="noopener">Google の広告設定</a>で止められます。ほかの広告の会社のクッキーは、<a href="https://www.aboutads.info/" target="_blank" rel="noopener">www.aboutads.info</a> で止められます。広告の会社がクッキーをどう扱うかは、<a href="https://policies.google.com/technologies/ads?hl=ja" target="_blank" rel="noopener">Google の広告に関するポリシー</a>をご覧ください。</p>
         <p>広告は、お金を賭けることとは関係ありません。本サービスの pt は無料で配るもので、売り買い・換金はできません。</p>
         <h2>4. 保存する期間</h2>
-        <p>遊んだ記録は、サービスを続けている間保存します。引き継ぎのコードは24時間で消えます。</p>
+        <p>遊んだ記録は、サービスを続けている間保存します。引き継ぎのコードは24時間で消えます。アクセスの記録は7日で消えます。</p>
         <h2>5. 消してほしいとき</h2>
         <p>ブラウザのクッキーを消すと、この端末と記録のつながりはなくなります。サーバーの記録を消してほしいときは、問い合わせ先までご連絡ください。</p>
         <h2>6. 変更</h2>
@@ -402,6 +403,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <h2>What we handle</h2>
         <ul class="guide"><li>A random device ID (cookie)</li><li>A one-way code made from part of your IP address and browser, used only against abuse</li><li>Your game records (duck name, look, choices, results, ranks, picks)</li><li>If you came from a shared link: which link (retirement card or challenge) you came from. Used only to give the welcome pt to you and the person who shared, and to stop abuse</li><li>Daily counts of how far people play (fixed events such as hatching an egg, reaching race 2 or pressing share; only the number of people per day is kept; whether you came back from the day before and where you came from are also counted only as daily numbers, in five broad groups: X, other social media, search, links, direct. We do not keep the address of the page you came from. The device ID used to count each person once is deleted after 3 days)</li><li>Settings kept only on your device (sound, a copy of your duck book)</li><li>If you link Google, LINE or X (optional): we keep only that account's ID number. We do not keep your name, email or photo (X returns your name and username together with the ID, but we do not keep them, and we never ask for permission to post). It is used only to load your records on other devices</li></ul>
         <p>If you choose to get race-start notifications (optional), we keep the push address issued by your browser vendor and your display language, only to tell you when a race you picked starts. "Stop notifications" deletes it.</p>
+        <p>Access logs (time, page address, browser type, country, IP address and similar) are kept by our hosting provider Cloudflare for 7 days, and used only to fix problems and to see how many people visit.</p>
         <h2>Use and sharing</h2>
         <p>To decide and save results, show ranks and pick counts, prevent abuse, and improve the service with anonymous totals. We do not share data except as required by law.</p>
         <h2>Ads</h2>

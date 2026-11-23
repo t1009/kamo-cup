@@ -27,6 +27,12 @@ VAPID_SUBJECT = ""
 # 通知を1回（1分）に送る数。無料の Workers は40まで（1レースに5回 × この数が、送れる人数）
 KAMO_PUSH_BATCH = "40"
 
+# Workers Logs（D280。持ち主の依頼）: リクエストごとの記録を Cloudflare に残す（有料プランは月2,000万件まで込み・7日で消える）。
+# IP などを含むので、プライバシーの説明にも書いた。全部を残す（人が少ないうちは間引かない）
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 [assets]
 directory = "./dist"
 binding = "ASSETS"
