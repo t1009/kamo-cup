@@ -88,6 +88,10 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
     (m) => `Longest: ${L(m[1]!).toLowerCase()} (note ${m[2]}), ${L(m[3]!).toLowerCase()} (note ${m[4]})`,
   ],
   [/^3つの区間が同じ長さ、(.+?)（メモ (.)）$/, (m) => `All sections equal, ${L(m[1]!).toLowerCase()} (note ${m[2]})`],
+  // 結果の画面の決め手の1行（D315。「。」で分けて1つずつ訳す）
+  [/^決め手は(陸|水|空)の区間（(\d+)位）$/, (m) => `Key: ${L(m[1]!)} (${ordinal(Number(m[2]))})`],
+  [/^(走りこみ|泳ぎこみ|飛びこみ)が効いた$/, (m) => `${L(m[1]!)} paid off`],
+  [/^足りなかったのは(陸|水|空)の区間（(\d+)位）$/, (m) => `Weak spot: ${L(m[1]!)} (${ordinal(Number(m[2]))})`],
   // ふりかえり
   [
     /^区間の順位：(.+)（(\d+)羽中）$/,

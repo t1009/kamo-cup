@@ -43,6 +43,7 @@ const retire: KamoCardData = {
   ],
   topPercent: 1,
   trials: 500,
+  rankReal: true,
   title: rarityTitle(1),
   readHits: 3,
   readOf: 3,

@@ -3192,3 +3192,18 @@ details.how-more[open] {
   display: block;
   margin-top: 4px;
 }
+
+/* かんたんな出走前（D314）: 2戦目からも、はじめは「おまかせで出走」とカモだけ。「自分で選ぶ」で開く */
+.simple-hide {
+  display: none !important;
+}
+.manual-row {
+  margin: 4px 0 12px;
+}
+
+/* 結果の画面の決め手の1行（D315） */
+.key-line {
+  margin: 4px 0;
+  font-size: 14px;
+  color: var(--cream);
+}

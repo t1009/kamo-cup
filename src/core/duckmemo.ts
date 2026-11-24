@@ -23,6 +23,7 @@ import {
   type Section,
   type Training,
   type Weather,
+  TRAINING_LABEL,
   trainedSection,
 } from './duckrace.ts';
 
@@ -234,12 +235,37 @@ export const rankGood = (rank: number, n: number): boolean => rank <= Math.ceil(
 export const rankBad = (rank: number, n: number): boolean => rank > n - Math.ceil(n / RANK_PART);
 
 /** 区間の種類ごとの、そのカモの順位（そのレースの頭数の中で。コースにない区間は 0）。 */
-export function sectionRanks(result: RaceResult, me: number, course: Course): number[] {
+export function sectionRanks(result: Pick<RaceResult, 'splits'>, me: number, course: Pick<Course, 'segments'>): number[] {
   return SECTIONS.map((s, i) => {
     if (!course.segments.some((g) => g.kind === s)) return 0;
     const mine = result.splits[me]![i]!;
     return 1 + result.splits.filter((x, j) => j !== me && x[i]! < mine).length;
   });
+}
+
+/** 決め手とみなす区間の順位（この順位まで）。 */
+const KEY_GOOD_RANK = 3;
+
+/**
+ * 結果の画面の「決め手」の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。
+ * いちばん良かった区間（KEY_GOOD_RANK 位まで）を決め手、いちばん悪かった区間（頭数の半分より下）を足りなかった区間として書く。
+ * 調教した区間が決め手なら「〇〇が効いた」。どちらもなければ空（中くらいばかりのときに文を足さない）。
+ * @param size 出走した頭数
+ */
+export function raceKeyLine(result: Pick<RaceResult, 'splits'>, me: number, course: Pick<Course, 'segments'>, training: Training | null, size: number): string {
+  const ranks = sectionRanks(result, me, course);
+  const on = SECTIONS.flatMap((s, i) => (ranks[i] ? [{ s, r: ranks[i] }] : []));
+  if (!on.length) return '';
+  const best = on.reduce((a, x) => (x.r < a.r ? x : a));
+  const worst = on.reduce((a, x) => (x.r > a.r ? x : a));
+  const parts: string[] = [];
+  if (best.r <= KEY_GOOD_RANK) {
+    parts.push(`決め手は${SECTION_LABEL[best.s]}の区間（${best.r}位）`);
+    if (training && trainedSection(training) === best.s) parts.push(`${TRAINING_LABEL[training]}が効いた`);
+  }
+  // 区間が1つだけのコースで、決め手と同じ区間なら書かない（頭数が少ないとき）
+  if (worst.r > size / 2 && (worst !== best || !parts.length)) parts.push(`足りなかったのは${SECTION_LABEL[worst.s]}の区間（${worst.r}位）`);
+  return parts.join('。');
 }
 
 /**

@@ -354,6 +354,10 @@ export const EN: Record<string, string> = {
   '次のレースで衰えきります。KAMO CUP に出られるのは、いまだけです': 'It fades after the next race. This is your last chance to enter the KAMO CUP',
   'KAMO CUP に出る': 'Enter the KAMO CUP',
   ひとやすみ: 'Break',
+  '自分で選ぶ（レース・調教・エサ）': 'Choose myself (race, training, food)',
+  '「おまかせで出走」で、そのまま走れます。レース・調教・エサを選ぶなら「自分で選ぶ」':
+    'Press "Auto race" to run right away. To pick the race, training and food, press "Choose myself"',
+  'おすすめのレース・調教・エサで、そのまま走ります': 'Runs right away with the suggested race, training and food',
   '前に行くカモ（大逃げ・逃げ・先行）が多いレースは、差し・追い込みが届きやすい':
     'With many front-runners (Runaway, Leader, Front), closers and late chargers get there',
   '前に行くカモがいないレースは、逃げが残りやすい': 'With no front-runners, a leader tends to hold on',

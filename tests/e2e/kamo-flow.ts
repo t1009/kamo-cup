@@ -105,6 +105,15 @@ async function noOverflow(page: Page, where: string): Promise<void> {
   assert.ok(w[0] <= w[1], `${where}: 横にはみ出しています（${w[0]} > ${w[1]}）`);
 }
 
+/** 出走前で「自分で選ぶ」を押して、レース・調教・エサの欄を開く（D314。もう開いていれば何もしない）。 */
+async function openManual(page: Page): Promise<void> {
+  const b = await page.$('[data-manual]:visible');
+  if (!b) return;
+  await b.click();
+  // レースが選べるときはレースの札が、1つだけのときは調教の札が出る
+  await page.waitForSelector('[data-o]:visible, [data-t]:visible');
+}
+
 /**
  * 出走前の手順（レースを選ぶ → 調教 → エサ → 作戦）をして、出走する。
  * shot を渡すと、置き場所（E2E_SHOTS）があるときだけ、出走前とレースの画面を残す（見本。リポジトリの中には書かない）。
@@ -123,6 +132,15 @@ async function runOneRace(page: Page, k: number, width: number, shot?: string): 
     await page.click('[data-auto]');
     auto = true;
   } else {
+    // 2戦目からも、はじめは「おまかせで出走」とカモだけ。レース・調教・エサは「自分で選ぶ」で開く（D314。辛口レビューの「字の壁」）
+    if (k === 1) {
+      assert.equal(await page.locator('[data-t]:visible').count(), 0, '2戦目なのに、はじめから調教の札が出ている');
+      assert.equal(await page.locator('[data-o]:visible').count(), 0, '2戦目なのに、はじめからレースの札が並んでいる');
+      assert.equal(await page.locator('[data-manual]:visible').count(), 1, '2戦目の出走前に「自分で選ぶ」がない');
+      if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/paddock-simple-${width}.png`, fullPage: true });
+      assert.equal(await page.locator('.fx-legend:visible').count(), 0, '2戦目なのに、はじめから「速・伸・気」の説明が出ている');
+    }
+    await openManual(page);
     if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
     // 2戦目は調教「ふれあう」で信頼を上げる（D196）。読みメモの信頼は 0 → 次の出走前に 1
     const bond = k === 1;
@@ -927,7 +945,7 @@ async function cupFlow(width: number, n: number): Promise<void> {
   await shot('sg-result');
   await page.click('[data-next]');
   // KAMO CUP（SG）のあとも走れるので、そのまま次の出走前に進むこともある（D204・D208）
-  await page.waitForSelector('.season-box, [data-qs], [data-start]');
+  await page.waitForSelector('.season-box, [data-qs], [data-start], [data-auto]');
   say(
     `${width}px: KAMO CUP（SG）（G1 を勝った ${n}羽が申し込む → ${n >= SG_SIZE ? '10羽そろって15分後に発走' : '取り消し・申し込み直し → 21時に名物のカモと10羽立て・予想'} → 結果）`,
   );
@@ -1165,6 +1183,7 @@ async function tactics6Flow(width: number): Promise<void> {
   await page.waitForSelector('[data-run]');
   await page.click('[data-run]');
   await page.waitForSelector('[data-start]', { state: 'attached' });
+  await openManual(page);
   if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
   await page.click('[data-t="swim"]');
   await page.click('[data-t-ok]');

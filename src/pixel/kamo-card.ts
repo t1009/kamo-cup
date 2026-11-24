@@ -282,9 +282,17 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
     drawText(r, lab, x + Math.round((L.box - textWidth(lab) * ls) / 2), BY + 58, 'cream', ls);
   });
 
-  // そのカモだけの肩書き（いちばん大きく。D211）。順位は、本物のプレイヤーと比べたときだけ小さく添える（人が少ないうちの、でたらめに育てたカモとの比べは出さない）
-  drawText(r, rankLine(d) ?? (d.en ? 'Title' : '肩書き'), RX, 438, 'cream', 2);
-  drawText(r, d.title, RX, 472, 'yellow', fitScale(d.title, RW, [5, 4, 3, 2]));
+  // 本物のプレイヤーと比べたときは「上位〇%」をいちばん大きく（D316。辛口レビューの「上位〇%が見つからない」。AGENTS.md の「珍しさが一目で分かる」）。
+  // 「〇人の中で」と肩書きは、その上に小さく。比べる人が少ないうち（でたらめに育てたカモとの比べ）は、前のとおり肩書きをいちばん大きく（D211）
+  const rank = rankBig(d);
+  if (rank) {
+    const head = `${rank.of}　${d.title}`;
+    drawText(r, head, RX, 440, 'cream', fitScale(head, RW, [2, 1]));
+    drawText(r, rank.big, RX, 476, 'yellow', fitScale(rank.big, RW, [5, 4, 3]));
+  } else {
+    drawText(r, d.en ? 'Title' : '肩書き', RX, 438, 'cream', 2);
+    drawText(r, d.title, RX, 472, 'yellow', fitScale(d.title, RW, [5, 4, 3, 2]));
+  }
 
   // 下の行: 読み当て（2つ以上当てたときだけ。外したのを見せたくない人が多い）・応援して外れた見物人
   const foot = d.en
@@ -438,11 +446,18 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   // そのカモだけの肩書き（いちばん大きく。D211）と、本物の順位（あるときだけ）
   // マスの下の格の字と、肩書きの見出しのあいだを少しあける（D241）
   y += box + 80;
-  drawCenter(r, rankLine(d) ?? (d.en ? 'Title' : '肩書き'), CX, y, 'cream', 3);
-  y += 60;
-  const ts = fitScale(d.title, STORY_TITLE_W, [7, 6, 5, 4, 3]);
-  drawCenter(r, d.title, CX, y + 40, 'yellow', ts);
-  y += 160;
+  // 本物の順位があるときは「上位〇%」をいちばん大きく（D316）。ないときは肩書きをいちばん大きく（D211）
+  const rank = rankBig(d);
+  if (rank) {
+    drawCenter(r, rank.of, CX, y, 'cream', 3);
+    drawCenter(r, rank.big, CX, y + 56, 'yellow', fitScale(rank.big, STORY_TITLE_W, [7, 6, 5, 4]));
+    drawCenter(r, d.title, CX, y + 180, 'cream', fitScale(d.title, STORY_TITLE_W, [3, 2]));
+  } else {
+    drawCenter(r, d.en ? 'Title' : '肩書き', CX, y, 'cream', 3);
+    const ts = fitScale(d.title, STORY_TITLE_W, [7, 6, 5, 4, 3]);
+    drawCenter(r, d.title, CX, y + 100, 'yellow', ts);
+  }
+  y += 220;
 
   // 読み当て・見物人（横のカードと同じ決まり）
   const foot = d.en
@@ -462,10 +477,11 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
 /** 縦のカードで、肩書きを書ける幅（ドット）。 */
 const STORY_TITLE_W = 960;
 
-/** 本物のプレイヤーと比べた順位の一行（でたらめに育てたカモとの比べなら null。D211）。 */
-function rankLine(d: KamoCardData): string | null {
+/** 本物のプレイヤーと比べた順位（大きく出す「上位〇%」と、小さく添える「〇人の中で」。でたらめに育てたカモとの比べなら null。D211・D316）。 */
+function rankBig(d: KamoCardData): { big: string; of: string } | null {
   if (!d.rankReal) return null;
-  return d.en ? `Top ${d.topPercent}% of ${d.trials.toLocaleString('en-US')} players` : `${d.trials.toLocaleString('en-US')}人の中で 上位 ${d.topPercent}%`;
+  const n = d.trials.toLocaleString('en-US');
+  return d.en ? { big: `Top ${d.topPercent}%`, of: `of ${n} players` } : { big: `上位 ${d.topPercent}%`, of: `${n}人の中で` };
 }
 
 /** 文字が幅に収まる、いちばん大きい倍率（どれも収まらなければ、いちばん小さいもの）。 */

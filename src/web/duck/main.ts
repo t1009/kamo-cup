@@ -178,6 +178,7 @@ import { DEFAULT_PREP, HANDICAP_BACK, HCAP_LABEL, handicapStep, type VersusPrep 
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
 import {
   optionFit,
+  raceKeyLine,
   raceReview,
   readMemo,
   recommendedTraining,
@@ -2128,6 +2129,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const easy = first && album0.days.length === 0 && album0.raised.length === 0;
   /** 見出しの番号（はじめての1戦目はレースの欄をしまうので、調教から 1 にする。仮想ユーザーのレビュー 2026-11-21）。 */
   const stepNo = (k: number): number => (easy ? k - 1 : k);
+  // 2戦目からも、はじめは「おまかせで出走」とカモだけ（D314。辛口レビューの「字の壁」で、結局おまかせを押し続ける）。レース・調教・エサの欄と説明は「自分で選ぶ」で開く（開いた人は、次からも開いたまま）
+  const simple = !first && !manualPref();
   const waitText = opts.length > 1 ? tr('レース・調教・エサを選ぶと出走') : tr('調教とエサを選ぶと出走');
   // 分かっている好物ときらいなエサ（版5は、とくべつなエサの好物ときらいなエサも。D277）
   const lovedFoods = new Set(c.races.filter((x) => x.food && (Boolean(x.clues?.loveSection) || x.clues?.liked === 'love')).map((x) => x.food!));
@@ -2139,10 +2142,11 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   };
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${cupRace ? tr('KAMO CUP（最後の1戦）') : esc(stageTitle(c))}</div>
-    ${guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
+    ${simple ? guide('「おまかせで出走」で、そのまま走れます。レース・調教・エサを選ぶなら「自分で選ぶ」') : guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
     <div data-risk-slot>${cupRace ? '' : riskLine(c, option?.grade ?? c.stage)}</div>
     <div data-room-votes></div>
-    <div class="auto-pick adv"><button class="go dot" data-auto>${tr('おまかせで出走')}</button><span class="small muted">${tr('おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から')}</span></div>
+    <div class="auto-pick adv"><button class="go dot" data-auto>${tr('おまかせで出走')}</button><span class="small muted">${simple ? tr('おすすめのレース・調教・エサで、そのまま走ります') : tr('おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から')}</span></div>
+    ${simple ? `<div class="center manual-row"><button type="button" class="btn dot" data-manual>${tr('自分で選ぶ（レース・調教・エサ）')}</button></div>` : ''}
     ${
       first
         ? `<section class="frame first-run"><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('、はじめての出走')}</h2>
@@ -2194,6 +2198,15 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
      <div class="center"><button class="link" data-home>${tr('今日のカモへ')}</button></div>`);
   app.querySelector('[data-home]')?.addEventListener('click', () => void seasonHome(), { once: true });
   const goBtn = app.querySelector<HTMLButtonElement>('[data-start]')!;
+  // かんたんな出走前（D314）: 選ぶ欄と説明をしまう。「おまかせで出走」なら、調教とエサのようすだけ見せる。「自分で選ぶ」なら全部
+  if (simple) app.querySelectorAll('.adv:not(.auto-pick), .step-box, .go-dock').forEach((el) => el.classList.add('simple-hide'));
+  app.querySelector('[data-manual]')?.addEventListener('click', (ev) => {
+    sfx('tap');
+    setManualPref(true);
+    (ev.currentTarget as HTMLElement).closest('.manual-row')?.remove();
+    app.querySelectorAll('.simple-hide').forEach((el) => el.classList.remove('simple-hide'));
+    refresh();
+  });
   app.querySelector<HTMLDetailsElement>('[data-memo]')?.addEventListener('toggle', (ev) => setMemoOpen((ev.currentTarget as HTMLDetailsElement).open));
   let fieldInfo: { field: Entrant[]; option: RaceOption; marks: string[]; odds: number[] | null; crowd: number[] | null } | null = null;
   let betLane: number | null = null;
@@ -2561,6 +2574,10 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   app.querySelector<HTMLButtonElement>('[data-auto]')?.addEventListener('click', () => {
     sfx('tap');
     autoGo = true;
+    // かんたんな出走前（D314）: 調教とエサのようす（手ごたえ）は見せる。選ぶ札と説明はしまったまま
+    app.querySelector('.manual-row')?.remove();
+    app.querySelectorAll('.step-box.simple-hide, .go-dock.simple-hide').forEach((el) => el.classList.remove('simple-hide'));
+    app.querySelectorAll('.step-box .adv').forEach((el) => el.classList.add('simple-hide'));
     autoPick();
   });
   // はじめての人の1戦目: 選ぶ欄をしまって、おすすめで決める（出走表とやる気は見える。D183）
@@ -2894,6 +2911,22 @@ function memoOpen(): boolean {
     return false;
   }
 }
+/** 出走前で「自分で選ぶ」を開いた人か（D314。端末に覚える。覚えられなければ、かんたんなまま）。 */
+function manualPref(): boolean {
+  try {
+    return localStorage.getItem('kamo_paddock_manual') === '1';
+  } catch {
+    return false;
+  }
+}
+/** 出走前で「自分で選ぶ」を開いたことを端末に覚える（次の出走前からも開いたまま）。 */
+function setManualPref(on: boolean): void {
+  try {
+    localStorage.setItem('kamo_paddock_manual', on ? '1' : '0');
+  } catch {
+    /* 覚えられなくても遊べる */
+  }
+}
 /** 読みメモを開いておくかを端末に覚える。 */
 function setMemoOpen(open: boolean): void {
   try {
@@ -3142,6 +3175,14 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   // 勝ったほかの人のカモ（ゴースト）の数
   const beat = rc.outcome ? rc.outcome.beat : me >= 0 ? result.order.slice(place).filter((i) => field[i]!.owner).length : 0;
   const senkoN = field.filter((e) => isFront(e.tactic)).length;
+  // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
+  const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length);
+  const keyHtml = keyLine
+    ? `<div class="key-line" data-key-line>${keyLine
+        .split('。')
+        .map((x) => esc(trx(x)))
+        .join(lang === 'en' ? '. ' : '。')}</div>`
+    : '';
   const sixTactics = c !== null && tacticsFor(rulesOfCareer(c)).length > TACTICS.length;
   const extraReview = [
     ...(rc.tactic
@@ -3165,7 +3206,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${myDuck(c.look, DUCK_SCALE_CARD, happy ? 'joy' : place >= SAD_PLACE ? 'sad' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
         <div class="dot hero-line${champ ? ' champ' : ''}">${champ ? `${trx(careerHead(rc.outcome!.career))}${lang === 'en' ? '!' : '！'}` : happy ? (up ? (rc.outcome!.career.stage === 'retired' ? `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('に届いた！（今日はここまで）')}` : `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}`) : ticketNow ? tr('KAMO CUP の出走権を獲得！') : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
-        ${retNote ? `<div class="retire-note" data-retire-note>${tr(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${boostLine}${learnedLine}${curedLine}${albumLine}
+        ${keyHtml}${retNote ? `<div class="retire-note" data-retire-note>${tr(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${boostLine}${learnedLine}${curedLine}${albumLine}
         ${retiredNow ? '' : `<div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : '↓'}</span>` : ''}</div>${after.note ? `<div class="small mot-note">${esc(tr(after.note))}</div>` : ''}`}</div></div>`
     }
     ${demo ? betText : ''}

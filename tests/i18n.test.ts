@@ -86,6 +86,8 @@ describe('コアの文の英語（trx.ts）', () => {
         out.prep.motivationNotes.forEach(check);
         const me = field.findIndex((e) => e.isPlayer);
         memo.raceReview(field, res, me, out.prep.option.course, out.prep.option.weather, choice.training).forEach(check);
+        // 決め手の1行（D315）は「。」で分けて1つずつ訳す
+        memo.raceKeyLine(res, me, out.prep.option.course, choice.training, field.length).split('。').filter(Boolean).forEach(check);
         history.push(out.career.races[out.career.races.length - 1]!.clues ?? {});
         const m = memo.readMemo(history, memo.TRUST_MAX);
         core.SECTIONS.forEach((s) => m.sections[s].notes.forEach(check));
