@@ -117,9 +117,9 @@ import {
   sectionOrder,
   type DuckRecord,
   DAY_RACES_MAX,
-  DAY_OUT_PLACE,
   gradedWinner,
   outStreakNeed,
+  outStreakOf,
   retireByResults,
   type Career,
   type Course,
@@ -720,12 +720,8 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   const byResults = retireByResults(c);
   const retireRule =
     byResults && gradedWinner(c) ? tr('重賞を勝ったカモは、6着以下で引退（4着・5着なら走りつづけます）。いつでも自分で引退させられます。') : null;
-  const streakNow = (() => {
-    let n = 0;
-    const same = (s: string) => (c.stage === 'junkessho' ? s === 'junkessho' || s === 'g2' : s === c.stage);
-    for (let k = c.races.length - 1; k >= 0 && same(c.races[k]!.stage) && c.races[k]!.place >= DAY_OUT_PLACE; k--) n++;
-    return n;
-  })();
+  // いまのクラスで4着以下が続いている回数（版6は格上・格下のレースも数える。D311）
+  const streakNow = outStreakOf(c);
   const rule = done
     ? canNextEgg
       ? countsForRank(v.week, 1)

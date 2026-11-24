@@ -1905,6 +1905,17 @@ function outStreak(races: readonly Pick<RaceRecord, 'stage' | 'place'>[], stage:
   for (let k = races.length - 1; k >= 0 && same(races[k]!.stage) && races[k]!.place >= DAY_OUT_PLACE; k--) n++;
   return n;
 }
+/** 4着以下の続きを、レースの格ではなく、そのときのクラスで数える決まりの版（D311。版5までは格上のレースで数え直しになっていた）。 */
+const OUT_RUN_RULES = 6;
+/** 引退の理由に「4着以下が続いた」と出す回数（版6。OUT_STREAK_V5 の回数）。 */
+const OUT_RUN_NOTE = 3;
+
+/** いまのクラスで、4着以下が続いている回数（画面の「あと何回で引退」に使う。版6は格上・格下のレースも数える。D311）。 */
+export function outStreakOf(c: Career): number {
+  if (rulesOf(c) >= OUT_RUN_RULES) return c.outRun ?? 0;
+  return outStreak(c.races, c.stage);
+}
+
 /**
  * 決まりの版（D117）。公開したあとに決まりを変えるときは、新しい版を、次の月曜からの週に足す（週の途中のシーズンは、始めた週の版のまま再現する）。
  * 画面とサーバーは、どちらも週（卵の日付）から版を決めるので、同じ結果になる。古い画面のまま新しい版の週になったら、画面が開き直しを頼む（/api/kamo/me の rules）。
@@ -2246,6 +2257,8 @@ export interface Career {
   earn?: number;
   /** いちばん上まで行ったクラスの番号（未勝利戦 0・L 1・重賞 2・G1 3。D109）。 */
   peak?: number;
+  /** いまのクラスで、4着以下が続いている回数（版6。格上・格下のレースも数える。クラスが上がる・下がると 0。D311）。 */
+  outRun?: number;
 }
 
 /** カモの名前（名前は自分で付けられる。src/core/duckname.ts）と、持ち主の呼び名の表は ducknames.ts（D220）。 */
@@ -3229,6 +3242,8 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   let { stage, prize, endReason } = c;
   let earn = c.earn ?? 0;
   let peak = c.peak ?? 0;
+  // 版6（D311）: いまのクラスで4着以下が続いている回数
+  let outRun = c.outRun ?? 0;
   // シーズン制（D106・D112）: 未勝利戦と L は1着で上のクラスへ。重賞は収得賞金がたまったら G1 へ。G1 の1着は優勝でシーズン終わり。7戦走ったら終わり
   if (stage !== 'retired' && rec.cup !== undefined && kamoCupRules(c)) {
     // 版3（D227）: KAMO CUP は最後の1戦。走ったら、勝っても負けても引退（G1 を勝っているので優勝の引退）
@@ -3261,10 +3276,11 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     // 早く重賞に上がったカモ（D224）は、3〜5戦目は試しの戦: 4着以下が続いても引退せず、勝てなければ5戦目のあとに L へ下がる
     const trial = stakesTrial(c, races);
     // 版5（D299）: 重賞を勝ったカモは、4着以下が続いても引退せず、6着以下を1回とったら引退。勝っていないカモは、4着以下が3回続いたら
-    const out =
-      resultRetire && wonGraded(c.races)
-        ? rec.place >= GRADED_WINNER_OUT_PLACE
-        : !trial && stage === c.stage && streakNeed && outStreak(races, c.stage) >= streakNeed;
+    // 版6（D311）: 4着以下の続きは、そのときのクラスで数える（格上挑戦の G3・G1 クラスの G2 も数える）
+    const runRules = rulesOf(c) >= OUT_RUN_RULES;
+    outRun = rec.place >= DAY_OUT_PLACE ? (c.outRun ?? 0) + 1 : 0;
+    const streak = runRules ? outRun : outStreak(races, c.stage);
+    const out = resultRetire && wonGraded(c.races) ? rec.place >= GRADED_WINNER_OUT_PLACE : !trial && stage === c.stage && streakNeed && streak >= streakNeed;
     if (trial && stage === 'junkessho' && races.length === STAKES_TRIAL_LAST && !wonSincePromotion(races)) {
       stage = 'yosen';
       earn = 0;
@@ -3346,7 +3362,10 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const cured = kuseCured(c, rec);
   const last = { ...rec, ...(learned.length ? { learned } : {}), ...(cured.length ? { cured } : {}), ...(boost ? { boost: true as const } : {}) };
   const kuse = cured.length ? { kuse: (c.kuse ?? []).filter((k) => !cured.includes(k)) } : {};
-  return { ...c, ...kuse, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak };
+  // クラスが上がる・下がったら数え直す（引退したときは、そのままにして理由のひとことに使う）
+  if (stage !== c.stage && stage !== 'retired') outRun = 0;
+  const run = rulesOf(c) >= OUT_RUN_RULES ? { outRun } : {};
+  return { ...c, ...kuse, ...run, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak };
 }
 
 /**
@@ -3361,12 +3380,18 @@ export function retireNote(c: Career): string {
   const tail = '、このレースで引退です';
   if (last.stage === 'maiden' && races.length >= maidenLimit(c) && races.every((r) => r.stage === 'maiden'))
     return `未勝利戦を${maidenLimit(c)}戦で勝てなかったので${tail}`;
-  if (careerV2(c)) {
+  // 版5（D299）からは、衰えきる戦数では引退しない。重賞を勝ったカモは6着以下で引退
+  if (retireByResults(c)) {
+    if (wonGraded(races.slice(0, -1)) && last.place >= GRADED_WINNER_OUT_PLACE && !wonG1(races))
+      return `重賞を勝ったカモが${GRADED_WINNER_OUT_PLACE}着以下だったので${tail}`;
+    if (races.length >= DAY_RACES_MAX_V2) return `今日走れる${DAY_RACES_MAX_V2}戦に届いたので${tail}`;
+  } else if (careerV2(c)) {
     if (races.length >= GROWTH[growthOf(c)].life) return `力を出しきって衰えたので${tail}`;
   } else {
     if (last.stage === 'kessho') return '';
     if (races.length >= DAY_RACES_MAX) return `今日走れる${DAY_RACES_MAX}戦に届いたので${tail}`;
   }
+  if (rulesOf(c) >= OUT_RUN_RULES) return !wonGraded(races) && (c.outRun ?? 0) >= OUT_RUN_NOTE ? `${DAY_OUT_PLACE}着以下が続いたので${tail}` : '';
   const need = DAY_OUT_STREAK[last.stage];
   if (need && outStreak(races, last.stage) >= need) return `${DAY_OUT_PLACE}着以下が続いたので${tail}`;
   return '';

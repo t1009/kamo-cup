@@ -531,6 +531,8 @@ export const EN: Record<string, string> = {
   '予想オッズは、見物人300人（仮の人たち）の予想から。': 'Odds come from the picks of 300 onlookers (made-up crowd).',
   '未勝利戦を7戦で勝てなかったので、このレースで引退です': 'No win in 7 maiden races, so this was the last race. Retiring.',
   '力を出しきって衰えたので、このレースで引退です': 'Gave it everything and is worn out. This was the last race.',
+  '重賞を勝ったカモが6着以下だったので、このレースで引退です': 'A graded-race winner finishing 6th or worse retires. This was the last race.',
+  '今日走れる20戦に届いたので、このレースで引退です': 'Reached the 20-race limit for today. This was the last race.',
   '今日走れる10戦に届いたので、このレースで引退です': "Reached today's 10-race limit. This was the last race.",
   '4着以下が続いたので、このレースで引退です': 'Finished 4th or worse too many times in a row. This was the last race.',
   大池わたりコース: 'Big Pond Swim',
