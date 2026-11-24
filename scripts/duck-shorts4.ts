@@ -284,9 +284,9 @@ function encode(entries: { file: string; sec: number }[], se: [string, number][]
 /** いつものロゴ（画面の上のタイトルと同じ絵。312×142 をそのままの大きさで。持ち主の「最後はいつものロゴでやるべき」）。 */
 const LOGO = `data:image/png;base64,${readFileSync(resolve('src/web/public/kamo-cup-title.png')).toString('base64')}`;
 
-/** 終わりの札の HTML（明るい地に問いかけ・kamocup.app を上半分に）。 */
+/** 終わりの札の HTML（ゲームと同じ紺の地に、いつものロゴ。問いかけ・kamocup.app を上半分に）。 */
 function endHtml(question: string): string {
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>body{margin:0;width:360px;height:640px;background:#6fb2e6;color:#14141f;font-family:'DotGothic16',monospace;display:flex;flex-direction:column;align-items:center;gap:18px;padding-top:70px;box-sizing:border-box;text-align:center}img{image-rendering:pixelated}.q{font-size:28px;line-height:1.3;background:#f3ead2;padding:12px 16px;box-shadow:inset 0 0 0 4px #14141f}.url{font-size:30px}.small{font-size:15px}.credit{font-size:10px}</style></head><body><div class="q">${question.split('\n').join('<br>')}</div><img src="${LOGO}" style="width:312px" alt="KAMO CUP"><div class="url">kamocup.app</div><div class="small">ブラウザで無料・登録なし<br>毎日0時に新しい卵</div><div class="credit">${CREDIT}</div></body></html>`;
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>body{margin:0;width:360px;height:640px;background:#1e2140;color:#f3ead2;font-family:'DotGothic16',monospace;display:flex;flex-direction:column;align-items:center;gap:18px;padding-top:70px;box-sizing:border-box;text-align:center}img{image-rendering:pixelated}.q{font-size:28px;line-height:1.3;background:#f3ead2;color:#14141f;padding:12px 16px;box-shadow:inset 0 0 0 4px #ffc94a}.url{font-size:30px;color:#ffc94a}.small{font-size:15px}.credit{font-size:10px}</style></head><body><div class="q">${question.split('\n').join('<br>')}</div><img src="${LOGO}" style="width:312px" alt="KAMO CUP"><div class="url">kamocup.app</div><div class="small">ブラウザで無料・登録なし<br>毎日0時に新しい卵</div><div class="credit">${CREDIT}</div></body></html>`;
 }
 
 /** 1つのシーンを撮る（ページでシーンを最後まで再生して、コマを返す）。 */
