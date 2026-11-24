@@ -74,6 +74,7 @@ export const VIA_TAGS = [
   'yt', // YouTube（ショートの説明・固定コメント）
   'x', // X のプロフィール・投稿
   'bsky', // Bluesky
+  'discord', // Discord（持ち主がいるサーバー。アプリから開くと来た元が残らず「直接」に混ざる）
   'keiba', // 競馬の人に向けた投稿（批評の施策2）
   'press', // プレスキット・紹介のページ
 ] as const;

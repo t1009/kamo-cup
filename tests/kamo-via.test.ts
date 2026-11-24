@@ -17,6 +17,7 @@ describe('来た元のしるし（D320）', () => {
   it('?via= の決まったしるしだけを読む（ほかは読まない）', () => {
     expect(VIA_TAGS).toContain('itch');
     expect(VIA_TAGS).toContain('mugen');
+    expect(VIA_TAGS).toContain('discord');
     expect(viaOf('?via=itch')).toBe('via_itch');
     expect(viaOf('?x=1&via=mugen')).toBe('via_mugen');
     expect(viaOf('?via=unknown')).toBeNull();
