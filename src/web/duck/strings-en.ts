@@ -1716,6 +1716,7 @@ export const EN: Record<string, string> = {
   '通信に時間がかかっています。電波のよいところで、もう一度試してください': 'The connection is taking too long. Please try again where the signal is better',
   'オフラインです。つながると、送れなかった記録を送ります': 'You are offline. Unsent records will be sent when you reconnect',
   '新しい版になりました。開き直すと、新しい画面になります': 'A new version is out. Reload to get it',
+  運営者情報: 'About',
   プレスキット: 'Press kit',
   'はじめは、おすすめの調教とエサで走ります。': 'For your first race, training and food are picked for you. ',
   'を押すだけ。走りを見れば、得意なことが分かってきます': ' is all you need. Watch the race to learn what your duck is good at',

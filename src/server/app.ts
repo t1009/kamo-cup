@@ -36,6 +36,7 @@ import { renderDailyCard } from '../pixel/daily-card.ts';
 import { dailyPostText } from '../core/dailypost.ts';
 import { dailyDateOk, dailyPostData } from './kamodaily.ts';
 import { pressHtml } from './presskit.ts';
+import { SITE_PATH, sitePageHtml, sitemapXml, type SitePage } from './sitepages.ts';
 import { betaView, claimSeat } from './kamobeta.ts';
 import { listFeedback, postFeedback } from './kamofeedback.ts';
 import {
@@ -749,6 +750,10 @@ export function createApp(deps: AppDeps) {
   });
   /** プレスキット（P6・D181）。説明の文・基本の情報・素材（dist/press）を1ページに。運営者と問い合わせ先は環境変数から。 */
   app.get('/press', (c) => c.html(pressHtml(deps.publicOrigin, deps.kamoOperator ?? '', deps.kamoContact ?? '')));
+  // 読みもののページ（D312。AdSense の審査と検索のため、ゲームの中の小窓と同じ文を、それぞれの URL でも開けるように）
+  for (const kind of Object.keys(SITE_PATH) as SitePage[])
+    app.get(SITE_PATH[kind], (c) => c.html(sitePageHtml(kind, deps.publicOrigin, deps.kamoOperator ?? '', deps.kamoContact ?? '')));
+  app.get('/sitemap.xml', (c) => c.body(sitemapXml(deps.publicOrigin), HTTP.okMin, { 'content-type': 'application/xml; charset=utf-8' }));
   /** トップページ。 */
   app.get('/', async (c) => kamoPage(c, null));
 

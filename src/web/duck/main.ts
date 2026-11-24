@@ -152,7 +152,7 @@ import { VIEW_H, playRace } from './race-view.ts';
 import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from './sound.ts';
-import { PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
+import { PAGE_PATH, PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { oddsMarks, simOdds } from '../../core/duckodds.ts';
 import { sourceOf, type SourceKind } from '../../core/duckcount.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
@@ -1587,7 +1587,7 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   stop = null;
   bgm(music);
   app.innerHTML = `<header class="top"><button class="kc-home" data-logo-home aria-label="${tr('トップへ')}"><img class="kc-logo" src="/kamo-cup-header.png" alt="KAMO CUP" width="152" height="42"></button><span class="top-r"><button class="snd" data-bgm aria-label="BGM" aria-pressed="${musicEnabled()}">${musicIcon()}</button><button class="snd" data-se aria-label="${tr('効果音')}" aria-pressed="${soundOn()}">${seIcon()}</button>${dateParam ? tr('<span class="pt dot">試作</span>') : ''}</span></header>${ptBarHtml()}<main>${enPunct(html)}</main>
-    ${music === 'race' ? '' : `<footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<button class="link" data-page="${k}">${tr(PAGE_TITLE[k])}</button>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材')}</div></footer>`}`;
+    ${music === 'race' ? '' : `<footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<a class="link" href="${PAGE_PATH[k]}" data-page="${k}">${tr(PAGE_TITLE[k])}</a>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><a class="link" href="/about">${tr('運営者情報')}</a><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材')}</div></footer>`}`;
   // 言葉の切りかえは、上の pt の帯と卵の画面だけ（D226。下のリンクにもあると、1画面に3つになっていた。仮想ユーザーのレビュー）
   bindPtBar();
   // 左上の KAMO CUP を押すと、トップ（今日のカモ）へ（D237。持ち主の「左上のKAMO CUPをクリックするとトップに戻った方がいい」）
@@ -1608,7 +1608,13 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
     b.setAttribute('aria-pressed', String(on));
     b.textContent = on ? tr('字をもとに戻す') : tr('字を大きく');
   });
-  app.querySelectorAll<HTMLButtonElement>('[data-page]').forEach((b) => b.addEventListener('click', () => openPage(b.dataset.page as PageKind)));
+  // 下の案内はページの URL へのリンク（D312。検索の巡回がたどれるように）。ゲームの中では、移らずに小窓で開く
+  app.querySelectorAll<HTMLElement>('[data-page]').forEach((b) =>
+    b.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      openPage(b.dataset.page as PageKind);
+    }),
+  );
   // BGM と効果音のボタン（べつべつに入れたり切ったりする。押されているときは入っている。D195）
   const mb = app.querySelector<HTMLButtonElement>('[data-bgm]')!;
   mb.addEventListener('click', () => {

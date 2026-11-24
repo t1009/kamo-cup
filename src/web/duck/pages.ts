@@ -8,6 +8,9 @@ export type PageKind = 'how' | 'stream' | 'terms' | 'privacy';
 
 export const PAGE_TITLE: Record<PageKind, string> = { how: '遊び方', stream: '配信・動画OK', terms: '利用規約', privacy: 'プライバシー' };
 
+/** ページの URL（D312。ゲームの外でも、それぞれの URL で開ける。遊び方は /guide）。 */
+export const PAGE_PATH: Record<PageKind, string> = { how: '/guide', stream: '/stream', terms: '/terms', privacy: '/privacy' };
+
 /** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。 */
 export function pageHtml(kind: PageKind, operator: string, contact: string, en = false): string {
   if (en) return pageHtmlEn(kind, operator, contact);
@@ -72,7 +75,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <h2>引退するとき</h2>
         <ul class="guide">
           <li>未勝利戦で勝てないまま、7〜9戦走った（早熟7・ふつう8・晩成9）</li>
-          <li>4着以下が3回続いた（L・重賞・G1。上のクラスに上がると数え直し）</li>
+          <li>4着以下が3回続いた（L・重賞・G1。格上・格下のレースも数える。上のクラスに上がると数え直し）</li>
           <li>重賞を勝ったカモが、6着以下をとった（4着・5着なら走りつづけます）</li>
           <li>1日に20戦走った</li>
           <li>KAMO CUP を走った</li>
@@ -292,7 +295,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <h2>When a duck retires</h2>
         <ul class="guide">
           <li>No win in 7 to 9 maiden races (early 7, normal 8, late 9)</li>
-          <li>4th or worse 3 times in a row (L, graded races and G1; the count resets when you move up)</li>
+          <li>4th or worse 3 times in a row (L, graded races and G1; races above or below your class count too; the count resets when you move up)</li>
           <li>A graded-race winner finishes 6th or worse (4th and 5th are fine)</li>
           <li>It ran 20 races in a day</li>
           <li>It ran the KAMO CUP</li>

@@ -590,6 +590,16 @@ async function play(width: number): Promise<void> {
   await page.waitForSelector('dialog.sheet[open]');
   await page.mouse.click(4, 4);
   await page.waitForSelector('dialog.sheet', { state: 'detached', timeout: 3000 });
+  // 小窓で開いても、URL は変わらない（下の案内は URL へのリンクだが、ゲームの中では移らない。D312）
+  assert.ok(!new URL(page.url()).pathname.startsWith('/terms'), '利用規約を押したら、ゲームの外のページに移った');
+  // 読みもののページは、それぞれの URL でも開ける（D312。AdSense の審査と検索のため）
+  for (const path of ['/guide', '/about']) {
+    await page.goto(`${BASE}${path}`);
+    await page.waitForSelector('h1');
+    await noOverflow(page, `${path}（${width}px）`);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/page${path.replace('/', '-')}-${width}.png`, fullPage: true });
+  }
+  say(`${width}px: 遊び方・運営者情報のページを URL で開ける`);
 
   // 次の日: 卵の画面で、育てたカモを親に選べる（血統。D128）
   await toNextMorning();
