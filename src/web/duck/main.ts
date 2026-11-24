@@ -39,8 +39,10 @@ import {
   rarityPoints,
   topPercentOf,
   raceCapAt,
+  raceTacticAt,
   raceGapAt,
   raceCapOn,
+  raceTacticOn,
   raceGapOn,
   simulateRace,
   trainingFeel,
@@ -2195,8 +2197,10 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       <div class="feel" data-feel-food></div></section>
     <div data-field></div>
      <div class="go-dock"><button class="go dot" data-start disabled>${waitText}</button></div><div class="small center err" data-go-err></div>
-     <div class="center"><button class="link" data-home>${tr('今日のカモへ')}</button></div>`);
+     <div class="center"><button class="link" data-home>${tr('今日のカモへ')}</button>${careerV2(c) && c.races.length > 0 ? `<br><button class="link small" data-retire>${tr('このカモを引退させる')}</button>` : ''}</div>`);
   app.querySelector('[data-home]')?.addEventListener('click', () => void seasonHome(), { once: true });
+  // 出走前からも引退させられる（D318。結果のあとはそのまま出走前に進むので、今日のカモの画面にしかないと見つからなかった）
+  app.querySelector('[data-retire]')?.addEventListener('click', () => confirmRetire(c));
   const goBtn = app.querySelector<HTMLButtonElement>('[data-start]')!;
   // かんたんな出走前（D314）: 選ぶ欄と説明をしまう。「おまかせで出走」なら、調教とエサのようすだけ見せる。「自分で選ぶ」なら全部
   if (simple) app.querySelectorAll('.adv:not(.auto-pick), .step-box, .go-dock').forEach((el) => el.classList.add('simple-hide'));
@@ -4881,7 +4885,7 @@ function finalMain(v: MainView): void {
       const r = v.race!;
       // 予想の画面から見るときは、見物人として（自分のカモの記録は、今週の画面から見る）
       const field = r.field.map((e) => ({ ...e, isPlayer: false }));
-      raceScreen(field, simulateRace(field, r.seed, course, r.weather, true, 'ryo', 1, raceGapOn(v.date), raceCapOn(v.date)), {
+      raceScreen(field, simulateRace(field, r.seed, course, r.weather, true, 'ryo', 1, raceGapOn(v.date), raceCapOn(v.date), raceTacticOn(v.date)), {
         title,
         course,
         weather: r.weather,
@@ -5194,21 +5198,36 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
         const course = courseOf(v.course);
         // 見物人として見る（予想の画面のレースは、だれのシーズンにも入らない）
         const field = r.field.map((e) => ({ ...e, isPlayer: false }));
-        raceScreen(field, simulateRace(field, r.seed, course, v.weather, true, 'ryo', 1, raceGapAt(Date.parse(v.startAt)), raceCapAt(Date.parse(v.startAt))), {
-          title: pickTitle(v),
-          course,
-          weather: v.weather,
-          training: null,
-          food: null,
-          marks: [],
-          bet: v.mine,
-          betBase: v.base,
-          odds: field.map((e) => v.odds[e.lane - 1] ?? 1),
-          crowd: field.map((e) => v.counts[e.lane - 1] ?? 0),
-          crowdName: tr('予想した'),
-          // 当てたら的中カード（D227。「〇人中△人だけ」をシェア）
-          hitOf: { date: '', race: v.race },
-        });
+        raceScreen(
+          field,
+          simulateRace(
+            field,
+            r.seed,
+            course,
+            v.weather,
+            true,
+            'ryo',
+            1,
+            raceGapAt(Date.parse(v.startAt)),
+            raceCapAt(Date.parse(v.startAt)),
+            raceTacticAt(Date.parse(v.startAt)),
+          ),
+          {
+            title: pickTitle(v),
+            course,
+            weather: v.weather,
+            training: null,
+            food: null,
+            marks: [],
+            bet: v.mine,
+            betBase: v.base,
+            odds: field.map((e) => v.odds[e.lane - 1] ?? 1),
+            crowd: field.map((e) => v.counts[e.lane - 1] ?? 0),
+            crowdName: tr('予想した'),
+            // 当てたら的中カード（D227。「〇人中△人だけ」をシェア）
+            hitOf: { date: '', race: v.race },
+          },
+        );
       },
       { once: true },
     ),
@@ -5276,19 +5295,23 @@ function finalLive(v: FinalView): void {
   app.querySelector('[data-see]')?.addEventListener(
     'click',
     () => {
-      raceScreen(field, simulateRace(field, v.seed!, option.course, option.weather, true, 'ryo', 1, raceGapOn(v.date), raceCapOn(v.date)), {
-        title: `${jpDay(v.date)}${tr('の予想レース')}`,
-        course: option.course,
-        weather: option.weather,
-        training: null,
-        food: null,
-        marks,
-        bet: v.mine,
-        hitOf: { date: v.date, race: 'main' },
-        odds: v.odds,
-        crowd: v.counts,
-        crowdName: tr('予想した'),
-      });
+      raceScreen(
+        field,
+        simulateRace(field, v.seed!, option.course, option.weather, true, 'ryo', 1, raceGapOn(v.date), raceCapOn(v.date), raceTacticOn(v.date)),
+        {
+          title: `${jpDay(v.date)}${tr('の予想レース')}`,
+          course: option.course,
+          weather: option.weather,
+          training: null,
+          food: null,
+          marks,
+          bet: v.mine,
+          hitOf: { date: v.date, race: 'main' },
+          odds: v.odds,
+          crowd: v.counts,
+          crowdName: tr('予想した'),
+        },
+      );
     },
     { once: true },
   );
@@ -5328,7 +5351,7 @@ function finalPractice(): void {
   go.addEventListener('click', () => {
     if (bet === null || go.dataset.done) return;
     go.dataset.done = '1';
-    raceScreen(field, simulateRace(field, option.seed, option.course, option.weather, true, 'ryo', 1, raceGapOn(date), raceCapOn(date)), {
+    raceScreen(field, simulateRace(field, option.seed, option.course, option.weather, true, 'ryo', 1, raceGapOn(date), raceCapOn(date), raceTacticOn(date)), {
       title: `${jpDay(date)}${tr('の予想レース')}`,
       course: option.course,
       weather: option.weather,

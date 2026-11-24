@@ -1183,6 +1183,8 @@ async function tactics6Flow(width: number): Promise<void> {
   await page.waitForSelector('[data-run]');
   await page.click('[data-run]');
   await page.waitForSelector('[data-start]', { state: 'attached' });
+  // 出走前からも引退させられる（D318。結果のあとはそのまま出走前に進むので、今日のカモの画面にしかないと見つからない。自分で引退は版2から）
+  assert.equal(await page.locator('[data-retire]:visible').count(), 1, '出走前に「このカモを引退させる」がない');
   await openManual(page);
   if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
   await page.click('[data-t="swim"]');

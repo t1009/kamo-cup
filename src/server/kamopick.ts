@@ -30,6 +30,7 @@ import {
   legacyTactic,
   parimutuelOdds,
   raceCapAt,
+  raceTacticAt,
   raceGapAt,
   simulateRace,
   type Entrant,
@@ -263,6 +264,7 @@ async function hourlyResult(salt: string, row: HourlyRow): Promise<NonNullable<P
     1,
     raceGapAt(Date.parse(row.start_at)),
     raceCapAt(Date.parse(row.start_at)),
+    raceTacticAt(Date.parse(row.start_at)),
   );
   return { field, seed, order: res.order, winnerLane: field[res.order[0]!]!.lane };
 }

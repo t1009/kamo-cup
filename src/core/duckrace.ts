@@ -940,6 +940,36 @@ const REAL_TACTIC_RULES = 5;
 /** 版5の作戦の速さの差の倍率（前半の控え・飛ばし、直線の伸び・ばてをまとめて小さくする）。 */
 const TACTIC_SCALE_V5 = 0.3;
 /**
+ * 作戦の位置どりを見せる決まりの版（D319。持ち主の「戦略によって動きが全く見えなくなった」）。版5・版6は、作戦の速さの差まで 0.3 倍に縮めて頭打ちにしていたので、
+ * 大逃げも追い込みも同じところ（±2m）を走っていた。版7は、前半で作戦どおりの位置（大逃げは前・追い込みは後ろ）へ動き、直線でもとにもどる足し引きを、差を縮めたあとに足す。
+ * 足し引きの合計はゼロなので、勝ち負けのつり合いは版6のまま。予想レースなどは 11/26 0時から。
+ */
+const TACTIC_SHAPE_RULES = 7;
+const TACTIC_SHAPE_FROM_MS = Date.parse('2026-11-26T00:00:00+09:00');
+/** 版7の作戦の位置（m。300m のコースで、前半の終わりに、みんなより前〈＋〉・後ろ〈−〉にいる距離。コースの長さに合わせてのびちぢみ）と、その位置まで動く前半の割合。 */
+const TACTIC_SHAPE = {
+  lead: { oonige: 10, nige: 6, senko: 2.5, jizai: 0, sashi: -6, oikomi: -10 } as Record<Tactic, number>,
+  rise: 0.25,
+} as const;
+
+/** 版7の作戦の位置どり（m）。前半 rise までに作戦の位置へ動き、直線の入り口からゴールまでで 0 にもどる（D319）。 */
+export function tacticOffset(tactic: Tactic | undefined, prog: number, raceLen: number): number {
+  if (!tactic) return 0;
+  const p = Math.min(1, Math.max(0, prog));
+  const shape = p < TACTIC_SHAPE.rise ? p / TACTIC_SHAPE.rise : p <= STRETCH ? 1 : (1 - p) / (1 - STRETCH);
+  return TACTIC_SHAPE.lead[tactic] * shape * (raceLen / RACE_LEN);
+}
+
+/** その時刻に走るレース（版1で走る予想レース・KAMO CUP・夜のレース）で、作戦の位置どりを見せるか（D319）。 */
+export function raceTacticAt(ms: number): boolean {
+  return ms >= TACTIC_SHAPE_FROM_MS;
+}
+
+/** その日（YYYY-MM-DD）の KAMO CUP・夜のレースで、作戦の位置どりを見せるか（D319。その日の0時で決める）。 */
+export function raceTacticOn(date: string): boolean {
+  return raceTacticAt(Date.parse(`${date}T00:00:00+09:00`));
+}
+/**
  * カモどうしの速さの差そのものを縮める決まりの版（D287。持ち主の「m が長すぎる。競馬でも50m差はそうそう起こらない」）。
  * 300m のレースで、走っている途中の先頭から最後方までが中央 75m（版5の D278 のあと）〜110m（版3）開いていた。
  */
@@ -1203,6 +1233,7 @@ export function bestSection(a: Ability): Section {
  * レースを走らせる。同じ出走表・種・コース・天気なら、いつも同じ結果になる。
  * @param record 再生用に毎 tick の位置を残すか（大量に回すときは false）
  * @param rules 決まりの版（2 から障害物。育成レースだけがカモの日付の版を渡す。ほかは 1）
+ * @param tacticShape 作戦の位置どりを見せるか（D319。版7の育成レースと、11/26 からの予想レース・KAMO CUP・夜のレース）
  * @param speedCap 速さの差を頭打ちにするか（D305・D306。版6の育成レースと、11/25 からの予想レース・KAMO CUP・夜のレース）
  * @param gapScale カモどうしの速さの差を縮める倍率（D287・D289。版5の育成レースと、2026-11-24 からの予想レース・KAMO CUP・夜のレースは 0.3）
  */
@@ -1216,6 +1247,7 @@ export function simulateRace(
   rules = 1,
   gapScale = rules >= REAL_GAP_RULES ? GAP_SCALE_V5 : 1,
   speedCap = rules >= SPEED_CAP_RULES,
+  tacticShape = rules >= TACTIC_SHAPE_RULES,
 ): RaceResult {
   // 作戦を守るか（D231。版3から）。忘れたカモは、このレースは自在で走る。ほかの乱数の並びを変えないよう、別の乱数で決める
   const rt = rng(seed ^ SEED_SALT.tacticWits);
@@ -1260,6 +1292,8 @@ export function simulateRace(
   const slowUntil = new Array<number>(n).fill(-1);
   const slowRate = new Array<number>(n).fill(1);
   const boostUntil = new Array<number>(n).fill(-1);
+  // 版7（D319）: いまの作戦の位置どり（m）
+  const shapeOff = new Array<number>(n).fill(0);
   const events: RaceEvent[] = [];
   const effects: RaceResult['effects'] = [];
   const track: number[][] = [];
@@ -1570,6 +1604,12 @@ export function simulateRace(
         const d = (v - gapRef[sec]) * gapScale;
         // 頭打ち（D305）: 大きく離れた能力ほど、速さの差が伸びない
         v = gapRef[sec] + (speedCap ? SPEED_GAP_CAP * Math.tanh(d / SPEED_GAP_CAP) : d);
+      }
+      // 版7（D319）: 作戦の位置どり。前半で作戦どおりの位置へ動き、直線でもとにもどる（差し引きゼロなので、勝ち負けのつり合いは版6のまま。差を縮める計算のあとに足すので、見える）
+      if (tacticShape) {
+        const off = tacticOffset(e.tactic, prog, raceLen);
+        v += off - shapeOff[i]!;
+        shapeOff[i] = off;
       }
       if (t < fireUntil[i]!) v += FIRE.speed;
       // 版6・11/25 からの予想レースなど（D307）: 開きを縮めたぶん、ハプニングで遅くなる・止まる分も小さく（当たると勝てない、にしない）
@@ -1936,6 +1976,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   // 版6（D305・D306）: 能力の差が距離に出すぎないよう、速さの差を頭打ちに。条件のゆるいわざ（スタートダッシュ・ラストスパート）を決まりきらないように。
   // 版5の 11/24 0時に間に合わなかったので、11/25 の卵から（D306）
   { version: 6, from: '2026-11-25' },
+  // 版7（D319）: 作戦の速さの足し引きを、速さの差を縮める計算のあとに足す（版5・版6は作戦の分まで縮めて、作戦で動きが変わらなくなっていた）
+  { version: 7, from: '2026-11-26' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;
