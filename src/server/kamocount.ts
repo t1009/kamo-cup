@@ -5,11 +5,12 @@
  */
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
+import { HTTP } from './http.ts';
 import { ISO_DATE_LEN } from './time.ts';
 import { PERMILLE, PERMILLE_PER_PERCENT } from './numbers.ts';
-import { SOURCE_KINDS } from '../core/duckcount.ts';
+import { SOURCE_KINDS, VIA_KINDS } from '../core/duckcount.ts';
 
-export { SOURCE_KINDS, sourceOf } from '../core/duckcount.ts';
+export { SOURCE_KINDS, VIA_KINDS, sourceOf, viaOf } from '../core/duckcount.ts';
 
 /** 数える出来事（この順で、ひとつ前からどれだけ残ったかを見る）。 */
 export const COUNT_EVENTS = [
@@ -27,10 +28,21 @@ export const COUNT_EVENTS = [
   'return', // 前の日にも開いた端末が、また開いた（次の日も来た。北極星。サーバーが open から数える）
   'egg_view', // 今日の卵の画面を見た（開いた → 卵を割った のあいだ）
   ...SOURCE_KINDS, // 開いたときの来た元（5つの分け方だけ）
+  ...VIA_KINDS, // 開いたアドレスの ?via= のしるし（D320。投稿サイト・記事ごと）
 ] as const;
 /** 画面からは送れない出来事（サーバーが数える）。 */
 const SERVER_ONLY: readonly CountEvent[] = ['return'];
 export type CountEvent = (typeof COUNT_EVENTS)[number];
+
+/** 来た元ごとにも数える出来事（D320。サーバーが「hatch:via_itch」のような名前で足す。画面からは送れない）。 */
+const BY_SOURCE: readonly CountEvent[] = ['hatch', 'race2', 'return'];
+/** 来た元ごとの数（開いた・卵を割った・2戦目・次の日も来た）。 */
+export interface SourceFunnel {
+  open: number;
+  hatch: number;
+  race2: number;
+  return: number;
+}
 
 /** 1人1日1回を見分ける記録を残す日数。 */
 const SEEN_KEEP_DAYS = 3;
@@ -45,7 +57,7 @@ function daysBefore(date: string, n: number): string {
 }
 
 /** 出来事を1回だけ数える（同じ人の同じ日の2回目からは数えない）。数えたら true。 */
-async function countOnce(ctx: GameCtx, playerId: string, date: string, name: CountEvent): Promise<boolean> {
+async function countOnce(ctx: GameCtx, playerId: string, date: string, name: string): Promise<boolean> {
   const res = await ctx.db.run('INSERT OR IGNORE INTO kamo_count_seen (date, name, player_id) VALUES (?, ?, ?)', date, name, playerId);
   if (res.changes === 0) return false;
   await ctx.db.run('INSERT INTO kamo_count (date, name, n) VALUES (?, ?, 1) ON CONFLICT (date, name) DO UPDATE SET n = n + 1', date, name);
@@ -65,13 +77,39 @@ export function fromHosting(org: string): boolean {
   return HOSTING_ORG.test(org);
 }
 
-/** 出来事を1つ数える（同じ人の同じ日の2回目からは数えない）。データセンターの回線からは数えない（D283）。 */
+/**
+ * その人がその日に開いたときの来た元（D320）。?via= のしるしがあれば、しるしを先にする。なければ、先に数えた来た元。どちらもなければ null。
+ */
+async function sourceOn(ctx: GameCtx, playerId: string, date: string): Promise<string | null> {
+  const row = await ctx.db.get<{ name: string }>(
+    `SELECT name FROM kamo_count_seen WHERE date = ? AND player_id = ? AND (substr(name, 1, 4) = 'via_' OR substr(name, 1, 4) = 'src_')
+     ORDER BY substr(name, 1, 4) = 'via_' DESC, rowid LIMIT 1`,
+    date,
+    playerId,
+  );
+  return row?.name ?? null;
+}
+
+/** 来た元ごとの数に1つ足す（D320）。来た元が分からなければ足さない。 */
+async function countBySource(ctx: GameCtx, playerId: string, date: string, name: CountEvent, sourceDate: string): Promise<void> {
+  const src = await sourceOn(ctx, playerId, sourceDate);
+  if (src) await countOnce(ctx, playerId, date, `${name}:${src}`);
+}
+
+/** 運営の端末か（D321。数えに入れない）。 */
+async function isStaff(ctx: GameCtx, playerId: string): Promise<boolean> {
+  return (await ctx.db.get('SELECT 1 AS x FROM kamo_staff WHERE player_id = ?', playerId)) !== undefined;
+}
+
+/** 出来事を1つ数える（同じ人の同じ日の2回目からは数えない）。データセンターの回線（D283）と運営の端末（D321）からは数えない。 */
 export async function countEvent(ctx: GameCtx, playerId: string, date: string, raw: unknown, network = ''): Promise<{ ok: true }> {
   const name = raw && typeof raw === 'object' ? (raw as { name?: unknown }).name : undefined;
   if (typeof name !== 'string' || !(COUNT_EVENTS as readonly string[]).includes(name) || SERVER_ONLY.includes(name as CountEvent))
     throw new GameError('数えられない出来事です');
   if (fromHosting(network)) return { ok: true };
-  const first = await countOnce(ctx, playerId, date, name as CountEvent);
+  if (await isStaff(ctx, playerId)) return { ok: true };
+  const first = await countOnce(ctx, playerId, date, name);
+  if (first && BY_SOURCE.includes(name as CountEvent)) await countBySource(ctx, playerId, date, name as CountEvent, date);
   if (first && name === 'open') {
     // その日の最初の1件のときだけ、古い見分けの記録を消す（毎回は消さない）
     await ctx.db.run('DELETE FROM kamo_count_seen WHERE date < ?', daysBefore(date, SEEN_KEEP_DAYS));
@@ -82,17 +120,34 @@ export async function countEvent(ctx: GameCtx, playerId: string, date: string, r
       'open',
       playerId,
     );
-    if (yesterday) await countOnce(ctx, playerId, date, 'return');
+    // 次の日も来たは、前の日に開いたときの来た元にも足す（D320）
+    if (yesterday && (await countOnce(ctx, playerId, date, 'return'))) await countBySource(ctx, playerId, date, 'return', daysBefore(date, 1));
   }
   return { ok: true };
 }
 
+/** 管理の集計の1日分: 人数・ひとつ前から残った割合・来た元ごとの数（D320）。 */
+export interface CountRow {
+  date: string;
+  counts: Record<CountEvent, number>;
+  rates: Record<string, number | null>;
+  bySource: Record<string, SourceFunnel>;
+}
+
+/** 1日分の行から、来た元ごとの数（開いた・卵を割った・2戦目・次の日も来た）をまとめる（D320）。 */
+function sourceFunnels(rows: readonly { name: string; n: number }[]): Record<string, SourceFunnel> {
+  const out: Record<string, SourceFunnel> = {};
+  const at = (src: string) => (out[src] ??= { open: 0, hatch: 0, race2: 0, return: 0 });
+  for (const r of rows) {
+    const [stage, src] = r.name.split(':');
+    if (src !== undefined && (BY_SOURCE as readonly string[]).includes(stage ?? '')) at(src)[stage as keyof SourceFunnel] = Number(r.n);
+    else if (r.name.startsWith('via_') || r.name.startsWith('src_')) at(r.name).open = Number(r.n);
+  }
+  return out;
+}
+
 /** 日ごとの人数と、ひとつ前の出来事から残った割合（管理用）。 */
-export async function countReport(
-  ctx: GameCtx,
-  today: string,
-  days: number,
-): Promise<{ date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }[]> {
+export async function countReport(ctx: GameCtx, today: string, days: number): Promise<CountRow[]> {
   const span = Math.max(1, Math.min(REPORT_DAYS_MAX, Math.floor(days)));
   const from = daysBefore(today, span - 1);
   // 次の日も来た割合は、前の日に開いた人数とくらべるので、1日前から読む
@@ -101,7 +156,7 @@ export async function countReport(
     daysBefore(from, 1),
   );
   const openOn = (d: string) => Number(rows.find((r) => r.date === d && r.name === 'open')?.n ?? 0);
-  const out: { date: string; counts: Record<CountEvent, number>; rates: Record<string, number | null> }[] = [];
+  const out: CountRow[] = [];
   for (let k = 0; k < span; k++) {
     const date = daysBefore(today, k);
     const counts = Object.fromEntries(COUNT_EVENTS.map((e) => [e, 0])) as Record<CountEvent, number>;
@@ -110,6 +165,7 @@ export async function countReport(
     out.push({
       date,
       counts,
+      bySource: sourceFunnels(rows.filter((r) => r.date === date)),
       rates: {
         '着地→遊ぶ': rate('land', 'land_play'),
         '開いた→卵': rate('open', 'hatch'),
@@ -125,4 +181,52 @@ export async function countReport(
     });
   }
   return out;
+}
+
+/** 運営の端末の番号の頭として受け付ける形（6文字以上。番号は 32文字の 16進）。 */
+const STAFF_PREFIX = /^[0-9a-f]{6,32}$/;
+/** 一覧に出す端末の番号の頭の長さ（番号そのものは cookie なので、全部は出さない）。 */
+const STAFF_SHOW_LEN = 6;
+/** だれの端末かのメモの長さの上限（字）。 */
+const STAFF_NOTE_MAX = 40;
+/** 当てはまる端末を探すときに読む数（2つ見つかれば、あいまいと分かる）。 */
+const STAFF_MATCH_LIMIT = 2;
+
+/** 端末の番号の頭を確かめる（形が違えば断る）。 */
+function staffPrefix(raw: unknown): string {
+  if (typeof raw !== 'string' || !STAFF_PREFIX.test(raw)) throw new GameError('端末の番号の頭を、6文字以上（0-9 と a-f）で入れてください');
+  return raw;
+}
+
+/**
+ * 運営の端末の印をつける（D321。管理用）。端末の番号の頭（6文字以上）で、最近数えた端末か、カモを走らせた端末から1つ探す。
+ * 見つからない・2つ以上に当てはまるときは断る。
+ */
+export async function addStaff(ctx: GameCtx, rawPrefix: unknown, rawNote: unknown): Promise<{ playerId: string; note: string }> {
+  const prefix = staffPrefix(rawPrefix);
+  const note = typeof rawNote === 'string' ? rawNote.slice(0, STAFF_NOTE_MAX) : '';
+  const like = `${prefix}%`;
+  const hits = await ctx.db.all<{ player_id: string }>(
+    'SELECT player_id FROM kamo_count_seen WHERE player_id LIKE ? UNION SELECT player_id FROM kamo_run WHERE player_id LIKE ? LIMIT ?',
+    like,
+    like,
+    STAFF_MATCH_LIMIT,
+  );
+  const [hit] = hits;
+  if (!hit) throw new GameError('その番号の端末は見つかりません', HTTP.notFound);
+  if (hits.length > 1) throw new GameError('2人以上の端末に当てはまります。もっと長く入れてください', HTTP.conflict);
+  await ctx.db.run('INSERT OR REPLACE INTO kamo_staff (player_id, note, created_at) VALUES (?, ?, ?)', hit.player_id, note, new Date(ctx.now()).toISOString());
+  return { playerId: hit.player_id.slice(0, STAFF_SHOW_LEN), note };
+}
+
+/** 運営の端末の一覧（D321。番号は頭の6文字だけ）。 */
+export async function listStaff(ctx: GameCtx): Promise<{ playerId: string; note: string }[]> {
+  const rows = await ctx.db.all<{ player_id: string; note: string }>('SELECT player_id, note FROM kamo_staff ORDER BY created_at');
+  return rows.map((r) => ({ playerId: r.player_id.slice(0, STAFF_SHOW_LEN), note: r.note }));
+}
+
+/** 運営の端末の印を外す（D321。番号の頭で）。 */
+export async function removeStaff(ctx: GameCtx, rawPrefix: unknown): Promise<{ removed: number }> {
+  const res = await ctx.db.run('DELETE FROM kamo_staff WHERE player_id LIKE ?', `${staffPrefix(rawPrefix)}%`);
+  return { removed: res.changes };
 }

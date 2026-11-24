@@ -156,7 +156,7 @@ import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from './sound.ts';
 import { PAGE_PATH, PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { oddsMarks, simOdds } from '../../core/duckodds.ts';
-import { sourceOf, type SourceKind } from '../../core/duckcount.ts';
+import { sourceOf, viaOf, type SourceKind, type ViaKind } from '../../core/duckcount.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
@@ -2781,7 +2781,7 @@ function watchDayChange(): void {
  * 1人1日1回だけ数えるので、何度呼んでもよい。
  */
 function count(
-  name: 'open' | 'land' | 'land_play' | 'hatch' | 'race1' | 'race2' | 'retire' | 'share' | 'final_pick' | 'duel_run' | 'egg_view' | SourceKind,
+  name: 'open' | 'land' | 'land_play' | 'hatch' | 'race1' | 'race2' | 'retire' | 'share' | 'final_pick' | 'duel_run' | 'egg_view' | SourceKind | ViaKind,
 ): void {
   // 検索エンジンなどの自動の見回りは数えない（D270。人の数を見たいので）
   if (BOT_UA.test(navigator.userAgent)) return;
@@ -5464,6 +5464,9 @@ async function boot(): Promise<void> {
       // 来た元（D270。5つの分け方だけ。アドレスは送らない）。ログインから戻ったとき・通知から開いたときは来た元を数えない（D275）
       const qs = new URLSearchParams(location.search);
       if (!qs.has('account') && !qs.has('from')) count(sourceOf(document.referrer, location.pathname, location.host));
+      // 来た元のしるし（D320）: 投稿サイト・記事のリンクの ?via=itch など。決まったしるしだけ
+      const via = viaOf(location.search);
+      if (via) count(via);
       const me = (await res.json()) as { key?: unknown; today?: unknown };
       if (typeof (me as { operator?: unknown }).operator === 'string') operator = (me as { operator: string }).operator;
       // 決まりの版（D117）: サーバーのほうが新しければ、この画面は古い。開き直してもらう（古い決まりで走ると、サーバーではねられる）

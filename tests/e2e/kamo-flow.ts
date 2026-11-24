@@ -228,7 +228,8 @@ async function play(width: number): Promise<void> {
 
   // 卵を割る（次の日の朝。毎日の卵）
   await toNextMorning();
-  await page.goto(`${BASE}/duck.html`);
+  // 投稿サイトのリンク（?via=itch。D320）から来た人として開く。卵を割ると、しるしごとの数に入る
+  await page.goto(`${BASE}/duck.html?via=itch`);
   await page.waitForSelector('[data-egg]');
   await noOverflow(page, `卵（${width}px）`);
   await a11yBasics(page, `卵（${width}px）`);
@@ -1388,7 +1389,12 @@ try {
     {
       const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=30`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as {
         counts: Record<string, number>;
+        bySource: Record<string, { open: number; hatch: number }>;
       }[];
+      // 来た元のしるし（D320）: ?via=itch で開いた人が卵を割った
+      const itch = rep.reduce((a, d) => a + (d.bySource.via_itch?.hatch ?? 0), 0);
+      assert.ok(itch >= 1, '?via=itch から来て卵を割った人が数えられていない');
+      say(`来た元のしるし: itch から卵を割った ${itch} 人`);
       // 時計を何日も進めるので、日ごとの人数を足し合わせる
       const n: Record<string, number> = {};
       for (const d of rep) for (const [k, v] of Object.entries(d.counts)) n[k] = (n[k] ?? 0) + v;

@@ -56,3 +56,37 @@ export function sourceOf(referrer: string, path: string, self = SELF_HOST): Sour
   if (ref && host !== self) return 'src_link';
   return 'src_direct';
 }
+
+/**
+ * 来た元のしるし（D320。批評の施策3）。投稿サイト・記事・宣伝に貼るリンクに ?via=itch のようにつけ、どこから来て卵を割ったかを分ける。
+ * 決まったしるしだけを読む（好きな文字を入れても数えない。人や場所の細かいことは残さない）。?from= は通知から開いたとき（D275）に使っているので、別の名前にした。
+ */
+export const VIA_TAGS = [
+  'mugen', // フリーゲーム夢現
+  'itch', // itch.io
+  'game16', // 無料ゲームnet
+  'plicy', // PLiCy
+  'gamejolt', // Game Jolt
+  'newgrounds', // Newgrounds
+  'zenn', // Zenn の記事
+  'qiita', // Qiita の記事
+  'note', // note の記事
+  'yt', // YouTube（ショートの説明・固定コメント）
+  'x', // X のプロフィール・投稿
+  'bsky', // Bluesky
+  'keiba', // 競馬の人に向けた投稿（批評の施策2）
+  'press', // プレスキット・紹介のページ
+] as const;
+export type ViaTag = (typeof VIA_TAGS)[number];
+/** しるしの出来事の名前（via_itch など）。 */
+export const VIA_KINDS = VIA_TAGS.map((t) => `via_${t}` as const);
+export type ViaKind = `via_${ViaTag}`;
+
+/**
+ * 開いたアドレスの ?via= から、しるしの出来事の名前を読む（決まったしるしでなければ null）。
+ * @param search location.search（? から）
+ */
+export function viaOf(search: string): ViaKind | null {
+  const v = new URLSearchParams(search).get('via');
+  return v !== null && (VIA_TAGS as readonly string[]).includes(v) ? (`via_${v}` as ViaKind) : null;
+}

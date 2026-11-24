@@ -19,7 +19,7 @@ import {
 import { secureHeaders } from 'hono/secure-headers';
 import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
-import { countEvent, countReport } from './kamocount.ts';
+import { addStaff, countEvent, countReport, listStaff, removeStaff } from './kamocount.ts';
 import { fillGhostsFor, getSeason, nextEgg, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
 import { cancelSg, cupMine, cupTick, enterSg, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
 import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamoduel.ts';
@@ -260,6 +260,20 @@ export function createApp(deps: AppDeps) {
   app.get('/api/admin/kamo/counts', async (c) => {
     requireAdmin(c);
     return c.json(await countReport(ctx, jstDate(ctx.now()), Number(c.req.query('days') ?? COUNT_REPORT_DAYS_DEFAULT)));
+  });
+  /** 運営の端末（D321。数えに入れない）: 一覧・印をつける（{ prefix, note }）・外す（?prefix=） */
+  app.get('/api/admin/kamo/staff', async (c) => {
+    requireAdmin(c);
+    return c.json(await listStaff(ctx));
+  });
+  app.post('/api/admin/kamo/staff', async (c) => {
+    requireAdmin(c);
+    const body = (await c.req.json().catch(() => null)) as { prefix?: unknown; note?: unknown } | null;
+    return c.json(await addStaff(ctx, body?.prefix, body?.note));
+  });
+  app.delete('/api/admin/kamo/staff', async (c) => {
+    requireAdmin(c);
+    return c.json(await removeStaff(ctx, c.req.query('prefix')));
   });
   /** 遊んだ人のひとこと（D185）。?days=7 */
   app.get('/api/admin/kamo/feedback', async (c) => {
