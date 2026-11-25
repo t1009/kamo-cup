@@ -667,6 +667,8 @@ export interface RaceResult {
   staminaLeft?: number[];
   /** スタミナを使いきった tick（使いきらなければ -1。版8から。D327）。[出走表の順] */
   spentAt?: number[];
+  /** 直線で前が壁になって、抜け出せなかった tick の数（版8から。D327）。[出走表の順] */
+  walled?: number[];
 }
 
 /**
@@ -1005,6 +1007,37 @@ const PACE_BURN: Record<Pace, number> = { slow: 0.85, mid: 1, high: 1.25 };
 const TACTIC_BURN: Record<Tactic, number> = { oonige: 1.25, nige: 1.15, senko: 1.07, jizai: 1, sashi: 0.95, oikomi: 0.92 };
 /** ペースの速さをどれだけ受けるか（前の組にいるほど 1 に近い）。 */
 const PACE_EXPOSURE: Record<Tactic, number> = { oonige: 1, nige: 1, senko: 0.8, jizai: 0.4, sashi: 0.15, oikomi: 0 };
+/**
+ * 末脚（D327。持ち主の「差しと追い込みで使い切れない場合、後方のままで終わってしまうことあるかな」）。
+ * 直線に入ったとき、ゴールまでふつうに走るのに要るスタミナ＋reserve より多く残っている分（SPURT_CAP まで）を、ゴールまでに使いきり、
+ * 1 につき m m（300m のコース）前に出る。talk 以上ためていれば、自分のカモの実況で「末脚」。
+ */
+const SPURT = { m: 20, reserve: 0.04, talk: 0.1 } as const;
+/**
+ * 末脚に使えるスタミナの上限（ペースごと。D327。持ち主の「使い切れないまま終わることもあり得る」）。
+ * スローは前も脚が残っていて瞬発力の勝負になり、ためた脚を使いきれない（脚を余す）。ハイは前がばてて、ためた脚をぜんぶ使える。
+ */
+const SPURT_CAP: Record<Pace, number> = { slow: 0.1, mid: 0.2, high: 0.3 };
+/**
+ * 前が壁（D327。持ち主の「前が壁になることもある」）。直線ですぐ前がふさがり、外にも出られないと、そこから ticks tick（かしこさ +1 ごとに perWits 短く。
+ * minTicks より短くはしない）は抜け出せない。そのあいだは末脚が止まり、1 tick に slow m 遅くなる。壁になるのは1レースに1度まで。
+ * かしこいカモ（かしこさ +1 以上）は、外がだめなら内のすき間も突く。
+ */
+const WALL = { slow: 0.3, ticks: 16, perWits: 4, minTicks: 6 } as const;
+/** ふりかえりで「脚を余した」とするスタミナの残り（これ以上）と着順（これより後ろ。1着が 1）。 */
+const LEFTOVER = { left: 0.12, place: 2 } as const;
+/** ふりかえりで「使いきった」とするスタミナの残り（これより少ない）。 */
+const USED_UP = 0.05;
+
+/**
+ * ゴールのときのスタミナのふりかえり（D327）。
+ * left は残り 0〜1、spentAt は使いきった tick（まだなら -1）、place は着順（1着が 1）、walled は直線で前が壁になったか。
+ */
+export function staminaReview(left: number, spentAt: number, place: number, walled: boolean): string {
+  if (spentAt >= 0) return 'スタミナが切れて、最後にばてた';
+  if (left >= LEFTOVER.left) return place <= LEFTOVER.place ? '' : walled ? '前が壁になって、脚を余した' : '脚を余して届かなかった';
+  return left < USED_UP ? 'スタミナを使いきって走った' : '';
+}
 
 /**
  * 最後の区間の種類で変わる有利不利（D327。持ち主の「最後が土だったらこうとか、最後が空だと逆転しづらいとか」）。PACE_END に足す。
@@ -1522,6 +1555,18 @@ export function simulateRace(
       : 0,
   );
   let leadSpentSaid = false;
+  // 末脚（D327）: 直線に入ったときの進み（まだなら -1）、使う予定のスタミナ、いまの前に出た分（m）
+  const spurtFrom = new Array<number>(n).fill(-1);
+  const spurtPlan = new Array<number>(n).fill(0);
+  const spurtOff = new Array<number>(n).fill(0);
+  const spurtScale = SPURT.m * (raceLen / RACE_LEN);
+  // 前が壁（D327）: この tick に前がふさがって抜け出せないか、その tick の数、壁のあいだに進んだ分（末脚が進まない分）、前の tick の進み
+  const walledNow = new Array<boolean>(n).fill(false);
+  // 前が壁が解ける tick（まだ壁になっていなければ 0）
+  const wallUntil = new Array<number>(n).fill(0);
+  const walledTicks = new Array<number>(n).fill(0);
+  const wallLost = new Array<number>(n).fill(0);
+  const lastProg = new Array<number>(n).fill(0);
   // 気まぐれは、レースごとの機嫌（種で決まる）
   const whim = entrants.map((e) => (hasTrait(e.ability, 'kimagure') ? (r() - RAND_CENTER) * WHIM.spread : 0));
   const rankOf = () => {
@@ -1583,7 +1628,14 @@ export function simulateRace(
     // 好位差しができる位置か（D234。版3の先行。直線で先頭のすぐ後ろ）
     const kouiAt = (i: number, prog: number): boolean =>
       entrants[i]!.tactic === 'senko' && prog > STRETCH && rankNow[i]! >= 1 && rankNow[i]! <= KOUI.maxRank && leadPos - pos[i]! <= KOUI.gap;
-    // フリーレーン（D156）: 先行はラチ沿いへ、差しは外めにかまえ、自在は自分の枠の1つ内あたり（D200）。どのカモも少し左右にゆれ、迷子・気まぐれは大きくふらつく。最後の直線で前がふさがったら外へ持ち出す。
+    // その横の位置（lane）で、すぐ前（BLOCK_AHEAD m 以内）にカモがいるか
+    const boxedAt = (i: number, lane: number): boolean =>
+      pos.some((p, j) => j !== i && finish[j] === Infinity && p > pos[i]! && p - pos[i]! < BLOCK_AHEAD && Math.abs(lat[j]! - lane) < LANE_OVERLAP);
+    // 版8（D327）: その横の位置へ動けないか（すぐ横にカモがいるか、動いた先もすぐ前がふさがっている）
+    const sideShut = (i: number, lane: number): boolean =>
+      boxedAt(i, lane) ||
+      pos.some((p, j) => j !== i && finish[j] === Infinity && Math.abs(p - pos[i]!) < LAT_OUT_GAP && Math.abs(lat[j]! - lane) < LANE_OVERLAP);
+    // フリーレーン（D156）:先行はラチ沿いへ、差しは外めにかまえ、自在は自分の枠の1つ内あたり（D200）。どのカモも少し左右にゆれ、迷子・気まぐれは大きくふらつく。最後の直線で前がふさがったら外へ持ち出す。
     // 横に動けるのは、動く先のすぐ横（前後 1.5m）にカモがいないときだけ。前を走るカモから先に動く（でたらめの数は使わない）
     for (const i of [...pos.keys()].sort((a, b) => pos[b]! - pos[a]!)) {
       if (finish[i] !== Infinity) continue;
@@ -1595,11 +1647,28 @@ export function simulateRace(
       else want = home[i]! + swayAt(i, t);
       want = Math.max(0, Math.min(latMax, want));
       if (wobbly[i] && e.isPlayer && t === SWAY.talkTick) say(t, 'kitsune', `${name(i)}、まっすぐ走れず、ふらふら……`, i);
+      // 版8（D327）: 前が壁のあいだは、横にも動けない
+      walledNow[i] = t < wallUntil[i]!;
+      if (walledNow[i]) continue;
       if (prog > STRETCH && !isFront(e.tactic)) {
-        let blocked = false;
-        for (let j = 0; j < n; j++)
-          if (j !== i && finish[j] === Infinity && pos[j]! > pos[i]! && pos[j]! - pos[i]! < BLOCK_AHEAD && Math.abs(lat[j]! - lat[i]!) < LANE_OVERLAP)
-            blocked = true;
+        const blocked = boxedAt(i, lat[i]!);
+        // 版8（D327）: 前が壁。外へ1つ出る先も、（かしこいカモは）内へ1つ入る先もふさがっている
+        if (blocked && paceOn) {
+          const wits = statOf(e.ability, 'wits');
+          const out = Math.min(latMax, Math.round(lat[i]!) + 1);
+          const inner = Math.max(0, Math.round(lat[i]!) - 1);
+          const outShut = out === Math.round(lat[i]!) || sideShut(i, out);
+          const innerShut = wits < 1 || inner === Math.round(lat[i]!) || sideShut(i, inner);
+          if (outShut && innerShut && wallUntil[i] === 0) {
+            wallUntil[i] = t + Math.max(WALL.minTicks, WALL.ticks - Math.max(0, wits) * WALL.perWits);
+            walledNow[i] = true;
+            continue;
+          }
+          if (outShut && !innerShut) {
+            lat[i] = Math.max(inner, lat[i]! - LAT_SPEED);
+            continue;
+          }
+        }
         if (blocked) {
           want = Math.min(latMax, Math.round(lat[i]!) + 1);
           if (e.isPlayer && !talked.has(`${i}:out`)) {
@@ -1787,6 +1856,27 @@ export function simulateRace(
       }
       // 版8（D327）: スタミナの減り。使いきったら、そこから遅くなる（ばてる）
       if (pace) {
+        // 末脚: 直線に入ったら、ゴールまでに要る分より多いスタミナを、ゴールまでに使いきって前に出る
+        if (prog > STRETCH && spurtFrom[i]! < 0) {
+          spurtFrom[i] = prog;
+          spurtPlan[i] = Math.min(SPURT_CAP[pace], Math.max(0, gauge[i]! - (1 - prog) * burn[i]! - SPURT.reserve));
+          if (e.isPlayer && spurtPlan[i]! >= SPURT.talk) say(t, 'kuma', `${name(i)}、ためた脚で末脚を伸ばす！`, i);
+        }
+        // 前が壁: 末脚が止まり（壁のあいだの進みは、末脚に数えない）、少し遅くなる
+        if (walledNow[i] && spurtFrom[i]! >= 0) {
+          wallLost[i] = wallLost[i]! + prog - lastProg[i]!;
+          v -= WALL.slow;
+          if (walledTicks[i] === 0 && e.isPlayer) say(t, 'kitsune', `${name(i)}、前が壁！ 抜け出せない`, i);
+          walledTicks[i] = walledTicks[i]! + 1;
+        }
+        lastProg[i] = prog;
+        if (spurtPlan[i]! > 0) {
+          const from = spurtFrom[i]!;
+          const off = spurtPlan[i]! * Math.min(1, Math.max(0, (prog - from - wallLost[i]!) / (1 - from))) * spurtScale;
+          v += off - spurtOff[i]!;
+          gauge[i] = gauge[i]! - (off - spurtOff[i]!) / spurtScale;
+          spurtOff[i] = off;
+        }
         if (gauge[i]! <= 0) v -= GAUGE.spentSlow;
         gauge[i] = gauge[i]! - (Math.max(0, v) / raceLen) * burn[i]!;
         if (gauge[i]! <= 0 && spentAt[i]! < 0) {
@@ -2013,7 +2103,7 @@ export function simulateRace(
     obstacles,
     len: raceLen,
     ...(rules >= TACTIC_WITS_RULES ? { forgot } : {}),
-    ...(pace ? { pace, staminaLeft: gauge.map((x) => Math.max(0, x)), spentAt } : {}),
+    ...(pace ? { pace, staminaLeft: gauge.map((x) => Math.max(0, x)), spentAt, walled: walledTicks } : {}),
   };
 }
 

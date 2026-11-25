@@ -46,6 +46,7 @@ import {
   PACE_LABEL,
   PACE_HINT,
   PACE_REVIEW,
+  staminaReview,
   PACE_RULES,
   predictPace,
   FINAL_TIP,
@@ -3197,6 +3198,9 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const senkoN = field.filter((e) => isFront(e.tactic)).length;
   // 版8（D327）: 走ったレースのペース
   const paceNow = result.pace;
+  // 版8（D327）: 自分のカモのスタミナのふりかえり（ばてた・前が壁で脚を余した・脚を余した・使いきった）
+  const staminaText = paceNow && me >= 0 ? staminaReview(result.staminaLeft?.[me] ?? 0, result.spentAt?.[me] ?? -1, place, (result.walled?.[me] ?? 0) > 0) : '';
+  const staminaLine = staminaText ? `${tr('。')}${tr(staminaText)}` : '';
   // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
   const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length);
   const keyHtml = keyLine
@@ -3210,7 +3214,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     ...(rc.tactic
       ? [
           paceNow
-            ? `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${tr('」。ペースは「{p}」。{r}', { p: tr(PACE_LABEL[paceNow]), r: tr(PACE_REVIEW[paceNow]) })}`
+            ? `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${tr('」。ペースは「{p}」。{r}', { p: tr(PACE_LABEL[paceNow]), r: tr(PACE_REVIEW[paceNow]) })}${staminaLine}`
             : `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${sixTactics ? tr('」。このレースの前に行くカモは') : tr('」。このレースの先行は')}${senkoN}${tr('羽')}${senkoN >= SENKO_CROWD ? tr('（前が競り合ってばてやすい）') : ''}`,
         ]
       : []),

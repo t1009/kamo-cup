@@ -15,6 +15,7 @@ import {
   raceTacticOn,
   rng,
   simulateRace,
+  staminaReview,
   type Entrant,
   type Pace,
   type Section,
@@ -59,7 +60,8 @@ function paceStats(rules: number, n: number) {
     const s = [...row].sort((a, b) => b - a);
     if (s[0]! - s[1]! < 1) close++;
     if (s[0]! - s[1]! >= 5) wide++;
-    maxSpread = Math.max(maxSpread, Math.max(...row) - Math.min(...row));
+    // 開きはコースの長さに比べて（長いコースほど開く）
+    maxSpread = Math.max(maxSpread, (Math.max(...row) - Math.min(...row)) / len);
     const b = by[res.pace ?? 'mid'];
     b.races++;
     b.fr += field.filter((e) => FRONT.includes(e.tactic!)).length;
@@ -174,7 +176,7 @@ describe('レースのペース（D327）', () => {
     expect(s.front.high).toBeLessThan(0.85);
   }, 300_000);
 
-  it('版8でも、ならすと作戦ごとの勝ちはつり合い、ゴールで1m未満の差は4割未満・5m以上は2割以上、開きは 70m 未満', () => {
+  it('版8でも、ならすと作戦ごとの勝ちはつり合い、ゴールで1m未満の差は4割未満・5m以上は2割以上、開きはコースの長さの18%未満', () => {
     const s = paceStats(8, 2000);
     for (const t of ALL_TACTICS) {
       expect(s.share[t], t).toBeGreaterThan(0.6);
@@ -184,7 +186,7 @@ describe('レースのペース（D327）', () => {
     expect(s.wide).toBeGreaterThan(0.2);
     // 版7は1m未満が46%（ゴールで団子）
     expect(paceStats(7, 400).close).toBeGreaterThan(0.4);
-    expect(s.maxSpread).toBeLessThan(70);
+    expect(s.maxSpread).toBeLessThan(0.18);
   }, 300_000);
 
   it('版7（11/26 の卵）と、11/26 までの予想レースなどは前のまま（ペースなし）', () => {
@@ -279,5 +281,99 @@ describe('スタミナの減り（D327。持ち主の「スタミナを消費し
     expect(res.staminaLeft).toHaveLength(8);
     for (const x of res.staminaLeft!) expect(x).toBeGreaterThanOrEqual(0);
     expect(simulateRace(field, 7, VARIED_COURSES[0]!, 'hare', false, 'ryo', 7).staminaLeft).toBeUndefined();
+  });
+});
+
+/** 後ろで控える作戦（差し・追い込み）の、末脚・脚を余す・前が壁（版8・D327）。自分のカモは追い込みか差し。 */
+function closerStats(n: number) {
+  const left: Record<Pace, { sum: number; n: number; backLeft: number }> = {
+    slow: { sum: 0, n: 0, backLeft: 0 },
+    mid: { sum: 0, n: 0, backLeft: 0 },
+    high: { sum: 0, n: 0, backLeft: 0 },
+  };
+  const wall = { n: 0, place: 0, left: 0 };
+  const open = { n: 0, place: 0, left: 0 };
+  let spurtTalk = 0;
+  let wallTalk = 0;
+  let playerWalled = 0;
+  for (let k = 0; k < n; k++) {
+    const r = rng(k * 7919 + 13);
+    const field: Entrant[] = Array.from({ length: 8 }, (_, i) => ({
+      name: `d${i}`,
+      lane: i + 1,
+      ability: makeAbility(rng(k * 131 + i * 17 + 3), 0),
+      cond: 0,
+      look: i,
+      tactic: i === 0 ? (k % 2 ? 'oikomi' : 'sashi') : cpuTactic(8, r()),
+      isPlayer: i === 0,
+    }));
+    const course = VARIED_COURSES[k % VARIED_COURSES.length]!;
+    const res = simulateRace(field, 5000 + k, course, 'hare', true, 'ryo', 8);
+    field.forEach((e, i) => {
+      if (!BACK.includes(e.tactic!)) return;
+      const l = res.staminaLeft![i]!;
+      const place = res.order.indexOf(i) + 1;
+      const b = left[res.pace!];
+      b.n++;
+      b.sum += l;
+      if (place >= 6 && l >= 0.12) b.backLeft++;
+      const w = (res.walled?.[i] ?? 0) > 0 ? wall : open;
+      w.n++;
+      w.place += place;
+      w.left += l;
+    });
+    if (res.events.some((ev) => ev.i === 0 && ev.text.includes('末脚'))) spurtTalk++;
+    if ((res.walled?.[0] ?? 0) > 0) {
+      playerWalled++;
+      if (res.events.some((ev) => ev.i === 0 && ev.text.includes('前が壁'))) wallTalk++;
+    }
+  }
+  const avg = (x: { sum: number; n: number }) => x.sum / Math.max(1, x.n);
+  const rate = (x: { backLeft: number; n: number }) => x.backLeft / Math.max(1, x.n);
+  return {
+    leftSlow: avg(left.slow),
+    leftHigh: avg(left.high),
+    backLeftSlow: rate(left.slow),
+    backLeftHigh: rate(left.high),
+    wallShare: wall.n / Math.max(1, wall.n + open.n),
+    wallPlace: wall.place / Math.max(1, wall.n),
+    openPlace: open.place / Math.max(1, open.n),
+    wallLeft: wall.left / Math.max(1, wall.n),
+    openLeft: open.left / Math.max(1, open.n),
+    spurtTalk: spurtTalk / n,
+    playerWalled,
+    wallTalk,
+  };
+}
+
+describe('差し・追い込みの末脚と弱み（D327。持ち主の「使い切れないまま終わることもあり得る」「前が壁になることもある」）', () => {
+  it('ハイペースでは、ためたスタミナを末脚で使いきる。スローは瞬発力の勝負で、脚を余して届かないことがある', () => {
+    const c = closerStats(1500);
+    expect(c.leftHigh).toBeLessThan(0.08);
+    expect(c.leftSlow - c.leftHigh).toBeGreaterThan(0.05);
+    expect(c.backLeftSlow).toBeGreaterThan(0.15);
+    expect(c.backLeftSlow - c.backLeftHigh).toBeGreaterThan(0.1);
+  }, 300_000);
+
+  it('直線で前がふさがって外にも出られないと「前が壁」: 末脚が止まり、着順が落ちてスタミナが余る', () => {
+    const c = closerStats(1500);
+    expect(c.wallShare).toBeGreaterThan(0.08);
+    expect(c.wallShare).toBeLessThan(0.4);
+    expect(c.wallPlace - c.openPlace).toBeGreaterThan(0.5);
+    expect(c.wallLeft - c.openLeft).toBeGreaterThan(0.015);
+    expect(c.playerWalled).toBeGreaterThan(20);
+    expect(c.wallTalk).toBe(c.playerWalled);
+  }, 300_000);
+
+  it('自分のカモが脚をためて直線に入ると、実況で「末脚」', () => {
+    expect(closerStats(300).spurtTalk).toBeGreaterThan(0.5);
+  }, 300_000);
+
+  it('ふりかえりのひとこと: ばてた・前が壁で脚を余した・脚を余した・使いきった', () => {
+    expect(staminaReview(0, 30, 6, false)).toBe('スタミナが切れて、最後にばてた');
+    expect(staminaReview(0.3, -1, 6, true)).toBe('前が壁になって、脚を余した');
+    expect(staminaReview(0.3, -1, 6, false)).toBe('脚を余して届かなかった');
+    expect(staminaReview(0.3, -1, 1, false)).toBe('');
+    expect(staminaReview(0.02, -1, 5, false)).toBe('スタミナを使いきって走った');
   });
 });

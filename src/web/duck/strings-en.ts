@@ -232,6 +232,13 @@ export const EN: Record<string, string> = {
   'ペースが速い！ 前のカモは最後まで持つか': 'A fast pace! Can the front-runners last?',
   'スタミナが切れた！ 脚が止まる': 'runs out of stamina! The legs stop',
   '前でスタミナが切れた！': 'runs out of stamina up front!',
+  // 末脚と、差し・追い込みの弱み（D327）
+  'ためた脚で末脚を伸ばす！': 'unleashes the saved-up kick!',
+  '前が壁！ 抜け出せない': 'is boxed in! No way through',
+  'スタミナが切れて、最後にばてた': 'Ran out of stamina and faded at the end',
+  '前が壁になって、脚を余した': 'Got boxed in and finished with legs to spare',
+  脚を余して届かなかった: 'Had legs to spare but could not get there',
+  スタミナを使いきって走った: 'Used up every bit of stamina',
   '最後が陸のコースは、後ろから差しやすい': 'Courses that end on land favor closers',
   '最後が空のコースは、逆転しづらい（前が残りやすい）': 'Courses that end in the sky are hard to come back on (the front tends to hold)',
   '最後が水のコースは、粘り比べ（持久力がものを言う）': 'Courses that end in water are a test of stamina',
