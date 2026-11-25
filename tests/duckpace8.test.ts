@@ -17,6 +17,7 @@ import {
   simulateRace,
   type Entrant,
   type Pace,
+  type Section,
   type Tactic,
 } from '../src/core/duckrace.ts';
 
@@ -81,12 +82,86 @@ function paceStats(rules: number, n: number) {
   };
 }
 
+/** 最後の区間の種類ごとの、前に行く作戦・後ろで控える作戦・持久力の高いカモの勝ち。 */
+function byFinal(n: number): Partial<Record<Section, { fw: number; fr: number; bw: number; br: number; tw: number; tr: number }>> {
+  const out: Partial<Record<Section, { fw: number; fr: number; bw: number; br: number; tw: number; tr: number }>> = {};
+  for (let k = 0; k < n; k++) {
+    const r = rng(k * 7919 + 13);
+    const field: Entrant[] = Array.from({ length: 8 }, (_, i) => ({
+      name: `d${i}`,
+      lane: i + 1,
+      ability: makeAbility(rng(k * 131 + i * 17 + 3), 0),
+      cond: 0,
+      look: i,
+      tactic: cpuTactic(8, r()),
+    }));
+    const course = VARIED_COURSES[k % VARIED_COURSES.length]!;
+    const fin = course.segments[course.segments.length - 1]!.kind;
+    const res = simulateRace(field, 5000 + k, course, 'hare', false, 'ryo', 8);
+    const w = field[res.order[0]!]!;
+    const b = (out[fin] ??= { fw: 0, fr: 0, bw: 0, br: 0, tw: 0, tr: 0 });
+    b.fr += field.filter((e) => FRONT.includes(e.tactic!)).length;
+    b.br += field.filter((e) => BACK.includes(e.tactic!)).length;
+    b.tr += field.filter((e) => e.ability.stamina >= 7).length;
+    if (FRONT.includes(w.tactic!)) b.fw++;
+    if (BACK.includes(w.tactic!)) b.bw++;
+    if (w.ability.stamina >= 7) b.tw++;
+  }
+  return out;
+}
+
+/** コースの長さごとの、ペースの数。 */
+function byLength(n: number): Record<number, Record<Pace, number> & { races: number }> {
+  const out: Record<number, Record<Pace, number> & { races: number }> = {};
+  for (let k = 0; k < n; k++) {
+    const r = rng(k * 7919 + 13);
+    const field: Entrant[] = Array.from({ length: 8 }, (_, i) => ({
+      name: `d${i}`,
+      lane: i + 1,
+      ability: makeAbility(rng(k * 131 + i * 17 + 3), 0),
+      cond: 0,
+      look: i,
+      tactic: cpuTactic(8, r()),
+    }));
+    const course = VARIED_COURSES[k % VARIED_COURSES.length]!;
+    const len = courseLen(course);
+    const res = simulateRace(field, 5000 + k, course, 'hare', false, 'ryo', 8);
+    const b = (out[len] ??= { slow: 0, mid: 0, high: 0, races: 0 });
+    b.races++;
+    b[res.pace ?? 'mid']++;
+  }
+  return out;
+}
+
 describe('レースのペース（D327）', () => {
   it('予想ペースは、前に行く作戦の多さで決まる（前がいなければスロー、逃げが多ければハイ）', () => {
     expect(predictPace(['jizai', 'sashi', 'oikomi', 'sashi', 'jizai', 'senko', 'oikomi', 'jizai'])).toBe('slow');
     expect(predictPace(['nige', 'sashi', 'senko', 'jizai', 'oikomi', 'oikomi', 'sashi', 'jizai'])).toBe('mid');
     expect(predictPace(['oonige', 'nige', 'nige', 'senko', 'senko', 'oikomi', 'sashi', 'jizai'])).toBe('high');
   });
+
+  it('短いコース（240m）はハイペースになりがち、長いコース（420m）はスローになりがち', () => {
+    const tactics: Tactic[] = ['nige', 'senko', 'jizai', 'sashi', 'jizai', 'oikomi', 'sashi', 'jizai'];
+    expect(predictPace(tactics, 240)).toBe('high');
+    expect(predictPace(tactics, 300)).toBe('mid');
+    expect(predictPace(tactics, 420)).toBe('slow');
+    const share = (len: number, pace: Pace) => {
+      const s = byLength(1600);
+      return s[len]![pace] / Math.max(1, s[len]!.races);
+    };
+    expect(share(240, 'high') - share(420, 'high')).toBeGreaterThan(0.25);
+    expect(share(420, 'slow') - share(240, 'slow')).toBeGreaterThan(0.25);
+  }, 300_000);
+
+  it('最後の区間で有利不利が変わる: 空は逆転しづらく（前が残る）、陸は後ろから差しやすい、水は持久力の勝負', () => {
+    const f = byFinal(2400);
+    // 前に行く作戦の勝ち ÷ 後ろで控える作戦の勝ち
+    const adv = (k: Section) => f[k]!.fw / Math.max(1, f[k]!.fr) / (f[k]!.bw / Math.max(1, f[k]!.br));
+    expect(adv('fly') - adv('run')).toBeGreaterThan(0.5);
+    // 持久力の高いカモ（7以上）の勝ち（公平な取り分の何倍）
+    const tough = (k: Section) => f[k]!.tw / Math.max(1, f[k]!.tr / 8);
+    expect(tough('swim') - tough('run')).toBeGreaterThan(0.2);
+  }, 300_000);
 
   it('版8は、スローなら前に行く作戦が、ハイなら後ろで控える作戦が勝つ（1.3 倍以上と 0.85 倍以下）', () => {
     const s = paceStats(8, 2000);
@@ -118,5 +193,91 @@ describe('レースのペース（D327）', () => {
     expect(raceTacticAt(Date.parse('2026-11-27T00:00:00+09:00'))).toBe(8);
     expect(raceTacticAt(Date.parse('2026-11-25T23:00:00+09:00'))).toBe(0);
     expect(raceTacticOn('2026-11-27')).toBe(8);
+  });
+});
+
+/** スタミナの数（版8・D327）: 作戦とペース・持久力ごとに、使いきった割合と、使いきったカモの順位の落ち方。 */
+function gaugeStats(n: number) {
+  const spent = { oonigeHigh: { s: 0, n: 0 }, oonigeSlow: { s: 0, n: 0 }, frontLow: { s: 0, n: 0 }, frontHigh: { s: 0, n: 0 } };
+  /** 使いきったかを1つ数える。 */
+  const add = (c: { s: number; n: number }, out: boolean) => {
+    c.s += out ? 1 : 0;
+    c.n++;
+  };
+  let drop = 0;
+  let drops = 0;
+  let playerTalk = 0;
+  let playerSpent = 0;
+  for (let k = 0; k < n; k++) {
+    const r = rng(k * 7919 + 13);
+    const field: Entrant[] = Array.from({ length: 8 }, (_, i) => ({
+      name: `d${i}`,
+      lane: i + 1,
+      ability: makeAbility(rng(k * 131 + i * 17 + 3), 0),
+      cond: 0,
+      look: i,
+      tactic: cpuTactic(8, r()),
+      isPlayer: i === 0,
+    }));
+    const course = VARIED_COURSES[k % VARIED_COURSES.length]!;
+    const res = simulateRace(field, 5000 + k, course, 'hare', true, 'ryo', 8);
+    field.forEach((e, i) => {
+      const out = (res.spentAt?.[i] ?? -1) >= 0;
+      if (e.tactic === 'oonige' && res.pace === 'high') add(spent.oonigeHigh, out);
+      if (e.tactic === 'oonige' && res.pace === 'slow') add(spent.oonigeSlow, out);
+      if (FRONT.includes(e.tactic!) && e.ability.stamina <= 4) add(spent.frontLow, out);
+      if (FRONT.includes(e.tactic!) && e.ability.stamina >= 7) add(spent.frontHigh, out);
+      if (out) {
+        const t = res.spentAt![i]!;
+        const row = res.track[Math.min(t, res.track.length - 1)]!;
+        const rankThen = [...row.keys()].sort((a, b) => row[b]! - row[a]!).indexOf(i);
+        drop += res.order.indexOf(i) - rankThen;
+        drops++;
+        if (e.isPlayer) {
+          playerSpent++;
+          if (res.events.some((ev) => ev.i === i && ev.text.includes('スタミナが切れた'))) playerTalk++;
+        }
+      }
+    });
+  }
+  const rate = (c: { s: number; n: number }) => c.s / Math.max(1, c.n);
+  return {
+    oonigeHigh: rate(spent.oonigeHigh),
+    oonigeSlow: rate(spent.oonigeSlow),
+    frontLow: rate(spent.frontLow),
+    frontHigh: rate(spent.frontHigh),
+    drop: drop / Math.max(1, drops),
+    playerSpent,
+    playerTalk,
+  };
+}
+
+describe('スタミナの減り（D327。持ち主の「スタミナを消費しきると、こうなる。このペースだとスタミナをこう消費する」）', () => {
+  it('ハイペースの大逃げは、スローよりずっと多くスタミナを使いきる。持久力の低い前のカモほど使いきる', () => {
+    const g = gaugeStats(1500);
+    expect(g.oonigeHigh - g.oonigeSlow).toBeGreaterThan(0.3);
+    expect(g.frontLow - g.frontHigh).toBeGreaterThan(0.2);
+  }, 300_000);
+
+  it('使いきったカモは、使いきったときより順位を落とす（平均 1.5 着以上）。自分のカモなら実況で「スタミナが切れた」', () => {
+    const g = gaugeStats(1500);
+    expect(g.drop).toBeGreaterThan(1.5);
+    expect(g.playerSpent).toBeGreaterThan(20);
+    expect(g.playerTalk).toBe(g.playerSpent);
+  }, 300_000);
+
+  it('レースの結果に、ゴールのときのスタミナの残り（0〜1）がある（版8から）', () => {
+    const field: Entrant[] = Array.from({ length: 8 }, (_, i) => ({
+      name: `d${i}`,
+      lane: i + 1,
+      ability: makeAbility(rng(i + 1), 0),
+      cond: 0,
+      look: i,
+      tactic: 'jizai',
+    }));
+    const res = simulateRace(field, 7, VARIED_COURSES[0]!, 'hare', false, 'ryo', 8);
+    expect(res.staminaLeft).toHaveLength(8);
+    for (const x of res.staminaLeft!) expect(x).toBeGreaterThanOrEqual(0);
+    expect(simulateRace(field, 7, VARIED_COURSES[0]!, 'hare', false, 'ryo', 7).staminaLeft).toBeUndefined();
   });
 });

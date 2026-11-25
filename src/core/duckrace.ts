@@ -663,6 +663,10 @@ export interface RaceResult {
   forgot?: number[];
   /** このレースのペース（版8から。D327）。 */
   pace?: Pace;
+  /** ゴールのときのスタミナの残り（0〜1。版8から。D327）。[出走表の順] */
+  staminaLeft?: number[];
+  /** スタミナを使いきった tick（使いきらなければ -1。版8から。D327）。[出走表の順] */
+  spentAt?: number[];
 }
 
 /**
@@ -964,12 +968,15 @@ const PACE_FROM_MS = Date.parse('2026-11-27T00:00:00+09:00');
 /** レースのペース。 */
 export type Pace = 'slow' | 'mid' | 'high';
 /**
- * ペースの決め方（D327）: 前に行く作戦の重み（weight）の合計に、運（± spread ÷ 2）を足し、slow 未満ならスロー、high 以上ならハイ。
- * 予想ペース（出走前に見せる）は運を足さない。
+ * ペースの決め方（D327）: 前に行く作戦の重み（weight）の合計に、コースの長さ（lenCenter m より lenStep m 短いごとに ＋lenPer。短いコースは全員が最初から飛ばすので速く、長いコースは落ち着く）と、
+ * 運（± spread ÷ 2）を足し、slow 未満ならスロー、high 以上ならハイ。予想ペース（出走前に見せる）は運を足さない。
  */
 export const PACE = {
   weight: { oonige: 1.5, nige: 1, senko: 0.6, jizai: 0, sashi: 0, oikomi: 0 } as Record<Tactic, number>,
   spread: 1.2,
+  lenCenter: 330,
+  lenStep: 60,
+  lenPer: 0.5,
   slow: 0.9,
   high: 1.9,
 } as const;
@@ -987,6 +994,27 @@ const PACE_END: Record<Pace, { front: number; back: number }> = {
  * どの作戦も、直線では持久力が平均より1多いごとに、ゴールで kick m（300m のコース）前に出る（同じ作戦どうしでも、ゴールに差がつく）。
  */
 const PACE_STAMINA = { mid: 5.5, per: 0.12, max: 0.6, kick: 1.5 } as const;
+/**
+ * スタミナの減り（D327。持ち主の「スタミナを消費しきると、こうなる。このペースだとスタミナをこう消費する」）。
+ * 走った距離の割合 × burn × 作戦の倍率 × ペースの倍率 × 持久力の倍率（平均より1多いごとに staminaPer 小さく。minFactor より小さくはしない）だけ減る。
+ * ペースは前の組の速さなので、ペースの倍率は前にいる作戦ほど効く（1 ＋（倍率 − 1）× PACE_EXPOSURE）。後ろで控える作戦は、ハイペースでも脚をためられる。
+ * 平均ペースの自在で、ふつうの持久力なら、ゴールで2割ほど残る。使いきると、1 tick に spentSlow m 遅くなる。
+ */
+const GAUGE = { burn: 0.8, staminaPer: 0.07, minFactor: 0.5, spentSlow: 0.16 } as const;
+const PACE_BURN: Record<Pace, number> = { slow: 0.85, mid: 1, high: 1.25 };
+const TACTIC_BURN: Record<Tactic, number> = { oonige: 1.25, nige: 1.15, senko: 1.07, jizai: 1, sashi: 0.95, oikomi: 0.92 };
+/** ペースの速さをどれだけ受けるか（前の組にいるほど 1 に近い）。 */
+const PACE_EXPOSURE: Record<Tactic, number> = { oonige: 1, nige: 1, senko: 0.8, jizai: 0.4, sashi: 0.15, oikomi: 0 };
+
+/**
+ * 最後の区間の種類で変わる有利不利（D327。持ち主の「最後が土だったらこうとか、最後が空だと逆転しづらいとか」）。PACE_END に足す。
+ * 陸（土）: 脚を使って差せる（前は残りにくく、後ろは前に出やすい）。空: 空では抜きにくい（前が残り、後ろは届きにくい）。水: 粘り比べ（持久力の差が kick 倍）。
+ */
+const FINAL_ADJ: Record<Section, { front: number; back: number; kick: number }> = {
+  run: { front: -0.4, back: -0.4, kick: 1 },
+  fly: { front: 0.4, back: 0.4, kick: 1 },
+  swim: { front: 0, back: 0, kick: 2 },
+};
 /** ペースのいちばん外の運の種（ほかの乱数の並びを変えないよう、別の乱数で決める）。 */
 const PACE_SALT = 0x1f83d9ab;
 /** 版8の直線の、速さの差を縮める倍率（D327。版5〜7は 0.3。直線だけゆるめて、ゴールで力の差が見えるように）。 */
@@ -1009,6 +1037,20 @@ export const PACE_HINT: Record<Pace, string> = {
   mid: 'どの作戦も勝負になる',
   high: '前がばてて、後ろが届きやすい',
 };
+/** 最後の区間の種類の、出走前のひとこと（D327）。 */
+export const FINAL_TIP: Record<Section, string> = {
+  run: '最後が陸のコースは、後ろから差しやすい',
+  fly: '最後が空のコースは、逆転しづらい（前が残りやすい）',
+  swim: '最後が水のコースは、粘り比べ（持久力がものを言う）',
+};
+
+/** コースの長さの、出走前のひとこと（D327。ふつうの長さなら空）。 */
+export function lengthTip(raceLen: number): string {
+  if (raceLen < PACE.lenCenter - PACE.lenStep) return '短いコースは、ペースが速くなりがち';
+  if (raceLen > PACE.lenCenter + PACE.lenStep) return '長いコースは、ペースが落ち着きがち';
+  return '';
+}
+
 /** 走ったあとのペースのふりかえり（D327）。 */
 export const PACE_REVIEW: Record<Pace, string> = {
   slow: '前に行ったカモが残りやすい展開だった',
@@ -1016,9 +1058,14 @@ export const PACE_REVIEW: Record<Pace, string> = {
   high: '前がばてて、後ろから届く展開だった',
 };
 
-/** 予想ペース（D327。出走表の作戦から。運は入れない）。 */
-export function predictPace(tactics: readonly (Tactic | undefined)[]): Pace {
-  return paceOf(tactics.reduce((s, t) => s + (t ? PACE.weight[t] : 0), 0));
+/** コースの長さの分のペースの押し（D327。短いほど＋）。 */
+function lenPush(raceLen: number): number {
+  return ((PACE.lenCenter - raceLen) / PACE.lenStep) * PACE.lenPer;
+}
+
+/** 予想ペース（D327。出走表の作戦とコースの長さから。運は入れない）。 */
+export function predictPace(tactics: readonly (Tactic | undefined)[], raceLen = RACE_LEN): Pace {
+  return paceOf(tactics.reduce((s, t) => s + (t ? PACE.weight[t] : 0), 0) + lenPush(raceLen));
 }
 
 /** 前に行く重みの合計から、ペース。 */
@@ -1038,17 +1085,18 @@ export function tacticOffset(tactic: Tactic | undefined, prog: number, raceLen: 
  * 版8の作戦の位置どり（m。D327）。前半は版7と同じ。直線では、ゴールで作戦の位置の PACE_END 倍になるように動く。
  * 前に行く作戦のハイペースのばては、持久力しだい（ペース配分）で、直線の後ろほど大きく出る（最後に沈む）。
  */
-export function paceOffset(tactic: Tactic | undefined, prog: number, raceLen: number, pace: Pace, stamina: number): number {
+export function paceOffset(tactic: Tactic | undefined, prog: number, raceLen: number, pace: Pace, stamina: number, finalKind: Section = 'run'): number {
   const scale = raceLen / RACE_LEN;
   const lead = (tactic ? TACTIC_SHAPE.lead[tactic] : 0) * scale;
   const p = Math.min(1, Math.max(0, prog));
   if (p < TACTIC_SHAPE.rise) return lead * (p / TACTIC_SHAPE.rise);
   if (p <= STRETCH) return lead;
   const u = (p - STRETCH) / (1 - STRETCH);
-  const kick = (stamina - PACE_STAMINA.mid) * PACE_STAMINA.kick * scale * u;
+  const adj = FINAL_ADJ[finalKind];
+  const kick = (stamina - PACE_STAMINA.mid) * PACE_STAMINA.kick * adj.kick * scale * u;
   if (lead === 0) return kick;
   const front = lead > 0;
-  let end = front ? PACE_END[pace].front : PACE_END[pace].back;
+  let end = (front ? PACE_END[pace].front : PACE_END[pace].back) + (front ? adj.front : adj.back);
   if (front && pace === 'high') {
     const help = Math.min(PACE_STAMINA.max, Math.max(-PACE_STAMINA.max, (stamina - PACE_STAMINA.mid) * PACE_STAMINA.per));
     end = end * (1 - help);
@@ -1454,10 +1502,26 @@ export function simulateRace(
   const senkoCount = entrants.filter((e) => isFront(e.tactic)).length;
   // 版8（D327）: このレースのペース（前に行く作戦の重み＋運。運はほかの乱数の並びを変えないよう、別の乱数で）
   const paceOn = tacticShape >= PACE_RULES;
+  // 版8（D327）: 最後の区間の種類（陸・空・水で、直線の有利不利が変わる）
+  const finalKind = course.segments[course.segments.length - 1]!.kind;
   const pace: Pace | null = paceOn
-    ? paceOf(entrants.reduce((s, e) => s + (e.tactic ? PACE.weight[e.tactic] : 0), 0) + (rng(seed ^ PACE_SALT)() - RAND_CENTER) * PACE.spread)
+    ? paceOf(
+        entrants.reduce((s, e) => s + (e.tactic ? PACE.weight[e.tactic] : 0), 0) + lenPush(raceLen) + (rng(seed ^ PACE_SALT)() - RAND_CENTER) * PACE.spread,
+      )
     : null;
   let paceSaid = false;
+  // 版8（D327）: スタミナ（1 で満タン。走った距離に合わせて、ペース・作戦・持久力で決まる速さで減る）と、使いきった tick（まだなら -1）
+  const gauge = new Array<number>(n).fill(1);
+  const spentAt = new Array<number>(n).fill(-1);
+  const burn = entrants.map((e) =>
+    pace
+      ? GAUGE.burn *
+        TACTIC_BURN[e.tactic ?? 'jizai'] *
+        (1 + (PACE_BURN[pace] - 1) * PACE_EXPOSURE[e.tactic ?? 'jizai']) *
+        Math.max(GAUGE.minFactor, 1 - (e.ability.stamina - PACE_STAMINA.mid) * GAUGE.staminaPer)
+      : 0,
+  );
+  let leadSpentSaid = false;
   // 気まぐれは、レースごとの機嫌（種で決まる）
   const whim = entrants.map((e) => (hasTrait(e.ability, 'kimagure') ? (r() - RAND_CENTER) * WHIM.spread : 0));
   const rankOf = () => {
@@ -1717,9 +1781,23 @@ export function simulateRace(
       }
       // 版7（D319）: 作戦の位置どり。前半で作戦どおりの位置へ動き、直線でもとにもどる（差し引きゼロなので、勝ち負けのつり合いは版6のまま。差を縮める計算のあとに足すので、見える）
       if (tacticShape >= TACTIC_SHAPE_RULES) {
-        const off = pace ? paceOffset(e.tactic, prog, raceLen, pace, a.stamina) : tacticOffset(e.tactic, prog, raceLen);
+        const off = pace ? paceOffset(e.tactic, prog, raceLen, pace, a.stamina, finalKind) : tacticOffset(e.tactic, prog, raceLen);
         v += off - shapeOff[i]!;
         shapeOff[i] = off;
+      }
+      // 版8（D327）: スタミナの減り。使いきったら、そこから遅くなる（ばてる）
+      if (pace) {
+        if (gauge[i]! <= 0) v -= GAUGE.spentSlow;
+        gauge[i] = gauge[i]! - (Math.max(0, v) / raceLen) * burn[i]!;
+        if (gauge[i]! <= 0 && spentAt[i]! < 0) {
+          spentAt[i] = t;
+          effects.push({ i, kind: 'sweat', from: t, to: t + NOTE_TICKS });
+          if (e.isPlayer) say(t, 'kitsune', `${name(i)}、スタミナが切れた！ 脚が止まる`, i);
+          else if (rankNow[i]! <= 1 && !leadSpentSaid) {
+            leadSpentSaid = true;
+            say(t, 'kuma', `${name(i)}、前でスタミナが切れた！`, i);
+          }
+        }
       }
       if (t < fireUntil[i]!) v += FIRE.speed;
       // 版6・11/25 からの予想レースなど（D307）: 開きを縮めたぶん、ハプニングで遅くなる・止まる分も小さく（当たると勝てない、にしない）
@@ -1935,7 +2013,7 @@ export function simulateRace(
     obstacles,
     len: raceLen,
     ...(rules >= TACTIC_WITS_RULES ? { forgot } : {}),
-    ...(pace ? { pace } : {}),
+    ...(pace ? { pace, staminaLeft: gauge.map((x) => Math.max(0, x)), spentAt } : {}),
   };
 }
 

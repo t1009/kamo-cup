@@ -1206,6 +1206,8 @@ async function paceFlow(width: number): Promise<void> {
   await page.click('[data-f-ok]');
   await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
   assert.match((await page.textContent('[data-pace]')) ?? '', /予想ペース：(スロー|平均|ハイ)（前に行くカモ \d+羽）/, '版8の日の作戦の欄に予想ペースがない');
+  // コースの長さと最後の区間のひとこと（D327。「最後が空のコースは、逆転しづらい」など）
+  assert.match((await page.textContent('[data-course-tip]')) ?? '', /最後が(陸|空|水)のコース/, '作戦の欄に、最後の区間のひとことがない');
   // 自在から大逃げにかえると、前に行くカモが1羽ふえる
   await page.click('[data-tac="jizai"]');
   await page.waitForSelector('[data-tac="jizai"][aria-pressed="true"]');

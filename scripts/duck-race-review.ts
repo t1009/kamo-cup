@@ -22,6 +22,7 @@ import {
   simulateRace,
   type Entrant,
   type RaceResult,
+  type Course,
   type Tactic,
 } from '../src/core/duckrace.ts';
 import { say } from './shorts-kit.ts';
@@ -36,7 +37,7 @@ const BACK: readonly Tactic[] = ['sashi', 'oikomi'];
 const COLORS: Record<Tactic, string> = { oonige: '#e8503a', nige: '#f08a3c', senko: '#ffc94a', jizai: '#9aa3ad', sashi: '#5aa9e6', oikomi: '#3b5bdb' };
 
 /** 1レースを走らせる（出走表は k で決まる）。 */
-function race(k: number): { field: Entrant[]; res: RaceResult; len: number } {
+function race(k: number): { field: Entrant[]; res: RaceResult; len: number; course: Course } {
   const r = rng(k * 7919 + 13);
   const field: Entrant[] = Array.from({ length: FIELD }, (_, i) => ({
     name: `d${i}`,
@@ -48,7 +49,7 @@ function race(k: number): { field: Entrant[]; res: RaceResult; len: number } {
   }));
   const course = VARIED_COURSES[k % VARIED_COURSES.length]!;
   const res = simulateRace(field, 5000 + k, course, (['hare', 'ame', 'kaze'] as const)[k % 3]!, true, 'ryo', RULES);
-  return { field, res, len: courseLen(course) };
+  return { field, res, len: courseLen(course), course };
 }
 
 /** 先頭の添字（同じ位置なら小さい添字）。 */
@@ -63,9 +64,26 @@ let wide = 0;
 let spreadSum = 0;
 const byFront: Record<string, { races: number; frontWins: number; backWins: number; frontRuns: number; backRuns: number }> = {};
 const samples: { field: Entrant[]; res: RaceResult; len: number; k: number }[] = [];
+/** コースの長さ・最後の区間ごとの、ペースの数と、前に行く作戦・後ろで控える作戦の勝ち（D327）。 */
+interface Group {
+  races: number;
+  slow: number;
+  mid: number;
+  high: number;
+  fw: number;
+  fr: number;
+  bw: number;
+  br: number;
+}
+const byLen: Record<string, Group> = {};
+const byFin: Record<string, Group> = {};
+/** 作戦・ペースごとの、スタミナを使いきった数（D327）。 */
+const spent: Record<string, { n: number; out: number }> = {};
+const SECTION_JA = { run: '陸', swim: '水', fly: '空' } as const;
+const PACE_JA = { slow: 'スロー', mid: '平均', high: 'ハイ' } as const;
 
 for (let k = 0; k < N; k++) {
-  const { field, res, len } = race(k);
+  const { field, res, len, course } = race(k);
   const tr = res.track;
   const startAt = tr.findIndex((row) => Math.max(...row) >= len * 0.1);
   let prev = leaderOf(tr[startAt]!);
@@ -99,6 +117,27 @@ for (let k = 0; k < N; k++) {
   if (FRONT.includes(field[w]!.tactic!)) b.frontWins++;
   if (BACK.includes(field[w]!.tactic!)) b.backWins++;
   if (k < 8) samples.push({ field, res, len, k });
+  // コースの長さごと・最後の区間ごと（D327）
+  const fin = SECTION_JA[course.segments[course.segments.length - 1]!.kind];
+  for (const [table, key] of [
+    [byLen, `${len}m`],
+    [byFin, `最後が${fin}`],
+  ] as const) {
+    const g = (table[key] ??= { races: 0, slow: 0, mid: 0, high: 0, fw: 0, fr: 0, bw: 0, br: 0 });
+    g.races++;
+    if (res.pace) g[res.pace]++;
+    g.fr += fronts;
+    g.br += field.filter((e) => BACK.includes(e.tactic!)).length;
+    if (FRONT.includes(field[w]!.tactic!)) g.fw++;
+    if (BACK.includes(field[w]!.tactic!)) g.bw++;
+  }
+  // スタミナを使いきった割合（作戦ごと・ペースごと）
+  field.forEach((e, i) => {
+    const key = `${e2j(e.tactic!)}・${res.pace ? PACE_JA[res.pace] : '-'}`;
+    const g = (spent[key] ??= { n: 0, out: 0 });
+    g.n++;
+    if ((res.spentAt?.[i] ?? -1) >= 0) g.out++;
+  });
 }
 
 /** 割合（%。小数1けた）。 */
@@ -125,6 +164,34 @@ for (const key of ['0-1', '2-3', '4-5', '6+']) {
   const fair = (runs: number) => runs / FIELD;
   const ratio = (wins: number, runs: number) => (runs ? (wins / fair(runs)).toFixed(2) : '-');
   lines.push(`| ${key} 羽 | ${b.races} | ${ratio(b.frontWins, b.frontRuns)} | ${ratio(b.backWins, b.backRuns)} |`);
+}
+for (const [title, table] of [
+  ['コースの長さごと', byLen],
+  ['最後の区間ごと', byFin],
+] as const) {
+  lines.push(
+    '',
+    `## ${title}（ペースの割合と、勝つ作戦）`,
+    '',
+    '| | レース | スロー | 平均 | ハイ | 前に行く作戦の勝ち | 後ろで控える作戦の勝ち |',
+    '|---|---|---|---|---|---|---|',
+  );
+  for (const [key, g] of Object.entries(table).sort()) {
+    const ratio = (wins: number, runs: number) => (runs ? (wins / (runs / FIELD)).toFixed(2) : '-');
+    lines.push(
+      `| ${key} | ${g.races} | ${pct(g.slow, g.races)} | ${pct(g.mid, g.races)} | ${pct(g.high, g.races)} | ${ratio(g.fw, g.fr)} | ${ratio(g.bw, g.br)} |`,
+    );
+  }
+}
+if (Object.keys(spent).some((k) => !k.endsWith('-'))) {
+  lines.push('', '## スタミナを使いきった割合（作戦・ペースごと）', '', '| 作戦 | スロー | 平均 | ハイ |', '|---|---|---|---|');
+  for (const t of ALL_TACTICS) {
+    const cell = (p: keyof typeof PACE_JA) => {
+      const g = spent[`${e2j(t)}・${PACE_JA[p]}`];
+      return g ? pct(g.out, g.n) : '-';
+    };
+    lines.push(`| ${e2j(t)} | ${cell('slow')} | ${cell('mid')} | ${cell('high')} |`);
+  }
 }
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, `stats-v${RULES}.md`), `${lines.join('\n')}\n`);

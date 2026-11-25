@@ -48,6 +48,8 @@ import {
   PACE_REVIEW,
   PACE_RULES,
   predictPace,
+  FINAL_TIP,
+  lengthTip,
   raceGapOn,
   simulateRace,
   trainingFeel,
@@ -2370,7 +2372,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
           )
           .join('')}</div>
         <div class="small">${esc(tr(TACTIC_LABEL[tactic]))}${tr('：')}${esc(tr(TACTIC_NOTE[tactic]))}</div>
-        ${paceHintHtml(field, rulesOfCareer(c))}
+        ${paceHintHtml(field, rulesOfCareer(c), option.course)}
         ${advice ? `<div class="small train-hint">${px('kuma', 1)}${esc(trx(advice.text))}${advice.pick !== tactic ? ` <button type="button" class="link small" data-tac-advice="${advice.pick}">${tr('「{t}」にする', { t: tr(TACTIC_LABEL[advice.pick]) })}</button>` : ''}</div>` : ''}</section>`
           : ''
       }
@@ -3942,11 +3944,17 @@ function todayBar(day: string): string {
 }
 
 /** 出走前の予想ペースの1行（版8から。D327。前に行く作戦の数と、どの作戦が有利になりやすいか）。 */
-function paceHintHtml(field: readonly Entrant[], rules: number): string {
+function paceHintHtml(field: readonly Entrant[], rules: number, course: Course): string {
   if (rules < PACE_RULES) return '';
-  const p = predictPace(field.map((e) => e.tactic));
+  const len = courseLen(course);
+  const p = predictPace(
+    field.map((e) => e.tactic),
+    len,
+  );
   const fronts = field.filter((e) => isFront(e.tactic)).length;
-  return `<div class="small pace-line dot" data-pace="${p}">${tr('予想ペース：{p}（前に行くカモ {n}羽）。{h}', { p: tr(PACE_LABEL[p]), n: fronts, h: tr(PACE_HINT[p]) })}</div>`;
+  // コースの長さと最後の区間のひとこと（D327。持ち主の「240m だとこのペースになりがち」「最後が空だと逆転しづらい」）
+  const tips = [lengthTip(len), FINAL_TIP[course.segments[course.segments.length - 1]!.kind]].filter((x) => x).map((x) => tr(x));
+  return `<div class="small pace-line dot" data-pace="${p}">${tr('予想ペース：{p}（前に行くカモ {n}羽）。{h}', { p: tr(PACE_LABEL[p]), n: fronts, h: tr(PACE_HINT[p]) })}</div><div class="small muted" data-course-tip>${tips.join(lang === 'en' ? '. ' : '。')}</div>`;
 }
 
 /** 出走前のカモの絵（見かけの顔と仕草の印。D164）。 */
