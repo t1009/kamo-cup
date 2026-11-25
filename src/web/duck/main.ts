@@ -43,6 +43,11 @@ import {
   raceGapAt,
   raceCapOn,
   raceTacticOn,
+  PACE_LABEL,
+  PACE_HINT,
+  PACE_REVIEW,
+  PACE_RULES,
+  predictPace,
   raceGapOn,
   simulateRace,
   trainingFeel,
@@ -2365,6 +2370,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
           )
           .join('')}</div>
         <div class="small">${esc(tr(TACTIC_LABEL[tactic]))}${tr('：')}${esc(tr(TACTIC_NOTE[tactic]))}</div>
+        ${paceHintHtml(field, rulesOfCareer(c))}
         ${advice ? `<div class="small train-hint">${px('kuma', 1)}${esc(trx(advice.text))}${advice.pick !== tactic ? ` <button type="button" class="link small" data-tac-advice="${advice.pick}">${tr('「{t}」にする', { t: tr(TACTIC_LABEL[advice.pick]) })}</button>` : ''}</div>` : ''}</section>`
           : ''
       }
@@ -3187,6 +3193,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   // 勝ったほかの人のカモ（ゴースト）の数
   const beat = rc.outcome ? rc.outcome.beat : me >= 0 ? result.order.slice(place).filter((i) => field[i]!.owner).length : 0;
   const senkoN = field.filter((e) => isFront(e.tactic)).length;
+  // 版8（D327）: 走ったレースのペース
+  const paceNow = result.pace;
   // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
   const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length);
   const keyHtml = keyLine
@@ -3199,7 +3207,9 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const extraReview = [
     ...(rc.tactic
       ? [
-          `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${sixTactics ? tr('」。このレースの前に行くカモは') : tr('」。このレースの先行は')}${senkoN}${tr('羽')}${senkoN >= SENKO_CROWD ? tr('（前が競り合ってばてやすい）') : ''}`,
+          paceNow
+            ? `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${tr('」。ペースは「{p}」。{r}', { p: tr(PACE_LABEL[paceNow]), r: tr(PACE_REVIEW[paceNow]) })}`
+            : `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${sixTactics ? tr('」。このレースの前に行くカモは') : tr('」。このレースの先行は')}${senkoN}${tr('羽')}${senkoN >= SENKO_CROWD ? tr('（前が競り合ってばてやすい）') : ''}`,
         ]
       : []),
     // 性格の名前は、信頼が上がってから（D201。信頼が低いうちは、かけらが見えたことだけ。くわしくは実況と読みメモの手がかりで）
@@ -3929,6 +3939,14 @@ function todayBar(day: string): string {
   const g = goingOf(day);
   const ev = weekEvent(day);
   return `<div class="event-bar today-bar"><span class="dot ev-tag">${tr('今日のお知らせ')}</span><div class="tb-row"><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div><div class="tb-row"><span class="small muted">${tr('コース：')}</span><b class="dot">${tr(GOING_LABEL[g])}</b><span class="small">${g === 'ryo' ? tr('ふつうのコース') : tr('昨夜の雨・風で、{note}', { note: tr(GOING_NOTE[g]) })}</span></div></div>`;
+}
+
+/** 出走前の予想ペースの1行（版8から。D327。前に行く作戦の数と、どの作戦が有利になりやすいか）。 */
+function paceHintHtml(field: readonly Entrant[], rules: number): string {
+  if (rules < PACE_RULES) return '';
+  const p = predictPace(field.map((e) => e.tactic));
+  const fronts = field.filter((e) => isFront(e.tactic)).length;
+  return `<div class="small pace-line dot" data-pace="${p}">${tr('予想ペース：{p}（前に行くカモ {n}羽）。{h}', { p: tr(PACE_LABEL[p]), n: fronts, h: tr(PACE_HINT[p]) })}</div>`;
 }
 
 /** 出走前のカモの絵（見かけの顔と仕草の印。D164）。 */

@@ -661,6 +661,8 @@ export interface RaceResult {
   len?: number;
   /** 作戦を忘れて自在で走ったカモ（出走表の添字。決まりの版3から。D231）。 */
   forgot?: number[];
+  /** このレースのペース（版8から。D327）。 */
+  pace?: Pace;
 }
 
 /**
@@ -952,6 +954,78 @@ const TACTIC_SHAPE = {
   rise: 0.25,
 } as const;
 
+/**
+ * レースのペースの版（D327。持ち主の「レースの展開のアヤ。ペースによって勝ち負けが影響したり。逆もしかり。ペース配分的なところも」）。
+ * 版7は、作戦の位置どりをゴールで 0 にもどしていたので、85% が写真判定で、前に行くカモの数で勝つ作戦が変わらなかった（docs/reviews/race-2026-11-26）。
+ * 版8は、1レースに1つペース（スロー・平均・ハイ）を決め、直線で作戦の位置がどれだけ残るかをペースで変える。予想レースなどは 11/27 0時から。
+ */
+export const PACE_RULES = 8;
+const PACE_FROM_MS = Date.parse('2026-11-27T00:00:00+09:00');
+/** レースのペース。 */
+export type Pace = 'slow' | 'mid' | 'high';
+/**
+ * ペースの決め方（D327）: 前に行く作戦の重み（weight）の合計に、運（± spread ÷ 2）を足し、slow 未満ならスロー、high 以上ならハイ。
+ * 予想ペース（出走前に見せる）は運を足さない。
+ */
+export const PACE = {
+  weight: { oonige: 1.5, nige: 1, senko: 0.6, jizai: 0, sashi: 0, oikomi: 0 } as Record<Tactic, number>,
+  spread: 1.2,
+  slow: 0.9,
+  high: 1.9,
+} as const;
+/**
+ * ゴールのときに、作戦の位置（前半の終わりの位置 lead）の何倍が残るか（D327）。front は前に行く作戦（lead が＋）、back は後ろで控える作戦（lead が−）。
+ * スローは前が残り、後ろは届ききらない。ハイは前がばてて沈み（＋が−に）、後ろが伸びて前に出る（−が＋に）。
+ */
+const PACE_END: Record<Pace, { front: number; back: number }> = {
+  slow: { front: 1.2, back: 0.8 },
+  mid: { front: 0.7, back: 0.4 },
+  high: { front: 0, back: -0.2 },
+};
+/**
+ * ペース配分（D327）: ハイペースのばては、持久力しだい。持久力が平均（mid）より1多いごとに、ばてが per だけ小さくなる（大きくなる）。小さくなるのは max まで。
+ * どの作戦も、直線では持久力が平均より1多いごとに、ゴールで kick m（300m のコース）前に出る（同じ作戦どうしでも、ゴールに差がつく）。
+ */
+const PACE_STAMINA = { mid: 5.5, per: 0.12, max: 0.6, kick: 1.5 } as const;
+/** ペースのいちばん外の運の種（ほかの乱数の並びを変えないよう、別の乱数で決める）。 */
+const PACE_SALT = 0x1f83d9ab;
+/** 版8の直線の、速さの差を縮める倍率（D327。版5〜7は 0.3。直線だけゆるめて、ゴールで力の差が見えるように）。 */
+const PACE_STRETCH_GAP = 0.6;
+/** 版8の直線の、速さの差の頭打ち（m／tick。D327。版6・7は 0.06）。 */
+const PACE_STRETCH_CAP = 0.3;
+/** ペースの実況を出すところ（先頭が進んだ距離の割合）と、ことば（D327）。 */
+const PACE_TALK_AT = 0.35;
+const PACE_TALK: Record<Pace, string> = {
+  slow: 'ゆったりしたペース。前のカモは楽な展開',
+  mid: 'ペースは平均的。勝負は直線へ',
+  high: 'ペースが速い！ 前のカモは最後まで持つか',
+};
+
+/** ペースの名前（画面に出す）。 */
+export const PACE_LABEL: Record<Pace, string> = { slow: 'スロー', mid: '平均', high: 'ハイ' };
+/** 予想ペースのひとこと（出走前。D327）。 */
+export const PACE_HINT: Record<Pace, string> = {
+  slow: '前に行く作戦が残りやすい',
+  mid: 'どの作戦も勝負になる',
+  high: '前がばてて、後ろが届きやすい',
+};
+/** 走ったあとのペースのふりかえり（D327）。 */
+export const PACE_REVIEW: Record<Pace, string> = {
+  slow: '前に行ったカモが残りやすい展開だった',
+  mid: '平均的なペースだった',
+  high: '前がばてて、後ろから届く展開だった',
+};
+
+/** 予想ペース（D327。出走表の作戦から。運は入れない）。 */
+export function predictPace(tactics: readonly (Tactic | undefined)[]): Pace {
+  return paceOf(tactics.reduce((s, t) => s + (t ? PACE.weight[t] : 0), 0));
+}
+
+/** 前に行く重みの合計から、ペース。 */
+function paceOf(pressure: number): Pace {
+  return pressure < PACE.slow ? 'slow' : pressure >= PACE.high ? 'high' : 'mid';
+}
+
 /** 版7の作戦の位置どり（m）。前半 rise までに作戦の位置へ動き、直線の入り口からゴールまでで 0 にもどる（D319）。 */
 export function tacticOffset(tactic: Tactic | undefined, prog: number, raceLen: number): number {
   if (!tactic) return 0;
@@ -960,13 +1034,40 @@ export function tacticOffset(tactic: Tactic | undefined, prog: number, raceLen: 
   return TACTIC_SHAPE.lead[tactic] * shape * (raceLen / RACE_LEN);
 }
 
-/** その時刻に走るレース（版1で走る予想レース・KAMO CUP・夜のレース）で、作戦の位置どりを見せるか（D319）。 */
-export function raceTacticAt(ms: number): boolean {
-  return ms >= TACTIC_SHAPE_FROM_MS;
+/**
+ * 版8の作戦の位置どり（m。D327）。前半は版7と同じ。直線では、ゴールで作戦の位置の PACE_END 倍になるように動く。
+ * 前に行く作戦のハイペースのばては、持久力しだい（ペース配分）で、直線の後ろほど大きく出る（最後に沈む）。
+ */
+export function paceOffset(tactic: Tactic | undefined, prog: number, raceLen: number, pace: Pace, stamina: number): number {
+  const scale = raceLen / RACE_LEN;
+  const lead = (tactic ? TACTIC_SHAPE.lead[tactic] : 0) * scale;
+  const p = Math.min(1, Math.max(0, prog));
+  if (p < TACTIC_SHAPE.rise) return lead * (p / TACTIC_SHAPE.rise);
+  if (p <= STRETCH) return lead;
+  const u = (p - STRETCH) / (1 - STRETCH);
+  const kick = (stamina - PACE_STAMINA.mid) * PACE_STAMINA.kick * scale * u;
+  if (lead === 0) return kick;
+  const front = lead > 0;
+  let end = front ? PACE_END[pace].front : PACE_END[pace].back;
+  if (front && pace === 'high') {
+    const help = Math.min(PACE_STAMINA.max, Math.max(-PACE_STAMINA.max, (stamina - PACE_STAMINA.mid) * PACE_STAMINA.per));
+    end = end * (1 - help);
+  }
+  // 前に行く作戦のばては、直線の後ろほど大きく（u の2乗）。後ろの伸びは、まっすぐ
+  const w = front && end < 1 ? u * u : u;
+  return lead * (1 + (end - 1) * w) + kick;
 }
 
-/** その日（YYYY-MM-DD）の KAMO CUP・夜のレースで、作戦の位置どりを見せるか（D319。その日の0時で決める）。 */
-export function raceTacticOn(date: string): boolean {
+/**
+ * その時刻に走るレース（版1で走る予想レース・KAMO CUP・夜のレース）の、作戦の位置どりの版（D319・D327）。
+ * 0 は位置どりなし（11/25 まで）、7 は版7の位置どり（11/26）、8 はペースつき（11/27 から）。
+ */
+export function raceTacticAt(ms: number): number {
+  return ms >= PACE_FROM_MS ? PACE_RULES : ms >= TACTIC_SHAPE_FROM_MS ? TACTIC_SHAPE_RULES : 0;
+}
+
+/** その日（YYYY-MM-DD）の KAMO CUP・夜のレースの、作戦の位置どりの版（D319・D327。その日の0時で決める）。 */
+export function raceTacticOn(date: string): number {
   return raceTacticAt(Date.parse(`${date}T00:00:00+09:00`));
 }
 /**
@@ -1233,7 +1334,7 @@ export function bestSection(a: Ability): Section {
  * レースを走らせる。同じ出走表・種・コース・天気なら、いつも同じ結果になる。
  * @param record 再生用に毎 tick の位置を残すか（大量に回すときは false）
  * @param rules 決まりの版（2 から障害物。育成レースだけがカモの日付の版を渡す。ほかは 1）
- * @param tacticShape 作戦の位置どりを見せるか（D319。版7の育成レースと、11/26 からの予想レース・KAMO CUP・夜のレース）
+ * @param tacticShape 作戦の位置どりの版（D319・D327。0 はなし、7 は版7の位置どり、8 からはペースつき。育成レースはカモの版、予想レースなどは raceTacticAt）
  * @param speedCap 速さの差を頭打ちにするか（D305・D306。版6の育成レースと、11/25 からの予想レース・KAMO CUP・夜のレース）
  * @param gapScale カモどうしの速さの差を縮める倍率（D287・D289。版5の育成レースと、2026-11-24 からの予想レース・KAMO CUP・夜のレースは 0.3）
  */
@@ -1247,7 +1348,7 @@ export function simulateRace(
   rules = 1,
   gapScale = rules >= REAL_GAP_RULES ? GAP_SCALE_V5 : 1,
   speedCap = rules >= SPEED_CAP_RULES,
-  tacticShape = rules >= TACTIC_SHAPE_RULES,
+  tacticShape: number = rules >= TACTIC_SHAPE_RULES ? rules : 0,
 ): RaceResult {
   // 作戦を守るか（D231。版3から）。忘れたカモは、このレースは自在で走る。ほかの乱数の並びを変えないよう、別の乱数で決める
   const rt = rng(seed ^ SEED_SALT.tacticWits);
@@ -1351,6 +1452,12 @@ export function simulateRace(
     sayStat(TALK_TICK.forgot, 'kitsune', i, 'wits', -1, `作戦（${TACTIC_LABEL[entrants0[i]!.tactic ?? 'jizai']}）を忘れて、自分の走りをしている`);
   // 前に行くカモの数（D234。版2までは先行の数と同じ）
   const senkoCount = entrants.filter((e) => isFront(e.tactic)).length;
+  // 版8（D327）: このレースのペース（前に行く作戦の重み＋運。運はほかの乱数の並びを変えないよう、別の乱数で）
+  const paceOn = tacticShape >= PACE_RULES;
+  const pace: Pace | null = paceOn
+    ? paceOf(entrants.reduce((s, e) => s + (e.tactic ? PACE.weight[e.tactic] : 0), 0) + (rng(seed ^ PACE_SALT)() - RAND_CENTER) * PACE.spread)
+    : null;
+  let paceSaid = false;
   // 気まぐれは、レースごとの機嫌（種で決まる）
   const whim = entrants.map((e) => (hasTrait(e.ability, 'kimagure') ? (r() - RAND_CENTER) * WHIM.spread : 0));
   const rankOf = () => {
@@ -1601,13 +1708,16 @@ export function simulateRace(
       }
       // 版5（D287）・2026-11-24 からの予想レースなど（D289）: その区間のみんなの平均の速さからの差を縮める（並びの変わり方はそのままで、開きだけ小さく）
       if (gapScale !== 1) {
-        const d = (v - gapRef[sec]) * gapScale;
-        // 頭打ち（D305）: 大きく離れた能力ほど、速さの差が伸びない
-        v = gapRef[sec] + (speedCap ? SPEED_GAP_CAP * Math.tanh(d / SPEED_GAP_CAP) : d);
+        // 版8（D327）: 直線では縮め方をゆるめる（直線で力の差が出る。ゴールで全員が団子にならない）
+        const late = pace !== null && prog > STRETCH;
+        const d = (v - gapRef[sec]) * (late ? PACE_STRETCH_GAP : gapScale);
+        // 頭打ち（D305）: 大きく離れた能力ほど、速さの差が伸びない（版8の直線は、頭打ちもゆるめる）
+        const cap = late ? PACE_STRETCH_CAP : SPEED_GAP_CAP;
+        v = gapRef[sec] + (speedCap ? cap * Math.tanh(d / cap) : d);
       }
       // 版7（D319）: 作戦の位置どり。前半で作戦どおりの位置へ動き、直線でもとにもどる（差し引きゼロなので、勝ち負けのつり合いは版6のまま。差を縮める計算のあとに足すので、見える）
-      if (tacticShape) {
-        const off = tacticOffset(e.tactic, prog, raceLen);
+      if (tacticShape >= TACTIC_SHAPE_RULES) {
+        const off = pace ? paceOffset(e.tactic, prog, raceLen, pace, a.stamina) : tacticOffset(e.tactic, prog, raceLen);
         v += off - shapeOff[i]!;
         shapeOff[i] = off;
       }
@@ -1728,7 +1838,12 @@ export function simulateRace(
     }
     leader = lead;
     // 最後の直線: 先行が多いと、前がばてる（差しの出番）
-    if (!paceTalked && senkoCount >= 2 && Math.max(...pos) >= raceLen * STRETCH && finish.every((f) => f === Infinity)) {
+    // 版8（D327）: 前半の終わりに、ペースを実況する（スローなら前が楽・ハイなら前が苦しい）
+    if (pace && !paceSaid && Math.max(...pos) >= raceLen * PACE_TALK_AT && finish.every((f) => f === Infinity)) {
+      paceSaid = true;
+      say(t, 'kitsune', PACE_TALK[pace]);
+    }
+    if (!pace && !paceTalked && senkoCount >= 2 && Math.max(...pos) >= raceLen * STRETCH && finish.every((f) => f === Infinity)) {
       paceTalked = true;
       say(t, 'kitsune', pickTalk(TALK_PACE, seed, 'pace'));
     }
@@ -1808,7 +1923,20 @@ export function simulateRace(
     return out.map((x) => x / SPLIT_ROUND);
   });
   events.sort((a, b) => a.tick - b.tick);
-  return { track, lat: latTrack, order, finish, splits, table, events, effects, obstacles, len: raceLen, ...(rules >= TACTIC_WITS_RULES ? { forgot } : {}) };
+  return {
+    track,
+    lat: latTrack,
+    order,
+    finish,
+    splits,
+    table,
+    events,
+    effects,
+    obstacles,
+    len: raceLen,
+    ...(rules >= TACTIC_WITS_RULES ? { forgot } : {}),
+    ...(pace ? { pace } : {}),
+  };
 }
 
 // ---------------------------------------------------------------- 新聞の印と、決勝の賭け
@@ -1978,6 +2106,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: 6, from: '2026-11-25' },
   // 版7（D319）: 作戦の速さの足し引きを、速さの差を縮める計算のあとに足す（版5・版6は作戦の分まで縮めて、作戦で動きが変わらなくなっていた）
   { version: 7, from: '2026-11-26' },
+  // 版8（D327）: レースのペース（スロー・平均・ハイ）。直線で、スローなら前が残り、ハイなら前がばてて後ろが伸びる（ゴールで全員がもとの位置にもどるのをやめる）
+  { version: 8, from: '2026-11-27' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;

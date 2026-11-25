@@ -1171,6 +1171,60 @@ async function retireRiskFlow(width: number): Promise<void> {
 }
 
 /**
+ * レースのペース（D327）: 版8の日（11/27 から）の2戦目の出走前に、作戦の欄の「予想ペース」。作戦を変えると予想ペースも変わりうる。走ったあとのふりかえりに「ペースは」。
+ */
+async function paceFlow(width: number): Promise<void> {
+  if (jstDay(await addClock(0)) < '2026-11-27') await addClock(Date.parse('2026-11-27T10:00:00+09:00') - (await addClock(0)));
+  const week = jstDay(await addClock(0));
+  const pid = (0xe7000 + width).toString(16).padStart(32, '0');
+  const api = (path: string, body?: unknown) =>
+    fetch(`${BASE}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  await api('/api/kamo/season');
+  assert.equal((await api('/api/kamo/season/slot', { kind: 'free' })).status, 200);
+  const first = await api('/api/kamo/season/turn', { week, name: 'ペース丸', turn: { option: 0, training: 'run', food: 'pan', tactic: 'jizai' } });
+  assert.equal(first.status, 200, '版8の日の1戦目を走れない');
+  const browser = await launchBrowser();
+  const ctx = await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' });
+  await ctx.addCookies([{ name: 'kc_pid', value: pid, url: BASE }]);
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-run]');
+  await page.click('[data-run]');
+  await page.waitForSelector('[data-start]', { state: 'attached' });
+  await openManual(page);
+  if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
+  await page.click('[data-t="run"]');
+  await page.click('[data-t-ok]');
+  await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
+  await page.click('[data-f="pan"]');
+  await page.click('[data-f-ok]');
+  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
+  assert.match((await page.textContent('[data-pace]')) ?? '', /予想ペース：(スロー|平均|ハイ)（前に行くカモ \d+羽）/, '版8の日の作戦の欄に予想ペースがない');
+  // 自在から大逃げにかえると、前に行くカモが1羽ふえる
+  await page.click('[data-tac="jizai"]');
+  await page.waitForSelector('[data-tac="jizai"][aria-pressed="true"]');
+  const before = Number(/前に行くカモ (\d+)羽/.exec((await page.textContent('[data-pace]')) ?? '')?.[1]);
+  await page.click('[data-tac="oonige"]');
+  await page.waitForFunction((n) => new RegExp(`前に行くカモ ${n}羽`).test(document.querySelector('[data-pace]')?.textContent ?? ''), before + 1);
+  await noOverflow(page, `予想ペース（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/pace-${width}.png`, fullPage: true });
+  await page.click('[data-start]');
+  await page.waitForSelector('[data-skip]', { timeout: 30000 });
+  await page.click('[data-skip]');
+  await page.waitForSelector('[data-next]');
+  assert.match((await page.textContent('main')) ?? '', /ペースは「(スロー|平均|ハイ)」/, '走ったあとのふりかえりにペースがない');
+  assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
+  await browser.close();
+  say(`${width}px: 版8の日は、作戦の欄に予想ペース・走ったあとにペースのふりかえり（D327）`);
+}
+
+/**
  * 作戦を6つに（D234）: 版3の日の2戦目の出走前に、作戦のボタンが6つ（大逃げ〜追い込み）並び、選べて、はみ出さない。
  */
 async function tactics6Flow(width: number): Promise<void> {
@@ -1435,6 +1489,7 @@ try {
     if (!hourlyOnly || tacticsOnly) {
       await tactics6Flow(390);
       await tactics6Flow(320);
+      await paceFlow(390);
       await retireRiskFlow(390);
       await retireRiskFlow(320);
       await roomFlow(390);

@@ -69,9 +69,9 @@ describe('作戦の位置どり（D319）', () => {
   it('版6（11/25 の卵）と、11/25 までの予想レースなどは前のまま（走ったレースを同じに再現する）', () => {
     const { at30 } = shapeStats(6, 300);
     expect(at30.oonige - at30.oikomi).toBeLessThan(5);
-    expect(raceTacticAt(Date.parse('2026-11-25T23:00:00+09:00'))).toBe(false);
-    expect(raceTacticAt(Date.parse('2026-11-26T00:00:00+09:00'))).toBe(true);
-    expect(raceTacticOn('2026-11-25')).toBe(false);
-    expect(raceTacticOn('2026-11-26')).toBe(true);
+    expect(raceTacticAt(Date.parse('2026-11-25T23:00:00+09:00'))).toBe(0);
+    expect(raceTacticAt(Date.parse('2026-11-26T00:00:00+09:00'))).toBe(7);
+    expect(raceTacticOn('2026-11-25')).toBe(0);
+    expect(raceTacticOn('2026-11-26')).toBe(7);
   }, 120_000);
 });

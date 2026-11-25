@@ -58,7 +58,8 @@ let changes = 0;
 let stretchLeaderWins = 0;
 const winnerRankAtStretch = new Array<number>(FIELD).fill(0);
 let marginSum = 0;
-let photo = 0;
+let close = 0;
+let wide = 0;
 let spreadSum = 0;
 const byFront: Record<string, { races: number; frontWins: number; backWins: number; frontRuns: number; backRuns: number }> = {};
 const samples: { field: Entrant[]; res: RaceResult; len: number; k: number }[] = [];
@@ -83,8 +84,11 @@ for (let k = 0; k < N; k++) {
   const f = [...res.finish].sort((a, b) => a - b);
   const margin = (f[1]! - f[0]!) / TICKS_PER_SEC;
   marginSum += margin;
-  if (margin < 0.15) photo++;
   const fRow = tr.find((row) => Math.max(...row) >= len) ?? tr[tr.length - 1]!;
+  // ゴールの瞬間の1着と2着の差（m）。0.15秒は、このゲームの速さでは約4m にあたり、写真判定の物差しにならない
+  const top = [...fRow].sort((a, b) => b - a);
+  if (top[0]! - top[1]! < 1) close++;
+  if (top[0]! - top[1]! >= 5) wide++;
   spreadSum += Math.max(...fRow) - Math.min(...fRow);
   const fronts = field.filter((e) => FRONT.includes(e.tactic!)).length;
   const key = fronts <= 1 ? '0-1' : fronts <= 3 ? '2-3' : fronts <= 5 ? '4-5' : '6+';
@@ -97,6 +101,7 @@ for (let k = 0; k < N; k++) {
   if (k < 8) samples.push({ field, res, len, k });
 }
 
+/** 割合（%。小数1けた）。 */
 const pct = (x: number, of = N) => `${Math.round((x / of) * 1000) / 10}%`;
 const lines: string[] = [];
 lines.push(`# レースの展開の数（版${RULES}・${N}レース・8羽）`, '');
@@ -105,7 +110,8 @@ lines.push(`| 先頭の入れかわり（1レースの平均。1割を過ぎて�
 lines.push(`| 直線の入り口（65%）で先頭のカモが勝つ | ${pct(stretchLeaderWins)} |`);
 lines.push(`| 勝ったカモの、直線の入り口での順位 | ${winnerRankAtStretch.map((x, i) => `${i + 1}番手 ${pct(x)}`).join('・')} |`);
 lines.push(`| 1着と2着の差（平均） | ${(marginSum / N).toFixed(2)} 秒 |`);
-lines.push(`| 写真判定（0.15秒未満） | ${pct(photo)} |`);
+lines.push(`| ゴールで1着と2着が 1m 未満（鼻差・団子） | ${pct(close)} |`);
+lines.push(`| ゴールで1着と2着が 5m 以上（ちぎって勝つ） | ${pct(wide)} |`);
 lines.push(`| ゴールの瞬間の、先頭から最後方まで（平均） | ${(spreadSum / N).toFixed(1)} m |`, '');
 lines.push(
   `## 前に行くカモ（大逃げ・逃げ・先行）の数と、勝つ作戦`,
