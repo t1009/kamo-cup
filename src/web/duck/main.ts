@@ -56,7 +56,6 @@ import {
   traitChoices,
   traitHint,
   motivationPrep,
-  DUCK_NAMES,
   MOTIVATION_LABEL,
   MOTIVATION_SPEED,
   TICKS_PER_SEC,
@@ -157,6 +156,7 @@ import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from '
 import { PAGE_PATH, PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { oddsMarks, simOdds } from '../../core/duckodds.ts';
 import { sourceOf, viaOf, type SourceKind, type ViaKind } from '../../core/duckcount.ts';
+import { duckNamesFor } from '../../core/ducknames.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
@@ -1893,8 +1893,8 @@ function introScreen(): void {
     </form>`);
   const input = app.querySelector<HTMLInputElement>('[data-name]')!;
   // ほかの案: 親の名前を受け継いだ案を先に、そのあとはふつうの名前
-  // 名前の案は約1000（D220）。表の順だと「ポチャ丸・ポチャ太…」と似た名前が続くので、とびとびに出す
-  const pool = [...inherited, ...DUCK_NAMES];
+  // 名前の案は約1000（D220）。表の順だと「ポチャ丸・ポチャ太…」と似た名前が続くので、とびとびに出す。11/27 の卵からは版3の表（D326。組み合わせを減らし、ひとこと・もの・場所などを足した）
+  const pool = [...inherited, ...duckNamesFor(c.date)];
   let k = Math.max(0, pool.indexOf(c.name));
   let shown = 0;
   app.querySelector('[data-suggest]')!.addEventListener('click', () => {
