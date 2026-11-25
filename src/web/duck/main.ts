@@ -1658,24 +1658,27 @@ function eggScreen(): void {
   // その日の何羽目の卵か（サーバーのシーズンから。引退したあとに次の卵を割ると1つ進む。D213）
   const eggNo = season?.week === date ? season.eggNo : 0;
   const parentsOk = online && eggNo === 0;
+  // 戻ってきた人（前の日までに遊んだ日がある。D325）: 大きなロゴは出さず（上の帯にある）、今日のお知らせを卵のすぐ下に、割ると連続が続くことを出す
+  const al = loadAlbum();
+  const st = streak(al.days, date);
+  const back = al.days.some((d) => d < date);
+  const hintText = back && st.count > 0 && !st.playedToday ? tr('卵をタップして割ろう（割ると連続{n}日）', { n: st.count + 1 }) : tr('卵をタップして割ろう');
+  const logo = `<div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>`;
   mount(`
-    <div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>
+    ${back ? '' : logo}
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
     <div role="heading" aria-level="1" class="res-head dot">${eggTitle(date, eggNo)}</div>
-    ${guide('卵をタップして割り、名前をつけたら1戦目。登録はいりません')}
+    ${back ? guide('今日の新しい卵。タップして割り、名前をつけたら1戦目') : guide('卵をタップして割り、名前をつけたら1戦目。登録はいりません')}
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
-    <div class="center dot hatch-hint" data-hint>${tr('卵をタップして割ろう')}</div>
+    <div class="center dot hatch-hint" data-hint>${hintText}</div>
+    ${back ? todayBar(date) : ''}
     ${countsForRank(date, eggNo) ? '' : `<div class="small center muted" data-extra-egg>${tr('おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）')}</div>`}
     ${parentsOk ? '<div data-parents></div>' : ''}
     <div data-news></div>
     <div data-hall></div>
     <div class="center small egg-line">${tr('お金を賭けない、ドット絵のカモレース')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('G1 を勝つと、最後の1戦の KAMO CUP へ')}</div></div>
-    ${todayBar(date)}
-    ${(() => {
-      const al = loadAlbum();
-      const st = streak(al.days, date);
-      return `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot ach-count" data-ach-count></span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>`;
-    })()}
+    ${back ? '' : todayBar(date)}
+    <button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot ach-count" data-ach-count></span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>
     <div class="btns"><button class="btn dot" data-predict>${tr('予想する')}</button>${online ? `<button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
       <div class="small">${tr('毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ（1・2戦目で勝てば重賞へ）。重賞（G3・G2）で賞金をためると G1。G1 を勝つと KAMO CUP の出走権（最後の1戦）。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。衰えきっても引退。引退のあと、読み当てと引退カード。')}</div>
@@ -1813,6 +1816,11 @@ async function fillParents(): Promise<void> {
     const c = all.find((x) => x.id === sel[slot]);
     return `<span class="par-now-one">${slot === 'sire' ? tr('父') : tr('母')} ${c ? `${duck(c.look, 0, 2)}<b>${esc(c.name)}</b>` : tr('なし')}</span>`;
   };
+  /** 選んでいる親の子が生まれる、の1行（D325。「父 〇〇・母 なし」だけでは、今日の卵が昨日のカモの子だと伝わらない）。 */
+  const child = (): string => {
+    const names = (['sire', 'dam'] as const).map((slot) => all.find((x) => x.id === sel[slot])?.name).filter((n): n is string => !!n);
+    return names.length ? `<span class="par-child">${tr('{names}の子が生まれます', { names: names.map(esc).join(lang === 'en' ? ' & ' : 'と') })}</span>` : '';
+  };
   const render = () => {
     const row = (slot: 'sire' | 'dam', sex: 'm' | 'f') => {
       // 父は、自分のオスのあとに種カモ（ほかの人の優勝したオス。D142）
@@ -1820,7 +1828,7 @@ async function fillParents(): Promise<void> {
       return `<div class="small dot">${slot === 'sire' ? tr('父（オス）') : tr('母（メス）')}</div><div class="par-list">${list.length ? [`<button class="chip" data-par="${slot}:" aria-pressed="${sel[slot] === null}">${tr('なし')}</button>`, ...list.map((c) => `<button class="chip par" data-par="${slot}:${c.id}" aria-pressed="${sel[slot] === c.id}">${duck(c.look, 0, 2)}<span>${esc(c.name)}${c.owner || c.note ? `<span class="tag yellow stud-tag">${tr('種カモ')}</span>` : ''}<span class="owner">${c.note ? esc(trx(c.note)) : `${c.owner ? `${esc(c.owner)}${tr('さんのカモ')}・` : ''}${jpDay(c.date)}${tr('の週')}・${esc(trx(c.head))}${c.gen >= 2 ? `・${tr('{n}代目', { n: c.gen })}` : ''}`}</span></span></button>`)].join('') : `<span class="small muted">${sex === 'm' ? tr('オスのカモをまだ育てていません') : tr('メスのカモをまだ育てていません')}</span>`}</div>`;
     };
     box.innerHTML = enPunct(`<section class="frame parents-box"><h2>${tr('親を選ぶ（血統）')}</h2>
-      <div class="par-now dot" data-par-now>${now('sire')}${now('dam')}</div>
+      <div class="par-now dot" data-par-now>${now('sire')}${now('dam')}${child()}</div>
       <details class="par-more" data-par-more${open ? ' open' : ''}><summary class="btn mini dot" data-par-open>${tr('親を変える')}</summary>
       <div class="small">${tr('育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。父には、ほかの人が育てた優勝したオス（種カモ）も選べます。名物のカモは何も受け継がず、名前と代だけ。親の得意を知っているほど、読みやすい。')}</div>
       ${row('sire', 'm')}${row('dam', 'f')}</details>

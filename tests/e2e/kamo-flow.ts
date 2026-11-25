@@ -626,6 +626,19 @@ async function play(width: number): Promise<void> {
   // 親は1行にまとめて出し、一覧は「変える」で開く（D308。持ち主の「たくさんつくるとめんどくさい」）
   await page.waitForSelector('[data-par-now]');
   assert.match((await page.textContent('[data-par-now]')) ?? '', /父.*母/, '選んでいる親が1行で出ない');
+  // 戻ってきた人の卵の画面（D325。14羽遊んだ人が、次の日の0時すぎに開いて割らずに帰った）: 大きなロゴは出さず、今日のお知らせを親の上に、割ると連続が続くことと、だれの子かを出す
+  assert.equal(await page.locator('.kc-title').count(), 0, '戻ってきた人の卵の画面に、大きなロゴが出ている');
+  const eggHint = (await page.textContent('[data-hint]')) ?? '';
+  assert.match(eggHint, /割ると連続\d+日/, `卵の下に「割ると連続〇日」がない（${eggHint}）`);
+  assert.ok(
+    await page.evaluate(() => {
+      const bar = document.querySelector('.today-bar');
+      const par = document.querySelector('[data-parents]');
+      return !!bar && !!par && (bar.compareDocumentPosition(par) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    }),
+    '今日のお知らせが、親を選ぶ欄より下にある',
+  );
+  assert.match((await page.textContent('[data-par-now]')) ?? '', /の子/, '親の行に「〇〇の子」と出ない');
   assert.equal(await page.locator('.parents-box .chip.par').first().isVisible(), false, '親の一覧が、はじめから開いている');
   await page.click('[data-par-open]');
   await page.waitForSelector('.parents-box .chip.par');

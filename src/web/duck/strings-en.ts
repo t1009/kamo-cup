@@ -88,6 +88,8 @@ export const EN: Record<string, string> = {
   ' おかわり': ' extra',
   'おかわりの卵（': 'extra egg (#',
   卵をタップして割ろう: 'Tap the egg to crack it',
+  '卵をタップして割ろう（割ると連続{n}日）': 'Tap the egg to crack it (keeps your streak: {n} days)',
+  '今日の新しい卵。タップして割り、名前をつけたら1戦目': "Today's new egg. Tap to crack it, name your duck, and run race 1",
   連続: 'Streak',
   日: ' days',
   '（今日で続く）': ' (play today to keep it)',
@@ -1228,6 +1230,7 @@ export const EN: Record<string, string> = {
   オスのカモをまだ育てていません: 'No male ducks raised yet',
   メスのカモをまだ育てていません: 'No female ducks raised yet',
   '親を選ぶ（血統）': 'Choose parents (bloodline)',
+  '{names}の子が生まれます': 'This egg is the child of {names}',
   '育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。親の得意を知っているほど、読みやすい。':
     'Make a duck you raised a parent and the egg tends to inherit its best section and weather (total ability is the same for everyone). Knowing the parents helps you read.',
   '1戦目を走ったあとは、親を変えられません': 'You cannot change parents after the first race',

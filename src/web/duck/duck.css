@@ -1920,6 +1920,11 @@ a.go {
   gap: 4px 16px;
   margin: 6px 0 8px;
 }
+/* 〇〇の子が生まれます（D325）: 親の行の下に1行で */
+.parents-box .par-child {
+  flex-basis: 100%;
+  color: var(--yellow);
+}
 .parents-box .par-now-one {
   display: inline-flex;
   align-items: center;
