@@ -162,14 +162,17 @@ export function encode(entries: { file: string; sec: number }[], se: [string, nu
 /** いつものロゴ（画面の上のタイトルと同じ絵。312×142 をそのままの大きさで。持ち主の「最後はいつものロゴでやるべき」）。 */
 const LOGO = `data:image/png;base64,${readFileSync(resolve('src/web/public/kamo-cup-title.png')).toString('base64')}`;
 
-/** 終わりの札の HTML（ゲームと同じ紺の地に、いつものロゴ。問いかけ・kamocup.app を上半分に）。 */
-export function endHtml(question: string): string {
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>body{margin:0;width:360px;height:640px;background:#1e2140;color:#f3ead2;font-family:'DotGothic16',monospace;display:flex;flex-direction:column;align-items:center;gap:18px;padding-top:70px;box-sizing:border-box;text-align:center}img{image-rendering:pixelated}.q{font-size:28px;line-height:1.3;background:#f3ead2;color:#14141f;padding:12px 16px;box-shadow:inset 0 0 0 4px #ffc94a}.url{font-size:30px;color:#ffc94a}.small{font-size:15px}.credit{font-size:10px}</style></head><body><div class="q">${question.split('\n').join('<br>')}</div><img src="${LOGO}" style="width:312px" alt="KAMO CUP"><div class="url">kamocup.app</div><div class="small">ブラウザで無料・登録なし<br>毎日0時に新しい卵</div><div class="credit">${CREDIT}</div></body></html>`;
+/** 終わりの札の下の小さな字（いつもの）。 */
+const END_FOOT = 'ブラウザで無料・登録なし<br>毎日0時に新しい卵';
+
+/** 終わりの札の HTML（ゲームと同じ紺の地に、いつものロゴ。問いかけ・kamocup.app を上半分に。foot は下の小さな字）。 */
+export function endHtml(question: string, foot = END_FOOT): string {
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>body{margin:0;width:360px;height:640px;background:#1e2140;color:#f3ead2;font-family:'DotGothic16',monospace;display:flex;flex-direction:column;align-items:center;gap:18px;padding-top:70px;box-sizing:border-box;text-align:center}img{image-rendering:pixelated}.q{font-size:28px;line-height:1.3;background:#f3ead2;color:#14141f;padding:12px 16px;box-shadow:inset 0 0 0 4px #ffc94a}.url{font-size:30px;color:#ffc94a}.small{font-size:15px}.credit{font-size:10px}</style></head><body><div class="q">${question.split('\n').join('<br>')}</div><img src="${LOGO}" style="width:312px" alt="KAMO CUP"><div class="url">kamocup.app</div><div class="small">${foot}</div><div class="credit">${CREDIT}</div></body></html>`;
 }
 
-/** 終わりの札を1枚の画像に撮る。 */
-export async function shootEnd(page: Page, question: string, file: string): Promise<void> {
-  await page.setContent(endHtml(question), { waitUntil: 'networkidle' });
+/** 終わりの札を1枚の画像に撮る（foot は下の小さな字。省くといつもの）。 */
+export async function shootEnd(page: Page, question: string, file: string, foot?: string): Promise<void> {
+  await page.setContent(endHtml(question, foot), { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: file, type: 'jpeg', quality: 95 });
 }
