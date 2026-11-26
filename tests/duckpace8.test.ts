@@ -26,7 +26,7 @@ const FRONT: readonly Tactic[] = ['oonige', 'nige', 'senko'];
 const BACK: readonly Tactic[] = ['sashi', 'oikomi'];
 
 /** ふつうの出走表（8羽・CPU と同じ作戦の配り方）で n レース走らせて、ペースごとの勝ちと、ゴールの差を数える。 */
-function paceStats(rules: number, n: number) {
+function paceStatsRaw(rules: number, n: number) {
   const by: Record<Pace, { races: number; fw: number; bw: number; fr: number; br: number }> = {
     slow: { races: 0, fw: 0, bw: 0, fr: 0, br: 0 },
     mid: { races: 0, fw: 0, bw: 0, fr: 0, br: 0 },
@@ -147,10 +147,9 @@ describe('レースのペース（D327）', () => {
     expect(predictPace(tactics, 240)).toBe('high');
     expect(predictPace(tactics, 300)).toBe('mid');
     expect(predictPace(tactics, 420)).toBe('slow');
-    const share = (len: number, pace: Pace) => {
-      const s = byLength(1600);
-      return s[len]![pace] / Math.max(1, s[len]!.races);
-    };
+    // 1600 レースは1回だけ走らせる（前は share のたびに走らせ、4回分かかって、テストの時計が止まって見えた）
+    const s = byLength(1600);
+    const share = (len: number, pace: Pace) => s[len]![pace] / Math.max(1, s[len]!.races);
     expect(share(240, 'high') - share(420, 'high')).toBeGreaterThan(0.25);
     expect(share(420, 'slow') - share(240, 'slow')).toBeGreaterThan(0.25);
   }, 300_000);
@@ -199,7 +198,7 @@ describe('レースのペース（D327）', () => {
 });
 
 /** スタミナの数（版8・D327）: 作戦とペース・持久力ごとに、使いきった割合と、使いきったカモの順位の落ち方。 */
-function gaugeStats(n: number) {
+function gaugeStatsRaw(n: number) {
   const spent = { oonigeHigh: { s: 0, n: 0 }, oonigeSlow: { s: 0, n: 0 }, frontLow: { s: 0, n: 0 }, frontHigh: { s: 0, n: 0 } };
   /** 使いきったかを1つ数える。 */
   const add = (c: { s: number; n: number }, out: boolean) => {
@@ -285,7 +284,7 @@ describe('スタミナの減り（D327。持ち主の「スタミナを消費し
 });
 
 /** 後ろで控える作戦（差し・追い込み）の、末脚・脚を余す・前が壁（版8・D327）。自分のカモは追い込みか差し。 */
-function closerStats(n: number) {
+function closerStatsRaw(n: number) {
   const left: Record<Pace, { sum: number; n: number; backLeft: number }> = {
     slow: { sum: 0, n: 0, backLeft: 0 },
     mid: { sum: 0, n: 0, backLeft: 0 },
@@ -403,3 +402,16 @@ describe('実況のうそを消す（D330。辛口レビュー第5回の「先�
     expect(said).toBeGreaterThan(30);
   }, 300_000);
 });
+
+/** 同じ引数の重い数え上げは1回だけ走らせる（2つのテストで同じ数を使う。長く止まると vitest の見張りが時間切れのエラーを出した）。 */
+function memo<A extends unknown[], R>(f: (...a: A) => R): (...a: A) => R {
+  const cache = new Map<string, R>();
+  return (...a) => {
+    const k = JSON.stringify(a);
+    if (!cache.has(k)) cache.set(k, f(...a));
+    return cache.get(k)!;
+  };
+}
+const paceStats = memo(paceStatsRaw);
+const gaugeStats = memo(gaugeStatsRaw);
+const closerStats = memo(closerStatsRaw);

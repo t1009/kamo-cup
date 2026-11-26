@@ -227,9 +227,20 @@ table.splits td.best {
 .hide {
   display: none !important;
 }
+/* 実況の欄（D332）: 行は消さずに積み、高さを決めて中でさかのぼれる。高さは4行半（半分見える行で、続きがあると分かる） */
 .talk {
   margin: 10px 16px 0;
-  min-height: 96px;
+  height: 172px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 2px solid var(--stone);
+  border-bottom: 2px solid var(--stone);
+}
+/* 背の低い画面では3行半にして、下のボタンが画面に残るように */
+@media (max-height: 700px) {
+  .talk {
+    height: 134px;
+  }
 }
 .talk .line {
   display: grid;

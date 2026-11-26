@@ -322,6 +322,7 @@ export const EN: Record<string, string> = {
 
   // ---- レース・結果
   写真判定: 'Photo finish',
+  実況: 'Commentary',
   ふつうの速さ: 'Normal speed',
   '2倍で見る': '2x speed',
   結果へ: 'Skip to result',

@@ -1230,6 +1230,16 @@ async function paceFlow(width: number): Promise<void> {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/pace-${width}.png`, fullPage: true });
   await page.click('[data-start]');
   await page.waitForSelector('[data-skip]', { timeout: 30000 });
+  // 実況は3行で消さず、全部残す（D332。持ち主の「3行しか表示されていないのがまずい」）。欄は高さが決まっていて、中でさかのぼれる
+  await page.waitForFunction(() => document.querySelectorAll('[data-talk] .line').length > 3, null, { timeout: 30000 });
+  const talkBox = await page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>('[data-talk]')!;
+    return { overflow: getComputedStyle(el).overflowY, log: el.getAttribute('role') };
+  });
+  assert.equal(talkBox.overflow, 'auto', '実況の欄が、中でさかのぼれない');
+  assert.equal(talkBox.log, 'log', '実況の欄が log の役割でない');
+  await noOverflow(page, `実況の欄（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/talk-${width}.png` });
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');
   assert.match((await page.textContent('main')) ?? '', /ペースは「(スロー|平均|ハイ)」/, '走ったあとのふりかえりにペースがない');
@@ -1535,6 +1545,7 @@ try {
       await tactics6Flow(390);
       await tactics6Flow(320);
       await paceFlow(390);
+      await paceFlow(320);
       await retireRiskFlow(390);
       await retireRiskFlow(320);
       await roomFlow(390);

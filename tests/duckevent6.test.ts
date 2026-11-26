@@ -8,11 +8,15 @@ import { ALL_TACTICS, VARIED_COURSES, makeAbility, rng, simulateRace, type Effec
 
 const WEATHERS = ['hare', 'ame', 'kaze'] as const;
 
-/** ふつうの出走表でたくさん走らせ、そのハプニングに当たったカモの勝率と平均の着順を数える。 */
-function hitStats(kind: EffectKind, rules: number, gap?: number, cap?: boolean): { win: number; place: number } {
-  let n = 0;
-  let win = 0;
-  let place = 0;
+/**
+ * ふつうの出走表でたくさん走らせ、ハプニングの種類ごとに、当たったカモの勝率と平均の着順を数える。
+ * 1回走らせて全部の種類を数え、同じ引数なら覚えておく（前は種類ごとに走らせ、1つのテストが40秒止まって vitest の見張りが時間切れのエラーを出した）。
+ */
+function hitStatsAll(rules: number, gap?: number, cap?: boolean): Map<EffectKind, { win: number; place: number }> {
+  const key = JSON.stringify([rules, gap, cap]);
+  const hit0 = hitCache.get(key);
+  if (hit0) return hit0;
+  const sum = new Map<EffectKind, { n: number; win: number; place: number }>();
   for (let k = 0; k < 1500; k++) {
     const field: Entrant[] = Array.from({ length: 8 }, (_, i) => ({
       name: `d${i}`,
@@ -23,15 +27,29 @@ function hitStats(kind: EffectKind, rules: number, gap?: number, cap?: boolean):
       tactic: ALL_TACTICS[(k + i) % ALL_TACTICS.length]!,
     }));
     const res = simulateRace(field, 1000 + k, VARIED_COURSES[k % VARIED_COURSES.length]!, WEATHERS[k % WEATHERS.length]!, true, 'ryo', rules, gap, cap);
-    const hit = new Set(res.effects.filter((e) => e.kind === kind).map((e) => e.i));
-    res.order.forEach((i, p) => {
-      if (!hit.has(i)) return;
-      n++;
-      place += p + 1;
-      if (p === 0) win++;
-    });
+    for (const kind of new Set(res.effects.map((e) => e.kind))) {
+      const hit = new Set(res.effects.filter((e) => e.kind === kind).map((e) => e.i));
+      const c = sum.get(kind) ?? { n: 0, win: 0, place: 0 };
+      res.order.forEach((i, p) => {
+        if (!hit.has(i)) return;
+        c.n++;
+        c.place += p + 1;
+        if (p === 0) c.win++;
+      });
+      sum.set(kind, c);
+    }
   }
-  return { win: win / n, place: place / n };
+  const out = new Map([...sum].map(([k, c]) => [k, { win: c.win / c.n, place: c.place / c.n }] as const));
+  hitCache.set(key, out);
+  return out;
+}
+
+/** hitStatsAll の覚え（引数ごと）。 */
+const hitCache = new Map<string, Map<EffectKind, { win: number; place: number }>>();
+
+/** そのハプニングに当たったカモの勝率と平均の着順。 */
+function hitStats(kind: EffectKind, rules: number, gap?: number, cap?: boolean): { win: number; place: number } {
+  return hitStatsAll(rules, gap, cap).get(kind) ?? { win: 0, place: Infinity };
 }
 
 describe('ハプニングの重さ（D307）', () => {

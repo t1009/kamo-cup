@@ -315,8 +315,6 @@ const SULK_TENTHS_LOW = 4;
 const MARKS_SEED_SHIFT = 7;
 /** 観客の賭け（決勝のオッズ）の種を、レースの種からずらす数。サーバーと同じ。 */
 const CROWD_SEED_SHIFT = 11;
-/** 実況の欄に出す行の数（新しい順）。 */
-const TALK_LINES = 3;
 /** 実況の待ちを見に行く間（ミリ秒。D330）。 */
 const TALK_TICK_MS = 100;
 /** マッチング中の「...」の点の数の上限（1〜この数をくり返す）。 */
@@ -3021,22 +3019,21 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     <div class="race-wrap"><canvas data-canvas style="width:${width * scale}px;height:${VIEW_H * scale}px"></canvas>
       <div class="photo dot hide" data-photo>${tr('写真判定')}</div><div class="cut-in dot hide" data-cut></div><div class="ahead dot hide" data-ahead aria-live="off"></div></div>
     ${guide('レースを見よう。下は実況。「結果へ」でとばせます')}
-    <div class="talk" data-talk></div>
+    <div class="talk" data-talk role="log" aria-label="${tr('実況')}" tabindex="0"></div>
     <div class="btns"><button class="btn dot" data-speed>${fast ? tr('ふつうの速さ') : tr('2倍で見る')}</button><button class="btn dot" data-skip>${tr('結果へ')}</button></div>`,
     'race',
   );
   const talk = app.querySelector<HTMLElement>('[data-talk]')!;
   const orderEl = app.querySelector<HTMLElement>('[data-order]')!;
   const marker = app.querySelector<HTMLElement>('[data-marker]')!;
-  const lines: string[] = [];
   // 実況は、1行ずつ間をあけて出す（D330。持ち主の「実況の発言が流れすぎてる」）。古くなった大事でない行は捨てる
+  // 出した行は消さずに上へ積み、欄の中でさかのぼって読める（D332。前は3行で消えて、読む前に流れていた）
   let talkQ: TalkQueue = { wait: [], lastAt: -Infinity };
   const talkTimer = window.setInterval(() => {
     const n = nextTalk(talkQ, performance.now());
     talkQ = n.q;
     if (!n.show) return;
-    lines.unshift(n.show.html);
-    talk.innerHTML = lines.slice(0, TALK_LINES).join('');
+    talk.insertAdjacentHTML('afterbegin', n.show.html);
     sfx(n.show.trip ? 'trip' : 'talk');
   }, TALK_TICK_MS);
   let left = false;
