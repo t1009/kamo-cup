@@ -49,6 +49,7 @@ import {
   PACE_REVIEW,
   staminaReview,
   PACE_RULES,
+  WEAK_RULES,
   predictPace,
   FINAL_TIP,
   lengthTip,
@@ -2513,7 +2514,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       const th = traitHint(c.ability, hashFor(c, 'trait'));
       traitSeen = th?.trait ?? null;
       feelEl.innerHTML = enPunct(
-        `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[sec])}${tr('が少し身についた')}</span>` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
+        `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[sec])}${tr('が少し身についた')}</span>${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
       );
       // 調教のコツ（2つそろうと、わざを覚える）
       const ks = trainKotsu(c, KEY, t, f.mark);
@@ -5214,6 +5215,15 @@ async function fillPush(row: HTMLElement, state?: PushState, msg = ''): Promise<
     },
     { once: true },
   );
+}
+
+/**
+ * 苦手を鍛える意味のひとこと（版9。D331）。手ごたえが「いまひとつ」（△）のときだけ。苦手な区間は、レースで余計に遅れ、鍛えると大きく伸びる。
+ */
+function weakHint(c: Career, mark: '◎' | '○' | '△'): string {
+  return mark === '△' && rulesOfCareer(c) >= WEAK_RULES
+    ? `<br><span class="small muted">${tr('苦手な区間ほど、鍛えると大きく伸びる（レースでの遅れも減る）')}</span>`
+    : '';
 }
 
 /** 予想したことがあるかのしるし（D329。卵の画面で結果を見に行くのは、予想したことのある人だけ）。 */

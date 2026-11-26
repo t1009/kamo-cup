@@ -967,6 +967,15 @@ const TACTIC_SHAPE = {
  */
 export const PACE_RULES = 8;
 const PACE_FROM_MS = Date.parse('2026-11-27T00:00:00+09:00');
+/**
+ * 苦手を鍛える意味（版9。D331。持ち主の「得意じゃないものに関しても調教する重要性みたいなのがこのゲームであるといい」）。
+ * 適性が below より低い区間では、1 低いごとに 1 tick に per m 余計に遅れる（cap 低い分まで。速さの差を縮める計算のあとに引くので、見える）。
+ * 苦手な区間ほど、調教で残る伸びが大きい（1 低いごとに growPer 倍ずつ足す）。
+ */
+export const WEAK = { below: 4, per: 0.03, cap: 2, growPer: 0.25, talk: 2 } as const;
+/** 苦手を鍛える意味が入る決まりの版と、予想レースなどで入る時刻（D331）。 */
+export const WEAK_RULES = 9;
+const WEAK_FROM_MS = Date.parse('2026-11-28T00:00:00+09:00');
 /** レースのペース。 */
 export type Pace = 'slow' | 'mid' | 'high';
 /**
@@ -1143,10 +1152,10 @@ export function paceOffset(tactic: Tactic | undefined, prog: number, raceLen: nu
 
 /**
  * その時刻に走るレース（版1で走る予想レース・KAMO CUP・夜のレース）の、作戦の位置どりの版（D319・D327）。
- * 0 は位置どりなし（11/25 まで）、7 は版7の位置どり（11/26）、8 はペースつき（11/27 から）。
+ * 0 は位置どりなし（11/25 まで）、7 は版7の位置どり（11/26）、8 はペースつき（11/27）、9 は苦手の遅れつき（11/28 から。D331）。
  */
 export function raceTacticAt(ms: number): number {
-  return ms >= PACE_FROM_MS ? PACE_RULES : ms >= TACTIC_SHAPE_FROM_MS ? TACTIC_SHAPE_RULES : 0;
+  return ms >= WEAK_FROM_MS ? WEAK_RULES : ms >= PACE_FROM_MS ? PACE_RULES : ms >= TACTIC_SHAPE_FROM_MS ? TACTIC_SHAPE_RULES : 0;
 }
 
 /** その日（YYYY-MM-DD）の KAMO CUP・夜のレースの、作戦の位置どりの版（D319・D327。その日の0時で決める）。 */
@@ -1557,6 +1566,8 @@ export function simulateRace(
       : 0,
   );
   let leadSpentSaid = false;
+  // 版9（D331）: 自分のカモが苦手な区間でもたついたと、もう言ったか
+  let weakSaid = false;
   // 末脚（D327）: 直線に入ったときの進み（まだなら -1）、使う予定のスタミナ、いまの前に出た分（m）
   const spurtFrom = new Array<number>(n).fill(-1);
   const spurtPlan = new Array<number>(n).fill(0);
@@ -1855,6 +1866,17 @@ export function simulateRace(
         const off = pace ? paceOffset(e.tactic, prog, raceLen, pace, a.stamina, finalKind) : tacticOffset(e.tactic, prog, raceLen);
         v += off - shapeOff[i]!;
         shapeOff[i] = off;
+      }
+      // 版9（D331）: 苦手な区間では、低いぶんだけ余計に遅れる。自分のカモなら、1レースに1回だけ実況
+      if (tacticShape >= WEAK_RULES) {
+        const short = WEAK.below - a[sec];
+        if (short > 0) {
+          v -= WEAK.per * Math.min(short, WEAK.cap);
+          if (e.isPlayer && short >= WEAK.talk && !weakSaid) {
+            weakSaid = true;
+            say(t, 'kitsune', `${name(i)}、${SECTION_LABEL[sec]}でもたついている……`, i);
+          }
+        }
       }
       // 版8（D327）: スタミナの減り。使いきったら、そこから遅くなる（ばてる）
       if (pace) {
@@ -2279,6 +2301,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: 7, from: '2026-11-26' },
   // 版8（D327）: レースのペース（スロー・平均・ハイ）。直線で、スローなら前が残り、ハイなら前がばてて後ろが伸びる（ゴールで全員がもとの位置にもどるのをやめる）
   { version: 8, from: '2026-11-27' },
+  // 版9（D331）: 苦手な区間では、低いぶんだけ余計に遅れる。苦手な区間ほど、調教で残る伸びが大きい（苦手を鍛える意味）
+  { version: 9, from: '2026-11-28' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES[RULES.length - 1]!.version;
@@ -2669,11 +2693,15 @@ export const GROW_PER_TRAINING = 0.25;
 /** 勝ち上がったときに、全部の区間が伸びる分（自信がつく。早く勝ち上がっても損をしないように）。 */
 export const GROW_ON_STAGE_UP = 0.5;
 
-/** 調教した区間の能力を、ずっと残る分だけ伸ばす（rate はエサや相手での倍率。上限は10。ひと休みは伸びない）。 */
-export function grow(a: Ability, t: Training, rate = 1): Ability {
+/**
+ * 調教した区間の能力を、ずっと残る分だけ伸ばす（rate はエサや相手での倍率。上限は10。ひと休みは伸びない）。
+ * catchUp（版9。D331）は、苦手な区間ほど大きく伸びる（伸びしろ。適性が WEAK.below より 1 低いごとに WEAK.growPer 倍ずつ足す）。
+ */
+export function grow(a: Ability, t: Training, rate = 1, catchUp = false): Ability {
   const s = trainedSection(t);
   if (!s) return { ...a };
-  return { ...a, [s]: Math.min(APT_MAX, a[s] + GROW_PER_TRAINING * rate) };
+  const room = catchUp ? 1 + WEAK.growPer * Math.max(0, WEAK.below - a[s]) : 1;
+  return { ...a, [s]: Math.min(APT_MAX, a[s] + GROW_PER_TRAINING * rate * room) };
 }
 
 /** 調教の手ごたえ: 見る目のぶれの幅（適性に ±noise/2 を足す）と、◎・○ になる値の下限。 */
@@ -3688,7 +3716,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const matchGrow = rulesOf(c) >= FOOD_LIKE_RULES && foodMatches(rec.food, rec.training) ? FOOD_MATCH_GROW : 1;
   // 版5: ときどき、会心の調教で大きく伸びる（D294）
   const boost = boostAt(c, rec.training);
-  let ability = grow(c.ability, rec.training, growRate(rec.food) * typeGrow * matchGrow * (boost ? BOOST.mult : 1));
+  let ability = grow(c.ability, rec.training, growRate(rec.food) * typeGrow * matchGrow * (boost ? BOOST.mult : 1), rulesOf(c) >= WEAK_RULES);
   // 版2: 成長の型の peak 戦を過ぎると、1戦ごとに衰える
   if (v2 && races.length > GROWTH[growthOf(c)].peak) ability = shiftSections(ability, -DECLINE_PER_RACE);
   if (stage !== c.stage && stage !== 'retired') {

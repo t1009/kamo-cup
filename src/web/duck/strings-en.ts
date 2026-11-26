@@ -234,6 +234,8 @@ export const EN: Record<string, string> = {
   '前でスタミナが切れた！': 'runs out of stamina up front!',
   // 末脚と、差し・追い込みの弱み（D327）
   'ためた脚で末脚を伸ばす！': 'unleashes the saved-up kick!',
+  // 苦手を鍛える意味（D331）
+  '苦手な区間ほど、鍛えると大きく伸びる（レースでの遅れも減る）': 'Weak sections grow the most when trained (and you lose less time there)',
   // 自分の予想の結果・最近引退したカモ（D329）
   最近引退したカモ: 'Recently retired ducks',
   'みんなの引退カード（新しい順）。押すと大きく見られます': "Everyone's retirement cards (newest first). Tap to see one up close",

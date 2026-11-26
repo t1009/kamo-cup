@@ -90,6 +90,8 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^3つの区間が同じ長さ、(.+?)（メモ (.)）$/, (m) => `All sections equal, ${L(m[1]!).toLowerCase()} (note ${m[2]})`],
   // 結果の画面の決め手の1行（D315。「。」で分けて1つずつ訳す）
   [/^決め手は(陸|水|空)の区間（(\d+)位）$/, (m) => `Key: ${L(m[1]!)} (${ordinal(Number(m[2]))})`],
+  // 苦手な区間で遅れる（版9。D331。名前のあとの部分）
+  [/^(陸|水|空)でもたついている……$/, (m) => `is struggling in the ${L(m[1]!).toLowerCase()}...`],
   // 負けたレース（D330）
   [/^よかったのは(陸|水|空)の区間（(\d+)位）$/, (m) => `Best: ${L(m[1]!)} (${ordinal(Number(m[2]))})`],
   [/^(走りこみ|泳ぎこみ|飛びこみ)が効いた$/, (m) => `${L(m[1]!)} paid off`],
