@@ -68,10 +68,11 @@ export interface Shot {
 async function startCapture(cdp: CDPSession, raw: string, tag: string): Promise<() => Promise<Shot[]>> {
   const frames: Shot[] = [];
   /** 届いたコマを書く（撮り終えたら外す。外さないと、次のシーンのコマまで入っていた）。 */
-  const onFrame = (f: { data: string; sessionId: number }) => {
+  // コマの時刻は、ブラウザが描いた時刻（metadata.timestamp。秒）を使う。届いた時刻だと、まとめて届いたはじめのコマが、ほぼ0秒になって消えていた（D328）
+  const onFrame = (f: { data: string; sessionId: number; metadata?: { timestamp?: number } }) => {
     const file = join(raw, `${tag}-${String(frames.length).padStart(5, '0')}.jpg`);
     writeFileSync(file, Buffer.from(f.data, 'base64'));
-    frames.push({ file, w: Date.now() / 1000 });
+    frames.push({ file, w: f.metadata?.timestamp ?? Date.now() / 1000 });
     void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
   };
   cdp.on('Page.screencastFrame', onFrame);
@@ -82,6 +83,9 @@ async function startCapture(cdp: CDPSession, raw: string, tag: string): Promise<
     return frames;
   };
 }
+
+/** 撮りはじめてから、シーンを再生するまで待つ時間（ミリ秒）。 */
+const CAPTURE_WARMUP_MS = 1800;
 
 /** コマを、届いた時刻どおりの長さで並べる（最後のコマは tail 秒）。 */
 export function timed(frames: Shot[], tail: number): { file: string; sec: number }[] {
@@ -182,6 +186,8 @@ export async function record(page: Page, cdp: CDPSession, raw: string, tag: stri
   await page.setContent(STAGE, { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready);
   const stop = await startCapture(cdp, raw, tag);
+  // 撮りはじめの約1.2秒は、ブラウザがコマを送ってこない。待たずに再生すると、シーンのはじめ（卵が割れるところなど）が撮れていなかった（D328）
+  await page.waitForTimeout(CAPTURE_WARMUP_MS);
   await run();
   await page.waitForTimeout(200);
   return stop();
