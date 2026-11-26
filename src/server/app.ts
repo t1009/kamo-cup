@@ -25,7 +25,8 @@ import { cancelSg, cupMine, cupTick, enterSg, getMain, placeMainBet, setCupPrep 
 import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamoduel.ts';
 import { ALL_COURSES, RULES_LATEST, WEATHER_LABEL, courseById } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, walletView } from './kamowallet.ts';
-import { placePick, predictHub, settlePicks } from './kamopick.ts';
+import { myPickResults, placePick, predictHub, settlePicks } from './kamopick.ts';
+import { recentRuns } from './kamorecent.ts';
 import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts';
 import { settleTickets } from './kamoticket.ts';
 import { pickTitle, seeTitles, titlesView } from './kamotitles.ts';
@@ -512,6 +513,8 @@ export function createApp(deps: AppDeps) {
   });
   /** 先週の殿堂（シーズンのトップ3）。 */
   app.get('/api/kamo/hall', async (c) => c.json(await getHall(ctx)));
+  /** 最近引退したカモ（D329。みんなの引退カード）。 */
+  app.get('/api/kamo/runs/recent', async (c) => c.json({ runs: await recentRuns(ctx) }));
   /** 自動マッチング: 1レースの相手（ほかの人のカモ）を決める。 */
   app.post('/api/kamo/match', async (c) => {
     limit(c);
@@ -581,6 +584,13 @@ export function createApp(deps: AppDeps) {
     await cupTick(ctx, deps.salt);
     if (pid) await settlePicks(ctx, deps.salt, pid);
     return c.json(await predictHub(ctx, deps.salt, pid));
+  });
+  /** 自分の予想の結果（D329。卵の画面の「まだ見ていない結果」用の軽い入口。ここ24時間に予想して発走したレース）。 */
+  app.get('/api/kamo/predict/results', async (c) => {
+    const pid = playerId(c, false);
+    if (!pid) return c.json({ results: [] });
+    await settlePicks(ctx, deps.salt, pid);
+    return c.json({ results: await myPickResults(ctx, deps.salt, pid) });
   });
   app.post('/api/kamo/predict/pick', async (c) => {
     limit(c);

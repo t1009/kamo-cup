@@ -786,6 +786,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     ${cupMode && !unseenCup ? `<div data-cup><div class="boot">…</div></div>${careerV2(c) ? `<div class="go-dock">${main}</div>` : ''}` : `<div class="go-dock">${main}</div>`}
     ${canNextEgg && !unseenFixed ? `<div class="center"><a class="link small" href="/k/${v.runId}">${tr('引退カードを見る')}</a></div>` : ''}
     ${done ? '<div data-install></div>' : ''}
+    <div data-pick-box></div>
     <div data-news></div>
     <div data-hall></div>
     <button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot ach-count" data-ach-count></span><span class="dot">${tr('カモ図鑑')} <b>${loadAlbum().seen.length}</b>/${LOOK_TOTAL}</span></button>
@@ -811,6 +812,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   void showHall();
   void fillRoomPredict();
   void showNews();
+  void showPickNews();
   void refreshWallet().then(() => {
     const el = app.querySelector('[data-pt]');
     if (el && wallet) el.textContent = `${wallet.pt} pt`;
@@ -1682,6 +1684,7 @@ function eggScreen(): void {
     ${back ? todayBar(date) : ''}
     ${countsForRank(date, eggNo) ? '' : `<div class="small center muted" data-extra-egg>${tr('おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）')}</div>`}
     ${parentsOk ? '<div data-parents></div>' : ''}
+    <div data-pick-box></div>
     <div data-news></div>
     <div data-hall></div>
     <div class="center small egg-line">${tr('お金を賭けない、ドット絵のカモレース')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('G1 を勝つと、最後の1戦の KAMO CUP へ')}</div></div>
@@ -1745,6 +1748,7 @@ function eggScreen(): void {
   void showHall();
   void fillRoomPredict();
   void showNews();
+  void showPickNews();
   app.querySelector('[data-week]')?.addEventListener('click', () => void weekScreen());
   app.querySelector('[data-shop]')?.addEventListener('click', () => void shopScreen());
   if (online)
@@ -4578,6 +4582,55 @@ async function myCardsScreen(): Promise<void> {
   app.querySelector('[data-back]')?.addEventListener('click', () => void goHome());
 }
 
+/** 最近引退したカモ1羽（サーバーの /api/kamo/runs/recent）。 */
+interface RecentRun {
+  id: number;
+  date: string;
+  name: string;
+  look: number;
+  head: string;
+  owner: string;
+  topPercent: number | null;
+}
+
+/** サーバーから届いた、最近引退したカモか（形だけ確かめる）。 */
+function isRecentRun(x: unknown): x is RecentRun {
+  if (!x || typeof x !== 'object') return false;
+  const o = x as Record<string, unknown>;
+  return typeof o.id === 'number' && typeof o.name === 'string' && typeof o.head === 'string' && typeof o.owner === 'string' && typeof o.date === 'string';
+}
+
+/**
+ * 最近引退したカモ（D329。持ち主の「KAMOCUP内でコミュニティみたいに、カモの引退カードを他の人からも見られるようにしたい」）。
+ * みんなの引退カードを新しい順に。押すと大きく見られる（シェアの着地ページ /k/番号）。
+ */
+async function recentCardsScreen(): Promise<void> {
+  mount(tr('<div class="boot">引退カードをひらいています…</div>'));
+  let runs: RecentRun[] = [];
+  try {
+    const res = await fetch('/api/kamo/runs/recent', { credentials: 'same-origin' });
+    const body = res.ok ? ((await res.json()) as { runs?: unknown }) : {};
+    runs = Array.isArray(body.runs) ? body.runs.filter(isRecentRun) : [];
+  } catch {
+    runs = [];
+  }
+  mount(`
+    <div role="heading" aria-level="1" class="res-head dot">${tr('最近引退したカモ')}</div>
+    ${guide('みんなの引退カード（新しい順）。押すと大きく見られます')}
+    ${
+      runs.length
+        ? runs
+            .map(
+              (r) =>
+                `<a class="my-card recent-card" href="/k/${r.id}"><img class="card-png" src="/og/k/${r.id}.png" alt="${esc(r.name)}${tr('の引退カード')}" width="1200" height="630" loading="lazy"><span class="small"><b>${esc(r.name)}</b>　${esc(r.owner)}${tr('さんのカモ')}・${esc(trx(r.head))}${r.topPercent !== null ? `・${tr('上位{p}%', { p: r.topPercent })}` : ''}</span></a>`,
+            )
+            .join('')
+        : `<section class="frame small center">${tr('まだ引退カードがありません')}</section>`
+    }
+    <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
+  app.querySelector('[data-back]')?.addEventListener('click', () => void goHome());
+}
+
 /** カモ図鑑。出会った見た目を番号順に並べ、育てたカモには印をつける。下に育てたカモの記録。 */
 function albumScreen(notice = '', bad = false): void {
   const al = loadAlbum();
@@ -4967,6 +5020,8 @@ interface PredictHub {
   now: string;
   next: PickRace;
   last: PickRace | null;
+  /** ここ24時間に自分が予想して発走したレース（新しい順。D329。前のサーバーにはない）。 */
+  history?: PickRace[];
   cups: PickRace[];
   /** 夜21時の予想レース（版3の日はない。D227）。 */
   night: { startAt: string; openAt: string; open: boolean; closed: boolean; mine: number | null; payout: number | null } | null;
@@ -5042,14 +5097,7 @@ function pickSection(v: PickRace): string {
 function pickDone(v: PickRace): string {
   const r = v.result;
   const win = r ? r.field.find((e) => e.lane === r.winnerLane) : undefined;
-  const mine =
-    v.mine === null
-      ? tr('予想はしませんでした。')
-      : v.payout === null
-        ? tr('{n}番を予想（集計中）', { n: v.mine })
-        : v.payout > 0
-          ? `<b class="hit">${tr('的中！')}</b> ${tr('{n}番', { n: v.mine })} +${v.payout}pt`
-          : tr('はずれ（{n}番）', { n: v.mine });
+  const mine = v.mine === null ? tr('予想はしませんでした。') : pickOutcome(v);
   return `<section class="frame small pick-done" data-pk-done="${esc(v.race)}"><h2>${esc(pickTitle(v))}${tr('の結果')}</h2>
     ${win ? `<div class="pk-win">${tr('1着')} ${laneChip(win.lane)}${duck(win.look, win.lane, 2)} <b>${esc(win.name)}</b></div>` : `<div>${tr('発走のしたくをしています。少しあとで開いてください')}</div>`}
     <div>${mine}</div>
@@ -5146,6 +5194,89 @@ async function fillPush(row: HTMLElement, state?: PushState, msg = ''): Promise<
   );
 }
 
+/** 予想したことがあるかのしるし（D329。卵の画面で結果を見に行くのは、予想したことのある人だけ）。 */
+const PICKED_KEY = 'kamo_picked';
+/** 見た予想の結果（レースの番号。D329）。 */
+const PICK_SEEN_KEY = 'kamo_pick_seen';
+/** 見た予想の結果を覚えておく数（新しい分だけ）。 */
+const PICK_SEEN_MAX = 60;
+
+/** 予想したことを覚える。 */
+function setPicked(): void {
+  try {
+    localStorage.setItem(PICKED_KEY, '1');
+  } catch {
+    /* 覚えられなくても遊べる */
+  }
+}
+
+/** 見た予想の結果（レースの番号）。 */
+function seenPicks(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(PICK_SEEN_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 予想の結果を見たことにする。 */
+function markPicksSeen(races: string[]): void {
+  if (!races.length) return;
+  const all = [...new Set([...seenPicks(), ...races])].slice(-PICK_SEEN_MAX);
+  try {
+    localStorage.setItem(PICK_SEEN_KEY, JSON.stringify(all));
+  } catch {
+    /* 覚えられなければ、次も知らせが出るだけ */
+  }
+}
+
+/** 予想の結果の1行（的中・はずれ・集計中）。 */
+function pickOutcome(v: PickRace): string {
+  if (v.mine === null) return '';
+  return v.payout === null
+    ? tr('{n}番を予想（集計中）', { n: v.mine })
+    : v.payout > 0
+      ? `<b class="hit">${tr('的中！')}</b> ${tr('{n}番', { n: v.mine })} +${v.payout}pt`
+      : tr('はずれ（{n}番）', { n: v.mine });
+}
+
+/**
+ * 卵の画面に、まだ見ていない予想の結果を知らせる（D329。持ち主の「予想したレースが見られるようにしてほしい」）。
+ * 予想して閉じた人は、これまで自分の予想した回の結果を見る道がなかった。押すと予想の画面の「あなたの予想」へ。
+ */
+async function showPickNews(): Promise<void> {
+  if (!online) return;
+  try {
+    if (localStorage.getItem(PICKED_KEY) !== '1') return;
+  } catch {
+    return;
+  }
+  try {
+    const res = await fetch('/api/kamo/predict/results', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const body = (await res.json()) as { results?: unknown };
+    const results = Array.isArray(body.results)
+      ? body.results.filter((r): r is PickRace => !!r && typeof r === 'object' && typeof (r as PickRace).race === 'string')
+      : [];
+    const seen = new Set(seenPicks());
+    const fresh = results.filter((r) => r.result && !seen.has(r.race));
+    const box = app.querySelector<HTMLElement>('[data-pick-box]');
+    const top = fresh[0];
+    if (!box || !top?.result) return;
+    const win = top.result.field.find((e) => e.lane === top.result?.winnerLane);
+    box.innerHTML = enPunct(
+      `<button class="frame small pick-news" data-pick-news><span class="dot pick-news-head">${esc(pickTitle(top))}${tr('の結果')}</span>${win ? `<span>${tr('1着')} ${laneChip(win.lane)}${duck(win.look, win.lane, 1)} <b>${esc(win.name)}</b></span>` : ''}<span>${pickOutcome(top)}${fresh.length > 1 ? `　${tr('ほか{n}件', { n: fresh.length - 1 })}` : ''}</span><span class="small muted">${tr('押すと、結果のレースを見られます')}</span></button>`,
+    );
+    box.querySelector('[data-pick-news]')?.addEventListener('click', () => {
+      sfx('tap');
+      void predictScreen();
+    });
+  } catch {
+    /* 出さない */
+  }
+}
+
 /** 予想したレースの発走の知らせの予約（ほかの画面にいるとき用。D261）。 */
 let raceStartTimer: number | null = null;
 /** 発走の知らせを、発走の時刻（この端末の時計で）に出すよう予約する（1時間より先・過ぎたものは予約しない）。 */
@@ -5176,12 +5307,16 @@ function watchRaceStart(startMs: number): void {
 /** 予想の画面を描く（y は描いたあとに戻すスクロールの位置）。 */
 function renderPredict(h: PredictHub, msg: string, y: number): void {
   const skew = Date.parse(h.now) - Date.now();
-  const done = [...(h.last ? [h.last] : []), ...h.cups.filter((c) => c.closed)];
+  // 自分の予想の結果（D329）: ここ24時間に予想した回を「あなたの予想」に。ひとつ前の回が自分の予想した回なら、そちらにだけ出す
+  const history = Array.isArray(h.history) ? h.history : [];
+  const done = [...(h.last && !history.some((v) => v.race === h.last?.race) ? [h.last] : []), ...h.cups.filter((c) => c.closed)];
+  markPicksSeen([...history, ...done].filter((v) => v.result).map((v) => v.race));
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('予想する')}</div>
     ${guide('1羽を選んで予想（無料）。当てた人が少ないほど、もらえる pt が多い')}
     <section class="frame small center">${tr('1羽を選んで予想します（1レースに1つ。無料で、外れても減りません）。当てた人が少ないほど、もらえる pt が多い。')}</section>
     <div class="small err center" data-pk-msg>${esc(msg)}</div>
+    ${history.length ? `<section class="my-picks" data-my-picks><h2 class="dot my-picks-head">${tr('あなたの予想')}</h2>${history.map(pickDone).join('')}</section>` : ''}
     ${done.map(pickDone).join('')}
     ${pickSection(h.next)}
     ${h.next.mine !== null && !h.next.closed ? '<div class="frame small push-box" data-push-row hidden></div>' : ''}
@@ -5220,6 +5355,7 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
         if (!isPredictHub(next)) throw new Error(tr('うまくいきませんでした。時間をおいてもう一度どうぞ'));
         sfx('tap');
         count('final_pick');
+        setPicked();
         renderPredict(next, '', window.scrollY);
       } catch (e) {
         void predictScreen((e as Error).message, true);
@@ -5230,7 +5366,7 @@ function renderPredict(h: PredictHub, msg: string, y: number): void {
     b.addEventListener(
       'click',
       () => {
-        const v = done.find((x) => x.race === b.dataset.pkSee);
+        const v = [...history, ...done].find((x) => x.race === b.dataset.pkSee);
         const r = v?.result;
         if (!v || !r) return;
         const course = courseOf(v.course);
@@ -6103,10 +6239,14 @@ async function showHall(): Promise<void> {
     // サーバーの値は、念のため下で数・文字に直してから使う
     const h = (await res.json()) as { entries?: { name: unknown; look: unknown; head: unknown; owner: unknown }[] };
     const box = app.querySelector('[data-hall]');
-    if (!box || !h.entries?.length) return;
+    // 最近引退したカモ（D329）の入口は、育てたことのある人にだけ（はじめての人の最初の画面には足さない）
+    const recent =
+      loadAlbum().raised.length > 0 ? `<div class="btns one"><button class="btn dot" data-recent-cards>${tr('最近引退したカモ')}</button></div>` : '';
+    if (!box || (!h.entries?.length && !recent)) return;
     box.innerHTML = enPunct(
-      `<section class="hall"><div class="hall-title dot">${tr('昨日の殿堂')}</div>${h.entries.map((e, i) => `<div class="hall-row"><span class="hall-rank dot r${i + 1}">${i + 1}</span>${duck(Number(e.look) || 0, 0, 2, i === 0 ? 'joy' : 'run1')}<span><b>${esc(String(e.name))}</b><span class="owner">${esc(String(e.owner))}${tr('さんのカモ')}・${esc(trx(String(e.head)))}</span></span></div>`).join('')}</section>`,
+      `${h.entries?.length ? `<section class="hall"><div class="hall-title dot">${tr('昨日の殿堂')}</div>${h.entries.map((e, i) => `<div class="hall-row"><span class="hall-rank dot r${i + 1}">${i + 1}</span>${duck(Number(e.look) || 0, 0, 2, i === 0 ? 'joy' : 'run1')}<span><b>${esc(String(e.name))}</b><span class="owner">${esc(String(e.owner))}${tr('さんのカモ')}・${esc(trx(String(e.head)))}</span></span></div>`).join('')}</section>` : ''}${recent}`,
     );
+    box.querySelector('[data-recent-cards]')?.addEventListener('click', () => void recentCardsScreen(), { once: true });
   } catch {
     /* 出さない */
   }

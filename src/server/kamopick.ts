@@ -52,6 +52,10 @@ const HOURLY_GHOST_DAYS = 3;
 const HOURLY_GHOST_POOL = 120;
 /** 的中を見に行く日数（それより前の予想は、もう足さない）。 */
 const PICK_SETTLE_DAYS = 14;
+/** 自分の予想の結果を並べる時間（ミリ秒。発走からこの時間まで。D329）。 */
+const MY_PICKS_WINDOW_MS = DAY_MS;
+/** 自分の予想の結果を並べる数の上限（新しい順。D329）。 */
+const MY_PICKS_MAX = 12;
 /** 画面のまとめに出す、その日の昼の KAMO CUP（SG）の数（新しい順）。 */
 const HUB_CUPS_MAX = 3;
 /** 1日の時の数（0〜23時）。 */
@@ -123,6 +127,8 @@ export interface PredictHub {
   now: string;
   next: PickRaceView;
   last: PickRaceView | null;
+  /** ここ24時間に自分が予想して発走したレース（新しい順。D329）。予想していない人は空。 */
+  history: PickRaceView[];
   cups: PickRaceView[];
   /** 夜21時の予想レース（版3の日はない。D227）。 */
   night: { startAt: string; openAt: string; open: boolean; closed: boolean; mine: number | null; payout: number | null } | null;
@@ -416,6 +422,28 @@ export async function settlePicks(ctx: GameCtx, salt: string, playerId: string):
   }
 }
 
+/**
+ * 自分の予想の結果（D329。持ち主の「予想したレースが見られるようにしてほしい」）。ここ24時間に予想して発走したレースを、新しい順に。
+ * 予想の画面の「ひとつ前の回」だけでは、予想して閉じた人が、自分の予想した回の結果を見られなかった。
+ */
+export async function myPickResults(ctx: GameCtx, salt: string, playerId: string): Promise<PickRaceView[]> {
+  const now = ctx.now();
+  // 予想は発走の前（毎時のレースは1時間前から）に出すので、出した時刻は発走より最大で1時間早い
+  const picks = await ctx.db.all<{ race: string }>(
+    'SELECT race FROM kamo_pick WHERE player_id = ? AND created_at >= ? ORDER BY created_at DESC',
+    playerId,
+    new Date(now - MY_PICKS_WINDOW_MS - HOUR_MS).toISOString(),
+  );
+  const out: PickRaceView[] = [];
+  for (const p of picks) {
+    const r = await pickRaceOf(ctx, salt, p.race, playerId);
+    if (!r?.view.closed || !r.view.result) continue;
+    if (now - Date.parse(r.view.startAt) > MY_PICKS_WINDOW_MS) continue;
+    out.push(r.view);
+  }
+  return out.sort((a, b) => Date.parse(b.startAt) - Date.parse(a.startAt)).slice(0, MY_PICKS_MAX);
+}
+
 /** 予想の画面のまとめ（次の毎時のレースは、なければここで出走表を決める）。 */
 export async function predictHub(ctx: GameCtx, salt: string, playerId: string | null): Promise<PredictHub> {
   const now = ctx.now();
@@ -432,6 +460,7 @@ export async function predictHub(ctx: GameCtx, salt: string, playerId: string | 
     now: new Date(now).toISOString(),
     next: await hourlyView(ctx, salt, nextRow, playerId),
     last: prevRow ? await hourlyView(ctx, salt, prevRow, playerId) : null,
+    history: playerId ? await myPickResults(ctx, salt, playerId) : [],
     cups: await Promise.all(cups.map((c) => sgView(ctx, salt, c, playerId))),
     night: nightless(today)
       ? null

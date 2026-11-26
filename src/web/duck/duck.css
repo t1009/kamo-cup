@@ -3196,6 +3196,7 @@ details.how-more[open] {
 .my-card .small {
   display: block;
   margin-top: 4px;
+  padding-inline: 8px;
 }
 
 /* かんたんな出走前（D314）: 2戦目からも、はじめは「おまかせで出走」とカモだけ。「自分で選ぶ」で開く */
@@ -3211,4 +3212,24 @@ details.how-more[open] {
   margin: 4px 0;
   font-size: 14px;
   color: var(--cream);
+}
+
+/* 自分の予想の結果（D329）: 卵の画面の知らせと、予想の画面の「あなたの予想」 */
+.pick-news {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  inline-size: 100%;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.pick-news-head {
+  font-weight: bold;
+}
+.my-picks-head {
+  margin: 12px 0 6px;
+  padding-inline: 8px;
+  font-size: 1.1em;
 }

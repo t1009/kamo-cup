@@ -234,6 +234,12 @@ export const EN: Record<string, string> = {
   '前でスタミナが切れた！': 'runs out of stamina up front!',
   // 末脚と、差し・追い込みの弱み（D327）
   'ためた脚で末脚を伸ばす！': 'unleashes the saved-up kick!',
+  // 自分の予想の結果・最近引退したカモ（D329）
+  最近引退したカモ: 'Recently retired ducks',
+  'みんなの引退カード（新しい順）。押すと大きく見られます': "Everyone's retirement cards (newest first). Tap to see one up close",
+  '押すと、結果のレースを見られます': 'Tap to watch the race',
+  'ほか{n}件': '+{n} more',
+  '上位{p}%': 'Top {p}%',
   '前が壁！ 抜け出せない': 'is boxed in! No way through',
   'スタミナが切れて、最後にばてた': 'Ran out of stamina and faded at the end',
   '前が壁になって、脚を余した': 'Got boxed in and finished with legs to spare',

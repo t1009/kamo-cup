@@ -479,6 +479,16 @@ async function play(width: number): Promise<void> {
   assert.ok(!(await page.$('[data-run]')), '今日の卵をもう一度遊べてしまう');
   assert.ok(!(await page.$('[data-again]')), 'おかわりの卵のボタンが残っている');
   say(`${width}px: 引退のあとは、引退カードへのリンク`);
+  // 最近引退したカモ（D329）: 育てたことのある人には、殿堂の下に入口。押すと、みんなの引退カード（新しい順）
+  await page.waitForSelector('[data-recent-cards]', { timeout: 10000 });
+  await page.click('[data-recent-cards]');
+  await page.waitForSelector(`.recent-card[href="/k/${no}"]`);
+  assert.match((await page.textContent('main')) ?? '', /最近引退したカモ/);
+  await noOverflow(page, `最近引退したカモ（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/recent-cards-${width}.png`, fullPage: true });
+  await page.click('[data-back]');
+  await page.waitForSelector('.season-box');
+  say(`${width}px: 最近引退したカモ（みんなの引退カード。D329）`);
   // 着せ替え（D214）: お店の「着せ替え（かぶりもの）」の欄に16（10番からはお店だけ。D222）。pt が足りればシルクハットを買ってかぶる。足りなければ買うボタンが押せない
   await page.click('[data-shop]');
   await page.waitForSelector('[data-hat-shop]');
@@ -1356,6 +1366,37 @@ async function hourlyFlow(width: number): Promise<void> {
   assert.match((await page.textContent('main')) ?? '', /予想の結果/);
   await noOverflow(page, `毎時の予想レースの結果のレース（${width}px）`);
   say(`${width}px: 毎時の予想レース（予想する → 11時のレースで3番 → 11時1分に結果 → 結果のレース）`);
+  // 自分の予想の結果（D329）: 12時の回を予想して閉じ、13時すぎに開くと、卵の画面に結果の知らせ → 押すと「あなたの予想」に11時と12時の結果
+  await page.goto(`${BASE}/duck.html`);
+  await page.click('[data-predict]');
+  await page.waitForSelector('[data-pk]');
+  await page.locator('.pick-race').first().locator('[data-pk$="|5"]').click();
+  await page.waitForSelector('text=5番を予想中');
+  await toTime('13:10');
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-pick-news]', { timeout: 10000 });
+  const news = (await page.textContent('[data-pick-news]')) ?? '';
+  assert.match(news, /12:00 毎時の予想レース/, '卵の画面に、予想した回の結果の知らせがない');
+  assert.match(news, /的中！|はずれ/);
+  assert.doesNotMatch(news, /11:00/, 'もう見た11時の結果まで知らせている');
+  await noOverflow(page, `予想の結果の知らせ（${width}px）`);
+  await page.click('[data-pick-news]');
+  await page.waitForSelector('[data-my-picks]');
+  const mine = (await page.textContent('[data-my-picks]')) ?? '';
+  assert.match(mine, /あなたの予想/);
+  assert.match(mine, /12:00 毎時の予想レースの結果[\s\S]*11:00 毎時の予想レースの結果/, '「あなたの予想」に、予想した回が新しい順に並ばない');
+  await noOverflow(page, `あなたの予想（${width}px）`);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/predict-mine-${width}.png`, fullPage: true });
+  await page.locator('[data-my-picks] [data-pk-see]').first().click();
+  await page.waitForSelector('canvas');
+  await page.click('[data-skip]');
+  await page.waitForSelector('[data-next]');
+  // 見たあとは、知らせは出ない
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-predict]');
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('[data-pick-news]').count(), 0, '見た結果の知らせが、また出る');
+  say(`${width}px: 予想して閉じても、あとで卵の画面に結果の知らせ → あなたの予想 → 結果のレース（D329）`);
   assert.deepEqual(errors, [], '画面のエラー（毎時の予想レース）');
   await browser.close();
 }
