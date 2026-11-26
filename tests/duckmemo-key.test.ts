@@ -40,3 +40,14 @@ describe('決め手の1行（D315）', () => {
     expect(raceKeyLine({ splits: splitsFor([8, 1, 1]) }, 0, runOnly, 'run', 8)).toBe('足りなかったのは陸の区間（8位）');
   });
 });
+
+describe('負けたレースの1行（D330。辛口レビュー第5回の「6着なのに『決め手は』」）', () => {
+  it('1着でなければ「決め手」と言わず「よかったのは」。調教が効いたことは書く', () => {
+    const line = raceKeyLine({ splits: splitsFor([1, 4, 6]) }, 0, course, 'run', 8, 6);
+    expect(line).toBe('よかったのは陸の区間（1位）。走りこみが効いた。足りなかったのは空の区間（6位）');
+  });
+
+  it('1着なら、これまでどおり「決め手」', () => {
+    expect(raceKeyLine({ splits: splitsFor([1, 4, 4]) }, 0, course, 'swim', 8, 1)).toBe('決め手は陸の区間（1位）');
+  });
+});

@@ -1013,6 +1013,8 @@ const PACE_EXPOSURE: Record<Tactic, number> = { oonige: 1, nige: 1, senko: 0.8, 
  * 1 につき m m（300m のコース）前に出る。talk 以上ためていれば、自分のカモの実況で「末脚」。
  */
 const SPURT = { m: 20, reserve: 0.04, talk: 0.1 } as const;
+/** 「ためた脚で末脚」と実況する順位（0 が先頭。これより後ろのときだけ。D330）。 */
+const SPURT_TALK_RANK = 2;
 /**
  * 末脚に使えるスタミナの上限（ペースごと。D327。持ち主の「使い切れないまま終わることもあり得る」）。
  * スローは前も脚が残っていて瞬発力の勝負になり、ためた脚を使いきれない（脚を余す）。ハイは前がばてて、ためた脚をぜんぶ使える。
@@ -1860,7 +1862,8 @@ export function simulateRace(
         if (prog > STRETCH && spurtFrom[i]! < 0) {
           spurtFrom[i] = prog;
           spurtPlan[i] = Math.min(SPURT_CAP[pace], Math.max(0, gauge[i]! - (1 - prog) * burn[i]! - SPURT.reserve));
-          if (e.isPlayer && spurtPlan[i]! >= SPURT.talk) say(t, 'kuma', `${name(i)}、ためた脚で末脚を伸ばす！`, i);
+          // 前の2羽にいるカモは脚をためていないので言わない（D330。先頭のカモに「ためた脚」はうそになる）
+          if (e.isPlayer && spurtPlan[i]! >= SPURT.talk && rankNow[i]! >= SPURT_TALK_RANK) say(t, 'kuma', `${name(i)}、ためた脚で末脚を伸ばす！`, i);
         }
         // 前が壁: 末脚が止まり（壁のあいだの進みは、末脚に数えない）、少し遅くなる
         if (walledNow[i] && spurtFrom[i]! >= 0) {

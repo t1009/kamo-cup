@@ -251,8 +251,16 @@ const KEY_GOOD_RANK = 3;
  * いちばん良かった区間（KEY_GOOD_RANK 位まで）を決め手、いちばん悪かった区間（頭数の半分より下）を足りなかった区間として書く。
  * 調教した区間が決め手なら「〇〇が効いた」。どちらもなければ空（中くらいばかりのときに文を足さない）。
  * @param size 出走した頭数
+ * @param place 着順（1着が 1）。1着でなければ「決め手」と言わず「よかったのは」（D330。負けたのに「決め手」は、うそに聞こえる）
  */
-export function raceKeyLine(result: Pick<RaceResult, 'splits'>, me: number, course: Pick<Course, 'segments'>, training: Training | null, size: number): string {
+export function raceKeyLine(
+  result: Pick<RaceResult, 'splits'>,
+  me: number,
+  course: Pick<Course, 'segments'>,
+  training: Training | null,
+  size: number,
+  place?: number,
+): string {
   const ranks = sectionRanks(result, me, course);
   const on = SECTIONS.flatMap((s, i) => (ranks[i] ? [{ s, r: ranks[i] }] : []));
   if (!on.length) return '';
@@ -260,7 +268,7 @@ export function raceKeyLine(result: Pick<RaceResult, 'splits'>, me: number, cour
   const worst = on.reduce((a, x) => (x.r > a.r ? x : a));
   const parts: string[] = [];
   if (best.r <= KEY_GOOD_RANK) {
-    parts.push(`決め手は${SECTION_LABEL[best.s]}の区間（${best.r}位）`);
+    parts.push(`${place === undefined || place === 1 ? '決め手は' : 'よかったのは'}${SECTION_LABEL[best.s]}の区間（${best.r}位）`);
     if (training && trainedSection(training) === best.s) parts.push(`${TRAINING_LABEL[training]}が効いた`);
   }
   // 区間が1つだけのコースで、決め手と同じ区間なら書かない（頭数が少ないとき）

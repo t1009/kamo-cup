@@ -377,3 +377,29 @@ describe('差し・追い込みの末脚と弱み（D327。持ち主の「使い
     expect(staminaReview(0.02, -1, 5, false)).toBe('スタミナを使いきって走った');
   });
 });
+
+describe('実況のうそを消す（D330。辛口レビュー第5回の「先頭のカモに『ためた脚』」）', () => {
+  it('「ためた脚で末脚」は、そのとき前の2羽にいないカモにだけ言う（先頭や2番手は脚をためていない）', () => {
+    let said = 0;
+    for (let k = 0; k < 400; k++) {
+      const r = rng(k * 7919 + 13);
+      const field: Entrant[] = Array.from({ length: 8 }, (_, i) => ({
+        name: `d${i}`,
+        lane: i + 1,
+        ability: makeAbility(rng(k * 131 + i * 17 + 3), 0),
+        cond: 0,
+        look: i,
+        tactic: i === 0 ? (['oonige', 'nige', 'senko', 'jizai', 'sashi'] as const)[k % 5] : cpuTactic(8, r()),
+        isPlayer: i === 0,
+      }));
+      const res = simulateRace(field, 5000 + k, VARIED_COURSES[k % VARIED_COURSES.length]!, 'hare', true, 'ryo', 8);
+      for (const ev of res.events.filter((e) => e.i === 0 && e.text.includes('末脚'))) {
+        const row = res.track[Math.min(ev.tick, res.track.length - 1)]!;
+        const rank = [...row.keys()].sort((a, b) => row[b]! - row[a]!).indexOf(0);
+        expect(rank, `レース ${k}`).toBeGreaterThanOrEqual(2);
+        said++;
+      }
+    }
+    expect(said).toBeGreaterThan(30);
+  }, 300_000);
+});

@@ -1218,6 +1218,8 @@ async function paceFlow(width: number): Promise<void> {
   assert.match((await page.textContent('[data-pace]')) ?? '', /予想ペース：(スロー|平均|ハイ)（前に行くカモ \d+羽）/, '版8の日の作戦の欄に予想ペースがない');
   // コースの長さと最後の区間のひとこと（D327。「最後が空のコースは、逆転しづらい」など）
   assert.match((await page.textContent('[data-course-tip]')) ?? '', /最後が(陸|空|水)のコース/, '作戦の欄に、最後の区間のひとことがない');
+  // 作戦の答え（「『逃げ』にする」とクマのすすめ）は出さない。予想ペースを見て自分で決める（D330。辛口レビュー第5回）
+  assert.equal(await page.locator('[data-tac-advice]').count(), 0, '版8の日に、作戦の答え（「〇〇」にする）が出ている');
   // 自在から大逃げにかえると、前に行くカモが1羽ふえる
   await page.click('[data-tac="jizai"]');
   await page.waitForSelector('[data-tac="jizai"][aria-pressed="true"]');

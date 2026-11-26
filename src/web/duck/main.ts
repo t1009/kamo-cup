@@ -12,6 +12,7 @@ import { adBreak, isMaidenEscape, parseAds, type AdsMode } from './ads.ts';
 import { raceHighlight } from '../../core/duckhighlight.ts';
 import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
 import { trx } from './trx.ts';
+import { nextTalk, pushTalk, type TalkQueue } from './talkqueue.ts';
 import {
   FOOD_SECTION,
   GOING_LABEL,
@@ -315,6 +316,8 @@ const MARKS_SEED_SHIFT = 7;
 const CROWD_SEED_SHIFT = 11;
 /** 実況の欄に出す行の数（新しい順）。 */
 const TALK_LINES = 3;
+/** 実況の待ちを見に行く間（ミリ秒。D330）。 */
+const TALK_TICK_MS = 100;
 /** マッチング中の「...」の点の数の上限（1〜この数をくり返す）。 */
 const MATCH_DOTS_MAX = 3;
 /** ゴーストと比べるとき、1回の描画のあいだに比べる羽数（1羽が8〜10戦走るので、少しずつ。D284）。 */
@@ -2350,6 +2353,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     const odds = oddsShown ? fieldOdds(field, option, rulesOfCareer(c), c.ability) : parimutuelOdds(bets.stakes);
     if (oddsShown && !final) marks = oddsMarks(odds);
     fieldInfo = { field, option, marks, odds, crowd: final ? bets.counts : null };
+    // 作戦のすすめ: おまかせのときの作戦に使う。版8からは画面に出さない（答えを言うことになり、予想ペースと数え方もずれる。D330。辛口レビュー第5回）
     const advice = tournament ? tacticAdvice(field, memo, rulesOfCareer(c)) : null;
     if (advice && autoTactic) {
       autoTactic = false;
@@ -2378,7 +2382,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
           .join('')}</div>
         <div class="small">${esc(tr(TACTIC_LABEL[tactic]))}${tr('：')}${esc(tr(TACTIC_NOTE[tactic]))}</div>
         ${paceHintHtml(field, rulesOfCareer(c), option.course)}
-        ${advice ? `<div class="small train-hint">${px('kuma', 1)}${esc(trx(advice.text))}${advice.pick !== tactic ? ` <button type="button" class="link small" data-tac-advice="${advice.pick}">${tr('「{t}」にする', { t: tr(TACTIC_LABEL[advice.pick]) })}</button>` : ''}</div>` : ''}</section>`
+        ${advice && rulesOfCareer(c) < PACE_RULES ? `<div class="small train-hint">${px('kuma', 1)}${esc(trx(advice.text))}${advice.pick !== tactic ? ` <button type="button" class="link small" data-tac-advice="${advice.pick}">${tr('「{t}」にする', { t: tr(TACTIC_LABEL[advice.pick]) })}</button>` : ''}</div>` : ''}</section>`
           : ''
       }
       ${
@@ -3024,10 +3028,21 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const orderEl = app.querySelector<HTMLElement>('[data-order]')!;
   const marker = app.querySelector<HTMLElement>('[data-marker]')!;
   const lines: string[] = [];
+  // 実況は、1行ずつ間をあけて出す（D330。持ち主の「実況の発言が流れすぎてる」）。古くなった大事でない行は捨てる
+  let talkQ: TalkQueue = { wait: [], lastAt: -Infinity };
+  const talkTimer = window.setInterval(() => {
+    const n = nextTalk(talkQ, performance.now());
+    talkQ = n.q;
+    if (!n.show) return;
+    lines.unshift(n.show.html);
+    talk.innerHTML = lines.slice(0, TALK_LINES).join('');
+    sfx(n.show.trip ? 'trip' : 'talk');
+  }, TALK_TICK_MS);
   let left = false;
   const done = () => {
     if (left) return;
     left = true;
+    window.clearInterval(talkTimer);
     if (rc.onDone) rc.onDone();
     else resultScreen(field, result, rc);
   };
@@ -3061,14 +3076,18 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       if (a) el.innerHTML = `${tr('先頭')} ${laneChip(field[a.lead]!.lane)} ${a.meters}m ${tr('先')} →`;
     },
     onEvent: (e) => {
-      // ハプニングの実況は、赤い札をつけて目立たせる（D198）
-      lines.unshift(
-        `<div class="line${e.hap ? ' hap' : ''}">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${e.hap ? `<span class="hap-tag dot">${tr('ハプニング')}</span>` : ''}${esc(trx(e.text))}</span></div>`,
+      const mine = e.i !== undefined && field[e.i]?.isPlayer === true;
+      // ハプニングの実況は、赤い札をつけて目立たせる（D198）。大事な行（スタート・自分のカモ・ハプニング）は捨てない（D330）
+      talkQ = pushTalk(
+        talkQ,
+        {
+          html: `<div class="line${e.hap ? ' hap' : ''}">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${e.hap ? `<span class="hap-tag dot">${tr('ハプニング')}</span>` : ''}${esc(trx(e.text))}</span></div>`,
+          key: e.tick === 0 || mine || e.hap !== undefined,
+          // 自分のカモが転んだら「ずっこけ」の音（D198）。ほかの実況は短い文字送りの音
+          trip: e.hap === 'trip' && mine,
+        },
+        performance.now(),
       );
-      talk.innerHTML = lines.slice(0, TALK_LINES).join('');
-      // 自分のカモが転んだら「ずっこけ」の音（D198）。ほかの実況は短い文字送りの音
-      if (e.hap === 'trip' && e.i !== undefined && field[e.i]?.isPlayer) sfx('trip');
-      else if (e.tick > 0) sfx('talk');
     },
     onPhoto: (on) => app.querySelector('[data-photo]')?.classList.toggle('hide', !on),
     // 見せ場のカットイン（D229。大逆転・KAMO CUP 優勝。配信で切り抜きたくなる瞬間）
@@ -3092,7 +3111,10 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       setTimeout(done, RACE_END_PAUSE_MS);
     },
   });
-  stop = play.stop;
+  stop = () => {
+    window.clearInterval(talkTimer);
+    play.stop();
+  };
   sfx('start');
   app.querySelector('[data-speed]')!.addEventListener('click', (ev) => {
     fast = !fast;
@@ -3206,7 +3228,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const staminaText = paceNow && me >= 0 ? staminaReview(result.staminaLeft?.[me] ?? 0, result.spentAt?.[me] ?? -1, place, (result.walled?.[me] ?? 0) > 0) : '';
   const staminaLine = staminaText ? `${tr('。')}${tr(staminaText)}` : '';
   // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
-  const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length);
+  const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length, place);
   const keyHtml = keyLine
     ? `<div class="key-line" data-key-line>${keyLine
         .split('。')
