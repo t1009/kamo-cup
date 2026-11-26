@@ -39,6 +39,15 @@ try {
     taken.add(name);
     return page.screenshot({ path: `${OUT}/${name}.png` });
   };
+  /** 2戦目からの出走前は、はじめは「おまかせで出走」だけ（D314）。はじめての回だけ撮ってから、「自分で選ぶ」で開く。 */
+  const openManual = async () => {
+    const manual = await page.$('[data-manual]:visible');
+    if (!manual) return;
+    if (!taken.has('d11-simple-paddock')) await shot('d11-simple-paddock');
+    await manual.click();
+    // レースが選べるときはレースの札が、1つだけのときは調教の札が出る
+    await page.waitForSelector('[data-o]:visible, [data-t]:visible');
+  };
   /** 出走前の手順（レースを選ぶ → 調教 → エサ）。アニメが終わるのを待つ。 */
   const prepare = async (t: string, f: string, shots = false) => {
     await page.waitForSelector('[data-t]', { state: 'attached' });
@@ -48,6 +57,7 @@ try {
       if (shots) await shot('d03-first-paddock');
       return;
     }
+    await openManual();
     if (await page.$('[data-o="1"]:visible')) await page.click('[data-o="1"]');
     if (shots) await shot('d03-race-pick');
     await page.click(`[data-t="${t}"]`);
@@ -218,6 +228,7 @@ try {
     if (await page.$('[data-t]')) {
       if (k === 0) {
         // 2レース目の出走前（読みメモが埋まり、レースの合いそう度が出る）
+        await openManual();
         await page.waitForSelector('.memo');
         await page.locator('.memo').scrollIntoViewIfNeeded();
         await shot('d11a-memo');
