@@ -5,6 +5,7 @@
  * - docs/sns/kamocup-x-400.png      … X のプロフィール画像（400×400。夜の空と地面にカモ1羽）
  * - docs/sns/kamocup-gmail-512.png  … Gmail（Google アカウント）のプロフィール写真（512×512。小さく出ても分かるよう、空色の地にカモの頭を大きく）
  * - docs/sns/kamocup-x-header-1500x500.png … X のヘッダー（夜の空にロゴとひとこと、池のふちを走るカモたち。左下はアイコンが重なるので、カモは真ん中から右に）
+ * - docs/sns/kamocup-youtube-banner-2560x1440.png … YouTube のチャンネルのバナー（真ん中の 1235×338 にロゴと字、横いっぱいの帯に走るカモ）
  * 使い方: npx tsx scripts/build-sns-icons.ts
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -135,8 +136,77 @@ async function xHeader(): Promise<void> {
   writeFileSync(`${OUT}/kamocup-x-header-1500x500.png`, await encodePng(r, colors, deflate));
 }
 
+/**
+ * YouTube のチャンネルのバナー（2560×1440。持ち主の「Youtubeのバナー画像を作ってください」2026-11-26）。
+ * どの画面でも見えるのは真ん中の 1235×338（ロゴと字はこの中）。パソコンでは真ん中の横いっぱい × 423 の帯が見える（カモと池はこの帯に）。
+ * テレビでは全体が見えるので、帯の外も夜の空と池でうめる。
+ */
+async function ytBanner(): Promise<void> {
+  const W = 2560;
+  const H = 1440;
+  /** どの画面でも見える範囲（YouTube の決まり）。 */
+  const safe = { w: 1235, h: 338 };
+  const safeTop = Math.round((H - safe.h) / 2);
+  const ground = 872;
+  const r = new Raster(W, H, 'night');
+  /** 決まった散らばり（0〜n の整数。かけ算の並びだと斜めの線にそろって見えるので、まぜる）。 */
+  const spread = (k: number, salt: number, n: number) => {
+    let h = Math.imul(k + 1, 0x9e3779b1) ^ Math.imul(salt, 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+    return ((h ^ (h >>> 12)) >>> 0) % n;
+  };
+  // ロゴと字のまわり（星を置かない）
+  const textBox = { x0: Math.round((W - safe.w) / 2) - 40, x1: Math.round((W + safe.w) / 2) + 40, y0: safeTop - 30, y1: safeTop + 270 };
+  // 星（地面より上。字のまわりはあける）
+  for (let k = 0; k < 170; k++) {
+    const x = spread(k, 1, W);
+    const y = spread(k, 2, ground - 60);
+    if (x > textBox.x0 && x < textBox.x1 && y > textBox.y0 && y < textBox.y1) continue;
+    const d = k % 3 ? 8 : 12;
+    r.rect(x, y, d, d, k % 4 ? 'cream' : 'yellow');
+  }
+  // 池のふち: 陸の帯と、水の帯にさざなみ
+  r.rect(0, ground, W, 20, 'moss');
+  r.rect(0, ground + 20, W, H - ground - 20, 'sea');
+  for (let k = 0; k < 110; k++) r.rect(spread(k, 3, W - 44), ground + 44 + spread(k, 4, H - ground - 70), 44, 7, 'sky');
+  // ロゴ・ひとこと・URL（真ん中の見える範囲に）
+  const gold: WordmarkStyle = {
+    scale: 7,
+    top: 'yellow',
+    bottom: 'orange',
+    outline: 'ink',
+    outlineWidth: 5,
+    shadow: 'red',
+    shadowOffset: 6,
+    highlight: 'white',
+    bold: true,
+  };
+  const top = safeTop + 4;
+  drawWordmark(r, 'KAMO CUP', Math.round((W - markWidth('KAMO CUP', gold.scale)) / 2), top, gold);
+  const textScale = 3;
+  const sub = 'カモを育てて走らせる、無料のブラウザゲーム';
+  const subTop = top + 17 * gold.scale + 18;
+  drawText(r, sub, Math.round((W - textWidth(sub) * textScale) / 2), subTop, 'cream', textScale);
+  const url = 'kamocup.app';
+  drawText(r, url, Math.round((W - textWidth(url) * textScale) / 2), subTop + 16 * textScale + 4, 'yellow', textScale);
+  // 走るカモ（横いっぱいに。真ん中の5羽はスマホでも見える。みんな右向き）
+  const scale = 5;
+  const looks = [211, 505, 110, 530, 342, 777, 77, 610, 260];
+  const step = 250;
+  const x0 = Math.round(W / 2 - ((looks.length - 1) * step) / 2 - 8 * scale);
+  looks.forEach((look, i) =>
+    duckGrid(look, 0, i % 2 ? 'run2' : 'run1', false).forEach((row, yy) =>
+      row.forEach((k, xx) => k && r.rect(x0 + i * step + xx * scale, ground - 15 * scale + yy * scale, scale, scale, k)),
+    ),
+  );
+  writeFileSync(`${OUT}/kamocup-youtube-banner-2560x1440.png`, await encodePng(r, colors, deflate));
+}
+
 mkdirSync(OUT, { recursive: true });
 await xIcon();
 await gmailIcon();
 await xHeader();
-process.stdout.write(`アイコン: ${OUT}/kamocup-x-400.png / ${OUT}/kamocup-gmail-512.png / ${OUT}/kamocup-x-header-1500x500.png\n`);
+await ytBanner();
+process.stdout.write(
+  `アイコン: ${OUT}/kamocup-x-400.png / ${OUT}/kamocup-gmail-512.png / ${OUT}/kamocup-x-header-1500x500.png / ${OUT}/kamocup-youtube-banner-2560x1440.png\n`,
+);
