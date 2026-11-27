@@ -1212,8 +1212,16 @@ async function paceFlow(width: number): Promise<void> {
   await page.click('[data-t="run"]');
   await page.click('[data-t-ok]');
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
-  await page.click('[data-f="pan"]');
+  // エサの効き目を見せる（D333。持ち主の「餌の効能が見えないよね」）: 走りこみを選ぶと、青菜の札に「伸↑」と、合うエサの1行が出る
+  assert.match((await page.textContent('[data-f="aona"] .fx')) ?? '', /伸↑/, '走りこみのあと、青菜の札に「伸↑」がない');
+  assert.match((await page.textContent('[data-food-fit]')) ?? '', /走りこみに合うエサ：青菜（調教の伸び 1\.4倍）/, '調教に合うエサの1行がない');
+  if (process.env.E2E_SHOTS) await page.locator('[data-step="3"]').screenshot({ path: `${process.env.E2E_SHOTS}/food-fit-${width}.png` });
+  await page.click('[data-f="aona"]');
   await page.click('[data-f-ok]');
+  // あげたあとに、エサ → 調教の伸びのつながりを1行で
+  await page.waitForSelector('[data-feel-food] .feel-mark', { timeout: 10000 });
+  assert.match((await page.textContent('[data-feel-food]')) ?? '', /青菜と走りこみがそろって、調教の伸び 1\.4倍/, 'エサをあげたあとに、伸びの1行がない');
+  if (process.env.E2E_SHOTS) await page.locator('[data-step="3"]').screenshot({ path: `${process.env.E2E_SHOTS}/food-fed-${width}.png` });
   await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
   assert.match((await page.textContent('[data-pace]')) ?? '', /予想ペース：(スロー|平均|ハイ)（前に行くカモ \d+羽）/, '版8の日の作戦の欄に予想ペースがない');
   // コースの長さと最後の区間のひとこと（D327。「最後が空のコースは、逆転しづらい」など）

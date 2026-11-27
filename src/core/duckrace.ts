@@ -2876,6 +2876,16 @@ const FOOD_GROW = { cider: 0.5, protein: 3, kinomi: 1.5 } as const;
 /** エサでの調教の伸びの倍率（D158）。 */
 export const growRate = (f: Food | undefined): number => (f === 'cider' || f === 'protein' || f === 'kinomi' ? FOOD_GROW[f] : 1);
 
+/**
+ * エサでの調教の伸びの倍率の全部（とくべつなエサの倍率 × いつものエサと調教の区間がそろう倍率。D333）。
+ * サーバーの伸びの計算と、画面のエサの札・あげたあとの1行で同じ数を使う。
+ * @param date 卵の日（決まりの版を決める）
+ */
+export function foodGrow(date: string, f: Food | undefined, t: Training): number {
+  const match = rulesFor(date) >= FOOD_LIKE_RULES && foodMatches(f, t) ? FOOD_MATCH_GROW : 1;
+  return growRate(f) * match;
+}
+
 export type FoodMood = 'love' | 'normal' | 'sulk';
 
 /** エサで上がる調子（好物・ふつう）と、すねたときの調子。 */
@@ -3712,11 +3722,10 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   // 伸びの倍率: エサ（D158）。版2は成長の型の倍率もかける（D204）
   const v2 = careerV2(c);
   const typeGrow = v2 ? GROWTH[growthOf(c)].grow : 1;
-  // 版5: いつものエサと同じ区間の調教は、伸びが大きい（D277。小魚 × 泳ぎこみ など）
-  const matchGrow = rulesOf(c) >= FOOD_LIKE_RULES && foodMatches(rec.food, rec.training) ? FOOD_MATCH_GROW : 1;
+  // 版5: いつものエサと同じ区間の調教は、伸びが大きい（D277。小魚 × 泳ぎこみ など）。エサの倍率は foodGrow にまとめた（D333）
   // 版5: ときどき、会心の調教で大きく伸びる（D294）
   const boost = boostAt(c, rec.training);
-  let ability = grow(c.ability, rec.training, growRate(rec.food) * typeGrow * matchGrow * (boost ? BOOST.mult : 1), rulesOf(c) >= WEAK_RULES);
+  let ability = grow(c.ability, rec.training, foodGrow(c.date, rec.food, rec.training) * typeGrow * (boost ? BOOST.mult : 1), rulesOf(c) >= WEAK_RULES);
   // 版2: 成長の型の peak 戦を過ぎると、1戦ごとに衰える
   if (v2 && races.length > GROWTH[growthOf(c)].peak) ability = shiftSections(ability, -DECLINE_PER_RACE);
   if (stage !== c.stage && stage !== 'retired') {

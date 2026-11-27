@@ -23,6 +23,7 @@ import {
   NEW_FOODS_V3,
   foodAvailable,
   foodRaceEffect,
+  foodGrow,
   isBaseFood,
   ALL_COURSES,
   crowdBets,
@@ -2210,8 +2211,9 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       <div class="feel" data-feel-train></div></section>
     <section class="frame step-box" data-step="3"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.food)}</span>${tr('エサをあげる')}</h2>
       <div class="train adv">${foodChoices(c)
-        .map((f) => foodChip(c, f, !!option, fxHtml(dislikedFoods.has(f) ? [['気', -1]] : foodFx(f, lovedFoods.has(f), foodStreak(f))), option?.weather))
+        .map((f) => foodChip(c, f, !!option, fxHtml(foodChipFx(f)), option?.weather))
         .join('')}</div>
+      <div class="small food-fit adv" data-food-fit></div>
       <div class="ok-row adv"><button type="button" class="btn yellow dot" data-f-ok hidden></button></div>
       <div class="small adv">${rulesOfCareer(c) >= FOOD_LIKE_RULES ? tr('パンは飛びこみ・小魚は泳ぎこみ・青菜は走りこみといっしょだと、調教の伸びが大きい。好物ならやる気が上がり、きらいなエサや、同じエサが続くとすねる') : tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
       <div class="adv">${foodNotes(c)}</div>
@@ -2239,6 +2241,50 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   let trained = false;
   let fed = false;
 
+  /** 選んだ区間の調教に、伸びが大きくなるいつものエサ（D333。版5から。なければ null）。 */
+  function fitFood(t: Training | null): BaseFood | null {
+    return t ? (BASE_FOODS.find((f) => foodGrow(c.date, f, t) > 1) ?? null) : null;
+  }
+  /** エサの札の効き目（調教を選んだあとは、区間がそろうエサに「伸↑」。D333）。 */
+  function foodChipFx(f: Food): Fx {
+    if (dislikedFoods.has(f)) return [['気', -1]];
+    const fx = foodFx(f, lovedFoods.has(f), foodStreak(f));
+    return f === fitFood(training) ? [...fx, ['伸', 1]] : fx;
+  }
+  /** 調教に合うエサの1行と、札の効き目を出し直す（D333。持ち主の「餌の効能が見えないよね」）。 */
+  const showFoodFit = () => {
+    const fit = fitFood(training);
+    const line = app.querySelector('[data-food-fit]');
+    if (line)
+      line.innerHTML =
+        training && fit
+          ? enPunct(
+              tr('{t}に合うエサ：{f}（調教の伸び {x}倍）', { t: tr(TRAINING_LABEL[training]), f: tr(FOOD_LABEL[fit]), x: foodGrow(c.date, fit, training) }),
+            )
+          : '';
+    app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => {
+      const html = fxHtml(foodChipFx(b.dataset.f as Food));
+      let fx = b.querySelector('.fx');
+      if (!fx && html) {
+        fx = document.createElement('span');
+        fx.className = 'fx';
+        b.append(fx);
+      }
+      if (fx) fx.innerHTML = html;
+    });
+  };
+  /** エサをあげたあとの、調教の伸びの1行（D333。区間の調教の日だけ）。 */
+  const foodGrowLine = (f: Food): string => {
+    if (!training || !trainedSection(training)) return '';
+    const x = foodGrow(c.date, f, training);
+    const t = tr(TRAINING_LABEL[training]);
+    if (x > 1 && isBaseFood(f)) return `<br><span class="spark dot">${tr('＋ {f}と{t}がそろって、調教の伸び {x}倍', { f: tr(FOOD_LABEL[f]), t, x })}</span>`;
+    if (x !== 1) return `<br><span class="spark dot${x < 1 ? ' down' : ''}">${tr(x > 1 ? '＋ 調教の伸び {x}倍' : '－ 調教の伸び {x}倍', { x })}</span>`;
+    const fit = fitFood(training);
+    return fit
+      ? `<br><span class="small muted">${tr('{t}に合うのは{f}（調教の伸び {x}倍）', { t, f: tr(FOOD_LABEL[fit]), x: foodGrow(c.date, fit, training) })}</span>`
+      : '';
+  };
   /** やる気を出し直す（調教とエサが決まったら）。 */
   const showMot = () => {
     const r = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null, fed ? food : null, c.ability);
@@ -2264,6 +2310,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     b.classList.toggle('rec', !st && lovedFoods.has(f));
   });
   const refresh = () => {
+    showFoodFit();
     if (option) {
       // 調教は「今日のレースに効く」か「まだ分からない区間を読む」かを選ぶ（答えを1つにしない）
       const rec = recommendedTraining(option.course);
@@ -2561,7 +2608,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       const mark = r.mood === 'love' ? px('heart', HEART_SCALE) : r.mood === 'sulk' ? '×' : '○';
       const effect = r.mood === 'love' ? tr('＋ やる気が上がった') : r.mood === 'sulk' ? tr('－ やる気が下がった') : tr('おなかいっぱい');
       feelEl.innerHTML = enPunct(
-        `<span class="feel-mark dot m${MOOD_CLASS[r.mood]}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span></span>`,
+        `<span class="feel-mark dot m${MOOD_CLASS[r.mood]}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span>${foodGrowLine(f)}</span>`,
       );
       fed = true;
       sfx(r.mood === 'sulk' ? 'sulk' : 'eat');

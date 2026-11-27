@@ -317,6 +317,12 @@ export const EN: Record<string, string> = {
   が少し身についた: ' improved a little',
   '性格のかけら：': 'Personality hint: ',
   '＋ やる気が上がった': '+ Motivation up',
+  // エサの効き目（D333）
+  '{t}に合うエサ：{f}（調教の伸び {x}倍）': '{f} goes best with {t} (training growth x{x})',
+  '＋ {f}と{t}がそろって、調教の伸び {x}倍': '+ {f} matches {t}: training growth x{x}',
+  '＋ 調教の伸び {x}倍': '+ Training growth x{x}',
+  '－ 調教の伸び {x}倍': '- Training growth x{x}',
+  '{t}に合うのは{f}（調教の伸び {x}倍）': '{f} goes best with {t} (training growth x{x})',
   '－ やる気が下がった': '- Motivation down',
   おなかいっぱい: 'Full',
 
