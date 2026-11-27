@@ -3612,7 +3612,7 @@ export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } 
   const out = (place: number) => advance(c, { stage, place, training: 'rest', splits: [] }, false).stage === 'retired';
   if (out(1)) return { kind: 'last' };
   const graded = retireByResults(c) && wonGraded(c.races);
-  for (let p = 2; p <= RISK_PLACE_MAX; p++) if (out(p)) return graded ? { kind: 'lose', from: p, graded: true } : { kind: 'lose', from: p };
+  for (let p = 2; p <= RISK_PLACE_MAX; p++) if (out(p)) return { kind: 'lose', from: p, ...(graded ? { graded: true as const } : {}) };
   return null;
 }
 

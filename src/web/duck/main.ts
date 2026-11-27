@@ -1502,8 +1502,11 @@ function raceView(): { scale: number; width: number } {
   const wide = window.matchMedia(WIDE_QUERY).matches;
   const w = Math.min(window.innerWidth, wide ? RACE_MAX_W_WIDE : RACE_MAX_W);
   const scale = wide ? RACE_SCALE_WIDE : 2;
-  // 横幅は偶数（ゴール前の2倍のカットインを、ちょうど整数倍にするため。D129）
-  return { scale, width: Math.max(RACE_VIEW_MIN, Math.min(RACE_VIEW_MAX, Math.floor(w / scale))) & ~1 };
+  return { scale, width: raceViewWidth(w, scale) };
+}
+/** レースの絵の横幅（ドット）。w は映す幅（画素）。横幅は偶数（ゴール前の2倍のカットインを、ちょうど整数倍にするため。D129）。 */
+function raceViewWidth(w: number, scale: number): number {
+  return Math.max(RACE_VIEW_MIN, Math.min(RACE_VIEW_MAX, Math.floor(w / scale))) & ~1;
 }
 /** 調教とエサのアニメの倍率（狭い画面では2倍）。 */
 function miniScale(): number {
@@ -1664,7 +1667,7 @@ const DEMO_GAP_MS = 1200;
 
 /** レースの見本の絵の横幅（ドット。出走の画面と同じ決め方で、2倍に映す。横幅は偶数）。 */
 function demoWidth(): number {
-  return Math.max(RACE_VIEW_MIN, Math.min(RACE_VIEW_MAX, Math.floor(Math.min(window.innerWidth, RACE_MAX_W) / DEMO_SCALE))) & ~1;
+  return raceViewWidth(Math.min(window.innerWidth, RACE_MAX_W), DEMO_SCALE);
 }
 
 /**
@@ -1676,6 +1679,7 @@ function startDemoRace(canvas: HTMLCanvasElement, width: number): () => void {
   let cur: { stop: () => void } | null = null;
   let timer = 0;
   let stopped = false;
+  const goal = canvas.parentElement?.querySelector<HTMLElement>('[data-demo-goal]');
   const one = (): void => {
     if (stopped || !canvas.isConnected) return;
     const key = `demo-${n++}`;
@@ -1684,7 +1688,6 @@ function startDemoRace(canvas: HTMLCanvasElement, width: number): () => void {
     // 見本なので「あなた」の印は出さない（走りの計算は、出走表のまま）
     const field = nextField(c, key, 'run', opt).field;
     const result = simulateRace(field, opt.seed, opt.course, opt.weather, true, 'ryo', rulesOfCareer(c));
-    const goal = canvas.parentElement?.querySelector<HTMLElement>('[data-demo-goal]');
     if (goal) goal.hidden = true;
     cur = playRace({
       canvas,
