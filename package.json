@@ -38,6 +38,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.19.18",
+    "@oslojs/encoding": "^1.1.0",
     "hono": "^4.13.17"
   }
 }

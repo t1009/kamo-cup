@@ -11,7 +11,8 @@
  */
 import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
-import { BASE64_BLOCK } from './encoding.ts';
+import { decode } from 'hono/jwt';
+import { encodeBase64urlNoPadding } from '@oslojs/encoding';
 import { SECOND_MS } from './time.ts';
 
 export type Provider = 'google' | 'line' | 'x';
@@ -54,23 +55,16 @@ const X_ME = 'https://api.x.com/2/users/me';
 /** 送られた文字が提供元の名前か。 */
 export const isProvider = (x: string): x is Provider => (PROVIDERS as readonly string[]).includes(x);
 
-/** バイト列を URL に使える base64（+ を -、/ を _ に。末尾の = は外す）にする。 */
-const b64url = (bytes: Uint8Array): string =>
-  btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-
-/** でたらめな文字（state・code_verifier）。 */
+/** でたらめな文字（state・code_verifier。base64url の変換は @oslojs/encoding。D337）。 */
 export function randomToken(n = 32): string {
   const b = new Uint8Array(n);
   crypto.getRandomValues(b);
-  return b64url(b);
+  return encodeBase64urlNoPadding(b);
 }
 
 /** PKCE の code_challenge（S256）。 */
 export async function codeChallenge(verifier: string): Promise<string> {
-  return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  return encodeBase64urlNoPadding(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 }
 
 /** ログインの画面（提供元）の URL。 */
@@ -89,12 +83,13 @@ export function authorizeUrl(p: Provider, keys: OAuthKeys, redirectUri: string, 
   return `${e.authorize}?${q.toString()}`;
 }
 
-/** ID トークンの中身（署名は見ない。上の説明のとおり）。 */
+/** ID トークンの中身（署名は見ない。上の説明のとおり。読むのは Hono の JWT（hono/jwt）の decode。D337）。 */
 function idTokenClaims(token: string): Record<string, unknown> {
-  const part = token.split('.')[1];
-  if (!part) throw new GameError('ログインに失敗しました');
-  const json = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((BASE64_BLOCK - (part.length % BASE64_BLOCK)) % BASE64_BLOCK));
-  return JSON.parse(new TextDecoder().decode(Uint8Array.from(json, (ch) => ch.charCodeAt(0)))) as Record<string, unknown>;
+  try {
+    return decode(token).payload;
+  } catch {
+    throw new GameError('ログインに失敗しました');
+  }
 }
 
 /**

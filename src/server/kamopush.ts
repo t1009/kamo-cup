@@ -14,7 +14,8 @@ import { startedHourly } from './kamopick.ts';
 import { log } from './log.ts';
 import { HTTP } from './http.ts';
 import { HOUR_SECONDS, MINUTE_MS, MINUTE_SECONDS, SECOND_MS } from './time.ts';
-import { BASE64_BLOCK } from './encoding.ts';
+import { sign } from 'hono/jwt';
+import { decodeBase64urlIgnorePadding, encodeBase64urlNoPadding } from '@oslojs/encoding';
 
 /** VAPID の鍵（公開鍵は 65 バイトの点、秘密鍵は 32 バイト。どちらも base64url）。 */
 export interface Vapid {
@@ -163,37 +164,26 @@ export async function sendRaceStart(ctx: GameCtx, vapid: Vapid | undefined, fetc
   return rep;
 }
 
-/** base64url → バイト。 */
-export function fromB64url(s: string): Uint8Array<ArrayBuffer> {
-  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((BASE64_BLOCK - (s.length % BASE64_BLOCK)) % BASE64_BLOCK));
-  const out = new Uint8Array(b.length);
-  for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
-  return out;
-}
-/** バイト → base64url。 */
-export function toB64url(bytes: Uint8Array): string {
-  let s = '';
-  for (const x of bytes) s += String.fromCharCode(x);
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-/** 署名の鍵（公開鍵の点から x・y を取り出して JWK にする）。 */
+/** 署名の鍵（公開鍵の点から x・y を取り出して JWK にする。base64url の変換は @oslojs/encoding。D337）。 */
 async function signingKey(v: Vapid): Promise<CryptoKey> {
-  const pub = fromB64url(v.publicKey);
+  const pub = decodeBase64urlIgnorePadding(v.publicKey);
   return crypto.subtle.importKey(
     'jwk',
-    { kty: 'EC', crv: 'P-256', x: toB64url(pub.slice(1, P256_X_END)), y: toB64url(pub.slice(P256_X_END, P256_Y_END)), d: v.privateKey, ext: true },
+    {
+      kty: 'EC',
+      crv: 'P-256',
+      x: encodeBase64urlNoPadding(pub.slice(1, P256_X_END)),
+      y: encodeBase64urlNoPadding(pub.slice(P256_X_END, P256_Y_END)),
+      d: v.privateKey,
+      ext: true,
+    },
     { name: 'ECDSA', namedCurve: 'P-256' },
     false,
     ['sign'],
   );
 }
 
-/** VAPID の JWT（ES256。有効は12時間）。WebCrypto の署名は r||s の64バイトで、JWT の形そのまま。 */
+/** VAPID の JWT（ES256。有効は12時間）。署名は Hono の JWT（hono/jwt）にまかせる（D337。自分で署名しない）。 */
 export async function vapidJwt(key: CryptoKey, aud: string, sub: string, nowMs: number): Promise<string> {
-  const enc = new TextEncoder();
-  const head = toB64url(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
-  const body = toB64url(enc.encode(JSON.stringify({ aud, exp: Math.floor(nowMs / SECOND_MS) + VAPID_JWT_HOURS * HOUR_SECONDS, sub })));
-  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(`${head}.${body}`)));
-  return `${head}.${body}.${toB64url(sig)}`;
+  return sign({ aud, exp: Math.floor(nowMs / SECOND_MS) + VAPID_JWT_HOURS * HOUR_SECONDS, sub }, key, 'ES256');
 }

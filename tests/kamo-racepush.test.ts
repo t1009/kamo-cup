@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
-import { PUSH_LATE_MIN, fromB64url, sendRaceStart, toB64url, vapidFrom, type Vapid } from '../src/server/kamopush.ts';
+import { decodeBase64urlIgnorePadding as fromB64url, encodeBase64urlNoPadding as toB64url } from '@oslojs/encoding';
+import { PUSH_LATE_MIN, sendRaceStart, vapidFrom, type Vapid } from '../src/server/kamopush.ts';
 import { makeCtx } from './helpers.ts';
 
 const DAY = '2026-11-23';
@@ -148,8 +149,13 @@ describe('発走の通知（D261）', () => {
     const claims = JSON.parse(new TextDecoder().decode(fromB64url(body))) as { aud: string; sub: string };
     expect(claims.aud).toBe('https://fcm.googleapis.com');
     expect(claims.sub).toBe('mailto:test@example.com');
-    const key = await crypto.subtle.importKey('raw', fromB64url(s.vapid!.publicKey), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, fromB64url(sig), new TextEncoder().encode(`${head}.${body}`));
+    const key = await crypto.subtle.importKey('raw', new Uint8Array(fromB64url(s.vapid!.publicKey)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      key,
+      new Uint8Array(fromB64url(sig)),
+      new TextEncoder().encode(`${head}.${body}`),
+    );
     expect(ok).toBe(true);
   });
 

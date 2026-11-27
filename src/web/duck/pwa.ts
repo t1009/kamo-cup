@@ -2,6 +2,7 @@
  * PWA（D148）: Service Worker の登録・ホーム画面に置く案内・毎時の予想レースの発走の通知（D261）。
  * 画面の文と置き場所は main.ts。ここは仕組みだけ（どのブラウザでも、使えなければ静かに何もしない）。
  */
+import { decodeBase64urlIgnorePadding } from '@oslojs/encoding';
 
 /** Chrome・Edge（Android・パソコン）が出す「ホーム画面に置ける」の合図。標準の型にないので、使う分だけ書く。 */
 interface InstallPromptEvent extends Event {
@@ -14,8 +15,6 @@ let onInstallable: (() => void) | null = null;
 const LATER_KEY = 'kamo_install_later';
 /** Service Worker の準備を待つ時間（ミリ秒）。過ぎたら通知は使えないものとする。 */
 const SW_READY_WAIT_MS = 3000;
-/** Base64 の文字の区切り（4文字ずつ。足りない分を = で埋める）。 */
-const B64_BLOCK = 4;
 
 /**
  * 起動のときに1回: 合図を受け取る用意と、Service Worker の登録。言葉は通知の文に使う。
@@ -156,7 +155,7 @@ export async function pushOn(lang: 'ja' | 'en'): Promise<PushState> {
   if (!key || !reg) return 'unsupported';
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
-  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64url(key) });
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: new Uint8Array(decodeBase64urlIgnorePadding(key)) });
   if (!(await postSub('/api/kamo/push/subscribe', { endpoint: sub.endpoint, lang }))) {
     await sub.unsubscribe().catch(() => undefined);
     throw new Error('subscribe');
@@ -184,12 +183,4 @@ async function postSub(path: string, body: unknown): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/** サーバーの通知の鍵（URL 向けの Base64）をバイト列に戻す。subscribe にはこの形で渡す。 */
-function fromB64url(s: string): Uint8Array<ArrayBuffer> {
-  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((B64_BLOCK - (s.length % B64_BLOCK)) % B64_BLOCK));
-  const out = new Uint8Array(b.length);
-  for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
-  return out;
 }

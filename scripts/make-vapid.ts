@@ -4,7 +4,7 @@
  * 表示された VAPID_PUBLIC_KEY を .env（本番は wrangler.toml の vars）に、VAPID_PRIVATE_KEY を .env（本番は wrangler secret）に入れる。
  * 鍵を作り直すと、それまでの送り先には送れなくなる（通知を受け取る人は、もう一度ボタンを押す）。
  */
-import { toB64url } from '../src/server/kamopush.ts';
+import { encodeBase64urlNoPadding as toB64url } from '@oslojs/encoding';
 
 const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
 const pub = toB64url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
