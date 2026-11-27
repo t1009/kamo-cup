@@ -1458,6 +1458,7 @@ export const EN: Record<string, string> = {
   'このレースが最後（走ったら引退）': 'This is the last race (retires after it)',
   '勝てなければ、このレースで引退': 'Retires after this race unless it wins',
   '{p}着以下なら、このレースで引退': 'Retires after this race if it finishes {p}th or worse',
+  '重賞を勝ったカモは、{p}着以下なら、このレースで引退': 'Graded-race winners retire after this race if they finish {p}th or lower',
   '4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。': 'Retires after {n} finishes of 4th or worse in a row (now {m}). Up to 10 races a day.',
   '{name}を親にすると、得意を受け継ぎやすくなります': 'Choose {name} as a parent and the egg tends to inherit its strengths',
   '今夜の出走表は{t}に決まります（今のところ G1 のカモ {n}羽。5羽そろえば KAMO CUP、少なければ G1 メインレース）。':

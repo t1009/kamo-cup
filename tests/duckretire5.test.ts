@@ -32,8 +32,13 @@ describe('引退の決まり（D299・版5）', () => {
     const c = at(V5, 'junkessho', [...toStakes, rec('junkessho', 1)]);
     expect(runAll(c, [rec('junkessho', 4), rec('junkessho', 5), rec('junkessho', 5), rec('junkessho', 4)]).stage).not.toBe('retired');
     expect(runAll(c, [rec('junkessho', 6)]).stage).toBe('retired');
-    // 前の知らせは「6着以下なら、このレースで引退」
-    expect(retireRisk(c, 'junkessho')).toEqual({ kind: 'lose', from: 6 });
+    // 前の知らせは「重賞を勝ったカモは、6着以下なら、このレースで引退」（理由も出す。D334。持ち主の「重賞勝利後に6着以下は引退なんだね」）
+    expect(retireRisk(c, 'junkessho')).toEqual({ kind: 'lose', from: 6, graded: true });
+    // 重賞を勝っていないカモには、理由の印はつかない
+    expect(retireRisk({ ...at(V5, 'junkessho', [...toStakes, rec('junkessho', 5), rec('junkessho', 4)]), outRun: 2 }, 'junkessho')).toEqual({
+      kind: 'lose',
+      from: 4,
+    });
   });
 
   it('成長の型の戦数（8・11・15戦）では引退しない。L で2・3着を続けても、まだ走れる', () => {

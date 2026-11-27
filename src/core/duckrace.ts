@@ -3602,15 +3602,17 @@ const RISK_PLACE_MAX = 10;
 /**
  * 引退の予告（D238。持ち主の「引退イベントが急だよね」）。次のレースで引退になるかを、着順ごとに前もって試す（advance と同じ計算なので、予告と実際がずれない）。
  * last は勝っても負けても最後のレース、lose は from 着以下なら引退（2 なら「勝てなければ」）。引退の心配がなければ null。
+ * graded は「重賞を勝ったカモは6着以下で引退」の決まりによるもの（画面に理由を出す。D334）。
  */
-export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } | { kind: 'lose'; from: number } | null {
+export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } | { kind: 'lose'; from: number; graded?: true } | null {
   if (c.stage === 'retired') return null;
   // KAMO CUP だけが残っているカモ（D265）は、次の1戦（KAMO CUP）で必ず引退
   if (kamoCupOnly(c)) return { kind: 'last' };
   // stage は走るレースの格（選んだレースの格。格上のレースは、4着以下の続きに数えない。D245）
   const out = (place: number) => advance(c, { stage, place, training: 'rest', splits: [] }, false).stage === 'retired';
   if (out(1)) return { kind: 'last' };
-  for (let p = 2; p <= RISK_PLACE_MAX; p++) if (out(p)) return { kind: 'lose', from: p };
+  const graded = retireByResults(c) && wonGraded(c.races);
+  for (let p = 2; p <= RISK_PLACE_MAX; p++) if (out(p)) return graded ? { kind: 'lose', from: p, graded: true } : { kind: 'lose', from: p };
   return null;
 }
 

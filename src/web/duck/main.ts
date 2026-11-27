@@ -1295,7 +1295,9 @@ function riskLine(c: Career, stage: Stage = c.stage): string {
       ? tr('このレースが最後（走ったら引退）')
       : r.from === 2
         ? tr('勝てなければ、このレースで引退')
-        : tr('{p}着以下なら、このレースで引退', { p: r.from });
+        : r.graded
+          ? tr('重賞を勝ったカモは、{p}着以下なら、このレースで引退', { p: r.from })
+          : tr('{p}着以下なら、このレースで引退', { p: r.from });
   return `<div class="risk-line dot" data-retire-risk role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${text}</span></div>`;
 }
 
