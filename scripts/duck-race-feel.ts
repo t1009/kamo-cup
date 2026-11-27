@@ -27,7 +27,7 @@ for (const read of [false, true]) {
     playerBackWin = 0;
   for (let k = 0; k < 500; k++) {
     const key = `rp${k}`;
-    const d = new Date(Date.parse('2026-10-01T00:00:00Z') + (k % 90) * 86400e3).toISOString().slice(0, 10);
+    const d = new Date(Date.parse('2026-10-01T00:00:00Z') + (k % 90) * 86_400e3).toISOString().slice(0, 10);
     let c = newCareer(d, key);
     for (let r = 0; c.stage !== 'retired'; r++) {
       const opts = raceOptions(c, key);

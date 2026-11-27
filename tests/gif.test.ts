@@ -103,7 +103,7 @@ describe('GIF', () => {
     const w = 300;
     const h = 200;
     let seed = 1;
-    const a = new Uint8Array(w * h).map(() => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 16) % 16);
+    const a = new Uint8Array(w * h).map(() => ((seed = (seed * 1_103_515_245 + 12_345) >>> 0) >>> 16) % 16);
     const gif = encodeGif(w, h, Array(16).fill('#123456'), [{ indices: a, delay: 5 }]);
     expect(decodeFirstFrame(gif).pixels.slice(0, w * h)).toEqual([...a]);
   });

@@ -79,4 +79,4 @@ export const CUT_IN_MS = 2200;
 /** 発走の知らせ（D261）を、発走の時刻からこれだけ遅らせて出す（ミリ秒。サーバーが発走を決めるのを待つ）。 */
 export const RACE_START_DELAY_MS = 3000;
 /** 発走の知らせを出しておく時間（ミリ秒）。 */
-export const RACE_START_TOAST_MS = 30000;
+export const RACE_START_TOAST_MS = 30_000;

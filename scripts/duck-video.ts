@@ -58,11 +58,11 @@ const VIEW = { width: 360, height: 640 };
 /** 1日のうちに走れるいつものレースの数（KAMO CUP の前まで。動画が長くなりすぎないよう、この戦数までに G1 を勝つカモを選ぶ）。 */
 const MAX_TURNS_BEFORE_CUP = 8;
 /** 手順を探すプレイヤーの数の上限。 */
-const SEARCH_LIMIT = 20000;
+const SEARCH_LIMIT = 20_000;
 /** 優勝の手順が見つからないときに、ここまでの着順で妥協する。 */
 const FALLBACK_PLACE = 2;
 /** 日付の1日（ミリ秒）と、日本時間のずれ（ミリ秒）。 */
-const DAY_MS = 86400e3;
+const DAY_MS = 86_400e3;
 const JST_MS = 9 * 3600e3;
 /** 進み具合を1行ずつ書き出す。 */
 const say = (m: string) => process.stdout.write(`- ${m}\n`);
@@ -351,21 +351,21 @@ async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: bo
   await p.waitForSelector('[data-start]', { state: 'attached' });
   const pace = opts.slow ? 700 : 220;
   if (await p.$('[data-easy]')) {
-    await p.waitForSelector('[data-start]:not([disabled])', { timeout: 20000 });
+    await p.waitForSelector('[data-start]:not([disabled])', { timeout: 20_000 });
     await wait(p, 700);
   } else {
     if ((await p.$$('[data-o]')).length > 1) await tap(p, `[data-o="${st.option}"]`, pace, pace);
     await tap(p, `[data-t="${st.training}"]`, pace, pace / 2);
     await tap(p, '[data-t-ok]', pace / 2, pace);
-    await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
+    await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
     if (opts.slow) await wait(p, 900);
     await tap(p, `[data-f="${st.food}"]`, pace, pace / 2);
     await tap(p, '[data-f-ok]', pace / 2, pace);
-    await p.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
+    await p.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
     if (st.tactic && (await p.$('[data-tac]'))) await tap(p, `[data-tac="${st.tactic}"]`, pace, pace);
   }
   await tap(p, '[data-start]', opts.slow ? 600 : 250, 0);
-  await p.waitForSelector('[data-skip]', { timeout: 15000 });
+  await p.waitForSelector('[data-skip]', { timeout: 15_000 });
   mark(opts.start ?? 'race');
   // KAMO CUP のレースの絵の場所を覚える（ショートで切り出す。D298）
   if (opts.start) raceRect = await p.locator('[data-canvas]').boundingBox();
@@ -377,14 +377,14 @@ async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: bo
         () => /1着|ゴールイン/.test(document.querySelector('[data-talk]')?.textContent ?? '') || !!document.querySelector('[data-cut]:not(.hide)'),
         undefined,
         {
-          timeout: 120000,
+          timeout: 120_000,
           polling: 50,
         },
       )
       .then(() => mark(goal))
       .catch(() => say(`ゴールの印（${goal}）がとれませんでした`));
   }
-  if (opts.full) await p.waitForSelector('[data-next]', { timeout: 120000 });
+  if (opts.full) await p.waitForSelector('[data-next]', { timeout: 120_000 });
   else {
     await wait(p, 3200);
     if (await p.$('[data-skip]')) await p.click('[data-skip]');
@@ -475,7 +475,7 @@ function partsIntro(m: MarkAt, cards: Cards): Part[] {
   const { at } = m;
   const card = (k: number): Part => ({ img: cards.explain[k]!, sec: 1.9 });
   return [
-    { img: cards.title, sec: 2.0 },
+    { img: cards.title, sec: 2 },
     card(0),
     seg(at('hatched') - 1.2, at('hatched') + 1.2, [{ se: 'hatch', at: at('hatched') }]),
     card(1),
@@ -486,7 +486,7 @@ function partsIntro(m: MarkAt, cards: Cards): Part[] {
     card(3),
     seg(at('paddock2'), at('paddock2') + 3.5),
     card(4),
-    seg(at('cupGoal') - 3.5, at('cupGoal') + 1.0, [{ se: 'win', at: at('cupGoal') }]),
+    seg(at('cupGoal') - 3.5, at('cupGoal') + 1, [{ se: 'win', at: at('cupGoal') }]),
     card(5),
     seg(at('card') + 2.9, at('card') + 5.5, [{ se: 'card', at: at('card') + 2.9 }]),
   ];
@@ -499,15 +499,15 @@ function partsTrailer(m: MarkAt, cards: Cards): Part[] {
   const { at, count } = m;
   const lastUp = Math.max(0, count('up') - 1);
   return [
-    { img: cards.wideTitle, sec: 3.0 },
+    { img: cards.wideTitle, sec: 3 },
     seg(at('hatched') - 1.6, at('hatched') + 2.2, [{ se: 'hatch', at: at('hatched') }], 0),
     seg(at('race') + 0.2, at('race') + 4.2, [{ se: 'start', at: at('race') + 0.2 }], 1),
     seg(at('cupStart') + 0.8, at('cupStart') + 5.3, undefined, 2),
     seg(at('paddock2'), at('paddock2') + 4.5, undefined, 3),
-    seg(at('up', lastUp) + 0.1, at('up', lastUp) + 2.0, [{ se: 'levelup', at: at('up', lastUp) + 0.1 }], 4),
+    seg(at('up', lastUp) + 0.1, at('up', lastUp) + 2, [{ se: 'levelup', at: at('up', lastUp) + 0.1 }], 4),
     seg(at('g1Goal') - 1.6, at('g1Goal') + 1.2, [{ se: 'win', at: at('g1Goal') }], 4),
     seg(at('cupAsk') + 0.2, at('cupAsk') + 2.6, undefined, 5),
-    seg(at('cupGoal') - 6.0, at('cupGoal') + 1.5, [{ se: 'win', at: at('cupGoal') }], 5),
+    seg(at('cupGoal') - 6, at('cupGoal') + 1.5, [{ se: 'win', at: at('cupGoal') }], 5),
     seg(at('card') + 2.8, at('card') + 5.8, [{ se: 'card', at: at('card') + 2.8 }], 6),
   ];
 }
@@ -548,13 +548,13 @@ function partsShorts(m: MarkAt): ShortsPart[] {
   const goal = at('cupGoal');
   return [
     { from: goal - 4.8, to: goal - 0.4, race: true, caption: '▼のカモ、勝てる？', cues: [{ se: 'start', at: goal - 4.8 }] },
-    { from: goal - 0.4, to: goal - 0.4, hold: 3.0, race: true, caption: '勝つ？ 負ける？\nコメントで' },
-    { from: at('hatched') - 1.2, to: at('hatched') + 1.0, race: false, caption: 'ドット絵のカモを育てる', cues: [{ se: 'hatch', at: at('hatched') }] },
+    { from: goal - 0.4, to: goal - 0.4, hold: 3, race: true, caption: '勝つ？ 負ける？\nコメントで' },
+    { from: at('hatched') - 1.2, to: at('hatched') + 1, race: false, caption: 'ドット絵のカモを育てる', cues: [{ se: 'hatch', at: at('hatched') }] },
     { from: at('paddock2'), to: at('paddock2') + 2.5, race: false, caption: '1戦は1分' },
-    { from: at('cupStart') + 1.0, to: at('cupStart') + 3.5, race: true, caption: '陸・水・空を走る' },
+    { from: at('cupStart') + 1, to: at('cupStart') + 3.5, race: true, caption: '陸・水・空を走る' },
     { from: at('card') + 2.9, to: at('card') + 5.4, race: false, caption: '結果はカードに', cues: [{ se: 'card', at: at('card') + 2.9 }] },
     { from: 0, to: 0, hold: 2.6, img: 'end', race: false, caption: '' },
-    { from: goal - 0.4, to: goal + 2.0, race: true, caption: '答え：勝った！', cues: [{ se: 'win', at: goal }] },
+    { from: goal - 0.4, to: goal + 2, race: true, caption: '答え：勝った！', cues: [{ se: 'win', at: goal }] },
   ];
 }
 
@@ -579,12 +579,12 @@ function partsShortsV3a(m: MarkAt): ShortsPart[] {
   const open: ShortsPart =
     fire !== null
       ? { from: fire - 0.6, to: fire + 2.2, race: true, zoom: 2, caption: 'カモに\n火がついた', cues: [{ se: 'start', at: fire - 0.6 }] }
-      : { from: goal - 5.6, to: goal - 3.0, race: true, zoom: 2, caption: 'ゴール前の\nカモのアップ', cues: [{ se: 'start', at: goal - 5.6 }] };
+      : { from: goal - 5.6, to: goal - 3, race: true, zoom: 2, caption: 'ゴール前の\nカモのアップ', cues: [{ se: 'start', at: goal - 5.6 }] };
   return [
     open,
-    { from: goal - 3.0, to: goal - 0.5, race: true, zoom: 2, caption: 'ゴール前' },
+    { from: goal - 3, to: goal - 0.5, race: true, zoom: 2, caption: 'ゴール前' },
     { from: goal - 0.5, to: goal - 0.5, hold: 2.2, race: true, zoom: 2, caption: '勝ったのは何番？' },
-    { from: 0, to: 0, hold: 3.0, img: 'endA', race: false, caption: '' },
+    { from: 0, to: 0, hold: 3, img: 'endA', race: false, caption: '' },
   ];
 }
 
@@ -597,9 +597,9 @@ function partsShortsV3b(m: MarkAt): ShortsPart[] {
   const goal = m.at('cupGoal');
   return [
     { from: start + 1.2, to: start + 3.8, race: true, zoom: 2, caption: 'ドット絵の\nカモのレース', cues: [{ se: 'start', at: start + 1.2 }] },
-    { from: goal - 3.6, to: goal - 1.0, race: true, zoom: 2, caption: 'ゴール前の\nたたき合い' },
-    { from: goal - 1.0, to: goal + 1.6, race: true, zoom: 2, caption: '写真判定！', cues: [{ se: 'win', at: goal }] },
-    { from: 0, to: 0, hold: 3.0, img: 'endB', race: false, caption: '' },
+    { from: goal - 3.6, to: goal - 1, race: true, zoom: 2, caption: 'ゴール前の\nたたき合い' },
+    { from: goal - 1, to: goal + 1.6, race: true, zoom: 2, caption: '写真判定！', cues: [{ se: 'win', at: goal }] },
+    { from: 0, to: 0, hold: 3, img: 'endB', race: false, caption: '' },
   ];
 }
 
@@ -776,11 +776,11 @@ function parts15(m: MarkAt, cards: Cards): Part[] {
   const lastUp = Math.max(0, count('up') - 1);
   return [
     { img: cards.title, sec: 1.4 },
-    seg(at('hatched') - 0.8, at('hatched') + 1.0, [{ se: 'hatch', at: at('hatched') }]),
+    seg(at('hatched') - 0.8, at('hatched') + 1, [{ se: 'hatch', at: at('hatched') }]),
     seg(at('up', lastUp) + 0.1, at('up', lastUp) + 1.7, [{ se: 'levelup', at: at('up', lastUp) + 0.1 }]),
     seg(at('cupAsk') + 0.2, at('cupAsk') + 2.1),
     // ゴールの少し前からカットイン（KAMO CUP 優勝！）まで
-    seg(at('cupGoal') - 3.0, at('cupGoal') + 1.0, [{ se: 'win', at: at('cupGoal') }]),
+    seg(at('cupGoal') - 3, at('cupGoal') + 1, [{ se: 'win', at: at('cupGoal') }]),
     // 引退カードは、実績の知らせ（2.6秒で消える）が消えてから
     seg(at('card') + 2.9, at('card') + 5.2, [{ se: 'card', at: at('card') + 2.9 }]),
   ];
@@ -794,15 +794,15 @@ function parts30(m: MarkAt, cards: Cards): Part[] {
   const { at, count } = m;
   const lastUp = Math.max(0, count('up') - 1);
   return [
-    { img: cards.title, sec: 2.0 },
+    { img: cards.title, sec: 2 },
     seg(at('hatched') - 1.2, at('hatched') + 1.2, [{ se: 'hatch', at: at('hatched') }]),
-    seg(at('race') + 0.2, at('race') + 3.0, [{ se: 'start', at: at('race') + 0.2 }]),
+    seg(at('race') + 0.2, at('race') + 3, [{ se: 'start', at: at('race') + 0.2 }]),
     seg(at('paddock2'), at('paddock2') + 3.5),
     seg(at('up', lastUp) + 0.1, at('up', lastUp) + 1.8, [{ se: 'levelup', at: at('up', lastUp) + 0.1 }]),
-    seg(at('g1Goal') - 1.4, at('g1Goal') + 1.0, [{ se: 'win', at: at('g1Goal') }]),
+    seg(at('g1Goal') - 1.4, at('g1Goal') + 1, [{ se: 'win', at: at('g1Goal') }]),
     seg(at('cupAsk') + 0.2, at('cupAsk') + 2.6),
-    seg(at('cupGoal') - 4.5, at('cupGoal') + 1.0, [{ se: 'win', at: at('cupGoal') }]),
-    seg(at('farewell') + 0.2, at('farewell') + 2.0),
+    seg(at('cupGoal') - 4.5, at('cupGoal') + 1, [{ se: 'win', at: at('cupGoal') }]),
+    seg(at('farewell') + 0.2, at('farewell') + 2),
     seg(at('card') + 2.8, at('card') + 5.4, [{ se: 'card', at: at('card') + 2.8 }]),
   ];
 }
@@ -1063,7 +1063,7 @@ try {
   await tap(p, '[data-end-skip]', 600, 0);
   await tap(p, '[data-end-next]', 600, 0);
   // 6. 引退カード
-  await p.waitForSelector('.card-png', { timeout: 60000 });
+  await p.waitForSelector('.card-png', { timeout: 60_000 });
   mark('card');
   await cap(p, '結果は「上位〇%」の引退カードに\n答えは載らないので、そのままシェア');
   await p.locator('.card-png').scrollIntoViewIfNeeded();

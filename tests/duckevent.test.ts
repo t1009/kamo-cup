@@ -40,7 +40,7 @@ describe('今週のイベント', () => {
   it('どの週・どの鍵でも、選べるレースは3つとも別のコースで、欠けない（イベントのコース寄せで落ちない）', () => {
     // 6週分のイベントを1周、各週 200 の鍵で
     for (let w = 0; w < EVENTS.length; w++) {
-      const d = new Date(Date.parse('2026-11-10T00:00:00Z') + w * 7 * 86400e3).toISOString().slice(0, 10);
+      const d = new Date(Date.parse('2026-11-10T00:00:00Z') + w * 7 * 86_400e3).toISOString().slice(0, 10);
       for (let i = 0; i < 200; i++) {
         const c: Career = { ...newCareer(d, `q${i}`), races: [{ stage: 'maiden', place: 3, training: 'run', splits: [1, 1, 1] }] };
         const opts = raceOptions(c, `q${i}`);

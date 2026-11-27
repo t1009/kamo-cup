@@ -1,0 +1,45 @@
+{
+  "forbidden": [
+    {
+      "name": "core-is-pure",
+      "comment": "src/core（ゲームの計算）は、画面・サーバー・絵を読み込まない（サーバーと画面の両方で同じ計算を使うため。D338）",
+      "severity": "error",
+      "from": { "path": "^src/core" },
+      "to": { "path": "^src/(web|server|pixel)" }
+    },
+    {
+      "name": "web-not-server",
+      "comment": "画面（src/web）はサーバー（src/server）を読み込まない（共通のものは src/core に置く）",
+      "severity": "error",
+      "from": { "path": "^src/web" },
+      "to": { "path": "^src/server" }
+    },
+    {
+      "name": "server-not-web",
+      "comment": "サーバー（src/server）は画面（src/web）を読み込まない（共通のものは src/core に置く）",
+      "severity": "error",
+      "from": { "path": "^src/server" },
+      "to": { "path": "^src/web" }
+    },
+    {
+      "name": "no-circular",
+      "comment": "読み込みの輪（循環参照）を作らない",
+      "severity": "error",
+      "from": {},
+      "to": { "circular": true }
+    },
+    {
+      "name": "no-dev-deps-in-src",
+      "comment": "画面・サーバーのコードから、開発の道具（devDependencies）を読み込まない",
+      "severity": "error",
+      "from": { "path": "^src" },
+      "to": { "dependencyTypes": ["npm-dev"] }
+    }
+  ],
+  "options": {
+    "doNotFollow": { "path": "node_modules" },
+    "exclude": { "path": "^src/generated" },
+    "tsPreCompilationDeps": true,
+    "tsConfig": { "fileName": "tsconfig.json" }
+  }
+}

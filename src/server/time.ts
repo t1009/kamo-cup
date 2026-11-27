@@ -17,7 +17,7 @@ export const HOUR_MS = 3600e3;
 /** 1日の時間数 */
 export const DAY_HOURS = 24;
 /** 1日のミリ秒 */
-export const DAY_MS = 86400e3;
+export const DAY_MS = 86_400e3;
 /** 日本時間と UTC の差（時間） */
 export const JST_OFFSET_HOURS = 9;
 /** 日本時間と UTC の差（ミリ秒） */

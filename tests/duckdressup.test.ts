@@ -20,7 +20,7 @@ describe('bornLook（着せ替えた番号から、生まれつきの見た目�
   it('見た目はレースの結果に関係しない（出走表の見た目を着せ替えても、着順もタイムも同じ）', () => {
     const { field, option } = dailyFinal('2026-11-23');
     const dressed = field.map((e, i) => ({ ...e, look: dressedLook(e.look, i) }));
-    expect(simulateRace(dressed, 12345, option.course, option.weather)).toEqual(simulateRace(field, 12345, option.course, option.weather));
+    expect(simulateRace(dressed, 12_345, option.course, option.weather)).toEqual(simulateRace(field, 12_345, option.course, option.weather));
   });
 });
 

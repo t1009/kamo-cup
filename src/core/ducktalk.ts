@@ -8,7 +8,7 @@ import type { Section } from './duckrace.ts';
 /** 文字列のハッシュ（FNV-1a 32ビット）の初めの値。 */
 const FNV_OFFSET = 0x811c9dc5;
 /** 文字列のハッシュ（FNV-1a 32ビット）にかける素数。 */
-const FNV_PRIME = 16777619;
+const FNV_PRIME = 16_777_619;
 
 /** 言いまわしを1つ選ぶ（同じ種と鍵なら、いつも同じ）。 */
 export function pickTalk<T>(pool: readonly T[], seed: number, ...keys: (string | number)[]): T {

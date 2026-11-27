@@ -82,7 +82,7 @@ const jstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 
 /** 今日（日本時間）の hh:mm へ。nextDay なら次の日の hh:mm へ。 */
 async function toTime(hhmm: string, nextDay = false): Promise<void> {
   const now = await addClock(0);
-  const d = jstDay(now + (nextDay ? 86400e3 : 0));
+  const d = jstDay(now + (nextDay ? 86_400e3 : 0));
   await addClock(Date.parse(`${d}T${hhmm}:00+09:00`) - now);
 }
 
@@ -98,12 +98,12 @@ async function race(p: Page, st: Step, shot: (n: string) => Promise<unknown>, ta
   if (opt.length > 1) await p.click(`[data-o="${st.o % opt.length}"]`);
   await p.click(`[data-t="${st.t}"]`);
   await p.click('[data-t-ok]');
-  await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
+  await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   await p.click(`[data-f="${st.f}"]`);
   await p.click('[data-f-ok]');
-  await p.waitForSelector('[data-feel-food] .feel-mark', { timeout: 10000 });
+  await p.waitForSelector('[data-feel-food] .feel-mark', { timeout: 10_000 });
   // 作戦と決勝の予想の欄は、出走表ができてから出る
-  await p.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
+  await p.waitForSelector('[data-start]:not([disabled])', { timeout: 10_000 });
   if (await p.$('[data-tac]')) {
     await p.click('[data-tac="sashi"]');
     if (!taken.has('d11d-tactic')) {
@@ -116,7 +116,7 @@ async function race(p: Page, st: Step, shot: (n: string) => Promise<unknown>, ta
     await shot('d11-final-bet');
     await p.click('[data-b="1"]');
   }
-  await p.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
+  await p.waitForSelector('[data-start]:not([disabled])', { timeout: 10_000 });
   await p.click('[data-start]');
   await p.waitForSelector('canvas');
   if (!taken.has('d05-race-mine')) {
@@ -208,14 +208,14 @@ try {
       }
       await toTime('21:05');
       await p.reload();
-      await p.waitForSelector('[data-cup-watch], .season-box', { timeout: 10000 });
+      await p.waitForSelector('[data-cup-watch], .season-box', { timeout: 10_000 });
       continue;
     }
     if ((await p.$('.cup-box')) && !(await p.$('[data-cup-go]')) && (await p.$('.season-box'))) {
       // 締め切った夜は、21時5分へ
       await toTime('21:05');
       await p.reload();
-      await p.waitForSelector('.season-box, [data-qs], [data-quiz]', { timeout: 10000 });
+      await p.waitForSelector('.season-box, [data-qs], [data-quiz]', { timeout: 10_000 });
       continue;
     }
     if (await p.$('.season-box')) {
@@ -224,14 +224,14 @@ try {
         await shot('d17d-season-mid');
       }
       if (await p.$('[data-cup]')) {
-        await p.waitForSelector('.cup-box, [data-cup-go]', { timeout: 10000 });
+        await p.waitForSelector('.cup-box, [data-cup-go]', { timeout: 10_000 });
         continue;
       }
       if (!(await p.$('[data-run]'))) {
         // 今夜のレースを待っている: 21時5分へ
         await toTime('21:05');
         await p.reload();
-        await p.waitForSelector('.season-box, [data-qs], [data-quiz]', { timeout: 10000 });
+        await p.waitForSelector('.season-box, [data-qs], [data-quiz]', { timeout: 10_000 });
         continue;
       }
       await p.click('[data-run]');
@@ -245,7 +245,7 @@ try {
   await p.click('[data-answer]');
   await p.click('[data-end-skip]');
   await p.click('[data-end-next]');
-  await p.waitForSelector('.card-png', { timeout: 60000 });
+  await p.waitForSelector('.card-png', { timeout: 60_000 });
   await p.waitForTimeout(1500);
   // 優勝したかは KAMO CUP の結果しだい
   const champ = ((await p.textContent('body')) ?? '').includes('優勝') ? 'd12-retire-champion' : 'd12-retire-final';

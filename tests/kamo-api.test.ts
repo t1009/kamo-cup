@@ -91,7 +91,7 @@ function replaySeason(
 }
 
 /** その週の初めから k 日目の日付。 */
-const dayOf = (week: string, k: number) => new Date(Date.parse(`${week}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
+const dayOf = (week: string, k: number) => new Date(Date.parse(`${week}T00:00:00Z`) + k * 86_400e3).toISOString().slice(0, 10);
 
 /**
  * 今日の卵（D147）を、画面と同じように続けて走る。G1 に上がって夜を待つことになったら、21時5分にして、夜の KAMO CUP をサーバーが走らせる。
@@ -330,7 +330,7 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     expect(png.headers.get('content-type')).toBe('image/png');
     const bytes = new Uint8Array(await png.arrayBuffer());
     expect([...bytes.slice(1, 4)].map((x) => String.fromCharCode(x)).join('')).toBe('PNG');
-  }, 60000);
+  }, 60_000);
 
   it('どこでやめているかを、1人1日1回の人数で数え、管理用に割合つきで返す（決まった名前だけ）', async () => {
     const s = setup();
@@ -375,7 +375,7 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     const p2 = await season(s, b2);
     const row2 = (await (await p2.run({ lang: 'xx' })).json()) as { lang: string };
     expect(row2.lang).toBe('ja');
-  }, 60000);
+  }, 60_000);
 
   it('ない番号でも着地ページは開き（遊ぶ入口として）、絵は 404', async () => {
     const s = setup();
@@ -815,7 +815,7 @@ describe('カモ小屋の引退したカモで対戦（D154）', () => {
     };
     expect(r.field[r.ownerAt]!.back ?? 0).toBe(HANDICAP_BACK[step]! - HANDICAP_BACK[0]!);
     expect(r.field[r.me]!.back).toBeUndefined();
-  }, 60000);
+  }, 60_000);
 });
 
 describe('外した要素（D207）', () => {
@@ -895,7 +895,7 @@ describe('pt の使い道（D103）', () => {
     // はずせる
     const w2 = (await (await b('/api/kamo/shop/equip', { slot: 'frame', id: null })).json()) as W;
     expect(w2.equip.frame).toBeUndefined();
-  }, 60000);
+  }, 60_000);
 
   it('pt で買うエサ（D158）は D207 で外した: 特上ごちそう・プロテインは pt があっても選べず、pt も減らない。無料のとくべつなエサは選べる', async () => {
     const s = setup();
@@ -960,7 +960,7 @@ describe('pt の使い道（D103）', () => {
     expect(typeof nv.invite.welcomedBy).toBe('string');
     // もう遊んだ人は、あとからリンクを開いても来た人にならない
     expect(((await (await v('/api/kamo/invite/land', { from: `k:${rec.id}` })).json()) as { invited: boolean }).invited).toBe(false);
-  }, 60000);
+  }, 60_000);
 
   it('今日の決勝を当てると、締切のあとに 100pt × 倍率 が入る（外れは0。予想は無料）', async () => {
     const s = setup();

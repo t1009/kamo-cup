@@ -142,7 +142,7 @@ describe('調教のコツ', () => {
       let got = 0;
       for (let k = 0; k < 60; k++) {
         const key = `kb${k}`;
-        let cc = newCareer(new Date(Date.parse('2026-01-01T00:00:00Z') + k * 5 * 86400e3).toISOString().slice(0, 10), key);
+        let cc = newCareer(new Date(Date.parse('2026-01-01T00:00:00Z') + k * 5 * 86_400e3).toISOString().slice(0, 10), key);
         let learned = false;
         for (let r = 0; cc.stage !== 'retired'; r++) {
           const out = playTurn(cc, key, {

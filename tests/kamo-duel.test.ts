@@ -158,7 +158,7 @@ describe('挑戦状（D107）', () => {
     // 7日たつと挑めない
     const c = browser(s.app, '192.0.2.9');
     await c('/api/kamo/me');
-    s.clock.t += 8 * 86400e3;
+    s.clock.t += 8 * 86_400e3;
     expect((await c(`/api/kamo/duel/${code}/run`, { prep: PREP, name: 'ハネ太' })).status).toBe(400);
   });
 });

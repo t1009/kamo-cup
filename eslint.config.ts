@@ -5,6 +5,8 @@
  */
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
+import sonarjs from 'eslint-plugin-sonarjs';
+import unicorn from 'eslint-plugin-unicorn';
 
 export default tseslint.config(
   {
@@ -36,6 +38,45 @@ export default tseslint.config(
       // `() => el.remove()` のような短い矢印関数は、値を返す書き方でもよい
       '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true, ignoreVoidOperator: true }],
     },
+  },
+  // 人のチームの決まりに合わせる（D338。持ち主の「人間のエンジニアリングに沿ったコーディング規約を徹底してほしい」）:
+  // sonarjs（重複・複雑さ・まちがいやすい書き方）と unicorn（新しい書き方）の推奨を足す。
+  // 前からあるコードの違反は eslint-suppressions.json に記録して見逃し、新しい違反は通さない（直したら npx eslint --prune-suppressions で記録から外す）
+  sonarjs.configs.recommended,
+  unicorn.configs.recommended,
+  {
+    rules: {
+      // ファイル・関数の大きさと複雑さ（人が読める大きさに保つ）
+      'max-lines': ['error', { max: 800, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': ['error', { max: 120, skipBlankLines: true, skipComments: true }],
+      complexity: ['error', 20],
+      // 名前は略さない。ただし、どこでも同じ意味で通じる短い名前は許す（ctx・db・env は Hono と Workers の決まった名前。i・j・k は数える添字。x・y は座標。
+      // props・args・params は、関数の引数のまとまりを指す広く使われる言い方で、略さない形（properties など）のほうがかえって通じにくい）
+      'unicorn/prevent-abbreviations': [
+        'error',
+        { allowList: { ctx: true, db: true, env: true, i: true, j: true, k: true, x: true, y: true, props: true, args: true, params: true } },
+      ],
+      // null は使ってよい（DOM・D1・JSON が null を返す。TypeScript では null と undefined を使い分ける）
+      'unicorn/no-null': 'off',
+      // `(await f()).x` は読みやすい（1行の中で await の結果を使う）
+      'unicorn/no-await-expression-member': 'off',
+      // 入れ子の三項演算子は sonarjs/no-nested-conditional で見る（同じことを2つのルールで出さない。unicorn の括弧の決まりは Prettier と食いちがう）
+      'unicorn/no-nested-ternary': 'off',
+      // ファイル名の形はいまの名前（kamo-flow.ts・duckrace.ts）のまま
+      'unicorn/filename-case': 'off',
+      // 16進の大文字・小文字は Prettier が小文字にそろえる（同じことを2つの道具で決めない）
+      'unicorn/number-literal-case': 'off',
+      // 10進の大きな数は 3けたごとに区切る。16進・2進・8進は区切らない（ハッシュの決まった値などを、よく知られた形のまま検索できるように）
+      'unicorn/numeric-separators-style': [
+        'error',
+        { hexadecimal: { onlyIfContainsSeparator: true }, binary: { onlyIfContainsSeparator: true }, octal: { onlyIfContainsSeparator: true } },
+      ],
+    },
+  },
+  {
+    // 英語の訳の辞書は、画面の文が増えるだけ長くなるデータなので、ファイルの長さを見ない
+    files: ['src/web/duck/strings-en.ts'],
+    rules: { 'max-lines': 'off' },
   },
   {
     // DB から読んだ値は、型の上では number でも、念のため Number() で数にする（D1 と Node の SQLite で返り方がちがうことがある）

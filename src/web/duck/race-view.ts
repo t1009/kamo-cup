@@ -70,9 +70,9 @@ const HAP_SLOW: ReadonlySet<EffectKind> = new Set<EffectKind>(['trip', 'pan', 'm
 
 /** 決まった並びで散らす（毎回同じ景色にする）。 */
 function hash2(x: number, y: number): number {
-  let h = (x * 374761393 + y * 668265263) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  let h = (x * 374_761_393 + y * 668_265_263) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1_274_126_177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4_294_967_296;
 }
 
 /** 再生を始める。止めるには返り値の stop()。 */

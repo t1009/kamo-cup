@@ -16,11 +16,11 @@ import { BGM, SFX, noteFreq, parseScore, type BgmName, type SfxName } from './so
 /** 効果音の「ザッ」に使う雑音の長さ（秒）。 */
 const NOISE_SEC = 0.2;
 /** 雑音を作る種つきの乱数（線形合同法）の掛ける数。 */
-const LCG_MUL = 1103515245;
+const LCG_MUL = 1_103_515_245;
 /** 雑音を作る種つきの乱数（線形合同法）の足す数。 */
-const LCG_ADD = 12345;
+const LCG_ADD = 12_345;
 /** 32ビットの数の半分（2の31乗）。乱数を -1〜1 にそろえるのに使う。 */
-const UINT32_HALF = 0x8000_0000;
+const UINT32_HALF = 0x80000000;
 /** 効果音の大きさ（SE_VOL に書いていない音。0〜1）。 */
 const SE_VOL_DEFAULT = 0.6;
 /** 合成の効果音を鳴らし始めるまでの余裕（秒）。 */

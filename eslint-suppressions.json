@@ -1,0 +1,2842 @@
+{
+  "scripts/build-glyphs.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/prefer-code-point": {
+      "count": 1
+    }
+  },
+  "scripts/build-logo.ts": {
+    "unicorn/no-array-for-each": {
+      "count": 6
+    },
+    "unicorn/prefer-spread": {
+      "count": 1
+    }
+  },
+  "scripts/build-press.ts": {
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "scripts/build-sns-icons.ts": {
+    "unicorn/no-array-for-each": {
+      "count": 11
+    },
+    "unicorn/prefer-spread": {
+      "count": 1
+    }
+  },
+  "scripts/build-sprites.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/no-process-exit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "scripts/build-sw.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "scripts/card-samples.ts": {
+    "unicorn/import-style": {
+      "count": 1
+    }
+  },
+  "scripts/daily-post.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-process-exit": {
+      "count": 3
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "scripts/duck-card.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "scripts/duck-final-read.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 5
+    }
+  },
+  "scripts/duck-food.ts": {
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "sonarjs/reduce-initial-value": {
+      "count": 2
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/no-array-reduce": {
+      "count": 3
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "scripts/duck-handicap.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    },
+    "sonarjs/reduce-initial-value": {
+      "count": 2
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 2
+    },
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/no-array-reduce": {
+      "count": 4
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "scripts/duck-race-feel.ts": {
+    "sonarjs/misplaced-loop-counter": {
+      "count": 1
+    },
+    "sonarjs/reduce-initial-value": {
+      "count": 2
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 2
+    },
+    "unicorn/no-array-reduce": {
+      "count": 2
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "scripts/duck-race-review.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "unicorn/consistent-existence-index-check": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 3
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 4
+    },
+    "unicorn/no-immediate-mutation": {
+      "count": 1
+    },
+    "unicorn/no-new-array": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 2
+    },
+    "unicorn/prefer-set-has": {
+      "count": 2
+    },
+    "unicorn/prefer-single-call": {
+      "count": 9
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 10
+    }
+  },
+  "scripts/duck-sashi.ts": {
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 2
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "scripts/duck-season-shots.ts": {
+    "sonarjs/misplaced-loop-counter": {
+      "count": 1
+    },
+    "sonarjs/pseudo-random": {
+      "count": 3
+    },
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/no-process-exit": {
+      "count": 1
+    },
+    "unicorn/no-useless-undefined": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "scripts/duck-shorts4.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 8
+    },
+    "unicorn/prefer-query-selector": {
+      "count": 6
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "scripts/duck-shorts5.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-identical-functions": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 12
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prefer-query-selector": {
+      "count": 9
+    },
+    "unicorn/prefer-spread": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "scripts/duck-shorts6.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/no-nested-functions": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 9
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prefer-query-selector": {
+      "count": 6
+    },
+    "unicorn/prefer-spread": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "scripts/duck-shorts7.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-identical-functions": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 2
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 9
+    },
+    "unicorn/no-array-sort": {
+      "count": 2
+    },
+    "unicorn/prefer-query-selector": {
+      "count": 6
+    },
+    "unicorn/prefer-spread": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "scripts/duck-shots.ts": {
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 15
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 2
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/no-process-exit": {
+      "count": 1
+    },
+    "unicorn/no-useless-undefined": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "scripts/duck-skill.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "sonarjs/reduce-initial-value": {
+      "count": 2
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/no-array-reduce": {
+      "count": 3
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "scripts/duck-video.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-identical-functions": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    },
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 4
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 3
+    },
+    "unicorn/no-array-reduce": {
+      "count": 2
+    },
+    "unicorn/no-negated-condition": {
+      "count": 2
+    },
+    "unicorn/no-process-exit": {
+      "count": 1
+    },
+    "unicorn/no-useless-undefined": {
+      "count": 3
+    },
+    "unicorn/prefer-array-find": {
+      "count": 1
+    },
+    "unicorn/prefer-query-selector": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 6
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 15
+    }
+  },
+  "scripts/duck-vs-shots.ts": {
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/no-process-exit": {
+      "count": 1
+    },
+    "unicorn/no-useless-undefined": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "scripts/egg-review-shots.ts": {
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 4
+    },
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-useless-undefined": {
+      "count": 4
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "scripts/itch-kit.ts": {
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 6
+    },
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-useless-undefined": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "scripts/kamo-counts.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/no-process-exit": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "scripts/kamo-feedback.ts": {
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/no-process-exit": {
+      "count": 2
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "scripts/kamo-staff.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "unicorn/no-process-exit": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "scripts/make-secrets.ts": {
+    "unicorn/no-process-exit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "scripts/shorts-kit.ts": {
+    "sonarjs/misplaced-loop-counter": {
+      "count": 1
+    },
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-useless-undefined": {
+      "count": 2
+    },
+    "unicorn/prefer-spread": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "src/core/duckalbum.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "unicorn/consistent-existence-index-check": {
+      "count": 1
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 5
+    }
+  },
+  "src/core/duckcount.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/single-character-alternation": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/core/duckcup.ts": {
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "src/core/duckending.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    }
+  },
+  "src/core/duckform.ts": {
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "src/core/duckhighlight.ts": {
+    "unicorn/no-array-sort": {
+      "count": 1
+    }
+  },
+  "src/core/duckmemo.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 5
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/reduce-initial-value": {
+      "count": 2
+    },
+    "unicorn/explicit-length-check": {
+      "count": 6
+    },
+    "unicorn/no-array-for-each": {
+      "count": 2
+    },
+    "unicorn/no-array-reduce": {
+      "count": 2
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "src/core/duckname.ts": {
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/prefer-spread": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/core/duckodds.ts": {
+    "unicorn/no-array-for-each": {
+      "count": 2
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/no-new-array": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "src/core/duckpaddock.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/core/duckrace.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 11
+    },
+    "sonarjs/no-dead-store": {
+      "count": 1
+    },
+    "sonarjs/no-duplicated-branches": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 39
+    },
+    "unicorn/consistent-existence-index-check": {
+      "count": 4
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 12
+    },
+    "unicorn/no-array-for-each": {
+      "count": 14
+    },
+    "unicorn/no-array-reduce": {
+      "count": 6
+    },
+    "unicorn/no-array-reverse": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 7
+    },
+    "unicorn/no-negated-condition": {
+      "count": 3
+    },
+    "unicorn/no-new-array": {
+      "count": 23
+    },
+    "unicorn/no-useless-collection-argument": {
+      "count": 2
+    },
+    "unicorn/prefer-at": {
+      "count": 12
+    },
+    "unicorn/prefer-code-point": {
+      "count": 1
+    },
+    "unicorn/prefer-includes": {
+      "count": 2
+    },
+    "unicorn/prefer-includes-over-repeated-comparisons": {
+      "count": 3
+    },
+    "unicorn/prefer-set-has": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 43
+    }
+  },
+  "src/core/duckshop.ts": {
+    "unicorn/consistent-existence-index-check": {
+      "count": 1
+    }
+  },
+  "src/core/ducktalk.ts": {
+    "unicorn/prefer-code-point": {
+      "count": 1
+    }
+  },
+  "src/core/ducktitle.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    },
+    "unicorn/prefer-spread": {
+      "count": 1
+    }
+  },
+  "src/core/ducktitles.ts": {
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "src/core/duckturn.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 5
+    },
+    "unicorn/explicit-length-check": {
+      "count": 3
+    },
+    "unicorn/no-negated-condition": {
+      "count": 4
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 5
+    },
+    "unicorn/prefer-code-point": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 6
+    }
+  },
+  "src/core/duckversus.ts": {
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "src/pixel/daily-card.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/pixel/duel-card.ts": {
+    "unicorn/no-array-for-each": {
+      "count": 2
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/prefer-native-coercion-functions": {
+      "count": 1
+    }
+  },
+  "src/pixel/gif.ts": {
+    "unicorn/prefer-code-point": {
+      "count": 2
+    },
+    "unicorn/prefer-number-properties": {
+      "count": 3
+    },
+    "unicorn/prefer-single-call": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "src/pixel/hit-card.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 7
+    },
+    "unicorn/no-array-for-each": {
+      "count": 2
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/prefer-includes-over-repeated-comparisons": {
+      "count": 1
+    },
+    "unicorn/prefer-native-coercion-functions": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/pixel/kamo-card.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 16
+    },
+    "unicorn/no-array-for-each": {
+      "count": 6
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prefer-native-coercion-functions": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "src/pixel/logo.ts": {
+    "unicorn/prefer-spread": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/pixel/raster.ts": {
+    "unicorn/no-array-for-each": {
+      "count": 3
+    },
+    "unicorn/no-array-reverse": {
+      "count": 1
+    },
+    "unicorn/prefer-code-point": {
+      "count": 1
+    },
+    "unicorn/prefer-number-properties": {
+      "count": 3
+    },
+    "unicorn/prefer-spread": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/pixel/site-card.ts": {
+    "unicorn/no-array-for-each": {
+      "count": 3
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/prefer-native-coercion-functions": {
+      "count": 1
+    },
+    "unicorn/prefer-spread": {
+      "count": 2
+    }
+  },
+  "src/pixel/svg.ts": {
+    "unicorn/no-array-for-each": {
+      "count": 2
+    },
+    "unicorn/no-array-reverse": {
+      "count": 1
+    },
+    "unicorn/prefer-spread": {
+      "count": 4
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 3
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "src/pixel/text.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/no-hex-escape": {
+      "count": 1
+    },
+    "unicorn/prefer-code-point": {
+      "count": 1
+    },
+    "unicorn/prefer-spread": {
+      "count": 2
+    }
+  },
+  "src/server/app.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 6
+    },
+    "unicorn/catch-error-name": {
+      "count": 2
+    },
+    "unicorn/new-for-builtins": {
+      "count": 1
+    },
+    "unicorn/no-unnecessary-nested-ternary": {
+      "count": 1
+    },
+    "unicorn/prefer-includes-over-repeated-comparisons": {
+      "count": 1
+    },
+    "unicorn/prefer-number-properties": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 5
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 6
+    }
+  },
+  "src/server/auth.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 6
+    }
+  },
+  "src/server/ctx.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "src/server/db-node.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    },
+    "sonarjs/prefer-promise-shorthand": {
+      "count": 1
+    },
+    "unicorn/catch-error-name": {
+      "count": 2
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 2
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 6
+    }
+  },
+  "src/server/db.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "src/server/kamo.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 4
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 8
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 4
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 1
+    },
+    "unicorn/consistent-existence-index-check": {
+      "count": 2
+    },
+    "unicorn/explicit-length-check": {
+      "count": 4
+    },
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/no-array-reverse": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 3
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/no-useless-undefined": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prefer-number-properties": {
+      "count": 1
+    },
+    "unicorn/prefer-set-has": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 7
+    }
+  },
+  "src/server/kamobeta.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/server/kamocount.ts": {
+    "sonarjs/regex-complexity": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/prefer-set-has": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 7
+    }
+  },
+  "src/server/kamocup.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 4
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/reduce-initial-value": {
+      "count": 1
+    },
+    "unicorn/catch-error-name": {
+      "count": 4
+    },
+    "unicorn/consistent-existence-index-check": {
+      "count": 5
+    },
+    "unicorn/explicit-length-check": {
+      "count": 2
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prefer-number-properties": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 12
+    }
+  },
+  "src/server/kamodaily.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "src/server/kamoduel.ts": {
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 5
+    }
+  },
+  "src/server/kamofeedback.ts": {
+    "unicorn/prefer-spread": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/server/kamoghost.ts": {
+    "unicorn/explicit-length-check": {
+      "count": 2
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prefer-ternary": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/server/kamohitcard.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 7
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "src/server/kamoinvite.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "src/server/kamopick.ts": {
+    "sonarjs/no-misleading-array-reverse": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prefer-number-properties": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 11
+    }
+  },
+  "src/server/kamopush.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 5
+    }
+  },
+  "src/server/kamorecent.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/server/kamoroom.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/server/kamoseason.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prefer-includes": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "src/server/kamosg.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 3
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "src/server/kamoticket.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "unicorn/prefer-set-has": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "src/server/kamotitles.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/prefer-split-limit": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/server/kamowallet.ts": {
+    "unicorn/prefer-includes-over-repeated-comparisons": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "src/server/log.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 7
+    }
+  },
+  "src/server/node.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    },
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 6
+    }
+  },
+  "src/server/presskit.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/server/sitepages.ts": {
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/server/worker.ts": {
+    "unicorn/catch-error-name": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 12
+    }
+  },
+  "src/web/duck/ads.ts": {
+    "unicorn/prefer-dom-node-append": {
+      "count": 1
+    },
+    "unicorn/prefer-global-this": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "src/web/duck/hatch.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 4
+    },
+    "unicorn/no-array-for-each": {
+      "count": 4
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prefer-global-this": {
+      "count": 1
+    },
+    "unicorn/prefer-spread": {
+      "count": 2
+    }
+  },
+  "src/web/duck/i18n.ts": {
+    "unicorn/prefer-string-replace-all": {
+      "count": 13
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "src/web/duck/look.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 6
+    },
+    "unicorn/prefer-spread": {
+      "count": 2
+    }
+  },
+  "src/web/duck/main.ts": {
+    "complexity": {
+      "count": 12
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 6
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 20
+    },
+    "sonarjs/no-all-duplicated-branches": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 202
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 141
+    },
+    "sonarjs/no-redundant-optional": {
+      "count": 2
+    },
+    "sonarjs/reduce-initial-value": {
+      "count": 2
+    },
+    "unicorn/catch-error-name": {
+      "count": 12
+    },
+    "unicorn/consistent-existence-index-check": {
+      "count": 15
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 14
+    },
+    "unicorn/dom-node-dataset": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 59
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 6
+    },
+    "unicorn/no-array-for-each": {
+      "count": 61
+    },
+    "unicorn/no-array-reduce": {
+      "count": 2
+    },
+    "unicorn/no-array-sort": {
+      "count": 2
+    },
+    "unicorn/no-immediate-mutation": {
+      "count": 1
+    },
+    "unicorn/no-negated-condition": {
+      "count": 36
+    },
+    "unicorn/no-unreadable-iife": {
+      "count": 1
+    },
+    "unicorn/no-useless-undefined": {
+      "count": 16
+    },
+    "unicorn/prefer-at": {
+      "count": 12
+    },
+    "unicorn/prefer-dom-node-append": {
+      "count": 8
+    },
+    "unicorn/prefer-global-this": {
+      "count": 25
+    },
+    "unicorn/prefer-modern-dom-apis": {
+      "count": 1
+    },
+    "unicorn/prefer-native-coercion-functions": {
+      "count": 1
+    },
+    "unicorn/prefer-query-selector": {
+      "count": 1
+    },
+    "unicorn/prefer-single-call": {
+      "count": 1
+    },
+    "unicorn/prefer-spread": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prefer-top-level-await": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 181
+    },
+    "unicorn/require-css-escape": {
+      "count": 8
+    },
+    "unicorn/switch-case-braces": {
+      "count": 13
+    }
+  },
+  "src/web/duck/mini.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 6
+    },
+    "unicorn/no-array-for-each": {
+      "count": 4
+    },
+    "unicorn/prefer-includes-over-repeated-comparisons": {
+      "count": 1
+    },
+    "unicorn/prefer-spread": {
+      "count": 2
+    },
+    "unicorn/prefer-switch": {
+      "count": 2
+    }
+  },
+  "src/web/duck/pages.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "unicorn/prefer-default-parameters": {
+      "count": 1
+    },
+    "unicorn/switch-case-braces": {
+      "count": 8
+    }
+  },
+  "src/web/duck/pwa.ts": {
+    "unicorn/no-useless-undefined": {
+      "count": 4
+    },
+    "unicorn/prefer-global-this": {
+      "count": 3
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "src/web/duck/race-view.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 4
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 4
+    },
+    "unicorn/consistent-existence-index-check": {
+      "count": 5
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 10
+    },
+    "unicorn/no-array-sort": {
+      "count": 3
+    },
+    "unicorn/prefer-global-this": {
+      "count": 1
+    },
+    "unicorn/prefer-includes-over-repeated-comparisons": {
+      "count": 1
+    },
+    "unicorn/prefer-spread": {
+      "count": 5
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 10
+    }
+  },
+  "src/web/duck/sound.ts": {
+    "unicorn/prefer-global-this": {
+      "count": 3
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 6
+    }
+  },
+  "src/web/duck/talkqueue.ts": {
+    "unicorn/consistent-existence-index-check": {
+      "count": 1
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/prefer-math-min-max": {
+      "count": 1
+    }
+  },
+  "src/web/duck/trx.ts": {
+    "sonarjs/single-character-alternation": {
+      "count": 11
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 4
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    }
+  },
+  "src/web/sw.ts": {
+    "unicorn/no-useless-undefined": {
+      "count": 1
+    },
+    "unicorn/prefer-global-this": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 21
+    }
+  },
+  "src/web/ui.ts": {
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/conventions.test.ts": {
+    "sonarjs/regex-complexity": {
+      "count": 2
+    },
+    "unicorn/import-style": {
+      "count": 1
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "tests/duck-sound.test.ts": {
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/duckalbum.test.ts": {
+    "sonarjs/no-alphabetical-sort": {
+      "count": 1
+    },
+    "sonarjs/no-misleading-array-reverse": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/duckbalance4.test.ts": {
+    "unicorn/consistent-function-scoping": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 7
+    }
+  },
+  "tests/duckboost5.test.ts": {
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    }
+  },
+  "tests/duckcareer2.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 2
+    },
+    "unicorn/no-useless-undefined": {
+      "count": 1
+    }
+  },
+  "tests/duckclosers5.test.ts": {
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/duckcourse5.test.ts": {
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/duckcourses.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/duckdeokure.test.ts": {
+    "unicorn/consistent-function-scoping": {
+      "count": 4
+    },
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/duckdressup.test.ts": {
+    "unicorn/no-useless-undefined": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/duckearly.test.ts": {
+    "unicorn/no-array-reduce": {
+      "count": 1
+    }
+  },
+  "tests/duckending.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 3
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prefer-set-has": {
+      "count": 1
+    }
+  },
+  "tests/duckevent.test.ts": {
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/duckevent6.test.ts": {
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "tests/duckfieldrecord.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 5
+    }
+  },
+  "tests/duckfood4.test.ts": {
+    "unicorn/consistent-existence-index-check": {
+      "count": 1
+    }
+  },
+  "tests/duckfood5.test.ts": {
+    "unicorn/consistent-function-scoping": {
+      "count": 2
+    },
+    "unicorn/prefer-includes-over-repeated-comparisons": {
+      "count": 1
+    },
+    "unicorn/prefer-set-has": {
+      "count": 1
+    }
+  },
+  "tests/duckform.test.ts": {
+    "sonarjs/reduce-initial-value": {
+      "count": 1
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/duckgap-pick.test.ts": {
+    "unicorn/no-array-sort": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/duckgap5.test.ts": {
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/duckgapcap.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 4
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/duckgoing.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/duckhourly.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 7
+    }
+  },
+  "tests/duckkamocup.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 5
+    }
+  },
+  "tests/duckkamocupask.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/duckkamocuplast.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/duckkusefit.test.ts": {
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    }
+  },
+  "tests/ducklane.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/duckmemo.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/ducknames.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/duckobstacle.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 11
+    }
+  },
+  "tests/duckodds.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 8
+    }
+  },
+  "tests/duckpace8.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 2
+    },
+    "unicorn/no-array-for-each": {
+      "count": 3
+    },
+    "unicorn/no-array-sort": {
+      "count": 3
+    },
+    "unicorn/prefer-at": {
+      "count": 2
+    },
+    "unicorn/prefer-set-has": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 24
+    }
+  },
+  "tests/duckpaddock.test.ts": {
+    "unicorn/consistent-function-scoping": {
+      "count": 3
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/duckpersona.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    },
+    "unicorn/prefer-code-point": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 15
+    }
+  },
+  "tests/duckrace.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-alphabetical-sort": {
+      "count": 3
+    },
+    "sonarjs/no-identical-functions": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    },
+    "sonarjs/single-character-alternation": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 2
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 3
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 14
+    }
+  },
+  "tests/duckrecord5.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/duckretire-note.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    }
+  },
+  "tests/duckretire5.test.ts": {
+    "unicorn/no-array-reduce": {
+      "count": 1
+    }
+  },
+  "tests/duckreviewfix.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/duckshape7.test.ts": {
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "unicorn/no-array-for-each": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "tests/duckshop-more.test.ts": {
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    }
+  },
+  "tests/ducksplits-table.test.ts": {
+    "unicorn/no-array-for-each": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/duckstats.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/duckstraight.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/ducktactic-maiden.test.ts": {
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "tests/ducktactic.test.ts": {
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/ducktactic6.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/ducktacticwits.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "tests/ducktalk.test.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 5
+    }
+  },
+  "tests/ducktickets.test.ts": {
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/ducktitle-name.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/ducktitles.test.ts": {
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/duckturn.test.ts": {
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 5
+    }
+  },
+  "tests/duckwaza.test.ts": {
+    "sonarjs/misplaced-loop-counter": {
+      "count": 2
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 3
+    },
+    "unicorn/no-negated-condition": {
+      "count": 2
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/duckwaza5.test.ts": {
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/duckweak9.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 5
+    }
+  },
+  "tests/duckzone5.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/e2e/kamo-flow.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 4
+    },
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 11
+    },
+    "sonarjs/no-identical-functions": {
+      "count": 3
+    },
+    "sonarjs/reduce-initial-value": {
+      "count": 2
+    },
+    "sonarjs/single-character-alternation": {
+      "count": 1
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    },
+    "unicorn/catch-error-name": {
+      "count": 2
+    },
+    "unicorn/dom-node-dataset": {
+      "count": 1
+    },
+    "unicorn/no-array-reduce": {
+      "count": 2
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/no-process-exit": {
+      "count": 1
+    },
+    "unicorn/no-useless-undefined": {
+      "count": 9
+    },
+    "unicorn/prefer-dom-node-text-content": {
+      "count": 2
+    },
+    "unicorn/prefer-global-this": {
+      "count": 1
+    },
+    "unicorn/prefer-string-raw": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 22
+    }
+  },
+  "tests/foodgrow.test.ts": {
+    "sonarjs/no-floating-point-equality": {
+      "count": 3
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    }
+  },
+  "tests/gif.test.ts": {
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "unicorn/new-for-builtins": {
+      "count": 1
+    },
+    "unicorn/prefer-code-point": {
+      "count": 1
+    },
+    "unicorn/prefer-ternary": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/helpers.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/i18n.test.ts": {
+    "sonarjs/misplaced-loop-counter": {
+      "count": 1
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 6
+    },
+    "unicorn/no-array-for-each": {
+      "count": 8
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prefer-string-replace-all": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 6
+    }
+  },
+  "tests/kamo-ads.test.ts": {
+    "unicorn/no-useless-undefined": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-api.test.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/misplaced-loop-counter": {
+      "count": 2
+    },
+    "sonarjs/no-hardcoded-ip": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 2
+    },
+    "unicorn/new-for-builtins": {
+      "count": 3
+    },
+    "unicorn/no-array-callback-reference": {
+      "count": 2
+    },
+    "unicorn/no-array-method-this-argument": {
+      "count": 2
+    },
+    "unicorn/no-negated-condition": {
+      "count": 5
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prefer-code-point": {
+      "count": 1
+    },
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 9
+    }
+  },
+  "tests/kamo-auth-x.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "unicorn/prefer-response-static-json": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-auth.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "unicorn/prefer-response-static-json": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/kamo-beta.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    },
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/kamo-career2.test.ts": {
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 5
+    }
+  },
+  "tests/kamo-count-hosting.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/kamo-countmore.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/kamo-cup.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/reduce-initial-value": {
+      "count": 1
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 6
+    }
+  },
+  "tests/kamo-daily.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-dressup.test.ts": {
+    "unicorn/prefer-at": {
+      "count": 1
+    },
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/kamo-duel.test.ts": {
+    "sonarjs/no-hardcoded-ip": {
+      "count": 4
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    },
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 7
+    }
+  },
+  "tests/kamo-eggs.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    },
+    "unicorn/no-array-sort": {
+      "count": 1
+    },
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-first-egg.test.ts": {
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-ghostpool.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 4
+    },
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/kamo-hourly.test.ts": {
+    "sonarjs/reduce-initial-value": {
+      "count": 1
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 6
+    }
+  },
+  "tests/kamo-hourlyform.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 4
+    }
+  },
+  "tests/kamo-lineage.test.ts": {
+    "unicorn/consistent-function-scoping": {
+      "count": 1
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/kamo-matchrank.test.ts": {
+    "unicorn/explicit-length-check": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-mycards.test.ts": {
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-mypicks.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/kamo-nightless.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/kamo-pickcard.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-press.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-prize.test.ts": {
+    "unicorn/prefer-split-limit": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-racepush.test.ts": {
+    "sonarjs/no-clear-text-protocols": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 3
+    },
+    "unicorn/prefer-https": {
+      "count": 1
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-recent.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  },
+  "tests/kamo-rival-repeat.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-room.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/kamo-roompick.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 2
+    }
+  },
+  "tests/kamo-sg.test.ts": {
+    "sonarjs/reduce-initial-value": {
+      "count": 1
+    },
+    "unicorn/no-array-reduce": {
+      "count": 1
+    },
+    "unicorn/no-negated-condition": {
+      "count": 1
+    },
+    "unicorn/prefer-at": {
+      "count": 2
+    },
+    "unicorn/prevent-abbreviations": {
+      "count": 5
+    }
+  },
+  "tests/kamo-sgpick.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/kamo-sitepages.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 3
+    }
+  },
+  "tests/kamo-via.test.ts": {
+    "unicorn/prevent-abbreviations": {
+      "count": 1
+    }
+  }
+}

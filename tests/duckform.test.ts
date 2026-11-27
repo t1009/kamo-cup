@@ -25,7 +25,7 @@ describe('成績表（近走）', () => {
     let hit = 0;
     let n = 0;
     for (let k = 0; k < 200; k++) {
-      const date = new Date(Date.parse('2026-01-01T00:00:00Z') + k * 86400e3).toISOString().slice(0, 10);
+      const date = new Date(Date.parse('2026-01-01T00:00:00Z') + k * 86_400e3).toISOString().slice(0, 10);
       for (const e of dailyFinal(date).field) {
         const f = formRead(pastRuns(e, date));
         const known = SECTIONS.filter((s) => f[s] !== null);

@@ -420,7 +420,7 @@ export function nightWeather(date: string): Weather {
 }
 
 /** 1日の長さ（ミリ秒）。 */
-const DAY_MS = 86400e3;
+const DAY_MS = 86_400e3;
 /** 日付の文字列（YYYY-MM-DD）の長さ。 */
 const DATE_LEN = 10;
 /** コースの状態の確率（前の晩が雨なら重になる割合（残りはやや重）、風ならやや重になる割合（残りは良））。 */
@@ -678,7 +678,7 @@ export interface RaceResult {
  * - SEED_SALT: 同じ種から別の並びの乱数を作るために xor する数（使う場所ごと）
  * - SEX_HASH: 見た目の番号から性別を決めるかけ算（黄金比の数）と、いちばん上のビットの位置
  */
-const MULBERRY32 = { inc: 0x6d2b79f5, shift1: 15, shift2: 7, or2: 61, shift3: 14, range: 4294967296 } as const;
+const MULBERRY32 = { inc: 0x6d2b79f5, shift1: 15, shift2: 7, or2: 61, shift3: 14, range: 4_294_967_296 } as const;
 const FNV1A = { offset: 0x811c9dc5, prime: 0x01000193 } as const;
 const SEED_SALT = {
   kotsu: 0x3c6ef372,
@@ -731,7 +731,7 @@ const CPU_APT_V4 = { floor: 0.6 } as const;
  * 版4の CPU の区間の適性の合計の平均（クラスの強さ。版3の CPU の平均にそろえる。版3は上限で削られた分だけ平均が下がっていた）。
  * 合計は、この平均の切り捨てか切り上げのどちらか（平均がちょうどになる割合で）。クラスごと。
  */
-const CPU_SUM_V4: Record<Exclude<Stage, 'retired'>, number> = { maiden: 17.0, yosen: 19.9, junkessho: 20.4, g2: 21.55, kessho: 23.75 };
+const CPU_SUM_V4: Record<Exclude<Stage, 'retired'>, number> = { maiden: 17, yosen: 19.9, junkessho: 20.4, g2: 21.55, kessho: 23.75 };
 /** CPU の強さをそろえ、その日の調子のぶれを大きくする決まりの版（D273）。 */
 export const FIELD_BALANCE_RULES = 4;
 /**

@@ -42,9 +42,9 @@ async function runToHome(p: Page): Promise<void> {
   await p.waitForSelector('[data-t]');
   if (await p.$('[data-o="0"]')) await p.click('[data-o="0"]');
   await p.click('[data-t="run"]');
-  await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10000 });
+  await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   await p.click('[data-f="pan"]');
-  await p.waitForSelector('[data-start]:not([disabled])', { timeout: 10000 });
+  await p.waitForSelector('[data-start]:not([disabled])', { timeout: 10_000 });
   await p.click('[data-start]');
   await p.waitForSelector('canvas');
   await p.click('[data-skip]');

@@ -36,7 +36,7 @@ type Strategy = 'random' | 'train' | 'oracle';
 
 let seed = 11;
 /** 決まった種から毎回同じ並びを出す乱数（0 以上 1 未満）。 */
-const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 8) / 16777216;
+const rand = () => ((seed = (seed * 1_103_515_245 + 12_345) >>> 0) >>> 8) / 16_777_216;
 
 /** コースと天気の、そのカモへの合い方（本当の能力で。scripts/duck-skill.ts と同じ考え方を短く）。 */
 function fit(c: Career, o: RaceOption): number {

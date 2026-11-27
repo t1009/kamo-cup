@@ -46,9 +46,9 @@ function trueScore(e: Entrant, o: RaceOption, field: readonly Entrant[]): number
 
 const hits = { random: 0, marks: 0, read: 0, oracle: 0 };
 for (let k = 0; k < N; k++) {
-  const date = new Date(Date.parse('2026-01-01T00:00:00Z') + k * 86400e3).toISOString().slice(0, 10);
+  const date = new Date(Date.parse('2026-01-01T00:00:00Z') + k * 86_400e3).toISOString().slice(0, 10);
   const { field, option } = dailyFinal(date);
-  const seed = (k * 2654435761) >>> 0;
+  const seed = (k * 2_654_435_761) >>> 0;
   const res = simulateRace(field, seed, option.course, option.weather);
   const win = res.order[0]!;
   const marks = newspaperMarks(field, option.seed + 7, option.course);

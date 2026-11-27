@@ -18,7 +18,7 @@ const RAW = join(OUT, 'raw-shorts5');
 
 /** 案A: 卵ごとの長さ（秒。割れるまで）と、生まれたカモを見せる長さ。だんだん速く。 */
 const EGG_SEC = [3.4, 2.3, 1.6];
-const SHOW_SEC = [1.4, 1.1, 1.0];
+const SHOW_SEC = [1.4, 1.1, 1];
 /** 案A: 卵の中で、ヒビが入る時（その卵の長さの割合）と、割れる時。 */
 const CRACK_AT = [0.3, 0.52, 0.74];
 const BURST_AT = 0.92;
@@ -31,7 +31,7 @@ const DUEL_HOLD = 2.4;
 const QUIRK_SEC = 4.2;
 const QUIRK_REVEAL = 2.5;
 /** 案C: 最後の「性格は12種類」の長さ（秒）。 */
-const QUIRK_OUTRO = 2.0;
+const QUIRK_OUTRO = 2;
 
 /** パンくずの絵（レースの画面と同じ形。src/web/duck/race-view.ts）。 */
 const PAN_ROWS = ['01110', '11111', '10101', '11111'];
@@ -287,7 +287,7 @@ function sceneQuirks(g: {
           draw(g.zzz, cx + size - 30, zy, 6);
         } else if (k === 1) {
           // 走っていて、パンくずを見つけて止まる
-          const stopAt = 1.0;
+          const stopAt = 1;
           const moving = u < stopAt;
           const shift = Math.floor(Math.min(u, stopAt) * 200) % 48;
           ctx.fillStyle = '#5c8d47';
@@ -406,7 +406,7 @@ try {
     [...timed(quirks, 0.1), { file: endC, sec: 2.6 }],
     [
       ['card', QUIRK_REVEAL],
-      ['eat', QUIRK_SEC + 1.0],
+      ['eat', QUIRK_SEC + 1],
       ['card', QUIRK_SEC + QUIRK_REVEAL],
       ['card', QUIRK_SEC * 2 + QUIRK_REVEAL],
     ],

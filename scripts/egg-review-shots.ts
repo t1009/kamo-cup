@@ -36,9 +36,9 @@ async function playOneAndRetire(page: Page, name: string): Promise<void> {
   }
   await page.fill('[data-name]', name);
   await page.press('[data-name]', 'Enter');
-  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
+  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
   await page.click('[data-start]');
-  await page.waitForSelector('[data-skip]', { timeout: 15000 });
+  await page.waitForSelector('[data-skip]', { timeout: 15_000 });
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');
   await page.click('[data-next]');
@@ -58,7 +58,7 @@ async function playOneAndRetire(page: Page, name: string): Promise<void> {
   await page.waitForSelector('[data-ending]');
   await page.click('[data-end-skip]');
   await page.click('[data-end-next]');
-  await page.waitForSelector('.card-png', { timeout: 60000 });
+  await page.waitForSelector('.card-png', { timeout: 60_000 });
 }
 
 mkdirSync(OUT, { recursive: true });
@@ -91,7 +91,7 @@ try {
   // 2日目の0時12分に開く（14羽の人と同じ時刻）
   await clockTo('2026-11-28T00:12:00+09:00');
   await page.goto(`${BASE}/duck.html`);
-  await page.waitForSelector('[data-egg], .season-box, [data-next-egg]', { timeout: 15000 }).catch(() => undefined);
+  await page.waitForSelector('[data-egg], .season-box, [data-next-egg]', { timeout: 15_000 }).catch(() => undefined);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: join(OUT, 'egg-next-day.png') });
   await page.screenshot({ path: join(OUT, 'egg-next-day-full.png'), fullPage: true });

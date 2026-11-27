@@ -71,7 +71,10 @@ KAMO CUP（カモカップ）: ドット絵のカモを育てて走らせる、�
 - コメント: モジュールと、いちばん外側の関数には日本語の説明コメント（tests/conventions.test.ts）
 - ライブラリ（D337）: 実績のあるライブラリでできることは、自分で書かない（署名・暗号・ログインの手順・値の確かめ・HTML の書き出し・文字の変換など）。用途ごとに「これを使う」を docs/libraries.md に決めてあるので、書く前に見る。表にない用途は、そこにある物差し（実績・Workers とブラウザで動く・型・小ささ・ライセンス・無料）で選び、表と docs/decisions.md に足してから使う。自分で書いてよいのは、表の「自分で書いてよいもの」（レースの乱数など、理由のあるもの）だけ。同じ働きの関数を2か所に書かない
 - ウェブの機能の使い方（CSS・HTML・アクセシビリティ・パフォーマンス）は、Modern Web Guidance（Chrome・Edge・Firefox・MDN の人たちのガイド。https://developer.chrome.com/docs/modern-web-guidance/）の考え方に合わせる。古い書き方を見つけたら新しい書き方にする
-- コミットの前に `npm run check`（tsc・ESLint・Prettier）と、ユニット・e2e のテストが通ること
+- 人のチームの決まり（D338）: ESLint に sonarjs（重複・複雑さ）と unicorn（新しい書き方）の推奨を足し、ファイル 800行・関数 120行・複雑さ 20 を上限にする。前からある違反は eslint-suppressions.json に記録して見逃し、新しい違反は通さない（前からあるコードを直したら `npx eslint . --prune-suppressions` で記録から外す。記録を増やして逃げない）。上限を超えている古い大きなファイルは、tests/conventions.test.ts の上限より伸ばさない（新しく足すものは別のファイルに分ける）
+- 機械で見るもの（`npm run check` に入っている）: 型（tsc）・書き方（ESLint）・整形（Prettier）・コピペ（jscpd。.jscpd.json の割合より増やさない）・使っていないファイルと依存（knip）・層の境目（dependency-cruiser。.dependency-cruiser.json。src/core は画面とサーバーを読み込まない・画面とサーバーはたがいを読み込まない・循環参照を作らない）
+- コミットの前に `npm run check`（tsc・ESLint・Prettier・jscpd・knip・dependency-cruiser）と、ユニット・e2e のテストが通ること。lefthook（lefthook.yml）がコミットのたびに流し、通らないとコミットできない（e2e は、画面・サーバー・ゲームの計算・絵のデータを変えたときだけ）。`--no-verify` で飛ばさない（D338）
+- 別の目のレビュー（D338）: コードを変えたコミットの前に、作業の流れを知らない別のエージェントに、docs/code-review-brief.md の指示書と差分を渡してレビューを頼む。指摘とその扱いは、その作業の docs/decisions.md の項目に1行で残す
 
 ## テスト駆動開発（TDD。D189）
 

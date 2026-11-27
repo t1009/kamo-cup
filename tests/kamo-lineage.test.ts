@@ -16,7 +16,7 @@ vi.setConfig({ testTimeout: 60_000 });
 const W1 = '2026-11-09';
 const W2 = '2026-11-10';
 /** その週の初めから k 日目の日付。 */
-const day = (week: string, k: number) => new Date(Date.parse(`${week}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
+const day = (week: string, k: number) => new Date(Date.parse(`${week}T00:00:00Z`) + k * 86_400e3).toISOString().slice(0, 10);
 
 /** テスト用のサーバー（時計を動かせる）。 */
 function setup() {
@@ -143,7 +143,7 @@ describe('血統（D128）', () => {
     // 性別のちがう枠には入れられない・ほかの人のカモはだめ
     const wrong = sex === 'm' ? { dam: w1.id } : { sire: w1.id };
     expect((await b('/api/kamo/season/parents', wrong)).status).toBe(400);
-    expect((await b('/api/kamo/season/parents', { sire: 99999 })).status).toBe(400);
+    expect((await b('/api/kamo/season/parents', { sire: 99_999 })).status).toBe(400);
     const right = sex === 'm' ? { sire: w1.id } : { dam: w1.id };
     const set = (await (await b('/api/kamo/season/parents', right)).json()) as { lineage: Lineage };
     const parent = set.lineage.sire ?? set.lineage.dam!;

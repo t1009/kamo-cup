@@ -1,0 +1,10 @@
+{
+  "path": ["src", "scripts"],
+  "ignore": ["**/generated/**"],
+  "minLines": 8,
+  "minTokens": 70,
+  "threshold": 1.42,
+  "reporters": ["consoleFull"],
+  "silent": true,
+  "gitignore": true
+}

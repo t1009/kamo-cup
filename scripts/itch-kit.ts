@@ -118,9 +118,9 @@ try {
   await page.fill('[data-name]', 'Mochi');
   await page.screenshot({ path: join(OUT, 'shot-2-hatched.png') });
   await page.press('[data-name]', 'Enter');
-  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15000 });
+  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
   await page.click('[data-start]');
-  await page.waitForSelector('[data-skip]', { timeout: 15000 });
+  await page.waitForSelector('[data-skip]', { timeout: 15_000 });
   await page.waitForTimeout(3500);
   await page.screenshot({ path: join(OUT, 'shot-3-race.png') });
   await page.waitForTimeout(4500);

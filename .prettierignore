@@ -8,3 +8,6 @@ docs/
 migrations/
 package-lock.json
 *.md
+# 道具が書き出す記録（ESLint の見逃しの記録・層の境目の既知の違反）。道具が書き直すので整形しない（D338）
+eslint-suppressions.json
+.dependency-cruiser-known-violations.json

@@ -50,8 +50,8 @@ describe('お店の品を増やす（D222）', () => {
 
   it('お店の品の合計は 15,000pt 前後（前は約8,000pt。うまい人が1羽目で1日に稼ぐ約1,000pt の2週間分くらい）', () => {
     const total = DECOS.reduce((a, d) => a + d.price, 0);
-    expect(total).toBeGreaterThanOrEqual(14000);
-    expect(total).toBeLessThanOrEqual(17000);
+    expect(total).toBeGreaterThanOrEqual(14_000);
+    expect(total).toBeLessThanOrEqual(17_000);
     expect(new Set(DECOS.map((d) => d.id)).size).toBe(DECOS.length);
   });
 });

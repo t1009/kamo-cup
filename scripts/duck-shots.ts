@@ -53,7 +53,7 @@ try {
     await page.waitForSelector('[data-t]', { state: 'attached' });
     // はじめての1戦目は、おすすめで決まる（D183）。出走できるまで待って、出走前の画面だけ撮る
     if (await page.$('[data-easy]')) {
-      await page.waitForSelector('[data-start]:not([disabled])', { timeout: 20000 });
+      await page.waitForSelector('[data-start]:not([disabled])', { timeout: 20_000 });
       if (shots) await shot('d03-first-paddock');
       return;
     }
@@ -114,7 +114,7 @@ try {
     await w.waitForSelector('.intro');
     await w.click('[data-go]');
     // はじめての1戦目は、調教とエサがおすすめで決まる（D183。選ぶ欄はしまってある）
-    await w.waitForSelector('[data-start]:not([disabled])', { timeout: 20000 });
+    await w.waitForSelector('[data-start]:not([disabled])', { timeout: 20_000 });
     await w.click('[data-start]');
     await w.waitForSelector('canvas');
     await w.waitForTimeout(4000);
@@ -155,7 +155,7 @@ try {
     await shot(name);
     if (await page.$('[data-next]')) break;
   }
-  await page.waitForSelector('[data-next]', { timeout: 30000 });
+  await page.waitForSelector('[data-next]', { timeout: 30_000 });
   await shot('d10-result');
   if (await page.$('.review')) {
     await page.locator('.review').scrollIntoViewIfNeeded();
@@ -200,7 +200,7 @@ try {
       // 未勝利を脱出したあとは、区切りの広告の枠（D223）。撮って、消えるまで待つ
       if (await page.waitForSelector('[data-ad-break]', { timeout: 1000 }).catch(() => null)) {
         if (!taken.has('d11g-ad-break')) await shot('d11g-ad-break');
-        await page.waitForSelector('[data-ad-break]', { state: 'detached', timeout: 10000 });
+        await page.waitForSelector('[data-ad-break]', { state: 'detached', timeout: 10_000 });
       }
     }
     // 今週のシーズンの画面（D106）: 今日の1戦・休んだ日の取り戻し（広告）・明日の前倒し（広告）
@@ -276,7 +276,7 @@ try {
   }
   await page.waitForTimeout(800);
   await shot('d12b-progress');
-  await page.waitForSelector('.card-png', { timeout: 60000 });
+  await page.waitForSelector('.card-png', { timeout: 60_000 });
   await page.waitForTimeout(300);
   await shot('d12-retire');
   await page.screenshot({ path: `${OUT}/d12-retire-full.png`, fullPage: true });

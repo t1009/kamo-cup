@@ -131,6 +131,26 @@ describe('コーディング規約（D177）', () => {
     expect(hits).toEqual([]);
   });
 
+  it('大きすぎるファイルは、これ以上伸ばさない（D338。小さくしたら、下の上限も下げる）', () => {
+    // ESLint の max-lines（800行）を超えていたファイルと、2026-11-28 の行数（空行・コメントも数えた行数）。
+    // 新しく足すものは、別のファイル（画面ごと・流れごと）に分けて書く
+    const CEILING: Record<string, number> = {
+      'scripts/duck-video.ts': 1230,
+      'src/core/duckrace.ts': 4022,
+      'src/server/kamo.ts': 1209,
+      'src/server/kamocup.ts': 967,
+      'src/web/duck/main.ts': 6542,
+      'tests/e2e/kamo-flow.ts': 1619,
+      'tests/kamo-api.test.ts': 981,
+    };
+    const over = Object.entries(CEILING)
+      // 行数は改行の数（wc -l と同じ数え方）
+      .map(([f, max]) => ({ f, n: read(f).split('\n').length - 1, max }))
+      .filter((x) => x.n > x.max)
+      .map((x) => `${x.f}: ${x.n}行（上限 ${x.max}行）`);
+    expect(over).toEqual([]);
+  });
+
   it('認証情報をコードに書かない（鍵・トークンの形をした文字列がない）', () => {
     const secret =
       /-----BEGIN [A-Z ]*PRIVATE KEY-----|\bsk-[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|\bghp_[A-Za-z0-9]{30,}|\bxox[abp]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}/;

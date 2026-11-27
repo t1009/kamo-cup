@@ -1,0 +1,21 @@
+# コミットの前の関所（D338。持ち主の「人間のエンジニアリングに沿ったコーディング規約を徹底してほしい」）。
+# 通らないとコミットできない。AGENTS.md の「コミットの前に npm run check と、ユニット・e2e のテストが通ること」を、手で流し忘れても守るため。
+# e2e は時間がかかる（15分ほど）ので、画面・サーバー・ゲームの計算・絵のデータ・組み立ての道具・e2e を変えたときだけ流す（docs だけのコミットでは流さない）。
+pre-commit:
+  piped: true
+  jobs:
+    - name: check
+      run: npm run check
+    - name: unit
+      run: npm test
+    - name: e2e
+      glob:
+        - "src/**"
+        - "assets/**"
+        - "scripts/build-*.ts"
+        - "vite.config.ts"
+        - "wrangler.toml"
+        - "tests/e2e/**"
+        - "package.json"
+        - "package-lock.json"
+      run: npm run build && npm run test:e2e

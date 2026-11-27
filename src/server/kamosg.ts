@@ -37,7 +37,7 @@ export interface DayCup {
 /** 夜21時の組の番号（kamo_sg の id は1から。夜の組は kamo_cup_night のほうにある）。 */
 export const NIGHT_SG_ID = 0;
 /** 昼の組を kamo_cup_heat に残すときの heat の番号の始まり（夜の組 0〜・ファイナルレース 100〜・おかわりの組 20000〜と重ならない）。 */
-export const SG_HEAT_BASE = 30000;
+export const SG_HEAT_BASE = 30_000;
 /** 10羽そろってから発走までの時間（ミリ秒）。 */
 export const SG_START_DELAY_MS = SG_START_DELAY_MIN * MINUTE_MS;
 

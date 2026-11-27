@@ -69,7 +69,7 @@ function longest(o: RaceOption): Section {
 
 let seed = 7;
 /** 決まった種から毎回同じ並びを出す乱数（0 以上 1 未満）。 */
-const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 8) / 16777216;
+const rand = () => ((seed = (seed * 1_103_515_245 + 12_345) >>> 0) >>> 8) / 16_777_216;
 
 /** 1羽を、st の選び方（でたらめ・調教だけ上手・読みきった人）で引退まで育てる。 */
 function play(date: string, key: string, st: Strategy): Career {

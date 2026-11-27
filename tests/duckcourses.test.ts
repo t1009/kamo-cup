@@ -29,7 +29,7 @@ describe('コースの種類', () => {
   it('版3の日のレース表には、新しいコースが出てくる。新しいコースでもレースが走れる', () => {
     const seen = new Set<string>();
     for (let k = 0; k < 60; k++) {
-      const day = new Date(Date.parse('2026-11-23T00:00:00Z') + k * 86400e3).toISOString().slice(0, 10);
+      const day = new Date(Date.parse('2026-11-23T00:00:00Z') + k * 86_400e3).toISOString().slice(0, 10);
       const c: Career = { ...newCareer(day, `c${k}`), races: [{ stage: 'maiden', place: 3, training: 'run', splits: [1, 1, 1] }] };
       // 版5からは「元の番号-長さ」のコース（D293）なので、元の番号で数える
       for (const o of raceOptions(c, `c${k}`)) seen.add(o.course.id.replace(/-\d+$/, ''));

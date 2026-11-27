@@ -1,0 +1,141 @@
+[
+  {
+    "type": "cycle",
+    "from": "src/core/duckevent.ts",
+    "to": "src/core/duckrace.ts",
+    "unresolvedTo": "./duckrace.ts",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/core/duckrace.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "src/core/duckevent.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/core/duckmemo.ts",
+    "to": "src/core/duckrace.ts",
+    "unresolvedTo": "./duckrace.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/core/duckrace.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/core/duckmemo.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/core/duckrace.ts",
+    "to": "src/core/ducktalk.ts",
+    "unresolvedTo": "./ducktalk.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/core/ducktalk.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/core/duckrace.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/server/kamo.ts",
+    "to": "src/server/kamoroom.ts",
+    "unresolvedTo": "./kamoroom.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "src/server/kamoroom.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/server/kamo.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "dependency",
+    "from": "src/server/app.ts",
+    "to": "src/web/duck/look.ts",
+    "unresolvedTo": "../web/duck/look.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "server-not-web"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/server/kamo.ts",
+    "to": "src/web/duck/strings-en.ts",
+    "unresolvedTo": "../web/duck/strings-en.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "server-not-web"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/server/kamo.ts",
+    "to": "src/web/duck/trx.ts",
+    "unresolvedTo": "../web/duck/trx.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "server-not-web"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/server/kamohitcard.ts",
+    "to": "src/web/duck/strings-en.ts",
+    "unresolvedTo": "../web/duck/strings-en.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "server-not-web"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/server/sitepages.ts",
+    "to": "src/web/duck/pages.ts",
+    "unresolvedTo": "../web/duck/pages.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "server-not-web"
+    }
+  }
+]

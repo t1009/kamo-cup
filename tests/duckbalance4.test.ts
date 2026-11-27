@@ -64,7 +64,7 @@ describe('版4の CPU の作戦（D274）', () => {
     const { cpuTactic, isFront } = await import('../src/core/duckrace.ts');
     const share = (rules: number) => {
       let front = 0;
-      const n = 10000;
+      const n = 10_000;
       for (let k = 0; k < n; k++) if (isFront(cpuTactic(rules, (k + 0.5) / n))) front++;
       return front / n;
     };
