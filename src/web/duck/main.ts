@@ -1655,6 +1655,66 @@ function nextDay(d: string): string {
 
 // ---------------------------------------------------------------- 卵（今日の卵）
 
+/** レースの見本（D335）の拡大の倍率（狭い画面の出走と同じ2倍）。 */
+const DEMO_SCALE = 2;
+/** レースの見本の再生の速さ（1 = 実時間。本物より速く回して、ゴールまで見せる）。 */
+const DEMO_SPEED = 1.6;
+/** レースの見本の、1レース終わってから次を始めるまでの間（ミリ秒）。 */
+const DEMO_GAP_MS = 1200;
+
+/** レースの見本の絵の横幅（ドット。出走の画面と同じ決め方で、2倍に映す。横幅は偶数）。 */
+function demoWidth(): number {
+  return Math.max(RACE_VIEW_MIN, Math.min(RACE_VIEW_MAX, Math.floor(Math.min(window.innerWidth, RACE_MAX_W) / DEMO_SCALE))) & ~1;
+}
+
+/**
+ * 初めての人の卵の画面に流す、カモのレースの見本（D335）。音は出さない。1レース終わると、別のカモたちで次のレースを流す。
+ * 返り値は止める関数（画面をかえたとき）。
+ */
+function startDemoRace(canvas: HTMLCanvasElement, width: number): () => void {
+  let n = 0;
+  let cur: { stop: () => void } | null = null;
+  let timer = 0;
+  let stopped = false;
+  const one = (): void => {
+    if (stopped || !canvas.isConnected) return;
+    const key = `demo-${n++}`;
+    const c = newCareer(date, key);
+    const opt = raceOptions(c, key)[0]!;
+    // 見本なので「あなた」の印は出さない（走りの計算は、出走表のまま）
+    const field = nextField(c, key, 'run', opt).field;
+    const result = simulateRace(field, opt.seed, opt.course, opt.weather, true, 'ryo', rulesOfCareer(c));
+    const goal = canvas.parentElement?.querySelector<HTMLElement>('[data-demo-goal]');
+    if (goal) goal.hidden = true;
+    cur = playRace({
+      canvas,
+      field: field.map((e) => ({ ...e, isPlayer: false })),
+      result,
+      course: opt.course,
+      weather: opt.weather,
+      colors: COLORS,
+      width,
+      speed: () => DEMO_SPEED,
+      // ゴールで「1着は〇番！」（D336。5組のレビューの「ゴールしても着順が出ず、ただの動く背景」）
+      onGoal: () => {
+        const win = field[result.order[0]!];
+        if (!goal || !win) return;
+        goal.innerHTML = tr('1着は {n}番！', { n: laneChip(win.lane) });
+        goal.hidden = false;
+      },
+      onEnd: () => {
+        timer = window.setTimeout(one, DEMO_GAP_MS);
+      },
+    });
+  };
+  one();
+  return () => {
+    stopped = true;
+    window.clearTimeout(timer);
+    cur?.stop();
+  };
+}
+
 /** 卵の画面の見出し（2羽目からは「今日の2羽目の卵」。D213）。 */
 function eggTitle(day: string, eggNo: number): string {
   if (lang === 'en') return eggNo ? `Today's egg #${eggNo + 1} · ${jpDay(day)}` : `Today's egg · ${jpDay(day)}`;
@@ -1677,25 +1737,34 @@ function eggScreen(): void {
   const al = loadAlbum();
   const st = streak(al.days, date);
   const back = al.days.some((d) => d < date);
+  // まだ一度も遊んでいない人（D336。5組のレビュー）: 卵を割る前は、0 の並ぶ帯（連続・実績・図鑑）と、今日の順位・お店のボタンを出さない。予想は小さなリンクで残す
+  const fresh = al.days.length === 0;
   const hintText = back && st.count > 0 && !st.playedToday ? tr('卵をタップして割ろう（割ると連続{n}日）', { n: st.count + 1 }) : tr('卵をタップして割ろう');
-  const logo = `<div class="kc-title"><img src="/kamo-cup-title.png" alt="${tr('KAMO CUP カモカップ')}"></div>`;
+  // 初めての人（D335）: 大きなロゴのかわりに、カモが走るレースの見本を流す（開いた人の6〜8割が、何のゲームか分からないまま卵を割らずに帰っていた）。
+  // 背の低い画面（縦 600px）でも卵と「タップして割ろう」が入るよう、説明の1行は卵の下に置き、見出しの余白をつめる
+  const demoW = demoWidth();
+  const demo = `<div class="demo-race"><div class="demo-stage"><canvas data-demo-race style="width:${demoW * DEMO_SCALE}px;height:${VIEW_H * DEMO_SCALE}px" aria-label="${tr('カモのレース（見本）')}" role="img"></canvas><div class="demo-goal dot" data-demo-goal hidden></div></div><div class="small center muted">${tr('卵からかえったカモが、こんなレースを走ります')}</div></div>`;
   mount(`
-    ${back ? '' : logo}
+    ${back ? '' : demo}
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
-    <div role="heading" aria-level="1" class="res-head dot">${eggTitle(date, eggNo)}</div>
-    ${back ? guide('今日の新しい卵。タップして割り、名前をつけたら1戦目') : guide('卵をタップして割り、名前をつけたら1戦目。登録はいりません')}
+    <div role="heading" aria-level="1" class="res-head dot${back ? '' : ' first-head'}">${eggTitle(date, eggNo)}</div>
+    ${back ? guide('今日の新しい卵。タップして割り、名前をつけたら1戦目') : ''}
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
     <div class="center dot hatch-hint" data-hint>${hintText}</div>
+    ${back ? '' : guide('卵をタップして割り、名前をつけたら1戦目。登録はいりません')}
     ${back ? todayBar(date) : ''}
     ${countsForRank(date, eggNo) ? '' : `<div class="small center muted" data-extra-egg>${tr('おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）')}</div>`}
     ${parentsOk ? '<div data-parents></div>' : ''}
     <div data-pick-box></div>
     <div data-news></div>
     <div data-hall></div>
-    <div class="center small egg-line">${tr('お金を賭けない、ドット絵のカモレース')}<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('G1 を勝つと、最後の1戦の KAMO CUP へ')}</div></div>
-    ${back ? '' : todayBar(date)}
-    <button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot ach-count" data-ach-count></span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>
-    <div class="btns"><button class="btn dot" data-predict>${tr('予想する')}</button>${online ? `<button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button>` : ''}${dateParam ? tr('<button class="btn dot" data-next-day>別の日の卵</button>') : ''}</div>
+    <div class="center small egg-line">${tr('お金を賭けない、ドット絵のカモレース')}${back ? `<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('G1 を勝つと、最後の1戦の KAMO CUP へ')}</div>` : `<br>${tr('毎日0時に、新しい卵が届きます')}`}</div>
+    ${
+      fresh
+        ? `<div class="center"><button class="link small" data-predict>${tr('毎時0分の予想レースだけ見る')}</button></div>`
+        : `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot ach-count" data-ach-count></span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>
+    <div class="btns"><button class="btn dot" data-predict>${tr('予想する')}</button>${online ? `<button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button>` : ''}</div>`
+    }${dateParam ? `<div class="btns">${tr('<button class="btn dot" data-next-day>別の日の卵</button>')}</div>` : ''}
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
       <div class="small">${tr('毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ（1・2戦目で勝てば重賞へ）。重賞（G3・G2）で賞金をためると G1。G1 を勝つと KAMO CUP の出走権（最後の1戦）。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。衰えきっても引退。引退のあと、読み当てと引退カード。')}</div>
       <ol class="guide"><li><b>${tr('得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
@@ -1715,6 +1784,8 @@ function eggScreen(): void {
     next.look,
     taps,
     (left) => {
+      // 卵を1回でもたたいた（D335。たたかずに帰ったか、割る途中でやめたかを分ける）
+      if (left === taps - 1) count('egg_tap');
       hint.textContent = left === 0 ? tr('かえった！') : say[(taps - left - 1) % say.length]!;
       sfx(left === 0 ? 'hatch' : 'tap');
     },
@@ -1742,8 +1813,18 @@ function eggScreen(): void {
         .finally(done);
     },
   );
+  // 初めての人のレースの見本（D335）。画面をかえると、卵といっしょに止まる
+  const demoCanvas = app.querySelector<HTMLCanvasElement>('[data-demo-race]');
+  if (demoCanvas) {
+    const stopHatch = stop;
+    const stopDemo = startDemoRace(demoCanvas, demoW);
+    stop = () => {
+      stopHatch();
+      stopDemo();
+    };
+  }
   app.querySelector('[data-predict]')!.addEventListener('click', () => void predictScreen());
-  app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
+  app.querySelector('[data-album]')?.addEventListener('click', () => albumScreen());
   void fillTitleBar();
   if (parentsOk) {
     // 親の欄を読むところから、割れたときに待つ（読み終わる前に割れても、画面とサーバーで同じ親になる。D136）
@@ -2854,7 +2935,21 @@ function watchDayChange(): void {
  * 1人1日1回だけ数えるので、何度呼んでもよい。
  */
 function count(
-  name: 'open' | 'land' | 'land_play' | 'hatch' | 'race1' | 'race2' | 'retire' | 'share' | 'final_pick' | 'duel_run' | 'egg_view' | SourceKind | ViaKind,
+  name:
+    | 'open'
+    | 'land'
+    | 'land_play'
+    | 'hatch'
+    | 'race1'
+    | 'race2'
+    | 'retire'
+    | 'share'
+    | 'final_pick'
+    | 'duel_run'
+    | 'egg_view'
+    | 'egg_tap'
+    | SourceKind
+    | ViaKind,
 ): void {
   // 検索エンジンなどの自動の見回りは数えない（D270。人の数を見たいので）
   if (BOT_UA.test(navigator.userAgent)) return;

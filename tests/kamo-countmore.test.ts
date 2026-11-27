@@ -47,6 +47,18 @@ describe('次の日も来た・来た元・卵の画面（D270）', () => {
   });
 });
 
+describe('卵をたたいた（D335）', () => {
+  it('卵の画面 → 卵をたたいた → 卵を割った を分けて数え、割合も出す', async () => {
+    const { ctx } = makeCtx('2026-11-28T10:00:00+09:00');
+    for (const p of [A, B]) await countEvent(ctx, p, '2026-11-28', { name: 'egg_view' });
+    await countEvent(ctx, A, '2026-11-28', { name: 'egg_tap' });
+    await countEvent(ctx, A, '2026-11-28', { name: 'egg_tap' });
+    const [today] = await countReport(ctx, '2026-11-28', 1);
+    expect(today!.counts.egg_tap).toBe(1);
+    expect(today!.rates['卵の画面→たたいた']).toBe(50);
+  });
+});
+
 describe('来た元の見分けの直し（D275）', () => {
   it('Android のアプリから来た人は、アプリの名前で分ける（前は「シェアのリンク」になっていた）', () => {
     expect(sourceOf('android-app://com.twitter.android/', '/duck.html')).toBe('src_x');

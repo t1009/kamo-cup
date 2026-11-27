@@ -317,6 +317,12 @@ export const EN: Record<string, string> = {
   が少し身についた: ' improved a little',
   '性格のかけら：': 'Personality hint: ',
   '＋ やる気が上がった': '+ Motivation up',
+  // 初めての人の卵の画面（D335）
+  'カモのレース（見本）': 'A duck race (sample)',
+  '卵からかえったカモが、こんなレースを走ります': 'Your hatched duck will race like this',
+  '毎日0時に、新しい卵が届きます': 'A new egg arrives every day at midnight',
+  毎時0分の予想レースだけ見る: 'Just see the hourly prediction race',
+  '1着は {n}番！': 'Winner: #{n}!',
   // エサの効き目（D333）
   '{t}に合うエサ：{f}（調教の伸び {x}倍）': '{f} goes best with {t} (training growth x{x})',
   '＋ {f}と{t}がそろって、調教の伸び {x}倍': '+ {f} matches {t}: training growth x{x}',

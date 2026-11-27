@@ -26,7 +26,7 @@ interface Funnel {
   return: number;
 }
 const rows = (await res.json()) as { date: string; counts: Record<string, number>; rates: Record<string, number | null>; bySource?: Record<string, Funnel> }[];
-const cols = ['open', 'return', 'egg_view', 'land', 'land_play', 'hatch', 'race1', 'race2', 'retire', 'share', 'final_pick', 'duel_run'];
+const cols = ['open', 'return', 'egg_view', 'egg_tap', 'land', 'land_play', 'hatch', 'race1', 'race2', 'retire', 'share', 'final_pick', 'duel_run'];
 /** 来た元（D270。5つの分け方）。 */
 const srcCols = ['src_x', 'src_sns', 'src_search', 'src_link', 'src_direct'];
 const rateCols = Object.keys(rows[0]?.rates ?? {});

@@ -644,7 +644,11 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       lastAhead = aheadKey;
       o.onAhead?.(ahead);
     }
-    while (evIdx < events.length && events[evIdx]!.tick <= tick) o.onEvent?.(events[evIdx++]!);
+    // 進める添字は、呼び出しの引数に書かない（onEvent がないと、?. で引数ごと飛ばされて添字が進まず、止まらなくなる。D335 のレースの見本で起きた）
+    while (evIdx < events.length && events[evIdx]!.tick <= tick) {
+      const ev = events[evIdx++]!;
+      o.onEvent?.(ev);
+    }
     if (!ended && tick >= Math.max(...finish) + 6) {
       ended = true;
       o.onEnd?.();

@@ -27,6 +27,7 @@ export const COUNT_EVENTS = [
   // D270（持ち主の「だめだったら何がダメだったのかとかわかるようにしていきたい」）
   'return', // 前の日にも開いた端末が、また開いた（次の日も来た。北極星。サーバーが open から数える）
   'egg_view', // 今日の卵の画面を見た（開いた → 卵を割った のあいだ）
+  'egg_tap', // 卵を1回でもたたいた（D335。卵は4〜6回で割れる。たたかずに帰ったか、途中でやめたかを分ける）
   ...SOURCE_KINDS, // 開いたときの来た元（5つの分け方だけ）
   ...VIA_KINDS, // 開いたアドレスの ?via= のしるし（D320。投稿サイト・記事ごと）
 ] as const;
@@ -175,6 +176,7 @@ export async function countReport(ctx: GameCtx, today: string, days: number): Pr
         '引退→シェア': rate('retire', 'share'),
         '開いた→卵の画面': rate('open', 'egg_view'),
         '卵の画面→卵': rate('egg_view', 'hatch'),
+        '卵の画面→たたいた': rate('egg_view', 'egg_tap'),
         // 北極星（D270）: 前の日に開いた人のうち、今日も来た人
         次の日も来た: openOn(daysBefore(date, 1)) > 0 ? Math.round((counts.return / openOn(daysBefore(date, 1))) * PERMILLE) / PERMILLE_PER_PERCENT : null,
       },
