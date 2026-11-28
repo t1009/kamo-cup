@@ -3,7 +3,5 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // 入口: コマンドで直接動かす道具（scripts）・Workers の入口・Service Worker（build-sw.ts が組み立てる）・テスト
   "entry": ["scripts/*.ts", "src/server/worker.ts", "src/web/sw.ts", "tests/**/*.ts"],
-  "project": ["src/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"],
-  // jscpd と dependency-cruiser は npm run check（package.json の scripts）からコマンドとして呼ぶだけで、コードからは読み込まない
-  "ignoreDependencies": ["jscpd", "dependency-cruiser"],
+  "project": ["src/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"]
 }
