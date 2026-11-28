@@ -1,0 +1,93 @@
+/**
+ * 初めて来た人の流れの e2e（D341。kamo-flow.ts から分けた）: 最初の画面（レースの見本。D335・D336）と、
+ * 1戦目のレースで、自分のカモが絵のどこにいるかが canvas に出ていること（動画の道具が自分のカモを追うため。D341）。
+ */
+import assert from 'node:assert/strict';
+import type { Page } from 'playwright';
+import { BASE, launchBrowser, noOverflow, say } from './kit.ts';
+
+/** 卵を割る（割れて卵の絵が消えるまで、ひびの字が変わるのを待ちながらたたく）。 */
+async function hatch(page: Page): Promise<void> {
+  for (let k = 0; k < 8 && (await page.$('[data-egg]')); k++) {
+    const before = (await page.textContent('[data-hint]').catch(() => null)) ?? '';
+    await page.click('[data-egg]').catch(() => null);
+    await page
+      .waitForFunction((t) => document.querySelector('[data-hint]')?.textContent !== t || !document.querySelector('[data-egg]'), before, { timeout: 3000 })
+      .catch(() => null);
+  }
+}
+
+/**
+ * 初めて来た人の最初の画面（D335。開いた人の6〜8割が卵を割らずに帰っていた）: 卵の上で、カモが走るレースの見本が流れる。
+ * 1画面目に、レースの見本と卵がどちらも入る。G1・KAMO CUP・今日のお知らせ（コースの状態）など、初めての人に分からない話は出さない。
+ */
+export async function firstScreenFlow(width: number): Promise<void> {
+  const browser = await launchBrowser();
+  const height = 740;
+  const ctx = await browser.newContext({ viewport: { width, height }, locale: 'ja-JP' });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-egg]');
+  await page.waitForSelector('[data-demo-race]');
+  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+  const demo = await box('[data-demo-race]');
+  const egg = await box('[data-egg]');
+  assert.ok(demo.y + demo.height <= egg.y, 'レースの見本が卵の上にない');
+  assert.ok(egg.y + egg.height <= height, `卵が1画面目に入っていない（${Math.round(egg.y + egg.height)}px）`);
+  // 見本は動いている（絵が変わるのを待つ）
+  await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-demo-race]')!;
+    canvas.dataset.firstFrame = canvas.toDataURL();
+  });
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-demo-race]');
+    return canvas !== null && canvas.toDataURL() !== canvas.dataset.firstFrame;
+  });
+  // 見えている字だけ（閉じた「遊び方とコツ」の中は数えない）
+  assert.equal(
+    await page
+      .getByText(/G1|KAMO CUP へ|今日のお知らせ/)
+      .filter({ visible: true })
+      .count(),
+    0,
+    '初めての人の卵の画面に、G1・KAMO CUP・今日のお知らせが出ている',
+  );
+  await noOverflow(page, `初めての人の卵の画面（${width}px）`);
+  // 5組のレビュー（D336）: 割る前は、0 の並ぶ帯（連続・実績・図鑑）と、今日の順位・お店のボタンを出さない。予想は小さな文字のリンクで残す
+  assert.equal(await page.locator('[data-album]').count(), 0, '初めての人の卵の画面に「連続・実績・図鑑」の帯がある');
+  assert.equal(await page.locator('[data-shop], [data-week]').count(), 0, '初めての人の卵の画面に、お店・今日の順位のボタンがある');
+  assert.equal(await page.locator('[data-predict]').count(), 1, '初めての人の卵の画面から、予想レースへ行けない');
+  // 見本のゴールで「1着は〇番！」を見せる（ただの動く背景にしない）
+  await page.waitForSelector('[data-demo-goal]:not([hidden])', { timeout: 60_000 });
+  assert.match((await page.textContent('[data-demo-goal]')) ?? '', /1着は \d+番！/, '見本のゴールに1着が出ない');
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/first-goal-${width}.png` });
+  // 卵を割ると、見本は止まって名前の画面へ
+  await hatch(page);
+  await page.waitForSelector('[data-demo-race]', { state: 'detached', timeout: 10_000 });
+  assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
+  await browser.close();
+  say(`${width}px: 初めての人の卵の画面に、レースの見本と卵が1画面に入る（D335）`);
+}
+
+/**
+ * 1戦目のレース中、canvas に自分のカモの場所（絵の画素。data-mine="x,y"）が出ている（D341。ロング動画の道具が自分のカモを追って切り出すため）。
+ */
+export async function firstRaceMineFlow(width: number): Promise<void> {
+  const browser = await launchBrowser();
+  const page = await (await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' })).newPage();
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-egg]');
+  await hatch(page);
+  await page.waitForSelector('[data-name]');
+  await page.fill('[data-name]', 'オイカケ丸');
+  await page.click('[data-go]');
+  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 20_000 });
+  await page.click('[data-start]');
+  await page.waitForSelector('[data-skip]', { timeout: 30_000 });
+  const mine = await page.waitForFunction(() => document.querySelector<HTMLCanvasElement>('[data-canvas]')?.dataset.mine ?? '', null, { timeout: 15_000 });
+  assert.match(String(await mine.jsonValue()), /^\d+,\d+$/, 'レース中の canvas に、自分のカモの場所（data-mine）がない');
+  await browser.close();
+  say(`${width}px: レース中、自分のカモの場所が canvas に出ている（D341）`);
+}

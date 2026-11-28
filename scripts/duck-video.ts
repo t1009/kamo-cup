@@ -35,7 +35,7 @@ import {
   type Training,
 } from '../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
-import { startCapture, toSequence } from './shorts-kit.ts';
+import { sampleMine, startCapture, toSequence } from './shorts-kit.ts';
 
 const OUT = process.argv[2] ?? 'docs/sample/video/kamo-cup-sample.mp4';
 const RAW = join(dirname(OUT), 'raw');
@@ -912,7 +912,7 @@ try {
   await p.goto(`${BASE}/duck.html`);
   await p.waitForSelector('[data-egg]');
   await p.evaluate(() => document.fonts.ready);
-  const stopCapture = await startCapture(await ctx.newCDPSession(p), RAW, 'f');
+  const [stopCapture, stopMine] = [await startCapture(await ctx.newCDPSession(p), RAW, 'f'), sampleMine(p)];
   await cap(p, 'ドット絵のカモを育てて、レースに出す\n毎日0時に、新しい「今日の卵」');
   await wait(p, 2600);
   mark('egg');
@@ -1036,7 +1036,7 @@ try {
 
   const frames: Frame[] = (await stopCapture()).map((f) => ({ file: f.file, t: f.w, w: f.at }));
   // ロング動画（scripts/duck-guide-video.ts。D339）が、同じ録画を使えるように、コマと見どころの印を残す
-  writeFileSync(join(RAW, 'session.json'), JSON.stringify({ frames, marks, raceRect: recordedRect() }));
+  writeFileSync(join(RAW, 'session.json'), JSON.stringify({ frames, marks, raceRect: recordedRect(), mine: stopMine() }));
   // SNS 用の札（字幕や印を重ねない、別の窓で撮る）
   const cardCtx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3 });
   const cp = await cardCtx.newPage();

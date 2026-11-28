@@ -130,6 +130,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   let zoom: { x: number; y: number } | null = null;
   /** ゴール前に一度寄ってから離れた（もう寄らない。D232）。 */
   let zoomOff = false;
+  /** いちばん新しいコマで、自分のカモを描いた場所（裏の絵の画素。D341）。 */
+  let lastMine: { x: number; y: number } | null = null;
   const meIdx = o.field.findIndex((e) => e.isPlayer);
   // ハンデ戦（D154）: 後ろからスタートするカモがいれば、スタートの線より後ろも映せるようにし、はじめは全員が見えるところから
   const camMin = Math.min(0, START_X + Math.min(0, ...o.field.map((e) => -(e.back ?? 0))) * PX - 16);
@@ -508,6 +510,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     }
     // 自分のカモの目印（上下に揺れる黄色い▼。ふちを黒で囲み、どの背景でも見える大きさ）
     const me = mine;
+    lastMine = me;
     if (me) {
       const ay = me.y - 7 + (Math.floor(t * 3) % 2);
       const ax = me.x + 9;
@@ -623,6 +626,10 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     // カメラで切り取って映す（2倍のときは、裏の絵の4分の1を整数倍で）
     if (zoom) out.drawImage(buf, zoom.x, zoom.y, Math.floor(W / 2), VIEW_H / 2, 0, 0, Math.floor(W / 2) * 2, VIEW_H);
     else out.drawImage(buf, 0, 0);
+    // 自分のカモが映っている場所（絵の画素）を canvas に書く（D341。ロング動画の道具が、自分のカモを追って切り出す。変わったときだけ書く）
+    const seen = lastMine && zoom ? { x: (lastMine.x - zoom.x) * 2, y: (lastMine.y - zoom.y) * 2 } : lastMine;
+    const mineAt = seen ? `${Math.round(seen.x)},${Math.round(seen.y)}` : '';
+    if (o.canvas.dataset.mine !== mineAt) o.canvas.dataset.mine = mineAt;
     const order = [...ps.keys()].sort((a, b) => {
       const fa = finish[a]! <= tick ? finish[a]! : Infinity;
       const fb = finish[b]! <= tick ? finish[b]! : Infinity;

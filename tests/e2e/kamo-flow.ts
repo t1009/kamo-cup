@@ -11,18 +11,17 @@
  *
  * 使い方: npm run build してから npm run test:e2e
  */
-import { chromium, type Page } from 'playwright';
+import type { Page } from 'playwright';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { kamoKey } from '../../src/server/kamo.ts';
+import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
+import { firstRaceMineFlow, firstScreenFlow } from './first-visit.ts';
 import { encodeBase64urlNoPadding as toB64url } from '@oslojs/encoding';
 import { careerV2, countsForRank, hasKamoCupTicket, kamoCupOnly, maidenLimit, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
 import { SG_SIZE, SG_START_DELAY_MIN, nightless, sgDay, sgQualified } from '../../src/core/duckcup.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 
-const PORT = Number(process.env.E2E_PORT ?? 8798);
-const BASE = `http://localhost:${PORT}`;
-const TOKEN = 'e2e-token';
 // 試験の「今」を 2026-11-13（金）10:00 にそろえる（今夜の予想レースの締切 21時より前）
 const offset = Date.parse('2026-11-13T10:00:00+09:00') - Date.now();
 
@@ -51,8 +50,6 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts']
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
-/** 進み具合を1行ずつ書き出す。 */
-const say = (m: string) => process.stdout.write(`- ${m}\n`);
 /** アプリの中のブラウザ（X・LINE など）で、はじめに見える縦の高さ（px。上下の帯をのぞいた、スマホのおおよそ）。 */
 const IN_APP_HEIGHT = 600;
 /** 実績解除の知らせを押して、シートを確かめた回数（D219）。 */
@@ -60,35 +57,6 @@ let achSheets = 0;
 /** 区切りの広告が出たときの、直前の画面の見出し（D223）。 */
 const adBreaks: string[] = [];
 
-/** サーバーの時計を進める（進めたあとの時刻を返す）。 */
-async function addClock(ms: number): Promise<number> {
-  const r = await fetch(`${BASE}/api/admin/clock`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ addMs: Math.max(0, ms) }),
-  });
-  return Date.parse(((await r.json()) as { now: string }).now);
-}
-/**
- * ブラウザを開く。広告（AdSense）のサーバーにはつながない（D249。テストのパソコンから広告の script を読みに行くと、ページの読み込みの完了が遅れて、待ちきれずに落ちる）。
- */
-const launchBrowser = () =>
-  chromium.launch({
-    channel: 'msedge',
-    // 自動操作の目印（navigator.webdriver）を消す（D303。画面は自動操作のブラウザを数えないが、e2e では人数の数えを確かめる）
-    args: [
-      '--host-resolver-rules=MAP pagead2.googlesyndication.com 127.0.0.1, MAP *.googlesyndication.com 127.0.0.1',
-      '--disable-blink-features=AutomationControlled',
-    ],
-  });
-/** 日本時間の日付。 */
-const jstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
-/** 次の日の10時へ（毎日の卵。D147）。 */
-async function toNextMorning(): Promise<void> {
-  const now = await addClock(0);
-  const d = new Date(`${jstDay(now)}T00:00:00Z`);
-  await addClock(Date.parse(`${new Date(d.getTime() + 86_400e3).toISOString().slice(0, 10)}T10:00:00+09:00`) - now);
-}
 /** 今日のその時刻（日本時間の "HH:MM"）へ。過ぎていれば動かさない。 */
 async function toTime(hm: string): Promise<void> {
   const now = await addClock(0);
@@ -97,12 +65,6 @@ async function toTime(hm: string): Promise<void> {
 /** 今日の21時5分へ（21時の KAMO CUP の発走のあと）。 */
 async function toTonight(): Promise<void> {
   await toTime('21:05');
-}
-
-/** 画面が横にはみ出していないか（スマホで左右に揺れないか）。 */
-async function noOverflow(page: Page, where: string): Promise<void> {
-  const w = await page.evaluate<[number, number]>('[document.documentElement.scrollWidth, window.innerWidth]');
-  assert.ok(w[0] <= w[1], `${where}: 横にはみ出しています（${w[0]} > ${w[1]}）`);
 }
 
 /** 出走前で「自分で選ぶ」を押して、レース・調教・エサの欄を開く（D314。もう開いていれば何もしない）。 */
@@ -1134,53 +1096,6 @@ async function roomFlow(width: number): Promise<void> {
 }
 
 /**
- * 初めて来た人の最初の画面（D335。開いた人の6〜8割が卵を割らずに帰っていた）: 卵の上で、カモが走るレースの見本が流れる。
- * 1画面目に、レースの見本と卵がどちらも入る。G1・KAMO CUP・今日のお知らせ（コースの状態）など、初めての人に分からない話は出さない。
- */
-async function firstScreenFlow(width: number): Promise<void> {
-  const browser = await launchBrowser();
-  const height = 740;
-  const ctx = await browser.newContext({ viewport: { width, height }, locale: 'ja-JP' });
-  const page = await ctx.newPage();
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
-  await page.goto(`${BASE}/duck.html`);
-  await page.waitForSelector('[data-egg]');
-  await page.waitForSelector('[data-demo-race]');
-  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
-  const demo = await box('[data-demo-race]');
-  const egg = await box('[data-egg]');
-  assert.ok(demo.y + demo.height <= egg.y, 'レースの見本が卵の上にない');
-  assert.ok(egg.y + egg.height <= height, `卵が1画面目に入っていない（${Math.round(egg.y + egg.height)}px）`);
-  // 見本は動いている（少し待つと絵が変わる）
-  const shot1 = await page.locator('[data-demo-race]').screenshot();
-  await page.waitForTimeout(800);
-  const shot2 = await page.locator('[data-demo-race]').screenshot();
-  assert.ok(!shot1.equals(shot2), 'レースの見本が動いていない');
-  // 見えている字だけ（閉じた「遊び方とコツ」の中は数えない）
-  const main = await page.innerText('main');
-  assert.ok(!/G1|KAMO CUP へ|今日のお知らせ/.test(main), '初めての人の卵の画面に、G1・KAMO CUP・今日のお知らせが出ている');
-  await noOverflow(page, `初めての人の卵の画面（${width}px）`);
-  // 5組のレビュー（D336）: 割る前は、0 の並ぶ帯（連続・実績・図鑑）と、今日の順位・お店のボタンを出さない。予想は小さな文字のリンクで残す
-  assert.equal(await page.locator('[data-album]').count(), 0, '初めての人の卵の画面に「連続・実績・図鑑」の帯がある');
-  assert.equal(await page.locator('[data-shop], [data-week]').count(), 0, '初めての人の卵の画面に、お店・今日の順位のボタンがある');
-  assert.equal(await page.locator('[data-predict]').count(), 1, '初めての人の卵の画面から、予想レースへ行けない');
-  // 見本のゴールで「1着は〇番！」を見せる（ただの動く背景にしない）
-  await page.waitForSelector('[data-demo-goal]:not([hidden])', { timeout: 60_000 });
-  assert.match((await page.textContent('[data-demo-goal]')) ?? '', /1着は \d+番！/, '見本のゴールに1着が出ない');
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/first-goal-${width}.png` });
-  // 卵を割ると、見本は止まって名前の画面へ
-  for (let k = 0; k < 8 && (await page.$('[data-egg]')); k++) {
-    await page.click('[data-egg]').catch(() => undefined);
-    await page.waitForTimeout(250);
-  }
-  await page.waitForSelector('[data-demo-race]', { state: 'detached', timeout: 10_000 });
-  assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
-  await browser.close();
-  say(`${width}px: 初めての人の卵の画面に、レースの見本と卵が1画面に入る（D335）`);
-}
-
-/**
  * 引退の予告（D238）: 未勝利戦の最後の1戦の前に、ホームと出走前の画面に「勝てなければ、このレースで引退」が出る。
  */
 async function retireRiskFlow(width: number): Promise<void> {
@@ -1601,6 +1516,7 @@ try {
       await tactics6Flow(320);
       await firstScreenFlow(390);
       await firstScreenFlow(320);
+      await firstRaceMineFlow(390);
       await paceFlow(390);
       await paceFlow(320);
       await retireRiskFlow(390);

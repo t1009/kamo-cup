@@ -2394,7 +2394,7 @@
       "count": 4
     },
     "sonarjs/no-fixed-wait-in-tests": {
-      "count": 11
+      "count": 9
     },
     "sonarjs/no-identical-functions": {
       "count": 3
@@ -2424,10 +2424,10 @@
       "count": 1
     },
     "unicorn/no-useless-undefined": {
-      "count": 9
+      "count": 8
     },
     "unicorn/prefer-dom-node-text-content": {
-      "count": 2
+      "count": 1
     },
     "unicorn/prefer-global-this": {
       "count": 1
@@ -2439,7 +2439,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 22
+      "count": 21
     }
   },
   "tests/foodgrow.test.ts": {

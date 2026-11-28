@@ -194,3 +194,34 @@ export async function record(page: Page, cdp: CDPSession, raw: string, tag: stri
   await page.waitForTimeout(200);
   return stop();
 }
+
+/** レース中の自分のカモの場所の1つ（届いた時刻（手元の時計）の秒と、レースの絵の canvas の画素。D341）。 */
+export interface MineAt {
+  w: number;
+  x: number;
+  y: number;
+}
+
+/** 自分のカモの場所を読む間（ミリ秒）。 */
+const MINE_POLL_MS = 100;
+
+/**
+ * レース中の自分のカモの場所（canvas の data-mine。D341）を、決まった間ごとに読んで残し始める。返す関数を呼ぶと止まり、読んだ場所の一覧が返る。
+ * ロング動画の道具が、自分のカモを追って切り出すのに使う。
+ */
+export function sampleMine(page: Page): () => MineAt[] {
+  const out: MineAt[] = [];
+  const timer = setInterval(() => {
+    void page
+      .evaluate(() => document.querySelector<HTMLCanvasElement>('[data-canvas]')?.dataset.mine ?? '')
+      .then((v) => {
+        const m = /^(\d+),(\d+)$/.exec(v);
+        if (m) out.push({ w: Date.now() / 1000, x: Number(m[1]), y: Number(m[2]) });
+      })
+      .catch(() => null);
+  }, MINE_POLL_MS);
+  return () => {
+    clearInterval(timer);
+    return out;
+  };
+}
