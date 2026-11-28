@@ -79,6 +79,11 @@ export default tseslint.config(
     rules: { 'max-lines': 'off' },
   },
   {
+    // 録画の道具（scripts）は、決まった秒数を撮るために、わざと決まった時間だけ待つ（テストの「待ち」とはちがう）
+    files: ['scripts/**/*.ts'],
+    rules: { 'sonarjs/no-fixed-wait-in-tests': 'off' },
+  },
+  {
     // DB から読んだ値は、型の上では number でも、念のため Number() で数にする（D1 と Node の SQLite で返り方がちがうことがある）
     files: ['src/server/**/*.ts', 'tests/**/*.ts', 'scripts/**/*.ts'],
     rules: { '@typescript-eslint/no-unnecessary-type-conversion': 'off' },

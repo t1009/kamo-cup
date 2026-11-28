@@ -14,9 +14,9 @@
  * 音はゲームと同じ素材（BGM: 魔王魂・効果音: こんとどぅふぇ・イワシロ音楽素材）。クレジットは終わりの札に入れる（投稿の文にも入れる）。
  * 使い方: npm run build してから npx tsx scripts/duck-video.ts [出力先の mp4]（ffmpeg が要る。環境変数 FFMPEG で場所を指定できる）
  */
-import { chromium, type CDPSession, type Page } from 'playwright';
+import { chromium, type Page } from 'playwright';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { mkdirSync, rmSync, existsSync, writeFileSync, linkSync, copyFileSync } from 'node:fs';
+import { mkdirSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import {
@@ -35,6 +35,7 @@ import {
   type Training,
 } from '../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
+import { startCapture, toSequence } from './shorts-kit.ts';
 
 const OUT = process.argv[2] ?? 'docs/sample/video/kamo-cup-sample.mp4';
 const RAW = join(dirname(OUT), 'raw');
@@ -238,52 +239,11 @@ const OVERLAY = `(() => {
   }, true);
 })();`;
 
-/** 画面の配信を受け取って、1コマずつ JPEG に書く（届いた時刻も残す）。stop で止めて、コマの一覧を返す。 */
+/** 録画の1コマ（t はブラウザが描いた時刻の秒、w は届いた時刻（手元の時計）の秒。見どころの印は手元の時計で残すので、両方を持つ）。 */
 interface Frame {
   file: string;
   t: number;
   w: number;
-}
-/** 画面の配信を受け始める。返す関数を呼ぶと止まり、書いたコマの一覧が返る。 */
-async function startCapture(cdp: CDPSession, dir: string): Promise<() => Promise<Frame[]>> {
-  const frames: Frame[] = [];
-  cdp.on('Page.screencastFrame', (f: { data: string; sessionId: number; metadata: { timestamp?: number } }) => {
-    const file = join(dir, `f${String(frames.length).padStart(5, '0')}.jpg`);
-    writeFileSync(file, Buffer.from(f.data, 'base64'));
-    const w = Date.now() / 1000;
-    frames.push({ file, t: f.metadata.timestamp ?? w, w });
-    void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
-  });
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1080, maxHeight: 1920, everyNthFrame: 1 });
-  return async () => {
-    await cdp.send('Page.stopScreencast').catch(() => undefined);
-    return frames;
-  };
-}
-
-/**
- * 「このコマを何秒出す」の並びを、30コマ／秒の連番の画像（dir/s00000.jpg …）にする。
- * ffmpeg の concat に短いコマを渡すと、時刻が1/25秒に丸められて順が乱れる（ffmpeg 4.2）ので、コマ選びは自分でする。
- * @returns 連番の画像の名前の形（ffmpeg の -i に渡す）
- */
-function toSequence(entries: { file: string; sec: number }[], dir: string, fps = 30): string {
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  const total = entries.reduce((a, e) => a + e.sec, 0);
-  let k = 0;
-  let end = entries[0]?.sec ?? 0;
-  const n = Math.max(1, Math.round(total * fps));
-  for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / fps;
-    while (t >= end && k < entries.length - 1) end += entries[++k]!.sec;
-    const to = join(dir, `s${String(i).padStart(5, '0')}.jpg`);
-    try {
-      linkSync(entries[k]!.file, to);
-    } catch {
-      copyFileSync(entries[k]!.file, to);
-    }
-  }
-  return join(dir, 's%05d.jpg');
 }
 
 /** 見どころの印（手元の時計の秒）。SNS 用の動画で、ここを切り出す。 */
@@ -291,9 +251,7 @@ const marks: { name: string; w: number }[] = [];
 /** KAMO CUP のレースの絵の場所（CSS の座標。ショートで切り出す。D298）。 */
 let raceRect: { x: number; y: number; width: number; height: number } | null = null;
 /** 覚えたレースの絵の場所（録画のあとで読む。D298）。 */
-function recordedRect(): { x: number; y: number; width: number; height: number } | null {
-  return raceRect;
-}
+const recordedRect = (): { x: number; y: number; width: number; height: number } | null => raceRect;
 /** 見どころの印を、今の時刻で残す。 */
 const mark = (name: string) => marks.push({ name, w: Date.now() / 1000 });
 
@@ -354,6 +312,8 @@ async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: bo
     await p.waitForSelector('[data-start]:not([disabled])', { timeout: 20_000 });
     await wait(p, 700);
   } else {
+    // 2戦目からは「おまかせで出走」と「自分で選ぶ」だけが出る（D314）。自分で選ぶを押して、レース・調教・エサ・作戦の札を出す
+    if (await p.$('[data-manual]')) await tap(p, '[data-manual]', pace, pace);
     if ((await p.$$('[data-o]')).length > 1) await tap(p, `[data-o="${st.option}"]`, pace, pace);
     await tap(p, `[data-t="${st.training}"]`, pace, pace / 2);
     await tap(p, '[data-t-ok]', pace / 2, pace);
@@ -952,7 +912,7 @@ try {
   await p.goto(`${BASE}/duck.html`);
   await p.waitForSelector('[data-egg]');
   await p.evaluate(() => document.fonts.ready);
-  const stopCapture = await startCapture(await ctx.newCDPSession(p), RAW);
+  const stopCapture = await startCapture(await ctx.newCDPSession(p), RAW, 'f');
   await cap(p, 'ドット絵のカモを育てて、レースに出す\n毎日0時に、新しい「今日の卵」');
   await wait(p, 2600);
   mark('egg');
@@ -1074,7 +1034,9 @@ try {
   await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
   await wait(p, 3500);
 
-  const frames = await stopCapture();
+  const frames: Frame[] = (await stopCapture()).map((f) => ({ file: f.file, t: f.w, w: f.at }));
+  // ロング動画（scripts/duck-guide-video.ts。D339）が、同じ録画を使えるように、コマと見どころの印を残す
+  writeFileSync(join(RAW, 'session.json'), JSON.stringify({ frames, marks }));
   // SNS 用の札（字幕や印を重ねない、別の窓で撮る）
   const cardCtx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3 });
   const cp = await cardCtx.newPage();

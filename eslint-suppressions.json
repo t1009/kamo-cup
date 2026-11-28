@@ -436,9 +436,6 @@
     }
   },
   "scripts/duck-shots.ts": {
-    "sonarjs/no-fixed-wait-in-tests": {
-      "count": 15
-    },
     "sonarjs/no-nested-conditional": {
       "count": 2
     },
@@ -537,7 +534,7 @@
       "count": 1
     },
     "unicorn/no-useless-undefined": {
-      "count": 3
+      "count": 1
     },
     "unicorn/prefer-array-find": {
       "count": 1
@@ -549,7 +546,7 @@
       "count": 6
     },
     "unicorn/prevent-abbreviations": {
-      "count": 15
+      "count": 12
     }
   },
   "scripts/duck-vs-shots.ts": {
@@ -570,9 +567,6 @@
     }
   },
   "scripts/egg-review-shots.ts": {
-    "sonarjs/no-fixed-wait-in-tests": {
-      "count": 4
-    },
     "unicorn/catch-error-name": {
       "count": 1
     },
@@ -587,9 +581,6 @@
     }
   },
   "scripts/itch-kit.ts": {
-    "sonarjs/no-fixed-wait-in-tests": {
-      "count": 6
-    },
     "unicorn/catch-error-name": {
       "count": 1
     },
@@ -653,9 +644,6 @@
   "scripts/shorts-kit.ts": {
     "sonarjs/misplaced-loop-counter": {
       "count": 1
-    },
-    "sonarjs/no-fixed-wait-in-tests": {
-      "count": 2
     },
     "sonarjs/no-nested-template-literals": {
       "count": 1

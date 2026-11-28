@@ -58,21 +58,23 @@ body{margin:0;width:360px;height:640px;background:#6fb2e6;overflow:hidden;font-f
 canvas{position:absolute;left:0;top:110px;image-rendering:pixelated}
 </style></head><body><div id="cap"></div><canvas id="c" width="360" height="410"></canvas><div id="sub"></div></body></html>`;
 
-/** 画面の1コマ（ファイルと、手元の時計の秒）。 */
+/** 画面の1コマ（ファイルと、ブラウザが描いた時刻の秒 w と、届いた時刻（手元の時計）の秒 at）。 */
 export interface Shot {
   file: string;
   w: number;
+  at: number;
 }
 
-/** 画面の配信を受け始める。返す関数を呼ぶと止まり、書いたコマの一覧が返る。 */
-async function startCapture(cdp: CDPSession, raw: string, tag: string): Promise<() => Promise<Shot[]>> {
+/** 画面の配信を受け始める（コマは raw/tag-00000.jpg …）。返す関数を呼ぶと止まり、書いたコマの一覧が返る。 */
+export async function startCapture(cdp: CDPSession, raw: string, tag: string): Promise<() => Promise<Shot[]>> {
   const frames: Shot[] = [];
   /** 届いたコマを書く（撮り終えたら外す。外さないと、次のシーンのコマまで入っていた）。 */
   // コマの時刻は、ブラウザが描いた時刻（metadata.timestamp。秒）を使う。届いた時刻だと、まとめて届いたはじめのコマが、ほぼ0秒になって消えていた（D328）
   const onFrame = (f: { data: string; sessionId: number; metadata?: { timestamp?: number } }) => {
     const file = join(raw, `${tag}-${String(frames.length).padStart(5, '0')}.jpg`);
     writeFileSync(file, Buffer.from(f.data, 'base64'));
-    frames.push({ file, w: f.metadata?.timestamp ?? Date.now() / 1000 });
+    const at = Date.now() / 1000;
+    frames.push({ file, w: f.metadata?.timestamp ?? at, at });
     void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
   };
   cdp.on('Page.screencastFrame', onFrame);
@@ -93,7 +95,7 @@ export function timed(frames: Shot[], tail: number): { file: string; sec: number
 }
 
 /** 「このコマを何秒出す」の並びを、30コマ／秒の連番の画像にする。 */
-function toSequence(entries: { file: string; sec: number }[], dir: string, fps = 30): string {
+export function toSequence(entries: { file: string; sec: number }[], dir: string, fps = 30): string {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const total = entries.reduce((a, e) => a + e.sec, 0);
