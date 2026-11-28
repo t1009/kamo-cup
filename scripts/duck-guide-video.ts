@@ -1,10 +1,11 @@
 /**
- * ロング動画「KAMO CUP の遊び方」（横 3840×2160・約3分半。D339）を作る。絵コンテは docs/sample/video-plan.pdf。
+ * ロング動画「KAMO CUP の遊び方」（横 3840×2160・約1分半。D339・D340）を作る。
  * 持ち主の「ロング動画を作って、KAMO CUP のゲーム説明をするショート動画をつくったほうがいい」「（4K で）おねがいします」（2026-11-29）。
- * - 材料1: scripts/duck-video.ts の録画（1羽を KAMO CUP まで遊ぶ。KEEP_RAW=1 で残したコマと見どころの印 raw/session.json）
- * - 材料2: この道具で撮る、初めての人の最初の画面（見本のレースが走る）と、毎時の予想レースの画面
+ * 見本1（3分・章の一覧つき）は5組のレビューで「画面が小さい・長い・説明書」だったので、持ち主の「A」で、1羽の一生を90秒ほどで見せる形にした（D340）。
+ * - 材料1: scripts/duck-video.ts の録画（1羽を KAMO CUP まで遊ぶ。KEEP_RAW=1 で残したコマ・見どころの印・レースの絵の場所 raw/session.json）
+ * - 材料2: この道具で撮る、毎時の予想レースの画面
  * - 材料3: ショート 6A（文字でカモを描く）の動画
- * 縦の録画（1080×1920）を縮めずに真ん中に置き、左に章の一覧、右に大きな字幕を出す（ドット絵を整数倍のまま保つため。トレーラー D288 と同じ形）。
+ * 場面ごとに、画面の大事なところ（レースの絵・卵・引退カードなど）を切り出し、整数倍で大きく出す（ドット絵を半端に縮めない）。字幕は下の帯に大きく、1つ6秒まで。
  * 声は入れない。BGM はゲームと同じ素材（魔王魂）。
  * 使い方: npm run build してから
  *   KEEP_RAW=1 VIDEO_DAY=YYYY-MM-DD npx tsx scripts/duck-video.ts <作業のフォルダ>/sample.mp4
@@ -12,7 +13,7 @@
  */
 import { chromium, type Page } from 'playwright';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { CREDIT, VIEW, say, startCapture, toSequence, type Shot } from './shorts-kit.ts';
 
@@ -23,95 +24,86 @@ const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
 /** 撮影のサーバー（duck-video.ts の 8796 と分ける）。 */
 const PORT = 8791;
 const BASE = `http://localhost:${PORT}`;
-/** 横長の画面（CSS。2倍で 3840×2160）。 */
-const WIDE = { width: 1920, height: 1080 };
-/** 縦の録画を置く位置（画素。3840×2160 の中で、1080×1920 をまん中に）。 */
-const PHONE_AT = { x: 1380, y: 120 };
+/** 動画の大きさ（画素）。 */
+const FRAME = { width: 3840, height: 2160 };
+/** 上の絵の場所の高さ（画素）。下の残りは字幕の帯。 */
+const PICTURE_H = 1650;
+/** 録画の倍率（CSS の 360×640 を3倍で 1080×1920 に録っている）。 */
+const REC_SCALE = 3;
 /** 6A の動画（材料3）。 */
 const V6A = path.resolve('docs/sample/video/kamo-cup-shorts-v6a.mp4');
 /** 1秒あたりのコマ。 */
 const FPS = 30;
+/** 終わりの札を出す秒。 */
+const END_SEC = 5;
 
-/** 録画のコマ（t はブラウザが描いた時刻、w は届いた時刻）と、見どころの印（手元の時計）。 */
+/** 切り出す場所（録画の CSS の座標。'race' は録画の道具が覚えたレースの絵の場所）。 */
+type Crop = { x: number; y: number; w: number; h: number } | 'race';
+
+/** 録画のコマ（t はブラウザが描いた時刻、w は届いた時刻）と、見どころの印（手元の時計）と、レースの絵の場所（CSS）。 */
 interface Session {
   frames: { file: string; t: number; w: number }[];
   marks: { name: string; w: number }[];
+  raceRect: { x: number; y: number; width: number; height: number } | null;
 }
 
-/** 場面の材料: 録画の印から印まで（at は何番目の印か。plus は印からずらす秒）・撮った動き・静止画・6A の動画。 */
-type Source =
-  | { kind: 'rec'; from: string; fromAt?: number; fromPlus?: number; sec: number }
-  | { kind: 'clip'; name: 'first' | 'predict'; sec: number }
-  | { kind: 'v6a'; from: number; sec: number };
+/** 場面の材料: 録画の印から（at は何番目の印か。plus は印からずらす秒）・予想の画面・6A の動画。 */
+type Source = { kind: 'rec'; from: string; fromAt?: number; fromPlus?: number } | { kind: 'predict' } | { kind: 'v6a'; from: number };
 
-/** 1つの場面（章の名前・右の大きな字幕・材料）。 */
+/** 1つの場面（字幕・材料・切り出す場所・秒）。 */
 interface Scene {
-  chapter: string;
   caption: string;
   src: Source;
+  crop: Crop;
+  sec: number;
 }
 
-/** 章の並び（左の一覧に出す。説明欄の章の時刻も、この順）。 */
-const CHAPTERS = ['つかみ', '何のゲーム？', '1日の流れ', '得意を読む', '調教とエサ', 'G1 へ', 'KAMO CUP と予想', '引退カード', '作り方'];
+/** 画面の上のほうの説明（勝ち上がり・結果など。見出しから絵まで。高さ 180 なら3倍で出せる）。 */
+const TOP: Crop = { x: 0, y: 110, w: 360, h: 180 };
+/** 引退カードのところ。 */
+const CARD: Crop = { x: 0, y: 220, w: 360, h: 180 };
 
-/** 台本（絵コンテ docs/sample/video-plan.pdf のとおり）。秒は、その場面を出す長さ。 */
+/**
+ * 台本（1羽の一生。字幕は1つ6秒まで）。G1 のレースは最後まで録ってあるので、区間の場面は G1 のゴールの印から戻って取る
+ * （ほかのレースは途中で飛ばしている。何戦目に G1 かは、録るカモで変わる）。
+ */
 const SCENES: Scene[] = [
-  { chapter: 'つかみ', caption: 'このカモは\n今日生まれて\n今日引退しました', src: { kind: 'rec', from: 'cupGoal', fromPlus: -3, sec: 7 } },
-  { chapter: 'つかみ', caption: '最後は「上位〇%」の\n引退カード', src: { kind: 'rec', from: 'card', sec: 5 } },
-  { chapter: '何のゲーム？', caption: 'ドット絵のカモを\n育てて、レースに出す\n\nブラウザで無料\n登録なし', src: { kind: 'clip', name: 'first', sec: 12 } },
-  { chapter: '1日の流れ', caption: '毎日0時に\n新しい卵が届く\n\nタップして割る', src: { kind: 'rec', from: 'egg', sec: 7 } },
-  { chapter: '1日の流れ', caption: '名前をつけて\nすぐ1戦目', src: { kind: 'rec', from: 'named', sec: 9 } },
-  { chapter: '1日の流れ', caption: 'はじめは\n「出走」を押すだけ\n\nコースは\n陸・水・空の3区間', src: { kind: 'rec', from: 'race', fromAt: 0, sec: 9 } },
-  { chapter: '得意を読む', caption: 'どの区間が得意かは\n隠れている\n\n区間の順位で読む', src: { kind: 'rec', from: 'race', fromAt: 1, sec: 12 } },
-  { chapter: '得意を読む', caption: '2戦目からは\nレース・調教・エサを\n自分で選べる', src: { kind: 'rec', from: 'paddock2', sec: 5 } },
-  {
-    chapter: '調教とエサ',
-    caption: 'いちばん長い区間を\n鍛えると効く\n\n合うエサで\n伸びが大きい',
-    src: { kind: 'rec', from: 'paddock2', fromPlus: 5, sec: 6 },
-  },
-  { chapter: 'G1 へ', caption: '勝てば上のクラスへ\n未勝利 → L → 重賞 → G1', src: { kind: 'rec', from: 'up', fromAt: 1, fromPlus: -2, sec: 9 } },
-  { chapter: 'G1 へ', caption: '負けが続くと引退\nその日のうちに\nどこまで行けるか', src: { kind: 'rec', from: 'race', fromAt: 3, sec: 10 } },
-  { chapter: 'G1 へ', caption: 'G1 を勝ったら\nKAMO CUP の出走権', src: { kind: 'rec', from: 'g1Goal', fromPlus: -4, sec: 10 } },
-  { chapter: 'KAMO CUP と予想', caption: 'KAMO CUP は\n走ったら引退の\n最後の1戦', src: { kind: 'rec', from: 'cupAsk', sec: 8 } },
-  { chapter: 'KAMO CUP と予想', caption: '10羽立て\n名物のカモも出てくる', src: { kind: 'rec', from: 'cupStart', sec: 14 } },
-  {
-    chapter: 'KAMO CUP と予想',
-    caption: '毎時0分は予想レース\n無料の pt で1羽を予想\n\n当てた人が少ないほど\n高配当',
-    src: { kind: 'clip', name: 'predict', sec: 10 },
-  },
-  { chapter: '引退カード', caption: '引退したら\n隠れた得意を読み当て', src: { kind: 'rec', from: 'farewell', fromPlus: 2, sec: 12 } },
-  { chapter: '引退カード', caption: '結果は「上位〇%」\n答えは載らないので\nそのままシェア', src: { kind: 'rec', from: 'card', sec: 9 } },
-  { chapter: '作り方', caption: '絵は画像生成なし\n文字の格子で\n1ドットずつ', src: { kind: 'v6a', from: 0, sec: 9 } },
-  { chapter: '作り方', caption: '1000種類のカモ\nみんな走る', src: { kind: 'v6a', from: 9, sec: 5 } },
+  { caption: '文字の格子から、カモが生まれる', src: { kind: 'v6a', from: 1 }, crop: { x: 20, y: 140, w: 320, h: 270 }, sec: 4 },
+  { caption: 'このカモは、今日生まれて今日引退した', src: { kind: 'rec', from: 'card', fromPlus: 1 }, crop: CARD, sec: 5 },
+  { caption: '毎日0時に、新しい卵が届く', src: { kind: 'rec', from: 'egg' }, crop: { x: 0, y: 360, w: 360, h: 180 }, sec: 5 },
+  { caption: '割って、名前をつけたら、すぐ出走', src: { kind: 'rec', from: 'named', fromPlus: -1.5 }, crop: { x: 0, y: 150, w: 360, h: 180 }, sec: 5 },
+  { caption: 'コースは陸・水・空の3つの区間', src: { kind: 'rec', from: 'g1Goal', fromPlus: -16 }, crop: 'race', sec: 6 },
+  { caption: 'どの区間が得意かは、隠れている', src: { kind: 'rec', from: 'g1Goal', fromPlus: -10 }, crop: 'race', sec: 6 },
+  { caption: '勝てば、上のクラスへ', src: { kind: 'rec', from: 'race', fromPlus: 4 }, crop: TOP, sec: 5 },
+  { caption: 'その日のうちに、未勝利 → 重賞 → G1', src: { kind: 'rec', from: 'up', fromAt: 1, fromPlus: -1 }, crop: TOP, sec: 5 },
+  { caption: 'G1 で1着！', src: { kind: 'rec', from: 'g1Goal', fromPlus: -4 }, crop: 'race', sec: 6 },
+  { caption: '最後の1戦、KAMO CUP へ', src: { kind: 'rec', from: 'cupAsk', fromPlus: 1 }, crop: { x: 0, y: 240, w: 360, h: 180 }, sec: 5 },
+  { caption: '10羽立て。名物のカモも出てくる', src: { kind: 'rec', from: 'cupStart' }, crop: 'race', sec: 6 },
+  { caption: 'ゴール前の競り合い', src: { kind: 'rec', from: 'cupGoal', fromPlus: -5 }, crop: 'race', sec: 6 },
+  { caption: '毎時0分は予想レース。当てた人が少ないほど高配当', src: { kind: 'predict' }, crop: { x: 0, y: 80, w: 360, h: 180 }, sec: 6 },
+  { caption: '結果は引退カードに。答えは伏せてシェア', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 6 },
 ];
 
-/** 横長の背景の CSS（ゲームと同じ紺・字・色）。 */
+/** 横長の札の CSS（ゲームと同じ紺・字・色。CSS の 1920×1080 を2倍で撮る）。 */
 const WIDE_CSS = `body{margin:0;width:1920px;height:1080px;background:#1e2140;color:#f3ead2;font-family:'DotGothic16',monospace;overflow:hidden;position:relative}
 img{image-rendering:pixelated}
-.left{position:absolute;left:60px;top:70px;width:560px}
-.left ol{list-style:none;margin:36px 0 0;padding:0;font-size:30px;line-height:2}
-.left li{color:#6c7196}.left li.on{color:#ffc94a}.left li.on::before{content:'▶ '}
-.right{position:absolute;left:1270px;top:0;width:610px;height:1080px;display:flex;align-items:center}
-.cap{font-size:54px;line-height:1.5;color:#ffc94a;text-shadow:0 4px 0 #14141f;white-space:pre-line}
-.url{position:absolute;left:60px;bottom:60px;font-size:40px;color:#ffc94a}
-.credit{position:absolute;right:40px;bottom:24px;font-size:16px;color:#8a8fae}
-.phone{position:absolute;left:690px;top:60px;width:540px;height:960px;box-shadow:0 0 0 6px #14141f,0 0 0 10px #ffc94a}
+.band{position:absolute;left:0;right:0;top:${PICTURE_H / 2}px;bottom:0;background:#14141f;box-shadow:inset 0 4px 0 #ffc94a;display:flex;align-items:center;justify-content:center}
+.cap{font-size:64px;line-height:1.35;color:#ffc94a;text-align:center;padding:0 60px}
+.tag{position:absolute;right:28px;bottom:16px;font-size:22px;color:#ffc94a}
+.credit{position:absolute;left:28px;bottom:16px;font-size:14px;color:#8a8fae}
 .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;text-align:center}
 .big{font-size:72px;line-height:1.4;color:#ffc94a}`;
 
 /** フォントの読み込みつきの HTML の頭。 */
 const head = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>${WIDE_CSS}</style></head><body>`;
 
-/** 場面の背景（左に章の一覧・右に字幕・まん中にスマホの枠。スマホの中身は ffmpeg で重ねる）。 */
-function sideHtml(logo: string, chapter: string, caption: string): string {
-  const list = CHAPTERS.map((c) => `<li class="${c === chapter ? 'on' : ''}">${c}</li>`).join('');
-  return `${head}<div class="left"><img src="${logo}" style="width:468px" alt="KAMO CUP"><ol>${list}</ol></div><div class="phone"></div><div class="right"><div class="cap">${caption}</div></div><div class="url">kamocup.app</div><div class="credit">${CREDIT}</div></body></html>`;
-}
+/** 場面の背景（下に字幕の帯。上の絵は ffmpeg で重ねる）。 */
+const sceneHtml = (caption: string): string =>
+  `${head}<div class="band"><div class="cap">${caption}</div><div class="tag">kamocup.app</div><div class="credit">${CREDIT}</div></div></body></html>`;
 
 /** 終わりの札。 */
-function endHtml(logo: string): string {
-  return `${head}<div class="center"><img src="${logo}" style="width:624px" alt="KAMO CUP"><div class="big">毎日0時に、新しい卵<br>ブラウザで無料・登録なし</div><div class="big">kamocup.app</div></div><div class="credit">${CREDIT}</div></body></html>`;
-}
+const endHtml = (logo: string): string =>
+  `${head}<div class="center"><img src="${logo}" style="width:624px" alt="KAMO CUP"><div class="big">毎日0時に、新しい卵<br>ブラウザで無料・登録なし</div><div class="big">kamocup.app</div></div><div class="credit">${CREDIT}</div></body></html>`;
 
 /** 撮影のサーバーを起こす（中身は空・時計はいま）。 */
 function startServer(): ChildProcess {
@@ -134,14 +126,13 @@ async function ready(): Promise<void> {
   throw new Error('サーバーが起きません');
 }
 
-/** 撮ったコマを、届いた時刻どおりの長さで並べ、全体を sec 秒にそろえる（足りなければ最後のコマをのばす）。 */
+/** コマを、届いた時刻どおりの長さで並べ、全体を sec 秒にそろえる（足りなければ最後のコマをのばす）。 */
 function fit(frames: { file: string; t: number }[], sec: number): { file: string; sec: number }[] {
   const out: { file: string; sec: number }[] = [];
   let used = 0;
   for (const [i, f] of frames.entries()) {
     const next = frames[i + 1];
-    const d = next ? next.t - f.t : sec - used;
-    const take = Math.min(d, sec - used);
+    const take = Math.min(next ? next.t - f.t : sec - used, sec - used);
     if (take <= 0) break;
     out.push({ file: f.file, sec: take });
     used += take;
@@ -151,36 +142,25 @@ function fit(frames: { file: string; t: number }[], sec: number): { file: string
   return out;
 }
 
-/** 初めての人の最初の画面（見本のレースが走る）と、毎時の予想レースの画面を撮る。 */
-async function shootClips(page: Page): Promise<Record<'first' | 'predict', Shot[]>> {
+/** 毎時の予想レースの画面を撮る（初めての人の画面の「予想レースだけ見る」から開く）。 */
+async function shootPredict(page: Page): Promise<Shot[]> {
   const cdp = await page.context().newCDPSession(page);
   await page.goto(`${BASE}/duck.html`);
-  await page.waitForSelector('[data-demo-race]');
-  const stopFirst = await startCapture(cdp, WORK, 'first');
-  await page.waitForTimeout(14_000);
-  const first = await stopFirst();
   await page.click('[data-predict]');
   await page.waitForSelector('[data-pk]');
   await page.waitForTimeout(800);
-  const stopPredict = await startCapture(cdp, WORK, 'predict');
-  await page.waitForTimeout(2500);
-  await page.mouse.wheel(0, 420);
-  await page.waitForTimeout(9000);
-  const predict = await stopPredict();
-  return { first, predict };
+  const stop = await startCapture(cdp, WORK, 'predict');
+  await page.waitForTimeout(7000);
+  return stop();
 }
 
 /** 6A の動画を、30コマ／秒の画像に書き出す。 */
 function v6aFrames(): { file: string; t: number }[] {
   const directory = path.join(WORK, 'v6a');
   mkdirSync(directory, { recursive: true });
-  const r = spawnSync(
-    FFMPEG,
-    ['-y', '-hide_banner', '-loglevel', 'error', '-i', V6A, '-vf', `fps=${FPS},scale=1080:1920:flags=neighbor`, '-q:v', '2', path.join(directory, 'v%05d.jpg')],
-    {
-      stdio: 'inherit',
-    },
-  );
+  const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', '-i', V6A, '-vf', `fps=${FPS}`, '-q:v', '2', path.join(directory, 'v%05d.jpg')], {
+    stdio: 'inherit',
+  });
   if (r.status !== 0) throw new Error('6A の動画を読めませんでした');
   return readdirSync(directory)
     .filter((f) => f.endsWith('.jpg'))
@@ -188,79 +168,125 @@ function v6aFrames(): { file: string; t: number }[] {
     .map((f, i) => ({ file: path.join(directory, f), t: i / FPS }));
 }
 
-/** 横長の背景を1枚撮る。 */
+/** 横長の札を1枚撮る。 */
 async function shootWide(page: Page, html: string, file: string): Promise<void> {
   await page.setContent(html, { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: file, type: 'jpeg', quality: 95 });
 }
 
-/** 場面ごとのスマホの中身（コマの並び）を作る。 */
-function phoneEntries(
-  s: Scene,
-  session: Session,
-  clips: Record<'first' | 'predict', Shot[]>,
-  v6a: { file: string; t: number }[],
-): { file: string; sec: number }[] {
+/** 場面のコマの並びを作る。 */
+function sceneFrames(s: Scene, session: Session, predict: Shot[], v6a: { file: string; t: number }[]): { file: string; sec: number }[] {
   const source = s.src;
-  if (source.kind === 'clip')
+  if (source.kind === 'predict')
     return fit(
-      clips[source.name].map((f) => ({ file: f.file, t: f.w })),
-      source.sec,
+      predict.map((f) => ({ file: f.file, t: f.w })),
+      s.sec,
     );
   if (source.kind === 'v6a')
     return fit(
       v6a.filter((f) => f.t >= source.from),
-      source.sec,
+      s.sec,
     );
   // 録画: 印（手元の時計）→ コマの時刻（ブラウザの時計）にずらす
-  const off = session.frames.reduce((a, f) => a + (f.t - f.w), 0) / session.frames.length;
+  const off = session.frames.reduce((sum, f) => sum + (f.t - f.w), 0) / session.frames.length;
   const mk = session.marks.filter((m) => m.name === source.from)[source.fromAt ?? 0];
   if (!mk) throw new Error(`見どころの印がありません: ${source.from}（${source.fromAt ?? 0}番目）`);
   const from = mk.w + off + (source.fromPlus ?? 0);
   const start = Math.max(0, session.frames.findIndex((f) => f.t > from) - 1);
-  return fit(session.frames.slice(start), source.sec);
+  return fit(session.frames.slice(start), s.sec);
 }
 
-/** ffmpeg で、背景とスマホの中身を重ね、BGM をつけて書き出す。 */
-function encode(phoneSeq: string, backSeq: string, total: number): void {
-  const bgm = path.resolve('src/web/public/sound/bgm/home.mp3');
-  const fade = (total - 2).toFixed(2);
+/** 切り出す場所（画素）と、絵の場所に入るいちばん大きな整数倍。 */
+function cropBox(crop: Crop, session: Session): { x: number; y: number; w: number; h: number; scale: number } {
+  let box: { x: number; y: number; w: number; h: number };
+  if (crop === 'race') {
+    const r = session.raceRect;
+    if (!r) throw new Error('レースの絵の場所がありません（duck-video.ts を録り直す）');
+    box = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+  } else box = crop;
+  const px = { x: box.x * REC_SCALE, y: box.y * REC_SCALE, w: box.w * REC_SCALE, h: box.h * REC_SCALE };
+  const scale = Math.max(1, Math.floor(Math.min(FRAME.width / px.w, PICTURE_H / px.h)));
+  return { ...px, scale };
+}
+
+/** ffmpeg の、余計な表示を出さない指定。 */
+const QUIET = ['-y', '-hide_banner', '-loglevel', 'error'];
+/** 絵の書き出し（ドット絵向けの設定）。 */
+const X264 = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-tune', 'animation'];
+
+/** 1つの場面を mp4 にする（背景の札の上に、切り出した絵を整数倍で重ねる。音はあとでつける）。録画のコマは 360×640 で届くことがあるので、まず 1080×1920 にそろえる（ちょうど3倍）。 */
+function encodeScene(
+  input: string,
+  back: string,
+  box: { x: number; y: number; w: number; h: number; scale: number },
+  sec: number,
+  out: string,
+  phone = true,
+): void {
+  const outW = box.w * box.scale;
+  const outH = box.h * box.scale;
+  const at = { x: Math.round((FRAME.width - outW) / 2), y: Math.round((PICTURE_H - outH) / 2) };
+  const filter = `[0:v]${phone ? 'scale=1080:1920:flags=neighbor,' : ''}crop=${box.w}:${box.h}:${box.x}:${box.y},scale=${outW}:${outH}:flags=neighbor[p];[1:v][p]overlay=${at.x}:${at.y},format=yuv420p[v]`;
   const r = spawnSync(
     FFMPEG,
     [
-      '-y',
-      '-hide_banner',
-      '-loglevel',
-      'error',
+      ...QUIET,
       '-framerate',
       String(FPS),
       '-i',
-      backSeq,
+      input,
+      '-loop',
+      '1',
       '-framerate',
       String(FPS),
       '-i',
-      phoneSeq,
+      back,
+      '-filter_complex',
+      filter,
+      '-map',
+      '[v]',
+      '-t',
+      sec.toFixed(3),
+      ...X264,
+      '-r',
+      String(FPS),
+      out,
+    ],
+    { stdio: 'inherit' },
+  );
+  if (r.status !== 0) throw new Error(`ffmpeg で場面を作れませんでした: ${out}`);
+}
+
+/** 場面の mp4 をつなぎ、BGM をつけて書き出す。 */
+function joinScenes(parts: string[], total: number): void {
+  const list = path.join(WORK, 'parts.txt');
+  writeFileSync(list, parts.map((p) => `file '${p.replaceAll('\\', '/')}'`).join('\n'));
+  const bgm = path.resolve('src/web/public/sound/bgm/home.mp3');
+  const r = spawnSync(
+    FFMPEG,
+    [
+      ...QUIET,
+      '-f',
+      'concat',
+      '-safe',
+      '0',
+      '-i',
+      list,
       '-stream_loop',
       '-1',
       '-i',
       bgm,
       '-filter_complex',
-      `[1:v]scale=1080:1920:flags=neighbor[ph];[0:v][ph]overlay=${PHONE_AT.x}:${PHONE_AT.y},format=yuv420p[v];[2:a]volume=0.45,afade=t=out:st=${fade}:d=2[a]`,
+      `[1:a]volume=0.45,afade=t=out:st=${(total - 2).toFixed(2)}:d=2[a]`,
       '-map',
-      '[v]',
+      '0:v',
       '-map',
       '[a]',
       '-t',
       total.toFixed(3),
       '-c:v',
-      'libx264',
-      '-preset',
-      'medium',
-      '-crf',
-      '18',
-      '-tune',
-      'animation',
+      'copy',
       '-c:a',
       'aac',
       '-b:a',
@@ -271,22 +297,8 @@ function encode(phoneSeq: string, backSeq: string, total: number): void {
     ],
     { stdio: 'inherit' },
   );
-  if (r.status !== 0) throw new Error('ffmpeg でロング動画を作れませんでした');
+  if (r.status !== 0) throw new Error('ffmpeg でロング動画をつなげませんでした');
 }
-
-/** 章の時刻（説明欄に貼る形）。 */
-function chapterTimes(): string[] {
-  let t = 0;
-  const out: string[] = [];
-  for (const s of SCENES) {
-    if (!out.some((x) => x.endsWith(` ${s.chapter}`))) out.push(`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} ${s.chapter}`);
-    t += s.src.sec;
-  }
-  return out;
-}
-
-/** 終わりの札を出す秒。 */
-const END_SEC = 6;
 
 const sessionFile = path.join(RAW, 'session.json');
 if (!existsSync(sessionFile)) throw new Error(`${sessionFile} がありません（KEEP_RAW=1 で duck-video.ts を先に動かす）`);
@@ -297,37 +309,28 @@ const server = startServer();
 const browser = await chromium.launch({ channel: 'msedge' });
 try {
   await ready();
-  const phone = await (await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3, locale: 'ja-JP' })).newPage();
-  const clips = await shootClips(phone);
+  const phone = await (await browser.newContext({ viewport: VIEW, deviceScaleFactor: REC_SCALE, locale: 'ja-JP' })).newPage();
+  const predict = await shootPredict(phone);
   const v6a = v6aFrames();
-  const wide = await (await browser.newContext({ viewport: WIDE, deviceScaleFactor: 2 })).newPage();
-  const phoneAll: { file: string; sec: number }[] = [];
-  const backAll: { file: string; sec: number }[] = [];
+  const wide = await (await browser.newContext({ viewport: { width: FRAME.width / 2, height: FRAME.height / 2 }, deviceScaleFactor: 2 })).newPage();
+  const parts: string[] = [];
   for (const [k, s] of SCENES.entries()) {
     const back = path.join(WORK, `back-${k}.jpg`);
-    await shootWide(wide, sideHtml(logo, s.chapter, s.caption), back);
-    const entries = phoneEntries(s, session, clips, v6a);
-    phoneAll.push(...entries);
-    backAll.push({ file: back, sec: entries.reduce((sum, entry) => sum + entry.sec, 0) });
+    await shootWide(wide, sceneHtml(s.caption), back);
+    const seq = toSequence(sceneFrames(s, session, predict, v6a), path.join(WORK, `seq-${k}`));
+    const out = path.join(WORK, `part-${k}.mp4`);
+    encodeScene(seq, back, cropBox(s.crop, session), s.sec, out);
+    parts.push(out);
   }
-  // 終わりの札。スマホの場所には、札の同じ部分を切り出して重ねる（重ねても札がそのまま見える）
+  // 終わりの札（絵の場所にも、札の同じところを重ねる）
   const end = path.join(WORK, 'end.jpg');
   await shootWide(wide, endHtml(logo), end);
-  const endPhone = path.join(WORK, 'end-phone.jpg');
-  const crop = spawnSync(
-    FFMPEG,
-    ['-y', '-hide_banner', '-loglevel', 'error', '-i', end, '-vf', `crop=1080:1920:${PHONE_AT.x}:${PHONE_AT.y}`, '-q:v', '2', endPhone],
-    {
-      stdio: 'inherit',
-    },
-  );
-  if (crop.status !== 0) throw new Error('終わりの札を切り出せませんでした');
-  backAll.push({ file: end, sec: END_SEC });
-  phoneAll.push({ file: endPhone, sec: END_SEC });
-  const total = backAll.reduce((sum, entry) => sum + entry.sec, 0);
-  encode(toSequence(phoneAll, path.join(WORK, 'seq-phone')), toSequence(backAll, path.join(WORK, 'seq-back')), total);
-  say(`ロング動画（${Math.round(total)}秒）: ${OUT}（${Math.round(statSync(OUT).size / 1e6)}MB）`);
-  say(`章: ${chapterTimes().join(' / ')}`);
+  const endOut = path.join(WORK, 'part-end.mp4');
+  encodeScene(end, end, { x: 0, y: 0, w: FRAME.width, h: PICTURE_H, scale: 1 }, END_SEC, endOut, false);
+  parts.push(endOut);
+  const total = SCENES.reduce((sum, s) => sum + s.sec, END_SEC);
+  joinScenes(parts, total);
+  say(`ロング動画（${total}秒）: ${OUT}（${Math.round(statSync(OUT).size / 1e6)}MB）`);
 } finally {
   await browser.close();
   server.kill();

@@ -1036,7 +1036,7 @@ try {
 
   const frames: Frame[] = (await stopCapture()).map((f) => ({ file: f.file, t: f.w, w: f.at }));
   // ロング動画（scripts/duck-guide-video.ts。D339）が、同じ録画を使えるように、コマと見どころの印を残す
-  writeFileSync(join(RAW, 'session.json'), JSON.stringify({ frames, marks }));
+  writeFileSync(join(RAW, 'session.json'), JSON.stringify({ frames, marks, raceRect: recordedRect() }));
   // SNS 用の札（字幕や印を重ねない、別の窓で撮る）
   const cardCtx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3 });
   const cp = await cardCtx.newPage();
