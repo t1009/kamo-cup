@@ -50,6 +50,8 @@ const MINE_CENTER = { x: 8, y: 2 };
 const RACE_DOT = 2;
 /** 追うカメラのなめらかさ（1コマで、目あてとの差の何割だけ寄せるか）。 */
 const FOLLOW_EASE = 0.15;
+/** 追うカメラを、場面の頭の何秒前から動かしておくか（なめらかさ 0.15 なら、1秒で目あてに追いつく）。 */
+const FOLLOW_WARM_SEC = 2;
 
 /** 録画のコマ（t はブラウザが描いた時刻、w は届いた時刻）・見どころの印（手元の時計）・レースの絵の場所（CSS）・自分のカモの場所（D341）。 */
 interface Session {
@@ -78,23 +80,27 @@ const TOP: Crop = { x: 0, y: 110, w: 360, h: 180 };
 const CARD: Crop = { x: 0, y: 220, w: 360, h: 180 };
 
 /**
- * 台本（1羽の一生。字幕は1つ6秒まで）。G1 のレースは最後まで録ってあるので、区間の場面は G1 のゴールの印から戻って取る
- * （ほかのレースは途中で飛ばしている。何戦目に G1 かは、録るカモで変わる）。
+ * 台本（1羽の一生。字幕は1つ6秒まで）。G1 と KAMO CUP のレースは最後まで録ってあるので、ゴールの印から戻って取る（何戦目に G1 かは、録るカモで変わる）。
+ * ジャンプカットを減らす（D354。持ち主の「ジャンプカットされすぎている感じ」）: 卵 → 名前、G1 のレース、KAMO CUP のレースは、録画の時刻を切らずに続けて見せ、
+ * 字幕だけを途中で変える（続く場面は、前の場面の終わりの時刻から始める。追うカメラも、場面の頭で前から動かしておくので、はね戻らない）。
  */
 const SCENES: Scene[] = [
   { caption: '文字の格子から、カモが生まれる', src: { kind: 'v6a', from: 1 }, crop: { x: 20, y: 140, w: 320, h: 270 }, sec: 4 },
-  { caption: 'このカモは、今日生まれて今日引退した', src: { kind: 'rec', from: 'card', fromPlus: 1 }, crop: CARD, sec: 5 },
-  { caption: '毎日0時に、新しい卵が届く', src: { kind: 'rec', from: 'egg' }, crop: { x: 0, y: 360, w: 360, h: 180 }, sec: 5 },
-  { caption: '割って、名前をつけたら、すぐ出走', src: { kind: 'rec', from: 'named', fromPlus: -1.5 }, crop: { x: 0, y: 150, w: 360, h: 180 }, sec: 5 },
+  { caption: 'このカモは、今日生まれて今日引退した', src: { kind: 'rec', from: 'card', fromPlus: 1 }, crop: CARD, sec: 4 },
+  // 卵 → 名前（続けて。卵が割れたら、名前の欄のほうへカメラを動かす）
+  { caption: '毎日0時に、新しい卵が届く', src: { kind: 'rec', from: 'hatched', fromPlus: -3.5 }, crop: { x: 0, y: 360, w: 360, h: 180 }, sec: 3.5 },
+  { caption: '割って、名前をつけたら、すぐ出走', src: { kind: 'rec', from: 'hatched' }, crop: { x: 0, y: 150, w: 360, h: 180 }, sec: 4.5 },
+  // 1戦目で勝つとは限らないので（D350 で撮りなおしたカモは1戦目で負けた）、最初の勝ち上がりの印から
+  { caption: '勝てば上のクラスへ。その日のうちに G1 まで', src: { kind: 'rec', from: 'up', fromPlus: -1 }, crop: TOP, sec: 5 },
+  // G1 のレース（続けて）
   { caption: 'コースは陸・水・空の3つの区間', src: { kind: 'rec', from: 'g1Goal', fromPlus: -16 }, crop: 'follow', sec: 6 },
   { caption: 'どの区間が得意かは、隠れている', src: { kind: 'rec', from: 'g1Goal', fromPlus: -10 }, crop: 'follow', sec: 6 },
-  // 1戦目で勝つとは限らないので（D350 で撮りなおしたカモは1戦目で負けた）、最初の勝ち上がりの印から
-  { caption: '勝てば、上のクラスへ', src: { kind: 'rec', from: 'up', fromPlus: -1 }, crop: TOP, sec: 5 },
-  { caption: 'その日のうちに、未勝利 → 重賞 → G1', src: { kind: 'rec', from: 'up', fromAt: -1, fromPlus: -1 }, crop: TOP, sec: 5 },
-  { caption: 'G1 のゴール前', src: { kind: 'rec', from: 'g1Goal', fromPlus: -5 }, crop: 'follow', sec: 4 },
+  { caption: 'G1 のゴール前', src: { kind: 'rec', from: 'g1Goal', fromPlus: -4 }, crop: 'follow', sec: 3.5 },
   { caption: 'G1 で1着！ KAMO CUP の出走権', src: { kind: 'rec', from: 'g1Goal', fromPlus: 0.3 }, crop: 'race', sec: 3, freeze: true, badge: '1着！' },
-  { caption: '最後の1戦 KAMO CUP。10羽立て', src: { kind: 'rec', from: 'cupStart', fromPlus: 2 }, crop: 'follow', sec: 6 },
-  { caption: 'ゴール前の競り合い', src: { kind: 'rec', from: 'cupGoal', fromPlus: -5 }, crop: 'follow', sec: 6 },
+  // KAMO CUP のレース（続けて）
+  { caption: '最後の1戦 KAMO CUP。10羽立て', src: { kind: 'rec', from: 'cupGoal', fromPlus: -16 }, crop: 'follow', sec: 6 },
+  { caption: '人のカモが足りない枠は、名物のカモ', src: { kind: 'rec', from: 'cupGoal', fromPlus: -10 }, crop: 'follow', sec: 5.5 },
+  { caption: 'ゴール前の競り合い', src: { kind: 'rec', from: 'cupGoal', fromPlus: -4.5 }, crop: 'follow', sec: 4 },
   { caption: '結果は引退カードに。答えは伏せてシェア', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 6 },
 ];
 
@@ -209,7 +215,10 @@ function followPositions(times: number[], session: Session): { x: number; y: num
   const out: { x: number; y: number }[] = [];
   let at = 0;
   let current: { x: number; y: number } | null = null;
-  for (const w of times) {
+  // 場面の頭の FOLLOW_WARM_SEC 秒前から、カメラを動かしておく（前の場面から続くとき、つなぎめでカメラがはね戻らない。D354）
+  const first = times[0] ?? 0;
+  const warm = Array.from({ length: FOLLOW_WARM_SEC * FPS }, (_, k) => first - FOLLOW_WARM_SEC + k / FPS);
+  for (const [k, w] of [...warm, ...times].entries()) {
     while (at < mine.length - 1 && mine[at + 1]!.w <= w) at++;
     const m = mine[at];
     const cx = m ? rect.x + (m.x + MINE_CENTER.x) * RACE_DOT : rect.x + rect.width / 2;
@@ -219,7 +228,7 @@ function followPositions(times: number[], session: Session): { x: number; y: num
       y: clamp(cy - FOLLOW.h / 2, rect.y, rect.y + rect.height - FOLLOW.h),
     };
     current = current ? { x: current.x + (want.x - current.x) * FOLLOW_EASE, y: current.y + (want.y - current.y) * FOLLOW_EASE } : want;
-    out.push({ x: Math.round(current.x), y: Math.round(current.y) });
+    if (k >= warm.length) out.push({ x: Math.round(current.x), y: Math.round(current.y) });
   }
   return out;
 }
