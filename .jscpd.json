@@ -1,5 +1,5 @@
 {
-  "path": ["src", "scripts"],
+  "path": ["src", "scripts", "video"],
   "ignore": ["**/generated/**"],
   "minLines": 8,
   "minTokens": 70,

@@ -1,7 +1,7 @@
 // 使っていないファイル・依存を見つける knip の設定（D338）。
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // 入口: コマンドで直接動かす道具（scripts）・Workers の入口・Service Worker（build-sw.ts が組み立てる）・テスト
+  // 入口: コマンドで直接動かす道具（scripts）・Workers の入口・Service Worker（build-sw.ts が組み立てる）・テスト（Remotion の動画 video/index.ts は knip の Remotion のしくみが見つける。D346）
   "entry": ["scripts/*.ts", "src/server/worker.ts", "src/web/sw.ts", "tests/**/*.ts"],
-  "project": ["src/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"]
+  "project": ["src/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "video/**/*.{ts,tsx}"],
 }

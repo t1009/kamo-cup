@@ -12,16 +12,16 @@ import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..');
-/** 調べるフォルダ（作り出したファイル src/generated は除く）。 */
-const DIRS = ['src', 'scripts', 'tests'];
-const SKIP = new Set(['node_modules', 'generated', 'dist']);
+/** 調べるフォルダ（作り出したファイル src/generated と、動画の材料 video/public（D346）は除く）。 */
+const DIRS = ['src', 'scripts', 'tests', 'video'];
+const SKIP = new Set(['node_modules', 'generated', 'dist', 'video/public']);
 
 /** フォルダの中のファイルを全部たどる（リポジトリからの相対パス、区切りは /）。 */
 function walk(dir: string): string[] {
   const out: string[] = [];
   for (const name of readdirSync(join(ROOT, dir))) {
-    if (SKIP.has(name)) continue;
     const rel = `${dir}/${name}`;
+    if (SKIP.has(name) || SKIP.has(rel)) continue;
     if (statSync(join(ROOT, rel)).isDirectory()) out.push(...walk(rel));
     else out.push(rel);
   }
@@ -29,7 +29,7 @@ function walk(dir: string): string[] {
 }
 
 const files = DIRS.flatMap(walk);
-const tsFiles = files.filter((f) => f.endsWith('.ts'));
+const tsFiles = files.filter((f) => /\.tsx?$/.test(f));
 /** ファイルを文字列で読む（先頭の BOM は外す）。 */
 const read = (f: string): string => readFileSync(join(ROOT, f), 'utf8').replace(/^﻿/, '');
 /** 見つかった場所を「ファイル:行: 中身」の形にする（落ちたときに直す場所がすぐ分かるように）。 */
@@ -135,7 +135,7 @@ describe('コーディング規約（D177）', () => {
     // ESLint の max-lines（800行）を超えていたファイルと、2026-11-28 の行数（空行・コメントも数えた行数）。
     // 新しく足すものは、別のファイル（画面ごと・流れごと）に分けて書く
     const CEILING: Record<string, number> = {
-      'scripts/duck-video.ts': 1192,
+      'scripts/duck-video.ts': 1183,
       'src/core/duckrace.ts': 3989,
       'src/server/kamo.ts': 1208,
       'src/server/kamocup.ts': 967,

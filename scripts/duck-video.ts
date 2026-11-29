@@ -36,6 +36,7 @@ import {
 } from '../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
 import { sampleMine, startCapture, toSequence } from './shorts-kit.ts';
+import { markTime } from './rec-marks.ts';
 
 const OUT = process.argv[2] ?? 'docs/sample/video/kamo-cup-sample.mp4';
 const RAW = join(dirname(OUT), 'raw');
@@ -593,12 +594,7 @@ function makeShorts(
   build: (m: MarkAt) => ShortsPart[] = partsShorts,
   tag = 'shorts',
 ): void {
-  const off = frames.reduce((a, f) => a + (f.t - f.w), 0) / frames.length;
-  const at = (name: string, k = 0): number => {
-    const mk = marks.filter((x) => x.name === name)[k];
-    if (!mk) throw new Error(`印がありません: ${name}`);
-    return mk.w + off;
-  };
+  const at = (name: string, k = 0): number => markTime(frames, marks, name, k);
   const count = (name: string) => marks.filter((x) => x.name === name).length;
   const parts = build({ at, count });
   const scale = 3;
@@ -781,12 +777,7 @@ function makeTeaser(
   wide = false,
 ): void {
   // 手元の時計（印）→ コマの時刻
-  const off = frames.reduce((a, f) => a + (f.t - f.w), 0) / frames.length;
-  const at = (name: string, k = 0): number => {
-    const mk = marks.filter((x) => x.name === name)[k];
-    if (!mk) throw new Error(`印がありません: ${name}`);
-    return mk.w + off;
-  };
+  const at = (name: string, k = 0): number => markTime(frames, marks, name, k);
   const count = (name: string) => marks.filter((x) => x.name === name).length;
   const parts = build({ at, count }, cards);
   const used = parts.reduce((a, x) => a + x.sec, 0);

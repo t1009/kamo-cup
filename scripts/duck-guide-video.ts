@@ -16,6 +16,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { CREDIT, VIEW, say, startCapture, toSequence, type Shot } from './shorts-kit.ts';
+import { markTime } from './rec-marks.ts';
 
 const RAW = path.resolve(process.argv[2] ?? 'docs/sample/video/raw');
 const OUT = path.resolve(process.argv[3] ?? 'docs/sample/video/kamo-cup-guide.mp4');
@@ -219,10 +220,7 @@ function sceneFrames(s: Scene, session: Session, predict: Shot[], v6a: { file: s
       s.sec,
     );
   // 録画: 印（手元の時計）→ コマの時刻（ブラウザの時計）にずらす
-  const off = session.frames.reduce((sum, f) => sum + (f.t - f.w), 0) / session.frames.length;
-  const mk = session.marks.filter((m) => m.name === source.from).at(source.fromAt ?? 0);
-  if (!mk) throw new Error(`見どころの印がありません: ${source.from}（${source.fromAt ?? 0}番目）`);
-  const from = mk.w + off + (source.fromPlus ?? 0);
+  const from = markTime(session.frames, session.marks, source.from, source.fromAt ?? 0, source.fromPlus ?? 0);
   const start = Math.max(0, session.frames.findIndex((f) => f.t > from) - 1);
   // 止める場面（G1 のゴールの「1着！」）は、印のコマを出しつづける
   if (s.freeze) return [{ file: session.frames[start]!.file, sec: s.sec }];

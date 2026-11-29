@@ -1,0 +1,35 @@
+/**
+ * 録画の時刻の読み方（D346。scripts/rec-marks.ts。ロング動画・ショート・Remotion の材料で同じものを使う）。
+ */
+import { describe, expect, it } from 'vitest';
+import { clockOffset, frameAt, markTime, type RecFrame, type RecMark } from '../scripts/rec-marks.ts';
+
+/** 届いた時刻（w）が、描いた時刻（t）より 0.5秒おそい録画。 */
+const frames: RecFrame[] = [
+  { file: 'a.jpg', t: 10, w: 10.5 },
+  { file: 'b.jpg', t: 10.1, w: 10.6 },
+  { file: 'c.jpg', t: 10.4, w: 10.9 },
+];
+const marks: RecMark[] = [
+  { name: 'race', w: 10.6 },
+  { name: 'race', w: 20.6 },
+];
+
+describe('録画の時刻の読み方（D346）', () => {
+  it('印（手元の時計）をコマの時刻にずらして、plus 秒足す。負の番号は後ろから', () => {
+    expect(clockOffset(frames)).toBeCloseTo(-0.5, 9);
+    expect(clockOffset([])).toBe(0);
+    expect(markTime(frames, marks, 'race')).toBeCloseTo(10.1, 9);
+    expect(markTime(frames, marks, 'race', 0, -0.1)).toBeCloseTo(10, 9);
+    expect(markTime(frames, marks, 'race', 1)).toBeCloseTo(20.1, 9);
+    expect(markTime(frames, marks, 'race', -1)).toBeCloseTo(20.1, 9);
+    expect(() => markTime(frames, marks, 'nai')).toThrow('見どころの印がありません');
+  });
+
+  it('その時刻に画面に出ていたコマ（その時刻より前で、いちばん新しいもの）', () => {
+    expect(frameAt(frames, 9)).toBe('a.jpg');
+    expect(frameAt(frames, 10.1)).toBe('b.jpg');
+    expect(frameAt(frames, 10.39)).toBe('b.jpg');
+    expect(frameAt(frames, 99)).toBe('c.jpg');
+  });
+});

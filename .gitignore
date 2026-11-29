@@ -19,3 +19,6 @@ docs/sample/video/raw/
 
 # 毎日の投稿の下書き（npm run daily-post の書き出し。D180）
 daily-post/
+
+# Remotion の材料（scripts/remotion-frames.ts が作る。D346）
+video/public/

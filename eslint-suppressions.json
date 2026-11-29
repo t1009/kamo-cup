@@ -500,9 +500,6 @@
     "sonarjs/cognitive-complexity": {
       "count": 3
     },
-    "sonarjs/no-identical-functions": {
-      "count": 1
-    },
     "sonarjs/no-nested-conditional": {
       "count": 2
     },
