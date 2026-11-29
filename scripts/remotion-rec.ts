@@ -1,7 +1,7 @@
 /**
  * Remotion で組み立てる説明のショート（D347）の材料を撮る（開発用）。本物の画面を、字幕を重ねずに遊んで録る
  * （前の録画は、ほかの動画の字幕が上のほうに焼きこまれていた。D346）。押した場所にだけ、ドット絵らしい四角の印を出す。
- * - s1「どこが得意？」: 卵 → 名前 → 1戦目（おまかせ）→ 2戦目の出走前（読みメモ・調教の手ごたえ）→ 陸・水・空のレース → 引退させる → 読み当て → 答え合わせ
+ * - s1「どこが得意？」: 卵 → 名前 → 1戦目（おまかせ）→ 2戦目の出走前（読みメモ・調教の手ごたえ）→ 陸・水・空のレース → 引退させる → 読み当て → 答え合わせ → 引退カード（答えも載る）
  * - s3「毎時0分の予想レース」: 予想する → だれも予想していないカモを選ぶ → 0分に発走 → 結果（もらえた pt）→ 結果のレース
  * コマと見どころの印を <出力>/<ショート>/session.json に残す（scripts/rec-marks.ts で読む）。
  * 使い方: npm run build してから npm run video:rec -- [出力のフォルダ（初期は docs/sample/video/raw。git に入れない）] [s1|s3]
@@ -240,6 +240,13 @@ async function shootS1(browser: Browser): Promise<void> {
     await p.waitForSelector('.end-hits', { timeout: 30_000 });
     await toTop(p, '[data-e-ans]');
     s.mark('hits');
+    await p.waitForTimeout(LOOK_MS * 2);
+    // 引退カード（隠れていた得意と性格も載る。D355）
+    await p.waitForSelector('[data-end-next]:not([hidden])', { timeout: 30_000 });
+    await tap(p, '[data-end-next]');
+    await p.waitForSelector('.card-png', { timeout: 60_000 });
+    await toTop(p, '.card-png');
+    s.mark('card');
     await p.waitForTimeout(LOOK_MS * 2);
     await s.save();
   } finally {

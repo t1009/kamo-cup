@@ -158,6 +158,7 @@ import {
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
 import { rankWords, type RankFacts } from '../../core/duckrank.ts';
+import { answerText, answerWords } from '../../core/duckanswer.ts';
 import { remember, forget } from './store.ts';
 import { weekEvent } from '../../core/duckevent.ts';
 import { addDay, addRaised, addSeen, emptyAlbum, mergeAlbum, parseAlbum, streak, LOOK_TOTAL, type Album } from '../../core/duckalbum.ts';
@@ -3484,7 +3485,7 @@ function farewellScreen(next: () => void): void {
   app.querySelector('[data-farewell-go]')!.addEventListener('click', next, { once: true });
 }
 
-/** 引退の前の「読み当て」。得意な区間・得意な天気・性格を予想する（当たった数はシェアに載る。答えは載らない）。 */
+/** 引退の前の「読み当て」。得意な区間・得意な天気・性格を予想する（当たった数と答えは、引退カードに載る。D355）。 */
 function quizScreen(backers: number | null, lastPlace: number): void {
   const c = career!;
   let sec: Section | null = null;
@@ -3553,10 +3554,9 @@ const LONG_WAIT_LOSSES = 3;
 function runEnding(c: Career, quiz: QuizAnswer | null, done: () => void): () => void {
   const marks = quiz ? quizMarks(c, quiz) : null;
   const ct = careerTitle(c);
-  const a = c.ability;
-  const top = Math.max(...SECTIONS.map((x) => a[x]));
-  const best = SECTIONS.filter((x) => a[x] === top).map((x) => tr(SECTION_LABEL[x]));
-  const traits = [a.quirk, ...(a.quirk2 ? [a.quirk2] : [])].map((q) => tr(QUIRK_NAME[q]));
+  const hidden = answerWords(c.ability); // 答え（得意な区間と天気・性格。引退カードと同じ求め方。D355）
+  const best = hidden.sections.map((w) => tr(w));
+  const traits = hidden.nature.map((w) => tr(w));
   const memText = (m: Memory): string => {
     const n = m.n ?? 0;
     // 見せ場のレースの呼び名（名前があれば名前、なければ「〇戦目」）
@@ -3637,7 +3637,7 @@ function runEnding(c: Career, quiz: QuizAnswer | null, done: () => void): () => 
     `<div class="end-row pop"><span class="dot">${label}</span><b class="dot">${esc(value)}</b>${hit === null ? '' : `<span class="end-mark dot ${hit ? 'ok' : 'ng'}">${hit ? '〇' : '×'}</span>`}</div>`;
   const ans = [
     row(tr('得意な区間'), best.join(lang === 'en' ? ', ' : '・'), marks?.section ?? null),
-    row(tr('得意な天気'), tr(WEATHER_LABEL[a.weather]), marks?.weather ?? null),
+    row(tr('得意な天気'), tr(hidden.weather), marks?.weather ?? null),
     row(tr('性格'), traits.join(lang === 'en' ? ', ' : '・'), marks?.trait ?? null),
     ...(careerV2(c) ? [row(tr('成長'), tr(GROWTH_LABEL[growthOf(c)]), null)] : []),
   ];
@@ -3824,14 +3824,14 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       .join('<br>');
     mount(`
       <div role="heading" aria-level="1" class="res-head dot">${tr('引退カード')}</div>
-      ${guide('引退カードをシェアしよう（答えはカードに載りません）。「次の卵を割る」で、もう1羽')}
+      ${guide('引退カードをシェアしよう（隠れていた得意と性格も載ります）。「次の卵を割る」で、もう1羽')}
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
       ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= GUARD_NUDGE_RAISED) || guardLine() : ''}
       ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${dayCount(nowStreak.count)}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
       ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${myDuck(c.look, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('KAMO CUP であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
-      <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${tr('<span class="muted">（シェアには載りません）</span>')}</h2>${bars}
+      <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${tr('<span class="muted">（得意と性格は引退カードにも載ります）</span>')}</h2>${bars}
         <div class="small">${tr('得意な天気：')}<b>${tr(WEATHER_LABEL[c.ability.weather])}</b>　${tr('性格：')}<b>${traitNames}</b></div>${(c.waza ?? []).length ? `<div class="waza-row"><span class="dot">${tr('わざ')}</span>${wazaChips(c.waza ?? [])}</div>` : ''}${(c.kuse ?? []).length ? `<div class="waza-row"><span class="dot">${tr('くせ')}</span>${kuseChips(c.kuse ?? [])}</div>` : ''}
         <details class="tips ans-more"><summary class="dot">${tr('くわしく（性格と気質）')}</summary><div class="small traits-ans">${traitsHtml}</div>
         <div class="stat-ans"><div class="small muted">${tr('気質（生まれつき。両はしに得と損がある）')}</div>${STATS.map((s) => `<div class="sbar"><span class="dot">${tr(STAT_NAME[s])}</span><span class="small end">${tr(STAT_ENDS[s][0])}</span><span class="strack">${[-STAT_MAX, -1, 0, 1, STAT_MAX].map((x) => `<i class="${x === statOf(c.ability, s) ? 'on' : ''}"></i>`).join('')}</span><span class="small end">${tr(STAT_ENDS[s][1])}</span></div>`).join('')}</div></details></section>
@@ -3874,8 +3874,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         head: trx(head),
         tone: c.endReason === 'mishori' ? 'bad' : c.endReason === 'haitai' ? 'good' : lastPlace === 1 ? 'win' : 'good',
         races: c.races.map((x) => ({ stage: x.stage, place: x.place, ...(x.cup === undefined ? {} : { cup: x.cup }) })),
-        // 戦績（D241）
-        ...(({ head, main }) => ({ record: head, mainWin: main }))(recordParts(c, lang === 'en')),
+        ...(({ head, main }) => ({ record: head, mainWin: main }))(recordParts(c, lang === 'en')), // 戦績（D241）
         topPercent,
         trials,
         title,
@@ -3883,6 +3882,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         place: rec?.place ?? null,
         readHits,
         readOf: 3,
+        answer: answerText(answerWords(c.ability), (w) => tr(w), lang === 'en'), // 隠れていた答え（D355）
         losers,
         waza: (c.waza ?? []).map((w) => tr(WAZA_NAME[w])),
         kuse: (c.kuse ?? []).map((k) => tr(KUSE_NAME[k])),

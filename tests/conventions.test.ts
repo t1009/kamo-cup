@@ -137,7 +137,7 @@ describe('コーディング規約（D177）', () => {
     const CEILING: Record<string, number> = {
       'scripts/duck-video.ts': 1132,
       'src/core/duckrace.ts': 3989,
-      'src/server/kamo.ts': 1208,
+      'src/server/kamo.ts': 1187,
       'src/server/kamocup.ts': 967,
       'src/web/duck/main.ts': 6518,
       'tests/e2e/kamo-flow.ts': 1535,

@@ -49,6 +49,8 @@ const retire: KamoCardData = {
   readOf: 3,
   losers: 12,
   waza: ['スタートダッシュ', '風よみ'],
+  // 隠れていた答え（D355。性格が2つで長いとき、横のカードは1つ目だけ）
+  answer: { strong: '水・空・雨', nature: '目立ちたがり・負けずぎらい' },
 };
 const lose: KamoCardData = {
   ...retire,
@@ -87,7 +89,7 @@ await save('retire-tall', renderKamoCardTall(retire));
 const few: KamoCardData = { ...retire, rankReal: false, topPercent: 40, trials: 300, place: { n: 2, of: 7 } };
 await save('retire-place', renderKamoCard(few));
 await save('retire-place-tall', renderKamoCardTall(few));
-await save('retire-place-en', renderKamoCard({ ...few, en: true }));
+await save('retire-place-en', renderKamoCard({ ...few, en: true, answer: { strong: 'Water, Sky, Rain', nature: 'Attention seeker, Lost-in-the-sky' } }));
 await save('hit-win', renderHitCard(hitWin));
 await save('hit-exacta', renderHitCard(hitEx));
 await save('hit-wide', renderHitCard(hitWide));

@@ -965,7 +965,7 @@ try {
   // 6. 引退カード
   await p.waitForSelector('.card-png', { timeout: 60_000 });
   mark('card');
-  await cap(p, '結果は「上位〇%」の引退カードに\n答えは載らないので、そのままシェア');
+  await cap(p, '結果は「上位〇%」の引退カードに\n隠れていた得意と性格も載る');
   await p.locator('.card-png').scrollIntoViewIfNeeded();
   await wait(p, 5500);
   await p.mouse.wheel(0, 500);

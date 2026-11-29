@@ -1,6 +1,6 @@
 /**
- * 説明のショート S1「どこが得意？」（約22秒。docs/sample/video-plan.pdf の S1。D347）の台本。
- * 陸・水・空のレースで「このカモ、どこが得意？」と問いかけ、読みメモの「？」→ 調教の手ごたえ → 引退の読み当て → 3/3 で答える。
+ * 説明のショート S1「どこが得意？」（約25秒。docs/sample/video-plan.pdf の S1。D347）の台本。
+ * 陸・水・空のレースで「このカモ、どこが得意？」と問いかけ、読みメモの「？」→ 調教の手ごたえ → 引退の読み当て → 3/3 で答える → 答えが載った引退カード。
  * 材料は scripts/remotion-rec.ts の録画（s1。字幕を重ねていないので、上のほうも切り出せる）。
  */
 import type { Short } from './kit.ts';
@@ -30,6 +30,17 @@ export const S1: Short = {
       zoom: 1,
       freeze: true,
       se: [{ file: 'reward', at: 0 }],
+    },
+    // 答えは引退カードにも載る（D355）
+    {
+      id: 'card',
+      caption: '当てた答えは\n引退カードに',
+      mark: 'card',
+      plus: 1.5,
+      sec: 3,
+      crop: { x: 0, y: 90, w: 360, h: 190 },
+      zoom: 1,
+      se: [{ file: 'card', at: 0 }],
     },
   ],
 };

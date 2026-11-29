@@ -49,6 +49,8 @@ import { toEnglish } from '../web/duck/trx.ts';
 import { sha256Hex } from '../core/commit.ts';
 import type { Album } from '../core/duckalbum.ts';
 import { missingChars } from '../pixel/text.ts';
+import type { KamoCardData } from '../pixel/kamo-card.ts';
+import { answerText, answerWords, type AnswerWords } from '../core/duckanswer.ts';
 import { GameError, textOf, type GameCtx, type Who } from './ctx.ts';
 import { ghostPool } from './kamoghost.ts';
 import { roomMates } from './kamoroom.ts';
@@ -692,35 +694,7 @@ export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'eg
 }
 
 /** 引退カードの絵に渡す中身（サーバーで OGP 画像を描くとき）。 */
-export function cardDataOf(
-  run: PublicRun,
-  lookName: string,
-): {
-  name: string;
-  look: number;
-  lookName: string;
-  dayLabel: string;
-  head: string;
-  tone: 'win' | 'good' | 'bad';
-  races: { stage: Stage; place: number; cup?: number }[];
-  topPercent: number;
-  trials: number;
-  title: string;
-  rankReal: boolean;
-  place: { n: number; of: number } | null;
-  readHits: number;
-  readOf: number;
-  losers: null;
-  waza: string[];
-  kuse: string[];
-  nohint: boolean;
-  en: boolean;
-  frame?: string;
-  stage?: string;
-  tag: string | null;
-  record: string;
-  mainWin: string | null;
-} {
+export function cardDataOf(run: PublicRun, lookName: string): KamoCardData & Required<Pick<KamoCardData, 'en' | 'rankReal' | 'place' | 'record'>> {
   const races = JSON.parse(run.strip) as { stage: Stage; place: number; title?: number; cup?: number }[];
   const last = races[races.length - 1];
   const tone = run.end_reason === 'mishori' ? 'bad' : run.end_reason === 'kanso' && last?.place === 1 ? 'win' : 'good';
@@ -774,6 +748,8 @@ export function cardDataOf(
       .filter((k) => k in KUSE_NAME)
       .map((k) => tx(KUSE_NAME[k])),
     nohint: run.nohint === 1,
+    // 隠れていた答え（D355）
+    answer: run.answer ? answerText(run.answer, tx, en) : null,
     ...deco,
   };
 }
@@ -785,6 +761,8 @@ export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns' | 'be
   /** そのカモだけの肩書き（D211。カモの記録が残っていない古い引退にはない）。 */
   title_ja?: string;
   title_en?: string;
+  /** 隠れていた答えの言葉（D355。カモの記録が残っていない古い引退にはない）。 */
+  answer?: AnswerWords;
 };
 
 /** 外に出さない項目の名前（PublicRun で Omit したもの）。 */
@@ -792,11 +770,12 @@ const HIDDEN_RUN_KEYS: ReadonlySet<string> = new Set(['player_id', 'network_key'
 
 /** 記録の行から、外に出さない項目（プレイヤーの番号・回線の符号・手順・生まれつきの得意など）を外す。 */
 export function publicRun(row: RunRow): PublicRun {
-  // 生まれつきの得意（答え）は公開しない（引退カードの「答えは載らない」。D128）
+  // 生まれつきの能力の数（行の best・weather・duck）は出さない。答えの言葉（得意と性格）は、引退カードに載せるので出す（D355。前は D128 で伏せていた）
   const pub = Object.fromEntries(Object.entries(row).filter(([k]) => !HIDDEN_RUN_KEYS.has(k))) as PublicRun;
   if (!row.duck) return pub;
-  const t = careerTitle(JSON.parse(row.duck) as Career);
-  return { ...pub, title_ja: t.ja, title_en: t.en };
+  const duck = JSON.parse(row.duck) as Career;
+  const t = careerTitle(duck);
+  return { ...pub, title_ja: t.ja, title_en: t.en, answer: answerWords(duck.ability) };
 }
 
 /** 記録を1件読む（シェアの着地ページ・OGP 用）。 */

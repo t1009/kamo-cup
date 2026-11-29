@@ -31,10 +31,10 @@ describe('説明のショートの台本（D346・D347）', () => {
       }
   });
 
-  it('止める場面は録画のコマを1枚、ほかは出す長さの分。長さは S1 22秒・S2 15.5秒・S3 17秒（終わりの札をふくむ）', () => {
+  it('止める場面は録画のコマを1枚、ほかは出す長さの分。長さは S1 25秒・S2 15.5秒・S3 17秒（終わりの札をふくむ）', () => {
     for (const short of SHORTS)
       for (const scene of short.scenes) expect(sourceFrames(scene), `${short.id}/${scene.id}`).toBe(scene.freeze ? 1 : framesOf(scene));
-    expect(SHORTS.map((short) => totalFrames(short) / FPS)).toEqual([22, 15.5, 17]);
+    expect(SHORTS.map((short) => totalFrames(short) / FPS)).toEqual([25, 15.5, 17]);
   });
 
   it('効果音は、ゲームの素材にあって、場面の中で鳴る', () => {

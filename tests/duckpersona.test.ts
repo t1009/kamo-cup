@@ -199,6 +199,8 @@ describe('引退カード', () => {
       '読み当て 3/3',
       '応援した見物人999人が泣いた',
       '自力読み',
+      '得意 性格 陸水空・晴れ雨風',
+      ...Object.values(QUIRK_NAME),
       'お金を賭けないカモレース　',
       'ふつうのカモ',
       '#KAMOCUP',
@@ -283,5 +285,57 @@ describe('今日の決勝（みんなのカモ）', () => {
     expect(a.field).toHaveLength(6);
     expect(a.field.every((e) => !e.isPlayer && !!e.owner)).toBe(true);
     expect(dailyFinal('2026-11-13').field.map((e) => e.name)).not.toEqual(a.field.map((e) => e.name));
+  });
+});
+
+/** 板の、ある四角の中の画素（D355 のテスト。字や札がかぶっていないかを、くらべて確かめる）。 */
+function area(r: { w: number; data: Uint8Array }, x: number, y: number, w: number, h: number): number[] {
+  return Array.from({ length: h }, (_, k) => [...r.data.subarray((y + k) * r.w + x, (y + k) * r.w + x + w)]).flat();
+}
+
+describe('引退カードの隠れていた答え（D355）', () => {
+  it('隠れていた答え（D355）を載せると、横も縦も絵が変わる（載せる行がある）', () => {
+    const d = {
+      name: 'ガー子',
+      look: 123,
+      lookName: '',
+      dayLabel: '11月30日',
+      head: 'G1 優勝',
+      tone: 'win' as const,
+      races: [{ stage: 'kessho' as const, place: 1 }],
+      topPercent: 4,
+      trials: 1500,
+      title: rarityTitle(4),
+      readHits: 3,
+      readOf: 3,
+      losers: null,
+    };
+    const answer = { strong: '水・雨', nature: 'のんびり屋・まいご' };
+    expect(renderKamoCard({ ...d, answer }).data).not.toEqual(renderKamoCard(d).data);
+    expect(renderKamoCardTall({ ...d, answer }).data).not.toEqual(renderKamoCardTall(d).data);
+  });
+
+  it('答えと読み当ての札（D355）は、見た目の名前の行（横）にも、いちばん下の帯（縦）にもかぶらない', () => {
+    const d = {
+      name: 'ガー子',
+      look: 123,
+      lookName: 'オス・クリーム・青首・ちょびひげ',
+      dayLabel: '11月30日',
+      head: 'G1 優勝',
+      tone: 'win' as const,
+      races: [{ stage: 'kessho' as const, place: 1 }],
+      topPercent: 4,
+      trials: 1500,
+      title: rarityTitle(4),
+      readOf: 3,
+      answer: { strong: '陸・水・空・晴れ', nature: '目立ちたがり・負けずぎらい' },
+    };
+    // 横: 見た目の名前の行（右の列の y 200〜240）は、読み当ての札があってもなくても同じ
+    const wide = (readHits: number) => area(renderKamoCard({ ...d, readHits, losers: null }), 488, 200, KAMO_CARD_W - 56 - 488, 40);
+    expect(wide(3)).toEqual(wide(0));
+    // 縦: いちばん下の帯（下から 136〜32）は、読み当てと見物人の行があってもなくても同じ
+    const tall = (readHits: number, losers: number | null) =>
+      area(renderKamoCardTall({ ...d, readHits, losers }), 32, KAMO_TALL_H - 136, KAMO_TALL_W - 64, 104);
+    expect(tall(3, 12)).toEqual(tall(0, null));
   });
 });

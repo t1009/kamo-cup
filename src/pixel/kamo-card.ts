@@ -1,6 +1,6 @@
 /**
  * KAMO CUP の引退カード（1200×630）を画素の板に描く。シェア用の画像と、保存用の PNG に使う。
- * ネタばれ（隠れていた能力・性格）は載せない。載せるのは、名前・見た目・戦績・今週の中の順位・読み当ての数だけ。
+ * 名前・見た目・戦績・順位・読み当ての数と、隠れていた答え（得意な区間と天気・性格。D355。前は伏せていたが、卵は一羽ずつちがうので、ほかの人のネタばれにならない）を載せる。
  */
 import { Raster } from './raster.ts';
 import { drawText, textWidth } from './text.ts';
@@ -118,6 +118,8 @@ export interface KamoCardData {
   /** 戦績（D241。「12戦3勝」と「主な勝ち 〇〇」。呼ぶ側が訳して渡す。古い記録にはない）。 */
   record?: string;
   mainWin?: string | null;
+  /** 隠れていた答え（D355。呼ぶ側が src/core/duckanswer.ts の言葉を訳して、つなげて渡す。strong は「水・雨」、nature は「のんびり屋・まいご」）。 */
+  answer?: { strong: string; nature: string } | null;
   /** pt 専用の飾り: カードの枠と舞台の背景（src/core/duckshop.ts の id）。 */
   frame?: string;
   stage?: string;
@@ -215,6 +217,7 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   const S = 18;
   drawDuck(r, d, f, SX + Math.round(SW / 2), PY, S, SY + 8);
   drawBadge(r, d, SX + 14, SY + 14, 5);
+  drawReadBadge(r, d, SX + SW - 14, SY + 14, 2);
   // 覚えていたわざ（黄）と悪いくせ（赤。D113）（舞台の下の草の上に）
   if (d.waza?.length || d.kuse?.length) {
     // 2倍の大きさで、入るだけ1行に詰め、はみ出す分は次の行へ（読みやすさを優先）
@@ -297,14 +300,9 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
     drawText(r, d.title, RX, 472, 'yellow', fitScale(d.title, RW, [5, 4, 3, 2]));
   }
 
-  // 下の行: 読み当て（2つ以上当てたときだけ。外したのを見せたくない人が多い）・応援して外れた見物人
-  const foot = d.en
-    ? [...(d.readHits >= 2 ? [`Guesses ${d.readHits}/${d.readOf}`] : []), ...(d.losers !== null && d.losers > 0 ? [`${d.losers} fans cried`] : [])].join('  ')
-    : [
-        ...(d.readHits >= 2 ? [`読み当て ${d.readHits}/${d.readOf}`] : []),
-        ...(d.losers !== null && d.losers > 0 ? [`応援した見物人${d.losers}人が泣いた`] : []),
-      ].join('　');
-  drawText(r, foot, RX, 562, 'white', 2);
+  // 下の行: 隠れていた答え（D355）。答えがない古い記録は、前のとおり読み当て・応援して外れた見物人
+  if (d.answer) drawAnswerLine(r, d.answer, d.en ?? false, RX, 562, RW, 2);
+  else drawText(r, footText(d), RX, 562, 'white', 2);
   // 自力読み（ヒントなし）の印: 見た目の名前の行の右はしに小さな札
   if (d.nohint) {
     const lab = d.en ? 'NO HINTS' : '自力読み';
@@ -324,7 +322,7 @@ function drawCenter(r: Raster, s: string, cx: number, y: number, key: string, sc
 }
 
 /**
- * 縦長の引退カード（1080×1920。インスタのストーリーや TikTok 用）。載せるものは横のカードと同じ（答えは載せない）。
+ * 縦長の引退カード（1080×1920。インスタのストーリーや TikTok 用）。載せるものは横のカードと同じ（隠れていた答えも。D355）。
  * 上から: ロゴと日付 → 舞台とカモ → わざ → 名前・見出し → 戦績 → 上位%と二つ名 → 読み当て・見物人 → 「お金を賭けないカモレース」（D132。卵は一羽ずつになったので「全員おなじ」はやめた）。
  */
 export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
@@ -375,6 +373,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   const S = 24;
   drawDuck(r, d, f, SX + Math.round(SW / 2), PY, S, SY + 12);
   drawBadge(r, d, SX + 20, SY + 20, 7);
+  drawReadBadge(r, d, SX + SW - 20, SY + 20, 3);
   if (d.tone !== 'bad') {
     const cols = ['yellow', 'rose', 'sky', 'leaf', 'white'];
     for (let k = 0; k < 20; k++) {
@@ -462,19 +461,94 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   }
   y += 220;
 
-  // 読み当て・見物人（横のカードと同じ決まり）
-  const foot = d.en
-    ? [...(d.readHits >= 2 ? [`Guesses ${d.readHits}/${d.readOf}`] : []), ...(d.losers !== null && d.losers > 0 ? [`${d.losers} fans cried`] : [])].join('  ')
-    : [
-        ...(d.readHits >= 2 ? [`読み当て ${d.readHits}/${d.readOf}`] : []),
-        ...(d.losers !== null && d.losers > 0 ? [`応援した見物人${d.losers}人が泣いた`] : []),
-      ].join('　');
+  // 隠れていた答え（D355。2行で）と、読み当て・見物人（横のカードと同じ決まり）
+  if (d.answer) {
+    const [strong, nature] = answerPairs(d.answer, d.en ?? false);
+    drawPairsCenter(r, strong, CX, y + 24, STORY_TITLE_W, 3);
+    drawPairsCenter(r, nature, CX, y + 80, STORY_TITLE_W, 3);
+    y += 70;
+  }
+  const foot = d.answer ? '' : footText(d);
   if (foot) drawCenter(r, foot, CX, y + 84, 'white', 3);
 
   // いちばん下: 誘いのひとこと
   r.rect(28 + 4, H - 28 - 4 - 104, W - 64, 104, 'ink');
   drawCenter(r, d.en ? 'Duck racing, no money' : 'お金を賭けないカモレース', CX, H - 28 - 4 - 104 + 32, 'cream', 3);
   return r;
+}
+
+/**
+ * 答えがあるカード（D355）の、舞台の右上の「読み当て 3/3」の札（2つ以上当てたときだけ。right は札の右はし）。
+ * 前は下の行に書いていたが、そこは答えの行にした（右の列に置くと、見た目の名前の行にかぶった）。
+ */
+function drawReadBadge(r: Raster, d: KamoCardData, right: number, top: number, scale: number): void {
+  if (!d.answer || d.readHits < 2) return;
+  const lab = d.en ? `Guesses ${d.readHits}/${d.readOf}` : `読み当て ${d.readHits}/${d.readOf}`;
+  const pad = 5 * scale;
+  const bw = textWidth(lab) * scale + pad * 2;
+  r.rect(right - bw, top, bw, 16 * scale + pad, 'ink');
+  r.rect(right - bw, top - 2 * scale, bw, 16 * scale + pad, 'yellow');
+  drawText(r, lab, right - bw + pad, top - 2 * scale + Math.round(pad / 2), 'ink', scale);
+}
+
+/** 読み当て・応援して外れた見物人の行（2つ以上当てたときだけ。外したのを見せたくない人が多い）。 */
+function footText(d: KamoCardData): string {
+  return d.en
+    ? [...(d.readHits >= 2 ? [`Guesses ${d.readHits}/${d.readOf}`] : []), ...(d.losers !== null && d.losers > 0 ? [`${d.losers} fans cried`] : [])].join('  ')
+    : [
+        ...(d.readHits >= 2 ? [`読み当て ${d.readHits}/${d.readOf}`] : []),
+        ...(d.losers !== null && d.losers > 0 ? [`応援した見物人${d.losers}人が泣いた`] : []),
+      ].join('　');
+}
+
+/** 見出しと中身の組（見出しは空色、中身は白）。 */
+type Pair = [label: string, value: string];
+
+/** 答えの「得意 〜」と「性格 〜」の組。 */
+function answerPairs(a: { strong: string; nature: string }, en: boolean): [Pair, Pair] {
+  return en
+    ? [
+        ['Best ', a.strong],
+        ['Nature ', a.nature],
+      ]
+    : [
+        ['得意 ', a.strong],
+        ['性格 ', a.nature],
+      ];
+}
+
+/** 組を左から書く（書いた幅を返す）。 */
+function drawPair(r: Raster, [label, value]: Pair, x: number, y: number, scale: number): number {
+  drawText(r, label, x, y, 'sky', scale);
+  drawText(r, value, x + textWidth(label) * scale, y, 'white', scale);
+  return textWidth(label + value) * scale;
+}
+
+/** 組を左右の真ん中に書く（入らなければ小さく）。 */
+function drawPairsCenter(r: Raster, pair: Pair, cx: number, y: number, width: number, scale: number): void {
+  const sc = fitScale(pair[0] + pair[1], width, [scale, scale - 1]);
+  drawPair(r, pair, cx - Math.round((textWidth(pair[0] + pair[1]) * sc) / 2), y, sc);
+}
+
+/**
+ * 横のカードの答えの1行（「得意 水・雨　性格 のんびり屋・まいご」）。幅に入らなければ、性格は1つ目だけ（読み当ては、2つのどちらでも当たり）、それでも入らなければ性格は出さない。
+ */
+function drawAnswerLine(r: Raster, a: { strong: string; nature: string }, en: boolean, x: number, y: number, width: number, scale: number): void {
+  const gap = en ? '  ' : '　';
+  const separator = en ? ', ' : '・';
+  const fits = (n: string) =>
+    textWidth(
+      `${answerPairs({ ...a, nature: n }, en)
+        .flat()
+        .join('')}${gap}`,
+    ) *
+      scale <=
+    width;
+  const nature = fits(a.nature) ? a.nature : (a.nature.split(separator)[0] ?? a.nature);
+  const [strong, nat] = answerPairs({ ...a, nature }, en);
+  const w = drawPair(r, strong, x, y, scale);
+  // 性格を1つにしても入らないとき（英語の長い言葉など）は、性格を出さない（小さい字は、縮んだ OGP で読めない。性格は答え合わせの画面にある）
+  if (fits(nature)) drawPair(r, nat, x + w + textWidth(gap) * scale, y, scale);
 }
 
 /** 縦のカードで、肩書きを書ける幅（ドット）。 */

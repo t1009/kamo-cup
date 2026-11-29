@@ -526,8 +526,8 @@ export const EN: Record<string, string> = {
   '「次のレースへ」で、続けて走ります': '"Next race" keeps your duck racing',
   'このカモの得意な区間・天気・性格を当てよう。当たった数が引退カードに載ります':
     "Guess your duck's best section, weather and personality. Your score goes on the retirement card",
-  '引退カードをシェアしよう（答えはカードに載りません）。「次の卵を割る」で、もう1羽':
-    'Share the retirement card (the answers are not on it). "Crack the next egg" for another duck',
+  '引退カードをシェアしよう（隠れていた得意と性格も載ります）。「次の卵を割る」で、もう1羽':
+    'Share the retirement card (it shows the strengths and nature your duck was hiding). "Crack the next egg" for another duck',
   '挑戦状のリンクを友だちに送ると、1対1で勝負できます': 'Send a challenge link to a friend and race 1 on 1',
   '続けて遊んだ日・実績・出会ったカモ（図鑑）の記録': 'Your streak, achievements and the ducks you met (Duckdex)',
   '1羽を選んで予想（無料）。当てた人が少ないほど、もらえる pt が多い': 'Pick one duck (free). Fewer correct picks means more pt',
@@ -707,7 +707,7 @@ export const EN: Record<string, string> = {
   '人が、泣きました': ' cried',
   '。': '. ',
   '答え合わせ（隠れていた能力）': 'Answers (hidden abilities)',
-  '<span class="muted">（シェアには載りません）</span>': '<span class="muted">(not shown when shared)</span>',
+  '<span class="muted">（得意と性格は引退カードにも載ります）</span>': '<span class="muted">(strengths and nature also go on your card)</span>',
   賞金: 'Prize ',
   'pt ＋ 珍しさ': 'pt + rarity ',
   'pt（上位': 'pt (top ',

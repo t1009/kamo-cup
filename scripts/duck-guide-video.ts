@@ -76,8 +76,8 @@ interface Scene {
 
 /** 画面の上のほうの説明（勝ち上がり・結果など。見出しから絵まで。高さ 180 なら3倍で出せる）。 */
 const TOP: Crop = { x: 0, y: 110, w: 360, h: 180 };
-/** 引退カードのところ。 */
-const CARD: Crop = { x: 0, y: 220, w: 360, h: 180 };
+/** 引退カードのところ（下の答えの行まで。D355。高さ 183 までなら3倍で出せる）。 */
+const CARD: Crop = { x: 0, y: 245, w: 360, h: 178 };
 
 /**
  * 台本（1羽の一生。字幕は1つ6秒まで）。G1 と KAMO CUP のレースは最後まで録ってあるので、ゴールの印から戻って取る（何戦目に G1 かは、録るカモで変わる）。
@@ -101,7 +101,7 @@ const SCENES: Scene[] = [
   { caption: '最後の1戦 KAMO CUP。10羽立て', src: { kind: 'rec', from: 'cupGoal', fromPlus: -16 }, crop: 'follow', sec: 6 },
   { caption: '人のカモが足りない枠は、名物のカモ', src: { kind: 'rec', from: 'cupGoal', fromPlus: -10 }, crop: 'follow', sec: 5.5 },
   { caption: 'ゴール前の競り合い', src: { kind: 'rec', from: 'cupGoal', fromPlus: -4.5 }, crop: 'follow', sec: 4 },
-  { caption: '結果は引退カードに。答えは伏せてシェア', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 6 },
+  { caption: '引退カードに、隠れていた得意と性格も', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 6 },
 ];
 
 /** 横長の札の CSS（ゲームと同じ紺・字・色。CSS の 1920×1080 を2倍で撮る）。 */

@@ -118,6 +118,10 @@ describe('着せ替え（かぶりもの）', () => {
     expect(lookParts(d.look)).toEqual({ ...lookParts(born), hat: 5 });
     // カードの戦績（D241）: 「3戦〇勝」
     expect(d.record).toMatch(/^3戦\d勝$/);
+    // 隠れていた答え（D355。前は伏せていた）: 記録とカードに、得意（区間と天気）と性格
+    expect(run.answer?.sections.length).toBeGreaterThanOrEqual(1);
+    expect(d.answer?.strong).toMatch(/^[陸水空](・[陸水空])*・(晴れ|雨|風)$/);
+    expect(d.answer?.nature.length).toBeGreaterThan(0);
     expect((await b(`/og/k/${run.id}.png`)).status).toBe(200);
   });
 });
