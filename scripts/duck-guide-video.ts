@@ -88,7 +88,8 @@ const SCENES: Scene[] = [
   { caption: '割って、名前をつけたら、すぐ出走', src: { kind: 'rec', from: 'named', fromPlus: -1.5 }, crop: { x: 0, y: 150, w: 360, h: 180 }, sec: 5 },
   { caption: 'コースは陸・水・空の3つの区間', src: { kind: 'rec', from: 'g1Goal', fromPlus: -16 }, crop: 'follow', sec: 6 },
   { caption: 'どの区間が得意かは、隠れている', src: { kind: 'rec', from: 'g1Goal', fromPlus: -10 }, crop: 'follow', sec: 6 },
-  { caption: '勝てば、上のクラスへ', src: { kind: 'rec', from: 'race', fromPlus: 4 }, crop: TOP, sec: 5 },
+  // 1戦目で勝つとは限らないので（D350 で撮りなおしたカモは1戦目で負けた）、最初の勝ち上がりの印から
+  { caption: '勝てば、上のクラスへ', src: { kind: 'rec', from: 'up', fromPlus: -1 }, crop: TOP, sec: 5 },
   { caption: 'その日のうちに、未勝利 → 重賞 → G1', src: { kind: 'rec', from: 'up', fromAt: -1, fromPlus: -1 }, crop: TOP, sec: 5 },
   { caption: 'G1 のゴール前', src: { kind: 'rec', from: 'g1Goal', fromPlus: -4 }, crop: 'follow', sec: 4 },
   { caption: 'G1 で1着！ KAMO CUP の出走権', src: { kind: 'rec', from: 'g1Goal', fromPlus: 0.3 }, crop: 'race', sec: 3, freeze: true, badge: '1着！' },
@@ -138,12 +139,12 @@ function fit(frames: { file: string; t: number }[], sec: number): { file: string
 function v6aFrames(): { file: string; t: number }[] {
   const directory = path.join(WORK, 'v6a');
   mkdirSync(directory, { recursive: true });
-  const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', '-i', V6A, '-vf', `fps=${FPS}`, '-q:v', '2', path.join(directory, 'v%05d.jpg')], {
+  const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', '-i', V6A, '-vf', `fps=${FPS}`, path.join(directory, 'v%05d.png')], {
     stdio: 'inherit',
   });
   if (r.status !== 0) throw new Error('6A の動画を読めませんでした');
   return readdirSync(directory)
-    .filter((f) => f.endsWith('.jpg'))
+    .filter((f) => f.endsWith('.png'))
     .toSorted((a, b) => a.localeCompare(b))
     .map((f, i) => ({ file: path.join(directory, f), t: i / FPS }));
 }
@@ -162,7 +163,7 @@ async function shootBadge(page: Page, text: string, file: string): Promise<void>
 async function shootWide(page: Page, html: string, file: string): Promise<void> {
   await page.setContent(html, { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: file, type: 'jpeg', quality: 95 });
+  await page.screenshot({ path: file, type: 'png' });
 }
 
 /** 場面のコマの並びを作る。 */
@@ -362,7 +363,7 @@ try {
   const wide = await (await browser.newContext({ viewport: { width: FRAME.width / 2, height: FRAME.height / 2 }, deviceScaleFactor: 2 })).newPage();
   const parts: string[] = [];
   for (const [k, s] of SCENES.entries()) {
-    const back = path.join(WORK, `back-${k}.jpg`);
+    const back = path.join(WORK, `back-${k}.png`);
     await shootWide(wide, sceneHtml(s.caption), back);
     const out = path.join(WORK, `part-${k}.mp4`);
     const entries = sceneFrames(s, session, v6a);
@@ -375,7 +376,7 @@ try {
     parts.push(out);
   }
   // 終わりの札（絵の場所にも、札の同じところを重ねる）
-  const end = path.join(WORK, 'end.jpg');
+  const end = path.join(WORK, 'end.png');
   await shootWide(wide, endHtml(logo), end);
   const endOut = path.join(WORK, 'part-end.mp4');
   encodeScene(end, end, { x: 0, y: 0, w: FRAME.width, h: PICTURE_H, scale: 1 }, END_SEC, endOut, { phone: false });

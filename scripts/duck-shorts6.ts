@@ -379,8 +379,8 @@ try {
       win: WIN_SEC,
     }),
   );
-  const endA = join(RAW, 'end-a.jpg');
-  const endB = join(RAW, 'end-b.jpg');
+  const endA = join(RAW, 'end-a.png');
+  const endB = join(RAW, 'end-b.png');
   await shootEnd(page, '何色のカモが\nほしい？', endA);
   await shootEnd(page, 'この子に\n名前をつけて', endB);
   await browser.close();

@@ -374,9 +374,9 @@ try {
       outroDucks: outro.map((look) => grid(look, 'smile')),
     }),
   );
-  const endA = join(RAW, 'end-a.jpg');
-  const endB = join(RAW, 'end-b.jpg');
-  const endC = join(RAW, 'end-c.jpg');
+  const endA = join(RAW, 'end-a.png');
+  const endB = join(RAW, 'end-b.png');
+  const endC = join(RAW, 'end-c.png');
   await shootEnd(page, 'どの子が好き？\n1・2・3で教えて', endA);
   await shootEnd(page, 'AかBか\nコメントで教えて', endB);
   await shootEnd(page, 'ほかにどんな性格が\nありそう？', endC);

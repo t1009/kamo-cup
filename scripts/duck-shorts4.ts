@@ -169,8 +169,8 @@ try {
     .map((look) => ({ grid: grid(look, 'run1') }));
   const b = await record(page, cdp, RAW, 'b', () => page.evaluate(sceneB, { looks: montage, small }));
   // 終わりの札
-  const endA = join(RAW, 'end-a.jpg');
-  const endB = join(RAW, 'end-b.jpg');
+  const endA = join(RAW, 'end-a.png');
+  const endB = join(RAW, 'end-b.png');
   await shootEnd(page, 'どのカモが好き？\nコメントで教えて', endA);
   await shootEnd(page, '推しのカモは何番？\nコメントで教えて', endB);
   await browser.close();

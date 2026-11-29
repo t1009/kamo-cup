@@ -65,20 +65,21 @@ export interface Shot {
   at: number;
 }
 
-/** 画面の配信を受け始める（コマは raw/tag-00000.jpg …）。返す関数を呼ぶと止まり、書いたコマの一覧が返る。 */
+/** 画面の配信を受け始める（コマは raw/tag-00000.png …。劣化しない PNG で受ける。D350）。返す関数を呼ぶと止まり、書いたコマの一覧が返る。 */
 export async function startCapture(cdp: CDPSession, raw: string, tag: string): Promise<() => Promise<Shot[]>> {
   const frames: Shot[] = [];
   /** 届いたコマを書く（撮り終えたら外す。外さないと、次のシーンのコマまで入っていた）。 */
   // コマの時刻は、ブラウザが描いた時刻（metadata.timestamp。秒）を使う。届いた時刻だと、まとめて届いたはじめのコマが、ほぼ0秒になって消えていた（D328）
   const onFrame = (f: { data: string; sessionId: number; metadata?: { timestamp?: number } }) => {
-    const file = join(raw, `${tag}-${String(frames.length).padStart(5, '0')}.jpg`);
+    const file = join(raw, `${tag}-${String(frames.length).padStart(5, '0')}.png`);
     writeFileSync(file, Buffer.from(f.data, 'base64'));
     const at = Date.now() / 1000;
     frames.push({ file, w: f.metadata?.timestamp ?? at, at });
     void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
   };
   cdp.on('Page.screencastFrame', onFrame);
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 95, maxWidth: 1080, maxHeight: 1920, everyNthFrame: 1 });
+  // JPEG だと、色のまだらとブロックが、ドット絵を大きくしたときに目立った（D350）。コマは CSS の大きさ（360×640）で届くが、絵は CSS の整数倍で描いているのでドットは崩れない
+  await cdp.send('Page.startScreencast', { format: 'png', maxWidth: 1080, maxHeight: 1920, everyNthFrame: 1 });
   return async () => {
     await cdp.send('Page.stopScreencast').catch(() => undefined);
     cdp.off('Page.screencastFrame', onFrame);
@@ -94,10 +95,12 @@ export function timed(frames: Shot[], tail: number): { file: string; sec: number
   return frames.map((f, i) => ({ file: f.file, sec: (frames[i + 1]?.w ?? f.w + tail) - f.w }));
 }
 
-/** 「このコマを何秒出す」の並びを、30コマ／秒の連番の画像にする。 */
-export function toSequence(entries: { file: string; sec: number }[], dir: string, fps = 30): string {
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
+/** 「このコマを何秒出す」の並びを、30コマ／秒の連番の画像（PNG）にする。材料はすべて PNG（ffmpeg は連番の拡張子で読み方を決めるので、まぜられない。D350）。 */
+export function toSequence(entries: { file: string; sec: number }[], directory: string, fps = 30): string {
+  const other = entries.find((entry) => !entry.file.endsWith('.png'));
+  if (other) throw new Error(`動画の材料は PNG にする（D350）: ${other.file}`);
+  rmSync(directory, { recursive: true, force: true });
+  mkdirSync(directory, { recursive: true });
   const total = entries.reduce((a, e) => a + e.sec, 0);
   let k = 0;
   let end = entries[0]?.sec ?? 0;
@@ -105,14 +108,14 @@ export function toSequence(entries: { file: string; sec: number }[], dir: string
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / fps;
     while (t >= end && k < entries.length - 1) end += entries[++k]!.sec;
-    const to = join(dir, `s${String(i).padStart(5, '0')}.jpg`);
+    const to = join(directory, `s${String(i).padStart(5, '0')}.png`);
     try {
       linkSync(entries[k]!.file, to);
     } catch {
       copyFileSync(entries[k]!.file, to);
     }
   }
-  return join(dir, 's%05d.jpg');
+  return join(directory, 's%05d.png');
 }
 
 /** コマの並びと効果音（[名前, 秒]）から、mp4 を作る（BGM はレースの曲）。 */
@@ -180,7 +183,7 @@ export function endHtml(question: string, foot = END_FOOT): string {
 export async function shootEnd(page: Page, question: string, file: string, foot?: string): Promise<void> {
   await page.setContent(endHtml(question, foot), { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: file, type: 'jpeg', quality: 95 });
+  await page.screenshot({ path: file, type: 'png' });
 }
 
 /** 1つのシーンを撮る（ページでシーンを最後まで再生して、コマを返す）。 */

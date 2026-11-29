@@ -981,19 +981,19 @@ try {
   const cardCtx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3 });
   const cp = await cardCtx.newPage();
   const cards: Cards = {
-    title: join(RAW, 'card-title.jpg'),
-    end: join(RAW, 'card-end.jpg'),
-    endIntro: join(RAW, 'card-end-intro.jpg'),
-    explain: EXPLAIN.map((_, k) => join(RAW, `card-explain-${k}.jpg`)),
-    wideTitle: join(RAW, 'wide-title.jpg'),
-    wideEnd: join(RAW, 'wide-end.jpg'),
-    wideSide: TRAILER_TEXT.map((_, k) => join(RAW, `wide-side-${k}.jpg`)),
+    title: join(RAW, 'card-title.png'),
+    end: join(RAW, 'card-end.png'),
+    endIntro: join(RAW, 'card-end-intro.png'),
+    explain: EXPLAIN.map((_, k) => join(RAW, `card-explain-${k}.png`)),
+    wideTitle: join(RAW, 'wide-title.png'),
+    wideEnd: join(RAW, 'wide-end.png'),
+    wideSide: TRAILER_TEXT.map((_, k) => join(RAW, `wide-side-${k}.png`)),
   };
   /** 札を1枚撮る。 */
   const shoot = async (html: string, path: string) => {
     await cp.setContent(html.replace('{W}', '312'), { waitUntil: 'networkidle' });
     await cp.evaluate(() => document.fonts.ready);
-    await cp.screenshot({ path, type: 'jpeg', quality: 95 });
+    await cp.screenshot({ path, type: 'png' });
   };
   await shoot(cardHtml('title', BASE), cards.title);
   await shoot(cardHtml('end', BASE), cards.end);
@@ -1007,7 +1007,7 @@ try {
   const shootWide = async (html: string, path: string) => {
     await wp.setContent(html, { waitUntil: 'networkidle' });
     await wp.evaluate(() => document.fonts.ready);
-    await wp.screenshot({ path, type: 'jpeg', quality: 95 });
+    await wp.screenshot({ path, type: 'png' });
   };
   await shootWide(wideHtml('title', BASE), cards.wideTitle);
   await shootWide(wideHtml('end', BASE), cards.wideEnd);
@@ -1039,22 +1039,22 @@ try {
     captions.set(text, path);
   }
   await capCtx.close();
-  const shortsEnd = join(RAW, 'shorts-end.jpg');
+  const shortsEnd = join(RAW, 'shorts-end.png');
   const endCtx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3 });
   const endPage = await endCtx.newPage();
   await endPage.setContent(shortsEndHtml(BASE), { waitUntil: 'networkidle' });
   await endPage.evaluate(() => document.fonts.ready);
-  await endPage.screenshot({ path: shortsEnd, type: 'jpeg', quality: 95 });
+  await endPage.screenshot({ path: shortsEnd, type: 'png' });
   // 案3の終わりの札（D301）
   const endsV3 = new Map<string, string>();
   for (const [key, q] of [
     ['endA', '勝ったのは何番？\n答えは固定コメントで'],
     ['endB', 'このカモに\n名前をつけるなら？'],
   ] as const) {
-    const path = join(RAW, `shorts3-${key}.jpg`);
+    const path = join(RAW, `shorts3-${key}.png`);
     await endPage.setContent(shortsEndHtmlV3(BASE, q), { waitUntil: 'networkidle' });
     await endPage.evaluate(() => document.fonts.ready);
-    await endPage.screenshot({ path, type: 'jpeg', quality: 95 });
+    await endPage.screenshot({ path, type: 'png' });
     endsV3.set(key, path);
   }
   await endCtx.close();

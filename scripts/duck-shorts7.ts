@@ -448,8 +448,8 @@ try {
       t: B,
     }),
   );
-  const endA = join(RAW, 'end-a.jpg');
-  const endB = join(RAW, 'end-b.jpg');
+  const endA = join(RAW, 'end-a.png');
+  const endB = join(RAW, 'end-b.png');
   await shootEnd(page, 'どの子がほしい？\n1〜4でコメント', endA, `毎日0時に、あなたの卵が届く<br>${FOOT}`);
   await shootEnd(page, '毎時0分に\n予想レース（無料pt）', endB, `あなたの予想は当たった？<br>${FOOT}`);
   await browser.close();

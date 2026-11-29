@@ -85,7 +85,7 @@ function Footage({ dir, scene }: Readonly<{ dir: string; scene: Scene }>) {
       }}
     >
       <Img
-        src={staticFile(`${dir}/${scene.id}/${k}.jpg`)}
+        src={staticFile(`${dir}/${scene.id}/${k}.png`)}
         style={{ ...PIXEL, position: 'absolute', left: -crop.x * px, top: -crop.y * px, width: SIZE.width * scene.zoom, height: SIZE.height * scene.zoom }}
       />
     </div>
