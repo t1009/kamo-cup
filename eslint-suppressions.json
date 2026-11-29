@@ -1230,9 +1230,6 @@
     "unicorn/no-array-sort": {
       "count": 3
     },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
     "unicorn/no-useless-undefined": {
       "count": 1
     },
@@ -1629,7 +1626,7 @@
       "count": 202
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 141
+      "count": 140
     },
     "sonarjs/no-redundant-optional": {
       "count": 2
@@ -1668,7 +1665,7 @@
       "count": 1
     },
     "unicorn/no-negated-condition": {
-      "count": 36
+      "count": 35
     },
     "unicorn/no-unreadable-iife": {
       "count": 1
@@ -2501,14 +2498,8 @@
     }
   },
   "tests/kamo-api.test.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
     "sonarjs/misplaced-loop-counter": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/no-hardcoded-ip": {
       "count": 1
@@ -2522,14 +2513,8 @@
     "unicorn/new-for-builtins": {
       "count": 3
     },
-    "unicorn/no-array-callback-reference": {
-      "count": 2
-    },
-    "unicorn/no-array-method-this-argument": {
-      "count": 2
-    },
     "unicorn/no-negated-condition": {
-      "count": 5
+      "count": 3
     },
     "unicorn/no-useless-spread": {
       "count": 1
@@ -2540,11 +2525,8 @@
     "unicorn/prefer-code-point": {
       "count": 1
     },
-    "unicorn/prefer-split-limit": {
-      "count": 1
-    },
     "unicorn/prevent-abbreviations": {
-      "count": 9
+      "count": 6
     }
   },
   "tests/kamo-auth-x.test.ts": {

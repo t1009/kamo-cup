@@ -3,6 +3,7 @@
  * 画面の文と置き場所は main.ts。ここは仕組みだけ（どのブラウザでも、使えなければ静かに何もしない）。
  */
 import { decodeBase64urlIgnorePadding } from '@oslojs/encoding';
+import { remember } from './store.ts';
 
 /** Chrome・Edge（Android・パソコン）が出す「ホーム画面に置ける」の合図。標準の型にないので、使う分だけ書く。 */
 interface InstallPromptEvent extends Event {
@@ -87,11 +88,7 @@ export async function promptInstall(): Promise<boolean> {
 
 /** 「あとで」を選んだ（この端末では、もう案内しない）。 */
 export function chooseLater(): void {
-  try {
-    localStorage.setItem(LATER_KEY, '1');
-  } catch {
-    /* その場だけ */
-  }
+  remember(LATER_KEY, '1');
 }
 /** 前に「あとで」を選んだか（保存できない端末では選んでいないことにする）。 */
 function laterChosen(): boolean {

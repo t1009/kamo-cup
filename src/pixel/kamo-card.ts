@@ -8,6 +8,7 @@ import { drawWordmark } from './logo.ts';
 import { duckGrid, type Frame } from '../web/duck/look.ts';
 import { rng, type Stage } from '../core/duckrace.ts';
 import { FRAME_COLORS, STAGE_STYLES } from '../core/duckshop.ts';
+import { rankWords } from '../core/duckrank.ts';
 import { SPRITES } from '../generated/art.ts';
 
 /**
@@ -100,6 +101,8 @@ export interface KamoCardData {
   title: string;
   /** 順位が本物のプレイヤーとの比べか（D211: 人が少ないうちの、でたらめに育てたカモとの比べは出さない）。 */
   rankReal?: boolean;
+  /** 本物のプレイヤーの中での着と人数（D342。3人から「〇人中 △位」をいちばん大きく）。 */
+  place?: { n: number; of: number } | null;
   readHits: number;
   readOf: number;
   /** 決勝であなたのカモに賭けて外れた見物人の数（決勝に出ていなければ null）。 */
@@ -282,7 +285,7 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
     drawText(r, lab, x + Math.round((L.box - textWidth(lab) * ls) / 2), BY + 58, 'cream', ls);
   });
 
-  // 本物のプレイヤーと比べたときは「上位〇%」をいちばん大きく（D316。辛口レビューの「上位〇%が見つからない」。AGENTS.md の「珍しさが一目で分かる」）。
+  // 本物のプレイヤーと比べたときは「上位〇%」（3〜29人の日は「〇人中 △位」。D342）をいちばん大きく（D316。辛口レビューの「上位〇%が見つからない」。AGENTS.md の「珍しさが一目で分かる」）。
   // 「〇人の中で」と肩書きは、その上に小さく。比べる人が少ないうち（でたらめに育てたカモとの比べ）は、前のとおり肩書きをいちばん大きく（D211）
   const rank = rankBig(d);
   if (rank) {
@@ -446,7 +449,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   // そのカモだけの肩書き（いちばん大きく。D211）と、本物の順位（あるときだけ）
   // マスの下の格の字と、肩書きの見出しのあいだを少しあける（D241）
   y += box + 80;
-  // 本物の順位があるときは「上位〇%」をいちばん大きく（D316）。ないときは肩書きをいちばん大きく（D211）
+  // 本物の順位があるときは「上位〇%」か「〇人中 △位」をいちばん大きく（D316・D342）。ないときは肩書きをいちばん大きく（D211）
   const rank = rankBig(d);
   if (rank) {
     drawCenter(r, rank.of, CX, y, 'cream', 3);
@@ -477,11 +480,9 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
 /** 縦のカードで、肩書きを書ける幅（ドット）。 */
 const STORY_TITLE_W = 960;
 
-/** 本物のプレイヤーと比べた順位（大きく出す「上位〇%」と、小さく添える「〇人の中で」。でたらめに育てたカモとの比べなら null。D211・D316）。 */
+/** 本物のプレイヤーと比べた順位（大きく出す「上位〇%」か「〇人中 △位」と、小さく添える言葉。でたらめに育てたカモとの比べなら null。D211・D316・D342）。 */
 function rankBig(d: KamoCardData): { big: string; of: string } | null {
-  if (!d.rankReal) return null;
-  const n = d.trials.toLocaleString('en-US');
-  return d.en ? { big: `Top ${d.topPercent}%`, of: `of ${n} players` } : { big: `上位 ${d.topPercent}%`, of: `${n}人の中で` };
+  return rankWords({ real: d.rankReal ?? false, topPercent: d.topPercent, trials: d.trials, place: d.place ?? null }, d.en ?? false);
 }
 
 /** 文字が幅に収まる、いちばん大きい倍率（どれも収まらなければ、いちばん小さいもの）。 */

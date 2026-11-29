@@ -5,161 +5,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 // サーバーがゴースト500羽と比べる（約3秒）ので、ほかのテストと並んで重いときも間に合うように
 vi.setConfig({ testTimeout: 30_000 });
-import { deflateSync } from 'node:zlib';
-import { createApp } from '../src/server/app.ts';
-import { makeCtx } from './helpers.ts';
-import { GHOST_TRIALS_MAX, GHOST_TRIALS_MIN, careerScore, closeSeason, newCareer, raceOptions, type Career, type Rival } from '../src/core/duckrace.ts';
+import { GHOST_TRIALS_MAX, GHOST_TRIALS_MIN, careerScore, newCareer, type Career, type Rival } from '../src/core/duckrace.ts';
 import { HANDICAP_BACK, HCAP_LABEL, handicapStep } from '../src/core/duckversus.ts';
 import { credit } from '../src/server/kamowallet.ts';
 import { careerHead, playTurn, quizHits, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
-
-const START = '2026-11-13T10:00:00+09:00';
-
-/** テスト用のサーバー（時計を動かせる。送りすぎの制限はゆるめる）。 */
-function setup() {
-  const { ctx, clock } = makeCtx(START);
-  const app = createApp({
-    ctx,
-    adminToken: 'x',
-    salt: 'salt',
-    publicOrigin: 'https://kamo.example',
-    deflate: (raw) => Promise.resolve(new Uint8Array(deflateSync(raw))),
-    duckHtml: () => Promise.resolve('<!doctype html><html><head><title>KAMO CUP</title><!--OGP--></head><body></body></html>'),
-    getIp: (c) => c.req.header('x-test-ip') ?? '203.0.113.5',
-    // 今日の卵（D147）は1日のうちに続けて走るので、同じ1分に送る数が多い
-    rateLimitPerMin: 10_000,
-  });
-  return { app, ctx, clock };
-}
-
-/** 1つのブラウザのふり。cookie を引き継いで、GET か POST を送る。 */
-function browser(app: ReturnType<typeof setup>['app'], ip = '203.0.113.5') {
-  let cookie = '';
-  return async (path: string, body?: unknown, raw?: string) => {
-    const res = await app.request(path, {
-      method: body === undefined && raw === undefined ? 'GET' : 'POST',
-      headers: { 'content-type': 'application/json', cookie, 'x-test-ip': ip },
-      body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
-    });
-    const set = res.headers.get('set-cookie');
-    if (set) cookie = set.split(';')[0]!;
-    return res;
-  };
-}
-
-/** 画面と同じように、鍵を使って引退まで遊ぶ。 */
-function playLocally(key: string, date: string, name = 'ガー子'): { c: Career; turns: TurnChoice[] } {
-  let c: Career = { ...newCareer(date, key), name };
-  const turns: TurnChoice[] = [];
-  for (let k = 0; c.stage !== 'retired'; k++) {
-    const t: TurnChoice = {
-      option: raceOptions(c, key).length - 1,
-      training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!,
-      food: 'pan',
-      ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}),
-    };
-    turns.push(t);
-    c = playTurn(c, key, t).career;
-  }
-  return { c, turns };
-}
-
-const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' } as const;
-
-/** その手順の次の1戦（画面と同じ選び方。いちばん下のレース・調教は順番・エサはパン・作戦は差し）。 */
-function defaultChoice(c: Career, key: string, k: number): { turn: TurnChoice; rivals?: Rival[] } {
-  return {
-    turn: {
-      option: raceOptions(c, key).length - 1,
-      training: (['run', 'swim', 'fly', 'rest'] as const)[k % 4]!,
-      food: 'pan',
-      ...(c.stage !== 'maiden' ? { tactic: 'sashi' as const } : {}),
-    },
-  };
-}
-
-/** サーバーに残ったシーズンから、画面と同じようにカモを作りなおす（自動マッチングの相手と、21時の G1 の組もふくむ）。 */
-function replaySeason(
-  key: string,
-  week: string,
-  name: string,
-  v: { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> },
-): Career {
-  let c: Career = { ...newCareer(week, key), name };
-  for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? (v.matches[String(t.match)] ?? []) : [], t.cup ? v.cups[String(t.cup)] : undefined).career;
-  return c;
-}
-
-/** その週の初めから k 日目の日付。 */
-const dayOf = (week: string, k: number) => new Date(Date.parse(`${week}T00:00:00Z`) + k * 86_400e3).toISOString().slice(0, 10);
-
-/**
- * 今日の卵（D147）を、画面と同じように続けて走る。G1 に上がって夜を待つことになったら、21時5分にして、夜の KAMO CUP をサーバーが走らせる。
- * 今夜の出走表が決まったあとに G1 に上がったら、その場で CPU の G1 を走る（画面と同じ）。時計は元に戻す。最後に、引退の記録を送る run() を返す。
- * play を渡すと、その手順をそのまま送る（はねられたらそこまで）。そのときは、出走表が決まったあと（20時40分）に走るので、G1 はその場の CPU の G1。
- */
-async function season(
-  s: ReturnType<typeof setup>,
-  b: ReturnType<typeof browser>,
-  opt: {
-    name?: string;
-    choose?: (c: Career, key: string, k: number) => { turn: TurnChoice; rivals?: Rival[] };
-    play?: (key: string, week: string) => { c: Career; turns: TurnChoice[] };
-    map?: (t: TurnChoice, k: number) => TurnChoice;
-  } = {},
-) {
-  const me = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };
-  const week = me.today;
-  const name = opt.name ?? 'ガー子';
-  const saved = s.clock.t;
-  let c: Career = { ...newCareer(week, me.key), name };
-  let turns: TurnChoice[] = [];
-  const fixed = opt.play ? opt.play(me.key, week) : null;
-  if (fixed) {
-    s.clock.set(`${week}T20:40:00+09:00`);
-    await b('/api/kamo/season');
-    for (const [k, t0] of fixed.turns.entries()) {
-      const t = opt.map ? opt.map(t0, k) : t0;
-      await b('/api/kamo/season/slot', { kind: 'free' });
-      if ((await b('/api/kamo/season/turn', { week, name, turn: t })).status !== 200) break;
-      turns.push(t);
-    }
-  } else {
-    s.clock.set(`${week}T10:00:00+09:00`);
-    for (let guard = 0; guard < 14 && c.stage !== 'retired'; guard++) {
-      if (c.stage === 'kessho') {
-        const v0 = (await (await b('/api/kamo/season')).json()) as { g1Wait: boolean };
-        if (v0.g1Wait) {
-          // 21時の KAMO CUP（ひとりの夜は、足りない分を埋めた G1）。発走のあとに開くと、サーバーが走らせて残す
-          s.clock.set(`${week}T21:05:00+09:00`);
-          const v = (await (await b('/api/kamo/season')).json()) as { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> };
-          turns = v.turns;
-          c = replaySeason(me.key, week, name, v);
-          continue;
-        }
-      }
-      const pick = (opt.choose ?? defaultChoice)(c, me.key, turns.length);
-      const t = opt.map ? opt.map(pick.turn, turns.length) : pick.turn;
-      await b('/api/kamo/season/slot', { kind: 'free' });
-      if ((await b('/api/kamo/season/turn', { week, name, turn: t })).status !== 200) break;
-      turns.push(t);
-      c = playTurn(c, me.key, t, false, pick.rivals ?? []).career;
-    }
-  }
-  s.clock.t = saved;
-  if (fixed) c = fixed.c;
-  // 終わらなかったカモは、次の日に「走った分で終える」形で送る（日が終わったカモと同じ。D147）
-  const stuck = !fixed && c.stage !== 'retired';
-  if (stuck) c = closeSeason(c);
-  const run = async (extra: Record<string, unknown> = {}) => {
-    const now = s.clock.t;
-    if (stuck) s.clock.set(`${dayOf(week, 1)}T10:00:00+09:00`);
-    const res = await b('/api/kamo/run', { date: week, eggNo: 0, name, turns, quiz: QUIZ, ...extra });
-    s.clock.t = now;
-    return res;
-  };
-  return { ...me, week, c, turns, run };
-}
+import { QUIZ, browser, dayOf, playLocally, replaySeason, season, setup } from './kamo-kit.ts';
 
 describe('KAMO CUP のサーバー', () => {
   it('鍵と今日の日付をくれる。同じ人には同じ鍵', async () => {
@@ -196,7 +46,7 @@ describe('KAMO CUP のサーバー', () => {
   it('ヒントはいつも出すので、画面が「ヒントなし」を送っても「自力読み」は残らない（D207。結果は同じ）', async () => {
     const s = setup();
     const b = browser(s.app);
-    const { c, run } = await season(s, b, { map: (t) => ({ ...t, nohint: true }) as TurnChoice });
+    const { c, run } = await season(s, b, { adjust: (t) => ({ ...t, nohint: true }) as TurnChoice });
     const row = (await (await run()).json()) as { nohint: number; score: number };
     expect(row.nohint).toBe(0);
     expect(row.score).toBeCloseTo(careerScore(c));
@@ -324,7 +174,7 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     const html = await page.text();
     expect(html).toContain(`https://kamo.example/og/k/${row.id}.png`);
     expect(html).toContain('<title>ポチャ丸：');
-    expect(html).toContain(`上位${row.top_percent}%`);
+    expect(html).not.toContain('上位'); // ゴーストと比べた%は、説明文にも出さない（D211・D342）
     const png = await b(`/og/k/${row.id}.png`);
     expect(png.status).toBe(200);
     expect(png.headers.get('content-type')).toBe('image/png');
@@ -364,11 +214,12 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     const s = setup();
     const b = browser(s.app);
     const { run } = await season(s, b, { name: 'Gary' });
-    const row = (await (await run({ lang: 'en' })).json()) as { id: number; lang: string; top_percent: number };
+    const row = (await (await run({ lang: 'en' })).json()) as { id: number; lang: string };
     expect(row.lang).toBe('en');
     const html = await (await b(`/k/${row.id}`)).text();
     expect(html).toContain('<title>Gary: ');
-    expect(html).toContain(`Top ${row.top_percent}%`);
+    expect(html).toContain('Duck racing in pixel art');
+    expect(html).not.toContain('Top '); // ゴーストと比べた%は書かない（D211・D342）
     expect((await b(`/og/k/${row.id}.png`)).status).toBe(200);
     // 言語を送らなければ日本語
     const b2 = browser(s.app, '198.51.100.7');
@@ -610,7 +461,7 @@ describe('自動マッチング（D078）', () => {
     const week = ma.today;
     const ms = (await (await a('/api/kamo/match', { date: week, eggNo: 0, raceNo: 1, stage: 'maiden' })).json()) as Match;
     // 1レース目に、2レース目の相手の番号をつける（1戦目から受け付けない）
-    const { turns, run } = await season(s, a, { map: (t, k) => (k === 0 ? { ...t, match: ms.id } : t) });
+    const { turns, run } = await season(s, a, { adjust: (t, k) => (k === 0 ? { ...t, match: ms.id } : t) });
     // 1戦目からはねられて、何も残らない
     expect(turns).toHaveLength(0);
     expect((await run()).status).toBe(400);

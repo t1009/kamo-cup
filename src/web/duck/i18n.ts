@@ -5,6 +5,7 @@
  * 言語は ?lang=en / ?lang=ja、前に選んだもの、ブラウザの言語の順で決める。
  */
 import { EN } from './strings-en.ts';
+import { remember } from './store.ts';
 
 export type Lang = 'ja' | 'en';
 
@@ -54,11 +55,7 @@ export function enPunct(html: string): string {
 
 /** 言語を切り替えて、開き直す（遊んでいる途中は、続きから）。 */
 export function setLang(l: Lang): void {
-  try {
-    localStorage.setItem('kamo_lang', l);
-  } catch {
-    /* その場だけ */
-  }
+  remember('kamo_lang', l);
   const u = new URL(location.href);
   u.searchParams.set('lang', l);
   location.href = u.toString();

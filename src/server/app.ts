@@ -60,6 +60,7 @@ import {
   studCandidates,
 } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
+import { rankWords } from '../core/duckrank.ts';
 import { joinRoom, openRoom, placeRoomPick, roomPredictView, roomState } from './kamoroom.ts';
 import { subscribePush, unsubscribePush, type Vapid } from './kamopush.ts';
 import { lookName } from '../web/duck/look.ts';
@@ -637,9 +638,12 @@ export function createApp(deps: AppDeps) {
     if (run) {
       const d = cardDataOf(run, '');
       title = d.en ? `${run.name}: ${d.head} | KAMO CUP` : `${run.name}：${run.head}｜KAMO CUP`;
+      // 順位は本物のプレイヤーと比べたときだけ（D211・D342。ゴーストと比べた%は書かない）
+      const rank = rankWords({ real: d.rankReal, topPercent: d.topPercent, trials: d.trials, place: d.place }, d.en)?.short;
+      const lead = [d.title, ...(rank ? [rank] : [])].join(d.en ? ' · ' : '・');
       desc = d.en
-        ? `Top ${d.topPercent}% (${d.title}) of ${d.trials.toLocaleString('en-US')} ducks. Duck racing in pixel art, no money involved. Want to raise one?`
-        : `${d.trials.toLocaleString('en-US')}羽の中で上位${d.topPercent}%（${d.title}）。ドット絵のカモを育てて走らせるゲーム。あなたも育ててみる？`;
+        ? `${lead}. Duck racing in pixel art, no money involved. Want to raise one?`
+        : `${lead}。ドット絵のカモを育てて走らせるゲーム。あなたも育ててみる？`;
       img = `${deps.publicOrigin}/og/k/${run.id}.png`;
     }
     const meta = [

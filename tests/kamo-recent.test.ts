@@ -1,6 +1,6 @@
 /**
  * 最近引退したカモ（D329）のサーバーのテスト。持ち主の「KAMOCUP内でコミュニティみたいに、カモの引退カードを他の人からも見られるようにしたい。最近引退したカモみたいなかんじで」。
- * - /api/kamo/runs/recent: みんなの引退の記録を新しい順に（上限あり）。名前・見た目・見出し・持ち主のニックネーム・上位〇%・日付
+ * - /api/kamo/runs/recent: みんなの引退の記録を新しい順に（上限あり）。名前・見た目・見出し・持ち主のニックネーム・順位の材料（D342）・日付
  * - 持ち主の番号・回線・手順など、公開しないものは出さない
  */
 import { describe, expect, it } from 'vitest';
@@ -49,10 +49,20 @@ describe('最近引退したカモ（D329）', () => {
     const r = (await (await app.request('/api/kamo/runs/recent')).json()) as Recent;
     expect(r.runs).toHaveLength(RECENT_RUNS_MAX);
     const top = RECENT_RUNS_MAX + 5;
-    expect(r.runs[0]).toMatchObject({ name: `カモ${top}`, look: top, head: 'G1 1着', owner: ownerNickname(`p${top}`), topPercent: 12, date: '2026-11-27' });
+    expect(r.runs[0]).toMatchObject({ name: `カモ${top}`, look: top, head: 'G1 1着', owner: ownerNickname(`p${top}`), date: '2026-11-27' });
+    // 順位は言葉にする材料だけ。ゴーストと比べた%は「本物ではない」と分かるように返す（画面は出さない。D211・D342）
+    expect(r.runs[0]!.rank).toEqual({ real: false, topPercent: 12, trials: 500, place: null });
     expect(typeof r.runs[0]!.id).toBe('number');
     expect(r.runs.map((x) => x.name)).toEqual(Array.from({ length: RECENT_RUNS_MAX }, (_, i) => `カモ${top - i}`));
     for (const x of r.runs) for (const key of ['player_id', 'network_key', 'turns', 'score']) expect(x).not.toHaveProperty(key);
+  });
+
+  it('本物のプレイヤーとの順位（30人から）と、着と人数（D342）を返す', async () => {
+    const { app, ctx } = setup();
+    await addRun(ctx, 1);
+    await ctx.db.run("UPDATE kamo_run SET rank_kind = 'real', trials = 40, rank_place = 3, rank_total = 40");
+    const r = (await (await app.request('/api/kamo/runs/recent')).json()) as Recent;
+    expect(r.runs[0]!.rank).toEqual({ real: true, topPercent: 12, trials: 40, place: { n: 3, of: 40 } });
   });
 
   it('記録がなければ空', async () => {

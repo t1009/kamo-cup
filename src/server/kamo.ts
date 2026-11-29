@@ -42,7 +42,7 @@ import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceCapOn, raceGapOn,
 import { careerTitle } from '../core/ducktitle.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
-import { FRAME_COLORS, STAGE_STYLES, hatOfDeco } from '../core/duckshop.ts';
+import { decoOf } from '../core/duckshop.ts';
 import { credit, dressFor, equipOf, prizeCredited } from './kamowallet.ts';
 import { EN } from '../web/duck/strings-en.ts';
 import { toEnglish } from '../web/duck/trx.ts';
@@ -132,6 +132,9 @@ export interface RunRow {
   top_percent: number | null;
   trials: number | null;
   rank_kind: string | null;
+  /** 本物のプレイヤーの中での着と人数（D342。自分をふくむ。順位のない卵と古い記録は null）。 */
+  rank_place: number | null;
+  rank_total: number | null;
   /** 覚えていたわざ（Waza の配列の JSON）。 */
   waza: string | null;
   /** ヒントを出さずに育てた（1。D207 でヒントはいつも出すようにしたので、新しい記録はいつも 0）。 */
@@ -550,7 +553,17 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     return { top: topPercentOf(g.better, g.trials), trials: g.trials, kind: 'ghost' };
   };
   const rank = real && real.topPercent !== null ? { top: real.topPercent, trials: real.total, kind: 'real' } : (ghost() ?? (await fresh()));
-  await ctx.db.run('UPDATE kamo_run SET top_percent = ?, trials = ?, rank_kind = ? WHERE id = ?', rank.top, rank.trials, rank.kind, row.id);
+  // 本物のプレイヤーの中での着と人数も残す（D342。30人に届かない日も、3人から「〇人中 △位」をカードに出す）
+  const kept = { top_percent: rank.top, trials: rank.trials, rank_kind: rank.kind, rank_place: real && real.better + 1, rank_total: real?.total ?? null };
+  await ctx.db.run(
+    'UPDATE kamo_run SET top_percent = ?, trials = ?, rank_kind = ?, rank_place = ?, rank_total = ? WHERE id = ?',
+    kept.top_percent,
+    kept.trials,
+    kept.rank_kind,
+    kept.rank_place,
+    kept.rank_total,
+    row.id,
+  );
   // pt: 賞金と珍しさ pt（記録ごとに1回だけ。D103）。1戦ごとにもう入れた賞金は引く（D210）。
   // 2羽目からは、賞金は3分の1で、珍しさ pt はない（順位に入らないおかわり。D221）
   const paid = await prizeCredited(ctx, who.playerId, input.date, input.eggNo);
@@ -563,7 +576,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     Math.max(0, prizePt(input.date, input.eggNo, Number(row.prize)) - paid) + (counted ? rarityPoints(rank.top) : 0),
     row.name,
   );
-  return { ...row, top_percent: rank.top, trials: rank.trials, rank_kind: rank.kind };
+  return { ...row, ...kept };
 }
 
 /** 走ったレースを残す: ゴースト（ほかの人の相手）・留守のあいだの成績と宿敵・図鑑（一緒に走った見た目）。今日の卵の1戦ごとに呼ぶ。 */
@@ -694,6 +707,7 @@ export function cardDataOf(
   trials: number;
   title: string;
   rankReal: boolean;
+  place: { n: number; of: number } | null;
   readHits: number;
   readOf: number;
   losers: null;
@@ -749,6 +763,7 @@ export function cardDataOf(
     // そのカモだけの肩書き（D211）。カモの記録が残っていない古い引退は、前の二つ名
     title: (en ? run.title_en : run.title_ja) ?? tx(rarityTitle(top)),
     rankReal: run.rank_kind === 'real',
+    place: typeof run.rank_place === 'number' && typeof run.rank_total === 'number' ? { n: run.rank_place, of: run.rank_total } : null,
     readHits: run.read_hits,
     readOf: 3,
     losers: null,
@@ -761,22 +776,6 @@ export function cardDataOf(
     nohint: run.nohint === 1,
     ...deco,
   };
-}
-
-/** 記録の飾り（JSON）から、カードの枠と背景と、かぶりもの（D214。1〜9）。知らない名前は捨てる。 */
-function decoOf(raw: string | null): { frame?: string; stage?: string; hat?: number } {
-  if (!raw) return {};
-  try {
-    const d = JSON.parse(raw) as { frame?: unknown; stage?: unknown; hat?: unknown };
-    const hat = typeof d.hat === 'string' ? hatOfDeco(d.hat) : null;
-    return {
-      ...(typeof d.frame === 'string' && d.frame in FRAME_COLORS ? { frame: d.frame } : {}),
-      ...(typeof d.stage === 'string' && d.stage in STAGE_STYLES ? { stage: d.stage } : {}),
-      ...(hat !== null ? { hat } : {}),
-    };
-  } catch {
-    return {};
-  }
 }
 
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

@@ -112,3 +112,19 @@ export const STAGE_STYLES: Record<string, { sky: string; dots: readonly string[]
 export const INVITE_PT = 100;
 export const INVITE_PER_DAY = 3;
 export const INVITE_DAYS = 7;
+
+/** 記録の飾り（JSON）から、カードの枠と背景と、かぶりもの（D214。1〜9）。知らない名前は捨てる。 */
+export function decoOf(raw: string | null): { frame?: string; stage?: string; hat?: number } {
+  if (!raw) return {};
+  try {
+    const d = JSON.parse(raw) as { frame?: unknown; stage?: unknown; hat?: unknown };
+    const hat = typeof d.hat === 'string' ? hatOfDeco(d.hat) : null;
+    return {
+      ...(typeof d.frame === 'string' && d.frame in FRAME_COLORS ? { frame: d.frame } : {}),
+      ...(typeof d.stage === 'string' && d.stage in STAGE_STYLES ? { stage: d.stage } : {}),
+      ...(hat === null ? {} : { hat }),
+    };
+  } catch {
+    return {};
+  }
+}

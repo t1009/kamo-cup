@@ -5,6 +5,8 @@
  */
 import type { GameCtx } from './ctx.ts';
 import { ownerNickname } from '../core/duckrace.ts';
+import type { RankFacts } from '../core/duckrank.ts';
+import { GHOST_TRIALS } from './kamo.ts';
 
 /** 出す数の上限（新しい順）。 */
 export const RECENT_RUNS_MAX = 20;
@@ -17,13 +19,26 @@ export interface RecentRun {
   look: number;
   head: string;
   owner: string;
-  topPercent: number | null;
+  /** 順位の言葉の材料（D342。画面が rankWords で言葉にする。ゴーストと比べた順位は real: false で、画面は出さない）。順位のない古い記録は null。 */
+  rank: RankFacts | null;
 }
 
 /** みんなの引退の記録を、新しい順に上限まで。 */
 export async function recentRuns(ctx: GameCtx): Promise<RecentRun[]> {
-  const rows = await ctx.db.all<{ id: number; player_id: string; date: string; name: string; look: number; head: string; top_percent: number | null }>(
-    'SELECT id, player_id, date, name, look, head, top_percent FROM kamo_run ORDER BY created_at DESC, id DESC LIMIT ?',
+  const rows = await ctx.db.all<{
+    id: number;
+    player_id: string;
+    date: string;
+    name: string;
+    look: number;
+    head: string;
+    top_percent: number | null;
+    trials: number | null;
+    rank_kind: string | null;
+    rank_place: number | null;
+    rank_total: number | null;
+  }>(
+    'SELECT id, player_id, date, name, look, head, top_percent, trials, rank_kind, rank_place, rank_total FROM kamo_run ORDER BY created_at DESC, id DESC LIMIT ?',
     RECENT_RUNS_MAX,
   );
   return rows.map((r) => ({
@@ -33,6 +48,18 @@ export async function recentRuns(ctx: GameCtx): Promise<RecentRun[]> {
     look: Number(r.look),
     head: r.head,
     owner: ownerNickname(r.player_id),
-    topPercent: r.top_percent === null ? null : Number(r.top_percent),
+    rank: r.top_percent === null ? null : rankFacts({ ...r, top_percent: r.top_percent }),
   }));
+}
+
+/** 記録の行から、順位の言葉の材料を作る（D342）。 */
+function rankFacts(r: {
+  top_percent: number;
+  trials: number | null;
+  rank_kind: string | null;
+  rank_place: number | null;
+  rank_total: number | null;
+}): RankFacts {
+  const place = r.rank_place !== null && r.rank_total !== null ? { n: Number(r.rank_place), of: Number(r.rank_total) } : null;
+  return { real: r.rank_kind === 'real', topPercent: Number(r.top_percent), trials: Number(r.trials ?? GHOST_TRIALS), place };
 }

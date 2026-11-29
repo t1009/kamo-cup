@@ -635,7 +635,6 @@ export const EN: Record<string, string> = {
   読み当て: 'Read',
   '（1戦ごとに入っています）': ' (added after each race)',
   '＋ 珍しさ': '+ rarity',
-  '今日の卵を育てた{t}人の中で、上位{p}%': "Top {p}% of {t} players who raised today's egg",
   このカモの賞金: "This duck's prize",
   このカモを引退させる: 'Retire this duck',
   今夜21時のレースを予想する: "Predict tonight's 21:00 race",
@@ -1430,8 +1429,8 @@ export const EN: Record<string, string> = {
   今日の順位: "Today's standings",
   '上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、毎日0時にリセット':
     'Ranked by class reached, then G1 place, then graded earnings, then how fast you moved up. Changes after every race; resets at midnight',
-  '引退カードの「上位〇%」は、今日の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です':
-    'Until 30 players finish today\'s egg, the "Top %" on retirement cards compares you with 500 randomly raised copies of your egg',
+  '引退カードの順位は、同じ卵を引退まで育てた人が3人からは「〇人中 △位」、30人からは「上位〇%」です':
+    'Retirement cards show your place once 3 players finish the same egg, and "Top %" from 30 players',
   昨日の殿堂: "yesterday's hall of fame",
   'お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。':
     "Pixel-art duck racing, no money involved. Raise today's egg and climb from maiden to G1, one race a day.",

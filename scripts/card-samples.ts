@@ -83,6 +83,11 @@ const hitEn: HitCardData = { ...hitEx, en: true, dayLabel: 'Nov 18 night', raceN
 await save('retire-win', renderKamoCard(retire));
 await save('retire-lose', renderKamoCard(lose));
 await save('retire-tall', renderKamoCardTall(retire));
+// 本物のプレイヤーが30人に届かない日の「〇人中 △位」（D342）
+const few: KamoCardData = { ...retire, rankReal: false, topPercent: 40, trials: 300, place: { n: 2, of: 7 } };
+await save('retire-place', renderKamoCard(few));
+await save('retire-place-tall', renderKamoCardTall(few));
+await save('retire-place-en', renderKamoCard({ ...few, en: true }));
 await save('hit-win', renderHitCard(hitWin));
 await save('hit-exacta', renderHitCard(hitEx));
 await save('hit-wide', renderHitCard(hitWide));

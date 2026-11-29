@@ -137,11 +137,11 @@ describe('コーディング規約（D177）', () => {
     const CEILING: Record<string, number> = {
       'scripts/duck-video.ts': 1192,
       'src/core/duckrace.ts': 4022,
-      'src/server/kamo.ts': 1209,
+      'src/server/kamo.ts': 1208,
       'src/server/kamocup.ts': 967,
-      'src/web/duck/main.ts': 6542,
+      'src/web/duck/main.ts': 6518,
       'tests/e2e/kamo-flow.ts': 1535,
-      'tests/kamo-api.test.ts': 981,
+      'tests/kamo-api.test.ts': 832,
     };
     const over = Object.entries(CEILING)
       // 行数は改行の数（wc -l と同じ数え方）

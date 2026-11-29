@@ -8,6 +8,7 @@
  * ファイルがまだ読めていないとき・読めないとき（オフラインなど）は、前の合成音（sound-data.ts の楽譜）で鳴らす。
  */
 import { BGM, SFX, noteFreq, parseScore, type BgmName, type SfxName } from './sound-data.ts';
+import { remember } from './store.ts';
 
 /** 音の出し方（off: 出さない、se: 効果音だけ、all: 効果音と BGM）。 */
 
@@ -79,19 +80,15 @@ export function soundOn(): boolean {
 }
 
 /** 設定を端末に覚える（覚えられなくても、その場では効く）。 */
-function remember(): void {
-  try {
-    localStorage.setItem('kamo_bgm', musicOn ? '1' : '0');
-    localStorage.setItem('kamo_se', seOn ? '1' : '0');
-  } catch {
-    /* その場だけ */
-  }
+function rememberSettings(): void {
+  remember('kamo_bgm', musicOn ? '1' : '0');
+  remember('kamo_se', seOn ? '1' : '0');
 }
 
 /** BGM を入れる・切る。入れたら、いまの画面の曲をすぐ鳴らす。 */
 export function toggleMusic(): boolean {
   musicOn = !musicOn;
-  remember();
+  rememberSettings();
   if (musicOn && wanted) startBgm(wanted);
   else stopBgm();
   return musicOn;
@@ -100,7 +97,7 @@ export function toggleMusic(): boolean {
 /** 効果音を入れる・切る。入れたら、確かめの音を1つ鳴らす。 */
 export function toggleSe(): boolean {
   seOn = !seOn;
-  remember();
+  rememberSettings();
   if (seOn) {
     preloadSe();
     play('select');
