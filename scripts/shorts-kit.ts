@@ -16,7 +16,7 @@ const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
 /** 画面の大きさ（CSS。録画は3倍にして 1080×1920）。 */
 export const VIEW = { width: 360, height: 640 };
 /** 音のクレジット（ゲームと同じ）。 */
-export const CREDIT = '音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材';
+import { CREDIT } from '../video/kit.ts';
 
 /** 進み具合を1行ずつ書き出す。 */
 export function say(m: string): void {

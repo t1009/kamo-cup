@@ -15,7 +15,8 @@ import { chromium, type Page } from 'playwright';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { CREDIT, VIEW, say, startCapture, toSequence, type Shot } from './shorts-kit.ts';
+import { VIEW, say, startCapture, toSequence, type Shot } from './shorts-kit.ts';
+import { CREDIT } from '../video/kit.ts';
 import { markTime } from './rec-marks.ts';
 
 const RAW = path.resolve(process.argv[2] ?? 'docs/sample/video/raw');

@@ -14,8 +14,8 @@
  * 音はゲームと同じ素材（BGM: 魔王魂・効果音: こんとどぅふぇ・イワシロ音楽素材）。クレジットは終わりの札に入れる（投稿の文にも入れる）。
  * 使い方: npm run build してから npx tsx scripts/duck-video.ts [出力先の mp4]（ffmpeg が要る。環境変数 FFMPEG で場所を指定できる）
  */
-import { chromium, type Page } from 'playwright';
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import type { Page } from 'playwright';
+import { spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
@@ -36,7 +36,9 @@ import {
 } from '../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
 import { sampleMine, startCapture, toSequence } from './shorts-kit.ts';
+import { CREDIT } from '../video/kit.ts';
 import { markTime } from './rec-marks.ts';
+import { TAP_MARK, launchRecBrowser, ready, startServer, tap as tapSlow } from './rec-server.ts';
 
 const OUT = process.argv[2] ?? 'docs/sample/video/kamo-cup-sample.mp4';
 const RAW = join(dirname(OUT), 'raw');
@@ -171,48 +173,15 @@ function findPlan(): Plan {
   throw new Error('KAMO CUP まで行くカモが見つかりませんでした');
 }
 
-/** サーバーを起こす（時計は START にそろえる。区切りの「ひとやすみ」は出さない）。 */
-function startServer(port: number): ChildProcess {
-  return spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
-    env: {
-      ...process.env,
-      PORT: String(port),
-      DB_PATH: ':memory:',
-      ADMIN_TOKEN: 'x',
-      HASH_SALT: SALT,
-      RATE_LIMIT_PER_MIN: '10000',
-      ALLOW_CLOCK: '1',
-      CLOCK_OFFSET_MS: String(START - Date.now()),
-      KAMO_ADS: 'off',
-      VAPID_PUBLIC_KEY: '',
-      VAPID_PRIVATE_KEY: '',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-}
-/** サーバーが起きて画面を返すまで待つ（何度か試してだめなら止める）。 */
-async function ready(base: string): Promise<void> {
-  for (let i = 0; i < 60; i++) {
-    try {
-      if ((await fetch(`${base}/duck.html`)).ok) return;
-    } catch {
-      /* 起動中 */
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error('サーバーが起きません');
-}
-
 let server: ChildProcess | null = null;
 
 /**
- * 録画のときだけ重ねるもの: 上の字幕と、押した場所の印（ドット絵らしく四角）。開き直しても残るよう、ページを開くたびに差し込む。
+ * 録画のときだけ重ねるもの: 上の字幕（押した場所の印は rec-server.ts の TAP_MARK）。開き直しても残るよう、ページを開くたびに差し込む。
  * 字幕と印は popover（いちばん上の層）にして、出しなおすたびに、開いているダイアログ（KAMO CUP に出るか）より上に出す。
  */
 const OVERLAY = `(() => {
   const css = document.createElement('style');
-  css.textContent = '#kcap{position:fixed;inset:8px 8px auto 8px;margin:0;border:0;z-index:99999;background:#14141f;color:#ffc94a;font:700 17px/1.45 "DotGothic16",monospace;padding:9px 10px;box-shadow:inset 0 0 0 3px #ffc94a,0 4px 0 #000;text-align:center;pointer-events:none;white-space:pre-line;overflow:visible}'
-    + '.ktap{position:fixed;inset:auto;width:30px;height:30px;margin:-15px 0 0 -15px;padding:0;border:0;background:transparent;box-shadow:inset 0 0 0 4px #ffc94a;z-index:99999;pointer-events:none;overflow:visible}';
+  css.textContent = '#kcap{position:fixed;inset:8px 8px auto 8px;margin:0;border:0;z-index:99999;background:#14141f;color:#ffc94a;font:700 17px/1.45 "DotGothic16",monospace;padding:9px 10px;box-shadow:inset 0 0 0 3px #ffc94a,0 4px 0 #000;text-align:center;pointer-events:none;white-space:pre-line;overflow:visible}';
   const add = () => {
     document.head.appendChild(css);
     const el = document.createElement('div');
@@ -228,16 +197,6 @@ const OVERLAY = `(() => {
   new MutationObserver((ms) => {
     for (const m of ms) for (const n of m.addedNodes) if ((n.textContent || '').includes('火がついた')) window.kamoHap?.('fire');
   }).observe(document, { childList: true, subtree: true });
-  document.addEventListener('pointerdown', (e) => {
-    const d = document.createElement('div');
-    d.className = 'ktap';
-    d.popover = 'manual';
-    d.style.left = e.clientX + 'px';
-    d.style.top = e.clientY + 'px';
-    document.body.appendChild(d);
-    d.showPopover();
-    setTimeout(() => d.remove(), 420);
-  }, true);
 })();`;
 
 /** 録画の1コマ（t はブラウザが描いた時刻の秒、w は届いた時刻（手元の時計）の秒。見どころの印は手元の時計で残すので、両方を持つ）。 */
@@ -257,7 +216,6 @@ const recordedRect = (): { x: number; y: number; width: number; height: number }
 const mark = (name: string) => marks.push({ name, w: Date.now() / 1000 });
 
 /** 音のクレジット（ゲームの下のクレジットと同じ）。 */
-const CREDIT = '音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材';
 /** SNS 用の動画の、はじめと終わりの札（ゲームと同じ字・色・ロゴ。360×640 を3倍で撮る）。 */
 const CARD_CSS = `body{margin:0;width:360px;height:640px;background:#1e2140;color:#f3ead2;font-family:'DotGothic16',monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;overflow:hidden}
 img{image-rendering:pixelated}
@@ -293,14 +251,8 @@ async function cap(p: Page, text: string): Promise<void> {
 
 /** 画面の上で ms ミリ秒待つ。 */
 const wait = (p: Page, ms: number) => p.waitForTimeout(ms);
-/** 見えるところまで寄せて、少し待ってから押す（見ている人が追えるように）。 */
-async function tap(p: Page, sel: string, before = 450, after = 350): Promise<void> {
-  const el = p.locator(sel).first();
-  await el.scrollIntoViewIfNeeded();
-  await wait(p, before);
-  await el.click();
-  await wait(p, after);
-}
+/** 見えるところまで寄せて、少し待ってから押す（rec-server.ts の tap。待ちの初期値はこの動画のもの）。 */
+const tap = (p: Page, sel: string, before = 450, after = 350): Promise<void> => tapSlow(p, sel, before, after);
 
 /**
  * 出走前: レース・調教・エサ・作戦を選んで走らせる（はじめての1戦目は、おすすめで決まるので出走を押すだけ）。
@@ -879,14 +831,10 @@ try {
   // KAMO CUP で優勝する手順を、core で先に探す（新しいサーバーにはゴーストがいないので、結果は core と同じ）
   const plan = findPlan();
   say(`プレイヤー ${plan.pid.slice(0, 8)}…（${DAY}。${plan.stages.join('→')} → KAMO CUP ${plan.place}着の見込み。勝ち上がり ${plan.ups.join('・')}）`);
-  server = startServer(PORT);
-  await ready(BASE);
-
-  // 広告のサーバーにはつながない（tests/e2e と同じ。読み込みの完了が遅れる）
-  const browser = await chromium.launch({
-    channel: 'msedge',
-    args: ['--host-resolver-rules=MAP pagead2.googlesyndication.com 127.0.0.1, MAP *.googlesyndication.com 127.0.0.1'],
-  });
+  // 時計は START にそろえる
+  server = startServer({ port: PORT, at: START, salt: SALT });
+  await ready(BASE, server);
+  const browser = await launchRecBrowser();
   const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3, locale: 'ja-JP' });
   await ctx.addCookies([{ name: 'kc_pid', value: plan.pid, url: BASE }]);
   // 実況の見どころ（炎など）の印を、ページから残す（D301）
@@ -894,6 +842,7 @@ try {
     mark(name);
   });
   await ctx.addInitScript(OVERLAY);
+  await ctx.addInitScript(TAP_MARK);
   const p = await ctx.newPage();
   const errors: string[] = [];
   p.on('pageerror', (e) => errors.push(e.stack ?? e.message));
