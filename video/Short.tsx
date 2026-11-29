@@ -66,7 +66,7 @@ function Caption({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
-/** 録画の切り出し（コマを1枚ずつ出す。録画のコマ（CSS と同じ 360×640）を OUT_PER_CSS × zoom 倍にして、ぼかさずに出す）。 */
+/** 録画の切り出し（コマを1枚ずつ出す。録画のコマ（1080×1920。CSS の3倍）を、CSS の1画素が OUT_PER_CSS × zoom 画素になる大きさで、ぼかさずに出す）。 */
 function Footage({ dir, scene }: Readonly<{ dir: string; scene: Scene }>) {
   const frame = useCurrentFrame();
   const k = Math.min(frame, sourceFrames(scene) - 1);

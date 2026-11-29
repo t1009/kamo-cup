@@ -8,7 +8,7 @@
 export const FPS = 30;
 /** ショートの大きさ（画素。縦）。 */
 export const SIZE = { width: 1080, height: 1920 } as const;
-/** 録画の画面の大きさ（CSS。録画のコマは、この大きさの JPEG で届く）。 */
+/** 録画の画面の大きさ（CSS。録画のコマは、この3倍の 1080×1920 の PNG で届く。D350・D351）。 */
 export const VIEW = { width: 360, height: 640 } as const;
 /** 録画の CSS の1画素を、ショートの何画素で出すか（zoom が 1 のとき。整数）。 */
 export const OUT_PER_CSS = SIZE.width / VIEW.width;

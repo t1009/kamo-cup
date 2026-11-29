@@ -11,6 +11,8 @@ const ADMIN = 'x';
 /** サーバーが起きるのを待つ回数と間（ミリ秒）。 */
 const READY_TRIES = 60;
 const READY_WAIT_MS = 300;
+/** 録画の倍率（CSS の1画素を、録画の何画素で撮るか）。 */
+const REC_SCALE = 3;
 /** 押した場所の印を消すまで（ミリ秒）。 */
 const TAP_MARK_MS = 420;
 
@@ -87,10 +89,17 @@ export async function tap(p: Page, sel: string, before: number, after: number): 
   await p.waitForTimeout(after);
 }
 
-/** 録画のブラウザ（Edge）を開く。広告のサーバーにはつながない（tests/e2e と同じ。読み込みの完了が遅れる）。 */
+/**
+ * 録画のブラウザ（Edge）を開く。広告のサーバーにはつながない（tests/e2e と同じ。読み込みの完了が遅れる）。
+ * 画面の配信（CDP の Page.startScreencast）は、ふつうは CSS の大きさ（360×640）で届き、字や細い線が1倍の拡大で荒く見えた。
+ * ブラウザごと3倍にすると、本当の 1080×1920 で届く（D351）。
+ */
 export function launchRecBrowser(): Promise<Browser> {
   return chromium.launch({
     channel: 'msedge',
-    args: ['--host-resolver-rules=MAP pagead2.googlesyndication.com 127.0.0.1, MAP *.googlesyndication.com 127.0.0.1'],
+    args: [
+      `--force-device-scale-factor=${String(REC_SCALE)}`,
+      '--host-resolver-rules=MAP pagead2.googlesyndication.com 127.0.0.1, MAP *.googlesyndication.com 127.0.0.1',
+    ],
   });
 }

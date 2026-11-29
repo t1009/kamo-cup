@@ -78,7 +78,7 @@ export async function startCapture(cdp: CDPSession, raw: string, tag: string): P
     void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
   };
   cdp.on('Page.screencastFrame', onFrame);
-  // JPEG だと、色のまだらとブロックが、ドット絵を大きくしたときに目立った（D350）。コマは CSS の大きさ（360×640）で届くが、絵は CSS の整数倍で描いているのでドットは崩れない
+  // JPEG だと、色のまだらとブロックが、ドット絵を大きくしたときに目立った（D350）。コマは 1080×1920 で届く（録画のブラウザを3倍にしている。D351。rec-server.ts）。ほかの道具の 360×640 のコマでも、絵は CSS の整数倍で描いているのでドットは崩れない
   await cdp.send('Page.startScreencast', { format: 'png', maxWidth: 1080, maxHeight: 1920, everyNthFrame: 1 });
   return async () => {
     await cdp.send('Page.stopScreencast').catch(() => undefined);
