@@ -12,6 +12,7 @@ import { adBreak, isMaidenEscape, parseAds, type AdsMode } from './ads.ts';
 import { raceHighlight } from '../../core/duckhighlight.ts';
 import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
 import { trx } from './trx.ts';
+import { initBackGuard } from './back.ts';
 import { nextTalk, pushTalk, type TalkQueue } from './talkqueue.ts';
 import {
   FOOD_SECTION,
@@ -5038,7 +5039,7 @@ async function hitLanding(code: string): Promise<void> {
     'click',
     () => {
       count('land_play');
-      history.replaceState(null, '', '/duck.html');
+      history.replaceState(history.state, '', '/duck.html');
       void finalScreen();
     },
     { once: true },
@@ -5046,7 +5047,7 @@ async function hitLanding(code: string): Promise<void> {
   app.querySelector('[data-egg]')!.addEventListener(
     'click',
     () => {
-      history.replaceState(null, '', '/duck.html');
+      history.replaceState(history.state, '', '/duck.html');
       void goHome();
     },
     { once: true },
@@ -5780,11 +5781,11 @@ async function boot(): Promise<void> {
   );
   watchNetwork();
   watchDayChange();
+  initBackGuard(() => void goHome()); // スマホの「戻る」でゲームの外に出ない（D345）
   // 配信モード（D227 で外した）を前に入れた端末の印は消す
   forget('kamo_stream');
   try {
-    const signal = AbortSignal.timeout(ME_TIMEOUT_MS);
-    const res = await fetch('/api/kamo/me', { signal, credentials: 'same-origin' });
+    const res = await fetch('/api/kamo/me', { signal: AbortSignal.timeout(ME_TIMEOUT_MS), credentials: 'same-origin' });
     if (res.ok) {
       count('open');
       openedOn = new Date(Date.now() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN);
@@ -5830,7 +5831,7 @@ async function boot(): Promise<void> {
   const account = new URLSearchParams(location.search).get('account');
   if (account) {
     const via = PROVIDER_NAME[new URLSearchParams(location.search).get('via') ?? ''] ?? '';
-    history.replaceState(null, '', '/duck.html');
+    history.replaceState(history.state, '', '/duck.html');
     albumScreen(
       account === 'linked'
         ? tr('{0} とつなぎました。ほかの端末でも、同じボタンでこの記録をよびだせます').replace('{0}', via)
@@ -5844,16 +5845,16 @@ async function boot(): Promise<void> {
   // リスナー参戦の部屋のリンク（D243）
   const join = new URLSearchParams(location.search).get('join');
   if (join && online) {
-    history.replaceState(null, '', '/duck.html');
+    history.replaceState(history.state, '', '/duck.html');
     return joinRoomScreen(join);
   }
   // 発走の通知から来たら、予想の画面へ（D261）
   if (new URLSearchParams(location.search).get('from') === 'push' && online) {
-    history.replaceState(null, '', '/duck.html');
+    history.replaceState(history.state, '', '/duck.html');
     return predictScreen();
   }
   // 一緒に見る部屋のリンク（D143）は D227 で外した。前のリンクから来たら、ふつうのはじめの画面へ
-  if (new URLSearchParams(location.search).has('watch')) history.replaceState(null, '', '/duck.html');
+  if (new URLSearchParams(location.search).has('watch')) history.replaceState(history.state, '', '/duck.html');
   const dl = /^\/c\/([0-9A-Za-z]{6})$/.exec(location.pathname);
   if (dl) {
     if (online) {
@@ -6488,14 +6489,14 @@ async function landingScreen(id: number): Promise<void> {
     <div class="go-dock"><button class="go dot" data-play>${tr('今日の卵で遊ぶ')}</button></div>`);
   // 自分のカモのカードなら、ほかの引退カードへ（D297）
   app.querySelector('[data-my-cards]')?.addEventListener('click', () => {
-    history.replaceState(null, '', '/duck.html');
+    history.replaceState(history.state, '', '/duck.html');
     void myCardsScreen();
   });
   app.querySelector('[data-play]')!.addEventListener(
     'click',
     () => {
       count('land_play');
-      history.replaceState(null, '', '/duck.html');
+      history.replaceState(history.state, '', '/duck.html');
       void goHome();
     },
     { once: true },
@@ -6512,7 +6513,6 @@ function showCrash(): void {
   document.body.appendChild(el);
   el.querySelector('[data-reload]')!.addEventListener('click', () => location.reload());
 }
-window.addEventListener('error', showCrash);
-window.addEventListener('unhandledrejection', showCrash);
+for (const type of ['error', 'unhandledrejection']) window.addEventListener(type, showCrash);
 
 void boot();

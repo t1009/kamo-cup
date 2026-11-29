@@ -1680,7 +1680,7 @@
       "count": 8
     },
     "unicorn/prefer-global-this": {
-      "count": 25
+      "count": 24
     },
     "unicorn/prefer-modern-dom-apis": {
       "count": 1

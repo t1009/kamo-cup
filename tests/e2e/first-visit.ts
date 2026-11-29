@@ -93,8 +93,36 @@ export async function firstRaceMineFlow(width: number): Promise<void> {
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]', { timeout: 15_000 });
   await expectRaceOne(before + 1);
+  await backFlow(page);
   await browser.close();
-  say(`${width}px: レース中、自分のカモの場所が canvas に出ている（D341）。1戦目の結果で「1戦目」を数える（D343）`);
+  say(`${width}px: レース中、自分のカモの場所が canvas に出ている（D341）。1戦目の結果で「1戦目」を数える（D343）。「戻る」でゲームの外に出ない（D345）`);
+}
+
+/**
+ * スマホの「戻る」でゲームの外に出ない（D345。画面を切りかえても履歴に残さず、出走前で戻るとゲームの外に出ていた）。
+ * 開いているシートは閉じる → ほかの画面は今日のカモの画面へ → 今日のカモの画面からは、ふつうに外へ。
+ */
+async function backFlow(page: Page): Promise<void> {
+  const game = page.url();
+  // 結果の画面で戻ると、今日のカモの画面に、走ったあとの戦績（1戦）が出る（前のカモのまま 0戦で出さない。レビューの指摘）
+  await page.goBack({ waitUntil: 'commit' });
+  await page.waitForSelector('.season-box', { timeout: 10_000 });
+  assert.equal(page.url(), game, '結果の画面で「戻る」を押すと、ゲームの外に出た');
+  assert.match((await page.textContent('.season-box')) ?? '', /1戦\d勝/, '結果の画面で戻ると、今日のカモの戦績が走る前のまま');
+  assert.match((await page.textContent('[data-run]')) ?? '', /2戦目/, '結果の画面で戻ると、次が2戦目にならない');
+  await page.click('[data-run]');
+  await page.waitForSelector('[data-start]', { state: 'attached', timeout: 20_000 });
+  await page.click('[data-pt-bar]');
+  await page.waitForSelector('dialog.sheet');
+  await page.goBack({ waitUntil: 'commit' });
+  await page.waitForSelector('dialog.sheet', { state: 'detached', timeout: 5000 });
+  assert.equal(page.url(), game, '出走前のシートで「戻る」を押すと、ゲームの外に出た');
+  assert.ok(await page.$('[data-start]'), '出走前のシートで「戻る」を押すと、出走前の画面でなくなった');
+  await page.goBack({ waitUntil: 'commit' });
+  await page.waitForSelector('.season-box', { timeout: 10_000 });
+  assert.equal(page.url(), game, '出走前で「戻る」を押すと、ゲームの外に出た');
+  await page.goBack({ waitUntil: 'commit' });
+  await page.waitForURL((url) => url.href !== game, { timeout: 5000 });
 }
 
 /** 数えが届くのを待つ長さ（ミリ秒）と、見に行く間（ミリ秒）。 */
