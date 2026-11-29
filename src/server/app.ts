@@ -252,7 +252,11 @@ export function createApp(deps: AppDeps) {
   app.use('*', secureHeaders({ crossOriginResourcePolicy: false, crossOriginEmbedderPolicy: false }));
 
   app.onError((err, c) => {
-    if (err instanceof GameError) return c.json({ error: err.message }, err.status as typeof HTTP.badRequest);
+    if (err instanceof GameError) {
+      // 断った理由を1行（D343。Workers Logs であとから見る。送られた中身は残さない）
+      log.warn(`断った ${c.req.method} ${new URL(c.req.url).pathname} ${err.status}: ${err.message}`);
+      return c.json({ error: err.message }, err.status as typeof HTTP.badRequest);
+    }
     log.error('思わぬ失敗', err);
     return c.json({ error: 'うまくいきませんでした。時間をおいてもう一度どうぞ' }, HTTP.serverError);
   });

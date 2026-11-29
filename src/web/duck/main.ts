@@ -3249,7 +3249,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
 // ---------------------------------------------------------------- 結果
 
 function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
-  if (career?.races.length === 1) count('race1');
+  if (rc.outcome?.career.races.length === 1) count('race1'); // 走ったあとのカモで見る（D343。前はレース前のカモを見て、2戦目の結果まで数えていなかった）
   const me = field.findIndex((e) => e.isPlayer);
   const place = me >= 0 ? result.order.indexOf(me) + 1 : 0;
   // 列はコースの順（D255。前は、いつも陸・水・空の順だった）

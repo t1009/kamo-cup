@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { BASE, launchBrowser, noOverflow, say } from './kit.ts';
+import { BASE, TOKEN, launchBrowser, noOverflow, say } from './kit.ts';
 
 /** 卵を割る（割れて卵の絵が消えるまで、ひびの字が変わるのを待ちながらたたく）。 */
 async function hatch(page: Page): Promise<void> {
@@ -88,6 +88,34 @@ export async function firstRaceMineFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-skip]', { timeout: 30_000 });
   const mine = await page.waitForFunction(() => document.querySelector<HTMLCanvasElement>('[data-canvas]')?.dataset.mine ?? '', null, { timeout: 15_000 });
   assert.match(String(await mine.jsonValue()), /^\d+,\d+$/, 'レース中の canvas に、自分のカモの場所（data-mine）がない');
+  // 1戦目の結果まで来たら「1戦目」を数える（D343。前は結果の画面でレース前のカモ（0戦）を見ていて、2戦目の結果まで数えていなかった）
+  const before = await raceOneCount();
+  await page.click('[data-skip]');
+  await page.waitForSelector('[data-next]', { timeout: 15_000 });
+  await expectRaceOne(before + 1);
   await browser.close();
-  say(`${width}px: レース中、自分のカモの場所が canvas に出ている（D341）`);
+  say(`${width}px: レース中、自分のカモの場所が canvas に出ている（D341）。1戦目の結果で「1戦目」を数える（D343）`);
+}
+
+/** 数えが届くのを待つ長さ（ミリ秒）と、見に行く間（ミリ秒）。 */
+const COUNT_WAIT_MS = 5000;
+const COUNT_POLL_MS = 200;
+
+/** 管理の数えで、「1戦目」まで走った人の数（日ごとの数の合計。e2e は時計を何日も進めるので）。 */
+async function raceOneCount(): Promise<number> {
+  const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=30`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as {
+    counts: Record<string, number>;
+  }[];
+  return rep.reduce((a, d) => a + (d.counts.race1 ?? 0), 0);
+}
+
+/** 「1戦目」の数が want になるまで待って確かめる（数えは画面から送りっぱなしなので、届くまで少し待つ）。 */
+async function expectRaceOne(want: number): Promise<void> {
+  const until = Date.now() + COUNT_WAIT_MS;
+  let got = await raceOneCount();
+  while (got !== want && Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, COUNT_POLL_MS));
+    got = await raceOneCount();
+  }
+  assert.equal(got, want, '1戦目の結果まで来たのに、「1戦目」が数えられていない');
 }
