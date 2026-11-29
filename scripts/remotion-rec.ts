@@ -11,7 +11,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { HOURLY_SIZE } from '../src/core/duckcup.ts';
-import { bestSection, newCareer } from '../src/core/duckrace.ts';
+import { BASE_FOODS, FOOD_SECTION, SECTIONS, bestSection, newCareer, raceOptions, type Career } from '../src/core/duckrace.ts';
+import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
 import { kamoKey } from '../src/server/kamo.ts';
 import { VIEW } from '../video/kit.ts';
 import { S3_WINNER_LANE } from '../video/s3.ts';
@@ -28,8 +29,10 @@ const SALT = 'remotion';
 const NAME = 'ガー子';
 /** 遊ぶ日（版10。はじめの数戦が勝ちやすい日。D344）。 */
 const DAY = process.env.VIDEO_DAY ?? '2026-11-30';
-/** s1 を始める時刻（日本時間）。 */
-const S1_AT = `${DAY}T10:00:00+09:00`;
+/** s1 を始める時刻（日本時間。日は playerFor で探す）。 */
+const S1_TIME = 'T10:00:00+09:00';
+/** 1日（ミリ秒）。 */
+const DAY_MS = 86_400_000;
 /** s3 の下見を始める時刻（日本時間）と、下見で探す毎時のレースの数（11時から。1着が台本の枠 S3_WINNER_LANE になる回を探す）。 */
 const S3_SCOUT_AT = `${DAY}T10:58:00+09:00`;
 const S3_SCOUT_HOURS = 12;
@@ -48,6 +51,9 @@ const LOOK_MS = 2600;
 const EGG_TAP_MS = 420;
 /** 要素を動かす先の、画面の上からの高さ（CSS の画素）。 */
 const TOP_GAP = 100;
+/** s1 の日とカモを探す数（日は DAY から先へ。カモは日ごとに。1戦目の勝ち負けで2戦目のクラスが変わる）。 */
+const S1_DAYS = 60;
+const S1_PIDS = 8;
 /** 調教の絵（カモが走る・泳ぐ・飛ぶ）が終わって、手ごたえの字が出るまで（ミリ秒）。 */
 const TRAIN_ANIM_MS = 2400;
 
@@ -113,14 +119,6 @@ async function toPaddock(p: Page): Promise<void> {
   await p.waitForSelector('[data-start]', { state: 'attached' });
 }
 
-/** 出走前のレースの札のうち、区間（陸・水・空）の種類がいちばん多いもの（区間を走りわけるところを見せる）の番号。 */
-async function mixedOption(p: Page): Promise<number> {
-  const kinds = await p
-    .locator('[data-o]')
-    .evaluateAll((els) => els.map((element) => new Set([...element.querySelectorAll('.sec')].map((x) => x.className)).size));
-  return kinds.indexOf(Math.max(...kinds));
-}
-
 /** レースの絵で、1着がゴールした時刻に印を残す（実況に1着のゴールが出たとき）。 */
 async function markGoal(s: Session, name: string): Promise<void> {
   await s.page
@@ -132,11 +130,34 @@ async function markGoal(s: Session, name: string): Promise<void> {
 /** ショートごとに決まったプレイヤーの番号（撮りなおしても同じカモ・同じ結果になる）。 */
 const pidFor = (short: string): string => createHash('sha256').update(`kamo-remotion:${short}`).digest('hex').slice(0, 32);
 
-/** s1 のプレイヤーの番号と、ゲームの中のカモの答え（読み当ての答えを先に知る。鍵はサーバーと同じ kamoKey で作る）。 */
-async function playerFor(): Promise<{ pid: string; section: string; weather: string; trait: string }> {
-  const pid = pidFor('s1');
-  const c = newCareer(DAY, await kamoKey(SALT, pid), 0);
-  return { pid, section: bestSection(c.ability), weather: c.ability.weather, trait: c.ability.quirk };
+/** 1戦目の「おまかせ」と同じ選び方（画面の autoPick: いちばん長い区間の調教と、その区間のエサ。scripts/duck-video.ts の videoPick と同じ）。 */
+function autoFirst(c: Career, key: string): TurnChoice {
+  let longest = raceOptions(c, key)[0]!.course.segments[0]!;
+  for (const g of raceOptions(c, key)[0]!.course.segments) if (g.len > longest.len) longest = g;
+  return { option: 0, training: longest.kind, food: BASE_FOODS.find((food) => FOOD_SECTION[food] === longest.kind)! };
+}
+
+/** その日から d 日あとの日付（YYYY-MM-DD）。 */
+const dayAfter = (day: string, d: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + d * DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * s1 の日とプレイヤーの番号と、2戦目に選ぶレースの札と、読み当ての答え（鍵はサーバーと同じ kamoKey で作る）。
+ * 2戦目の出走前に「陸・水・空がまざった晴れのレース」が出る日とカモを、core で1戦目を走らせて探す（雨は雨すじと雨つぶで背景がうるさく、カモが見づらい。D353）。
+ * レース表は、その日・クラス・戦目で全員おなじ（D116）なので、カモより日を変えて探す。
+ */
+async function playerFor(): Promise<{ day: string; pid: string; option: number; section: string; weather: string; trait: string }> {
+  for (let d = 0; d < S1_DAYS; d++) {
+    const day = dayAfter(DAY, d);
+    for (let n = 0; n < S1_PIDS; n++) {
+      const pid = pidFor(n === 0 ? 's1' : `s1-${String(n)}`);
+      const key = await kamoKey(SALT, pid);
+      const born = newCareer(day, key, 0);
+      const second = playTurn(born, key, autoFirst(born, key)).career;
+      const option = raceOptions(second, key).findIndex((o) => new Set(o.course.segments.map((g) => g.kind)).size === SECTIONS.length && o.weather === 'hare');
+      if (option !== -1) return { day, pid, option, section: bestSection(born.ability), weather: born.ability.weather, trait: born.ability.quirk };
+    }
+  }
+  throw new Error('2戦目に、陸・水・空がまざった晴れのレースが出る日とカモが見つかりませんでした');
 }
 
 /** s1 の前半: 卵 → 名前 → 1戦目（おまかせ。少し見て結果へ）→ 2戦目の出走前。 */
@@ -169,10 +190,11 @@ async function s1Debut(s: Session): Promise<void> {
 /** s1「どこが得意？」を撮る。 */
 async function shootS1(browser: Browser): Promise<void> {
   const base = `http://localhost:${String(PORT)}`;
-  const server = startServer({ port: PORT, at: S1_AT, salt: SALT });
+  const me = await playerFor();
+  say(`s1: ${me.day} のカモで撮る（2戦目は ${String(me.option)} 番目の札。晴れの陸・水・空のレース）`);
+  const server = startServer({ port: PORT, at: `${me.day}${S1_TIME}`, salt: SALT });
   try {
     await ready(base, server);
-    const me = await playerFor();
     const s = await begin(browser, base, 's1', me.pid);
     const p = s.page;
     await s1Debut(s);
@@ -182,7 +204,7 @@ async function shootS1(browser: Browser): Promise<void> {
     await toTop(p, '[data-memo]');
     s.mark('memo');
     await p.waitForTimeout(LOOK_MS);
-    await tap(p, `[data-o="${String(await mixedOption(p))}"]`);
+    await tap(p, `[data-o="${String(me.option)}"]`);
     await toTop(p, '[data-t]');
     s.mark('train');
     await tap(p, `[data-t="${me.section}"]`);

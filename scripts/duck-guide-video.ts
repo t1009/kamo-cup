@@ -91,7 +91,7 @@ const SCENES: Scene[] = [
   // 1戦目で勝つとは限らないので（D350 で撮りなおしたカモは1戦目で負けた）、最初の勝ち上がりの印から
   { caption: '勝てば、上のクラスへ', src: { kind: 'rec', from: 'up', fromPlus: -1 }, crop: TOP, sec: 5 },
   { caption: 'その日のうちに、未勝利 → 重賞 → G1', src: { kind: 'rec', from: 'up', fromAt: -1, fromPlus: -1 }, crop: TOP, sec: 5 },
-  { caption: 'G1 のゴール前', src: { kind: 'rec', from: 'g1Goal', fromPlus: -4 }, crop: 'follow', sec: 4 },
+  { caption: 'G1 のゴール前', src: { kind: 'rec', from: 'g1Goal', fromPlus: -5 }, crop: 'follow', sec: 4 },
   { caption: 'G1 で1着！ KAMO CUP の出走権', src: { kind: 'rec', from: 'g1Goal', fromPlus: 0.3 }, crop: 'race', sec: 3, freeze: true, badge: '1着！' },
   { caption: '最後の1戦 KAMO CUP。10羽立て', src: { kind: 'rec', from: 'cupStart', fromPlus: 2 }, crop: 'follow', sec: 6 },
   { caption: 'ゴール前の競り合い', src: { kind: 'rec', from: 'cupGoal', fromPlus: -5 }, crop: 'follow', sec: 6 },

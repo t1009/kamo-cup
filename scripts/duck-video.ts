@@ -142,9 +142,9 @@ function findPlan(): Plan {
     }
     if (!hasKamoCupTicket(c)) continue;
     const cupOpt = raceOptions(c, key)[0]!;
-    const fav: Food = c.ability.fav ?? 'aona';
+    if (c.races.at(-1)?.weather === 'ame' || cupOpt.weather === 'ame') continue; // 雨は背景がうるさくカモが見づらいので、長く見せる G1 と KAMO CUP は雨でないカモに（D353）
     const trainings: Training[] = [longestOf(cupOpt), ...(['run', 'swim', 'fly', 'rest', 'fureai'] as const)];
-    const foods: Food[] = [fav, ...BASE_FOODS, 'cider'];
+    const foods: Food[] = [c.ability.fav ?? 'aona', ...BASE_FOODS, 'cider'];
     const tactics = ['senko' as const, ...tacticsFor(rulesOf(c))];
     let best: { cup: TurnChoice; place: number } | null = null;
     for (const training of trainings)
