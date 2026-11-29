@@ -319,7 +319,6 @@ export const EN: Record<string, string> = {
   'カモのレース（見本）': 'A duck race (sample)',
   '卵からかえったカモが、こんなレースを走ります': 'Your hatched duck will race like this',
   '毎日0時に、新しい卵が届きます': 'A new egg arrives every day at midnight',
-  毎時0分の予想レースだけ見る: 'Just see the hourly prediction race',
   '1着は {n}番！': 'Winner: #{n}!',
   // エサの効き目（D333）
   '{t}に合うエサ：{f}（調教の伸び {x}倍）': '{f} goes best with {t} (training growth x{x})',
@@ -517,8 +516,7 @@ export const EN: Record<string, string> = {
   '作戦（差し）を忘れて、自分の走りをしている': 'forgot the plan (Closer) and is running its own race',
   '作戦（先行）を忘れて、自在で走った（賢さの手がかり）': 'Forgot the plan (Front) and ran its own race (a clue to its smarts)',
   '作戦（差し）を忘れて、自在で走った（賢さの手がかり）': 'Forgot the plan (Closer) and ran its own race (a clue to its smarts)',
-  '今日のカモの画面。大きなボタンで次のレースへ。下の「予想する」は、だれでも無料の予想レース':
-    'Your duck today. The big button starts the next race. "Predict" below is a free prediction race for everyone',
+  '今日のカモの画面。大きなボタンで次のレースへ': 'Your duck today. The big button starts the next race',
   '卵をタップして割り、名前をつけたら1戦目。登録はいりません': 'Tap the egg to hatch it, name your duck, and run race 1. No sign-up needed',
   '名前をつけて「1戦目へ」。はじめの調教とエサは、おすすめで決まります': 'Name your duck and tap "To race 1". Training and food are picked for you at first',
   '上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」':

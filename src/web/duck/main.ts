@@ -777,7 +777,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
                 : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${seasonTitle(v.week, v.eggNo)}</div>
-    ${guide('今日のカモの画面。大きなボタンで次のレースへ。下の「予想する」は、だれでも無料の予想レース')}
+    ${guide('今日のカモの画面。大きなボタンで次のレースへ')}
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
     ${done ? '' : todayBar(v.week)}
     <section class="frame season-box">
@@ -796,7 +796,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
     <div data-news></div>
     <div data-hall></div>
     <button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot ach-count" data-ach-count></span><span class="dot">${tr('カモ図鑑')} <b>${loadAlbum().seen.length}</b>/${LOOK_TOTAL}</span></button>
-    <div class="btns nav-small"><button class="btn dot" data-predict>${tr('予想する')}</button><button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-versus>${tr('友だちと勝負')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button></div>
+    <div class="btns nav-small"><button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-versus>${tr('友だちと勝負')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button><button class="btn dot" data-predict>${tr('予想する')}</button></div>
     ${!done && careerV2(c) && c.races.length > 0 && !unseenCup && !v.g1Wait ? `<div class="center"><button class="link small" data-retire>${tr('このカモを引退させる')}</button></div>` : ''}`);
   app.querySelector('[data-run]')?.addEventListener('click', () => void startSeasonRace(), { once: true });
   app.querySelector('[data-next-egg]')?.addEventListener('click', () => void hatchNextEgg(), { once: true });
@@ -1755,9 +1755,9 @@ function eggScreen(): void {
     <div class="center small egg-line">${tr('お金を賭けない、ドット絵のカモレース')}${back ? `<br>${tr('毎日の卵を育てて、その日のうちに未勝利から G1 へ')}<div class="muted">${tr('G1 を勝つと、最後の1戦の KAMO CUP へ')}</div>` : `<br>${tr('毎日0時に、新しい卵が届きます')}`}</div>
     ${
       fresh
-        ? `<div class="center"><button class="link small" data-predict>${tr('毎時0分の予想レースだけ見る')}</button></div>`
+        ? '' // 予想の入口は出さない（D349。予想はしまっておく。1日100人に近づいたら見なおす）
         : `<button class="album-bar" data-album><span class="dot">${px('tamago', 1)}${tr('連続')} <b>${dayCount(st.count)}</b>${st.count > 0 && !st.playedToday ? tr('（今日で続く）') : ''}</span><span class="dot ach-count" data-ach-count></span><span class="dot">${tr('カモ図鑑')} <b>${al.seen.length}</b>/${LOOK_TOTAL}</span></button>
-    <div class="btns"><button class="btn dot" data-predict>${tr('予想する')}</button>${online ? `<button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button>` : ''}</div>`
+    <div class="btns">${online ? `<button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button>` : ''}<button class="btn dot" data-predict>${tr('予想する')}</button></div>`
     }${dateParam ? `<div class="btns">${tr('<button class="btn dot" data-next-day>別の日の卵</button>')}</div>` : ''}
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
       <div class="small">${tr('毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ（1・2戦目で勝てば重賞へ）。重賞（G3・G2）で賞金をためると G1。G1 を勝つと KAMO CUP の出走権（最後の1戦）。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。衰えきっても引退。引退のあと、読み当てと引退カード。')}</div>
@@ -1817,7 +1817,7 @@ function eggScreen(): void {
       stopDemo();
     };
   }
-  app.querySelector('[data-predict]')!.addEventListener('click', () => void predictScreen());
+  app.querySelector('[data-predict]')?.addEventListener('click', () => void predictScreen());
   app.querySelector('[data-album]')?.addEventListener('click', () => albumScreen());
   void fillTitleBar();
   if (parentsOk) {

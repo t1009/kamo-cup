@@ -1314,8 +1314,7 @@ async function hourlyFlow(width: number): Promise<void> {
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
-  await page.goto(`${BASE}/duck.html`);
-  await page.click('[data-predict]');
+  await page.goto(`${BASE}/duck.html?from=push`); // はじめての人の画面に予想の入口はない（D349）
   await page.waitForSelector('[data-pk]');
   // 10時に開いたので、次は11時のレース（10羽）
   assert.match((await page.textContent('.pick-race h2')) ?? '', /11:00 毎時の予想レース/);
@@ -1349,8 +1348,7 @@ async function hourlyFlow(width: number): Promise<void> {
   await noOverflow(page, `毎時の予想レースの結果のレース（${width}px）`);
   say(`${width}px: 毎時の予想レース（予想する → 11時のレースで3番 → 11時1分に結果 → 結果のレース）`);
   // 自分の予想の結果（D329）: 12時の回を予想して閉じ、13時すぎに開くと、卵の画面に結果の知らせ → 押すと「あなたの予想」に11時と12時の結果
-  await page.goto(`${BASE}/duck.html`);
-  await page.click('[data-predict]');
+  await page.goto(`${BASE}/duck.html?from=push`);
   await page.waitForSelector('[data-pk]');
   await page.locator('.pick-race').first().locator('[data-pk$="|5"]').click();
   await page.waitForSelector('text=5番を予想中');
@@ -1375,7 +1373,7 @@ async function hourlyFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-next]');
   // 見たあとは、知らせは出ない
   await page.goto(`${BASE}/duck.html`);
-  await page.waitForSelector('[data-predict]');
+  await page.waitForSelector('[data-egg]');
   await page.waitForTimeout(1500);
   assert.equal(await page.locator('[data-pick-news]').count(), 0, '見た結果の知らせが、また出る');
   say(`${width}px: 予想して閉じても、あとで卵の画面に結果の知らせ → あなたの予想 → 結果のレース（D329）`);

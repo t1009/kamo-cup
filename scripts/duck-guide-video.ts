@@ -3,8 +3,8 @@
  * 持ち主の「ロング動画を作って、KAMO CUP のゲーム説明をするショート動画をつくったほうがいい」「（4K で）おねがいします」（2026-11-29）。
  * 見本1（3分・章の一覧つき）は5組のレビューで「画面が小さい・長い・説明書」だったので、持ち主の「A」で、1羽の一生を90秒ほどで見せる形にした（D340）。
  * - 材料1: scripts/duck-video.ts の録画（1羽を KAMO CUP まで遊ぶ。KEEP_RAW=1 で残したコマ・見どころの印・レースの絵の場所 raw/session.json）
- * - 材料2: この道具で撮る、毎時の予想レースの画面
- * - 材料3: ショート 6A（文字でカモを描く）の動画
+ * - 材料2: ショート 6A（文字でカモを描く）の動画
+ * 毎時の予想レースの場面は、予想をしまっておくので外した（D349）。
  * 場面ごとに、画面の大事なところ（レースの絵・卵・引退カードなど）を切り出し、整数倍で大きく出す（ドット絵を半端に縮めない）。字幕は下の帯に大きく、1つ6秒まで。
  * 声は入れない。BGM はゲームと同じ素材（魔王魂）。
  * 使い方: npm run build してから
@@ -12,10 +12,10 @@
  *   npx tsx scripts/duck-guide-video.ts <作業のフォルダ>/raw <出力先の mp4>
  */
 import { chromium, type Page } from 'playwright';
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { VIEW, say, startCapture, toSequence, type Shot } from './shorts-kit.ts';
+import { say, toSequence } from './shorts-kit.ts';
 import { CREDIT } from '../video/kit.ts';
 import { markTime } from './rec-marks.ts';
 
@@ -23,9 +23,6 @@ const RAW = path.resolve(process.argv[2] ?? 'docs/sample/video/raw');
 const OUT = path.resolve(process.argv[3] ?? 'docs/sample/video/kamo-cup-guide.mp4');
 const WORK = path.join(RAW, 'guide');
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
-/** 撮影のサーバー（duck-video.ts の 8796 と分ける）。 */
-const PORT = 8791;
-const BASE = `http://localhost:${PORT}`;
 /** 動画の大きさ（画素）。 */
 const FRAME = { width: 3840, height: 2160 };
 /** 上の絵の場所の高さ（画素）。下の残りは字幕の帯。 */
@@ -63,7 +60,7 @@ interface Session {
 }
 
 /** 場面の材料: 録画の印から（at は何番目の印か。-1 は最後の印。plus は印からずらす秒）・予想の画面・6A の動画。 */
-type Source = { kind: 'rec'; from: string; fromAt?: number; fromPlus?: number } | { kind: 'predict' } | { kind: 'v6a'; from: number };
+type Source = { kind: 'rec'; from: string; fromAt?: number; fromPlus?: number } | { kind: 'v6a'; from: number };
 
 /** 1つの場面（字幕・材料・切り出す場所・秒）。freeze は印のコマで止める。badge は絵の上に大きく重ねる字（D341。G1 のゴールの「1着！」）。 */
 interface Scene {
@@ -97,7 +94,6 @@ const SCENES: Scene[] = [
   { caption: 'G1 で1着！ KAMO CUP の出走権', src: { kind: 'rec', from: 'g1Goal', fromPlus: 0.3 }, crop: 'race', sec: 3, freeze: true, badge: '1着！' },
   { caption: '最後の1戦 KAMO CUP。10羽立て', src: { kind: 'rec', from: 'cupStart', fromPlus: 2 }, crop: 'follow', sec: 6 },
   { caption: 'ゴール前の競り合い', src: { kind: 'rec', from: 'cupGoal', fromPlus: -5 }, crop: 'follow', sec: 6 },
-  { caption: '毎時0分は予想レース。当てた人が少ないほど高配当', src: { kind: 'predict' }, crop: { x: 0, y: 0, w: 360, h: 180 }, sec: 6 },
   { caption: '結果は引退カードに。答えは伏せてシェア', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 6 },
 ];
 
@@ -122,27 +118,6 @@ const sceneHtml = (caption: string): string =>
 const endHtml = (logo: string): string =>
   `${head}<div class="center"><img src="${logo}" style="width:624px" alt="KAMO CUP"><div class="big">毎日0時に、新しい卵<br>ブラウザで無料・登録なし</div><div class="big">kamocup.app</div></div><div class="credit">${CREDIT}</div></body></html>`;
 
-/** 撮影のサーバーを起こす（中身は空・時計はいま）。 */
-function startServer(): ChildProcess {
-  return spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
-    env: { ...process.env, PORT: String(PORT), DB_PATH: ':memory:', ADMIN_TOKEN: 'x', HASH_SALT: 'guide', RATE_LIMIT_PER_MIN: '10000', KAMO_ADS: 'off' },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-}
-
-/** サーバーが画面を返すまで待つ。 */
-async function ready(): Promise<void> {
-  for (let i = 0; i < 60; i++) {
-    try {
-      if ((await fetch(`${BASE}/duck.html`)).ok) return;
-    } catch {
-      // 起動中
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error('サーバーが起きません');
-}
-
 /** コマを、届いた時刻どおりの長さで並べ、全体を sec 秒にそろえる（足りなければ最後のコマをのばす）。 */
 function fit(frames: { file: string; t: number }[], sec: number): { file: string; sec: number }[] {
   const out: { file: string; sec: number }[] = [];
@@ -157,23 +132,6 @@ function fit(frames: { file: string; t: number }[], sec: number): { file: string
   const last = out.at(-1);
   if (last && used < sec) last.sec += sec - used;
   return out;
-}
-
-/** 毎時の予想レースの画面を撮る（初めての人の画面の「予想レースだけ見る」から開く）。 */
-async function shootPredict(page: Page): Promise<Shot[]> {
-  const cdp = await page.context().newCDPSession(page);
-  await page.goto(`${BASE}/duck.html`);
-  await page.click('[data-predict]');
-  await page.waitForSelector('[data-pk]');
-  // 説明の字ではなく、出走表（カモと倍率）が見えるところまで動かす（D341。5組のレビューの「予想の画面が字の壁」）
-  await page
-    .locator('.pick-race')
-    .first()
-    .evaluate((element) => element.scrollIntoView({ block: 'start' }));
-  await page.waitForTimeout(800);
-  const stop = await startCapture(cdp, WORK, 'predict');
-  await page.waitForTimeout(7000);
-  return stop();
 }
 
 /** 6A の動画を、30コマ／秒の画像に書き出す。 */
@@ -208,13 +166,8 @@ async function shootWide(page: Page, html: string, file: string): Promise<void> 
 }
 
 /** 場面のコマの並びを作る。 */
-function sceneFrames(s: Scene, session: Session, predict: Shot[], v6a: { file: string; t: number }[]): { file: string; sec: number }[] {
+function sceneFrames(s: Scene, session: Session, v6a: { file: string; t: number }[]): { file: string; sec: number }[] {
   const source = s.src;
-  if (source.kind === 'predict')
-    return fit(
-      predict.map((f) => ({ file: f.file, t: f.w })),
-      s.sec,
-    );
   if (source.kind === 'v6a')
     return fit(
       v6a.filter((f) => f.t >= source.from),
@@ -403,12 +356,8 @@ if (!existsSync(sessionFile)) throw new Error(`${sessionFile} がありません
 const session = JSON.parse(readFileSync(sessionFile, 'utf8')) as Session;
 mkdirSync(WORK, { recursive: true });
 const logo = `data:image/png;base64,${readFileSync(path.resolve('src/web/public/kamo-cup-title.png')).toString('base64')}`;
-const server = startServer();
 const browser = await chromium.launch({ channel: 'msedge' });
 try {
-  await ready();
-  const phone = await (await browser.newContext({ viewport: VIEW, deviceScaleFactor: REC_SCALE, locale: 'ja-JP' })).newPage();
-  const predict = await shootPredict(phone);
   const v6a = v6aFrames();
   const wide = await (await browser.newContext({ viewport: { width: FRAME.width / 2, height: FRAME.height / 2 }, deviceScaleFactor: 2 })).newPage();
   const parts: string[] = [];
@@ -416,7 +365,7 @@ try {
     const back = path.join(WORK, `back-${k}.jpg`);
     await shootWide(wide, sceneHtml(s.caption), back);
     const out = path.join(WORK, `part-${k}.mp4`);
-    const entries = sceneFrames(s, session, predict, v6a);
+    const entries = sceneFrames(s, session, v6a);
     const badge = s.badge ? path.join(WORK, `badge-${k}.png`) : undefined;
     if (s.badge && badge) await shootBadge(wide, s.badge, badge);
     encodeScene(toSequence(entries, path.join(WORK, `seq-${k}`)), back, cropBox(s.crop, session), s.sec, out, {
@@ -436,5 +385,4 @@ try {
   say(`ロング動画（${total}秒）: ${OUT}（${Math.round(statSync(OUT).size / 1e6)}MB）`);
 } finally {
   await browser.close();
-  server.kill();
 }

@@ -275,7 +275,8 @@ async function shootS3(browser: Browser): Promise<void> {
     const p = s.page;
     await p.waitForTimeout(BEAT_MS);
     s.mark('home');
-    await tap(p, '[data-predict]');
+    // はじめての人の画面に予想の入口はない（D349）ので、発走の通知と同じ道で開く
+    await p.goto(`${base}/duck.html?from=push`);
     await p.waitForSelector('[data-pk]');
     await toTop(p, '.pick-race');
     s.mark('list');

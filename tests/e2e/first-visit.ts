@@ -55,10 +55,10 @@ export async function firstScreenFlow(width: number): Promise<void> {
     '初めての人の卵の画面に、G1・KAMO CUP・今日のお知らせが出ている',
   );
   await noOverflow(page, `初めての人の卵の画面（${width}px）`);
-  // 5組のレビュー（D336）: 割る前は、0 の並ぶ帯（連続・実績・図鑑）と、今日の順位・お店のボタンを出さない。予想は小さな文字のリンクで残す
+  // 5組のレビュー（D336）: 割る前は、0 の並ぶ帯（連続・実績・図鑑）と、今日の順位・お店のボタンを出さない。予想の入口も出さない（D349。予想はしまっておく）
   assert.equal(await page.locator('[data-album]').count(), 0, '初めての人の卵の画面に「連続・実績・図鑑」の帯がある');
   assert.equal(await page.locator('[data-shop], [data-week]').count(), 0, '初めての人の卵の画面に、お店・今日の順位のボタンがある');
-  assert.equal(await page.locator('[data-predict]').count(), 1, '初めての人の卵の画面から、予想レースへ行けない');
+  assert.equal(await page.locator('[data-predict]').count(), 0, '初めての人の卵の画面に、予想レースの入口がある（D349）');
   // 見本のゴールで「1着は〇番！」を見せる（ただの動く背景にしない）
   await page.waitForSelector('[data-demo-goal]:not([hidden])', { timeout: 60_000 });
   assert.match((await page.textContent('[data-demo-goal]')) ?? '', /1着は \d+番！/, '見本のゴールに1着が出ない');
@@ -126,6 +126,7 @@ async function backFlow(page: Page): Promise<void> {
   assert.equal(page.url(), game, '結果の画面で「戻る」を押すと、ゲームの外に出た');
   assert.match((await page.textContent('.season-box')) ?? '', /1戦\d勝/, '結果の画面で戻ると、今日のカモの戦績が走る前のまま');
   assert.match((await page.textContent('[data-run]')) ?? '', /2戦目/, '結果の画面で戻ると、次が2戦目にならない');
+  assert.equal(await page.locator('.nav-small button:last-child[data-predict]').count(), 1, '今日のカモの画面で「予想する」が並びの最後でない（D349）');
   await page.click('[data-run]');
   await page.waitForSelector('[data-start]', { state: 'attached', timeout: 20_000 });
   await page.click('[data-pt-bar]');
