@@ -8,6 +8,8 @@
  */
 
 import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
+import { RULES, rulesFor, rulesOf } from './duckrules.ts';
+import { beginnerEase } from './duckease.ts';
 import {
   pickTalk,
   TALK_BOXED,
@@ -2277,43 +2279,7 @@ export function outStreakOf(c: Career): number {
   return outStreak(c.races, c.stage);
 }
 
-/**
- * 決まりの版（D117）。公開したあとに決まりを変えるときは、新しい版を、次の月曜からの週に足す（週の途中のシーズンは、始めた週の版のまま再現する）。
- * 画面とサーバーは、どちらも週（卵の日付）から版を決めるので、同じ結果になる。古い画面のまま新しい版の週になったら、画面が開き直しを頼む（/api/kamo/me の rules）。
- * 新しい決まりのコードは `rulesOf(c) >= 2` のように版で分ける（古い版のコードは、その版の週がすべて終わるまで消さない）。
- */
-export const RULES: readonly { version: number; from: string }[] = [
-  { version: 1, from: '2026-01-05' },
-  // 版2（D198・D202・D204）: 育成レースに障害物（陸の石・水の流木）。未勝利戦にも作戦。今日の卵は1日の上限なし・成長の型と衰え・自分で引退・格上挑戦・G1 のあとも走る
-  { version: 2, from: '2026-11-16' },
-  // 版3（D216）: コースが増える（水だけ・陸だけ・空だけ・空のない・交互など）
-  { version: 3, from: '2026-11-22' },
-  // 版4（D273）: 同じクラスの CPU の強さをそろえ、その日の調子のぶれを大きくする（能力の差がそのまま着順になりすぎていた）。
-  // 版5を同じ日から始めた（D300）ので、版4だけの日はない（版4の中身は版5に入っている）
-  { version: 4, from: '2026-11-24' },
-  // 版5（D277〜D299）: エサの好み・くせが直る・作戦と開き・ライバルの戦績・コースの距離・会心の調教・わざ・区間の途中のハプニング・引退の決まり。
-  // 持ち主の「11/24の0時でやればいいんじゃないですか？」で、11/25 から 11/24 に早めた（D300。11/24 の卵はまだだれも走っていない）
-  { version: 5, from: '2026-11-24' },
-  // 版6（D305・D306）: 能力の差が距離に出すぎないよう、速さの差を頭打ちに。条件のゆるいわざ（スタートダッシュ・ラストスパート）を決まりきらないように。
-  // 版5の 11/24 0時に間に合わなかったので、11/25 の卵から（D306）
-  { version: 6, from: '2026-11-25' },
-  // 版7（D319）: 作戦の速さの足し引きを、速さの差を縮める計算のあとに足す（版5・版6は作戦の分まで縮めて、作戦で動きが変わらなくなっていた）
-  { version: 7, from: '2026-11-26' },
-  // 版8（D327）: レースのペース（スロー・平均・ハイ）。直線で、スローなら前が残り、ハイなら前がばてて後ろが伸びる（ゴールで全員がもとの位置にもどるのをやめる）
-  { version: 8, from: '2026-11-27' },
-  // 版9（D331）: 苦手な区間では、低いぶんだけ余計に遅れる。苦手な区間ほど、調教で残る伸びが大きい（苦手を鍛える意味）
-  { version: 9, from: '2026-11-28' },
-];
-/** いちばん新しい版（この画面・サーバーが知っている版）。 */
-export const RULES_LATEST = RULES[RULES.length - 1]!.version;
-/** その日付（卵の日）の決まりの版。 */
-export function rulesFor(date: string): number {
-  let v = 1;
-  for (const r of RULES) if (r.from <= date) v = r.version;
-  return v;
-}
-/** そのカモの決まりの版。 */
-export const rulesOf = (c: Pick<Career, 'date'>): number => rulesFor(c.date);
+export { RULES, RULES_LATEST, rulesFor, rulesOf } from './duckrules.ts';
 /** 未勝利戦にも作戦が入る決まりの版（D202）。 */
 const MAIDEN_TACTIC_RULES = 2;
 /**
@@ -3428,7 +3394,8 @@ export function nextField(
     }
     // 能力・調子・見た目を先に引き、名前は別の乱数で選ぶ（自分のカモの名前で、相手の強さが変わらないように）
     const ability = makeAbility(r, level, undefined, [], balanced);
-    const cond = (r() - RAND_CENTER) * CPU_COND_SPREAD;
+    // はじめの数戦（版10。D344）は、CPU の調子を下げる（乱数の引き方は変えない）
+    const cond = (r() - RAND_CENTER) * CPU_COND_SPREAD - beginnerEase(c, grade);
     const look = Math.floor(r() * LOOK_COUNT);
     const names = duckNamesFor(c.date);
     let nm = names[Math.floor(nameRng() * names.length)]!;

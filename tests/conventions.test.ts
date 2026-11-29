@@ -136,7 +136,7 @@ describe('コーディング規約（D177）', () => {
     // 新しく足すものは、別のファイル（画面ごと・流れごと）に分けて書く
     const CEILING: Record<string, number> = {
       'scripts/duck-video.ts': 1192,
-      'src/core/duckrace.ts': 4022,
+      'src/core/duckrace.ts': 3989,
       'src/server/kamo.ts': 1208,
       'src/server/kamocup.ts': 967,
       'src/web/duck/main.ts': 6518,
