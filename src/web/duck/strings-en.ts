@@ -171,8 +171,6 @@ export const EN: Record<string, string> = {
   道具を使った: 'Used an item',
   'つながっていません。つながると今日の卵で遊べます': "You're offline. Connect to play today's egg.",
   再読み込み: 'Reload',
-  'pt は、レースの賞金（1戦ごと）・引退の珍しさ pt と、今夜の予想レースの的中でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません':
-    "You earn pt from race prizes (every race), retirement rarity pt, and from correct picks in tonight's races. Picks are free and never cost pt. pt can't be bought, sold, or given to others.",
   'カードの飾り（pt 専用）': 'Card decorations (pt only)',
   'つけた飾りは、引退カードとシェアの絵に描かれます': 'Equipped decorations appear on your retirement card and share image',
   で買う: ' to buy',
@@ -1759,7 +1757,7 @@ export const EN: Record<string, string> = {
   '外れた人の予想や、レースの中身は載りません': "Other people's picks and race details aren't shown",
   '毎時0分の予想レースを、だれでも無料で予想できます。当てた人が少ないほど、もらえる pt が多い。':
     'Anyone can pick the hourly race for free. Fewer winners means more pt.',
-  今夜の予想に参加する: "Join tonight's picks",
+  予想レースに参加する: 'Join the prediction race',
   カードが見つかりませんでした: 'Card not found',
   'この夜のカードは、もう作れません': "You can't make a card for that night anymore",
   当てた予想が見つかりません: 'No winning pick found',

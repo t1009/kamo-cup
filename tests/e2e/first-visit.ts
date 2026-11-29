@@ -69,6 +69,22 @@ export async function firstScreenFlow(width: number): Promise<void> {
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
   say(`${width}px: 初めての人の卵の画面に、レースの見本と卵が1画面に入る（D335）`);
+  await hitLandingFlow(width);
+}
+
+/**
+ * 的中カードのリンク（/h/合言葉）から来た人が「予想レースに参加する」を押すと、毎時の予想レースの画面が開く（D348。前は、版3でなくなった21時の予想の画面を開いていた）。
+ * カードが見つからない合言葉でも、同じボタンが出る。
+ */
+async function hitLandingFlow(width: number): Promise<void> {
+  const browser = await launchBrowser();
+  const page = await (await browser.newContext({ viewport: { width, height: 800 }, locale: 'ja-JP' })).newPage();
+  await page.goto(`${BASE}/h/NOCARD00`);
+  await page.click('[data-play]');
+  await page.waitForSelector('.pick-race [data-pk]', { timeout: 15_000 });
+  assert.match((await page.textContent('.pick-race h2')) ?? '', /毎時の予想レース|SG 予想レース/, '的中カードから、毎時の予想レースが開かない');
+  await browser.close();
+  say(`${width}px: 的中カードから来た人の「予想レースに参加する」で、毎時の予想レースが開く（D348）`);
 }
 
 /**

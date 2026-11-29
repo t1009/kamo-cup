@@ -953,11 +953,11 @@ export async function getMain(ctx: GameCtx, salt: string, playerId: string | nul
 /** 今夜のメインレースに予想する（締切まで、1人1つ）。人のカモの夜は、出走表の頭数まで。 */
 export async function placeMainBet(ctx: GameCtx, who: Who, raw: unknown): Promise<void> {
   const date = jstDate(ctx.now());
-  // 予想は、今夜の出走表が決まってから（D147。それまではどのレースになるか分からない）
+  // 21時の回がない日（版3。D227）は受け付けない（API に直接送れていた。D348）。ある日も、予想は今夜の出走表が決まってから（D147）
+  if (nightless(date)) throw new GameError('21時の予想レースはありません。毎時0分の予想レースで予想できます');
   if (ctx.now() < cupPrepCloseAt(date)) throw new GameError('今夜の予想は、出走表が決まる20時30分からです');
   const night = await nightOf(ctx, date);
-  // 人のカモの夜は、メインレースの出走表の頭数まで（人が足りない夜の G1 は、足したカモもふくむ）
-  const max = !night || night.kind === 'final' ? FINAL_LANES : night.heats[0]!.length;
+  const max = !night || night.kind === 'final' ? FINAL_LANES : night.heats[0]!.length; // 人のカモの夜は、メインレースの出走表の頭数まで（足したカモもふくむ）
   await placeFinalBet(ctx, who, raw, max);
 }
 

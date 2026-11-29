@@ -583,7 +583,7 @@ export function createApp(deps: AppDeps) {
     await placeMainBet(ctx, w, await c.req.json().catch(() => null));
     return c.json(await getMain(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
   });
-  /** 予想する（D217）: 次の毎時の予想レース・ひとつ前の毎時のレース・今日の昼の KAMO CUP（SG）・今夜21時のまとめと、予想（1レースに1羽）。 */
+  /** 予想する（D217）: 次の毎時の予想レース・ひとつ前の毎時のレース・今日の昼の KAMO CUP（SG。版2まで）・今夜21時のまとめ（21時の回がある日だけ）と、予想（1レースに1羽）。 */
   app.get('/api/kamo/predict', async (c) => {
     const pid = playerId(c, false);
     await cupTick(ctx, deps.salt);

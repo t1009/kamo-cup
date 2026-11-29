@@ -21,7 +21,7 @@ export const PRESS_FILES: readonly PressFile[] = [
   { file: 'kamo-cup-logo-small.png', title: 'ロゴ（小）', note: '見出し用', group: 'logo' },
   { file: 'kamo-cup-icon.png', title: 'アイコン', note: '512×512', group: 'logo' },
   { file: 'card-retire.png', title: '引退カード', note: '育てたカモの結果を「上位〇%」でシェアするカード', group: 'card' },
-  { file: 'card-hit.png', title: '的中カード', note: '今夜の予想レースを当てた人の「〇人中△人だけ」', group: 'card' },
+  { file: 'card-hit.png', title: '的中カード', note: '毎時の予想レースを当てた人の「〇人中△人だけ」', group: 'card' },
   { file: 'card-duel.png', title: '挑戦状カード', note: '友だちに送る挑戦状', group: 'card' },
   { file: 'card-daily.png', title: '毎日の予告カード', note: '公式アカウントの毎朝の投稿', group: 'card' },
   { file: 'screen-egg.png', title: '画面: 今日の卵', note: '毎日0時に新しい卵', group: 'screen' },

@@ -21,9 +21,9 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 const DAY = '2026-11-21';
 const PREP = { training: 'swim', food: 'sakana', tactic: 'sashi' } as const;
 
-/** テスト用のサーバー（時計を動かせる）。 */
-function setup(at = '10:20') {
-  const { ctx, clock } = makeCtx(`${DAY}T${at}:00+09:00`);
+/** テスト用のサーバー（時計を動かせる。day の at 時から）。 */
+function setup(at = '10:20', day = DAY) {
+  const { ctx, clock } = makeCtx(`${day}T${at}:00+09:00`);
   const app = createApp({
     ctx,
     adminToken: 'x',
@@ -255,5 +255,13 @@ describe('昼の KAMO CUP（SG）の予想と、着せ替えをレースにも�
     expect(await s.ctx.db.all('SELECT * FROM kamo_seen WHERE look >= 1000')).toEqual([]);
     const seen = await s.ctx.db.all<{ player_id: string }>('SELECT player_id FROM kamo_seen WHERE look = ?', born);
     expect(seen.length).toBeGreaterThanOrEqual(SG_SIZE);
+  });
+});
+
+describe('21時の回がない日（版3。D227・D348）', () => {
+  it('21時の予想（/api/kamo/final/bet）は、20時30分を過ぎても受け付けない（入口は画面にないが、API に直接送れていた）', async () => {
+    const night = '2026-11-30';
+    const r = await browser(setup('20:40', night), pidN(900))('/api/kamo/final/bet', { date: night, lane: 1 });
+    expect(r.status).toBe(400);
   });
 });

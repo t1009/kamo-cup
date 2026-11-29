@@ -5015,7 +5015,7 @@ async function hitCardScreen(date: string, race: string, kind: 'win' | TicketKin
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
 }
 
-/** 的中カードの着地ページ（/h/合言葉。D167）: カードと、今夜の予想への誘い。 */
+/** 的中カードの着地ページ（/h/合言葉。D167）: カードと、毎時の予想レースへの誘い。 */
 async function hitLanding(code: string): Promise<void> {
   count('land');
   let h: { code: string; card: HitCard } | null = null;
@@ -5033,14 +5033,14 @@ async function hitLanding(code: string): Promise<void> {
         : `<section class="frame small center">${tr('カードが見つかりませんでした')}</section>`
     }
     ${inviteLine()}
-    <div class="go-dock"><button class="go dot" data-play>${tr('今夜の予想に参加する')}</button></div>
+    <div class="go-dock"><button class="go dot" data-play>${tr('予想レースに参加する')}</button></div>
     <div class="btns"><button class="btn dot" data-egg>${tr('今日の卵で遊ぶ')}</button></div>`);
   app.querySelector('[data-play]')!.addEventListener(
     'click',
     () => {
       count('land_play');
       history.replaceState(history.state, '', '/duck.html');
-      void finalScreen();
+      void predictScreen(); // 毎時の予想レース（D348。前は版3でなくなった21時の予想の画面を開いていた）
     },
     { once: true },
   );
