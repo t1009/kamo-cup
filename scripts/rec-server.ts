@@ -4,6 +4,8 @@
  */
 import { chromium, type Browser, type Page } from 'playwright';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { PALETTES, SPRITES } from '../src/generated/art.ts';
+import { spriteToSvg } from '../src/pixel/svg.ts';
 import { say } from './shorts-kit.ts';
 
 /** 撮影のサーバーの管理用の合言葉（メモリの DB の、撮影のときだけのサーバー）。 */
@@ -13,8 +15,23 @@ const READY_TRIES = 60;
 const READY_WAIT_MS = 300;
 /** 録画の倍率（CSS の1画素を、録画の何画素で撮るか）。 */
 const REC_SCALE = 3;
-/** 押した場所の印を消すまで（ミリ秒）。 */
-const TAP_MARK_MS = 420;
+/** 押した場所の指を出しておく時間（ミリ秒。見ている人が「押した」と分かる長さ）。 */
+const TAP_MARK_MS = 700;
+/** 押した場所の指（assets/sprites/tap-yubi.json）の、ドット1つの CSS の大きさと、指先（黄色のふちの内の、上の2ドットのまん中）の場所（ドット）。 */
+const FINGER_DOT_PX = 3;
+const FINGER_TIP = { x: 6, y: 1 };
+
+/** 押した場所の指の絵（ゲームと同じパレット。整数倍の SVG を、画像の data URL に）。 */
+function fingerImage(): { url: string; w: number; h: number } {
+  const sprite = SPRITES['tap-yubi'];
+  const colors = PALETTES.jikkyo?.colors;
+  if (!sprite || !colors) throw new Error('押した場所の指の絵（tap-yubi）か、パレットがありません（npm run sprites）');
+  const svg = spriteToSvg(sprite, colors, FINGER_DOT_PX, { title: '押した場所' });
+  const rows = sprite.rows.length;
+  const cols = Math.max(...sprite.rows.map((r) => r.length));
+  return { url: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`, w: cols * FINGER_DOT_PX, h: rows * FINGER_DOT_PX };
+}
+const FINGER = fingerImage();
 
 /** 撮影のサーバーを起こす（DB は空。時計は at（ISO の時刻）にそろえ、あとから進められる。サーバーのエラーは画面に出す）。 */
 export function startServer(options: { port: number; at: string | number; salt: string }): ChildProcess {
@@ -62,10 +79,12 @@ export async function addClock(base: string, ms: number): Promise<number> {
   return Date.parse(((await r.json()) as { now: string }).now);
 }
 
-/** 押した場所の印（ドット絵らしく四角）。録画のときだけ、ページを開くたびに差し込む（画面のコードは変えない）。 */
+/**
+ * 押した場所の指（ドット絵。D352。前は黄色い四角だった）。指先が押した場所に来るように置く。録画のときだけ、ページを開くたびに差し込む（画面のコードは変えない）。
+ */
 export const TAP_MARK = `(() => {
   const css = document.createElement('style');
-  css.textContent = '.ktap{position:fixed;inset:auto;width:30px;height:30px;margin:-15px 0 0 -15px;padding:0;border:0;background:transparent;box-shadow:inset 0 0 0 4px #ffc94a;z-index:99999;pointer-events:none;overflow:visible}';
+  css.textContent = '.ktap{position:fixed;inset:auto;width:${String(FINGER.w)}px;height:${String(FINGER.h)}px;margin:-${String(FINGER_TIP.y * FINGER_DOT_PX)}px 0 0 -${String(FINGER_TIP.x * FINGER_DOT_PX)}px;padding:0;border:0;background:url(${FINGER.url}) no-repeat 0 0/100% 100%;image-rendering:pixelated;z-index:99999;pointer-events:none;overflow:visible}';
   const add = () => document.head.appendChild(css);
   if (document.head) add(); else document.addEventListener('DOMContentLoaded', add);
   document.addEventListener('pointerdown', (e) => {

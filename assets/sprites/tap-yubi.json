@@ -1,0 +1,30 @@
+{
+  "name": "押す指",
+  "note": "動画の録画で、押した場所に出す指（D352。持ち主の「黄色い■じゃなくて指のほうがかわいい。タッチしているのが分かるように」）。人さし指の先（上の2ドットのまん中）が押した場所。白い手袋のような指に、右下だけクリーム色の影。暗い画面でも形が分かるよう、いちばん外に黄色のふち（前の黄色い四角と同じ色）。",
+  "legend": {
+    ".": null,
+    "k": "ink",
+    "w": "white",
+    "c": "cream",
+    "y": "yellow"
+  },
+  "rows": [
+    ".....yy.......",
+    "....ykky......",
+    "...ykwwky.....",
+    "...ykwwky.....",
+    "...ykwwkyy....",
+    "...ykwwkkkyy..",
+    "..yykwwkwwkky.",
+    ".ykkkwwkwwkwky",
+    "ykwwkwwwwwwcky",
+    "ykwwkwwwwwwcky",
+    ".ykwwwwwwwwcky",
+    ".ykwwwwwwwwcky",
+    "..ykwwwwwwcky.",
+    "..ykwwwwwwcky.",
+    "...ykwwwwcky..",
+    "...ykkkkkkky..",
+    "....yyyyyyy..."
+  ]
+}
