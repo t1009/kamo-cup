@@ -9,8 +9,8 @@ import { FPS, OUT_PER_CSS, PICTURE_H, SIZE, VIEW, framesOf, sourceFrames, totalF
 import { SHORTS } from '../video/shorts.ts';
 
 describe('説明のショートの台本（D346・D347）', () => {
-  it('S1・S2・S3 がそろい、名前が重ならない', () => {
-    expect(SHORTS.map((s) => s.id)).toEqual(['s1', 's2', 's3']);
+  it('S1〜S4 がそろい、名前が重ならない', () => {
+    expect(SHORTS.map((s) => s.id)).toEqual(['s1', 's2', 's3', 's4']);
     for (const short of SHORTS) expect(new Set(short.scenes.map((s) => s.id)).size, short.id).toBe(short.scenes.length);
   });
 
@@ -31,10 +31,10 @@ describe('説明のショートの台本（D346・D347）', () => {
       }
   });
 
-  it('止める場面は録画のコマを1枚、ほかは出す長さの分。長さは S1 25秒・S2 15.5秒・S3 17秒（終わりの札をふくむ）', () => {
+  it('止める場面は録画のコマを1枚、ほかは出す長さの分。長さは S1 25秒・S2 15.5秒・S3 17秒・S4 29.2秒（終わりの札をふくむ）', () => {
     for (const short of SHORTS)
       for (const scene of short.scenes) expect(sourceFrames(scene), `${short.id}/${scene.id}`).toBe(scene.freeze ? 1 : framesOf(scene));
-    expect(SHORTS.map((short) => totalFrames(short) / FPS)).toEqual([25, 15.5, 17]);
+    expect(SHORTS.map((short) => totalFrames(short) / FPS)).toEqual([25, 15.5, 17, 29.2]);
   });
 
   it('効果音は、ゲームの素材にあって、場面の中で鳴る', () => {

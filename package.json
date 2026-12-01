@@ -30,7 +30,8 @@
     "video:rec": "tsx scripts/remotion-rec.ts",
     "video:s1": "remotion render video/index.ts S1 docs/sample/video/kamo-cup-shorts-s1.mp4 --public-dir=video/public",
     "video:s2": "remotion render video/index.ts S2 docs/sample/video/kamo-cup-shorts-s2.mp4 --public-dir=video/public",
-    "video:s3": "remotion render video/index.ts S3 docs/sample/video/kamo-cup-shorts-s3.mp4 --public-dir=video/public"
+    "video:s3": "remotion render video/index.ts S3 docs/sample/video/kamo-cup-shorts-s3.mp4 --public-dir=video/public",
+    "video:s4": "remotion render video/index.ts S4 docs/sample/video/kamo-cup-shorts-s4.mp4 --public-dir=video/public"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

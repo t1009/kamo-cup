@@ -83,31 +83,32 @@ const TOP: Crop = { x: 0, y: 110, w: 360, h: 180 };
 /** 引退カードのところ（下の答えの行まで。D355。高さ 183 までなら3倍で出せる）。 */
 const CARD: Crop = { x: 0, y: 245, w: 360, h: 178 };
 
+/** レースの結果の「2着　1着まで あと0.2秒」（CSS）。 */
+const LOSS: Crop = { x: 0, y: 220, w: 360, h: 180 };
+/** 調教の手ごたえ（星と「〇〇が少し身についた」）。 */
+const FEEL: Crop = { x: 0, y: 104, w: 360, h: 160 };
+/** KAMO CUP の結果の「1着　KAMO CUP 優勝！」。 */
+const WIN: Crop = { x: 0, y: 200, w: 360, h: 180 };
+
 /**
- * 台本（1羽の一生。字幕は1つ6秒まで）。G1 と KAMO CUP のレースは最後まで録ってあるので、ゴールの印から戻って取る（何戦目に G1 かは、録るカモで変わる）。
- * ジャンプカットを減らす（D354。持ち主の「ジャンプカットされすぎている感じ」）: 卵 → 名前、G1 のレース、KAMO CUP のレースは、録画の時刻を切らずに続けて見せ、
- * 字幕だけを途中で変える（続く場面は、前の場面の終わりの時刻から始める。追うカメラも、場面の頭で前から動かしておくので、はね戻らない）。
+ * 台本（1羽の一生を、問いと答えのある物語に。D358。5組のレビューの2回目「面白いは0組。中ほどの独走で離れる・写真判定の決着を見せない・問いがない」）。
+ * 1. いちばんの山（KAMO CUP の写真判定）を先に見せ、「今朝は卵だった」で巻き戻す。2. 「得意は？」と問う。3. 調教の手ごたえ・2戦目の負け（あと0.2秒）で、
+ * 一直線に勝つのではない流れに。4. 最後に写真判定の決着と優勝を見せ、引退カードで答え合わせ。レースの独走の場面は使わない。
+ * G1 と KAMO CUP のレースは最後まで録ってあるので、ゴールの印から戻って取る（何戦目に G1 かは、録るカモで変わる）。
  */
 const SCENES: Scene[] = [
-  // 卵 → 名前（続けて。卵が割れたら、名前の欄のほうへカメラを動かす）。頭は文字の格子でなく、卵をたたくところから（D357）
-  { caption: 'このカモ、今日生まれて今日引退する', src: { kind: 'rec', from: 'hatched', fromPlus: -3.5 }, crop: { x: 0, y: 360, w: 360, h: 180 }, sec: 3.5 },
-  { caption: '毎日0時に卵。名前をつけたら、すぐ出走', src: { kind: 'rec', from: 'hatched' }, crop: { x: 0, y: 150, w: 360, h: 180 }, sec: 3.5 },
-  // 1戦目のレースの頭（何をするか・どれだけかかるかを、序盤に。D357）
-  { caption: '1戦は1分ほど。登録なし・無料', src: { kind: 'rec', from: 'race', fromPlus: 0.3 }, crop: 'race', sec: 2.8 },
-  // 1戦目の結果の「決め手は陸の区間（1位）」（走りから得意を読む。D357）
-  { caption: '走りの手がかりから、隠れた得意を読む', src: { kind: 'rec', from: 'race', fromPlus: 3.6 }, crop: { x: 0, y: 296, w: 360, h: 183 }, sec: 2 },
-  // 最初の勝ち上がりの印から（1戦目で勝つとは限らない。D350）
-  { caption: '勝てば上のクラスへ。その日のうちに G1 まで', src: { kind: 'rec', from: 'up', fromPlus: -0.3 }, crop: TOP, sec: 2.5 },
-  // G1 のレース（続けて）
-  { caption: 'コースは陸・水・空の3つの区間', src: { kind: 'rec', from: 'g1Goal', fromPlus: -14 }, crop: 'follow', sec: 5 },
-  { caption: 'どの区間が得意かは、隠れている', src: { kind: 'rec', from: 'g1Goal', fromPlus: -9 }, crop: 'follow', sec: 5 },
-  { caption: 'G1 のゴール前', src: { kind: 'rec', from: 'g1Goal', fromPlus: -4 }, crop: 'follow', sec: 3.5 },
-  // 止め絵も、追うカメラの大きさで（レースの絵ぜんぶだと、暗い地に小窓だけに見えた。D357）
-  { caption: 'G1 で1着！ KAMO CUP の出走権', src: { kind: 'rec', from: 'g1Goal', fromPlus: 0.3 }, crop: 'follow', sec: 2.5, freeze: true, badge: '1着！' },
-  // KAMO CUP のレース（続けて）
-  { caption: '最後の1戦 KAMO CUP。10羽立て', src: { kind: 'rec', from: 'cupGoal', fromPlus: -10 }, crop: 'follow', sec: 5.5 },
-  { caption: 'ゴール前の競り合い', src: { kind: 'rec', from: 'cupGoal', fromPlus: -4.5 }, crop: 'follow', sec: 4 },
-  { caption: '引退カードに、隠れていた得意と性格も', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 3.5 },
+  { caption: 'ハナ差の写真判定。勝ったのは…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -3.5 }, crop: 'follow', sec: 3.3 },
+  { caption: '今朝、卵から生まれたカモ', src: { kind: 'rec', from: 'hatched', fromPlus: -2.5 }, crop: { x: 0, y: 360, w: 360, h: 180 }, sec: 3 },
+  { caption: 'このカモの得意は？ 陸・水・空', src: { kind: 'rec', from: 'hatched', fromPlus: 0.6 }, crop: { x: 0, y: 150, w: 360, h: 180 }, sec: 3 },
+  { caption: '1戦は1分。デビュー戦', src: { kind: 'rec', from: 'race', fromPlus: 0.3 }, crop: 'follow', sec: 2.5 },
+  { caption: '調教の手ごたえで、得意を探る', src: { kind: 'rec', from: 'paddock2', fromPlus: 6.1 }, crop: FEEL, sec: 2 },
+  { caption: '2戦目は2着。あと0.2秒', src: { kind: 'rec', from: 'race', fromAt: 1, fromPlus: 4.1 }, crop: LOSS, sec: 2.5, freeze: true },
+  { caption: 'それでも、その日のうちに G1 へ', src: { kind: 'rec', from: 'up', fromAt: -1, fromPlus: -0.3 }, crop: TOP, sec: 2.5 },
+  { caption: 'G1 も勝って、最後の1戦 KAMO CUP', src: { kind: 'rec', from: 'g1Goal', fromPlus: -2.5 }, crop: 'follow', sec: 2.8 },
+  { caption: '10羽の団子。ゴール前', src: { kind: 'rec', from: 'cupGoal', fromPlus: -7.5 }, crop: 'follow', sec: 4 },
+  { caption: 'ハナ差の写真判定…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -3.5 }, crop: 'follow', sec: 3.3 },
+  { caption: 'KAMO CUP 優勝！', src: { kind: 'rec', from: 'cupEnd', fromPlus: 0.7 }, crop: WIN, sec: 2.5, freeze: true, badge: '1着！' },
+  { caption: '答え合わせ。得意は「陸・晴れ」', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 3.5 },
 ];
 
 /** 横長の札の CSS（ゲームと同じ紺・字・色。CSS の 1920×1080 を2倍で撮る）。 */

@@ -23,8 +23,8 @@ const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
  * スマホの画面に映す、録画のコマの部分（CSS。コースの帯・「あなた」の印・陸・水・空のレースの絵）と、倍率と、横向きのスマホの画面の左上。
  * 前は縦の画面ぜんぶを1倍で入れて、一覧の大きさでは字のかたまりにしか見えなかった（5組のレビュー。D357）。
  */
-const CROP = { x: 0, y: 218, w: 360, h: 222 };
-const ZOOM = 2;
+const CROP = { x: 100, y: 245, w: 180, h: 111 };
+const ZOOM = 4;
 const PHONE = { x: 512, y: 260, w: CROP.w * ZOOM, h: CROP.h * ZOOM };
 const W = 1280;
 const H = 720;
