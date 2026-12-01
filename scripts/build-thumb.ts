@@ -1,8 +1,8 @@
 /**
  * YouTube のサムネイル（1280×720）を描く（開発用。持ち主の「YouTube っぽいサムネイル。引きが欲しい」。D356）。
  * 画像生成は使わず、引退カードと同じ画素の板（src/pixel/raster.ts）・ドット文字・ゲームのカモの絵とパレットで描く。
- * 引きの言葉を大きく（「今日生まれて／今日引退。」）。右に、ゲームのスマホの画面（録画のレースのコマを、CSS と同じ1倍で、パレットの色に合わせてはめる）と、
- * そこから飛び出す王冠のカモ（優勝）。「カモ育成ゲーム」「スマホで無料」の札とロゴで、ゲームだと分かるように。
+ * 引きの言葉を大きく（「今日生まれて／今日引退。」）。右下に横向きのスマホで、ゲームのレースの部分を2倍に（録画のコマを、パレットの色に合わせてはめる）、
+ * 左下に大きな王冠のカモ（優勝）。右上にロゴと「カモ育成レース」「スマホで無料」の札で、ゲームだと分かるように（D356・D357）。
  * 使い方: npx tsx scripts/build-thumb.ts [出力の PNG] [スマホの画面にするコマ（1080×1920 の PNG）]
  */
 import { spawnSync } from 'node:child_process';
@@ -16,16 +16,21 @@ import { duckGrid } from '../src/web/duck/look.ts';
 import { say } from './shorts-kit.ts';
 
 const OUT = process.argv[2] ?? 'docs/sns/youtube-thumb-guide.png';
-/** スマホの画面にするコマ（S1 の録画の、晴れの空の区間のレース。KAMO CUP のロゴ・コースの帯・「あなた」の印が見える）。 */
-const SCREEN = process.argv[3] ?? 'docs/sample/video/raw/s1/f-01511.png';
+/** スマホの画面にするコマ（S1 の録画の、晴れの陸の区間のレース。茶色の地面で、空色の背景から浮く。▼が自分のカモ）。 */
+const SCREEN = process.argv[3] ?? 'docs/sample/video/raw/s1/f-01863.png';
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
-/** スマホの画面（CSS と同じ 360×640）と、その左上。 */
-const PHONE = { x: 868, y: 48, w: 360, h: 640 };
+/**
+ * スマホの画面に映す、録画のコマの部分（CSS。コースの帯・「あなた」の印・陸・水・空のレースの絵）と、倍率と、横向きのスマホの画面の左上。
+ * 前は縦の画面ぜんぶを1倍で入れて、一覧の大きさでは字のかたまりにしか見えなかった（5組のレビュー。D357）。
+ */
+const CROP = { x: 0, y: 218, w: 360, h: 222 };
+const ZOOM = 2;
+const PHONE = { x: 512, y: 260, w: CROP.w * ZOOM, h: CROP.h * ZOOM };
 const W = 1280;
 const H = 720;
 /** 引きの言葉（2行）と、ゲームだと分かる札（右上）と、ロゴの横の札（持ち主の「KAMO CUP という『ゲーム』であることがわからない」）。 */
 const HOOK = ['今日生まれて', '今日引退。'];
-const BADGE = 'カモ育成ゲーム';
+const BADGE = 'カモ育成レース';
 const FREE = 'スマホで無料';
 /** 主役のカモの見た目（王冠。アプリのアイコンと同じ 530）。 */
 const STAR_LOOK = 530;
@@ -48,13 +53,25 @@ function nearestKey(keys: readonly { key: string; rgb: [number, number, number] 
 }
 
 /**
- * 録画のコマ（1080×1920）を、CSS と同じ 360×640 に（3画素に1つ。ゲームの絵は CSS の整数倍なので、ドットは崩れない）して、
- * 1画素ずつパレットのいちばん近い色に合わせ、板の (x, y) にはめる（字のふちの中間色も、パレットの色になる）。
+ * 録画のコマ（1080×1920）を、CSS と同じ大きさに（3画素に1つ。ゲームの絵は CSS の整数倍なので、ドットは崩れない）して CROP を切り出し、
+ * ZOOM 倍に（ドットのまま）して、1画素ずつパレットのいちばん近い色に合わせ、板の (x, y) にはめる（字のふちの中間色も、パレットの色になる）。
  */
 function blitScreen(r: Raster, file: string, x: number, y: number, colors: Record<string, string>): void {
   const out = spawnSync(
     FFMPEG,
-    ['-loglevel', 'error', '-i', file, '-vf', `scale=${String(PHONE.w)}:${String(PHONE.h)}:flags=neighbor`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+    [
+      '-loglevel',
+      'error',
+      '-i',
+      file,
+      '-vf',
+      `scale=360:640:flags=neighbor,crop=${String(CROP.w)}:${String(CROP.h)}:${String(CROP.x)}:${String(CROP.y)},scale=${String(PHONE.w)}:${String(PHONE.h)}:flags=neighbor`,
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgb24',
+      '-',
+    ],
     {
       maxBuffer: PHONE.w * PHONE.h * 3 + 1024,
     },
@@ -76,13 +93,14 @@ function blitScreen(r: Raster, file: string, x: number, y: number, colors: Recor
     }
 }
 
-/** スマホ（墨の本体・角を欠いた縁・上のスピーカー）を描き、画面にコマをはめる。 */
+/** 横向きのスマホ（墨の本体・角を欠いた縁・左のカメラ）を描き、画面にコマをはめる。 */
 function drawPhone(r: Raster, colors: Record<string, string>): void {
-  const B = 16;
-  r.rect(PHONE.x - B + 12, PHONE.y - 32 + 12, PHONE.w + 2 * B, PHONE.h + 64, 'night');
-  r.rect(PHONE.x - B, PHONE.y - 32 + 8, PHONE.w + 2 * B, PHONE.h + 48, 'ink');
-  r.rect(PHONE.x - B + 8, PHONE.y - 32, PHONE.w + 2 * B - 16, PHONE.h + 64, 'ink');
-  r.rect(PHONE.x + PHONE.w / 2 - 40, PHONE.y - 20, 80, 8, 'stone');
+  const S = 32;
+  const T = 16;
+  r.rect(PHONE.x - S + 12, PHONE.y - T + 12, PHONE.w + 2 * S, PHONE.h + 2 * T, 'night');
+  r.rect(PHONE.x - S, PHONE.y - T + 8, PHONE.w + 2 * S, PHONE.h + 2 * T - 16, 'ink');
+  r.rect(PHONE.x - S + 8, PHONE.y - T, PHONE.w + 2 * S - 16, PHONE.h + 2 * T, 'ink');
+  r.rect(PHONE.x - S + 12, PHONE.y + PHONE.h / 2 - 8, 8, 16, 'stone');
   blitScreen(r, SCREEN, PHONE.x, PHONE.y, colors);
 }
 
@@ -100,49 +118,48 @@ function drawDuck(r: Raster, look: number, cx: number, feetY: number, scale: num
     for (const [xx, k] of row.entries()) if (k) r.rect(cx - 8 * scale + xx * scale, feetY - 16 * scale + yy * scale, scale, scale, k);
 }
 
-const missing = missingChars([...HOOK, BADGE, FREE, '1日'].join(''));
+const missing = missingChars([...HOOK, BADGE, FREE].join(''));
 if (missing.length > 0) throw new Error(`ドット文字にない字があります: ${missing.join('')}`);
 
 const colors = PALETTES.jikkyo?.colors;
 if (!colors) throw new Error('パレットがありません（npm run sprites）');
 const r = new Raster(W, H, 'sky');
-// 紙ふぶき（スマホとカモのまわり。決まった並びで）
-const confetti = ['yellow', 'rose', 'white', 'leaf', 'orange'];
-for (let k = 0; k < 40; k++) r.rect(560 + ((k * 131) % 300), 330 + ((k * 89) % 200), 12, k % 3 ? 12 : 24, confetti[k % confetti.length]!);
 // 草地
-r.rect(0, 560, W, 160, 'moss');
-r.rect(0, 560, W, 12, 'leaf');
-for (let k = 0; k < 32; k++) r.rect(20 + k * 40, 600 + (k % 2) * 28, 12, 12, 'leaf');
-// ゲームのスマホの画面（右）
+r.rect(0, 600, W, 120, 'moss');
+r.rect(0, 600, W, 12, 'leaf');
+for (let k = 0; k < 32; k++) r.rect(20 + k * 40, 636 + (k % 2) * 28, 12, 12, 'leaf');
+// 紙ふぶき（カモのまわり。決まった並びで）
+const confetti = ['yellow', 'rose', 'white', 'leaf', 'orange'];
+for (let k = 0; k < 24; k++) r.rect(40 + ((k * 131) % 420), 380 + ((k * 89) % 120), 12, k % 3 ? 12 : 24, confetti[k % confetti.length]!);
+// 横向きのスマホに、ゲームのレース（右下。2倍）
 drawPhone(r, colors);
-// スマホから飛び出す、王冠のカモ（優勝）とメダル
-drawDuck(r, STAR_LOOK, 740, 700, 15);
+// 王冠のカモ（優勝。左下にいちばん大きく）とメダル
+drawDuck(r, STAR_LOOK, 270, 712, 17);
 const medal = SPRITES.medal;
-if (medal) r.sprite(medal, 820, 420, 6);
+if (medal) r.sprite(medal, 400, 420, 6);
 // 引きの言葉（左上。いちばん大きく）
-outlined(r, HOOK[0]!, 48, 36, 'white', 7);
-outlined(r, HOOK[1]!, 48, 164, 'yellow', 9);
-// ゲームだと分かる札（引きの言葉の下。赤地に白）と、「スマホで無料」
-const bw = textWidth(BADGE) * 4 + 48;
-r.rect(48 + 8, 336 + 8, bw, 88, 'ink');
-r.rect(48, 336, bw, 88, 'red');
-outlined(r, BADGE, 72, 346, 'white', 4);
-const fw = textWidth(FREE) * 4 + 40;
-r.rect(48 + 6, 448 + 6, fw, 76, 'ink');
-r.rect(48, 448, fw, 76, 'yellow');
-drawText(r, FREE, 68, 454, 'ink', 4);
-// 草地の上に、大きなロゴ
-drawWordmark(r, 'KAMO CUP', 48, 596, {
-  scale: 5,
+outlined(r, HOOK[0]!, 40, 28, 'white', 6);
+outlined(r, HOOK[1]!, 40, 128, 'yellow', 7);
+// 右上: ロゴと「カモ育成レース」（赤）と「スマホで無料」（黄）
+drawWordmark(r, 'KAMO CUP', 780, 20, {
+  scale: 4,
   top: 'yellow',
   bottom: 'orange',
   outline: 'ink',
-  outlineWidth: 5,
+  outlineWidth: 4,
   shadow: 'red',
-  shadowOffset: 5,
+  shadowOffset: 4,
   highlight: 'white',
   bold: true,
 });
+const bw = textWidth(BADGE) * 3 + 36;
+r.rect(780 + 6, 104 + 6, bw, 64, 'ink');
+r.rect(780, 104, bw, 64, 'red');
+outlined(r, BADGE, 798, 112, 'white', 3);
+const fw = textWidth(FREE) * 3 + 32;
+r.rect(780 + 6, 176 + 6, fw, 52, 'ink');
+r.rect(780, 176, fw, 52, 'yellow');
+drawText(r, FREE, 796, 178, 'ink', 3);
 
 writeFileSync(OUT, await encodePng(r, colors, (raw) => Promise.resolve(new Uint8Array(deflateSync(raw)))));
 say(`サムネイル: ${OUT}`);

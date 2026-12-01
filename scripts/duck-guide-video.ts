@@ -2,8 +2,8 @@
  * ロング動画「KAMO CUP の遊び方」（横 3840×2160・約1分半。D339・D340）を作る。
  * 持ち主の「ロング動画を作って、KAMO CUP のゲーム説明をするショート動画をつくったほうがいい」「（4K で）おねがいします」（2026-11-29）。
  * 見本1（3分・章の一覧つき）は5組のレビューで「画面が小さい・長い・説明書」だったので、持ち主の「A」で、1羽の一生を90秒ほどで見せる形にした（D340）。
- * - 材料1: scripts/duck-video.ts の録画（1羽を KAMO CUP まで遊ぶ。KEEP_RAW=1 で残したコマ・見どころの印・レースの絵の場所 raw/session.json）
- * - 材料2: ショート 6A（文字でカモを描く）の動画
+ * 材料は scripts/duck-video.ts の録画（1羽を KAMO CUP まで遊ぶ。KEEP_RAW=1 で残したコマ・見どころの印・レースの絵の場所 raw/session.json）。
+ * 頭の「文字でカモを描く」（ショート 6A）は、5組のレビューで「開発者向けの動画に見えて離れる」と言われたので外した（D357）。
  * 毎時の予想レースの場面は、予想をしまっておくので外した（D349）。
  * 場面ごとに、画面の大事なところ（レースの絵・卵・引退カードなど）を切り出し、整数倍で大きく出す（ドット絵を半端に縮めない）。字幕は下の帯に大きく、1つ6秒まで。
  * 声は入れない。BGM はゲームと同じ素材（魔王魂）。
@@ -13,7 +13,7 @@
  */
 import { chromium, type Page } from 'playwright';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { say, toSequence } from './shorts-kit.ts';
 import { CREDIT } from '../video/kit.ts';
@@ -30,11 +30,10 @@ const PICTURE_H = 1650;
 /** 録画の倍率（CSS の 360×640 を3倍で 1080×1920 に録っている）。 */
 const REC_SCALE = 3;
 /** 6A の動画（材料3）。 */
-const V6A = path.resolve('docs/sample/video/kamo-cup-shorts-v6a.mp4');
 /** 1秒あたりのコマ。 */
 const FPS = 30;
 /** 終わりの札を出す秒。 */
-const END_SEC = 5;
+const END_SEC = 3.5;
 
 /**
  * 切り出す場所（録画の CSS の座標）。'race' は録画の道具が覚えたレースの絵の場所。
@@ -61,8 +60,13 @@ interface Session {
   mine?: { w: number; x: number; y: number }[];
 }
 
-/** 場面の材料: 録画の印から（at は何番目の印か。-1 は最後の印。plus は印からずらす秒）・予想の画面・6A の動画。 */
-type Source = { kind: 'rec'; from: string; fromAt?: number; fromPlus?: number } | { kind: 'v6a'; from: number };
+/** 場面の材料: 録画の印から（at は何番目の印か。-1 は最後の印。plus は印からずらす秒）。 */
+interface Source {
+  kind: 'rec';
+  from: string;
+  fromAt?: number;
+  fromPlus?: number;
+}
 
 /** 1つの場面（字幕・材料・切り出す場所・秒）。freeze は印のコマで止める。badge は絵の上に大きく重ねる字（D341。G1 のゴールの「1着！」）。 */
 interface Scene {
@@ -85,23 +89,25 @@ const CARD: Crop = { x: 0, y: 245, w: 360, h: 178 };
  * 字幕だけを途中で変える（続く場面は、前の場面の終わりの時刻から始める。追うカメラも、場面の頭で前から動かしておくので、はね戻らない）。
  */
 const SCENES: Scene[] = [
-  { caption: '文字の格子から、カモが生まれる', src: { kind: 'v6a', from: 1 }, crop: { x: 20, y: 140, w: 320, h: 270 }, sec: 4 },
-  { caption: 'このカモは、今日生まれて今日引退した', src: { kind: 'rec', from: 'card', fromPlus: 1 }, crop: CARD, sec: 4 },
-  // 卵 → 名前（続けて。卵が割れたら、名前の欄のほうへカメラを動かす）
-  { caption: '毎日0時に、新しい卵が届く', src: { kind: 'rec', from: 'hatched', fromPlus: -3.5 }, crop: { x: 0, y: 360, w: 360, h: 180 }, sec: 3.5 },
-  { caption: '割って、名前をつけたら、すぐ出走', src: { kind: 'rec', from: 'hatched' }, crop: { x: 0, y: 150, w: 360, h: 180 }, sec: 4.5 },
-  // 1戦目で勝つとは限らないので（D350 で撮りなおしたカモは1戦目で負けた）、最初の勝ち上がりの印から
-  { caption: '勝てば上のクラスへ。その日のうちに G1 まで', src: { kind: 'rec', from: 'up', fromPlus: -1 }, crop: TOP, sec: 5 },
+  // 卵 → 名前（続けて。卵が割れたら、名前の欄のほうへカメラを動かす）。頭は文字の格子でなく、卵をたたくところから（D357）
+  { caption: 'このカモ、今日生まれて今日引退する', src: { kind: 'rec', from: 'hatched', fromPlus: -3.5 }, crop: { x: 0, y: 360, w: 360, h: 180 }, sec: 3.5 },
+  { caption: '毎日0時に卵。名前をつけたら、すぐ出走', src: { kind: 'rec', from: 'hatched' }, crop: { x: 0, y: 150, w: 360, h: 180 }, sec: 3.5 },
+  // 1戦目のレースの頭（何をするか・どれだけかかるかを、序盤に。D357）
+  { caption: '1戦は1分ほど。登録なし・無料', src: { kind: 'rec', from: 'race', fromPlus: 0.3 }, crop: 'race', sec: 2.8 },
+  // 1戦目の結果の「決め手は陸の区間（1位）」（走りから得意を読む。D357）
+  { caption: '走りの手がかりから、隠れた得意を読む', src: { kind: 'rec', from: 'race', fromPlus: 3.6 }, crop: { x: 0, y: 296, w: 360, h: 183 }, sec: 2 },
+  // 最初の勝ち上がりの印から（1戦目で勝つとは限らない。D350）
+  { caption: '勝てば上のクラスへ。その日のうちに G1 まで', src: { kind: 'rec', from: 'up', fromPlus: -0.3 }, crop: TOP, sec: 2.5 },
   // G1 のレース（続けて）
-  { caption: 'コースは陸・水・空の3つの区間', src: { kind: 'rec', from: 'g1Goal', fromPlus: -16 }, crop: 'follow', sec: 6 },
-  { caption: 'どの区間が得意かは、隠れている', src: { kind: 'rec', from: 'g1Goal', fromPlus: -10 }, crop: 'follow', sec: 6 },
+  { caption: 'コースは陸・水・空の3つの区間', src: { kind: 'rec', from: 'g1Goal', fromPlus: -14 }, crop: 'follow', sec: 5 },
+  { caption: 'どの区間が得意かは、隠れている', src: { kind: 'rec', from: 'g1Goal', fromPlus: -9 }, crop: 'follow', sec: 5 },
   { caption: 'G1 のゴール前', src: { kind: 'rec', from: 'g1Goal', fromPlus: -4 }, crop: 'follow', sec: 3.5 },
-  { caption: 'G1 で1着！ KAMO CUP の出走権', src: { kind: 'rec', from: 'g1Goal', fromPlus: 0.3 }, crop: 'race', sec: 3, freeze: true, badge: '1着！' },
+  // 止め絵も、追うカメラの大きさで（レースの絵ぜんぶだと、暗い地に小窓だけに見えた。D357）
+  { caption: 'G1 で1着！ KAMO CUP の出走権', src: { kind: 'rec', from: 'g1Goal', fromPlus: 0.3 }, crop: 'follow', sec: 2.5, freeze: true, badge: '1着！' },
   // KAMO CUP のレース（続けて）
-  { caption: '最後の1戦 KAMO CUP。10羽立て', src: { kind: 'rec', from: 'cupGoal', fromPlus: -16 }, crop: 'follow', sec: 6 },
-  { caption: '人のカモが足りない枠は、名物のカモ', src: { kind: 'rec', from: 'cupGoal', fromPlus: -10 }, crop: 'follow', sec: 5.5 },
+  { caption: '最後の1戦 KAMO CUP。10羽立て', src: { kind: 'rec', from: 'cupGoal', fromPlus: -10 }, crop: 'follow', sec: 5.5 },
   { caption: 'ゴール前の競り合い', src: { kind: 'rec', from: 'cupGoal', fromPlus: -4.5 }, crop: 'follow', sec: 4 },
-  { caption: '引退カードに、隠れていた得意と性格も', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 6 },
+  { caption: '引退カードに、隠れていた得意と性格も', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 3.5 },
 ];
 
 /** 横長の札の CSS（ゲームと同じ紺・字・色。CSS の 1920×1080 を2倍で撮る）。 */
@@ -141,20 +147,6 @@ function fit(frames: { file: string; t: number }[], sec: number): { file: string
   return out;
 }
 
-/** 6A の動画を、30コマ／秒の画像に書き出す。 */
-function v6aFrames(): { file: string; t: number }[] {
-  const directory = path.join(WORK, 'v6a');
-  mkdirSync(directory, { recursive: true });
-  const r = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', '-i', V6A, '-vf', `fps=${FPS}`, path.join(directory, 'v%05d.png')], {
-    stdio: 'inherit',
-  });
-  if (r.status !== 0) throw new Error('6A の動画を読めませんでした');
-  return readdirSync(directory)
-    .filter((f) => f.endsWith('.png'))
-    .toSorted((a, b) => a.localeCompare(b))
-    .map((f, i) => ({ file: path.join(directory, f), t: i / FPS }));
-}
-
 /** 絵の上に重ねる大きな字（すきとおった画像。D341）を撮る。 */
 async function shootBadge(page: Page, text: string, file: string): Promise<void> {
   await page.setContent(
@@ -173,13 +165,8 @@ async function shootWide(page: Page, html: string, file: string): Promise<void> 
 }
 
 /** 場面のコマの並びを作る。 */
-function sceneFrames(s: Scene, session: Session, v6a: { file: string; t: number }[]): { file: string; sec: number }[] {
+function sceneFrames(s: Scene, session: Session): { file: string; sec: number }[] {
   const source = s.src;
-  if (source.kind === 'v6a')
-    return fit(
-      v6a.filter((f) => f.t >= source.from),
-      s.sec,
-    );
   // 録画: 印（手元の時計）→ コマの時刻（ブラウザの時計）にずらす
   const from = markTime(session.frames, session.marks, source.from, source.fromAt ?? 0, source.fromPlus ?? 0);
   const start = Math.max(0, session.frames.findIndex((f) => f.t > from) - 1);
@@ -368,14 +355,13 @@ mkdirSync(WORK, { recursive: true });
 const logo = `data:image/png;base64,${readFileSync(path.resolve('src/web/public/kamo-cup-title.png')).toString('base64')}`;
 const browser = await chromium.launch({ channel: 'msedge' });
 try {
-  const v6a = v6aFrames();
   const wide = await (await browser.newContext({ viewport: { width: FRAME.width / 2, height: FRAME.height / 2 }, deviceScaleFactor: 2 })).newPage();
   const parts: string[] = [];
   for (const [k, s] of SCENES.entries()) {
     const back = path.join(WORK, `back-${k}.png`);
     await shootWide(wide, sceneHtml(s.caption), back);
     const out = path.join(WORK, `part-${k}.mp4`);
-    const entries = sceneFrames(s, session, v6a);
+    const entries = sceneFrames(s, session);
     const badge = s.badge ? path.join(WORK, `badge-${k}.png`) : undefined;
     if (s.badge && badge) await shootBadge(wide, s.badge, badge);
     encodeScene(toSequence(entries, path.join(WORK, `seq-${k}`)), back, cropBox(s.crop, session), s.sec, out, {
