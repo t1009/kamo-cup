@@ -16,10 +16,10 @@ import { say } from './shorts-kit.ts';
 const OUT = process.argv[2] ?? 'docs/sns/youtube-thumb-guide.png';
 const W = 1280;
 const H = 720;
-/** 引きの言葉（2行）と、カモの横の札。 */
+/** 引きの言葉（2行）と、ゲームだと分かる札（右上）と、ロゴの横の札（持ち主の「KAMO CUP という『ゲーム』であることがわからない」）。 */
 const HOOK = ['今日生まれて', '今日引退。'];
-const BADGE = 'KAMO CUP 優勝';
-const SUB = 'その1日を、ぜんぶ見せます';
+const BADGE = 'カモ育成ゲーム';
+const FREE = 'スマホで無料';
 /** 主役のカモの見た目（王冠。アプリのアイコンと同じ 530）。 */
 const STAR_LOOK = 530;
 
@@ -48,7 +48,7 @@ function drawDuck(r: Raster, look: number, cx: number, feetY: number, scale: num
     for (const [xx, k] of row.entries()) if (k) r.rect(cx - 8 * scale + xx * scale, feetY - 16 * scale + yy * scale, scale, scale, k);
 }
 
-const missing = missingChars([...HOOK, BADGE, SUB, '1日'].join(''));
+const missing = missingChars([...HOOK, BADGE, FREE, '1日'].join(''));
 if (missing.length > 0) throw new Error(`ドット文字にない字があります: ${missing.join('')}`);
 
 const r = new Raster(W, H, 'sky');
@@ -61,11 +61,11 @@ for (let k = 0; k < 40; k++) r.rect(780 + ((k * 131) % 480), 150 + ((k * 89) % 3
 r.rect(0, 560, W, 160, 'moss');
 r.rect(0, 560, W, 12, 'leaf');
 for (let k = 0; k < 32; k++) r.rect(20 + k * 40, 600 + (k % 2) * 28, 12, 12, 'leaf');
-// カモの上の札（右上）
+// ゲームだと分かる札（右上。赤地に白）
 const bw = textWidth(BADGE) * 4 + 48;
 r.rect(1240 - bw + 8, 36 + 8, bw, 88, 'ink');
-r.rect(1240 - bw, 36, bw, 88, 'yellow');
-drawText(r, BADGE, 1240 - bw + 24, 48, 'ink', 4);
+r.rect(1240 - bw, 36, bw, 88, 'red');
+outlined(r, BADGE, 1240 - bw + 24, 46, 'white', 4);
 // 表彰台と、王冠のカモ（右。いちばん大きく）
 r.rect(820, 520, 360, 64, 'wood');
 r.rect(820, 520, 360, 12, 'yellow');
@@ -81,19 +81,24 @@ outlined(r, '1日', 440, 344, 'yellow', 6);
 // 引きの言葉（左上。いちばん大きく）
 outlined(r, HOOK[0]!, 56, 40, 'white', 7);
 outlined(r, HOOK[1]!, 56, 168, 'yellow', 9);
-// 草地の上に、小さな言葉とロゴ（右下は再生時間の表示がかぶるので、左に寄せる）
-outlined(r, SUB, 56, 590, 'white', 3);
-drawWordmark(r, 'KAMO CUP', 56, 648, {
-  scale: 3,
-  top: 'yellow',
-  bottom: 'orange',
-  outline: 'ink',
-  outlineWidth: 3,
-  shadow: 'red',
-  shadowOffset: 3,
-  highlight: 'white',
-  bold: true,
-});
+// 草地の上に、大きなロゴと「スマホで無料」の札（右下は再生時間の表示がかぶるので、左に寄せる）
+const logoRight =
+  48 +
+  drawWordmark(r, 'KAMO CUP', 48, 588, {
+    scale: 5,
+    top: 'yellow',
+    bottom: 'orange',
+    outline: 'ink',
+    outlineWidth: 5,
+    shadow: 'red',
+    shadowOffset: 5,
+    highlight: 'white',
+    bold: true,
+  });
+const fw = textWidth(FREE) * 4 + 40;
+r.rect(logoRight + 32 + 6, 612 + 6, fw, 76, 'ink');
+r.rect(logoRight + 32, 612, fw, 76, 'yellow');
+drawText(r, FREE, logoRight + 52, 618, 'ink', 4);
 
 const colors = PALETTES.jikkyo?.colors;
 if (!colors) throw new Error('パレットがありません（npm run sprites）');
