@@ -39,3 +39,36 @@ export function frameAt(frames: readonly RecFrame[], t: number): string {
   }
   return file;
 }
+
+/** コマの時刻 start（秒）から fps で数えた count コマの時刻を、手元の時計（印や自分のカモの記録と同じ物差し）にもどす（D359）。 */
+export function localTimes(frames: readonly RecFrame[], start: number, count: number, fps: number): number[] {
+  const off = clockOffset(frames);
+  return Array.from({ length: count }, (_, k) => start + k / fps - off);
+}
+
+/** 録画の倍率（CSS の1画素を、録画の何画素で撮るか。D351）と、録画のコマの大きさ（画素。CSS の 360×640 の3倍）。 */
+export const REC_SCALE = 3;
+export const REC_FRAME = { w: 1080, h: 1920 };
+
+/** レースの絵の場所（CSS）。 */
+export interface RecRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** レース中の自分のカモの場所（手元の時計の秒と、レースの絵の画素。scripts/shorts-kit.ts の sampleMine）。 */
+export interface RecMine {
+  w: number;
+  x: number;
+  y: number;
+}
+
+/** 録画の記録（raw/session.json）: コマ・見どころの印・レースの絵の場所・自分のカモの場所。 */
+export interface RecSession {
+  frames: RecFrame[];
+  marks: RecMark[];
+  raceRect?: RecRect | null;
+  mine?: RecMine[];
+}

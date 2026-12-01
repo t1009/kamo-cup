@@ -40,6 +40,8 @@ export interface Cue {
 /**
  * 1つの場面。mark は録画の見どころの印（markAt 番目。負の数は後ろから）、plus はそこからずらす秒。
  * zoom は録画のコマを何倍で出すか（整数。ドット絵を半端に縮めない）。freeze は印のコマで止める。badge は絵の上に大きく重ねる字。
+ * follow は自分のカモを追うカメラ（D359）: crop の w・h が切り出しの大きさで、x・y は、材料のコマのどこに置くか（scripts/remotion-frames.ts が、
+ * コマごとに自分のカモのまわりを切り出して、そこに置く。レースの絵の場所と自分のカモの場所の記録がある録画だけ）。
  */
 export interface Scene {
   id: string;
@@ -52,6 +54,7 @@ export interface Scene {
   zoom: number;
   freeze?: boolean;
   badge?: string;
+  follow?: boolean;
   se?: readonly Cue[];
 }
 

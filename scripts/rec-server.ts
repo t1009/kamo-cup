@@ -6,6 +6,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { PALETTES, SPRITES } from '../src/generated/art.ts';
 import { spriteToSvg } from '../src/pixel/svg.ts';
+import { REC_SCALE } from './rec-marks.ts';
 import { say } from './shorts-kit.ts';
 
 /** 撮影のサーバーの管理用の合言葉（メモリの DB の、撮影のときだけのサーバー）。 */
@@ -13,8 +14,6 @@ const ADMIN = 'x';
 /** サーバーが起きるのを待つ回数と間（ミリ秒）。 */
 const READY_TRIES = 60;
 const READY_WAIT_MS = 300;
-/** 録画の倍率（CSS の1画素を、録画の何画素で撮るか）。 */
-const REC_SCALE = 3;
 /** 押した場所の指を出しておく時間（ミリ秒。見ている人が「押した」と分かる長さ）。 */
 const TAP_MARK_MS = 700;
 /** 押した場所の指（assets/sprites/tap-yubi.json）の、ドット1つの CSS の大きさと、指先（黄色のふちの内の、上の2ドットのまん中）の場所（ドット）。 */

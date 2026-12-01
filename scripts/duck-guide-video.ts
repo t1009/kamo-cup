@@ -17,7 +17,8 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import path from 'node:path';
 import { say, toSequence } from './shorts-kit.ts';
 import { CREDIT } from '../video/kit.ts';
-import { markTime } from './rec-marks.ts';
+import { markTime, REC_SCALE, type RecSession } from './rec-marks.ts';
+import { followPositions } from './rec-follow.ts';
 
 const RAW = path.resolve(process.argv[2] ?? 'docs/sample/video/raw');
 const OUT = path.resolve(process.argv[3] ?? 'docs/sample/video/kamo-cup-guide.mp4');
@@ -27,8 +28,6 @@ const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
 const FRAME = { width: 3840, height: 2160 };
 /** 上の絵の場所の高さ（画素）。下の残りは字幕の帯。 */
 const PICTURE_H = 1650;
-/** 録画の倍率（CSS の 360×640 を3倍で 1080×1920 に録っている）。 */
-const REC_SCALE = 3;
 /** 6A の動画（材料3）。 */
 /** 1秒あたりのコマ。 */
 const FPS = 30;
@@ -43,22 +42,8 @@ type Crop = { x: number; y: number; w: number; h: number } | 'race' | 'follow';
 
 /** 自分のカモを追うときの切り出しの大きさ（CSS。4倍で 2880×1620）。 */
 const FOLLOW = { w: 240, h: 135 };
-/** 自分のカモの絵の中心（描いた場所から、ドット）。 */
-const MINE_CENTER = { x: 8, y: 2 };
-/** レースの絵の、ドット1つの CSS の大きさ（2倍で描いている）。 */
-const RACE_DOT = 2;
-/** 追うカメラのなめらかさ（1コマで、目あてとの差の何割だけ寄せるか）。 */
-const FOLLOW_EASE = 0.15;
-/** 追うカメラを、場面の頭の何秒前から動かしておくか（なめらかさ 0.15 なら、1秒で目あてに追いつく）。 */
-const FOLLOW_WARM_SEC = 2;
-
-/** 録画のコマ（t はブラウザが描いた時刻、w は届いた時刻）・見どころの印（手元の時計）・レースの絵の場所（CSS）・自分のカモの場所（D341）。 */
-interface Session {
-  frames: { file: string; t: number; w: number }[];
-  marks: { name: string; w: number }[];
-  raceRect: { x: number; y: number; width: number; height: number } | null;
-  mine?: { w: number; x: number; y: number }[];
-}
+/** 録画の記録（scripts/rec-marks.ts の RecSession。D359 で共通に）。 */
+type Session = RecSession;
 
 /** 場面の材料: 録画の印から（at は何番目の印か。-1 は最後の印。plus は印からずらす秒）。 */
 interface Source {
@@ -68,7 +53,7 @@ interface Source {
   fromPlus?: number;
 }
 
-/** 1つの場面（字幕・材料・切り出す場所・秒）。freeze は印のコマで止める。badge は絵の上に大きく重ねる字（D341。G1 のゴールの「1着！」）。 */
+/** 1つの場面（字幕・材料・切り出す場所・秒）。freeze は印のコマで止める。badge は絵の上に大きく重ねる字（D341。いまの台本では使っていない。画面に「1着」が出る場面では二重になるので外した。D359）。 */
 interface Scene {
   caption: string;
   src: Source;
@@ -83,32 +68,35 @@ const TOP: Crop = { x: 0, y: 110, w: 360, h: 180 };
 /** 引退カードのところ（下の答えの行まで。D355。高さ 183 までなら3倍で出せる）。 */
 const CARD: Crop = { x: 0, y: 245, w: 360, h: 178 };
 
-/** レースの結果の「2着　1着まで あと0.2秒」（CSS）。 */
-const LOSS: Crop = { x: 0, y: 220, w: 360, h: 180 };
+/** レースの結果の「2着　1着まで あと0.2秒」（CSS。下の「よかったのは陸の区間」の行は、答えのネタばれなので入れない。D359）。 */
+const LOSS: Crop = { x: 60, y: 205, w: 240, h: 115 };
 /** 調教の手ごたえ（星と「〇〇が少し身についた」）。 */
 const FEEL: Crop = { x: 0, y: 104, w: 360, h: 160 };
-/** KAMO CUP の結果の「1着　KAMO CUP 優勝！」。 */
-const WIN: Crop = { x: 0, y: 200, w: 360, h: 180 };
+/** KAMO CUP の結果のカモと「1着　KAMO CUP 優勝！」（下の決め手の行は入れない。D359）。 */
+const WIN: Crop = { x: 10, y: 225, w: 240, h: 95 };
+/** 写真判定の1枚: ゴールの線と、くちばしの差のカモ2羽（CSS。札が出る直前のコマ。D359）。 */
+const NOSE: Crop = { x: 170, y: 268, w: 140, h: 78 };
 
 /**
  * 台本（1羽の一生を、問いと答えのある物語に。D358。5組のレビューの2回目「面白いは0組。中ほどの独走で離れる・写真判定の決着を見せない・問いがない」）。
  * 1. いちばんの山（KAMO CUP の写真判定）を先に見せ、「今朝は卵だった」で巻き戻す。2. 「得意は？」と問う。3. 調教の手ごたえ・2戦目の負け（あと0.2秒）で、
- * 一直線に勝つのではない流れに。4. 最後に写真判定の決着と優勝を見せ、引退カードで答え合わせ。レースの独走の場面は使わない。
+ * 一直線に勝つのではない流れに。4. 最後に写真判定の決着（くちばしの差の1枚。D359）と優勝を見せ、引退カードで答え合わせ。レースの独走の場面は使わない。
  * G1 と KAMO CUP のレースは最後まで録ってあるので、ゴールの印から戻って取る（何戦目に G1 かは、録るカモで変わる）。
  */
 const SCENES: Scene[] = [
   { caption: 'ハナ差の写真判定。勝ったのは…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -3.5 }, crop: 'follow', sec: 3.3 },
-  { caption: '今朝、卵から生まれたカモ', src: { kind: 'rec', from: 'hatched', fromPlus: -2.5 }, crop: { x: 0, y: 360, w: 360, h: 180 }, sec: 3 },
-  { caption: 'このカモの得意は？ 陸・水・空', src: { kind: 'rec', from: 'hatched', fromPlus: 0.6 }, crop: { x: 0, y: 150, w: 360, h: 180 }, sec: 3 },
+  { caption: '今朝、卵から生まれたカモ', src: { kind: 'rec', from: 'hatched', fromPlus: -2.5 }, crop: { x: 0, y: 360, w: 360, h: 180 }, sec: 2.5 },
+  { caption: 'このカモの得意は？ 陸・水・空', src: { kind: 'rec', from: 'hatched', fromPlus: 0.6 }, crop: { x: 0, y: 150, w: 360, h: 180 }, sec: 2.2 },
   { caption: '1戦は1分。デビュー戦', src: { kind: 'rec', from: 'race', fromPlus: 0.3 }, crop: 'follow', sec: 2.5 },
   { caption: '調教の手ごたえで、得意を探る', src: { kind: 'rec', from: 'paddock2', fromPlus: 6.1 }, crop: FEEL, sec: 2 },
   { caption: '2戦目は2着。あと0.2秒', src: { kind: 'rec', from: 'race', fromAt: 1, fromPlus: 4.1 }, crop: LOSS, sec: 2.5, freeze: true },
   { caption: 'それでも、その日のうちに G1 へ', src: { kind: 'rec', from: 'up', fromAt: -1, fromPlus: -0.3 }, crop: TOP, sec: 2.5 },
   { caption: 'G1 も勝って、最後の1戦 KAMO CUP', src: { kind: 'rec', from: 'g1Goal', fromPlus: -2.5 }, crop: 'follow', sec: 2.8 },
   { caption: '10羽の団子。ゴール前', src: { kind: 'rec', from: 'cupGoal', fromPlus: -7.5 }, crop: 'follow', sec: 4 },
-  { caption: 'ハナ差の写真判定…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -3.5 }, crop: 'follow', sec: 3.3 },
-  { caption: 'KAMO CUP 優勝！', src: { kind: 'rec', from: 'cupEnd', fromPlus: 0.7 }, crop: WIN, sec: 2.5, freeze: true, badge: '1着！' },
-  { caption: '答え合わせ。得意は「陸・晴れ」', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 3.5 },
+  { caption: 'ハナ差の写真判定…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -4.5 }, crop: 'follow', sec: 2.9 },
+  { caption: 'くちばしの差は…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -1.62 }, crop: NOSE, sec: 2, freeze: true },
+  { caption: 'KAMO CUP 優勝！', src: { kind: 'rec', from: 'cupEnd', fromPlus: 0.7 }, crop: WIN, sec: 2, freeze: true },
+  { caption: '答え合わせ。得意は「陸・晴れ」', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 3 },
 ];
 
 /** 横長の札の CSS（ゲームと同じ紺・字・色。CSS の 1920×1080 を2倍で撮る）。 */
@@ -192,35 +180,6 @@ function arrivalPerFrame(entries: { file: string; sec: number }[], session: Sess
   return out;
 }
 
-/** v を lo から hi のあいだに収める。 */
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-
-/** 自分のカモを追う切り出しの左上（CSS）を、出力のコマごとに決める（自分のカモの場所の記録から。なめらかに寄せる）。 */
-function followPositions(times: number[], session: Session): { x: number; y: number }[] {
-  const rect = session.raceRect;
-  if (!rect) throw new Error('レースの絵の場所がありません（duck-video.ts を録り直す）');
-  const mine = session.mine ?? [];
-  const out: { x: number; y: number }[] = [];
-  let at = 0;
-  let current: { x: number; y: number } | null = null;
-  // 場面の頭の FOLLOW_WARM_SEC 秒前から、カメラを動かしておく（前の場面から続くとき、つなぎめでカメラがはね戻らない。D354）
-  const first = times[0] ?? 0;
-  const warm = Array.from({ length: FOLLOW_WARM_SEC * FPS }, (_, k) => first - FOLLOW_WARM_SEC + k / FPS);
-  for (const [k, w] of [...warm, ...times].entries()) {
-    while (at < mine.length - 1 && mine[at + 1]!.w <= w) at++;
-    const m = mine[at];
-    const cx = m ? rect.x + (m.x + MINE_CENTER.x) * RACE_DOT : rect.x + rect.width / 2;
-    const cy = m ? rect.y + (m.y + MINE_CENTER.y) * RACE_DOT : rect.y + rect.height / 2;
-    const want = {
-      x: clamp(cx - FOLLOW.w / 2, rect.x, rect.x + rect.width - FOLLOW.w),
-      y: clamp(cy - FOLLOW.h / 2, rect.y, rect.y + rect.height - FOLLOW.h),
-    };
-    current = current ? { x: current.x + (want.x - current.x) * FOLLOW_EASE, y: current.y + (want.y - current.y) * FOLLOW_EASE } : want;
-    if (k >= warm.length) out.push({ x: Math.round(current.x), y: Math.round(current.y) });
-  }
-  return out;
-}
-
 /** コマごとの値の並びを、ffmpeg の式（コマの番号 n で分ける if のつながり）にする。同じ値が続くところは1つにまとめる。 */
 function frameExpr(values: number[]): string {
   const runs: { until: number; v: number }[] = [];
@@ -236,7 +195,9 @@ function frameExpr(values: number[]): string {
 
 /** 自分のカモを追う切り出しの位置（録画の画素。CSS の 1 の倍数＝画素の 3 の倍数にそろえて、ドット絵の目をくずさない）。 */
 function followExpr(entries: { file: string; sec: number }[], session: Session): { x: string; y: string } {
-  const pos = followPositions(arrivalPerFrame(entries, session), session);
+  const rect = session.raceRect;
+  if (!rect) throw new Error('レースの絵の場所がありません（duck-video.ts を録り直す）');
+  const pos = followPositions(arrivalPerFrame(entries, session), rect, session.mine ?? [], FOLLOW, FPS);
   return { x: frameExpr(pos.map((p) => p.x * REC_SCALE)), y: frameExpr(pos.map((p) => p.y * REC_SCALE)) };
 }
 

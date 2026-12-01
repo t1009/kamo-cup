@@ -1,8 +1,9 @@
 /**
  * YouTube のサムネイル（1280×720）を描く（開発用。持ち主の「YouTube っぽいサムネイル。引きが欲しい」。D356）。
  * 画像生成は使わず、引退カードと同じ画素の板（src/pixel/raster.ts）・ドット文字・ゲームのカモの絵とパレットで描く。
- * 引きの言葉を大きく（「今日生まれて／今日引退。」）。右下に横向きのスマホで、ゲームのレースの部分を2倍に（録画のコマを、パレットの色に合わせてはめる）、
- * 左下に大きな王冠のカモ（優勝）。右上にロゴと「カモ育成レース」「スマホで無料」の札で、ゲームだと分かるように（D356・D357）。
+ * 引きの言葉を大きく（「今日生まれて／今日引退。」）。右下に横向きのスマホで、KAMO CUP の写真判定（ゴールの線にくちばしがかかったカモ2羽）を6倍に
+ * （録画のコマを、パレットの色に合わせてはめる。「ハナ差！」の札）、左下に大きな主役のカモ（動画のカモ）。右上にロゴと「カモ育成レース」「スマホで無料」の札で、
+ * ゲームだと分かるように（D356・D357）。3回目の5組のレビュー（「スマホの中のレースが小さくて読めない・主役のカモが動画のカモとちがう」）で D359 に直した。
  * 使い方: npx tsx scripts/build-thumb.ts [出力の PNG] [スマホの画面にするコマ（1080×1920 の PNG）]
  */
 import { spawnSync } from 'node:child_process';
@@ -16,15 +17,15 @@ import { duckGrid } from '../src/web/duck/look.ts';
 import { say } from './shorts-kit.ts';
 
 const OUT = process.argv[2] ?? 'docs/sns/youtube-thumb-guide.png';
-/** スマホの画面にするコマ（S1 の録画の、晴れの陸の区間のレース。茶色の地面で、空色の背景から浮く。▼が自分のカモ）。 */
-const SCREEN = process.argv[3] ?? 'docs/sample/video/raw/s1/f-01863.png';
+/** スマホの画面にするコマ（ロング動画の録画の、KAMO CUP のゴールで写真判定の札が出る直前。▼が自分のカモ。raw は git に入れない）。 */
+const SCREEN = process.argv[3] ?? 'docs/sample/video/raw/guide/f-04533.png';
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
 /**
- * スマホの画面に映す、録画のコマの部分（CSS。コースの帯・「あなた」の印・陸・水・空のレースの絵）と、倍率と、横向きのスマホの画面の左上。
- * 前は縦の画面ぜんぶを1倍で入れて、一覧の大きさでは字のかたまりにしか見えなかった（5組のレビュー。D357）。
+ * スマホの画面に映す、録画のコマの部分（CSS。ゴールの線と、くちばしの差のカモ2羽・▼）と、倍率と、横向きのスマホの画面の左上。
+ * 前は縦の画面ぜんぶを1倍、次にレースの絵を4倍で入れて、一覧の大きさではまだ何か分からなかった（5組のレビュー。D357・D359）。
  */
-const CROP = { x: 100, y: 245, w: 180, h: 111 };
-const ZOOM = 4;
+const CROP = { x: 180, y: 270, w: 120, h: 74 };
+const ZOOM = 6;
 const PHONE = { x: 512, y: 260, w: CROP.w * ZOOM, h: CROP.h * ZOOM };
 const W = 1280;
 const H = 720;
@@ -32,8 +33,12 @@ const H = 720;
 const HOOK = ['今日生まれて', '今日引退。'];
 const BADGE = 'カモ育成レース';
 const FREE = 'スマホで無料';
-/** 主役のカモの見た目（王冠。アプリのアイコンと同じ 530）。 */
-const STAR_LOOK = 530;
+/** スマホの画面の左上の札（写真判定の決着）。 */
+const PHOTO = 'ハナ差！';
+/** 主役のカモの見た目（動画のカモ「ガー子」。シルクハット。D359）。 */
+const STAR_LOOK = 367;
+/** 主役のカモと、後ろの丸い光の、横のまん中（画素）。 */
+const STAR_X = 270;
 
 /** 16進の色（#rrggbb）を、赤・緑・青の数に。 */
 function rgbOf(hex: string): [number, number, number] {
@@ -118,12 +123,23 @@ function drawDuck(r: Raster, look: number, cx: number, feetY: number, scale: num
     for (const [xx, k] of row.entries()) if (k) r.rect(cx - 8 * scale + xx * scale, feetY - 16 * scale + yy * scale, scale, scale, k);
 }
 
-const missing = missingChars([...HOOK, BADGE, FREE].join(''));
+/** カモの後ろの丸い光（ドットの段々の円。そら色のカモが空に溶けないように。D359）。 */
+function drawGlow(r: Raster, cx: number, cy: number, radius: number, block: number): void {
+  for (const [edge, key] of [
+    [radius, 'yellow'],
+    [radius - 3 * block, 'cream'],
+  ] as const)
+    for (let y = -edge; y < edge; y += block)
+      for (let x = -edge; x < edge; x += block) if ((x + block / 2) ** 2 + (y + block / 2) ** 2 <= edge ** 2) r.rect(cx + x, cy + y, block, block, key);
+}
+
+const missing = missingChars([...HOOK, BADGE, FREE, PHOTO].join(''));
 if (missing.length > 0) throw new Error(`ドット文字にない字があります: ${missing.join('')}`);
 
 const colors = PALETTES.jikkyo?.colors;
 if (!colors) throw new Error('パレットがありません（npm run sprites）');
 const r = new Raster(W, H, 'sky');
+drawGlow(r, STAR_X, 560, 200, 10);
 // 草地
 r.rect(0, 600, W, 120, 'moss');
 r.rect(0, 600, W, 12, 'leaf');
@@ -131,10 +147,14 @@ for (let k = 0; k < 32; k++) r.rect(20 + k * 40, 636 + (k % 2) * 28, 12, 12, 'le
 // 紙ふぶき（カモのまわり。決まった並びで）
 const confetti = ['yellow', 'rose', 'white', 'leaf', 'orange'];
 for (let k = 0; k < 24; k++) r.rect(40 + ((k * 131) % 420), 380 + ((k * 89) % 120), 12, k % 3 ? 12 : 24, confetti[k % confetti.length]!);
-// 横向きのスマホに、ゲームのレース（右下。2倍）
+// 横向きのスマホに、写真判定のくちばしの差（右下。6倍）と「ハナ差！」の札
 drawPhone(r, colors);
-// 王冠のカモ（優勝。左下にいちばん大きく）とメダル
-drawDuck(r, STAR_LOOK, 270, 712, 17);
+const pw = textWidth(PHOTO) * 4 + 32;
+r.rect(PHONE.x + 16 + 6, PHONE.y + 16 + 6, pw, 72, 'ink');
+r.rect(PHONE.x + 16, PHONE.y + 16, pw, 72, 'red');
+outlined(r, PHOTO, PHONE.x + 32, PHONE.y + 22, 'white', 4);
+// 主役のカモ（優勝。左下にいちばん大きく）とメダル
+drawDuck(r, STAR_LOOK, STAR_X, 712, 17);
 const medal = SPRITES.medal;
 if (medal) r.sprite(medal, 400, 420, 6);
 // 引きの言葉（左上。いちばん大きく）

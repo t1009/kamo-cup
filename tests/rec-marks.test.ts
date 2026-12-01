@@ -2,7 +2,7 @@
  * 録画の時刻の読み方（D346。scripts/rec-marks.ts。ロング動画・ショート・Remotion の材料で同じものを使う）。
  */
 import { describe, expect, it } from 'vitest';
-import { clockOffset, frameAt, markTime, type RecFrame, type RecMark } from '../scripts/rec-marks.ts';
+import { clockOffset, frameAt, localTimes, markTime, type RecFrame, type RecMark } from '../scripts/rec-marks.ts';
 
 /** 届いた時刻（w）が、描いた時刻（t）より 0.5秒おそい録画。 */
 const frames: RecFrame[] = [
@@ -31,5 +31,12 @@ describe('録画の時刻の読み方（D346）', () => {
     expect(frameAt(frames, 10.1)).toBe('b.jpg');
     expect(frameAt(frames, 10.39)).toBe('b.jpg');
     expect(frameAt(frames, 99)).toBe('c.jpg');
+  });
+
+  it('コマの時刻から数えた出力のコマごとの時刻を、手元の時計（印や自分のカモの記録と同じ物差し）にもどす（D359）', () => {
+    // 印 race（手元の 10.6）から作ったコマの時刻 10.1 → 手元の時計では 10.6・10.7（10コマ／秒）
+    const local = localTimes(frames, markTime(frames, marks, 'race'), 2, 10);
+    expect(local[0]).toBeCloseTo(10.6, 9);
+    expect(local[1]).toBeCloseTo(10.7, 9);
   });
 });

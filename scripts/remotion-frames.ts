@@ -7,8 +7,10 @@
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { frameAt, markTime, type RecFrame, type RecMark } from './rec-marks.ts';
-import { FPS, sourceFrames } from '../video/kit.ts';
+import { spawnSync } from 'node:child_process';
+import { frameAt, localTimes, markTime, REC_FRAME, REC_SCALE, type RecSession } from './rec-marks.ts';
+import { followPositions } from './rec-follow.ts';
+import { FPS, sourceFrames, type Scene } from '../video/kit.ts';
 import { SHORTS } from '../video/shorts.ts';
 import { say } from './shorts-kit.ts';
 
@@ -21,16 +23,37 @@ const SOUND = path.resolve('src/web/public/sound');
 
 if (!existsSync(path.join(RAW, 'session.json')))
   throw new Error(`録画がありません: ${RAW}（S1・S3 は npm run video:rec、S2 は KEEP_RAW=1 で scripts/duck-video.ts を動かす）`);
-const session = JSON.parse(readFileSync(path.join(RAW, 'session.json'), 'utf8')) as { frames: RecFrame[]; marks: RecMark[] };
+const session = JSON.parse(readFileSync(path.join(RAW, 'session.json'), 'utf8')) as RecSession;
 if (session.frames.length === 0) throw new Error(`録画のコマがありません: ${RAW}`);
 if (!session.frames[0]!.file.endsWith('.png')) throw new Error(`古い JPEG の録画です（D350 で PNG にした）。撮りなおしてください: ${RAW}`);
+const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
+
+/**
+ * 自分のカモを追う場面（D359）: コマごとに、自分のカモのまわり（crop の w・h）を切り出し、材料のコマの (crop.x, crop.y) に置いた絵にする
+ * （Remotion の組み立て（video/Short.tsx）は、ほかの場面と同じく、そこを切り出して出す）。
+ */
+function followFrames(scene: Scene, start: number, count: number, folder: string): void {
+  const rect = session.raceRect;
+  if (!rect) throw new Error(`この録画には、レースの絵の場所がありません（自分のカモを追う場面 ${scene.id} は、scripts/duck-video.ts の録画で）`);
+  if (scene.crop.w > rect.width || scene.crop.h > Math.floor(rect.height))
+    throw new Error(`自分のカモを追う切り出し（${scene.id}）が、レースの絵より大きい（${String(scene.crop.w)}×${String(scene.crop.h)}）`);
+  const pos = followPositions(localTimes(session.frames, start, count, FPS), rect, session.mine ?? [], { w: scene.crop.w, h: scene.crop.h }, FPS);
+  for (const [k, p] of pos.entries()) {
+    const c = scene.crop;
+    const vf = `crop=${String(c.w * REC_SCALE)}:${String(c.h * REC_SCALE)}:${String(p.x * REC_SCALE)}:${String(p.y * REC_SCALE)},pad=${String(REC_FRAME.w)}:${String(REC_FRAME.h)}:${String(c.x * REC_SCALE)}:${String(c.y * REC_SCALE)}`;
+    const r = spawnSync(FFMPEG, ['-loglevel', 'error', '-y', '-i', frameAt(session.frames, start + k / FPS), '-vf', vf, path.join(folder, `${String(k)}.png`)]);
+    if (r.status !== 0) throw new Error(`自分のカモを追う絵を作れません: ${scene.id} ${String(k)}`);
+  }
+}
+
 rmSync(OUT, { recursive: true, force: true });
 for (const scene of short.scenes) {
   const folder = path.join(OUT, scene.id);
   mkdirSync(folder, { recursive: true });
   const start = markTime(session.frames, session.marks, scene.mark, scene.markAt ?? 0, scene.plus);
   const count = sourceFrames(scene);
-  for (let k = 0; k < count; k++) copyFileSync(frameAt(session.frames, start + k / FPS), path.join(folder, `${k}.png`));
+  if (scene.follow) followFrames(scene, start, count, folder);
+  else for (let k = 0; k < count; k++) copyFileSync(frameAt(session.frames, start + k / FPS), path.join(folder, `${k}.png`));
   for (const cue of scene.se ?? []) copyFileSync(path.join(SOUND, 'se', `${cue.file}.mp3`), path.join(OUT, `se-${cue.file}.mp3`));
   say(`${scene.id}: ${count}コマ`);
 }
