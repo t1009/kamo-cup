@@ -29,6 +29,11 @@ describe('英語の辞書', () => {
     expect(missing).toEqual([]);
   });
 
+  it('ひとやすみのコツ（D254・D361）が、すべて辞書にある', async () => {
+    const { REST_TIPS } = await import('../src/web/duck/ads.ts');
+    expect(REST_TIPS.filter((k) => !(k in EN))).toEqual([]);
+  });
+
   it('出走前の使いどきと調教の効き目の文（D360）が、すべて辞書にある', async () => {
     const { FOOD_WHY, TRAIN_WHY } = await import('../src/web/duck/preptip.ts');
     expect([...Object.values(FOOD_WHY), ...Object.values(TRAIN_WHY)].filter((k) => !(k in EN))).toEqual([]);

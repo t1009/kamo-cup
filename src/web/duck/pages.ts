@@ -57,6 +57,19 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         </ol>
         <p>勝てば上のクラスへ。負けが続くと引退です。</p>
 
+        <h2>勝つためのコツ</h2>
+        <p>育てた量だけでなく、<b>どのレースを選ぶか</b>と<b>やる気</b>が大きく効きます。</p>
+        <ol class="guide">
+          <li><b>レース選びがいちばん大事</b>: 得意な区間が長いコースと、得意な天気の日を選ぶ。読みメモの「合いそう」が目安です</li>
+          <li><b>はじめは読む</b>: まだ調教していない区間（札の「読める」）を試し、手ごたえ（◎○△）とレースの区間の順位から得意を探す</li>
+          <li><b>調教は今日のレースに合わせる</b>: そのコースでいちばん長い区間（札の「効く」）。効き目はそのレースで大きく、ずっと残る伸びは少しです</li>
+          <li><b>同じことを続けない</b>: 前と同じ調教は、あきてやる気が下がる（札の「あきる」）。同じエサは3回目から、すねることがある（札の「すねる〇割」）。前と同じ調教になるとき、やる気がふつう以下なら「ひと休み」（今日の調子とやる気が上がる）、好調以上なら効く調教を続けてもよい</li>
+          <li><b>やる気を保つ</b>: やる気は走り全体の速さに効きます。好物と勝ちで上がり、大きく負けると下がる</li>
+          <li><b>とくべつなエサは「使いどき」に</b>: たとえば、おかゆはやる気が下がったとき。サイダーは、やる気が低くて好物がまだ分からないときや、好物が続いてすねそうなときのつなぎ。木の実は、やる気が絶好調でもう上がらない日に区間の調教をするとき。お祝いケーキは勝った直後（絶好調でなければ）。くせを直す組み合わせにも「使いどき」が出ます</li>
+          <li><b>作戦</b>は、出走表の前に行くカモの数で決める（下の「作戦の読み方」）</li>
+        </ol>
+        <p class="small muted">得意の調教とエサを毎回くり返す育て方は、でたらめに選ぶより勝てません（開発のシミュレーションで G1 に届いたのは 1.3%。でたらめは 6%、得意を読みきって選べば 22%）。</p>
+
         <h2>クラスの上がり方</h2>
         <ol class="how-ladder">
           <li>未勝利</li>
@@ -277,6 +290,19 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li><b>Race</b>. Not sure? Press "Auto race"</li>
         </ol>
         <p>Win to move up a class. Lose too often and it retires.</p>
+
+        <h2>How to win</h2>
+        <p>Not just how much you train: <b>which race you pick</b> and <b>motivation</b> matter a lot.</p>
+        <ol class="guide">
+          <li><b>Picking the race matters most</b>: choose a course where its strong section is long, on its favorite weather. Look for "Good fit" in your notes</li>
+          <li><b>Read it first</b>: try sections you have not trained yet ("Reveal" tag) and find its strong section from the feel (◎○△) and its section ranks in races</li>
+          <li><b>Train for today's race</b>: the longest section of that course ("Boost" tag). The effect is big for that race; lasting growth is small</li>
+          <li><b>Don't repeat</b>: the same training as last time bores it and lowers motivation ("Bored" tag). The same food a third time in a row may make it sulk ("Sulk" tag). If you would repeat: when motivation is Normal or lower, Rest (better condition and motivation today); when it is Good or higher, keeping the Boost training is fine</li>
+          <li><b>Keep motivation up</b>: it affects speed over the whole race. Favorites and wins raise it; big losses lower it</li>
+          <li><b>Use special food when it says "Good now"</b>: for example, porridge when motivation is low; soda when motivation is low and you do not know its favorite yet, or as a bridge when its favorite would sulk; berries when motivation is already maxed and you train a section; cake right after a win (unless motivation is already maxed). Combos that fix a habit also show "Good now"</li>
+          <li><b>Tactics</b>: count the front runners in the field (see "Reading tactics" below)</li>
+        </ol>
+        <p class="small muted">Repeating its best training and food every time does worse than picking at random (in our simulation, 1.3% reached a G1, vs 6% at random and 22% when you fully read its strengths and choose).</p>
 
         <h2>Moving up</h2>
         <ol class="how-ladder">

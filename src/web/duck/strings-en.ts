@@ -102,9 +102,7 @@ export const EN: Record<string, string> = {
   'を選ぶ（読みメモの「合いそう」を見る）': ' — pick it (look for "Good fit" in your notes)',
   '調教は、そのコースで': 'Training works best on ',
   いちばん長い区間: 'the longest section',
-  が効きやすい: ' of the course',
   好物: 'Favorite',
-  'でやる気が上がる。同じエサが続くとすねる': ' raises motivation. The same food too often makes it sulk',
 
   作戦: 'Tactic',
   'を見る。先行が多いと「差し」が届く': ' in the field. Many front-runners means a closer can win',
@@ -351,6 +349,13 @@ export const EN: Record<string, string> = {
   '{s}がいちばん長い（{len}m）。今日のレースでいちばん効き、{s}が少し伸びる': '{s} is the longest part ({len}m). Helps most today, and {s} grows a little',
   '{s}は{len}m。今日のレースで少し効き、{s}が少し伸びる': '{s} is {len}m. Helps a little today, and {s} grows a little',
   '今日のコースに{s}はない。今日の速さは変わらず、{s}が少し伸びるだけ': 'No {s} on today’s course. No speed today; {s} only grows a little',
+  // 攻略のヒント（D361）
+  '前と同じ調教は、あきてやる気が下がる。やる気がふつう以下なら「ひと休み」':
+    'The same training as last time bores it and lowers motivation. If motivation is Normal or lower, Rest',
+  'やる気は走り全体に効く。とくべつなエサは、札に「使いどき」が出たときに': 'Motivation affects the whole race. Use special food when its tag says "Good now"',
+  'が効きやすい。前と同じ調教は、あきてやる気が下がる': ' of the course. The same training as last time bores it and lowers motivation',
+  'でやる気が上がる。同じエサが続くとすねる。とくべつなエサは札の「使いどき」に':
+    ' food raises motivation. The same food in a row can make it sulk. Use special food when it says "Good now"',
   '－ やる気が下がった': '- Motivation down',
   おなかいっぱい: 'Full',
 
