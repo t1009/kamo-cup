@@ -2,13 +2,25 @@
  * 出走前のエサと調教の札の「使いどき」と、選んだときの効き目の1行（D360）。見立ては src/core/duckpreptip.ts が決め、ここは文と札の印だけ。
  * 持ち主の「使い時に感じて、書いてあげるといい。効果を教えてあげるべき」。
  */
-import { foodTip, trainTip, type FoodTip, type FoodWhy, type TipContext, type TrainWhy } from '../../core/duckpreptip.ts';
+import {
+  foodTip,
+  sectionMeters,
+  trainAdvice,
+  trainTip,
+  type AdviceWhy,
+  type FoodTip,
+  type FoodWhy,
+  type TipContext,
+  type TrainWhy,
+} from '../../core/duckpreptip.ts';
 import {
   FOOD_LABEL,
   FOOD_MATCH_GROW,
   FOOD_SECTION,
   isBaseFood,
   KIOKURE_CURE_PLACE,
+  type Motivation,
+  type RaceOption,
   SECTION_LABEL,
   SECTIONS,
   SPECIAL_FOODS,
@@ -127,4 +139,23 @@ export function refreshTips(root: ParentNode, context: TipContext, last: Trainin
   const t = root.querySelector<HTMLElement>('[data-t][aria-pressed="true"]')?.dataset.t as Training | undefined;
   const trainLine = root.querySelector('[data-train-tip]');
   if (trainLine) trainLine.innerHTML = enPunct(t ? trainTipHtml(t, context, last) : '');
+}
+
+/** 調教のおすすめの理由の文（D362。{t} は調教・{s} は区間・{len} は長さ m・{ties} は同じ長さで並ぶ区間）。 */
+export const ADVICE_WHY: Record<AdviceWhy, string> = {
+  long: '{t}（{s}がいちばん長い {len}m。今日のレースでいちばん効く）',
+  even: '{t}（いちばん長い区間が同じ長さで並ぶ（{ties}）。どれを選んでも今日の効き目は同じ）',
+  repeatRest: 'ひと休み（いちばん長い{s}の{t}は前と同じで、あきる。やる気がふつうなので、休ませてやる気を上げる）',
+  repeatKeep: '{t}（前と同じだが、やる気が好調以上なので、あきても続けてよい）',
+  low: 'ひと休み（やる気が下がっている。休ませて、調子とやる気を上げる）',
+};
+
+/** 調教を選ぶ前の「おすすめ」の1行（D362。おまかせも同じものを選ぶ）。 */
+export function trainAdviceHtml(option: RaceOption, last: Training | null, motivation: Motivation): string {
+  const a = trainAdvice(option, last, motivation);
+  // 前と同じでひと休みをすすめるときは、前の調教（いちばん長い区間）のことを書く
+  const about = a.why === 'repeatRest' && last ? last : a.pick;
+  const s = isSection(about) ? tr(SECTION_LABEL[about]) : '';
+  const ties = (a.ties ?? []).map((k) => tr(SECTION_LABEL[k])).join(tr('・'));
+  return `<b>${tr('おすすめ')}</b> ${tr(ADVICE_WHY[a.why], { t: tr(TRAINING_LABEL[about]), s, len: sectionMeters(option, about), ties })}`;
 }

@@ -7,6 +7,7 @@
  * レースは本番と同じ playTurn で走らせる（調教のコツ・わざ・やる気・エサの反応もふくむ）。
  * 使い方: tsx scripts/duck-skill.ts
  */
+import { trainAdvice } from '../src/core/duckpreptip.ts';
 import {
   bestSection,
   classIndex,
@@ -86,10 +87,9 @@ function play(date: string, key: string, st: Strategy): Career {
       f = FOODS[Math.floor(rand() * 3)]!;
     } else {
       opt = st === 'oracle' ? opts.reduce((x, o) => (fit(c, o) > fit(c, x) ? o : x)) : opts[Math.floor(rand() * opts.length)]!;
-      // いちばん長い区間を調教する（当日の効果は区間の長さに比例して効く）。上手な人は、やる気が下がっていたら休ませる
-      t = longest(opt);
+      // いちばん長い区間を調教する（当日の効果は区間の長さに比例して効く）。読みきった人は、画面の「おすすめ」と同じ選び方（D362）
       const last = c.races.length ? c.races[c.races.length - 1]!.training : null;
-      if (st === 'oracle' && (c.motivation <= -1 || t === last)) t = c.motivation <= 0 ? 'rest' : t;
+      t = st === 'oracle' ? trainAdvice(opt, last, c.motivation).pick : longest(opt);
       const best = SECTIONS.reduce<Section>((x, s) => (c.ability[s] > c.ability[x] ? s : x), 'run');
       const fav = st === 'oracle' && c.ability.fav ? c.ability.fav : FOODS.find((x) => FOOD_SECTION[x] === best)!;
       const last2 = foods.slice(-2);

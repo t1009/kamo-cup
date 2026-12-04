@@ -120,6 +120,7 @@ async function runOneRace(page: Page, k: number, width: number, shot?: string): 
     // 押しただけでは決まらない（間違えても選び直せる。D219）。「〇〇で決める」で決まる
     assert.equal(await page.locator('[data-feel-train] .feel-mark').count(), 0, '調教の札を押しただけで決まってしまう');
     assert.match((await page.textContent('[data-train-tip]')) ?? '', /：./, '調教の札を押したのに、効き目の1行が出ない（D360）');
+    assert.match(await page.innerHTML('[data-train-hint]'), /<b>おすすめ<\/b>/, 'レースを選んだのに、調教のおすすめと理由が出ない（D362）');
     if (k === 1 && process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/paddock-pick-${width}.png`, fullPage: true });
     await page.click('[data-t-ok]');
     await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });

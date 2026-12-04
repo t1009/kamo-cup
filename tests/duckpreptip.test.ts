@@ -5,7 +5,7 @@
  * エサと調教の札に、いまが使いどきか（use）・やめたほうがよいか（warn）と、その理由（why）を出す。
  */
 import { describe, expect, it } from 'vitest';
-import { foodTip, trainTip, type TipContext } from '../src/core/duckpreptip.ts';
+import { foodTip, trainAdvice, trainTip, type TipContext } from '../src/core/duckpreptip.ts';
 import { COURSES, type Course, type RaceOption } from '../src/core/duckrace.ts';
 
 /** 陸・水・空の長さを決めたコース。 */
@@ -117,5 +117,42 @@ describe('調教の効き目（D360）', () => {
   it('出遅れぐせのカモは、ふれあうが使いどき（ふれあうと直る）', () => {
     expect(trainTip('fureai', null, base.option, ['deokure'])).toMatchObject({ use: true, why: 'deokure' });
     expect(trainTip('fureai', 'fureai', base.option, ['deokure'])).toMatchObject({ warn: true, why: 'repeat' });
+  });
+});
+
+describe('調教のおすすめ（D362。選ぶ前に、何を選ぶとよいかと理由）', () => {
+  const o = option(course(200, 100, 50));
+
+  it('ふだんは、いちばん長い区間の調教', () => {
+    expect(trainAdvice(o, 'swim', 0)).toEqual({ pick: 'run', why: 'long' });
+  });
+
+  it('いちばん長い区間が前と同じ調教のとき、やる気がふつう以下ならひと休み、好調以上なら続ける', () => {
+    expect(trainAdvice(o, 'run', 0)).toEqual({ pick: 'rest', why: 'repeatRest' });
+    expect(trainAdvice(o, 'run', 1)).toEqual({ pick: 'run', why: 'repeatKeep' });
+  });
+
+  it('やる気が下がっているときは、ひと休みでもどす', () => {
+    expect(trainAdvice(o, 'swim', -1)).toEqual({ pick: 'rest', why: 'low' });
+  });
+
+  it('いちばん長い区間が同じ長さで並ぶときは、その中で前と同じでない区間（並ぶ区間も返す）', () => {
+    expect(trainAdvice(option(course(100, 100, 100)), null, 0)).toEqual({ pick: 'run', why: 'even', ties: ['run', 'swim', 'fly'] });
+    // 前が走りこみなら、同じ効き目で、あきない泳ぎこみ
+    expect(trainAdvice(option(course(100, 100, 100)), 'run', 0)).toEqual({ pick: 'swim', why: 'even', ties: ['run', 'swim', 'fly'] });
+    // 陸と水だけが同じ長さ（川べりコース）。空はすすめない
+    expect(trainAdvice(option(course(150, 150, 0)), 'run', 1)).toEqual({ pick: 'swim', why: 'even', ties: ['run', 'swim'] });
+  });
+
+  it('前がひと休みで、やる気が下がったままなら、またひと休み（ひと休みはあきない）', () => {
+    expect(trainAdvice(o, 'rest', -1)).toEqual({ pick: 'rest', why: 'low' });
+  });
+});
+
+describe('調教のおすすめの1行（D362。src/web/duck/preptip.ts）', () => {
+  it('同じ長さで並ぶ区間の名前と、前と同じでひと休みをすすめる理由を書く', async () => {
+    const { trainAdviceHtml } = await import('../src/web/duck/preptip.ts');
+    expect(trainAdviceHtml(option(course(150, 150, 0)), 'run', 0)).toContain('（陸・水）');
+    expect(trainAdviceHtml(option(course(200, 100, 50)), 'run', 0)).toMatch(/^<b>おすすめ<\/b> ひと休み（いちばん長い陸の走りこみは前と同じで、あきる/);
   });
 });

@@ -283,9 +283,6 @@ export const EN: Record<string, string> = {
   割: '0%',
   効く: 'Boost',
   読める: 'Reveal',
-  '3つの区間が同じ長さ。今日の効き目はどれも同じ': 'All three sections are equal. Any training helps the same today',
-  がいちばん長い: ' is the longest',
-  '。ただし前と同じなので、やる気が下がる': '. Same as last time, so motivation drops',
   'はまだ調教していない。手ごたえで得意・苦手がはっきり分かり、次のレース選びに効く）':
     ' not trained yet — the feel shows clearly if it is strong or weak, which helps you pick the next race)',
   出走表: 'Field',
@@ -349,6 +346,17 @@ export const EN: Record<string, string> = {
   '{s}がいちばん長い（{len}m）。今日のレースでいちばん効き、{s}が少し伸びる': '{s} is the longest part ({len}m). Helps most today, and {s} grows a little',
   '{s}は{len}m。今日のレースで少し効き、{s}が少し伸びる': '{s} is {len}m. Helps a little today, and {s} grows a little',
   '今日のコースに{s}はない。今日の速さは変わらず、{s}が少し伸びるだけ': 'No {s} on today’s course. No speed today; {s} only grows a little',
+  // 調教のおすすめ（D362）
+  おすすめ: 'Suggested',
+  '{t}（{s}がいちばん長い {len}m。今日のレースでいちばん効く）': '{t} ({s} is the longest part, {len}m. Helps most today)',
+  '{t}（いちばん長い区間が同じ長さで並ぶ（{ties}）。どれを選んでも今日の効き目は同じ）':
+    '{t} (the longest parts are tied: {ties}. Any of them helps the same today)',
+  '・': ', ',
+  'やる気と前の調教から、いま選ぶとよいもの': 'the best pick now, from motivation and last training',
+  'ひと休み（いちばん長い{s}の{t}は前と同じで、あきる。やる気がふつうなので、休ませてやる気を上げる）':
+    'Rest ({t} for the longest part, {s}, is the same as last time and would bore it. Motivation is Normal, so rest to raise it)',
+  '{t}（前と同じだが、やる気が好調以上なので、あきても続けてよい）': '{t} (same as last time, but motivation is Good or higher, so it is fine to keep going)',
+  'ひと休み（やる気が下がっている。休ませて、調子とやる気を上げる）': 'Rest (motivation is low. Rest raises condition and motivation)',
   // 攻略のヒント（D361）
   '前と同じ調教は、あきてやる気が下がる。やる気がふつう以下なら「ひと休み」':
     'The same training as last time bores it and lowers motivation. If motivation is Normal or lower, Rest',

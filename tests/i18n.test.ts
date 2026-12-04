@@ -35,8 +35,8 @@ describe('英語の辞書', () => {
   });
 
   it('出走前の使いどきと調教の効き目の文（D360）が、すべて辞書にある', async () => {
-    const { FOOD_WHY, TRAIN_WHY } = await import('../src/web/duck/preptip.ts');
-    expect([...Object.values(FOOD_WHY), ...Object.values(TRAIN_WHY)].filter((k) => !(k in EN))).toEqual([]);
+    const { ADVICE_WHY, FOOD_WHY, TRAIN_WHY } = await import('../src/web/duck/preptip.ts');
+    expect([...Object.values(FOOD_WHY), ...Object.values(TRAIN_WHY), ...Object.values(ADVICE_WHY)].filter((k) => !(k in EN))).toEqual([]);
   });
 
   it('決まった名前（区間・天気・調教・エサ・段・作戦・性格・やる気・コース・称号）が、すべて辞書にある', () => {

@@ -173,9 +173,9 @@ import { sourceOf, viaOf, type SourceKind, type ViaKind } from '../../core/duckc
 import { duckNamesFor } from '../../core/ducknames.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
-import { trainTip, type TipContext } from '../../core/duckpreptip.ts';
+import { trainAdvice, trainTip, type TipContext } from '../../core/duckpreptip.ts';
 import { tailRun } from '../../core/streak.ts';
-import { refreshTips } from './preptip.ts';
+import { refreshTips, trainAdviceHtml } from './preptip.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
 import { INVITE_PT, DECOS, FRAME_COLORS, HAT_DECOS, STAGE_STYLES, hatOfDeco } from '../../core/duckshop.ts';
 import {
@@ -2270,13 +2270,13 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         )
         .join('')}${opts.length > 1 ? `<button type="button" class="link small o-change" data-o-change>${tr('レースを変える')}</button>` : ''}</div></section>
     <section class="frame step-box" data-step="2"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.train)}</span>${easy ? tr('調教（おすすめ）') : tr('調教（1つ選ぶ）')}</h2>
+      <div class="small train-hint adv" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
       <div class="small muted fx-legend adv">${tr(first ? '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気' : '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気　信＝信頼（読みメモが増える）')}</div>
       <div class="train adv">${(first ? (['run', 'swim', 'fly', 'rest'] as Training[]) : (['run', 'swim', 'fly', 'rest', 'fureai'] as Training[])).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}${t === 'fureai' ? ` title="${esc(trustNextText(trust))}"` : ''}>${tr(TRAINING_LABEL[t])}${t === 'fureai' ? `<span class="chip-trust" data-trust="${trust}" aria-label="${tr('信頼')} ${trust}/${TRUST_MAX}">${trustHearts(trust)}</span>` : ''}<span class="fx" data-fx></span></button>`).join('')}</div>
       ${first ? '' : `<div class="small muted adv trust-next">${px('heart', 1)} ${esc(trustNextText(trust))}</div>`}
       <div class="ok-row adv"><button type="button" class="btn yellow dot" data-t-ok hidden></button></div>
       <div class="small prep-tip adv" data-train-tip></div>
-      <div class="small tag-legend adv"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}</div>
-      <div class="small train-hint adv" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
+      <div class="small tag-legend adv"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}<span class="lg rec dot">${tr('おすすめ')}</span>${tr('やる気と前の調教から、いま選ぶとよいもの')}</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-train></div></section>
     <section class="frame step-box" data-step="3"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.food)}</span>${tr('エサをあげる')}</h2>
@@ -2385,12 +2385,14 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       // まだ調教していない区間（調教の手ごたえで、得意・苦手がいちばんはっきり分かる）
       const trainedBefore = new Set(c.races.map((x) => x.training));
       const unread = first ? [] : SECTIONS.filter((x) => !trainedBefore.has(x) && x !== rec);
+      const advice = trainAdvice(option, lastTraining, c.motivation); // 続けてよいとすすめた札は、あきるの色にしない（D362）
       app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => {
         const t = b.dataset.t as Training;
-        const tired = trainTip(t, lastTraining, option).warn;
-        const tag = tired ? tr('あきる') : rec && t === rec ? tr('効く') : (unread as string[]).includes(t) ? tr('読める') : '';
+        const tired = trainTip(t, lastTraining, option).warn && !(advice.why === 'repeatKeep' && t === advice.pick);
+        const pickTag = t === advice.pick ? tr('おすすめ') : '';
+        const tag = tired ? tr('あきる') : rec && t === rec ? tr('効く') : pickTag || ((unread as string[]).includes(t) ? tr('読める') : '');
         b.classList.toggle('risk', tired);
-        b.classList.toggle('rec', tag === tr('効く'));
+        b.classList.toggle('rec', tag === tr('効く') || tag === tr('おすすめ'));
         b.classList.toggle('explore', tag === tr('読める'));
         if (tag) b.dataset.tag = tag;
         else delete b.dataset.tag;
@@ -2398,14 +2400,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         if (fx) fx.innerHTML = fxHtml(trainFx(t));
       });
       const hint = app.querySelector('[data-train-hint]')!;
-      const lines: string[] = [];
-      if (!rec) lines.push(tr('3つの区間が同じ長さ。今日の効き目はどれも同じ'));
-      else {
-        const len = option.course.segments.filter((g) => g.kind === rec).reduce((a, g) => a + g.len, 0);
-        lines.push(
-          `<b>${tr('効く')}</b> ${tr(TRAINING_LABEL[rec])}（${tr(SECTION_LABEL[rec])}${tr('がいちばん長い')} ${len}m）${rec === lastTraining ? tr('。ただし前と同じなので、やる気が下がる') : ''}`,
-        );
-      }
+      // 選ぶ前の「おすすめ」と理由（D362）
+      const lines = [trainAdviceHtml(option, lastTraining, c.motivation)];
       if (unread.length)
         lines.push(
           `<b class="ex">${tr('読める')}</b> ${unread.map((x) => tr(TRAINING_LABEL[x])).join('・')}（${unread.map((x) => tr(SECTION_LABEL[x])).join('・')}${tr('はまだ調教していない。手ごたえで得意・苦手がはっきり分かり、次のレース選びに効く）')}`,
@@ -2706,9 +2702,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       app.querySelector<HTMLButtonElement>(`[data-o="${best}"]`)?.click();
     }
     const o = option ?? opts[0]!;
-    const rec = recommendedTraining(o.course) ?? o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
-    // 前と同じ調教であきて、やる気がふつうより下がりそうなら休ませる（D360。読みきった人のシミュレーションと同じ）
-    const t: Training = rec === lastTraining && c.motivation <= 0 ? 'rest' : rec;
+    // 調教は、画面の「おすすめ」と同じ（D362。読みきった人のシミュレーションと同じ選び方）
+    const t: Training = trainAdvice(o, lastTraining, c.motivation).pick;
     const longest = o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
     const ok = (f: Food) => foodStreak(f) < 2 && !dislikedFoods.has(f);
     const f =

@@ -109,6 +109,11 @@ export function foodTip(f: Food, context: TipContext): FoodTip {
   return { use: false, warn: false, why: null };
 }
 
+/** そのレースのコースで、区間 s の長さの合計（m）。 */
+export function sectionMeters(option: RaceOption, s: Training): number {
+  return option.course.segments.filter((g) => g.kind === s).reduce((a, g) => a + g.len, 0);
+}
+
 /** 調教の効き目の理由。 */
 export type TrainWhy = 'repeat' | 'rest' | 'fureai' | 'deokure' | 'long' | 'some' | 'none';
 
@@ -129,7 +134,31 @@ export function trainTip(t: Training, last: Training | null, option: RaceOption 
   if (t === last) return { warn: true, why: 'repeat' };
   if (t === 'fureai') return kuse.includes('deokure') ? { warn: false, use: true, why: 'deokure' } : { warn: false, why: 'fureai' };
   if (!option) return { warn: false, why: null };
-  const meters = option.course.segments.filter((g) => g.kind === t).reduce((a, g) => a + g.len, 0);
+  const meters = sectionMeters(option, t);
   if (recommendedTraining(option.course) === t) return { warn: false, why: 'long', len: meters };
   return meters > 0 ? { warn: false, why: 'some', len: meters } : { warn: false, why: 'none' };
+}
+
+/** 調教のおすすめの理由（D362）。 */
+export type AdviceWhy = 'long' | 'even' | 'repeatRest' | 'repeatKeep' | 'low';
+
+/** 調教のおすすめ（D362）。ties は、いちばん長い区間が同じ長さで並ぶときの区間（コースの順。並ばないときはない）。 */
+export interface TrainAdvice {
+  pick: Training;
+  why: AdviceWhy;
+  ties?: Section[];
+}
+
+/**
+ * 調教のおすすめ（D362。持ち主の「調教選んでるときにガイドは多少あったほうがいい」）。読みきった人のシミュレーション（D360）と同じ選び方:
+ * やる気が下がっていればひと休み。いちばん長い区間が前と同じ調教なら、やる気がふつう以下でひと休み・好調以上で続ける。ほかは、いちばん長い区間。
+ * いちばん長い区間が同じ長さで並ぶときは、その中で前と同じでないもの（どれも今日の効き目は同じで、あきない）。「おまかせで出走」も、これで選ぶ。
+ */
+export function trainAdvice(option: RaceOption, last: Training | null, motivation: Motivation): TrainAdvice {
+  if (motivation < 0) return { pick: 'rest', why: 'low' };
+  const max = Math.max(...option.course.segments.map((g) => g.len));
+  const top = [...new Set(option.course.segments.filter((g) => g.len === max).map((g) => g.kind))];
+  const pick = top.find((k) => k !== last) ?? top[0]!;
+  if (pick === last) return motivation > 0 ? { pick, why: 'repeatKeep' } : { pick: 'rest', why: 'repeatRest' };
+  return top.length > 1 ? { pick, why: 'even', ties: top } : { pick, why: 'long' };
 }
