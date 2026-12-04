@@ -10,6 +10,7 @@
 import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
 import { RULES, rulesFor, rulesOf } from './duckrules.ts';
 import { beginnerEase } from './duckease.ts';
+import { tailRun } from './streak.ts';
 import {
   pickTalk,
   TALK_BOXED,
@@ -2835,10 +2836,8 @@ export function foodRaceEffect(a: Ability, f: Food): { cond: number; ability: Ab
 }
 /** 新しいエサ（D242）の、その1戦の調子（はちみつ湯は上がり、氷のかけらは少し下がる）。 */
 const FOOD_V3_COND = { hachimitsu: 0.05, koori: -0.02 } as const;
-
 /** エサでの調教の伸びの倍率（サイダーは半分・プロテインは3倍・木の実は1.5倍。D242）。 */
 const FOOD_GROW = { cider: 0.5, protein: 3, kinomi: 1.5 } as const;
-
 /** エサでの調教の伸びの倍率（D158）。 */
 export const growRate = (f: Food | undefined): number => (f === 'cider' || f === 'protein' || f === 'kinomi' ? FOOD_GROW[f] : 1);
 
@@ -2858,6 +2857,10 @@ export type FoodMood = 'love' | 'normal' | 'sulk';
 const FOOD_COND = { love: 0.06, normal: 0.02, sulk: -0.02 } as const;
 /** 同じエサが続いてすねる確率: longStreak 回以上続いたら long、2回なら short（気性1あたり perTemper 上がる）。 */
 const SULK = { longStreak: 3, long: 0.7, short: 0.4, perTemper: 0.05 } as const;
+/** 同じエサが streak 回続いたあとにあげたとき、すねる確率（気が強いとすねやすく、おっとりだとすねにくい。画面の札も同じ数。D360）。 */
+export function sulkOdds(streak: number, temper = 0): number {
+  return streak >= SULK.longStreak ? SULK.long + SULK.perTemper * temper : streak >= 2 ? SULK.short + SULK.perTemper * temper : 0;
+}
 
 /**
  * エサの反応と、上がる調子。くいしんぼうは何でも大喜び。
@@ -2877,11 +2880,7 @@ export function feed(
   // きらいなエサ（版5。D277）: やる気が下がる。くいしんぼうにはない
   if (a.dislike === f && !hasTrait(a, 'kuishinbo'))
     return { cond: FOOD_COND.sulk, love: false, mood: 'sulk', text: `${FOOD_LABEL[f]}は口に合わないみたい……`, hint: null, dislike: true };
-  let streak = 0;
-  for (let k = history.length - 1; k >= 0 && history[k] === f; k--) streak++;
-  // 気が強いとすねやすく、おっとりだとすねにくい
-  const sulkRate =
-    streak >= SULK.longStreak ? SULK.long + SULK.perTemper * statOf(a, 'temper') : streak >= 2 ? SULK.short + SULK.perTemper * statOf(a, 'temper') : 0;
+  const sulkRate = sulkOdds(tailRun(history, f), statOf(a, 'temper'));
   if (sulkRate > 0 && rng(seed)() < sulkRate) {
     return { cond: FOOD_COND.sulk, love, mood: 'sulk', text: `また${FOOD_LABEL[f]}？ ぷいっとそっぽを向いた……`, hint: null };
   }
@@ -2923,7 +2922,7 @@ export const MOTIVATION_LABEL: Record<Motivation, string> = { 2: '絶好調', 1:
 export const MOTIVATION_SPEED = 0.035;
 
 /** やる気の端の値（-2〜+2）。 */
-const MOTIVATION_MAX = 2;
+export const MOTIVATION_MAX = 2;
 
 /** 計算したやる気を、整数に丸めて -2〜2 の範囲に収める。 */
 export function clampMotivation(m: number): Motivation {
@@ -3561,7 +3560,7 @@ function kuseCured(c: Career, rec: RaceRecord): Kuse[] {
   return (c.kuse ?? []).filter((k) => ok[k]);
 }
 /** 気おくれが直る着順（この着までに入れば、どんぐりの根性で自信がつく。D277）。 */
-const KIOKURE_CURE_PLACE = 3;
+export const KIOKURE_CURE_PLACE = 3;
 
 /** 引退の予告で試す、いちばん後ろの着順（いちばん多い頭数）。 */
 const RISK_PLACE_MAX = 10;

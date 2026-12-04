@@ -21,10 +21,17 @@ import {
 
 describe('英語の辞書', () => {
   it('画面の文（tr の中の日本語）が、すべて辞書にある', () => {
-    const src = readFileSync(new URL('../src/web/duck/main.ts', import.meta.url), 'utf8');
-    const keys = [...src.matchAll(/tr\('((?:[^'\\]|\\.)*)'\)/g)].map((m) => m[1]!.replace(/\\'/g, "'"));
+    // 出走前の使いどきの文（D360）は src/web/duck/preptip.ts に分けた
+    const src = ['main.ts', 'preptip.ts'].map((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8')).join('\n');
+    // 値を渡す tr('…', { … }) も拾う（D360）
+    const keys = [...src.matchAll(/tr\('((?:[^'\\]|\\.)*)'[,)]/g)].map((m) => m[1]!.replace(/\\'/g, "'"));
     const missing = [...new Set(keys)].filter((k) => !(k in EN));
     expect(missing).toEqual([]);
+  });
+
+  it('出走前の使いどきと調教の効き目の文（D360）が、すべて辞書にある', async () => {
+    const { FOOD_WHY, TRAIN_WHY } = await import('../src/web/duck/preptip.ts');
+    expect([...Object.values(FOOD_WHY), ...Object.values(TRAIN_WHY)].filter((k) => !(k in EN))).toEqual([]);
   });
 
   it('決まった名前（区間・天気・調教・エサ・段・作戦・性格・やる気・コース・称号）が、すべて辞書にある', () => {

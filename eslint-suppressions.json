@@ -809,7 +809,7 @@
   },
   "src/core/duckrace.ts": {
     "complexity": {
-      "count": 8
+      "count": 7
     },
     "max-lines": {
       "count": 1
@@ -1620,10 +1620,10 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 202
+      "count": 200
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 140
+      "count": 139
     },
     "sonarjs/no-redundant-optional": {
       "count": 2
@@ -1650,7 +1650,7 @@
       "count": 6
     },
     "unicorn/no-array-for-each": {
-      "count": 61
+      "count": 60
     },
     "unicorn/no-array-reduce": {
       "count": 2

@@ -2209,19 +2209,19 @@ body.big #app .form-note {
 .chip.special {
   border-style: dashed;
 }
-.food-notes {
-  margin-top: 6px;
+/* 出走前の使いどきと、選んだ札の効き目の1行（D360。たたんだエサの説明の代わり） */
+.prep-tip {
+  margin-top: 8px;
+  color: var(--cream);
 }
-.food-notes summary {
-  cursor: pointer;
+.prep-tip:empty {
+  display: none;
+}
+.prep-tip .use {
   color: var(--yellow);
-  list-style: none;
 }
-.food-notes summary::before {
-  content: '＋ ';
-}
-.food-notes[open] summary::before {
-  content: '－ ';
+.prep-tip .warn {
+  color: var(--rose);
 }
 /* コースの状態（D161） */
 .tag.going {

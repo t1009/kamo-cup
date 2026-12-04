@@ -20,7 +20,6 @@ import {
   GOING_NOTE,
   goingOf,
   BASE_FOODS,
-  SPECIAL_FOODS,
   NEW_FOODS_V3,
   foodAvailable,
   foodRaceEffect,
@@ -174,6 +173,9 @@ import { sourceOf, viaOf, type SourceKind, type ViaKind } from '../../core/duckc
 import { duckNamesFor } from '../../core/ducknames.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
+import { trainTip, type TipContext } from '../../core/duckpreptip.ts';
+import { tailRun } from '../../core/streak.ts';
+import { refreshTips } from './preptip.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
 import { INVITE_PT, DECOS, FRAME_COLORS, HAT_DECOS, STAGE_STYLES, hatOfDeco } from '../../core/duckshop.ts';
 import {
@@ -308,13 +310,6 @@ const FORM_BAD_RANK = 5;
 const FORM_RANK_UNKNOWN = 6;
 /** 先行が多いとみる羽数（これ以上で、前が競り合ってばてやすい）。 */
 const SENKO_CROWD = 3;
-
-/** 同じエサが何回続くと、すねやすさが上がるか（この回数以上）。 */
-const SULK_STREAK_HIGH = 3;
-/** 同じエサを3回以上続けたときの、すねる確率の目安（割）。コアの7割。 */
-const SULK_TENTHS_HIGH = 7;
-/** 同じエサを2回続けたときの、すねる確率の目安（割）。コアの4割。 */
-const SULK_TENTHS_LOW = 4;
 
 /** 出走表の印（新聞の予想）の種を、レースの種からずらす数。サーバーと同じ。 */
 const MARKS_SEED_SHIFT = 7;
@@ -2238,11 +2233,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   // 分かっている好物ときらいなエサ（版5は、とくべつなエサの好物ときらいなエサも。D277）
   const lovedFoods = new Set(c.races.filter((x) => x.food && (Boolean(x.clues?.loveSection) || x.clues?.liked === 'love')).map((x) => x.food!));
   const dislikedFoods = new Set(c.races.filter((x) => x.food && x.clues?.liked === 'dislike').map((x) => x.food!));
-  const foodStreak = (f: Food) => {
-    let n = 0;
-    for (let k = foodHistory.length - 1; k >= 0 && foodHistory[k] === f; k--) n++;
-    return n;
-  };
+  const foodStreak = (f: Food) => tailRun(foodHistory, f);
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${cupRace ? tr('KAMO CUP（最後の1戦）') : esc(stageTitle(c))}</div>
     ${simple ? guide('「おまかせで出走」で、そのまま走れます。レース・調教・エサを選ぶなら「自分で選ぶ」') : guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
@@ -2283,6 +2274,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       <div class="train adv">${(first ? (['run', 'swim', 'fly', 'rest'] as Training[]) : (['run', 'swim', 'fly', 'rest', 'fureai'] as Training[])).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}${t === 'fureai' ? ` title="${esc(trustNextText(trust))}"` : ''}>${tr(TRAINING_LABEL[t])}${t === 'fureai' ? `<span class="chip-trust" data-trust="${trust}" aria-label="${tr('信頼')} ${trust}/${TRUST_MAX}">${trustHearts(trust)}</span>` : ''}<span class="fx" data-fx></span></button>`).join('')}</div>
       ${first ? '' : `<div class="small muted adv trust-next">${px('heart', 1)} ${esc(trustNextText(trust))}</div>`}
       <div class="ok-row adv"><button type="button" class="btn yellow dot" data-t-ok hidden></button></div>
+      <div class="small prep-tip adv" data-train-tip></div>
       <div class="small tag-legend adv"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}</div>
       <div class="small train-hint adv" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
@@ -2294,7 +2286,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       <div class="small food-fit adv" data-food-fit></div>
       <div class="ok-row adv"><button type="button" class="btn yellow dot" data-f-ok hidden></button></div>
       <div class="small adv">${rulesOfCareer(c) >= FOOD_LIKE_RULES ? tr('パンは飛びこみ・小魚は泳ぎこみ・青菜は走りこみといっしょだと、調教の伸びが大きい。好物ならやる気が上がり、きらいなエサや、同じエサが続くとすねる') : tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
-      <div class="adv">${foodNotes(c)}</div>
+      <div class="small prep-tip adv" data-food-tip></div>
       <div class="mini-box hide" data-mini-food><canvas data-c-food style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-food></div></section>
     <div data-field></div>
@@ -2319,6 +2311,17 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   let trained = false;
   let fed = false;
 
+  /** 使いどきの見立てに使う、出走前のようす（D360）。 */
+  const tipContext = (): TipContext => ({
+    likeRules: rulesOfCareer(c) >= FOOD_LIKE_RULES,
+    motivation: mot,
+    history: foodHistory,
+    loved: lovedFoods,
+    disliked: dislikedFoods,
+    training,
+    kuse: c.kuse ?? [],
+    option,
+  });
   /** 選んだ区間の調教に、伸びが大きくなるいつものエサ（D333。版5から。なければ null）。 */
   function fitFood(t: Training | null): BaseFood | null {
     return t ? (BASE_FOODS.find((f) => foodGrow(c.date, f, t) > 1) ?? null) : null;
@@ -2350,6 +2353,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       }
       if (fx) fx.innerHTML = html;
     });
+    // 札の印と、まだ選んでいないときの使いどきの1行（D360。天気で押せない札は見立てない）
+    refreshTips(app, tipContext(), lastTraining);
   };
   /** エサをあげたあとの、調教の伸びの1行（D333。区間の調教の日だけ）。 */
   const foodGrowLine = (f: Food): string => {
@@ -2372,21 +2377,6 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       (mot !== c.motivation ? `<span class="mot-change ${mot > c.motivation ? 'up' : 'down'} dot">${mot > c.motivation ? 'UP!' : '↓'}</span>` : '');
     if (r.notes.length) app.querySelector('[data-mot-note]')!.textContent = r.notes.map(trx).join(lang === 'en' ? '. ' : '。');
   };
-  // エサの札（分かっている好物と、続けたときにすねる確率）。札の効き目の印にも使うので、画面を描く前に
-  app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => {
-    const f = b.dataset.f as Food;
-    const st = foodStreak(f);
-    const tag = dislikedFoods.has(f)
-      ? tr('きらい')
-      : st >= 2
-        ? `${tr('すねる')}${st >= SULK_STREAK_HIGH ? SULK_TENTHS_HIGH : SULK_TENTHS_LOW}${tr('割')}`
-        : lovedFoods.has(f)
-          ? tr('好物')
-          : '';
-    if (tag) b.dataset.tag = tag;
-    b.classList.toggle('risk', st >= 2 || dislikedFoods.has(f));
-    b.classList.toggle('rec', !st && lovedFoods.has(f));
-  });
   const refresh = () => {
     showFoodFit();
     if (option) {
@@ -2397,7 +2387,9 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       const unread = first ? [] : SECTIONS.filter((x) => !trainedBefore.has(x) && x !== rec);
       app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => {
         const t = b.dataset.t as Training;
-        const tag = rec && t === rec ? tr('効く') : (unread as string[]).includes(t) ? tr('読める') : '';
+        const tired = trainTip(t, lastTraining, option).warn;
+        const tag = tired ? tr('あきる') : rec && t === rec ? tr('効く') : (unread as string[]).includes(t) ? tr('読める') : '';
+        b.classList.toggle('risk', tired);
         b.classList.toggle('rec', tag === tr('効く'));
         b.classList.toggle('explore', tag === tr('読める'));
         if (tag) b.dataset.tag = tag;
@@ -2583,6 +2575,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     const ok = app.querySelector<HTMLButtonElement>('[data-t-ok]')!;
     ok.textContent = tr('「{x}」で決める', { x: tr(TRAINING_LABEL[b.dataset.t as Training]) });
     ok.hidden = false;
+    refreshTips(app, tipContext(), lastTraining);
   };
   /** エサの札を押した: 選ぶだけ（調教と同じ。D219）。 */
   const pickFood = (b: HTMLButtonElement) => {
@@ -2596,6 +2589,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     const ok = app.querySelector<HTMLButtonElement>('[data-f-ok]')!;
     ok.textContent = tr('「{x}」で決める', { x: tr(FOOD_LABEL[b.dataset.f as Food]) });
     ok.hidden = false;
+    refreshTips(app, tipContext(), lastTraining);
   };
   app.querySelector<HTMLButtonElement>('[data-t-ok]')!.addEventListener('click', (ev) => {
     if (!pickT) return;
@@ -2713,9 +2707,10 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     }
     const o = option ?? opts[0]!;
     const rec = recommendedTraining(o.course) ?? o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
-    const t: Training = rec;
+    // 前と同じ調教であきて、やる気がふつうより下がりそうなら休ませる（D360。読みきった人のシミュレーションと同じ）
+    const t: Training = rec === lastTraining && c.motivation <= 0 ? 'rest' : rec;
     const longest = o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
-    const ok = (f: Food) => foodStreak(f) < 2;
+    const ok = (f: Food) => foodStreak(f) < 2 && !dislikedFoods.has(f);
     const f =
       BASE_FOODS.find((x) => lovedFoods.has(x) && ok(x)) ??
       BASE_FOODS.find((x) => FOOD_SECTION[x] === longest && ok(x)) ??
@@ -4200,12 +4195,6 @@ function foodChip(c: Career, f: Food, enabled: boolean, fx = '', weather?: Weath
   // locked: 選べないエサ（その場の条件）。レースを選ぶ前に押せないだけのときは locked にしない
   const locked = !foodAvailable(c, f, weather);
   return `<button class="chip big${isBaseFood(f) ? '' : ' special'}" data-f="${f}" aria-pressed="false" ${enabled && !locked ? '' : 'disabled'}${locked ? ' data-locked="1"' : ''}>${tr(FOOD_LABEL[f])}${fx ? `<span class="fx">${fx}</span>` : ''}</button>`;
-}
-
-/** とくべつなエサの説明（出しているものだけ）。 */
-function foodNotes(c: Career): string {
-  const sp = foodChoices(c).filter((f): f is Exclude<Food, BaseFood> => !isBaseFood(f));
-  return `<details class="food-notes"><summary class="small dot">${tr('とくべつなエサ')}</summary>${sp.map((f) => `<div class="small"><b>${tr(FOOD_LABEL[f])}</b>${tr('：')}${tr(SPECIAL_FOODS[f].note)}</div>`).join('')}</details>`;
 }
 
 /** 対戦の手順を選ぶ欄（調教・エサ・作戦）。選んだものは onChange で返す。 */

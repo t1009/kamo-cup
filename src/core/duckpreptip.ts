@@ -1,0 +1,135 @@
+/**
+ * 出走前の「使いどき」と効き目（D360。持ち主の「特殊餌をあげる理由が分からない」「使い時に感じて、書いてあげるといい。効果を教えてあげるべき」）。
+ * エサと調教の札ごとに、いまが使いどきか（use）・やめたほうがよいか（warn）と、その理由（why）を返す。文は画面（src/web/duck/preptip.ts）が持つ。
+ * 決まりそのもの（すねる確率・くせの直り方・伸びの倍率）は src/core/duckrace.ts のものを使い、ここでは「いつ効くか」だけを決める。
+ */
+import { recommendedTraining } from './duckmemo.ts';
+import {
+  FOOD_SECTION,
+  isBaseFood,
+  MOTIVATION_MAX,
+  SECTIONS,
+  sulkOdds,
+  type Food,
+  type Kuse,
+  type Motivation,
+  type RaceOption,
+  type Section,
+  type Training,
+} from './duckrace.ts';
+import { tailRun } from './streak.ts';
+
+/** 出走前のようす（分かっていることだけ。隠れた能力は使わない）。 */
+export interface TipContext {
+  /** エサと調教の組み合わせ・くせが直る決まりがある卵か（決まりの版5から。D277）。 */
+  likeRules: boolean;
+  /** いまのやる気。 */
+  motivation: Motivation;
+  /** これまでにあげたエサ（古い順）。 */
+  history: readonly Food[];
+  /** 好物と分かっているエサ。 */
+  loved: ReadonlySet<Food>;
+  /** きらいと分かっているエサ。 */
+  disliked: ReadonlySet<Food>;
+  /** 決めた調教（まだなら null）。 */
+  training: Training | null;
+  /** 生まれつきのくせ（画面に出ている）。 */
+  kuse: readonly Kuse[];
+  /** 選んだレース（まだなら null）。 */
+  option: RaceOption | null;
+}
+
+/** エサの使いどき・やめたほうがよい理由。 */
+export type FoodWhy =
+  'dislike' | 'sulk' | 'love' | 'okayu' | 'cake' | 'ciderLift' | 'ciderBridge' | 'growNow' | 'batekuse' | 'kiokure' | 'amegirai' | 'yosomi' | 'match';
+
+/** エサの札の見立て。tenths はすねる見こみ（何割）。 */
+export interface FoodTip {
+  use: boolean;
+  warn: boolean;
+  why: FoodWhy | null;
+  tenths?: number;
+}
+
+/** 確率を「何割」にする掛け数。 */
+const TENTHS = 10;
+
+/** 区間の調教か（ひと休み・ふれあうは何も伸びない）。 */
+const isSection = (t: Training | null): t is Section => t !== null && (SECTIONS as readonly string[]).includes(t);
+
+/** くせを直す組み合わせ（版5から。src/core/duckrace.ts の kuseCured と同じ組み合わせ）。当てはまらなければ null。 */
+function cureWhy(f: Food, context: TipContext): FoodWhy | null {
+  if (!context.likeRules) return null;
+  const has = (k: Kuse) => context.kuse.includes(k);
+  if (f === 'kinomi' && has('batekuse') && context.training === 'run') return 'batekuse';
+  if (f === 'donguri' && has('kiokure')) return 'kiokure';
+  if (f === 'hachimitsu' && has('amegirai') && context.option?.weather === 'ame') return 'amegirai';
+  if (f === 'koori' && has('yosomi') && context.training === 'rest') return 'yosomi';
+  return null;
+}
+
+/**
+ * とくべつなエサの使いどき（くせを直す組み合わせ・その場の条件）。当てはまらなければ null。
+ * やる気を上げるエサは、やる気が絶好調なら使いどきにしない（もう上がらない）。
+ */
+function specialWhy(f: Food, context: TipContext): FoodWhy | null {
+  const cure = cureWhy(f, context);
+  if (cure) return cure;
+  const top = context.motivation >= MOTIVATION_MAX;
+  if (f === 'okayu') return 'okayu';
+  if (f === 'cake' && !top) return 'cake';
+  if (f === 'kinomi' && top && isSection(context.training)) return 'growNow';
+  return null;
+}
+
+/**
+ * サイダーの使いどき。やる気が下がっていて好物が分からないとき（好物を読むあいだは、いつものエサのほうがよい。サイダーは伸びが半分で、好物も分からない）と、
+ * やる気がふつう以下で、分かっている好物がどれも続いてすねそうなとき（つなぎ）。
+ */
+function ciderWhy(context: TipContext): FoodWhy | null {
+  if (context.motivation > 0) return null;
+  if (context.loved.size === 0) return context.motivation < 0 ? 'ciderLift' : null;
+  const safeLove = [...context.loved].some((l) => l !== 'cider' && sulkOdds(tailRun(context.history, l)) === 0 && !context.disliked.has(l));
+  return safeLove ? null : 'ciderBridge';
+}
+
+/**
+ * エサの札の見立て（D360）。きらい・すねそうなら warn。好物・くせを直す組み合わせ・その場で効くとくべつなエサなら use。
+ */
+export function foodTip(f: Food, context: TipContext): FoodTip {
+  if (context.disliked.has(f)) return { use: false, warn: true, why: 'dislike' };
+  const odds = sulkOdds(tailRun(context.history, f));
+  if (odds > 0) return { use: false, warn: true, why: 'sulk', tenths: Math.round(odds * TENTHS) };
+  const special = specialWhy(f, context);
+  if (special) return { use: true, warn: false, why: special };
+  if (context.loved.has(f) && context.motivation < MOTIVATION_MAX) return { use: true, warn: false, why: 'love' };
+  const cider = f === 'cider' ? ciderWhy(context) : null;
+  if (cider) return { use: true, warn: false, why: cider };
+  if (context.likeRules && isBaseFood(f) && FOOD_SECTION[f] === context.training) return { use: false, warn: false, why: 'match' };
+  return { use: false, warn: false, why: null };
+}
+
+/** 調教の効き目の理由。 */
+export type TrainWhy = 'repeat' | 'rest' | 'fureai' | 'deokure' | 'long' | 'some' | 'none';
+
+/** 調教の札の見立て。len はその区間のコースでの長さ（m）。 */
+export interface TrainTip {
+  warn: boolean;
+  why: TrainWhy | null;
+  use?: boolean;
+  len?: number;
+}
+
+/**
+ * 調教の札の見立て（D360）。前と同じ調教はあきてやる気が下がる（ひと休みは別）。出遅れぐせのカモは、ふれあうと直る（D236）。
+ * 区間の調教は、選んだレースでいちばん長い区間か・コースにある区間か・ない区間か（ない区間は今日の速さに効かず、伸びるだけ）。
+ */
+export function trainTip(t: Training, last: Training | null, option: RaceOption | null, kuse: readonly Kuse[] = []): TrainTip {
+  if (t === 'rest') return { warn: false, why: 'rest' };
+  if (t === last) return { warn: true, why: 'repeat' };
+  if (t === 'fureai') return kuse.includes('deokure') ? { warn: false, use: true, why: 'deokure' } : { warn: false, why: 'fureai' };
+  if (!option) return { warn: false, why: null };
+  const meters = option.course.segments.filter((g) => g.kind === t).reduce((a, g) => a + g.len, 0);
+  if (recommendedTraining(option.course) === t) return { warn: false, why: 'long', len: meters };
+  return meters > 0 ? { warn: false, why: 'some', len: meters } : { warn: false, why: 'none' };
+}
