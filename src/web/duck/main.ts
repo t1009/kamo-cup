@@ -15,7 +15,6 @@ import { trx } from './trx.ts';
 import { initBackGuard } from './back.ts';
 import { nextTalk, pushTalk, type TalkQueue } from './talkqueue.ts';
 import {
-  FOOD_SECTION,
   GOING_LABEL,
   GOING_NOTE,
   goingOf,
@@ -172,6 +171,7 @@ import { sourceOf, viaOf, type SourceKind, type ViaKind } from '../../core/duckc
 import { duckNamesFor } from '../../core/ducknames.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
+import { autoFood as pickAutoFood, autoOption } from '../../core/duckauto.ts';
 import { trainAdvice, trainTip, type TipContext } from '../../core/duckpreptip.ts';
 import { tailRun } from '../../core/streak.ts';
 import { refreshTips, trainAdviceHtml } from './preptip.ts';
@@ -362,8 +362,6 @@ const MARK_CLASS = { '◎': 1, '○': 2, '△': 3 } as const;
 const FEEL_STARS = { '◎': 3, '○': 2, '△': 1 } as const;
 /** エサの反応ごとの、印の色分けの番号（CSS の m1〜m3）。 */
 const MOOD_CLASS: Record<FoodMood, number> = { love: 1, normal: 2, sulk: 3 };
-/** おまかせでレースを選ぶときの、合いそうの印ごとの点（大きいほど先に選ぶ。印がないときは1）。 */
-const FIT_RANK: Partial<Record<string, number>> = { '◎': 3, '○': 2, '△': 0 };
 
 applyPalette();
 const app = document.getElementById('app')!;
@@ -2680,26 +2678,13 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     autoMode = true;
     const btn = app.querySelector<HTMLButtonElement>('[data-auto]');
     if (btn) btn.disabled = true;
-    if (!option) {
-      const rank = (k: number) => {
-        const m = first ? '' : optionFit(memo, opts[k]!).mark;
-        return FIT_RANK[m] ?? 1;
-      };
-      let best = 0;
-      for (let k = 1; k < opts.length; k++) if (rank(k) > rank(best)) best = k;
-      app.querySelector<HTMLButtonElement>(`[data-o="${best}"]`)?.click();
-    }
+    // レースとエサは src/core/duckauto.ts（動画の道具と同じ選び方。D365）
+    if (!option) app.querySelector<HTMLButtonElement>(`[data-o="${autoOption(opts.map((x) => (first ? null : optionFit(memo, x).mark)))}"]`)?.click();
     const o = option ?? opts[0]!;
     // 調教は、画面の「おすすめ」と同じ（D362。信頼0のうちは、ふれあうで読みメモを開く。D363）
     const t: Training = trainAdvice(o, lastTraining, c.motivation, read).pick;
-    const longest = o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
-    const ok = (f: Food) => foodStreak(f) < 2 && !dislikedFoods.has(f);
-    const f =
-      BASE_FOODS.find((x) => lovedFoods.has(x) && ok(x)) ??
-      BASE_FOODS.find((x) => FOOD_SECTION[x] === longest && ok(x)) ??
-      BASE_FOODS.find((x) => foodStreak(x) === 0)!;
     autoTactic = true;
-    autoFood = f;
+    autoFood = pickAutoFood(c.races, o);
     app.querySelector<HTMLButtonElement>(`[data-t="${t}"]`)?.click();
   };
   app.querySelector<HTMLButtonElement>('[data-auto]')?.addEventListener('click', () => {

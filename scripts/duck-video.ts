@@ -35,6 +35,7 @@ import {
   type Training,
 } from '../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
+import { readAllOption } from './story-plan.ts';
 import { sampleMine, startCapture, toSequence } from './shorts-kit.ts';
 import { CREDIT } from '../video/kit.ts';
 import { markTime } from './rec-marks.ts';
@@ -92,17 +93,8 @@ function videoPick(c: Career, key: string): TurnChoice {
     const longest = longestOf(opts[0]!);
     return { option: 0, training: longest, food: BASE_FOODS.find((f) => FOOD_SECTION[f] === longest)! };
   }
-  let best = 0;
-  if (c.stage === 'kessho')
-    best = Math.max(
-      0,
-      opts.findIndex((o) => o.grade === 'kessho'),
-    );
-  else {
-    const fit = (k: number) =>
-      opts[k]!.course.segments.reduce((x, g) => x + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
-    for (let k = 1; k < opts.length; k++) if (fit(k) > fit(best)) best = k;
-  }
+  // 読みきった選び方は scripts/story-plan.ts と同じ（D365）
+  const best = readAllOption(c, opts);
   return { option: best, training: longestOf(opts[best]!), food: c.ability.fav ?? 'aona', ...(canPickTactic(c) ? { tactic: 'senko' as const } : {}) };
 }
 

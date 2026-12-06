@@ -2,9 +2,11 @@
  * Remotion で組み立てる説明のショート（D347）の材料を撮る（開発用）。本物の画面を、字幕を重ねずに遊んで録る
  * （前の録画は、ほかの動画の字幕が上のほうに焼きこまれていた。D346）。押した場所にだけ、ドット絵らしい四角の印を出す。
  * - s1「どこが得意？」: 卵 → 名前 → 1戦目（おまかせ）→ 2戦目の出走前（読みメモ・調教の手ごたえ）→ 陸・水・空のレース → 引退させる → 読み当て → 答え合わせ → 引退カード（答えも載る）
+ * - s4「読んで選んで勝つ」（D365）: 卵 → 1戦目はおまかせ → 結果の「よかったのは〇〇の区間」（手がかり）→ 2戦目はおすすめの「ふれあう」→
+ *   3戦目は読みメモの「得意」とレースの札の「合いそう」で選んで1着 → G1 → KAMO CUP の写真判定 → 引退カードの答え（scripts/story-plan.ts で探したカモ）
  * - s3「毎時0分の予想レース」: 予想する → だれも予想していないカモを選ぶ → 0分に発走 → 結果（もらえた pt）→ 結果のレース
  * コマと見どころの印を <出力>/<ショート>/session.json に残す（scripts/rec-marks.ts で読む）。
- * 使い方: npm run build してから npm run video:rec -- [出力のフォルダ（初期は docs/sample/video/raw。git に入れない）] [s1|s3]
+ * 使い方: npm run build してから npm run video:rec -- [出力のフォルダ（初期は docs/sample/video/raw。git に入れない）] [s1|s3|s4]
  */
 import type { Browser, Page } from 'playwright';
 import { createHash, randomBytes } from 'node:crypto';
@@ -15,18 +17,22 @@ import { BASE_FOODS, FOOD_SECTION, SECTIONS, bestSection, newCareer, raceOptions
 import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
 import { trainAdvice } from '../src/core/duckpreptip.ts';
 import { kamoKey } from '../src/server/kamo.ts';
-import { VIEW } from '../video/kit.ts';
+import { REC_SALT, VIEW } from '../video/kit.ts';
+import { S4_STORY } from '../video/s4.ts';
 import { S3_WINNER_LANE } from '../video/s3.ts';
 import { SHORTS } from '../video/shorts.ts';
-import { say, startCapture } from './shorts-kit.ts';
-import type { RecMark } from './rec-marks.ts';
+import { sampleMine, say, startCapture } from './shorts-kit.ts';
+import { READ_RACE, findStoryPlan, type StoryPlan } from './story-plan.ts';
+import type { RecMark, RecRect } from './rec-marks.ts';
 import { TAP_MARK, addClock, launchRecBrowser, ready, startServer, tap as tapSlow } from './rec-server.ts';
 
 const OUT = path.resolve(process.argv[2] ?? 'docs/sample/video/raw');
 const ONLY = process.argv[3];
+/** この道具で撮れるショート。 */
+const SHOOTS = new Set(['s1', 's3', 's4']);
 /** 撮影のサーバー（ほかの道具の 8791・8796・e2e の 8798 と分ける）。下見のサーバーは +1。 */
 const PORT = 8800;
-const SALT = 'remotion';
+const SALT = REC_SALT;
 const NAME = 'ガー子';
 /** 遊ぶ日（版10。はじめの数戦が勝ちやすい日。D344）。 */
 const DAY = process.env.VIDEO_DAY ?? '2026-11-30';
@@ -61,23 +67,38 @@ const TRAIN_ANIM_MS = 2400;
 /** 録画1本分（コマを撮り始めたページと、印）。 */
 class Session {
   readonly marks: RecMark[] = [];
+  /** レースごとの絵の場所（自分のカモを追う場面のため。スタートの印と同じ時刻。D359・D365）。 */
+  private readonly raceRects: { w: number; rect: RecRect }[] = [];
+  private readonly stopMine: () => { w: number; x: number; y: number }[];
   constructor(
     readonly page: Page,
     private readonly folder: string,
     private readonly stop: () => Promise<{ file: string; w: number; at: number }[]>,
-  ) {}
+  ) {
+    this.stopMine = sampleMine(page);
+  }
   /** 見どころの印を、いまの時刻で残す。 */
   mark(name: string): void {
     this.marks.push({ name, w: Date.now() / 1000 });
   }
-  /** 撮り終えて、コマと印を session.json に書く。台本（video/s1.ts・s3.ts）の場面の印がそろっていなければ止める（切り出すときでなく、撮ったときに分かるように）。 */
-  async save(): Promise<void> {
+  /** レースのスタートの印と、そのレースの絵の場所を残す（題名が2行になるなどで、レースごとに高さがずれる）。 */
+  async raceStart(name: string): Promise<void> {
+    this.mark(name);
+    const rect = await this.page.locator('[data-canvas]').boundingBox();
+    if (rect) this.raceRects.push({ w: this.marks.at(-1)!.w, rect });
+  }
+  /**
+   * 撮り終えて、コマと印を session.json に書く。台本（video/s1.ts・s3.ts・s4.ts）の場面の印と、ほかに要る印（more。ロング動画が使う印など）が
+   * そろっていなければ止める（切り出すときでなく、撮ったときに分かるように）。
+   */
+  async save(more: readonly string[] = []): Promise<void> {
     const frames = (await this.stop()).map((f) => ({ file: f.file, t: f.w, w: f.at }));
-    writeFileSync(path.join(this.folder, 'session.json'), JSON.stringify({ frames, marks: this.marks }));
+    const session = { frames, marks: this.marks, raceRect: this.raceRects.at(-1)?.rect ?? null, raceRects: this.raceRects, mine: this.stopMine() };
+    writeFileSync(path.join(this.folder, 'session.json'), JSON.stringify(session));
     const id = path.basename(this.folder);
     say(`${id}: ${String(frames.length)}コマ・印 ${this.marks.map((m) => m.name).join(' ')}`);
     const scenes = SHORTS.find((x) => x.id === id)?.scenes ?? [];
-    const missing = scenes.map((x) => x.mark).filter((m) => !this.marks.some((x) => x.name === m));
+    const missing = [...scenes.map((x) => x.mark), ...more].filter((m) => !this.marks.some((x) => x.name === m));
     if (missing.length > 0) throw new Error(`台本の印がとれていません: ${missing.join('・')}`);
   }
 }
@@ -163,8 +184,8 @@ async function playerFor(): Promise<{ day: string; pid: string; option: number; 
   throw new Error('2戦目に、陸・水・空がまざった晴れのレースが出る日とカモが見つかりませんでした');
 }
 
-/** s1 の前半: 卵 → 名前 → 1戦目（おまかせ。少し見て結果へ）→ 2戦目の出走前。 */
-async function s1Debut(s: Session): Promise<void> {
+/** 卵を割って（印 egg・hatched）、名前をつけて「1戦目へ」を押す（s1・s4 のはじめ）。 */
+async function hatchAndName(s: Session): Promise<void> {
   const p = s.page;
   await p.waitForTimeout(LOOK_MS);
   s.mark('egg');
@@ -179,6 +200,12 @@ async function s1Debut(s: Session): Promise<void> {
   await p.fill('[data-name]', '');
   await p.locator('[data-name]').pressSequentially(NAME, { delay: 200 });
   await tap(p, '[data-go]');
+}
+
+/** s1 の前半: 卵 → 名前 → 1戦目（おまかせ。少し見て結果へ）→ 2戦目の出走前。 */
+async function s1Debut(s: Session): Promise<void> {
+  const p = s.page;
+  await hatchAndName(s);
   // デビュー戦は「おまかせで出走」の1回で走る（D364）
   await p.waitForSelector('[data-auto]', { timeout: 20_000 });
   await tap(p, '[data-auto]', BEAT_MS, 0);
@@ -347,10 +374,204 @@ async function shootS3(browser: Browser): Promise<void> {
   }
 }
 
+/** s4 で、KAMO CUP の前までに走るレースの数の上限（findStoryPlan の maxTurns）。 */
+const S4_MAX_TURNS = 10;
+/** s4 で、ロング動画（scripts/duck-guide-video.ts）だけが使う印（ショートの台本の印のほかに、撮ったときに確かめる）。 */
+const S4_LONG_MARKS = ['race1', 'goal3', 'g1Goal'];
+/** 勝ち上がりのあいだのレースを、飛ばす前に見せる時間（ミリ秒）。 */
+const QUICK_RACE_MS = 2500;
+/** 結果の画面や引退カードを見せる時間（ミリ秒）。 */
+const READ_MS = 3200;
+/** 勝ち上がりの画面をたどる回数の上限（何かで進めなくなったときに、いつまでも回らないように）。 */
+const CLIMB_STEPS_MAX = 120;
+
+/** 出走前の見せ場（自分で選ぶを押したあと・レースの札を選んだあと）。 */
+interface Show {
+  afterManual?: () => Promise<void>;
+  afterOption?: () => Promise<void>;
+}
+
+/** 出走前: 自分で選ぶで開いて、手順どおりにレース・調教・エサ・作戦を選び、出走を押す（スタートまで）。 */
+async function pickTurn(s: Session, t: TurnChoice, show: Show = {}): Promise<void> {
+  const p = s.page;
+  await p.waitForSelector('[data-start]', { state: 'attached' });
+  if (await p.$('[data-manual]')) await tap(p, '[data-manual]');
+  await show.afterManual?.();
+  if ((await p.$$('[data-o]')).length > 1) await tap(p, `[data-o="${String(t.option)}"]`);
+  await show.afterOption?.();
+  await tap(p, `[data-t="${t.training}"]`);
+  await tap(p, '[data-t-ok]');
+  await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
+  await p.waitForTimeout(TRAIN_ANIM_MS);
+  await tap(p, `[data-f="${t.food}"]`);
+  await tap(p, '[data-f-ok]');
+  await p.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
+  if (t.tactic && (await p.$('[data-tac]'))) await tap(p, `[data-tac="${t.tactic}"]`);
+  await tap(p, '[data-start]', BEAT_MS, 0);
+  await p.waitForSelector('[data-skip]', { timeout: 15_000 });
+}
+
+/** レースを少し見せてから飛ばし、結果の画面を待つ。 */
+async function quickRace(p: Page, ms = QUICK_RACE_MS): Promise<void> {
+  await p.waitForTimeout(ms);
+  if (await p.$('[data-skip]')) await p.click('[data-skip]');
+  await p.waitForSelector('[data-next]');
+}
+
+/** レースを最後まで見せる: ゴール（goal）と、結果の画面の着順（end）に印を残して、少し見せる。 */
+async function watchFinish(s: Session, goal: string, end: string): Promise<void> {
+  const p = s.page;
+  await markGoal(s, goal);
+  await p.waitForSelector('[data-next]', { timeout: 120_000 });
+  await toTop(p, '.res-head');
+  s.mark(end);
+  await p.waitForTimeout(READ_MS);
+}
+
+/** 結果の画面の着順が、探したときの手順（plan.stages の k 番目。KAMO CUP は1着）と同じか確かめる（ずれたら、字幕とちがう動画になるので止める）。 */
+async function expectPlace(p: Page, plan: StoryPlan, k: number): Promise<void> {
+  const want = k < plan.stages.length ? Number(plan.stages[k]!.replace(/^[a-z]+/, '')) : 1;
+  const text = (await p.locator('.badge:has-text("着")').first().textContent()) ?? '';
+  const got = Number(/\d+/.exec(text)?.[0]);
+  if (got !== want) throw new Error(`${String(k + 1)}戦目の着順が、探したときとちがいます（${String(got)}着。探したときは ${String(want)}着）`);
+}
+
+/** s4 の前半: 卵 → 名前 → 1戦目は「おまかせで出走」（3タップ）→ 結果の「よかったのは〇〇の区間」（手がかり）。 */
+async function s4Debut(s: Session, plan: StoryPlan): Promise<void> {
+  const p = s.page;
+  await hatchAndName(s);
+  await p.waitForSelector('[data-auto]', { timeout: 20_000 });
+  await p.waitForTimeout(BEAT_MS);
+  s.mark('debut');
+  await tap(p, '[data-auto]', LOOK_MS, 0);
+  await p.waitForSelector('[data-skip]', { timeout: 30_000 });
+  await s.raceStart('race1');
+  await quickRace(p, LOOK_MS * 2);
+  await expectPlace(p, plan, 0);
+  await toTop(p, '.res-head');
+  s.mark('clue');
+  await p.waitForTimeout(READ_MS);
+  await tap(p, '[data-next]');
+  await toPaddock(p);
+}
+
+/** s4 の2戦目と3戦目: おすすめの「ふれあう」で信頼1 → 読みメモの「得意」と札の「合いそう」で選んで1着。 */
+async function s4Read(s: Session, plan: StoryPlan): Promise<void> {
+  const p = s.page;
+  await pickTurn(s, plan.turns[1]!, {
+    afterOption: async () => {
+      await toTop(p, '[data-train-hint]');
+      s.mark('bond');
+      await p.waitForTimeout(LOOK_MS);
+    },
+  });
+  await quickRace(p);
+  await expectPlace(p, plan, 1);
+  await tap(p, '[data-next]');
+  await toPaddock(p);
+  await pickTurn(s, plan.turns[READ_RACE]!, {
+    afterManual: async () => {
+      if (!(await p.$('[data-memo][open]'))) await tap(p, '[data-memo] summary');
+      await toTop(p, '[data-memo]');
+      s.mark('memo3');
+      await p.waitForTimeout(LOOK_MS);
+      await toTop(p, `[data-o="${String(plan.turns[READ_RACE]!.option)}"]`);
+      s.mark('fit3');
+      await p.waitForTimeout(LOOK_MS);
+    },
+  });
+  await s.raceStart('race3');
+  await watchFinish(s, 'goal3', 'win3');
+  await expectPlace(p, plan, READ_RACE);
+}
+
+/** 勝ち上がりの1戦（k 戦目。G1 は最後まで見せて、ゴールと結果に印。ほかは少し見て飛ばす）。 */
+async function climbTurn(s: Session, plan: StoryPlan, k: number): Promise<void> {
+  const t = plan.turns[k];
+  if (!t) throw new Error('手順より多く走ろうとしました（録画のカモが、探したときとちがう走りをした）');
+  await pickTurn(s, t);
+  if (k === plan.turns.length - 1) {
+    await s.raceStart('g1Start');
+    await watchFinish(s, 'g1Goal', 'g1End');
+  } else await quickRace(s.page);
+  await expectPlace(s.page, plan, k);
+}
+
+/** KAMO CUP: 手順どおりに選んで走り、写真判定のゴールと結果に印を残す。 */
+async function s4Cup(s: Session, plan: StoryPlan): Promise<void> {
+  await tap(s.page, '[data-cup-go]');
+  await pickTurn(s, plan.cup);
+  await s.raceStart('cupStart');
+  await watchFinish(s, 'cupGoal', 'cupEnd');
+  await expectPlace(s.page, plan, plan.stages.length);
+}
+
+/** s4 の勝ち上がり: 4戦目から G1 の優勝まで → KAMO CUP → 読み当ての画面まで。 */
+async function s4Climb(s: Session, plan: StoryPlan): Promise<void> {
+  const p = s.page;
+  let k = READ_RACE + 1;
+  let cupDone = false;
+  for (let step = 0; step < CLIMB_STEPS_MAX && !(await p.$('[data-qs]')); step++) {
+    await p.waitForTimeout(BEAT_MS / 2);
+    if (await p.$('[data-cup-ask]')) {
+      await s4Cup(s, plan);
+      cupDone = true;
+    } else if (await p.$('[data-farewell-go]')) await tap(p, '[data-farewell-go]');
+    else if (await p.$('[data-start]')) await climbTurn(s, plan, k++);
+    else if (await p.$('[data-next]')) await tap(p, '[data-next]');
+    else if (await p.$('[data-go]:not([disabled])')) await tap(p, '[data-go]');
+    else if (await p.$('[data-quiz]')) await tap(p, '[data-quiz]');
+    else if (await p.$('[data-run]')) await tap(p, '[data-run]');
+  }
+  if (!cupDone) throw new Error('KAMO CUP を走れませんでした');
+}
+
+/** s4 の終わり: 読み当て（答えどおりに）→ 引退カード。 */
+async function s4End(s: Session, plan: StoryPlan): Promise<void> {
+  const p = s.page;
+  await tap(p, `[data-qs="${plan.quiz.section}"]`);
+  await tap(p, `[data-qw="${plan.quiz.weather}"]`);
+  if (await p.$(`[data-qt="${plan.quiz.trait}"]`)) await tap(p, `[data-qt="${plan.quiz.trait}"]`);
+  await tap(p, '[data-answer]', BEAT_MS, 0);
+  if (await p.waitForSelector('[data-end-skip]', { timeout: 10_000 }).catch(() => null)) await tap(p, '[data-end-skip]', BEAT_MS, 0);
+  await p.waitForSelector('[data-end-next]:not([hidden])', { timeout: 30_000 });
+  await tap(p, '[data-end-next]');
+  await p.waitForSelector('.card-png', { timeout: 60_000 });
+  await toTop(p, '.card-png');
+  s.mark('card');
+  await p.waitForTimeout(READ_MS * 2);
+}
+
+/** s4「読んで選んで勝つ」を撮る（D365）。探したときの手順が、いまのゲームでも同じになり、答えが台本の字幕と合うかを先に確かめる。 */
+async function shootS4(browser: Browser): Promise<void> {
+  const { day, pid, answer } = S4_STORY;
+  const key = await kamoKey(SALT, pid);
+  const plan = findStoryPlan(day, NAME, [pid], () => key, S4_MAX_TURNS);
+  if (!plan) throw new Error(`s4 のカモ（${day}）が、いまのゲームでは物語どおりに走りません。scripts/story-plan.ts で探しなおしてください`);
+  if (plan.clue !== answer.section || plan.quiz.section !== answer.section || plan.quiz.weather !== answer.weather)
+    throw new Error(`s4 のカモの答え（${plan.quiz.section}・${plan.quiz.weather}）が、台本の字幕の答え（video/s4.ts の S4_STORY）とちがいます`);
+  say(`s4: ${day} のカモ（${plan.stages.join(' ')}・答え ${plan.quiz.section}・${plan.quiz.weather}）`);
+  const base = `http://localhost:${String(PORT)}`;
+  const server = startServer({ port: PORT, at: `${day}${S1_TIME}`, salt: SALT });
+  try {
+    await ready(base, server);
+    const s = await begin(browser, base, 's4', pid);
+    await s4Debut(s, plan);
+    await s4Read(s, plan);
+    await s4Climb(s, plan);
+    await s4End(s, plan);
+    await s.save(S4_LONG_MARKS);
+  } finally {
+    server.kill();
+  }
+}
+
 const browser = await launchRecBrowser();
 try {
-  if (ONLY !== 's3') await shootS1(browser);
-  if (ONLY !== 's1') await shootS3(browser);
+  if (ONLY && !SHOOTS.has(ONLY)) throw new Error(`撮るショートの名前がちがいます: ${ONLY}（${[...SHOOTS].join('・')}）`);
+  if (!ONLY || ONLY === 's1') await shootS1(browser);
+  if (!ONLY || ONLY === 's3') await shootS3(browser);
+  if (!ONLY || ONLY === 's4') await shootS4(browser);
 } finally {
   await browser.close();
 }

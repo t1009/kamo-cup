@@ -247,7 +247,7 @@ export function sectionRanks(result: Pick<RaceResult, 'splits'>, me: number, cou
 }
 
 /** 決め手とみなす区間の順位（この順位まで）。 */
-const KEY_GOOD_RANK = 3;
+export const KEY_GOOD_RANK = 3;
 
 /**
  * 結果の画面の「決め手」の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。

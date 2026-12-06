@@ -1,15 +1,15 @@
 /**
  * YouTube のサムネイル（1280×720）を描く（開発用。持ち主の「YouTube っぽいサムネイル。引きが欲しい」。D356）。
  * 画像生成は使わず、引退カードと同じ画素の板（src/pixel/raster.ts）・ドット文字・ゲームのカモの絵とパレットで描く。
- * 引きの言葉を大きく（「今日生まれて／今日引退。」）。右下に横向きのスマホで、KAMO CUP の写真判定（ゴールの線にくちばしがかかったカモ2羽）を6倍に
- * （録画のコマを、パレットの色に合わせてはめる。「ハナ差！」の札）、左下に大きな主役のカモ（動画のカモ）。右上にロゴと「カモ育成レース」「スマホで無料」の札で、
+ * 引きの言葉を大きく（「得意を読んで／ハナ差で勝つ。」。動画のタイトルと同じ言葉。D365）。右下に横向きのスマホで、KAMO CUP の写真判定（ゴールの線にくちばしがかかった自分のカモ）を6倍に
+ * （録画のコマを、パレットの色に合わせてはめる。「写真判定」の札）、左下に大きな主役のカモ（動画のカモ。勝つのが先に分かるメダルは置かない。D365）。右上にロゴと「カモ育成レース」「スマホで無料」の札で、
  * ゲームだと分かるように（D356・D357）。3回目の5組のレビュー（「スマホの中のレースが小さくて読めない・主役のカモが動画のカモとちがう」）で D359 に直した。
  * 使い方: npx tsx scripts/build-thumb.ts [出力の PNG] [スマホの画面にするコマ（1080×1920 の PNG）]
  */
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
-import { PALETTES, SPRITES } from '../src/generated/art.ts';
+import { PALETTES } from '../src/generated/art.ts';
 import { drawWordmark } from '../src/pixel/logo.ts';
 import { encodePng, Raster } from '../src/pixel/raster.ts';
 import { drawText, missingChars, textWidth } from '../src/pixel/text.ts';
@@ -17,26 +17,27 @@ import { duckGrid } from '../src/web/duck/look.ts';
 import { say } from './shorts-kit.ts';
 
 const OUT = process.argv[2] ?? 'docs/sns/youtube-thumb-guide.png';
-/** スマホの画面にするコマ（ロング動画の録画の、KAMO CUP のゴールで写真判定の札が出る直前。▼が自分のカモ。raw は git に入れない）。 */
-const SCREEN = process.argv[3] ?? 'docs/sample/video/raw/guide/f-04533.png';
+/** スマホの画面にするコマ（s4 の録画の、KAMO CUP のゴールで写真判定の札が出る直前。▼が自分のカモ。raw は git に入れない。D365）。 */
+const SCREEN = process.argv[3] ?? 'docs/sample/video/raw/s4/f-05508.png';
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
 /**
  * スマホの画面に映す、録画のコマの部分（CSS。ゴールの線と、くちばしの差のカモ2羽・▼）と、倍率と、横向きのスマホの画面の左上。
  * 前は縦の画面ぜんぶを1倍、次にレースの絵を4倍で入れて、一覧の大きさではまだ何か分からなかった（5組のレビュー。D357・D359）。
+ * 横 320 で番号の札と ▼ が重なって塊に見えた（4回目のレビュー）ので、D365 で自分のカモ（▼）とゴールの線だけが入るところにした。
  */
-const CROP = { x: 180, y: 270, w: 120, h: 74 };
+const CROP = { x: 176, y: 322, w: 120, h: 74 };
 const ZOOM = 6;
 const PHONE = { x: 512, y: 260, w: CROP.w * ZOOM, h: CROP.h * ZOOM };
 const W = 1280;
 const H = 720;
 /** 引きの言葉（2行）と、ゲームだと分かる札（右上）と、ロゴの横の札（持ち主の「KAMO CUP という『ゲーム』であることがわからない」）。 */
-const HOOK = ['今日生まれて', '今日引退。'];
+const HOOK = ['得意を読んで', 'ハナ差で勝つ。'];
 const BADGE = 'カモ育成レース';
 const FREE = 'スマホで無料';
 /** スマホの画面の左上の札（写真判定の決着）。 */
-const PHOTO = 'ハナ差！';
-/** 主役のカモの見た目（動画のカモ「ガー子」。シルクハット。D359）。 */
-const STAR_LOOK = 367;
+const PHOTO = '写真判定';
+/** 主役のカモの見た目（動画のカモ「ガー子」。D365 で撮りなおしたカモ）。 */
+const STAR_LOOK = 853;
 /** 主役のカモと、後ろの丸い光の、横のまん中（画素）。 */
 const STAR_X = 270;
 
@@ -147,16 +148,16 @@ for (let k = 0; k < 32; k++) r.rect(20 + k * 40, 636 + (k % 2) * 28, 12, 12, 'le
 // 紙ふぶき（カモのまわり。決まった並びで）
 const confetti = ['yellow', 'rose', 'white', 'leaf', 'orange'];
 for (let k = 0; k < 24; k++) r.rect(40 + ((k * 131) % 420), 380 + ((k * 89) % 120), 12, k % 3 ? 12 : 24, confetti[k % confetti.length]!);
-// 横向きのスマホに、写真判定のくちばしの差（右下。6倍）と「ハナ差！」の札
+// 横向きのスマホに、写真判定のくちばしの差（右下。6倍）と「写真判定」の札
 drawPhone(r, colors);
 const pw = textWidth(PHOTO) * 4 + 32;
-r.rect(PHONE.x + 16 + 6, PHONE.y + 16 + 6, pw, 72, 'ink');
-r.rect(PHONE.x + 16, PHONE.y + 16, pw, 72, 'red');
-outlined(r, PHOTO, PHONE.x + 32, PHONE.y + 22, 'white', 4);
-// 主役のカモ（優勝。左下にいちばん大きく）とメダル
+// 札は左下（カモと ▼ にかぶらないところ。D365）
+const py = PHONE.y + PHONE.h - 16 - 72;
+r.rect(PHONE.x + 16 + 6, py + 6, pw, 72, 'ink');
+r.rect(PHONE.x + 16, py, pw, 72, 'red');
+outlined(r, PHOTO, PHONE.x + 32, py + 6, 'white', 4);
+// 主役のカモ（左下にいちばん大きく。メダルは、勝つのが先に分かるので置かない。D365）
 drawDuck(r, STAR_LOOK, STAR_X, 712, 17);
-const medal = SPRITES.medal;
-if (medal) r.sprite(medal, 400, 420, 6);
 // 引きの言葉（左上。いちばん大きく）
 outlined(r, HOOK[0]!, 40, 28, 'white', 6);
 outlined(r, HOOK[1]!, 40, 128, 'yellow', 7);

@@ -4,6 +4,8 @@
  * 台本は video/s1.ts・s2.ts・s3.ts。録画は scripts/remotion-rec.ts（S1・S3）、コマの選び出しは scripts/remotion-frames.ts、組み立ては video/Short.tsx。
  */
 
+/** 録画のサーバーの塩（カモの鍵を作る。scripts/remotion-rec.ts と、録画のカモを確かめるテストで同じもの）。 */
+export const REC_SALT = 'remotion';
 /** 1秒あたりのコマ。 */
 export const FPS = 30;
 /** ショートの大きさ（画素。縦）。 */

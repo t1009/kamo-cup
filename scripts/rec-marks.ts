@@ -70,5 +70,15 @@ export interface RecSession {
   frames: RecFrame[];
   marks: RecMark[];
   raceRect?: RecRect | null;
+  /** レースごとの絵の場所（スタートした時刻（手元の時計の秒）と場所。題名が2行になるなどで、レースごとに高さがずれる。D365）。 */
+  raceRects?: { w: number; rect: RecRect }[];
   mine?: RecMine[];
+}
+
+/** 印（name の at 番目）のときのレースの絵の場所: その印より前にスタートした、いちばん新しいレースのもの。レースごとの記録がなければ raceRect。 */
+export function raceRectFor(session: RecSession, name: string, at = 0): RecRect | null {
+  const mark = session.marks.filter((m) => m.name === name).at(at);
+  let rect: RecRect | null = null;
+  for (const r of session.raceRects ?? []) if (mark && r.w <= mark.w) rect = r.rect;
+  return rect ?? session.raceRect ?? null;
 }

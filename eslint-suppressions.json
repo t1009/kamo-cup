@@ -1628,9 +1628,6 @@
     "sonarjs/no-redundant-optional": {
       "count": 2
     },
-    "sonarjs/reduce-initial-value": {
-      "count": 1
-    },
     "unicorn/catch-error-name": {
       "count": 12
     },
@@ -1638,7 +1635,7 @@
       "count": 15
     },
     "unicorn/consistent-function-scoping": {
-      "count": 14
+      "count": 13
     },
     "unicorn/dom-node-dataset": {
       "count": 1
@@ -1651,9 +1648,6 @@
     },
     "unicorn/no-array-for-each": {
       "count": 59
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
     },
     "unicorn/no-array-sort": {
       "count": 2

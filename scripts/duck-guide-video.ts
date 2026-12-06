@@ -2,14 +2,14 @@
  * ロング動画「KAMO CUP の遊び方」（横 3840×2160・約1分半。D339・D340）を作る。
  * 持ち主の「ロング動画を作って、KAMO CUP のゲーム説明をするショート動画をつくったほうがいい」「（4K で）おねがいします」（2026-11-29）。
  * 見本1（3分・章の一覧つき）は5組のレビューで「画面が小さい・長い・説明書」だったので、持ち主の「A」で、1羽の一生を90秒ほどで見せる形にした（D340）。
- * 材料は scripts/duck-video.ts の録画（1羽を KAMO CUP まで遊ぶ。KEEP_RAW=1 で残したコマ・見どころの印・レースの絵の場所 raw/session.json）。
+ * 材料は scripts/remotion-rec.ts の s4 の録画（1羽を KAMO CUP まで遊ぶ。コマ・見どころの印・レースの絵の場所・自分のカモの場所 raw/s4/session.json。D365）。
  * 頭の「文字でカモを描く」（ショート 6A）は、5組のレビューで「開発者向けの動画に見えて離れる」と言われたので外した（D357）。
  * 毎時の予想レースの場面は、予想をしまっておくので外した（D349）。
  * 場面ごとに、画面の大事なところ（レースの絵・卵・引退カードなど）を切り出し、整数倍で大きく出す（ドット絵を半端に縮めない）。字幕は下の帯に大きく、1つ6秒まで。
  * 声は入れない。BGM はゲームと同じ素材（魔王魂）。
  * 使い方: npm run build してから
- *   KEEP_RAW=1 VIDEO_DAY=YYYY-MM-DD npx tsx scripts/duck-video.ts <作業のフォルダ>/sample.mp4
- *   npx tsx scripts/duck-guide-video.ts <作業のフォルダ>/raw <出力先の mp4>
+ *   npm run video:rec -- docs/sample/video/raw s4
+ *   npx tsx scripts/duck-guide-video.ts docs/sample/video/raw/s4 <出力先の mp4>
  */
 import { chromium, type Page } from 'playwright';
 import { spawnSync } from 'node:child_process';
@@ -17,10 +17,10 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import path from 'node:path';
 import { say, toSequence } from './shorts-kit.ts';
 import { CREDIT } from '../video/kit.ts';
-import { markTime, REC_SCALE, type RecSession } from './rec-marks.ts';
+import { markTime, raceRectFor, REC_SCALE, type RecSession } from './rec-marks.ts';
 import { followPositions } from './rec-follow.ts';
 
-const RAW = path.resolve(process.argv[2] ?? 'docs/sample/video/raw');
+const RAW = path.resolve(process.argv[2] ?? 'docs/sample/video/raw/s4');
 const OUT = path.resolve(process.argv[3] ?? 'docs/sample/video/kamo-cup-guide.mp4');
 const WORK = path.join(RAW, 'guide');
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
@@ -63,40 +63,45 @@ interface Scene {
   badge?: string;
 }
 
-/** 画面の上のほうの説明（勝ち上がり・結果など。見出しから絵まで。高さ 180 なら3倍で出せる）。 */
-const TOP: Crop = { x: 0, y: 110, w: 360, h: 180 };
-/** 引退カードのところ（下の答えの行まで。D355。高さ 183 までなら3倍で出せる）。 */
-const CARD: Crop = { x: 0, y: 245, w: 360, h: 178 };
-
-/** レースの結果の「2着　1着まで あと0.2秒」（CSS。下の「よかったのは陸の区間」の行は、答えのネタばれなので入れない。D359）。 */
-const LOSS: Crop = { x: 60, y: 205, w: 240, h: 115 };
-/** 調教の手ごたえ（星と「〇〇が少し身についた」）。 */
-const FEEL: Crop = { x: 0, y: 104, w: 360, h: 160 };
-/** KAMO CUP の結果のカモと「1着　KAMO CUP 優勝！」（下の決め手の行は入れない。D359）。 */
-const WIN: Crop = { x: 10, y: 225, w: 240, h: 95 };
+/** 結果の画面の着順と、その下の行（「よかったのは水の区間」「〇〇へ昇級！」など。3倍で出せる大きさ）。 */
+const RESULT: Crop = { x: 60, y: 210, w: 300, h: 140 };
+/** 引退カード（答えの行「得意 水・雨」まで。D355。3倍で出せる大きさ）。 */
+const CARD: Crop = { x: 0, y: 92, w: 360, h: 180 };
 /** 写真判定の1枚: ゴールの線と、くちばしの差のカモ2羽（CSS。札が出る直前のコマ。D359）。 */
-const NOSE: Crop = { x: 170, y: 268, w: 140, h: 78 };
+const NOSE: Crop = { x: 150, y: 228, w: 200, h: 155 };
 
 /**
- * 台本（1羽の一生を、問いと答えのある物語に。D358。5組のレビューの2回目「面白いは0組。中ほどの独走で離れる・写真判定の決着を見せない・問いがない」）。
- * 1. いちばんの山（KAMO CUP の写真判定）を先に見せ、「今朝は卵だった」で巻き戻す。2. 「得意は？」と問う。3. 調教の手ごたえ・2戦目の負け（あと0.2秒）で、
- * 一直線に勝つのではない流れに。4. 最後に写真判定の決着（くちばしの差の1枚。D359）と優勝を見せ、引退カードで答え合わせ。レースの独走の場面は使わない。
- * G1 と KAMO CUP のレースは最後まで録ってあるので、ゴールの印から戻って取る（何戦目に G1 かは、録るカモで変わる）。
+ * 台本（1羽の1日を「読む → 選ぶ → 勝つ」の物語に。D358・D365）。4回目の5組のレビューの「走りから読む手がかりが映っていない。答えが後出しに見える」
+ * 「字だけ・札だけの止めの場面が長い」「答え合わせが小さい」を受けて、手がかり（1戦目の「よかったのは水の区間」）→ ふれあう → 読みメモの「水 得意」→
+ * 札の「合いそう」で選んで1着、を順に見せる。いちばんの山（KAMO CUP の写真判定）は先に見せ、最後にくちばしの差の1枚・優勝・引退カードの答え。
+ * 材料は scripts/remotion-rec.ts の s4 の録画（ショート S4 と同じカモ。G1 と KAMO CUP と3戦目は最後まで録ってある）。
  */
 const SCENES: Scene[] = [
-  { caption: 'ハナ差の写真判定。勝ったのは…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -3.5 }, crop: 'follow', sec: 3.3 },
-  { caption: '今朝、卵から生まれたカモ', src: { kind: 'rec', from: 'hatched', fromPlus: -2.5 }, crop: { x: 0, y: 360, w: 360, h: 180 }, sec: 2.5 },
-  { caption: 'このカモの得意は？ 陸・水・空', src: { kind: 'rec', from: 'hatched', fromPlus: 0.6 }, crop: { x: 0, y: 150, w: 360, h: 180 }, sec: 2.2 },
-  { caption: '1戦は1分。デビュー戦', src: { kind: 'rec', from: 'race', fromPlus: 0.3 }, crop: 'follow', sec: 2.5 },
-  { caption: '調教の手ごたえで、得意を探る', src: { kind: 'rec', from: 'paddock2', fromPlus: 6.1 }, crop: FEEL, sec: 2 },
-  { caption: '2戦目は2着。あと0.2秒', src: { kind: 'rec', from: 'race', fromAt: 1, fromPlus: 4.1 }, crop: LOSS, sec: 2.5, freeze: true },
-  { caption: 'それでも、その日のうちに G1 へ', src: { kind: 'rec', from: 'up', fromAt: -1, fromPlus: -0.3 }, crop: TOP, sec: 2.5 },
-  { caption: 'G1 も勝って、最後の1戦 KAMO CUP', src: { kind: 'rec', from: 'g1Goal', fromPlus: -2.5 }, crop: 'follow', sec: 2.8 },
-  { caption: '10羽の団子。ゴール前', src: { kind: 'rec', from: 'cupGoal', fromPlus: -7.5 }, crop: 'follow', sec: 4 },
-  { caption: 'ハナ差の写真判定…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -4.5 }, crop: 'follow', sec: 2.9 },
-  { caption: 'くちばしの差は…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -1.62 }, crop: NOSE, sec: 2, freeze: true },
-  { caption: 'KAMO CUP 優勝！', src: { kind: 'rec', from: 'cupEnd', fromPlus: 0.7 }, crop: WIN, sec: 2, freeze: true },
-  { caption: '答え合わせ。得意は「陸・晴れ」', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 3 },
+  { caption: 'ハナ差の写真判定。勝ったのは…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -3.6 }, crop: 'follow', sec: 2.5 },
+  {
+    caption: '今朝、卵から生まれたカモ。得意は隠れている',
+    src: { kind: 'rec', from: 'hatched', fromPlus: -2.2 },
+    crop: { x: 60, y: 395, w: 240, h: 185 },
+    sec: 3,
+  },
+  { caption: '1戦目は「おまかせで出走」を押すだけ', src: { kind: 'rec', from: 'debut', fromPlus: 0.3 }, crop: { x: 0, y: 240, w: 360, h: 260 }, sec: 3 },
+  { caption: 'デビュー戦。▼がこのカモ', src: { kind: 'rec', from: 'race1', fromPlus: 1 }, crop: 'follow', sec: 3 },
+  { caption: '結果に手がかり。「よかったのは水の区間」', src: { kind: 'rec', from: 'clue', fromPlus: 0.3 }, crop: RESULT, sec: 3 },
+  {
+    caption: '2戦目は、おすすめの「ふれあう」で信頼を上げる',
+    src: { kind: 'rec', from: 'bond', fromPlus: 0.3 },
+    crop: { x: 0, y: 95, w: 360, h: 275 },
+    sec: 3.5,
+  },
+  { caption: '信頼が上がると、読みメモに得意が出る', src: { kind: 'rec', from: 'memo3', fromPlus: 0.5 }, crop: { x: 0, y: 100, w: 360, h: 140 }, sec: 3 },
+  { caption: '水が長いレースは「合いそう」。これを選ぶ', src: { kind: 'rec', from: 'fit3', fromPlus: 0.5 }, crop: { x: 0, y: 95, w: 360, h: 145 }, sec: 3 },
+  { caption: '読みどおり、水の区間で前へ', src: { kind: 'rec', from: 'goal3', fromPlus: -10 }, crop: 'follow', sec: 4 },
+  { caption: '1着！', src: { kind: 'rec', from: 'win3', fromPlus: 0.8 }, crop: RESULT, sec: 1.5, freeze: true },
+  { caption: 'その日のうちに G1。ここも1着', src: { kind: 'rec', from: 'g1Goal', fromPlus: -7 }, crop: 'follow', sec: 3 },
+  { caption: '最後の1戦 KAMO CUP。▼がこのカモ', src: { kind: 'rec', from: 'cupGoal', fromPlus: -7.5 }, crop: 'follow', sec: 4 },
+  { caption: 'くちばしの差は…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -1.78 }, crop: NOSE, sec: 1.5, freeze: true },
+  { caption: 'KAMO CUP 優勝！', src: { kind: 'rec', from: 'cupEnd', fromPlus: 0.8 }, crop: RESULT, sec: 1.5, freeze: true },
+  { caption: '答え合わせ。得意は「水・雨」', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 3.5 },
 ];
 
 /** 横長の札の CSS（ゲームと同じ紺・字・色。CSS の 1920×1080 を2倍で撮る）。 */
@@ -194,20 +199,20 @@ function frameExpr(values: number[]): string {
 }
 
 /** 自分のカモを追う切り出しの位置（録画の画素。CSS の 1 の倍数＝画素の 3 の倍数にそろえて、ドット絵の目をくずさない）。 */
-function followExpr(entries: { file: string; sec: number }[], session: Session): { x: string; y: string } {
-  const rect = session.raceRect;
-  if (!rect) throw new Error('レースの絵の場所がありません（duck-video.ts を録り直す）');
+function followExpr(entries: { file: string; sec: number }[], session: Session, source: Source): { x: string; y: string } {
+  const rect = raceRectFor(session, source.from, source.fromAt ?? 0);
+  if (!rect) throw new Error('レースの絵の場所がありません（npm run video:rec で s4 を録り直す）');
   const pos = followPositions(arrivalPerFrame(entries, session), rect, session.mine ?? [], FOLLOW, FPS);
   return { x: frameExpr(pos.map((p) => p.x * REC_SCALE)), y: frameExpr(pos.map((p) => p.y * REC_SCALE)) };
 }
 
 /** 切り出す場所（画素）と、絵の場所に入るいちばん大きな整数倍。 */
-function cropBox(crop: Crop, session: Session): { x: number; y: number; w: number; h: number; scale: number } {
+function cropBox(crop: Crop, session: Session, source: Source): { x: number; y: number; w: number; h: number; scale: number } {
   let box: { x: number; y: number; w: number; h: number };
   if (crop === 'follow') box = { x: 0, y: 0, ...FOLLOW };
   else if (crop === 'race') {
-    const r = session.raceRect;
-    if (!r) throw new Error('レースの絵の場所がありません（duck-video.ts を録り直す）');
+    const r = raceRectFor(session, source.from, source.fromAt ?? 0);
+    if (!r) throw new Error('レースの絵の場所がありません（npm run video:rec で s4 を録り直す）');
     box = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
   } else box = crop;
   const px = { x: box.x * REC_SCALE, y: box.y * REC_SCALE, w: box.w * REC_SCALE, h: box.h * REC_SCALE };
@@ -311,7 +316,7 @@ function joinScenes(parts: string[], total: number): void {
 }
 
 const sessionFile = path.join(RAW, 'session.json');
-if (!existsSync(sessionFile)) throw new Error(`${sessionFile} がありません（KEEP_RAW=1 で duck-video.ts を先に動かす）`);
+if (!existsSync(sessionFile)) throw new Error(`${sessionFile} がありません（npm run video:rec -- docs/sample/video/raw s4 を先に動かす）`);
 const session = JSON.parse(readFileSync(sessionFile, 'utf8')) as Session;
 mkdirSync(WORK, { recursive: true });
 const logo = `data:image/png;base64,${readFileSync(path.resolve('src/web/public/kamo-cup-title.png')).toString('base64')}`;
@@ -326,8 +331,8 @@ try {
     const entries = sceneFrames(s, session);
     const badge = s.badge ? path.join(WORK, `badge-${k}.png`) : undefined;
     if (s.badge && badge) await shootBadge(wide, s.badge, badge);
-    encodeScene(toSequence(entries, path.join(WORK, `seq-${k}`)), back, cropBox(s.crop, session), s.sec, out, {
-      ...(s.crop === 'follow' ? { follow: followExpr(entries, session) } : {}),
+    encodeScene(toSequence(entries, path.join(WORK, `seq-${k}`)), back, cropBox(s.crop, session, s.src), s.sec, out, {
+      ...(s.crop === 'follow' ? { follow: followExpr(entries, session, s.src) } : {}),
       ...(badge ? { badge } : {}),
     });
     parts.push(out);

@@ -2,7 +2,7 @@
  * 録画の時刻の読み方（D346。scripts/rec-marks.ts。ロング動画・ショート・Remotion の材料で同じものを使う）。
  */
 import { describe, expect, it } from 'vitest';
-import { clockOffset, frameAt, localTimes, markTime, type RecFrame, type RecMark } from '../scripts/rec-marks.ts';
+import { clockOffset, frameAt, localTimes, markTime, raceRectFor, type RecFrame, type RecMark } from '../scripts/rec-marks.ts';
 
 /** 届いた時刻（w）が、描いた時刻（t）より 0.5秒おそい録画。 */
 const frames: RecFrame[] = [
@@ -38,5 +38,23 @@ describe('録画の時刻の読み方（D346）', () => {
     const local = localTimes(frames, markTime(frames, marks, 'race'), 2, 10);
     expect(local[0]).toBeCloseTo(10.6, 9);
     expect(local[1]).toBeCloseTo(10.7, 9);
+  });
+
+  it('レースの絵の場所は、その印より前にスタートした、いちばん新しいレースのもの（レースごとに残す。D365）。なければ raceRect', () => {
+    const a = { x: 0, y: 190, width: 360, height: 224 };
+    const b = { x: 0, y: 196, width: 360, height: 224 };
+    const session = {
+      frames,
+      marks: [...marks, { name: 'goal', w: 25 }],
+      raceRect: b,
+      raceRects: [
+        { w: 10, rect: a },
+        { w: 20, rect: b },
+      ],
+    };
+    expect(raceRectFor(session, 'race')).toEqual(a);
+    expect(raceRectFor(session, 'race', 1)).toEqual(b);
+    expect(raceRectFor(session, 'goal')).toEqual(b);
+    expect(raceRectFor({ frames, marks, raceRect: b }, 'race')).toEqual(b);
   });
 });

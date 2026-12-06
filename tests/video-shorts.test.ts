@@ -8,6 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { FPS, OUT_PER_CSS, PICTURE_H, SIZE, VIEW, framesOf, sourceFrames, totalFrames } from '../video/kit.ts';
 import { SHORTS } from '../video/shorts.ts';
 
+/** 止める場面の長さの上限（秒。D365）。 */
+const FREEZE_MAX_SEC = 1.5;
+
 describe('説明のショートの台本（D346・D347）', () => {
   it('S1〜S4 がそろい、名前が重ならない', () => {
     expect(SHORTS.map((s) => s.id)).toEqual(['s1', 's2', 's3', 's4']);
@@ -31,10 +34,19 @@ describe('説明のショートの台本（D346・D347）', () => {
       }
   });
 
-  it('止める場面は録画のコマを1枚、ほかは出す長さの分。長さは S1 25秒・S2 15.5秒・S3 17秒・S4 28.9秒（終わりの札をふくむ。D359）', () => {
+  it('止める場面は録画のコマを1枚、ほかは出す長さの分。長さは S1 25秒・S2 15.5秒・S3 17秒・S4 28.5秒（終わりの札をふくむ。D365）', () => {
     for (const short of SHORTS)
       for (const scene of short.scenes) expect(sourceFrames(scene), `${short.id}/${scene.id}`).toBe(scene.freeze ? 1 : framesOf(scene));
-    expect(SHORTS.map((short) => totalFrames(short) / FPS)).toEqual([25, 15.5, 17, 28.9]);
+    expect(SHORTS.map((short) => totalFrames(short) / FPS)).toEqual([25, 15.5, 17, 28.5]);
+  });
+
+  it('S4 は「読む → 選ぶ → 勝つ」を順に見せ、止める場面は短く（D365。4回目のレビューの「手がかりが映らず答えが後出し」「止めの場面が長い」）', () => {
+    const s4 = SHORTS.find((s) => s.id === 's4')!;
+    const marks = s4.scenes.map((s) => s.mark);
+    const order = ['debut', 'clue', 'bond', 'memo3', 'fit3', 'win3', 'card'].map((m) => marks.indexOf(m));
+    expect(order.every((k) => k >= 0)).toBe(true);
+    expect(order.toSorted((a, b) => a - b)).toEqual(order);
+    for (const scene of s4.scenes.filter((s) => s.freeze)) expect(scene.sec, scene.id).toBeLessThanOrEqual(FREEZE_MAX_SEC);
   });
 
   it('効果音は、ゲームの素材にあって、場面の中で鳴る', () => {

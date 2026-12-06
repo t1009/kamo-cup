@@ -11,7 +11,7 @@
 import type { Course, EffectKind, Entrant, Obstacle, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
 import { TICKS_PER_SEC, boundaries, courseLen, kindAt, type Going } from '../../core/duckrace.ts';
 import { goalZoomBox } from './zoom.ts';
-import { leaderAhead, overlapNudge } from './race-aid.ts';
+import { PHOTO_FINISH_TICKS, leaderAhead, overlapNudge } from './race-aid.ts';
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
 
@@ -116,7 +116,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const latY = (l: number): number => LANE_TOP + Math.round(l * LANE_H);
   const firstFinish = Math.min(...finish);
   const sorted = finish.toSorted((a, b) => a - b);
-  const photo = sorted[1]! - sorted[0]! < 0.6;
+  const photo = sorted[1]! - sorted[0]! < PHOTO_FINISH_TICKS;
   const particles: Particle[] = [];
   const crossed = o.field.map(() => bounds.map(() => false));
   const rain = o.weather === 'ame';

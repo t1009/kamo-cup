@@ -113,7 +113,8 @@ async function runOneRace(page: Page, k: number, width: number, shot?: string): 
       assert.ok(await page.$('[data-start]'), 'お店のシートを閉じたら、出走前の画面でなくなった');
     }
     const fu = '[data-t="fureai"]';
-    if (bond) assert.ok(await page.$(`${fu}[data-tag="おすすめ"] [data-trust="0"]`), '信頼 0 の2戦目に、ふれあうのおすすめとハートがない（D363）');
+    const lowOrUp = bond && ((await page.textContent('[data-train-hint]'))!.includes('やる気が下がっている') || !!(await page.$('[data-o="0"] .up-tag'))); // おすすめがふれあうでないのは、やる気が下がっているときと格上挑戦の札のとき（D363。通しのカモは毎回ちがう）
+    if (bond) assert.ok(await page.$(`${fu}${lowOrUp ? '' : '[data-tag="おすすめ"]'} [data-trust="0"]`), 'ふれあうのおすすめ・ハートがない（D363）');
     if (k === 3) assert.ok(await page.$(`body:has(${fu} [data-trust="1"]) [data-status] [aria-label="信頼 1/3"]`), 'ふれあったのに信頼が 1 にならない');
     await page.click(`[data-t="${bond ? 'fureai' : ['run', 'swim', 'fly', 'rest'][k % 4]}"]`);
     // 押しただけでは決まらない（間違えても選び直せる。D219）。「〇〇で決める」で決まる
@@ -1447,8 +1448,7 @@ try {
     await new Promise((r) => setTimeout(r, 500));
   }
   const pwaOnly = process.env.E2E_ONLY === 'pwa';
-  // E2E_ONLY=hourly は、毎時の予想レース（D217）だけ
-  // E2E_ONLY=tactics は、作戦6つ（D234）だけ
+  // E2E_ONLY=hourly は、毎時の予想レース（D217）だけ。E2E_ONLY=tactics は、作戦6つ（D234）だけ
   const tacticsOnly = process.env.E2E_ONLY === 'tactics';
   // E2E_ONLY=kamocup は、KAMO CUP の出走権とダイアログ（D227・D257）だけ
   const kamocupOnly = process.env.E2E_ONLY === 'kamocup';
