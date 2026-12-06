@@ -3,7 +3,7 @@
  * エサと調教の札ごとに、いまが使いどきか（use）・やめたほうがよいか（warn）と、その理由（why）を返す。文は画面（src/web/duck/preptip.ts）が持つ。
  * 決まりそのもの（すねる確率・くせの直り方・伸びの倍率）は src/core/duckrace.ts のものを使い、ここでは「いつ効くか」だけを決める。
  */
-import { recommendedTraining } from './duckmemo.ts';
+import { recommendedTraining, TRUST_FOR } from './duckmemo.ts';
 import {
   FOOD_SECTION,
   isBaseFood,
@@ -15,6 +15,7 @@ import {
   type Motivation,
   type RaceOption,
   type Section,
+  type Stage,
   type Training,
 } from './duckrace.ts';
 import { tailRun } from './streak.ts';
@@ -140,7 +141,17 @@ export function trainTip(t: Training, last: Training | null, option: RaceOption 
 }
 
 /** 調教のおすすめの理由（D362）。 */
-export type AdviceWhy = 'long' | 'even' | 'repeatRest' | 'repeatKeep' | 'low';
+export type AdviceWhy = 'long' | 'even' | 'repeatRest' | 'repeatKeep' | 'low' | 'trust';
+
+/** ふれあうをすすめる段（D363。重賞からは今日の速さを優先する。L のカモの格上挑戦の G3 も、レースの格で見る）。 */
+const TRUST_STAGES: ReadonlySet<Stage> = new Set(['maiden', 'yosen']);
+
+/** 読みの進み（D363）: 信頼・走ったレースの数・いまの段。 */
+export interface ReadState {
+  trust: number;
+  races: number;
+  stage: Stage;
+}
 
 /** 調教のおすすめ（D362）。ties は、いちばん長い区間が同じ長さで並ぶときの区間（コースの順。並ばないときはない）。 */
 export interface TrainAdvice {
@@ -153,9 +164,12 @@ export interface TrainAdvice {
  * 調教のおすすめ（D362。持ち主の「調教選んでるときにガイドは多少あったほうがいい」）。読みきった人のシミュレーション（D360）と同じ選び方:
  * やる気が下がっていればひと休み。いちばん長い区間が前と同じ調教なら、やる気がふつう以下でひと休み・好調以上で続ける。ほかは、いちばん長い区間。
  * いちばん長い区間が同じ長さで並ぶときは、その中で前と同じでないもの（どれも今日の効き目は同じで、あきない）。「おまかせで出走」も、これで選ぶ。
+ * read（読みの進み）を渡すと、信頼が0のまま2戦目に来て L までの段なら、ふれあう（信頼1で読みメモの区間の印と「合いそう」が出る。D363）。
+ * 本当の得意を知っているシミュレーションの読みきった人は、read を渡さない。
  */
-export function trainAdvice(option: RaceOption, last: Training | null, motivation: Motivation): TrainAdvice {
+export function trainAdvice(option: RaceOption, last: Training | null, motivation: Motivation, read?: ReadState): TrainAdvice {
   if (motivation < 0) return { pick: 'rest', why: 'low' };
+  if (read && read.trust < TRUST_FOR.sections && read.races > 0 && TRUST_STAGES.has(option.grade ?? read.stage)) return { pick: 'fureai', why: 'trust' };
   const max = Math.max(...option.course.segments.map((g) => g.len));
   const top = [...new Set(option.course.segments.filter((g) => g.len === max).map((g) => g.kind))];
   const pick = top.find((k) => k !== last) ?? top[0]!;

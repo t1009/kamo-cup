@@ -352,7 +352,14 @@ export const EN: Record<string, string> = {
   '{t}（いちばん長い区間が同じ長さで並ぶ（{ties}）。どれを選んでも今日の効き目は同じ）':
     '{t} (the longest parts are tied: {ties}. Any of them helps the same today)',
   '・': ', ',
-  'やる気と前の調教から、いま選ぶとよいもの': 'the best pick now, from motivation and last training',
+  // 出走前のようすの1行と、ふれあうのおすすめ（D363）
+  'ふれあう（信頼が1になると、読みメモに区間の得意・苦手と、レースの「合いそう」が出る。今日の速さと伸びはないので、軽いレースのうちに）':
+    'Bond (at trust 1, your notes show its strong and weak sections, and races show "Good fit". No speed or growth today, so do it while races are easy)',
+  ふれあうで信頼を1にすると出る: 'Fit shows once Bond raises trust to 1',
+  前の調教: 'Last training',
+  'やる気は、好物・休み・勝利で上がる': 'Motivation rises with favorite food, rest and wins',
+  'やる気・前の調教・信頼から、いま選ぶとよいもの': 'the best pick now, from motivation, last training and trust',
+  '次も同じだと、すねるかも': 'Same food again may make it sulk',
   'ひと休み（いちばん長い{s}の{t}は前と同じで、あきる。やる気がふつうなので、休ませてやる気を上げる）':
     'Rest ({t} for the longest part, {s}, is the same as last time and would bore it. Motivation is Normal, so rest to raise it)',
   '{t}（前と同じだが、やる気が好調以上なので、あきても続けてよい）': '{t} (same as last time, but motivation is Good or higher, so it is fine to keep going)',

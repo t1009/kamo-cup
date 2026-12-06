@@ -21,8 +21,8 @@ import {
 
 describe('英語の辞書', () => {
   it('画面の文（tr の中の日本語）が、すべて辞書にある', () => {
-    // 出走前の使いどきの文（D360）は src/web/duck/preptip.ts に分けた
-    const src = ['main.ts', 'preptip.ts'].map((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8')).join('\n');
+    // 出走前の使いどきの文（D360）は src/web/duck/preptip.ts、出走前のようすの1行（D363）は status.ts に分けた
+    const src = ['main.ts', 'preptip.ts', 'status.ts'].map((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8')).join('\n');
     // 値を渡す tr('…', { … }) も拾う（D360）
     const keys = [...src.matchAll(/tr\('((?:[^'\\]|\\.)*)'[,)]/g)].map((m) => m[1]!.replace(/\\'/g, "'"));
     const missing = [...new Set(keys)].filter((k) => !(k in EN));

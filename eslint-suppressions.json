@@ -1620,7 +1620,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 200
+      "count": 197
     },
     "sonarjs/no-nested-template-literals": {
       "count": 139

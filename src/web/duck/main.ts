@@ -67,7 +67,6 @@ import {
   traitChoices,
   traitHint,
   motivationPrep,
-  MOTIVATION_LABEL,
   MOTIVATION_SPEED,
   TICKS_PER_SEC,
   WEATHERS,
@@ -176,6 +175,7 @@ import { demeanor } from '../../core/duckpaddock.ts';
 import { trainAdvice, trainTip, type TipContext } from '../../core/duckpreptip.ts';
 import { tailRun } from '../../core/streak.ts';
 import { refreshTips, trainAdviceHtml } from './preptip.ts';
+import { motivationTag, statusStripHtml, trustHearts } from './status.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
 import { INVITE_PT, DECOS, FRAME_COLORS, HAT_DECOS, STAGE_STYLES, hatOfDeco } from '../../core/duckshop.ts';
 import {
@@ -2042,12 +2042,6 @@ function betaFullScreen(): void {
 
 // ---------------------------------------------------------------- 出走前（レースを選ぶ → 調教 → エサ → 出走表）
 
-/** やる気の札（5段階。顔のかわりに色と矢印）。 */
-function motivationTag(m: Motivation): string {
-  const arrow = m >= 2 ? '↑↑' : m === 1 ? '↑' : m === 0 ? '→' : m === -1 ? '↓' : '↓↓';
-  return `<span class="mot m${m + 2} dot">${arrow} ${tr(MOTIVATION_LABEL[m])}</span>`;
-}
-
 /**
  * 上のクラスへの進み具合（D112）。未勝利戦・L は「上がるには 1着で〇〇へ」（「昇級」と書くと、昇級したように読めた。D260）。重賞は G1 までの収得賞金（●●○ あと1）。
  * @param gained このレースで入った収得賞金（出さないときは null）
@@ -2194,6 +2188,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   };
   /** カモとの信頼（ふれあうをした数。読みメモの中身が増える。D196）。 */
   const trust = trustOf(c.races);
+  const read = { trust, races: c.races.length, stage: c.stage };
   const memo = readMemo(
     c.races.map((r) => r.clues ?? {}),
     trust,
@@ -2246,8 +2241,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         ? `<section class="frame first-run"><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('、はじめての出走')}</h2>
       <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note></span></div>
       <div class="first-guide">${easy ? `${tr('はじめは、おすすめの調教とエサで走ります。')}<b>${tr('出走！')}</b>${tr('を押すだけ。走りを見れば、得意なことが分かってきます')}` : `${tr('調教とエサを選んで、')}<b>${tr('出走！')}</b>　${tr('走りを見れば、得意なことが分かってきます')}`}</div></section>`
-        : `<details class="frame history-fold"><summary><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('のこれまで')}<span class="fold-mark dot" aria-hidden="true"></span></h2>${c.races.length ? `<div class="small rec-line">${esc(recordLine(c, lang === 'en'))}</div>` : ''}${stripHtml(c)}</summary>
-      <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note>${tr('好物・休み・勝利で上がる')}</span></div>
+        : `${statusStripHtml({ motivation: c.motivation, trust, last: lastTraining, foods: foodHistory })}<details class="frame history-fold"><summary><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('のこれまで')}<span class="fold-mark dot" aria-hidden="true"></span></h2>${c.races.length ? `<div class="small rec-line">${esc(recordLine(c, lang === 'en'))}</div>` : ''}${stripHtml(c)}</summary>
       <div class="waza-row" data-waza-row>${wazaRow(c)}</div>
       <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1} · Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `${lang === 'en' ? ' · ' : '　'}${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join(lang === 'en' ? ', ' : '・')}` : ''}${lastTraining ? `${lang === 'en' ? ' · ' : '　'}${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></details>`
     }
@@ -2276,7 +2270,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       ${first ? '' : `<div class="small muted adv trust-next">${px('heart', 1)} ${esc(trustNextText(trust))}</div>`}
       <div class="ok-row adv"><button type="button" class="btn yellow dot" data-t-ok hidden></button></div>
       <div class="small prep-tip adv" data-train-tip></div>
-      <div class="small tag-legend adv"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}<span class="lg rec dot">${tr('おすすめ')}</span>${tr('やる気と前の調教から、いま選ぶとよいもの')}</div>
+      <div class="small tag-legend adv"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}<span class="lg rec dot">${tr('おすすめ')}</span>${tr('やる気・前の調教・信頼から、いま選ぶとよいもの')}</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-train></div></section>
     <section class="frame step-box" data-step="3"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.food)}</span>${tr('エサをあげる')}</h2>
@@ -2385,7 +2379,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       // まだ調教していない区間（調教の手ごたえで、得意・苦手がいちばんはっきり分かる）
       const trainedBefore = new Set(c.races.map((x) => x.training));
       const unread = first ? [] : SECTIONS.filter((x) => !trainedBefore.has(x) && x !== rec);
-      const advice = trainAdvice(option, lastTraining, c.motivation); // 続けてよいとすすめた札は、あきるの色にしない（D362）
+      const advice = trainAdvice(option, lastTraining, c.motivation, read); // 続けてよいとすすめた札は、あきるの色にしない（D362）
       app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => {
         const t = b.dataset.t as Training;
         const tired = trainTip(t, lastTraining, option).warn && !(advice.why === 'repeatKeep' && t === advice.pick);
@@ -2401,7 +2395,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       });
       const hint = app.querySelector('[data-train-hint]')!;
       // 選ぶ前の「おすすめ」と理由（D362）
-      const lines = [trainAdviceHtml(option, lastTraining, c.motivation)];
+      const lines = [trainAdviceHtml(option, lastTraining, c.motivation, read)];
       if (unread.length)
         lines.push(
           `<b class="ex">${tr('読める')}</b> ${unread.map((x) => tr(TRAINING_LABEL[x])).join('・')}（${unread.map((x) => tr(SECTION_LABEL[x])).join('・')}${tr('はまだ調教していない。手ごたえで得意・苦手がはっきり分かり、次のレース選びに効く）')}`,
@@ -2702,8 +2696,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       app.querySelector<HTMLButtonElement>(`[data-o="${best}"]`)?.click();
     }
     const o = option ?? opts[0]!;
-    // 調教は、画面の「おすすめ」と同じ（D362。読みきった人のシミュレーションと同じ選び方）
-    const t: Training = trainAdvice(o, lastTraining, c.motivation).pick;
+    // 調教は、画面の「おすすめ」と同じ（D362。信頼0のうちは、ふれあうで読みメモを開く。D363）
+    const t: Training = trainAdvice(o, lastTraining, c.motivation, read).pick;
     const longest = o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
     const ok = (f: Food) => foodStreak(f) < 2 && !dislikedFoods.has(f);
     const f =
@@ -2966,11 +2960,6 @@ const TRUST_UNLOCK: { at: number; what: string }[] = [
   { at: TRUST_FOR.weather, what: '天気の得意・苦手' },
   { at: TRUST_FOR.traits, what: '性格と気質' },
 ];
-
-/** 信頼の段のハート（TRUST_MAX こ。まだのハートは灰色）。 */
-function trustHearts(trust: number): string {
-  return Array.from({ length: TRUST_MAX }, (_, k) => px('heart', 2, { gray: k >= trust })).join('');
-}
 
 /** ふれあったあとのひとこと（上がった信頼のハートと、読めるようになったもの。HTML）。trust は、ふれあう前の信頼。 */
 function trustUpText(trust: number): string {

@@ -144,6 +144,19 @@ describe('調教のおすすめ（D362。選ぶ前に、何を選ぶとよいか
     expect(trainAdvice(option(course(150, 150, 0)), 'run', 1)).toEqual({ pick: 'swim', why: 'even', ties: ['run', 'swim'] });
   });
 
+  it('信頼が0で2戦目から、L までのうちは、ふれあう（読みメモの区間の印と「合いそう」が出る。D363）', () => {
+    const read = { trust: 0, races: 1, stage: 'maiden' as const };
+    expect(trainAdvice(o, 'swim', 0, read)).toEqual({ pick: 'fureai', why: 'trust' });
+    expect(trainAdvice(o, 'swim', 0, { ...read, stage: 'yosen' })).toEqual({ pick: 'fureai', why: 'trust' });
+    // はじめての1戦目・信頼が1になったあと・重賞から・やる気が下がっている（ひと休みが先）は、ふだんのおすすめ
+    expect(trainAdvice(o, null, 0, { ...read, races: 0 }).pick).toBe('run');
+    expect(trainAdvice(o, 'swim', 0, { ...read, trust: 1 }).pick).toBe('run');
+    expect(trainAdvice(o, 'swim', 0, { ...read, stage: 'junkessho' }).pick).toBe('run');
+    expect(trainAdvice(o, 'swim', -1, read)).toEqual({ pick: 'rest', why: 'low' });
+    // L のカモでも、格上挑戦の G3（D204）に出るなら、今日の速さを優先する
+    expect(trainAdvice(option(course(200, 100, 50), { grade: 'junkessho' }), 'swim', 0, { ...read, stage: 'yosen' }).pick).toBe('run');
+  });
+
   it('前がひと休みで、やる気が下がったままなら、またひと休み（ひと休みはあきない）', () => {
     expect(trainAdvice(o, 'rest', -1)).toEqual({ pick: 'rest', why: 'low' });
   });

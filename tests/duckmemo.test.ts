@@ -16,6 +16,15 @@ describe('読みメモ', () => {
     expect(optionFit(m, { course: ike, weather: 'hare', seed: 1 }).label).toBe('まだ分からない');
   });
 
+  it('信頼が0のうちは、合いそうかの代わりに「ふれあうで信頼を1にすると出る」と知らせる（D363）', () => {
+    const clues = [{ feel: { section: 'swim' as const, mark: '◎' as const }, sectionRanks: [6, 1, 5] }, { sectionRanks: [5, 1, 0] }];
+    expect(optionFit(readMemo(clues, 0), { course: yosui, weather: 'hare', seed: 1 })).toMatchObject({
+      label: 'まだ分からない',
+      why: 'ふれあうで信頼を1にすると出る',
+    });
+    expect(optionFit(readMemo([], TRUST_MAX), { course: ike, weather: 'hare', seed: 1 }).why).toBe('まだ手がかりが少ない');
+  });
+
   it('区間の得意・苦手も1戦では決めない（2戦ぶんの手がかりがそろってから。D194: ネタばれが早すぎた）', () => {
     // 1戦目: 調教の手ごたえ ◎ と区間の順位がそろっても、まだ「？」（手がかりそのものはメモに残る）
     const one = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }], TRUST_MAX);

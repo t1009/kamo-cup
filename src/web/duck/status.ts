@@ -1,0 +1,54 @@
+/**
+ * 出走前のいちばん上に、いつも見える1行（D363）: やる気・信頼・前の調教・続いているエサ。
+ * 持ち主の「やる気とかある程度ステータスは見えたほうがいい」。調教のおすすめ（D362）の理由に出てくるものを、たたまずに見せる。
+ * 能力（得意の強さ）と調子は、走りから読み当てるものなので出さない。
+ */
+import { esc, px } from '../ui.ts';
+import { t as tr } from './i18n.ts';
+import { TRUST_MAX } from '../../core/duckmemo.ts';
+import { FOOD_LABEL, MOTIVATION_LABEL, sulkOdds, TRAINING_LABEL, type Food, type Motivation, type Training } from '../../core/duckrace.ts';
+import { tailRun } from '../../core/streak.ts';
+
+/** やる気の段ごとの矢印（顔のかわりに色と矢印）。 */
+const MOT_ARROW: Record<Motivation, string> = { [-2]: '↓↓', [-1]: '↓', 0: '→', 1: '↑', 2: '↑↑' };
+
+/** やる気の札（5段階。顔のかわりに色と矢印）。 */
+export function motivationTag(m: Motivation): string {
+  return `<span class="mot m${m + 2} dot">${MOT_ARROW[m]} ${tr(MOTIVATION_LABEL[m])}</span>`;
+}
+
+/** 信頼の段のハート（TRUST_MAX こ。まだのハートは灰色）。 */
+export function trustHearts(trust: number): string {
+  return Array.from({ length: TRUST_MAX }, (_, k) => px('heart', 2, { gray: k >= trust })).join('');
+}
+
+/** エサの札（同じエサが続いていたら、その数。次も同じだとすねそうなら印）。 */
+function foodItem(foods: readonly Food[]): string {
+  const food = foods.at(-1);
+  if (!food) return '';
+  const run = tailRun(foods, food);
+  // 次も同じエサだと、すねることがある（D360 の「すねる」の札と同じ見立て）
+  const sulky = sulkOdds(run) > 0;
+  const attributes = sulky ? ` class="st sulky" title="${esc(tr('次も同じだと、すねるかも'))}"` : ' class="st"';
+  const times = run > 1 ? ` ×${String(run)}` : '';
+  return `<span${attributes}>${tr('エサ')} <b>${tr(FOOD_LABEL[food])}</b>${times}</span>`;
+}
+
+/** 出走前のようす（D363）。 */
+export interface StatusState {
+  motivation: Motivation;
+  trust: number;
+  last: Training | null;
+  foods: readonly Food[];
+}
+
+/** いつも見えるようすの1行（HTML）。やる気の札は [data-mot]、やる気の動きの説明は [data-mot-note] に入れなおせる。 */
+export function statusStripHtml(s: StatusState): string {
+  const items = [
+    `<span class="st">${tr('やる気')} <span data-mot>${motivationTag(s.motivation)}</span></span>`,
+    `<span class="st">${tr('信頼')} <span class="hearts" role="img" aria-label="${tr('信頼')} ${s.trust}/${TRUST_MAX}">${trustHearts(s.trust)}</span></span>`,
+    s.last ? `<span class="st">${tr('前の調教')} <b>${tr(TRAINING_LABEL[s.last])}</b></span>` : '',
+    foodItem(s.foods),
+  ];
+  return `<div class="status-strip" data-status>${items.join('')}</div><div class="small muted status-note" data-mot-note>${tr('やる気は、好物・休み・勝利で上がる')}</div>`;
+}

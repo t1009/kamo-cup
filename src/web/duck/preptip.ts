@@ -6,6 +6,7 @@ import {
   foodTip,
   sectionMeters,
   trainAdvice,
+  type ReadState,
   trainTip,
   type AdviceWhy,
   type FoodTip,
@@ -148,11 +149,12 @@ export const ADVICE_WHY: Record<AdviceWhy, string> = {
   repeatRest: 'ひと休み（いちばん長い{s}の{t}は前と同じで、あきる。やる気がふつうなので、休ませてやる気を上げる）',
   repeatKeep: '{t}（前と同じだが、やる気が好調以上なので、あきても続けてよい）',
   low: 'ひと休み（やる気が下がっている。休ませて、調子とやる気を上げる）',
+  trust: 'ふれあう（信頼が1になると、読みメモに区間の得意・苦手と、レースの「合いそう」が出る。今日の速さと伸びはないので、軽いレースのうちに）',
 };
 
 /** 調教を選ぶ前の「おすすめ」の1行（D362。おまかせも同じものを選ぶ）。 */
-export function trainAdviceHtml(option: RaceOption, last: Training | null, motivation: Motivation): string {
-  const a = trainAdvice(option, last, motivation);
+export function trainAdviceHtml(option: RaceOption, last: Training | null, motivation: Motivation, read?: ReadState): string {
+  const a = trainAdvice(option, last, motivation, read);
   // 前と同じでひと休みをすすめるときは、前の調教（いちばん長い区間）のことを書く
   const about = a.why === 'repeatRest' && last ? last : a.pick;
   const s = isSection(about) ? tr(SECTION_LABEL[about]) : '';

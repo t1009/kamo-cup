@@ -56,6 +56,8 @@ export interface Memo {
   traits: { trait: Quirk; count: number }[];
   /** 気質の手がかりの合計（マイナスは左の端寄り、プラスは右の端寄り、0 は分からない）。 */
   stats: Record<Stat, number>;
+  /** 信頼が足りず、区間の印をまだ出せない（D363。合いそうかの代わりに、ふれあうことを知らせる）。 */
+  sectionsLocked?: true;
 }
 
 const VALUE: Record<Grade, number> = { '◎': 1, '○': 0.5, '△': -0.5, '？': 0 };
@@ -160,7 +162,7 @@ export function readMemo(history: readonly Clues[], trust: number): Memo {
     .sort((a, b) => b.count - a.count);
   const stats = Object.fromEntries(STATS.map((s) => [s, 0])) as Record<Stat, number>;
   if (deep) for (const h of history) for (const x of h.stats ?? []) stats[x.stat] += x.dir;
-  return { sections, weather, traits, stats };
+  return { sections, weather, traits, stats, ...(trust < TRUST_FOR.sections ? { sectionsLocked: true as const } : {}) };
 }
 
 export interface Fit {
@@ -213,7 +215,8 @@ export function optionFit(memo: Memo, o: RaceOption): Fit {
   }
   const w = memo.weather[o.weather].grade;
   const weatherBonus = w === '？' ? 0 : VALUE[w] * WEATHER_WEIGHT;
-  if (known < FIT_KNOWN_MIN && w === '？') return { label: 'まだ分からない', mark: '？', why: 'まだ手がかりが少ない' };
+  if (known < FIT_KNOWN_MIN && w === '？')
+    return { label: 'まだ分からない', mark: '？', why: memo.sectionsLocked ? 'ふれあうで信頼を1にすると出る' : 'まだ手がかりが少ない' };
   const v = (known ? sum / known : 0) * (known / courseLen(o.course)) + weatherBonus;
   const longest = recommendedTraining(o.course);
   const why = `${longest ? `いちばん長いのは${SECTION_LABEL[longest]}（メモ ${memo.sections[longest].grade}）` : '3つの区間が同じ長さ'}、${WEATHER_LABEL[o.weather]}（メモ ${w}）`;

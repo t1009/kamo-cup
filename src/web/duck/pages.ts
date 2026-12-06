@@ -61,7 +61,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <p>育てた量だけでなく、<b>どのレースを選ぶか</b>と<b>やる気</b>が大きく効きます。</p>
         <ol class="guide">
           <li><b>レース選びがいちばん大事</b>: 得意な区間が長いコースと、得意な天気の日を選ぶ。読みメモの「合いそう」が目安です</li>
-          <li><b>はじめは読む</b>: まだ調教していない区間（札の「読める」）を試し、手ごたえ（◎○△）とレースの区間の順位から得意を探す</li>
+          <li><b>はじめは読む</b>: まだ調教していない区間（札の「読める」）を試し、手ごたえ（◎○△）とレースの区間の順位から得意を探す。2戦目あたりで1回「ふれあう」と、信頼が1になり、読みメモに区間の得意・苦手と、レースの「合いそう」が出ます（その日の速さと伸びはないので、軽いレースのうちに）</li>
           <li><b>調教は今日のレースに合わせる</b>: そのコースでいちばん長い区間（札の「効く」）。効き目はそのレースで大きく、ずっと残る伸びは少しです</li>
           <li><b>同じことを続けない</b>: 前と同じ調教は、あきてやる気が下がる（札の「あきる」）。同じエサは3回目から、すねることがある（札の「すねる〇割」）。前と同じ調教になるとき、やる気がふつう以下なら「ひと休み」（今日の調子とやる気が上がる）、好調以上なら効く調教を続けてもよい</li>
           <li><b>やる気を保つ</b>: やる気は走り全体の速さに効きます。好物と勝ちで上がり、大きく負けると下がる</li>
@@ -295,7 +295,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <p>Not just how much you train: <b>which race you pick</b> and <b>motivation</b> matter a lot.</p>
         <ol class="guide">
           <li><b>Picking the race matters most</b>: choose a course where its strong section is long, on its favorite weather. Look for "Good fit" in your notes</li>
-          <li><b>Read it first</b>: try sections you have not trained yet ("Reveal" tag) and find its strong section from the feel (◎○△) and its section ranks in races</li>
+          <li><b>Read it first</b>: try sections you have not trained yet ("Reveal" tag) and find its strong section from the feel (◎○△) and its section ranks in races. Bond once around race 2: at trust 1, your notes show its strong and weak sections and races show "Good fit" (no speed or growth that day, so do it while races are easy)</li>
           <li><b>Train for today's race</b>: the longest section of that course ("Boost" tag). The effect is big for that race; lasting growth is small</li>
           <li><b>Don't repeat</b>: the same training as last time bores it and lowers motivation ("Bored" tag). The same food a third time in a row may make it sulk ("Sulk" tag). If you would repeat: when motivation is Normal or lower, Rest (better condition and motivation today); when it is Good or higher, keeping the Boost training is fine</li>
           <li><b>Keep motivation up</b>: it affects speed over the whole race. Favorites and wins raise it; big losses lower it</li>

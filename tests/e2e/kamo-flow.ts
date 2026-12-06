@@ -104,8 +104,7 @@ async function runOneRace(page: Page, k: number, width: number, shot?: string): 
     }
     await openManual(page);
     if (await page.$('[data-o="0"]')) await page.click('[data-o="0"]');
-    // 2戦目は調教「ふれあう」で信頼を上げる（D196）。読みメモの信頼は 0 → 次の出走前に 1
-    const bond = k === 1;
+    const bond = k === 1; // 2戦目は「ふれあう」で信頼を上げる（D196。読みメモの信頼は 0 → 次の出走前に 1）
     // どの画面でも、上の pt の帯からお店を開ける（いまの画面のまま。D219）
     if (bond && (await page.$('[data-pt-bar]:visible'))) {
       await page.click('[data-pt-bar]');
@@ -114,8 +113,9 @@ async function runOneRace(page: Page, k: number, width: number, shot?: string): 
       await page.click('dialog.sheet [data-close]');
       assert.ok(await page.$('[data-start]'), 'お店のシートを閉じたら、出走前の画面でなくなった');
     }
-    if (bond) assert.ok(await page.$('[data-t="fureai"] [data-trust="0"]'), '2戦目の「ふれあう」の札に信頼 0 のハートがない');
-    if (k === 3) assert.ok(await page.$('[data-t="fureai"] [data-trust="1"]'), 'ふれあったのに、信頼が 1 にならない');
+    const fu = '[data-t="fureai"]';
+    if (bond) assert.ok(await page.$(`${fu}[data-tag="おすすめ"] [data-trust="0"]`), '信頼 0 の2戦目に、ふれあうのおすすめとハートがない（D363）');
+    if (k === 3) assert.ok(await page.$(`body:has(${fu} [data-trust="1"]) [data-status] [aria-label="信頼 1/3"]`), 'ふれあったのに信頼が 1 にならない');
     await page.click(`[data-t="${bond ? 'fureai' : ['run', 'swim', 'fly', 'rest'][k % 4]}"]`);
     // 押しただけでは決まらない（間違えても選び直せる。D219）。「〇〇で決める」で決まる
     assert.equal(await page.locator('[data-feel-train] .feel-mark').count(), 0, '調教の札を押しただけで決まってしまう');

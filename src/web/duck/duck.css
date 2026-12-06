@@ -663,6 +663,34 @@ table.splits td.best {
   margin: 4px 0;
   font-size: 14px;
 }
+/* 出走前のいつも見えるようす（D363）: やる気・信頼・前の調教・エサ */
+.status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 14px 16px 2px;
+  padding: 8px 10px;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--dusk);
+  font-size: 14px;
+}
+.status-strip .st {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.status-strip .hearts {
+  display: inline-flex;
+  gap: 2px;
+}
+/* 次も同じエサだと、すねるかもしれない */
+.status-strip .st.sulky b {
+  color: var(--orange);
+}
+.status-note {
+  margin: 4px 16px 0;
+}
 .mot-row.center {
   justify-content: center;
 }
