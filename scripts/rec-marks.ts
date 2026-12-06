@@ -48,6 +48,11 @@ export function localTimes(frames: readonly RecFrame[], start: number, count: nu
 
 /** 録画の倍率（CSS の1画素を、録画の何画素で撮るか。D351）と、録画のコマの大きさ（画素。CSS の 360×640 の3倍）。 */
 export const REC_SCALE = 3;
+/**
+ * ゴールの印をとる実況の行（1着のゴールの言いまわし。src/core/ducktalk.ts）。前は「ゴールイン」だけでも合い、CPU のカモの名前「ゴールイン」で
+ * スタートの実況にも印が立った（6回目のレビュー）ので、「先頭でゴールイン！」まで見る（名前に「！」は入らない）。
+ */
+export const GOAL_TALK = /1着|先頭でゴールイン！/;
 export const REC_FRAME = { w: 1080, h: 1920 };
 
 /** レースの絵の場所（CSS）。 */

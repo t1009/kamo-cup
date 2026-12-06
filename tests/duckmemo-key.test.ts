@@ -3,7 +3,7 @@
  * 区間の順位から、いちばん良かった区間（決め手）と、いちばん悪かった区間（足りなかった）を1行にし、調教した区間が決め手なら「効いた」と書く。
  */
 import { describe, expect, it } from 'vitest';
-import { raceKeyLine } from '../src/core/duckmemo.ts';
+import { keySection, raceKeyLine } from '../src/core/duckmemo.ts';
 import type { Course } from '../src/core/duckrace.ts';
 
 /** 陸・水・空が1つずつのコース。 */
@@ -49,5 +49,18 @@ describe('負けたレースの1行（D330。辛口レビュー第5回の「6着
 
   it('1着なら、これまでどおり「決め手」', () => {
     expect(raceKeyLine({ splits: splitsFor([1, 4, 4]) }, 0, course, 'swim', 8, 1)).toBe('決め手は陸の区間（1位）');
+  });
+});
+
+describe('決め手の区間（結果の画面の行と、動画のカモを探す道具が同じものを使う。6回目のレビュー）', () => {
+  it('区間の順位がいちばんよい区間（コースにない区間の 0 は数えない。同じ順位なら前の区間）', () => {
+    expect(keySection([0, 2, 5])).toBe('swim');
+    expect(keySection([2, 2, 0])).toBe('run');
+  });
+
+  it('いちばんよくても KEY_GOOD_RANK 位より下なら、行が出ないので、なし', () => {
+    expect(keySection([4, 5, 6])).toBeUndefined();
+    expect(keySection([0, 0, 0])).toBeUndefined();
+    expect(keySection([])).toBeUndefined();
   });
 });

@@ -2,7 +2,8 @@
  * 録画の時刻の読み方（D346。scripts/rec-marks.ts。ロング動画・ショート・Remotion の材料で同じものを使う）。
  */
 import { describe, expect, it } from 'vitest';
-import { clockOffset, frameAt, localTimes, markTime, raceRectFor, type RecFrame, type RecMark } from '../scripts/rec-marks.ts';
+import { TALK_GOAL } from '../src/core/ducktalk.ts';
+import { clockOffset, frameAt, GOAL_TALK, localTimes, markTime, raceRectFor, type RecFrame, type RecMark } from '../scripts/rec-marks.ts';
 
 /** 届いた時刻（w）が、描いた時刻（t）より 0.5秒おそい録画。 */
 const frames: RecFrame[] = [
@@ -56,5 +57,18 @@ describe('録画の時刻の読み方（D346）', () => {
     expect(raceRectFor(session, 'race', 1)).toEqual(b);
     expect(raceRectFor(session, 'goal')).toEqual(b);
     expect(raceRectFor({ frames, marks, raceRect: b }, 'race')).toEqual(b);
+  });
+});
+
+describe('ゴールの印をとる実況の行（6回目のレビュー: CPU のカモの名前「ゴールイン」で早まらない）', () => {
+  it('1着のゴールの言いまわしだけに合う', () => {
+    expect(GOAL_TALK.test('ガー子、くちばしの差で1着！')).toBe(true);
+    expect(GOAL_TALK.test('ガー子、先頭でゴールイン！')).toBe(true);
+    expect(GOAL_TALK.test('ゴールイン、好スタート！')).toBe(false);
+    expect(GOAL_TALK.test('先頭はゴールイン、2番手にガー子')).toBe(false);
+  });
+
+  it('実況の1着のゴールの言いまわしは、どれも合う（言いまわしを足して録画が止まらないように）', () => {
+    for (const say of Object.values(TALK_GOAL).flat()) expect(GOAL_TALK.test(say('ゴールイン'))).toBe(true);
   });
 });

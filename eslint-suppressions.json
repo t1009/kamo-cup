@@ -753,16 +753,16 @@
       "count": 1
     },
     "sonarjs/reduce-initial-value": {
-      "count": 2
+      "count": 1
     },
     "unicorn/explicit-length-check": {
-      "count": 6
+      "count": 5
     },
     "unicorn/no-array-for-each": {
       "count": 2
     },
     "unicorn/no-array-reduce": {
-      "count": 2
+      "count": 1
     },
     "unicorn/no-array-sort": {
       "count": 1

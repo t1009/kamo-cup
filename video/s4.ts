@@ -26,9 +26,19 @@ const NOSE_SLOW = 2;
 
 /**
  * S4 とロング動画のカモ（scripts/story-plan.ts の findStoryPlan で探した。鍵は kamoKey(録画の塩, pid)。D365）と、字幕に書いた答え。
- * 探しなおしたら、字幕（「陸3位・水2位」「水」など）も直す。録画の道具（scripts/remotion-rec.ts の s4）とテストが、答えが合うかを確かめる。
+ * 名前と、KAMO CUP の前までのレースの数の上限は、探したときの値（録画の道具とテストが同じ値で計画を作りなおす）。
+ * debut は1戦目の区間の順位（陸・水・空の順。コースにない区間は 0）と着順。札の「陸3位・水2位」がこれと合うかは tests/video-shorts.test.ts が確かめる
+ * （Remotion の束に src/core を入れないよう、札は字のまま書く）。ロングの「2着。」はここから作る。
+ * 探しなおしたら、ここと字幕の「水」なども直す。録画の道具（scripts/remotion-rec.ts の s4）とテスト（tests/story-plan.test.ts）が、計画と合うかを確かめる。
  */
-export const S4_STORY = { day: '2026-12-07', pid: '625c54485551424072dc8a07bac89372', answer: { section: 'swim', weather: 'ame' } } as const;
+export const S4_STORY = {
+  day: '2026-12-07',
+  pid: '625c54485551424072dc8a07bac89372',
+  name: 'ガー子',
+  maxTurns: 10,
+  debut: { ranks: [3, 2, 0], place: 2 },
+  answer: { section: 'swim', weather: 'ame' },
+} as const;
 
 /** S4 の台本（字幕は2行まで）。答えは、この録画のカモ（水）。 */
 export const S4: Short = {

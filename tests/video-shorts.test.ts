@@ -7,6 +7,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FPS, OUT_PER_CSS, PICTURE_H, SIZE, VIEW, endSecOf, framesOf, sourceFps, sourceFrames, totalFrames } from '../video/kit.ts';
 import { SHORTS } from '../video/shorts.ts';
+import { ranksText } from '../src/core/duckmemo.ts';
+import { S4, S4_STORY } from '../video/s4.ts';
 
 /** 止める場面の長さの上限（秒。D365）。 */
 const FREEZE_MAX_SEC = 1.5;
@@ -92,5 +94,12 @@ describe('説明のショートの台本（D346・D347）', () => {
           expect(existsSync(`src/web/public/sound/se/${cue.file}.mp3`), cue.file).toBe(true);
           expect(cue.at, `${short.id}/${scene.id}`).toBeLessThan(scene.sec);
         }
+  });
+});
+
+describe('区間の順位の札（S4 の「このカモの得意は？」。6回目のレビュー）', () => {
+  it('S4_STORY.debut の区間の順位と同じ（コースにない区間は書かない）', () => {
+    expect(S4.scenes.find((x) => x.mark === 'clue')?.badge).toBe(ranksText(S4_STORY.debut.ranks, ''));
+    expect(ranksText([0, 1, 5])).toBe('水 1位・空 5位');
   });
 });

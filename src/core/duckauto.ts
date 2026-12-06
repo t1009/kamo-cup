@@ -4,7 +4,7 @@
  * 調教は duckpreptip.ts の trainAdvice（D362・D363）。
  */
 import type { Fit } from './duckmemo.ts';
-import { BASE_FOODS, FOOD_SECTION, type BaseFood, type RaceOption, type RaceRecord } from './duckrace.ts';
+import { BASE_FOODS, FOOD_SECTION, type BaseFood, type Food, type RaceOption, type RaceRecord } from './duckrace.ts';
 import { tailRun } from './streak.ts';
 
 /** 合いそうの印ごとの点（大きいほど先に選ぶ。印がない・まだ分からないは 1）。 */
@@ -27,21 +27,39 @@ export function autoOption(marks: readonly (Fit['mark'] | null)[]): number {
   return best;
 }
 
+/** エサについて分かったこと: 使ったエサの順・好物と分かったもの・きらいと分かったもの。 */
+export interface FoodKnowledge {
+  history: Food[];
+  loved: Set<Food>;
+  disliked: Set<Food>;
+}
+
 /**
- * おまかせのエサ: 好物と分かったもので続けすぎていないもの → いちばん長い区間に合うもの（きらいと分かったもの・続けすぎたものはさける）→ 前に使っていないもの。
+ * 走ったレースの記録から、エサについて分かったこと（画面の出走前の表示と、おまかせのエサが同じものを使う。前は画面にも同じ式があった。6回目のレビュー）。
+ */
+export function foodKnowledge(races: readonly Pick<RaceRecord, 'food' | 'clues'>[]): FoodKnowledge {
+  const fed = races.flatMap((r) => (r.food ? [{ food: r.food, clues: r.clues }] : []));
+  return {
+    history: fed.map((r) => r.food),
+    loved: new Set(fed.filter((r) => Boolean(r.clues?.loveSection) || r.clues?.liked === 'love').map((r) => r.food)),
+    disliked: new Set(fed.filter((r) => r.clues?.liked === 'dislike').map((r) => r.food)),
+  };
+}
+
+/**
+ * おまかせのエサ: 好物と分かったもので続けすぎていないもの → いちばん長い区間に合うもの（きらいと分かったもの・続けすぎたものはさける）→ 前に使っていないもの（きらいと分かったものはさける）。
  * races は走ったレースの記録（エサと、エサへの反応の手がかり）。
  */
 export function autoFood(races: readonly Pick<RaceRecord, 'food' | 'clues'>[], option: RaceOption): BaseFood {
-  const history = races.flatMap((r) => (r.food ? [r.food] : []));
-  const loved = new Set(races.filter((r) => r.food && (Boolean(r.clues?.loveSection) || r.clues?.liked === 'love')).map((r) => r.food));
-  const disliked = new Set(races.filter((r) => r.food && r.clues?.liked === 'dislike').map((r) => r.food));
+  const { history, loved, disliked } = foodKnowledge(races);
   const ok = (f: BaseFood): boolean => tailRun(history, f) < FOOD_STREAK_MAX && !disliked.has(f);
   let longest = option.course.segments[0]!;
   for (const g of option.course.segments) if (g.len > longest.len) longest = g;
   return (
     BASE_FOODS.find((f) => loved.has(f) && ok(f)) ??
     BASE_FOODS.find((f) => FOOD_SECTION[f] === longest.kind && ok(f)) ??
-    BASE_FOODS.find((f) => tailRun(history, f) === 0) ??
+    BASE_FOODS.find((f) => tailRun(history, f) === 0 && !disliked.has(f)) ??
+    BASE_FOODS.find((f) => !disliked.has(f)) ??
     BASE_FOODS[0]!
   );
 }

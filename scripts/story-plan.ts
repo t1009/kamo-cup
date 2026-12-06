@@ -9,11 +9,10 @@
  * 本当の能力は、手がかりが答えと合うかを確かめるときと、読んで選ぶ場面のあとの勝ち上がり（動画では選ぶところを見せない）にだけ使う。
  */
 import { autoFood, autoOption } from '../src/core/duckauto.ts';
-import { KEY_GOOD_RANK, optionFit, readMemo, trustOf } from '../src/core/duckmemo.ts';
+import { keySection, optionFit, readMemo, trustOf } from '../src/core/duckmemo.ts';
 import { trainAdvice } from '../src/core/duckpreptip.ts';
 import {
   BASE_FOODS,
-  SECTIONS,
   TICKS_PER_SEC,
   bestSection,
   canPickTactic,
@@ -26,6 +25,7 @@ import {
   type Food,
   type RaceOption,
   type Section,
+  type Stage,
   type Training,
 } from '../src/core/duckrace.ts';
 import { playTurn, validChoice, type TurnChoice } from '../src/core/duckturn.ts';
@@ -104,8 +104,10 @@ export interface StoryPlan {
   clue: Section;
   /** 読み当ての答え（いちばん得意な区間・天気・性格）。 */
   quiz: { section: Section; weather: string; trait: string };
-  /** レースごとのクラスと着順（例: maiden2）。録画が同じに走ったかを確かめる。 */
-  stages: string[];
+  /** レースごとのクラスと着順。録画が同じに走ったかを確かめる（前は「maiden2」の文字列で、g2 のクラスで読みちがえた。6回目のレビュー）。 */
+  races: { stage: Stage; place: number }[];
+  /** 1戦目の区間の順位（陸・水・空の順。コースにない区間は 0）。字幕の「陸3位・水2位」と合うかを確かめる。 */
+  debutRanks: number[];
 }
 
 /** KAMO CUP で、写真判定で1着になる手順（調教・エサ・作戦。サーバーが受けつける手順だけ。見つからなければ null）。 */
@@ -123,20 +125,12 @@ function cupWin(c: Career, key: string): TurnChoice | null {
   return null;
 }
 
-/**
- * 1戦目の手がかり: そのレースの区間の順位（陸・水・空の順。コースにない区間は 0）で、いちばんよかった区間（同じ順位なら前の区間）。結果の画面にその行（「よかったのは〇〇の区間」「決め手は〇〇の区間」）が出るのは
- * KEY_GOOD_RANK 位までのとき（src/core/duckmemo.ts の raceKeyLine）なので、それより下なら手がかりなし。
- */
-export function clueOf(ranks: readonly number[] = []): Section | undefined {
-  const on = ranks.filter((r) => r > 0);
-  if (on.length === 0) return undefined;
-  const best = Math.min(...on);
-  return best <= KEY_GOOD_RANK ? SECTIONS[ranks.indexOf(best)] : undefined;
-}
+/** 1戦目の区間の順位（陸・水・空の順。コースにない区間は 0。まだ走っていなければ空）。 */
+const debutRanksOf = (c: Career): number[] => c.races[0]?.clues?.sectionRanks ?? [];
 
 /** k 戦目（0 から）が物語の途中の条件に合うか: 1戦目の手がかりが本当の得意と同じ・2戦目はふれあう・READ_RACE 戦目は読んで選んで勝つ。 */
 function storyStep(k: number, before: Career, after: Career, key: string, t: TurnChoice, place: number): boolean {
-  if (k === 0) return clueOf(after.races[0]?.clues?.sectionRanks) === bestOf(after);
+  if (k === 0) return keySection(debutRanksOf(after)) === bestOf(after);
   if (k === 1) return t.training === 'fureai';
   if (k === READ_RACE) return readAndWon(before, key, t, place);
   return true;
@@ -160,7 +154,8 @@ export function findStoryPlan(day: string, name: string, pids: Iterable<string>,
       turns.push(t);
       c = out.career;
     }
-    const clue = clueOf(c.races[0]?.clues?.sectionRanks);
+    const debutRanks = debutRanksOf(c);
+    const clue = keySection(debutRanks);
     if (!story || !clue || clue !== bestOf(c) || !hasKamoCupTicket(c) || turns.length <= READ_RACE) continue;
     if (c.races.at(-1)?.weather === 'ame' || raceOptions(c, key)[0]!.weather === 'ame') continue;
     const cup = cupWin(c, key);
@@ -172,7 +167,8 @@ export function findStoryPlan(day: string, name: string, pids: Iterable<string>,
         cup,
         clue,
         quiz: { section: bestOf(c), weather: c.ability.weather, trait: c.ability.quirk },
-        stages: c.races.map((r) => `${r.stage}${String(r.place)}`),
+        races: c.races.map((r) => ({ stage: r.stage, place: r.place })),
+        debutRanks,
       };
   }
   return null;

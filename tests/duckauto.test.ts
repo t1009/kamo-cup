@@ -3,8 +3,8 @@
  * 画面（src/web/duck/main.ts の autoPick）と、動画のカモを探す道具（scripts/story-plan.ts）が同じものを使う。
  */
 import { describe, expect, it } from 'vitest';
-import { autoFood, autoOption } from '../src/core/duckauto.ts';
-import { FOOD_SECTION, newCareer, raceOptions, type RaceOption, type RaceRecord } from '../src/core/duckrace.ts';
+import { autoFood, autoOption, foodKnowledge } from '../src/core/duckauto.ts';
+import { BASE_FOODS, FOOD_SECTION, newCareer, raceOptions, type RaceOption, type RaceRecord } from '../src/core/duckrace.ts';
 
 const DAY = '2026-12-06';
 const KEY = 'auto-0';
@@ -17,7 +17,7 @@ function longestOf(o: RaceOption): string {
   return top.kind;
 }
 /** エサだけを決めた、走ったレースの記録（エサの選び方に要るところだけ）。 */
-const ran = (food: RaceRecord['food'], clues: RaceRecord['clues'] = {}): Pick<RaceRecord, 'food' | 'clues'> => ({ food, clues });
+const ran = (food?: RaceRecord['food'], clues: RaceRecord['clues'] = {}): Pick<RaceRecord, 'food' | 'clues'> => ({ food, clues });
 
 describe('おまかせのレース（D137）', () => {
   it('印がない（1戦目・まだ分からない）ならはじめの札', () => {
@@ -48,5 +48,20 @@ describe('おまかせのエサ（D137）', () => {
     const o = option();
     const usual = autoFood([], o);
     expect(autoFood([ran(usual, { liked: 'dislike' })], o)).not.toBe(usual);
+  });
+
+  it('きらいと分かったエサは、前の回に使っていなくても選ばない（3つ目の候補でも。6回目のレビュー）', () => {
+    const o = option();
+    const usual = autoFood([], o);
+    for (const other of BASE_FOODS.filter((f) => f !== usual)) expect(autoFood([ran(usual, { liked: 'dislike' }), ran(other)], o)).not.toBe(usual);
+  });
+});
+
+describe('エサの分かったこと（D366 の6回目のレビュー。画面とおまかせが同じものを使う）', () => {
+  it('使ったエサの順・好物・きらい', () => {
+    const k = foodKnowledge([ran('aona', { liked: 'love' }), ran(), ran('pan', { liked: 'dislike' }), ran('sakana', { loveSection: 'swim' })]);
+    expect(k.history).toEqual(['aona', 'pan', 'sakana']);
+    expect([...k.loved]).toEqual(['aona', 'sakana']);
+    expect([...k.disliked]).toEqual(['pan']);
   });
 });

@@ -21,7 +21,6 @@ import { dirname, join, resolve } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   BASE_FOODS,
-  FOOD_SECTION,
   SECTIONS,
   canPickTactic,
   hasKamoCupTicket,
@@ -35,7 +34,7 @@ import {
   type Training,
 } from '../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
-import { readAllOption } from './story-plan.ts';
+import { readAllOption, screenPick } from './story-plan.ts';
 import { sampleMine, startCapture, toSequence } from './shorts-kit.ts';
 import { CREDIT } from '../video/kit.ts';
 import { markTime } from './rec-marks.ts';
@@ -84,15 +83,12 @@ const longestOf = (o: { course: { segments: readonly { kind: Section; len: numbe
   o.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
 
 /**
- * 画面と同じ手順の選び方。1戦目は、はじめての人の「おすすめ」（画面の autoPick と同じ: いちばん長い区間の調教と、その区間のエサ。作戦はない）。
+ * 画面と同じ手順の選び方。1戦目は、はじめての人の「おまかせで出走」（画面の autoPick と同じ。scripts/story-plan.ts の screenPick。前はここに古いおすすめを書き写していた。6回目のレビュー）。
  * 2戦目からは、本当の能力から読みきった選び方（G1 クラスでは G1 の札。tests/e2e の g1Pick と同じ）。作戦を選べるレースでは先行。
  */
 function videoPick(c: Career, key: string): TurnChoice {
   const opts = raceOptions(c, key);
-  if (c.races.length === 0) {
-    const longest = longestOf(opts[0]!);
-    return { option: 0, training: longest, food: BASE_FOODS.find((f) => FOOD_SECTION[f] === longest)! };
-  }
+  if (c.races.length === 0) return screenPick(c, key);
   // 読みきった選び方は scripts/story-plan.ts と同じ（D365）
   const best = readAllOption(c, opts);
   return { option: best, training: longestOf(opts[best]!), food: c.ability.fav ?? 'aona', ...(canPickTactic(c) ? { tactic: 'senko' as const } : {}) };

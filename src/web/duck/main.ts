@@ -171,7 +171,7 @@ import { sourceOf, viaOf, type SourceKind, type ViaKind } from '../../core/duckc
 import { duckNamesFor } from '../../core/ducknames.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
-import { autoFood as pickAutoFood, autoOption } from '../../core/duckauto.ts';
+import { autoFood as pickAutoFood, autoOption, foodKnowledge } from '../../core/duckauto.ts';
 import { trainAdvice, trainTip, type TipContext } from '../../core/duckpreptip.ts';
 import { tailRun } from '../../core/streak.ts';
 import { refreshTips, trainAdviceHtml } from './preptip.ts';
@@ -2149,7 +2149,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   // 調教のコツを足したカモ（コツがそろえば、そのわざがこのレースから効く）
   let cr: Career = c;
   const matchP = fetchMatch(c);
-  const foodHistory = c.races.map((r) => r.food).filter((f): f is Food => !!f);
+  // 使ったエサの順と、分かっている好物ときらいなエサ（版5は、とくべつなエサの好物ときらいなエサも。D277。おまかせのエサと同じ式。src/core/duckauto.ts）
+  const { history: foodHistory, loved: lovedFoods, disliked: dislikedFoods } = foodKnowledge(c.races);
   let option: RaceOption | null = opts.length === 1 ? opts[0]! : null;
   let training: Training | null = null;
   let food: Food | null = null;
@@ -2219,9 +2220,6 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   // デビュー戦も同じ（D364。卵 → 名前 → おまかせで出走の3タップ。D183 の「選ぶ欄をしまった1戦目」はやめた）
   const simple = !manualPref();
   const waitText = opts.length > 1 ? tr('レース・調教・エサを選ぶと出走') : tr('調教とエサを選ぶと出走');
-  // 分かっている好物ときらいなエサ（版5は、とくべつなエサの好物ときらいなエサも。D277）
-  const lovedFoods = new Set(c.races.filter((x) => x.food && (Boolean(x.clues?.loveSection) || x.clues?.liked === 'love')).map((x) => x.food!));
-  const dislikedFoods = new Set(c.races.filter((x) => x.food && x.clues?.liked === 'dislike').map((x) => x.food!));
   const foodStreak = (f: Food) => tailRun(foodHistory, f);
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${cupRace ? tr('KAMO CUP（最後の1戦）') : esc(stageTitle(c))}</div>

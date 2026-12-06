@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import path from 'node:path';
 import { say, toSequence } from './shorts-kit.ts';
 import { CREDIT } from '../video/kit.ts';
-import { NOSE_AT } from '../video/s4.ts';
+import { NOSE_AT, S4_STORY } from '../video/s4.ts';
 import { markTime, raceRectFor, REC_SCALE, type RecSession } from './rec-marks.ts';
 import { followPositions } from './rec-follow.ts';
 
@@ -97,7 +97,7 @@ const SCENES: Scene[] = [
   },
   { caption: '1戦目は「おまかせで出走」を押すだけ。▼がこのカモ', src: { kind: 'rec', from: 'race1', fromPlus: 3 }, crop: 'follow', sec: 3 },
   { caption: '最後の区間で、前のカモに並んだ', src: { kind: 'rec', from: 'race1', fromPlus: 15.5 }, crop: 'follow', sec: 3.5 },
-  { caption: '2着。このカモの得意は？ 陸・水・空', src: { kind: 'rec', from: 'clue', fromPlus: 0.8 }, crop: RESULT, sec: 3 },
+  { caption: `${String(S4_STORY.debut.place)}着。このカモの得意は？ 陸・水・空`, src: { kind: 'rec', from: 'clue', fromPlus: 0.8 }, crop: RESULT, sec: 3 },
   { caption: '手がかりは、ふりかえりの区間の順位', src: { kind: 'rec', from: 'ranks1', fromPlus: 0.8 }, crop: { x: 20, y: 115, w: 300, h: 63 }, sec: 3 },
   { caption: '2戦目は「ふれあう」で信頼を上げる', src: { kind: 'rec', from: 'trust2', fromPlus: 1 }, crop: { x: 20, y: 52, w: 320, h: 118 }, sec: 3 },
   { caption: '読みメモに「水 得意」。読みどおり', src: { kind: 'rec', from: 'memo3', fromPlus: 1 }, crop: { x: 20, y: 112, w: 320, h: 115 }, sec: 3 },

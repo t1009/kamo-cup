@@ -250,6 +250,20 @@ export function sectionRanks(result: Pick<RaceResult, 'splits'>, me: number, cou
 export const KEY_GOOD_RANK = 3;
 
 /**
+ * 決め手の区間: 区間の順位（陸・水・空の順。コースにない区間は 0）で、いちばんよかった区間（同じ順位なら前の区間）。KEY_GOOD_RANK 位より下ならなし。
+ * 結果の画面の行（raceKeyLine）と、動画のカモを探す道具（scripts/story-plan.ts の1戦目の手がかり）が同じものを使う（前は道具に書き写していた。6回目のレビュー）。
+ */
+export function keySection(ranks: readonly number[]): Section | undefined {
+  let best: Section | undefined;
+  let bestRank = KEY_GOOD_RANK + 1;
+  for (const [i, s] of SECTIONS.entries()) {
+    const r = ranks[i] ?? 0;
+    if (r > 0 && r < bestRank) [best, bestRank] = [s, r];
+  }
+  return best;
+}
+
+/**
  * 結果の画面の「決め手」の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。
  * いちばん良かった区間（KEY_GOOD_RANK 位まで）を決め手、いちばん悪かった区間（頭数の半分より下）を足りなかった区間として書く。
  * 調教した区間が決め手なら「〇〇が効いた」。どちらもなければ空（中くらいばかりのときに文を足さない）。
@@ -267,17 +281,24 @@ export function raceKeyLine(
   const ranks = sectionRanks(result, me, course);
   const on = SECTIONS.flatMap((s, i) => (ranks[i] ? [{ s, r: ranks[i] }] : []));
   if (!on.length) return '';
-  const best = on.reduce((a, x) => (x.r < a.r ? x : a));
+  const key = keySection(ranks);
   const worst = on.reduce((a, x) => (x.r > a.r ? x : a));
   const parts: string[] = [];
-  if (best.r <= KEY_GOOD_RANK) {
-    parts.push(`${place === undefined || place === 1 ? '決め手は' : 'よかったのは'}${SECTION_LABEL[best.s]}の区間（${best.r}位）`);
-    if (training && trainedSection(training) === best.s) parts.push(`${TRAINING_LABEL[training]}が効いた`);
+  if (key) {
+    parts.push(`${place === undefined || place === 1 ? '決め手は' : 'よかったのは'}${SECTION_LABEL[key]}の区間（${ranks[SECTIONS.indexOf(key)]}位）`);
+    if (training && trainedSection(training) === key) parts.push(`${TRAINING_LABEL[training]}が効いた`);
   }
   // 区間が1つだけのコースで、決め手と同じ区間なら書かない（頭数が少ないとき）
-  if (worst.r > size / 2 && (worst !== best || !parts.length)) parts.push(`足りなかったのは${SECTION_LABEL[worst.s]}の区間（${worst.r}位）`);
+  if (worst.r > size / 2 && (worst.s !== key || !parts.length)) parts.push(`足りなかったのは${SECTION_LABEL[worst.s]}の区間（${worst.r}位）`);
   return parts.join('。');
 }
+
+/**
+ * 区間の順位の1行（例: 「陸 3位・水 2位」。コースにない区間の 0 は書かない）。gap は区間の名前と順位のあいだ
+ * （ふりかえりは空白、動画の札（video/s4.ts）は空白なし。同じものを使う。6回目のレビュー）。
+ */
+export const ranksText = (ranks: readonly number[], gap = ' '): string =>
+  SECTIONS.flatMap((s, i) => (ranks[i] ? [`${SECTION_LABEL[s]}${gap}${String(ranks[i])}位`] : [])).join('・');
 
 /**
  * レースのふりかえり（クマとキツネのひとこと）。見えた事実だけを短く書く（D201: 「得意かも」「苦手かも」の読みはプレイヤーにまかせる）。
@@ -287,8 +308,8 @@ export function raceReview(field: readonly Entrant[], result: RaceResult, me: nu
   const trained = training ? trainedSection(training) : null;
   const ranks = sectionRanks(result, me, course);
   const lines: string[] = [];
-  const parts = SECTIONS.flatMap((s, i) => (ranks[i] ? [`${SECTION_LABEL[s]} ${ranks[i]}位`] : []));
-  if (parts.length) lines.push(`区間の順位：${parts.join('・')}（${field.length}羽中）`);
+  const parts = ranksText(ranks);
+  if (parts) lines.push(`区間の順位：${parts}（${field.length}羽中）`);
   // 作戦を忘れて自在で走った（D231。賢さを読む手がかり）
   const plan = field[me]?.tactic;
   if (result.forgot?.includes(me) && plan && plan !== 'jizai') lines.push(`作戦（${TACTIC_LABEL[plan]}）を忘れて、自在で走った（賢さの手がかり）`);
