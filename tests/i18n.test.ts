@@ -76,9 +76,13 @@ describe('コアの文の英語（trx.ts）', () => {
       const e = toEnglish(s);
       if (JP.test(e)) left.add(`${s} → ${e}`);
     };
+    // めったに出ないわざが効いたときの実況（D372。40羽ではめったに出ないので、名前ごとに見る）
+    for (const w of core.WAZA) if (core.WAZA_RANK[w] === 'rare' || core.WAZA_RANK[w] === 'legend') check(`1番 Duck0、わざ「${core.WAZA_NAME[w]}」！`);
     for (let k = 0; k < 40; k++) {
       const key = `en${k}`;
-      let c = core.newCareer(k % 2 ? '2026-11-13' : '2026-11-23', key);
+      // 版11（D372）の日も走らせる
+      const oldDay = k % 2 ? '2026-11-13' : '2026-11-23';
+      let c = core.newCareer(k % 3 === 0 ? '2026-12-07' : oldDay, key);
       const history: import('../src/core/duckmemo.ts').Clues[] = [];
       for (let r = 0; c.stage !== 'retired'; r++) {
         const choice = {

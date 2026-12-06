@@ -16,10 +16,8 @@ import {
   parimutuelOdds,
   rarityPoints,
   rarityTitle,
-  WAZA_NAME,
   KUSE_NAME,
   type Kuse,
-  type Waza,
   simulateRace,
   topPercentOf,
   type Career,
@@ -40,6 +38,7 @@ import { MAIN_TITLE } from '../core/duckcup.ts';
 import { STARS } from '../core/duckstars.ts';
 import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceCapOn, raceGapOn, raceTacticOn, rulesFor } from '../core/duckrace.ts';
 import { careerTitle } from '../core/ducktitle.ts';
+import { wazaCardOf } from '../core/duckwaza.ts';
 import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { decoOf } from '../core/duckshop.ts';
@@ -741,7 +740,7 @@ export function cardDataOf(run: PublicRun, lookName: string): KamoCardData & Req
     readHits: run.read_hits,
     readOf: 3,
     losers: null,
-    waza: (JSON.parse(run.waza ?? '[]') as (Waza | `kuse:${Kuse}`)[]).filter((w): w is Waza => w in WAZA_NAME).map((w) => tx(WAZA_NAME[w])),
+    ...wazaCardOf(run.waza, tx),
     kuse: (JSON.parse(run.waza ?? '[]') as string[])
       .filter((w) => w.startsWith('kuse:'))
       .map((w) => w.slice('kuse:'.length) as Kuse)

@@ -809,7 +809,7 @@
   },
   "src/core/duckrace.ts": {
     "complexity": {
-      "count": 7
+      "count": 6
     },
     "max-lines": {
       "count": 1
@@ -818,7 +818,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 11
+      "count": 10
     },
     "sonarjs/no-dead-store": {
       "count": 1
@@ -827,7 +827,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 39
+      "count": 37
     },
     "unicorn/consistent-existence-index-check": {
       "count": 4
@@ -836,7 +836,7 @@
       "count": 1
     },
     "unicorn/explicit-length-check": {
-      "count": 12
+      "count": 9
     },
     "unicorn/no-array-for-each": {
       "count": 14
@@ -856,11 +856,8 @@
     "unicorn/no-new-array": {
       "count": 23
     },
-    "unicorn/no-useless-collection-argument": {
-      "count": 2
-    },
     "unicorn/prefer-at": {
-      "count": 11
+      "count": 9
     },
     "unicorn/prefer-code-point": {
       "count": 1
@@ -872,10 +869,10 @@
       "count": 3
     },
     "unicorn/prefer-set-has": {
-      "count": 2
+      "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 43
+      "count": 42
     }
   },
   "src/core/duckshop.ts": {
@@ -1013,9 +1010,6 @@
     "complexity": {
       "count": 2
     },
-    "max-lines-per-function": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 2
     },
@@ -1035,7 +1029,7 @@
       "count": 2
     },
     "unicorn/prevent-abbreviations": {
-      "count": 4
+      "count": 3
     }
   },
   "src/pixel/logo.ts": {
@@ -1632,7 +1626,7 @@
       "count": 12
     },
     "unicorn/consistent-existence-index-check": {
-      "count": 15
+      "count": 14
     },
     "unicorn/consistent-function-scoping": {
       "count": 13

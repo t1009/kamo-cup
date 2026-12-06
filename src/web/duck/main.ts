@@ -12,6 +12,7 @@ import { adBreak, isMaidenEscape, parseAds, type AdsMode } from './ads.ts';
 import { raceHighlight } from '../../core/duckhighlight.ts';
 import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
 import { trx } from './trx.ts';
+import { kotsuPips, wazaChips, wazaEffect, wazaRankTag } from './waza-view.ts';
 import { initBackGuard } from './back.ts';
 import { nextTalk, pushTalk, type TalkQueue } from './talkqueue.ts';
 import {
@@ -78,8 +79,8 @@ import {
   STAGE_LABEL,
   WAZA_MAX,
   WAZA_NAME,
+  WAZA_RANK,
   WAZA_NOTE,
-  KOTSU_NEED,
   STATS,
   STAT_ENDS,
   STAT_NAME,
@@ -1436,16 +1437,6 @@ function redrawMyDucks(): void {
     el.innerHTML = duckSvg(myLook(Number(look)), 0, frame as Frame, COLORS, Number(scale));
   });
 }
-/** わざの札（名前。押さえると覚え方と効き目）。 */
-const wazaChips = (ws: readonly Waza[]) => ws.map((w) => `<span class="tag waza" title="${esc(tr(WAZA_NOTE[w]))}">${esc(tr(WAZA_NAME[w]))}</span>`).join('');
-/** わざの効き目だけ（説明の「→」より後ろ）。 */
-const wazaEffect = (w: Waza) => {
-  const n = tr(WAZA_NOTE[w]);
-  const k = n.indexOf('→');
-  return k < 0 ? n : n.slice(k + 1).trim();
-};
-/** コツの数を、2つの点で見せる（つかんだ分だけ明るい）。 */
-const kotsuPips = (n: number) => Array.from({ length: KOTSU_NEED }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('');
 /** 下見所のわざの行: 覚えたわざと、つかみかけのコツ。 */
 function wazaRow(c: Career): string {
   const ws = c.waza ?? [];
@@ -2622,7 +2613,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
           'beforeend',
           enPunct(
             ks.learnedNow
-              ? `<div class="kotsu learned"><span class="dot">${tr('わざを覚えた！')}</span> <b>${name}</b><div class="small">${esc(wazaEffect(ks.kotsu.waza))}${tr('（このレースから効く）')}</div></div>`
+              ? `<div class="kotsu learned"><span class="dot">${tr('わざを覚えた！')}</span> <b>${name}</b>${wazaRankTag(ks.kotsu.waza)}<div class="small">${esc(wazaEffect(ks.kotsu.waza))}${tr('（このレースから効く）')}</div></div>`
               : `<div class="kotsu"><span class="dot">${tr('わざを覚えかけ！')}</span> <b>${name}</b> <span class="kotsu-pips">${kotsuPips(ks.kotsu.count)}</span><div class="small muted">${tr('同じ調教でもう一度つかむと覚える')}</div></div>`,
           ),
         );
@@ -3278,7 +3269,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     : '';
   if (boostRec?.boost) sfx('levelup');
   const learnedLine = learned.length
-    ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>　${esc(wazaEffect(w))}</div>`).join('')}</div>`
+    ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>${wazaRankTag(w)}　${esc(wazaEffect(w))}</div>`).join('')}</div>`
     : '';
   if (learned.length) sfx('levelup');
   // 宿敵がいたレースなら、勝ち負けを大きく出す
@@ -3835,6 +3826,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         answer: answerText(answerWords(c.ability), (w) => tr(w), lang === 'en'), // 隠れていた答え（D355）
         losers,
         waza: (c.waza ?? []).map((w) => tr(WAZA_NAME[w])),
+        wazaRank: (c.waza ?? []).map((w) => WAZA_RANK[w]),
         kuse: (c.kuse ?? []).map((k) => tr(KUSE_NAME[k])),
         ...(wallet?.equip.frame ? { frame: wallet.equip.frame } : {}),
         ...(wallet?.equip.stage ? { stage: wallet.equip.stage } : {}),

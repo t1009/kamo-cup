@@ -108,7 +108,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>卵は一羽ずつちがいます。<b>能力の合計は全員おなじ</b></li>
           <li>得意な区間・天気・好物・性格・くせは隠れています。走りと調教の手ごたえから読みます</li>
           <li><b>くせ</b>（赤）: 出遅れぐせ・雨ぎらいなど。そのぶん得意な区間が速い。出遅れぐせは、はじめて勝つか「ふれあう」で直ります</li>
-          <li><b>わざ</b>（青）: レースと調教で覚えます</li>
+          <li><b>わざ</b>（青）: レースと調教で覚えます。50種類あり、めったに出ないわざ（黄）や、まぼろしのわざ（橙）も</li>
           <li>オスは、しっぽの上に巻き毛があります（強さとは関係なし）</li>
         </ul>
 
@@ -342,7 +342,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Every egg is different. <b>Everyone has the same total ability</b></li>
           <li>Best section, weather, favorite food, personality and habits are hidden. Read them from races and training</li>
           <li><b>Habits</b> (red): Slow starter, Hates rain and more. In exchange, the best section is faster. Slow starter goes away after a first win or bonding</li>
-          <li><b>Skills</b> (blue): learned through races and training</li>
+          <li><b>Skills</b> (blue): learned through races and training. There are 50, including rare skills (yellow) and legendary ones (orange)</li>
           <li>Males have a curled tail feather (no effect on strength)</li>
         </ul>
 

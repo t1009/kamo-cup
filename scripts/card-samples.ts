@@ -48,7 +48,9 @@ const retire: KamoCardData = {
   readHits: 3,
   readOf: 3,
   losers: 12,
-  waza: ['スタートダッシュ', '風よみ'],
+  // わざの段（D372）: めったに出ないわざは黄、まぼろしのわざは橙
+  waza: ['スタートダッシュ', 'くちばし一閃', '金のくちばし', '風よみ'],
+  wazaRank: ['common', 'rare', 'legend', 'common'],
   // 隠れていた答え（D355。性格が2つで長いとき、横のカードは1つ目だけ）
   answer: { strong: '水・空・雨', nature: '目立ちたがり・負けずぎらい' },
 };

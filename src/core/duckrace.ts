@@ -10,6 +10,8 @@
 import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
 import { RULES, rulesFor, rulesOf } from './duckrules.ts';
 import { beginnerEase } from './duckease.ts';
+import { WAZA50_RULES, WAZA_NAME, hasNewWaza, isRareWaza, kotsuPick, pickWaza, wazaCondV11, wazaScene, wazaSpeedV11 } from './duckwaza.ts';
+import type { Waza, WazaFacts, WazaTick } from './duckwaza.ts';
 import { tailRun } from './streak.ts';
 import {
   pickTalk,
@@ -166,38 +168,9 @@ const STAT_LEVELS = 5;
  * - wits 賢さ: 素直（作戦の得は小さいが、まっすぐ走りきる）↔ 賢い（作戦の得が大きく損が小さい・ハプニングを避ける／リードすると手を抜く・スタートで様子を見る）
  * - grit 我慢強さ: せっかち（加速が速い／競り合いで力尽きる）↔ がまん強い（ゴール前の競り合いで粘る／加速が遅い）
  */
-/**
- * わざ（遊んでいる途中で覚える、目に見える特技。最大4つ）。レースの出来事で覚え、特定の場面でだけ少し速くなる。
- * 隠れた能力（読む遊び）とは別に、覚えたその場がごほうびになる。引退カードにも載るので、同じ卵でも人ごとに違うカードになる。
- */
-export type Waza = 'amekosha' | 'kazeyomi' | 'suashi' | 'dash' | 'serikachi' | 'idaten' | 'mizukaki' | 'tsubasa' | 'oobutai' | 'okiagari';
-export const WAZA: readonly Waza[] = ['amekosha', 'kazeyomi', 'suashi', 'dash', 'serikachi', 'idaten', 'mizukaki', 'tsubasa', 'oobutai', 'okiagari'];
-export const WAZA_MAX = 4;
-export const WAZA_NAME: Record<Waza, string> = {
-  amekosha: '雨巧者',
-  kazeyomi: '風よみ',
-  suashi: 'ラストスパート',
-  dash: 'スタートダッシュ',
-  serikachi: '競り勝ち',
-  idaten: '走り名人',
-  mizukaki: '水かき名人',
-  tsubasa: '翼名人',
-  oobutai: '大舞台',
-  okiagari: 'おきあがり',
-};
-/** わざの「覚え方 → 効き目」。 */
-export const WAZA_NOTE: Record<Waza, string> = {
-  amekosha: '雨のレースで3着以内 → 雨の日に速い',
-  kazeyomi: '風のレースで3着以内 → 風の日に速く、突風を味方にする',
-  suashi: '最後の区間がいちばん速かった → 最後の区間で伸びる',
-  dash: '最初の区間がいちばん速かった → 出だしが速い',
-  serikachi: '0.4秒差以内で1着 → ゴール前の競り合いで粘る',
-  idaten: '走りこみのコツ → 陸で少し速い',
-  mizukaki: '泳ぎこみのコツ → 水で少し速い',
-  tsubasa: '飛びこみのコツ → 空で少し速い',
-  oobutai: 'G1 に出た → G1 で少し速い',
-  okiagari: '大負けの次に2着以内 → 前のレースで負けていると速い',
-};
+/** わざ（D098・D295・D372）の表と、版11の覚え方・効き目は duckwaza.ts。 */
+export { KOTSU_BY_TRAINING, KOTSU_NEED, WAZA, WAZA50_RULES, WAZA_MAX, WAZA_NAME, WAZA_NOTE, WAZA_RANK, WAZA_RANK_LABEL } from './duckwaza.ts';
+export type { Waza, WazaRank } from './duckwaza.ts';
 
 /**
  * くせ（赤。D113・D115。持ち主の「くせは最初からでいい。くせがあるカモは、その分能力が高い」）。青はわざ。
@@ -272,35 +245,12 @@ export function withKuseBonus(a: Ability, kuse: readonly Kuse[]): Ability {
   return out;
 }
 
-/** わざを覚えるのに要るコツの数。 */
-export const KOTSU_NEED = 2;
-/** 調教ごとに、コツがつかめるわざ。 */
-export const KOTSU_BY_TRAINING: Record<Training, readonly Waza[]> = {
-  run: ['idaten', 'dash', 'suashi'],
-  swim: ['mizukaki', 'amekosha'],
-  fly: ['tsubasa', 'kazeyomi'],
-  rest: ['serikachi', 'okiagari', 'oobutai'],
-  fureai: [],
-};
+/** 区間が変わった「すぐあと」の長さ（コースの全長の割合。版11のわざ。D372）。 */
+const WAZA_JUST_IN = 0.08;
 
-/** 調教でコツがつかめる確率（手ごたえ ◎・○・△ と、ひと休み）。 */
-const KOTSU_CHANCE = { great: 0.8, good: 0.55, poor: 0.3, rest: 0.4 } as const;
-
-/**
- * 調教でつかむコツ（つかめなければ null）。手ごたえが ◎ だと8割、○ だと5割半、△ だと3割、ひと休みは4割。
- * まだ覚えていないわざから選び、つかみかけのコツがあればそれを先に。わざが4つそろっていれば、つかまない。
- */
+/** 調教でつかむコツ（つかめなければ null。選び方は duckwaza.ts の kotsuPick）。 */
 export function kotsuFrom(c: Career, t: Training, mark: '◎' | '○' | '△', seed: number): Waza | null {
-  const have = new Set(c.waza ?? []);
-  if (have.size >= WAZA_MAX) return null;
-  const r = rng(seed ^ SEED_SALT.kotsu);
-  const p = t === 'rest' ? KOTSU_CHANCE.rest : mark === '◎' ? KOTSU_CHANCE.great : mark === '○' ? KOTSU_CHANCE.good : KOTSU_CHANCE.poor;
-  if (r() >= p) return null;
-  const cand = KOTSU_BY_TRAINING[t].filter((w) => !have.has(w));
-  // つかみかけのコツがあれば、そちらを先に（同じ調教を続けると、わざになる）
-  const started = cand.filter((w) => (c.kotsu?.[w] ?? 0) > 0);
-  const pool = started.length ? started : cand;
-  return pool.length ? pool[Math.floor(r() * pool.length)]! : null;
+  return kotsuPick(new Set<Waza>(c.waza), c.kotsu ?? {}, rulesOf(c), t, mark, rng(seed ^ SEED_SALT.kotsu));
 }
 
 export type Stat = 'weight' | 'temper' | 'wits' | 'grit';
@@ -1236,6 +1186,13 @@ const WHIM = { spread: 0.18, talk: 0.04 } as const;
  * duel 競り合いが始まる／late 最後の3分の1（気が強いとばてる・ラストスパート・ばてぐせ・のんびり屋が伸びる）／final ゴール前の実況。
  */
 const PHASE = { start: 0.15, early: 0.3, duel: 0.6, late: 0.67, final: 0.85 } as const;
+/** 進み（0〜1）が、レースのどのあたりか（版11のわざの場面。D372。中ほどは競り合いが始まる PHASE.duel まで、後半は PHASE.duel からゴールまで）。 */
+function phaseOf(prog: number): WazaTick['phase'] {
+  if (prog < PHASE.start) return 'start';
+  if (prog < PHASE.early) return 'early';
+  if (prog < PHASE.duel) return 'mid';
+  return prog < PHASE.final ? 'late' : 'final';
+}
 /** 先行の作戦の調整: ほかの先行1羽ごとに前半の得が減る分と、持久力1あたり最後のばてが減る分。 */
 const SENKO_EARLY_PER = 0.04;
 const SENKO_FADE_STAMINA = 0.02;
@@ -1569,6 +1526,37 @@ export function simulateRace(
       : 0,
   );
   let leadSpentSaid = false;
+  /** 版11のわざの効く場面（D372。duckwaza.ts の WazaTick）。i のカモの、いまの進み prog・区間 sec・順位 rank から作る。 */
+  const wazaTick = (i: number, prog: number, sec: Section, rank: number): WazaTick => {
+    const p = pos[i]!;
+    const at = bounds.findIndex((b) => p < b);
+    const seg = at === -1 ? course.segments.length - 1 : at;
+    let ahead = Infinity;
+    let behind = -Infinity;
+    for (let j = 0; j < n; j++)
+      if (j !== i && finish[j] === Infinity) [ahead, behind] = pos[j]! > p ? [Math.min(ahead, pos[j]! - p), behind] : [ahead, Math.max(behind, pos[j]!)];
+    const near = nearest(i, true);
+    return {
+      weather,
+      favWeather: entrants[i]!.ability.weather,
+      going,
+      pace,
+      sec,
+      prevSec: seg > 0 ? course.segments[seg - 1]!.kind : null,
+      justIn: seg > 0 && p - bounds[seg - 1]! < raceLen * WAZA_JUST_IN,
+      phase: phaseOf(prog),
+      lead: rank === 0,
+      second: rank === 1,
+      back: rank >= n / 2,
+      duel: prog > PHASE.duel && near <= DUEL_GAP,
+      draft: ahead >= 1 && ahead <= DRAFT_RANGE,
+      alone: rank === 0 && p - behind > WITS_COAST.lead,
+      rail: lat[i] === 0,
+      side: near <= 1,
+      size: n,
+      lastLeg: seg === course.segments.length - 1,
+    };
+  };
   // 版9（D331）: 自分のカモが苦手な区間でもたついたと、もう言ったか
   let weakSaid = false;
   // 末脚（D327）: 直線に入ったときの進み（まだなら -1）、使う予定のスタミナ、いまの前に出た分（m）
@@ -1801,6 +1789,15 @@ export function simulateRace(
         if (wz.includes('mizukaki') && sec === 'swim') v += Math.max(0, MEIJIN.per * (a.swim - MEIJIN.from));
         if (wz.includes('tsubasa') && sec === 'fly') v += Math.max(0, MEIJIN.per * (a.fly - MEIJIN.from));
         if (wz.includes('serikachi') && prog > PHASE.duel && nearest(i, true) <= DUEL_GAP) v += SERIKACHI_SPEED;
+        // 版11の新しいわざ（D372）。持っていなければ計算しない。めったに出ないわざは、効いたときに実況が名前を呼ぶ
+        if (rules >= WAZA50_RULES && hasNewWaza(wz)) {
+          const x = wazaTick(i, prog, sec, rankNow[i]!);
+          v += wazaSpeedV11(wz, x);
+          for (const w of e.isPlayer ? wz.filter((k) => isRareWaza(k) && wazaScene(k, x) > 0 && !talked.has(`${String(i)}:w:${k}`)) : []) {
+            talked.add(`${String(i)}:w:${w}`);
+            say(t, 'kuma', `${name(i)}、わざ「${WAZA_NAME[w]}」！`, i);
+          }
+        }
       }
       // くせのない出遅れ（D236）: 出遅れぐせと同じ遅れと追い上げ（出遅れぐせがあれば、そちらだけ）
       if (slipped[i] && !e.kuse?.includes('deokure')) {
@@ -2003,7 +2000,9 @@ export function simulateRace(
       if (weather === 'kaze' && !gustDone && sec === 'fly' && r() < GUST.chance) {
         gustDone = true;
         const lucky =
-          !!e.waza?.includes('kazeyomi') || (!hasTrait(a, 'kowagari') && (a.weather === 'kaze' || r() < GUST.lucky + GUST.luckyWits * statOf(a, 'wits')));
+          !!e.waza?.includes('kazeyomi') ||
+          (rules >= WAZA50_RULES && !!e.waza?.includes('arashi')) ||
+          (!hasTrait(a, 'kowagari') && (a.weather === 'kaze' || r() < GUST.lucky + GUST.luckyWits * statOf(a, 'wits')));
         if (lucky) boostUntil[i] = t + GUST.ticks;
         else {
           slowUntil[i] = t + GUST.ticks;
@@ -2561,6 +2560,8 @@ export interface RaceRecord {
   boost?: true;
   /** コースの状態（やや重・重のときだけ。D161。称号に使う）。 */
   going?: Going;
+  /** レースのペース（版11から。わざの覚え方に使う。D372）。 */
+  pace?: Pace;
 }
 
 export interface Career {
@@ -3375,7 +3376,17 @@ export function nextField(
       const lastRace = c.races.length ? c.races[c.races.length - 1]! : null;
       const wazaCond =
         (wz.includes('oobutai') && c.stage === 'kessho' ? WAZA_COND : 0) +
-        (wz.includes('okiagari') && lastRace && badPlace(lastRace.place, lastRace.clues?.size) ? WAZA_COND : 0);
+        (wz.includes('okiagari') && lastRace && badPlace(lastRace.place, lastRace.clues?.size) ? WAZA_COND : 0) +
+        // 版11の、調子で効くわざ（D372）
+        (rulesOf(c) >= WAZA50_RULES && hasNewWaza(wz)
+          ? wazaCondV11(wz, {
+              graded: classIndex(c.stage) >= classIndex('junkessho'),
+              g1: grade === 'kessho',
+              up: classIndex(grade) > classIndex(c.stage),
+              low: c.motivation <= -1,
+              prevPlaces: c.races.map((x) => x.place),
+            })
+          : 0);
       field.push({
         name: c.name,
         lane,
@@ -3468,75 +3479,51 @@ export function runOnce(c: Career, playerKey: string, training: Training, option
   return { field, option: opt, result, me, place: result.order.indexOf(me) + 1 };
 }
 
-/** 雨巧者・風よみを覚える着順（この着順以内）と、競り勝ちを覚える2着との差（秒、以内）。 */
-const WAZA_WEATHER_PLACE = 3;
-const SERIKACHI_MARGIN = 0.4;
-
-/** このレースで覚えるわざ（1レースに1つまで。まだ覚えていないもので、場面が重なったら WAZA の順で先のもの）。 */
-export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
-  const have = new Set(c.waza ?? []);
-  const room = WAZA_MAX - have.size;
-  if (room <= 0) return [];
-  const prev = c.races[c.races.length - 1];
-  const ok: Record<Waza, boolean> = {
+/** 版11の覚え方に使う、そのレースとそれまでの事実（D372。duckwaza.ts の WazaFacts）。 */
+function wazaFacts(c: Career, rec: RaceRecord): WazaFacts {
+  const size = rec.clues?.size ?? FIELD_SIZE.maiden;
+  const ranks = rec.clues?.sectionRanks ?? [0, 0, 0];
+  const previous = c.races.at(-1);
+  return {
+    place: rec.place,
+    size,
+    margin: rec.margin,
+    photo: rec.place === 1 && rec.margin !== undefined && rec.margin * TICKS_PER_SEC < GOAL_MARGIN.close,
+    weather: rec.weather,
+    going: rec.going ?? 'ryo',
+    pace: rec.pace,
+    stage: rec.stage,
+    careerStage: c.stage,
+    upClass: classIndex(rec.stage) > classIndex(c.stage),
+    cup: rec.cup !== undefined,
+    front: isFront(rec.tactic),
+    closer: isCloser(rec.tactic),
+    low: (rec.motivation ?? c.motivation) <= -1,
+    firstRank: rec.firstRank,
+    lastRank: rec.lastRank,
+    firstBest: rec.firstBest === true,
+    lastBest: rec.lastBest === true,
+    ranks: { run: ranks[0] ?? 0, swim: ranks[1] ?? 0, fly: ranks[2] ?? 0 },
+    segs: (rec.course ? courseById(rec.course) : undefined)?.segments.map((g) => g.kind) ?? [],
+    prevPlaces: c.races.map((x) => x.place),
+    prevStages: c.races.map((x) => x.stage),
+    prevBad: !!previous && badPlace(previous.place, previous.clues?.size),
+    wonWeathers: c.races.flatMap((x) => (x.place === 1 && x.weather ? [x.weather] : [])),
+    wits: statOf(c.ability, 'wits'),
     // 雨ぎらいのカモは、雨巧者を覚えない（D259。KUSE_FIT_FROM の日の卵から）
-    amekosha: rec.weather === 'ame' && rec.place <= WAZA_WEATHER_PLACE && !(c.date >= KUSE_FIT_FROM && c.kuse?.includes('amegirai')),
-    kazeyomi: rec.weather === 'kaze' && rec.place <= WAZA_WEATHER_PLACE,
-    suashi: rec.lastBest === true,
-    dash: rec.firstBest === true,
-    serikachi: rec.place === 1 && rec.margin !== undefined && rec.margin <= SERIKACHI_MARGIN,
-    // 名人のわざは、調教のコツで覚える（kotsuFrom）
-    idaten: false,
-    mizukaki: false,
-    tsubasa: false,
-    oobutai: rec.stage === 'kessho',
-    okiagari: !!prev && badPlace(prev.place, prev.clues?.size) && rec.place <= 2,
+    amegirai: c.date >= KUSE_FIT_FROM && c.kuse?.includes('amegirai') === true,
   };
-  const can = WAZA.filter((w) => ok[w] && !have.has(w));
-  if (rulesOf(c) < WAZA_MIX_RULES) return can.slice(0, Math.min(room, WAZA_PER_RACE));
-  // 版5（D295）: 覚えるかはくじ。覚えるなら、条件を満たしたわざの中から重みつきのくじで（条件のきびしいわざほど選ばれやすい）
-  const r = rng(hashSeed(`waza:${c.date}:${c.eggNo}:${c.look}:${c.races.length}`));
-  // ひらめき（D304）: 条件と関係なく、まだ持っていないわざを1つ覚えることがある
-  const flash = r() < WAZA_MIX.flash;
-  const pool = flash ? WAZA.filter((w) => !have.has(w)) : can;
-  if (!pool.length) return [];
-  if (!flash && r() >= WAZA_MIX.learn) return [];
-  const v6 = rulesOf(c) >= WAZA_COMMON_RULES;
-  const weightOf = (w: Waza): number => (v6 && WAZA_COMMON.includes(w) ? WAZA_MIX.commonWeight : WAZA_MIX.weight[w]);
-  const total = pool.reduce((a, w) => a + weightOf(w), 0);
-  let x = r() * total;
-  let pick = pool[pool.length - 1]!;
-  for (const w of pool) {
-    x -= weightOf(w);
-    if (x < 0) {
-      pick = w;
-      break;
-    }
-  }
-  // 条件のゆるいわざ（スタートダッシュ・ラストスパート）は、選ばれても common の見込みでしか覚えない（D305。ほかに条件を満たすわざがないときも、決まりきらないように）
-  if (!flash && v6 && WAZA_COMMON.includes(pick) && r() >= WAZA_MIX.common) return [];
-  return [pick];
 }
 
-/** 覚えるわざをばらけさせる決まりの版（D295。持ち主の「おぼえるわざが一辺倒すぎる」。版4までは条件を満たしたわざの並びの先頭を毎回覚えていた）。 */
-const WAZA_MIX_RULES = 5;
-/** 版5の、条件を満たしたときに覚える見込みと、わざごとの選ばれやすさ（条件のゆるいラストスパート・スタートダッシュは小さく）。 */
-const WAZA_MIX = {
-  // D304: 60% → 30%（早く4つの枠が埋まって、よく出るわざに決まりきっていた。版5は戦数で引退しないので、条件を満たす回数も多い）
-  learn: 0.3,
-  /** ひらめきで、条件と関係なく1つ覚える見込み（1戦ごと。D304）。 */
-  flash: 0.06,
-  /** 条件のゆるいわざを、選ばれたあとに覚える見込みと、選ばれやすさ（版6。D305・D306）。 */
-  common: 0.6,
-  commonWeight: 0.6,
-  // D304: よく出る雨巧者・風よみを下げ、競り勝ち・大舞台・おきあがり・名人を上げた。版6（D305・D306）は、条件のゆるいスタートダッシュ・ラストスパートを commonWeight にする
-  weight: { amekosha: 1, kazeyomi: 1, suashi: 1, dash: 1, serikachi: 3, idaten: 2, mizukaki: 2, tsubasa: 2, oobutai: 3, okiagari: 3 } as Record<Waza, number>,
-} as const;
-/** 条件のゆるいわざ（最初・最後の区間がいちばん速い）。版6から、選ばれやすさを WAZA_MIX.commonWeight にし、選ばれても common の見込みでしか覚えない（D305・D306）。 */
-const WAZA_COMMON: readonly Waza[] = ['suashi', 'dash'];
-const WAZA_COMMON_RULES = 6;
-/** 1レースで覚えるわざの数の上限（一度に何個も覚えると、ありがたみがない）。 */
-export const WAZA_PER_RACE = 1;
+/** このレースで覚えるわざ（1レースに1つまで。選び方は duckwaza.ts の pickWaza。版11（D372）は50種類から）。 */
+export function learnWaza(c: Career, rec: RaceRecord): Waza[] {
+  return pickWaza(
+    wazaFacts(c, rec),
+    new Set<Waza>(c.waza),
+    rulesOf(c),
+    rng(hashSeed(`waza:${c.date}:${String(c.eggNo)}:${String(c.look)}:${String(c.races.length)}`)),
+  );
+}
 
 /**
  * このレースのあとに直るくせ（D236。決まりの版3から。持ち主の「なにかをきっかけに出遅れ癖がなおる」）。

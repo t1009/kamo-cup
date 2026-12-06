@@ -10,6 +10,7 @@ import {
   foodRaceEffect,
   canPickTactic,
   rulesOf,
+  WAZA50_RULES,
   FOOD_LIKE_RULES,
   KAMO_CUP_RULES,
   trainedSection,
@@ -155,7 +156,9 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   // とくべつなエサ（D158）: その1戦だけの調子と気質（ケーキで重く、ごちそうで気が強く）
   const fx = foodRaceEffect(ready.ability, choice.food);
   const sec = trainedSection(t);
-  const { field } = nextField({ ...ready, ability: fx.ability }, key, t, option, mot.m * MOTIVATION_SPEED + fx.cond, tactic, rivals);
+  // 版11（D372）: 調子で効くわざ（逆境の星）は、このレースのやる気で決める
+  const racer = { ...ready, ability: fx.ability, ...(rulesOf(c) >= WAZA50_RULES ? { motivation: mot.m } : {}) };
+  const { field } = nextField(racer, key, t, option, mot.m * MOTIVATION_SPEED + fx.cond, tactic, rivals);
   return {
     option,
     feel: sec ? { section: sec, mark: f.mark } : null,
@@ -264,6 +267,8 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
       lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
       firstRank: rankOfKind(segs[0]!.kind),
       lastRank: rankOfKind(segs[segs.length - 1]!.kind),
+      // 版11（D372）: ペースも残す（わざの覚え方に使う）
+      ...(rulesOf(c) >= WAZA50_RULES && result.pace ? { pace: result.pace } : {}),
     },
     !prep.learnedNow,
   );

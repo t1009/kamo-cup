@@ -1875,6 +1875,31 @@ a.go {
   color: var(--ink);
   background: var(--sky);
 }
+/* めったに出ないわざ（黄）・まぼろしのわざ（橙。白い縁）。D372 */
+.tag.waza.r-rare {
+  border-color: var(--yellow);
+  background: var(--yellow);
+}
+.tag.waza.r-legend {
+  border-color: var(--white);
+  background: var(--orange);
+}
+/* 覚えたときの、出やすさの段の印 */
+.waza-rank {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--sky);
+}
+.waza-rank.r-rare {
+  background: var(--yellow);
+}
+.waza-rank.r-legend {
+  background: var(--orange);
+  outline: 2px solid var(--white);
+}
 .tag.kuse {
   border-color: var(--red);
   color: var(--white);

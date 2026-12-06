@@ -28,6 +28,8 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
   ],
   [/^(\d+)番 (.+?)、前がふさがって、外へ持ち出した！$/, (m) => `${who(m[1]!, m[2]!)} is boxed in and swings out wide!`],
   [/^(\d+)番 (.+?)、ラチ沿いの内につけた$/, (m) => `${who(m[1]!, m[2]!)} tucks in along the rail`],
+  // めったに出ないわざが効いたとき（D372）
+  [/^(\d+)番 (.+?)、わざ「(.+?)」！$/, (m) => `${who(m[1]!, m[2]!)} uses ${L(m[3]!)}!`],
   [/^コースは(良|やや重|重)。(.+)している$/, (m) => `The course is ${L(m[1]!).toLowerCase()}: ${L(m[2]!)}`],
   [/^pt が足りません（(.+?)は (\d+)pt）$/, (m) => `Not enough pt (${L(m[1]!)} costs ${m[2]}pt)`],
   [/^ハンデ戦。いちばん後ろは (\d+)番 (.+?)（(\d+)m 後ろから）$/, (m) => `Handicap race: ${who(m[1]!, m[2]!)} starts furthest back (${m[3]}m)`],

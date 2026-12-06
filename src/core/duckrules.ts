@@ -30,6 +30,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: 9, from: '2026-11-28' },
   // 版10（D344）: その日の1羽目の、未勝利戦の最初の3戦は、CPU の調子を下げる（はじめの数戦で1回も勝てずにやめる人が多かった）
   { version: 10, from: '2026-11-30' },
+  // 版11（D372）: わざを10種類から50種類に（よく出る・ときどき・めったに出ない・まぼろし）。新しいわざは、レースの事実・調教のコツ・ひらめきで覚える
+  { version: 11, from: '2026-12-07' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

@@ -6,7 +6,7 @@ import { Raster } from './raster.ts';
 import { drawText, textWidth } from './text.ts';
 import { drawWordmark } from './logo.ts';
 import { duckGrid, type Frame } from '../web/duck/look.ts';
-import { rng, type Stage } from '../core/duckrace.ts';
+import { rng, type Stage, type WazaRank } from '../core/duckrace.ts';
 import { FRAME_COLORS, STAGE_STYLES } from '../core/duckshop.ts';
 import { rankWords } from '../core/duckrank.ts';
 import { SPRITES } from '../generated/art.ts';
@@ -111,6 +111,8 @@ export interface KamoCardData {
   en?: boolean;
   /** 覚えていたわざの名前（呼ぶ側が訳して渡す）。 */
   waza?: string[];
+  /** わざの出やすさの段（waza と同じ並び。めったに出ないわざ・まぼろしのわざは色を変える。D372。古い記録にはない）。 */
+  wazaRank?: WazaRank[];
   /** ついていた悪いくせの名前（赤で出す。D113）。 */
   kuse?: string[];
   /** ヒントを出さずに育てた（「自力読み」の印）。 */
@@ -147,6 +149,47 @@ export function boxLayout(n: number, avail: number, max: number): { step: number
 
 /** 横のカードで、見出し「戦績」をつけたまま、前の大きさのマスで入る戦の数。 */
 const CARD_FULL_BOXES = 9;
+
+/** わざの段ごとの字の色（ふつうはクリーム、めったに出ないわざは黄、まぼろしのわざは橙。めったに出ないわざとまぼろしのわざは画面の札と同じ色。D372）。 */
+const WAZA_INK: Record<WazaRank, string> = { common: 'cream', uncommon: 'cream', rare: 'yellow', legend: 'orange' };
+
+/** わざの名前ごとの字の色（段がなければ、ふつうのクリーム）。 */
+const wazaTones = (d: KamoCardData): string[] => (d.waza ?? []).map((_, k) => WAZA_INK[d.wazaRank?.[k] ?? 'common']);
+
+/** 1行の字のかけら（字と色）。 */
+type Tinted = [string, string][];
+
+/**
+ * 見出しと名前の並びを、幅 maxW（画素。字は scale 倍）に入るだけ1行に詰め、はみ出す分は次の行（字下げ）へ。
+ * 名前ごとに色を変えられる（tones。なければ base）。見出しと区切りは base。
+ */
+function wrapTinted(head: string, items: readonly string[], sep: string, maxW: number, scale: number, base: string, tones: readonly string[] = []): Tinted[] {
+  const lines: Tinted[] = [];
+  let cur: Tinted = [[head, base]];
+  let text = head;
+  for (const [k, w] of items.entries()) {
+    const fresh = cur.length === 1;
+    if (!fresh && textWidth(text + sep + w) * scale > maxW) {
+      lines.push(cur);
+      cur = [['　', base]];
+      text = '　';
+    }
+    if (cur.length > 1) cur.push([sep, base]);
+    cur.push([w, tones[k] ?? base]);
+    text += (cur.length > 2 ? sep : '') + w;
+  }
+  lines.push(cur);
+  return lines;
+}
+
+/** 字のかけらを左から順に書く。 */
+function drawTinted(r: Raster, line: Tinted, x: number, y: number, scale: number): void {
+  let at = x;
+  for (const [s, key] of line) {
+    drawText(r, s, at, y, key, scale);
+    at += textWidth(s) * scale;
+  }
+}
 
 /** 文字を右寄せで書く。 */
 function drawRight(r: Raster, s: string, right: number, y: number, key: string, scale: number): void {
@@ -218,30 +261,17 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   drawDuck(r, d, f, SX + Math.round(SW / 2), PY, S, SY + 8);
   drawBadge(r, d, SX + 14, SY + 14, 5);
   drawReadBadge(r, d, SX + SW - 14, SY + 14, 2);
-  // 覚えていたわざ（黄）と悪いくせ（赤。D113）（舞台の下の草の上に）
+  // 覚えていたわざ（クリーム。めったに出ないわざは黄・まぼろしは橙。D372）と悪いくせ（赤。D113）（舞台の下の草の上に）
   if (d.waza?.length || d.kuse?.length) {
     // 2倍の大きさで、入るだけ1行に詰め、はみ出す分は次の行へ（読みやすさを優先）
     const sep = d.en ? ', ' : '・';
-    const wrap = (head: string, items: readonly string[]): string[] => {
-      const lines: string[] = [];
-      let cur = head;
-      for (const w of items) {
-        const next = cur === head ? cur + w : cur + sep + w;
-        if (textWidth(next) * 2 > SW - 24 && cur !== head) {
-          lines.push(cur);
-          cur = '　' + w;
-        } else cur = next;
-      }
-      lines.push(cur);
-      return lines;
-    };
-    const lines: [string, string][] = [
-      ...(d.waza?.length ? wrap(d.en ? 'Skills: ' : 'わざ ', d.waza).map((l) => [l, 'yellow'] as [string, string]) : []),
-      ...(d.kuse?.length ? wrap(d.en ? 'Habits: ' : 'くせ ', d.kuse).map((l) => [l, 'rose'] as [string, string]) : []),
+    const lines: Tinted[] = [
+      ...(d.waza?.length ? wrapTinted(d.en ? 'Skills: ' : 'わざ ', d.waza, sep, SW - 24, 2, 'cream', wazaTones(d)) : []),
+      ...(d.kuse?.length ? wrapTinted(d.en ? 'Habits: ' : 'くせ ', d.kuse, sep, SW - 24, 2, 'rose') : []),
     ];
     const h = lines.length * 34 + 6;
     r.rect(SX, SY + SH - 8 - h, SW, h, 'ink');
-    lines.forEach(([l, col], k) => drawText(r, l, SX + 12, SY + SH - 8 - h + 4 + k * 34, col, 2));
+    lines.forEach((l, k) => drawTinted(r, l, SX + 12, SY + SH - 8 - h + 4 + k * 34, 2));
   }
 
   // 右: 名前・見出し・戦績・順位
@@ -384,21 +414,10 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   }
   // わざ（舞台の下の草の上に。3倍で、はみ出す分は次の行へ）
   if (d.waza?.length) {
-    const sep = d.en ? ', ' : '・';
-    const head = d.en ? 'Skills: ' : 'わざ ';
-    const lines: string[] = [];
-    let cur = head;
-    for (const w of d.waza) {
-      const next = cur === head ? cur + w : cur + sep + w;
-      if (textWidth(next) * 3 > SW - 36 && cur !== head) {
-        lines.push(cur);
-        cur = '　' + w;
-      } else cur = next;
-    }
-    lines.push(cur);
+    const lines = wrapTinted(d.en ? 'Skills: ' : 'わざ ', d.waza, d.en ? ', ' : '・', SW - 36, 3, 'cream', wazaTones(d));
     const h = lines.length * 52 + 10;
     r.rect(SX, SY + SH - 12 - h, SW, h, 'ink');
-    lines.forEach((l, k) => drawText(r, l, SX + 18, SY + SH - 12 - h + 6 + k * 52, 'yellow', 3));
+    lines.forEach((l, k) => drawTinted(r, l, SX + 18, SY + SH - 12 - h + 6 + k * 52, 3));
   }
 
   // 名前・見た目・見出し
