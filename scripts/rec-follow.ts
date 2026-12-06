@@ -22,7 +22,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * @param rect レースの絵の場所（CSS）
  * @param mine 自分のカモの場所の記録（手元の時計の秒と、絵の画素）
  * @param size 切り出しの大きさ（CSS）
- * @param fps 出力のコマの数／秒（場面の頭の前から動かしておく分のコマの数にも使う。整数）
+ * @param fps 録画から選ぶコマの数／秒（ふつうは出力と同じ。ゆっくり見せる場面は多い。video/kit.ts の sourceFps。場面の頭の前から動かしておく分のコマの数にも使う。整数）
  */
 export function followPositions(
   times: readonly number[],

@@ -8,7 +8,7 @@ import { loadFont } from '@remotion/google-fonts/DotGothic16';
 import type { CSSProperties, ReactNode } from 'react';
 import { AbsoluteFill, Img, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { PALETTES } from '../src/generated/art.ts';
-import { BAND_H, CREDIT, CREDIT_BGM, END_SEC, FOOT_H, OUT_PER_CSS, PICTURE_H, SIZE, framesOf, sourceFrames, type Scene, type Short } from './kit.ts';
+import { BAND_H, CREDIT, CREDIT_BGM, FOOT_H, OUT_PER_CSS, PICTURE_H, SIZE, endFrames, framesOf, sourceFrames, type Scene, type Short } from './kit.ts';
 
 /** ゲームと同じパレット（深夜の実況席）の色を1つ取り出す（なければ止める）。 */
 function token(name: string): string {
@@ -100,7 +100,9 @@ function SceneView({ dir, scene }: Readonly<{ dir: string; scene: Scene }>) {
       <Footage dir={dir} scene={scene} />
       {scene.badge ? (
         <div style={{ position: 'absolute', top: BAND_H + BADGE_TOP, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
-          <div style={{ ...text(BADGE_PX, C.yellow), background: C.ink, padding: '10px 60px', boxShadow: `inset 0 0 0 10px ${C.yellow}` }}>{scene.badge}</div>
+          <div style={{ ...text(scene.badgePx ?? BADGE_PX, C.yellow), background: C.ink, padding: '10px 60px', boxShadow: `inset 0 0 0 10px ${C.yellow}` }}>
+            {scene.badge}
+          </div>
         </div>
       ) : null}
       <div style={{ position: 'absolute', bottom: FOOT_PX / 2, left: 0, right: 0, ...text(FOOT_PX, C.yellow) }}>kamocup.app</div>
@@ -152,7 +154,7 @@ export function ShortVideo({ short }: Readonly<{ short: Short }>) {
           </Sequence>
         )),
       )}
-      <Sequence name="end" from={durationInFrames - END_SEC * fps}>
+      <Sequence name="end" from={durationInFrames - endFrames(short)}>
         <EndCard dir={id} label={short.end} credit={credit} />
       </Sequence>
       <Bgm dir={id} total={durationInFrames} />

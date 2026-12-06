@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import path from 'node:path';
 import { say, toSequence } from './shorts-kit.ts';
 import { CREDIT } from '../video/kit.ts';
+import { NOSE_AT } from '../video/s4.ts';
 import { markTime, raceRectFor, REC_SCALE, type RecSession } from './rec-marks.ts';
 import { followPositions } from './rec-follow.ts';
 
@@ -31,8 +32,8 @@ const PICTURE_H = 1650;
 /** 6A の動画（材料3）。 */
 /** 1秒あたりのコマ。 */
 const FPS = 30;
-/** 終わりの札を出す秒。 */
-const END_SEC = 3.5;
+/** 終わりの札を出す秒（5回目のレビューの「終わりが長い」で 3.5秒から短く。D366）。 */
+const END_SEC = 2;
 
 /**
  * 切り出す場所（録画の CSS の座標）。'race' は録画の道具が覚えたレースの絵の場所。
@@ -53,7 +54,10 @@ interface Source {
   fromPlus?: number;
 }
 
-/** 1つの場面（字幕・材料・切り出す場所・秒）。freeze は印のコマで止める。badge は絵の上に大きく重ねる字（D341。いまの台本では使っていない。画面に「1着」が出る場面では二重になるので外した。D359）。 */
+/**
+ * 1つの場面（字幕・材料・切り出す場所・秒）。freeze は印のコマで止める。badge は絵の上に大きく重ねる字（D341。画面に「1着」が出る場面では二重になるので使わない。D359）。
+ * slow は録画の何分の1の速さで出すか（写真判定のゴールをゆっくり見せる。D366）。
+ */
 interface Scene {
   caption: string;
   src: Source;
@@ -61,47 +65,64 @@ interface Scene {
   sec: number;
   freeze?: true;
   badge?: string;
+  slow?: number;
 }
 
-/** 結果の画面の着順と、その下の行（「よかったのは水の区間」「〇〇へ昇級！」など。3倍で出せる大きさ）。 */
+/** 結果の画面の、着順の箱と「1着まで あと〇秒」「よかったのは〇〇の区間」の2行（3倍で出せる大きさ）。 */
 const RESULT: Crop = { x: 60, y: 210, w: 300, h: 140 };
+/** 結果の画面の、着順の箱だけ（その下の「L へ昇級！」などの行は入れない。D366）。 */
+const PLACE: Crop = { x: 84, y: 212, w: 276, h: 80 };
 /** 引退カード（答えの行「得意 水・雨」まで。D355。3倍で出せる大きさ）。 */
 const CARD: Crop = { x: 0, y: 92, w: 360, h: 180 };
-/** 写真判定の1枚: ゴールの線と、くちばしの差のカモ2羽（CSS。札が出る直前のコマ。D359）。 */
-const NOSE: Crop = { x: 150, y: 228, w: 200, h: 155 };
+/** 写真判定: ゴールの線と、くちばし差のカモたち（CSS。ゆっくり見せる場面と止める場面で同じところ。D366）。 */
+const NOSE: Crop = { x: 150, y: 222, w: 210, h: 162 };
+/** ゆっくり見せる写真判定の秒と、録画の何分の1の速さか（始まりは、止める場面の NOSE_AT（S4 と同じ）で終わるように計算する）。 */
+const NOSE_SEC = 2;
+const NOSE_SLOW = 2;
 
 /**
- * 台本（1羽の1日を「読む → 選ぶ → 勝つ」の物語に。D358・D365）。4回目の5組のレビューの「走りから読む手がかりが映っていない。答えが後出しに見える」
- * 「字だけ・札だけの止めの場面が長い」「答え合わせが小さい」を受けて、手がかり（1戦目の「よかったのは水の区間」）→ ふれあう → 読みメモの「水 得意」→
- * 札の「合いそう」で選んで1着、を順に見せる。いちばんの山（KAMO CUP の写真判定）は先に見せ、最後にくちばしの差の1枚・優勝・引退カードの答え。
- * 材料は scripts/remotion-rec.ts の s4 の録画（ショート S4 と同じカモ。G1 と KAMO CUP と3戦目は最後まで録ってある）。
+ * 台本（1羽の1日を「読む → 選ぶ → 勝つ」の物語に。D358・D365・D366）。
+ * 5回目の5組のレビュー（docs/reviews/2026-12-01-youtube-guide.md）を受けて D366 で:
+ * ショート S4 と同じ映像から始めない（S4 から来た人が「さっき見た」で抜ける。E）ので、卵から時間の順に・字が切れるところと字の壁（ふれあうの説明）は切り出さない・
+ * デビュー戦は水の区間で前に並ぶところまで・結果で「このカモの得意は？」と問い、ふりかえりの区間の順位（陸3位・水2位）を大きく・レースの札の並びと、選んだ札・
+ * 写真判定はゆっくり見せてから止める・答えは「水」（雨は手がかりを見せていないので、おまけとして言う）・終わりの札は短く。
+ * 材料は scripts/remotion-rec.ts の s4 の録画（ショート S4 と同じカモ。デビュー戦・3戦目・G1・KAMO CUP は最後まで録ってある）。
  */
 const SCENES: Scene[] = [
-  { caption: 'ハナ差の写真判定。勝ったのは…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -3.6 }, crop: 'follow', sec: 2.5 },
   {
-    caption: '今朝、卵から生まれたカモ。得意は隠れている',
-    src: { kind: 'rec', from: 'hatched', fromPlus: -2.2 },
-    crop: { x: 60, y: 395, w: 240, h: 185 },
-    sec: 3,
+    caption: '今朝0時に届いた卵から、カモが生まれた。得意は隠れている',
+    src: { kind: 'rec', from: 'hatched', fromPlus: 0.6 },
+    crop: { x: 60, y: 225, w: 240, h: 140 },
+    sec: 2.5,
   },
-  { caption: '1戦目は「おまかせで出走」を押すだけ', src: { kind: 'rec', from: 'debut', fromPlus: 0.3 }, crop: { x: 0, y: 240, w: 360, h: 260 }, sec: 3 },
-  { caption: 'デビュー戦。▼がこのカモ', src: { kind: 'rec', from: 'race1', fromPlus: 1 }, crop: 'follow', sec: 3 },
-  { caption: '結果に手がかり。「よかったのは水の区間」', src: { kind: 'rec', from: 'clue', fromPlus: 0.3 }, crop: RESULT, sec: 3 },
+  { caption: '1戦目は「おまかせで出走」を押すだけ。▼がこのカモ', src: { kind: 'rec', from: 'race1', fromPlus: 3 }, crop: 'follow', sec: 3 },
+  { caption: '最後の区間で、前のカモに並んだ', src: { kind: 'rec', from: 'race1', fromPlus: 15.5 }, crop: 'follow', sec: 3.5 },
+  { caption: '2着。このカモの得意は？ 陸・水・空', src: { kind: 'rec', from: 'clue', fromPlus: 0.8 }, crop: RESULT, sec: 3 },
+  { caption: '手がかりは、ふりかえりの区間の順位', src: { kind: 'rec', from: 'ranks1', fromPlus: 0.8 }, crop: { x: 20, y: 115, w: 300, h: 63 }, sec: 3 },
+  { caption: '2戦目は「ふれあう」で信頼を上げる', src: { kind: 'rec', from: 'trust2', fromPlus: 1 }, crop: { x: 20, y: 52, w: 320, h: 118 }, sec: 3 },
+  { caption: '読みメモに「水 得意」。読みどおり', src: { kind: 'rec', from: 'memo3', fromPlus: 1 }, crop: { x: 20, y: 112, w: 320, h: 115 }, sec: 3 },
+  { caption: 'どれを選ぶ？ 水が長いレースは「合いそう」', src: { kind: 'rec', from: 'list3', fromPlus: 0.4 }, crop: { x: 20, y: 244, w: 320, h: 274 }, sec: 2 },
   {
-    caption: '2戦目は、おすすめの「ふれあう」で信頼を上げる',
-    src: { kind: 'rec', from: 'bond', fromPlus: 0.3 },
-    crop: { x: 0, y: 95, w: 360, h: 275 },
-    sec: 3.5,
+    caption: '「合いそう」の水のレースを選ぶ',
+    src: { kind: 'rec', from: 'fit3', fromPlus: 3.5 },
+    crop: { x: 26, y: 34, w: 310, h: 82 },
+    sec: 1.2,
+    freeze: true,
   },
-  { caption: '信頼が上がると、読みメモに得意が出る', src: { kind: 'rec', from: 'memo3', fromPlus: 0.5 }, crop: { x: 0, y: 100, w: 360, h: 140 }, sec: 3 },
-  { caption: '水が長いレースは「合いそう」。これを選ぶ', src: { kind: 'rec', from: 'fit3', fromPlus: 0.5 }, crop: { x: 0, y: 95, w: 360, h: 145 }, sec: 3 },
-  { caption: '読みどおり、水の区間で前へ', src: { kind: 'rec', from: 'goal3', fromPlus: -10 }, crop: 'follow', sec: 4 },
-  { caption: '1着！', src: { kind: 'rec', from: 'win3', fromPlus: 0.8 }, crop: RESULT, sec: 1.5, freeze: true },
-  { caption: 'その日のうちに G1。ここも1着', src: { kind: 'rec', from: 'g1Goal', fromPlus: -7 }, crop: 'follow', sec: 3 },
-  { caption: '最後の1戦 KAMO CUP。▼がこのカモ', src: { kind: 'rec', from: 'cupGoal', fromPlus: -7.5 }, crop: 'follow', sec: 4 },
-  { caption: 'くちばしの差は…', src: { kind: 'rec', from: 'cupGoal', fromPlus: -1.78 }, crop: NOSE, sec: 1.5, freeze: true },
-  { caption: 'KAMO CUP 優勝！', src: { kind: 'rec', from: 'cupEnd', fromPlus: 0.8 }, crop: RESULT, sec: 1.5, freeze: true },
-  { caption: '答え合わせ。得意は「水・雨」', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 3.5 },
+  { caption: 'レースでも、水の区間で前へ', src: { kind: 'rec', from: 'race3', fromPlus: 11 }, crop: 'follow', sec: 3.5 },
+  { caption: '1着！', src: { kind: 'rec', from: 'win3', fromPlus: 0.8 }, crop: PLACE, sec: 1.5, freeze: true },
+  { caption: 'その日のうちに G1。ここも1着', src: { kind: 'rec', from: 'g1Goal', fromPlus: -4.2 }, crop: 'follow', sec: 2.5 },
+  { caption: '最後の1戦 KAMO CUP。▼がこのカモ', src: { kind: 'rec', from: 'cupGoal', fromPlus: -5.75 }, crop: 'follow', sec: 3 },
+  {
+    caption: 'くちばし差の写真判定…',
+    src: { kind: 'rec', from: 'cupGoal', fromPlus: NOSE_AT - NOSE_SEC / NOSE_SLOW },
+    crop: NOSE,
+    sec: NOSE_SEC,
+    slow: NOSE_SLOW,
+  },
+  { caption: 'くちばし差の写真判定…', src: { kind: 'rec', from: 'cupGoal', fromPlus: NOSE_AT }, crop: NOSE, sec: 1.5, freeze: true },
+  { caption: 'KAMO CUP 優勝！', src: { kind: 'rec', from: 'cupEnd', fromPlus: 0.8 }, crop: { x: 84, y: 212, w: 276, h: 115 }, sec: 1.5, freeze: true },
+  { caption: '答え合わせ。読みどおり、得意は「水」（おまけに「雨」も）', src: { kind: 'rec', from: 'card', fromPlus: 1.5 }, crop: CARD, sec: 3.5 },
 ];
 
 /** 横長の札の CSS（ゲームと同じ紺・字・色。CSS の 1920×1080 を2倍で撮る）。 */
@@ -166,7 +187,12 @@ function sceneFrames(s: Scene, session: Session): { file: string; sec: number }[
   const start = Math.max(0, session.frames.findIndex((f) => f.t > from) - 1);
   // 止める場面（G1 のゴールの「1着！」）は、印のコマを出しつづける
   if (s.freeze) return [{ file: session.frames[start]!.file, sec: s.sec }];
-  return fit(session.frames.slice(start), s.sec);
+  // ゆっくり見せる場面は、コマの時刻の間を slow 倍にのばす
+  const slow = s.slow ?? 1;
+  return fit(
+    session.frames.slice(start).map((f) => ({ file: f.file, t: f.t * slow })),
+    s.sec,
+  );
 }
 
 /** 出力のコマ（30コマ／秒）ごとに、出す録画のコマが届いた時刻（手元の時計の秒）を並べる（toSequence と同じ決め方）。 */

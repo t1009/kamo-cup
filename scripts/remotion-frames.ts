@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { frameAt, localTimes, markTime, raceRectFor, REC_FRAME, REC_SCALE, type RecSession } from './rec-marks.ts';
 import { followPositions } from './rec-follow.ts';
-import { FPS, sourceFrames, type Scene } from '../video/kit.ts';
+import { sourceFps, sourceFrames, type Scene } from '../video/kit.ts';
 import { SHORTS } from '../video/shorts.ts';
 import { say } from './shorts-kit.ts';
 
@@ -37,11 +37,26 @@ function followFrames(scene: Scene, start: number, count: number, folder: string
   if (!rect) throw new Error(`この録画には、レースの絵の場所がありません（自分のカモを追う場面 ${scene.id} は、scripts/remotion-rec.ts の s4 の録画で）`);
   if (scene.crop.w > rect.width || scene.crop.h > Math.floor(rect.height))
     throw new Error(`自分のカモを追う切り出し（${scene.id}）が、レースの絵より大きい（${String(scene.crop.w)}×${String(scene.crop.h)}）`);
-  const pos = followPositions(localTimes(session.frames, start, count, FPS), rect, session.mine ?? [], { w: scene.crop.w, h: scene.crop.h }, FPS);
+  const pos = followPositions(
+    localTimes(session.frames, start, count, sourceFps(scene)),
+    rect,
+    session.mine ?? [],
+    { w: scene.crop.w, h: scene.crop.h },
+    sourceFps(scene),
+  );
   for (const [k, p] of pos.entries()) {
     const c = scene.crop;
     const vf = `crop=${String(c.w * REC_SCALE)}:${String(c.h * REC_SCALE)}:${String(p.x * REC_SCALE)}:${String(p.y * REC_SCALE)},pad=${String(REC_FRAME.w)}:${String(REC_FRAME.h)}:${String(c.x * REC_SCALE)}:${String(c.y * REC_SCALE)}`;
-    const r = spawnSync(FFMPEG, ['-loglevel', 'error', '-y', '-i', frameAt(session.frames, start + k / FPS), '-vf', vf, path.join(folder, `${String(k)}.png`)]);
+    const r = spawnSync(FFMPEG, [
+      '-loglevel',
+      'error',
+      '-y',
+      '-i',
+      frameAt(session.frames, start + k / sourceFps(scene)),
+      '-vf',
+      vf,
+      path.join(folder, `${String(k)}.png`),
+    ]);
     if (r.status !== 0) throw new Error(`自分のカモを追う絵を作れません: ${scene.id} ${String(k)}`);
   }
 }
@@ -53,7 +68,7 @@ for (const scene of short.scenes) {
   const start = markTime(session.frames, session.marks, scene.mark, scene.markAt ?? 0, scene.plus);
   const count = sourceFrames(scene);
   if (scene.follow) followFrames(scene, start, count, folder);
-  else for (let k = 0; k < count; k++) copyFileSync(frameAt(session.frames, start + k / FPS), path.join(folder, `${k}.png`));
+  else for (let k = 0; k < count; k++) copyFileSync(frameAt(session.frames, start + k / sourceFps(scene)), path.join(folder, `${k}.png`));
   for (const cue of scene.se ?? []) copyFileSync(path.join(SOUND, 'se', `${cue.file}.mp3`), path.join(OUT, `se-${cue.file}.mp3`));
   say(`${scene.id}: ${count}コマ`);
 }

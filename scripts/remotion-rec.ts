@@ -377,7 +377,7 @@ async function shootS3(browser: Browser): Promise<void> {
 /** s4 で、KAMO CUP の前までに走るレースの数の上限（findStoryPlan の maxTurns）。 */
 const S4_MAX_TURNS = 10;
 /** s4 で、ロング動画（scripts/duck-guide-video.ts）だけが使う印（ショートの台本の印のほかに、撮ったときに確かめる）。 */
-const S4_LONG_MARKS = ['race1', 'goal3', 'g1Goal'];
+const S4_LONG_MARKS = ['ranks1'];
 /** 勝ち上がりのあいだのレースを、飛ばす前に見せる時間（ミリ秒）。 */
 const QUICK_RACE_MS = 2500;
 /** 結果の画面や引退カードを見せる時間（ミリ秒）。 */
@@ -385,10 +385,10 @@ const READ_MS = 3200;
 /** 勝ち上がりの画面をたどる回数の上限（何かで進めなくなったときに、いつまでも回らないように）。 */
 const CLIMB_STEPS_MAX = 120;
 
-/** 出走前の見せ場（自分で選ぶを押したあと・レースの札を選んだあと）。 */
+/** 出走前の見せ場（自分で選ぶを押したあと・調教の手ごたえが出たあと）。 */
 interface Show {
   afterManual?: () => Promise<void>;
-  afterOption?: () => Promise<void>;
+  afterTrain?: () => Promise<void>;
 }
 
 /** 出走前: 自分で選ぶで開いて、手順どおりにレース・調教・エサ・作戦を選び、出走を押す（スタートまで）。 */
@@ -398,11 +398,11 @@ async function pickTurn(s: Session, t: TurnChoice, show: Show = {}): Promise<voi
   if (await p.$('[data-manual]')) await tap(p, '[data-manual]');
   await show.afterManual?.();
   if ((await p.$$('[data-o]')).length > 1) await tap(p, `[data-o="${String(t.option)}"]`);
-  await show.afterOption?.();
   await tap(p, `[data-t="${t.training}"]`);
   await tap(p, '[data-t-ok]');
   await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   await p.waitForTimeout(TRAIN_ANIM_MS);
+  await show.afterTrain?.();
   await tap(p, `[data-f="${t.food}"]`);
   await tap(p, '[data-f-ok]');
   await p.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
@@ -436,20 +436,22 @@ async function expectPlace(p: Page, plan: StoryPlan, k: number): Promise<void> {
   if (got !== want) throw new Error(`${String(k + 1)}戦目の着順が、探したときとちがいます（${String(got)}着。探したときは ${String(want)}着）`);
 }
 
-/** s4 の前半: 卵 → 名前 → 1戦目は「おまかせで出走」（3タップ）→ 結果の「よかったのは〇〇の区間」（手がかり）。 */
+/**
+ * s4 の前半: 卵 → 名前 → 1戦目は「おまかせで出走」（3タップ）→ 結果の「よかったのは〇〇の区間」と、ふりかえりの「区間の順位」（手がかり）。
+ * デビュー戦は最後まで見せる（5回目の5組のレビューの「デビュー戦に水の区間が映らない」。D366）。
+ */
 async function s4Debut(s: Session, plan: StoryPlan): Promise<void> {
   const p = s.page;
   await hatchAndName(s);
   await p.waitForSelector('[data-auto]', { timeout: 20_000 });
   await p.waitForTimeout(BEAT_MS);
-  s.mark('debut');
   await tap(p, '[data-auto]', LOOK_MS, 0);
   await p.waitForSelector('[data-skip]', { timeout: 30_000 });
   await s.raceStart('race1');
-  await quickRace(p, LOOK_MS * 2);
+  await watchFinish(s, 'goal1', 'clue');
   await expectPlace(p, plan, 0);
-  await toTop(p, '.res-head');
-  s.mark('clue');
+  await toTop(p, '.review');
+  s.mark('ranks1');
   await p.waitForTimeout(READ_MS);
   await tap(p, '[data-next]');
   await toPaddock(p);
@@ -459,9 +461,10 @@ async function s4Debut(s: Session, plan: StoryPlan): Promise<void> {
 async function s4Read(s: Session, plan: StoryPlan): Promise<void> {
   const p = s.page;
   await pickTurn(s, plan.turns[1]!, {
-    afterOption: async () => {
-      await toTop(p, '[data-train-hint]');
-      s.mark('bond');
+    // ふれあうで「信頼が上がった」とハートが出たところ（D366）
+    afterTrain: async () => {
+      await toTop(p, '.trust-up');
+      s.mark('trust2');
       await p.waitForTimeout(LOOK_MS);
     },
   });
@@ -474,6 +477,10 @@ async function s4Read(s: Session, plan: StoryPlan): Promise<void> {
       if (!(await p.$('[data-memo][open]'))) await tap(p, '[data-memo] summary');
       await toTop(p, '[data-memo]');
       s.mark('memo3');
+      await p.waitForTimeout(LOOK_MS);
+      // レースの札の並び（どれを選ぶか。D366）
+      await toTop(p, '[data-o]');
+      s.mark('list3');
       await p.waitForTimeout(LOOK_MS);
       await toTop(p, `[data-o="${String(plan.turns[READ_RACE]!.option)}"]`);
       s.mark('fit3');
