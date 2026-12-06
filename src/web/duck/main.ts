@@ -1966,7 +1966,7 @@ function introScreen(): void {
   const c = career!;
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('かえった！')}</div>
-    ${guide('名前をつけて「1戦目へ」。はじめの調教とエサは、おすすめで決まります')}
+    ${guide('名前をつけて「1戦目へ」。次の「おまかせで出走」で、そのまま走れます')}
     <div class="intro">${duck(c.look, 0, DUCK_SCALE_HERO)}</div>
     <form data-name-form>
     <section class="frame"><h2>${tr('名前をつける')}</h2>
@@ -2215,15 +2215,11 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     if (opening) return;
     if (sel) app.querySelector(sel)?.closest('section')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
-  // 最初のレースは、読むものがまだないので、読みメモとレースの合いそう度を出さず、選ぶのは調教とエサだけ
+  // 最初のレースは、読むものがまだないので、読みメモとレースの合いそう度を出さない
   const first = c.races.length === 0;
-  // はじめての人の1戦目（D183）: 卵 → 名前 → 出走の3タップ。レース・調教・エサはおすすめで決めて、選ぶ欄はしまう（2戦目から出す）
-  const album0 = loadAlbum();
-  const easy = first && album0.days.length === 0 && album0.raised.length === 0;
-  /** 見出しの番号（はじめての1戦目はレースの欄をしまうので、調教から 1 にする。仮想ユーザーのレビュー 2026-11-21）。 */
-  const stepNo = (k: number): number => (easy ? k - 1 : k);
-  // 2戦目からも、はじめは「おまかせで出走」とカモだけ（D314。辛口レビューの「字の壁」で、結局おまかせを押し続ける）。レース・調教・エサの欄と説明は「自分で選ぶ」で開く（開いた人は、次からも開いたまま）
-  const simple = !first && !manualPref();
+  // はじめは「おまかせで出走」とカモだけ（D314。辛口レビューの「字の壁」で、結局おまかせを押し続ける）。レース・調教・エサの欄と説明は「自分で選ぶ」で開く（開いた人は、次からも開いたまま）。
+  // デビュー戦も同じ（D364。卵 → 名前 → おまかせで出走の3タップ。D183 の「選ぶ欄をしまった1戦目」はやめた）
+  const simple = !manualPref();
   const waitText = opts.length > 1 ? tr('レース・調教・エサを選ぶと出走') : tr('調教とエサを選ぶと出走');
   // 分かっている好物ときらいなエサ（版5は、とくべつなエサの好物ときらいなエサも。D277）
   const lovedFoods = new Set(c.races.filter((x) => x.food && (Boolean(x.clues?.loveSection) || x.clues?.liked === 'love')).map((x) => x.food!));
@@ -2238,9 +2234,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     ${simple ? `<div class="center manual-row"><button type="button" class="btn dot" data-manual>${tr('自分で選ぶ（レース・調教・エサ）')}</button></div>` : ''}
     ${
       first
-        ? `<section class="frame first-run"><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('、はじめての出走')}</h2>
-      <div class="mot-row">${tr('やる気')} <span data-mot>${motivationTag(c.motivation)}</span><span class="small muted" data-mot-note></span></div>
-      <div class="first-guide">${easy ? `${tr('はじめは、おすすめの調教とエサで走ります。')}<b>${tr('出走！')}</b>${tr('を押すだけ。走りを見れば、得意なことが分かってきます')}` : `${tr('調教とエサを選んで、')}<b>${tr('出走！')}</b>　${tr('走りを見れば、得意なことが分かってきます')}`}</div></section>`
+        ? `${statusStripHtml({ motivation: c.motivation, trust, last: null, foods: [] })}<section class="frame first-run"><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('、はじめての出走')}</h2></section>`
         : `${statusStripHtml({ motivation: c.motivation, trust, last: lastTraining, foods: foodHistory })}<details class="frame history-fold"><summary><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('のこれまで')}<span class="fold-mark dot" aria-hidden="true"></span></h2>${c.races.length ? `<div class="small rec-line">${esc(recordLine(c, lang === 'en'))}</div>` : ''}${stripHtml(c)}</summary>
       <div class="waza-row" data-waza-row>${wazaRow(c)}</div>
       <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1} · Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `${lang === 'en' ? ' · ' : '　'}${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join(lang === 'en' ? ', ' : '・')}` : ''}${lastTraining ? `${lang === 'en' ? ' · ' : '　'}${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></details>`
@@ -2263,17 +2257,17 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         }</button>`,
         )
         .join('')}${opts.length > 1 ? `<button type="button" class="link small o-change" data-o-change>${tr('レースを変える')}</button>` : ''}</div></section>
-    <section class="frame step-box" data-step="2"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.train)}</span>${easy ? tr('調教（おすすめ）') : tr('調教（1つ選ぶ）')}</h2>
+    <section class="frame step-box" data-step="2"><h2><span class="stepno dot">${PADDOCK_STEP.train}</span>${tr('調教（1つ選ぶ）')}</h2>
       <div class="small train-hint adv" data-train-hint>${tr('レースを選ぶと、おすすめが出ます')}</div>
-      <div class="small muted fx-legend adv">${tr(first ? '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気' : '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気　信＝信頼（読みメモが増える）')}</div>
-      <div class="train adv">${(first ? (['run', 'swim', 'fly', 'rest'] as Training[]) : (['run', 'swim', 'fly', 'rest', 'fureai'] as Training[])).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}${t === 'fureai' ? ` title="${esc(trustNextText(trust))}"` : ''}>${tr(TRAINING_LABEL[t])}${t === 'fureai' ? `<span class="chip-trust" data-trust="${trust}" aria-label="${tr('信頼')} ${trust}/${TRUST_MAX}">${trustHearts(trust)}</span>` : ''}<span class="fx" data-fx></span></button>`).join('')}</div>
-      ${first ? '' : `<div class="small muted adv trust-next">${px('heart', 1)} ${esc(trustNextText(trust))}</div>`}
+      <div class="small muted fx-legend adv">${tr('速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気　信＝信頼（読みメモが増える）')}</div>
+      <div class="train adv">${(['run', 'swim', 'fly', 'rest', 'fureai'] as Training[]).map((t) => `<button class="chip big" data-t="${t}" aria-pressed="false" ${option ? '' : 'disabled'}${t === 'fureai' ? ` title="${esc(trustNextText(trust))}"` : ''}>${tr(TRAINING_LABEL[t])}${t === 'fureai' ? `<span class="chip-trust" data-trust="${trust}" aria-label="${tr('信頼')} ${trust}/${TRUST_MAX}">${trustHearts(trust)}</span>` : ''}<span class="fx" data-fx></span></button>`).join('')}</div>
+      <div class="small muted adv trust-next">${px('heart', 1)} ${esc(trustNextText(trust))}</div>
       <div class="ok-row adv"><button type="button" class="btn yellow dot" data-t-ok hidden></button></div>
       <div class="small prep-tip adv" data-train-tip></div>
       <div class="small tag-legend adv"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}<span class="lg rec dot">${tr('おすすめ')}</span>${tr('やる気・前の調教・信頼から、いま選ぶとよいもの')}</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-train></div></section>
-    <section class="frame step-box" data-step="3"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.food)}</span>${tr('エサをあげる')}</h2>
+    <section class="frame step-box" data-step="3"><h2><span class="stepno dot">${PADDOCK_STEP.food}</span>${tr('エサをあげる')}</h2>
       <div class="train adv">${foodChoices(c)
         .map((f) => foodChip(c, f, !!option, fxHtml(foodChipFx(f)), option?.weather))
         .join('')}</div>
@@ -2468,7 +2462,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       return;
     }
     app.querySelector('[data-field]')!.innerHTML = `
-      <section class="frame"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.field)}</span>${tr('出走表')}　<span class="nobr">${esc(courseLabel(option.course))}</span> ${weatherTag(option.weather)}</h2>
+      <section class="frame"><h2><span class="stepno dot">${PADDOCK_STEP.field}</span>${tr('出走表')}　<span class="nobr">${esc(courseLabel(option.course))}</span> ${weatherTag(option.weather)}</h2>
         <table class="entries">${field
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
@@ -2548,7 +2542,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       refresh();
     }),
   );
-  /** おまかせ・はじめての1戦目（選ぶ札をそのまま決める。D219）。 */
+  /** おまかせ（選ぶ札をそのまま決める。D219）。 */
   let autoMode = false;
   /** 選んだが、まだ決めていない調教とエサ（D219）。 */
   let pickT: HTMLButtonElement | null = null;
@@ -2680,7 +2674,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     refresh();
   }
   // おすすめで決める（D137）: ヒントの札のとおりに、レース（合いそうがいちばん高い）→ 調教（効く）→ エサ（好物。分からなければ、いちばん長い区間に合うエサ。すねるものはさける）→ 作戦（目安）を選ぶ
-  /** おすすめで決める（ボタンと、はじめての人の1戦目の両方から呼ぶ）。 */
+  /** おすすめで決める（「おまかせで出走」から呼ぶ）。 */
   const autoPick = () => {
     if (training || food) return;
     autoMode = true;
@@ -2717,12 +2711,6 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     app.querySelectorAll('.step-box .adv').forEach((el) => el.classList.add('simple-hide'));
     autoPick();
   });
-  // はじめての人の1戦目: 選ぶ欄をしまって、おすすめで決める（出走表とやる気は見える。D183）
-  if (easy) {
-    app.querySelectorAll('.adv').forEach((el) => el.classList.add('hide'));
-    app.querySelector('.first-run')?.setAttribute('data-easy', '');
-    autoPick();
-  }
   goBtn.addEventListener('click', async () => {
     if (!fieldInfo || !training || !food || goBtn.dataset.done) return;
     goBtn.dataset.done = '1';
@@ -2777,7 +2765,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     // 枠の並び（自分の枠は相手によらず決まる）
     const base = nextField(prepCareer(), KEY, tr0, o, mot * MOTIVATION_SPEED + extraCond(), tactic).field;
     box.innerHTML =
-      enPunct(`<section class="frame matching"><h2><span class="stepno dot">${stepNo(PADDOCK_STEP.field)}</span>${tr('出走表')}　<span class="dot match-title" data-mtitle>${tr('マッチング中')}</span></h2>
+      enPunct(`<section class="frame matching"><h2><span class="stepno dot">${PADDOCK_STEP.field}</span>${tr('出走表')}　<span class="dot match-title" data-mtitle>${tr('マッチング中')}</span></h2>
       <table class="entries">${base
         .map(
           (e) => `<tr class="${e.isPlayer ? 'me' : 'waiting'}" data-lane="${e.lane}"><td>${laneChip(e.lane)}</td>

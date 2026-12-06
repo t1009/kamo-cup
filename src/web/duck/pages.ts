@@ -53,7 +53,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ol class="guide how-steps">
           <li><b>卵をタップ</b>して割る</li>
           <li><b>名前</b>をつける</li>
-          <li><b>出走</b>。迷ったら「おまかせで出走」</li>
+          <li><b>おまかせで出走</b>（レース・調教・エサを自分で選んでもよい）</li>
         </ol>
         <p>勝てば上のクラスへ。負けが続くと引退です。</p>
 
@@ -287,7 +287,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
         <ol class="guide how-steps">
           <li><b>Tap the egg</b> to crack it</li>
           <li><b>Name</b> your duck</li>
-          <li><b>Race</b>. Not sure? Press "Auto race"</li>
+          <li><b>Auto race</b> (or pick the race, training and food yourself)</li>
         </ol>
         <p>Win to move up a class. Lose too often and it retires.</p>
 

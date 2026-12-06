@@ -130,9 +130,7 @@ export const EN: Record<string, string> = {
   調教とエサを選ぶと出走: 'Pick training and food to start',
   '、はじめての出走': "'s first race",
   やる気: 'Motivation',
-  '調教とエサを選んで、': 'Pick training and food, then ',
   '出走！': 'Race!',
-  '走りを見れば、得意なことが分かってきます': "Watch it race to learn what it's good at",
   のこれまで: "'s record",
   '好物・休み・勝利で上がる': 'Rises with favorite food, rest and wins',
   'レース目　賞金': ' race　Prize',
@@ -563,7 +561,7 @@ export const EN: Record<string, string> = {
   '作戦（差し）を忘れて、自在で走った（賢さの手がかり）': 'Forgot the plan (Closer) and ran its own race (a clue to its smarts)',
   '今日のカモの画面。大きなボタンで次のレースへ': 'Your duck today. The big button starts the next race',
   '卵をタップして割り、名前をつけたら1戦目。登録はいりません': 'Tap the egg to hatch it, name your duck, and run race 1. No sign-up needed',
-  '名前をつけて「1戦目へ」。はじめの調教とエサは、おすすめで決まります': 'Name your duck and tap "To race 1". Training and food are picked for you at first',
+  '名前をつけて「1戦目へ」。次の「おまかせで出走」で、そのまま走れます': 'Name your duck and tap "To race 1". Then "Auto race" runs it right away',
   '上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」':
     'From the top: pick a race, training and food, then "Go!". Not sure? Use "Auto race"',
   'レースを見よう。下は実況。「結果へ」でとばせます': 'Watch the race. Commentary below. "To results" skips ahead',
@@ -683,7 +681,6 @@ export const EN: Record<string, string> = {
     'Picks the suggested race, training and food, and runs. To choose yourself, use the options below',
   次のレースへ: 'Next race',
   '調教とエサのようすを見ています…': 'Watching the training and feeding…',
-  '調教（おすすめ）': 'Training (recommended)',
   'まだ{n}人なので、同じ卵をでたらめに育てた{t}羽と比べた順位': 'Only {n} players so far, so ranked against {t} random raisings of the same egg',
   '4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。':
     'Retires after {n} finishes of 4th or worse in a row (now {m}). Also retires when worn out. You can retire it any time.',
@@ -1659,7 +1656,6 @@ export const EN: Record<string, string> = {
   見通し: 'Outlook',
   今日の速さ: "Today's speed",
   伸び: 'Growth',
-  '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気': "Spd = speed in today's race · Grow = ability growth · Mood = motivation",
   見かた: 'How to read',
   // 出走前の見かけ（D164）
   にこにこしている: 'smiling',
@@ -1816,8 +1812,6 @@ export const EN: Record<string, string> = {
   '新しい版になりました。開き直すと、新しい画面になります': 'A new version is out. Reload to get it',
   運営者情報: 'About',
   プレスキット: 'Press kit',
-  'はじめは、おすすめの調教とエサで走ります。': 'For your first race, training and food are picked for you. ',
-  'を押すだけ。走りを見れば、得意なことが分かってきます': ' is all you need. Watch the race to learn what your duck is good at',
   はじまりのカモ使い: 'Founding Duck Keeper',
   'ベータの席で遊ぶ（公開のはじめの先着の人だけ）': 'Play in a beta seat (first players only)',
   'ベータの席 No.{n}': 'Beta seat No.{n}',

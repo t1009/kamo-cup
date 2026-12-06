@@ -51,10 +51,10 @@ try {
   /** 出走前の手順（レースを選ぶ → 調教 → エサ）。アニメが終わるのを待つ。 */
   const prepare = async (t: string, f: string, shots = false) => {
     await page.waitForSelector('[data-t]', { state: 'attached' });
-    // はじめての1戦目は、おすすめで決まる（D183）。出走できるまで待って、出走前の画面だけ撮る
-    if (await page.$('[data-easy]')) {
-      await page.waitForSelector('[data-start]:not([disabled])', { timeout: 20_000 });
+    // デビュー戦も2戦目からと同じ（D364）。はじめての人が通る「おまかせで出走」で走る（出走まで進むので、呼んだ側は出走を押さない）
+    if (await page.$('.first-run')) {
       if (shots) await shot('d03-first-paddock');
+      await page.click('[data-auto]');
       return;
     }
     await openManual();
@@ -113,9 +113,8 @@ try {
     }
     await w.waitForSelector('.intro');
     await w.click('[data-go]');
-    // はじめての1戦目は、調教とエサがおすすめで決まる（D183。選ぶ欄はしまってある）
-    await w.waitForSelector('[data-start]:not([disabled])', { timeout: 20_000 });
-    await w.click('[data-start]');
+    // デビュー戦は「おまかせで出走」の1回で走る（D364）
+    await w.click('[data-auto]', { timeout: 20_000 });
     await w.waitForSelector('canvas');
     await w.waitForTimeout(4000);
     await w.screenshot({ path: `${OUT}/d21-stream-race.png` });
@@ -140,7 +139,6 @@ try {
   await shot('d02-intro');
   await page.click('[data-go]');
   await prepare('swim', 'sakana', true);
-  await page.click('[data-start]');
   await page.waitForSelector('canvas');
   // レースの途中（実時間で撮る）
   for (const [ms, name] of [

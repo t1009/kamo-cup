@@ -13,6 +13,7 @@ import path from 'node:path';
 import { HOURLY_SIZE } from '../src/core/duckcup.ts';
 import { BASE_FOODS, FOOD_SECTION, SECTIONS, bestSection, newCareer, raceOptions, type Career } from '../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
+import { trainAdvice } from '../src/core/duckpreptip.ts';
 import { kamoKey } from '../src/server/kamo.ts';
 import { VIEW } from '../video/kit.ts';
 import { S3_WINNER_LANE } from '../video/s3.ts';
@@ -132,9 +133,11 @@ const pidFor = (short: string): string => createHash('sha256').update(`kamo-remo
 
 /** 1戦目の「おまかせ」と同じ選び方（画面の autoPick: いちばん長い区間の調教と、その区間のエサ。scripts/duck-video.ts の videoPick と同じ）。 */
 function autoFirst(c: Career, key: string): TurnChoice {
-  let longest = raceOptions(c, key)[0]!.course.segments[0]!;
-  for (const g of raceOptions(c, key)[0]!.course.segments) if (g.len > longest.len) longest = g;
-  return { option: 0, training: longest.kind, food: BASE_FOODS.find((food) => FOOD_SECTION[food] === longest.kind)! };
+  const opt = raceOptions(c, key)[0]!;
+  let longest = opt.course.segments[0]!;
+  for (const g of opt.course.segments) if (g.len > longest.len) longest = g;
+  // 調教は画面の「おすすめ」と同じ（D362・D364）
+  return { option: 0, training: trainAdvice(opt, null, c.motivation).pick, food: BASE_FOODS.find((food) => FOOD_SECTION[food] === longest.kind)! };
 }
 
 /** その日から d 日あとの日付（YYYY-MM-DD）。 */
@@ -176,8 +179,9 @@ async function s1Debut(s: Session): Promise<void> {
   await p.fill('[data-name]', '');
   await p.locator('[data-name]').pressSequentially(NAME, { delay: 200 });
   await tap(p, '[data-go]');
-  await p.waitForSelector('[data-start]:not([disabled])', { timeout: 20_000 });
-  await tap(p, '[data-start]', BEAT_MS, 0);
+  // デビュー戦は「おまかせで出走」の1回で走る（D364）
+  await p.waitForSelector('[data-auto]', { timeout: 20_000 });
+  await tap(p, '[data-auto]', BEAT_MS, 0);
   await p.waitForSelector('[data-skip]');
   s.mark('race1');
   await p.waitForTimeout(LOOK_MS * 2);

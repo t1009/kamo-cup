@@ -118,8 +118,8 @@ try {
   await page.fill('[data-name]', 'Mochi');
   await page.screenshot({ path: join(OUT, 'shot-2-hatched.png') });
   await page.press('[data-name]', 'Enter');
-  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
-  await page.click('[data-start]');
+  // デビュー戦は「おまかせで出走」の1回で走る（D364）
+  await page.click('[data-auto]', { timeout: 15_000 });
   await page.waitForSelector('[data-skip]', { timeout: 15_000 });
   await page.waitForTimeout(3500);
   await page.screenshot({ path: join(OUT, 'shot-3-race.png') });

@@ -99,8 +99,8 @@ export async function firstRaceMineFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-name]');
   await page.fill('[data-name]', 'オイカケ丸');
   await page.click('[data-go]');
-  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 20_000 });
-  await page.click('[data-start]');
+  // デビュー戦は「おまかせで出走」の1回で走る（D364）
+  await page.click('[data-auto]', { timeout: 20_000 });
   await page.waitForSelector('[data-skip]', { timeout: 30_000 });
   const mine = await page.waitForFunction(() => document.querySelector<HTMLCanvasElement>('[data-canvas]')?.dataset.mine ?? '', null, { timeout: 15_000 });
   assert.match(String(await mine.jsonValue()), /^\d+,\d+$/, 'レース中の canvas に、自分のカモの場所（data-mine）がない');

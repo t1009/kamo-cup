@@ -255,28 +255,23 @@ const wait = (p: Page, ms: number) => p.waitForTimeout(ms);
 const tap = (p: Page, sel: string, before = 450, after = 350): Promise<void> => tapSlow(p, sel, before, after);
 
 /**
- * 出走前: レース・調教・エサ・作戦を選んで走らせる（はじめての1戦目は、おすすめで決まるので出走を押すだけ）。
+ * 出走前: 「自分で選ぶ」で開いて、レース・調教・エサ・作戦を選んで走らせる（デビュー戦も同じ。D364）。
  * full なら最後まで見せる（goal を渡すと、自分のカモが1着でゴールした時刻に印。start はスタートの印の名前）、そうでなければ少し見て飛ばす。
  */
 async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: boolean; goal?: string; start?: string }): Promise<void> {
   await p.waitForSelector('[data-start]', { state: 'attached' });
   const pace = opts.slow ? 700 : 220;
-  if (await p.$('[data-easy]')) {
-    await p.waitForSelector('[data-start]:not([disabled])', { timeout: 20_000 });
-    await wait(p, 700);
-  } else {
-    // 2戦目からは「おまかせで出走」と「自分で選ぶ」だけが出る（D314）。自分で選ぶを押して、レース・調教・エサ・作戦の札を出す
-    if (await p.$('[data-manual]')) await tap(p, '[data-manual]', pace, pace);
-    if ((await p.$$('[data-o]')).length > 1) await tap(p, `[data-o="${st.option}"]`, pace, pace);
-    await tap(p, `[data-t="${st.training}"]`, pace, pace / 2);
-    await tap(p, '[data-t-ok]', pace / 2, pace);
-    await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
-    if (opts.slow) await wait(p, 900);
-    await tap(p, `[data-f="${st.food}"]`, pace, pace / 2);
-    await tap(p, '[data-f-ok]', pace / 2, pace);
-    await p.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
-    if (st.tactic && (await p.$('[data-tac]'))) await tap(p, `[data-tac="${st.tactic}"]`, pace, pace);
-  }
+  // はじめは「おまかせで出走」と「自分で選ぶ」だけが出る（D314・D364）。自分で選ぶを押して、レース・調教・エサ・作戦の札を出す
+  if (await p.$('[data-manual]')) await tap(p, '[data-manual]', pace, pace);
+  if ((await p.$$('[data-o]')).length > 1) await tap(p, `[data-o="${st.option}"]`, pace, pace);
+  await tap(p, `[data-t="${st.training}"]`, pace, pace / 2);
+  await tap(p, '[data-t-ok]', pace / 2, pace);
+  await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
+  if (opts.slow) await wait(p, 900);
+  await tap(p, `[data-f="${st.food}"]`, pace, pace / 2);
+  await tap(p, '[data-f-ok]', pace / 2, pace);
+  await p.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
+  if (st.tactic && (await p.$('[data-tac]'))) await tap(p, `[data-tac="${st.tactic}"]`, pace, pace);
   await tap(p, '[data-start]', opts.slow ? 600 : 250, 0);
   await p.waitForSelector('[data-skip]', { timeout: 15_000 });
   mark(opts.start ?? 'race');

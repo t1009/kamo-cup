@@ -867,16 +867,6 @@ table.splits td.best {
   color: var(--yellow);
   font-weight: 400;
 }
-/* はじめての出走の案内 */
-.first-guide {
-  margin-top: 8px;
-  font-size: 15px;
-  line-height: 1.6;
-}
-.first-guide b {
-  color: var(--yellow);
-  font-weight: 400;
-}
 /* 卵の画面: ひとことと、たたんだ遊び方 */
 .egg-line {
   margin: 4px 16px 0;
@@ -2572,10 +2562,8 @@ body.big #app .form-note {
     animation: none;
   }
 }
-/* はじめての人の1戦目（D183）: 1〜3の欄をしまうので、出走表の番号も出さない */
-/* 出走表の「見かた」も、2戦目から（はじめての人には読むものを増やさない。D187） */
-.first-run[data-easy] ~ [data-field] .stepno,
-.first-run[data-easy] ~ [data-field] details.paddock {
+/* 出走表の「見かた」は2戦目から（はじめての人には読むものを増やさない。D187） */
+.first-run ~ [data-field] details.paddock {
   display: none;
 }
 /* ベータの席（D184）と、ひとことの欄（D185） */

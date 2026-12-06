@@ -84,11 +84,10 @@ async function runOneRace(page: Page, k: number, width: number, shot?: string): 
   await page.waitForSelector('[data-start]', { state: 'attached' });
   let auto = false;
   await noOverflow(page, `出走前 ${k + 1}（${width}px）`);
-  // はじめての人の1戦目（D183）: 選ぶ欄はしまってあり、おすすめで決まっている。出走を押すだけ
-  if (await page.$('[data-easy]')) {
-    assert.equal(await page.locator('[data-t]:visible').count(), 0, 'はじめての1戦目なのに調教の欄が出ている');
-    assert.equal(await page.locator('details.paddock:visible').count(), 0, 'はじめての1戦目なのに出走表の「見かた」が出ている（D187）');
-    await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
+  if (k === 0 && !shot) {
+    assert.ok(await page.$('[data-status]:visible [data-mot]'), 'デビュー戦（おまかせの3タップ。2羽目は自分で選ぶ）に、いつも見える1行がない（D364）');
+    await page.click('[data-auto]');
+    auto = true;
   } else if (k === 2 && (await page.$('[data-auto]'))) {
     // 3戦目は「おまかせで出走」の1回で、選ぶのも出走もぜんぶ（D208: 2戦目からも1タップで走れる）
     await page.click('[data-auto]');
@@ -134,6 +133,7 @@ async function runOneRace(page: Page, k: number, width: number, shot?: string): 
       assert.equal(await page.getAttribute('[data-o="1"]', 'aria-pressed'), 'true', 'レースを選び直せない');
     }
     await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10_000 });
+    if (k === 0) assert.equal(await page.locator('details.paddock:visible').count(), 0, 'デビュー戦に出走表の「見かた」が出ている（D187）');
     if (await page.$('[data-tac="sashi"]')) await page.click('[data-tac="sashi"]');
   }
   if (!auto) {
@@ -679,10 +679,10 @@ async function wideFlow(): Promise<void> {
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   await page.goto(`${BASE}/duck.html`);
   await hatchAndRun(page, 'ハイシン');
-  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 20_000 });
+  await page.waitForSelector('[data-auto]', { timeout: 20_000 });
   const appW = await page.evaluate(() => document.querySelector('#app')!.getBoundingClientRect().width);
   assert.ok(appW >= 700, `広い画面なのに、画面の幅が広がらない（${appW}px）`);
-  await page.click('[data-start]');
+  await page.click('[data-auto]');
   await page.waitForSelector('[data-skip]');
   const canvasW = await page.evaluate(() => Math.max(...[...document.querySelectorAll('canvas')].map((c) => c.getBoundingClientRect().width)));
   assert.ok(canvasW >= 700, `広い画面なのに、レースの絵が大きくならない（${canvasW}px）`);

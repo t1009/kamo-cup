@@ -36,8 +36,8 @@ async function playOneAndRetire(page: Page, name: string): Promise<void> {
   }
   await page.fill('[data-name]', name);
   await page.press('[data-name]', 'Enter');
-  await page.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
-  await page.click('[data-start]');
+  // デビュー戦は「おまかせで出走」の1回で走る（D364）
+  await page.click('[data-auto]', { timeout: 15_000 });
   await page.waitForSelector('[data-skip]', { timeout: 15_000 });
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');

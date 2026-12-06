@@ -498,7 +498,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/no-nested-conditional": {
       "count": 2
@@ -1620,10 +1620,10 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 197
+      "count": 196
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 139
+      "count": 137
     },
     "sonarjs/no-redundant-optional": {
       "count": 2
@@ -1650,7 +1650,7 @@
       "count": 6
     },
     "unicorn/no-array-for-each": {
-      "count": 60
+      "count": 59
     },
     "unicorn/no-array-reduce": {
       "count": 1
@@ -1701,7 +1701,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 180
+      "count": 179
     },
     "unicorn/require-css-escape": {
       "count": 8
