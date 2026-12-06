@@ -3,7 +3,7 @@
  * （前の録画は、ほかの動画の字幕が上のほうに焼きこまれていた。D346）。押した場所にだけ、ドット絵らしい四角の印を出す。
  * - s1「どこが得意？」: 卵 → 名前 → 1戦目（おまかせ）→ 2戦目の出走前（読みメモ・調教の手ごたえ）→ 陸・水・空のレース → 引退させる → 読み当て → 答え合わせ → 引退カード（答えも載る）
  * - s4「読んで選んで勝つ」（D365）: 卵 → 1戦目はおまかせ → 結果の「よかったのは〇〇の区間」（手がかり）→ 2戦目はおすすめの「ふれあう」→
- *   3戦目は読みメモの「得意」とレースの札の「合いそう」で選んで1着 → G1 → KAMO CUP の写真判定 → 引退カードの答え（scripts/story-plan.ts で探したカモ）
+ *   3戦目はレースの札の並びから水がない札を選んで（札が1枚に閉じるところを撮る）1着 → G1 → KAMO CUP の写真判定 → 引退カードの答え（scripts/story-plan.ts で探したカモ）
  * - s3「毎時0分の予想レース」: 予想する → だれも予想していないカモを選ぶ → 0分に発走 → 結果（もらえた pt）→ 結果のレース
  * コマと見どころの印を <出力>/<ショート>/session.json に残す（scripts/rec-marks.ts で読む）。
  * 使い方: npm run build してから npm run video:rec -- [出力のフォルダ（初期は docs/sample/video/raw。git に入れない）] [s1|s3|s4]
@@ -390,7 +390,7 @@ async function shootS3(browser: Browser): Promise<void> {
 }
 
 /** s4 で、ロング動画（scripts/duck-guide-video.ts）だけが使う印（ショートの台本の印のほかに、撮ったときに確かめる）。 */
-const S4_LONG_MARKS = ['ranks1'];
+const S4_LONG_MARKS = ['goal1'];
 /** 勝ち上がりのあいだのレースを、飛ばす前に見せる時間（ミリ秒）。 */
 const QUICK_RACE_MS = 2500;
 /** 結果の画面や引退カードを見せる時間（ミリ秒）。 */
@@ -401,6 +401,8 @@ const CLIMB_STEPS_MAX = 120;
 /** 出走前の見せ場（自分で選ぶを押したあと・調教の手ごたえが出たあと）。 */
 interface Show {
   afterManual?: () => Promise<void>;
+  /** レースの札を押した直後（札が1枚に閉じたところ。D371）。 */
+  afterOption?: () => Promise<void>;
   /** 調教を決めた直後（調教の短いアニメ（1.5秒）が流れているあいだ）。 */
   onMini?: () => Promise<void>;
   afterTrain?: () => Promise<void>;
@@ -412,7 +414,9 @@ async function pickTurn(s: Session, t: TurnChoice, show: Show = {}): Promise<voi
   await p.waitForSelector('[data-start]', { state: 'attached' });
   if (await p.$('[data-manual]')) await tap(p, '[data-manual]');
   await show.afterManual?.();
-  if ((await p.$$('[data-o]')).length > 1) await tap(p, `[data-o="${String(t.option)}"]`);
+  // 札を押すと、ゲームが次の欄（調教）へ画面を送る。afterOption があるときは待たずに渡して、閉じた札へ戻せるようにする
+  if ((await p.$$('[data-o]')).length > 1) await tap(p, `[data-o="${String(t.option)}"]`, BEAT_MS, show.afterOption ? 0 : BEAT_MS / 2);
+  await show.afterOption?.();
   await tap(p, `[data-t="${t.training}"]`);
   if (show.onMini) {
     await tap(p, '[data-t-ok]', BEAT_MS, 0);
@@ -469,13 +473,12 @@ async function s4Debut(s: Session, plan: StoryPlan): Promise<void> {
   await watchFinish(s, 'goal1', 'clue');
   await expectPlace(p, '1戦目', plan.races[0]?.place);
   await toTop(p, '.review');
-  s.mark('ranks1');
   await p.waitForTimeout(READ_MS);
   await tap(p, '[data-next]');
   await toPaddock(p);
 }
 
-/** s4 の2戦目と3戦目: おすすめの「ふれあう」で信頼1 → 読みメモの「得意」と札の「合いそう」で選んで1着。 */
+/** s4 の2戦目と3戦目: おすすめの「ふれあう」で信頼1 → 札の並びから水がないレースを選んで1着。 */
 async function s4Read(s: Session, plan: StoryPlan): Promise<void> {
   const p = s.page;
   await pickTurn(s, plan.turns[1]!, {
@@ -496,18 +499,17 @@ async function s4Read(s: Session, plan: StoryPlan): Promise<void> {
   await tap(p, '[data-next]');
   await toPaddock(p);
   await pickTurn(s, plan.turns[READ_RACE]!, {
+    // レースの札の並び（はじめの2枚が画面の上に来るように）。このあと pickTurn が選ぶ札を押すと、札が1枚に閉じる（S4 の pick。
+    // 読みメモは答えを言うので撮らない。7回目のレビュー。D371）
     afterManual: async () => {
-      if (!(await p.$('[data-memo][open]'))) await tap(p, '[data-memo] summary');
-      await toTop(p, '[data-memo]');
-      s.mark('memo3');
-      await p.waitForTimeout(LOOK_MS);
-      // レースの札の並び（どれを選ぶか。D366）
       await toTop(p, '[data-o]');
-      s.mark('list3');
+      s.mark('pick3');
       await p.waitForTimeout(LOOK_MS);
-      await toTop(p, `[data-o="${String(plan.turns[READ_RACE]!.option)}"]`);
-      s.mark('fit3');
-      await p.waitForTimeout(LOOK_MS);
+    },
+    // 札が1枚に閉じたところを見せる（ゲームはすぐ調教の欄へ画面を送るので、閉じた札をすぐ同じ高さへ戻して待つ）
+    afterOption: async () => {
+      await toTop(p, `[data-o="${String(plan.turns[READ_RACE]!.option)}"]`, true);
+      await p.waitForTimeout(LOOK_MS / 2);
     },
   });
   await s.raceStart('race3');

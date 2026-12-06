@@ -46,6 +46,28 @@ export function localTimes(frames: readonly RecFrame[], start: number, count: nu
   return Array.from({ length: count }, (_, k) => start + k / fps - off);
 }
 
+/**
+ * コマ（ロング動画の材料）を、届いた時刻どおりの長さで並べ、全体を sec 秒にそろえる（足りなければ最後のコマをのばす）。
+ * 録画のコマの時刻はたまに前後する（0.044秒の次が 0.028秒）ので、時刻の順に並べなおしてから数える（前は、そこで止めて前の画面をのばしていた。D371）。
+ */
+export function fitFrames(frames: { file: string; t: number }[], sec: number): { file: string; sec: number }[] {
+  const sorted = frames.toSorted((a, b) => a.t - b.t);
+  const out: { file: string; sec: number }[] = [];
+  let used = 0;
+  for (const [i, f] of sorted.entries()) {
+    if (used >= sec) break;
+    const next = sorted[i + 1];
+    const take = Math.min(next ? next.t - f.t : sec - used, sec - used);
+    // 同じ時刻のコマは、あとのコマだけを出す
+    if (take <= 0) continue;
+    out.push({ file: f.file, sec: take });
+    used += take;
+  }
+  const last = out.at(-1);
+  if (last && used < sec) last.sec += sec - used;
+  return out;
+}
+
 /** 録画の倍率（CSS の1画素を、録画の何画素で撮るか。D351）と、録画のコマの大きさ（画素。CSS の 360×640 の3倍）。 */
 export const REC_SCALE = 3;
 /**

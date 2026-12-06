@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { TALK_GOAL } from '../src/core/ducktalk.ts';
-import { clockOffset, frameAt, GOAL_TALK, localTimes, markTime, raceRectFor, type RecFrame, type RecMark } from '../scripts/rec-marks.ts';
+import { clockOffset, fitFrames, frameAt, GOAL_TALK, localTimes, markTime, raceRectFor, type RecFrame, type RecMark } from '../scripts/rec-marks.ts';
 
 /** 届いた時刻（w）が、描いた時刻（t）より 0.5秒おそい録画。 */
 const frames: RecFrame[] = [
@@ -70,5 +70,38 @@ describe('ゴールの印をとる実況の行（6回目のレビュー: CPU の
 
   it('実況の1着のゴールの言いまわしは、どれも合う（言いまわしを足して録画が止まらないように）', () => {
     for (const say of Object.values(TALK_GOAL).flat()) expect(GOAL_TALK.test(say('ゴールイン'))).toBe(true);
+  });
+});
+
+describe('コマを届いた時刻どおりの長さで並べる（scripts/rec-marks.ts の fitFrames。ロング動画）', () => {
+  it('全体を sec 秒にそろえ、足りなければ最後のコマをのばす', () => {
+    expect(
+      fitFrames(
+        [
+          { file: 'a', t: 0 },
+          { file: 'b', t: 0.5 },
+        ],
+        2,
+      ),
+    ).toEqual([
+      { file: 'a', sec: 0.5 },
+      { file: 'b', sec: 1.5 },
+    ]);
+  });
+
+  it('時刻が前後したコマがあっても、そこで止めず、時刻の順に並べて、それぞれ実際の時刻の幅だけ出す（7回目の作りなおしで、ふれあうのアニメが前の画面のままになった。D371）', () => {
+    const got = fitFrames(
+      [
+        { file: 'old', t: 0 },
+        { file: 'x', t: 0.45 },
+        { file: 'y', t: 0.43 },
+        { file: 'z', t: 0.6 },
+      ],
+      1,
+    );
+    expect(got.map((f) => f.file)).toEqual(['old', 'y', 'x', 'z']);
+    // z が出はじめるのは、実際の時刻の 0.6秒（前後した分だけ前のコマがのびない。別の目のレビュー）
+    expect(got.slice(0, -1).reduce((sum, f) => sum + f.sec, 0)).toBeCloseTo(0.6, 9);
+    expect(got.reduce((sum, f) => sum + f.sec, 0)).toBeCloseTo(1, 9);
   });
 });

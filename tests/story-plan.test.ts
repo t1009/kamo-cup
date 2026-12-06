@@ -15,6 +15,8 @@ import { S4_STORY } from '../video/s4.ts';
 const DAY = '2026-12-06';
 /** 試すカモの鍵の数（1戦目のあとも未勝利戦のカモを探す）。 */
 const KEYS = 40;
+/** S4 の「選ぶ」場面に映る札の数（はじめの2枚。video/s4.ts の PICK）。 */
+const PICK_CARDS = 2;
 
 describe('画面のおまかせと同じ選び方（D365）', () => {
   it('1戦目は、はじめの札・画面のおすすめの調教・おまかせのエサ（作戦はない）', () => {
@@ -59,5 +61,20 @@ describe('動画のカモ（video/s4.ts の S4_STORY）', () => {
     expect(plan!.races[READ_RACE]?.place).toBe(1);
     expect(plan!.races[0]?.place).toBe(S4_STORY.debut.place);
     expect(plan!.debutRanks).toEqual(S4_STORY.debut.ranks);
+    // G1 は何戦目か（字幕の「7戦目の G1」と、引退カードの「8戦」= G1 の次の KAMO CUP。D371）
+    expect(plan!.races).toHaveLength(S4_STORY.g1Race);
+  });
+
+  it('3戦目の札の並び: はじめの2枚に、選ぶ札（水の区間がない）と、水の区間がある札が入る（字幕「水があるレースより水がないレースへ」と S4 の PICK の切り出し。D371）', async () => {
+    const key = await kamoKey(REC_SALT, S4_STORY.pid);
+    const plan = findStoryPlan(S4_STORY.day, S4_STORY.name, [S4_STORY.pid], () => key, S4_STORY.maxTurns)!;
+    let c: Career = { ...newCareer(S4_STORY.day, key, 0), name: S4_STORY.name };
+    for (const t of plan.turns.slice(0, READ_RACE)) c = playTurn(c, key, t).career;
+    const firstTwo = raceOptions(c, key).slice(0, PICK_CARDS);
+    const pick = plan.turns[READ_RACE]!.option;
+    const hasWater = (k: number): boolean => firstTwo[k]!.course.segments.some((g) => g.kind === 'swim');
+    expect(pick).toBeLessThan(PICK_CARDS);
+    expect(hasWater(pick)).toBe(false);
+    expect(hasWater(1 - pick)).toBe(true);
   });
 });
