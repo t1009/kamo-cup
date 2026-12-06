@@ -13,6 +13,7 @@ import { keySection, optionFit, readMemo, trustOf } from '../src/core/duckmemo.t
 import { trainAdvice } from '../src/core/duckpreptip.ts';
 import {
   BASE_FOODS,
+  SECTIONS,
   TICKS_PER_SEC,
   bestSection,
   canPickTactic,
@@ -125,12 +126,24 @@ function cupWin(c: Career, key: string): TurnChoice | null {
   return null;
 }
 
+/** 手がかりがはっきりしていると見る、いちばんよい区間とほかの区間の順位の差（位。6回目のレビュー: 「陸3位・水2位」は差が1つで読めない）。 */
+const CLEAR_GAP = 3;
+
+/** 1戦目の区間の順位で、いちばんよい区間（結果の画面の「よかったのは〇〇の区間」）が、ほかのどの区間より CLEAR_GAP 位以上よいか（くらべる区間がなければ、はっきりしない）。 */
+export function clearClue(ranks: readonly number[]): boolean {
+  const key = keySection(ranks);
+  if (!key) return false;
+  const top = ranks[SECTIONS.indexOf(key)]!;
+  const others = ranks.filter((r, i) => r > 0 && SECTIONS[i] !== key);
+  return others.length > 0 && others.every((r) => r - top >= CLEAR_GAP);
+}
+
 /** 1戦目の区間の順位（陸・水・空の順。コースにない区間は 0。まだ走っていなければ空）。 */
 const debutRanksOf = (c: Career): number[] => c.races[0]?.clues?.sectionRanks ?? [];
 
-/** k 戦目（0 から）が物語の途中の条件に合うか: 1戦目の手がかりが本当の得意と同じ・2戦目はふれあう・READ_RACE 戦目は読んで選んで勝つ。 */
+/** k 戦目（0 から）が物語の途中の条件に合うか: 1戦目の手がかりが本当の得意と同じで、はっきりしている・2戦目はふれあう・READ_RACE 戦目は読んで選んで勝つ。 */
 function storyStep(k: number, before: Career, after: Career, key: string, t: TurnChoice, place: number): boolean {
-  if (k === 0) return keySection(debutRanksOf(after)) === bestOf(after);
+  if (k === 0) return keySection(debutRanksOf(after)) === bestOf(after) && clearClue(debutRanksOf(after));
   if (k === 1) return t.training === 'fureai';
   if (k === READ_RACE) return readAndWon(before, key, t, place);
   return true;

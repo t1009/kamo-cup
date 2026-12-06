@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { FPS, OUT_PER_CSS, PICTURE_H, SIZE, VIEW, endSecOf, framesOf, sourceFps, sourceFrames, totalFrames } from '../video/kit.ts';
 import { SHORTS } from '../video/shorts.ts';
 import { ranksText } from '../src/core/duckmemo.ts';
+import { SECTION_LABEL } from '../src/core/duckrace.ts';
 import { S4, S4_STORY } from '../video/s4.ts';
 
 /** 止める場面の長さの上限（秒。D365）。 */
@@ -40,16 +41,16 @@ describe('説明のショートの台本（D346・D347）', () => {
       }
   });
 
-  it('止める場面は録画のコマを1枚、ほかは出す長さの分。長さは S1 25秒・S2 15.5秒・S3 17秒・S4 26.5秒（終わりの札をふくむ。D366）', () => {
+  it('止める場面は録画のコマを1枚、ほかは出す長さの分。長さは S1 25秒・S2 15.5秒・S3 17秒・S4 25.9秒（終わりの札をふくむ。D368）', () => {
     for (const short of SHORTS)
       for (const scene of short.scenes) expect(sourceFrames(scene), `${short.id}/${scene.id}`).toBe(scene.freeze ? 1 : framesOf(scene));
-    expect(SHORTS.map((short) => totalFrames(short) / FPS)).toEqual([25, 15.5, 17, 26.5]);
+    expect(SHORTS.map((short) => totalFrames(short) / FPS)).toEqual([25, 15.5, 17, 25.9]);
   });
 
-  it('S4 は「読む → 選ぶ → 勝つ」を順に見せ、止める場面は短く（D365・D366。デビュー戦の走り → 結果で問う → ふれあうのハート → 読みメモ → レースの並び）', () => {
+  it('S4 は「読む → 選ぶ → 勝つ」を順に見せ、止める場面は短く（D365・D366・D368。デビュー戦の走り → 結果で問う → ふれあうのアニメ → 読みメモ → 選んだ札）', () => {
     const s4 = SHORTS.find((s) => s.id === 's4')!;
     const marks = s4.scenes.map((s) => s.mark);
-    const order = ['race1', 'clue', 'trust2', 'memo3', 'list3', 'fit3', 'race3', 'win3', 'g1Goal', 'cupGoal', 'card'].map((m) => marks.lastIndexOf(m));
+    const order = ['race1', 'clue', 'fureai2', 'memo3', 'fit3', 'race3', 'win3', 'g1Goal', 'cupGoal', 'card'].map((m) => marks.lastIndexOf(m));
     expect(order.every((k) => k >= 0)).toBe(true);
     expect(order.toSorted((a, b) => a - b)).toEqual(order);
     for (const scene of s4.scenes.filter((s) => s.freeze)) expect(scene.sec, scene.id).toBeLessThanOrEqual(FREEZE_MAX_SEC);
@@ -59,7 +60,9 @@ describe('説明のショートの台本（D346・D347）', () => {
     const s4 = SHORTS.find((s) => s.id === 's4')!;
     const ask = s4.scenes.findIndex((s) => s.caption.includes('得意は？'));
     expect(ask).toBeGreaterThan(0);
-    expect(s4.scenes.slice(0, ask).some((s) => `${s.caption}${s.badge ?? ''}`.includes('水'))).toBe(false);
+    expect(s4.scenes.slice(0, ask).some((s) => `${s.caption}${s.badge ?? ''}`.includes(SECTION_LABEL[S4_STORY.answer.section]))).toBe(false);
+    // 問いのすぐ後に、答え（読みメモの「得意」）を出さない（考える間をおく。6回目のレビューの「問いと答えが同じ画面」）
+    expect(s4.scenes.findIndex((s) => s.mark === 'memo3') - ask).toBeGreaterThanOrEqual(2);
     expect(endSecOf(s4)).toBeLessThanOrEqual(S4_END_MAX_SEC);
   });
 
@@ -98,8 +101,14 @@ describe('説明のショートの台本（D346・D347）', () => {
 });
 
 describe('区間の順位の札（S4 の「このカモの得意は？」。6回目のレビュー）', () => {
-  it('S4_STORY.debut の区間の順位と同じ（コースにない区間は書かない）', () => {
-    expect(S4.scenes.find((x) => x.mark === 'clue')?.badge).toBe(ranksText(S4_STORY.debut.ranks, ''));
+  it('S4_STORY.debut の区間の順位と同じ（コースにない区間は書かない。札は1区間1行）', () => {
+    expect(S4.scenes.find((x) => x.mark === 'clue')?.badge).toBe(ranksText(S4_STORY.debut.ranks).replaceAll('・', '\n'));
     expect(ranksText([0, 1, 5])).toBe('水 1位・空 5位');
+  });
+
+  it('読みメモの字幕と答えの札は、S4_STORY の得意の区間（カモを探しなおすと落ちて、古い字幕を止める。別の目のレビュー。D368）', () => {
+    const label = SECTION_LABEL[S4_STORY.answer.section];
+    expect(S4.scenes.find((x) => x.mark === 'memo3')?.caption).toContain(`${label} 得意`);
+    expect(S4.scenes.at(-1)?.badge).toBe(label);
   });
 });

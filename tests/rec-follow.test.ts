@@ -2,7 +2,7 @@
  * 自分のカモを追うカメラ（D359。scripts/rec-follow.ts。ロング動画と Remotion のショートで同じものを使う）。
  */
 import { describe, expect, it } from 'vitest';
-import { followPositions } from '../scripts/rec-follow.ts';
+import { followPositions, mineAt } from '../scripts/rec-follow.ts';
 
 /** レースの絵の場所（CSS）と、切り出しの大きさ。 */
 const RECT = { x: 0, y: 200, width: 360, height: 224 };
@@ -34,5 +34,18 @@ describe('自分のカモを追うカメラ（D359）', () => {
 
   it('自分のカモの記録がなければ、レースの絵のまん中', () => {
     expect(followPositions([10], RECT, [], SIZE, FPS)).toEqual([{ x: 90, y: 200 }]);
+  });
+});
+
+describe('ある時刻の自分のカモの場所（サムネイルの矢印。D368）', () => {
+  it('その時刻より前の、いちばん新しい記録のカモの中心（CSS）。記録がなければ null', () => {
+    const mine = [
+      { w: 0, x: 40, y: 50 },
+      { w: 10, x: 100, y: 50 },
+    ];
+    // 絵の (100, 50) → CSS の中心 (216, 304)
+    expect(mineAt(RECT, mine, 10.5)).toEqual({ x: 216, y: 304 });
+    expect(mineAt(RECT, mine, 5)).toEqual({ x: 96, y: 304 });
+    expect(mineAt(RECT, [], 5)).toBeNull();
   });
 });

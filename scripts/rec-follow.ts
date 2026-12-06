@@ -17,6 +17,16 @@ const FOLLOW_WARM_SEC = 2;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /**
+ * 時刻 w（手元の時計の秒）の自分のカモの中心（CSS）: その時刻より前の、いちばん新しい記録（記録より前なら最初の記録）。記録がなければ null。
+ * 追うカメラと、サムネイルの「このカモ」の矢印（scripts/build-thumb.ts。D368）が同じものを使う。
+ */
+export function mineAt(rect: RecRect, mine: readonly RecMine[], w: number): { x: number; y: number } | null {
+  let m = mine[0];
+  for (const r of mine) if (r.w <= w) m = r;
+  return m ? { x: rect.x + (m.x + MINE_CENTER.x) * RACE_DOT, y: rect.y + (m.y + MINE_CENTER.y) * RACE_DOT } : null;
+}
+
+/**
  * 自分のカモを追う切り出しの左上（CSS）を、出力のコマごとに決める（なめらかに寄せる。レースの絵の外には出さない）。
  * @param times 出力のコマごとの時刻（自分のカモの記録と同じ、手元の時計の秒）
  * @param rect レースの絵の場所（CSS）
@@ -32,16 +42,13 @@ export function followPositions(
   fps: number,
 ): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
-  let at = 0;
   let current: { x: number; y: number } | null = null;
   // 場面の頭の FOLLOW_WARM_SEC 秒前から、カメラを動かしておく（前の場面から続くとき、つなぎめでカメラがはね戻らない。D354）
   const first = times[0] ?? 0;
   const warm = Array.from({ length: FOLLOW_WARM_SEC * fps }, (_, k) => first - FOLLOW_WARM_SEC + k / fps);
   for (const [k, w] of [...warm, ...times].entries()) {
-    while (at < mine.length - 1 && mine[at + 1]!.w <= w) at++;
-    const m = mine[at];
-    const cx = m ? rect.x + (m.x + MINE_CENTER.x) * RACE_DOT : rect.x + rect.width / 2;
-    const cy = m ? rect.y + (m.y + MINE_CENTER.y) * RACE_DOT : rect.y + rect.height / 2;
+    const c = mineAt(rect, mine, w) ?? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    const [cx, cy] = [c.x, c.y];
     const want = {
       x: clamp(cx - size.w / 2, rect.x, rect.x + rect.width - size.w),
       y: clamp(cy - size.h / 2, rect.y, rect.y + rect.height - size.h),

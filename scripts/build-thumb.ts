@@ -2,43 +2,62 @@
  * YouTube のサムネイル（1280×720）を描く（開発用。持ち主の「YouTube っぽいサムネイル。引きが欲しい」。D356）。
  * 画像生成は使わず、引退カードと同じ画素の板（src/pixel/raster.ts）・ドット文字・パレットで描く。
  * 左に引きの言葉を大きく（「得意を読んで／くちばし差／で勝つ。」。競馬の言葉は使わない。タイトルとは別のことを言う。D366）と、ロゴと「カモ育成レース」の札。
- * 右に縦のスマホで、KAMO CUP の写真判定（ゴールの線に自分のカモのくちばしがかかったところ）を4倍に（録画のコマを、パレットの色に合わせてはめる。「写真判定」の札）。
+ * 右に縦のスマホで、KAMO CUP の写真判定（ゴールの線に、自分のカモと相手の2羽のくちばしがかかったところ。S4 の NOSE と同じ四角）を5倍に（録画のコマを、パレットの色に合わせてはめる。「写真判定」の札）。
  * 自分のカモは「このカモ」の矢印で指す（ゲームの ▼ は、横 320 では7番と9番のどちらを指すか分からなかった。5回目の5組のレビュー）。
+ * コマと矢印の場所は、録画の記録（session.json）から出す（前はコマの番号と場所を手で書いていて、撮りなおすとずれても止まらなかった。6回目のレビュー。D368）。
  * 左下の大きなカモと後ろの光・紙ふぶき・「スマホで無料」の札は、飾りに見えて目が散るので外した（同じレビュー。D366）。
- * 使い方: npx tsx scripts/build-thumb.ts [出力の PNG] [スマホの画面にするコマ（1080×1920 の PNG）]
+ * 使い方: npx tsx scripts/build-thumb.ts [出力の PNG] [s4 の録画の session.json]
  */
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { PALETTES } from '../src/generated/art.ts';
 import { drawWordmark } from '../src/pixel/logo.ts';
 import { encodePng, Raster } from '../src/pixel/raster.ts';
 import { drawText, missingChars, textWidth } from '../src/pixel/text.ts';
+import { mineAt } from './rec-follow.ts';
+import { frameAt, localTimes, markTime, raceRectFor, type RecSession } from './rec-marks.ts';
 import { say } from './shorts-kit.ts';
-import { NOSE } from '../video/s4.ts';
+import { NOSE, NOSE_AT } from '../video/s4.ts';
 
 const OUT = process.argv[2] ?? 'docs/sns/youtube-thumb-guide.png';
-/** スマホの画面にするコマ（s4 の録画の、KAMO CUP のゴールで写真判定の札が出る直前。9番のくちばしがゴールの線にかかる。raw は git に入れない。D366）。 */
-const SCREEN = process.argv[3] ?? 'docs/sample/video/raw/s4/f-06681.png';
+/** s4 の録画の記録（raw は git に入れない）。スマホの画面にするのは、KAMO CUP のゴールで写真判定の札が出る直前（S4 の NOSE_AT と同じ）のコマ。 */
+const SESSION = JSON.parse(readFileSync(process.argv[3] ?? 'docs/sample/video/raw/s4/session.json', 'utf8')) as RecSession;
+const AT = markTime(SESSION.frames, SESSION.marks, 'cupGoal', 0, NOSE_AT);
+const SCREEN = frameAt(SESSION.frames, AT);
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
 /**
  * スマホの画面に映す、録画のコマの部分（CSS。ゴールの線と、くちばし差のカモたち）と、倍率と、縦のスマホの画面の左上。
  * 前は横向きのスマホに横長に入れて、7番がゴールの線の手前で「差」に見えなかった（5回目のレビュー）ので、D366 で線にかかるカモたちが入る縦長にした。
  */
 const CROP = NOSE;
-const ZOOM = 4;
-const PHONE = { x: 770, y: 36, w: CROP.w * ZOOM, h: CROP.h * ZOOM };
-/** 自分のカモ（9番）の、スマホの画面の中の場所（画素。矢印の先）。録画を撮りなおしたら、SCREEN のコマと一緒に見なおす（ずれても止まらない）。 */
-const MINE = { x: 208, y: 556 };
+const ZOOM = 5;
+const PHONE = { x: 780, y: 84, w: CROP.w * ZOOM, h: CROP.h * ZOOM };
+/** 矢印の先の、自分のカモの中心からのずれ（CSS。左の番号の札の手前・からだの高さのまん中）。 */
+const POINT_FROM_MINE = { x: -28, y: 12 };
+/** 「このカモ」の札の左の端（画素。引きの言葉の右・スマホの左）。 */
+const POINTER_X = 630;
+/** 自分のカモの、スマホの画面の中の場所（画素。矢印の先）。録画の記録から出し、画面の外なら止める。 */
+const MINE = (() => {
+  const rect = raceRectFor(SESSION, 'cupGoal');
+  // 自分のカモの記録は手元の時計（印と同じ物差し）なので、コマの時刻 AT をもどしてから引く（別の目のレビュー。D368）
+  const local = localTimes(SESSION.frames, AT, 1, 1)[0]!;
+  const c = rect && SESSION.mine ? mineAt(rect, SESSION.mine, local) : null;
+  if (!c) throw new Error('録画に、KAMO CUP の自分のカモの場所がありません');
+  const p = { x: Math.round((c.x + POINT_FROM_MINE.x - CROP.x) * ZOOM), y: Math.round((c.y + POINT_FROM_MINE.y - CROP.y) * ZOOM) };
+  if (p.x < 0 || p.y < 0 || p.x >= PHONE.w || p.y >= PHONE.h)
+    throw new Error(`自分のカモが、スマホの画面の外です（${String(p.x)}, ${String(p.y)}）。NOSE を見なおしてください`);
+  return p;
+})();
 const W = 1280;
 const H = 720;
 /** 引きの言葉（3行）と、ゲームだと分かる札と、矢印の札。 */
 const HOOK = ['得意を読んで', 'くちばし差', 'で勝つ。'];
 const BADGE = 'カモ育成レース';
 const MINE_LABEL = 'このカモ';
-/** スマホの画面の札（写真判定の決着）と、その上の端（画素。上のカモたちと7番のあいだの水の上）。 */
+/** スマホの画面の札（写真判定の決着）と、その上の端（画素。2羽の下の水の上）。 */
 const PHOTO = '写真判定';
-const PHOTO_Y = PHONE.y + 320;
+const PHOTO_Y = PHONE.y + PHONE.h - 84;
 
 /** 16進の色（#rrggbb）を、赤・緑・青の数に。 */
 function rgbOf(hex: string): [number, number, number] {
@@ -145,7 +164,7 @@ const r = new Raster(W, H, 'sky');
 r.rect(0, 640, W, 80, 'moss');
 r.rect(0, 640, W, 12, 'leaf');
 for (let k = 0; k < 32; k++) r.rect(20 + k * 40, 668 + (k % 2) * 24, 12, 12, 'leaf');
-// 縦のスマホに、写真判定のくちばし差（右。4倍）と「写真判定」の札（まん中の左。カモと線にかぶらない水の上）
+// 縦のスマホに、写真判定のくちばし差（右。5倍）と「写真判定」の札（下の左。カモと線にかぶらない水の上）
 drawPhone(r, colors);
 const pw = textWidth(PHOTO) * 3 + 28;
 r.rect(PHONE.x + 12 + 6, PHOTO_Y + 6, pw, 60, 'ink');
@@ -171,8 +190,8 @@ outlined(r, BADGE, 398, 38, 'white', 3);
 outlined(r, HOOK[0]!, 40, 140, 'white', 6);
 outlined(r, HOOK[1]!, 40, 260, 'yellow', 7);
 outlined(r, HOOK[2]!, 40, 390, 'yellow', 7);
-// 自分のカモを指す矢印（スマホの画面の9番へ）
-drawPointer(r, 420, PHONE.y + MINE.y - 32, PHONE.x + MINE.x - 8);
+// 自分のカモを指す矢印（スマホの画面の自分のカモへ）
+drawPointer(r, POINTER_X, PHONE.y + MINE.y - 32, PHONE.x + MINE.x);
 
 writeFileSync(OUT, await encodePng(r, colors, (raw) => Promise.resolve(new Uint8Array(deflateSync(raw)))));
 say(`サムネイル: ${OUT}`);

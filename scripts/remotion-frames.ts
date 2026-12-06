@@ -1,9 +1,9 @@
 /**
  * Remotion で組み立てる説明のショート（D346・D347）の材料を用意する（開発用）。
  * 録画（S1・S3・S4 は scripts/remotion-rec.ts、S2 は scripts/duck-video.ts の KEEP_RAW=1 の raw）の session.json から、
- * 台本（video/s1.ts・s2.ts・s3.ts）の場面ごとに 30コマ／秒のコマを選び、video/public/<ショート>/<場面>/<番号>.png に置く。
+ * 台本（video/s1.ts〜s4.ts）の場面ごとに 30コマ／秒のコマを選び、video/public/<ショート>/<場面>/<番号>.png に置く。
  * BGM（レースの曲）・効果音・ロゴも同じフォルダに置く。video/public は git に入れない（作りなおせるので）。
- * 使い方: npx tsx scripts/remotion-frames.ts <s1|s2|s3> <録画のフォルダ（session.json のあるところ）>
+ * 使い方: npx tsx scripts/remotion-frames.ts <s1|s2|s3|s4> <録画のフォルダ（session.json のあるところ）>
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';

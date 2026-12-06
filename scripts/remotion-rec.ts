@@ -125,13 +125,20 @@ async function begin(browser: Browser, base: string, id: string, pid: string): P
 /** 見えるところまで寄せて、少し待ってから押す（rec-server.ts の tap。待ちの初期値はこの道具のもの）。 */
 const tap = (p: Page, sel: string, before = BEAT_MS, after = BEAT_MS / 2): Promise<void> => tapSlow(p, sel, before, after);
 
-/** 要素を画面の上から TOP_GAP の高さへ動かす（なめらかに。切り出すところに、大事なところが来るように）。 */
-async function toTop(p: Page, sel: string): Promise<void> {
+/**
+ * 要素を画面の上から TOP_GAP の高さへ動かす（切り出すところに、大事なところが来るように）。
+ * ふだんはなめらかに動かして待つ。instant なら、すぐ動かして待たない（短いアニメを見のがさないように。D368）。
+ */
+async function toTop(p: Page, sel: string, instant = false): Promise<void> {
+  const behavior: ScrollBehavior = instant ? 'instant' : 'smooth';
   await p
     .locator(sel)
     .first()
-    .evaluate((element, gap) => window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - gap, behavior: 'smooth' }), TOP_GAP);
-  await p.waitForTimeout(BEAT_MS);
+    .evaluate((element, [gap, how]) => window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - gap, behavior: how }), [
+      TOP_GAP,
+      behavior,
+    ] as const);
+  if (!instant) await p.waitForTimeout(BEAT_MS);
 }
 
 /** 結果の画面から、次の出走前の画面まで進む（勝ち上がりの画面や今日のカモの画面をはさむことがある）。 */
@@ -394,6 +401,8 @@ const CLIMB_STEPS_MAX = 120;
 /** 出走前の見せ場（自分で選ぶを押したあと・調教の手ごたえが出たあと）。 */
 interface Show {
   afterManual?: () => Promise<void>;
+  /** 調教を決めた直後（調教の短いアニメ（1.5秒）が流れているあいだ）。 */
+  onMini?: () => Promise<void>;
   afterTrain?: () => Promise<void>;
 }
 
@@ -405,7 +414,10 @@ async function pickTurn(s: Session, t: TurnChoice, show: Show = {}): Promise<voi
   await show.afterManual?.();
   if ((await p.$$('[data-o]')).length > 1) await tap(p, `[data-o="${String(t.option)}"]`);
   await tap(p, `[data-t="${t.training}"]`);
-  await tap(p, '[data-t-ok]');
+  if (show.onMini) {
+    await tap(p, '[data-t-ok]', BEAT_MS, 0);
+    await show.onMini();
+  } else await tap(p, '[data-t-ok]');
   await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   await p.waitForTimeout(TRAIN_ANIM_MS);
   await show.afterTrain?.();
@@ -467,6 +479,11 @@ async function s4Debut(s: Session, plan: StoryPlan): Promise<void> {
 async function s4Read(s: Session, plan: StoryPlan): Promise<void> {
   const p = s.page;
   await pickTurn(s, plan.turns[1]!, {
+    // ふれあうのアニメ（夕方の水べでカモが近づき、ハートが上がる）。画面の下のほうで流れて映らなかったので、すぐ上へ動かす（6回目のレビューの「ふれあうが字だけ」）
+    onMini: async () => {
+      await toTop(p, '[data-mini-train]', true);
+      s.mark('fureai2');
+    },
     // ふれあうで「信頼が上がった」とハートが出たところ（D366）
     afterTrain: async () => {
       await toTop(p, '.trust-up');

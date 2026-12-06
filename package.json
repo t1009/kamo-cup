@@ -27,7 +27,7 @@
     "prepare": "lefthook install",
     "video:frames": "tsx scripts/remotion-frames.ts",
     "video:studio": "remotion studio video/index.ts --public-dir=video/public",
-    "video:rec": "tsx scripts/remotion-rec.ts",
+    "video:rec": "npm run build && tsx scripts/remotion-rec.ts",
     "video:s1": "remotion render video/index.ts S1 docs/sample/video/kamo-cup-shorts-s1.mp4 --public-dir=video/public",
     "video:s2": "remotion render video/index.ts S2 docs/sample/video/kamo-cup-shorts-s2.mp4 --public-dir=video/public",
     "video:s3": "remotion render video/index.ts S3 docs/sample/video/kamo-cup-shorts-s3.mp4 --public-dir=video/public",

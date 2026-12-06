@@ -3,7 +3,7 @@
  * 録画のカモは、画面の「おまかせ」と同じ選び方で遊ぶ（1戦目は3タップ・2戦目は信頼0なのでふれあう・3戦目からは読みメモの合いそうで選ぶ）。
  */
 import { describe, expect, it } from 'vitest';
-import { findStoryPlan, isPhoto, screenPick, READ_RACE } from '../scripts/story-plan.ts';
+import { clearClue, findStoryPlan, isPhoto, screenPick, READ_RACE } from '../scripts/story-plan.ts';
 import { autoFood } from '../src/core/duckauto.ts';
 import { trainAdvice } from '../src/core/duckpreptip.ts';
 import { newCareer, raceOptions, type Career } from '../src/core/duckrace.ts';
@@ -32,6 +32,14 @@ describe('画面のおまかせと同じ選び方（D365）', () => {
     const k = seconds.findIndex((c) => c.stage === 'maiden' && c.motivation >= 0);
     expect(k).toBeGreaterThanOrEqual(0);
     expect(screenPick(seconds[k]!, `story-${String(k)}`).training).toBe('fureai');
+  });
+
+  it('1戦目の手がかりがはっきりしているのは、いちばんよい区間と、ほかの区間の順位が CLEAR_GAP 以上はなれているとき（6回目のレビューの「陸3位・水2位は差が1つ」）', () => {
+    expect(clearClue([5, 1, 4])).toBe(true);
+    expect(clearClue([3, 2, 0])).toBe(false);
+    expect(clearClue([4, 1, 2])).toBe(false);
+    expect(clearClue([0, 1, 0])).toBe(false);
+    expect(clearClue([5, 5, 6])).toBe(false);
   });
 
   it('写真判定になるのは、1着と2着の差がレースの絵で0.6コマより小さいとき', () => {
