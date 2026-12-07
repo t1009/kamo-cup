@@ -1789,8 +1789,8 @@ export function simulateRace(
         if (wz.includes('mizukaki') && sec === 'swim') v += Math.max(0, MEIJIN.per * (a.swim - MEIJIN.from));
         if (wz.includes('tsubasa') && sec === 'fly') v += Math.max(0, MEIJIN.per * (a.fly - MEIJIN.from));
         if (wz.includes('serikachi') && prog > PHASE.duel && nearest(i, true) <= DUEL_GAP) v += SERIKACHI_SPEED;
-        // 版11の新しいわざ（D372）。持っていなければ計算しない。めったに出ないわざは、効いたときに実況が名前を呼ぶ
-        if (rules >= WAZA50_RULES && hasNewWaza(wz)) {
+        // 版11のわざ（D372）。わざがなければ計算しない（D373 から、前のスタートダッシュにも少し足す）。めったに出ないわざは、効いたときに実況が名前を呼ぶ
+        if (rules >= WAZA50_RULES && wz.length > 0) {
           const x = wazaTick(i, prog, sec, rankNow[i]!);
           v += wazaSpeedV11(wz, x);
           for (const w of e.isPlayer ? wz.filter((k) => isRareWaza(k) && wazaScene(k, x) > 0 && !talked.has(`${String(i)}:w:${k}`)) : []) {
@@ -3377,13 +3377,13 @@ export function nextField(
       const wazaCond =
         (wz.includes('oobutai') && c.stage === 'kessho' ? WAZA_COND : 0) +
         (wz.includes('okiagari') && lastRace && badPlace(lastRace.place, lastRace.clues?.size) ? WAZA_COND : 0) +
-        // 版11の、調子で効くわざ（D372）
-        (rulesOf(c) >= WAZA50_RULES && hasNewWaza(wz)
+        (rulesOf(c) >= WAZA50_RULES && hasNewWaza(wz) // 版11の、調子で効くわざ（D372）
           ? wazaCondV11(wz, {
               graded: classIndex(c.stage) >= classIndex('junkessho'),
+              gradedRace: classIndex(grade) >= classIndex('junkessho'),
               g1: grade === 'kessho',
               up: classIndex(grade) > classIndex(c.stage),
-              low: c.motivation <= -1,
+              notHigh: c.motivation <= 0,
               prevPlaces: c.races.map((x) => x.place),
             })
           : 0);

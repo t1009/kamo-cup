@@ -1,9 +1,20 @@
 /**
  * わざを50種類に（D372。持ち主の「もうちょっと置いてほしい。50種類くらいで、よく出るわざ・稀に出るわざ」）のテスト。
- * 版11（12/07 の卵）から。前の日の卵は、前の10種類のまま同じに再現する。
+ * 版11（12/14 の卵）から。前の日の卵は、前の10種類のまま同じに再現する。
  */
 import { describe, expect, it } from 'vitest';
-import { ALL_COURSES, VARIED_COURSES, hashSeed, learnWaza, newCareer, nextField, simulateRace, WAZA50_RULES, type RaceRecord } from '../src/core/duckrace.ts';
+import {
+  ALL_COURSES,
+  VARIED_COURSES,
+  hashSeed,
+  learnWaza,
+  newCareer,
+  nextField,
+  simulateRace,
+  WAZA50_RULES,
+  type Career,
+  type RaceRecord,
+} from '../src/core/duckrace.ts';
 import {
   WAZA,
   WAZA_NAME,
@@ -15,6 +26,7 @@ import {
   FLASH_ONLY,
   wazaScene,
   wazaCondOf,
+  wazaCondV11,
   isOldWaza,
   wazaCardOf,
   swimFlyEdge,
@@ -26,11 +38,12 @@ import {
 import { playTurn } from '../src/core/duckturn.ts';
 import { screenPick } from '../scripts/story-plan.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
+import { pageHtml } from '../src/web/duck/pages.ts';
 import { missingChars } from '../src/pixel/text.ts';
 
-/** 版11の日（12/07 の卵）と、その前の日。 */
-const V11 = '2026-12-07';
-const V10 = '2026-12-06';
+/** 版11の日（12/14 の卵。D373 で 12/07 から変えた）と、その前の日。 */
+const V11 = '2026-12-14';
+const V10 = '2026-12-13';
 
 /** どの条件も満たさない、ふつうの1戦の事実（over で変えたいところだけ上書きする）。 */
 const facts = (over: Partial<WazaFacts>): WazaFacts => ({
@@ -146,6 +159,8 @@ describe('レースの出来事で覚えるわざの条件（D372）', () => {
     expect(can(facts({ place: 1, pace: 'slow' }))).toContain('nonbiri');
     expect(can(facts({ place: 1, pace: 'high' }))).toContain('highpace');
     expect(can(facts({ place: 3, weather: 'ame', going: 'omo' }))).toContain('doshaburi');
+    expect(can(facts({ place: 3, weather: 'ame', going: 'yayaomo' }))).toContain('doshaburi');
+    expect(can(facts({ place: 3, weather: 'ame', going: 'ryo' }))).not.toContain('doshaburi');
     expect(can(facts({ place: 1, margin: 1.2 }))).toContain('hitoritabi');
     expect(can(facts({ place: 1, firstRank: 4 }))).toContain('makuri');
     expect(can(facts({ place: 2, prevPlaces: [6] }))).toContain('makenki');
@@ -262,15 +277,15 @@ describe('新しいわざの効き目（場面でだけ速い）', () => {
     expect(wazaScene('sanbyoshi', tick({}))).toBeLessThan(wazaScene('kuchibashi', tick({ duel: true, phase: 'final' })));
   });
 
-  it('めったに出ないわざほど、効く場面での効き目が大きい', () => {
-    expect(wazaScene('hidamari', tick({ weather: 'hare' }))).toBeLessThan(wazaScene('tobitachi', tick({ sec: 'fly', justIn: true })));
-    expect(wazaScene('tobitachi', tick({ sec: 'fly', justIn: true }))).toBeLessThan(wazaScene('kirifuda', tick({ lead: true, phase: 'late' })));
-    expect(wazaScene('kirifuda', tick({ lead: true, phase: 'late' }))).toBeLessThan(wazaScene('nagareboshi', tick({ phase: 'final' })));
+  it('めったに出ないわざほど、効く場面での効き目が大きい（強さの倍率が 1 のわざで比べる。D373）', () => {
+    expect(wazaScene('uchimawari', tick({ rail: true }))).toBeLessThan(wazaScene('highpace', tick({ pace: 'high' })));
+    expect(wazaScene('highpace', tick({ pace: 'high' }))).toBeLessThan(wazaScene('kuchibashi', tick({ duel: true, phase: 'final' })));
+    expect(wazaScene('kuchibashi', tick({ duel: true, phase: 'final' }))).toBeLessThan(wazaScene('nagareboshi', tick({ phase: 'final' })));
   });
 
   it('調子で効くわざ（逆境の星・番狂わせ・反撃ののろし・無敗の誇り・伝説の羽ばたき）は、その場面で調子が上がる', () => {
-    const base: WazaCondContext = { graded: false, g1: false, up: false, low: false, prevPlaces: [] };
-    expect(wazaCondOf('gyakkyo')?.({ ...base, low: true })).toBe(true);
+    const base: WazaCondContext = { graded: false, gradedRace: false, g1: false, up: false, notHigh: false, prevPlaces: [] };
+    expect(wazaCondOf('gyakkyo')?.({ ...base, notHigh: true })).toBe(true);
     expect(wazaCondOf('gyakkyo')?.(base)).toBe(false);
     expect(wazaCondOf('bankuruwase')?.({ ...base, up: true })).toBe(true);
     expect(wazaCondOf('noroshi')?.({ ...base, prevPlaces: [1, 4, 5] })).toBe(true);
@@ -279,6 +294,66 @@ describe('新しいわざの効き目（場面でだけ速い）', () => {
     expect(wazaCondOf('densetsu')?.({ ...base, g1: true })).toBe(true);
     expect(wazaCondOf('densetsu')?.(base)).toBe(false);
     expect(wazaCondOf('hidamari')).toBeNull();
+  });
+});
+
+describe('わざのバランス（D373。どのわざも、ほんとうのレースで効く場面がある）', () => {
+  it('着地上手は、空から降りたすぐあとと、空の区間でゴールする前で速い（空から陸のコースはない）', () => {
+    expect(wazaScene('chakuchi', tick({ sec: 'swim', prevSec: 'fly', justIn: true }))).toBeGreaterThan(0);
+    expect(wazaScene('chakuchi', tick({ sec: 'fly', lastLeg: true, phase: 'final' }))).toBeGreaterThan(0);
+    expect(wazaScene('chakuchi', tick({ sec: 'fly', phase: 'final' }))).toBe(0);
+  });
+
+  it('カワセミ飛びは、水と空の境目のあとの区間のあいだずっと速い', () => {
+    expect(wazaScene('kawasemi', tick({ sec: 'fly', prevSec: 'swim' }))).toBeGreaterThan(0);
+    expect(wazaScene('kawasemi', tick({ sec: 'run', prevSec: 'swim' }))).toBe(0);
+  });
+
+  it('どしゃぶりは、ぬかるんだ日に速く、雨ならもっと速い', () => {
+    const muddy = wazaScene('doshaburi', tick({ going: 'yayaomo' }));
+    expect(muddy).toBeGreaterThan(0);
+    expect(wazaScene('doshaburi', tick({ going: 'omo', weather: 'ame' }))).toBeGreaterThan(muddy);
+    expect(wazaScene('doshaburi', tick({ weather: 'ame' }))).toBe(0);
+  });
+
+  it('逆境の星は、やる気がふつうでも効く。伝説の羽ばたきは、重賞でも効く（G1 ほどではない）', () => {
+    const base: WazaCondContext = { graded: false, gradedRace: false, g1: false, up: false, notHigh: false, prevPlaces: [] };
+    expect(wazaCondV11(['gyakkyo'], { ...base, notHigh: true })).toBeGreaterThan(0);
+    expect(wazaCondV11(['densetsu'], { ...base, gradedRace: true })).toBeGreaterThan(0);
+    expect(wazaCondV11(['densetsu'], { ...base, graded: true })).toBe(0);
+    expect(wazaCondV11(['densetsu'], { ...base, gradedRace: true, g1: true })).toBeGreaterThan(wazaCondV11(['densetsu'], { ...base, gradedRace: true }));
+  });
+
+  it('版11は、スタートダッシュ（前からのわざ）もスタートで少し速い', () => {
+    expect(wazaScene('dash', tick({ phase: 'start' }))).toBeGreaterThan(0);
+    expect(wazaScene('dash', tick({ phase: 'mid' }))).toBe(0);
+  });
+
+  it('逆境の星は、やる気がふつう（0）のカモの、出走表の調子を上げる。やる気が高いときは上げない', () => {
+    const egg = newCareer(V11, 'gyakkyo', 0);
+    /** やる気 m で、わざ ws を持つカモの、出走表の自分の調子。 */
+    const condOf = (m: Career['motivation'], ws: Waza[]): number =>
+      nextField({ ...egg, motivation: m, waza: ws }, 'gyakkyo', 'run').field.find((entrant) => entrant.isPlayer)!.cond;
+    expect(condOf(0, ['gyakkyo'])).toBeGreaterThan(condOf(0, []));
+    expect(condOf(1, ['gyakkyo'])).toBe(condOf(1, []));
+  });
+
+  it('版11は、スタートダッシュだけ持つカモも走りが変わる（わざのない出走表は、版10と同じ）', () => {
+    const { field, option } = nextField(newCareer(V11, 'dash-v11', 0), 'dash-v11', 'run');
+    const noWaza: Waza[] = [];
+    const dashOnly: Waza[] = ['dash'];
+    const none = field.map((entrant) => ({ ...entrant, waza: noWaza }));
+    const dash = field.map((entrant) => ({ ...entrant, waza: entrant.isPlayer ? dashOnly : noWaza }));
+    /** 出走表 f を版 rules で走らせた、ゴールの tick。 */
+    const finish = (f: typeof field, rules: number) => simulateRace(f, option.seed, option.course, option.weather, false, 'ryo', rules).finish;
+    expect(finish(none, WAZA50_RULES)).toEqual(finish(none, WAZA50_RULES - 1));
+    expect(finish(dash, WAZA50_RULES)).not.toEqual(finish(dash, WAZA50_RULES - 1));
+  });
+
+  it('着地上手が効くコースがある（空のあとに区間があるか、空でゴールする）', () => {
+    const kinds = [...ALL_COURSES, ...VARIED_COURSES].map((c) => c.segments.map((g) => g.kind));
+    expect(kinds.some((k) => k.at(-1) === 'fly')).toBe(true);
+    expect(kinds.some((k) => k.slice(0, -1).includes('fly'))).toBe(true);
   });
 });
 
@@ -320,5 +395,14 @@ describe('版10までの卵は、わざを50種類にする前と同じに育つ
       fingerprint += JSON.stringify([c.stage, c.waza, c.kotsu, c.races.map((r) => [r.place, r.splits, r.margin, r.learned])]);
     }
     expect(hashSeed(fingerprint)).toBe(BEFORE[day]);
+  });
+});
+
+describe('遊び方の「わざ」の文は、決まりの版に合わせる（D373）', () => {
+  it('版11の日は「50種類」と書き、それより前の日は書かない（日本語・英語）', () => {
+    expect(pageHtml('how', '', '', false, V11)).toContain('50種類');
+    expect(pageHtml('how', '', '', false, V10)).not.toContain('50種類');
+    expect(pageHtml('how', '', '', true, V11)).toContain('There are 50');
+    expect(pageHtml('how', '', '', true, V10)).not.toContain('There are 50');
   });
 });

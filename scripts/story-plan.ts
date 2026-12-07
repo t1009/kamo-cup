@@ -7,9 +7,11 @@
  * レース・調教・エサは画面の「おまかせ」と同じ選び方（src/core/duckauto.ts と trainAdvice）。作戦は、選べるレースではいつも先行
  * （画面のおまかせは出走表から作戦の目安を出すが、ここでは手順を短く決めるため。動画では作戦を選ぶところを見せない）。
  * 本当の能力は、手がかりが答えと合うかを確かめるときと、読んで選ぶ場面のあとの勝ち上がり（動画では選ぶところを見せない）にだけ使う。
+ * わざの道具（scripts/waza-odds.ts・waza-power.ts）が使う、おまかせで引退まで育てる raiseCareer もここに置く（D373）。
  */
 import { autoFood, autoOption } from '../src/core/duckauto.ts';
 import { keySection, optionFit, readMemo, trustOf } from '../src/core/duckmemo.ts';
+import { nextDate } from '../src/core/duckevent.ts';
 import { trainAdvice } from '../src/core/duckpreptip.ts';
 import {
   BASE_FOODS,
@@ -78,6 +80,33 @@ export function screenPick(c: Career, key: string, readAll = false): TurnChoice 
   const fav = c.ability.fav;
   if (readAll && fav && validChoice(c, key, { ...pick, food: fav })) return { ...pick, food: fav };
   return pick;
+}
+
+/**
+ * その日の卵を、選び方 pick（なければ画面のおまかせ）で引退まで育てる（わざの出方と強さを測る道具が使う。D373）。
+ * 各回の前に、そのカモと選び方で onTurn を呼ぶ。maxTurns 戦で止める（引退しないカモで止まらないように）。
+ */
+export function raiseCareer(
+  day: string,
+  key: string,
+  maxTurns: number,
+  onTurn?: (c: Career, choice: TurnChoice) => void,
+  pick: (c: Career, key: string) => TurnChoice = screenPick,
+): Career {
+  let c = newCareer(day, key);
+  for (let turn = 0; c.stage !== 'retired' && turn < maxTurns; turn++) {
+    const choice = pick(c, key);
+    onTurn?.(c, choice);
+    c = playTurn(c, key, choice).career;
+  }
+  return c;
+}
+
+/** start の日から n 日ぶんの日付（start を入れて）。 */
+export function daysFrom(start: string, n: number): string[] {
+  const out = [start];
+  while (out.length < n) out.push(nextDate(out.at(-1)!));
+  return out;
 }
 
 /** いちばん得意な区間（本当の能力。答え合わせに使う）。 */

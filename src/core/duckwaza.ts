@@ -107,10 +107,10 @@ const TABLE: Record<Waza, { name: string; note: string; rank: WazaRank }> = {
   nigeashi: { name: '逃げ足', note: '最初の区間がいちばん速く、1着 → 先頭を走っていると速い', rank: 'common' },
   nigiyaka: { name: 'にぎやか好き', note: '8羽以上のレースで1着 → 頭数が多いレースで速い', rank: 'uncommon' },
   tobitachi: { name: '飛び立ち上手', note: '水と空の区間がどちらも1位 → 空の区間に入ったすぐあとで速い', rank: 'uncommon' },
-  chakuchi: { name: '着地上手', note: '空と陸の区間がどちらも1位 → 空から陸に入ったすぐあとで速い', rank: 'uncommon' },
+  chakuchi: { name: '着地上手', note: '空と陸の区間がどちらも1位 → 空から降りたすぐあとと、空でゴールする前で速い', rank: 'uncommon' },
   nonbiri: { name: 'のんびりペース', note: 'スローペースのレースで1着 → スローペースで速い', rank: 'uncommon' },
   highpace: { name: 'ハイペース上等', note: 'ハイペースのレースで1着 → ハイペースで速い', rank: 'uncommon' },
-  doshaburi: { name: 'どしゃぶり', note: '雨で重のレースで3着以内 → 雨で重の日に速い', rank: 'uncommon' },
+  doshaburi: { name: 'どしゃぶり', note: '雨でぬかるんだレースで3着以内 → やや重・重の日に速く、雨ならもっと速い', rank: 'uncommon' },
   kyakuryoku: { name: '脚力自慢', note: '走りこみのコツ（ときどき） → 後半の陸で速い', rank: 'uncommon' },
   moguri: { name: 'もぐり名人', note: '泳ぎこみのコツ（ときどき） → 水で、すぐ前にカモがいると速い', rank: 'uncommon' },
   kakku: { name: '滑空名人', note: '飛びこみのコツ（ときどき） → 後半の空で速い', rank: 'uncommon' },
@@ -123,14 +123,18 @@ const TABLE: Record<Waza, { name: string; note: string; rank: WazaRank }> = {
   sanbyoshi: { name: '三拍子', note: '陸・水・空の区間がすべて1位で1着 → どの区間でも少し速い', rank: 'rare' },
   arashi: { name: '嵐の申し子', note: '風のレースで、空の区間が1位で1着 → 風の日の空で速く、突風を味方にする', rank: 'rare' },
   niji: { name: '虹の羽', note: '晴れ・雨・風のレースで、それぞれ1着 → 得意でない天気の日に速い', rank: 'rare' },
-  gyakkyo: { name: '逆境の星', note: 'やる気が低いときに1着 → やる気が低いと調子が上がる', rank: 'rare' },
+  gyakkyo: { name: '逆境の星', note: 'やる気が低いときに1着 → やる気がふつう以下のとき調子が上がる', rank: 'rare' },
   bankuruwase: { name: '番狂わせ', note: '格上のレースで1着 → 格上のレースで調子が上がる', rank: 'rare' },
   kirifuda: { name: '切り札', note: '3連勝 → 後半に先頭だと速い', rank: 'rare' },
   noroshi: { name: '反撃ののろし', note: '4着以下が2回続いたあとに1着 → 4着以下が2回続くと調子が上がる', rank: 'rare' },
-  kawasemi: { name: 'カワセミ飛び', note: '水と空の境目があるコースで、水と空の区間がどちらも1位、1秒以上の差で1着 → 水と空の境目で大きく速い', rank: 'rare' },
+  kawasemi: {
+    name: 'カワセミ飛び',
+    note: '水と空の境目があるコースで、水と空の区間がどちらも1位、1秒以上の差で1着 → 水と空の境目のあとの区間で大きく速い',
+    rank: 'rare',
+  },
   muhai: { name: '無敗の誇り', note: '負けなしで重賞へ → 重賞と G1 で調子が上がる', rank: 'rare' },
   suiriku: { name: '水陸両用', note: '陸と水の区間がどちらも1位で1着 → 陸と水で少し速い', rank: 'rare' },
-  densetsu: { name: '伝説の羽ばたき', note: 'G1 を1秒以上の差で1着 → G1 と KAMO CUP で調子が上がる', rank: 'legend' },
+  densetsu: { name: '伝説の羽ばたき', note: 'G1 を1秒以上の差で1着 → 重賞で調子が上がり、G1 と KAMO CUP ではもっと上がる', rank: 'legend' },
   fushicho: { name: '不死鳥', note: '未勝利戦を5戦以上かかって抜けて、重賞で1着 → 後半に後ろにいると、大きく速い', rank: 'legend' },
   meikyo: { name: '明鏡止水', note: 'とてもかしこいカモが G1 で1着 → 後半で速い', rank: 'legend' },
   inazuma: { name: 'いなずま', note: '最初の区間がいちばん速く、2秒以上の差で1着 → 出だしとゴール前で速い', rank: 'legend' },
@@ -286,7 +290,7 @@ export const WAZA_LEARN: Partial<Record<Waza, (f: WazaFacts) => boolean>> = {
   chakuchi: (f) => f.ranks.fly === 1 && f.ranks.run === 1,
   nonbiri: (f) => f.pace === 'slow' && win(f),
   highpace: (f) => f.pace === 'high' && win(f),
-  doshaburi: (f) => f.weather === 'ame' && f.going === 'omo' && top3(f),
+  doshaburi: (f) => f.weather === 'ame' && f.going !== 'ryo' && top3(f),
   hitoritabi: (f) => win(f) && (f.margin ?? 0) >= LEARN.bigWin,
   makuri: (f) => fromBack(f) && win(f),
   makenki: (f) => top3(f) && f.prevPlaces.length > 0 && f.prevPlaces.at(-1)! - f.place >= LEARN.rise,
@@ -328,17 +332,17 @@ const WAZA_PICK = {
 } as const;
 /**
  * わざごとの重みのかけ算（段の重みにかける）。条件を満たしやすいわざは小さく、満たしにくいわざは大きくして、
- * 同じ段のわざが同じくらい出るようにした（scripts/waza-odds.ts で、おまかせで引退まで600羽を育てて見た）。
+ * 同じ段のわざが同じくらい出るようにした（scripts/waza-odds.ts で、おまかせで引退まで育てて見た。D373 で、14日ぶん2100羽で見なおした）。
  */
 const TUNE: Partial<Record<Waza, number>> = {
-  amekosha: 0.7,
+  amekosha: 0.5,
   uchimawari: 0.5,
   nakadarumi: 0.6,
   kuyashi: 0.8,
-  hidamari: 4,
+  hidamari: 5,
   nigeashi: 2,
-  ushirokara: 2,
-  kazeyoke: 2.5,
+  ushirokara: 3,
+  kazeyoke: 4,
   dorokko: 3,
   serikachi: 0.7,
   makenki: 0.3,
@@ -346,18 +350,22 @@ const TUNE: Partial<Record<Waza, number>> = {
   highpace: 2,
   tobitachi: 2,
   chakuchi: 2,
-  hitoritabi: 2,
-  doshaburi: 3,
-  makuri: 3,
+  hitoritabi: 4,
+  doshaburi: 1.2,
+  makuri: 5,
   oobutai: 1.5,
-  kuchibashi: 0.5,
+  kuchibashi: 0.25,
   suiriku: 0.5,
   sanbyoshi: 3,
   gyakkyo: 3,
-  oomakuri: 2,
+  oomakuri: 4,
   niji: 2,
-  noroshi: 2,
-  muhai: 2,
+  noroshi: 0.8,
+  muhai: 4,
+  norikae: 3,
+  kirifuda: 3,
+  kawasemi: 3,
+  bankuruwase: 2,
 };
 /** 条件のゆるいわざ（最初・最後の区間がいちばん速い）。 */
 const LOOSE: ReadonlySet<Waza> = new Set<Waza>(['suashi', 'dash']);
@@ -495,8 +503,56 @@ const WIDE = 0.4;
 /** 後半（中ほどのあと）か。 */
 const late = (x: WazaTick): boolean => x.phase === 'late' || x.phase === 'final';
 
-/** 新しいわざの効く場面（返す数は、段の速さにかける割合。0 は効かない）。前の10種類と、調子で効くわざはない。 */
+/** 半分だけ効く場面の割合（どしゃぶりの雨でないぬかるみ・伝説の羽ばたきの G1 でない重賞）。 */
+const HALF = 0.5;
+
+/**
+ * わざごとの強さの倍率（D373）。効く場面が少ないわざは大きく、広いわざは小さくして、1戦あたりの効き目（着順の上がり）を段ごとにそろえる。
+ * めやすは、よく出る 0.05・ときどき 0.07・めったに出ない 0.10・まぼろし 0.15 着（scripts/waza-power.ts で、おまかせで育てる14日ぶんの場面で測った）。
+ * 人が選べる場面で効くわざは、おまかせでは弱く出るので、選んだときも測った: 後ろから行くわざ（後ろから・追い上げ上手・大逆転・不死鳥）は、
+ * 先行（おまかせ）と差しで測った平均をめやすに。番狂わせ・伝説の羽ばたきは、格上の札をいつも選ぶ形でもめやすを超えないように。
+ */
+const POWER: Partial<Record<Waza, number>> = {
+  dash: 1.5,
+  hidamari: 0.9,
+  dorokko: 3,
+  kazeyoke: 0.7,
+  nakadarumi: 2.5,
+  norikae: 3,
+  kuyashi: 4,
+  ushirokara: 1.2,
+  tobitachi: 4,
+  chakuchi: 1.6,
+  nonbiri: 0.6,
+  kyakuryoku: 1.8,
+  moguri: 1.6,
+  meiso: 2.5,
+  hitoritabi: 3,
+  makuri: 5,
+  makenki: 0.6,
+  oomakuri: 1.3,
+  sanbyoshi: 0.85,
+  arashi: 2,
+  niji: 0.4,
+  kirifuda: 1.4,
+  muhai: 0.75,
+  bankuruwase: 1.5,
+  densetsu: 1.2,
+  fushicho: 1.6,
+  meikyo: 0.45,
+  inazuma: 0.85,
+  gyakkyo: 2,
+  kawasemi: 1.6,
+};
+/** わざ w の強さの倍率（表になければ 1）。 */
+const powerOf = (w: Waza): number => POWER[w] ?? 1;
+
+/**
+ * わざの効く場面（返す数は、段の速さにかける割合。0 は効かない）。前の10種類はスタートダッシュだけ（版11で、前の効き目に少し足す。D373）。
+ * 調子で効くわざはない。
+ */
 const SCENE: Partial<Record<Waza, (x: WazaTick) => number>> = {
+  dash: (x) => +(x.phase === 'start'),
   hidamari: (x) => +(x.weather === 'hare'),
   dorokko: (x) => +(x.going !== 'ryo' && x.sec === 'run'),
   kazeyoke: (x) => +x.draft,
@@ -508,10 +564,10 @@ const SCENE: Partial<Record<Waza, (x: WazaTick) => number>> = {
   nigeashi: (x) => +x.lead,
   nigiyaka: (x) => (x.size >= LEARN.crowd ? WIDE : 0),
   tobitachi: (x) => +(x.sec === 'fly' && x.justIn),
-  chakuchi: (x) => +(x.sec === 'run' && x.prevSec === 'fly' && x.justIn),
+  chakuchi: (x) => +((x.prevSec === 'fly' && x.justIn) || (x.sec === 'fly' && x.lastLeg && x.phase === 'final')),
   nonbiri: (x) => +(x.pace === 'slow'),
   highpace: (x) => +(x.pace === 'high'),
-  doshaburi: (x) => +(x.weather === 'ame' && x.going === 'omo'),
+  doshaburi: (x) => +(x.going !== 'ryo') * (HALF + HALF * +(x.weather === 'ame')),
   kyakuryoku: (x) => +(x.sec === 'run' && late(x)),
   moguri: (x) => +(x.sec === 'swim' && x.draft),
   kakku: (x) => +(x.sec === 'fly' && late(x)),
@@ -525,7 +581,7 @@ const SCENE: Partial<Record<Waza, (x: WazaTick) => number>> = {
   arashi: (x) => +(x.weather === 'kaze' && x.sec === 'fly'),
   niji: (x) => +(x.weather !== x.favWeather),
   kirifuda: (x) => +(x.lead && late(x)),
-  kawasemi: (x) => +(x.justIn && ((x.sec === 'fly' && x.prevSec === 'swim') || (x.sec === 'swim' && x.prevSec === 'fly'))),
+  kawasemi: (x) => +((x.sec === 'fly' && x.prevSec === 'swim') || (x.sec === 'swim' && x.prevSec === 'fly')),
   suiriku: (x) => (x.sec === 'run' || x.sec === 'swim' ? WIDE : 0),
   fushicho: (x) => +(x.back && late(x)),
   meikyo: (x) => +late(x),
@@ -537,10 +593,10 @@ const SCENE: Partial<Record<Waza, (x: WazaTick) => number>> = {
 /** わざ w の、この tick の速さ（効く場面でなければ 0）。 */
 export function wazaScene(w: Waza, x: WazaTick): number {
   const f = SCENE[w];
-  return f ? f(x) * WAZA_SPEED[WAZA_RANK[w]] : 0;
+  return f ? f(x) * WAZA_SPEED[WAZA_RANK[w]] * powerOf(w) : 0;
 }
 
-/** 新しいわざがあれば、この tick の速さの合計（前の10種類は duckrace.ts が前のまま足す）。 */
+/** わざの、この tick の速さの合計（版11。前の10種類の効き目は duckrace.ts が前のまま足し、ここはスタートダッシュの上乗せと新しいわざ）。 */
 export function wazaSpeedV11(ws: readonly Waza[], x: WazaTick): number {
   let v = 0;
   for (const w of ws) v += wazaScene(w, x);
@@ -549,40 +605,44 @@ export function wazaSpeedV11(ws: readonly Waza[], x: WazaTick): number {
 
 /** 前の10種類のわざか。 */
 export const isOldWaza = (w: Waza): boolean => (WAZA_V1 as readonly string[]).includes(w);
-/** 新しい40種類のわざを持っているか（持っていなければ、レースの計算を前のままにする）。 */
+/** 新しい40種類のわざを持っているか（持っていなければ、出走表の調子の計算を前のままにする）。 */
 export const hasNewWaza = (ws: readonly Waza[] | undefined): boolean => !!ws?.some((w) => !isOldWaza(w));
 
 /** 調子で効くわざの場面（走る前に決まる。出走表を作るときに見る）。 */
 export interface WazaCondContext {
-  /** カモのクラスが重賞より上か。 */
+  /** カモのクラスが重賞より上か（無敗の誇り）。 */
   graded: boolean;
+  /** レースの格が重賞（G3）より上か（伝説の羽ばたき。D373）。 */
+  gradedRace: boolean;
   /** G1 か KAMO CUP か。 */
   g1: boolean;
   /** 格上のレースか。 */
   up: boolean;
-  /** やる気が低いか。 */
-  low: boolean;
+  /** やる気がふつう以下か（逆境の星。D373 で、ふつうのときも入れた。覚え方の WazaFacts.low は「低い」のまま）。 */
+  notHigh: boolean;
   /** それまでの着順（古い順）。 */
   prevPlaces: readonly number[];
 }
 /** 調子で効くわざの、その場面か。 */
-const COND: Partial<Record<Waza, (x: WazaCondContext) => boolean>> = {
-  gyakkyo: (x) => x.low,
-  bankuruwase: (x) => x.up,
-  noroshi: (x) => lossRunOf(x.prevPlaces, LEARN.lossRun),
-  muhai: (x) => x.graded,
-  densetsu: (x) => x.g1,
+const COND: Partial<Record<Waza, (x: WazaCondContext) => number>> = {
+  gyakkyo: (x) => +x.notHigh,
+  bankuruwase: (x) => +x.up,
+  noroshi: (x) => +lossRunOf(x.prevPlaces, LEARN.lossRun),
+  muhai: (x) => +x.graded,
+  // 伝説の羽ばたき: G1 で効き、重賞でも半分効く（D373。G1 だけでは、ほとんど効く場面がなかった）
+  densetsu: (x) => Math.max(+x.g1, HALF * +x.gradedRace),
 };
 /** わざ w が調子で効くなら、その場面の判定（調子で効かないわざは null）。 */
 export function wazaCondOf(w: Waza): ((x: WazaCondContext) => boolean) | null {
-  return COND[w] ?? null;
+  const f = COND[w];
+  return f ? (x) => f(x) > 0 : null;
 }
 /** 段ごとの、調子で効くわざで上がる調子（前の大舞台・おきあがりの 0.04 と同じ考え方で、まれな段ほど大きい）。 */
 const WAZA_COND_UP: Record<WazaRank, number> = { common: 0.03, uncommon: 0.04, rare: 0.05, legend: 0.06 };
 /** 新しいわざで上がる調子の合計。 */
 export function wazaCondV11(ws: readonly Waza[], x: WazaCondContext): number {
   let v = 0;
-  for (const w of ws) if (COND[w]?.(x)) v += WAZA_COND_UP[WAZA_RANK[w]];
+  for (const w of ws) v += (COND[w]?.(x) ?? 0) * WAZA_COND_UP[WAZA_RANK[w]] * powerOf(w);
   return v;
 }
 

@@ -784,7 +784,7 @@ export function createApp(deps: AppDeps) {
   app.get('/press', (c) => c.html(pressHtml(deps.publicOrigin, deps.kamoOperator ?? '', deps.kamoContact ?? '')));
   // 読みもののページ（D312。AdSense の審査と検索のため、ゲームの中の小窓と同じ文を、それぞれの URL でも開けるように）
   for (const kind of Object.keys(SITE_PATH) as SitePage[])
-    app.get(SITE_PATH[kind], (c) => c.html(sitePageHtml(kind, deps.publicOrigin, deps.kamoOperator ?? '', deps.kamoContact ?? '')));
+    app.get(SITE_PATH[kind], (c) => c.html(sitePageHtml(kind, deps.publicOrigin, deps.kamoOperator ?? '', deps.kamoContact ?? '', jstDate(ctx.now()))));
   app.get('/sitemap.xml', (c) => c.body(sitemapXml(deps.publicOrigin), HTTP.okMin, { 'content-type': 'application/xml; charset=utf-8' }));
   /** トップページ。 */
   app.get('/', async (c) => kamoPage(c, null));

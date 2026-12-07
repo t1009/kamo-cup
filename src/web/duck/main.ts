@@ -1539,7 +1539,7 @@ function openSheet(label: string, body: string): HTMLDialogElement {
 
 /** 読みもののページを、いまの画面の上に重ねて開く（遊んでいる途中でも、閉じれば元にもどる）。 */
 function openPage(kind: PageKind): void {
-  const el = openSheet(tr(PAGE_TITLE[kind]), `<div class="sheet-text">${pageHtml(kind, esc(operator), esc(contact), lang === 'en')}</div>`);
+  const el = openSheet(tr(PAGE_TITLE[kind]), `<div class="sheet-text">${pageHtml(kind, esc(operator), esc(contact), lang === 'en', date)}</div>`);
   el.querySelector<HTMLButtonElement>('[data-close]')!.focus();
 }
 

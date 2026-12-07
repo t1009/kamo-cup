@@ -3,6 +3,8 @@
  * 規約とプライバシーは下書き。お金・換金・個人情報を扱わないので、専門家の確認は広告で収入が出るときまで後回し（持ち主の判断）。
  * 運営者の名前と問い合わせ先は、サーバーの環境変数（KAMO_OPERATOR・KAMO_CONTACT）から差し込む（コードに書かない）。
  */
+import { rulesFor } from '../../core/duckrules.ts';
+import { WAZA50_RULES } from '../../core/duckwaza.ts';
 
 export type PageKind = 'how' | 'stream' | 'terms' | 'privacy';
 
@@ -11,9 +13,13 @@ export const PAGE_TITLE: Record<PageKind, string> = { how: '遊び方', stream: 
 /** ページの URL（D312。ゲームの外でも、それぞれの URL で開ける。遊び方は /guide）。 */
 export const PAGE_PATH: Record<PageKind, string> = { how: '/guide', stream: '/stream', terms: '/terms', privacy: '/privacy' };
 
-/** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。 */
-export function pageHtml(kind: PageKind, operator: string, contact: string, en = false): string {
-  if (en) return pageHtmlEn(kind, operator, contact);
+/** その日（卵の日付）の卵が、わざ50種類の版（D372）か（遊び方の「わざ」の文を、版に合わせる。D373）。日付がなければ50種類。 */
+const wazaFiftyOn = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= WAZA50_RULES;
+
+/** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。date は今日の卵の日付（わざの文を版に合わせる）。 */
+export function pageHtml(kind: PageKind, operator: string, contact: string, en = false, date?: string): string {
+  if (en) return pageHtmlEn(kind, operator, contact, wazaFiftyOn(date));
+  const fifty = wazaFiftyOn(date);
   const who = operator || '（公開前に記入）';
   const ask = contact || '（公開前に記入）';
   switch (kind) {
@@ -108,7 +114,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>卵は一羽ずつちがいます。<b>能力の合計は全員おなじ</b></li>
           <li>得意な区間・天気・好物・性格・くせは隠れています。走りと調教の手ごたえから読みます</li>
           <li><b>くせ</b>（赤）: 出遅れぐせ・雨ぎらいなど。そのぶん得意な区間が速い。出遅れぐせは、はじめて勝つか「ふれあう」で直ります</li>
-          <li><b>わざ</b>（青）: レースと調教で覚えます。50種類あり、めったに出ないわざ（黄）や、まぼろしのわざ（橙）も</li>
+          <li><b>わざ</b>（青）: レースと調教で覚えます${fifty ? '。50種類あり、めったに出ないわざ（黄）や、まぼろしのわざ（橙）も' : ''}</li>
           <li>オスは、しっぽの上に巻き毛があります（強さとは関係なし）</li>
         </ul>
 
@@ -251,7 +257,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 }
 
 /** 英語の版。規約とプライバシーは要約で、日本語の版を正とする。 */
-function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
+function pageHtmlEn(kind: PageKind, operator: string, contact: string, fifty: boolean): string {
   const who = operator || '(to be filled in before launch)';
   const ask = contact || '(to be filled in before launch)';
   switch (kind) {
@@ -342,7 +348,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string): string {
           <li>Every egg is different. <b>Everyone has the same total ability</b></li>
           <li>Best section, weather, favorite food, personality and habits are hidden. Read them from races and training</li>
           <li><b>Habits</b> (red): Slow starter, Hates rain and more. In exchange, the best section is faster. Slow starter goes away after a first win or bonding</li>
-          <li><b>Skills</b> (blue): learned through races and training. There are 50, including rare skills (yellow) and legendary ones (orange)</li>
+          <li><b>Skills</b> (blue): learned through races and training${fifty ? '. There are 50, including rare skills (yellow) and legendary ones (orange)' : ''}</li>
           <li>Males have a curled tail feather (no effect on strength)</li>
         </ul>
 

@@ -56,15 +56,16 @@ function aboutHtml(operator: string, contact: string): string {
  * 読みもののページの HTML（ゲームの外で開く1ページ。色はゲームと同じパレット）。
  * @param operator 運営者（環境変数 KAMO_OPERATOR。なければ「準備中」）
  * @param contact 問い合わせ先（環境変数 KAMO_CONTACT。なければ「準備中」）
+ * @param today 今日の卵の日付（遊び方のわざの文を、決まりの版に合わせる。D373）
  */
-export function sitePageHtml(kind: SitePage, origin: string, operator: string, contact: string): string {
+export function sitePageHtml(kind: SitePage, origin: string, operator: string, contact: string, today?: string): string {
   const colors = PALETTES.jikkyo!.colors;
   const vars = Object.entries(colors)
     .map(([k, v]) => `--${k}:${v}`)
     .join(';');
   const who = esc(operator || '準備中');
   const ask = esc(contact || '準備中');
-  const body = kind === 'about' ? aboutHtml(who, ask) : pageHtml(kind, who, ask);
+  const body = kind === 'about' ? aboutHtml(who, ask) : pageHtml(kind, who, ask, false, today);
   const title = titleOf(kind);
   const url = `${origin}${SITE_PATH[kind]}`;
   const nav = (Object.keys(SITE_PATH) as SitePage[]).map((k) => (k === kind ? `<b>${titleOf(k)}</b>` : `<a href="${SITE_PATH[k]}">${titleOf(k)}</a>`)).join('');

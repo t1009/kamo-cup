@@ -1088,10 +1088,11 @@ export const EN: Record<string, string> = {
   '最初の区間がいちばん速く、1着 → 先頭を走っていると速い': 'Won with the fastest first section → faster in the lead',
   '8羽以上のレースで1着 → 頭数が多いレースで速い': 'Won a race of 8+ ducks → faster in big fields',
   '水と空の区間がどちらも1位 → 空の区間に入ったすぐあとで速い': 'Best in both water and sky → faster right after entering the sky',
-  '空と陸の区間がどちらも1位 → 空から陸に入ったすぐあとで速い': 'Best in both sky and land → faster right after landing',
+  '空と陸の区間がどちらも1位 → 空から降りたすぐあとと、空でゴールする前で速い':
+    'Best in both sky and land → faster right after leaving the sky, and before a sky finish',
   'スローペースのレースで1着 → スローペースで速い': 'Won a slow-pace race → faster when the pace is slow',
   'ハイペースのレースで1着 → ハイペースで速い': 'Won a high-pace race → faster when the pace is high',
-  '雨で重のレースで3着以内 → 雨で重の日に速い': 'Top 3 in rain on a heavy track → faster in rain on heavy tracks',
+  '雨でぬかるんだレースで3着以内 → やや重・重の日に速く、雨ならもっと速い': 'Top 3 in rain on a soft track → faster on soft tracks, even more in rain',
   '走りこみのコツ（ときどき） → 後半の陸で速い': 'Run-drill knack (sometimes) → faster on land late in the race',
   '泳ぎこみのコツ（ときどき） → 水で、すぐ前にカモがいると速い': 'Swim-drill knack (sometimes) → faster in water right behind another duck',
   '飛びこみのコツ（ときどき） → 後半の空で速い': 'Flight-drill knack (sometimes) → faster in the sky late in the race',
@@ -1105,15 +1106,16 @@ export const EN: Record<string, string> = {
   '風のレースで、空の区間が1位で1着 → 風の日の空で速く、突風を味方にする':
     'Won a windy race with the best sky → faster in the sky on windy days; gusts always help',
   '晴れ・雨・風のレースで、それぞれ1着 → 得意でない天気の日に速い': 'Won in sun, rain and wind → faster in weather it does not favor',
-  'やる気が低いときに1着 → やる気が低いと調子が上がる': 'Won while low on spirit → in better form when spirit is low',
+  'やる気が低いときに1着 → やる気がふつう以下のとき調子が上がる': 'Won while low on spirit → in better form when spirit is normal or low',
   '格上のレースで1着 → 格上のレースで調子が上がる': 'Won a higher-class race → in better form in higher-class races',
   '3連勝 → 後半に先頭だと速い': '3 wins in a row → faster when leading late',
   '4着以下が2回続いたあとに1着 → 4着以下が2回続くと調子が上がる': 'Won after two 4th-or-worse finishes → in better form after two such finishes',
-  '水と空の境目があるコースで、水と空の区間がどちらも1位、1秒以上の差で1着 → 水と空の境目で大きく速い':
-    'Won by 1s or more with the best water and sky on a course where water meets sky → much faster where water meets sky',
+  '水と空の境目があるコースで、水と空の区間がどちらも1位、1秒以上の差で1着 → 水と空の境目のあとの区間で大きく速い':
+    'Won by 1s or more with the best water and sky on a course where water meets sky → much faster in the section after water meets sky',
   '負けなしで重賞へ → 重賞と G1 で調子が上がる': 'Reached the graded races unbeaten → in better form in graded races and the G1',
   '陸と水の区間がどちらも1位で1着 → 陸と水で少し速い': 'Won with the best land and water → a bit faster on land and water',
-  'G1 を1秒以上の差で1着 → G1 と KAMO CUP で調子が上がる': 'Won the G1 by 1s or more → in better form in the G1 and KAMO CUP',
+  'G1 を1秒以上の差で1着 → 重賞で調子が上がり、G1 と KAMO CUP ではもっと上がる':
+    'Won the G1 by 1s or more → in better form in graded races, even more in the G1 and KAMO CUP',
   '未勝利戦を5戦以上かかって抜けて、重賞で1着 → 後半に後ろにいると、大きく速い': 'Took 5+ maiden races, then won a graded race → much faster late when behind',
   'とてもかしこいカモが G1 で1着 → 後半で速い': 'A very clever duck won the G1 → faster late in the race',
   '最初の区間がいちばん速く、2秒以上の差で1着 → 出だしとゴール前で速い': 'Won by 2s or more with the fastest first section → faster at the start and finish',

@@ -1728,9 +1728,6 @@
     "max-lines-per-function": {
       "count": 2
     },
-    "unicorn/prefer-default-parameters": {
-      "count": 1
-    },
     "unicorn/switch-case-braces": {
       "count": 8
     }
