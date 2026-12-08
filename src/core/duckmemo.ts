@@ -26,6 +26,8 @@ import {
   TRAINING_LABEL,
   trainedSection,
 } from './duckrace.ts';
+import { SIX_TACTICS_RULES } from './ducktactic.ts';
+import { WAZA50_RULES } from './duckwaza.ts';
 
 export type Grade = '◎' | '○' | '△' | '？';
 
@@ -171,20 +173,24 @@ export interface Fit {
   why: string;
 }
 
-/** 作戦が6つになった決まりの版（D234）と、追い込みをすすめる前に行くカモの数。 */
-const SIX_TACTICS_RULES = 3;
+/** 追い込みをすすめる前に行くカモの数。 */
 const FAST_PACE_FRONT = 3;
+/** 最後の区間が陸なら差しをすすめる決まりの版（D375。版11）。 */
+const LAND_ADVICE_RULES = WAZA50_RULES;
 
 /**
  * 作戦の目安（トーナメント）。出走表のほかのカモの先行の数と、読みメモで見えた性格から。
  * 先行が多いと競り合ってばてるので差し、先行がいなければ先行、1羽なら性格しだい。
  * 版3（D234）は、前に行くカモ（大逃げ・逃げ・先行）の数で: 3羽以上は追い込み、2羽は差し、1羽は先行（好位差し）、いなければ逃げ。
+ * 版11（D375）は、最後の区間 lastKind が陸なら、3羽未満でも差し。
  */
-export function tacticAdvice(field: Entrant[], memo: Memo, rules = 2): { pick: Tactic; text: string } {
+export function tacticAdvice(field: Entrant[], memo: Memo, rules = 2, lastKind?: Section): { pick: Tactic; text: string } {
   const seen = new Set(memo.traits.map((t) => t.trait));
   if (rules >= SIX_TACTICS_RULES) {
     const front = field.filter((e) => !e.isPlayer && isFront(e.tactic)).length;
     if (front >= FAST_PACE_FRONT) return { pick: 'oikomi', text: `前に行くカモが${front}羽。ペースが速くなって前がばてそうなので、「追い込み」が届きそう` };
+    // 版11（D375）: 最後が陸のコースは、前に行くカモが少なくても差しが届く（D327。陸は脚を使って差せる。前に行く作戦の勝ちは差しの半分ほど）
+    if (rules >= LAND_ADVICE_RULES && lastKind === 'run') return { pick: 'sashi', text: '最後が陸。前に行くカモはばてやすく、後ろから「差し」が届きそう' };
     if (front === 2) return { pick: 'sashi', text: '前に行くカモが2羽。前で競り合いそうなので、「差し」が届きそう' };
     if (front === 0) {
       if (seen.has('nonbiri')) return { pick: 'jizai', text: '前に行くカモはいないが、のんびり屋はスタートが遅い。「自在」が無難' };
@@ -310,9 +316,16 @@ export function raceReview(field: readonly Entrant[], result: RaceResult, me: nu
   const lines: string[] = [];
   const parts = ranksText(ranks);
   if (parts) lines.push(`区間の順位：${parts}（${field.length}羽中）`);
-  // 作戦を忘れて自在で走った（D231。賢さを読む手がかり）
+  // 作戦を忘れて自在で走った（D231。賢さを読む手がかり）。版11からは、性格に合う作戦で走る（D375。性格の手がかりにもなる）
   const plan = field[me]?.tactic;
-  if (result.forgot?.includes(me) && plan && plan !== 'jizai') lines.push(`作戦（${TACTIC_LABEL[plan]}）を忘れて、自在で走った（賢さの手がかり）`);
+  const forgotAt = result.forgot?.indexOf(me) ?? -1;
+  const ranAs = result.forgotAs?.[forgotAt];
+  if (forgotAt >= 0 && plan && plan !== 'jizai')
+    lines.push(
+      ranAs
+        ? `作戦（${TACTIC_LABEL[plan]}）を忘れて、${TACTIC_LABEL[ranAs]}で走った（賢さと性格の手がかり）`
+        : `作戦（${TACTIC_LABEL[plan]}）を忘れて、自在で走った（賢さの手がかり）`,
+    );
   if (trained) {
     const len = course.segments.filter((g) => g.kind === trained).reduce((a, g) => a + g.len, 0);
     const longest = recommendedTraining(course);

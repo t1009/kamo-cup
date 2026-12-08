@@ -34,6 +34,8 @@ import type { Clues } from './duckmemo.ts';
 
 import { weekEvent } from './duckevent.ts';
 import { COURSES, SECTIONS, boundaries, courseById, courseLength, coursesFor, isEventCourse, kindAt, type Course, type Section } from './duckcourse.ts';
+import { QUIRKS, QUIRK_NAME, type Quirk } from './duckquirk.ts';
+import { ALL_TACTICS, CPU_TACTIC_WEIGHT_V4, SIX_TACTICS_RULES, TACTICS, TACTIC_LABEL, forgotTactic, isFront, tacticsFor, type Tactic } from './ducktactic.ts';
 /** コースの表と、その日に出るコースの決まりは duckcourse.ts（D374）。 */
 export {
   ALL_COURSES,
@@ -55,90 +57,18 @@ export type Weather = 'hare' | 'ame' | 'kaze';
 export const WEATHERS: readonly Weather[] = ['hare', 'ame', 'kaze'];
 export const WEATHER_LABEL: Record<Weather, string> = { hare: '晴れ', ame: '雨', kaze: '風' };
 
-/** 性格（12種類。1羽に2つ）。レースの走り・実況・調教のひとことに出る。 */
-export type Quirk =
-  'kuishinbo' | 'nebosuke' | 'oikomi' | 'maigo' | 'majime' | 'makezugirai' | 'ochoshi' | 'sabishigari' | 'medachi' | 'kowagari' | 'nonbiri' | 'kimagure';
-export const QUIRKS: readonly Quirk[] = [
-  'kuishinbo',
-  'nebosuke',
-  'oikomi',
-  'maigo',
-  'majime',
-  'makezugirai',
-  'ochoshi',
-  'sabishigari',
-  'medachi',
-  'kowagari',
-  'nonbiri',
-  'kimagure',
-];
-/** 性格の名前。 */
-export const QUIRK_NAME: Record<Quirk, string> = {
-  kuishinbo: 'くいしんぼう',
-  nebosuke: 'ねぼすけ',
-  oikomi: '追いこみ',
-  maigo: 'まいご',
-  majime: 'まじめ',
-  makezugirai: '負けずぎらい',
-  ochoshi: 'お調子者',
-  sabishigari: '寂しがり',
-  medachi: '目立ちたがり',
-  kowagari: 'こわがり',
-  nonbiri: 'のんびり屋',
-  kimagure: '気まぐれ',
-};
-export const QUIRK_LABEL: Record<Quirk, string> = {
-  kuishinbo: 'くいしんぼう（水でパンくずに寄り道する。エサは何でも喜ぶ）',
-  nebosuke: 'ねぼすけ（スタートで出遅れる。晴れの日は特に）',
-  oikomi: '追いこみ（最後の区間で後ろから伸びる）',
-  maigo: 'まいご（空で迷うことがある）',
-  majime: 'まじめ（ムラが少ない）',
-  makezugirai: '負けずぎらい（抜かれると火がついて伸びる）',
-  ochoshi: 'お調子者（先頭だと速いが、後ろだとしょげる）',
-  sabishigari: '寂しがり（群れの中だと速いが、ひとりだと元気がない）',
-  medachi: '目立ちたがり（観客のいる陸で張り切る）',
-  kowagari: 'こわがり（風の日と、空へ飛び立つときに足がすくむ）',
-  nonbiri: 'のんびり屋（出だしは遅いが、最後に伸びる）',
-  kimagure: '気まぐれ（日によって、ごきげんだったり、むっつりだったり）',
-};
+/** 性格の名前と説明は duckquirk.ts（D375）。 */
+export { QUIRKS, QUIRK_LABEL, QUIRK_NAME, type Quirk } from './duckquirk.ts';
 
 /** 性格を持っているか（1羽に2つ）。 */
 export function hasTrait(a: Ability, q: Quirk): boolean {
   return a.quirk === q || a.quirk2 === q;
 }
 
-/** 作戦（トーナメントで選ぶ）。カモの持久力と性格で、合う作戦が変わる。大逃げ・逃げ・追い込みは決まりの版3から（D234）。 */
-export type Tactic = 'oonige' | 'nige' | 'senko' | 'jizai' | 'sashi' | 'oikomi';
-/** 版2までの作戦（前の記録の並びのまま）。 */
-export const TACTICS: readonly Tactic[] = ['senko', 'sashi', 'jizai'];
-/** すべての作戦（前に行く順）。 */
-export const ALL_TACTICS: readonly Tactic[] = ['oonige', 'nige', 'senko', 'jizai', 'sashi', 'oikomi'];
-/** 前に行く作戦（ペースを速くする。D234）。 */
-export const FRONT_TACTICS: readonly Tactic[] = ['oonige', 'nige', 'senko'];
-/** 作戦を6つにした決まりの版（D234）。 */
-const SIX_TACTICS_RULES = 3;
-export const TACTIC_LABEL: Record<Tactic, string> = { oonige: '大逃げ', nige: '逃げ', senko: '先行', jizai: '自在', sashi: '差し', oikomi: '追い込み' };
-export const TACTIC_NOTE: Record<Tactic, string> = {
-  oonige: 'はじめから全力で大きく離す。だれも追ってこなければ残るが、競られると最後に大きくばてる',
-  nige: '先頭に立って逃げる。前に行くカモが多いと競り合って、最後にばてる',
-  senko: '前半に飛ばして押し切る。ほかに先行が多いと競り合って、最後にばてる',
-  sashi: '前半は控えて、最後に伸びる。先行が多いレースほど届く',
-  oikomi: '最後方で待って、最後の直線で一気に伸びる。前に行くカモが多いほど届き、少ないと届かない',
-  jizai: '流れに任せる（得も損もない）',
-};
-
-/** その日の決まりの版で選べる作戦（D234。版3から6つ）。 */
-export function tacticsFor(rules: number): readonly Tactic[] {
-  return rules >= SIX_TACTICS_RULES ? ALL_TACTICS : TACTICS;
-}
-
+/** 作戦の名前・説明と、その日に選べる作戦は ducktactic.ts（D375）。 */
+export { ALL_TACTICS, FRONT_TACTICS, TACTICS, TACTIC_LABEL, TACTIC_NOTE, forgotTactic, isFront, tacticsFor, type Tactic } from './ducktactic.ts';
 /** CPU の作戦の選ばれやすさ（版3。前に行く作戦が全体の3分の1ほどで、版2の先行の割合と同じ）。 */
 const CPU_TACTIC_WEIGHT: Record<Tactic, number> = { oonige: 1, nige: 2, senko: 2, jizai: 5, sashi: 4, oikomi: 3 };
-/**
- * 版4（D274。持ち主の「追い込みが有利なようにみえる」）: 前に行く作戦を全体の約23%に下げる（版3は約29%で、前に行くカモが2羽以上のレースが6割。
- * 差し・追い込みが正解のレースばかりになっていた）。前に行くカモが0〜1羽のレース（逃げ・先行が勝ちやすい）が、G1 で約半分になる。
- */
-const CPU_TACTIC_WEIGHT_V4: Record<Tactic, number> = { oonige: 1, nige: 2, senko: 2, jizai: 6, sashi: 6, oikomi: 5 };
 
 /** CPU の作戦を、0〜1 の乱数 x から選ぶ（版2までは前の3つから等しく。前の記録の並びのまま）。 */
 export function cpuTactic(rules: number, x: number): Tactic {
@@ -163,8 +93,6 @@ export function legacyTactic(t: Tactic): Tactic {
 /** 版1の計算で走らせるレース（毎時の予想レース・昼と夜の KAMO CUP の組・前の夜の決勝）の決まりの版（作戦は前の3つ）。 */
 export const LEGACY_SIM_RULES = 1;
 
-/** 前に行く作戦か（D234）。 */
-export const isFront = (t: Tactic | undefined): boolean => t !== undefined && FRONT_TACTICS.includes(t);
 /** 後ろで控える作戦か（差し・追い込み）。 */
 export const isCloser = (t: Tactic | undefined): boolean => t === 'sashi' || t === 'oikomi';
 
@@ -442,8 +370,10 @@ export interface RaceResult {
   obstacles: Obstacle[];
   /** コースの全長（m。D293。版4まではいつも RACE_LEN）。 */
   len?: number;
-  /** 作戦を忘れて自在で走ったカモ（出走表の添字。決まりの版3から。D231）。 */
+  /** 作戦を忘れたカモ（出走表の添字。決まりの版3から。D231）。版10までは自在で走った。 */
   forgot?: number[];
+  /** 作戦を忘れたカモが走った作戦（forgot と同じ順。版11から。D375）。 */
+  forgotAs?: Tactic[];
   /** このレースのペース（版8から。D327）。 */
   pace?: Pace;
   /** ゴールのときのスタミナの残り（0〜1。版8から。D327）。[出走表の順] */
@@ -476,6 +406,7 @@ const SEED_SALT = {
   fieldRecord: 0x3a91c5e7,
   daySwing: 0x4f1bbcdd,
   zoneEvent: 0x6a09e667,
+  forgotStyle: 0x1f83d9ab,
 } as const;
 const SEX_HASH = { mul: 0x9e3779b1, topBit: 31 } as const;
 
@@ -1141,6 +1072,8 @@ const OBSTACLE_RULES = 2;
  */
 const TACTIC_WITS_RULES = 3;
 const TACTIC_KEEP = { base: 0.75, perWits: 0.1 } as const;
+/** 作戦を忘れたカモが、自在ではなく性格に合う作戦（前に行く作戦はのぞく）で走る決まりの版（D375。版10までは、いつも自在）。 */
+const FORGOT_STYLE_RULES = WAZA50_RULES;
 
 /** 作戦を守る見込み（0〜1。賢さ -2 で 0.55、0 で 0.75、+2 で 0.95）。 */
 export function tacticKeepChance(wits: number): number {
@@ -1245,16 +1178,21 @@ export function simulateRace(
   speedCap = rules >= SPEED_CAP_RULES,
   tacticShape: number = rules >= TACTIC_SHAPE_RULES ? rules : 0,
 ): RaceResult {
-  // 作戦を守るか（D231。版3から）。忘れたカモは、このレースは自在で走る。ほかの乱数の並びを変えないよう、別の乱数で決める
+  // 作戦を守るか（D231。版3から）。忘れたカモは、このレースは自在で走る（版11からは性格に合う作戦。D375）。ほかの乱数の並びを変えないよう、別の乱数で決める
   const rt = rng(seed ^ SEED_SALT.tacticWits);
+  const rf = rng(seed ^ SEED_SALT.forgotStyle);
   const forgot: number[] = [];
+  const forgotAs: Tactic[] = [];
   const entrants: readonly Entrant[] =
     rules >= TACTIC_WITS_RULES
       ? entrants0.map((e, i) => {
           if (!e.tactic || e.tactic === 'jizai') return e;
           if (rt() < tacticKeepChance(statOf(e.ability, 'wits'))) return e;
           forgot.push(i);
-          return { ...e, tactic: 'jizai' };
+          if (rules < FORGOT_STYLE_RULES) return { ...e, tactic: 'jizai' };
+          const ran = forgotTactic(e.ability, e.tactic, rf());
+          forgotAs.push(ran);
+          return { ...e, tactic: ran };
         })
       : entrants0;
   // くせがなくても、ときどき出遅れる（D236。版3から）。ほかの乱数の並びを変えないよう、別の乱数で決める
@@ -1343,8 +1281,11 @@ export function simulateRace(
     events.push({ tick, who, text: `${name(i)}、${text}`, i, stat, dir });
   };
   // 自分のカモが作戦を忘れたら、実況で知らせる（賢さを読む手がかり。D231）
-  for (const i of forgot)
-    sayStat(TALK_TICK.forgot, 'kitsune', i, 'wits', -1, `作戦（${TACTIC_LABEL[entrants0[i]!.tactic ?? 'jizai']}）を忘れて、自分の走りをしている`);
+  for (const [j, i] of forgot.entries()) {
+    const as = forgotAs[j];
+    const ran = as ? `${TACTIC_LABEL[as]}で走っている` : '自分の走りをしている';
+    sayStat(TALK_TICK.forgot, 'kitsune', i, 'wits', -1, `作戦（${TACTIC_LABEL[entrants0[i]!.tactic ?? 'jizai']}）を忘れて、${ran}`);
+  }
   // 前に行くカモの数（D234。版2までは先行の数と同じ）
   const senkoCount = entrants.filter((e) => isFront(e.tactic)).length;
   // 版8（D327）: このレースのペース（前に行く作戦の重み＋運。運はほかの乱数の並びを変えないよう、別の乱数で）
@@ -1987,6 +1928,7 @@ export function simulateRace(
     obstacles,
     len: raceLen,
     ...(rules >= TACTIC_WITS_RULES ? { forgot } : {}),
+    ...(rules >= FORGOT_STYLE_RULES ? { forgotAs } : {}),
     ...(pace ? { pace, staminaLeft: gauge.map((x) => Math.max(0, x)), spentAt, walled: walledTicks } : {}),
   };
 }

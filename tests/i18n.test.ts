@@ -67,6 +67,20 @@ describe('英語の辞書', () => {
 describe('コアの文の英語（trx.ts）', () => {
   const JP = /[ぁ-んァ-ン一-龥]/;
 
+  it('作戦を忘れて、性格に合う作戦で走った文（版11。D375）が、作戦の組み合わせごとに英語になる', async () => {
+    const { toEnglish } = await import('../src/web/duck/trx.ts');
+    const core = await import('../src/core/duckrace.ts');
+    const left: string[] = [];
+    for (const plan of core.ALL_TACTICS)
+      for (const ran of core.ALL_TACTICS)
+        for (const s of [
+          `1番 Duck0、作戦（${core.TACTIC_LABEL[plan]}）を忘れて、${core.TACTIC_LABEL[ran]}で走っている`,
+          `作戦（${core.TACTIC_LABEL[plan]}）を忘れて、${core.TACTIC_LABEL[ran]}で走った（賢さと性格の手がかり）`,
+        ])
+          if (JP.test(toEnglish(s))) left.push(s);
+    expect(left).toEqual([]);
+  });
+
   it('レースの実況・調教・エサ・読みメモ・ふりかえり・答え合わせが、日本語を残さず英語になる', async () => {
     const { toEnglish } = await import('../src/web/duck/trx.ts');
     const core = await import('../src/core/duckrace.ts');
@@ -109,7 +123,7 @@ describe('コアの文の英語（trx.ts）', () => {
         const m = memo.readMemo(history, memo.TRUST_MAX);
         core.SECTIONS.forEach((s) => m.sections[s].notes.forEach(check));
         core.raceOptions(out.career, key).forEach((o) => check(memo.optionFit(m, o).why));
-        check(memo.tacticAdvice(field, m).text);
+        check(memo.tacticAdvice(field, m, core.rulesOf(c), out.prep.option.course.segments.at(-1)?.kind).text);
         c = out.career;
       }
       core.revealLines(c.ability).forEach(check);

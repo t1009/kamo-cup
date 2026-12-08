@@ -68,7 +68,11 @@ export function readAllOption(c: Career, options: readonly RaceOption[]): number
   return best;
 }
 
-/** 画面の「おまかせ」と同じ選び方の1戦（作戦を選べるレースは先行。readAll なら、レースとエサは本当の能力で選ぶ。好物が選べないときは、おまかせのエサ）。 */
+/**
+ * 画面の「おまかせ」と同じ選び方の1戦（readAll なら、レースとエサは本当の能力で選ぶ。好物が選べないときは、おまかせのエサ）。
+ * ただし作戦を選べるレースは、いつも先行（画面のおまかせは、出走表がそろってから作戦の目安 tacticAdvice で選ぶ。目安どおりに測るときは、
+ * prepareTurn の出走表と最後の区間で tacticAdvice を呼んで作戦を差しかえる。D375。説明の動画の筋書きがこの選び方で決まっているので、ここは変えない）。
+ */
 export function screenPick(c: Career, key: string, readAll = false): TurnChoice {
   const options = raceOptions(c, key);
   const memo = c.races.length > 0 ? memoOf(c) : null;

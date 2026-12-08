@@ -17,6 +17,17 @@ const ordinal = (n: number): string => `${n}${ORDINAL_SUFFIX[n] ?? 'th'}`;
 
 /** 文の型と、英語の組み立て方。上から順に試す。 */
 const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
+  // 作戦を忘れて、性格に合う作戦で走った（版11。D375。実況とふりかえり）
+  [/^作戦（(.+?)）を忘れて、(.+?)で走っている$/, (m) => `forgot the plan (${L(m[1]!)}) and is running as ${L(m[2]!)}`],
+  [
+    /^作戦（(.+?)）を忘れて、(.+?)で走った（賢さと性格の手がかり）$/,
+    (m) => `Forgot the plan (${L(m[1]!)}) and ran as ${L(m[2]!)} (a clue to its smarts and personality)`,
+  ],
+  // 作戦の目安（前に行くカモが3羽以上。D234）
+  [
+    /^前に行くカモが(\d+)羽。ペースが速くなって前がばてそうなので、「追い込み」が届きそう$/,
+    (m) => `${m[1]} front-runners. The pace will be fast and they will tire, so Late charge should get there`,
+  ],
   // 実況
   [/^KAMO CUP (\d+)組 優勝$/, (m) => `KAMO CUP Group ${m[1]} champion`],
   [/^前走 (\d+)着・(.+?)の区間(\d+)番$/, (m) => `Last race: ${ordinal(Number(m[1]))}, ${ordinal(Number(m[3]))} on ${L(m[2]!).toLowerCase()}`],

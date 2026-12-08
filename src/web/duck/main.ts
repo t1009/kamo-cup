@@ -2441,7 +2441,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     if (oddsShown && !final) marks = oddsMarks(odds);
     fieldInfo = { field, option, marks, odds, crowd: final ? bets.counts : null };
     // 作戦のすすめ: おまかせのときの作戦に使う。版8からは画面に出さない（答えを言うことになり、予想ペースと数え方もずれる。D330。辛口レビュー第5回）
-    const advice = tournament ? tacticAdvice(field, memo, rulesOfCareer(c)) : null;
+    const advice = tournament ? tacticAdvice(field, memo, rulesOfCareer(c), option.course.segments.at(-1)?.kind) : null;
     if (advice && autoTactic) {
       autoTactic = false;
       tactic = advice.pick;

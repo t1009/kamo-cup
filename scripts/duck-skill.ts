@@ -40,7 +40,7 @@ type Strategy = 'random' | 'train' | 'oracle';
 const FOODS: BaseFood[] = ['pan', 'sakana', 'aona'];
 const FOOD_SECTION: Record<BaseFood, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
 
-/** 読みきった人の作戦。出走表のほかの先行の数と、性格から選ぶ（src/core/duckmemo.ts の tacticAdvice と同じ考え方）。 */
+/** 読みきった人の作戦。出走表のほかの先行の数と、性格から選ぶ（src/core/duckmemo.ts の tacticAdvice の版2までの考え方。この道具は 11/12〜11/17 の卵で測る。版3からの6つの作戦と、版11の最後が陸の目安（D375）は入っていない）。 */
 function bestTactic(a: Ability, otherSenko: number): Tactic {
   if (otherSenko >= 2) return 'sashi';
   if (otherSenko === 0) return hasTrait(a, 'nonbiri') ? 'jizai' : 'senko';

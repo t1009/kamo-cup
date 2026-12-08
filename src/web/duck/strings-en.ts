@@ -545,6 +545,7 @@ export const EN: Record<string, string> = {
   '好位から抜け出しにかかる！': 'breaks out from just off the lead!',
   '出だしが遅い（はじめて勝つか、ふれあう調教で直る）': 'Slow out of the start (fixed by a first win or by bonding training)',
   '前に行くカモが2羽。前で競り合いそうなので、「差し」が届きそう': 'Two front-runners. They will fight up front, so Closer should get there',
+  '最後が陸。前に行くカモはばてやすく、後ろから「差し」が届きそう': 'The last leg is land. Front-runners tire there, so Closer should get there from behind',
   '前に行くカモはいないが、のんびり屋はスタートが遅い。「自在」が無難': 'No front-runners, but a laid-back duck starts slow. Flexible is safe',
   '前に行くカモがいない。「逃げ」で先頭に立てば、だれにも競られずに残れそう': 'No front-runners. Take the lead with Leader and nobody will press you',
   '前に行くカモは1羽。追いこみの性格が見えているので「差し」が合いそう': 'One front-runner. Your late charger should suit Closer',

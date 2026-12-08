@@ -73,8 +73,15 @@ function tacticShare(rules: number, n: number): Record<Tactic, number> {
   return Object.fromEntries(ALL_TACTICS.map((t) => [t, (wins[t] ?? 0) / Math.max(1, (runs[t] ?? 0) / 8)])) as Record<Tactic, number>;
 }
 
-/** とても強いカモ（0番。大逃げ）ととても弱いカモ（7番。追い込み）を入れた8羽（tests/duckgapcap.test.ts の極端な出走表と同じ考え）。 */
-function extremeField(k: number): Entrant[] {
+/**
+ * 賢さ（いちばん上）。作戦を忘れにくくし（それでも 5% は忘れる）、作戦を忘れたカモの走り方（D375）より、ためた脚（D374）の開きを見る。
+ * いちばん低い賢さは、忘れたカモがいちばん多い出走表（いちばん開く）。
+ */
+const SMART = 2;
+const DULL = -2;
+
+/** とても強いカモ（0番。大逃げ）ととても弱いカモ（7番。追い込み）を入れた8羽（tests/duckgapcap.test.ts の極端な出走表と同じ考え）。wits を渡すと、みんなその賢さ。 */
+function extremeField(k: number, wits?: number): Entrant[] {
   /** 端のカモ（0番と7番）の、能力の強さ・区間の能力・作戦。 */
   const EDGE: Partial<Record<number, { level: number; apt: number; tactic: Tactic }>> = {
     0: { level: 6, apt: 9, tactic: 'oonige' },
@@ -85,21 +92,31 @@ function extremeField(k: number): Entrant[] {
     const a = makeAbility(rng(k * 31 + i), edge?.level ?? 0);
     const apt = edge?.apt ?? a.run;
     const tactic: Tactic = edge?.tactic ?? ALL_TACTICS[(k + i) % ALL_TACTICS.length]!;
-    return { name: `k${String(i)}`, lane: i + 1, ability: { ...a, run: apt, swim: apt, fly: apt }, cond: 0, look: i, tactic };
+    return {
+      name: `k${String(i)}`,
+      lane: i + 1,
+      ability: { ...a, run: apt, swim: apt, fly: apt, ...(wits === undefined ? {} : { wits }) },
+      cond: 0,
+      look: i,
+      tactic,
+    };
   });
 }
 
 /** 五分に近いとみる割合の幅。 */
 const EVEN_BAND = { min: 0.4, max: 0.6 } as const;
-/** 版10の開きに対する、版11の開きのゆとり（倍）。 */
+/** 版10の開きに対する、版11の開きのゆとり（倍）と、出てほしくない開き（m。D305）。 */
 const SPREAD_SLACK = 1.04;
+const SPREAD_LIMIT = 100;
+/** 作戦を忘れたカモが性格に合う作戦で走る分（D375）もふくめた、版10の開きに対する版11の開きのゆとり（倍。いまは 1.07 倍）。 */
+const FORGOT_SPREAD_SLACK = 1.1;
 
 /** 極端な出走表で、走っている途中の先頭から最後方までの開きの、いちばん大きいところ（m）。 */
-function maxSpread(rules: number): number {
+function maxSpread(rules: number, wits?: number): number {
   let most = 0;
   for (let k = 0; k < 60; k++) {
     const course = VARIED_COURSES[k % VARIED_COURSES.length]!;
-    const result = simulateRace(extremeField(k), 500 + k, course, (['hare', 'ame', 'kaze'] as const)[k % 3]!, true, 'ryo', rules);
+    const result = simulateRace(extremeField(k, wits), 500 + k, course, (['hare', 'ame', 'kaze'] as const)[k % 3]!, true, 'ryo', rules);
     for (const row of result.track) {
       if (Math.max(...row) >= courseLength(course)) break;
       most = Math.max(most, Math.max(...row) - Math.min(...row));
@@ -111,7 +128,13 @@ function maxSpread(rules: number): number {
 describe('版11: 区間の得意が、どこでも同じ重みで効く（D374）', () => {
   it('ためた脚も頭打ちにするので、極端な出走表でも、版11の開きは版10とほぼ同じ（D305 の「100m 差は出てほしくない」から遠ざからない）', () => {
     // ためた脚に頭打ちがないと、版10の 1.07 倍まで伸びた（いまは 1.03 倍）
-    expect(maxSpread(11)).toBeLessThanOrEqual(maxSpread(10) * SPREAD_SLACK);
+    expect(maxSpread(11, SMART)).toBeLessThanOrEqual(maxSpread(10, SMART) * SPREAD_SLACK);
+  });
+
+  it('作戦を忘れたカモが性格に合う作戦で走っても（D375）、極端な出走表の開きは版10の 1.1 倍まで。賢さが低く忘れるカモばかりでも 100m に届かない（D305）', () => {
+    // 忘れたカモが自在にならないので、ふつうの賢さでは版10の 87m から 93m、賢さがいちばん低いと 95m から 99m になる
+    expect(maxSpread(11)).toBeLessThanOrEqual(maxSpread(10) * FORGOT_SPREAD_SLACK);
+    expect(maxSpread(11, DULL)).toBeLessThan(SPREAD_LIMIT);
   });
 
   it('渡り鳥コース（空160m → 陸140m）で、版11は空が得意なカモのほうが前にゴールしやすい（版10は最後の陸が得意なカモ）', () => {
