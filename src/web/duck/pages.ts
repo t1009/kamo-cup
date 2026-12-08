@@ -5,6 +5,7 @@
  */
 import { rulesFor } from '../../core/duckrules.ts';
 import { WAZA50_RULES } from '../../core/duckwaza.ts';
+import { gradedOutNeed } from '../../core/duckretire.ts';
 
 export type PageKind = 'how' | 'stream' | 'terms' | 'privacy';
 
@@ -13,13 +14,18 @@ export const PAGE_TITLE: Record<PageKind, string> = { how: '遊び方', stream: 
 /** ページの URL（D312。ゲームの外でも、それぞれの URL で開ける。遊び方は /guide）。 */
 export const PAGE_PATH: Record<PageKind, string> = { how: '/guide', stream: '/stream', terms: '/terms', privacy: '/privacy' };
 
-/** その日（卵の日付）の卵が、わざ50種類の版（D372）か（遊び方の「わざ」の文を、版に合わせる。D373）。日付がなければ50種類。 */
-const wazaFiftyOn = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= WAZA50_RULES;
+/** 版11の、重賞を勝ったカモが引退する6着以下の続きの回数（D377）。 */
+const GRADED_OUT_N = gradedOutNeed(WAZA50_RULES);
+/**
+ * その日（卵の日付）の卵が版11か（遊び方の文を、版に合わせる。日付がなければ版11）。
+ * 版11は、わざが50種類（D372・D373）・重賞を勝ったカモは6着以下が続いたら引退（D377）。
+ */
+const v11On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= WAZA50_RULES;
 
 /** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。date は今日の卵の日付（わざの文を版に合わせる）。 */
 export function pageHtml(kind: PageKind, operator: string, contact: string, en = false, date?: string): string {
-  if (en) return pageHtmlEn(kind, operator, contact, wazaFiftyOn(date));
-  const fifty = wazaFiftyOn(date);
+  if (en) return pageHtmlEn(kind, operator, contact, v11On(date));
+  const v11 = v11On(date);
   const who = operator || '（公開前に記入）';
   const ask = contact || '（公開前に記入）';
   switch (kind) {
@@ -95,7 +101,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ul class="guide">
           <li>未勝利戦で勝てないまま、7〜9戦走った（早熟7・ふつう8・晩成9）</li>
           <li>4着以下が3回続いた（L・重賞・G1。格上・格下のレースも数える。上のクラスに上がると数え直し）</li>
-          <li>重賞を勝ったカモが、6着以下をとった（4着・5着なら走りつづけます）</li>
+          <li>重賞を勝ったカモが、${v11 ? `6着以下を${String(GRADED_OUT_N)}回続けてとった（5着以内をはさめば数え直し）` : '6着以下をとった（4着・5着なら走りつづけます）'}</li>
           <li>1日に20戦走った</li>
           <li>KAMO CUP を走った</li>
         </ul>
@@ -114,7 +120,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>卵は一羽ずつちがいます。<b>能力の合計は全員おなじ</b></li>
           <li>得意な区間・天気・好物・性格・くせは隠れています。走りと調教の手ごたえから読みます</li>
           <li><b>くせ</b>（赤）: 出遅れぐせ・雨ぎらいなど。そのぶん得意な区間が速い。出遅れぐせは、はじめて勝つか「ふれあう」で直ります</li>
-          <li><b>わざ</b>（青）: レースと調教で覚えます${fifty ? '。50種類あり、めったに出ないわざ（黄）や、まぼろしのわざ（橙）も' : ''}</li>
+          <li><b>わざ</b>（青）: レースと調教で覚えます${v11 ? '。50種類あり、めったに出ないわざ（黄）や、まぼろしのわざ（橙）も' : ''}</li>
           <li>オスは、しっぽの上に巻き毛があります（強さとは関係なし）</li>
         </ul>
 
@@ -257,7 +263,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 }
 
 /** 英語の版。規約とプライバシーは要約で、日本語の版を正とする。 */
-function pageHtmlEn(kind: PageKind, operator: string, contact: string, fifty: boolean): string {
+function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: boolean): string {
   const who = operator || '(to be filled in before launch)';
   const ask = contact || '(to be filled in before launch)';
   switch (kind) {
@@ -329,7 +335,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, fifty: bo
         <ul class="guide">
           <li>No win in 7 to 9 maiden races (early 7, normal 8, late 9)</li>
           <li>4th or worse 3 times in a row (L, graded races and G1; races above or below your class count too; the count resets when you move up)</li>
-          <li>A graded-race winner finishes 6th or worse (4th and 5th are fine)</li>
+          <li>A graded-race winner finishes ${v11 ? `6th or worse ${String(GRADED_OUT_N)} times in a row (5th or better resets the count)` : '6th or worse (4th and 5th are fine)'}</li>
           <li>It ran 20 races in a day</li>
           <li>It ran the KAMO CUP</li>
         </ul>
@@ -348,7 +354,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, fifty: bo
           <li>Every egg is different. <b>Everyone has the same total ability</b></li>
           <li>Best section, weather, favorite food, personality and habits are hidden. Read them from races and training</li>
           <li><b>Habits</b> (red): Slow starter, Hates rain and more. In exchange, the best section is faster. Slow starter goes away after a first win or bonding</li>
-          <li><b>Skills</b> (blue): learned through races and training${fifty ? '. There are 50, including rare skills (yellow) and legendary ones (orange)' : ''}</li>
+          <li><b>Skills</b> (blue): learned through races and training${v11 ? '. There are 50, including rare skills (yellow) and legendary ones (orange)' : ''}</li>
           <li>Males have a curled tail feather (no effect on strength)</li>
         </ul>
 

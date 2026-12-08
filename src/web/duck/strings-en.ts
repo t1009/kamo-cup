@@ -528,6 +528,8 @@ export const EN: Record<string, string> = {
   '会心の調教！': 'Breakthrough training!',
   '重賞を勝ったカモは、6着以下で引退（4着・5着なら走りつづけます）。いつでも自分で引退させられます。':
     'A graded-race winner retires if it finishes 6th or worse (4th and 5th are fine). You can retire it any time.',
+  '重賞を勝ったカモは、6着以下が{n}回続くと引退（いま{m}回。5着以内で数え直し）。いつでも自分で引退させられます。':
+    'A graded-race winner retires after {n} finishes of 6th or worse in a row (now {m}; 5th or better resets it). You can retire it any time.',
   '4着以下が{n}回続くと引退（いま{m}回）。いつでも自分で引退させられます。':
     'Retires after {n} finishes of 4th or worse in a row (now {m}). You can retire it any time.',
   'G1・G2・G3 から選んで走れます。': 'Choose a G1, G2 or G3 race. ',
@@ -625,7 +627,6 @@ export const EN: Record<string, string> = {
   '「{x}」で決める': 'Go with {x}',
   レースを変える: 'Change race',
   '予想オッズは、見物人300人（仮の人たち）の予想から。': 'Odds come from the picks of 300 onlookers (made-up crowd).',
-  '未勝利戦を7戦で勝てなかったので、このレースで引退です': 'No win in 7 maiden races, so this was the last race. Retiring.',
   '力を出しきって衰えたので、このレースで引退です': 'Gave it everything and is worn out. This was the last race.',
   '重賞を勝ったカモが6着以下だったので、このレースで引退です': 'A graded-race winner finishing 6th or worse retires. This was the last race.',
   '今日走れる20戦に届いたので、このレースで引退です': 'Reached the 20-race limit for today. This was the last race.',

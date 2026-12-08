@@ -13,6 +13,7 @@ import { raceHighlight } from '../../core/duckhighlight.ts';
 import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
 import { trx } from './trx.ts';
 import { kotsuPips, wazaChips, wazaEffect, wazaRankTag } from './waza-view.ts';
+import { gradedRuleText } from './retire-view.ts';
 import { initBackGuard } from './back.ts';
 import { eventSfx, nextTalk, pushTalk, type TalkQueue } from './talkqueue.ts';
 import {
@@ -728,10 +729,9 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   const st = streak(loadAlbum().days, date);
   // 引退の決まり（今のクラスのもの。D147）
   const outN = outStreakNeed(c);
-  // 版5（D299）: 衰えきる戦数では引退しない。重賞を勝ったカモは6着以下で引退
+  // 版5（D299）: 衰えきる戦数では引退しない。重賞を勝ったカモは6着以下で引退（版11は3回続いたら。D377）
   const byResults = retireByResults(c);
-  const retireRule =
-    byResults && gradedWinner(c) ? tr('重賞を勝ったカモは、6着以下で引退（4着・5着なら走りつづけます）。いつでも自分で引退させられます。') : null;
+  const retireRule = byResults && gradedWinner(c) ? gradedRuleText(c) : null;
   // いまのクラスで4着以下が続いている回数（版6は格上・格下のレースも数える。D311）
   const streakNow = outStreakOf(c);
   const rule = done
@@ -3326,7 +3326,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${myDuck(c.look, DUCK_SCALE_CARD, happy ? 'joy' : place >= SAD_PLACE ? 'sad' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
         <div class="dot hero-line${champ ? ' champ' : ''}">${champ ? `${trx(careerHead(rc.outcome!.career))}${lang === 'en' ? '!' : '！'}` : happy ? (up ? (rc.outcome!.career.stage === 'retired' ? `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('に届いた！（今日はここまで）')}` : `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}`) : ticketNow ? tr('KAMO CUP の出走権を獲得！') : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
-        ${keyHtml}${retNote ? `<div class="retire-note" data-retire-note>${tr(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${boostLine}${learnedLine}${curedLine}${albumLine}
+        ${keyHtml}${retNote ? `<div class="retire-note" data-retire-note>${trx(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${boostLine}${learnedLine}${curedLine}${albumLine}
         ${retiredNow ? '' : `<div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : '↓'}</span>` : ''}</div>${after.note ? `<div class="small mot-note">${esc(tr(after.note))}</div>` : ''}`}</div></div>`
     }
     ${demo ? betText : ''}
@@ -3417,7 +3417,7 @@ function farewellScreen(next: () => void): void {
     <div class="intro farewell-duck">${myDuck(c.look, DUCK_SCALE_INTRO, 'joy')}</div>
     <section class="frame center">
       <div class="dot farewell-record">${esc(recordLine(c, lang === 'en'))}</div>
-      ${note ? `<div class="small">${tr(note)}</div>` : ''}
+      ${note ? `<div class="small">${trx(note)}</div>` : ''}
       ${stripHtml(c)}
       <div class="small train-hint">${px('kuma', 1)}${tr('おつかれさま！ よく走りました')}</div>
     </section>

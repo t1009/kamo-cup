@@ -10,9 +10,10 @@
 import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
 import { RULES, rulesFor, rulesOf } from './duckrules.ts';
 import { beginnerEase } from './duckease.ts';
+import { GRADED_WINNER_OUT_PLACE, gradedOutNeed, gradedOutRun, wonGraded } from './duckretire.ts';
 import { WAZA50_RULES, WAZA_NAME, hasNewWaza, isRareWaza, kotsuPick, pickWaza, wazaCondV11, wazaScene, wazaSpeedV11 } from './duckwaza.ts';
 import type { Waza, WazaFacts, WazaTick } from './duckwaza.ts';
-import { tailRun } from './streak.ts';
+import { tailRun, tailRunBy } from './streak.ts';
 import {
   pickTalk,
   TALK_BOXED,
@@ -113,6 +114,8 @@ const STAT_LEVELS = 5;
 /** わざ（D098・D295・D372）の表と、版11の覚え方・効き目は duckwaza.ts。 */
 export { KOTSU_BY_TRAINING, KOTSU_NEED, WAZA, WAZA50_RULES, WAZA_MAX, WAZA_NAME, WAZA_NOTE, WAZA_RANK, WAZA_RANK_LABEL } from './duckwaza.ts';
 export type { Waza, WazaRank } from './duckwaza.ts';
+/** 重賞を勝ったカモの引退の決まり（D299・D377）は duckretire.ts。 */
+export { gradedOutNeed, gradedOutRun } from './duckretire.ts';
 
 /**
  * くせ（赤。D113・D115。持ち主の「くせは最初からでいい。くせがあるカモは、その分能力が高い」）。青はわざ。
@@ -2038,8 +2041,6 @@ export const DAY_OUT_STREAK: Partial<Record<Stage, number>> = { yosen: 3, junkes
 const RESULT_RETIRE_RULES = 5;
 /** 版5の、4着以下が続いたら引退する回数（重賞を勝っていないカモ。L・重賞・G1 のクラスで同じ）。 */
 const OUT_STREAK_V5: Partial<Record<Stage, number>> = { yosen: 3, junkessho: 3, kessho: 3 };
-/** 版5の、重賞を勝ったカモが引退する着順（この着順より下を1回とったら）。 */
-const GRADED_WINNER_OUT_PLACE = 6;
 /** 引退が成績だけで決まる（衰えきる戦数で引退しない）カモか（D299。画面の説明に使う）。 */
 export function retireByResults(c: Pick<Career, 'date'>): boolean {
   return rulesFor(c.date) >= RESULT_RETIRE_RULES;
@@ -2050,22 +2051,15 @@ export function outStreakNeed(c: Pick<Career, 'date' | 'stage'>): number {
   return (retireByResults(c) ? OUT_STREAK_V5[c.stage] : DAY_OUT_STREAK[c.stage]) ?? 0;
 }
 
-/** 重賞を勝ったことのあるカモか（D299。版5は6着以下で引退）。 */
+/** 重賞を勝ったことのあるカモか（D299。版5は6着以下で引退、版11は6着以下が3回続いたら。決まりは duckretire.ts）。 */
 export function gradedWinner(c: Pick<Career, 'races'>): boolean {
   return wonGraded(c.races);
-}
-
-/** 重賞（G3・G2・G1）を勝ったことがあるか（D299）。 */
-function wonGraded(races: readonly Pick<RaceRecord, 'stage' | 'place'>[]): boolean {
-  return races.some((r) => r.place === 1 && (r.stage === 'junkessho' || r.stage === 'g2' || r.stage === 'kessho'));
 }
 
 /** 同じクラスの中で、最後から何回続けて DAY_OUT_PLACE 着以下か（重賞は G3・G2 をまとめて数える）。 */
 function outStreak(races: readonly Pick<RaceRecord, 'stage' | 'place'>[], stage: Stage): number {
   const same = (s: Stage) => (stage === 'junkessho' ? s === 'junkessho' || s === 'g2' : s === stage);
-  let n = 0;
-  for (let k = races.length - 1; k >= 0 && same(races[k]!.stage) && races[k]!.place >= DAY_OUT_PLACE; k--) n++;
-  return n;
+  return tailRunBy(races, (r) => same(r.stage) && r.place >= DAY_OUT_PLACE);
 }
 /** 4着以下の続きを、レースの格ではなく、そのときのクラスで数える決まりの版（D311。版5までは格上のレースで数え直しになっていた）。 */
 const OUT_RUN_RULES = 6;
@@ -3355,7 +3349,7 @@ const RISK_PLACE_MAX = 10;
 /**
  * 引退の予告（D238。持ち主の「引退イベントが急だよね」）。次のレースで引退になるかを、着順ごとに前もって試す（advance と同じ計算なので、予告と実際がずれない）。
  * last は勝っても負けても最後のレース、lose は from 着以下なら引退（2 なら「勝てなければ」）。引退の心配がなければ null。
- * graded は「重賞を勝ったカモは6着以下で引退」の決まりによるもの（画面に理由を出す。D334）。
+ * graded は「重賞を勝ったカモは6着以下で引退」（版11は3回続いたら。D377）の決まりによるもの（画面に理由を出す。D334）。
  */
 export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } | { kind: 'lose'; from: number; graded?: true } | null {
   if (c.stage === 'retired') return null;
@@ -3411,12 +3405,13 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     const life = GROWTH[growthOf(c)].life;
     // 早く重賞に上がったカモ（D224）は、3〜5戦目は試しの戦: 4着以下が続いても引退せず、勝てなければ5戦目のあとに L へ下がる
     const trial = stakesTrial(c, races);
-    // 版5（D299）: 重賞を勝ったカモは、4着以下が続いても引退せず、6着以下を1回とったら引退。勝っていないカモは、4着以下が3回続いたら
+    // 版5（D299）: 重賞を勝ったカモは、4着以下が続いても引退せず、6着以下を1回とったら引退（版11は3回続いたら。D377）。勝っていないカモは、4着以下が3回続いたら
     // 版6（D311）: 4着以下の続きは、そのときのクラスで数える（格上挑戦の G3・G1 クラスの G2 も数える）
     const runRules = rulesOf(c) >= OUT_RUN_RULES;
     outRun = rec.place >= DAY_OUT_PLACE ? (c.outRun ?? 0) + 1 : 0;
     const streak = runRules ? outRun : outStreak(races, c.stage);
-    const out = resultRetire && wonGraded(c.races) ? rec.place >= GRADED_WINNER_OUT_PLACE : !trial && stage === c.stage && streakNeed && streak >= streakNeed;
+    const out =
+      resultRetire && wonGraded(c.races) ? gradedOutRun(races) >= gradedOutNeed(rulesOf(c)) : !trial && stage === c.stage && streakNeed && streak >= streakNeed;
     if (trial && stage === 'junkessho' && races.length === STAKES_TRIAL_LAST && !wonSincePromotion(races)) {
       stage = 'yosen';
       earn = 0;
@@ -3515,10 +3510,12 @@ export function retireNote(c: Career): string {
   const tail = '、このレースで引退です';
   if (last.stage === 'maiden' && races.length >= maidenLimit(c) && races.every((r) => r.stage === 'maiden'))
     return `未勝利戦を${maidenLimit(c)}戦で勝てなかったので${tail}`;
-  // 版5（D299）からは、衰えきる戦数では引退しない。重賞を勝ったカモは6着以下で引退
+  // 版5（D299）からは、衰えきる戦数では引退しない。重賞を勝ったカモは6着以下で引退（版11は3回続いたら。D377）
   if (retireByResults(c)) {
-    if (wonGraded(races.slice(0, -1)) && last.place >= GRADED_WINNER_OUT_PLACE && !wonG1(races))
-      return `重賞を勝ったカモが${GRADED_WINNER_OUT_PLACE}着以下だったので${tail}`;
+    const need = gradedOutNeed(rulesOf(c));
+    const what = need > 1 ? `を${String(need)}回続けた` : 'だった';
+    if (wonGraded(races.slice(0, -1)) && gradedOutRun(races) >= need && !wonG1(races))
+      return `重賞を勝ったカモが${GRADED_WINNER_OUT_PLACE}着以下${what}ので${tail}`;
     if (races.length >= DAY_RACES_MAX_V2) return `今日走れる${DAY_RACES_MAX_V2}戦に届いたので${tail}`;
   } else if (careerV2(c)) {
     if (races.length >= GROWTH[growthOf(c)].life) return `力を出しきって衰えたので${tail}`;

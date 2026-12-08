@@ -866,7 +866,7 @@
       "count": 2
     },
     "unicorn/prefer-includes-over-repeated-comparisons": {
-      "count": 3
+      "count": 2
     },
     "unicorn/prefer-set-has": {
       "count": 1

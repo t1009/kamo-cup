@@ -17,6 +17,12 @@ const ordinal = (n: number): string => `${n}${ORDINAL_SUFFIX[n] ?? 'th'}`;
 
 /** 文の型と、英語の組み立て方。上から順に試す。 */
 const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
+  // 引退のひとこと（retireNote）の、戦数・回数が変わる文（未勝利戦は成長の型で7〜9戦。重賞を勝ったカモの6着以下の続きは版11で3回。D377）
+  [/^未勝利戦を(\d+)戦で勝てなかったので、このレースで引退です$/, (m) => `No win in ${m[1]!} maiden races, so this was the last race. Retiring.`],
+  [
+    /^重賞を勝ったカモが6着以下を(\d+)回続けたので、このレースで引退です$/,
+    (m) => `A graded-race winner finishing 6th or worse ${m[1]!} times in a row retires. This was the last race.`,
+  ],
   // 作戦を忘れて、性格に合う作戦で走った（版11。D375。実況とふりかえり）
   [/^作戦（(.+?)）を忘れて、(.+?)で走っている$/, (m) => `forgot the plan (${L(m[1]!)}) and is running as ${L(m[2]!)}`],
   [
