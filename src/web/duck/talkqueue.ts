@@ -4,7 +4,9 @@
  * 1行出したら TALK_GAP_MS あけ、待っているうちに古くなった大事でない行は捨てる（自分のカモの行・ハプニングは捨てない）。
  * 時刻はミリ秒（画面の時計。レースの速さとは別）。
  * D332: 出した行は欄に残り、さかのぼって読めるようになったので、間を少しつめ、捨てるのも控えめにした。
+ * D376: 実況が来たとき（絵と同じ tick）に、待ちに入れずその場で鳴らす音（eventSfx）もここで決める。
  */
+import type { Happening } from '../../core/duckrace.ts';
 
 /** 1行出したあと、次の行まであける時間（ミリ秒）。 */
 export const TALK_GAP_MS = 800;
@@ -13,11 +15,11 @@ export const TALK_STALE_MS = 2400;
 /** 待たせておく行の数の上限。 */
 export const TALK_WAIT_MAX = 4;
 
-/** 実況の1行（key は大事な行: スタート・自分のカモの行・ハプニング。trip は自分のカモが転んだ行で、出すときの音が変わる）。 */
+/** 実況の1行（key は大事な行: スタート・自分のカモの行・ハプニング。quiet は、その場で音を鳴らしたので、欄に出すときの文字送りの音を鳴らさない行）。 */
 export interface TalkItem {
   html: string;
   key: boolean;
-  trip?: boolean;
+  quiet?: boolean;
 }
 
 /** 待っている行（来た時刻つき）と、最後に出した時刻。 */
@@ -41,5 +43,13 @@ export function nextTalk(q: TalkQueue, now: number): { show: TalkItem | null; q:
   const wait = q.wait.filter((w) => w.key || now - w.at <= TALK_STALE_MS);
   if (!wait.length || now - q.lastAt < TALK_GAP_MS) return { show: null, q: { ...q, wait } };
   const [head, ...rest] = wait;
-  return { show: { html: head!.html, key: head!.key, ...(head!.trip ? { trip: true } : {}) }, q: { wait: rest, lastAt: now } };
+  return { show: { html: head!.html, key: head!.key, ...(head!.quiet ? { quiet: true } : {}) }, q: { wait: rest, lastAt: now } };
+}
+
+/**
+ * 実況が来たとき（レースの絵と同じ tick）に、待ちに入れずその場で鳴らす音。自分のカモが転んだときの「ずっこけ」の音（D198）だけ。
+ * D376（持ち主の「コケたときの効果音がずれている」）: 前は実況の行が出るときに鳴らしていたので、待ちの分（TALK_GAP_MS ずつ）だけ転んだ絵より遅れていた。
+ */
+export function eventSfx(event: { hap?: Happening }, mine: boolean): 'trip' | null {
+  return event.hap === 'trip' && mine ? 'trip' : null;
 }

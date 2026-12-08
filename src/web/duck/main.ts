@@ -14,7 +14,7 @@ import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn
 import { trx } from './trx.ts';
 import { kotsuPips, wazaChips, wazaEffect, wazaRankTag } from './waza-view.ts';
 import { initBackGuard } from './back.ts';
-import { nextTalk, pushTalk, type TalkQueue } from './talkqueue.ts';
+import { eventSfx, nextTalk, pushTalk, type TalkQueue } from './talkqueue.ts';
 import {
   GOING_LABEL,
   GOING_NOTE,
@@ -3094,15 +3094,14 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const talk = app.querySelector<HTMLElement>('[data-talk]')!;
   const orderEl = app.querySelector<HTMLElement>('[data-order]')!;
   const marker = app.querySelector<HTMLElement>('[data-marker]')!;
-  // 実況は、1行ずつ間をあけて出す（D330。持ち主の「実況の発言が流れすぎてる」）。古くなった大事でない行は捨てる
-  // 出した行は消さずに上へ積み、欄の中でさかのぼって読める（D332。前は3行で消えて、読む前に流れていた）
+  // 実況は、1行ずつ間をあけて出し、古くなった大事でない行は捨てる（D330）。出した行は上へ積み、欄の中でさかのぼって読める（D332）
   let talkQ: TalkQueue = { wait: [], lastAt: -Infinity };
   const talkTimer = window.setInterval(() => {
     const n = nextTalk(talkQ, performance.now());
     talkQ = n.q;
     if (!n.show) return;
     talk.insertAdjacentHTML('afterbegin', n.show.html);
-    sfx(n.show.trip ? 'trip' : 'talk');
+    if (!n.show.quiet) sfx('talk');
   }, TALK_TICK_MS);
   let left = false;
   const done = () => {
@@ -3143,14 +3142,15 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     },
     onEvent: (e) => {
       const mine = e.i !== undefined && field[e.i]?.isPlayer === true;
-      // ハプニングの実況は、赤い札をつけて目立たせる（D198）。大事な行（スタート・自分のカモ・ハプニング）は捨てない（D330）
+      // 自分のカモが転んだら、その場で「ずっこけ」の音（D198。D376 で転んだ絵と同じときに）。ハプニングの実況は赤い札（D198）。大事な行は捨てない（D330）
+      const se = eventSfx(e, mine);
+      if (se) sfx(se);
       talkQ = pushTalk(
         talkQ,
         {
           html: `<div class="line${e.hap ? ' hap' : ''}">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${e.hap ? `<span class="hap-tag dot">${tr('ハプニング')}</span>` : ''}${esc(trx(e.text))}</span></div>`,
           key: e.tick === 0 || mine || e.hap !== undefined,
-          // 自分のカモが転んだら「ずっこけ」の音（D198）。ほかの実況は短い文字送りの音
-          trip: e.hap === 'trip' && mine,
+          quiet: se !== null,
         },
         performance.now(),
       );
