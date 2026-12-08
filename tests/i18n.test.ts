@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { EN } from '../src/web/duck/strings-en.ts';
+import { rulesFrom } from '../src/core/duckrules.ts';
 import {
   QUIRK_LABEL,
   QUIRK_NAME,
@@ -82,7 +83,7 @@ describe('コアの文の英語（trx.ts）', () => {
       const key = `en${k}`;
       // 版11（D372）の日も走らせる
       const oldDay = k % 2 ? '2026-11-13' : '2026-11-23';
-      let c = core.newCareer(k % 3 === 0 ? '2026-12-14' : oldDay, key);
+      let c = core.newCareer(k % 3 === 0 ? rulesFrom(11) : oldDay, key);
       const history: import('../src/core/duckmemo.ts').Clues[] = [];
       for (let r = 0; c.stage !== 'retired'; r++) {
         const choice = {

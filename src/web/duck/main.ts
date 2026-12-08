@@ -109,7 +109,7 @@ import {
   CLASS_LABEL,
   raceTitle,
   courseById,
-  courseLen,
+  courseLength,
   SEX_LABEL,
   sexOf,
   genOf,
@@ -3132,7 +3132,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         .join('');
     },
     onLeader: (leaderPos) => {
-      marker.style.left = `${Math.min(100, (leaderPos / courseLen(rc.course)) * 100)}%`;
+      marker.style.left = `${Math.min(100, (leaderPos / courseLength(rc.course)) * 100)}%`;
     },
     // 先頭が画面の外（右）にいるときの知らせ（D237）
     onAhead: (a) => {
@@ -4024,7 +4024,7 @@ async function request<T>(path: string, body: unknown): Promise<T> {
 /** コースを名前から引く（知らない名前なら最初のコース）。 */
 const courseOf = (id: string): Course => courseById(id) ?? ALL_COURSES[0]!;
 /** コースの名前と全長（D293。「公園の池コース 360m」）。 */
-const courseLabel = (c: Course): string => `${tr(c.name)} ${courseLen(c)}m`;
+const courseLabel = (c: Course): string => `${tr(c.name)} ${courseLength(c)}m`;
 
 /** コースの状態の札（D161。良なら出さない）。 */
 function goingTag(g: Going | undefined): string {
@@ -4045,7 +4045,7 @@ function todayBar(day: string): string {
 /** 出走前の予想ペースの1行（版8から。D327。前に行く作戦の数と、どの作戦が有利になりやすいか）。 */
 function paceHintHtml(field: readonly Entrant[], rules: number, course: Course): string {
   if (rules < PACE_RULES) return '';
-  const len = courseLen(course);
+  const len = courseLength(course);
   const p = predictPace(
     field.map((e) => e.tactic),
     len,

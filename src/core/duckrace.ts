@@ -33,8 +33,22 @@ import {
 import type { Clues } from './duckmemo.ts';
 
 import { weekEvent } from './duckevent.ts';
-export type Section = 'run' | 'swim' | 'fly';
-export const SECTIONS: readonly Section[] = ['run', 'swim', 'fly'];
+import { COURSES, SECTIONS, boundaries, courseById, courseLength, coursesFor, isEventCourse, kindAt, type Course, type Section } from './duckcourse.ts';
+/** コースの表と、その日に出るコースの決まりは duckcourse.ts（D374）。 */
+export {
+  ALL_COURSES,
+  COURSES,
+  EXTRA_COURSES,
+  SECTIONS,
+  VARIED_COURSES,
+  boundaries,
+  courseById,
+  courseLength,
+  coursesFor,
+  kindAt,
+  sectionOrder,
+} from './duckcourse.ts';
+export type { Course, Section, Segment } from './duckcourse.ts';
 export const SECTION_LABEL: Record<Section, string> = { run: '陸', swim: '水', fly: '空' };
 
 export type Weather = 'hare' | 'ame' | 'kaze';
@@ -337,20 +351,6 @@ export interface Entrant {
   back?: number;
 }
 
-/** コースの区間。 */
-export interface Segment {
-  kind: Section;
-  len: number;
-}
-
-export interface Course {
-  id: string;
-  name: string;
-  /** ひとことの説明（出走表に出す）。 */
-  note: string;
-  segments: Segment[];
-}
-
 /** フリーレーン（D156）: 1 tick に横へ動ける幅（レーン1つ分を 1 として）。 */
 export const LAT_SPEED = 0.06;
 /** フリーレーン: 内へ入れるのは、内の前後この距離（m）にカモがいないとき（先行は少し強引）。 */
@@ -393,176 +393,6 @@ export function goingOf(date: string): Going {
 export const RACE_LEN = 300;
 /** 1秒あたりの tick 数（再生と区間タイムの表示）。 */
 export const TICKS_PER_SEC = 16;
-
-export const COURSES: readonly Course[] = [
-  {
-    id: 'ike',
-    name: '公園の池コース',
-    note: '陸・水・空が同じ長さ',
-    segments: [
-      { kind: 'run', len: 100 },
-      { kind: 'swim', len: 100 },
-      { kind: 'fly', len: 100 },
-    ],
-  },
-  {
-    id: 'yosui',
-    name: '田んぼの用水路コース',
-    note: '水が長い',
-    segments: [
-      { kind: 'run', len: 60 },
-      { kind: 'swim', len: 180 },
-      { kind: 'fly', len: 60 },
-    ],
-  },
-  {
-    id: 'kawa',
-    name: '川下りコース',
-    note: '水から始まる',
-    segments: [
-      { kind: 'swim', len: 150 },
-      { kind: 'run', len: 70 },
-      { kind: 'fly', len: 80 },
-    ],
-  },
-  {
-    id: 'okujo',
-    name: '屋上から飛び立つコース',
-    note: '空から始まる',
-    segments: [
-      { kind: 'fly', len: 140 },
-      { kind: 'swim', len: 90 },
-      { kind: 'run', len: 70 },
-    ],
-  },
-  {
-    id: 'saka',
-    name: '坂の町コース',
-    note: '陸が長い',
-    segments: [
-      { kind: 'run', len: 170 },
-      { kind: 'fly', len: 70 },
-      { kind: 'swim', len: 60 },
-    ],
-  },
-];
-
-/**
- * 版3（2026-11-23 の卵）から増えるコース（D216。持ち主の「空がないコースがあってもいい。オール水とかも」）。
- * 区間が1つだけのコース・2つだけのコース・交互のコース。全長はどれも RACE_LEN。
- */
-export const EXTRA_COURSES: readonly Course[] = [
-  { id: 'oike', name: '大池わたりコース', note: '水だけ', segments: [{ kind: 'swim', len: 300 }] },
-  { id: 'harappa', name: '原っぱかけっこコース', note: '陸だけ', segments: [{ kind: 'run', len: 300 }] },
-  { id: 'oozora', name: '大空わたりコース', note: '空だけ', segments: [{ kind: 'fly', len: 300 }] },
-  {
-    id: 'kawabe',
-    name: '川べりコース',
-    note: '空がない（陸と水）',
-    segments: [
-      { kind: 'run', len: 150 },
-      { kind: 'swim', len: 150 },
-    ],
-  },
-  {
-    id: 'numa',
-    name: '沼地コース',
-    note: '陸と水が交互',
-    segments: [
-      { kind: 'run', len: 75 },
-      { kind: 'swim', len: 75 },
-      { kind: 'run', len: 75 },
-      { kind: 'swim', len: 75 },
-    ],
-  },
-  {
-    id: 'oka',
-    name: '丘の上コース',
-    note: '水がない（陸と空）',
-    segments: [
-      { kind: 'run', len: 160 },
-      { kind: 'fly', len: 140 },
-    ],
-  },
-  {
-    id: 'mizuumi',
-    name: '湖と空コース',
-    note: '陸がない（水と空）',
-    segments: [
-      { kind: 'swim', len: 140 },
-      { kind: 'fly', len: 160 },
-    ],
-  },
-];
-/** ぜんぶのコース（id から探すとき。古い記録も新しい記録も）。 */
-export const ALL_COURSES: readonly Course[] = [...COURSES, ...EXTRA_COURSES];
-
-/** コースの全長（m。区間の長さの合計。D293）。 */
-export function courseLen(course: Course): number {
-  return course.segments.reduce((a, s) => a + s.len, 0);
-}
-
-/** 同じ形（区間の順と割合）のまま、全長を len m にしたコース（名前の番号は「元の番号-長さ」。D293）。 */
-function scaleCourse(c: Course, len: number): Course {
-  const base = courseLen(c);
-  let used = 0;
-  const segments = c.segments.map((s, k) => {
-    const l = k === c.segments.length - 1 ? len - used : Math.round((s.len * len) / base);
-    used += l;
-    return { ...s, len: l };
-  });
-  return { ...c, id: `${c.id}-${len}`, segments };
-}
-
-/** コースによって距離が変わる決まりの版（D293。持ち主の「コースによって距離が変わるようにするべき。距離を書いててもいい」）。 */
-const VARIED_LEN_RULES = 5;
-/** 版5のコースの全長（m）。短い・ふつう・やや長い・長い。 */
-const VARIED_LEN = { short: 240, base: 300, mid: 360, long: 420 } as const;
-/** コースの並びの順に、この順でくり返す。 */
-const VARIED_LENS = [VARIED_LEN.base, VARIED_LEN.mid, VARIED_LEN.long, VARIED_LEN.short];
-
-/** 版5のコース（いまのコースと同じ形で、全長が 240〜420m）。 */
-export const VARIED_COURSES: readonly Course[] = ALL_COURSES.map((c, k) => scaleCourse(c, VARIED_LENS[k % VARIED_LENS.length]!));
-
-/** コースを名前の番号で引く（前のコースと、版5の距離のちがうコース。D293）。 */
-export function courseById(id: string): Course | undefined {
-  return ALL_COURSES.find((c) => c.id === id) ?? VARIED_COURSES.find((c) => c.id === id);
-}
-/** 増えたコースが出る決まりの版（D216）。 */
-const MORE_COURSES_RULES = 3;
-/** その日（卵の日）のレース表に出るコース（版3から増える。版2までは前の5コースのまま、今日までの記録の再現が変わらない）。 */
-export function coursesFor(date: string): readonly Course[] {
-  if (rulesFor(date) >= VARIED_LEN_RULES) return VARIED_COURSES;
-  return rulesFor(date) >= MORE_COURSES_RULES ? ALL_COURSES : COURSES;
-}
-
-/** コースの区間の順（D255。初めて出てくる順。同じ区間が何度出ても1つ）。着順と区間タイムの表の列に使う。 */
-export function sectionOrder(course: Course): Section[] {
-  const out: Section[] = [];
-  for (const g of course.segments) if (!out.includes(g.kind)) out.push(g.kind);
-  return out;
-}
-
-/** コースの、ある位置の区間。 */
-export function kindAt(course: Course, pos: number): Section {
-  let x = 0;
-  for (const s of course.segments) {
-    x += s.len;
-    if (pos < x) return s.kind;
-  }
-  return course.segments[course.segments.length - 1]!.kind;
-}
-
-/** 区間の境目の位置（スタートからの距離）。 */
-export function boundaries(course: Course): number[] {
-  const out: number[] = [];
-  let x = 0;
-  for (const s of course.segments) {
-    x += s.len;
-    out.push(x);
-  }
-  return out;
-}
 
 export interface RaceEvent {
   tick: number;
@@ -1018,6 +848,19 @@ const PACE_SALT = 0x1f83d9ab;
 const PACE_STRETCH_GAP = 0.6;
 /** 版8の直線の、速さの差の頭打ち（m／tick。D327。版6・7は 0.06）。 */
 const PACE_STRETCH_CAP = 0.3;
+/**
+ * 版11の、区間の得意（区間の能力と調子）の速さの差にかける重み（1 tick あたり。D374）。版8〜10は直線の前が開きを縮める倍率（0.3）、直線が PACE_STRETCH_GAP（0.6）で、
+ * 最後の区間の得意が約2倍効き、はじめの区間の得意はほとんど効かなかった。版11はレースのどこでも同じ重みにする。直線の前は見える開きを今のまま小さく保ち（D287・D305）、
+ * 残り（この重み − 開きを縮める倍率）を「ためた脚」としてため、直線で出す。ためる分も頭打ち（APT_BANK_CAP）にする。作戦の伸びなど、得意のほかの差は直線で今のまま効く。
+ */
+const APT_WEIGHT_V11 = 0.43;
+/**
+ * ためた脚の頭打ち（m／tick。D374）。直線の前の速さの差 d を、この幅で tanh の頭打ちにした割合だけ、ためる分も縮める。見える差の頭打ち（SPEED_GAP_CAP 0.06）と同じにすると、
+ * ふつうの得意の差（得意 8 と苦手 4）まで縮んで、はじめの区間の得意が効かないままになる。大きくすると、極端な出走表（とても強いカモと弱いカモ）で開きが版10より伸びる。
+ */
+const APT_BANK_CAP = 0.09;
+/** 区間の得意をどこでも同じ重みにする決まりの版（わざ50種類・コースの偏りの直しと同じ版11。D374）。 */
+const EVEN_APT_RULES = WAZA50_RULES;
 /** ペースの実況を出すところ（先頭が進んだ距離の割合）と、ことば（D327）。 */
 const PACE_TALK_AT = 0.35;
 const PACE_TALK: Record<Pace, string> = {
@@ -1421,7 +1264,7 @@ export function simulateRace(
   const n = entrants.length;
   const bounds = boundaries(course);
   // 全長（D293。版4まではどのコースも RACE_LEN）
-  const raceLen = courseLen(course);
+  const raceLen = courseLength(course);
   const lastKind = course.segments[course.segments.length - 1]!.kind;
   // 対戦のハンデ（D154）: 強いカモほど後ろからスタートする
   const pos = entrants.map((e) => -(e.back ?? 0));
@@ -1563,6 +1406,9 @@ export function simulateRace(
   const spurtFrom = new Array<number>(n).fill(-1);
   const spurtPlan = new Array<number>(n).fill(0);
   const spurtOff = new Array<number>(n).fill(0);
+  // 版11（D374）: 直線の前にためた脚（区間の得意の差の、見える開きにしなかった分。m）と、直線でもう出した分
+  const aptBank = Array.from({ length: n }, () => 0);
+  const aptOff = Array.from({ length: n }, () => 0);
   const spurtScale = SPURT.m * (raceLen / RACE_LEN);
   // 前が壁（D327）: この tick に前がふさがって抜け出せないか、その tick の数、壁のあいだに進んだ分（末脚が進まない分）、前の tick の進み
   const walledNow = new Array<boolean>(n).fill(false);
@@ -1701,7 +1547,8 @@ export function simulateRace(
       const e = entrants[i]!;
       const a = e.ability;
       const sec = kindAt(course, pos[i]!);
-      let v = 1 + SPEED_PER_APT * a[sec] + e.cond + (e.swing ?? 0);
+      const base = 1 + SPEED_PER_APT * a[sec] + e.cond + (e.swing ?? 0);
+      let v = base;
       if (sec === lastKind && pos[i]! >= bounds[bounds.length - 2]!) v *= STAMINA_FADE.base + STAMINA_FADE.perStamina * a.stamina;
       // 天気
       if (weather === 'ame' && sec === 'run') v -= WEATHER_SPEED.ameRun;
@@ -1856,10 +1703,20 @@ export function simulateRace(
       if (gapScale !== 1) {
         // 版8（D327）: 直線では縮め方をゆるめる（直線で力の差が出る。ゴールで全員が団子にならない）
         const late = pace !== null && prog > STRETCH;
-        const d = (v - gapRef[sec]) * (late ? PACE_STRETCH_GAP : gapScale);
+        // 版11（D374）: 区間の得意の差 apt は、どこでも APT_WEIGHT_V11 の重みで効かせる（直線ではそのぶん縮め、直線の前は残りを「ためた脚」にためる）
+        const evenApt = rules >= EVEN_APT_RULES && pace !== null;
+        const apt = evenApt ? base - gapRef[sec] : 0;
+        const d = (v - gapRef[sec] - (late ? apt * (1 - APT_WEIGHT_V11 / PACE_STRETCH_GAP) : 0)) * (late ? PACE_STRETCH_GAP : gapScale);
         // 頭打ち（D305）: 大きく離れた能力ほど、速さの差が伸びない（版8の直線は、頭打ちもゆるめる）
         const cap = late ? PACE_STRETCH_CAP : SPEED_GAP_CAP;
         v = gapRef[sec] + (speedCap ? cap * Math.tanh(d / cap) : d);
+        // ためる分も頭打ちにする（大きく離れた能力の差が、直線でまとめて出ないように。D305）
+        if (evenApt && !late) aptBank[i] = aptBank[i]! + apt * (APT_WEIGHT_V11 - gapScale) * (d === 0 ? 1 : (APT_BANK_CAP * Math.tanh(d / APT_BANK_CAP)) / d);
+        if (evenApt && late) {
+          const off = aptBank[i]! * Math.min(1, (prog - STRETCH) / (1 - STRETCH));
+          v += off - aptOff[i]!;
+          aptOff[i] = off;
+        }
       }
       // 版7（D319）: 作戦の位置どり。前半で作戦どおりの位置へ動き、直線でもとにもどる（差し引きゼロなので、勝ち負けのつり合いは版6のまま。差を縮める計算のあとに足すので、見える）
       if (tacticShape >= TACTIC_SHAPE_RULES) {
@@ -3201,7 +3058,8 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     const pickFavored = lean && favored.length > 0;
     // 乱数は先に1回だけ引く（find の中で引くと、比べるたびに別の数になり、どれにも当たらないことがある）
     const pick = r();
-    const favoredCourse = pickFavored ? pool.find((x) => x.id === favored[Math.floor(pick * favored.length)]) : undefined;
+    const fav = pickFavored ? favored[Math.floor(pick * favored.length)] : undefined;
+    const favoredCourse = fav === undefined ? undefined : pool.find((x) => isEventCourse(x, fav, rulesFor(c.date)));
     let course = favoredCourse ?? pool[Math.floor(pick * pool.length)]!;
     while (used.has(course.id)) course = pool[Math.floor(r() * pool.length)]!;
     used.add(course.id);

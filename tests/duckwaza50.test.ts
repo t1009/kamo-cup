@@ -1,6 +1,6 @@
 /**
  * わざを50種類に（D372。持ち主の「もうちょっと置いてほしい。50種類くらいで、よく出るわざ・稀に出るわざ」）のテスト。
- * 版11（12/14 の卵）から。前の日の卵は、前の10種類のまま同じに再現する。
+ * 版11（12/21 の卵）から。前の日の卵は、前の10種類のまま同じに再現する。
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -40,10 +40,11 @@ import { screenPick } from '../scripts/story-plan.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
 import { pageHtml } from '../src/web/duck/pages.ts';
 import { missingChars } from '../src/pixel/text.ts';
+import { dayBeforeRules, rulesFrom } from '../src/core/duckrules.ts';
 
-/** 版11の日（12/14 の卵。D373 で 12/07 から変えた）と、その前の日。 */
-const V11 = '2026-12-14';
-const V10 = '2026-12-13';
+/** 版11の日（12/21 の卵。D373 で 12/07 から 12/14、D374 で 12/21 に変えた）と、その前の日。 */
+const V11 = rulesFrom(11);
+const V10 = dayBeforeRules(11);
 
 /** どの条件も満たさない、ふつうの1戦の事実（over で変えたいところだけ上書きする）。 */
 const facts = (over: Partial<WazaFacts>): WazaFacts => ({
@@ -338,7 +339,7 @@ describe('わざのバランス（D373。どのわざも、ほんとうのレー
     expect(condOf(1, ['gyakkyo'])).toBe(condOf(1, []));
   });
 
-  it('版11は、スタートダッシュだけ持つカモも走りが変わる（わざのない出走表は、版10と同じ）', () => {
+  it('版11は、スタートダッシュで縮まるゴールの時間が、版10より大きい', () => {
     const { field, option } = nextField(newCareer(V11, 'dash-v11', 0), 'dash-v11', 'run');
     const noWaza: Waza[] = [];
     const dashOnly: Waza[] = ['dash'];
@@ -346,8 +347,10 @@ describe('わざのバランス（D373。どのわざも、ほんとうのレー
     const dash = field.map((entrant) => ({ ...entrant, waza: entrant.isPlayer ? dashOnly : noWaza }));
     /** 出走表 f を版 rules で走らせた、ゴールの tick。 */
     const finish = (f: typeof field, rules: number) => simulateRace(f, option.seed, option.course, option.weather, false, 'ryo', rules).finish;
-    expect(finish(none, WAZA50_RULES)).toEqual(finish(none, WAZA50_RULES - 1));
-    expect(finish(dash, WAZA50_RULES)).not.toEqual(finish(dash, WAZA50_RULES - 1));
+    const me = field.findIndex((entrant) => entrant.isPlayer);
+    /** 版 rules で、スタートダッシュを持つと自分のカモのゴールが何 tick 早くなるか（版11は区間の得意の重みも変わる（D374）ので、同じ版どうしでくらべる）。 */
+    const gain = (rules: number) => finish(none, rules)[me]! - finish(dash, rules)[me]!;
+    expect(gain(WAZA50_RULES)).toBeGreaterThan(gain(WAZA50_RULES - 1));
   });
 
   it('着地上手が効くコースがある（空のあとに区間があるか、空でゴールする）', () => {

@@ -15,7 +15,7 @@ import {
   ALL_TACTICS,
   TICKS_PER_SEC,
   VARIED_COURSES,
-  courseLen,
+  courseLength,
   cpuTactic,
   makeAbility,
   rng,
@@ -49,7 +49,7 @@ function race(k: number): { field: Entrant[]; res: RaceResult; len: number; cour
   }));
   const course = VARIED_COURSES[k % VARIED_COURSES.length]!;
   const res = simulateRace(field, 5000 + k, course, (['hare', 'ame', 'kaze'] as const)[k % 3]!, true, 'ryo', RULES);
-  return { field, res, len: courseLen(course), course };
+  return { field, res, len: courseLength(course), course };
 }
 
 /** 先頭の添字（同じ位置なら小さい添字）。 */

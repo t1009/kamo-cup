@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_TACTICS,
   VARIED_COURSES,
-  courseLen,
+  courseLength,
   makeAbility,
   raceTacticAt,
   raceTacticOn,
@@ -31,7 +31,7 @@ function shapeStats(rules: number, n = 1200): { at30: Record<Tactic, number>; wi
       tactic: ALL_TACTICS[(k * 3 + i) % ALL_TACTICS.length]!,
     }));
     const course = VARIED_COURSES[k % VARIED_COURSES.length]!;
-    const len = courseLen(course);
+    const len = courseLength(course);
     const res = simulateRace(field, 1000 + k, course, (['hare', 'ame', 'kaze'] as const)[k % 3]!, true, 'ryo', rules);
     const w = field[res.order[0]!]!.tactic!;
     wins[w] = (wins[w] ?? 0) + 1;

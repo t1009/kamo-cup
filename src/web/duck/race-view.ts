@@ -9,7 +9,7 @@
  * - ゴール前は、先頭の集団に2倍でカットイン（ドット絵なので、拡大は整数倍の切りかえ）。ゴールのあとは引きの絵に戻す。
  */
 import type { Course, EffectKind, Entrant, Obstacle, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
-import { TICKS_PER_SEC, boundaries, courseLen, kindAt, type Going } from '../../core/duckrace.ts';
+import { TICKS_PER_SEC, boundaries, courseLength, kindAt, type Going } from '../../core/duckrace.ts';
 import { goalZoomBox } from './zoom.ts';
 import { PHOTO_FINISH_TICKS, leaderAhead, overlapNudge } from './race-aid.ts';
 import { SPRITES } from '../../generated/art.ts';
@@ -93,7 +93,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const course = o.course;
   const bounds = boundaries(course);
   // 全長とゴールの位置（D293。版5はコースによって 240〜420m）
-  const RACE_LEN = courseLen(course);
+  const RACE_LEN = courseLength(course);
   const FINISH_X = START_X + RACE_LEN * PX;
   const n = o.field.length;
   // 6羽をこえるとき（毎晩21時の KAMO CUP は10羽まで。D125）は、レーンを細くして同じ高さに収める（少し重なって、団子で走る絵になる）

@@ -7,6 +7,10 @@
  * 画面とサーバーは、どちらも週（卵の日付）から版を決めるので、同じ結果になる。古い画面のまま新しい版の週になったら、画面が開き直しを頼む（/api/kamo/me の rules）。
  * 新しい決まりのコードは `rulesOf(c) >= 2` のように版で分ける（古い版のコードは、その版の週がすべて終わるまで消さない）。
  */
+/** 1日の長さ（ミリ秒）と、日付の文字列（YYYY-MM-DD）の長さ。 */
+const DAY_MS = 86_400e3;
+const DATE_LEN = 10;
+
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
   // 版2（D198・D202・D204）: 育成レースに障害物（陸の石・水の流木）。未勝利戦にも作戦。今日の卵は1日の上限なし・成長の型と衰え・自分で引退・格上挑戦・G1 のあとも走る
@@ -31,8 +35,9 @@ export const RULES: readonly { version: number; from: string }[] = [
   // 版10（D344）: その日の1羽目の、未勝利戦の最初の3戦は、CPU の調子を下げる（はじめの数戦で1回も勝てずにやめる人が多かった）
   { version: 10, from: '2026-11-30' },
   // 版11（D372）: わざを10種類から50種類に（よく出る・ときどき・めったに出ない・まぼろし）。新しいわざは、レースの事実・調教のコツ・ひらめきで覚える
-  // 12/07 の卵から始める予定だったが、まだ公開していないので、決まりどおり次の月曜（12/14）からに（D373。公開する日がもっと先なら、その次の月曜に動かす）
-  { version: 11, from: '2026-12-14' },
+  // 12/07 → 12/14（D373。まだ公開していないので次の月曜）→ 12/21（D374。説明の動画 S4 のカモは 12/16 の卵を版10で録ったので、その週は版10のまま。公開する日がもっと先なら、その次の月曜に動かす）
+  // 版11は、コースの偏りの直し（足したコースとイベントの週の寄せ方）と、区間の得意がどこでも同じ重みで効く決まりも入る（D374）
+  { version: 11, from: '2026-12-21' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;
@@ -41,6 +46,16 @@ export function rulesFor(date: string): number {
   let v = 1;
   for (const r of RULES) if (r.from <= date) v = r.version;
   return v;
+}
+/** その版が始まる日（卵の日。テストと道具が、版の始まる日を手で書かずに引く。D374）。 */
+export function rulesFrom(version: number): string {
+  const r = RULES.find((x) => x.version === version);
+  if (!r) throw new Error(`決まりの版 ${String(version)} はない`);
+  return r.from;
+}
+/** その版が始まる前の日（ひとつ前の版の、最後の日）。 */
+export function dayBeforeRules(version: number): string {
+  return new Date(Date.parse(`${rulesFrom(version)}T00:00:00Z`) - DAY_MS).toISOString().slice(0, DATE_LEN);
 }
 /** そのカモの決まりの版。 */
 export const rulesOf = (c: { date: string }): number => rulesFor(c.date);

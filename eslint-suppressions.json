@@ -246,7 +246,7 @@
       "count": 9
     },
     "unicorn/prevent-abbreviations": {
-      "count": 10
+      "count": 9
     }
   },
   "scripts/duck-sashi.ts": {
@@ -768,7 +768,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 4
+      "count": 3
     }
   },
   "src/core/duckname.ts": {
@@ -857,7 +857,7 @@
       "count": 23
     },
     "unicorn/prefer-at": {
-      "count": 9
+      "count": 8
     },
     "unicorn/prefer-code-point": {
       "count": 1
@@ -872,7 +872,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 42
+      "count": 40
     }
   },
   "src/core/duckshop.ts": {
@@ -1689,7 +1689,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 179
+      "count": 178
     },
     "unicorn/require-css-escape": {
       "count": 8
@@ -1778,7 +1778,7 @@
       "count": 5
     },
     "unicorn/prevent-abbreviations": {
-      "count": 10
+      "count": 9
     }
   },
   "src/web/duck/sound.ts": {
@@ -1912,7 +1912,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 2
+      "count": 1
     }
   },
   "tests/duckcourses.test.ts": {
@@ -2025,7 +2025,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 2
+      "count": 1
     }
   },
   "tests/duckgapcap.test.ts": {
@@ -2033,7 +2033,7 @@
       "count": 4
     },
     "unicorn/prevent-abbreviations": {
-      "count": 2
+      "count": 1
     }
   },
   "tests/duckgoing.test.ts": {
@@ -2123,7 +2123,7 @@
       "count": 2
     },
     "unicorn/prevent-abbreviations": {
-      "count": 24
+      "count": 23
     }
   },
   "tests/duckpaddock.test.ts": {
@@ -2220,7 +2220,7 @@
       "count": 2
     },
     "unicorn/prevent-abbreviations": {
-      "count": 4
+      "count": 3
     }
   },
   "tests/duckshop-more.test.ts": {

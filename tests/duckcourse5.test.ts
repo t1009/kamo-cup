@@ -4,16 +4,16 @@
  * 版4まではどのコースも 300m。版5は、同じコースの形のまま 240〜420m にする（過去の記録は前のコースで再現する）。
  */
 import { describe, expect, it } from 'vitest';
-import { ALL_COURSES, courseById, courseLen, coursesFor, newCareer, nextField, raceOptions, simulateRace } from '../src/core/duckrace.ts';
+import { ALL_COURSES, courseById, courseLength, coursesFor, newCareer, nextField, raceOptions, simulateRace } from '../src/core/duckrace.ts';
 
 describe('コースの距離（D293）', () => {
   it('版5のコースは、コースごとに 240〜420m（3つ以上の距離がある）。版4まで（11/23 の卵）は全部 300m', () => {
     const v5 = coursesFor('2026-11-25');
-    const lens = new Set(v5.map(courseLen));
+    const lens = new Set(v5.map(courseLength));
     expect(lens.size).toBeGreaterThanOrEqual(3);
     expect(Math.min(...lens)).toBeGreaterThanOrEqual(240);
     expect(Math.max(...lens)).toBeLessThanOrEqual(420);
-    expect(coursesFor('2026-11-23').every((c) => courseLen(c) === 300)).toBe(true);
+    expect(coursesFor('2026-11-23').every((c) => courseLength(c) === 300)).toBe(true);
   });
 
   it('同じコースの形（区間の順と割合）のまま、名前で前のコースも新しいコースも引ける', () => {
@@ -21,14 +21,14 @@ describe('コースの距離（D293）', () => {
       const base = ALL_COURSES.find((x) => c.id.startsWith(`${x.id}-`))!;
       expect(c.name).toBe(base.name);
       expect(c.segments.map((s) => s.kind)).toEqual(base.segments.map((s) => s.kind));
-      c.segments.forEach((s, k) => expect(Math.abs(s.len / courseLen(c) - base.segments[k]!.len / 300)).toBeLessThan(0.02));
+      c.segments.forEach((s, k) => expect(Math.abs(s.len / courseLength(c) - base.segments[k]!.len / 300)).toBeLessThan(0.02));
       expect(courseById(c.id)).toBe(c);
     }
     expect(courseById('ike')?.id).toBe('ike');
   });
 
   it('長いコースは、その距離でゴールする', () => {
-    const long = coursesFor('2026-11-25').find((c) => courseLen(c) === 420)!;
+    const long = coursesFor('2026-11-25').find((c) => courseLength(c) === 420)!;
     const c = newCareer('2026-11-25', 'len', 0);
     const opt = { ...raceOptions(c, 'len')[0]!, course: long };
     const { field } = nextField(c, 'len', 'run', opt);

@@ -5,13 +5,14 @@
  * 使い方: npx tsx scripts/waza-odds.ts [羽数] [始めの卵の日] [日数]
  */
 import type { Waza } from '../src/core/duckrace.ts';
-import { WAZA, WAZA_NAME, WAZA_RANK, type WazaRank } from '../src/core/duckwaza.ts';
+import { WAZA, WAZA50_RULES, WAZA_NAME, WAZA_RANK, type WazaRank } from '../src/core/duckwaza.ts';
+import { rulesFrom } from '../src/core/duckrules.ts';
 import { log } from '../src/server/log.ts';
 import { daysFrom, raiseCareer } from './story-plan.ts';
 
 /** 数える羽数・始めの卵の日・日数（引数がなければ）。 */
 const DEFAULT_COUNT = 600;
-const DEFAULT_DAY = '2026-12-14';
+const DEFAULT_DAY = rulesFrom(WAZA50_RULES);
 const DEFAULT_DAYS = 14;
 /** 1羽のレースの数の上限（引退しないカモで止まらないように）。 */
 const MAX_TURNS = 40;

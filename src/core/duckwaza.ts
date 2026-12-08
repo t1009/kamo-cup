@@ -496,8 +496,11 @@ export interface WazaTick {
   lastLeg: boolean;
 }
 
-/** 段ごとの、効く場面での速さ（1 tick あたり。前のわざの WAZA_FIT 0.07・WAZA_BASE 0.015 の間。まれな段ほど大きい）。 */
-const WAZA_SPEED: Record<WazaRank, number> = { common: 0.03, uncommon: 0.04, rare: 0.055, legend: 0.07 };
+/**
+ * 段ごとの、効く場面での速さ（1 tick あたり。まれな段ほど大きい）。D372 は 0.03・0.04・0.055・0.07。D374 で区間の得意がゴールまで効くようになり、
+ * わざの小さな速さで着順が動きにくくなった（同じ場面で15〜20%弱く出た）ので、段ごとのめやす（POWER の説明）にもどるように上げた。
+ */
+const WAZA_SPEED: Record<WazaRank, number> = { common: 0.032, uncommon: 0.056, rare: 0.07, legend: 0.088 };
 /** いつも効くわざ・広い場面で効くわざは、この割合だけ（三拍子・水陸両用・にぎやか好き）。 */
 const WIDE = 0.4;
 /** 後半（中ほどのあと）か。 */
@@ -507,42 +510,47 @@ const late = (x: WazaTick): boolean => x.phase === 'late' || x.phase === 'final'
 const HALF = 0.5;
 
 /**
- * わざごとの強さの倍率（D373）。効く場面が少ないわざは大きく、広いわざは小さくして、1戦あたりの効き目（着順の上がり）を段ごとにそろえる。
+ * わざごとの強さの倍率（D373。D374 で、区間の得意の重みを変えたあとの場面で合わせなおした）。調子で効くわざ（wazaCondV11）の倍率にも使う。効く場面が少ないわざは大きく、広いわざは小さくして、1戦あたりの効き目（着順の上がり）を段ごとにそろえる。
  * めやすは、よく出る 0.05・ときどき 0.07・めったに出ない 0.10・まぼろし 0.15 着（scripts/waza-power.ts で、おまかせで育てる14日ぶんの場面で測った）。
  * 人が選べる場面で効くわざは、おまかせでは弱く出るので、選んだときも測った: 後ろから行くわざ（後ろから・追い上げ上手・大逆転・不死鳥）は、
  * 先行（おまかせ）と差しで測った平均をめやすに。番狂わせ・伝説の羽ばたきは、格上の札をいつも選ぶ形でもめやすを超えないように。
  */
 const POWER: Partial<Record<Waza, number>> = {
-  dash: 1.5,
+  dash: 3,
   hidamari: 0.9,
   dorokko: 3,
-  kazeyoke: 0.7,
+  kazeyoke: 0.85,
   nakadarumi: 2.5,
-  norikae: 3,
+  norikae: 2.3,
   kuyashi: 4,
   ushirokara: 1.2,
-  tobitachi: 4,
-  chakuchi: 1.6,
+  tobitachi: 6.5,
+  chakuchi: 1.9,
   nonbiri: 0.6,
-  kyakuryoku: 1.8,
+  kyakuryoku: 0.8,
   moguri: 1.6,
-  meiso: 2.5,
-  hitoritabi: 3,
-  makuri: 5,
-  makenki: 0.6,
-  oomakuri: 1.3,
-  sanbyoshi: 0.85,
-  arashi: 2,
+  meiso: 4,
+  hitoritabi: 2.3,
+  makuri: 4,
+  makenki: 0.45,
+  oomakuri: 1.1,
+  sanbyoshi: 0.7,
+  arashi: 2.8,
   niji: 0.4,
   kirifuda: 1.4,
-  muhai: 0.75,
+  muhai: 0.95,
   bankuruwase: 1.5,
-  densetsu: 1.2,
-  fushicho: 1.6,
+  densetsu: 1.7,
+  fushicho: 1.2,
   meikyo: 0.45,
   inazuma: 0.85,
   gyakkyo: 2,
-  kawasemi: 1.6,
+  kawasemi: 1.15,
+  nigeashi: 1.4,
+  highpace: 0.7,
+  nigiyaka: 1.4,
+  noroshi: 1.5,
+  kinkuchi: 1.2,
 };
 /** わざ w の強さの倍率（表になければ 1）。 */
 const powerOf = (w: Waza): number => POWER[w] ?? 1;

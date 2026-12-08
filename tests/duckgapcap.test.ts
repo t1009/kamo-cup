@@ -3,7 +3,7 @@
  * 持ち主の声（2026-11-23）:「100m差が出来るようなことにはなってほしくない。どんなに能力と戦術が離れていても」「能力差が距離に出すぎているという意味です」。
  */
 import { describe, expect, it } from 'vitest';
-import { ALL_TACTICS, VARIED_COURSES, courseLen, makeAbility, raceCapAt, raceCapOn, rng, simulateRace, type Entrant } from '../src/core/duckrace.ts';
+import { ALL_TACTICS, VARIED_COURSES, courseLength, makeAbility, raceCapAt, raceCapOn, rng, simulateRace, type Entrant } from '../src/core/duckrace.ts';
 
 /** いちばん強いカモから、いちばん弱いカモまで、能力と作戦を極端に離した出走表。 */
 function extremeField(k: number): Entrant[] {
@@ -28,7 +28,7 @@ function maxSpread(rules: number, gap?: number, cap?: boolean): number {
     const course = VARIED_COURSES[k % VARIED_COURSES.length]!;
     const res = simulateRace(extremeField(k), 500 + k, course, (['hare', 'ame', 'kaze'] as const)[k % 3]!, true, 'ryo', rules, gap, cap);
     for (const row of res.track) {
-      if (Math.max(...row) >= courseLen(course)) break;
+      if (Math.max(...row) >= courseLength(course)) break;
       most = Math.max(most, Math.max(...row) - Math.min(...row));
     }
   }

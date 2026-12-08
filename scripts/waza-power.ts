@@ -4,8 +4,8 @@
  * 作戦を選べるレースの作戦（おまかせは先行）と、格上の札があれば選ぶか、を変えて測れる（人が選べる場面で効くわざは、おまかせでは弱く出るため）。
  * 使い方: npx tsx scripts/waza-power.ts [1日の羽数] [日数] [始めの卵の日] [作戦（senko・sashi・oikomi など）] [up（格上の札を選ぶ）] [わざの id をカンマで]
  */
-import { classIndex, raceOptions, simulateRace, WAZA, WAZA_NAME, WAZA_RANK, type Career, type Tactic, type Waza } from '../src/core/duckrace.ts';
-import { rulesOf } from '../src/core/duckrules.ts';
+import { classIndex, raceOptions, simulateRace, WAZA, WAZA50_RULES, WAZA_NAME, WAZA_RANK, type Career, type Tactic, type Waza } from '../src/core/duckrace.ts';
+import { rulesFrom, rulesOf } from '../src/core/duckrules.ts';
 import { prepareTurn, type TurnChoice } from '../src/core/duckturn.ts';
 import { log } from '../src/server/log.ts';
 import { daysFrom, raiseCareer, screenPick } from './story-plan.ts';
@@ -13,7 +13,7 @@ import { daysFrom, raiseCareer, screenPick } from './story-plan.ts';
 /** 1日の羽数・日数・始めの卵の日（引数がなければ）。 */
 const DEFAULT_PER_DAY = 15;
 const DEFAULT_DAYS = 14;
-const DEFAULT_DAY = '2026-12-14';
+const DEFAULT_DAY = rulesFrom(WAZA50_RULES);
 /** 1羽のレースの数の上限（引退しないカモで止まらないように）。 */
 const MAX_TURNS = 40;
 

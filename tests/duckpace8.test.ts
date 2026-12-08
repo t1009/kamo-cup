@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_TACTICS,
   VARIED_COURSES,
-  courseLen,
+  courseLength,
   cpuTactic,
   makeAbility,
   predictPace,
@@ -49,7 +49,7 @@ function paceStatsRaw(rules: number, n: number) {
       tactic: cpuTactic(rules, r()),
     }));
     const course = VARIED_COURSES[k % VARIED_COURSES.length]!;
-    const len = courseLen(course);
+    const len = courseLength(course);
     const res = simulateRace(field, 5000 + k, course, (['hare', 'ame', 'kaze'] as const)[k % 3]!, true, 'ryo', rules);
     if (res.pace) paces++;
     const w = field[res.order[0]!]!.tactic!;
@@ -126,7 +126,7 @@ function byLength(n: number): Record<number, Record<Pace, number> & { races: num
       tactic: cpuTactic(8, r()),
     }));
     const course = VARIED_COURSES[k % VARIED_COURSES.length]!;
-    const len = courseLen(course);
+    const len = courseLength(course);
     const res = simulateRace(field, 5000 + k, course, 'hare', false, 'ryo', 8);
     const b = (out[len] ??= { slow: 0, mid: 0, high: 0, races: 0 });
     b.races++;
