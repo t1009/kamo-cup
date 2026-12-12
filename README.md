@@ -1,8 +1,50 @@
 # KAMO CUP（カモカップ）
 
-今日の卵は、全員おなじ。隠れた得意を読んで、カモを決勝へ。1ゲーム約3分、登録なしのブラウザゲーム（ドット絵）。
-引退すると、同じ卵を育てた全員の中の「上位〇%」が動く引退カードになり、答えを伏せたままシェアできる。
-21時の「今日の決勝」では、みんなのカモに無料の pt で予想できる（実際のお金は一切使わない）。
+**ドット絵のカモを育てて走らせる、ブラウザゲーム。** 登録なし・スマホで、卵をタップしてから10秒で1戦目が走ります。
+
+**遊ぶ: https://kamocup.app**
+
+<p>
+<img src="media/race-pick.png" width="200" alt="出走前の画面">
+<img src="media/race.png" width="200" alt="レース">
+<img src="media/card.gif" width="300" alt="引退カード">
+</p>
+
+## どんなゲームか
+
+- 毎日0時に、卵が1つ届きます。カモの得意（陸・水・空）や性格は隠れていて、レースの走りや実況から読み当てます。
+- その日のうちに、未勝利戦から重賞・G1 をめざします。調教・エサ・作戦を選び、負けが続くと引退です。
+- G1 を勝ったカモは、最後の1戦「KAMO CUP」に出られます。人のカモが足りない枠は、名物のカモが埋めます。
+- 引退すると、「上位〇%」と隠れていた能力が載った引退カードになり、そのまま SNS に貼れます。
+- 絵はすべて、1ピクセルずつ置いたデータ（[assets/](assets/)）から描いています。画像生成 AI は使っていません。
+- 実際のお金は一切扱いません（ポイントの販売・ガチャもありません）。
+
+## 作り方: AI エージェントに方針を渡して作る
+
+コードのほとんどは、AI エージェント（Claude Code）が書いています。私は、企画・遊んでの判断・優先順位を決め、エージェントには [AGENTS.md](AGENTS.md) で方針と守る決まりを渡しました。
+
+- **方針を文書にする**: だれに向けたゲームか、判断に迷ったときの優先順位、成功の物差し（次の日も来る人の割合）、絶対に守る制約（実マネーを扱わない・サーバー代は月5,000円以内）を [AGENTS.md](AGENTS.md) に書き、エージェントはそれに沿って自分で判断して進めます。
+- **判断を記録する**: エージェントが決めたことは、1件ずつ「決めたこと・ほかの選択肢・選んだ理由」を記録します（約380件。公開していません）。
+- **テストを先に書く**: ゲームの計算・サーバー・道具は、テスト駆動開発で作ります（ユニットテスト約750件・画面の通しテストは Playwright）。
+- **機械で見張る**: 型（TypeScript strict）、書き方（ESLint の strictTypeChecked と sonarjs・unicorn）、整形（Prettier）、コピペ（jscpd）、使っていないコード（knip）、層の境目（dependency-cruiser）。lefthook がコミットのたびに流し、通らないとコミットできません。
+- **別の目でレビューする**: コードを変えたコミットの前に、作業の流れを知らない別のエージェントにレビューを頼み、指摘を直します。
+- **数字で調整する**: レースのバランスは、数千羽を自動で育てて測ってから決めます（作戦ごとの勝ちやすさ・未勝利のまま引退する割合など）。
+
+## 技術
+
+| | |
+|---|---|
+| 言語 | TypeScript（画面・サーバー・シミュレーション・道具のすべて） |
+| 画面 | フレームワークなし。Canvas と SVG でドット絵を描く。PWA（オフラインでも開く・毎晩の通知） |
+| サーバー | Cloudflare Workers ＋ Hono、データベースは D1（SQLite）。手元では Node で同じコードが動く |
+| レース | 乱数の種から決まる、再現できるシミュレーション。ルールに版を持たせ、前の日のレースは前のルールのまま同じに再現する |
+| テスト | Vitest（ユニット）、Playwright（Edge で画面の通しテスト） |
+
+コードの層は3つで、たがいの読み込みを dependency-cruiser で止めています。
+
+- `src/core/`: ゲームの計算（レース・育成・引退の決まり）。画面にもサーバーにも依存しない
+- `src/server/`: API・データベース・毎時のレースの集計
+- `src/web/`: 画面・ドット絵・音
 
 ## 動かす
 
@@ -14,24 +56,13 @@ npm start            # http://localhost:8787/
 
 設定は `.env`（[.env.example](.env.example) をコピー）。
 
-## テスト
-
 ```powershell
-npm test             # 自動テスト
-npm run typecheck    # 型検査
+npm test             # ユニットテスト
+npm run check        # 型・書き方・整形・コピペ・使っていないコード・層の境目
 npm run test:e2e     # 画面の通しテスト（npm run build のあと。Edge を使う）
 ```
 
-## 開発用の道具（scripts/）
+## クレジット
 
-- `duck-skill.ts` 腕の差（読む人とでたらめの優勝率）／`duck-sashi.ts` 差しの決まり方／`duck-race-feel.ts` レースの長さと逆転／`duck-final-read.ts` 決勝の予想が読めるか
-- `duck-shots.ts` 画面の見本の撮影／`duck-card.ts` 引退カードの見本（PNG・GIF）
-- `kamo-counts.ts` どこでやめているかの日ごとの人数（公開後に使う）
-
-## 資料
-
-- 企画: [docs/concept.md](docs/concept.md)、設計: [docs/design.md](docs/design.md)、得点: [docs/scoring.md](docs/scoring.md)、サーバー代: [docs/cost.md](docs/cost.md)、マネタイズ: [docs/monetization.md](docs/monetization.md)
-- 宣伝: [docs/promotion.md](docs/promotion.md)、疑似ユーザーの声: [docs/user-voices.md](docs/user-voices.md)
-- 公開の手順: [docs/deploy-kamo.md](docs/deploy-kamo.md)、次にやること: [docs/next.md](docs/next.md)
-- 決めたこと: [docs/decisions.md](docs/decisions.md)、良いゲームの特徴とのずれ: [docs/good-game.md](docs/good-game.md)
-- 調べたこと・アイディア出し（それまでの企画を含む記録）: [docs/research.md](docs/research.md)、[docs/ideas.md](docs/ideas.md)
+- フォント: DotGothic16（Fontworks）・Zen Kaku Gothic New（The Zen Project Authors）。どちらも SIL Open Font License 1.1
+- 公開しているゲームの音楽は魔王魂、効果音はこんとどぅふぇ・イワシロ音楽素材の素材です。素材のファイルは規約で再配布できないので、このリポジトリには入れていません（なくても、合成した音で鳴ります）

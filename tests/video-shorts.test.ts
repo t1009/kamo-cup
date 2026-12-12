@@ -10,6 +10,7 @@ import { SHORTS } from '../video/shorts.ts';
 import { ranksText } from '../src/core/duckmemo.ts';
 import { SECTION_LABEL, WEATHER_LABEL } from '../src/core/duckrace.ts';
 import { S4, S4_STORY } from '../video/s4.ts';
+import { SFX } from '../src/web/duck/sound-data.ts';
 
 /** 止める場面の長さの上限（秒。D365）。 */
 const FREEZE_MAX_SEC = 1.5;
@@ -79,7 +80,8 @@ describe('説明のショートの台本（D346・D347）', () => {
       expect(short.end, short.id).not.toContain(HANA);
       for (const scene of short.scenes) expect(`${scene.caption}${scene.badge ?? ''}`, `${short.id}/${scene.id}`).not.toContain(HANA);
     }
-    for (const file of ['scripts/duck-guide-video.ts', 'scripts/build-thumb.ts', 'docs/sns/youtube-explainer.md'])
+    // docs/ は公開リポジトリに入れないので、クローンしただけのときはない（D378）
+    for (const file of ['scripts/duck-guide-video.ts', 'scripts/build-thumb.ts', 'docs/sns/youtube-explainer.md'].filter((f) => existsSync(f)))
       expect(readFileSync(file, 'utf8'), file).not.toContain(HANA);
   });
 
@@ -98,11 +100,12 @@ describe('説明のショートの台本（D346・D347）', () => {
     for (const short of SHORTS) for (const scene of short.scenes) if (scene.badgePx !== undefined) expect(scene.badgePx % 16, scene.id).toBe(0);
   });
 
-  it('効果音は、ゲームの素材にあって、場面の中で鳴る', () => {
+  // 音の素材のファイル（src/web/public/sound/）は公開リポジトリに入れないので、ゲームの効果音の名前（SFX）で確かめる（D378）
+  it('効果音は、ゲームの効果音の名前にあって、場面の中で鳴る', () => {
     for (const short of SHORTS)
       for (const scene of short.scenes)
         for (const cue of scene.se ?? []) {
-          expect(existsSync(`src/web/public/sound/se/${cue.file}.mp3`), cue.file).toBe(true);
+          expect(cue.file in SFX, cue.file).toBe(true);
           expect(cue.at, `${short.id}/${scene.id}`).toBeLessThan(scene.sec);
         }
   });

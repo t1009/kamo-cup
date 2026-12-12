@@ -108,12 +108,18 @@ const sources: Record<string, string | (() => Promise<Uint8Array>)> = {
   'kamo-cup-teaser-15s.mp4': 'docs/sample/video/kamo-cup-teaser-15s.mp4',
 };
 
+/** 画面・GIF・動画の元を置く場所（docs/ は公開リポジトリに入れないので、クローンしただけのときはない。D378）。 */
+const SAMPLE_DIR = 'docs/sample';
+const hasSamples = existsSync(SAMPLE_DIR);
+if (!hasSamples) log.warn(`${SAMPLE_DIR} がないので、画面・GIF・動画の素材は入れずにプレスキットを作ります`);
+
 const zipped: { name: string; data: Uint8Array }[] = [];
 for (const f of PRESS_FILES) {
   const src = sources[f.file];
   if (src === undefined) throw new Error(`作り方のない素材: ${f.file}`);
   let data: Uint8Array;
   if (typeof src === 'string') {
+    if (!hasSamples && src.startsWith(`${SAMPLE_DIR}/`)) continue;
     if (!existsSync(src)) throw new Error(`素材の元がない: ${src}（npm run build・npm run video・scripts/duck-shots.ts で作る）`);
     copyFileSync(src, join(out, f.file));
     data = new Uint8Array(readFileSync(src));
@@ -124,7 +130,7 @@ for (const f of PRESS_FILES) {
   zipped.push({ name: f.file, data });
 }
 writeFileSync(join(out, PRESS_ZIP), zipStore(zipped));
-process.stdout.write(`プレスキット: ${out}（素材 ${PRESS_FILES.length}・${PRESS_ZIP}）\n`);
+process.stdout.write(`プレスキット: ${out}（素材 ${String(zipped.length)}・${PRESS_ZIP}）\n`);
 log.info('プレスキットの素材を集めました');
 
 /** CRC-32（zip の中身の確かめ用）。 */

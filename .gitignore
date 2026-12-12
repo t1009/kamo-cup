@@ -22,3 +22,13 @@ daily-post/
 
 # Remotion の材料（scripts/remotion-frames.ts が作る。D346）
 video/public/
+
+# 公開リポジトリに入れないもの（D378。ポートフォリオとして公開するため）
+# docs/: 企画・判断の記録・見本など。手元にだけ置く
+docs/
+# 音楽（魔王魂）と効果音（こんとどぅふぇ・イワシロ音楽素材）の素材。規約で再配布できないので、手元とデプロイにだけ置く（なくても合成した音で鳴る）
+src/web/public/sound/
+# 公開の前の、履歴のまるごとの控え（git bundle）
+.backup/
+# エディタの設定
+.vscode/
