@@ -5,7 +5,7 @@
  */
 import { rulesFor } from '../../core/duckrules.ts';
 import { WAZA50_RULES } from '../../core/duckwaza.ts';
-import { gradedOutNeed } from '../../core/duckretire.ts';
+import { GRADED_OUT_STREAK, gradedStreakRule } from '../../core/duckretire.ts';
 
 export type PageKind = 'how' | 'stream' | 'terms' | 'privacy';
 
@@ -14,18 +14,19 @@ export const PAGE_TITLE: Record<PageKind, string> = { how: '遊び方', stream: 
 /** ページの URL（D312。ゲームの外でも、それぞれの URL で開ける。遊び方は /guide）。 */
 export const PAGE_PATH: Record<PageKind, string> = { how: '/guide', stream: '/stream', terms: '/terms', privacy: '/privacy' };
 
-/** 版11の、重賞を勝ったカモが引退する6着以下の続きの回数（D377）。 */
-const GRADED_OUT_N = gradedOutNeed(WAZA50_RULES);
+/** その日（卵の日付）の卵が、重賞を勝ったカモの引退を6着以下・4着以下の続きで決める日か（D379。日付がなければ新しい決まり）。 */
+const streakRetireOn = (date: string | undefined): boolean => date === undefined || gradedStreakRule(date);
 /**
  * その日（卵の日付）の卵が版11か（遊び方の文を、版に合わせる。日付がなければ版11）。
- * 版11は、わざが50種類（D372・D373）・重賞を勝ったカモは6着以下が続いたら引退（D377）。
+ * 版11は、わざが50種類（D372・D373）。
  */
 const v11On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= WAZA50_RULES;
 
 /** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。date は今日の卵の日付（わざの文を版に合わせる）。 */
 export function pageHtml(kind: PageKind, operator: string, contact: string, en = false, date?: string): string {
-  if (en) return pageHtmlEn(kind, operator, contact, v11On(date));
+  if (en) return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date));
   const v11 = v11On(date);
+  const streakRetire = streakRetireOn(date);
   const who = operator || '（公開前に記入）';
   const ask = contact || '（公開前に記入）';
   switch (kind) {
@@ -101,7 +102,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ul class="guide">
           <li>未勝利戦で勝てないまま、7〜9戦走った（早熟7・ふつう8・晩成9）</li>
           <li>4着以下が3回続いた（L・重賞・G1。格上・格下のレースも数える。上のクラスに上がると数え直し）</li>
-          <li>重賞を勝ったカモが、${v11 ? `6着以下を${String(GRADED_OUT_N)}回続けてとった（5着以内をはさめば数え直し）` : '6着以下をとった（4着・5着なら走りつづけます）'}</li>
+          <li>重賞を勝ったカモが、${streakRetire ? `6着以下を${String(GRADED_OUT_STREAK)}回続けてとった（4着以下が3回続いたときも引退）` : '6着以下をとった（4着・5着なら走りつづけます）'}</li>
           <li>1日に20戦走った</li>
           <li>KAMO CUP を走った</li>
         </ul>
@@ -263,7 +264,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 }
 
 /** 英語の版。規約とプライバシーは要約で、日本語の版を正とする。 */
-function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: boolean): string {
+function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: boolean, streakRetire: boolean): string {
   const who = operator || '(to be filled in before launch)';
   const ask = contact || '(to be filled in before launch)';
   switch (kind) {
@@ -335,7 +336,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: bool
         <ul class="guide">
           <li>No win in 7 to 9 maiden races (early 7, normal 8, late 9)</li>
           <li>4th or worse 3 times in a row (L, graded races and G1; races above or below your class count too; the count resets when you move up)</li>
-          <li>A graded-race winner finishes ${v11 ? `6th or worse ${String(GRADED_OUT_N)} times in a row (5th or better resets the count)` : '6th or worse (4th and 5th are fine)'}</li>
+          <li>A graded-race winner finishes ${streakRetire ? `6th or worse ${String(GRADED_OUT_STREAK)} times in a row (or 4th or worse 3 times in a row)` : '6th or worse (4th and 5th are fine)'}</li>
           <li>It ran 20 races in a day</li>
           <li>It ran the KAMO CUP</li>
         </ul>

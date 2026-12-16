@@ -729,7 +729,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   const st = streak(loadAlbum().days, date);
   // 引退の決まり（今のクラスのもの。D147）
   const outN = outStreakNeed(c);
-  // 版5（D299）: 衰えきる戦数では引退しない。重賞を勝ったカモは6着以下で引退（版11は3回続いたら。D377）
+  // 版5（D299）: 衰えきる戦数では引退しない。重賞を勝ったカモは6着以下で引退（12/17 の卵からは6着以下2回・4着以下3回の続きで。D379）
   const byResults = retireByResults(c);
   const retireRule = byResults && gradedWinner(c) ? gradedRuleText(c) : null;
   // いまのクラスで4着以下が続いている回数（版6は格上・格下のレースも数える。D311）
