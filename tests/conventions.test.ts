@@ -140,7 +140,7 @@ describe('コーディング規約（D177）', () => {
       'src/server/kamo.ts': 1186,
       'src/server/kamocup.ts': 967,
       'src/web/duck/main.ts': 6454,
-      'tests/e2e/kamo-flow.ts': 1535,
+      'tests/e2e/kamo-flow.ts': 1523,
       'tests/kamo-api.test.ts': 832,
     };
     const over = Object.entries(CEILING)

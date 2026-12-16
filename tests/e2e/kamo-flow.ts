@@ -15,6 +15,7 @@ import type { Page } from 'playwright';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { kamoKey } from '../../src/server/kamo.ts';
+import { assertPortFree, offlineAndBack, waitServerUp } from './back-online.ts';
 import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
 import { firstRaceMineFlow, firstScreenFlow } from './first-visit.ts';
 import { encodeBase64urlNoPadding as toB64url } from '@oslojs/encoding';
@@ -30,6 +31,7 @@ const vapidPair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: '
 const VAPID_PUB = toB64url(new Uint8Array(await crypto.subtle.exportKey('raw', vapidPair.publicKey)));
 const VAPID_PRIV = (await crypto.subtle.exportKey('jwk', vapidPair.privateKey)).d ?? '';
 
+await assertPortFree(); // ほかの e2e が同じポートで動いていたら止める（D380）
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/node.ts'], {
   env: {
     ...process.env,
@@ -1424,29 +1426,15 @@ async function pwaFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-start]', { state: 'attached', timeout: 15_000 });
   await page.click('[data-home]');
   await page.waitForSelector('.season-box');
-  // つながらなくても、しまっておいた画面が開き、「つながっていません」と再読み込みのボタンが出る（D207。おかわりの卵はやめた）
-  await ctx.setOffline(true);
-  await page.reload();
-  await page.waitForSelector('[data-offline]', { timeout: 15_000 });
-  assert.match((await page.textContent('[data-offline]')) ?? '', /つながっていません/, 'つながらないときの知らせが出ない');
-  assert.equal(await page.locator('[data-reload]').count(), 1, '再読み込みのボタンがない');
-  await noOverflow(page, `つながらないとき（${width}px）`);
-  await ctx.setOffline(false);
-  say(`${width}px: PWA（manifest・アイコン・Service Worker・通知のボタン・つながらなくても開いて知らせる）`);
+  await offlineAndBack(ctx, page, width); // つながらないときの知らせ（D207）と、つながったら戻る（D380）
+  say(`${width}px: PWA（manifest・アイコン・Service Worker・通知のボタン・つながらなくても開いて知らせる・戻ったら続きへ）`);
   assert.deepEqual(errors, [], '画面のエラー（PWA）');
   await browser.close();
 }
 
 let failed = false;
 try {
-  for (let i = 0; i < 60; i++) {
-    try {
-      if ((await fetch(`${BASE}/duck.html`)).ok) break;
-    } catch {
-      /* 起動中 */
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
+  await waitServerUp(server);
   const pwaOnly = process.env.E2E_ONLY === 'pwa';
   // E2E_ONLY=hourly は、毎時の予想レース（D217）だけ。E2E_ONLY=tactics は、作戦6つ（D234）だけ
   const tacticsOnly = process.env.E2E_ONLY === 'tactics';

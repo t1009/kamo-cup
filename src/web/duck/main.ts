@@ -159,6 +159,7 @@ import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
 import { rankWords, type RankFacts } from '../../core/duckrank.ts';
 import { answerText, answerWords } from '../../core/duckanswer.ts';
 import { remember, forget } from './store.ts';
+import { ME_KEY_RE, takeMeTimeout, waitServerBack } from './offline-retry.ts';
 import { weekEvent } from '../../core/duckevent.ts';
 import { addDay, addRaised, addSeen, emptyAlbum, mergeAlbum, parseAlbum, streak, LOOK_TOTAL, type Album } from '../../core/duckalbum.ts';
 import wordsJson from '../../../content/words.json';
@@ -228,7 +229,6 @@ import {
   MATCH_MIN_MS,
   MATCH_ROW_STEP_MS,
   MATCH_TIMEOUT_MS,
-  ME_TIMEOUT_MS,
   PAINT_WAIT_MS,
   RACE_END_PAUSE_MS,
   RUN_POST_TIMEOUT_MS,
@@ -582,7 +582,7 @@ function offlineScreen(): void {
     <div class="intro">${duck(0, 0, DUCK_SCALE_INTRO)}</div>
     <section class="frame small center" data-offline>${tr('つながっていません。つながると今日の卵で遊べます')}</section>
     <div class="go-dock"><button class="go dot" data-reload>${tr('再読み込み')}</button></div>`);
-  app.querySelector('[data-reload]')!.addEventListener('click', () => location.reload(), { once: true });
+  waitServerBack(app); // 再読み込みのボタンと、つながったら自動で戻る（D380）
 }
 
 /** 次の1戦を始める（D147: 走れる状態なら続けて走る）。走れなければ今日のカモの画面。 */
@@ -5709,7 +5709,7 @@ function watchNetwork(): void {
   if (!navigator.onLine) off();
 }
 
-/** サーバーに鍵と今日の日付を聞いてから始める（2秒で返事がなければ、端末だけで遊ぶ）。 */
+/** サーバーに鍵と今日の日付を聞いてから始める（ME_TIMEOUT_MS で返事がなければ「つながっていません」。つながったら戻る。D380）。 */
 async function boot(): Promise<void> {
   // PWA（D148）: Service Worker とホーム画面に置く合図。サーバーを待たずに始める
   initPwa(lang, () =>
@@ -5721,7 +5721,7 @@ async function boot(): Promise<void> {
   // 配信モード（D227 で外した）を前に入れた端末の印は消す
   forget('kamo_stream');
   try {
-    const res = await fetch('/api/kamo/me', { signal: AbortSignal.timeout(ME_TIMEOUT_MS), credentials: 'same-origin' });
+    const res = await fetch('/api/kamo/me', { signal: AbortSignal.timeout(takeMeTimeout()), credentials: 'same-origin' });
     if (res.ok) {
       count('open');
       openedOn = new Date(Date.now() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN);
@@ -5745,7 +5745,7 @@ async function boot(): Promise<void> {
       const sns = (me as { sns?: unknown }).sns;
       if (typeof sns === 'string' && sns.startsWith('https://')) snsUrl = sns;
       login = parseLogin((me as { login?: unknown }).login);
-      if (typeof me.key === 'string' && /^[0-9a-f]{16}$/.test(me.key)) {
+      if (typeof me.key === 'string' && ME_KEY_RE.test(me.key)) {
         KEY = me.key;
         online = true;
       }

@@ -26,8 +26,12 @@ export const FETCH_TIMEOUT_MS = 30_000;
 export const FETCH_RETRY_WAIT_MS = 800;
 /** 自動マッチングの返事を待つ時間（ミリ秒）。過ぎたら相手なし（CPU だけ）。 */
 export const MATCH_TIMEOUT_MS = 3000;
-/** 開いたときに、サーバーの「あなた」の情報を待つ時間（ミリ秒）。過ぎたら端末だけで遊ぶ。 */
+/** 開いたときに、サーバーの「あなた」の情報を待つ時間（ミリ秒）。過ぎたら「つながっていません」の画面（D207）。 */
 export const ME_TIMEOUT_MS = 2000;
+/** 「つながっていません」の画面で、サーバーに聞きなおす最初の間（ミリ秒。D380。聞くたびに倍にする）。 */
+export const OFFLINE_RETRY_MS = 3000;
+/** 聞きなおす間の上限（ミリ秒。D380。サーバーが重いときに、開いたままの人が重ねて聞かないように）。 */
+export const OFFLINE_RETRY_MAX_MS = 60_000;
 /** 引退の記録を送るときの時間切れ（ミリ秒）。サーバーがゴーストと比べる数秒を待つ。 */
 export const RUN_POST_TIMEOUT_MS = 10_000;
 /** 予定表のファイルを保存させたあと、一時的な URL を片づけるまでの時間（ミリ秒）。 */

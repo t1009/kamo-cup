@@ -20,3 +20,12 @@ export function forget(key: string): void {
     /* 消せない端末では、そのまま */
   }
 }
+
+/** 端末に覚えたものを読む（読めない端末・覚えていないときは null）。 */
+export function recall(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
