@@ -670,8 +670,18 @@ export const DUCK_NAMES_V3: readonly string[] = (() => {
 /** 名前の表を版3にする日（D326。この日からの卵と、この日からのレースの CPU のカモ）。 */
 export const NAMES_V3_FROM = '2026-11-27';
 
+/** 版4で表から外す名前（D385。実在のキャラクターに似ている）。 */
+const REMOVED_IN_V4 = new Set(['チビ丸']);
+
+/** 版4の名前（D385）: 版3から、実在のキャラクターに似た名前を外す（ほかの名前と並びはそのまま）。 */
+export const DUCK_NAMES_V4: readonly string[] = DUCK_NAMES_V3.filter((n) => !REMOVED_IN_V4.has(n));
+
+/** 名前の表を版4にする日（D385。この日からの卵と、この日からのレースの CPU のカモ。前の日までのレースの再現を変えない）。 */
+export const NAMES_V4_FROM = '2026-12-22';
+
 /** その日（卵の日・レースの日）の名前の表（前の日の出走表とレースの再現が変わらないよう、日付で分ける）。 */
 export function duckNamesFor(date: string): readonly string[] {
+  if (date >= NAMES_V4_FROM) return DUCK_NAMES_V4;
   if (date >= NAMES_V3_FROM) return DUCK_NAMES_V3;
   return date >= MORE_NAMES_FROM ? DUCK_NAMES : DUCK_NAMES_V1;
 }
