@@ -78,7 +78,7 @@ export function renderSiteCard(): Raster {
     grid.forEach((row, yy) => row.forEach((c, xx) => c && r.rect(SX + xs[k]! + xx * S, dy + yy * S, S, S, c)));
   });
 
-  // 毎日の予定
-  drawCenter(r, '毎日0時に新しい卵　毎時0分は予想レース　登録なし', 548, 'yellow', 2);
+  // 毎日の予定（予想レースはしまってあるので書かない。D349・D383）
+  drawCenter(r, '毎日0時に新しい卵　1日3分　登録なし', 548, 'yellow', 2);
   return r;
 }

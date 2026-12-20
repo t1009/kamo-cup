@@ -9,7 +9,6 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { PRESS_FILES, PRESS_ZIP } from '../src/server/presskit.ts';
 import { renderKamoCard, type KamoCardData } from '../src/pixel/kamo-card.ts';
-import { renderHitCard } from '../src/pixel/hit-card.ts';
 import { renderDuelCard } from '../src/pixel/duel-card.ts';
 import { renderDailyCard } from '../src/pixel/daily-card.ts';
 import { encodePng, type Raster } from '../src/pixel/raster.ts';
@@ -61,22 +60,7 @@ const sources: Record<string, string | (() => Promise<Uint8Array>)> = {
   'kamo-cup-logo-small.png': 'src/web/public/kamo-cup-header.png',
   'kamo-cup-icon.png': 'src/web/public/kamo-icon-512.png',
   'card-retire.png': () => png(renderKamoCard(retire)),
-  'card-hit.png': () =>
-    png(
-      renderHitCard({
-        dayLabel: '11月18日の夜',
-        raceName: 'KAMO CUP 本戦',
-        kind: 'exacta',
-        lane: 6,
-        name: 'アオバ',
-        look: 64,
-        second: { lane: 3, name: 'ドテ', look: 120 },
-        odds: 48.2,
-        total: 312,
-        winners: 2,
-        title: '大穴師',
-      }),
-    ),
+  // 的中カード（予想レース）は、予想をしまっているあいだはプレスキットに入れない（D349・D383）
   'card-duel.png': () =>
     png(
       renderDuelCard({

@@ -192,9 +192,9 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送る。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）</li>
         </ul>
 
-        <h2>予想する</h2>
+        <h2>予想する（一度遊んだあとから）</h2>
         <ul class="guide">
-          <li>ホームの「予想する」から、1レースに1羽を予想（無料の pt。外れても減りません）</li>
+          <li>一度遊ぶと、ホームに「予想する」が出ます。1レースに1羽を予想（無料の pt。外れても減りません）</li>
           <li><b>毎時の予想レース</b>: 毎時0分に発走。最近の G1・G2 を走った人のカモと名物のカモの10羽</li>
           <li><b>SG 予想レース</b>: 12時・18時・21時の回。G1 を勝ったカモだけが走り、当たりの pt もふつうの回より多い</li>
           <li>倍率は、当てた人が少ないほど高い。当たりの pt はもと（ふつうの回は20pt・SG の回は50pt）× 倍率。当てたら「〇人中△人だけ」の的中カードをシェアできます</li>
@@ -426,9 +426,9 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: bool
           <li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries if they lose; for 7 days)</li>
         </ul>
 
-        <h2>Predictions</h2>
+        <h2>Predictions (after your first play)</h2>
         <ul class="guide">
-          <li>Press "Pick" on the home screen and pick one duck per race (free pt; a miss costs nothing)</li>
+          <li>After you play once, "Pick" appears on the home screen. Pick one duck per race (free pt; a miss costs nothing)</li>
           <li><b>Hourly race</b>: starts on the hour. 10 ducks: other players' ducks from recent G1/G2 races and house ducks</li>
           <li><b>SG race</b>: the 12:00, 18:00 and 21:00 races. Only G1 winners run, and a hit pays more than usual</li>
           <li>Fewer winners means higher odds. A hit pays the base (20pt, or 50pt in SG races) × odds. A hit gives you a hit card to share ("only N of M got it")</li>

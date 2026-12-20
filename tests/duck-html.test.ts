@@ -26,3 +26,23 @@ describe('フォントは HTML で読まない（D382）', () => {
     expect(html).not.toContain('fonts.googleapis.com/css2');
   });
 });
+
+describe('読み込み中の画面に、何のゲームかを文章で書く（D383）', () => {
+  /** 画面を描く前の #app の中身（JavaScript を動かさない読み手にも見える）。 */
+  const boot = /<div id="app">([\s\S]*?)<script/.exec(html)?.[1] ?? '';
+
+  it('ゲームの名前・遊び方の流れ・隠れた得意と性格・お金がかからないことを書く', () => {
+    expect(boot).toContain('KAMO CUP');
+    expect(boot).toContain('ドット絵のカモを育てて走らせる');
+    expect(boot).toContain('毎日0時');
+    expect(boot).toContain('G1');
+    expect(boot).toContain('性格');
+    expect(boot).toContain('無料');
+    expect(boot).toContain('ひらいています');
+  });
+
+  it('遊び方のページへのリンクがあり、予想レースは書かない（D349）', () => {
+    expect(boot).toContain('href="/guide"');
+    expect(boot).not.toContain('予想');
+  });
+});
