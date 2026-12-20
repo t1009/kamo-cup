@@ -97,6 +97,13 @@ export async function firstRaceMineFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-egg]');
   await hatch(page);
   await page.waitForSelector('[data-name]');
+  // 名前の「ほかの案」（D384）: 押すたびに、まだ見せていない名前が出る
+  const names = new Set([await page.inputValue('[data-name]')]);
+  for (let i = 0; i < 6; i++) {
+    await page.click('[data-suggest]');
+    names.add(await page.inputValue('[data-name]'));
+  }
+  assert.equal(names.size, 7, `ほかの案で同じ名前が出た: ${[...names].join('・')}`);
   await page.fill('[data-name]', 'オイカケ丸');
   await page.click('[data-go]');
   // デビュー戦は「おまかせで出走」の1回で走る（D364）

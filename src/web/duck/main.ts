@@ -172,7 +172,7 @@ import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from '
 import { PAGE_PATH, PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { oddsMarks, simOdds } from '../../core/duckodds.ts';
 import { sourceOf, viaOf, type SourceKind, type ViaKind } from '../../core/duckcount.ts';
-import { duckNamesFor } from '../../core/ducknames.ts';
+import { suggestName } from '../../core/ducknamesuggest.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
 import { autoFood as pickAutoFood, autoOption, foodKnowledge } from '../../core/duckauto.ts';
@@ -1969,15 +1969,14 @@ function introScreen(): void {
     <button type="submit" class="go dot" data-go>${tr('1戦目へ')}</button>
     </form>`);
   const input = app.querySelector<HTMLInputElement>('[data-name]')!;
-  // ほかの案: 親の名前を受け継いだ案を先に、そのあとはふつうの名前
-  // 名前の案は約1000（D220）。表の順だと「ポチャ丸・ポチャ太…」と似た名前が続くので、とびとびに出す。11/27 の卵からは版3の表（D326。組み合わせを減らし、ひとこと・もの・場所などを足した）
-  const pool = [...inherited, ...duckNamesFor(c.date)];
-  let k = Math.max(0, pool.indexOf(c.name));
-  let shown = 0;
+  // ほかの案: 親の名前を受け継いだ案を先に、そのあとは作り方（1語・頭＋しっぽ・短い言葉＋しっぽ・重ねことば）からランダムに組み立てる（D384。表を順にたどると規則正しく見えた）
+  const shownNames = new Set([c.name]);
+  let shown = inherited[0] === c.name ? 1 : 0; // はじめの名前が親の名前を受け継いだ案なら、押したら次の案から
   app.querySelector('[data-suggest]')!.addEventListener('click', () => {
+    const name = shown < inherited.length ? inherited[shown]! : suggestName(Math.random, shownNames).name;
     shown++;
-    k = shown <= inherited.length ? shown - 1 : (k + NAME_SUGGEST_STRIDE) % pool.length;
-    input.value = pool[k]!;
+    shownNames.add(name);
+    input.value = name;
   });
   // 名前を決める（「1戦目へ」と、名前の欄の Enter の両方。<form> の送信で受けるので、IME の変換を決める Enter では送られない）
   app.querySelector<HTMLFormElement>('[data-name-form]')!.addEventListener('submit', async (ev) => {
@@ -2064,9 +2063,6 @@ function stripHtml(c: Career): string {
   );
   return `<div class="strip">${cells.join('') || tr('<span class="muted small">まだ走っていません</span>')}</div>`;
 }
-
-/** 名前の「ほかの案」で、表をとばす数（表の長さと割り切れない数。D220）。 */
-const NAME_SUGGEST_STRIDE = 97;
 
 /** 戦績の並びの、格の短い名前（D219）。 */
 const STRIP_GRADE: Record<Stage, string> = { maiden: '未', yosen: 'L', junkessho: 'G3', g2: 'G2', kessho: 'G1', retired: '' };

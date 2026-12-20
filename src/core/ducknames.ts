@@ -808,3 +808,10 @@ export const LEGENDS: readonly { name: string; look: number }[] = [
   { name: 'ギンバネ', look: 812 },
   { name: 'ナミノリオウ', look: 923 },
 ];
+
+/** 「ほかの案」をランダムに組み立てるための部品（D384。表の並び順は変えない。1語の名前は種類ごと・組み合わせの頭としっぽ）。 */
+export const NAME_PARTS = {
+  words: [[...DUCK_NAMES_V1, ...SOUND_NAMES], MOOD_NAMES, FOOD_NAMES, FOOD_NAMES_2, THING_NAMES, NATURE_NAMES, PLACE_NAMES, POWER_NAMES, SHORT_NAMES],
+  heads: NAME_HEADS,
+  tails: NAME_TAILS,
+} as const;
