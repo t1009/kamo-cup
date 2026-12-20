@@ -21,7 +21,7 @@ export async function addClock(ms: number): Promise<number> {
   return Date.parse(((await r.json()) as { now: string }).now);
 }
 /**
- * ブラウザを開く。広告（AdSense）のサーバーにはつながない（D249。テストのパソコンから広告の script を読みに行くと、ページの読み込みの完了が遅れて、待ちきれずに落ちる）。
+ * ブラウザを開く。広告（AdSense）のサーバーにはつながない（D249。テストのパソコンから広告の script を読みに行くと、ページの読み込みの完了が遅れて、待ちきれずに落ちる）。いまは広告の script を読み込んでいない（D382）が、審査が通って戻したとき用に残す。
  */
 export const launchBrowser = () =>
   chromium.launch({
