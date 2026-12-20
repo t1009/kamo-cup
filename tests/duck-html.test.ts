@@ -20,3 +20,9 @@ describe('ゲームの入口の HTML（D382）', () => {
     expect(html).toContain(`<meta name="google-adsense-account" content="${PUB_ID}" />`);
   });
 });
+
+describe('フォントは HTML で読まない（D382）', () => {
+  it('head にフォントの CSS の link がない（最初の画面を出したあとに fonts.ts が足す）', () => {
+    expect(html).not.toContain('fonts.googleapis.com/css2');
+  });
+});

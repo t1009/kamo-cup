@@ -38,6 +38,7 @@ import { readAllOption, screenPick } from './story-plan.ts';
 import { sampleMine, startCapture, toSequence } from './shorts-kit.ts';
 import { CREDIT } from '../video/kit.ts';
 import { markTime } from './rec-marks.ts';
+import { waitDotFont } from './dot-font.ts';
 import { TAP_MARK, launchRecBrowser, ready, startServer, tap as tapSlow } from './rec-server.ts';
 
 const OUT = process.argv[2] ?? 'docs/sample/video/kamo-cup-sample.mp4';
@@ -834,7 +835,7 @@ try {
   // 1. 今日の卵（読み込みが終わってから録り始める）
   await p.goto(`${BASE}/duck.html`);
   await p.waitForSelector('[data-egg]');
-  await p.evaluate(() => document.fonts.ready);
+  await waitDotFont(p);
   const [stopCapture, stopMine] = [await startCapture(await ctx.newCDPSession(p), RAW, 'f'), sampleMine(p)];
   await cap(p, 'ドット絵のカモを育てて、レースに出す\n毎日0時に、新しい「今日の卵」');
   await wait(p, 2600);

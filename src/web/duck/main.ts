@@ -15,6 +15,7 @@ import { trx } from './trx.ts';
 import { kotsuPips, wazaChips, wazaEffect, wazaRankTag } from './waza-view.ts';
 import { gradedRuleText } from './retire-view.ts';
 import { initBackGuard } from './back.ts';
+import { loadFontsOnce } from './fonts.ts';
 import { eventSfx, nextTalk, pushTalk, type TalkQueue } from './talkqueue.ts';
 import {
   GOING_LABEL,
@@ -1591,6 +1592,7 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
     ${music === 'race' ? '' : `<footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<a class="link" href="${PAGE_PATH[k]}" data-page="${k}">${tr(PAGE_TITLE[k])}</a>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><a class="link" href="/about">${tr('運営者情報')}</a><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材')}</div></footer>`}`;
   // 言葉の切りかえは、上の pt の帯と卵の画面だけ（D226。下のリンクにもあると、1画面に3つになっていた。仮想ユーザーのレビュー）
   bindPtBar();
+  loadFontsOnce<HTMLLinkElement>(document); // フォントは最初の画面を出したあとに読む（卵を先に出す。D382）
   // 左上の KAMO CUP を押すと、トップ（今日のカモ）へ（D237。持ち主の「左上のKAMO CUPをクリックするとトップに戻った方がいい」）
   app.querySelector('[data-logo-home]')!.addEventListener('click', () => void goHome());
   app.querySelector('[data-feedback]')?.addEventListener('click', () => openFeedback());
@@ -1719,8 +1721,7 @@ function eggScreen(): void {
   // まだ一度も遊んでいない人（D336。5組のレビュー）: 卵を割る前は、0 の並ぶ帯（連続・実績・図鑑）と、今日の順位・お店のボタンを出さない。予想は小さなリンクで残す
   const fresh = al.days.length === 0;
   const hintText = back && st.count > 0 && !st.playedToday ? tr('卵をタップして割ろう（割ると連続{n}日）', { n: st.count + 1 }) : tr('卵をタップして割ろう');
-  // 初めての人（D335）: 大きなロゴのかわりに、カモが走るレースの見本を流す（開いた人の6〜8割が、何のゲームか分からないまま卵を割らずに帰っていた）。
-  // 背の低い画面（縦 600px）でも卵と「タップして割ろう」が入るよう、説明の1行は卵の下に置き、見出しの余白をつめる
+  // 初めての人（D335）: 大きなロゴのかわりに、カモが走るレースの見本を流す（開いた人の6〜8割が、何のゲームか分からないまま卵を割らずに帰っていた）。背の低い画面（縦 600px）でも卵と「タップして割ろう」が入るよう、説明の1行は卵の下に置き、見出しの余白をつめる
   const demoW = demoWidth();
   const demo = `<div class="demo-race"><div class="demo-stage"><canvas data-demo-race style="width:${demoW * DEMO_SCALE}px;height:${VIEW_H * DEMO_SCALE}px" aria-label="${tr('カモのレース（見本）')}" role="img"></canvas><div class="demo-goal dot" data-demo-goal hidden></div></div><div class="small center muted">${tr('卵からかえったカモが、こんなレースを走ります')}</div></div>`;
   mount(`
@@ -1870,8 +1871,7 @@ async function fillParents(): Promise<void> {
   // 親を選ぶ欄は、自分のカモを1羽でも育てた人だけ（初めての人には出さない。種カモだけでは出さない）
   if (!app.contains(box) || !data.candidates.length) return;
   let sel: { sire: number | null; dam: number | null } = { sire: data.lineage?.sire?.id ?? null, dam: data.lineage?.dam?.id ?? null };
-  // まだ選んでいなければ、前回のカモを親にしておく（あとで変えられる）
-  // 自分のカモがいなければ（種カモだけのとき）、はじめは親なし
+  // まだ選んでいなければ、前回のカモを親にしておく（あとで変えられる）。自分のカモがいなければ（種カモだけのとき）、はじめは親なし
   if (!data.chosen && data.candidates.length) {
     const last = data.candidates[0]!;
     sel = last.sex === 'm' ? { sire: last.id, dam: null } : { sire: null, dam: last.id };

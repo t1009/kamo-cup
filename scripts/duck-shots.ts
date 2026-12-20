@@ -3,6 +3,7 @@
  * 使い方: npm run build してから tsx scripts/duck-shots.ts [出力先]
  */
 import { chromium } from 'playwright';
+import { waitDotFont } from './dot-font.ts';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
@@ -86,7 +87,7 @@ try {
 
   // 日付はサーバーの今日（記録とシェアの着地ページまで通すため）
   await page.goto(`${BASE}/duck.html${process.env.DUCK_LANG ? `?lang=${process.env.DUCK_LANG}` : ''}`);
-  await page.evaluate(() => document.fonts.ready);
+  await waitDotFont(page);
   await page.waitForTimeout(400);
   await shot('d01-egg');
   // 読みもののページ（遊び方・利用規約）

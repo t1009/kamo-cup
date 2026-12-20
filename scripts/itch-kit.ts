@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { grid, looksFor, say } from './shorts-kit.ts';
+import { waitDotFont } from './dot-font.ts';
 
 const OUT = process.argv[2] ?? 'docs/sns/itch';
 const PORT = 8797;
@@ -107,6 +108,7 @@ try {
   const page = await ctx.newPage();
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('[data-egg]');
+  await waitDotFont(page);
   await page.waitForTimeout(600);
   await page.screenshot({ path: join(OUT, 'shot-1-egg.png') });
   for (let i = 0; i < 10 && !(await page.$('[data-name]')); i++) {

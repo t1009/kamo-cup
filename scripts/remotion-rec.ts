@@ -22,6 +22,7 @@ import { S4_STORY } from '../video/s4.ts';
 import { S3_WINNER_LANE } from '../video/s3.ts';
 import { SHORTS } from '../video/shorts.ts';
 import { sampleMine, say, startCapture } from './shorts-kit.ts';
+import { waitDotFont } from './dot-font.ts';
 import { READ_RACE, findStoryPlan, type StoryPlan } from './story-plan.ts';
 import { GOAL_TALK, type RecMark, type RecRect } from './rec-marks.ts';
 import { TAP_MARK, addClock, launchRecBrowser, ready, startServer, tap as tapSlow } from './rec-server.ts';
@@ -118,7 +119,7 @@ async function begin(browser: Browser, base: string, id: string, pid: string): P
   page.on('pageerror', (error) => say(`画面のエラー: ${error.message}`));
   await page.goto(`${base}/duck.html`);
   await page.waitForSelector('[data-egg], [data-predict]');
-  await page.evaluate(() => document.fonts.ready);
+  await waitDotFont(page);
   return new Session(page, folder, await startCapture(await ctx.newCDPSession(page), folder, 'f'));
 }
 
