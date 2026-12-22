@@ -84,6 +84,11 @@ b.dot,
   font-family: 'DotGothic16', monospace;
   color: var(--cream);
 }
+/* 読み込み中のドット絵の卵（D386）。卵の画面の卵とおなじ大きさ */
+.boot-egg svg {
+  display: block;
+  margin: 0 auto 16px;
+}
 /* 読み込み中に出す、何のゲームかの説明（D383。duck.html）。待つあいだに読める大きさで、目立たせない */
 .boot-about {
   max-width: 28em;

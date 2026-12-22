@@ -538,10 +538,25 @@ table.splits td.best {
 .egg-box {
   margin-top: -30px;
 }
-.hatch-hint {
-  color: var(--yellow);
-  font-size: 16px;
-  min-height: 28px;
+/* 卵の下の「卵を割る」（D386） */
+.go.crack {
+  margin-top: 8px;
+}
+/* 割りはじめたら「割ると連続〇日」は消す（ボタンの高さは変えない） */
+.go.crack.tapped small {
+  visibility: hidden;
+}
+/* 卵もボタンも続けてたたくので、2回たたいても画面を拡大しない */
+.go.crack,
+.egg-box canvas {
+  touch-action: manipulation;
+}
+.go.crack + .guide-line {
+  margin-top: 14px;
+}
+/* 初めての人の卵の画面（D386）: 上の帯は言葉の切りかえだけ。pt と「説明 ON」は、卵を割ってから出す */
+#app:has(.fresh-head) :is(.pt-bar .guide-sw, [data-pt-bar]) {
+  display: none;
 }
 
 /* 初めての人の卵の画面の、レースの見本（D335。ロゴのかわり） */
@@ -554,6 +569,10 @@ table.splits td.best {
 }
 .res-head.first-head {
   padding: 4px 0 0;
+}
+/* 卵の上の空きを見出しに重ねて、縦 600px の画面でも「卵を割る」のボタンまで入れる（D386） */
+.first-head + .egg-box {
+  margin-top: -60px;
 }
 .demo-stage {
   position: relative;

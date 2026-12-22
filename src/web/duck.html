@@ -15,6 +15,8 @@
     <!--OGP-->
     <!-- Google AdSense のサイトの持ち主の確かめ（D249。サイト運営者 ID は公開の番号）。審査が通るまで広告の読み込みはしない（卵が出るまでを遅らせるだけだった。D382） -->
     <meta name="google-adsense-account" content="ca-pub-5119849754018108" />
+    <!-- ゲームの色（組み立てのときに scripts/boot-html.ts が入れる。D386） -->
+    <!--BOOT_COLORS-->
     <!-- フォントは最初の画面を出したあとに読む（D382。duck/fonts.ts）。つなぐ準備だけ先にしておく -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -23,6 +25,7 @@
     <!-- 画面を描くまでの中身（D383）。何のゲームかを文章で書いておく（読み込みを待つ人と、JavaScript を動かさない読み手のため）。最初の画面で置きかわる -->
     <div id="app">
       <div class="boot">
+        <!--BOOT_EGG-->
         <p>KAMO CUP をひらいています…</p>
         <section class="boot-about">
           <h1>KAMO CUP（カモカップ）</h1>

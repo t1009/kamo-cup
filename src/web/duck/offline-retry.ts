@@ -11,6 +11,8 @@ import { FETCH_TIMEOUT_MS, ME_TIMEOUT_MS, OFFLINE_RETRY_MAX_MS, OFFLINE_RETRY_MS
 const WAIT_LONG_KEY = 'kamo_me_wait_long';
 /** サーバーが返す「あなた」の鍵の形（16けたの16進。boot と聞きなおしで同じ確かめをする）。 */
 export const ME_KEY_RE = /^[0-9a-f]{16}$/;
+/** ふつうに開いた場所（トップと /duck.html）。シェアのリンクなどの着地ページは入らない。 */
+export const HOME_PATH_RE = /^\/(duck\.html)?$/;
 
 /** 聞きなおしの流れが動いているか（画面を出しなおしても1本だけ）。 */
 let retrying = false;

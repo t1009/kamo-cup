@@ -63,13 +63,14 @@ interface Piece {
 }
 
 /**
- * 割る遊びを始める。
+ * 割る遊びを始める。卵の絵と、卵の下の「卵を割る」のボタン（D386）の、どちらをたたいても割れる。
  * @param taps 何回で割れるか
  * @param onTap タップのたびに（残り回数）
  * @param onHatched 割れて、カモが出たあと
  */
 export function startHatch(
   canvas: HTMLCanvasElement,
+  button: HTMLButtonElement,
   colors: Record<string, string>,
   look: number,
   taps: number,
@@ -141,6 +142,7 @@ export function startHatch(
   const tap = () => {
     if (broken) return;
     count++;
+    button.classList.add('tapped');
     const now = performance.now();
     shakeUntil = now + TAP_SHAKE_MS;
     // 小さな殻のかけら
@@ -149,6 +151,7 @@ export function startHatch(
     if (count >= taps) {
       broken = true;
       brokenAt = now;
+      button.classList.remove('now');
       for (let k = 0; k < 24; k++) {
         pieces.push({
           x: EGG_X + 2 + Math.random() * 8,
@@ -160,6 +163,7 @@ export function startHatch(
         });
       }
       canvas.removeEventListener('click', tap);
+      button.removeEventListener('click', tap);
       onTap(0);
       hatchTimer = window.setTimeout(onHatched, 1300);
       return;
@@ -167,10 +171,12 @@ export function startHatch(
     onTap(taps - count);
   };
   canvas.addEventListener('click', tap);
+  button.addEventListener('click', tap);
   raf = requestAnimationFrame(draw);
   return () => {
     cancelAnimationFrame(raf);
     clearTimeout(hatchTimer);
     canvas.removeEventListener('click', tap);
+    button.removeEventListener('click', tap);
   };
 }

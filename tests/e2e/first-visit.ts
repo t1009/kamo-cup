@@ -6,11 +6,14 @@ import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { BASE, TOKEN, launchBrowser, noOverflow, say } from './kit.ts';
 
-/** 卵を割る（割れて卵の絵が消えるまで、ひびの字が変わるのを待ちながらたたく）。 */
-async function hatch(page: Page): Promise<void> {
+/** 図鑑の返事を遅らせる時間（ミリ秒）。そのあいだに、今日のカモを読みはじめるかを見る。 */
+const ALBUM_DELAY_MS = 800;
+
+/** 卵を割る（割れて卵の絵が消えるまで、ひびの字が変わるのを待ちながらたたく）。たたくのは卵の絵か、卵の下のボタン。 */
+async function hatch(page: Page, target = '[data-egg]'): Promise<void> {
   for (let k = 0; k < 8 && (await page.$('[data-egg]')); k++) {
     const before = (await page.textContent('[data-hint]').catch(() => null)) ?? '';
-    await page.click('[data-egg]').catch(() => null);
+    await page.click(target).catch(() => null);
     await page
       .waitForFunction((t) => document.querySelector('[data-hint]')?.textContent !== t || !document.querySelector('[data-egg]'), before, { timeout: 3000 })
       .catch(() => null);
@@ -59,17 +62,65 @@ export async function firstScreenFlow(width: number): Promise<void> {
   assert.equal(await page.locator('[data-album]').count(), 0, '初めての人の卵の画面に「連続・実績・図鑑」の帯がある');
   assert.equal(await page.locator('[data-shop], [data-week]').count(), 0, '初めての人の卵の画面に、お店・今日の順位のボタンがある');
   assert.equal(await page.locator('[data-predict]').count(), 0, '初めての人の卵の画面に、予想レースの入口がある（D349）');
+  // 初めての人の上の帯は、言葉の切りかえだけ（D386。まだ使えない pt と「説明 ON」は、卵を割ってから）
+  assert.equal(
+    await page.locator('[data-pt-bar], [data-guide-toggle]').filter({ visible: true }).count(),
+    0,
+    '初めての人の卵の画面に、pt か説明のボタンが出ている',
+  );
+  assert.ok(await page.locator('[data-lang-top]').isVisible(), '初めての人の卵の画面に、言葉の切りかえがない');
   // 見本のゴールで「1着は〇番！」を見せる（ただの動く背景にしない）
   await page.waitForSelector('[data-demo-goal]:not([hidden])', { timeout: 60_000 });
   assert.match((await page.textContent('[data-demo-goal]')) ?? '', /1着は \d+番！/, '見本のゴールに1着が出ない');
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/first-goal-${width}.png` });
-  // 卵を割ると、見本は止まって名前の画面へ
-  await hatch(page);
+  // 卵の下の「卵を割る」のボタンだけで割れる（D386。前は黄色い字で、押せる物に見えなかった）。キーボードでも押せる
+  const crack = page.locator('button[data-crack]');
+  assert.match((await crack.textContent()) ?? '', /卵を割る/, '卵の下に「卵を割る」のボタンがない');
+  await crack.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('[data-hint]')?.textContent === 'コツン');
+  // 割ると、見本は止まって名前の画面へ
+  await hatch(page, '[data-crack]');
   await page.waitForSelector('[data-demo-race]', { state: 'detached', timeout: 10_000 });
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
   say(`${width}px: 初めての人の卵の画面に、レースの見本と卵が1画面に入る（D335）`);
   await hitLandingFlow(width);
+}
+
+/**
+ * 卵が出るまでの通信（D386）: 図鑑と今日のカモは、いっしょに読む（前は図鑑の返事を待ってから今日のカモを読んでいて、遅い回線で1往復ぶん待たせていた）。
+ */
+async function firstRequestsFlow(): Promise<void> {
+  const browser = await launchBrowser();
+  const page = await (await browser.newContext({ locale: 'ja-JP' })).newPage();
+  const log: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/kamo/season')) log.push('今日のカモを読む');
+  });
+  await page.route('**/api/kamo/album', async (route) => {
+    await new Promise((done) => setTimeout(done, ALBUM_DELAY_MS));
+    log.push('図鑑の返事');
+    await route.continue();
+  });
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-egg]');
+  assert.deepEqual(log, ['今日のカモを読む', '図鑑の返事'], '図鑑の返事を待ってから、今日のカモを読んでいる（または2回読んでいる）');
+  // 送れなかった引退の記録が端末にあれば、送ってから今日のカモを読む（先に読むと、引退したはずのカモが前のまま出る）
+  await page.evaluate(() => localStorage.setItem('kamo_pending', '[{}]'));
+  log.length = 0;
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/kamo/run')) log.push('記録を送り直す');
+  });
+  await page.reload();
+  await page.waitForSelector('[data-egg]');
+  assert.deepEqual(
+    log.filter((x) => x !== '図鑑の返事'),
+    ['記録を送り直す', '今日のカモを読む'],
+    '記録を送り直す前に、今日のカモを読んでいる',
+  );
+  await browser.close();
+  say('卵が出るまでに、図鑑と今日のカモをいっしょに読む（D386）');
 }
 
 /**
@@ -118,6 +169,7 @@ export async function firstRaceMineFlow(width: number): Promise<void> {
   await expectRaceOne(before + 1);
   await backFlow(page);
   await browser.close();
+  await firstRequestsFlow();
   say(`${width}px: レース中、自分のカモの場所が canvas に出ている（D341）。1戦目の結果で「1戦目」を数える（D343）。「戻る」でゲームの外に出ない（D345）`);
 }
 

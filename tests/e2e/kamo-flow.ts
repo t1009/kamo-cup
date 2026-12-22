@@ -200,27 +200,17 @@ async function play(width: number): Promise<void> {
   await page.waitForSelector('[data-egg]');
   await noOverflow(page, `卵（${width}px）`);
   await a11yBasics(page, `卵（${width}px）`);
-  // アプリの中のブラウザ（X・LINE。縦が600pxほど）でも、卵と「卵をタップして割ろう」がはじめから見える（D279）
-  const eggBottom = await page.evaluate<number>("document.querySelector('[data-hint]').getBoundingClientRect().bottom + window.scrollY");
-  assert.ok(eggBottom <= IN_APP_HEIGHT, `卵の画面（${width}px）: 「卵をタップして割ろう」が縦${IN_APP_HEIGHT}pxに入らない（${Math.round(eggBottom)}px）`);
+  // アプリの中のブラウザ（X・LINE。縦が600pxほど）でも、卵と「卵を割る」のボタンがはじめから見える（D279・D386）
+  const eggBottom = await page.evaluate<number>("document.querySelector('[data-crack]').getBoundingClientRect().bottom + window.scrollY");
+  assert.ok(eggBottom <= IN_APP_HEIGHT, `卵の画面（${width}px）: 「卵を割る」が縦${IN_APP_HEIGHT}pxに入らない（${Math.round(eggBottom)}px）`);
   // 言葉の切りかえは、上の帯の1つだけ（D279。タイトルの下の「日本語｜English」と重なっていた）。English を押すと英語、日本語を押すと戻る
   assert.equal(await page.locator('[data-lang-set]').count(), 0, '卵の画面に言葉の切りかえが2つある');
   await page.click('[data-lang-top]');
   await page.waitForSelector('[data-egg]');
-  await page.waitForFunction("document.documentElement.lang === 'en' && document.body.textContent.includes('Tap the egg')");
+  await page.waitForFunction("document.documentElement.lang === 'en' && document.body.textContent.includes('Crack the egg')");
   await page.click('[data-lang-top]');
   await page.waitForSelector('[data-egg]');
-  await page.waitForFunction("document.documentElement.lang === 'ja' && document.body.textContent.includes('卵をタップ')");
-  // 画面の説明（D230）: はじめは ON で、画面ごとに「ここで何をするか」を1行。上の帯のボタンで OFF にでき、開き直しても覚えている
-  assert.equal(await page.getAttribute('[data-guide-toggle]', 'aria-pressed'), 'true', '画面の説明のボタンが ON でない');
-  assert.ok(await page.locator('[data-guide]').first().isVisible(), '卵の画面に説明がない');
-  await page.click('[data-guide-toggle]');
-  assert.equal(await page.locator('[data-guide]:visible').count(), 0, '説明を OFF にしても消えない');
-  await page.reload();
-  await page.waitForSelector('[data-egg]');
-  assert.equal(await page.getAttribute('[data-guide-toggle]', 'aria-pressed'), 'false', '説明の OFF を、開き直すと忘れる');
-  await page.click('[data-guide-toggle]');
-  assert.ok(await page.locator('[data-guide]').first().isVisible(), '説明を ON に戻しても出ない');
+  await page.waitForFunction("document.documentElement.lang === 'ja' && document.body.textContent.includes('卵を割る')");
   // BGM と効果音は、べつべつのボタンで入れたり切ったりする。はじめは両方切ってあり、押すと入り、開き直しても覚えている（D195）
   if ((await page.getAttribute('[data-bgm]', 'aria-pressed')) !== 'false' || (await page.getAttribute('[data-se]', 'aria-pressed')) !== 'false')
     throw new Error('音のボタンが、はじめから入っている');
@@ -605,7 +595,17 @@ async function play(width: number): Promise<void> {
   assert.match((await page.textContent('[data-par-now]')) ?? '', /父.*母/, '選んでいる親が1行で出ない');
   // 戻ってきた人の卵の画面（D325。14羽遊んだ人が、次の日の0時すぎに開いて割らずに帰った）: 大きなロゴは出さず、今日のお知らせを親の上に、割ると連続が続くことと、だれの子かを出す
   assert.equal(await page.locator('.kc-title').count(), 0, '戻ってきた人の卵の画面に、大きなロゴが出ている');
-  const eggHint = (await page.textContent('[data-hint]')) ?? '';
+  // 画面の説明（D230）: はじめは ON で、画面ごとに「ここで何をするか」を1行。上の帯のボタンで OFF にでき、開き直しても覚えている
+  assert.equal(await page.getAttribute('[data-guide-toggle]', 'aria-pressed'), 'true', '画面の説明のボタンが ON でない');
+  assert.ok(await page.locator('[data-guide]').first().isVisible(), '卵の画面に説明がない');
+  await page.click('[data-guide-toggle]');
+  assert.equal(await page.locator('[data-guide]:visible').count(), 0, '説明を OFF にしても消えない');
+  await page.reload();
+  await page.waitForSelector('[data-egg]');
+  assert.equal(await page.getAttribute('[data-guide-toggle]', 'aria-pressed'), 'false', '説明の OFF を、開き直すと忘れる');
+  await page.click('[data-guide-toggle]');
+  assert.ok(await page.locator('[data-guide]').first().isVisible(), '説明を ON に戻しても出ない');
+  const eggHint = (await page.textContent('[data-crack]')) ?? '';
   assert.match(eggHint, /割ると連続\d+日/, `卵の下に「割ると連続〇日」がない（${eggHint}）`);
   assert.ok(
     await page.evaluate(() => {

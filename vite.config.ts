@@ -1,11 +1,14 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import { fillBootHtml } from './scripts/boot-html.ts';
 
 const root = resolve(import.meta.dirname, 'src/web');
 
 export default defineConfig({
   root: 'src/web',
   publicDir: 'public',
+  // 読み込み中の画面に、ゲームの色とドット絵の卵を入れる（D386）
+  plugins: [{ name: 'boot-html', transformIndexHtml: fillBootHtml }],
   build: {
     outDir: '../../dist',
     emptyOutDir: true,

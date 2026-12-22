@@ -6,7 +6,7 @@
  */
 import '../style.css';
 import './duck.css';
-import { COLORS, applyPalette, esc, px } from '../ui.ts';
+import { COLORS, esc, px } from '../ui.ts';
 import { enPunct, lang, setLang, t as tr } from './i18n.ts';
 import { adBreak, isMaidenEscape, parseAds, type AdsMode } from './ads.ts';
 import { raceHighlight } from '../../core/duckhighlight.ts';
@@ -160,7 +160,7 @@ import { checkDuckName, DUCK_NAME_MAX } from '../../core/duckname.ts';
 import { rankWords, type RankFacts } from '../../core/duckrank.ts';
 import { answerText, answerWords } from '../../core/duckanswer.ts';
 import { remember, forget } from './store.ts';
-import { ME_KEY_RE, takeMeTimeout, waitServerBack } from './offline-retry.ts';
+import { HOME_PATH_RE, ME_KEY_RE, takeMeTimeout, waitServerBack } from './offline-retry.ts';
 import { weekEvent } from '../../core/duckevent.ts';
 import { addDay, addRaised, addSeen, emptyAlbum, mergeAlbum, parseAlbum, streak, LOOK_TOTAL, type Album } from '../../core/duckalbum.ts';
 import wordsJson from '../../../content/words.json';
@@ -168,6 +168,7 @@ import { duckSvg, lookName, type Frame } from './look.ts';
 import { VIEW_H, playRace } from './race-view.ts';
 import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
+import { EGG_SCALE } from './egg-scale.ts';
 import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from './sound.ts';
 import { PAGE_PATH, PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { oddsMarks, simOdds } from '../../core/duckodds.ts';
@@ -261,8 +262,6 @@ const DUCK_SCALE_INTRO = 6;
 const DUCK_SCALE_CARD = 4;
 /** カモのドット絵の倍率: 小さな枠の中のカモ。 */
 const DUCK_SCALE_SMALL = 3;
-/** 卵の絵（hatch.ts）の倍率。 */
-const EGG_SCALE = 6;
 /** 調教とエサのアニメの倍率（狭くない画面）。 */
 const MINI_SCALE = 3;
 /** 調教とエサのアニメを2倍に落とす画面の幅（CSS ピクセル。これより狭いとき）。 */
@@ -366,7 +365,6 @@ const FEEL_STARS = { '◎': 3, '○': 2, '△': 1 } as const;
 /** エサの反応ごとの、印の色分けの番号（CSS の m1〜m3）。 */
 const MOOD_CLASS: Record<FoodMood, number> = { love: 1, normal: 2, sulk: 3 };
 
-applyPalette();
 const app = document.getElementById('app')!;
 // ボタンを押したときの小さな音（音のボタンそのものは除く。消音なら鳴らない）
 app.addEventListener('click', (e) => {
@@ -555,13 +553,13 @@ function seasonCareer(v: {
 }
 
 /** はじめの画面へ: 昨日のカモが残っていれば先に終え、今日のカモがあれば今日のカモの画面、なければ今日の卵。つながっていなければ、その知らせ（D207）。 */
-async function goHome(): Promise<void> {
+async function goHome(ahead?: Promise<SeasonView | null>): Promise<void> {
   career = null;
   if (!online) {
     offlineScreen();
     return;
   }
-  season = await fetchSeason();
+  season = await (ahead ?? fetchSeason());
   if (season?.last?.turns.length) {
     lastSeasonScreen();
     return;
@@ -1720,18 +1718,18 @@ function eggScreen(): void {
   const back = al.days.some((d) => d < date);
   // まだ一度も遊んでいない人（D336。5組のレビュー）: 卵を割る前は、0 の並ぶ帯（連続・実績・図鑑）と、今日の順位・お店のボタンを出さない。予想は小さなリンクで残す
   const fresh = al.days.length === 0;
-  const hintText = back && st.count > 0 && !st.playedToday ? tr('卵をタップして割ろう（割ると連続{n}日）', { n: st.count + 1 }) : tr('卵をタップして割ろう');
-  // 初めての人（D335）: 大きなロゴのかわりに、カモが走るレースの見本を流す（開いた人の6〜8割が、何のゲームか分からないまま卵を割らずに帰っていた）。背の低い画面（縦 600px）でも卵と「タップして割ろう」が入るよう、説明の1行は卵の下に置き、見出しの余白をつめる
+  const streakNote = back && st.count > 0 && !st.playedToday ? `<small>${tr('割ると連続{n}日', { n: st.count + 1 })}</small>` : '';
+  // 初めての人（D335）: 大きなロゴのかわりに、カモが走るレースの見本を流す（開いた人の6〜8割が、何のゲームか分からないまま卵を割らずに帰っていた）。背の低い画面（縦 600px）でも卵と「卵を割る」のボタンが入るよう、説明の1行は卵の下に置き、見出しの余白をつめる
   const demoW = demoWidth();
   const demo = `<div class="demo-race"><div class="demo-stage"><canvas data-demo-race style="width:${demoW * DEMO_SCALE}px;height:${VIEW_H * DEMO_SCALE}px" aria-label="${tr('カモのレース（見本）')}" role="img"></canvas><div class="demo-goal dot" data-demo-goal hidden></div></div><div class="small center muted">${tr('卵からかえったカモが、こんなレースを走ります')}</div></div>`;
   mount(`
     ${back ? '' : demo}
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
-    <div role="heading" aria-level="1" class="res-head dot${back ? '' : ' first-head'}">${eggTitle(date, eggNo)}</div>
+    <div role="heading" aria-level="1" class="res-head dot${back ? '' : ' first-head'}${fresh ? ' fresh-head' : ''}">${eggTitle(date, eggNo)}</div>
     ${back ? guide('今日の新しい卵。タップして割り、名前をつけたら1戦目') : ''}
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
-    <div class="center dot hatch-hint" data-hint>${hintText}</div>
-    ${back ? '' : guide('卵をタップして割り、名前をつけたら1戦目。登録はいりません')}
+    <button class="go dot crack${fresh ? ' now' : ''}" data-crack><span data-hint>${tr('卵を割る')}</span>${streakNote}</button>
+    ${back ? '' : guide('名前をつけたら、すぐ1戦目。登録はいりません')}
     ${back ? todayBar(date) : ''}
     ${countsForRank(date, eggNo) ? '' : `<div class="small center muted" data-extra-egg>${tr('おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）')}</div>`}
     ${parentsOk ? '<div data-parents></div>' : ''}
@@ -1756,17 +1754,17 @@ function eggScreen(): void {
   // 何回で割れるかは、その日の卵で決まる（4〜6回）
   const next = newCareer(date, KEY, eggNo);
   const taps = HATCH_TAPS_MIN + (next.look % HATCH_TAPS_SPREAD);
-  const hint = app.querySelector<HTMLElement>('[data-hint]')!;
   const say = [tr('コツン'), tr('ピシッ'), tr('ゆらゆら'), tr('パキッ'), tr('もうすこし')];
   stop = startHatch(
     app.querySelector('[data-egg]')!,
+    app.querySelector('[data-crack]')!,
     COLORS,
     next.look,
     taps,
     (left) => {
       // 卵を1回でもたたいた（D335。たたかずに帰ったか、割る途中でやめたかを分ける）
       if (left === taps - 1) count('egg_tap');
-      hint.textContent = left === 0 ? tr('かえった！') : say[(taps - left - 1) % say.length]!;
+      app.querySelector('[data-hint]')!.textContent = left === 0 ? tr('かえった！') : say[(taps - left - 1) % say.length]!;
       sfx(left === 0 ? 'hatch' : 'tap');
     },
     () => {
@@ -5714,6 +5712,7 @@ async function boot(): Promise<void> {
   watchNetwork();
   watchDayChange();
   initBackGuard(() => void goHome()); // スマホの「戻る」でゲームの外に出ない（D345）
+  let ahead: Promise<SeasonView | null> | undefined; // 図鑑といっしょに読む今日のカモ（D386。送り直す記録があれば、送ってから読む）
   // 配信モード（D227 で外した）を前に入れた端末の印は消す
   forget('kamo_stream');
   try {
@@ -5727,24 +5726,23 @@ async function boot(): Promise<void> {
       // 来た元のしるし（D320）: 投稿サイト・記事のリンクの ?via=itch など。決まったしるしだけ
       const via = viaOf(location.search);
       if (via) count(via);
-      const me = (await res.json()) as { key?: unknown; today?: unknown };
+      const me = (await res.json()) as { key?: unknown; today?: unknown; sns?: unknown; rules?: unknown };
       if (typeof (me as { operator?: unknown }).operator === 'string') operator = (me as { operator: string }).operator;
       // 決まりの版（D117）: サーバーのほうが新しければ、この画面は古い。開き直してもらう（古い決まりで走ると、サーバーではねられる）
-      const rules = (me as { rules?: unknown }).rules;
-      if (typeof rules === 'number' && rules > RULES_LATEST) {
+      if (typeof me.rules === 'number' && me.rules > RULES_LATEST) {
         oldVersionScreen();
         return;
       }
       if (typeof (me as { contact?: unknown }).contact === 'string') contact = (me as { contact: string }).contact;
       beta = parseBeta((me as { beta?: unknown }).beta);
       adsMode = parseAds((me as { ads?: unknown }).ads);
-      const sns = (me as { sns?: unknown }).sns;
-      if (typeof sns === 'string' && sns.startsWith('https://')) snsUrl = sns;
+      if (typeof me.sns === 'string' && me.sns.startsWith('https://')) snsUrl = me.sns;
       login = parseLogin((me as { login?: unknown }).login);
       if (typeof me.key === 'string' && ME_KEY_RE.test(me.key)) {
         KEY = me.key;
         online = true;
       }
+      if (online && pendingRuns().length === 0 && HOME_PATH_RE.test(location.pathname)) ahead = fetchSeason();
       if (online) await syncAlbum();
       if (!dateParam && typeof me.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(me.today)) date = me.today;
     }
@@ -5795,7 +5793,7 @@ async function boot(): Promise<void> {
     }
     return duelScreen(dl[1]!.toUpperCase());
   }
-  return goHome();
+  return goHome(ahead);
 }
 
 /**

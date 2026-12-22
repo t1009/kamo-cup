@@ -5,11 +5,6 @@ import { spriteToSvg } from '../pixel/svg.ts';
 /** 画面のパレット（色の定義は assets/palettes.json の1か所だけ）。 */
 export const COLORS = PALETTES.jikkyo!.colors;
 
-/** パレットを CSS 変数にする。 */
-export function applyPalette(): void {
-  for (const [k, v] of Object.entries(COLORS)) document.documentElement.style.setProperty(`--${k}`, v);
-}
-
 /** HTML に入れる文字のエスケープ。 */
 export function esc(s: string | number | null | undefined): string {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
