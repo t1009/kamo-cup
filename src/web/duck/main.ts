@@ -16,6 +16,8 @@ import { kotsuPips, wazaChips, wazaEffect, wazaRankTag } from './waza-view.ts';
 import { gradedRuleText } from './retire-view.ts';
 import { tomorrowHtml, tomorrowLineHtml, tomorrowOf, yesterdayHtml } from './tomorrow-view.ts';
 import { foodChip, foodChoices, foodFx, fxHtml, type Fx } from './food-chips.ts';
+import { fitFood, foodFitLine, foodGrowLine } from './food-fit.ts';
+import { growMarks, growthNews, mateOf, practiceFeel, practiceHtml, practiceTag } from './practice-view.ts';
 import { pendingRuns, setPendingRuns } from './pending-runs.ts';
 import { postRun, type Saved } from './run-post.ts';
 import { initBackGuard } from './back.ts';
@@ -25,11 +27,8 @@ import {
   GOING_LABEL,
   GOING_NOTE,
   goingOf,
-  BASE_FOODS,
   foodAvailable,
   foodRaceEffect,
-  foodGrow,
-  isBaseFood,
   ALL_COURSES,
   crowdBets,
   dailyFinal,
@@ -66,6 +65,7 @@ import {
   careerV2,
   ALL_EGGS_FROM,
   growthOf,
+  practiceOf,
   GROWTH,
   GROWTH_LABEL,
   trainedSection,
@@ -144,7 +144,6 @@ import {
   type Rival,
   type Stage,
   type Waza,
-  type BaseFood,
   type Food,
   type FoodMood,
   type Going,
@@ -2175,10 +2174,13 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   let mood: FoodMood | null = null;
   let mot: Motivation = c.motivation;
   const lastTraining = c.races.length ? c.races[c.races.length - 1]!.training : null;
+  // 調教の突発の出来事（コツの日・併せ鴨。D388）と、併せ鴨の先輩
+  const event = cupRace ? null : practiceOf(c);
+  const mate = mateOf(event, c.date);
   /** 出走表の下見に使うカモ（エサでその1戦だけ変わる気質。サーバーの prepareTurn と同じ。D158）。 */
-  const prepCareer = (): Career => (food ? { ...cr, ability: foodRaceEffect(cr.ability, food).ability } : cr);
+  const prepCareer = (): Career => (food ? { ...cr, ability: foodRaceEffect(cr.ability, food, rulesOfCareer(c)).ability } : cr);
   /** エサで、その1戦だけ変わる調子（D158）。 */
-  const extraCond = (): number => (food ? foodRaceEffect(cr.ability, food).cond : 0);
+  const extraCond = (): number => (food ? foodRaceEffect(cr.ability, food, rulesOfCareer(c)).cond : 0);
   /** 調教の効き目（速＝今日の速さ・伸＝能力の伸び・気＝やる気。シンプルな作戦の手がかり。D163）。 */
   const trainFx = (t: Training): Fx => {
     if (!option) return [];
@@ -2199,7 +2201,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     const on = option.course.segments.some((g) => g.kind === t);
     const out: Fx = [];
     if (on) out.push(['速', rec === t ? 2 : 1]);
-    out.push(['伸', 1]);
+    out.push(['伸', growMarks(event, t)]);
     if (t === lastTraining) out.push(['気', -1]);
     return out;
   };
@@ -2244,6 +2246,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     ${simple ? guide('「おまかせで出走」で、そのまま走れます。レース・調教・エサを選ぶなら「自分で選ぶ」') : guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
     <div data-risk-slot>${cupRace ? '' : riskLine(c, option?.grade ?? c.stage)}</div>
     <div data-room-votes></div>
+    ${event ? practiceHtml(event, { name: c.name, svg: myDuck(c.look, 2) + (mate ? duck(mate.look, 0, 2, 'run2') : '') }, mate, simple) : ''}
     <div class="auto-pick adv"><button class="go dot" data-auto>${tr('おまかせで出走')}</button><span class="small muted">${simple ? tr('おすすめのレース・調教・エサで、そのまま走ります') : tr('おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から')}</span></div>
     ${simple ? `<div class="center manual-row"><button type="button" class="btn dot" data-manual>${tr('自分で選ぶ（レース・調教・エサ）')}</button></div>` : ''}
     ${
@@ -2285,6 +2288,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       <div class="train adv">${foodChoices(c)
         .map((f) => foodChip(c, f, !!option, fxHtml(foodChipFx(f)), option?.weather))
         .join('')}</div>
+      <div class="center adv"><button type="button" class="link small" data-food-more>${tr('ほかのエサも見る')}</button></div>
       <div class="small food-fit adv" data-food-fit></div>
       <div class="ok-row adv"><button type="button" class="btn yellow dot" data-f-ok hidden></button></div>
       <div class="small adv">${rulesOfCareer(c) >= FOOD_LIKE_RULES ? tr('パンは飛びこみ・小魚は泳ぎこみ・青菜は走りこみといっしょだと、調教の伸びが大きい。好物ならやる気が上がり、きらいなエサや、同じエサが続くとすねる') : tr('パンは空・小魚は水・青菜は陸が得意なカモの好物になりやすい。同じエサが続くとすねる')}</div>
@@ -2304,6 +2308,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     sfx('tap');
     setManualPref(true);
     (ev.currentTarget as HTMLElement).closest('.manual-row')?.remove();
+    app.querySelector('[data-practice-btns]')?.remove();
     app.querySelectorAll('.simple-hide').forEach((el) => el.classList.remove('simple-hide'));
     refresh();
   });
@@ -2315,7 +2320,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
 
   /** 使いどきの見立てに使う、出走前のようす（D360）。 */
   const tipContext = (): TipContext => ({
-    likeRules: rulesOfCareer(c) >= FOOD_LIKE_RULES,
+    rules: rulesOfCareer(c),
     motivation: mot,
     history: foodHistory,
     loved: lovedFoods,
@@ -2323,28 +2328,18 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     training,
     kuse: c.kuse ?? [],
     option,
+    canTactic: canPickTactic(c),
   });
-  /** 選んだ区間の調教に、伸びが大きくなるいつものエサ（D333。版5から。なければ null）。 */
-  function fitFood(t: Training | null): BaseFood | null {
-    return t ? (BASE_FOODS.find((f) => foodGrow(c.date, f, t) > 1) ?? null) : null;
-  }
   /** エサの札の効き目（調教を選んだあとは、区間がそろうエサに「伸↑」。D333）。 */
   function foodChipFx(f: Food): Fx {
     if (dislikedFoods.has(f)) return [['気', -1]];
-    const fx = foodFx(f, lovedFoods.has(f), foodStreak(f));
-    return f === fitFood(training) ? [...fx, ['伸', 1]] : fx;
+    const fx = foodFx(f, lovedFoods.has(f), foodStreak(f), rulesOfCareer(c));
+    return f === fitFood(c.date, training) ? [...fx, ['伸', 1]] : fx;
   }
   /** 調教に合うエサの1行と、札の効き目を出し直す（D333。持ち主の「餌の効能が見えないよね」）。 */
   const showFoodFit = () => {
-    const fit = fitFood(training);
     const line = app.querySelector('[data-food-fit]');
-    if (line)
-      line.innerHTML =
-        training && fit
-          ? enPunct(
-              tr('{t}に合うエサ：{f}（調教の伸び {x}倍）', { t: tr(TRAINING_LABEL[training]), f: tr(FOOD_LABEL[fit]), x: foodGrow(c.date, fit, training) }),
-            )
-          : '';
+    if (line) line.innerHTML = foodFitLine(c.date, training);
     app.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => {
       const html = fxHtml(foodChipFx(b.dataset.f as Food));
       let fx = b.querySelector('.fx');
@@ -2358,21 +2353,9 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     // 札の印と、まだ選んでいないときの使いどきの1行（D360。天気で押せない札は見立てない）
     refreshTips(app, tipContext(), lastTraining);
   };
-  /** エサをあげたあとの、調教の伸びの1行（D333。区間の調教の日だけ）。 */
-  const foodGrowLine = (f: Food): string => {
-    if (!training || !trainedSection(training)) return '';
-    const x = foodGrow(c.date, f, training);
-    const t = tr(TRAINING_LABEL[training]);
-    if (x > 1 && isBaseFood(f)) return `<br><span class="spark dot">${tr('＋ {f}と{t}がそろって、調教の伸び {x}倍', { f: tr(FOOD_LABEL[f]), t, x })}</span>`;
-    if (x !== 1) return `<br><span class="spark dot${x < 1 ? ' down' : ''}">${tr(x > 1 ? '＋ 調教の伸び {x}倍' : '－ 調教の伸び {x}倍', { x })}</span>`;
-    const fit = fitFood(training);
-    return fit
-      ? `<br><span class="small muted">${tr('{t}に合うのは{f}（調教の伸び {x}倍）', { t, f: tr(FOOD_LABEL[fit]), x: foodGrow(c.date, fit, training) })}</span>`
-      : '';
-  };
   /** やる気を出し直す（調教とエサが決まったら）。 */
   const showMot = () => {
-    const r = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null, fed ? food : null, c.ability);
+    const r = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null, fed ? food : null, c.ability, rulesOfCareer(c));
     mot = r.m;
     app.querySelector('[data-mot]')!.innerHTML =
       motivationTag(mot) +
@@ -2392,9 +2375,13 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         const t = b.dataset.t as Training;
         const tired = trainTip(t, lastTraining, option).warn && !(advice.why === 'repeatKeep' && t === advice.pick);
         const pickTag = t === advice.pick ? tr('おすすめ') : '';
-        const tag = tired ? tr('あきる') : rec && t === rec ? tr('効く') : pickTag || ((unread as string[]).includes(t) ? tr('読める') : '');
+        const tag = tired
+          ? tr('あきる')
+          : rec && t === rec
+            ? tr('効く')
+            : practiceTag(event, t) || pickTag || ((unread as string[]).includes(t) ? tr('読める') : '');
         b.classList.toggle('risk', tired);
-        b.classList.toggle('rec', tag === tr('効く') || tag === tr('おすすめ'));
+        b.classList.toggle('rec', tag === tr('効く') || tag === tr('おすすめ') || (tag !== '' && tag === practiceTag(event, t)));
         b.classList.toggle('explore', tag === tr('読める'));
         if (tag) b.dataset.tag = tag;
         else delete b.dataset.tag;
@@ -2594,6 +2581,10 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     (ev.currentTarget as HTMLButtonElement).hidden = true;
     commitTraining(pickT);
   });
+  app.querySelector<HTMLButtonElement>('[data-food-more]')!.addEventListener('click', ({ currentTarget }) => {
+    (currentTarget as HTMLElement).dataset.open = '1';
+    refreshTips(app, tipContext(), lastTraining);
+  });
   app.querySelector<HTMLButtonElement>('[data-f-ok]')!.addEventListener('click', (ev) => {
     if (!pickF) return;
     (ev.currentTarget as HTMLButtonElement).hidden = true;
@@ -2617,8 +2608,11 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       x.disabled = x !== b;
     });
     const feelEl = app.querySelector<HTMLElement>('[data-feel-train]')!;
-    app.querySelector<HTMLElement>('[data-mini-train]')!.classList.remove('hide');
-    playMini(app.querySelector('[data-c-train]')!, { type: 'train', t }, myLook(c.look), COLORS, () => {
+    const miniBox = app.querySelector<HTMLElement>('[data-mini-train]')!;
+    miniBox.classList.remove('hide');
+    // おまかせ・チャンスのボタンは画面の上にあるので、練習のようすが見えるところまで送る（D388。前は下に隠れていた）
+    if (autoGo) miniBox.scrollIntoView({ block: 'center' });
+    playMini(app.querySelector('[data-c-train]')!, { type: 'train', t, ...(mate ? { mate: mate.look } : {}) }, myLook(c.look), COLORS, () => {
       const f = trainingFeel(c.ability, t, hashFor(c, 'train'));
       const sec = trainedSection(t);
       feel = sec ? { section: sec, mark: f.mark } : null;
@@ -2629,7 +2623,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       const th = traitHint(c.ability, hashFor(c, 'trait'));
       traitSeen = th?.trait ?? null;
       feelEl.innerHTML = enPunct(
-        `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${tr(SECTION_LABEL[sec])}${tr('が少し身についた')}</span>${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
+        `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${practiceFeel(event, sec, mate)}</span>${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
       );
       // 調教のコツ（2つそろうと、わざを覚える）
       const ks = trainKotsu(c, KEY, t, f.mark);
@@ -2669,7 +2663,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       x.setAttribute('aria-pressed', String(x === b));
       x.disabled = x !== b;
     });
-    const r = feed(c.ability, f, foodHistory, hashFor(c, 'food'));
+    const r = feed(c.ability, f, foodHistory, hashFor(c, 'food'), rulesOfCareer(c));
     mood = r.mood;
     loveSection = r.hint;
     const feelEl = app.querySelector<HTMLElement>('[data-feel-food]')!;
@@ -2678,7 +2672,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       const mark = r.mood === 'love' ? px('heart', HEART_SCALE) : r.mood === 'sulk' ? '×' : '○';
       const effect = r.mood === 'love' ? tr('＋ やる気が上がった') : r.mood === 'sulk' ? tr('－ やる気が下がった') : tr('おなかいっぱい');
       feelEl.innerHTML = enPunct(
-        `<span class="feel-mark dot m${MOOD_CLASS[r.mood]}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span>${foodGrowLine(f)}</span>`,
+        `<span class="feel-mark dot m${MOOD_CLASS[r.mood]}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span>${foodGrowLine(c.date, f, training)}</span>`,
       );
       fed = true;
       sfx(r.mood === 'sulk' ? 'sulk' : 'eat');
@@ -2689,7 +2683,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   }
   // おすすめで決める（D137）: ヒントの札のとおりに、レース（合いそうがいちばん高い）→ 調教（効く）→ エサ（好物。分からなければ、いちばん長い区間に合うエサ。すねるものはさける）→ 作戦（目安）を選ぶ
   /** おすすめで決める（「おまかせで出走」から呼ぶ）。 */
-  const autoPick = () => {
+  const autoPick = (chosen?: Training) => {
     if (training || food) return;
     autoMode = true;
     const btn = app.querySelector<HTMLButtonElement>('[data-auto]');
@@ -2698,20 +2692,23 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     if (!option) app.querySelector<HTMLButtonElement>(`[data-o="${autoOption(opts.map((x) => (first ? null : optionFit(memo, x).mark)))}"]`)?.click();
     const o = option ?? opts[0]!;
     // 調教は、画面の「おすすめ」と同じ（D362。信頼0のうちは、ふれあうで読みメモを開く。D363）
-    const t: Training = trainAdvice(o, lastTraining, c.motivation, read).pick;
+    const t: Training = chosen ?? trainAdvice(o, lastTraining, c.motivation, read).pick;
     autoTactic = true;
-    autoFood = pickAutoFood(c.races, o);
+    autoFood = pickAutoFood(c.races, o, rulesOfCareer(c));
     app.querySelector<HTMLButtonElement>(`[data-t="${t}"]`)?.click();
   };
-  app.querySelector<HTMLButtonElement>('[data-auto]')?.addEventListener('click', () => {
+  /** そのまま出走まで進む（chosen は、突発の出来事のボタンで選んだ調教）。 */
+  const goAuto = (chosen?: Training) => {
     sfx('tap');
     autoGo = true;
     // かんたんな出走前（D314）: 調教とエサのようす（手ごたえ）は見せる。選ぶ札と説明はしまったまま
-    app.querySelector('.manual-row')?.remove();
+    for (const row of app.querySelectorAll('.manual-row, [data-practice-btns]')) row.remove();
     app.querySelectorAll('.step-box.simple-hide, .go-dock.simple-hide').forEach((el) => el.classList.remove('simple-hide'));
     app.querySelectorAll('.step-box .adv').forEach((el) => el.classList.add('simple-hide'));
-    autoPick();
-  });
+    autoPick(chosen);
+  };
+  app.querySelector('[data-auto]')?.addEventListener('click', () => goAuto());
+  for (const b of app.querySelectorAll<HTMLElement>('[data-practice]')) b.addEventListener('click', () => goAuto(b.dataset.practice as Section));
   goBtn.addEventListener('click', async () => {
     if (!fieldInfo || !training || !food || goBtn.dataset.done) return;
     goBtn.dataset.done = '1';
@@ -3296,12 +3293,9 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const curedLine = cured.length
     ? `<div class="waza-new" data-cured><span class="dot">${tr('くせが直った！')}</span>${cured.map((k) => `<div class="small"><b>${esc(tr(KUSE_NAME[k]))}</b>　${tr(CURED_TEXT[k])}</div>`).join('')}</div>`
     : '';
-  // 会心の調教（D294）: このレースの調教で、大きく伸びた
-  const boostRec = rc.outcome?.career.races[rc.outcome.career.races.length - 1];
-  const boostLine = boostRec?.boost
-    ? `<div class="waza-new" data-boost><span class="dot">${tr('会心の調教！')}</span><div class="small">${tr('{t}で、いつもよりぐんと伸びた', { t: tr(TRAINING_LABEL[boostRec.training]) })}</div></div>`
-    : '';
-  if (boostRec?.boost) sfx('levelup');
+  // 会心の調教（D294）・コツの日・併せ鴨（D388）: このレースの調教で、大きく伸びた
+  const boostLine = growthNews(rc.outcome?.career.races.at(-1));
+  if (boostLine) sfx('levelup');
   const learnedLine = learned.length
     ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>${wazaRankTag(w)}　${esc(wazaEffect(w))}</div>`).join('')}</div>`
     : '';

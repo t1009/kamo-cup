@@ -2,7 +2,7 @@
  * KAMO CUP のサーバー側。画面から届いた手順（TurnChoice の列）を、同じ鍵と種で再現して結果を決め、保存する（D068）。
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
-import { FIRST_EGG_RANK_FROM, countsForRank, prizePt, type RaceRecord } from '../core/duckrace.ts';
+import { FIRST_EGG_RANK_FROM, countsForRank, prizePt, withoutFoodMarks, type RaceRecord } from '../core/duckrace.ts';
 import {
   LAST_RACE_TITLE,
   careerRecord,
@@ -251,7 +251,7 @@ export function replayTurns(
       rival: {
         name: me.name,
         look: me.look,
-        ability: me.ability,
+        ability: withoutFoodMarks(me.ability),
         cond: me.cond,
         tactic: me.tactic ?? 'jizai',
         ...(me.waza?.length ? { waza: me.waza } : {}),

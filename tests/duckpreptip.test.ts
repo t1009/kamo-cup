@@ -21,7 +21,8 @@ const course = (run: number, swim: number, fly: number): Course => ({
 const option = (c: Course, extra: Partial<RaceOption> = {}): RaceOption => ({ course: c, weather: 'hare', seed: 1, ...extra });
 /** ふつうの出走前（決まりの版5から・やる気ふつう・エサはまだ・好物は分からない・くせなし）。 */
 const base: TipContext = {
-  likeRules: true,
+  rules: 11,
+  canTactic: true,
   motivation: 0,
   history: [],
   loved: new Set(),
@@ -94,7 +95,7 @@ describe('エサの使いどき（D360）', () => {
   });
 
   it('版4までの卵（エサと調教の組み合わせ・くせが直る決まりがない）には、伸び1.4倍もくせの直り方も出さない', () => {
-    const old = { ...base, likeRules: false };
+    const old = { ...base, rules: 4 };
     expect(foodTip('aona', { ...old, training: 'run' }).why).toBeNull();
     expect(foodTip('donguri', { ...old, kuse: ['kiokure'] }).use).toBe(false);
   });

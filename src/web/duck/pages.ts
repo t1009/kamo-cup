@@ -3,6 +3,7 @@
  * 規約とプライバシーは下書き。お金・換金・個人情報を扱わないので、専門家の確認は広告で収入が出るときまで後回し（持ち主の判断）。
  * 運営者の名前と問い合わせ先は、サーバーの環境変数（KAMO_OPERATOR・KAMO_CONTACT）から差し込む（コードに書かない）。
  */
+import { PRACTICE_RULES } from '../../core/duckpractice.ts';
 import { rulesFor } from '../../core/duckrules.ts';
 import { WAZA50_RULES } from '../../core/duckwaza.ts';
 import { GRADED_OUT_STREAK, gradedStreakRule } from '../../core/duckretire.ts';
@@ -22,10 +23,55 @@ const streakRetireOn = (date: string | undefined): boolean => date === undefined
  */
 const v11On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= WAZA50_RULES;
 
+/** 遊び方の「とくべつなエサ」の行。版11までと、1つずつちがう効き方にした版12（D388）。 */
+const SPECIAL_JA_V11 = [
+  '<li><b>サイダー</b>: やる気が上がる。調教の伸びは半分</li>',
+  '<li><b>おかゆ</b>: やる気が下がっているときに</li>',
+  '<li><b>お祝いケーキ</b>: 勝ったあと。やる気と調子が上がるが、体が重い</li>',
+  '<li><b>どんぐり</b>: 根性が出るが、出だしがのんびり</li>',
+  '<li><b>はちみつ湯</b>: 雨のレースだけ。調子が上がるが、体が重い</li>',
+  '<li><b>氷のかけら</b>: 晴れのレースだけ。落ち着くが、調子が少し下がる</li>',
+  '<li><b>木の実</b>: 調教の伸びが1.5倍。やる気は上がらない</li>',
+];
+const SPECIAL_JA_V12 = [
+  '<li><b>サイダー</b>: やる気が上がって、出だしも速い。調教の伸びは 50%DOWN</li>',
+  '<li><b>おかゆ</b>: やる気が下がっているときに。ふつうまで戻る</li>',
+  '<li><b>お祝いケーキ</b>: 勝ったあと。やる気が上がって、調子がとてもいい</li>',
+  '<li><b>どんぐり</b>: 最後の区間でばてない。出だしはのんびり</li>',
+  '<li><b>はちみつ湯</b>: 雨のレースだけ。雨に強くなる</li>',
+  '<li><b>氷のかけら</b>: 晴れのレースだけ。差し・追い込みに効く。逃げると、先頭で手を抜く</li>',
+  '<li><b>木の実</b>: 調教していない区間も、ぜんぶ伸びる。やる気は上がらない</li>',
+];
+const SPECIAL_EN_V11 = [
+  '<li><b>Soda</b>: lifts motivation; training grows half as much</li>',
+  '<li><b>Rice porridge</b>: for when motivation is down</li>',
+  '<li><b>Celebration cake</b>: after a win; lifts motivation and condition, but the duck runs heavy</li>',
+  '<li><b>Acorn</b>: more grit, slower start</li>',
+  '<li><b>Honey drink</b>: rain races only; better condition, runs heavy</li>',
+  '<li><b>Ice chips</b>: sunny races only; calmer, condition drops a little</li>',
+  '<li><b>Berries</b>: training grows 1.5x; no motivation boost</li>',
+];
+const SPECIAL_EN_V12 = [
+  '<li><b>Soda</b>: lifts motivation and gives a fast start; training growth 50%DOWN</li>',
+  '<li><b>Rice porridge</b>: when motivation is down; brings it back to normal</li>',
+  '<li><b>Celebration cake</b>: after a win; lifts motivation and gives great condition</li>',
+  '<li><b>Acorn</b>: does not tire in the last section; slower start</li>',
+  '<li><b>Honey drink</b>: rain races only; strong in rain</li>',
+  '<li><b>Ice chips</b>: sunny races only; good for closers, but a leader eases off in front</li>',
+  '<li><b>Berries</b>: every section grows, even untrained ones; no motivation boost</li>',
+];
+/** とくべつなエサの行（日本語）。 */
+const specialFoodsJa = (v12: boolean): string => (v12 ? SPECIAL_JA_V12 : SPECIAL_JA_V11).join('');
+/** とくべつなエサの行（英語）。 */
+const specialFoodsEn = (v12: boolean): string => (v12 ? SPECIAL_EN_V12 : SPECIAL_EN_V11).join('');
+/** その日（卵の日付）の卵が版12か（突発の出来事と、新しいエサの効き方。日付がなければ版12）。 */
+const v12On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= PRACTICE_RULES;
+
 /** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。date は今日の卵の日付（わざの文を版に合わせる）。 */
 export function pageHtml(kind: PageKind, operator: string, contact: string, en = false, date?: string): string {
-  if (en) return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date));
+  if (en) return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date), v12On(date));
   const v11 = v11On(date);
+  const v12 = v12On(date);
   const streakRetire = streakRetireOn(date);
   const who = operator || '（公開前に記入）';
   const ask = contact || '（公開前に記入）';
@@ -78,7 +124,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li><b>調教は今日のレースに合わせる</b>: そのコースでいちばん長い区間（札の「効く」）。効き目はそのレースで大きく、ずっと残る伸びは少しです</li>
           <li><b>同じことを続けない</b>: 前と同じ調教は、あきてやる気が下がる（札の「あきる」）。同じエサは3回目から、すねることがある（札の「すねる〇割」）。前と同じ調教になるとき、やる気がふつう以下なら「ひと休み」（今日の調子とやる気が上がる）、好調以上なら効く調教を続けてもよい</li>
           <li><b>やる気を保つ</b>: やる気は走り全体の速さに効きます。好物と勝ちで上がり、大きく負けると下がる</li>
-          <li><b>とくべつなエサは「使いどき」に</b>: たとえば、おかゆはやる気が下がったとき。サイダーは、やる気が低くて好物がまだ分からないときや、好物が続いてすねそうなときのつなぎ。木の実は、やる気が絶好調でもう上がらない日に区間の調教をするとき。お祝いケーキは勝った直後（絶好調でなければ）。くせを直す組み合わせにも「使いどき」が出ます</li>
+          <li><b>とくべつなエサは「使いどき」に</b>: たとえば、おかゆはやる気が下がったとき。サイダーは、やる気が低くて好物がまだ分からないときや、好物が続いてすねそうなときのつなぎ。木の実は、やる気が絶好調でもう上がらない日に区間の調教をするとき。お祝いケーキは勝った直後${v12 ? '' : '（絶好調でなければ）'}。くせを直す組み合わせにも「使いどき」が出ます</li>
           <li><b>作戦</b>は、出走表の前に行くカモの数で決める（下の「作戦の読み方」）</li>
         </ol>
         <p class="small muted">得意の調教とエサを毎回くり返す育て方は、でたらめに選ぶより勝てません（開発のシミュレーションで G1 に届いたのは 1.3%。でたらめは 6%、得意を読みきって選べば 22%）。</p>
@@ -130,6 +176,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li><b>レース</b>: 得意な区間が長いコースを選ぶ。コースはどれもまっすぐで、陸・水・空の長さと順番だけがちがいます</li>
           <li><b>調教</b>: 「効く」（今日のレースに効く）か「読める」（まだ分からない区間が分かる）</li>
           <li><b>苦手</b>: 苦手な区間では、レースで余計に遅れます。苦手な区間ほど、調教すると大きく伸びます（苦手が長いコースの前は、その区間を鍛えるのも手）</li>
+          ${v12 ? '<li><b>チャンス</b>: ときどき突然起きる（2戦目は必ず）。<b>コツの日</b>は、苦手な区間の調教で一気に伸びる。<b>併せ鴨</b>は、先輩のカモが来て、どの区間の調教でも大きく伸びる</li>' : ''}
           <li><b>エサ</b>: 好物でやる気が上がる。きらいなエサや、同じエサが続くとすねる。パン・小魚・青菜は、同じ区間の調教（飛びこみ・泳ぎこみ・走りこみ）といっしょだと、調教の伸びが大きい。くせも、エサと調教の組み合わせで直ることがある</li>
           <li><b>作戦</b>（2戦目から）: 下の「作戦の読み方」</li>
         </ul>
@@ -145,15 +192,9 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 
         <h2>もっとくわしく</h2>
         <details class="how-more"><summary>とくべつなエサ</summary>
-          <p>どれも一長一短。性格で反応が変わります。</p>
+          <p>効くところが、1つずつちがいます。性格でも反応が変わります。</p>
           <ul class="guide">
-            <li><b>サイダー</b>: やる気が上がる。調教の伸びは半分</li>
-            <li><b>おかゆ</b>: やる気が下がっているときに</li>
-            <li><b>お祝いケーキ</b>: 勝ったあと。やる気と調子が上がるが、体が重い</li>
-            <li><b>どんぐり</b>: 根性が出るが、出だしがのんびり</li>
-            <li><b>はちみつ湯</b>: 雨のレースだけ。調子が上がるが、体が重い</li>
-            <li><b>氷のかけら</b>: 晴れのレースだけ。落ち着くが、調子が少し下がる</li>
-            <li><b>木の実</b>: 調教の伸びが1.5倍。やる気は上がらない</li>
+            ${specialFoodsJa(v12)}
           </ul>
         </details>
         <details class="how-more"><summary>やる気の動き</summary>
@@ -264,7 +305,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 }
 
 /** 英語の版。規約とプライバシーは要約で、日本語の版を正とする。 */
-function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: boolean, streakRetire: boolean): string {
+function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: boolean, streakRetire: boolean, v12: boolean): string {
   const who = operator || '(to be filled in before launch)';
   const ask = contact || '(to be filled in before launch)';
   switch (kind) {
@@ -312,7 +353,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: bool
           <li><b>Train for today's race</b>: the longest section of that course ("Boost" tag). The effect is big for that race; lasting growth is small</li>
           <li><b>Don't repeat</b>: the same training as last time bores it and lowers motivation ("Bored" tag). The same food a third time in a row may make it sulk ("Sulk" tag). If you would repeat: when motivation is Normal or lower, Rest (better condition and motivation today); when it is Good or higher, keeping the Boost training is fine</li>
           <li><b>Keep motivation up</b>: it affects speed over the whole race. Favorites and wins raise it; big losses lower it</li>
-          <li><b>Use special food when it says "Good now"</b>: for example, porridge when motivation is low; soda when motivation is low and you do not know its favorite yet, or as a bridge when its favorite would sulk; berries when motivation is already maxed and you train a section; cake right after a win (unless motivation is already maxed). Combos that fix a habit also show "Good now"</li>
+          <li><b>Use special food when it says "Good now"</b>: for example, porridge when motivation is low; soda when motivation is low and you do not know its favorite yet, or as a bridge when its favorite would sulk; berries when motivation is already maxed and you train a section; cake right after a win${v12 ? '' : ' (unless motivation is already maxed)'}. Combos that fix a habit also show "Good now"</li>
           <li><b>Tactics</b>: count the front runners in the field (see "Reading tactics" below)</li>
         </ol>
         <p class="small muted">Repeating its best training and food every time does worse than picking at random (in our simulation, 1.3% reached a G1, vs 6% at random and 22% when you fully read its strengths and choose).</p>
@@ -364,6 +405,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: bool
           <li><b>Race</b>: pick a course where its best section is long. Every course is straight; only the length and order of land, water and air differ</li>
           <li><b>Training</b>: "Boost" helps today's race, "Reveal" shows a section you don't know yet</li>
           <li><b>Weak sections</b>: Your duck loses extra time in a weak section. Weak sections grow the most when trained (before a course with a long weak section, training it can pay off)</li>
+          ${v12 ? '<li><b>Chance</b>: happens now and then (always before race 2). <b>Getting the knack</b>: training the weak section makes it leap ahead. <b>Training partner</b>: an older duck joins, and any section you train grows a lot</li>' : ''}
           <li><b>Food</b>: its favorite lifts motivation. A disliked food or the same food too often makes it sulk. Bread, small fish and greens grow more with the matching training (fly, swim, run). Some food and training combos can cure a habit</li>
           <li><b>Tactic</b> (from race 2): see "Reading tactics" below</li>
         </ul>
@@ -379,15 +421,9 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: bool
 
         <h2>More details</h2>
         <details class="how-more"><summary>Special food</summary>
-          <p>Each has a catch. Personality changes the reaction.</p>
+          <p>Each one helps in a different way. Personality changes the reaction too.</p>
           <ul class="guide">
-            <li><b>Soda</b>: lifts motivation; training grows half as much</li>
-            <li><b>Rice porridge</b>: for when motivation is down</li>
-            <li><b>Celebration cake</b>: after a win; lifts motivation and condition, but the duck runs heavy</li>
-            <li><b>Acorn</b>: more grit, slower start</li>
-            <li><b>Honey drink</b>: rain races only; better condition, runs heavy</li>
-            <li><b>Ice chips</b>: sunny races only; calmer, condition drops a little</li>
-            <li><b>Berries</b>: training grows 1.5x; no motivation boost</li>
+            ${specialFoodsEn(v12)}
           </ul>
         </details>
         <details class="how-more"><summary>How motivation moves</summary>

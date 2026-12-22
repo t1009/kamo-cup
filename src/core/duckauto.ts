@@ -4,7 +4,7 @@
  * 調教は duckpreptip.ts の trainAdvice（D362・D363）。
  */
 import type { Fit } from './duckmemo.ts';
-import { BASE_FOODS, FOOD_SECTION, type BaseFood, type Food, type RaceOption, type RaceRecord } from './duckrace.ts';
+import { BASE_FOODS, BIG_FOOD_RULES, FOOD_SECTION, type BaseFood, type Food, type RaceOption, type RaceRecord } from './duckrace.ts';
 import { tailRun } from './streak.ts';
 
 /** 合いそうの印ごとの点（大きいほど先に選ぶ。印がない・まだ分からないは 1）。 */
@@ -46,11 +46,15 @@ export function foodKnowledge(races: readonly Pick<RaceRecord, 'food' | 'clues'>
   };
 }
 
+/** おまかせのエサが見る、走ったレースの記録。 */
+type AutoRace = Pick<RaceRecord, 'food' | 'clues'> & Partial<Pick<RaceRecord, 'place'>>;
+
 /**
- * おまかせのエサ: 好物と分かったもので続けすぎていないもの → いちばん長い区間に合うもの（きらいと分かったもの・続けすぎたものはさける）→ 前に使っていないもの（きらいと分かったものはさける）。
+ * おまかせのエサ: 版12からは、勝ったあとならお祝いケーキ（続けて勝っても、いつもケーキにはしない。D388）→ 好物と分かったもので続けすぎていないもの → いちばん長い区間に合うもの（きらいと分かったもの・続けすぎたものはさける）→ 前に使っていないもの（きらいと分かったものはさける）。
  * races は走ったレースの記録（エサと、エサへの反応の手がかり）。
  */
-export function autoFood(races: readonly Pick<RaceRecord, 'food' | 'clues'>[], option: RaceOption): BaseFood {
+export function autoFood(races: readonly AutoRace[], option: RaceOption, rules = 1): Food {
+  if (rules >= BIG_FOOD_RULES && races.at(-1)?.place === 1 && races.at(-1)?.food !== 'cake') return 'cake';
   const { history, loved, disliked } = foodKnowledge(races);
   const ok = (f: BaseFood): boolean => tailRun(history, f) < FOOD_STREAK_MAX && !disliked.has(f);
   let longest = option.course.segments[0]!;

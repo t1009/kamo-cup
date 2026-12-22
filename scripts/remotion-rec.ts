@@ -23,6 +23,7 @@ import { S3_WINNER_LANE } from '../video/s3.ts';
 import { SHORTS } from '../video/shorts.ts';
 import { sampleMine, say, startCapture } from './shorts-kit.ts';
 import { waitDotFont } from './dot-font.ts';
+import { foodChipOn } from './food-chip.ts';
 import { READ_RACE, findStoryPlan, type StoryPlan } from './story-plan.ts';
 import { GOAL_TALK, type RecMark, type RecRect } from './rec-marks.ts';
 import { TAP_MARK, addClock, launchRecBrowser, ready, startServer, tap as tapSlow } from './rec-server.ts';
@@ -426,7 +427,7 @@ async function pickTurn(s: Session, t: TurnChoice, show: Show = {}): Promise<voi
   await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   await p.waitForTimeout(TRAIN_ANIM_MS);
   await show.afterTrain?.();
-  await tap(p, `[data-f="${t.food}"]`);
+  await tap(p, await foodChipOn(p, t.food));
   await tap(p, '[data-f-ok]');
   await p.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
   if (t.tactic && (await p.$('[data-tac]'))) await tap(p, `[data-tac="${t.tactic}"]`);

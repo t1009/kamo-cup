@@ -1,7 +1,20 @@
 /**
  * 出走前のエサの札と、効き目の印（速・伸・気・信の矢印。D163・D158・D242）。D387 で main.ts から分けた。
  */
-import { BASE_FOODS, FOOD_LABEL, NEW_FOODS_V3, foodAvailable, isBaseFood, type BaseFood, type Career, type Food, type Weather } from '../../core/duckrace.ts';
+import {
+  BASE_FOODS,
+  BIG_FOOD_RULES,
+  FOOD_MERIT,
+  rulesOf,
+  type SpecialFood,
+  FOOD_LABEL,
+  NEW_FOODS_V3,
+  foodAvailable,
+  isBaseFood,
+  type Career,
+  type Food,
+  type Weather,
+} from '../../core/duckrace.ts';
 import { t as tr } from './i18n.ts';
 
 /** 効き目の並び（速＝今日の速さ・伸＝能力の伸び・気＝やる気・信＝信頼。数は矢印の数、マイナスは下がる。D163・D196）。 */
@@ -16,17 +29,37 @@ export function fxHtml(fx: Fx): string {
 }
 
 /** エサの効き目（好物と分かっているなら気↑、続けすぎは気↓。とくべつなエサは一長一短。D163）。 */
-export function foodFx(f: Food, loved: boolean, streak: number): Fx {
+export function foodFx(f: Food, loved: boolean, streak: number, rules: number): Fx {
   if (streak >= 2) return [['気', -1]];
   if (isBaseFood(f)) return loved ? [['気', 1]] : [];
   // 好物と分かっているとくべつなエサ（版5。D277）は、やる気も上がる
-  const sp = specialFx(f);
+  const sp = specialFx(f, rules);
   return loved && !sp.some(([k]) => k === '気') ? [['気', 1], ...sp] : sp;
 }
 
+/** 木の実（版12）の「伸」の矢印の数（ぜんぶの区間が伸びるので、いちばん多い）。 */
+const GROW_ALL_MARKS = 3;
 /** とくべつなエサの効き目（一長一短）。 */
-function specialFx(f: Exclude<Food, BaseFood>): Fx {
-  const SP: Record<Exclude<Food, BaseFood>, Fx> = {
+function specialFx(f: SpecialFood, rules: number): Fx {
+  if (rules >= BIG_FOOD_RULES) {
+    // 版12（D388）: ケーキは調子がとてもよくなり、氷のかけらは速くなる。木の実は、ぜんぶの区間が伸びる
+    if (f === 'cake')
+      return [
+        ['気', 1],
+        ['速', 2],
+      ];
+    if (f === 'okayu') return [['気', 2]];
+    // 氷のかけらは、作戦しだいで速くも遅くもなるので、矢印は出さない（札の「差し・追い込みに効く」だけ）
+    if (f === 'koori') return [];
+    if (f === 'cider')
+      return [
+        ['気', 1],
+        ['速', 1],
+        ['伸', -1],
+      ];
+    if (f === 'kinomi') return [['伸', GROW_ALL_MARKS]];
+  }
+  const SP: Record<SpecialFood, Fx> = {
     cider: [
       ['気', 1],
       ['伸', -1],
@@ -64,6 +97,8 @@ export function foodChoices(c: Career): Food[] {
 export function foodChip(c: Career, f: Food, enabled: boolean, fx = '', weather?: Weather): string {
   // locked: 選べないエサ（その場の条件）。レースを選ぶ前に押せないだけのときは locked にしない
   const locked = !foodAvailable(c, f, weather);
+  // とくべつなエサは、いいことを札にいつも出す（版12。D388。持ち主の「あんまりつかわないエサのメリットが見えない」）
+  const merit = !isBaseFood(f) && rulesOf(c) >= BIG_FOOD_RULES ? `<span class="merit">${tr(FOOD_MERIT[f])}</span>` : '';
   const mark = fx ? `<span class="fx">${fx}</span>` : '';
-  return `<button class="chip big${isBaseFood(f) ? '' : ' special'}" data-f="${f}" aria-pressed="false" ${enabled && !locked ? '' : 'disabled'}${locked ? ' data-locked="1"' : ''}>${tr(FOOD_LABEL[f])}${mark}</button>`;
+  return `<button class="chip big${isBaseFood(f) ? '' : ' special'}" data-f="${f}" aria-pressed="false" ${enabled && !locked ? '' : 'disabled'}${locked ? ' data-locked="1"' : ''}>${tr(FOOD_LABEL[f])}${mark}${merit}</button>`;
 }

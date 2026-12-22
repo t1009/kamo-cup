@@ -80,7 +80,7 @@ export function screenPick(c: Career, key: string, readAll = false): TurnChoice 
   const o = options[option]!;
   const last: Training | null = c.races.at(-1)?.training ?? null;
   const training = trainAdvice(o, last, c.motivation, { trust: trustOf(c.races), races: c.races.length, stage: c.stage }).pick;
-  const pick: TurnChoice = { option, training, food: autoFood(c.races, o), ...(canPickTactic(c) ? { tactic: 'senko' as const } : {}) };
+  const pick: TurnChoice = { option, training, food: autoFood(c.races, o, rulesOf(c)), ...(canPickTactic(c) ? { tactic: 'senko' as const } : {}) };
   const fav = c.ability.fav;
   if (readAll && fav && validChoice(c, key, { ...pick, food: fav })) return { ...pick, food: fav };
   return pick;

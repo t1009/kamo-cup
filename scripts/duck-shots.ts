@@ -4,6 +4,7 @@
  */
 import { chromium } from 'playwright';
 import { waitDotFont } from './dot-font.ts';
+import { foodChipOn } from './food-chip.ts';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
@@ -70,7 +71,7 @@ try {
     }
     await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 8000 });
     if (shots) await shot('d03c-training-feel');
-    await page.click(`[data-f="${f}"]`);
+    await page.click(await foodChipOn(page, f));
     await page.click('[data-f-ok]');
     if (shots) {
       await page.waitForTimeout(1200);

@@ -2286,6 +2286,46 @@ body.big #app .form-note {
 .chip.special {
   border-style: dashed;
 }
+.chip[hidden],
+.link[hidden] {
+  display: none;
+}
+/* とくべつなエサの札の「いいこと」（D388） */
+.chip .merit {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--yellow);
+}
+.chip[aria-pressed='true'] .merit {
+  color: var(--ink);
+}
+/* 調教の突発の出来事（コツの日・併せ鴨。D388） */
+.practice {
+  border-color: var(--yellow);
+}
+.practice-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.practice-row b {
+  color: var(--yellow);
+  font-weight: 400;
+  font-size: 18px;
+}
+/* 併せ鴨は3つ並べ、コツの日は1つを横いっぱいに（字が折れないように） */
+.practice .btns {
+  grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
+  gap: 6px;
+}
+.practice .btns > .btn {
+  padding-inline: 2px;
+  font-size: 14px;
+  white-space: nowrap;
+}
 /* 出走前の使いどきと、選んだ札の効き目の1行（D360。たたんだエサの説明の代わり） */
 .prep-tip {
   margin-top: 8px;

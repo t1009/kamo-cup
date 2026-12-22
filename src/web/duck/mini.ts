@@ -10,7 +10,8 @@ export const MINI_W = 96;
 export const MINI_H = 64;
 const DURATION = 1500;
 
-export type MiniKind = { type: 'train'; t: Training } | { type: 'food'; f: Food; mood: FoodMood };
+/** mate は、併せ鴨の先輩のカモの見た目（D388）。 */
+export type MiniKind = { type: 'train'; t: Training; mate?: number } | { type: 'food'; f: Food; mood: FoodMood };
 
 /** アニメを流す。終わるか、タップされたら onDone。 */
 export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number, colors: Record<string, string>, onDone: () => void): () => void {
@@ -39,9 +40,9 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
       }),
     );
   };
-  const duck = (frame: Frame, x: number, y: number, scale = 2, flip = false) => {
+  const duck = (frame: Frame, x: number, y: number, scale = 2, flip = false, who = look) => {
     if (!flip) {
-      ctx.drawImage(duckCanvas(look, 0, frame, colors), Math.round(x), Math.round(y), 16 * scale, 16 * scale);
+      ctx.drawImage(duckCanvas(who, 0, frame, colors), Math.round(x), Math.round(y), 16 * scale, 16 * scale);
       return;
     }
     ctx.save();
@@ -58,23 +59,30 @@ export function playMini(canvas: HTMLCanvasElement, kind: MiniKind, look: number
     const t = ms / 1000;
     const beat = Math.floor(t * 6) % 2;
     if (kind.type === 'train') {
+      // 併せ鴨（D388）: 先輩と並んで、抜きつ抜かれつ（自分は左に寄り、2羽の前後が入れかわる）
+      const { mate } = kind;
+      const mine = mate === undefined ? 30 : 12 + Math.round(Math.sin(t * 5) * 6);
+      const rival = 54 - Math.round(Math.sin(t * 5) * 6);
       if (kind.t === 'run') {
         rect(0, 0, MINI_W, MINI_H, 'sky');
         rect(0, 40, MINI_W, 24, 'wood');
         for (let x = 0; x < MINI_W; x += 12) rect(((x - t * 60) % MINI_W) + (x - t * 60 < 0 ? MINI_W : 0), 50, 6, 1, 'bark');
-        duck(beat ? 'run1' : 'run2', 30, 12);
-        for (let k = 0; k < 4; k++) put(28 - ((t * 40 + k * 7) % 20), 42 + (k % 2), 'stone');
+        if (mate !== undefined) duck(beat ? 'run2' : 'run1', rival, 6, 2, false, mate);
+        duck(beat ? 'run1' : 'run2', mine, 12);
+        for (let k = 0; k < 4; k++) put(mine - 2 - ((t * 40 + k * 7) % 20), 42 + (k % 2), 'stone');
       } else if (kind.t === 'swim') {
         rect(0, 0, MINI_W, MINI_H, 'sky');
         rect(0, 34, MINI_W, 30, 'sea');
         for (let k = 0; k < 18; k++) put((k * 13 - t * 30 + MINI_W * 4) % MINI_W, 38 + ((k * 5) % 24), 'sky');
-        duck(beat ? 'swim1' : 'swim2', 30, 8 + beat);
+        if (mate !== undefined) duck(beat ? 'swim2' : 'swim1', rival, 3 - beat, 2, false, mate);
+        duck(beat ? 'swim1' : 'swim2', mine, 8 + beat);
       } else if (kind.t === 'fly') {
         rect(0, 0, MINI_W, MINI_H, 'sky');
         rect(0, 54, MINI_W, 10, 'moss');
         sprite('kumo', (70 - t * 20) % MINI_W, 8);
         const h = Math.abs(Math.sin(t * 3)) * 16;
-        duck(beat ? 'fly1' : 'fly2', 30, 22 - h);
+        if (mate !== undefined) duck(beat ? 'fly2' : 'fly1', rival, 6 + h, 2, false, mate);
+        duck(beat ? 'fly1' : 'fly2', mine, 22 - h);
       } else if (kind.t === 'fureai') {
         // ふれあう（D196）: 夕方の水べ。カモがよちよち近づいて、ハートがふわっと上がる
         rect(0, 0, MINI_W, MINI_H, 'rose');

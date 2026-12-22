@@ -4,7 +4,7 @@
  * どれも一長一短。版2の日は出ない。
  */
 import { describe, expect, it } from 'vitest';
-import { feed, foodAvailable, foodRaceEffect, growRate, makeAbility, newCareer, raceOptions, rng, type Ability } from '../src/core/duckrace.ts';
+import { feed, foodAvailable, foodRaceEffect, growIn, makeAbility, newCareer, raceOptions, rng, type Ability } from '../src/core/duckrace.ts';
 import { validChoice } from '../src/core/duckturn.ts';
 
 const V3 = newCareer('2026-11-23', 'food4');
@@ -24,18 +24,18 @@ describe('エサを4つ増やす（D242）', () => {
   });
 
   it('その1戦だけの効き目: どんぐりは根性が出て出だしがのんびり、はちみつ湯は調子が上がって体が重い、氷のかけらは落ち着くが調子が少し下がる', () => {
-    const d = foodRaceEffect(plain, 'donguri');
+    const d = foodRaceEffect(plain, 'donguri', 11);
     expect([d.ability.grit, d.ability.temper]).toEqual([1, -1]);
-    const h = foodRaceEffect(plain, 'hachimitsu');
+    const h = foodRaceEffect(plain, 'hachimitsu', 11);
     expect(h.cond).toBeGreaterThan(0);
     expect(h.ability.weight).toBe(1);
-    const k = foodRaceEffect(plain, 'koori');
+    const k = foodRaceEffect(plain, 'koori', 11);
     expect(k.cond).toBeLessThan(0);
     expect(k.ability.temper).toBe(-1);
   });
 
   it('木の実は調教の伸びが1.5倍。そのかわり、くいしんぼうでも、やる気は上がらない', () => {
-    expect(growRate('kinomi')).toBe(1.5);
+    expect(growIn(11, 'kinomi', 'run')).toBe(1.5);
     expect(feed({ ...plain, quirk: 'kuishinbo' }, 'kinomi').mood).toBe('normal');
   });
 

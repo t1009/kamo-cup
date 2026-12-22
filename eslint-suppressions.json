@@ -818,7 +818,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 10
+      "count": 9
     },
     "sonarjs/no-dead-store": {
       "count": 1
@@ -866,7 +866,7 @@
       "count": 2
     },
     "unicorn/prefer-includes-over-repeated-comparisons": {
-      "count": 2
+      "count": 1
     },
     "unicorn/prefer-set-has": {
       "count": 1
@@ -1659,7 +1659,7 @@
       "count": 16
     },
     "unicorn/prefer-at": {
-      "count": 12
+      "count": 11
     },
     "unicorn/prefer-dom-node-append": {
       "count": 8

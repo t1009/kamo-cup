@@ -147,14 +147,14 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   const f = trainingFeel(c.ability, t, turnSeed(key, c, 'train'));
   const trait = traitHint(c.ability, turnSeed(key, c, 'trait'));
   const foodHistory = c.races.map((r) => r.food).filter((x): x is Food => !!x);
-  const fed = feed(c.ability, choice.food, foodHistory, turnSeed(key, c, 'food'));
+  const fed = feed(c.ability, choice.food, foodHistory, turnSeed(key, c, 'food'), rulesOf(c));
   const lastTraining = c.races.length ? c.races[c.races.length - 1]!.training : null;
-  const mot = motivationPrep(c.motivation, t, lastTraining, fed.mood, choice.food, c.ability);
+  const mot = motivationPrep(c.motivation, t, lastTraining, fed.mood, choice.food, c.ability, rulesOf(c));
   const tactic = canPickTactic(c) ? (choice.tactic ?? 'jizai') : 'jizai';
   // 調教のコツ: そろえば、その場でわざを覚えて、このレースから効く
   const { ready, kotsu, learnedNow } = trainKotsu(c, key, t, f.mark);
   // とくべつなエサ（D158）: その1戦だけの調子と気質（ケーキで重く、ごちそうで気が強く）
-  const fx = foodRaceEffect(ready.ability, choice.food);
+  const fx = foodRaceEffect(ready.ability, choice.food, rulesOf(c));
   const sec = trainedSection(t);
   // 版11（D372）: 調子で効くわざ（逆境の星）は、このレースのやる気で決める
   const racer = { ...ready, ability: fx.ability, ...(rulesOf(c) >= WAZA50_RULES ? { motivation: mot.m } : {}) };

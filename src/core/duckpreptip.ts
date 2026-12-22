@@ -5,6 +5,8 @@
  */
 import { recommendedTraining, TRUST_FOR } from './duckmemo.ts';
 import {
+  BIG_FOOD_RULES,
+  FOOD_LIKE_RULES,
   FOOD_SECTION,
   isBaseFood,
   MOTIVATION_MAX,
@@ -22,8 +24,8 @@ import { tailRun } from './streak.ts';
 
 /** 出走前のようす（分かっていることだけ。隠れた能力は使わない）。 */
 export interface TipContext {
-  /** エサと調教の組み合わせ・くせが直る決まりがある卵か（決まりの版5から。D277）。 */
-  likeRules: boolean;
+  /** 卵の決まりの版（エサと調教の組み合わせ・くせが直る決まりは版5から。D277）。 */
+  rules: number;
   /** いまのやる気。 */
   motivation: Motivation;
   /** これまでにあげたエサ（古い順）。 */
@@ -38,11 +40,30 @@ export interface TipContext {
   kuse: readonly Kuse[];
   /** 選んだレース（まだなら null）。 */
   option: RaceOption | null;
+  /** 作戦を選べるか（1戦目は選べない）。 */
+  canTactic: boolean;
 }
 
 /** エサの使いどき・やめたほうがよい理由。 */
 export type FoodWhy =
-  'dislike' | 'sulk' | 'love' | 'okayu' | 'cake' | 'ciderLift' | 'ciderBridge' | 'growNow' | 'batekuse' | 'kiokure' | 'amegirai' | 'yosomi' | 'match';
+  | 'dislike'
+  | 'sulk'
+  | 'love'
+  | 'rainy'
+  | 'sunny'
+  | 'graded'
+  | 'restGrow'
+  | 'okayuFull'
+  | 'okayu'
+  | 'cake'
+  | 'ciderLift'
+  | 'ciderBridge'
+  | 'growNow'
+  | 'batekuse'
+  | 'kiokure'
+  | 'amegirai'
+  | 'yosomi'
+  | 'match';
 
 /** エサの札の見立て。tenths はすねる見こみ（何割）。 */
 export interface FoodTip {
@@ -60,7 +81,7 @@ const isSection = (t: Training | null): t is Section => t !== null && (SECTIONS 
 
 /** くせを直す組み合わせ（版5から。src/core/duckrace.ts の kuseCured と同じ組み合わせ）。当てはまらなければ null。 */
 function cureWhy(f: Food, context: TipContext): FoodWhy | null {
-  if (!context.likeRules) return null;
+  if (context.rules < FOOD_LIKE_RULES) return null;
   const has = (k: Kuse) => context.kuse.includes(k);
   if (f === 'kinomi' && has('batekuse') && context.training === 'run') return 'batekuse';
   if (f === 'donguri' && has('kiokure')) return 'kiokure';
@@ -69,18 +90,28 @@ function cureWhy(f: Food, context: TipContext): FoodWhy | null {
   return null;
 }
 
+/** 選んだレースで効くとくべつなエサ（版12。D388）: 雨のはちみつ湯・晴れの氷のかけら（作戦を選べるとき）・重賞のどんぐり。 */
+function raceWhy(f: Food, { option, canTactic }: TipContext): FoodWhy | null {
+  if (f === 'hachimitsu' && option?.weather === 'ame') return 'rainy';
+  if (f === 'koori' && canTactic && option?.weather === 'hare') return 'sunny';
+  const graded = option?.grade === 'junkessho' || option?.grade === 'g2' || option?.grade === 'kessho';
+  return f === 'donguri' && graded ? 'graded' : null;
+}
+
 /**
  * とくべつなエサの使いどき（くせを直す組み合わせ・その場の条件）。当てはまらなければ null。
- * やる気を上げるエサは、やる気が絶好調なら使いどきにしない（もう上がらない）。
+ * やる気を上げるエサは、やる気が絶好調なら使いどきにしない（もう上がらない）。版12のケーキは調子が大きく上がるので、絶好調でも使いどき。
  */
 function specialWhy(f: Food, context: TipContext): FoodWhy | null {
   const cure = cureWhy(f, context);
   if (cure) return cure;
   const top = context.motivation >= MOTIVATION_MAX;
-  if (f === 'okayu') return 'okayu';
-  if (f === 'cake' && !top) return 'cake';
+  const v12 = context.rules >= BIG_FOOD_RULES;
+  if (f === 'okayu') return v12 ? 'okayuFull' : 'okayu';
+  if (f === 'cake' && (v12 || !top)) return 'cake';
   if (f === 'kinomi' && top && isSection(context.training)) return 'growNow';
-  return null;
+  if (v12 && f === 'kinomi' && context.training === 'rest') return 'restGrow';
+  return v12 ? raceWhy(f, context) : null;
 }
 
 /**
@@ -106,8 +137,23 @@ export function foodTip(f: Food, context: TipContext): FoodTip {
   if (context.loved.has(f) && context.motivation < MOTIVATION_MAX) return { use: true, warn: false, why: 'love' };
   const cider = f === 'cider' ? ciderWhy(context) : null;
   if (cider) return { use: true, warn: false, why: cider };
-  if (context.likeRules && isBaseFood(f) && FOOD_SECTION[f] === context.training) return { use: false, warn: false, why: 'match' };
+  if (context.rules >= FOOD_LIKE_RULES && isBaseFood(f) && FOOD_SECTION[f] === context.training) return { use: false, warn: false, why: 'match' };
   return { use: false, warn: false, why: null };
+}
+
+/** いちどに出すとくべつなエサの数の上限（好物と分かったものは、別に出す）。 */
+const SPECIAL_SHOWN = 2;
+/** 使いどきが重なったときに、先に出すとくべつなエサの順。 */
+const SPECIAL_ORDER: readonly Food[] = ['cake', 'okayu', 'hachimitsu', 'koori', 'cider', 'kinomi', 'donguri'];
+
+/**
+ * 出走前に出すエサ（D388。持ち主の「使わない餌が出るのがどうなんだろな」）: いつもの3つ・好物と分かったもの・いま使いどきのとくべつなエサ（多くて SPECIAL_SHOWN つ）。
+ * usable は、いま選べるエサ（天気などの条件に合うもの）。
+ */
+export function shownFoods(usable: readonly Food[], context: TipContext): ReadonlySet<Food> {
+  const loved = (f: Food): boolean => context.loved.has(f) && !context.disliked.has(f);
+  const timely = new Set(SPECIAL_ORDER.filter((f) => usable.includes(f) && !loved(f) && foodTip(f, context).use).slice(0, SPECIAL_SHOWN));
+  return new Set(usable.filter((f) => isBaseFood(f) || loved(f) || timely.has(f)));
 }
 
 /** そのレースのコースで、区間 s の長さの合計（m）。 */

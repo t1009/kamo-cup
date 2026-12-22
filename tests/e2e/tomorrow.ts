@@ -43,7 +43,12 @@ async function quitAfterTwo(page: Page): Promise<void> {
     await page.waitForSelector('[data-next]', { timeout: 15_000 });
     // 1戦目の結果には足さない（はじめての人の画面を増やさない）。2戦目の結果から、やめても明日の卵が届くことを伝える
     assert.equal(await page.locator('[data-tomorrow-line]').count(), race === 1 ? 0 : 1, `${race}戦目の結果の「明日の卵」の1行がちがう`);
-    if (race === 1) await page.click('[data-next]');
+    if (race === 1) {
+      await page.click('[data-next]');
+      // デビュー勝ちのときだけ、「勝ち上がり」の画面が間に入る
+      await page.waitForSelector('[data-auto]:visible, [data-go]:visible', { timeout: 20_000 });
+      if (await page.isVisible('[data-go]')) await page.click('[data-go]');
+    }
   }
   assert.match((await page.textContent('[data-tomorrow-line]')) ?? '', /オヤガモの子の卵が届きます/);
   await shot(page, 'quit-result');

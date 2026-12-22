@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { newCareer, raceOptions, type Career } from '../src/core/duckrace.ts';
+import { foodChipOn } from './food-chip.ts';
 import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
 
 const OUT = process.argv[2] ?? 'docs/sample/duck';
@@ -99,7 +100,7 @@ async function race(p: Page, st: Step, shot: (n: string) => Promise<unknown>, ta
   await p.click(`[data-t="${st.t}"]`);
   await p.click('[data-t-ok]');
   await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
-  await p.click(`[data-f="${st.f}"]`);
+  await p.click(await foodChipOn(p, st.f));
   await p.click('[data-f-ok]');
   await p.waitForSelector('[data-feel-food] .feel-mark', { timeout: 10_000 });
   // 作戦と決勝の予想の欄は、出走表ができてから出る

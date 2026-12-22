@@ -15,6 +15,22 @@ import { WAZA50_RULES, WAZA_NAME, hasNewWaza, isRareWaza, kotsuPick, pickWaza, w
 import type { Waza, WazaFacts, WazaTick } from './duckwaza.ts';
 import { tailRun, tailRunBy } from './streak.ts';
 import {
+  BASE_FOODS,
+  BIG_FOOD_RULES,
+  fedText,
+  FOOD_LABEL,
+  FOOD_LIKE_RULES,
+  FOOD_SECTION,
+  foodGrow,
+  foodShift,
+  foodSpread,
+  isBaseFood,
+  type BaseFood,
+  type Food,
+} from './duckfood.ts';
+import { pickPractice, practiceGrow, PRACTICE_RULES, type Practice } from './duckpractice.ts';
+export * from './duckfood.ts';
+import {
   pickTalk,
   TALK_BOXED,
   TALK_CHASE,
@@ -207,6 +223,20 @@ export const STAT_ENDS: Record<Stat, [string, string]> = {
   wits: ['素直', '賢い'],
   grit: ['せっかち', 'がまん強い'],
 };
+/** 氷のかけらで、この1戦だけ足す賢さ（D388）。 */
+const COOL_WITS = 2;
+/** レースの計算に使う賢さ（氷のかけらのぶんを足す。実況の手がかりには、足さない statOf を使う）。 */
+const raceWits = (a: Ability): number => Math.min(STAT_MAX, statOf(a, 'wits') + (a.cool ? COOL_WITS : 0));
+/** エサのしるし（この1戦だけのもの）を外した能力。ほかの人のレースに出るカモ（ゴースト）に、ずっと残らないように（D388）。 */
+export function withoutFoodMarks(a: Ability): Ability {
+  const plain = { ...a };
+  delete plain.warm;
+  delete plain.fizz;
+  delete plain.cool;
+  return plain;
+}
+/** その天気で速いか（得意な天気。はちみつ湯のカモは、雨でも速い）。 */
+const likesWeather = (a: Ability, w: Weather): boolean => a.weather === w || (w === 'ame' && a.warm === true);
 /** 気質の値（記録されていない古いカモは 0）。 */
 export function statOf(a: Ability, s: Stat): number {
   return a[s] ?? 0;
@@ -233,6 +263,12 @@ export interface Ability {
   fav?: Food;
   /** きらいなエサ（版5から。D277。食べるとやる気が下がる。くいしんぼうにはない）。 */
   dislike?: Food;
+  /** はちみつ湯で、この1戦だけ雨に強い（D388。得意な天気そのものは変えない。読む手がかりがうそにならないように）。 */
+  warm?: true;
+  /** サイダーで、この1戦だけ出だしが速い（D388）。 */
+  fizz?: true;
+  /** 氷のかけらで、この1戦だけ賢いカモのように走る（D388。賢さそのものは変えない）。 */
+  cool?: true;
 }
 
 /** 戦績（D239）: 何戦何勝と、主な勝ち（いちばん上の格で勝ったレース）。 */
@@ -952,6 +988,8 @@ const STAMINA_FADE = { base: 0.88, perStamina: 0.025 } as const;
 const NOISE = { normal: 0.36, majime: 0.18 } as const;
 /** 天気で変わる速さ（雨の陸は遅く・雨の水と風の空は速い）と、得意な天気の速さ。 */
 const WEATHER_SPEED = { ameRun: 0.1, ameSwim: 0.05, kazeFly: 0.1, fav: 0.09 } as const;
+/** サイダーの出だし（D388）: コースのはじめの until（割合）まで、speed だけ速い。 */
+const FIZZ = { until: 0.3, speed: 0.25 } as const;
 /** コースの状態（D161）で変わる速さ: 陸の遅さ（基本と、体重1あたりの上乗せ）と、水の速さ。重・やや重。 */
 const GOING_SPEED = { omoRun: 0.08, omoRunPerWeight: 0.02, yayaRun: 0.04, yayaRunPerWeight: 0.01, omoSwim: 0.04, yayaSwim: 0.02 } as const;
 /** 気まぐれのその日の機嫌のぶれの幅と、実況で「ごきげん」「むっつり」と言う境目。 */
@@ -1089,7 +1127,7 @@ export function tacticKeepChance(wits: number): number {
 export function styleFit(a: Ability, t: Tactic): number {
   const K = statOf(a, 'temper');
   const G = statOf(a, 'grit');
-  const S = statOf(a, 'wits');
+  const S = raceWits(a);
   const q = hasTrait(a, 'oikomi') ? STYLE_FIT_OIKOMI_QUIRK : 0;
   const raw: Record<Tactic, number> = { oonige: K, nige: (K + G) / 2, senko: G, jizai: 0, sashi: (S - K) / 2 + q / 2, oikomi: -K + q };
   return Math.max(-STAT_MAX, Math.min(STAT_MAX, raw[t]));
@@ -1189,7 +1227,7 @@ export function simulateRace(
     rules >= TACTIC_WITS_RULES
       ? entrants0.map((e, i) => {
           if (!e.tactic || e.tactic === 'jizai') return e;
-          if (rt() < tacticKeepChance(statOf(e.ability, 'wits'))) return e;
+          if (rt() < tacticKeepChance(raceWits(e.ability))) return e;
           forgot.push(i);
           if (rules < FORGOT_STYLE_RULES) return { ...e, tactic: 'jizai' };
           const ran = forgotTactic(e.ability, e.tactic, rf());
@@ -1248,7 +1286,7 @@ export function simulateRace(
       let start = 0;
       for (const g of course.segments) {
         const kind = g.kind === 'swim' && hasTrait(e.ability, 'kuishinbo') ? 'pan' : g.kind === 'fly' && hasTrait(e.ability, 'maigo') ? 'maigo' : null;
-        const chance = kind === 'pan' ? KUISHINBO.chance : kind === 'maigo' ? MAIGO.chance * (1 - MAIGO.wits * statOf(e.ability, 'wits')) : 0;
+        const chance = kind === 'pan' ? KUISHINBO.chance : kind === 'maigo' ? MAIGO.chance * (1 - MAIGO.wits * raceWits(e.ability)) : 0;
         if (kind && rz() < chance) zoneEvents.push({ i, at: start + g.len * (ZONE_EVENT.from + ZONE_EVENT.span * rz()), kind });
         start += g.len;
       }
@@ -1447,7 +1485,7 @@ export function simulateRace(
         const blocked = boxedAt(i, lat[i]!);
         // 版8（D327）: 前が壁。外へ1つ出る先も、（かしこいカモは）内へ1つ入る先もふさがっている
         if (blocked && paceOn) {
-          const wits = statOf(e.ability, 'wits');
+          const wits = raceWits(e.ability);
           const out = Math.min(latMax, Math.round(lat[i]!) + 1);
           const inner = Math.max(0, Math.round(lat[i]!) - 1);
           const outShut = out === Math.round(lat[i]!) || sideShut(i, out);
@@ -1504,7 +1542,8 @@ export function simulateRace(
             : GOING_SPEED.yayaRun + GOING_SPEED.yayaRunPerWeight * statOf(a, 'weight');
       if (going !== 'ryo' && sec === 'swim') v += going === 'omo' ? GOING_SPEED.omoSwim : GOING_SPEED.yayaSwim;
       if (weather === 'kaze' && sec === 'fly') v += WEATHER_SPEED.kazeFly;
-      if (a.weather === weather) v += WEATHER_SPEED.fav;
+      if (likesWeather(a, weather)) v += WEATHER_SPEED.fav;
+      if (a.fizz && pos[i]! < raceLen * FIZZ.until) v += FIZZ.speed;
       v += (r() - RAND_CENTER) * (hasTrait(a, 'majime') ? NOISE.majime : NOISE.normal);
       v += whim[i]!;
       // 作戦: 先行は前半に飛ばし、最後にばてる。ほかにも先行がいると競り合って、もっとばてる。
@@ -1513,7 +1552,7 @@ export function simulateRace(
       const rivals = senkoCount - (isFront(e.tactic) ? 1 : 0);
       const W = statOf(a, 'weight');
       const K = statOf(a, 'temper');
-      const S = statOf(a, 'wits');
+      const S = raceWits(a);
       const G = statOf(a, 'grit');
       let td = 0;
       if (e.tactic === 'senko')
@@ -1542,7 +1581,7 @@ export function simulateRace(
         for (let j = 0; j < n; j++) if (j !== i && pos[j]! > second) second = pos[j]!;
         if (pos[i]! - second > WITS_COAST.lead) {
           v -= WITS_COAST.slow * S;
-          sayStat(t, 'kitsune', i, 'wits', 1, 'リードしたら、手を抜いた？');
+          if (statOf(a, 'wits') > 0) sayStat(t, 'kitsune', i, 'wits', 1, 'リードしたら、手を抜いた？');
         }
       }
       // すぐ前にカモがいると、風よけになって少し楽に走れる（集団がばらけにくく、最後まで勝負が残る。差しはうまく使う。D098）
@@ -1570,7 +1609,7 @@ export function simulateRace(
       const wz = e.waza;
       if (wz) {
         const best = bestSection(a);
-        if (wz.includes('amekosha') && weather === 'ame') v += a.weather === 'ame' ? WAZA_FIT : WAZA_BASE;
+        if (wz.includes('amekosha') && weather === 'ame') v += likesWeather(a, 'ame') ? WAZA_FIT : WAZA_BASE;
         if (wz.includes('kazeyomi') && weather === 'kaze') v += a.weather === 'kaze' ? WAZA_FIT : WAZA_BASE;
         if (wz.includes('suashi') && prog > PHASE.late) v += lastKind === best ? WAZA_FIT : WAZA_BASE;
         if (wz.includes('dash') && prog < PHASE.start) v += course.segments[0]!.kind === best ? WAZA_FIT : WAZA_BASE;
@@ -1611,7 +1650,7 @@ export function simulateRace(
           }
         }
         if (ks.includes('batekuse') && prog > PHASE.late) v -= KUSE_HIT;
-        if (ks.includes('amegirai') && weather === 'ame') v -= KUSE_HIT * KUSE_RATE.amegirai;
+        if (ks.includes('amegirai') && weather === 'ame' && !a.warm) v -= KUSE_HIT * KUSE_RATE.amegirai;
         if (ks.includes('kiokure') && nearest(i, true) <= 1) v -= KUSE_HIT;
         // よそ見は、ときどき（乱数を使わず、時刻と枠で決める。ほかのカモの走りを変えない）
         if (ks.includes('yosomi') && (t * YOSOMI.tickMul + i * YOSOMI.indexMul) % YOSOMI.cycle < YOSOMI.span) v -= KUSE_HIT * KUSE_RATE.yosomi;
@@ -1622,8 +1661,10 @@ export function simulateRace(
         if (K <= -1) sayStat(t, 'kitsune', i, 'temper', -1, 'おっとりしたスタート');
       }
       if (t === TALK_TICK.wits) {
-        if (S >= 1) sayStat(t, 'kuma', i, 'wits', 1, e.tactic && e.tactic !== 'jizai' ? '作戦どおりの、かしこい走り' : 'まわりをよく見て走っている');
-        if (S <= -1) sayStat(t, 'kitsune', i, 'wits', -1, e.tactic && e.tactic !== 'jizai' ? '作戦を忘れて、まっすぐ走っている' : 'わき目もふらず、まっしぐら');
+        const wits = statOf(a, 'wits');
+        if (wits >= 1) sayStat(t, 'kuma', i, 'wits', 1, e.tactic && e.tactic !== 'jizai' ? '作戦どおりの、かしこい走り' : 'まわりをよく見て走っている');
+        if (wits <= -1)
+          sayStat(t, 'kitsune', i, 'wits', -1, e.tactic && e.tactic !== 'jizai' ? '作戦を忘れて、まっすぐ走っている' : 'わき目もふらず、まっしぐら');
       }
       if (sec === 'fly' && W <= -1) sayStat(t, 'kuma', i, 'weight', -1, '体が軽くて、空ですいすい！');
       if (sec === 'fly' && W >= 1) sayStat(t, 'kitsune', i, 'weight', 1, '体が重くて、なかなか高く飛べない');
@@ -1738,7 +1779,7 @@ export function simulateRace(
       // 障害物（D198）: そのレーンを通ったら、飛びこえるか、転ぶ（賢いほど転びにくい）
       obstacles.forEach((ob, k) => {
         if (!(before < ob.pos && pos[i]! >= ob.pos) || Math.abs(lat[i]! - ob.lat) >= OBSTACLE.half) return;
-        if (ro() < OBSTACLE.trip - OBSTACLE.wits * statOf(a, 'wits')) {
+        if (ro() < OBSTACLE.trip - OBSTACLE.wits * raceWits(a)) {
           stopUntil[i] = Math.max(stopUntil[i]!, t + OBSTACLE.ticks);
           effects.push({ i, kind: 'trip', from: t, to: t + OBSTACLE.ticks });
           say(t, 'kitsune', pickTalk(TALK_TRIP[ob.kind], seed, 'trip', k, i)(name(i)), i, undefined, 'trip');
@@ -1776,13 +1817,13 @@ export function simulateRace(
           effects.push({ i, kind: 'pan', from: t, to: t + panTicks });
           sayTrait(t, 'kitsune', i, 'kuishinbo', 'パンくずに一直線！', 'pan');
         }
-        if (rules < MID_ZONE_RULES && next === 'fly' && hasTrait(a, 'maigo') && r() < MAIGO.chance * (1 - MAIGO.wits * statOf(a, 'wits'))) {
+        if (rules < MID_ZONE_RULES && next === 'fly' && hasTrait(a, 'maigo') && r() < MAIGO.chance * (1 - MAIGO.wits * raceWits(a))) {
           slowUntil[i] = t + MAIGO.ticks;
           slowRate[i] = MAIGO.rate;
           effects.push({ i, kind: 'maigo', from: t, to: t + MAIGO.ticks });
           sayTrait(t + 2, 'kitsune', i, 'maigo', '空でくるくる……迷子になってる！', 'maigo');
         }
-        if (next === 'fly' && hasTrait(a, 'kowagari') && r() < KOWAGARI.chance * (1 - KOWAGARI.wits * statOf(a, 'wits'))) {
+        if (next === 'fly' && hasTrait(a, 'kowagari') && r() < KOWAGARI.chance * (1 - KOWAGARI.wits * raceWits(a))) {
           slowUntil[i] = t + KOWAGARI.ticks;
           slowRate[i] = KOWAGARI.rate;
           effects.push({ i, kind: 'sweat', from: t, to: t + KOWAGARI.sweat });
@@ -1790,7 +1831,7 @@ export function simulateRace(
         }
       });
       // 天気のハプニング（1レースに1回まで）
-      if (weather === 'ame' && !slipDone && sec === 'run' && pos[i]! > SLIP.from && r() < SLIP.chance && a.weather !== 'ame') {
+      if (weather === 'ame' && !slipDone && sec === 'run' && pos[i]! > SLIP.from && r() < SLIP.chance && !likesWeather(a, 'ame')) {
         slipDone = true;
         slowUntil[i] = t + SLIP.ticks;
         slowRate[i] = SLIP.rate;
@@ -1802,7 +1843,7 @@ export function simulateRace(
         const lucky =
           !!e.waza?.includes('kazeyomi') ||
           (rules >= WAZA50_RULES && !!e.waza?.includes('arashi')) ||
-          (!hasTrait(a, 'kowagari') && (a.weather === 'kaze' || r() < GUST.lucky + GUST.luckyWits * statOf(a, 'wits')));
+          (!hasTrait(a, 'kowagari') && (a.weather === 'kaze' || r() < GUST.lucky + GUST.luckyWits * raceWits(a)));
         if (lucky) boostUntil[i] = t + GUST.ticks;
         else {
           slowUntil[i] = t + GUST.ticks;
@@ -2350,6 +2391,8 @@ export interface RaceRecord {
   cured?: Kuse[];
   /** 会心の調教で、大きく伸びた（D294。版5から）。 */
   boost?: true;
+  /** 突発の出来事（コツの日・併せ鴨）で、大きく伸びた（版12。D388）。 */
+  practice?: Practice['kind'];
   /** コースの状態（やや重・重のときだけ。D161。称号に使う）。 */
   going?: Going;
   /** レースのペース（版11から。わざの覚え方に使う。D372）。 */
@@ -2505,57 +2548,10 @@ export function traitHint(a: Ability, seed: number): { trait: Quirk; text: strin
   return { trait: q, text: TRAIT_HINT[q] };
 }
 
-/** エサ。好物だとやる気が上がり、同じエサが続くとすねて下がる（好物は得意な区間と6割結びつく）。 */
-/** いつものエサ（区間と結びつく。好物はこの中の1つ）。 */
-export type BaseFood = 'pan' | 'sakana' | 'aona';
-/**
- * エサ。いつものエサ3つと、とくべつなエサ（D158）。とくべつなエサは一長一短で、区間とは結びつかない。
- * サイダーはいつでも・おかゆはやる気が下がっているとき・お祝いケーキは勝ったあと（どれも無料）。
- * 特上ごちそう・プロテインは pt で買うエサだった（D158）。D207 で外したので選べないが、古い手順を再現するために残す。
- */
-export type Food = BaseFood | 'cider' | 'okayu' | 'cake' | 'gochiso' | 'protein' | 'donguri' | 'hachimitsu' | 'koori' | 'kinomi';
-export const FOOD_LABEL: Record<Food, string> = {
-  pan: 'パン',
-  sakana: '小魚',
-  aona: '青菜',
-  cider: 'サイダー',
-  okayu: 'おかゆ',
-  cake: 'お祝いケーキ',
-  gochiso: '特上ごちそう',
-  protein: 'プロテイン',
-  donguri: 'どんぐり',
-  hachimitsu: 'はちみつ湯',
-  koori: '氷のかけら',
-  kinomi: '木の実',
-};
-export const FOOD_SECTION: Record<BaseFood, Section> = { pan: 'fly', sakana: 'swim', aona: 'run' };
-export const BASE_FOODS: readonly BaseFood[] = ['pan', 'sakana', 'aona'];
-/** いつものエサ（区間と結びつくもの）か。とくべつなエサと分ける。 */
-export const isBaseFood = (f: Food): f is BaseFood => f in FOOD_SECTION;
-
-/** とくべつなエサ（D158）。price は pt（0 は無料）。note は選ぶ画面の説明。 */
-export const SPECIAL_FOODS: Record<Exclude<Food, BaseFood>, { price: number; note: string }> = {
-  cider: { price: 0, note: 'やる気が上がる。そのかわり、調教の伸びは半分' },
-  okayu: { price: 0, note: 'やる気が下がっているときだけ。やる気を1つ戻す' },
-  cake: { price: 0, note: '勝ったあとだけ。やる気と調子が上がる。そのかわり、このレースは体が重い' },
-  gochiso: { price: 200, note: '調子がとても上がる。そのかわり、このレースは気が強くなって入れ込みやすい' },
-  protein: { price: 150, note: '調教の伸びが3倍。そのかわり、おなかが重くて、このレースは調子が下がる' },
-  donguri: { price: 0, note: '根性が出て、競り合いに強い。そのかわり、このレースは出だしがのんびり' },
-  hachimitsu: { price: 0, note: '雨のレースだけ。体があたたまって調子が上がる。そのかわり、このレースは体が重い' },
-  koori: { price: 0, note: '晴れのレースだけ。頭が冷えて、入れ込まない。そのかわり、調子が少し下がる' },
-  kinomi: { price: 0, note: '調教の伸びが1.5倍。そのかわり、やる気は上がらない' },
-};
-/**
- * エサの好みとエサの組み合わせの決まりの版（D277。持ち主の「このみはもうちょっとパターンが欲しい」「ほかの餌でも好物あってもいい」
- * 「餌と調教の組み合わせによっては、くせが治る」）。
- */
-export const FOOD_LIKE_RULES = 5;
 /** 好物にもなるとくべつなエサ（いつでも選べるものだけ。天気しだいのエサは好物にしない）。 */
 const LIKE_SPECIALS: readonly Food[] = ['donguri', 'kinomi', 'cider'];
 /** 好物がとくべつなエサになる割合・きらいなエサがある割合（版5）。 */
 const LIKE_ODDS = { special: 0.25, dislike: 0.5 } as const;
-/** いつものエサと同じ区間の調教の、伸びの倍率（版5。小魚 × 泳ぎこみ など）。 */
-export const FOOD_MATCH_GROW = 1.4;
 /**
  * 会心の調教（D294。持ち主の「たまに調教でかなり成長するようにもしてほしい」）: 版5から、区間の調教（走りこみ・泳ぎこみ・飛びこみ）で、
  * chance の見込みで、その調教の伸びが mult 倍。起きるかは、卵の日・何羽目・見た目・何戦目で決まる（サーバーと画面で同じ）。
@@ -2565,6 +2561,14 @@ export const BOOST = { chance: 0.12, mult: 2.5 } as const;
 const BOOST_RULES = 5;
 /** 会心の調教が起きる調教（区間の調教）。 */
 const BOOST_TRAININGS: readonly Training[] = ['run', 'swim', 'fly'];
+
+/** この1戦の前の、調教の突発の出来事（コツの日・併せ鴨。版12。D388）。なければ null。 */
+export function practiceOf(c: Career): Practice | null {
+  if (rulesOf(c) < PRACTICE_RULES) return null;
+  const lowest = Math.min(...SECTIONS.map((s) => c.ability[s]));
+  const weakest = SECTIONS.find((s) => c.ability[s] === lowest) ?? 'run';
+  return pickPractice(c.races.length, weakest, rng(hashSeed(`practice:${c.date}:${c.eggNo}:${c.look}:${c.races.length}`)));
+}
 
 /** この1戦の調教が、会心の調教になるか（D294）。 */
 function boostAt(c: Career, training: Training): boolean {
@@ -2582,11 +2586,6 @@ function withLikes(a: Ability, seed: string): Ability {
   const pool = [...BASE_FOODS, ...LIKE_SPECIALS].filter((f) => f !== fav);
   const dislike = !hasTrait(a, 'kuishinbo') && r() < LIKE_ODDS.dislike ? pool[Math.floor(r() * pool.length)] : undefined;
   return { ...a, fav, ...(dislike ? { dislike } : {}) };
-}
-
-/** その調教と同じ区間の、いつものエサか（版5は伸びが大きい。D277）。 */
-export function foodMatches(f: Food | undefined, t: Training): boolean {
-  return f !== undefined && isBaseFood(f) && FOOD_SECTION[f] === trainedSection(t);
 }
 
 /** 決まりの版3から出るエサ（D242。持ち主の「餌の種類もうちょっとほしい」）。 */
@@ -2614,34 +2613,18 @@ export function foodAvailable(c: Career, f: Food, weather?: Weather): boolean {
   return c.eggNo === 0 && c.races.filter((r) => r.food !== undefined && PREMIUM_FOODS.includes(r.food)).length < PREMIUM_PER_DAY;
 }
 
-/** エサでその1戦だけ変わること（調子・気質。D158）。 */
-export function foodRaceEffect(a: Ability, f: Food): { cond: number; ability: Ability } {
-  const bump = (s: Stat) => ({ ...a, [s]: Math.min(2, statOf(a, s) + 1) });
-  const lower = (x: Ability, s: Stat) => ({ ...x, [s]: Math.max(-STAT_MAX, statOf(x, s) - 1) });
-  if (f === 'cake') return { cond: 0.03, ability: bump('weight') };
-  if (f === 'gochiso') return { cond: 0.06, ability: bump('temper') };
-  if (f === 'protein') return { cond: -0.04, ability: a };
-  // 新しいエサ（D242）
-  if (f === 'donguri') return { cond: 0, ability: lower(bump('grit'), 'temper') };
-  if (f === 'hachimitsu') return { cond: FOOD_V3_COND.hachimitsu, ability: bump('weight') };
-  if (f === 'koori') return { cond: FOOD_V3_COND.koori, ability: lower(a, 'temper') };
-  return { cond: 0, ability: a };
-}
-/** 新しいエサ（D242）の、その1戦の調子（はちみつ湯は上がり、氷のかけらは少し下がる）。 */
-const FOOD_V3_COND = { hachimitsu: 0.05, koori: -0.02 } as const;
-/** エサでの調教の伸びの倍率（サイダーは半分・プロテインは3倍・木の実は1.5倍。D242）。 */
-const FOOD_GROW = { cider: 0.5, protein: 3, kinomi: 1.5 } as const;
-/** エサでの調教の伸びの倍率（D158）。 */
-export const growRate = (f: Food | undefined): number => (f === 'cider' || f === 'protein' || f === 'kinomi' ? FOOD_GROW[f] : 1);
-
-/**
- * エサでの調教の伸びの倍率の全部（とくべつなエサの倍率 × いつものエサと調教の区間がそろう倍率。D333）。
- * サーバーの伸びの計算と、画面のエサの札・あげたあとの1行で同じ数を使う。
- * @param date 卵の日（決まりの版を決める）
- */
-export function foodGrow(date: string, f: Food | undefined, t: Training): number {
-  const match = rulesFor(date) >= FOOD_LIKE_RULES && foodMatches(f, t) ? FOOD_MATCH_GROW : 1;
-  return growRate(f) * match;
+/** エサでその1戦だけ変わること（調子・気質。D158。効き目の表は duckfood.ts）。 */
+export function foodRaceEffect(a: Ability, f: Food, rules: number): { cond: number; ability: Ability } {
+  const { cond, stamina, warm, fizz, cool, ...stats } = foodShift(f, rules);
+  const moved = Object.entries(stats) as [Stat, number][];
+  const ability = Object.fromEntries(moved.map(([s, d]) => [s, Math.max(-STAT_MAX, Math.min(STAT_MAX, statOf(a, s) + d))]));
+  const more = {
+    ...(stamina ? { stamina: Math.min(APT_MAX, a.stamina + stamina) } : {}),
+    ...(warm ? { warm } : {}),
+    ...(fizz ? { fizz } : {}),
+    ...(cool ? { cool } : {}),
+  };
+  return { cond, ability: { ...a, ...ability, ...more } };
 }
 
 export type FoodMood = 'love' | 'normal' | 'sulk';
@@ -2666,6 +2649,7 @@ export function feed(
   f: Food,
   history: readonly Food[] = [],
   seed = 0,
+  rules = 1,
 ): { cond: number; love: boolean; mood: FoodMood; text: string; hint: Section | null; dislike?: true } {
   const best = SECTIONS.reduce<Section>((x, s) => (a[s] > a[x] ? s : x), 'run');
   const fav = a.fav ?? BASE_FOODS.find((x) => FOOD_SECTION[x] === best)!;
@@ -2679,21 +2663,11 @@ export function feed(
   }
   if (!isBaseFood(f)) {
     // とくべつなエサ（D158）: 区間の手がかりにはならない。くいしんぼうは何でも大喜び
-    const SPECIAL_TEXT: Record<Exclude<Food, BaseFood>, string> = {
-      cider: 'サイダーをごくごく。しゅわっと気分が上がった',
-      okayu: 'おかゆで、ほっとひと息',
-      cake: 'お祝いケーキに大喜び！ ちょっと食べすぎたかも',
-      gochiso: '特上ごちそうに目の色が変わった！ 気合いが入りすぎ？',
-      protein: hasTrait(a, 'kuishinbo') ? 'プロテインもぺろり！ おなかがちょっと重そう' : 'プロテインをぐびぐび。おなかがちょっと重そう',
-      donguri: 'どんぐりをかりかり。根性がついた。少しのんびりした顔',
-      hachimitsu: 'はちみつ湯で、体がぽかぽか。ちょっとおなかが重そう',
-      koori: '氷のかけらをかじって、頭がすっきり。少し寒そう',
-      kinomi: '木の実をこつこつ。体がしっかりしそう',
-    };
+    const text = fedText(f, rules, hasTrait(a, 'kuishinbo'));
     // 木の実（D242）は、くいしんぼうでも大喜びしない（やる気は上がらない）
     // 好物が木の実のカモ（版5。D277）は喜ぶ
-    if (f === 'kinomi' && f !== a.fav) return { cond: FOOD_COND.normal, love: false, mood: 'normal', text: SPECIAL_TEXT[f], hint: null };
-    return { cond: love ? FOOD_COND.love : FOOD_COND.normal, love, mood: love ? 'love' : 'normal', text: SPECIAL_TEXT[f], hint: null };
+    if (f === 'kinomi' && f !== a.fav) return { cond: FOOD_COND.normal, love: false, mood: 'normal', text, hint: null };
+    return { cond: love ? FOOD_COND.love : FOOD_COND.normal, love, mood: love ? 'love' : 'normal', text, hint: null };
   }
   return love
     ? {
@@ -2722,6 +2696,17 @@ export function clampMotivation(m: number): Motivation {
   return Math.max(-MOTIVATION_MAX, Math.min(MOTIVATION_MAX, Math.round(m))) as Motivation;
 }
 
+/** とくべつなエサ（サイダー・おかゆ・お祝いケーキ）を食べたあとのやる気と、ひとこと（ほかのエサなら null）。 */
+function specialMood(v: number, food: Food | null, a: Ability | null, rules: number): { v: number; note: string } | null {
+  if (food === 'cider') {
+    if (a && hasTrait(a, 'majime')) return { v, note: 'まじめなので、サイダーではしゃがない' };
+    return a && hasTrait(a, 'ochoshi') ? { v: v + 2, note: 'サイダーで、ノリノリになった' } : { v: v + 1, note: 'サイダーで、やる気が上がった' };
+  }
+  // 版12のおかゆは、どんなに下がっていてもふつうまで戻る（D388）
+  if (food === 'okayu') return { v: rules >= BIG_FOOD_RULES ? Math.max(0, v + 1) : v + 1, note: 'おかゆで、やる気を取りもどした' };
+  return food === 'cake' ? { v: v + 1, note: 'お祝いケーキで、やる気が上がった' } : null;
+}
+
 /**
  * 出走前のやる気の変化（調教とエサ）。
  * ひと休みで上がり、同じ調教が続くとあきて下がる。好物で上がり、すねると下がる。
@@ -2733,6 +2718,7 @@ export function motivationPrep(
   mood: FoodMood | null,
   food: Food | null = null,
   a: Ability | null = null,
+  rules = 1,
 ): { m: Motivation; notes: string[] } {
   let v: number = m;
   const notes: string[] = [];
@@ -2751,17 +2737,10 @@ export function motivationPrep(
     notes.push('すねて、やる気が下がった');
   }
   // とくべつなエサ（D158）。すねたときは効かない
-  if (food && mood !== 'sulk') {
-    if (food === 'cider') {
-      if (a && hasTrait(a, 'majime')) notes.push('まじめなので、サイダーではしゃがない');
-      else {
-        v += a && hasTrait(a, 'ochoshi') ? 2 : 1;
-        notes.push(a && hasTrait(a, 'ochoshi') ? 'サイダーで、ノリノリになった' : 'サイダーで、やる気が上がった');
-      }
-    } else if (food === 'okayu' || food === 'cake') {
-      v++;
-      notes.push(food === 'okayu' ? 'おかゆで、やる気を取りもどした' : 'お祝いケーキで、やる気が上がった');
-    }
+  const special = mood === 'sulk' ? null : specialMood(v, food, a, rules);
+  if (special) {
+    v = special.v;
+    notes.push(special.note);
   }
   return { m: clampMotivation(v), notes };
 }
@@ -3362,6 +3341,24 @@ export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } 
   return null;
 }
 
+/** この1戦の調教とエサで伸びた能力と、記録につける印（会心の調教・突発の出来事）。 */
+function trainGrowth(c: Career, rec: RaceRecord): { ability: Ability; marks: Pick<RaceRecord, 'boost' | 'practice'> } {
+  // 伸びの倍率: エサ（D158）。版2は成長の型の倍率もかける（D204）
+  const typeGrow = careerV2(c) ? GROWTH[growthOf(c)].grow : 1;
+  // 版5: いつものエサと同じ区間の調教は、伸びが大きい（D277。小魚 × 泳ぎこみ など）。エサの倍率は foodGrow にまとめた（D333）
+  // 版5: ときどき、会心の調教で大きく伸びる（D294）
+  // 版12: 突発の出来事（コツの日・併せ鴨）で大きく伸びる。会心の調教とは重ねない。走ったら引退する KAMO CUP では起きない（D388）
+  const event = rec.cup === undefined ? practiceOf(c) : null;
+  const eventGrow = practiceGrow(event, rec.training);
+  const boost = eventGrow === 1 && boostAt(c, rec.training);
+  const surprise = boost ? BOOST.mult : eventGrow;
+  let ability = grow(c.ability, rec.training, foodGrow(c.date, rec.food, rec.training) * typeGrow * surprise, rulesOf(c) >= WEAK_RULES);
+  // 版12: 木の実は、調教と別に、どの区間も伸びる（D388）
+  const spread = foodSpread(rulesOf(c), rec.food);
+  if (spread) for (const s of SECTIONS) ability = grow(ability, s, spread * typeGrow, true);
+  return { ability, marks: { ...(boost ? { boost } : {}), ...(event && eventGrow > 1 ? { practice: event.kind } : {}) } };
+}
+
 /**
  * 着順を受けて、次の段階へ進める。
  * @param canLearn レースの出来事でわざを覚えてよいか（調教のコツで、このレースのわざをもう覚えたときは false）
@@ -3468,13 +3465,9 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       stage = 'retired';
     }
   }
-  // 伸びの倍率: エサ（D158）。版2は成長の型の倍率もかける（D204）
   const v2 = careerV2(c);
-  const typeGrow = v2 ? GROWTH[growthOf(c)].grow : 1;
-  // 版5: いつものエサと同じ区間の調教は、伸びが大きい（D277。小魚 × 泳ぎこみ など）。エサの倍率は foodGrow にまとめた（D333）
-  // 版5: ときどき、会心の調教で大きく伸びる（D294）
-  const boost = boostAt(c, rec.training);
-  let ability = grow(c.ability, rec.training, foodGrow(c.date, rec.food, rec.training) * typeGrow * (boost ? BOOST.mult : 1), rulesOf(c) >= WEAK_RULES);
+  const { ability: grown, marks } = trainGrowth(c, rec);
+  let ability = grown;
   // 版2: 成長の型の peak 戦を過ぎると、1戦ごとに衰える
   if (v2 && races.length > GROWTH[growthOf(c)].peak) ability = shiftSections(ability, -DECLINE_PER_RACE);
   if (stage !== c.stage && stage !== 'retired') {
@@ -3489,7 +3482,12 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp, rec.clues?.size, { ability: c.ability, rec }).m;
   const learned = canLearn ? learnWaza(c, rec) : [];
   const cured = kuseCured(c, rec);
-  const last = { ...rec, ...(learned.length ? { learned } : {}), ...(cured.length ? { cured } : {}), ...(boost ? { boost: true as const } : {}) };
+  const last = {
+    ...rec,
+    ...(learned.length ? { learned } : {}),
+    ...(cured.length ? { cured } : {}),
+    ...marks,
+  };
   const kuse = cured.length ? { kuse: (c.kuse ?? []).filter((k) => !cured.includes(k)) } : {};
   // クラスが上がる・下がったら数え直す（引退したときは、そのままにして理由のひとことに使う）
   if (stage !== c.stage && stage !== 'retired') outRun = 0;

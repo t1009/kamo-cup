@@ -3,7 +3,7 @@
  * pt のエサ（特上ごちそう・プロテイン）は D207 で画面とサーバーから外したが、前に残した手順を再現するため core には残るので、その効き方も確かめる。
  */
 import { describe, expect, it } from 'vitest';
-import { foodAvailable, foodRaceEffect, grow, growRate, motivationPrep, newCareer, statOf, type Career } from '../src/core/duckrace.ts';
+import { foodAvailable, foodRaceEffect, grow, growIn, motivationPrep, newCareer, statOf, type Career } from '../src/core/duckrace.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 
 /** テスト用の、名前つきの新しい卵。 */
@@ -26,13 +26,13 @@ describe('とくべつなエサ（D158）', () => {
 
   it('一長一短: サイダーは伸びが半分、プロテインは3倍でその日は調子が下がる。ケーキは重く、ごちそうは気が強くなる', () => {
     const a = base().ability;
-    expect(grow(a, 'run', growRate('cider')).run - a.run).toBeCloseTo((grow(a, 'run').run - a.run) / 2);
-    expect(grow(a, 'run', growRate('protein')).run - a.run).toBeCloseTo((grow(a, 'run').run - a.run) * 3);
-    expect(foodRaceEffect(a, 'protein').cond).toBeLessThan(0);
-    const cake = foodRaceEffect({ ...a, weight: 0 }, 'cake');
+    expect(grow(a, 'run', growIn(11, 'cider', 'run')).run - a.run).toBeCloseTo((grow(a, 'run').run - a.run) / 2);
+    expect(grow(a, 'run', growIn(11, 'protein', 'run')).run - a.run).toBeCloseTo((grow(a, 'run').run - a.run) * 3);
+    expect(foodRaceEffect(a, 'protein', 11).cond).toBeLessThan(0);
+    const cake = foodRaceEffect({ ...a, weight: 0 }, 'cake', 11);
     expect(statOf(cake.ability, 'weight')).toBe(1);
     expect(cake.cond).toBeGreaterThan(0);
-    expect(statOf(foodRaceEffect({ ...a, temper: 2 }, 'gochiso').ability, 'temper')).toBe(2);
+    expect(statOf(foodRaceEffect({ ...a, temper: 2 }, 'gochiso', 11).ability, 'temper')).toBe(2);
   });
 
   it('やる気: サイダーで上がる（お調子者はもっと・まじめは上がらない）。プロテインはやる気を変えない', () => {

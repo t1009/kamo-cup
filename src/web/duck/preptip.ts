@@ -4,6 +4,7 @@
  */
 import {
   foodTip,
+  shownFoods,
   sectionMeters,
   trainAdvice,
   type ReadState,
@@ -16,7 +17,7 @@ import {
 } from '../../core/duckpreptip.ts';
 import {
   FOOD_LABEL,
-  FOOD_MATCH_GROW,
+  FOOD_LIKE_RULES,
   FOOD_SECTION,
   isBaseFood,
   KIOKURE_CURE_PLACE,
@@ -24,7 +25,9 @@ import {
   type RaceOption,
   SECTION_LABEL,
   SECTIONS,
-  SPECIAL_FOODS,
+  foodNote,
+  growIn,
+  growPercent,
   TRAINING_LABEL,
   type Food,
   type Section,
@@ -38,7 +41,12 @@ export const FOOD_WHY: Record<FoodWhy, string> = {
   sulk: '同じエサが続いている。{p}割ですねて、やる気が下がる',
   love: '好物。やる気が1段上がる',
   okayu: 'やる気が下がっている。おかゆで1段もどす',
+  okayuFull: 'やる気が下がっている。おかゆで、ふつうまで戻る',
   cake: '勝ったあと。やる気と調子が上がる',
+  rainy: '雨のレース。体があたたまって、雨に強くなる',
+  sunny: '晴れのレース。差し・追い込みで行くなら、よく決まる',
+  graded: '強い相手がそろう重賞。最後の区間でばてない',
+  restGrow: 'ひと休みの日でも、木の実なら、ぜんぶの区間が伸びる',
   ciderLift: '好物がまだ分からないので、やる気を上げるならサイダー',
   ciderBridge: '好物が続いて、すねそう。つなぎにサイダーで、やる気を上げる',
   growNow: 'やる気は絶好調で、もう上がらない。いまは伸ばすときに',
@@ -46,7 +54,7 @@ export const FOOD_WHY: Record<FoodWhy, string> = {
   kiokure: '気おくれに：どんぐりで{n}着までに入ると、直るかも',
   amegirai: '雨ぎらいに：雨の日のはちみつ湯で、直るかも',
   yosomi: 'よそ見ぐせに：ひと休みの日の氷のかけらで、直るかも',
-  match: '調教とそろって、伸びが{x}倍',
+  match: '調教とそろって、伸びが{x}',
 };
 
 /** 調教の見立ての理由の文（{s} は区間・{len} は長さ m）。 */
@@ -60,17 +68,20 @@ export const TRAIN_WHY: Record<TrainWhy, string> = {
   none: '今日のコースに{s}はない。今日の速さは変わらず、{s}が少し伸びるだけ',
 };
 
+/** いつものエサと調教がそろったときの伸び（「60%UP」）。 */
+const matchPercent = (rules: number): string => growPercent(growIn(rules, 'aona', 'run'));
+
 /** エサの見立ての理由の1行（理由がなければ空）。 */
-function foodWhyText(tip: FoodTip): string {
-  return tip.why ? tr(FOOD_WHY[tip.why], { p: tip.tenths ?? 0, x: FOOD_MATCH_GROW, n: KIOKURE_CURE_PLACE }) : '';
+function foodWhyText(tip: FoodTip, rules: number): string {
+  return tip.why ? tr(FOOD_WHY[tip.why], { p: tip.tenths ?? 0, x: matchPercent(rules), n: KIOKURE_CURE_PLACE }) : '';
 }
 
 /** エサそのものの効き目（とくべつなエサは一長一短の説明。いつものエサは、好物とそろう調教。そろう調教の伸びは版5から）。 */
-function foodEffect(f: Food, likeRules: boolean): string {
-  if (!isBaseFood(f)) return tr(SPECIAL_FOODS[f].note);
-  if (!likeRules) return tr('好物なら、やる気が上がる');
+function foodEffect(f: Food, rules: number): string {
+  if (!isBaseFood(f)) return tr(foodNote(f, rules), { x: growPercent(growIn(rules, f, 'run')) });
+  if (rules < FOOD_LIKE_RULES) return tr('好物なら、やる気が上がる');
   const t: Training = FOOD_SECTION[f];
-  return tr('好物ならやる気が上がる。{t}といっしょだと、伸びが{x}倍', { t: tr(TRAINING_LABEL[t]), x: FOOD_MATCH_GROW });
+  return tr('好物ならやる気が上がる。{t}といっしょだと、伸びが{x}', { t: tr(TRAINING_LABEL[t]), x: matchPercent(rules) });
 }
 
 /** 見立ての色（やめたほうがよい・使いどき・どちらでもない）。 */
@@ -80,16 +91,16 @@ function tone(tip: { warn: boolean; use?: boolean }): string {
 }
 
 /** 選んだエサの1行（見立ての理由と、効き目）。 */
-function foodTipHtml(f: Food, tip: FoodTip, likeRules: boolean): string {
-  const why = foodWhyText(tip);
+function foodTipHtml(f: Food, tip: FoodTip, rules: number): string {
+  const why = foodWhyText(tip, rules);
   const whyLine = why ? `<span class="${tone(tip)}">${why}</span><br>` : '';
-  return `<b class="${tip.warn ? 'warn' : 'use'}">${tr(FOOD_LABEL[f])}</b>${tr('：')}${whyLine}<span class="muted">${foodEffect(f, likeRules)}</span>`;
+  return `<b class="${tip.warn ? 'warn' : 'use'}">${tr(FOOD_LABEL[f])}</b>${tr('：')}${whyLine}<span class="muted">${foodEffect(f, rules)}</span>`;
 }
 
 /** まだ選んでいないときの1行（使いどきのとくべつなエサと、その理由。好物は札の印で分かるので出さない）。 */
-function foodUseHtml(tips: readonly [Food, FoodTip][]): string {
+function foodUseHtml(tips: readonly [Food, FoodTip][], rules: number): string {
   const use = tips.filter(([, tip]) => tip.use && tip.why !== 'love');
-  return use.map(([f, tip]) => `<b class="use">${tr('使いどき')}</b> ${tr(FOOD_LABEL[f])}${tr('：')}${foodWhyText(tip)}`).join('<br>');
+  return use.map(([f, tip]) => `<b class="use">${tr('使いどき')}</b> ${tr(FOOD_LABEL[f])}${tr('：')}${foodWhyText(tip, rules)}`).join('<br>');
 }
 
 /** エサの札の印の文（きらい・すねる〇割・好物・使いどき。なければ空）。 */
@@ -122,6 +133,21 @@ function trainTipHtml(t: Training, context: TipContext, last: Training | null): 
 }
 
 /**
+ * いま使うエサの札だけを出す（D388）。「ほかのエサも見る」（data-food-more）を押したあとは、選べるものを全部。天気で押せない札は、いつも出さない。
+ */
+function showFoods(root: ParentNode, context: TipContext, pressed: string | undefined): ReadonlySet<Food> {
+  const chips = [...root.querySelectorAll<HTMLElement>('[data-f]')];
+  const usable = chips.filter((b) => b.dataset.locked !== '1').map((b) => b.dataset.f as Food);
+  const more = root.querySelector<HTMLElement>('[data-food-more]');
+  const shown = more?.dataset.open === '1' ? new Set(usable) : shownFoods(usable, context);
+  for (const b of chips) b.hidden = !shown.has(b.dataset.f as Food) && b.dataset.f !== pressed;
+  // 決めたあと（ほかの札が押せなくなった）は隠す。札を押して説明を読んでいるあいだは、まだ開ける
+  const decided = pressed !== undefined && chips.some((b) => b.dataset.f !== pressed && b.dataset.locked !== '1' && b.hasAttribute('disabled'));
+  if (more) more.hidden = decided || shown.size === usable.length;
+  return shown;
+}
+
+/**
  * エサの札（data-f）すべてに印をつけ、エサと調教の1行（data-food-tip・data-train-tip）を書き直す（D360）。
  * 押している札があればその札の理由と効き目、なければ使いどきのとくべつなエサ。レースや調教が変わるたびに呼ぶ（押したあとに変わっても古い文が残らない）。
  * 天気で押せない札（data-locked）は見立てない。
@@ -134,9 +160,18 @@ export function refreshTips(root: ParentNode, context: TipContext, last: Trainin
     return [f, tip];
   });
   const pressed = root.querySelector<HTMLElement>('[data-f][aria-pressed="true"]')?.dataset.f;
+  const shown = showFoods(root, context, pressed);
   const picked = tips.find(([f]) => f === pressed);
   const foodLine = root.querySelector('[data-food-tip]');
-  if (foodLine) foodLine.innerHTML = enPunct(picked ? foodTipHtml(picked[0], picked[1], context.likeRules) : foodUseHtml(tips));
+  if (foodLine)
+    foodLine.innerHTML = enPunct(
+      picked
+        ? foodTipHtml(picked[0], picked[1], context.rules)
+        : foodUseHtml(
+            tips.filter(([f]) => shown.has(f)),
+            context.rules,
+          ),
+    );
   const t = root.querySelector<HTMLElement>('[data-t][aria-pressed="true"]')?.dataset.t as Training | undefined;
   const trainLine = root.querySelector('[data-train-tip]');
   if (trainLine) trainLine.innerHTML = enPunct(t ? trainTipHtml(t, context, last) : '');

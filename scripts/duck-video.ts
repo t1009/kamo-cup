@@ -39,6 +39,7 @@ import { sampleMine, startCapture, toSequence } from './shorts-kit.ts';
 import { CREDIT } from '../video/kit.ts';
 import { markTime } from './rec-marks.ts';
 import { waitDotFont } from './dot-font.ts';
+import { foodChipOn } from './food-chip.ts';
 import { TAP_MARK, launchRecBrowser, ready, startServer, tap as tapSlow } from './rec-server.ts';
 
 const OUT = process.argv[2] ?? 'docs/sample/video/kamo-cup-sample.mp4';
@@ -257,7 +258,7 @@ async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: bo
   await tap(p, '[data-t-ok]', pace / 2, pace);
   await p.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   if (opts.slow) await wait(p, 900);
-  await tap(p, `[data-f="${st.food}"]`, pace, pace / 2);
+  await tap(p, await foodChipOn(p, st.food), pace, pace / 2);
   await tap(p, '[data-f-ok]', pace / 2, pace);
   await p.waitForSelector('[data-start]:not([disabled])', { timeout: 15_000 });
   if (st.tactic && (await p.$('[data-tac]'))) await tap(p, `[data-tac="${st.tactic}"]`, pace, pace);

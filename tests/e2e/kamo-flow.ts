@@ -19,6 +19,8 @@ import { assertPortFree, offlineAndBack, waitServerUp } from './back-online.ts';
 import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
 import { countsFlow } from './counts.ts';
 import { firstRaceMineFlow, firstScreenFlow } from './first-visit.ts';
+import { openManual } from './manual.ts';
+import { rules12Flows } from './practice.ts';
 import { childEgg, guideToggle, quitMorningFlow, tomorrowNotice } from './tomorrow.ts';
 import { encodeBase64urlNoPadding as toB64url } from '@oslojs/encoding';
 import { careerV2, countsForRank, hasKamoCupTicket, kamoCupOnly, maidenLimit, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
@@ -69,15 +71,6 @@ async function toTime(hm: string): Promise<void> {
 /** 今日の21時5分へ（21時の KAMO CUP の発走のあと）。 */
 async function toTonight(): Promise<void> {
   await toTime('21:05');
-}
-
-/** 出走前で「自分で選ぶ」を押して、レース・調教・エサの欄を開く（D314。もう開いていれば何もしない）。 */
-async function openManual(page: Page): Promise<void> {
-  const b = await page.$('[data-manual]:visible');
-  if (!b) return;
-  await b.click();
-  // レースが選べるときはレースの札が、1つだけのときは調教の札が出る
-  await page.waitForSelector('[data-o]:visible, [data-t]:visible');
 }
 
 /**
@@ -1176,13 +1169,13 @@ async function paceFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   // エサの効き目を見せる（D333。持ち主の「餌の効能が見えないよね」）: 走りこみを選ぶと、青菜の札に「伸↑」と、合うエサの1行が出る
   assert.match((await page.textContent('[data-f="aona"] .fx')) ?? '', /伸↑/, '走りこみのあと、青菜の札に「伸↑」がない');
-  assert.match((await page.textContent('[data-food-fit]')) ?? '', /走りこみに合うエサ：青菜（調教の伸び 1\.4倍）/, '調教に合うエサの1行がない');
+  assert.match((await page.textContent('[data-food-fit]')) ?? '', /走りこみに合うエサ：青菜（調教の伸び 40%UP）/, '調教に合うエサの1行がない');
   if (process.env.E2E_SHOTS) await page.locator('[data-step="3"]').screenshot({ path: `${process.env.E2E_SHOTS}/food-fit-${width}.png` });
   await page.click('[data-f="aona"]');
   await page.click('[data-f-ok]');
   // あげたあとに、エサ → 調教の伸びのつながりを1行で
   await page.waitForSelector('[data-feel-food] .feel-mark', { timeout: 10_000 });
-  assert.match((await page.textContent('[data-feel-food]')) ?? '', /青菜と走りこみがそろって、調教の伸び 1\.4倍/, 'エサをあげたあとに、伸びの1行がない');
+  assert.match((await page.textContent('[data-feel-food]')) ?? '', /青菜と走りこみがそろって、調教の伸び 40%UP/, 'エサをあげたあとに、伸びの1行がない');
   if (process.env.E2E_SHOTS) await page.locator('[data-step="3"]').screenshot({ path: `${process.env.E2E_SHOTS}/food-fed-${width}.png` });
   await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10_000 });
   assert.match((await page.textContent('[data-pace]')) ?? '', /予想ペース：(スロー|平均|ハイ)（前に行くカモ \d+羽）/, '版8の日の作戦の欄に予想ペースがない');
@@ -1252,13 +1245,12 @@ async function tactics6Flow(width: number): Promise<void> {
   await page.click('[data-t="swim"]');
   await page.click('[data-t-ok]');
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
-  // 版3の日は新しいエサ（D242）: どんぐり・木の実はいつでも押せる。はちみつ湯・氷のかけらは札がある（天気しだいで押せる）
-  for (const f of ['donguri', 'kinomi']) assert.equal(await page.isEnabled(`[data-f="${f}"]`), true, `${f} の札が押せない`);
-  for (const f of ['hachimitsu', 'koori']) assert.ok(await page.$(`[data-f="${f}"]`), `${f} の札がない`);
-  assert.ok(
-    (await page.isEnabled('[data-f="hachimitsu"]')) !== (await page.isEnabled('[data-f="koori"]')) || !(await page.isEnabled('[data-f="hachimitsu"]')),
-    'はちみつ湯と氷のかけらが両方押せる',
-  );
+  // エサの札は、いつもの3つと使いどきのとくべつなエサ（多くて2つ）だけ。押せない札は出さない（D388）。どんぐり・木の実（D242）は「ほかのエサも見る」から
+  assert.ok((await page.locator('[data-f]:visible').count()) <= 5, '使わないエサの札が並んでいる');
+  assert.equal(await page.locator('[data-f]:visible:disabled').count(), 0, '押せないエサの札が出ている');
+  if (process.env.E2E_SHOTS) await page.locator('[data-step="3"]').screenshot({ path: `${process.env.E2E_SHOTS}/food-shown-${width}.png` });
+  await page.click('[data-food-more]');
+  for (const f of ['donguri', 'kinomi']) assert.ok(await page.isVisible(`[data-f="${f}"]`), `${f} の札がない`);
   if (process.env.E2E_SHOTS) await page.locator('[data-step="3"]').screenshot({ path: `${process.env.E2E_SHOTS}/food4-${width}.png` });
   await page.click('[data-f="donguri"]');
   await page.click('[data-f-ok]');
@@ -1497,6 +1489,7 @@ try {
       await roomFlow(390);
       await roomFlow(320);
     }
+    if (!hourlyOnly || morning) await rules12Flows();
   }
   say('完了');
 } catch (e) {

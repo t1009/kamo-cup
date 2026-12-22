@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { autoFood, autoOption, foodKnowledge } from '../src/core/duckauto.ts';
-import { BASE_FOODS, FOOD_SECTION, newCareer, raceOptions, type RaceOption, type RaceRecord } from '../src/core/duckrace.ts';
+import { BASE_FOODS, FOOD_SECTION, newCareer, raceOptions, type BaseFood, type RaceOption, type RaceRecord } from '../src/core/duckrace.ts';
 
 const DAY = '2026-12-06';
 const KEY = 'auto-0';
@@ -35,7 +35,15 @@ describe('おまかせのエサ（D137）', () => {
   it('好物が分からなければ、いちばん長い区間に合うエサ', () => {
     const o = option();
     const f = autoFood([], o);
-    expect(FOOD_SECTION[f]).toBe(longestOf(o));
+    expect(FOOD_SECTION[f as BaseFood]).toBe(longestOf(o));
+  });
+
+  it('版12からは、勝ったあとはお祝いケーキ。続けて勝っても、2回続けてケーキにはしない（D388）', () => {
+    const o = option();
+    const won = { ...ran('aona'), place: 1 };
+    expect(autoFood([won], o, 12)).toBe('cake');
+    expect(autoFood([won], o, 11)).not.toBe('cake');
+    expect(autoFood([won, { ...ran('cake'), place: 1 }], o, 12)).not.toBe('cake');
   });
 
   it('好物と分かったエサがあれば、それ。ただし2回続いたら、ほかのエサ（すねる）', () => {
