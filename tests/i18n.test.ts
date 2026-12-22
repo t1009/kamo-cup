@@ -22,8 +22,8 @@ import {
 
 describe('英語の辞書', () => {
   it('画面の文（tr の中の日本語）が、すべて辞書にある', () => {
-    // 出走前の使いどきの文（D360）は src/web/duck/preptip.ts、出走前のようすの1行（D363）は status.ts、引退の決まりの文（D377）は retire-view.ts に分けた
-    const src = ['main.ts', 'preptip.ts', 'status.ts', 'retire-view.ts']
+    // 出走前の使いどきの文（D360）は src/web/duck/preptip.ts、出走前のようすの1行（D363）は status.ts、引退の決まりの文（D377）は retire-view.ts、明日の卵の欄（D387）は tomorrow-view.ts に分けた
+    const src = ['main.ts', 'preptip.ts', 'status.ts', 'retire-view.ts', 'tomorrow-view.ts', 'food-chips.ts']
       .map((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8'))
       .join('\n');
     // 値を渡す tr('…', { … }) も拾う（D360）

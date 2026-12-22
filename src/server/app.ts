@@ -19,6 +19,7 @@ import {
 import { secureHeaders } from 'hono/secure-headers';
 import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
+import { readOpen } from './kamoread.ts';
 import { addStaff, countEvent, countReport, listStaff, removeStaff } from './kamocount.ts';
 import { fillGhostsFor, getSeason, nextEgg, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
 import { cancelSg, cupMine, cupTick, enterSg, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
@@ -621,13 +622,13 @@ export function createApp(deps: AppDeps) {
   app.all('/api/*', (c) => c.json({ error: '見つかりません' }, HTTP.notFound));
 
   // ---------- 絵とページ
-  /** 引退カードの画像（OGP。引退したときの数字で描くので、ずっと同じ絵）。 */
+  /** 引退カードの画像（OGP。引退したときの数字で描くので、ずっと同じ絵。読み当てがまだなら、答えたあとで変わるのでキャッシュさせない。D387）。 */
   app.get('/og/k/:file', async (c) => {
     const id = Number(c.req.param('file').replace(/\.png$/, ''));
     const run = await getRun(ctx, id);
     if (!run) throw new GameError('画像が見つかりません', HTTP.notFound);
     const png = await encodePng(renderKamoCard(cardDataOf(run, lookName(run.look))), PALETTES[THEME]!.colors, deps.deflate);
-    return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800, immutable' } });
+    return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': readOpen(run) ? 'no-store' : 'public, max-age=604800, immutable' } });
   });
   /** 画面に OGP を差し込んで返す（id があれば、その引退カードの OGP）。 */
   const kamoPage = async (c: Context, id: number | null) => {

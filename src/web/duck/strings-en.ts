@@ -310,7 +310,7 @@ export const EN: Record<string, string> = {
   '＋ やる気が上がった': '+ Motivation up',
   // 初めての人の卵の画面（D335）
   'カモのレース（見本）': 'A duck race (sample)',
-  '卵からかえったカモが、こんなレースを走ります': 'Your hatched duck will race like this',
+  'カモを育てて走らせ、得意を見抜くゲーム': 'Raise a duck, race it, and work out its strength',
   '毎日0時に、新しい卵が届きます': 'A new egg arrives every day at midnight',
   '1着は {n}番！': 'Winner: #{n}!',
   // エサの効き目（D333）
@@ -751,8 +751,16 @@ export const EN: Record<string, string> = {
   シェアする: 'Share',
   画像を保存: 'Save image',
   文をコピー: 'Copy text',
-  '　続いています！': ' — keep it up!',
-  '　明日も来ると、連続2日': ' — come back tomorrow to make it 2',
+  '明日の0時、{name}の子の卵が届きます': 'At midnight (JST), an egg from {name} arrives',
+  '生まれつきの得意「{s}」を受け継ぎやすい卵です。今日分かったことが、明日の読みのヒントになります':
+    'It often inherits the section your duck was born best at: {s}. What you learned today is a hint for tomorrow',
+  '明日も走ると、連続{n}日': 'Race again tomorrow for a {n}-day streak',
+  '得意は、陸・水・空のどれ？': 'Best at land, water or sky?',
+  '昨日のカモの、読み当て': "Guess about yesterday's duck",
+  '子の卵をはこんでいます…': 'Bringing the new egg…',
+  '昨日の{name}は{n}戦で引退しました': 'Yesterday, {name} retired after {n} races',
+  '読み当てをして、引退カードを見る': 'Guess its strengths and see its card',
+  'ここでやめても、明日の0時に{name}の子の卵が届きます': 'Stop here if you like: an egg from {name} arrives at midnight (JST)',
   'は、ほかの人のカモに': " beat other players' ducks: ",
   勝ちました: '',
   'KAMO CUP であなたのカモを選んだ見物人': 'Spectators who picked your duck in the KAMO CUP: ',

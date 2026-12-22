@@ -39,7 +39,7 @@ import { STARS } from '../core/duckstars.ts';
 import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceCapOn, raceGapOn, raceTacticOn, rulesFor } from '../core/duckrace.ts';
 import { careerTitle } from '../core/ducktitle.ts';
 import { wazaCardOf } from '../core/duckwaza.ts';
-import { careerHead, playTurn, quizHits, validChoice, validQuiz, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
+import { careerHead, playTurn, validChoice, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { decoOf } from '../core/duckshop.ts';
 import { credit, dressFor, equipOf, prizeCredited } from './kamowallet.ts';
@@ -52,6 +52,7 @@ import type { KamoCardData } from '../pixel/kamo-card.ts';
 import { answerText, answerWords, type AnswerWords } from '../core/duckanswer.ts';
 import { GameError, textOf, type GameCtx, type Who } from './ctx.ts';
 import { ghostPool } from './kamoghost.ts';
+import { answerLater, readHitsOf, readOpen } from './kamoread.ts';
 import { roomMates } from './kamoroom.ts';
 import { HTTP } from './http.ts';
 import { DATE_DAY_START, DATE_MONTH_END, DATE_MONTH_START, DAY_MS, ISO_DATE_LEN, JST_OFFSET_MS } from './time.ts';
@@ -279,8 +280,7 @@ export function replayRun(
   const r = replayTurns(key, { ...input, lineage }, ng, matches, cups);
   const c = partial ? closeSeason(r.career) : r.career;
   if (c.stage !== 'retired') throw new GameError('まだ引退していません');
-  if (!validQuiz(input.quiz)) throw new GameError('読み当ての答えが読めません');
-  return { ...r, career: c, readHits: quizHits(c, input.quiz) };
+  return { ...r, career: c, readHits: readHitsOf(c, input.quiz, partial && input.retire !== true) };
 }
 
 /**
@@ -476,7 +476,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   // 1日に何羽でも（D213）: 卵の番号は、その日の今の卵（シーズンの行の egg_no）と同じものだけ（下で確かめる）
   if (!Number.isInteger(input.eggNo) || input.eggNo < 0 || input.eggNo > MAX_EGGS_PER_DAY) throw new GameError('卵の番号が読めません');
   const before = await ctx.db.get<RunRow>('SELECT * FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?', who.playerId, input.date, input.eggNo);
-  if (before) return before;
+  if (before) return answerLater(ctx, before, input.quiz);
   const used = await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM kamo_run WHERE network_key = ? AND date = ?', who.networkKey, input.date);
   if (Number(used?.n ?? 0) >= RUNS_PER_NETWORK_PER_DAY) throw new GameError('今日はこれ以上受け付けられません。また明日どうぞ', HTTP.tooMany);
   const rows = await ctx.db.all<{ id: number; race_no: number; rivals: string }>(
@@ -737,7 +737,7 @@ export function cardDataOf(run: PublicRun, lookName: string): KamoCardData & Req
     title: (en ? run.title_en : run.title_ja) ?? tx(rarityTitle(top)),
     rankReal: run.rank_kind === 'real',
     place: typeof run.rank_place === 'number' && typeof run.rank_total === 'number' ? { n: run.rank_place, of: run.rank_total } : null,
-    readHits: run.read_hits,
+    readHits: Math.max(0, run.read_hits),
     readOf: 3,
     losers: null,
     ...wazaCardOf(run.waza, tx),
@@ -774,7 +774,7 @@ export function publicRun(row: RunRow): PublicRun {
   if (!row.duck) return pub;
   const duck = JSON.parse(row.duck) as Career;
   const t = careerTitle(duck);
-  return { ...pub, title_ja: t.ja, title_en: t.en, answer: answerWords(duck.ability) };
+  return { ...pub, title_ja: t.ja, title_en: t.en, ...(readOpen(row) ? {} : { answer: answerWords(duck.ability) }) };
 }
 
 /** 記録を1件読む（シェアの着地ページ・OGP 用）。 */

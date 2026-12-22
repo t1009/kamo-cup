@@ -574,6 +574,9 @@ table.splits td.best {
 .first-head + .egg-box {
   margin-top: -60px;
 }
+.demo-what {
+  font-size: 14px;
+}
 .demo-stage {
   position: relative;
 }
@@ -935,16 +938,32 @@ details.tips[open] summary {
   color: var(--sky);
   margin-top: 2px;
 }
-.streak-up {
-  margin: 10px 16px 0;
-  text-align: center;
-  font-size: 16px;
-  color: var(--cream);
+/* 明日の卵の欄（D387。引退したあと）と、次の日の卵の上の「〇〇の子が生まれます」 */
+.tomorrow-egg {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
-.streak-up b {
+.tomorrow-egg b {
   color: var(--yellow);
   font-weight: 400;
-  font-size: 24px;
+}
+.tomorrow-pic {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+}
+/* 途中でやめる人への1行と、次の朝の昨日のカモ（D387） */
+.tomorrow-line {
+  margin: 14px 0 0;
+}
+[data-yesterday] {
+  margin-top: 16px;
+}
+.egg-child {
+  min-height: 24px;
+  text-align: center;
+  color: var(--yellow);
 }
 /* 図鑑 */
 .album-grid {
@@ -2024,11 +2043,7 @@ a.go {
   gap: 4px 16px;
   margin: 6px 0 8px;
 }
-/* 〇〇の子が生まれます（D325）: 親の行の下に1行で */
-.parents-box .par-child {
-  flex-basis: 100%;
-  color: var(--yellow);
-}
+/* 選んでいる親1羽の、絵と名前 */
 .parents-box .par-now-one {
   display: inline-flex;
   align-items: center;

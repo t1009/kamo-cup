@@ -1617,7 +1617,7 @@
       "count": 196
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 137
+      "count": 136
     },
     "sonarjs/no-redundant-optional": {
       "count": 2
@@ -1635,7 +1635,7 @@
       "count": 1
     },
     "unicorn/explicit-length-check": {
-      "count": 59
+      "count": 58
     },
     "unicorn/no-array-callback-reference": {
       "count": 6
@@ -1689,7 +1689,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 178
+      "count": 177
     },
     "unicorn/require-css-escape": {
       "count": 8

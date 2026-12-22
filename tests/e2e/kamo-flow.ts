@@ -17,7 +17,9 @@ import assert from 'node:assert/strict';
 import { kamoKey } from '../../src/server/kamo.ts';
 import { assertPortFree, offlineAndBack, waitServerUp } from './back-online.ts';
 import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
+import { countsFlow } from './counts.ts';
 import { firstRaceMineFlow, firstScreenFlow } from './first-visit.ts';
+import { childEgg, guideToggle, quitMorningFlow, tomorrowNotice } from './tomorrow.ts';
 import { encodeBase64urlNoPadding as toB64url } from '@oslojs/encoding';
 import { careerV2, countsForRank, hasKamoCupTicket, kamoCupOnly, maidenLimit, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
 import { SG_SIZE, SG_START_DELAY_MIN, nightless, sgDay, sgQualified } from '../../src/core/duckcup.ts';
@@ -367,6 +369,7 @@ async function play(width: number): Promise<void> {
   await page.click('[data-end-next]');
   await page.waitForSelector('.card-png', { timeout: 60_000 });
   await noOverflow(page, `引退カード（${width}px）`);
+  await tomorrowNotice(page, '引退カード');
   const saved = (await page.textContent('[data-saved]')) ?? '';
   const no = /No\.(\d+)/.exec(saved)?.[1];
   assert.ok(no, `サーバーに記録されていない: ${saved}`);
@@ -433,6 +436,7 @@ async function play(width: number): Promise<void> {
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('.season-box');
   assert.ok(await page.$(`a[href="/k/${no}"]`), '終わったシーズンから引退カードへ行けない');
+  await tomorrowNotice(page, '今日のカモ');
   assert.ok(!(await page.$('[data-run]')), '今日の卵をもう一度遊べてしまう');
   assert.ok(!(await page.$('[data-again]')), 'おかわりの卵のボタンが残っている');
   say(`${width}px: 引退のあとは、引退カードへのリンク`);
@@ -595,16 +599,8 @@ async function play(width: number): Promise<void> {
   assert.match((await page.textContent('[data-par-now]')) ?? '', /父.*母/, '選んでいる親が1行で出ない');
   // 戻ってきた人の卵の画面（D325。14羽遊んだ人が、次の日の0時すぎに開いて割らずに帰った）: 大きなロゴは出さず、今日のお知らせを親の上に、割ると連続が続くことと、だれの子かを出す
   assert.equal(await page.locator('.kc-title').count(), 0, '戻ってきた人の卵の画面に、大きなロゴが出ている');
-  // 画面の説明（D230）: はじめは ON で、画面ごとに「ここで何をするか」を1行。上の帯のボタンで OFF にでき、開き直しても覚えている
-  assert.equal(await page.getAttribute('[data-guide-toggle]', 'aria-pressed'), 'true', '画面の説明のボタンが ON でない');
-  assert.ok(await page.locator('[data-guide]').first().isVisible(), '卵の画面に説明がない');
-  await page.click('[data-guide-toggle]');
-  assert.equal(await page.locator('[data-guide]:visible').count(), 0, '説明を OFF にしても消えない');
-  await page.reload();
-  await page.waitForSelector('[data-egg]');
-  assert.equal(await page.getAttribute('[data-guide-toggle]', 'aria-pressed'), 'false', '説明の OFF を、開き直すと忘れる');
-  await page.click('[data-guide-toggle]');
-  assert.ok(await page.locator('[data-guide]').first().isVisible(), '説明を ON に戻しても出ない');
+  await childEgg(page);
+  await guideToggle(page);
   const eggHint = (await page.textContent('[data-crack]')) ?? '';
   assert.match(eggHint, /割ると連続\d+日/, `卵の下に「割ると連続〇日」がない（${eggHint}）`);
   assert.ok(
@@ -615,7 +611,6 @@ async function play(width: number): Promise<void> {
     }),
     '今日のお知らせが、親を選ぶ欄より下にある',
   );
-  assert.match((await page.textContent('[data-par-now]')) ?? '', /の子/, '親の行に「〇〇の子」と出ない');
   assert.equal(await page.locator('.parents-box .chip.par').first().isVisible(), false, '親の一覧が、はじめから開いている');
   await page.click('[data-par-open]');
   await page.waitForSelector('.parents-box .chip.par');
@@ -1440,7 +1435,8 @@ try {
   const tacticsOnly = process.env.E2E_ONLY === 'tactics';
   // E2E_ONLY=kamocup は、KAMO CUP の出走権とダイアログ（D227・D257）だけ
   const kamocupOnly = process.env.E2E_ONLY === 'kamocup';
-  const hourlyOnly = process.env.E2E_ONLY === 'hourly' || tacticsOnly || kamocupOnly;
+  const morning = process.env.E2E_ONLY === 'morning';
+  const hourlyOnly = process.env.E2E_ONLY === 'hourly' || tacticsOnly || kamocupOnly || morning;
   if (!hourlyOnly) {
     await wideFlow();
     await pwaFlow(390);
@@ -1465,22 +1461,7 @@ try {
     await cupFlow(320, 6);
   }
   if (!pwaOnly && !hourlyOnly && process.env.E2E_ONLY !== 'watch') {
-    // どこでやめているかの人数（D099）: 2人が卵を割り、2戦目に出て、引退し、着地ページから遊んだ
-    {
-      const rep = (await (await fetch(`${BASE}/api/admin/kamo/counts?days=30`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()) as {
-        counts: Record<string, number>;
-        bySource: Record<string, { open: number; hatch: number }>;
-      }[];
-      // 来た元のしるし（D320）: ?via=itch で開いた人が卵を割った
-      const itch = rep.reduce((a, d) => a + (d.bySource.via_itch?.hatch ?? 0), 0);
-      assert.ok(itch >= 1, '?via=itch から来て卵を割った人が数えられていない');
-      say(`来た元のしるし: itch から卵を割った ${itch} 人`);
-      // 時計を何日も進めるので、日ごとの人数を足し合わせる
-      const n: Record<string, number> = {};
-      for (const d of rep) for (const [k, v] of Object.entries(d.counts)) n[k] = (n[k] ?? 0) + v;
-      for (const k of ['open', 'hatch', 'race1', 'race2', 'retire', 'land', 'land_play']) assert.ok((n[k] ?? 0) >= 1, `人数が数えられていない: ${k}`);
-      say(`人数: ${JSON.stringify(n)}`);
-    }
+    await countsFlow();
     // 締切のあと: 全員で同じ結果のレースを見る
     const f = (await (await fetch(`${BASE}/api/kamo/final`)).json()) as { closeAt: string };
     await addClock(Date.parse(f.closeAt) + 60_000 - (await addClock(0)));
@@ -1491,13 +1472,17 @@ try {
   }
   // 毎時の予想レースと、新しい KAMO CUP（D227）は時計を日ごとに進めるので、日ごとの人数を数えたあとに
   if (!pwaOnly) {
-    if (!tacticsOnly && !kamocupOnly) {
+    if (!tacticsOnly && !kamocupOnly && !morning) {
       await hourlyFlow(390);
       await hourlyFlow(320);
     }
     if (!hourlyOnly || kamocupOnly) {
       await kamoCupFlow(390);
       await kamoCupFlow(320);
+    }
+    if (!hourlyOnly || morning) {
+      await quitMorningFlow(390);
+      await quitMorningFlow(320);
     }
     if (!hourlyOnly || tacticsOnly) {
       await tactics6Flow(390);

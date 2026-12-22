@@ -14,6 +14,10 @@ import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn
 import { trx } from './trx.ts';
 import { kotsuPips, wazaChips, wazaEffect, wazaRankTag } from './waza-view.ts';
 import { gradedRuleText } from './retire-view.ts';
+import { tomorrowHtml, tomorrowLineHtml, tomorrowOf, yesterdayHtml } from './tomorrow-view.ts';
+import { foodChip, foodChoices, foodFx, fxHtml, type Fx } from './food-chips.ts';
+import { pendingRuns, setPendingRuns } from './pending-runs.ts';
+import { postRun, type Saved } from './run-post.ts';
 import { initBackGuard } from './back.ts';
 import { loadFontsOnce } from './fonts.ts';
 import { eventSfx, nextTalk, pushTalk, type TalkQueue } from './talkqueue.ts';
@@ -22,7 +26,6 @@ import {
   GOING_NOTE,
   goingOf,
   BASE_FOODS,
-  NEW_FOODS_V3,
   foodAvailable,
   foodRaceEffect,
   foodGrow,
@@ -233,7 +236,6 @@ import {
   MATCH_TIMEOUT_MS,
   PAINT_WAIT_MS,
   RACE_END_PAUSE_MS,
-  RUN_POST_TIMEOUT_MS,
   SECOND_MS,
   AUTO_FOOD_DELAY_MS,
   AUTO_GO_DELAY_MS,
@@ -328,8 +330,6 @@ const GUARD_NUDGE_RAISED = 10;
 /** 気質の値の幅（-2〜2。答え合わせの目盛りの両はし。コアと同じ）。 */
 const STAT_MAX = 2;
 
-/** 送れなかった引退の記録を端末に覚えておく数（新しいものから）。 */
-const PENDING_MAX = 5;
 /** 見た21時の G1 の結果を端末に覚えておく組の数（新しいものから）。 */
 const CUP_SEEN_MAX = 30;
 /** ひとことに添える、いまの画面の見出しの文字数の上限。 */
@@ -409,9 +409,7 @@ const dateParam = new URLSearchParams(location.search).get('date');
 /** 遊ぶ日付（?date=YYYY-MM-DD。なければサーバーの今日。どちらもなければ端末の今日）。 */
 let date = ((): string => {
   const d = dateParam;
-  return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`))
-    ? d
-    : new Date(Date.now() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN);
+  return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) ? d : jstToday();
 })();
 let career: Career | null = null;
 let fast = false;
@@ -500,6 +498,8 @@ interface SeasonView {
     matches: Record<string, Rival[]>;
     cups: Record<string, FixedRace>;
     lineage: Lineage | null;
+    /** 引退の記録の番号（読み当てだけがまだのとき。D387）。 */
+    runId: number | null;
   } | null;
 }
 let season: SeasonView | null = null;
@@ -560,7 +560,9 @@ async function goHome(ahead?: Promise<SeasonView | null>): Promise<void> {
     return;
   }
   season = await (ahead ?? fetchSeason());
-  if (season?.last?.turns.length) {
+  const morning = await closeYesterday();
+  if (morning === 'left') return;
+  if (morning === 'failed') {
     lastSeasonScreen();
     return;
   }
@@ -650,19 +652,54 @@ async function nextRace(): Promise<void> {
   return seasonHome(false);
 }
 
-/** 昨日のカモが、読み当てをしないまま日が変わった: 走った分で引退して、引退カードにする（D147）。 */
-function lastSeasonScreen(): void {
+/** 昨日のカモを、走った分で引退させて、読み当てができるようにする。 */
+function openYesterday(): Career {
   const l = season!.last!;
   career = closeSeason(seasonCareer(l));
   turnLog = [...l.turns];
   rivalLog = { ...l.matches };
   quizLog = null;
-  const c = career;
+  return career;
+}
+/** 昨日のカモで、まだ引退の記録がないもの（前の版のサーバーは runId を返さないので、ないのも「まだ」とみなす）。 */
+const openLast = (): SeasonView['last'] => (season?.last && season.last.turns.length > 0 && !season.last.runId ? season.last : null);
+/**
+ * 昨日のカモを、読み当てなしで引退の記録にする（D387。次の朝を子の卵から始めるため。読み当ては、卵の画面からあとでできる）。
+ * 送れなければ failed。待つあいだにほかの画面を開いていたら left（引きもどさない）。
+ */
+async function closeYesterday(): Promise<'ok' | 'failed' | 'left'> {
+  if (!openLast()) return 'ok';
+  mount(`<div class="boot" data-child-wait>${tr('子の卵をはこんでいます…')}</div>`);
+  const wait = app.querySelector('[data-child-wait]')!;
+  // 送れなかった読み当ての答えが端末に残っていれば、先に送る（もう一度聞かない）
+  if (pendingRuns().length > 0) {
+    await resendPending();
+    season = (await fetchSeason()) ?? season;
+  }
+  const l = openLast();
+  if (l) {
+    const rec = await postRun({ date: l.week, eggNo: l.eggNo, name: l.name, turns: l.turns, quiz: null, lang });
+    // 返事が時間切れでも、記録は入っていることがある。読み直して確かめる
+    if (rec) l.runId = rec.id;
+    else season = (await fetchSeason()) ?? season;
+  }
+  if (!app.contains(wait)) return 'left';
+  if (openLast()) return 'failed';
+  stableList = null;
+  count('child_egg');
+  void syncAlbum();
+  return 'ok';
+}
+/** 昨日のカモの引退を、記録にできなかったとき（つながりが切れた など）: 走った分で引退して、読み当てから引退カードにする（D147）。 */
+function lastSeasonScreen(): void {
+  const c = openYesterday();
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${tr('昨日のカモが引退します')}</div>
     <div class="intro">${myDuck(c.look, DUCK_SCALE_INTRO)}</div>
     <section class="frame small center"><b>${esc(c.name)}</b> ${c.races.length}${tr('戦')}　${stripHtml(c)}<br>${tr('日が変わったので、走った分で引退です。読み当てをして、引退カードにしましょう。そのあと今日の卵へ。')}</section>
-    <div class="go-dock"><button class="go dot" data-go>${tr('読み当てへ')}</button></div>`);
+    <div class="go-dock"><button class="go dot" data-go>${tr('読み当てへ')}</button></div>
+    <div class="center"><button class="link small" data-egg-now>${tr('今日の卵へ')}</button></div>`);
+  app.querySelector('[data-egg-now]')!.addEventListener('click', () => eggScreen(), { once: true });
   app.querySelector('[data-go]')!.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? LAST_PLACE_UNKNOWN), { once: true });
 }
 
@@ -783,6 +820,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
       <div class="small muted">${rule}</div>
       ${done ? '' : riskLine(c)}
     </section>
+    ${done && v.runId ? tomorrowBox(c) : done ? '' : tomorrowLine(c)}
     ${cupMode && !unseenCup ? `<div data-cup><div class="boot">…</div></div>${careerV2(c) ? `<div class="go-dock">${main}</div>` : ''}` : `<div class="go-dock">${main}</div>`}
     ${canNextEgg && !unseenFixed ? `<div class="center"><a class="link small" href="/k/${v.runId}">${tr('引退カードを見る')}</a></div>` : ''}
     ${done ? '<div data-install></div>' : ''}
@@ -1367,26 +1405,6 @@ async function refreshWallet(): Promise<void> {
 /** 自動マッチングで決まった相手（番号ごと）。 */
 let rivalLog: Record<string, Rival[]> = {};
 
-/** 送れなかった引退の記録（次に開いたとき送り直す。サーバーは同じ卵を2回数えない）。 */
-function pendingRuns(): unknown[] {
-  try {
-    const v = JSON.parse(localStorage.getItem('kamo_pending') ?? '[]') as unknown;
-    return Array.isArray(v) ? v.slice(-PENDING_MAX) : [];
-  } catch {
-    return [];
-  }
-}
-
-/** 送れなかった引退の記録を端末に覚える（新しい5件まで。空なら消す）。 */
-function setPendingRuns(list: unknown[]): void {
-  try {
-    if (list.length) localStorage.setItem('kamo_pending', JSON.stringify(list.slice(-PENDING_MAX)));
-    else localStorage.removeItem('kamo_pending');
-  } catch {
-    /* 保存できない端末では、送り直さない */
-  }
-}
-
 /** カモ図鑑を端末から読む（読めなければ空）。 */
 function loadAlbum(): Album {
   try {
@@ -1423,6 +1441,16 @@ const entLook = (e: { look: number; isPlayer?: boolean }): number => (e.isPlayer
 /** 自分のカモの絵（着せ替えたかぶりもの）。財布をあとから読めたら redrawMyDucks で描きなおす。 */
 const myDuck = (look: number, scale: number, frame: Frame = 'run1') =>
   `<span class="px" data-my-duck="${look}:${scale}:${frame}">${duckSvg(myLook(look), 0, frame, COLORS, scale)}</span>`;
+/** 引退したカモの「明日の卵」の欄（D387）。今日の卵のカモだけ（前の日のカモの子は、もう今日の卵で生まれる）。 */
+function tomorrowBox(c: Career): string {
+  const v = tomorrowOf(c, { date, days: loadAlbum().days, dayTurned: jstToday() !== LOADED_DAY });
+  return v ? tomorrowHtml(v, { duckSvg: myDuck(c.look, 2), eggSvg: px('tamago', 2) }) : '';
+}
+/** 走っている途中のカモの「やめても、明日の卵が届く」の1行（D387。2戦目から。1戦目は、はじめての人の画面を増やさない）。 */
+function tomorrowLine(c: Career): string {
+  const v = c.races.length >= 2 ? tomorrowOf(c, { date, days: [], dayTurned: jstToday() !== LOADED_DAY }) : null;
+  return v ? tomorrowLineHtml(v.name) : '';
+}
 /** 今日のカモの画面の「着せ替え」のボタン（かぶりものを持っているときだけ。押したときは画面全体で受ける）。 */
 const dressBtn = () => (hasHats() ? ` <button class="btn mini" data-dress>${tr('着せ替え')}</button>` : '');
 /** 画面の自分のカモの絵を、いまの着せ替えで描きなおす（財布を読むのが画面より後になったとき）。 */
@@ -1721,11 +1749,12 @@ function eggScreen(): void {
   const streakNote = back && st.count > 0 && !st.playedToday ? `<small>${tr('割ると連続{n}日', { n: st.count + 1 })}</small>` : '';
   // 初めての人（D335）: 大きなロゴのかわりに、カモが走るレースの見本を流す（開いた人の6〜8割が、何のゲームか分からないまま卵を割らずに帰っていた）。背の低い画面（縦 600px）でも卵と「卵を割る」のボタンが入るよう、説明の1行は卵の下に置き、見出しの余白をつめる
   const demoW = demoWidth();
-  const demo = `<div class="demo-race"><div class="demo-stage"><canvas data-demo-race style="width:${demoW * DEMO_SCALE}px;height:${VIEW_H * DEMO_SCALE}px" aria-label="${tr('カモのレース（見本）')}" role="img"></canvas><div class="demo-goal dot" data-demo-goal hidden></div></div><div class="small center muted">${tr('卵からかえったカモが、こんなレースを走ります')}</div></div>`;
+  const demo = `<div class="demo-race"><div class="demo-stage"><canvas data-demo-race style="width:${demoW * DEMO_SCALE}px;height:${VIEW_H * DEMO_SCALE}px" aria-label="${tr('カモのレース（見本）')}" role="img"></canvas><div class="demo-goal dot" data-demo-goal hidden></div></div><div class="center demo-what">${tr('カモを育てて走らせ、得意を見抜くゲーム')}</div></div>`;
   mount(`
     ${back ? '' : demo}
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
-    <div role="heading" aria-level="1" class="res-head dot${back ? '' : ' first-head'}${fresh ? ' fresh-head' : ''}">${eggTitle(date, eggNo)}</div>
+    <div role="heading" aria-level="1" class="res-head dot${back ? '' : ' first-head'}${fresh ? ' fresh-head' : ''}">${fresh ? tr('得意は、陸・水・空のどれ？') : eggTitle(date, eggNo)}</div>
+    ${back && parentsOk ? '<div class="egg-child dot" data-egg-child></div>' : ''}
     ${back ? guide('今日の新しい卵。タップして割り、名前をつけたら1戦目') : ''}
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
     <button class="go dot crack${fresh ? ' now' : ''}" data-crack><span data-hint>${tr('卵を割る')}</span>${streakNote}</button>
@@ -1733,6 +1762,7 @@ function eggScreen(): void {
     ${back ? todayBar(date) : ''}
     ${countsForRank(date, eggNo) ? '' : `<div class="small center muted" data-extra-egg>${tr('おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）')}</div>`}
     ${parentsOk ? '<div data-parents></div>' : ''}
+    ${season?.last?.runId ? yesterdayHtml(season.last.name, season.last.turns.length) : ''}
     <div data-pick-box></div>
     <div data-news></div>
     <div data-hall></div>
@@ -1802,6 +1832,7 @@ function eggScreen(): void {
     };
   }
   app.querySelector('[data-predict]')?.addEventListener('click', () => void predictScreen());
+  app.querySelector('[data-read-later]')?.addEventListener('click', () => quizScreen(null, openYesterday().races.at(-1)?.place ?? LAST_PLACE_UNKNOWN));
   app.querySelector('[data-album]')?.addEventListener('click', () => albumScreen());
   void fillTitleBar();
   if (parentsOk) {
@@ -1894,7 +1925,7 @@ async function fillParents(): Promise<void> {
   /** 選んでいる親の子が生まれる、の1行（D325。「父 〇〇・母 なし」だけでは、今日の卵が昨日のカモの子だと伝わらない）。 */
   const child = (): string => {
     const names = (['sire', 'dam'] as const).map((slot) => all.find((x) => x.id === sel[slot])?.name).filter((n): n is string => !!n);
-    return names.length ? `<span class="par-child">${tr('{names}の子が生まれます', { names: names.map(esc).join(lang === 'en' ? ' & ' : 'と') })}</span>` : '';
+    return names.length ? tr('{names}の子が生まれます', { names: names.map(esc).join(lang === 'en' ? ' & ' : 'と') }) : '';
   };
   const render = () => {
     const row = (slot: 'sire' | 'dam', sex: 'm' | 'f') => {
@@ -1903,11 +1934,13 @@ async function fillParents(): Promise<void> {
       return `<div class="small dot">${slot === 'sire' ? tr('父（オス）') : tr('母（メス）')}</div><div class="par-list">${list.length ? [`<button class="chip" data-par="${slot}:" aria-pressed="${sel[slot] === null}">${tr('なし')}</button>`, ...list.map((c) => `<button class="chip par" data-par="${slot}:${c.id}" aria-pressed="${sel[slot] === c.id}">${duck(c.look, 0, 2)}<span>${esc(c.name)}${c.owner || c.note ? `<span class="tag yellow stud-tag">${tr('種カモ')}</span>` : ''}<span class="owner">${c.note ? esc(trx(c.note)) : `${c.owner ? `${esc(c.owner)}${tr('さんのカモ')}・` : ''}${jpDay(c.date)}${tr('の週')}・${esc(trx(c.head))}${c.gen >= 2 ? `・${tr('{n}代目', { n: c.gen })}` : ''}`}</span></span></button>`)].join('') : `<span class="small muted">${sex === 'm' ? tr('オスのカモをまだ育てていません') : tr('メスのカモをまだ育てていません')}</span>`}</div>`;
     };
     box.innerHTML = enPunct(`<section class="frame parents-box"><h2>${tr('親を選ぶ（血統）')}</h2>
-      <div class="par-now dot" data-par-now>${now('sire')}${now('dam')}${child()}</div>
+      <div class="par-now dot" data-par-now>${now('sire')}${now('dam')}</div>
       <details class="par-more" data-par-more${open ? ' open' : ''}><summary class="btn mini dot" data-par-open>${tr('親を変える')}</summary>
       <div class="small">${tr('育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。父には、ほかの人が育てた優勝したオス（種カモ）も選べます。名物のカモは何も受け継がず、名前と代だけ。親の得意を知っているほど、読みやすい。')}</div>
       ${row('sire', 'm')}${row('dam', 'f')}</details>
       <div class="small err" data-par-err></div></section>`);
+    const above = app.querySelector('[data-egg-child]');
+    if (above) above.innerHTML = child();
     box.querySelector<HTMLDetailsElement>('[data-par-more]')!.addEventListener('toggle', (ev) => {
       open = (ev.currentTarget as HTMLDetailsElement).open;
     });
@@ -2851,12 +2884,18 @@ const BOT_UA = /bot\/|bot;|\bbot\b|crawl|spider|slurp|mediapartners|lighthouse|f
 
 /** 「開いた」を送った日（日本時間）。開いたまま日をまたいで戻ってきたら、その日の「開いた」も送る（D275）。 */
 let openedOn = '';
+/** この端末の時計での、いまの日本の日付（YYYY-MM-DD）。 */
+function jstToday(): string {
+  return new Date(Date.now() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN);
+}
+/** 画面を読み込んだ日（開いたまま0時をまたいだかを見る。D387）。 */
+const LOADED_DAY = jstToday();
 
 /** 開いたまま日をまたいで画面に戻ってきたら、その日の「開いた」を送る（次の日も来た を取りこぼさないように。D275）。 */
 function watchDayChange(): void {
   const again = () => {
     if (document.visibilityState !== 'visible' || !openedOn) return;
-    const today = new Date(Date.now() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN);
+    const today = jstToday();
     if (today === openedOn) return;
     openedOn = today;
     count('open');
@@ -2882,6 +2921,7 @@ function count(
     | 'final_pick'
     | 'duel_run'
     | 'egg_view'
+    | 'child_egg'
     | 'egg_tap'
     | SourceKind
     | ViaKind,
@@ -3329,6 +3369,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}<td class="r dot total">${tr('合計')}</td></tr>${rows.join('')}</table>
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>
     ${demo ? '' : betText}
+    ${rc.outcome && !retiredNow ? tomorrowLine(rc.outcome.career) : ''}
     <div class="go-dock"><button class="go dot" data-next>${demo ? tr('卵にもどる') : retiredNow ? tr('読み当てと引退カードへ') : tr('次へ')}</button></div>`);
   // 1戦ごとの賞金が手もちの pt に入っている（D210）。上の帯を読みなおして、増えた分を見せる
   if (online && !demo) void refreshWallet();
@@ -3428,7 +3469,7 @@ function quizScreen(backers: number | null, lastPlace: number): void {
   let trait: Quirk | null = null;
   const choices = traitChoices(c.ability, hashFor(c, 'quiz'));
   mount(`
-    <div role="heading" aria-level="1" class="res-head dot">${tr('引退の前に、読み当て')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${c.date === date ? tr('引退の前に、読み当て') : tr('昨日のカモの、読み当て')}</div>
     ${guide('このカモの得意な区間・天気・性格を当てよう。当たった数が引退カードに載ります')}
     <div class="intro">${myDuck(c.look, DUCK_SCALE_INTRO)}</div>
     <section class="frame"><h2>${esc(c.name)}${tr('が得意だったのは？')}</h2>
@@ -3716,14 +3757,20 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const beatAll = c.races.reduce((a, x) => a + (x.beat ?? 0), 0);
     const losers = backers !== null && lastPlace !== 1 ? backers : null;
     const before = loadAlbum();
-    const wasStreak = streak(before.days, date);
-    const album = addDay(
-      addRaised(before, { date: c.date, eggNo: c.eggNo, look: c.look, name: c.name, head, topPercent, title: titleJa, strip, ...(rec ? { id: rec.id } : {}) }),
-      date,
-    );
+    const raised = addRaised(before, {
+      date: c.date,
+      eggNo: c.eggNo,
+      look: c.look,
+      name: c.name,
+      head,
+      topPercent,
+      title: titleJa,
+      strip,
+      ...(rec ? { id: rec.id } : {}),
+    });
+    // 前の日のカモの読み当てでは、今日遊んだことにしない（D387）
+    const album = c.date === date ? addDay(raised, date) : raised;
     saveAlbum(album);
-    const nowStreak = streak(album.days, date);
-    const streakUp = !wasStreak.playedToday;
     const dayName = jpDay(c.date) + eggSuffix(c.eggNo) + (c.lineage ? (lang === 'en' ? ` · Gen ${genOf(c.lineage)}` : `・${genOf(c.lineage)}代目`) : '');
     // 1日に何羽でも（D213）: 版2の今日のカモで、引退の記録が残ったら、次の卵を割れる
     const nextOk = !!rec && careerV2(c) && c.date === date;
@@ -3763,8 +3810,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
+      ${rec ? tomorrowBox(c) : ''}
       ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= GUARD_NUDGE_RAISED) || guardLine() : ''}
-      ${streakUp ? `<div class="streak-up dot">${tr('連続')} <b>${dayCount(nowStreak.count)}</b>${nowStreak.count >= 2 ? tr('　続いています！') : tr('　明日も来ると、連続2日')}</div>` : ''}
       ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${myDuck(c.look, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('KAMO CUP であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
       <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${tr('<span class="muted">（得意と性格は引退カードにも載ります）</span>')}</h2>${bars}
         <div class="small">${tr('得意な天気：')}<b>${tr(WEATHER_LABEL[c.ability.weather])}</b>　${tr('性格：')}<b>${traitNames}</b></div>${(c.waza ?? []).length ? `<div class="waza-row"><span class="dot">${tr('わざ')}</span>${wazaChips(c.waza ?? [])}</div>` : ''}${(c.kuse ?? []).length ? `<div class="waza-row"><span class="dot">${tr('くせ')}</span>${kuseChips(c.kuse ?? [])}</div>` : ''}
@@ -4074,69 +4121,6 @@ const CURED_TEXT: Record<Kuse, string> = {
   kiokure: '根性がついて、並ばれても縮こまらない',
   yosomi: '気持ちが落ち着いて、もうよそ見しない',
 };
-
-/** 効き目の並び（速＝今日の速さ・伸＝能力の伸び・気＝やる気・信＝信頼。数は矢印の数、マイナスは下がる。D163・D196）。 */
-type Fx = ['速' | '伸' | '気' | '信', number][];
-
-/** 効き目の印（「速↑ 伸↑」）。 */
-function fxHtml(fx: Fx): string {
-  return fx
-    .filter(([, v]) => v !== 0)
-    .map(([k, v]) => `<i class="${v > 0 ? 'up' : 'down'}">${tr(k)}${v > 0 ? '↑'.repeat(v) : '↓'.repeat(-v)}</i>`)
-    .join('');
-}
-
-/** エサの効き目（好物と分かっているなら気↑、続けすぎは気↓。とくべつなエサは一長一短。D163）。 */
-function foodFx(f: Food, loved: boolean, streak: number): Fx {
-  if (streak >= 2) return [['気', -1]];
-  if (isBaseFood(f)) return loved ? [['気', 1]] : [];
-  // 好物と分かっているとくべつなエサ（版5。D277）は、やる気も上がる
-  const sp = specialFx(f);
-  return loved && !sp.some(([k]) => k === '気') ? [['気', 1], ...sp] : sp;
-}
-
-/** とくべつなエサの効き目（一長一短）。 */
-function specialFx(f: Exclude<Food, BaseFood>): Fx {
-  const SP: Record<Exclude<Food, BaseFood>, Fx> = {
-    cider: [
-      ['気', 1],
-      ['伸', -1],
-    ],
-    okayu: [['気', 1]],
-    cake: [
-      ['気', 1],
-      ['速', 1],
-    ],
-    gochiso: [['速', 2]],
-    protein: [
-      ['伸', 2],
-      ['速', -1],
-    ],
-    donguri: [['速', 1]],
-    hachimitsu: [['速', 1]],
-    koori: [['速', -1]],
-    kinomi: [['伸', 1]],
-  };
-  return SP[f];
-}
-
-/**
- * 出走前に出すエサ（D158）: いつもの3つとサイダー、その場で出るとくべつなエサ（おかゆ・お祝いケーキ）。pt のエサは D207 で外した。
- * 版3の日（D242）は、どんぐり・木の実と、天気しだいのはちみつ湯（雨）・氷のかけら（晴れ）も（天気が合わなければ押せない札で出す）。
- */
-function foodChoices(c: Career): Food[] {
-  const list: Food[] = [...BASE_FOODS, 'cider'];
-  for (const f of ['okayu', 'cake'] as const) if (foodAvailable(c, f)) list.push(f);
-  for (const f of NEW_FOODS_V3) if (foodAvailable(c, f, 'ame') || foodAvailable(c, f, 'hare')) list.push(f);
-  return list;
-}
-
-/** エサの札（その場の条件で選べないなら押せない）。 */
-function foodChip(c: Career, f: Food, enabled: boolean, fx = '', weather?: Weather): string {
-  // locked: 選べないエサ（その場の条件）。レースを選ぶ前に押せないだけのときは locked にしない
-  const locked = !foodAvailable(c, f, weather);
-  return `<button class="chip big${isBaseFood(f) ? '' : ' special'}" data-f="${f}" aria-pressed="false" ${enabled && !locked ? '' : 'disabled'}${locked ? ' data-locked="1"' : ''}>${tr(FOOD_LABEL[f])}${fx ? `<span class="fx">${fx}</span>` : ''}</button>`;
-}
 
 /** 対戦の手順を選ぶ欄（調教・エサ・作戦）。選んだものは onChange で返す。 */
 function vsPrepHtml(p: VersusPrep): string {
@@ -5719,7 +5703,7 @@ async function boot(): Promise<void> {
     const res = await fetch('/api/kamo/me', { signal: AbortSignal.timeout(takeMeTimeout()), credentials: 'same-origin' });
     if (res.ok) {
       count('open');
-      openedOn = new Date(Date.now() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN);
+      openedOn = jstToday();
       // 来た元（D270。5つの分け方だけ。アドレスは送らない）。ログインから戻ったとき・通知から開いたときは来た元を数えない（D275）
       const qs = new URLSearchParams(location.search);
       if (!qs.has('account') && !qs.has('from')) count(sourceOf(document.referrer, location.pathname, location.host));
@@ -6346,19 +6330,6 @@ async function syncAlbum(): Promise<void> {
   }
 }
 
-/** サーバーに保存できた記録（番号と、同じ卵の全員の中の順位。人数が少ないうちは topPercent は null）。 */
-interface Saved {
-  id: number;
-  /** その日の今日の卵を育てた人数。 */
-  total: number;
-  /** サーバーが決めた上位〇%と、比べた数・相手（real は本物のプレイヤー、ghost はゴースト）。 */
-  topPercent: number;
-  trials: number;
-  real: boolean;
-  /** 本物のプレイヤーの中での着と人数（D342）。 */
-  place: { n: number; of: number } | null;
-}
-
 /**
  * 引退したカモの手順をサーバーに送る（サーバーが再現して結果を決め、保存する）。
  * @returns 保存された記録の番号（送れなければ null）
@@ -6373,29 +6344,6 @@ async function submitRun(c: Career): Promise<Saved | null> {
   const r = online ? await postRun(payload) : null;
   if (!r) setPendingRuns([...pendingRuns(), payload]);
   return r;
-}
-
-/** 引退の記録を1つ送る（10秒で切る）。 */
-async function postRun(payload: unknown): Promise<Saved | null> {
-  try {
-    const signal = AbortSignal.timeout(RUN_POST_TIMEOUT_MS);
-    // サーバーは、人が少ない日はゴースト500羽と比べる（数秒かかる）ので、10秒まで待つ
-    const res = await fetch('/api/kamo/run', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'content-type': 'application/json' },
-      signal,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) return null;
-    const row = (await res.json()) as Record<string, unknown> & { rank?: { total?: unknown } | null };
-    if (typeof row.id !== 'number' || typeof row.top_percent !== 'number' || typeof row.trials !== 'number') return null;
-    const total = typeof row.rank?.total === 'number' ? row.rank.total : 0;
-    const place = typeof row.rank_place === 'number' && typeof row.rank_total === 'number' ? { n: row.rank_place, of: row.rank_total } : null;
-    return { id: row.id, total, topPercent: row.top_percent, trials: row.trials, real: row.rank_kind === 'real', place };
-  } catch {
-    return null;
-  }
 }
 
 /** シェアの着地ページ（/k/番号）。その人の引退カードを見せて、今週の卵へ誘う。 */

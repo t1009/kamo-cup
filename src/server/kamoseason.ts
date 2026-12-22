@@ -23,6 +23,7 @@ import { MAX_EGGS_PER_DAY, cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, 
 import type { Career, Lineage } from '../core/duckrace.ts';
 import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
 import { creditPrize } from './kamowallet.ts';
+import { readOpen } from './kamoread.ts';
 import { liveEntry } from './kamosg.ts';
 
 /** シーズン（今日の卵）のようす（画面に返す）。 */
@@ -64,7 +65,7 @@ export interface SeasonView {
   finished: boolean;
   /** 引退の記録の番号（読み当てまで済んでいれば）。 */
   runId: number | null;
-  /** 前の日のカモ（引退の記録にしていなければ。日が変わったので、走った分で終える）。 */
+  /** 前の日のカモ（引退の記録か、読み当てがまだなら。日が変わったので、走った分で終える）。 */
   last: {
     week: string;
     /** 前の日の何羽目の卵か（D213）。 */
@@ -74,6 +75,8 @@ export interface SeasonView {
     matches: Record<string, Rival[]>;
     cups: Record<string, FixedRace>;
     lineage: Lineage | null;
+    /** 引退の記録の番号（記録はあって、読み当てだけがまだのとき。D387）。 */
+    runId: number | null;
   } | null;
 }
 
@@ -187,7 +190,13 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
   );
   const lastEgg = Number(lastRow?.egg_no ?? 0);
   // 次の卵を割ったまま1戦も走らなかった前の日の卵は、引退させるものがない（D213）
-  const lastOpen = !!lastRow && lastRow.turns !== '[]' && (await runIdOf(ctx, playerId, lw, lastEgg)) === null;
+  const lastRun = await ctx.db.get<{ id: number; read_hits: number }>(
+    'SELECT id, read_hits FROM kamo_run WHERE player_id = ? AND date = ? AND egg_no = ?',
+    playerId,
+    lw,
+    lastEgg,
+  );
+  const lastOpen = !!lastRow && lastRow.turns !== '[]' && (!lastRun || readOpen(lastRun));
   const lineage = await seasonLineage(ctx, playerId, week, eggNo);
   return {
     week,
@@ -223,6 +232,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
             matches: (await matchesOf(ctx, playerId, lw, lastEgg)).obj,
             cups: (await cupsOf(ctx, playerId, lw)).obj,
             lineage: (await seasonLineage(ctx, playerId, lw, lastEgg)) ?? null,
+            runId: lastRun ? Number(lastRun.id) : null,
           }
         : null,
   };

@@ -103,7 +103,7 @@ export default {
       const hit = await cache.match(req);
       if (hit) return hit;
       const res = await appFor(env, req.url).fetch(req, env, execCtx as never);
-      if (res.ok) execCtx.waitUntil(cache.put(req, res.clone()));
+      if (res.ok && res.headers.get('cache-control') !== 'no-store') execCtx.waitUntil(cache.put(req, res.clone()));
       return res;
     }
     return appFor(env, req.url).fetch(req, env, execCtx as never);

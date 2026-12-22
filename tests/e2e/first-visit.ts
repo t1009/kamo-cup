@@ -10,7 +10,7 @@ import { BASE, TOKEN, launchBrowser, noOverflow, say } from './kit.ts';
 const ALBUM_DELAY_MS = 800;
 
 /** 卵を割る（割れて卵の絵が消えるまで、ひびの字が変わるのを待ちながらたたく）。たたくのは卵の絵か、卵の下のボタン。 */
-async function hatch(page: Page, target = '[data-egg]'): Promise<void> {
+export async function hatch(page: Page, target = '[data-egg]'): Promise<void> {
   for (let k = 0; k < 8 && (await page.$('[data-egg]')); k++) {
     const before = (await page.textContent('[data-hint]').catch(() => null)) ?? '';
     await page.click(target).catch(() => null);
@@ -62,6 +62,9 @@ export async function firstScreenFlow(width: number): Promise<void> {
   assert.equal(await page.locator('[data-album]').count(), 0, '初めての人の卵の画面に「連続・実績・図鑑」の帯がある');
   assert.equal(await page.locator('[data-shop], [data-week]').count(), 0, '初めての人の卵の画面に、お店・今日の順位のボタンがある');
   assert.equal(await page.locator('[data-predict]').count(), 0, '初めての人の卵の画面に、予想レースの入口がある（D349）');
+  // 見出しは日付ではなく、このゲームの問いかけ（D387。得意を見抜くゲームだと、最初の画面で分かるように）
+  assert.match((await page.textContent('.first-head')) ?? '', /得意は、陸・水・空のどれ/, '初めての人の卵の見出しで、何を当てるゲームかが分からない');
+  assert.match((await page.textContent('.demo-race')) ?? '', /育てて走らせ、得意を見抜くゲーム/, 'レースの見本の下に、何のゲームかの1行がない');
   // 初めての人の上の帯は、言葉の切りかえだけ（D386。まだ使えない pt と「説明 ON」は、卵を割ってから）
   assert.equal(
     await page.locator('[data-pt-bar], [data-guide-toggle]').filter({ visible: true }).count(),
