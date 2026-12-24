@@ -1,0 +1,19 @@
+{
+  "name": "×",
+  "note": "大逃げの条件の印 ×（そろっていない。D390）。",
+  "legend": {
+    ".": null,
+    "s": "stone"
+  },
+  "rows": [
+    "ss.....ss",
+    "sss...sss",
+    ".sss.sss.",
+    "..sssss..",
+    "...sss...",
+    "..sssss..",
+    ".sss.sss.",
+    "sss...sss",
+    "ss.....ss"
+  ]
+}

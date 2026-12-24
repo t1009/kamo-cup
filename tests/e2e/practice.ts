@@ -3,6 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import { rulesFrom } from '../../src/core/duckrules.ts';
+import { class14Flow } from './class14.ts';
 import { BASE, addClock, jstDay, launchBrowser, noOverflow, say } from './kit.ts';
 import { openManual } from './manual.ts';
 
@@ -90,10 +91,12 @@ async function foodMeritFlow(width: number): Promise<void> {
   say(`${width}px: とくべつなエサの「いいこと」は1つずつちがい、あげたあとにも出る（D388）`);
 }
 
-/** 突発の出来事・エサ（D388）。時計を版12の日まで進めるので、前の版の日を試す流れのあと（いちばん最後）に流す。 */
+/** 突発の出来事・エサ（D388）と、クラスごとの距離・大逃げの○×（D390。版14は版12と同じ日から）。時計を版12の日まで進めるので、前の版の日を試す流れのあと（いちばん最後）に流す。 */
 export async function rules12Flows(): Promise<void> {
   await practiceFlow(390, 'kotsu');
   await practiceFlow(320, 'awase');
   await foodMeritFlow(390);
   await foodMeritFlow(320);
+  await class14Flow(390);
+  await class14Flow(320);
 }

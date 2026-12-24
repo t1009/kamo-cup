@@ -4,6 +4,7 @@
  * （強さ・順位の決まりは変えない）。画面とサーバーは同じこの計算を使うので、レースの再現はそろう。
  */
 import type { Weather } from './duckrace.ts';
+import { CLASS_COURSES_RULES, rulesFor } from './duckrules.ts';
 
 export interface WeekEvent {
   id: string;
@@ -24,6 +25,13 @@ export const EVENTS: readonly WeekEvent[] = [
   { id: 'hare', name: '晴れの週', note: '晴れのレースが多い週。ねぼすけは要注意', weather: 'hare' },
   { id: 'saka', name: '坂の町ウィーク', note: '坂の町コースが多い週。陸が得意なカモの出番', courses: ['saka'] },
 ];
+
+/** 版14（2区間のコース。D390）の日の、コースを寄せる週の文とコース（前のコースがなくなるので、始まりの区間で寄せる）。 */
+const EVENTS_V14: Readonly<Record<string, Partial<WeekEvent>>> = {
+  sora: { note: '空から始まるコースが多い週', courses: ['watari', 'umibe'] },
+  mizu: { note: '水から始まるコースが多い週', courses: ['hasuda', 'mizuumi'] },
+  saka: { name: '陸じまんウィーク', note: '陸から始まるコースが多い週。陸が得意なカモの出番', courses: ['kawabe', 'oka'] },
+};
 
 /** 1週の日数。 */
 const DAYS_PER_WEEK = 7;
@@ -46,7 +54,8 @@ export function weekStart(date: string): string {
 export function weekEvent(date: string): WeekEvent {
   const weeks = Math.floor((Date.parse(`${weekStart(date)}T00:00:00Z`) - Date.parse('2026-11-09T00:00:00Z')) / (DAYS_PER_WEEK * DAY_MS));
   const n = EVENTS.length;
-  return EVENTS[((weeks % n) + n) % n]!;
+  const event = EVENTS[((weeks % n) + n) % n]!;
+  return rulesFor(date) >= CLASS_COURSES_RULES ? { ...event, ...EVENTS_V14[event.id] } : event;
 }
 
 /** 次の日の日付。 */

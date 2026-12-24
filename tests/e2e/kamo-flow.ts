@@ -20,7 +20,7 @@ import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, noOverflow, say, to
 import { countsFlow } from './counts.ts';
 import { firstRaceMineFlow, firstScreenFlow } from './first-visit.ts';
 import { openManual } from './manual.ts';
-import { CUP500, USUAL_DAY, type CupDay } from './cup500.ts';
+import { CUP14, USUAL_DAY, type CupDay } from './cup14.ts';
 import { g1Pick } from './picks.ts';
 import { gapMatchesTable } from './race-clock.ts';
 import { rules12Flows } from './practice.ts';
@@ -917,7 +917,7 @@ async function cupFlow(width: number, n: number): Promise<void> {
  * KAMO CUP は、出走権をとったカモの最後の1戦（D227）: 版3の日に、G1 を勝つ手順をサーバーに送っておき（手順は core で探す）、
  * 画面で「次のレースへ」→ 出るかを聞くダイアログ（D257）→「まだ走る」ならいつもの札（出走権は残る）→ もどって「KAMO CUP に出る」
  * → 出走前の見出し「KAMO CUP（最後の1戦）」と10羽の出走表 → 出走 → 結果 → 引退（読み当て）。
- * @param day 試す日への進め方と、その日だけの確かめ（500m の3コースの日は CUP500。D389）
+ * @param day 試す日への進め方と、その日だけの確かめ（240m の3コースの日は CUP14。D390）
  */
 async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void> {
   await day.go();
@@ -1474,8 +1474,8 @@ try {
       await roomFlow(320);
     }
     if (!hourlyOnly || morning) await rules12Flows();
-    if (!hourlyOnly || kamocupOnly) await kamoCupFlow(320, CUP500);
-    if (!hourlyOnly || kamocupOnly) await kamoCupFlow(390, CUP500);
+    if (!hourlyOnly || kamocupOnly) await kamoCupFlow(320, CUP14);
+    if (!hourlyOnly || kamocupOnly) await kamoCupFlow(390, CUP14);
   }
   say('完了');
 } catch (e) {

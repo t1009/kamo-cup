@@ -12,10 +12,13 @@ import { adBreak, isMaidenEscape, parseAds, type AdsMode } from './ads.ts';
 import { raceHighlight } from '../../core/duckhighlight.ts';
 import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
 import { trx } from './trx.ts';
+import { wazaNote } from '../../core/duckwaza.ts';
 import { kotsuPips, wazaChips, wazaEffect, wazaRankTag } from './waza-view.ts';
 import { gradedRuleText } from './retire-view.ts';
 import { tomorrowHtml, tomorrowLineHtml, tomorrowOf, yesterdayHtml } from './tomorrow-view.ts';
 import { foodChip, foodChoices, foodFx, fxHtml, type Fx } from './food-chips.ts';
+import { playRate, playSpeed } from './race-speed.ts';
+import { oonigeCheckHtml, paceHintHtml } from './pace-hint.ts';
 import { fitFood, foodFitLine, foodGrowLine } from './food-fit.ts';
 import { growMarks, growthNews, mateOf, practiceFeel, practiceHtml, practiceTag } from './practice-view.ts';
 import { pendingRuns, setPendingRuns } from './pending-runs.ts';
@@ -50,14 +53,10 @@ import {
   raceCapOn,
   raceTacticOn,
   PACE_LABEL,
-  PACE_HINT,
   PACE_REVIEW,
   staminaReview,
   PACE_RULES,
   WEAK_RULES,
-  predictPace,
-  FINAL_TIP,
-  lengthTip,
   raceGapOn,
   simulateRace,
   trainingFeel,
@@ -84,7 +83,6 @@ import {
   WAZA_MAX,
   WAZA_NAME,
   WAZA_RANK,
-  WAZA_NOTE,
   STATS,
   STAT_ENDS,
   STAT_NAME,
@@ -171,7 +169,7 @@ import { MINI_H, MINI_W, playMini } from './mini.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { EGG_SCALE } from './egg-scale.ts';
 import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from './sound.ts';
-import { PAGE_PATH, PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
+import { PAGE_PATH, PAGE_TITLE, pageHtml, v14On, type PageKind } from './pages.ts';
 import { oddsMarks, simOdds } from '../../core/duckodds.ts';
 import { clockSec, clockText, clockTotal } from '../../core/duckclock.ts';
 import { sourceOf, viaOf, type SourceKind, type ViaKind } from '../../core/duckcount.ts';
@@ -1468,11 +1466,11 @@ function wazaRow(c: Career): string {
   const ws = c.waza ?? [];
   const ks = (Object.entries(c.kotsu ?? {}) as [Waza, number][]).filter(([, n]) => n > 0);
   return (
-    `<span class="dot">${tr('わざ')}</span><span class="small muted">${ws.length}/${WAZA_MAX}</span>${ws.length ? wazaChips(ws) : ks.length ? '' : `<span class="small muted">${tr('まだない（調教のコツやレースの出来事で覚えます）')}</span>`}` +
+    `<span class="dot">${tr('わざ')}</span><span class="small muted">${ws.length}/${WAZA_MAX}</span>${ws.length ? wazaChips(ws, rulesOfCareer(c)) : ks.length ? '' : `<span class="small muted">${tr('まだない（調教のコツやレースの出来事で覚えます）')}</span>`}` +
     ks
       .map(
         ([w, n]) =>
-          `<span class="tag kotsu" title="${esc(tr(WAZA_NOTE[w]))}">${tr('覚えかけ')} ${esc(tr(WAZA_NAME[w]))}<span class="kotsu-pips">${kotsuPips(n)}</span></span>`,
+          `<span class="tag kotsu" title="${esc(tr(wazaNote(w, rulesOfCareer(c))))}">${tr('覚えかけ')} ${esc(tr(WAZA_NAME[w]))}<span class="kotsu-pips">${kotsuPips(n)}</span></span>`,
       )
       .join('') +
     kuseChips(c.kuse ?? [])
@@ -1700,7 +1698,7 @@ function startDemoRace(canvas: HTMLCanvasElement, width: number): () => void {
       weather: opt.weather,
       colors: COLORS,
       width,
-      speed: () => DEMO_SPEED,
+      speed: () => DEMO_SPEED * playRate(opt.course),
       // ゴールで「1着は〇番！」（D336。5組のレビューの「ゴールしても着順が出ず、ただの動く背景」）
       onGoal: () => {
         const win = field[result.order[0]!];
@@ -1774,8 +1772,8 @@ function eggScreen(): void {
     }${dateParam ? `<div class="btns">${tr('<button class="btn dot" data-next-day>別の日の卵</button>')}</div>` : ''}
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
       <div class="small">${tr('毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ（1・2戦目で勝てば重賞へ）。重賞（G3・G2）で賞金をためると G1。G1 を勝つと KAMO CUP の出走権（最後の1戦）。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。衰えきっても引退。引退のあと、読み当てと引退カード。')}</div>
-      <ol class="guide"><li><b>${tr('得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
-        <li>${tr('調教は、そのコースで')}<b>${tr('いちばん長い区間')}</b>${tr('が効きやすい。前と同じ調教は、あきてやる気が下がる')}</li>
+      <ol class="guide"><li><b>${tr(v14On(date) ? '得意な区間があるコース' : '得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
+        <li>${tr('調教は、そのコースで')}<b>${tr(v14On(date) ? '通る区間' : 'いちばん長い区間')}</b>${tr('が効きやすい。前と同じ調教は、あきてやる気が下がる')}</li>
         <li><b>${tr('好物')}</b>${tr('でやる気が上がる。同じエサが続くとすねる。とくべつなエサは札の「使いどき」に')}</li>
         <li>${tr('L からは出走表の')}<b>${tr('作戦')}</b>${tr('を見る。先行が多いと「差し」が届く')}</li>
         <li>${tr('実況と調教のようすに')}<b>${tr('性格')}</b>${tr('が出る。引退の前に当てよう')}</li></ol>
@@ -2281,7 +2279,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       <div class="small muted adv trust-next">${px('heart', 1)} ${esc(trustNextText(trust))}</div>
       <div class="ok-row adv"><button type="button" class="btn yellow dot" data-t-ok hidden></button></div>
       <div class="small prep-tip adv" data-train-tip></div>
-      <div class="small tag-legend adv"><span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}<span class="lg rec dot">${tr('おすすめ')}</span>${tr('やる気・前の調教・信頼から、いま選ぶとよいもの')}</div>
+      <div class="small tag-legend adv">${opts.some((o) => recommendedTraining(o.course)) ? `<span class="lg rec dot">${tr('効く')}</span>${tr('今日のレースで速くなる')}` : ''}<span class="lg ex dot">${tr('読める')}</span>${tr('得意・苦手がはっきり分かる（次のレース選びに）')}<span class="lg rec dot">${tr('おすすめ')}</span>${tr('やる気・前の調教・信頼から、いま選ぶとよいもの')}</div>
       <div class="mini-box hide" data-mini-train><canvas data-c-train style="width:${MINI_W * miniScale()}px;height:${MINI_H * miniScale()}px"></canvas></div>
       <div class="feel" data-feel-train></div></section>
     <section class="frame step-box" data-step="3"><h2><span class="stepno dot">${PADDOCK_STEP.food}</span>${tr('エサをあげる')}</h2>
@@ -2482,7 +2480,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
           )
           .join('')}</div>
         <div class="small">${esc(tr(TACTIC_LABEL[tactic]))}${tr('：')}${esc(tr(TACTIC_NOTE[tactic]))}</div>
-        ${paceHintHtml(field, rulesOfCareer(c), option.course)}
+        ${oonigeCheckHtml(field, option.course)}${paceHintHtml(field, rulesOfCareer(c), option.course)}
         ${advice && rulesOfCareer(c) < PACE_RULES ? `<div class="small train-hint">${px('kuma', 1)}${esc(trx(advice.text))}${advice.pick !== tactic ? ` <button type="button" class="link small" data-tac-advice="${advice.pick}">${tr('「{t}」にする', { t: tr(TACTIC_LABEL[advice.pick]) })}</button>` : ''}</div>` : ''}</section>`
           : ''
       }
@@ -2940,9 +2938,6 @@ function count(
   }
 }
 
-/** レースの再生の速さ（1 で計算どおり。少しゆっくり見せて、追い上げや競り合いを見やすくする。D098）。 */
-const RACE_PLAY_SPEED = 0.8;
-
 /** 読みメモの判定を、言葉の札にする。 */
 const gradeHtml = (g: Grade) =>
   `<span class="grade g${g === '？' ? 0 : MARK_CLASS[g]} dot">${g === '◎' ? tr('得意') : g === '○' ? tr('ふつう') : g === '△' ? tr('苦手') : '？'}</span>`;
@@ -3152,7 +3147,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     ...(rc.going ? { going: rc.going } : {}),
     colors: COLORS,
     width,
-    speed: () => (fast ? RACE_PLAY_SPEED * 2 : RACE_PLAY_SPEED),
+    speed: () => playSpeed(rc.course) * (fast ? 2 : 1),
     onOrder: (order) => {
       orderEl.innerHTML = order
         .map(
@@ -3808,7 +3803,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= GUARD_NUDGE_RAISED) || guardLine() : ''}
       ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${myDuck(c.look, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('KAMO CUP であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
       <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${tr('<span class="muted">（得意と性格は引退カードにも載ります）</span>')}</h2>${bars}
-        <div class="small">${tr('得意な天気：')}<b>${tr(WEATHER_LABEL[c.ability.weather])}</b>　${tr('性格：')}<b>${traitNames}</b></div>${(c.waza ?? []).length ? `<div class="waza-row"><span class="dot">${tr('わざ')}</span>${wazaChips(c.waza ?? [])}</div>` : ''}${(c.kuse ?? []).length ? `<div class="waza-row"><span class="dot">${tr('くせ')}</span>${kuseChips(c.kuse ?? [])}</div>` : ''}
+        <div class="small">${tr('得意な天気：')}<b>${tr(WEATHER_LABEL[c.ability.weather])}</b>　${tr('性格：')}<b>${traitNames}</b></div>${(c.waza ?? []).length ? `<div class="waza-row"><span class="dot">${tr('わざ')}</span>${wazaChips(c.waza ?? [], rulesOfCareer(c))}</div>` : ''}${(c.kuse ?? []).length ? `<div class="waza-row"><span class="dot">${tr('くせ')}</span>${kuseChips(c.kuse ?? [])}</div>` : ''}
         <details class="tips ans-more"><summary class="dot">${tr('くわしく（性格と気質）')}</summary><div class="small traits-ans">${traitsHtml}</div>
         <div class="stat-ans"><div class="small muted">${tr('気質（生まれつき。両はしに得と損がある）')}</div>${STATS.map((s) => `<div class="sbar"><span class="dot">${tr(STAT_NAME[s])}</span><span class="small end">${tr(STAT_ENDS[s][0])}</span><span class="strack">${[-STAT_MAX, -1, 0, 1, STAT_MAX].map((x) => `<i class="${x === statOf(c.ability, s) ? 'on' : ''}"></i>`).join('')}</span><span class="small end">${tr(STAT_ENDS[s][1])}</span></div>`).join('')}</div></details></section>
       <section class="frame small">${tr('賞金')} ${c.prize} pt${tr('（1戦ごとに入っています）')} ${tr('＋ 珍しさ')} ${pt} pt${rank ? `<div class="muted">${esc(rank.note)}</div>` : ''}</section>
@@ -4075,20 +4070,6 @@ function todayBar(day: string): string {
   const g = goingOf(day);
   const ev = weekEvent(day);
   return `<div class="event-bar today-bar"><span class="dot ev-tag">${tr('今日のお知らせ')}</span><div class="tb-row"><b class="dot">${tr(ev.name)}</b><span class="small">${tr(ev.note)}</span></div><div class="tb-row"><span class="small muted">${tr('コース：')}</span><b class="dot">${tr(GOING_LABEL[g])}</b><span class="small">${g === 'ryo' ? tr('ふつうのコース') : tr('昨夜の雨・風で、{note}', { note: tr(GOING_NOTE[g]) })}</span></div></div>`;
-}
-
-/** 出走前の予想ペースの1行（版8から。D327。前に行く作戦の数と、どの作戦が有利になりやすいか）。 */
-function paceHintHtml(field: readonly Entrant[], rules: number, course: Course): string {
-  if (rules < PACE_RULES) return '';
-  const len = courseLength(course);
-  const p = predictPace(
-    field.map((e) => e.tactic),
-    len,
-  );
-  const fronts = field.filter((e) => isFront(e.tactic)).length;
-  // コースの長さと最後の区間のひとこと（D327。持ち主の「240m だとこのペースになりがち」「最後が空だと逆転しづらい」）
-  const tips = [lengthTip(len), FINAL_TIP[course.segments[course.segments.length - 1]!.kind]].filter((x) => x).map((x) => tr(x));
-  return `<div class="small pace-line dot" data-pace="${p}">${tr('予想ペース：{p}（前に行くカモ {n}羽）。{h}', { p: tr(PACE_LABEL[p]), n: fronts, h: tr(PACE_HINT[p]) })}</div><div class="small muted" data-course-tip>${tips.join(lang === 'en' ? '. ' : '。')}</div>`;
 }
 
 /** 出走前のカモの絵（見かけの顔と仕草の印。D164）。 */

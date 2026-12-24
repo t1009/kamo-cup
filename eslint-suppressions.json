@@ -749,9 +749,6 @@
     "sonarjs/no-nested-conditional": {
       "count": 5
     },
-    "sonarjs/no-nested-template-literals": {
-      "count": 1
-    },
     "sonarjs/reduce-initial-value": {
       "count": 1
     },
@@ -857,7 +854,7 @@
       "count": 23
     },
     "unicorn/prefer-at": {
-      "count": 8
+      "count": 7
     },
     "unicorn/prefer-code-point": {
       "count": 1
@@ -1659,7 +1656,7 @@
       "count": 16
     },
     "unicorn/prefer-at": {
-      "count": 11
+      "count": 10
     },
     "unicorn/prefer-dom-node-append": {
       "count": 8
@@ -1668,9 +1665,6 @@
       "count": 24
     },
     "unicorn/prefer-modern-dom-apis": {
-      "count": 1
-    },
-    "unicorn/prefer-native-coercion-functions": {
       "count": 1
     },
     "unicorn/prefer-query-selector": {
@@ -1689,7 +1683,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 177
+      "count": 174
     },
     "unicorn/require-css-escape": {
       "count": 8

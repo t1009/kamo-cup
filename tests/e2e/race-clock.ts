@@ -10,7 +10,7 @@ const MINUTE_SEC = 60;
 const ROUND_GAP_SEC = 0.01;
 
 /** 「1:31.2」「54.6」を秒にする。 */
-function toSec(text: string): number {
+export function toSec(text: string): number {
   const [head = '', tail] = text.trim().split(':', 2);
   return tail === undefined ? Number(head) : Number(head) * MINUTE_SEC + Number(tail);
 }

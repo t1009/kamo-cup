@@ -209,6 +209,14 @@ export function tacticAdvice(field: Entrant[], memo: Memo, rules = 2, lastKind?:
   return { pick: 'senko', text: '先行は1羽だけ。差しが届くほどペースは上がらないので、並んで「先行」が合いそう' };
 }
 
+/** 合いそう度の理由のうち、区間の長さの話（いちばん長い区間と、そのメモ。2つ並べば両方。D390）。 */
+function lengthWhy(memo: Memo, course: Course): string {
+  const top = [...new Set(longestSections(course))]; // 陸・水・陸・水のように、同じ区間が2度出るコースもある
+  if (top.length === SECTIONS.length) return '3つの区間が同じ長さ';
+  const named = top.map((kind) => `${SECTION_LABEL[kind]}（メモ ${memo.sections[kind].grade}）`).join('と');
+  return top.length === 1 ? `いちばん長いのは${named}` : `${named}が同じ長さ`;
+}
+
 /** 読みメモから見た、レースの合いそう度（区間の長さで重みをつける）。 */
 export function optionFit(memo: Memo, o: RaceOption): Fit {
   let known = 0;
@@ -224,18 +232,22 @@ export function optionFit(memo: Memo, o: RaceOption): Fit {
   if (known < FIT_KNOWN_MIN && w === '？')
     return { label: 'まだ分からない', mark: '？', why: memo.sectionsLocked ? 'ふれあうで信頼を1にすると出る' : 'まだ手がかりが少ない' };
   const v = (known ? sum / known : 0) * (known / courseLength(o.course)) + weatherBonus;
-  const longest = recommendedTraining(o.course);
-  const why = `${longest ? `いちばん長いのは${SECTION_LABEL[longest]}（メモ ${memo.sections[longest].grade}）` : '3つの区間が同じ長さ'}、${WEATHER_LABEL[o.weather]}（メモ ${w}）`;
+  const why = `${lengthWhy(memo, o.course)}、${WEATHER_LABEL[o.weather]}（メモ ${w}）`;
   if (v >= FIT_GOOD) return { label: '合いそう', mark: '◎', why };
   if (v >= 0) return { label: 'ふつう', mark: '○', why };
   return { label: '合わなさそう', mark: '△', why };
 }
 
+/** いちばん長い区間（同じ長さで並べば、並ぶ区間を全部。コースの順）。 */
+function longestSections(course: Course): Section[] {
+  const max = Math.max(...course.segments.map((g) => g.len));
+  return course.segments.filter((g) => g.len === max).map((g) => g.kind);
+}
+
 /** コースでいちばん長い区間（調教のおすすめ。当日の効果は区間の長さに比例して効く）。同じ長さで並ぶときは null。 */
 export function recommendedTraining(course: Course): Section | null {
-  const max = Math.max(...course.segments.map((g) => g.len));
-  const top = course.segments.filter((g) => g.len === max);
-  return top.length === 1 ? top[0]!.kind : null;
+  const top = longestSections(course);
+  return top.length === 1 ? top[0]! : null;
 }
 
 /** 区間の順位が「得意かも」の側か（上から3分の1。6羽なら2番目まで）。 */

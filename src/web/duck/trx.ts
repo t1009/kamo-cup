@@ -106,6 +106,10 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
     /^いちばん長いのは(.+?)（メモ (.)）、(.+?)（メモ (.)）$/,
     (m) => `Longest: ${L(m[1]!).toLowerCase()} (note ${m[2]}), ${L(m[3]!).toLowerCase()} (note ${m[4]})`,
   ],
+  [
+    /^(.+?)（メモ (.)）と(.+?)（メモ (.)）が同じ長さ、(.+?)（メモ (.)）$/,
+    (m) => `Equal: ${L(m[1]!).toLowerCase()} (note ${m[2]}) and ${L(m[3]!).toLowerCase()} (note ${m[4]}), ${L(m[5]!).toLowerCase()} (note ${m[6]})`,
+  ],
   [/^3つの区間が同じ長さ、(.+?)（メモ (.)）$/, (m) => `All sections equal, ${L(m[1]!).toLowerCase()} (note ${m[2]})`],
   // 結果の画面の決め手の1行（D315。「。」で分けて1つずつ訳す）
   [/^決め手は(陸|水|空)の区間（(\d+)位）$/, (m) => `Key: ${L(m[1]!)} (${ordinal(Number(m[2]))})`],

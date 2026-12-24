@@ -1664,6 +1664,21 @@ div.kotsu.learned {
 .rank-note {
   margin: 4px 16px 0;
 }
+/* 大逃げが残る条件の○×（D390） */
+.oonige-check {
+  margin-block: 8px;
+}
+.oonige-check ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.oonige-check li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 2px;
+}
 /* 作戦のボタンの、ふつうの言葉（D094） */
 .tac-btn {
   display: inline-flex;

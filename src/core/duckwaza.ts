@@ -5,8 +5,9 @@
  * D372（持ち主の「もうちょっと置いてほしい。50種類くらいで、よく出るわざ・稀に出るわざ」）で、10種類から50種類にし、
  * 出やすさの段（よく出る・ときどき・めったに出ない・まぼろし）をつけた。新しい40種類は決まりの版11（duckrules.ts）の卵から覚える。
  * 前の10種類の効き目は duckrace.ts に前のまま残す。覚え方とコツの選び方は、版10までの選び方もこのファイルにあり、前の日の卵を同じに再現する。
- * ほかのモジュールを読み込まない（duckrace.ts から読む。区間・天気などの型は、同じ字の並びをここにも書く）。
+ * 決まりの版の表（duckrules.ts）のほかは、モジュールを読み込まない（duckrace.ts から読む。区間・天気などの型は、同じ字の並びをここにも書く）。
  */
+import { CLASS_COURSES_RULES } from './duckrules.ts';
 
 /** 区間・天気・コースの状態・ペース（duckrace.ts の Section・Weather・Going・Pace と同じ字）。 */
 type Sec = 'run' | 'swim' | 'fly';
@@ -16,6 +17,8 @@ type Pace = 'slow' | 'mid' | 'high';
 
 /** 天気の種類の数（晴れ・雨・風。虹の羽）。 */
 const WEATHER_KINDS = 3;
+/** 区間の種類の数（陸・水・空）。 */
+const SECTION_KINDS = 3;
 /** 前の10種類（版10まで。並びは覚える順の決まりに使うので変えない）。 */
 export const WAZA_V1 = ['amekosha', 'kazeyomi', 'suashi', 'dash', 'serikachi', 'idaten', 'mizukaki', 'tsubasa', 'oobutai', 'okiagari'] as const;
 /** 版11で足した40種類。 */
@@ -145,6 +148,21 @@ const TABLE: Record<Waza, { name: string; note: string; rank: WazaRank }> = {
 export const WAZA_NAME = Object.fromEntries(WAZA.map((w) => [w, TABLE[w].name])) as Record<Waza, string>;
 /** わざの「覚え方 → 効き目」。 */
 export const WAZA_NOTE = Object.fromEntries(WAZA.map((w) => [w, TABLE[w].note])) as Record<Waza, string>;
+/** 版14で覚え方が変わるわざの「覚え方」（効き目は同じ）。 */
+const LEARN_NOTE_SHORT: Partial<Record<Waza, string>> = {
+  serikachi: '0.6秒差以内で1着',
+  norikae: '最初の区間より最後の区間の順位が上で、3着以内',
+  hitoritabi: '1.8秒以上の差で1着',
+  sanbyoshi: '陸・水・空の区間1位を、これまでにぜんぶとって、重賞で1着',
+  kawasemi: '水と空の境目があるコースで、水と空の区間がどちらも1位、1.8秒以上の差で1着',
+  densetsu: 'G1 を1.8秒以上の差で1着',
+  inazuma: '最初の区間がいちばん速く、3秒以上の差で1着',
+};
+/** わざの「覚え方 → 効き目」（その決まりの版の）。 */
+export function wazaNote(w: Waza, rules: number): string {
+  const learn = rules >= CLASS_COURSES_RULES ? LEARN_NOTE_SHORT[w] : undefined;
+  return learn === undefined ? WAZA_NOTE[w] : `${learn} →${WAZA_NOTE[w].split('→', 2)[1] ?? ''}`;
+}
 /** わざの出やすさの段。 */
 export const WAZA_RANK = Object.fromEntries(WAZA.map((w) => [w, TABLE[w].rank])) as Record<Waza, WazaRank>;
 
@@ -204,6 +222,11 @@ export const LEARN = {
   witsTop: 2,
 } as const;
 
+/**
+ * 版14の、着差の覚え方の数（計算の秒）。60〜180m のレースは着差が小さい。1着と2着の差が 0.3 秒以上になるのは 60m で1%・120m で1〜5%・180m で2〜5%、0.5 秒以上は、どれも 0.5% 以下（各クラス 約2,200レース。2戦目・ひと休み。1着がどのカモでも。D390）。
+ */
+export const LEARN_SHORT = { duelMargin: 0.1, bigWin: 0.3, hugeWin: 0.5 } as const;
+
 /** レースの出来事で覚えるわざを決める、そのレースとそれまでの事実（duckrace.ts の learnWaza が作る）。 */
 export interface WazaFacts {
   place: number;
@@ -236,6 +259,8 @@ export interface WazaFacts {
   ranks: Record<Sec, number>;
   /** コースの区間の並び。 */
   segs: readonly Sec[];
+  /** このレースまでに、1位をとったことのある区間の種類（版14の三拍子。D390）。 */
+  topKinds?: readonly Sec[];
   /** それまでのレースの着順・格（古い順）。 */
   prevPlaces: readonly number[];
   prevStages: readonly string[];
@@ -264,6 +289,8 @@ export const swimFlyEdge = (segs: readonly Sec[]): boolean =>
 const top3 = (f: WazaFacts): boolean => f.place <= LEARN.top3;
 /** 1着か。 */
 const win = (f: WazaFacts): boolean => f.place === 1;
+/** 重賞（G1・KAMO CUP も）か。 */
+const gradedStage = (f: WazaFacts): boolean => f.stage !== 'maiden' && f.stage !== 'yosen';
 /** 最初の区間で後ろの半分にいたか。 */
 const fromBack = (f: WazaFacts): boolean => (f.firstRank ?? 0) > f.size / 2;
 
@@ -307,11 +334,27 @@ export const WAZA_LEARN: Partial<Record<Waza, (f: WazaFacts) => boolean>> = {
   muhai: (f) => win(f) && f.careerStage === 'yosen' && f.prevPlaces.length > 0 && f.prevPlaces.every((p) => p === 1),
   suiriku: (f) => win(f) && f.ranks.run === 1 && f.ranks.swim === 1,
   densetsu: (f) => win(f) && f.stage === 'kessho' && (f.margin ?? 0) >= LEARN.bigWin,
-  fushicho: (f) => win(f) && f.stage !== 'maiden' && f.stage !== 'yosen' && f.prevStages.filter((s) => s === 'maiden').length >= LEARN.lateMaiden,
+  fushicho: (f) => win(f) && gradedStage(f) && f.prevStages.filter((s) => s === 'maiden').length >= LEARN.lateMaiden,
   meikyo: (f) => win(f) && f.stage === 'kessho' && f.wits >= LEARN.witsTop,
   inazuma: (f) => win(f) && f.firstBest && (f.margin ?? 0) >= LEARN.hugeWin,
   kinkuchi: (f) => win(f) && f.cup && f.photo,
 };
+
+/** 1着で、2着との差が sec（計算の秒）以上か。 */
+const wonBy = (f: WazaFacts, sec: number): boolean => win(f) && (f.margin ?? 0) >= sec;
+/** 版14で変わる覚え方（D390）。 */
+const WAZA_LEARN_SHORT: typeof WAZA_LEARN = {
+  serikachi: (f) => win(f) && f.margin !== undefined && f.margin <= LEARN_SHORT.duelMargin,
+  norikae: (f) => top3(f) && f.lastRank !== undefined && f.lastRank < (f.firstRank ?? 0),
+  hitoritabi: (f) => wonBy(f, LEARN_SHORT.bigWin),
+  sanbyoshi: (f) => win(f) && gradedStage(f) && new Set(f.topKinds).size === SECTION_KINDS,
+  kawasemi: (f) => wonBy(f, LEARN_SHORT.bigWin) && swimFlyEdge(f.segs) && f.ranks.swim === 1 && f.ranks.fly === 1,
+  densetsu: (f) => wonBy(f, LEARN_SHORT.bigWin) && f.stage === 'kessho',
+  inazuma: (f) => wonBy(f, LEARN_SHORT.hugeWin) && f.firstBest,
+};
+/** その決まりの版の、わざの覚え方の条件（レースの出来事で覚えないわざは undefined）。 */
+export const wazaLearn = (w: Waza, rules: number): ((f: WazaFacts) => boolean) | undefined =>
+  (rules >= CLASS_COURSES_RULES ? WAZA_LEARN_SHORT[w] : undefined) ?? WAZA_LEARN[w];
 
 /**
  * 版11の、わざの選び方の数。条件を満たしたら LEARN_CHANCE の見込みで覚え、満たしたわざの中から、段ごとの重みのくじで1つ
@@ -407,7 +450,7 @@ const WAZA_MIX = {
 export function pickWaza(f: WazaFacts, have: ReadonlySet<Waza>, rules: number, r: () => number): Waza[] {
   if (have.size >= WAZA_MAX) return [];
   if (rules >= WAZA50_RULES) {
-    const w = pickWazaV11(f, have, r);
+    const w = pickWazaV11(f, have, rules, r);
     return w ? [w] : [];
   }
   const can = WAZA_V1.filter((w) => WAZA_LEARN[w]?.(f) === true && !have.has(w));
@@ -425,12 +468,12 @@ export function pickWaza(f: WazaFacts, have: ReadonlySet<Waza>, rules: number, r
 }
 
 /** 版11の、このレースで覚えるわざ（覚えなければ null）。 */
-function pickWazaV11(f: WazaFacts, have: ReadonlySet<Waza>, r: () => number): Waza | null {
+function pickWazaV11(f: WazaFacts, have: ReadonlySet<Waza>, rules: number, r: () => number): Waza | null {
   if (r() < WAZA_PICK.flashChance) {
     const pool = WAZA.filter((w) => !have.has(w));
     return draw(pool, (w) => WAZA_PICK.flashWeight[WAZA_RANK[w]], r);
   }
-  const can = WAZA.filter((w) => !have.has(w) && WAZA_LEARN[w]?.(f) === true);
+  const can = WAZA.filter((w) => !have.has(w) && wazaLearn(w, rules)?.(f) === true);
   if (can.length === 0 || r() >= WAZA_PICK.learnChance) return null;
   const pick = draw(can, (w) => (LOOSE.has(w) ? WAZA_PICK.looseWeight : WAZA_PICK.weight[WAZA_RANK[w]] * (TUNE[w] ?? 1)), r);
   if (pick && LOOSE.has(pick) && r() >= WAZA_PICK.looseKeep) return null;

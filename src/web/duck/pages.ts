@@ -4,8 +4,7 @@
  * 運営者の名前と問い合わせ先は、サーバーの環境変数（KAMO_OPERATOR・KAMO_CONTACT）から差し込む（コードに書かない）。
  */
 import { PRACTICE_RULES } from '../../core/duckpractice.ts';
-import { rulesFor } from '../../core/duckrules.ts';
-import { KAMO_CUP_COURSES_RULES } from '../../core/duckcourse.ts';
+import { CLASS_COURSES_RULES, rulesFor } from '../../core/duckrules.ts';
 import { WAZA50_RULES } from '../../core/duckwaza.ts';
 import { GRADED_OUT_STREAK, gradedStreakRule } from '../../core/duckretire.ts';
 
@@ -68,12 +67,17 @@ const specialFoodsEn = (v12: boolean): string => (v12 ? SPECIAL_EN_V12 : SPECIAL
 /** その日（卵の日付）の卵が版12か（突発の出来事と、新しいエサの効き方。日付がなければ版12）。 */
 const v12On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= PRACTICE_RULES;
 
-/** その日（卵の日付）の KAMO CUP が、500m の3コースか（D389。日付がなければ版13）。 */
-const v13On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= KAMO_CUP_COURSES_RULES;
+/** その日（卵の日付）のレースが、クラスごとの距離（2区間のコースと、240m の KAMO CUP）か（D390。日付がなければ版14）。 */
+export const v14On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= CLASS_COURSES_RULES;
+/** 遊び方の、区間の話（版14のコースは区間が同じ長さなので、「いちばん長い区間」と「効く」の札がない。D390）。 */
+const sectionTip = (date: string | undefined): { pick: string; train: string } =>
+  v14On(date)
+    ? { pick: '得意な区間があるコース', train: 'そのコースにある区間（札の「速」）' }
+    : { pick: '得意な区間が長いコース', train: 'そのコースでいちばん長い区間（札の「効く」）' };
 
 /** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。date は今日の卵の日付（わざの文を版に合わせる）。 */
 export function pageHtml(kind: PageKind, operator: string, contact: string, en = false, date?: string): string {
-  if (en) return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date), v12On(date), v13On(date));
+  if (en) return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date), v12On(date), v14On(date));
   const v11 = v11On(date);
   const v12 = v12On(date);
   const streakRetire = streakRetireOn(date);
@@ -123,9 +127,9 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <h2>勝つためのコツ</h2>
         <p>育てた量だけでなく、<b>どのレースを選ぶか</b>と<b>やる気</b>が大きく効きます。</p>
         <ol class="guide">
-          <li><b>レース選びがいちばん大事</b>: 得意な区間が長いコースと、得意な天気の日を選ぶ。読みメモの「合いそう」が目安です</li>
+          <li><b>レース選びがいちばん大事</b>: ${sectionTip(date).pick}と、得意な天気の日を選ぶ。読みメモの「合いそう」が目安です</li>
           <li><b>はじめは読む</b>: まだ調教していない区間（札の「読める」）を試し、手ごたえ（◎○△）とレースの区間の順位から得意を探す。2戦目あたりで1回「ふれあう」と、信頼が1になり、読みメモに区間の得意・苦手と、レースの「合いそう」が出ます（その日の速さと伸びはないので、軽いレースのうちに）</li>
-          <li><b>調教は今日のレースに合わせる</b>: そのコースでいちばん長い区間（札の「効く」）。効き目はそのレースで大きく、ずっと残る伸びは少しです</li>
+          <li><b>調教は今日のレースに合わせる</b>: ${sectionTip(date).train}。効き目はそのレースで大きく、ずっと残る伸びは少しです</li>
           <li><b>同じことを続けない</b>: 前と同じ調教は、あきてやる気が下がる（札の「あきる」）。同じエサは3回目から、すねることがある（札の「すねる〇割」）。前と同じ調教になるとき、やる気がふつう以下なら「ひと休み」（今日の調子とやる気が上がる）、好調以上なら効く調教を続けてもよい</li>
           <li><b>やる気を保つ</b>: やる気は走り全体の速さに効きます。好物と勝ちで上がり、大きく負けると下がる</li>
           <li><b>とくべつなエサは「使いどき」に</b>: たとえば、おかゆはやる気が下がったとき。サイダーは、やる気が低くて好物がまだ分からないときや、好物が続いてすねそうなときのつなぎ。木の実は、やる気が絶好調でもう上がらない日に区間の調教をするとき。お祝いケーキは勝った直後${v12 ? '' : '（絶好調でなければ）'}。くせを直す組み合わせにも「使いどき」が出ます</li>
@@ -145,7 +149,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li><b>未勝利・L</b>: 1着で次のクラスへ。1・2戦目で勝てば、L をとばして重賞へ（そのときは5戦目までに重賞で勝てないと L に下がります）。</li>
           <li><b>重賞</b>: G3 か G2 を選ぶ。賞金（G3 の1着で2・G2 の1着で3・2着で1）が3たまると G1 へ。G2 を勝てばすぐ G1。</li>
           <li><b>G1</b>: 勝つと KAMO CUP（SG）の出走権。KAMO CUP は最後の1戦で、走ったら引退です（勝てば KAMO CUP 優勝）。出るかはレースの前に選べます。まだ出ないなら G1・G2・G3 を走りつづけて、あとで出られます（出る前に衰えきると、出られずに引退）。衰えきる前の最後の1戦で G1 を勝ったときも、そのあと KAMO CUP に1戦だけ出られます。</li>
-          <li>重賞と G1 は8羽立て。KAMO CUP は10羽立てで、人のカモが足りない枠は名物のカモ（G1 並みの強さ）が埋めます。${v13On(date) ? 'コースは3つで、どれも500m。陸・水・空のどれで終わるかがちがいます。' : ''}</li>
+          <li>重賞と G1 は8羽立て。KAMO CUP は10羽立てで、人のカモが足りない枠は名物のカモ（G1 並みの強さ）が埋めます。</li>${v14On(date) ? '\n          <li>距離は、未勝利戦が60mと120m、L・重賞・G1 が120mと180m。陸・水・空のうち2つを走ります。KAMO CUP は、陸・水・空が80mずつの240m。苦手な区間もためされます。</li>' : ''}
         </ul>
 
         <h2>引退するとき</h2>
@@ -309,7 +313,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 }
 
 /** 英語の版。規約とプライバシーは要約で、日本語の版を正とする。 */
-function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: boolean, streakRetire: boolean, v12: boolean, v13: boolean): string {
+function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: boolean, streakRetire: boolean, v12: boolean, v14: boolean): string {
   const who = operator || '(to be filled in before launch)';
   const ask = contact || '(to be filled in before launch)';
   switch (kind) {
@@ -352,9 +356,9 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: bool
         <h2>How to win</h2>
         <p>Not just how much you train: <b>which race you pick</b> and <b>motivation</b> matter a lot.</p>
         <ol class="guide">
-          <li><b>Picking the race matters most</b>: choose a course where its strong section is long, on its favorite weather. Look for "Good fit" in your notes</li>
+          <li><b>Picking the race matters most</b>: choose a course ${v14 ? 'that has its strong section' : 'where its strong section is long'}, on its favorite weather. Look for "Good fit" in your notes</li>
           <li><b>Read it first</b>: try sections you have not trained yet ("Reveal" tag) and find its strong section from the feel (◎○△) and its section ranks in races. Bond once around race 2: at trust 1, your notes show its strong and weak sections and races show "Good fit" (no speed or growth that day, so do it while races are easy)</li>
-          <li><b>Train for today's race</b>: the longest section of that course ("Boost" tag). The effect is big for that race; lasting growth is small</li>
+          <li><b>Train for today's race</b>: ${v14 ? 'a section of that course ("Spd" mark)' : 'the longest section of that course ("Boost" tag)'}. The effect is big for that race; lasting growth is small</li>
           <li><b>Don't repeat</b>: the same training as last time bores it and lowers motivation ("Bored" tag). The same food a third time in a row may make it sulk ("Sulk" tag). If you would repeat: when motivation is Normal or lower, Rest (better condition and motivation today); when it is Good or higher, keeping the Boost training is fine</li>
           <li><b>Keep motivation up</b>: it affects speed over the whole race. Favorites and wins raise it; big losses lower it</li>
           <li><b>Use special food when it says "Good now"</b>: for example, porridge when motivation is low; soda when motivation is low and you do not know its favorite yet, or as a bridge when its favorite would sulk; berries when motivation is already maxed and you train a section; cake right after a win${v12 ? '' : ' (unless motivation is already maxed)'}. Combos that fix a habit also show "Good now"</li>
@@ -374,7 +378,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: bool
           <li><b>Maiden and L</b>: a win moves you up. Win race 1 or 2 to skip L and jump to graded races (then no graded win by race 5 sends you back to L).</li>
           <li><b>Graded</b>: pick a G3 or G2. Earnings (G3 win 2, G2 win 3, 2nd place 1): at 3 you enter the G1. A G2 win gets you there at once.</li>
           <li><b>G1</b>: a win earns a KAMO CUP (SG) entry. The KAMO CUP is the final race; your duck retires after it (a win makes it a KAMO CUP champion). You choose before each race whether to enter. Not yet? Keep running G1, G2 and G3 races and enter later (if it fades first, it retires without the cup). A duck that wins a G1 in its very last race before fading also gets one KAMO CUP run.</li>
-          <li>Graded races and G1s run 8 ducks. The KAMO CUP runs 10, and empty seats are filled by house ducks (as strong as G1 winners).${v13 ? ' It has three courses, all 500 m, ending on land, water or sky.' : ''}</li>
+          <li>Graded races and G1s run 8 ducks. The KAMO CUP runs 10, and empty seats are filled by house ducks (as strong as G1 winners).</li>${v14 ? '\n          <li>Maiden races are 60 m or 120 m. L, graded races and G1s are 120 m or 180 m. Each uses two of land, water and sky. The KAMO CUP is 240 m: 80 m each of land, water and sky, so its weak section is tested too.</li>' : ''}
         </ul>
 
         <h2>When a duck retires</h2>

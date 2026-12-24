@@ -11,6 +11,9 @@
 const DAY_MS = 86_400e3;
 const DATE_LEN = 10;
 
+/** クラスごとの短い距離（コース・ペース・わざの覚え方・イベントの週）になる決まりの版（D390）。 */
+export const CLASS_COURSES_RULES = 14;
+
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
   // 版2（D198・D202・D204）: 育成レースに障害物（陸の石・水の流木）。未勝利戦にも作戦。今日の卵は1日の上限なし・成長の型と衰え・自分で引退・格上挑戦・G1 のあとも走る
@@ -40,8 +43,10 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: 11, from: '2026-12-21' },
   // 版12（D388）: 調教の突発の出来事（コツの日・併せ鴨）と、とくべつなエサを1つずつちがう効き方に（そろう調教も 40%UP → 60%UP）
   { version: 12, from: '2026-12-28' },
-  // 版13（D389）: KAMO CUP のコースを3種類・どれも500mに。版12を始める前に決めたので、同じ日から始める（版12だけの日はない）
+  // 版13（D389）: KAMO CUP のコースを3種類・どれも500mに。始まる前に版14で置きかえたので、版13だけの日はない（番号は、版13の画面が本番に出たので使い回さない）
   { version: 13, from: '2026-12-28' },
+  // 版14（D390）: クラスごとの距離（未勝利戦 60・120m、L・重賞・G1 120・180m）を2区間のコースで。KAMO CUP は陸・水・空が80mずつの240mで3種類
+  { version: CLASS_COURSES_RULES, from: '2026-12-28' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

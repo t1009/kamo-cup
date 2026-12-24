@@ -5,6 +5,7 @@
  * イベントの週に、そのコースを多く出す寄せ方（版5でコースの名前の番号が「okujo-360」になってから効いていなかった）も、版11から直す。
  */
 import { describe, expect, it } from 'vitest';
+import { eventCourse } from '../src/core/duckcourse.ts';
 import { weekEvent } from '../src/core/duckevent.ts';
 import {
   SECTIONS,
@@ -31,6 +32,19 @@ const kinds = (c: Course): string[] => c.segments.map((g) => g.kind);
 const DEBUT: RaceRecord = { stage: 'maiden', place: 3, training: 'run', splits: [1, 1, 1] };
 /** 版11で足したコース。 */
 const added = (): Course[] => coursesFor(V11).filter((c) => !VARIED_COURSES.includes(c));
+
+/** その日のおかわりの卵（人ごとのレース表）の2戦目の札（1戦目は札が1枚で、寄せない）で、イベントのコースが出た割合。 */
+const share = (day: string): number => {
+  const ids = weekEvent(day).courses ?? [];
+  let hit = 0;
+  let n = 0;
+  for (let k = 0; k < 400; k++)
+    for (const o of raceOptions({ ...newCareer(day, `ev${String(k)}`, 1), races: [DEBUT] }, `ev${String(k)}`)) {
+      n++;
+      if (ids.some((id) => o.course.id.startsWith(`${id}-`))) hit++;
+    }
+  return hit / n;
+};
 
 describe('版11のコースの偏りを直す（D374）', () => {
   it('版の始まる日と、その前の日を、決まりの表から引ける', () => {
@@ -84,22 +98,10 @@ describe('版11のコースの偏りを直す（D374）', () => {
   });
 
   it('イベントの週は、版11ならそのコースが多く出る（版10では寄っていなかった）', () => {
-    /** その日のおかわりの卵（人ごとのレース表）の2戦目の札（1戦目は札が1枚で、寄せない）で、イベントのコースが出た割合。 */
-    const share = (day: string): number => {
-      const ids = weekEvent(day).courses ?? [];
-      let hit = 0;
-      let n = 0;
-      for (let k = 0; k < 400; k++)
-        for (const o of raceOptions({ ...newCareer(day, `ev${String(k)}`, 1), races: [DEBUT] }, `ev${String(k)}`)) {
-          n++;
-          if (ids.some((id) => o.course.id.startsWith(`${id}-`))) hit++;
-        }
-      return hit / n;
-    };
-    // 版11の 12/28 の週は「空まつり」（屋上から飛び立つコース）
-    expect(weekEvent('2026-12-28').courses).toEqual(['okujo']);
-    // コースは16。寄せなければ 1/16 ほど。版10の 11/30 の週（用水路と川下り。12コースのうち2つ）は、寄せなければ 1/6 ほど
-    expect(share('2026-12-28')).toBeGreaterThan(0.12);
+    // 版11だけの週（12/21）はコースを寄せるイベントではないので、版11の寄せ方は、寄せるコースの引き方で確かめる（12/28 からの版14の週は duckcourse14.test.ts）
+    expect(eventCourse(coursesFor(V11), 'okujo', 11, 0)?.id).toMatch(/^okujo-/);
+    expect(eventCourse(coursesFor(V10), 'okujo', 10, 0)).toBeUndefined();
+    // コースは12。版10の 11/30 の週（用水路と川下りの2つ）は、寄せなければ 1/6 ほど
     expect(share('2026-11-30')).toBeLessThan(0.2);
   });
 });

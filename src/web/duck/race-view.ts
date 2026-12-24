@@ -9,6 +9,7 @@
  * - ゴール前は、先頭の集団に2倍でカットイン（ドット絵なので、拡大は整数倍の切りかえ）。ゴールのあとは引きの絵に戻す。
  */
 import type { Course, EffectKind, Entrant, Obstacle, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
+import { goalSlowM } from './race-speed.ts';
 import { PHOTO_FINISH_TICKS, TICKS_PER_SEC } from '../../core/duckclock.ts';
 import { boundaries, courseLength, kindAt, type Going } from '../../core/duckrace.ts';
 import { goalZoomBox } from './zoom.ts';
@@ -93,7 +94,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const { track, finish, events, effects } = o.result;
   const course = o.course;
   const bounds = boundaries(course);
-  // 全長とゴールの位置（D293。版5はコースによって 240〜420m。KAMO CUP は 500m。D389）
+  // 全長とゴールの位置（D293。版5からはコースによって 240〜420m。版14からは 60〜240m。D390）
   const RACE_LEN = courseLength(course);
   const FINISH_X = START_X + RACE_LEN * PX;
   const n = o.field.length;
@@ -559,7 +560,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     if (now >= pausedUntil) {
       const leaderP = Math.max(...o.field.map((_, i) => posAt(i, tick)));
       // ゴール前はスロー
-      const slow = leaderP > RACE_LEN - 22 && tick < firstFinish + 0.5 ? 0.45 : 1;
+      const slow = leaderP > RACE_LEN - goalSlowM(RACE_LEN) && tick < firstFinish + 0.5 ? 0.45 : 1;
       // 自分のカモにハプニングがおきたら、はじめの少しのあいだスロー（見のがさないように。D198）
       const hapSlow = meIdx >= 0 && effects.some((ef) => ef.i === meIdx && HAP_SLOW.has(ef.kind) && tick >= ef.from && tick < ef.from + 8) ? 0.5 : 1;
       tick += dt * TICKS_PER_SEC * (o.speed?.() ?? 1) * slow * hapSlow;

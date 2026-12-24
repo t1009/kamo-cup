@@ -51,7 +51,7 @@ import type { Clues } from './duckmemo.ts';
 
 import { weekEvent } from './duckevent.ts';
 import { TICKS_PER_SEC, clockTable } from './duckclock.ts';
-import { COURSES, SECTIONS, boundaries, courseById, courseLength, coursesFor, isEventCourse, kamoCupCoursesFor, kindAt } from './duckcourse.ts';
+import { COURSES, SECTIONS, boundaries, courseById, courseLength, coursesFor, eventCourse, kamoCupCoursesFor, kindAt, paceLength } from './duckcourse.ts';
 import type { Course, Section } from './duckcourse.ts';
 import { QUIRKS, QUIRK_NAME, type Quirk } from './duckquirk.ts';
 import { ALL_TACTICS, CPU_TACTIC_WEIGHT_V4, SIX_TACTICS_RULES, TACTICS, TACTIC_LABEL, forgotTactic, isFront, tacticsFor, type Tactic } from './ducktactic.ts';
@@ -742,8 +742,6 @@ export const PACE = {
   lenCenter: 330,
   lenStep: 60,
   lenPer: 0.5,
-  // これより長いコース（KAMO CUP の 500m だけ。D389）は、長さでペースを変えない。続きのまま押すと8割がスローになり、大逃げを選ぶだけで35%勝てた（10羽立て）
-  lenMax: 420,
   slow: 0.9,
   high: 1.9,
 } as const;
@@ -857,10 +855,9 @@ export const FINAL_TIP: Record<Section, string> = {
   swim: '最後が水のコースは、粘り比べ（持久力がものを言う）',
 };
 
-/** コースの長さの、出走前のひとこと（D327。ふつうの長さなら空）。 */
+/** コースの長さ（paceLength）の、出走前のひとこと（D327。ふつうの長さなら空）。 */
 export function lengthTip(raceLen: number): string {
   if (raceLen < PACE.lenCenter - PACE.lenStep) return '短いコースは、ペースが速くなりがち';
-  if (raceLen > PACE.lenMax) return 'KAMO CUP の500mは、前に行くカモの数でペースが決まる';
   if (raceLen > PACE.lenCenter + PACE.lenStep) return '長いコースは、ペースが落ち着きがち';
   return '';
 }
@@ -872,9 +869,8 @@ export const PACE_REVIEW: Record<Pace, string> = {
   high: '前がばてて、後ろから届く展開だった',
 };
 
-/** コースの長さの分のペースの押し（D327。短いほど＋。KAMO CUP の 500m は 0。D389）。 */
+/** コースの長さの分のペースの押し（D327。短いほど＋。長さは paceLength で読みかえたもの。D390）。 */
 function lenPush(raceLen: number): number {
-  if (raceLen > PACE.lenMax) return 0;
   return ((PACE.lenCenter - raceLen) / PACE.lenStep) * PACE.lenPer;
 }
 
@@ -1249,6 +1245,8 @@ export function simulateRace(
   const bounds = boundaries(course);
   // 全長（D293。版4まではどのコースも RACE_LEN）
   const raceLen = courseLength(course);
+  const gapUp = course.gapUp ?? 1;
+  // 最後の区間の種類（版8は、陸・空・水で直線の有利不利が変わる。D327）
   const lastKind = course.segments[course.segments.length - 1]!.kind;
   // 対戦のハンデ（D154）: 強いカモほど後ろからスタートする
   const pos = entrants.map((e) => -(e.back ?? 0));
@@ -1336,11 +1334,11 @@ export function simulateRace(
   const senkoCount = entrants.filter((e) => isFront(e.tactic)).length;
   // 版8（D327）: このレースのペース（前に行く作戦の重み＋運。運はほかの乱数の並びを変えないよう、別の乱数で）
   const paceOn = tacticShape >= PACE_RULES;
-  // 版8（D327）: 最後の区間の種類（陸・空・水で、直線の有利不利が変わる）
-  const finalKind = course.segments[course.segments.length - 1]!.kind;
   const pace: Pace | null = paceOn
     ? paceOf(
-        entrants.reduce((s, e) => s + (e.tactic ? PACE.weight[e.tactic] : 0), 0) + lenPush(raceLen) + (rng(seed ^ PACE_SALT)() - RAND_CENTER) * PACE.spread,
+        entrants.reduce((s, e) => s + (e.tactic ? PACE.weight[e.tactic] : 0), 0) +
+          lenPush(paceLength(course)) +
+          (rng(seed ^ PACE_SALT)() - RAND_CENTER) * PACE.spread,
       )
     : null;
   let paceSaid = false;
@@ -1699,9 +1697,10 @@ export function simulateRace(
         const d = (v - gapRef[sec] - (late ? apt * (1 - APT_WEIGHT_V11 / PACE_STRETCH_GAP) : 0)) * (late ? PACE_STRETCH_GAP : gapScale);
         // 頭打ち（D305）: 大きく離れた能力ほど、速さの差が伸びない（版8の直線は、頭打ちもゆるめる）
         const cap = late ? PACE_STRETCH_CAP : SPEED_GAP_CAP;
-        v = gapRef[sec] + (speedCap ? cap * Math.tanh(d / cap) : d);
+        v = gapRef[sec] + (speedCap ? cap * Math.tanh(d / cap) : d) * gapUp;
         // ためる分も頭打ちにする（大きく離れた能力の差が、直線でまとめて出ないように。D305）
-        if (evenApt && !late) aptBank[i] = aptBank[i]! + apt * (APT_WEIGHT_V11 - gapScale) * (d === 0 ? 1 : (APT_BANK_CAP * Math.tanh(d / APT_BANK_CAP)) / d);
+        if (evenApt && !late)
+          aptBank[i] = aptBank[i]! + gapUp * apt * (APT_WEIGHT_V11 - gapScale) * (d === 0 ? 1 : (APT_BANK_CAP * Math.tanh(d / APT_BANK_CAP)) / d);
         if (evenApt && late) {
           const off = aptBank[i]! * Math.min(1, (prog - STRETCH) / (1 - STRETCH));
           v += off - aptOff[i]!;
@@ -1710,7 +1709,7 @@ export function simulateRace(
       }
       // 版7（D319）: 作戦の位置どり。前半で作戦どおりの位置へ動き、直線でもとにもどる（差し引きゼロなので、勝ち負けのつり合いは版6のまま。差を縮める計算のあとに足すので、見える）
       if (tacticShape >= TACTIC_SHAPE_RULES) {
-        const off = pace ? paceOffset(e.tactic, prog, raceLen, pace, a.stamina, finalKind) : tacticOffset(e.tactic, prog, raceLen);
+        const off = pace ? paceOffset(e.tactic, prog, raceLen, pace, a.stamina, lastKind) : tacticOffset(e.tactic, prog, raceLen);
         v += off - shapeOff[i]!;
         shapeOff[i] = off;
       }
@@ -2206,7 +2205,7 @@ export function kamoCupOnly(c: Career): boolean {
   return hasKamoCupTicket(c) && c.date >= LAST_G1_CUP_FROM && c.races.length >= GROWTH[growthOf(c)].life;
 }
 
-/** KAMO CUP の札（コース・天気は、そのカモの種で決める。D227。版13からは500mの3コース。D389）。 */
+/** KAMO CUP の札（コース・天気は、そのカモの種で決める。D227。版14からは80m×3区間の3コース。D390）。 */
 function kamoCupOption(c: Career, playerKey: string): RaceOption {
   const card = `kamocup:${playerKey}:${c.date}:${c.eggNo}`;
   const r = rng(hashSeed(card));
@@ -2959,7 +2958,7 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   // 今週のイベント: その天気・コースが半分ほどの確率で出る（src/core/duckevent.ts）
   const ev = weekEvent(c.date);
   // その日に出るコース（版3から増える。D216）
-  const pool = coursesFor(c.date);
+  const pool = coursesFor(c.date, c.stage);
   const used = new Set<string>();
   const out: RaceOption[] = [];
   for (let k = 0; k < count; k++) {
@@ -2970,7 +2969,7 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     // 乱数は先に1回だけ引く（find の中で引くと、比べるたびに別の数になり、どれにも当たらないことがある）
     const pick = r();
     const fav = pickFavored ? favored[Math.floor(pick * favored.length)] : undefined;
-    const favoredCourse = fav === undefined ? undefined : pool.find((x) => isEventCourse(x, fav, rulesFor(c.date)));
+    const favoredCourse = fav === undefined ? undefined : eventCourse(pool, fav, rulesFor(c.date), pick * favored.length);
     let course = favoredCourse ?? pool[Math.floor(pick * pool.length)]!;
     while (used.has(course.id)) course = pool[Math.floor(r() * pool.length)]!;
     used.add(course.id);
@@ -3274,6 +3273,7 @@ function wazaFacts(c: Career, rec: RaceRecord): WazaFacts {
     lastBest: rec.lastBest === true,
     ranks: { run: ranks[0] ?? 0, swim: ranks[1] ?? 0, fly: ranks[2] ?? 0 },
     segs: (rec.course ? courseById(rec.course) : undefined)?.segments.map((g) => g.kind) ?? [],
+    topKinds: SECTIONS.filter((_, k) => [...c.races, rec].some((x) => x.clues?.sectionRanks?.[k] === 1)),
     prevPlaces: c.races.map((x) => x.place),
     prevStages: c.races.map((x) => x.stage),
     prevBad: !!previous && badPlace(previous.place, previous.clues?.size),

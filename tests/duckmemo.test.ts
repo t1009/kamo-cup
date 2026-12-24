@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { optionFit, raceReview, readMemo, recommendedTraining, sectionRanks, TRUST_MAX } from '../src/core/duckmemo.ts';
-import { COURSES, newCareer, nextField, simulateRace } from '../src/core/duckrace.ts';
+import { COURSES, newCareer, nextField, simulateRace, type Course } from '../src/core/duckrace.ts';
 
 const ike = COURSES.find((c) => c.id === 'ike')!;
 const yosui = COURSES.find((c) => c.id === 'yosui')!;
@@ -63,6 +63,22 @@ describe('読みメモ', () => {
     const m = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }, { sectionRanks: [5, 1, 5] }], TRUST_MAX);
     expect(optionFit(m, { course: yosui, weather: 'hare', seed: 1 }).label).toBe('合いそう');
     expect(optionFit(m, { course: saka, weather: 'hare', seed: 1 }).label).toBe('合わなさそう');
+  });
+
+  it('いちばん長い区間が並ぶコースの理由は、並ぶ区間の名前とメモを出す（2区間のコースで「3つの区間が同じ長さ」と出さない。D390）', () => {
+    const pair: Course = {
+      id: 'x',
+      name: 'x',
+      note: '',
+      segments: [
+        { kind: 'run', len: 60 },
+        { kind: 'swim', len: 60 },
+      ],
+    };
+    const m = readMemo([{ feel: { section: 'swim', mark: '◎' }, sectionRanks: [6, 1, 5] }, { sectionRanks: [5, 1, 5] }], TRUST_MAX);
+    const why = optionFit(m, { course: pair, weather: 'hare', seed: 1 }).why;
+    expect(why).toMatch(/^陸（メモ .）と水（メモ .）が同じ長さ、晴れ（メモ .）$/);
+    expect(optionFit(m, { course: ike, weather: 'hare', seed: 1 }).why).toMatch(/^3つの区間が同じ長さ、/);
   });
 
   it('おすすめの調教は、そのコースでいちばん長い区間', () => {
