@@ -839,7 +839,7 @@
       "count": 9
     },
     "unicorn/no-array-for-each": {
-      "count": 14
+      "count": 13
     },
     "unicorn/no-array-reduce": {
       "count": 6
@@ -872,7 +872,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 40
+      "count": 39
     }
   },
   "src/core/duckshop.ts": {
@@ -2378,9 +2378,6 @@
     "sonarjs/no-identical-functions": {
       "count": 3
     },
-    "sonarjs/reduce-initial-value": {
-      "count": 2
-    },
     "sonarjs/single-character-alternation": {
       "count": 1
     },
@@ -2391,12 +2388,6 @@
       "count": 2
     },
     "unicorn/dom-node-dataset": {
-      "count": 1
-    },
-    "unicorn/no-array-reduce": {
-      "count": 2
-    },
-    "unicorn/no-negated-condition": {
       "count": 1
     },
     "unicorn/no-process-exit": {
@@ -2418,7 +2409,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 21
+      "count": 19
     }
   },
   "tests/foodgrow.test.ts": {

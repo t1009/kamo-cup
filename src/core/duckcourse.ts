@@ -205,9 +205,24 @@ const BALANCED_COURSES: readonly Course[] = [
   ...BALANCE_SHAPES.map((c, k) => scaleCourse(c, VARIED_LENS[(ALL_COURSES.length + k) % VARIED_LENS.length]!)),
 ];
 
-/** コースを名前の番号で引く（前のコース・版5の距離のちがうコース・版11で足したコース。D293・D374）。 */
+/** KAMO CUP のコースの、はじめの2つの区間と、最後の区間の長さ（m。合わせて 500m）。最後を長くして、ゴール前の見せ場をつくる。 */
+const CUP_LEG = 150;
+const CUP_LAST_LEG = 200;
+/**
+ * KAMO CUP だけのコース（D389。持ち主の「コースは3種類で距離を500mに」）。朝・昼・夕の3つ。
+ * 始まりと終わりの区間が3つともちがい、3つを合わせると陸・水・空が同じ長さになる（どの得意も、3つに1つは最後が長い）。
+ */
+const KAMO_CUP_COURSES: readonly Course[] = [
+  { id: 'cup-akatsuki', name: 'あかつきコース', note: '最後の空が長い', kinds: ['run', 'swim', 'fly'] as const },
+  { id: 'cup-hinata', name: 'ひなたコース', note: '最後の陸が長い', kinds: ['swim', 'fly', 'run'] as const },
+  { id: 'cup-yunagi', name: 'ゆうなぎコース', note: '最後の水が長い', kinds: ['fly', 'run', 'swim'] as const },
+].map(({ kinds, ...c }) => ({ ...c, segments: kinds.map((kind, k) => ({ kind, len: k === kinds.length - 1 ? CUP_LAST_LEG : CUP_LEG })) }));
+/** KAMO CUP だけのコースが出る決まりの版（D389）。 */
+export const KAMO_CUP_COURSES_RULES = 13;
+
+/** コースを名前の番号で引く（前のコース・版5の距離のちがうコース・版11で足したコース・KAMO CUP のコース。D293・D374・D389）。 */
 export function courseById(id: string): Course | undefined {
-  return ALL_COURSES.find((c) => c.id === id) ?? BALANCED_COURSES.find((c) => c.id === id);
+  return [ALL_COURSES, BALANCED_COURSES, KAMO_CUP_COURSES].flat().find((c) => c.id === id);
 }
 /** 増えたコースが出る決まりの版（D216）。 */
 const MORE_COURSES_RULES = 3;
@@ -218,6 +233,11 @@ export function coursesFor(date: string): readonly Course[] {
   if (rulesFor(date) >= BALANCED_COURSES_RULES) return BALANCED_COURSES;
   if (rulesFor(date) >= VARIED_LEN_RULES) return VARIED_COURSES;
   return rulesFor(date) >= MORE_COURSES_RULES ? ALL_COURSES : COURSES;
+}
+
+/** その日（卵の日）の KAMO CUP（G1 を勝ったカモの最後の1戦）に出るコース。版12までは、その日のいつものコース。 */
+export function kamoCupCoursesFor(date: string): readonly Course[] {
+  return rulesFor(date) >= KAMO_CUP_COURSES_RULES ? KAMO_CUP_COURSES : coursesFor(date);
 }
 
 /** イベントの週に寄せるコース（ev のコースの元の番号）か。版11からは、版5の「元の番号-長さ」でも当てる（版10までは元の番号だけで、版5から寄っていなかった。D374）。 */

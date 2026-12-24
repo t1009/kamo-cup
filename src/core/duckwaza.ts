@@ -90,7 +90,7 @@ const TABLE: Record<Waza, { name: string; note: string; rank: WazaRank }> = {
   kazeyomi: { name: '風よみ', note: '風のレースで3着以内 → 風の日に速く、突風を味方にする', rank: 'common' },
   suashi: { name: 'ラストスパート', note: '最後の区間がいちばん速かった → 最後の区間で伸びる', rank: 'common' },
   dash: { name: 'スタートダッシュ', note: '最初の区間がいちばん速かった → 出だしが速い', rank: 'common' },
-  serikachi: { name: '競り勝ち', note: '0.4秒差以内で1着 → ゴール前の競り合いで粘る', rank: 'uncommon' },
+  serikachi: { name: '競り勝ち', note: '2.4秒差以内で1着 → ゴール前の競り合いで粘る', rank: 'uncommon' },
   idaten: { name: '走り名人', note: '走りこみのコツ → 陸で少し速い', rank: 'common' },
   mizukaki: { name: '水かき名人', note: '泳ぎこみのコツ → 水で少し速い', rank: 'common' },
   tsubasa: { name: '翼名人', note: '飛びこみのコツ → 空で少し速い', rank: 'common' },
@@ -115,7 +115,7 @@ const TABLE: Record<Waza, { name: string; note: string; rank: WazaRank }> = {
   moguri: { name: 'もぐり名人', note: '泳ぎこみのコツ（ときどき） → 水で、すぐ前にカモがいると速い', rank: 'uncommon' },
   kakku: { name: '滑空名人', note: '飛びこみのコツ（ときどき） → 後半の空で速い', rank: 'uncommon' },
   meiso: { name: 'めいそう', note: 'ひと休みのコツ（ときどき） → 出だしで落ち着いて速い', rank: 'uncommon' },
-  hitoritabi: { name: 'ひとり旅', note: '1秒以上の差で1着 → 先頭で後ろを大きく離すと、さらに速い', rank: 'uncommon' },
+  hitoritabi: { name: 'ひとり旅', note: '6秒以上の差で1着 → 先頭で後ろを大きく離すと、さらに速い', rank: 'uncommon' },
   makuri: { name: '追い上げ上手', note: '最初の区間で後ろの半分にいて1着 → 後ろにいると、中ほどで速い', rank: 'uncommon' },
   makenki: { name: '負けん気', note: '前のレースより着順を3つ以上上げて3着以内 → 並ばれると速い', rank: 'uncommon' },
   oomakuri: { name: '大逆転', note: '最初の区間で最下位から1着 → 最後の区間で後ろにいると、大きく速い', rank: 'rare' },
@@ -129,15 +129,15 @@ const TABLE: Record<Waza, { name: string; note: string; rank: WazaRank }> = {
   noroshi: { name: '反撃ののろし', note: '4着以下が2回続いたあとに1着 → 4着以下が2回続くと調子が上がる', rank: 'rare' },
   kawasemi: {
     name: 'カワセミ飛び',
-    note: '水と空の境目があるコースで、水と空の区間がどちらも1位、1秒以上の差で1着 → 水と空の境目のあとの区間で大きく速い',
+    note: '水と空の境目があるコースで、水と空の区間がどちらも1位、6秒以上の差で1着 → 水と空の境目のあとの区間で大きく速い',
     rank: 'rare',
   },
   muhai: { name: '無敗の誇り', note: '負けなしで重賞へ → 重賞と G1 で調子が上がる', rank: 'rare' },
   suiriku: { name: '水陸両用', note: '陸と水の区間がどちらも1位で1着 → 陸と水で少し速い', rank: 'rare' },
-  densetsu: { name: '伝説の羽ばたき', note: 'G1 を1秒以上の差で1着 → 重賞で調子が上がり、G1 と KAMO CUP ではもっと上がる', rank: 'legend' },
+  densetsu: { name: '伝説の羽ばたき', note: 'G1 を6秒以上の差で1着 → 重賞で調子が上がり、G1 と KAMO CUP ではもっと上がる', rank: 'legend' },
   fushicho: { name: '不死鳥', note: '未勝利戦を5戦以上かかって抜けて、重賞で1着 → 後半に後ろにいると、大きく速い', rank: 'legend' },
   meikyo: { name: '明鏡止水', note: 'とてもかしこいカモが G1 で1着 → 後半で速い', rank: 'legend' },
-  inazuma: { name: 'いなずま', note: '最初の区間がいちばん速く、2秒以上の差で1着 → 出だしとゴール前で速い', rank: 'legend' },
+  inazuma: { name: 'いなずま', note: '最初の区間がいちばん速く、12秒以上の差で1着 → 出だしとゴール前で速い', rank: 'legend' },
   nagareboshi: { name: 'ながれ星', note: 'ひらめきでだけ覚える → ゴール前で速い', rank: 'legend' },
   kinkuchi: { name: '金のくちばし', note: 'KAMO CUP をくちばしの差で1着 → 引退カードに残る記念のわざ', rank: 'legend' },
 };
@@ -175,21 +175,21 @@ const KOTSU_V11: Record<Drill, readonly Waza[]> = {
   fureai: [],
 };
 
-/** 覚え方の数（着順・差の秒・頭数など）。 */
-const LEARN = {
+/** 覚え方の数（着順・差の秒・頭数など）。差の秒は計算の秒で、上の説明の文には、レースの時計の秒（duckclock.ts の clockSec。D389）で書く。 */
+export const LEARN = {
   /** 「3着以内」の着順。 */
   top3: 3,
   /** 中だるみ知らず: どの区間もこの順位以内。 */
   steadyRank: 3,
   /** 乗りかえ上手: 区間の数がこれ以上のコース。 */
   manySegs: 4,
-  /** 競り勝ち: 2着との差（秒）。 */
+  /** 競り勝ち: 2着との差（計算の秒）。 */
   duelMargin: 0.4,
   /** にぎやか好き: 頭数がこれ以上。 */
   crowd: 8,
-  /** ひとり旅・伝説の羽ばたき: 2着との差（秒）がこれ以上。 */
+  /** ひとり旅・伝説の羽ばたき: 2着との差（計算の秒）がこれ以上。 */
   bigWin: 1,
-  /** いなずま: 2着との差（秒）がこれ以上。 */
+  /** いなずま: 2着との差（計算の秒）がこれ以上。 */
   hugeWin: 2,
   /** 負けん気: 前のレースから上げた着順の数。 */
   rise: 3,
@@ -209,7 +209,7 @@ export interface WazaFacts {
   place: number;
   /** 頭数。 */
   size: number;
-  /** 1着なら2着との差、そうでなければ1着との差（秒）。 */
+  /** 1着なら2着との差、そうでなければ1着との差（計算の秒）。 */
   margin: number | undefined;
   /** くちばしの差の1着か（実況の「くちばしの差」と同じ）。 */
   photo: boolean;

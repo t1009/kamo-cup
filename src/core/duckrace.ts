@@ -50,7 +50,9 @@ import {
 import type { Clues } from './duckmemo.ts';
 
 import { weekEvent } from './duckevent.ts';
-import { COURSES, SECTIONS, boundaries, courseById, courseLength, coursesFor, isEventCourse, kindAt, type Course, type Section } from './duckcourse.ts';
+import { TICKS_PER_SEC, clockTable } from './duckclock.ts';
+import { COURSES, SECTIONS, boundaries, courseById, courseLength, coursesFor, isEventCourse, kamoCupCoursesFor, kindAt } from './duckcourse.ts';
+import type { Course, Section } from './duckcourse.ts';
 import { QUIRKS, QUIRK_NAME, type Quirk } from './duckquirk.ts';
 import { ALL_TACTICS, CPU_TACTIC_WEIGHT_V4, SIX_TACTICS_RULES, TACTICS, TACTIC_LABEL, forgotTactic, isFront, tacticsFor, type Tactic } from './ducktactic.ts';
 /** コースの表と、その日に出るコースの決まりは duckcourse.ts（D374）。 */
@@ -64,9 +66,11 @@ export {
   courseById,
   courseLength,
   coursesFor,
+  kamoCupCoursesFor,
   kindAt,
   sectionOrder,
 } from './duckcourse.ts';
+export { TICKS_PER_SEC } from './duckclock.ts';
 export type { Course, Section, Segment } from './duckcourse.ts';
 export const SECTION_LABEL: Record<Section, string> = { run: '陸', swim: '水', fly: '空' };
 
@@ -355,10 +359,8 @@ export function goingOf(date: string): Going {
   return 'ryo';
 }
 
-/** 全長（どのコースも同じ。テンポを保つため）。 */
+/** 基準の全長（m。版4まではどのコースもこの長さ。いまは、作戦の位置や末脚の長さを決めるもと）。 */
 export const RACE_LEN = 300;
-/** 1秒あたりの tick 数（再生と区間タイムの表示）。 */
-export const TICKS_PER_SEC = 16;
 
 export interface RaceEvent {
   tick: number;
@@ -397,8 +399,8 @@ export interface RaceResult {
   /** 区間の種類ごとのタイム（秒）。[出走表の順][陸, 水, 空]（コースにない区間は 0） */
   splits: number[][];
   /**
-   * 表に出す区間タイム（秒。D276）。並びは splits と同じ。境目を通った時刻（スタートからの通算）を 0.1 秒で四捨五入してから差をとるので、
-   * 足すとゴールの時刻に合い、合計は着順どおりに並ぶ（splits は区間ごとに四捨五入していて、合計に誤差がたまる。読みメモの手がかりは前のまま splits で）。
+   * 表に出す区間タイム（レースの時計の秒。D276・D389。duckclock.ts の clockTable）。並びは splits と同じ。足すとゴールの時刻に合い、合計は着順どおりに並ぶ
+   * （splits は計算の秒を区間ごとに四捨五入していて、合計に誤差がたまる。読みメモの手がかりは前のまま splits で）。
    */
   table: number[][];
   events: RaceEvent[];
@@ -740,6 +742,8 @@ export const PACE = {
   lenCenter: 330,
   lenStep: 60,
   lenPer: 0.5,
+  // これより長いコース（KAMO CUP の 500m だけ。D389）は、長さでペースを変えない。続きのまま押すと8割がスローになり、大逃げを選ぶだけで35%勝てた（10羽立て）
+  lenMax: 420,
   slow: 0.9,
   high: 1.9,
 } as const;
@@ -856,6 +860,7 @@ export const FINAL_TIP: Record<Section, string> = {
 /** コースの長さの、出走前のひとこと（D327。ふつうの長さなら空）。 */
 export function lengthTip(raceLen: number): string {
   if (raceLen < PACE.lenCenter - PACE.lenStep) return '短いコースは、ペースが速くなりがち';
+  if (raceLen > PACE.lenMax) return 'KAMO CUP の500mは、前に行くカモの数でペースが決まる';
   if (raceLen > PACE.lenCenter + PACE.lenStep) return '長いコースは、ペースが落ち着きがち';
   return '';
 }
@@ -867,8 +872,9 @@ export const PACE_REVIEW: Record<Pace, string> = {
   high: '前がばてて、後ろから届く展開だった',
 };
 
-/** コースの長さの分のペースの押し（D327。短いほど＋）。 */
+/** コースの長さの分のペースの押し（D327。短いほど＋。KAMO CUP の 500m は 0。D389）。 */
 function lenPush(raceLen: number): number {
+  if (raceLen > PACE.lenMax) return 0;
   return ((PACE.lenCenter - raceLen) / PACE.lenStep) * PACE.lenPer;
 }
 
@@ -1948,16 +1954,7 @@ export function simulateRace(
     });
     return out.map((x) => Math.round((x / TICKS_PER_SEC) * SPLIT_ROUND) / SPLIT_ROUND);
   });
-  const table = cross.map((c) => {
-    const out = [0, 0, 0];
-    let prev = 0;
-    course.segments.forEach((s, k) => {
-      const at = Math.round((c[k]! / TICKS_PER_SEC) * SPLIT_ROUND);
-      out[SECTIONS.indexOf(s.kind)]! += at - prev;
-      prev = at;
-    });
-    return out.map((x) => x / SPLIT_ROUND);
-  });
+  const table = cross.map((c) => clockTable(c, course));
   events.sort((a, b) => a.tick - b.tick);
   return {
     track,
@@ -2209,11 +2206,11 @@ export function kamoCupOnly(c: Career): boolean {
   return hasKamoCupTicket(c) && c.date >= LAST_G1_CUP_FROM && c.races.length >= GROWTH[growthOf(c)].life;
 }
 
-/** KAMO CUP の札（コース・天気は、そのカモの種で決める。D227）。 */
+/** KAMO CUP の札（コース・天気は、そのカモの種で決める。D227。版13からは500mの3コース。D389）。 */
 function kamoCupOption(c: Career, playerKey: string): RaceOption {
   const card = `kamocup:${playerKey}:${c.date}:${c.eggNo}`;
   const r = rng(hashSeed(card));
-  const pool = coursesFor(c.date);
+  const pool = kamoCupCoursesFor(c.date);
   const course = pool[Math.floor(r() * pool.length)]!;
   const weather = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
   return { course, weather, seed: hashSeed(`race:${card}`), grade: 'kessho', cup: 0, going: goingOf(c.date) };
@@ -2375,7 +2372,7 @@ export interface RaceRecord {
   tactic?: Tactic;
   /** 勝ったほかの人のカモ（ゴースト）の数。 */
   beat?: number;
-  /** 1着なら2着との差、そうでなければ1着との差（秒）。わざの覚え方に使う。 */
+  /** 1着なら2着との差、そうでなければ1着との差（計算の秒。画面には clockSec を通す）。わざの覚え方に使う。 */
   margin?: number;
   /** 最初・最後の区間のタイムがいちばん速かったか。 */
   firstBest?: boolean;

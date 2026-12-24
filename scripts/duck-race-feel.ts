@@ -1,6 +1,7 @@
 /**
  * レースの手ざわりを測る（開発用）: 1着のタイム、1・2着の差、半分の地点の先頭が勝つ割合、勝ったカモが半分で4番手以下だった割合（逆転）、
  * 自分のカモが半分で4番手以下から1着になった割合。でたらめに選ぶ人と、読めた人（本当の能力を知っている）で比べる。
+ * 秒は計算の秒（画面の時計は、その6倍。D389）。
  * 使い方: tsx scripts/duck-race-feel.ts
  */
 import { bestSection, newCareer, raceOptions, RACE_LEN, TICKS_PER_SEC, type Career, type Food, type RaceOption } from '../src/core/duckrace.ts';

@@ -32,7 +32,7 @@ import {
   type Training,
 } from '../src/core/duckrace.ts';
 import { playTurn, validChoice, type TurnChoice } from '../src/core/duckturn.ts';
-import { PHOTO_FINISH_TICKS } from '../src/web/duck/race-aid.ts';
+import { PHOTO_FINISH_TICKS } from '../src/core/duckclock.ts';
 
 /** 本当の能力の合いかたの、区間の長さの単位（m）と、得意な天気の点。 */
 const FIT_LEN_M = 100;

@@ -2,6 +2,7 @@
  * 引退のエンディング（D212）の中身。持ち主の「エンディングがあっさりすぎる。もうちょっと演出を」。
  * 読み当ての問題ごとの〇×と、一生の思い出の行（デビュー・初勝利・昇級・見せ場・G1・走った数。D286）。画面の演出は src/web/duck/main.ts。
  */
+import { PHOTO_FINISH_TICKS, TICKS_PER_SEC } from './duckclock.ts';
 import { CLASS_LABEL, CLASS_ORDER, SECTIONS, classIndex, type Career, type Kuse, type RaceRecord, type Stage, type Waza } from './duckrace.ts';
 import type { QuizAnswer } from './duckturn.ts';
 
@@ -27,7 +28,7 @@ export interface Memory {
   /** 見せ場のレースの格と名前の番号（raceTitle で名前にする）。 */
   stage?: Stage;
   title?: number;
-  /** 着差（秒）。 */
+  /** 着差（計算の秒。画面には duckclock.ts の clockSec を通して出す）。 */
   margin?: number;
   /** 連勝の数。 */
   wins?: number;
@@ -35,10 +36,10 @@ export interface Memory {
   kuse?: Kuse;
 }
 
-/** 大差の勝ちとする着差（秒）。 */
+/** 大差の勝ちとする着差（計算の秒）。 */
 const BIG_WIN_SEC = 0.5;
-/** クチバシ差とする着差（秒）。 */
-const PHOTO_SEC = 0.1;
+/** クチバシ差とする着差（計算の秒。写真判定の札と同じ境目）。 */
+const PHOTO_SEC = PHOTO_FINISH_TICKS / TICKS_PER_SEC;
 /** 出だしでおくれたとする、最初の区間の速さの順位（これより下）。 */
 const COMEBACK_FIRST_RANK = 4;
 /** 連勝として出す数（これ以上）。 */

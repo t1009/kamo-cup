@@ -73,7 +73,6 @@ import {
   traitHint,
   motivationPrep,
   MOTIVATION_SPEED,
-  TICKS_PER_SEC,
   WEATHERS,
   FOOD_LABEL,
   PLAIN_FOODS,
@@ -174,6 +173,7 @@ import { EGG_SCALE } from './egg-scale.ts';
 import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from './sound.ts';
 import { PAGE_PATH, PAGE_TITLE, pageHtml, type PageKind } from './pages.ts';
 import { oddsMarks, simOdds } from '../../core/duckodds.ts';
+import { clockSec, clockText, clockTotal } from '../../core/duckclock.ts';
 import { sourceOf, viaOf, type SourceKind, type ViaKind } from '../../core/duckcount.ts';
 import { suggestName } from '../../core/ducknamesuggest.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
@@ -3234,9 +3234,9 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     return `<tr class="${e.isPlayer ? 'me' : ''}"><td class="dot">${k + 1}</td><td>${laneChip(e.lane)}</td><td>${esc(e.name)}</td>${kinds
       .map((s, j) => {
         const v = result.table[i]![SECTIONS.indexOf(s)]!;
-        return `<td class="r dot ${v === best[j] ? 'best' : ''}">${v.toFixed(1)}</td>`;
+        return `<td class="r dot ${v === best[j] ? 'best' : ''}">${clockText(v)}</td>`;
       })
-      .join('')}<td class="r dot total">${kinds.reduce((a, s) => a + result.table[i]![SECTIONS.indexOf(s)]!, 0).toFixed(1)}</td></tr>`;
+      .join('')}<td class="r dot total">${clockText(clockTotal(result.table[i]!))}</td></tr>`;
   });
   let betText = '';
   if (rc.odds && rc.crowd) {
@@ -3258,7 +3258,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     !demo && rc.outcome && c.stage !== 'kessho' && !up
       ? ptsHtml(rc.outcome.career, c.stage === 'junkessho' ? (GRADE_EARN[lastRec?.stage === 'g2' ? 'g2' : 'junkessho'][place - 1] ?? 0) : null)
       : '';
-  const gap = me >= 0 && place > 1 ? (result.finish[me]! - result.finish[result.order[0]!]!) / TICKS_PER_SEC : 0;
+  const gap = me >= 0 && place > 1 ? clockTotal(result.table[me]!) - clockTotal(result.table[result.order[0]!]!) : 0; // 表の合計の差と、いつも合う
   const before = rc.motivation ?? c?.motivation ?? 0;
   const after = motivationAfterRace(before, place, up, field.length, c && lastRec ? { ability: c.ability, rec: lastRec } : undefined);
   const happy = place === 1 || up;
@@ -3359,7 +3359,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     }
     ${demo ? betText : ''}
     ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(trx(l))}</div>`).join('') || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</section>` : ''}
-    <details class="frame splits-box" ${demo ? 'open' : ''}><summary class="dot">${tr('着順と区間タイム（秒）')}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}</summary>
+    <details class="frame splits-box" ${demo ? 'open' : ''}><summary class="dot">${tr('着順と区間タイム')}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}</summary>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}<td class="r dot total">${tr('合計')}</td></tr>${rows.join('')}</table>
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>
     ${demo ? '' : betText}
@@ -3545,7 +3545,7 @@ function runEnding(c: Career, quiz: QuizAnswer | null, done: () => void): () => 
       case 'comeback':
         return tr('{r}は、出だしでおくれながら差し切った', { r: race });
       case 'bigWin':
-        return tr('{r}で、{m}秒ちぎって圧勝', { r: race, m: (m.margin ?? 0).toFixed(1) });
+        return tr('{r}で、{m}秒ちぎって圧勝', { r: race, m: clockSec(m.margin ?? 0).toFixed(1) });
       case 'photoWin':
         return tr('{r}は、クチバシ差で勝ちきった', { r: race });
       case 'streak':

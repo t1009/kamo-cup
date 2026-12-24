@@ -62,9 +62,12 @@ describe('思い出の行を、そのカモだけの場面に（D286。持ち主
 
   it('見せ場: 大差の勝ち・クチバシ差の勝ち・出だしでおくれての差し切り・クチバシ差の2着・連勝・わざ・くせが直った', () => {
     expect(keys([rec('maiden', 1, { margin: 0.8 })])).toContain('bigWin');
-    expect(keys([rec('maiden', 1, { margin: 0.05 })])).toContain('photoWin');
+    expect(keys([rec('maiden', 1, { margin: 0.03 })])).toContain('photoWin');
     expect(keys([rec('maiden', 1, { margin: 0.3, firstRank: 5 })])).toContain('comeback');
-    expect(keys([rec('maiden', 2, { margin: 0.04 })])).toContain('photoLoss');
+    expect(keys([rec('maiden', 2, { margin: 0.03 })])).toContain('photoLoss');
+    // 写真判定（0.6 tick）より開いていれば、クチバシ差とは言わない（画面の時計で 0.4秒ほど。D389）
+    expect(keys([rec('maiden', 1, { margin: 0.06 })])).not.toContain('photoWin');
+    expect(keys([rec('maiden', 2, { margin: 0.06 })])).not.toContain('photoLoss');
     expect(keys([rec('maiden', 1, { margin: 0.3 }), rec('yosen', 1, { margin: 0.3 }), rec('yosen', 1, { margin: 0.3 })])).toContain('streak');
     expect(keys([rec('maiden', 3, { learned: ['dash'] })])).toContain('waza');
     expect(keys([rec('maiden', 3, { cured: ['deokure'] })])).toContain('cured');

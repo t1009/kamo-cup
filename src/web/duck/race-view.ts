@@ -9,9 +9,10 @@
  * - ゴール前は、先頭の集団に2倍でカットイン（ドット絵なので、拡大は整数倍の切りかえ）。ゴールのあとは引きの絵に戻す。
  */
 import type { Course, EffectKind, Entrant, Obstacle, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
-import { TICKS_PER_SEC, boundaries, courseLength, kindAt, type Going } from '../../core/duckrace.ts';
+import { PHOTO_FINISH_TICKS, TICKS_PER_SEC } from '../../core/duckclock.ts';
+import { boundaries, courseLength, kindAt, type Going } from '../../core/duckrace.ts';
 import { goalZoomBox } from './zoom.ts';
-import { PHOTO_FINISH_TICKS, leaderAhead, overlapNudge } from './race-aid.ts';
+import { leaderAhead, overlapNudge } from './race-aid.ts';
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
 
@@ -92,7 +93,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const { track, finish, events, effects } = o.result;
   const course = o.course;
   const bounds = boundaries(course);
-  // 全長とゴールの位置（D293。版5はコースによって 240〜420m）
+  // 全長とゴールの位置（D293。版5はコースによって 240〜420m。KAMO CUP は 500m。D389）
   const RACE_LEN = courseLength(course);
   const FINISH_X = START_X + RACE_LEN * PX;
   const n = o.field.length;

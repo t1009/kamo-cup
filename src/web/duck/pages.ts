@@ -5,6 +5,7 @@
  */
 import { PRACTICE_RULES } from '../../core/duckpractice.ts';
 import { rulesFor } from '../../core/duckrules.ts';
+import { KAMO_CUP_COURSES_RULES } from '../../core/duckcourse.ts';
 import { WAZA50_RULES } from '../../core/duckwaza.ts';
 import { GRADED_OUT_STREAK, gradedStreakRule } from '../../core/duckretire.ts';
 
@@ -67,9 +68,12 @@ const specialFoodsEn = (v12: boolean): string => (v12 ? SPECIAL_EN_V12 : SPECIAL
 /** その日（卵の日付）の卵が版12か（突発の出来事と、新しいエサの効き方。日付がなければ版12）。 */
 const v12On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= PRACTICE_RULES;
 
+/** その日（卵の日付）の KAMO CUP が、500m の3コースか（D389。日付がなければ版13）。 */
+const v13On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= KAMO_CUP_COURSES_RULES;
+
 /** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。date は今日の卵の日付（わざの文を版に合わせる）。 */
 export function pageHtml(kind: PageKind, operator: string, contact: string, en = false, date?: string): string {
-  if (en) return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date), v12On(date));
+  if (en) return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date), v12On(date), v13On(date));
   const v11 = v11On(date);
   const v12 = v12On(date);
   const streakRetire = streakRetireOn(date);
@@ -141,7 +145,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li><b>未勝利・L</b>: 1着で次のクラスへ。1・2戦目で勝てば、L をとばして重賞へ（そのときは5戦目までに重賞で勝てないと L に下がります）。</li>
           <li><b>重賞</b>: G3 か G2 を選ぶ。賞金（G3 の1着で2・G2 の1着で3・2着で1）が3たまると G1 へ。G2 を勝てばすぐ G1。</li>
           <li><b>G1</b>: 勝つと KAMO CUP（SG）の出走権。KAMO CUP は最後の1戦で、走ったら引退です（勝てば KAMO CUP 優勝）。出るかはレースの前に選べます。まだ出ないなら G1・G2・G3 を走りつづけて、あとで出られます（出る前に衰えきると、出られずに引退）。衰えきる前の最後の1戦で G1 を勝ったときも、そのあと KAMO CUP に1戦だけ出られます。</li>
-          <li>重賞と G1 は8羽立て。KAMO CUP は10羽立てで、人のカモが足りない枠は名物のカモ（G1 並みの強さ）が埋めます。</li>
+          <li>重賞と G1 は8羽立て。KAMO CUP は10羽立てで、人のカモが足りない枠は名物のカモ（G1 並みの強さ）が埋めます。${v13On(date) ? 'コースは3つで、どれも500m。陸・水・空のどれで終わるかがちがいます。' : ''}</li>
         </ul>
 
         <h2>引退するとき</h2>
@@ -305,7 +309,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 }
 
 /** 英語の版。規約とプライバシーは要約で、日本語の版を正とする。 */
-function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: boolean, streakRetire: boolean, v12: boolean): string {
+function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: boolean, streakRetire: boolean, v12: boolean, v13: boolean): string {
   const who = operator || '(to be filled in before launch)';
   const ask = contact || '(to be filled in before launch)';
   switch (kind) {
@@ -370,7 +374,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: bool
           <li><b>Maiden and L</b>: a win moves you up. Win race 1 or 2 to skip L and jump to graded races (then no graded win by race 5 sends you back to L).</li>
           <li><b>Graded</b>: pick a G3 or G2. Earnings (G3 win 2, G2 win 3, 2nd place 1): at 3 you enter the G1. A G2 win gets you there at once.</li>
           <li><b>G1</b>: a win earns a KAMO CUP (SG) entry. The KAMO CUP is the final race; your duck retires after it (a win makes it a KAMO CUP champion). You choose before each race whether to enter. Not yet? Keep running G1, G2 and G3 races and enter later (if it fades first, it retires without the cup). A duck that wins a G1 in its very last race before fading also gets one KAMO CUP run.</li>
-          <li>Graded races and G1s run 8 ducks. The KAMO CUP runs 10, and empty seats are filled by house ducks (as strong as G1 winners).</li>
+          <li>Graded races and G1s run 8 ducks. The KAMO CUP runs 10, and empty seats are filled by house ducks (as strong as G1 winners).${v13 ? ' It has three courses, all 500 m, ending on land, water or sky.' : ''}</li>
         </ul>
 
         <h2>When a duck retires</h2>

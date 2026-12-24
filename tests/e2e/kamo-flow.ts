@@ -20,10 +20,13 @@ import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, noOverflow, say, to
 import { countsFlow } from './counts.ts';
 import { firstRaceMineFlow, firstScreenFlow } from './first-visit.ts';
 import { openManual } from './manual.ts';
+import { CUP500, USUAL_DAY, type CupDay } from './cup500.ts';
+import { g1Pick } from './picks.ts';
+import { gapMatchesTable } from './race-clock.ts';
 import { rules12Flows } from './practice.ts';
 import { childEgg, guideToggle, quitMorningFlow, tomorrowNotice } from './tomorrow.ts';
 import { encodeBase64urlNoPadding as toB64url } from '@oslojs/encoding';
-import { careerV2, countsForRank, hasKamoCupTicket, kamoCupOnly, maidenLimit, newCareer, raceOptions, type Career } from '../../src/core/duckrace.ts';
+import { careerV2, countsForRank, hasKamoCupTicket, kamoCupOnly, maidenLimit, newCareer, type Career } from '../../src/core/duckrace.ts';
 import { SG_SIZE, SG_START_DELAY_MIN, nightless, sgDay, sgQualified } from '../../src/core/duckcup.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 
@@ -237,6 +240,7 @@ async function play(width: number): Promise<void> {
   await runOneRace(page, 0, width);
   // 着順と区間タイムに、合計の列（D233）
   assert.match((await page.textContent('table.splits')) ?? '', /合計/, '着順と区間タイムに合計がない');
+  await gapMatchesTable(page);
   await page.click('[data-next]');
   // 結果の「次へ」は、今日のカモの画面を通さず、そのまま次の出走前へ（D208。勝ち上がったときは、合間の画面から）
   if (await page.waitForSelector('[data-go]', { timeout: 1500 }).catch(() => null)) await page.click('[data-go]');
@@ -770,29 +774,6 @@ async function loginUi(width: number): Promise<void> {
   await browser.close();
 }
 
-/** 読みきった選び方（本当の能力から）。KAMO CUP の試験で、その日のうちに G1 へ上がるカモを探すのに使う。 */
-function oraclePick(c: Career, key: string): TurnChoice {
-  const opts = raceOptions(c, key);
-  const fit = (k: number) =>
-    opts[k]!.course.segments.reduce((a, g) => a + c.ability[g.kind] * g.len, 0) / 100 + (opts[k]!.weather === c.ability.weather ? 1.5 : 0);
-  let best = 0;
-  for (let k = 1; k < opts.length; k++) if (fit(k) > fit(best)) best = k;
-  const longest = opts[best]!.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
-  return { option: best, training: longest, food: c.ability.fav ?? 'aona', ...(c.stage !== 'maiden' ? { tactic: 'senko' as const } : {}) };
-}
-
-/** G1 クラスでは G1 の札を選ぶ、読みきった選び方（KAMO CUP（SG）に出られる、G1 を勝つカモを探す。D215）。 */
-function g1Pick(c: Career, key: string): TurnChoice {
-  if (c.stage !== 'kessho') return oraclePick(c, key);
-  const opts = raceOptions(c, key);
-  const k = Math.max(
-    0,
-    opts.findIndex((o) => o.grade === 'kessho'),
-  );
-  const longest = opts[k]!.course.segments.reduce((x, g) => (g.len > x.len ? g : x)).kind;
-  return { option: k, training: longest, food: c.ability.fav ?? 'aona', tactic: 'senko' };
-}
-
 /**
  * KAMO CUP（SG）（D215）: その日の昼に G1 を勝つ n 人を用意し、1人目の画面で申し込む。
  * n が10なら、のこりの9人が申し込んだところで組が決まり、15分後に発走 → 結果を見る。
@@ -936,9 +917,10 @@ async function cupFlow(width: number, n: number): Promise<void> {
  * KAMO CUP は、出走権をとったカモの最後の1戦（D227）: 版3の日に、G1 を勝つ手順をサーバーに送っておき（手順は core で探す）、
  * 画面で「次のレースへ」→ 出るかを聞くダイアログ（D257）→「まだ走る」ならいつもの札（出走権は残る）→ もどって「KAMO CUP に出る」
  * → 出走前の見出し「KAMO CUP（最後の1戦）」と10羽の出走表 → 出走 → 結果 → 引退（読み当て）。
+ * @param day 試す日への進め方と、その日だけの確かめ（500m の3コースの日は CUP500。D389）
  */
-async function kamoCupFlow(width: number): Promise<void> {
-  await toNextMorning();
+async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void> {
+  await day.go();
   while (!nightless(jstDay(await addClock(0)))) await toNextMorning();
   const week = jstDay(await addClock(0));
   let found: { pid: string; turns: TurnChoice[] } | null = null;
@@ -1000,10 +982,12 @@ async function kamoCupFlow(width: number): Promise<void> {
   assert.equal(await page.locator('[data-o]').count(), 1, 'KAMO CUP に出るのに、ほかの札もある');
   // KAMO CUP は SG（D264）: レースの札の格は「SG」
   assert.equal((await page.textContent('.race-opt .tag.grade'))?.trim(), 'SG', 'KAMO CUP のレースの札が SG でない');
+  await day.card?.(page, width);
   await page.click('[data-auto]');
   await page.waitForSelector('[data-skip]', { timeout: 30_000 });
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');
+  await day.result?.(page, width);
   assert.match((await page.textContent('[data-next]')) ?? '', /読み当てと引退カードへ/, 'KAMO CUP のあとに引退にならない');
   assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /^KAMO CUP 結果/, 'KAMO CUP の結果の見出しに格がついている');
   await noOverflow(page, `KAMO CUP の結果（${width}px）`);
@@ -1490,6 +1474,8 @@ try {
       await roomFlow(320);
     }
     if (!hourlyOnly || morning) await rules12Flows();
+    if (!hourlyOnly || kamocupOnly) await kamoCupFlow(320, CUP500);
+    if (!hourlyOnly || kamocupOnly) await kamoCupFlow(390, CUP500);
   }
   say('完了');
 } catch (e) {

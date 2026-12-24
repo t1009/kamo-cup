@@ -148,7 +148,7 @@ lines.push(`| 見るところ | 数 |`, `|---|---|`);
 lines.push(`| 先頭の入れかわり（1レースの平均。1割を過ぎてから） | ${(changes / N).toFixed(2)} 回 |`);
 lines.push(`| 直線の入り口（65%）で先頭のカモが勝つ | ${pct(stretchLeaderWins)} |`);
 lines.push(`| 勝ったカモの、直線の入り口での順位 | ${winnerRankAtStretch.map((x, i) => `${i + 1}番手 ${pct(x)}`).join('・')} |`);
-lines.push(`| 1着と2着の差（平均） | ${(marginSum / N).toFixed(2)} 秒 |`);
+lines.push(`| 1着と2着の差（平均。計算の秒） | ${(marginSum / N).toFixed(2)} 秒 |`);
 lines.push(`| ゴールで1着と2着が 1m 未満（鼻差・団子） | ${pct(close)} |`);
 lines.push(`| ゴールで1着と2着が 5m 以上（ちぎって勝つ） | ${pct(wide)} |`);
 lines.push(`| ゴールの瞬間の、先頭から最後方まで（平均） | ${(spreadSum / N).toFixed(1)} m |`, '');

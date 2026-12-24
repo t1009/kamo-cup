@@ -40,6 +40,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: 11, from: '2026-12-21' },
   // 版12（D388）: 調教の突発の出来事（コツの日・併せ鴨）と、とくべつなエサを1つずつちがう効き方に（そろう調教も 40%UP → 60%UP）
   { version: 12, from: '2026-12-28' },
+  // 版13（D389）: KAMO CUP のコースを3種類・どれも500mに。版12を始める前に決めたので、同じ日から始める（版12だけの日はない）
+  { version: 13, from: '2026-12-28' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;
