@@ -3425,3 +3425,35 @@ details.how-more[open] {
   padding-inline: 8px;
   font-size: 1.1em;
 }
+
+/* 結果の画面の「着順のわけ」（D392） */
+.why dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.why-row {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+.why-row dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.why-row b {
+  font-weight: normal;
+}
+.why-good {
+  color: var(--yellow);
+}
+.why-bad {
+  color: var(--sky);
+}
+.why-sum {
+  margin-block-start: 12px;
+  padding-block-start: 10px;
+  border-block-start: 2px solid var(--stone);
+}

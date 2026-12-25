@@ -8,6 +8,8 @@ import { openManual } from './manual.ts';
 
 /** 大逃げが残る条件の数。 */
 const OONIGE_CHECKS = 3;
+/** 着順のわけの行の数（D392）。 */
+const WHY_ROWS = 3;
 
 /** 版14の日の2戦目（1戦目は API で走る）を、大逃げで走る。 */
 export async function class14Flow(width: number): Promise<void> {
@@ -59,6 +61,10 @@ export async function class14Flow(width: number): Promise<void> {
   }
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]', { timeout: 15_000 });
+  // 着順のわけ（D392）: 力・調子・作戦の3行と、まとめの1行
+  assert.equal(await page.locator('[data-reason] [data-why]').count(), WHY_ROWS, '結果の画面に「着順のわけ」の3行がない');
+  assert.match((await page.textContent('[data-reason] h2')) ?? '', /\d着のわけ/);
+  assert.notEqual(((await page.textContent('[data-why-sum]')) ?? '').trim(), '', '「着順のわけ」のまとめがない');
   await noOverflow(page, `版14の日の結果（${String(width)}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/class14-result-${String(width)}.png`, fullPage: true });
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);

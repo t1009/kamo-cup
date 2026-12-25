@@ -1611,7 +1611,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 196
+      "count": 194
     },
     "sonarjs/no-nested-template-literals": {
       "count": 136
@@ -1623,7 +1623,7 @@
       "count": 12
     },
     "unicorn/consistent-existence-index-check": {
-      "count": 14
+      "count": 13
     },
     "unicorn/consistent-function-scoping": {
       "count": 13

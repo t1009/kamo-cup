@@ -52,9 +52,6 @@ import {
   raceGapAt,
   raceCapOn,
   raceTacticOn,
-  PACE_LABEL,
-  PACE_REVIEW,
-  staminaReview,
   PACE_RULES,
   WEAK_RULES,
   raceGapOn,
@@ -183,6 +180,7 @@ import { trainAdvice, trainTip, type TipContext } from '../../core/duckpreptip.t
 import { tailRun } from '../../core/streak.ts';
 import { refreshTips, trainAdviceHtml } from './preptip.ts';
 import { motivationTag, statusStripHtml, trustHearts } from './status.ts';
+import { reasonBox } from './reason-view.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
 import { INVITE_PT, DECOS, FRAME_COLORS, HAT_DECOS, STAGE_STYLES, hatOfDeco } from '../../core/duckshop.ts';
 import {
@@ -3272,9 +3270,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const senkoN = field.filter((e) => isFront(e.tactic)).length;
   // 版8（D327）: 走ったレースのペース
   const paceNow = result.pace;
-  // 版8（D327）: 自分のカモのスタミナのふりかえり（ばてた・前が壁で脚を余した・脚を余した・使いきった）
-  const staminaText = paceNow && me >= 0 ? staminaReview(result.staminaLeft?.[me] ?? 0, result.spentAt?.[me] ?? -1, place, (result.walled?.[me] ?? 0) > 0) : '';
-  const staminaLine = staminaText ? `${tr('。')}${tr(staminaText)}` : '';
+  // 着順のわけ（D392）: 作戦とペース・スタミナのふりかえりも、この枠に出す（版7までのペースのないレースは、前の1行のまま）
+  const reasonHtml = demo ? '' : reasonBox(field, result, me, rc.course, rc.weather, { place: placeStr(place), retired: retiredNow });
   // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
   const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length, place);
   const keyHtml = keyLine
@@ -3285,11 +3282,9 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     : '';
   const sixTactics = c !== null && tacticsFor(rulesOfCareer(c)).length > TACTICS.length;
   const extraReview = [
-    ...(rc.tactic
+    ...(rc.tactic && !paceNow
       ? [
-          paceNow
-            ? `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${tr('」。ペースは「{p}」。{r}', { p: tr(PACE_LABEL[paceNow]), r: tr(PACE_REVIEW[paceNow]) })}${staminaLine}`
-            : `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${sixTactics ? tr('」。このレースの前に行くカモは') : tr('」。このレースの先行は')}${senkoN}${tr('羽')}${senkoN >= SENKO_CROWD ? tr('（前が競り合ってばてやすい）') : ''}`,
+          `${tr('作戦は「')}${tr(TACTIC_LABEL[rc.tactic])}${sixTactics ? tr('」。このレースの前に行くカモは') : tr('」。このレースの先行は')}${senkoN}${tr('羽')}${senkoN >= SENKO_CROWD ? tr('（前が競り合ってばてやすい）') : ''}`,
         ]
       : []),
     // 性格の名前は、信頼が上がってから（D201。信頼が低いうちは、かけらが見えたことだけ。くわしくは実況と読みメモの手がかりで）
@@ -3312,7 +3307,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         ${retiredNow ? '' : `<div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : '↓'}</span>` : ''}</div>${after.note ? `<div class="small mot-note">${esc(tr(after.note))}</div>` : ''}`}</div></div>`
     }
     ${demo ? betText : ''}
-    ${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(trx(l))}</div>`).join('') || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</section>` : ''}
+    ${reasonHtml}${!demo ? `<section class="frame review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${[...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview].map((l) => `<div class="small">・${esc(trx(l))}</div>`).join('') || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</section>` : ''}
     <details class="frame splits-box" ${demo ? 'open' : ''}><summary class="dot">${tr('着順と区間タイム')}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}</summary>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}<td class="r dot total">${tr('合計')}</td></tr>${rows.join('')}</table>
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>

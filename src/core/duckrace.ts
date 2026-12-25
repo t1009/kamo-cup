@@ -240,7 +240,7 @@ export function withoutFoodMarks(a: Ability): Ability {
   return plain;
 }
 /** その天気で速いか（得意な天気。はちみつ湯のカモは、雨でも速い）。 */
-const likesWeather = (a: Ability, w: Weather): boolean => a.weather === w || (w === 'ame' && a.warm === true);
+export const likesWeather = (a: Ability, w: Weather): boolean => a.weather === w || (w === 'ame' && a.warm === true);
 /** 気質の値（記録されていない古いカモは 0）。 */
 export function statOf(a: Ability, s: Stat): number {
   return a[s] ?? 0;
@@ -404,8 +404,8 @@ export interface RaceResult {
    */
   table: number[][];
   events: RaceEvent[];
-  /** くせ・天気の出来事（絵で見せる）。from〜to は tick。 */
-  effects: { i: number; kind: EffectKind; from: number; to: number }[];
+  /** くせ・天気の出来事（絵で見せる）。from〜to は tick。helped は追い風の突風、slowed は飛び立つのをためらった汗（着順のわけに使う。D392）。 */
+  effects: { i: number; kind: EffectKind; from: number; to: number; helped?: true; slowed?: true }[];
   /** コースの障害物（決まりの版2の育成レースだけ。ほかは空）。 */
   obstacles: Obstacle[];
   /** コースの全長（m。D293。版4まではいつも RACE_LEN）。 */
@@ -989,7 +989,7 @@ const STAMINA_FADE = { base: 0.88, perStamina: 0.025 } as const;
 /** 毎 tick の速さのぶれの幅（まじめは半分）。 */
 const NOISE = { normal: 0.36, majime: 0.18 } as const;
 /** 天気で変わる速さ（雨の陸は遅く・雨の水と風の空は速い）と、得意な天気の速さ。 */
-const WEATHER_SPEED = { ameRun: 0.1, ameSwim: 0.05, kazeFly: 0.1, fav: 0.09 } as const;
+export const WEATHER_SPEED = { ameRun: 0.1, ameSwim: 0.05, kazeFly: 0.1, fav: 0.09 } as const;
 /** サイダーの出だし（D388）: コースのはじめの until（割合）まで、speed だけ速い。 */
 const FIZZ = { until: 0.3, speed: 0.25 } as const;
 /** コースの状態（D161）で変わる速さ: 陸の遅さ（基本と、体重1あたりの上乗せ）と、水の速さ。重・やや重。 */
@@ -1831,7 +1831,7 @@ export function simulateRace(
         if (next === 'fly' && hasTrait(a, 'kowagari') && r() < KOWAGARI.chance * (1 - KOWAGARI.wits * raceWits(a))) {
           slowUntil[i] = t + KOWAGARI.ticks;
           slowRate[i] = KOWAGARI.rate;
-          effects.push({ i, kind: 'sweat', from: t, to: t + KOWAGARI.sweat });
+          effects.push({ i, kind: 'sweat', from: t, to: t + KOWAGARI.sweat, slowed: true });
           sayTrait(t + 1, 'kitsune', i, 'kowagari', '飛び立つのをためらった……', 'sweat');
         }
       });
@@ -1857,7 +1857,7 @@ export function simulateRace(
         }
         if (!lucky && statOf(a, 'weight') <= -1) sayStat(t + 1, 'kitsune', i, 'weight', -1, '軽くて、風にあおられた！');
         if (statOf(a, 'weight') >= 1) sayStat(t + 1, 'kuma', i, 'weight', 1, 'どっしりしていて、突風にもぶれない');
-        effects.push({ i, kind: 'gust', from: t, to: t + GUST.ticks });
+        effects.push({ i, kind: 'gust', from: t, to: t + GUST.ticks, ...(lucky ? { helped: true as const } : {}) });
         say(t, lucky ? 'kuma' : 'kitsune', `突風！ ${name(i)}、${lucky ? '風に乗ってぐんぐん前へ！' : '押し戻された！'}`, undefined, undefined, 'gust');
       }
     }

@@ -1,0 +1,202 @@
+/**
+ * 着順のわけ（D392。持ち主の「ステータスと結果がよくわからんのよね」）のテスト。
+ * カモの力・今日の調子・作戦とペースが、出走したカモの中でどうだったかと、まとめの1行。
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  coursesFor,
+  nextField,
+  newCareer,
+  raceOptions,
+  simulateRace,
+  type Ability,
+  type Course,
+  type Entrant,
+  type RaceResult,
+  type Tactic,
+} from '../src/core/duckrace.ts';
+import { PLACE_FACTS, PLACE_TIPS, placeReason } from '../src/core/duckreason.ts';
+import { rulesFrom } from '../src/core/duckrules.ts';
+import { placeReasonHtml } from '../src/web/duck/reason-view.ts';
+import { EN } from '../src/web/duck/strings-en.ts';
+
+/** 陸と水が同じ長さのコース。 */
+const COURSE = coursesFor(rulesFrom(14)).find((c) => c.segments.length === 2 && c.segments.every((g) => g.kind !== 'fly'))!;
+const RIVAL_POWER = [3, 4, 5, 6, 7];
+
+/** 陸・水の力と調子だけを決めたカモ。 */
+const duck = (over: { power: number; cond: number; fly?: number; tactic?: Tactic; me?: boolean; weather?: Ability['weather'] }): Entrant => ({
+  name: 'd',
+  lane: 1,
+  look: 0,
+  ability: { run: over.power, swim: over.power, fly: over.fly ?? 1, stamina: 5, quirk: 'majime', weather: over.weather ?? 'kaze' },
+  cond: over.cond,
+  swing: 0,
+  tactic: over.tactic ?? 'jizai',
+  ...(over.me ? { isPlayer: true } : {}),
+});
+/** 相手5羽（力 3〜7・調子 -0.2〜+0.2）と自分の出走表。 */
+const field = (mine: { power: number; cond: number; fly?: number; tactic?: Tactic; weather?: Ability['weather'] }): Entrant[] => [
+  duck({ ...mine, me: true }),
+  ...RIVAL_POWER.map((power, i) => duck({ power, cond: (i - 2) / 10 })),
+];
+/** 自分が place 着の結果（ペースと出来事だけ入れたもの）。 */
+const result = (place: number, over: Partial<RaceResult> = {}): Pick<RaceResult, 'order' | 'pace' | 'effects' | 'events'> => {
+  const order = [1, 2, 3, 4, 5];
+  order.splice(place - 1, 0, 0);
+  return { order, pace: 'mid', effects: [], events: [], ...over };
+};
+/** 自分が place 着だったときの、着順のわけ。 */
+const reason = (mine: Parameters<typeof field>[0], place: number, over: Partial<RaceResult> = {}, course: Course = COURSE) =>
+  placeReason(field(mine), result(place, over), 0, course, 'hare');
+
+/** 力も調子もまんなかのカモが、tactic で pace のレースを走ったときの、作戦の見立て。 */
+const level = (tactic: Tactic, pace: RaceResult['pace']) => reason({ ...MID, tactic }, 3, { pace }).tactic;
+
+const STRONG = { power: 9, cond: 0 };
+const MID = { power: 5.5, cond: 0.05 };
+const WEAK = { power: 2, cond: 0 };
+
+/** 力のあるカモに、途中で1つ出来事があって4着だったときのまとめ。 */
+const factWith = (effect: Partial<RaceResult['effects'][number]>): string =>
+  reason(STRONG, 4, { effects: [{ i: 0, kind: 'gust', from: 5, to: 9, ...effect }] }).fact;
+/** 力のあるカモが、出だしで text と実況されて4着だったときのまとめ。 */
+const factLate = (text: string): string => reason(STRONG, 4, { events: [{ tick: 1, who: 'kitsune', text, i: 0 }] }).fact;
+
+describe('カモの力・今日の調子（D392）', () => {
+  it('力は、コースにある区間だけの速さで、出走したカモの中の何番目か', () => {
+    expect(reason(STRONG, 1)).toMatchObject({ size: 6, power: { rank: 1, level: 'good' } });
+    expect(reason({ ...WEAK, fly: 10 }, 6).power).toEqual({ rank: 6, level: 'bad' });
+    expect(reason(MID, 3).power).toEqual({ rank: 3, level: 'mid' });
+  });
+
+  it('調子は、出走前の調子とその日のぶれに、得意な天気の分も足す', () => {
+    expect(reason({ power: 5, cond: 0.3 }, 3).form).toEqual({ rank: 1, level: 'good' });
+    expect(reason({ power: 5, cond: -0.3 }, 3).form).toEqual({ rank: 6, level: 'bad' });
+    const plain = reason({ power: 5, cond: 0.05 }, 3).form.rank;
+    expect(reason({ power: 5, cond: 0.05, weather: 'hare' }, 3).form.rank).toBeLessThan(plain);
+  });
+});
+
+describe('作戦とペース（D392）', () => {
+  it('スローは前に行く作戦、ハイは後ろの作戦に合う。自在と平均ペースは「ふつう」', () => {
+    expect(level('nige', 'slow')).toBe('good');
+    expect(level('nige', 'high')).toBe('bad');
+    expect(level('oikomi', 'slow')).toBe('bad');
+    expect(level('oikomi', 'high')).toBe('good');
+    expect(level('senko', 'mid')).toBe('mid');
+    expect(level('jizai', 'high')).toBe('mid');
+  });
+
+  it('作戦を忘れたときは、本当に走った作戦で見る', () => {
+    const forgot = reason({ ...MID, tactic: 'nige' }, 3, { pace: 'high', forgot: [0], forgotAs: ['oikomi'] });
+    expect(forgot).toMatchObject({ ran: 'oikomi', tactic: 'good' });
+  });
+});
+
+describe('まとめの1行（D392）', () => {
+  it('負けたわけは、足りなかったものを言う', () => {
+    expect(reason({ power: 9, cond: -0.3 }, 4).fact).toBe('力は足りていた。今日は調子が悪かった');
+    expect(reason({ power: 2, cond: -0.3 }, 6).fact).toBe('力も調子も足りなかった');
+    expect(reason(WEAK, 5).fact).toBe('まだ力が足りない');
+    expect(reason({ ...STRONG, tactic: 'nige' }, 4, { pace: 'high' }).fact).toBe('力はあった。作戦がペースに合わなかった');
+    expect(reason(STRONG, 4, { effects: [{ i: 0, kind: 'trip', from: 5, to: 9 }] }).fact).toBe('力はあった。転んだのが響いた');
+    // ほかのカモが転んだことは、自分のわけにしない
+    expect(reason(STRONG, 4, { effects: [{ i: 2, kind: 'trip', from: 5, to: 9 }] }).fact).not.toContain('転んだ');
+  });
+
+  it('勝ったわけは、よかったものを言う', () => {
+    expect(reason({ power: 9, cond: 0.3 }, 1).fact).toBe('力も調子も上だった');
+    expect(reason(STRONG, 1).fact).toBe('力で勝った');
+    expect(reason({ power: 2, cond: 0.3 }, 1).fact).toBe('今日は調子のよさで勝てた');
+    // 力が下のほうでも勝つことがある。「まんなか」とは言わない
+    expect(reason(WEAK, 1).fact).toBe('レースの流れをつかんで勝った');
+  });
+
+  it('力が足りなくても上位なら、負けたわけにしない', () => {
+    expect(reason({ power: 2, cond: 0.3 }, 2).fact).toBe('力は足りなくても、調子のよさで上位に入った');
+  });
+
+  it('途中の出来事は、足が止まったものだけをわけにする。追い風の突風は言わない（レビューの指摘）', () => {
+    expect(factWith({})).toBe('力はあった。途中で足が止まったのが響いた');
+    expect(factWith({ helped: true })).toBe('勝てる力はある。今日はレースの流れが向かなかった');
+    // 汗は、びくびくしているだけのこともある。飛び立つのをためらったときだけ
+    expect(factWith({ kind: 'sweat' })).toBe('勝てる力はある。今日はレースの流れが向かなかった');
+    expect(factWith({ kind: 'sweat', slowed: true })).toBe('力はあった。途中で足が止まったのが響いた');
+  });
+
+  it('出遅れは「途中」と言わない。寝ぼけも、くせのない出遅れも', () => {
+    expect(factLate('1番 d、出遅れた！')).toBe('力はあった。出遅れたのが響いた');
+    expect(factLate('1番 d、出遅れた！ まだ寝ぼけてる？')).toBe('力はあった。出遅れたのが響いた');
+  });
+
+  it('力がまんなかのカモも、転んだら言う（「力はあった」とは言わない）', () => {
+    expect(reason(MID, 4, { effects: [{ i: 0, kind: 'trip', from: 5, to: 9 }] }).fact).toBe('転んだのが響いた');
+  });
+
+  it('スタミナのふりかえりと、まとめがつながる', () => {
+    expect(reason(STRONG, 4, { spentAt: [30], staminaLeft: [0] })).toMatchObject({
+      fact: '力はあった。最後にばてた',
+      stamina: 'スタミナが切れて、最後にばてた',
+    });
+    expect(reason(STRONG, 5, { spentAt: [-1], staminaLeft: [0.9], walled: [4] }).fact).toBe('力はあった。前が壁になって抜け出せなかった');
+    expect(reason(STRONG, 5, { spentAt: [-1], staminaLeft: [0.9], walled: [0] }).fact).toBe('力はあった。仕掛けが遅れて届かなかった');
+  });
+
+  it('作戦を忘れて合わなかったときは、選び方のせいにしない', () => {
+    const forgot = reason({ ...STRONG, tactic: 'oikomi' }, 4, { pace: 'high', forgot: [0], forgotAs: ['nige'] });
+    expect(forgot).toMatchObject({ tactic: 'bad', fact: '力はあった。作戦を忘れて、ペースに合わなかった', tip: '' });
+  });
+
+  it('本当のレースのどの着順でも、着順と食いちがわないまとめが出る。作戦のわけも、出来事のわけも出る', () => {
+    const seen = new Set<string>();
+    for (let k = 0; k < 400; k++) {
+      const key = `r${String(k)}`;
+      const egg = newCareer(k % 2 ? '2026-12-24' : rulesFrom(14), key);
+      // 2戦目からは作戦を選べる。強くして、重賞も走らせる
+      const c = {
+        ...egg,
+        stage: k % 3 ? ('junkessho' as const) : egg.stage,
+        ability: { ...egg.ability, run: 8, swim: 8, fly: 8 },
+        races: [{ stage: 'maiden' as const, place: 1, training: 'run' as const, splits: [] }],
+      };
+      const option = { ...raceOptions(c, key)[0]!, weather: (['hare', 'ame', 'kaze'] as const)[k % 3]! };
+      const { field: all } = nextField(c, key, 'run', option, 0, (['nige', 'oikomi', 'oonige'] as const)[k % 3]);
+      const raced = simulateRace(all, option.seed, option.course, option.weather, false, option.going ?? 'ryo', k % 2 ? 11 : 14);
+      const me = all.findIndex((entrant) => entrant.isPlayer);
+      const { fact } = placeReason(all, raced, me, option.course, option.weather);
+      seen.add(fact);
+      expect(PLACE_FACTS).toContain(fact);
+      if (raced.order[0] === me) expect(fact).not.toMatch(/足りない|足りなかった|悪かった|合わなかった|響いた|ばてた|壁|届かなかった/);
+      else expect(fact).not.toMatch(/勝った|勝てた/);
+      // 追い風に乗ったときだけなら、足が止まったとは言わない
+      if (
+        raced.events.some((event) => event.hap === 'gust' && event.text.includes(`${all[me]!.name}、風に乗って`)) &&
+        !raced.effects.some((x) => x.i === me && x.kind !== 'gust')
+      )
+        expect(fact).not.toContain('足が止まった');
+    }
+    for (const cause of ['ペースに合わなかった', '転んだ', '足が止まった', '出遅れた', 'ばてた'])
+      expect(
+        [...seen].some((x) => x.includes(cause)),
+        cause,
+      ).toBe(true);
+  });
+});
+
+describe('画面（D392）', () => {
+  it('3つの行と、まとめの1行。引退したカモには「次は」のすすめを出さない', () => {
+    const r = reason({ power: 2, cond: -0.3, tactic: 'nige' }, 6);
+    const html = placeReasonHtml(r, COURSE, { place: '6着', retired: false });
+    expect(html).toContain('6着のわけ');
+    expect(html.match(/data-why=/g)).toHaveLength(3);
+    expect(html).toContain('6番目');
+    expect(html).toContain(r.tip);
+    expect(r.tip).not.toBe('');
+    expect(placeReasonHtml(r, COURSE, { place: '6着', retired: true })).not.toContain(r.tip);
+  });
+
+  it('まとめとすすめに、英語がある', () => {
+    expect([...PLACE_FACTS, ...PLACE_TIPS].filter((s) => EN[s] === undefined)).toEqual([]);
+  });
+});

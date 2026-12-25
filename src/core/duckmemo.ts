@@ -318,6 +318,12 @@ export function raceKeyLine(
 export const ranksText = (ranks: readonly number[], gap = ' '): string =>
   SECTIONS.flatMap((s, i) => (ranks[i] ? [`${SECTION_LABEL[s]}${gap}${String(ranks[i])}位`] : [])).join('・');
 
+/** 作戦を忘れたカモが、かわりに走った作戦（忘れていなければ undefined。版10までは自在。D231・D375）。 */
+export function ranInstead(result: Pick<RaceResult, 'forgot' | 'forgotAs'>, me: number): Tactic | undefined {
+  const at = result.forgot?.indexOf(me) ?? -1;
+  return at === -1 ? undefined : (result.forgotAs?.[at] ?? 'jizai');
+}
+
 /**
  * レースのふりかえり（クマとキツネのひとこと）。見えた事実だけを短く書く（D201: 「得意かも」「苦手かも」の読みはプレイヤーにまかせる）。
  * 区間の順位は1行にまとめる。調教のヒント（いちばん長い区間）は残す。天気は結果の画面の札で分かるので書かない。
@@ -330,14 +336,9 @@ export function raceReview(field: readonly Entrant[], result: RaceResult, me: nu
   if (parts) lines.push(`区間の順位：${parts}（${field.length}羽中）`);
   // 作戦を忘れて自在で走った（D231。賢さを読む手がかり）。版11からは、性格に合う作戦で走る（D375。性格の手がかりにもなる）
   const plan = field[me]?.tactic;
-  const forgotAt = result.forgot?.indexOf(me) ?? -1;
-  const ranAs = result.forgotAs?.[forgotAt];
-  if (forgotAt >= 0 && plan && plan !== 'jizai')
-    lines.push(
-      ranAs
-        ? `作戦（${TACTIC_LABEL[plan]}）を忘れて、${TACTIC_LABEL[ranAs]}で走った（賢さと性格の手がかり）`
-        : `作戦（${TACTIC_LABEL[plan]}）を忘れて、自在で走った（賢さの手がかり）`,
-    );
+  const instead = ranInstead(result, me);
+  if (instead && plan && plan !== 'jizai')
+    lines.push(`作戦（${TACTIC_LABEL[plan]}）を忘れて、${TACTIC_LABEL[instead]}で走った（${result.forgotAs?.length ? '賢さと性格' : '賢さ'}の手がかり）`);
   if (trained) {
     const len = course.segments.filter((g) => g.kind === trained).reduce((a, g) => a + g.len, 0);
     const longest = recommendedTraining(course);
