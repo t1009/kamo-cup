@@ -21,12 +21,13 @@ if (!res.ok) {
 /** 来た元ごとの数（D320）。 */
 interface Funnel {
   open: number;
+  touch: number;
   hatch: number;
   race2: number;
   return: number;
 }
 const rows = (await res.json()) as { date: string; counts: Record<string, number>; rates: Record<string, number | null>; bySource?: Record<string, Funnel> }[];
-const cols = ['open', 'return', 'egg_view', 'egg_tap', 'land', 'land_play', 'hatch', 'race1', 'race2', 'retire', 'share', 'final_pick', 'duel_run'];
+const cols = ['open', 'return', 'touch', 'egg_view', 'egg_tap', 'land', 'land_play', 'hatch', 'race1', 'race2', 'retire', 'share', 'final_pick', 'duel_run'];
 /** 来た元（D270。5つの分け方）。 */
 const srcCols = ['src_x', 'src_sns', 'src_search', 'src_link', 'src_direct'];
 const rateCols = Object.keys(rows[0]?.rates ?? {});
@@ -39,14 +40,14 @@ for (const r of rows) process.stdout.write(`${r.date}  ${rateCols.map((c) => pad
 process.stdout.write(`\n来た元      ${srcCols.map((c) => pad(c, 11)).join('')}\n`);
 for (const r of rows) process.stdout.write(`${r.date}  ${srcCols.map((c) => pad(String(r.counts[c] ?? 0), 11)).join('')}\n`);
 
-// 来た元ごとの「開いた → 卵を割った → 2戦目 → 次の日も来た」（D320。?via= のしるしがある人は、しるしのほうに入る）
+// 来た元ごとの「開いた → さわった → 卵を割った → 2戦目 → 次の日も来た」（D320。?via= のしるしがある人は、しるしのほうに入る）
 process.stdout.write(`
-来た元ごと（開いた/卵/2戦目/次の日）
+来た元ごと（開いた/さわった/卵/2戦目/次の日。さわったは 2026-12-26 から）
 `);
 for (const r of rows) {
   const parts = Object.entries(r.bySource ?? {})
     .sort((a, b) => b[1].open - a[1].open)
-    .map(([k, f]) => `${k.replace(/^(via|src)_/, (_m, p: string) => (p === 'via' ? '#' : ''))} ${f.open}/${f.hatch}/${f.race2}/${f.return}`);
+    .map(([k, f]) => `${k.replace(/^(via|src)_/, (_m, p: string) => (p === 'via' ? '#' : ''))} ${f.open}/${f.touch}/${f.hatch}/${f.race2}/${f.return}`);
   process.stdout.write(`${r.date}  ${parts.join('  ') || '-'}
 `);
 }

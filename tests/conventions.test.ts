@@ -139,7 +139,7 @@ describe('コーディング規約（D177）', () => {
       'src/core/duckrace.ts': 3767,
       'src/server/kamo.ts': 1186,
       'src/server/kamocup.ts': 967,
-      'src/web/duck/main.ts': 6371,
+      'src/web/duck/main.ts': 6332,
       'tests/e2e/kamo-flow.ts': 1487,
       'tests/kamo-api.test.ts': 832,
     };

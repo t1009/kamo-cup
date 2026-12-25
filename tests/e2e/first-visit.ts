@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { BASE, TOKEN, launchBrowser, noOverflow, say } from './kit.ts';
+import { touchFlow } from './touch.ts';
 
 /** 図鑑の返事を遅らせる時間（ミリ秒）。そのあいだに、今日のカモを読みはじめるかを見る。 */
 const ALBUM_DELAY_MS = 800;
@@ -173,6 +174,7 @@ export async function firstRaceMineFlow(width: number): Promise<void> {
   await backFlow(page);
   await browser.close();
   await firstRequestsFlow();
+  await touchFlow();
   say(`${width}px: レース中、自分のカモの場所が canvas に出ている（D341）。1戦目の結果で「1戦目」を数える（D343）。「戻る」でゲームの外に出ない（D345）`);
 }
 

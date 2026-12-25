@@ -172,7 +172,9 @@ import { bgm, musicEnabled, play as sfx, soundOn, toggleMusic, toggleSe } from '
 import { PAGE_PATH, PAGE_TITLE, pageHtml, v14On, type PageKind } from './pages.ts';
 import { oddsMarks, simOdds } from '../../core/duckodds.ts';
 import { clockSec, clockText, clockTotal } from '../../core/duckclock.ts';
-import { sourceOf, viaOf, type SourceKind, type ViaKind } from '../../core/duckcount.ts';
+import { sourceOf, viaOf } from '../../core/duckcount.ts';
+import { count, sendCount } from './count.ts';
+import { afterTouch, firstTouch } from './touched.ts';
 import { suggestName } from '../../core/ducknamesuggest.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
@@ -2873,10 +2875,6 @@ function markLegend(): string {
   return `<span class="mark-legend">${tr('予想の印：')}${item('◎', 'いちばん強そう')}${item('○', '2番手')}${item('▲', '3番手')}${item('△', '穴')}</span><br>`;
 }
 
-/** 自動の見回り（検索エンジン・広告の審査・SNS のリンクの下見など）の名前。 */
-// 語の切れ目で見る（D275。「Cubot」のような端末の名前を外さないように。「preview」は人のブラウザにも入るので外した）
-const BOT_UA = /bot\/|bot;|\bbot\b|crawl|spider|slurp|mediapartners|lighthouse|facebookexternalhit|embedly|inspectiontool|googleother/i;
-
 /** 「開いた」を送った日（日本時間）。開いたまま日をまたいで戻ってきたら、その日の「開いた」も送る（D275）。 */
 let openedOn = '';
 /** この端末の時計での、いまの日本の日付（YYYY-MM-DD）。 */
@@ -2893,49 +2891,10 @@ function watchDayChange(): void {
     const today = jstToday();
     if (today === openedOn) return;
     openedOn = today;
-    count('open');
+    void afterTouch(firstTouch(globalThis), [sendCount('open')], () => count('touch'));
   };
   document.addEventListener('visibilitychange', again);
   window.addEventListener('pageshow', again);
-}
-
-/**
- * どこでやめているかを数える出来事を送る（D099。返事は待たない。送れなくても遊びは止めない）。
- * 1人1日1回だけ数えるので、何度呼んでもよい。
- */
-function count(
-  name:
-    | 'open'
-    | 'land'
-    | 'land_play'
-    | 'hatch'
-    | 'race1'
-    | 'race2'
-    | 'retire'
-    | 'share'
-    | 'final_pick'
-    | 'duel_run'
-    | 'egg_view'
-    | 'child_egg'
-    | 'egg_tap'
-    | SourceKind
-    | ViaKind,
-): void {
-  // 検索エンジンなどの自動の見回りは数えない（D270。人の数を見たいので）
-  if (BOT_UA.test(navigator.userAgent)) return;
-  // 自動操作のブラウザ（navigator.webdriver）も数えない（D303。画面の見えない自動のブラウザが、ブラウザのふりをして画面を動かし、人として数えに入っていた）
-  if (navigator.webdriver) return;
-  try {
-    void fetch('/api/kamo/ev', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name }),
-      keepalive: true,
-    }).catch(() => undefined);
-  } catch {
-    /* 数えられなくても遊びは続ける */
-  }
 }
 
 /** 読みメモの判定を、言葉の札にする。 */
@@ -5664,6 +5623,7 @@ function watchNetwork(): void {
 
 /** サーバーに鍵と今日の日付を聞いてから始める（ME_TIMEOUT_MS で返事がなければ「つながっていません」。つながったら戻る。D380）。 */
 async function boot(): Promise<void> {
+  const touched = firstTouch(globalThis); // さわったか（D391）。読み込み中にさわった人も数えるので、はじめから聞く
   // PWA（D148）: Service Worker とホーム画面に置く合図。サーバーを待たずに始める
   initPwa(lang, () =>
     noticeBar('update', tr('新しい版になりました。開き直すと、新しい画面になります'), { label: tr('開き直す'), onClick: () => location.reload() }),
@@ -5677,14 +5637,15 @@ async function boot(): Promise<void> {
   try {
     const res = await fetch('/api/kamo/me', { signal: AbortSignal.timeout(takeMeTimeout()), credentials: 'same-origin' });
     if (res.ok) {
-      count('open');
+      const sent = [sendCount('open')];
       openedOn = jstToday();
       // 来た元（D270。5つの分け方だけ。アドレスは送らない）。ログインから戻ったとき・通知から開いたときは来た元を数えない（D275）
       const qs = new URLSearchParams(location.search);
-      if (!qs.has('account') && !qs.has('from')) count(sourceOf(document.referrer, location.pathname, location.host));
+      if (!qs.has('account') && !qs.has('from')) sent.push(sendCount(sourceOf(document.referrer, location.pathname, location.host)));
       // 来た元のしるし（D320）: 投稿サイト・記事のリンクの ?via=itch など。決まったしるしだけ
       const via = viaOf(location.search);
-      if (via) count(via);
+      if (via) sent.push(sendCount(via));
+      void afterTouch(touched, sent, () => count('touch'));
       const me = (await res.json()) as { key?: unknown; today?: unknown; sns?: unknown; rules?: unknown };
       if (typeof (me as { operator?: unknown }).operator === 'string') operator = (me as { operator: string }).operator;
       // 決まりの版（D117）: サーバーのほうが新しければ、この画面は古い。開き直してもらう（古い決まりで走ると、サーバーではねられる）

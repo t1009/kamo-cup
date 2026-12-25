@@ -17,6 +17,6 @@ export async function countsFlow(): Promise<void> {
   // 時計を何日も進めるので、日ごとの人数を足し合わせる
   const n: Record<string, number> = {};
   for (const d of rep) for (const [k, v] of Object.entries(d.counts)) n[k] = (n[k] ?? 0) + v;
-  for (const k of ['open', 'hatch', 'race1', 'race2', 'retire', 'land', 'land_play']) assert.ok((n[k] ?? 0) >= 1, `人数が数えられていない: ${k}`);
+  for (const k of ['open', 'touch', 'hatch', 'race1', 'race2', 'retire', 'land', 'land_play']) assert.ok((n[k] ?? 0) >= 1, `人数が数えられていない: ${k}`);
   say(`人数: ${JSON.stringify(n)}`);
 }

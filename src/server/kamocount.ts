@@ -27,6 +27,7 @@ export const COUNT_EVENTS = [
   // D270（持ち主の「だめだったら何がダメだったのかとかわかるようにしていきたい」）
   'return', // 前の日にも開いた端末が、また開いた（次の日も来た。北極星。サーバーが open から数える）
   'egg_view', // 今日の卵の画面を見た（開いた → 卵を割った のあいだ）
+  'touch', // 画面に一度でもさわった（D391。さわらずに消えたのは自動の見回りの疑い。どこをさわったかは残さない）
   'egg_tap', // 卵を1回でもたたいた（D335。卵は4〜6回で割れる。たたかずに帰ったか、途中でやめたかを分ける）
   'child_egg', // 途中でやめた次の朝に、子の卵の画面から始まった（D387。この人は読み当てをしないかぎり retire に入らない）
   ...SOURCE_KINDS, // 開いたときの来た元（5つの分け方だけ）
@@ -37,10 +38,11 @@ const SERVER_ONLY: readonly CountEvent[] = ['return'];
 export type CountEvent = (typeof COUNT_EVENTS)[number];
 
 /** 来た元ごとにも数える出来事（D320。サーバーが「hatch:via_itch」のような名前で足す。画面からは送れない）。 */
-const BY_SOURCE: readonly CountEvent[] = ['hatch', 'race2', 'return'];
-/** 来た元ごとの数（開いた・卵を割った・2戦目・次の日も来た）。 */
+const BY_SOURCE: readonly CountEvent[] = ['touch', 'hatch', 'race2', 'return'];
+/** 来た元ごとの数（開いた・さわった・卵を割った・2戦目・次の日も来た）。 */
 export interface SourceFunnel {
   open: number;
+  touch: number;
   hatch: number;
   race2: number;
   return: number;
@@ -48,6 +50,8 @@ export interface SourceFunnel {
 
 /** 1人1日1回を見分ける記録を残す日数。 */
 const SEEN_KEEP_DAYS = 3;
+/** 「さわった」を数えはじめた日（D391）。前の日は 0 人ではなく、数えていない。 */
+const TOUCH_FROM = '2026-12-26';
 /** 管理の集計で一度に見られる日数の上限 */
 const REPORT_DAYS_MAX = 60;
 
@@ -136,10 +140,10 @@ export interface CountRow {
   bySource: Record<string, SourceFunnel>;
 }
 
-/** 1日分の行から、来た元ごとの数（開いた・卵を割った・2戦目・次の日も来た）をまとめる（D320）。 */
+/** 1日分の行から、来た元ごとの数（開いた・さわった・卵を割った・2戦目・次の日も来た）をまとめる（D320）。 */
 function sourceFunnels(rows: readonly { name: string; n: number }[]): Record<string, SourceFunnel> {
   const out: Record<string, SourceFunnel> = {};
-  const at = (src: string) => (out[src] ??= { open: 0, hatch: 0, race2: 0, return: 0 });
+  const at = (src: string) => (out[src] ??= { open: 0, touch: 0, hatch: 0, race2: 0, return: 0 });
   for (const r of rows) {
     const [stage, src] = r.name.split(':');
     if (src !== undefined && (BY_SOURCE as readonly string[]).includes(stage ?? '')) at(src)[stage as keyof SourceFunnel] = Number(r.n);
@@ -170,6 +174,7 @@ export async function countReport(ctx: GameCtx, today: string, days: number): Pr
       bySource: sourceFunnels(rows.filter((r) => r.date === date)),
       rates: {
         '着地→遊ぶ': rate('land', 'land_play'),
+        '開いた→さわった': date < TOUCH_FROM ? null : rate('open', 'touch'),
         '開いた→卵': rate('open', 'hatch'),
         '卵→1戦目': rate('hatch', 'race1'),
         '1戦目→2戦目': rate('race1', 'race2'),

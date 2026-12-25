@@ -1653,7 +1653,7 @@
       "count": 1
     },
     "unicorn/no-useless-undefined": {
-      "count": 16
+      "count": 15
     },
     "unicorn/prefer-at": {
       "count": 10

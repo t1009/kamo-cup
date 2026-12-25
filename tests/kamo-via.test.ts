@@ -43,10 +43,10 @@ describe('来た元のしるし（D320）', () => {
     await countEvent(ctx, B, '2026-11-25', { name: 'hatch' });
     await countEvent(ctx, B, '2026-11-25', { name: 'hatch' });
     const [today] = await countReport(ctx, '2026-11-25', 1);
-    expect(today!.bySource.via_itch).toEqual({ open: 1, hatch: 1, race2: 1, return: 0 });
-    expect(today!.bySource.src_search).toEqual({ open: 1, hatch: 1, race2: 0, return: 0 });
+    expect(today!.bySource.via_itch).toEqual({ open: 1, touch: 0, hatch: 1, race2: 1, return: 0 });
+    expect(today!.bySource.src_search).toEqual({ open: 1, touch: 0, hatch: 1, race2: 0, return: 0 });
     // しるしのある人は、しるしのほうにだけ足す
-    expect(today!.bySource.src_direct).toEqual({ open: 1, hatch: 0, race2: 0, return: 0 });
+    expect(today!.bySource.src_direct).toEqual({ open: 1, touch: 0, hatch: 0, race2: 0, return: 0 });
   });
 
   it('次の日も来たは、前の日に開いたときの来た元に足す', async () => {
