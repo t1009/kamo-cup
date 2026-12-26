@@ -77,7 +77,7 @@ describe('のちの G1 級（D406）', () => {
       }
   });
 
-  it('G1 と、前の日の卵には出ない（G1 には今日の本命がいる）', () => {
+  it('G1 と、前の日の卵には出ない（G1 には今日の強敵がいる）', () => {
     expect(rate(fields(300, 'kessho', 1))).toBe(0);
     expect(rate(fields(1500, 'yosen', 1, OLD_DAY))).toBe(0);
   });

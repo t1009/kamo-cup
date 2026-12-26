@@ -182,7 +182,7 @@ import { growthLine, growthNewsHtml } from './growth-view.ts';
 import { growthNote, MARK_CLASS, memoHtml, setMemoOpen, trustNextText, trustUpText } from './memo-view.ts';
 import { favoriteSlot, fieldNews, markTags, ownerText, recShort, recTag, showFavorites } from './favorite-view.ts';
 import { autoBoxHtml, planCardsHtml, planFeel, planGuide, showChoice, tacticButtonsHtml, tacticCell } from './plan-view.ts';
-import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestTomorrowHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
+import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestGainHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
 import { cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
 import { planCond } from '../../core/duckplanrules.ts';
 import { FAVORITE_RULES, NEST_RULES, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
@@ -531,8 +531,7 @@ function seasonCareer(v: {
   cups?: Record<string, FixedRace>;
   lineage?: Lineage | null;
 }): Career {
-  // 親を受け継ぐのは、その日の1羽目の卵だけ（D213）
-  let c: Career = { ...newCareer(v.week, KEY, v.eggNo, v.eggNo === 0 ? (v.lineage ?? undefined) : undefined), name: v.name ?? '' };
+  let c: Career = { ...newCareer(v.week, KEY, v.eggNo, v.lineage ?? undefined), name: v.name ?? '' };
   for (const t of v.turns)
     c = playTurn(c, KEY, t, false, t.match ? (v.matches[String(t.match)] ?? []) : [], t.cup ? v.cups?.[String(t.cup)] : undefined).career;
   return c;
@@ -1389,10 +1388,10 @@ const entLook = (e: { look: number; isPlayer?: boolean }): number => (e.isPlayer
 /** 自分のカモの絵（着せ替えたかぶりもの）。財布をあとから読めたら redrawMyDucks で描きなおす。 */
 const myDuck = (look: number, scale: number, frame: Frame = 'run1') =>
   `<span class="px" data-my-duck="${look}:${scale}:${frame}">${duckSvg(myLook(look), 0, frame, COLORS, scale)}</span>`;
-/** 引退したカモの「明日の卵」の欄（D387）。今日の卵のカモだけ（前の日のカモの子は、もう今日の卵で生まれる）。 */
+/** 引退したカモが残した卵の欄（D387・D408）。今日の卵のカモだけ（前の日のカモの子は、もう今日の卵で生まれる）。 */
 function tomorrowBox(c: Career): string {
   const v = tomorrowOf(c, { date, days: loadAlbum().days, dayTurned: jstToday() !== LOADED_DAY });
-  if (v && rulesOfCareer(c) >= NEST_RULES) return nestTomorrowHtml(c, v.nextStreak, myDuck(c.look, 2));
+  if (v && rulesOfCareer(c) >= NEST_RULES) return nestGainHtml(c, v.nextStreak, myDuck(c.look, 2));
   return v ? tomorrowHtml(v, { duckSvg: myDuck(c.look, 2), eggSvg: px('tamago', 2) }) : '';
 }
 /** 走っている途中のカモの「やめても、明日の卵が届く」の1行（D387。2戦目から。1戦目は、はじめての人の画面を増やさない）。 */
@@ -1678,7 +1677,7 @@ function eggTitle(day: string, eggNo: number): string {
   return eggNo ? `${jpDay(day)}の今日の${eggNo + 1}羽目の卵` : `${jpDay(day)}の今日の卵`;
 }
 
-/** 今日の卵の画面（タップして割る・親を選ぶ・遊び方）。2羽目からの卵（D213）は親を選ばない。 */
+/** 今日の卵の画面（タップして割る・親を選ぶ・遊び方）。巣の卵は、どの卵でも選べる（D408）。 */
 function eggScreen(): void {
   // ベータの席（D184）: 席がなく満席なら、今日の卵は割れない
   if (beta?.mine === null && beta.taken >= beta.seats) {
@@ -1689,7 +1688,7 @@ function eggScreen(): void {
   count('egg_view');
   // その日の何羽目の卵か（サーバーのシーズンから。引退したあとに次の卵を割ると1つ進む。D213）
   const eggNo = season?.week === date ? season.eggNo : 0;
-  const parentsOk = online && eggNo === 0;
+  const parentsOk = online && (eggNo === 0 || rulesFor(date) >= NEST_RULES);
   // 戻ってきた人（前の日までに遊んだ日がある。D325）: 大きなロゴは出さず（上の帯にある）、今日のお知らせを卵のすぐ下に、割ると連続が続くことを出す
   const al = loadAlbum();
   const st = streak(al.days, date);
@@ -1704,7 +1703,7 @@ function eggScreen(): void {
     ${back ? '' : demo}
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
     <div role="heading" aria-level="1" class="res-head dot${back ? '' : ' first-head'}${fresh ? ' fresh-head' : ''}">${fresh ? tr('得意は、陸・水・空のどれ？') : eggTitle(date, eggNo)}</div>
-    ${back && parentsOk ? '<div class="egg-child dot" data-egg-child></div>' : ''}
+    ${(back || eggNo > 0) && parentsOk ? '<div class="egg-child dot" data-egg-child></div>' : ''}
     ${back ? guide('今日の新しい卵。タップして割り、名前をつけたら1戦目') : ''}
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
     <button class="go dot crack${fresh ? ' now' : ''}" data-crack><span data-hint>${tr('卵を割る')}</span>${streakNote}</button>
@@ -1746,21 +1745,21 @@ function eggScreen(): void {
     },
     () => {
       const done = (): void => {
-        career = newCareer(date, KEY, eggNo, eggNo === 0 ? (pendingLineage ?? undefined) : undefined);
+        career = newCareer(date, KEY, eggNo, pendingLineage ?? undefined);
         turnLog = [];
         rivalLog = {};
         quizLog = null;
         count('hatch');
         introScreen();
       };
-      // 親の保存が終わってから、サーバーが決めた親で作る（画面とサーバーで同じカモにする。D128）。2羽目からは親がない
+      // 親の保存が終わってから、サーバーが決めた親で作る（画面とサーバーで同じカモにする。D128）
       if (!parentsOk) {
         done();
         return;
       }
       parentsLocked = true;
       void parentsSaving
-        .then(() => api<{ lineage: Lineage | null }>('/api/kamo/parents'))
+        .then(() => api<{ lineage: Lineage | null }>(`/api/kamo/parents?week=${date}&egg=${eggNo}`))
         .then((d) => {
           pendingLineage = d.lineage;
         })
@@ -1785,7 +1784,8 @@ function eggScreen(): void {
   if (parentsOk) {
     // 親の欄を読むところから、割れたときに待つ（読み終わる前に割れても、画面とサーバーで同じ親になる。D136）
     parentsLocked = false;
-    parentsSaving = rulesFor(date) >= NEST_RULES ? fillNest() : fillParents();
+    pendingLineage = null;
+    parentsSaving = rulesFor(date) >= NEST_RULES ? fillNest(eggNo) : fillParents();
   }
   void showHall();
   void fillRoomPredict();
@@ -1814,9 +1814,10 @@ interface ParentCand extends Parent {
 /** 卵の画面に描く、割る卵の絵（巣の卵は、区間ごとの絵。D396）。 */
 let hatchSprite = 'tamago';
 /** 卵の画面の「割る卵を選ぶ」欄（巣の卵。版18。D396）。 */
-async function fillNest(): Promise<void> {
+async function fillNest(eggNo: number): Promise<void> {
   const box = app.querySelector<HTMLElement>('[data-parents]');
-  const nest = await api<Nest>('/api/kamo/nest').catch(() => null);
+  const week = date;
+  const nest = await api<Nest>(`/api/kamo/nest?week=${week}`).catch(() => null);
   if (!box || !nest || !app.contains(box)) return;
   showNest(box, app.querySelector('[data-egg-child]'), nest, {
     locked: () => parentsLocked,
@@ -1825,9 +1826,10 @@ async function fillNest(): Promise<void> {
     },
     save: async (egg) => {
       // 続けて押しても、送った順にサーバーに届くように、前の保存のあとに送る。卵が割れるときは、失敗しても待つだけ
-      const sent = parentsSaving.then(() => api('/api/kamo/season/nest', { egg: egg?.id ?? null }));
+      const sent = parentsSaving.then(() => api<{ lineage: Lineage | null }>('/api/kamo/season/nest', { egg: egg?.id ?? null, week, eggNo }));
       parentsSaving = Promise.allSettled([sent]);
-      await sent;
+      // 割ったあとの読みなおしに失敗しても、残せた卵で作る（画面とサーバーで同じカモにする）
+      pendingLineage = (await sent).lineage;
     },
   });
 }
@@ -2125,7 +2127,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   let cr: Career = c;
   // 札の日（D397）は、札を選んでから、そのレースのクラスで探す（格上の札に、いまのクラスの相手を入れない）
   let matchP = planned ? null : fetchMatch(c);
-  // 今日の本命（D399）は、G1 だけ（重賞のクラスの格上の G1 にも。KAMO CUP には出ない）
+  // 今日の強敵（D399）は、G1 だけ（重賞のクラスの格上の G1 にも。KAMO CUP には出ない）
   const favored = !cupRace && rulesOfCareer(c) >= FAVORITE_RULES && opts.some((o) => o.grade === 'kessho');
   if (favored) void showFavorites(app, c.date, () => api<{ date: string; names: string[] }>('/api/kamo/favorites'));
   // 使ったエサの順と、分かっている好物ときらいなエサ（版5は、とくべつなエサの好物ときらいなエサも。D277。おまかせのエサと同じ式。src/core/duckauto.ts）
@@ -2445,7 +2447,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         <table class="entries">${field
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
-          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${markTags(e)}<div class="owner">${ownerText(e)}${recTag(e)}${e.record?.recent?.length ? recentHtml(e.record.recent) : ''}</div></td>
+          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${markTags(e, oddsShown && marks[i] === '◎')}<div class="owner">${ownerText(e)}${recTag(e)}${e.record?.recent?.length ? recentHtml(e.record.recent) : ''}</div></td>
           ${tournament ? `<td class="tac dot ${isFront(e.tactic) ? 'senko' : ''}">${tacticCell(e, planned)}</td>` : ''}${oddsShown ? `<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`,
           )
           .join('')}</table>
@@ -3157,11 +3159,11 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>${wazaRankTag(w)}　${esc(wazaEffect(w))}</div>`).join('')}</div>`
     : '';
   if (learned.length) sfx('levelup');
-  // 明日の卵に星がついた（D397）
+  // 次の卵に星がついた（D397）
   const starLine = rc.outcome && rulesOfCareer(rc.outcome.career) >= NEST_RULES ? starNewsHtml(c?.races ?? [], rc.outcome.career.races) : '';
   if (starLine) sfx('levelup');
-  // 宿敵と今日の本命（D399）がいたレースなら、勝ち負けを大きく出す
-  const rivalNews = fieldNews(field, result.order, me, rc.outcome?.career.races.at(-1)?.cup === undefined);
+  // 今日の強敵（D399）がいたレースなら、勝ち負けを大きく出す
+  const rivalNews = fieldNews(field, result.order, me);
   if (rivalNews.won) sfx('levelup');
   // このレースで見えた性格（実況で触れられたもの＋調教のようす）
   const seenTraits = rc.outcome
@@ -6099,7 +6101,7 @@ async function titlesScreen(msg = ''): Promise<void> {
   app.querySelector('[data-back]')!.addEventListener('click', () => void goHome());
 }
 
-/** 留守のあいだに、あなたのカモがほかの人のレースで走った成績と、宿敵（前に見たところから先だけ）と、シェアから遊びに来た人（D152）。 */
+/** 留守のあいだに、あなたのカモがほかの人のレースで走った成績（前に見たところから先だけ）と、シェアから遊びに来た人（D152）。 */
 async function showNews(): Promise<void> {
   if (!online) return;
   let seen = 0;
@@ -6116,7 +6118,6 @@ async function showNews(): Promise<void> {
       races: number;
       wins: number;
       recent: { ghostName: string; place: number; racer: string }[];
-      nemesis: { nick: string; wins: number; losses: number } | null;
       invite?: { total: number; paid: number; welcomedBy: string | null };
     };
     // シェアから来た人（D152）: 前に見たところから増えた分と、自分がリンクから来たお祝い（1回だけ）
@@ -6125,7 +6126,7 @@ async function showNews(): Promise<void> {
     const newPt = Math.max(0, inv.paid - readNum('kamo_invite_paid_seen')) * INVITE_PT;
     const welcome = inv.welcomedBy && !readNum('kamo_welcome_seen') ? inv.welcomedBy : null;
     const box = app.querySelector('[data-news]');
-    if (!box || (!n.races && !n.nemesis && !newVisitors && !welcome)) return;
+    if (!box || (!n.races && !newVisitors && !welcome)) return;
     box.innerHTML = enPunct(`<section class="news">${
       n.races
         ? `<div class="news-title dot">${tr('引退したカモたちの活躍')}</div>
@@ -6137,8 +6138,7 @@ async function showNews(): Promise<void> {
         : ''
     }
       ${newVisitors ? `<div class="news-title dot">${tr('シェアから遊びに来た人')}</div><div>${tr('あなたのシェアを見て {n}人が遊びに来ました（これまでに {t}人）', { n: newVisitors, t: inv.total })}${newPt ? ` <b class="hit">+${newPt}pt</b>` : ''}</div>` : ''}
-      ${welcome ? `<div>${tr('はじめてのお祝い')} <b class="hit">+${INVITE_PT}pt</b></div>` : ''}
-      ${n.nemesis ? `<div class="small nemesis-line"><span class="tag red">${tr('宿敵')}</span>${esc(n.nemesis.nick)}${tr('さん')}（${n.nemesis.wins}${tr('勝')}${n.nemesis.losses}${tr('敗')}）</div>` : ''}</section>`);
+      ${welcome ? `<div>${tr('はじめてのお祝い')} <b class="hit">+${INVITE_PT}pt</b></div>` : ''}</section>`);
     if (n.races || newVisitors || welcome) sfx('reward');
     try {
       localStorage.setItem('kamo_invite_seen', String(inv.total));

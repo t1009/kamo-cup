@@ -1,5 +1,5 @@
 /**
- * 肩書きの言葉を増やす・実績を増やす・本命に先着した記録（版22の卵から。D402）のテスト。
+ * 肩書きの言葉を増やす・実績を増やす・強敵に先着した記録（版22の卵から。D402）のテスト。
  */
 import { describe, expect, it, vi } from 'vitest';
 import partsJson from '../assets/kamo/parts.json';
@@ -45,11 +45,11 @@ describe('肩書きの後半（版22）', () => {
     expect(NOUNS_22.filter((n) => n.ja.length > 10 || !n.en || n.en.length > 20 || n.ja.includes('馬'))).toEqual([]);
   });
 
-  it('KAMO DERBY・KAMO CUP・G1 で本命を倒した、のように、起きたことから決まる', () => {
+  it('KAMO DERBY・KAMO CUP・G1 で強敵を倒した、のように、起きたことから決まる', () => {
     const up = [race('maiden', 1), race('yosen', 1)];
     expect(nouns([...up, race('kessho', 1, { cup: DERBY_CUP })], 'kanso')).toContain('ダービーガモ');
     expect(storiesOf(retired([...up, race('kessho', 1, { cup: 0 })], 'kanso'))).toEqual(['cup']);
-    expect(nouns([...up, race('kessho', 5), race('kessho', 1, { honmei: 1 })])).toContain('本命を倒したカモ');
+    expect(nouns([...up, race('kessho', 5), race('kessho', 1, { honmei: 1 })])).toContain('強敵を倒したカモ');
     expect(storiesOf(retired([race('maiden', 1, { weather: 'ame' }), race('yosen', 5), race('yosen', 1, { weather: 'ame' })]))).toContain('rain');
     expect(storiesOf(retired([race('maiden', 4), race('yosen', 1, { plan: 'up' })]))).toContain('upset');
   });
@@ -110,13 +110,13 @@ describe('肩書きの後半（版22）', () => {
   });
 });
 
-describe('本命に先着した記録', () => {
-  it('G1 で本命がいたレースは、先着した本命の数を残す。前の日のカモには残さない', () => {
+describe('強敵に先着した記録', () => {
+  it('G1 で強敵がいたレースは、先着した強敵の数を残す。前の日のカモには残さない', () => {
     /** G1 を1戦走った記録。 */
     const g1 = (day: string, k: number): { rec: RaceRecord; beaten: number } => {
       const key = `honmei${String(k)}`;
       const egg = newCareer(day, key);
-      // 本命に先着できる強さにして走らせる
+      // 強敵に先着できる強さにして走らせる
       const ability = { ...egg.ability, run: 10, swim: 10, fly: 10, stamina: 10 };
       const c: Career = { ...egg, ability, stage: 'kessho', races: Array.from({ length: 9 }, () => race('junkessho', 2)) };
       const option = raceOptions(c, key)[0]!;
@@ -138,7 +138,7 @@ describe('実績', () => {
     expect(TITLES.filter((t) => Object.keys(t.need).length === 0)).toEqual([]);
   });
 
-  it('1羽の記録から、KAMO DERBY・格上・本命・天気・作戦・くちばし差・会心・巣の卵などを数える', () => {
+  it('1羽の記録から、KAMO DERBY・格上・強敵・天気・作戦・くちばし差・会心・巣の卵などを数える', () => {
     const s = careerStats([
       retired([
         race('maiden', 1, { weather: 'kaze', tactic: 'nige', margin: 0.01 }),

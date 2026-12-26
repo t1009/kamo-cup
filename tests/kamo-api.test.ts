@@ -494,7 +494,7 @@ describe('先週の殿堂（D081・D106）', () => {
   });
 });
 
-describe('留守のあいだの成績と宿敵（D082）', () => {
+describe('留守のあいだの成績（D082）', () => {
   type Rival = import('../src/core/duckrace.ts').Rival;
   interface Match {
     id: number;
@@ -505,10 +505,9 @@ describe('留守のあいだの成績と宿敵（D082）', () => {
     races: number;
     wins: number;
     recent: { ghostName: string; racer: string }[];
-    nemesis: { nick: string; losses: number } | null;
   }
 
-  it('ほかの人のレースで走った自分のカモの結果が、次に開いたときに届く。宿敵のカモは先に組まれる', async () => {
+  it('ほかの人のレースで走った自分のカモの結果が、次に開いたときに届く', async () => {
     const s = setup();
     const a = browser(s.app, '203.0.113.5');
     await (await season(s, a, { name: 'エー子' })).run();
@@ -541,17 +540,6 @@ describe('留守のあいだの成績と宿敵（D082）', () => {
     expect(n1.recent[0]!.ghostName).toBe('エー子');
     expect(n1.recent[0]!.racer).toBeTruthy();
     expect(((await (await a(`/api/kamo/news?since=${n1.lastId}`)).json()) as News).races).toBe(0);
-
-    // B さんが A さんに何度も負けていれば、A さんが宿敵になり、次のマッチングで（ときどき。D269）先に組まれる
-    await s.ctx.db.run("UPDATE kamo_versus SET losses = 5, wins = 0 WHERE player_id = (SELECT player_id FROM kamo_season WHERE name = 'ビー太')");
-    const nb = (await (await b('/api/kamo/news')).json()) as News;
-    expect(nb.nemesis?.losses).toBe(5);
-    // まだ組んでいないレースの番号で、次のマッチングを頼む（宿敵が入るのは、ときどき。D269。ここでは入る回にする）
-    const dice = vi.spyOn(Math, 'random').mockReturnValue(0);
-    const m2 = (await (await b('/api/kamo/match', { date: mb.today, eggNo: 0, raceNo: 20, stage: 'maiden' })).json()) as Match;
-    dice.mockRestore();
-    expect(m2.rivals[0]!.nemesis).toBe(true);
-    expect(m2.rivals[0]!.name).toBe('エー子');
   });
 });
 

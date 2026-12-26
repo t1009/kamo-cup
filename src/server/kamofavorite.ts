@@ -1,5 +1,5 @@
 /**
- * 今日の本命（決まりの版20。D399。決まりは src/core/duckfavorite.ts）。前に G1 を勝ったみんなのカモから、その日の1羽か2羽をえらぶ。
+ * 今日の強敵（決まりの版20。D399。決まりは src/core/duckfavorite.ts）。前に G1 を勝ったみんなのカモから、その日の1羽か2羽をえらぶ。
  */
 import { FAVORITE, favoriteForm, favoriteSeats } from '../core/duckfavorite.ts';
 import { careerRecord, ownerNickname, type Career, type RaceRecord, type Rival } from '../core/duckrace.ts';
@@ -16,7 +16,7 @@ type StripRace = Pick<RaceRecord, 'stage' | 'place'>;
 const wonG1 = (strip: string): boolean => (JSON.parse(strip) as StripRace[]).some((race) => race.stage === 'kessho' && race.place === 1);
 
 /**
- * date の本命（いなければ空。足りない分は、出走表を作るときに CPU のカモが務める）。
+ * date の強敵（いなければ空。足りない分は、出走表を作るときに CPU のカモが務める）。
  * その日の0時までに残った記録だけを見るので、途中で変わらず、だれが見ても同じカモになる。
  * @param playerId 見る人（自分が育てたカモなら、印をつける）
  */
@@ -36,7 +36,7 @@ export async function dayFavorites(ctx: GameContext, playerId: string, date: str
   return ducks.flatMap((row) => (row ? [asFavorite(row, playerId)] : []));
 }
 
-/** 引退の記録のカモを、本命として走る相手にする。名前は、あとから直した記録のほう。 */
+/** 引退の記録のカモを、強敵として走る相手にする。名前は、あとから直した記録のほう。 */
 function asFavorite(row: { player_id: string; name: string; duck: string }, playerId: string): Rival {
   const duck = JSON.parse(row.duck) as Career;
   return {
@@ -55,7 +55,7 @@ function asFavorite(row: { player_id: string; name: string; duck: string }, play
 
 /**
  * 相手の記録（kamo_match の rivals）のうち、「もう当たったカモ」に数えるもの。
- * 本命は数えず、本命が入って席（G1 の seats 羽）からあふれたカモも数えない。
+ * 強敵は数えず、強敵が入って席（G1 の seats 羽）からあふれたカモも数えない。
  */
 export function facedRivals(json: string, seats: number): Rival[] {
   const rivals = JSON.parse(json) as Rival[];

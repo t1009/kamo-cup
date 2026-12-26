@@ -234,7 +234,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
     ...new Set<Quirk>([...result.events.filter((e) => e.i === me && e.trait).map((e) => e.trait!), ...(prep.trait ? [prep.trait.trait] : [])]),
   ];
   const beat = result.order.slice(place).filter((i) => field[i]!.owner).length;
-  // 今日の本命がいたレースは、先着した数も残す（肩書きと実績に使う。KAMO DERBY の強い CPU は、今日の本命ではない。D402）
+  // 今日の強敵がいたレースは、先着した数も残す（肩書きと実績に使う。KAMO DERBY の強い CPU は、今日の強敵ではない。D402）
   const favorites = rulesOf(c) >= YOUNG_RULES && option.cup === undefined && field.some((duck) => duck.favorite);
   const honmei = result.order.slice(place).filter((i) => field[i]!.favorite).length;
   const seenStats = result.events.filter((e) => e.i === me && e.stat && e.dir).map((e) => ({ stat: e.stat!, dir: e.dir! }));

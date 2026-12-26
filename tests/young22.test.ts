@@ -98,7 +98,7 @@ describe('KAMO DERBY（D402）', () => {
     expect(cupWinHead(DERBY_CUP)).toBe('KAMO DERBY 優勝');
     expect(careerHead(end(4))).toBe('KAMO DERBY 4着');
   });
-  it('10羽立てで、はっきり強い本命が1羽。レジェンドのカモは出ない', () => {
+  it('10羽立てで、はっきり強い強敵が1羽。レジェンドのカモは出ない', () => {
     const c = ticketAt(5);
     const { field } = nextField(c, KEY, 'rest', raceOptions(c, KEY)[0]);
     expect(field).toHaveLength(10);

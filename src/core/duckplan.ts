@@ -139,7 +139,7 @@ export interface CardGain {
   left: number | null;
   /** 出走権がとれる最後の1戦（KAMO DERBY か KAMO CUP。とれなければ null）。 */
   ticket: string | null;
-  /** 新しくつく、明日の卵の星の数（増えなければ null）。 */
+  /** 新しくつく、次の卵の星の数（増えなければ null）。 */
   star: Stars | null;
 }
 
@@ -156,7 +156,7 @@ export function cardGain(c: Career, card: PlanCard): CardGain {
     to: up ? after.stage : null,
     left: !up && after.stage === 'junkessho' ? G1_LINE - (after.earn ?? 0) : null,
     ticket: won ? finalName(cup) : null,
-    star: star > starsOf(c.races) && star > 0 ? (star as Stars) : null,
+    star: star > starsOf(c.races) ? star : null,
   };
 }
 

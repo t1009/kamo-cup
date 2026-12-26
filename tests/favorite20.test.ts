@@ -1,5 +1,5 @@
 /**
- * 今日の本命（決まりの版20。D399。持ち主の「1羽〜2羽だけ強く」「過去にG1を勝ったカモを今日の本命に」）のテスト。
+ * 今日の強敵（決まりの版20。D399。持ち主の「1羽〜2羽だけ強く」「過去にG1を勝ったカモを今日の本命に」）のテスト。
  */
 import { describe, expect, it } from 'vitest';
 import { FAVORITE, favoriteCount, favoriteForm, favoriteSeats, seatRivals } from '../src/core/duckfavorite.ts';
@@ -19,14 +19,14 @@ const racer = (date: string, key: string): Career => ({
 /** その格のレース。 */
 const race = (c: Career, key: string, grade: RaceOption['grade']): RaceOption =>
   raceOptions(c, key).find((o) => (o.grade ?? c.stage) === grade && o.cup === undefined)!;
-/** 出走表の本命。 */
+/** 出走表の強敵。 */
 const favorites = (field: readonly Entrant[]): Entrant[] => field.filter((x) => x.favorite);
 /** 出走表。 */
 const fieldOf = (c: Career, key: string, option: RaceOption, rivals: Rival[] = []): Entrant[] => nextField(c, key, 'run', option, 0, 'jizai', rivals).field;
 /** 前に G1 を勝った、ほかの人のカモ。 */
 const champion = (name: string): Rival => ({ ...newCareer(DAY, name), name, cond: FAVORITE.cond, tactic: 'senko', owner: 'だれか', favorite: true });
 
-describe('今日の本命（版20。D399）', () => {
+describe('今日の強敵（版20。D399）', () => {
   it('1羽の日と2羽の日がある。日付だけで決まる', () => {
     expect([favoriteCount(DAY), favoriteCount(nextDate(DAY))].toSorted((a, b) => a - b)).toEqual([1, 2]);
   });
@@ -46,7 +46,7 @@ describe('今日の本命（版20。D399）', () => {
     expect(favoriteSeats(DAY, 0)).toEqual([]);
   });
 
-  it('G1 では、本命と同じカモの前の記録を二重に出さない。KAMO CUP では、本命が入らず、その記録は残る', () => {
+  it('G1 では、強敵と同じカモの前の記録を二重に出さない。KAMO CUP では、強敵が入らず、その記録は残る', () => {
     const favorite = champion('アオ介');
     const same = { ...favorite, favorite: false, gid: 1 };
     const other = { ...champion('ターボ'), favorite: false, gid: 2 };
@@ -54,7 +54,7 @@ describe('今日の本命（版20。D399）', () => {
     expect(seatRivals([favorite, same, other], false)).toEqual([same, other]);
   });
 
-  it('得意と苦手の形を残したまま、本命の強さまで引き上げる。もう強いカモは変えない', () => {
+  it('得意と苦手の形を残したまま、強敵の強さまで引き上げる。もう強いカモは変えない', () => {
     const form = favoriteForm({ run: 8.6, swim: 7.5, fly: 4.3, stamina: 5 });
     expect(total(form)).toBeCloseTo(FAVORITE.sum);
     expect(form.run).toBeGreaterThanOrEqual(form.swim);
@@ -64,7 +64,7 @@ describe('今日の本命（版20。D399）', () => {
     expect(favoriteForm({ run: 10, swim: 10, fly: 9.5, stamina: 10 })).toEqual({ run: 10, swim: 10, fly: 9.5, stamina: 10 });
   });
 
-  it('G1 には、その日の数だけ本命がいる（サーバーから届かなくても、CPU のカモが務める）', () => {
+  it('G1 には、その日の数だけ強敵がいる（サーバーから届かなくても、CPU のカモが務める）', () => {
     for (const date of [DAY, nextDate(DAY)])
       for (let k = 0; k < 20; k++) {
         const key = `fav-${String(k)}`;
@@ -76,7 +76,7 @@ describe('今日の本命（版20。D399）', () => {
       }
   });
 
-  it('前に G1 を勝ったカモが届けば、そのカモが本命になり、CPU の本命は足りない分だけ', () => {
+  it('前に G1 を勝ったカモが届けば、そのカモが強敵になり、CPU の強敵は足りない分だけ', () => {
     const date = [DAY, nextDate(DAY)].find((d) => favoriteCount(d) === 2)!;
     const c = racer(date, 'k');
     const option = race(c, 'k', 'kessho');

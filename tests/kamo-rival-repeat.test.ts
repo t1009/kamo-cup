@@ -1,7 +1,7 @@
 /**
  * 同じライバルに当たりすぎない（D291）のテスト。持ち主の「宿敵にあたりすぎなんよ。ムクベエとポコ兵衛に当たりすぎてて」。
  * 人が少ないうちは、同じ段を走ったほかの人のカモが数羽しかなく、同じカモが毎レースのように出走表に入っていた。宿敵の札も、3回に1回ほど前に出していた。
- * → 同じカモ（持ち主と名前）は1日に MAX_SAME_RIVAL_PER_DAY 回まで（こえたら CPU で埋める）。宿敵として前に出すのは、1羽の卵で1回まで。
+ * → 同じカモ（持ち主と名前）は1日に MAX_SAME_RIVAL_PER_DAY 回まで（こえたら CPU で埋める）。宿敵の札は、D409 でやめた。
  */
 import { describe, expect, it } from 'vitest';
 import { deflateSync } from 'node:zlib';
@@ -46,10 +46,7 @@ function setup() {
       new Date().toISOString(),
     );
   };
-  /** ME は other に負け越している（宿敵）。 */
-  const versus = (other: string) =>
-    ctx.db.run('INSERT INTO kamo_versus (player_id, other_id, wins, losses, last_at) VALUES (?, ?, 0, 5, ?)', ME, other, new Date().toISOString());
-  return { app, ghost, versus };
+  return { app, ghost };
 }
 
 /** raceNo 戦目の相手を決める。 */
@@ -77,16 +74,5 @@ describe('同じライバルに当たりすぎない（D291）', () => {
     expect(seen.filter((x) => x === 'ムクベエ').length).toBeLessThanOrEqual(MAX_SAME_RIVAL_PER_DAY);
     expect(seen.filter((x) => x === 'ポコ兵衛').length).toBeLessThanOrEqual(MAX_SAME_RIVAL_PER_DAY);
     expect(seen.length).toBeGreaterThan(0);
-  });
-
-  it('宿敵の札は、1羽の卵で1回まで', async () => {
-    for (let t = 0; t < 4; t++) {
-      const { app, ghost, versus } = setup();
-      for (let k = 0; k <= 9; k++) await ghost('owner-a', 'ムクベエ', k);
-      await versus('owner-a');
-      let tagged = 0;
-      for (let n = 0; n < 9; n++) tagged += (await rivalsAt(app, n)).filter((r) => r.nemesis).length;
-      expect(tagged).toBeLessThanOrEqual(1);
-    }
   });
 });

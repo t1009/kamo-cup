@@ -2315,7 +2315,7 @@ export interface RaceRecord {
   tactic?: Tactic;
   /** 勝ったほかの人のカモ（ゴースト）の数。 */
   beat?: number;
-  /** 先着した「今日の本命」の数（版22から。本命がいたレースだけ。D402）。 */
+  /** 先着した「今日の強敵」の数（版22から。強敵がいたレースだけ。D402）。 */
   honmei?: number;
   /** 1着なら2着との差、そうでなければ1着との差（計算の秒。画面には clockSec を通す）。わざの覚え方に使う。 */
   margin?: number;
@@ -2385,13 +2385,13 @@ function pickName(names: readonly string[], seed: number): string {
 
 /**
  * 新しい現役生活（卵がかえる）。
- * @param eggNo 0 = その日の1羽目の卵（親を受け継ぎ、出走表はみんなと同じ）。1 以上は、引退したあとに割る2羽目からの卵（D213。その人だけの卵と出走表。
+ * @param eggNo 0 = その日の1羽目の卵（版17までは親を受け継ぐ。出走表はみんなと同じ）。1 以上は、引退したあとに割る2羽目からの卵（D213。その人だけの卵と出走表。
  *   版1の日は、D207 で外したおかわりの卵の古い記録）
  */
 export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: Lineage): Career {
   const tag = eggNo ? `${date}#${eggNo}` : date;
   const hasParents = !eggNo && (!!lineage?.sire || !!lineage?.dam);
-  const nest = eggNo ? undefined : lineage?.nest;
+  const nest = lineage?.nest; // その日のどの卵にも（D408）
   const plain = eggNo
     ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM)
     : weekAbility(date, playerKey, hasParents ? lineage : undefined);
@@ -3020,7 +3020,7 @@ export function nextField(
   const mine = canPickTactic(c) && tacticsFor(rulesOf(c)).includes(tactic) ? tactic : 'jizai';
   const used = new Set<string>([c.name]);
   let field: Entrant[] = [];
-  // 今日の本命（版20。D399）は G1 だけ。ほかのレースには、届いていても入れない
+  // 今日の強敵（版20。D399）は G1 だけ。ほかのレースには、届いていても入れない
   const g1 = grade === 'kessho' && opt.cup === undefined && size === undefined && rulesOf(c) >= FAVORITE_RULES;
   const guests = seatRivals(rivals, g1);
   let k = 0;

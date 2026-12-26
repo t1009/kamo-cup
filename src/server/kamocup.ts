@@ -280,8 +280,7 @@ async function seasonNow(ctx: GameCtx, salt: string, date: string, playerId: str
   const turns = JSON.parse(season.turns) as TurnChoice[];
   const matches = (await matchesOf(ctx, playerId, week, egg)).map;
   const cups = (await cupsOf(ctx, playerId, week)).map;
-  // 親を受け継ぐのは、その日の1羽目の卵だけ（D213）
-  const lineage = egg === 0 ? await lineageOf(ctx, playerId, week) : undefined;
+  const lineage = await lineageOf(ctx, playerId, week, egg);
   const career = replayTurns(key, { date: week, eggNo: egg, name: season.name, turns, lineage }, ctx.words.ng, matches, cups).career;
   return { eggNo: egg, key, name: season.name, turns, matches, lineage, career };
 }

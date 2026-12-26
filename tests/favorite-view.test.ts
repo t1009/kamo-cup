@@ -1,29 +1,38 @@
 /**
- * 走ったあとの、宿敵・今日の本命との勝ち負けの1行（D399）のテスト。
+ * 出走表の「本命」の札（D407）と、走ったあとの今日の強敵との勝ち負けの1行（D399）のテスト。
  */
 import { describe, expect, it } from 'vitest';
 import type { FieldMarks } from '../src/core/duckfavorite.ts';
 import type { Entrant } from '../src/core/duckrace.ts';
-import { fieldNews } from '../src/web/duck/favorite-view.ts';
+import { fieldNews, markTags } from '../src/web/duck/favorite-view.ts';
 
 const ABILITY = { run: 5, swim: 5, fly: 5, stamina: 5 } as Entrant['ability'];
 /** 出走表のカモ。 */
 const duck = (name: string, marks: FieldMarks = {}): Entrant => ({ name, lane: 1, look: 0, cond: 0, ability: ABILITY, ...marks });
-/** 自分（0番）と、本命2羽と、宿敵。 */
-const FIELD = [duck('わたし'), duck('アオ介', { favorite: true }), duck('ターボ', { favorite: true }), duck('ライバル', { nemesis: true })];
+/** 自分（0番）と、強敵2羽。 */
+const FIELD = [duck('わたし'), duck('アオ介', { favorite: true }), duck('ターボ', { favorite: true })];
 
-describe('宿敵・今日の本命との勝ち負け（D399）', () => {
-  it('先着した本命の名前だけを出す', () => {
-    const news = fieldNews(FIELD.slice(0, 3), [1, 0, 2], 0);
+describe('「本命」の札（D407。持ち主の「1番人気にならないんだったら、本命の札を外せばいい」）', () => {
+  it('強敵が一番人気のときだけつく。人気が下のとき・オッズのない場面・いつもの相手にはつかない', () => {
+    expect(markTags({ favorite: true }, true)).toContain('本命');
+    expect(markTags({ favorite: true }, false)).toBe('');
+    expect(markTags({ favorite: true })).toBe('');
+    expect(markTags({}, true)).toBe('');
+  });
+});
+
+describe('今日の強敵との勝ち負け（D399）', () => {
+  it('先着した強敵の名前だけを出す', () => {
+    const news = fieldNews(FIELD, [1, 0, 2], 0);
     expect(news.won).toBe(true);
-    expect(news.html).toContain('今日の本命 ターボ に先着！');
+    expect(news.html).toContain('強敵 ターボ に先着！');
     expect(news.html).not.toContain('アオ介');
   });
 
-  it('どの本命にもとどかなければ、そう伝える', () => {
-    const news = fieldNews(FIELD.slice(0, 3), [1, 2, 0], 0);
+  it('どの強敵にもとどかなければ、そう伝える', () => {
+    const news = fieldNews(FIELD, [1, 2, 0], 0);
     expect(news.won).toBe(false);
-    expect(news.html).toContain('今日の本命 アオ介・ターボ には、とどかなかった');
+    expect(news.html).toContain('強敵 アオ介・ターボ には、とどかなかった');
   });
 
   it('のちの G1 級（D406）は、走ったあとに明かす。先着したら大きく出す', () => {
@@ -36,20 +45,8 @@ describe('宿敵・今日の本命との勝ち負け（D399）', () => {
     expect(beat.won).toBe(true);
   });
 
-  it('KAMO DERBY の強い CPU は「今日の」をつけない', () => {
-    expect(fieldNews(FIELD.slice(0, 3), [1, 0, 2], 0, false).html).toContain('>本命 ターボ に先着！');
-    expect(fieldNews(FIELD.slice(0, 3), [1, 2, 0], 0, false).html).toContain('>本命 アオ介・ターボ には、とどかなかった');
-  });
-
-  it('宿敵と本命が両方いれば、両方出す', () => {
-    const news = fieldNews(FIELD, [1, 2, 0, 3], 0);
-    expect(news.won).toBe(true);
-    expect(news.html).toContain('宿敵に勝った！');
-    expect(news.html).toContain('とどかなかった');
-  });
-
-  it('自分がいないレースと、宿敵も本命もいないレースでは、何も出さない', () => {
-    expect(fieldNews(FIELD, [1, 2, 0, 3], -1)).toEqual({ html: '', won: false });
+  it('自分がいないレースと、強敵のいないレースでは、何も出さない', () => {
+    expect(fieldNews(FIELD, [1, 2, 0], -1)).toEqual({ html: '', won: false });
     expect(fieldNews([duck('わたし'), duck('いつもの')], [0, 1], 0)).toEqual({ html: '', won: false });
   });
 });

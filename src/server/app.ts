@@ -24,7 +24,7 @@ import { dayFavorites } from './kamofavorite.ts';
 import { nestView, pickNest } from './kamonest.ts';
 import { readOpen } from './kamoread.ts';
 import { addStaff, countEvent, countReport, listStaff, removeStaff } from './kamocount.ts';
-import { fillGhostsFor, getSeason, nextEgg, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
+import { fillGhostsFor, getSeason, lateContext, nextEgg, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
 import { cancelSg, cupMine, cupTick, enterSg, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
 import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamoduel.ts';
 import { ALL_COURSES, RULES_LATEST, WEATHER_LABEL, courseById } from '../core/duckrace.ts';
@@ -58,10 +58,10 @@ import {
   rankOf,
   redeemTransfer,
   submitRun,
-  lineageOf,
   parentCandidates,
   setLineage,
   studCandidates,
+  lineageOf,
 } from './kamo.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { rankWords } from '../core/duckrank.ts';
@@ -365,11 +365,11 @@ export function createApp(deps: AppDeps) {
     return c.json({ ...run, rank: await rankOf(ctx, run), mine });
   });
 
-  /** 留守のあいだの成績と宿敵（since より新しい分）と、シェアから来た人（D152）。 */
+  /** 留守のあいだの成績（since より新しい分）と、シェアから来た人（D152）。 */
   app.get('/api/kamo/news', async (c) => {
     const pid = playerId(c, false);
     const since = Math.max(0, Math.floor(Number(c.req.query('since') ?? 0)) || 0);
-    if (!pid) return c.json({ lastId: since, races: 0, wins: 0, podium: 0, recent: [], nemesis: null, invite: { total: 0, paid: 0, welcomedBy: null } });
+    if (!pid) return c.json({ lastId: since, races: 0, wins: 0, podium: 0, recent: [], invite: { total: 0, paid: 0, welcomedBy: null } });
     return c.json({ ...(await getNews(ctx, pid, since)), invite: await inviteStats(ctx, pid) });
   });
   /** 的中カード（D167）: 作る（当てた人だけ）・読む（だれでも）。 */
@@ -460,10 +460,12 @@ export function createApp(deps: AppDeps) {
     const week = jstDate(ctx.now());
     // 巣の卵の日（版18。D396）は親を選ばないので、候補は調べない（卵を割ったあとに、今日のカモの卵を読むだけ）
     const old = rulesFor(week) < NEST_RULES;
+    // 画面が割った卵（日と番号）。0時をまたいで割っても、画面とサーバーで同じカモになるように
+    const asked = c.req.query('week');
     return c.json({
       candidates: old ? await parentCandidates(ctx, pid, week) : [],
       studs: old ? await studCandidates(ctx, pid, week) : [],
-      lineage: (await lineageOf(ctx, pid, week)) ?? null,
+      lineage: asked === undefined ? (await getSeason(ctx, pid)).lineage : ((await lineageOf(ctx, pid, asked, Number(c.req.query('egg') ?? 0))) ?? null),
       chosen: !!(await ctx.db.get('SELECT 1 FROM kamo_lineage WHERE player_id = ? AND week = ?', pid, week)),
     });
   });
@@ -473,12 +475,17 @@ export function createApp(deps: AppDeps) {
     const lineage = await setLineage(ctx, pid, jstDate(ctx.now()), await c.req.json().catch(() => null));
     return c.json({ lineage: lineage ?? null });
   });
-  /** 巣の卵（D396）: いま巣にある卵と、今日の1羽目に使う卵を決める（1戦目を走るまで）。 */
-  app.get('/api/kamo/nest', async (c) => c.json(await nestView(ctx, playerId(c, true)!, jstDate(ctx.now()))));
+  /** 巣の卵（D396）: いま巣にある卵と、いまの卵に使う巣の卵を決める（1戦目を走るまで）。 */
+  app.get('/api/kamo/nest', async (c) => {
+    const at = lateContext(ctx, c.req.query('week'));
+    return c.json(await nestView(at, playerId(c, true)!, jstDate(at.now())));
+  });
   app.post('/api/kamo/season/nest', async (c) => {
     limit(c);
     const pid = playerId(c, true)!;
-    return c.json({ lineage: (await pickNest(ctx, pid, jstDate(ctx.now()), await c.req.json().catch(() => null))) ?? null });
+    const raw = await c.req.json<{ week?: unknown } | null>().catch(() => null);
+    const at = lateContext(ctx, raw?.week);
+    return c.json({ lineage: (await pickNest(at, pid, jstDate(at.now()), raw)) ?? null });
   });
   app.post('/api/kamo/season/slot', async (c) => {
     limit(c);
@@ -533,7 +540,7 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/hall', async (c) => c.json(await getHall(ctx)));
   /** 最近引退したカモ（D329。みんなの引退カード）。 */
   app.get('/api/kamo/runs/recent', async (c) => c.json({ runs: await recentRuns(ctx) }));
-  /** 今日の本命（D399）: G1 の札に出す名前。日付は、画面がきのうの卵のままでないかを確かめるため。 */
+  /** 今日の強敵（D399）: G1 の札に出す名前。日付は、画面がきのうの卵のままでないかを確かめるため。 */
   app.get('/api/kamo/favorites', async (c) => {
     const date = jstDate(ctx.now());
     const list = await dayFavorites(ctx, playerId(c, true)!, date);

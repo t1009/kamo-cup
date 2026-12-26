@@ -11,7 +11,7 @@ const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
           <li><b>きたえる</b>: いちばん苦手な区間が大きく伸びる。練習で疲れて、その日は負けやすい。「チャンス」の日（苦手のコツをつかみそう・先輩のカモと練習。2戦目は必ず）は、さらに伸びます</li>
           <li><b>格上に挑む</b>: ひとつ上のクラスのレース。相手は強いけれど、勝てば近道。未勝利から L に勝つと重賞へ、L から G3 に勝つと重賞へ。重賞からは、<b>8戦目までは G1 に、9戦目からは G2 に</b>挑めます（どちらも勝つと G1 のクラスへ）</li>
         </ul>
-        <p>G1 には、毎日1羽か2羽の<b>「今日の本命」</b>が出ます。前に G1 を勝った、みんなのカモが務めます（足りない日は CPU のカモ）。とても強いので、先着できたらじまんできます。</p>
+        <p>G1 には、毎日1羽か2羽の<b>「今日の強敵」</b>が出ます。前に G1 を勝った、みんなのカモが務めます（足りない日は CPU のカモ）。とても強いので、先着できたらじまんできます。</p>
         <p>札には、<b>勝ったら何がもらえるか</b>・どこが伸びるか・負けたら引退かが書いてあります。</p>
         <h3>2. 作戦</h3>
         <ul class="guide">
@@ -34,7 +34,7 @@ const TIPS_EN = `<h2>Just two choices</h2>
           <li><b>Train hard</b>: its weakest section grows a lot, but it is tired and harder to win that day. On "Chance" days (about to get the knack, or training with a senior duck; always before race 2) it grows even more</li>
           <li><b>Aim higher</b>: a race one class up. The rivals are strong, but a win is a shortcut: win an L from maiden or a G3 from L to reach graded races. From graded races you can challenge <b>a G1 up to race 8, and a G2 from race 9</b> (a win in either reaches G1 class)</li>
         </ul>
-        <p>Every G1 has one or two of <b>today's favorites</b>: players' ducks that won a G1 before (or CPU ducks, when there are not enough). They are very strong, so beating one is something to brag about.</p>
+        <p>Every G1 has one or two <b>champions</b>: players' ducks that won a G1 before (or CPU ducks, when there are not enough). They are very strong, so beating one is something to brag about.</p>
         <p>Each card shows <b>what a win earns</b>, what grows, and whether a loss could end its career.</p>
         <h3>2. Where to run</h3>
         <ul class="guide">
@@ -52,17 +52,17 @@ const TIPS_EN = `<h2>Just two choices</h2>
 /** 巣の卵。 */
 const NEST_JA = `<h2>巣の卵</h2>
         <ul class="guide">
-          <li>重賞を勝ったカモは、引退すると<b>卵を1つ</b>、巣に残します。次の日からの、1羽目の卵を割るときに選べます</li>
+          <li>カモは引退すると、<b>卵を1つ</b>、巣に残します。その日のうちに、次の卵としてすぐ割れます</li>
           <li><b>陸の卵・水の卵・空の卵</b>: 前のカモがいちばん速かった区間の卵。その区間が、かならずいちばん得意なカモが生まれます</li>
-          <li><b>星</b>: 重賞に勝つと1つ・G1 に勝つと2つ・KAMO DERBY か KAMO CUP で優勝すると3つ。多いほど、少し強く生まれます</li>
-          <li>使った卵はなくなります。えらべるのは、残っている卵の新しい3つです</li>
+          <li><b>星</b>: 重賞に勝つと1つ・G1 に勝つと2つ・KAMO DERBY か KAMO CUP で優勝すると3つ。多いほど、少し強く生まれます。勝てなくても、星のない卵が残ります</li>
+          <li>使った卵はなくなります。えらべるのは、星の多い順に3つです</li>
         </ul>`;
 const NEST_EN = `<h2>Eggs in the nest</h2>
         <ul class="guide">
-          <li>A duck that wins a graded race leaves <b>one egg</b> in your nest when it retires. You can hatch it as your first egg on a later day</li>
+          <li>Every duck leaves <b>one egg</b> in your nest when it retires. You can hatch it right away as your next egg</li>
           <li><b>Land, water and sky eggs</b>: from the section your duck was fastest in. The duck inside is always best at that section</li>
-          <li><b>Stars</b>: one for a graded win, two for a G1 win, three for winning the KAMO DERBY or KAMO CUP. More stars mean it hatches a little stronger</li>
-          <li>A hatched egg is used up. The nest keeps your 3 newest eggs</li>
+          <li><b>Stars</b>: one for a graded win, two for a G1 win, three for winning the KAMO DERBY or KAMO CUP. More stars mean it hatches a little stronger. A duck with no graded win still leaves an egg, just without stars</li>
+          <li>A hatched egg is used up. You can pick from the 3 with the most stars</li>
         </ul>`;
 
 /** 札・作戦の説明（HTML）。 */

@@ -1406,7 +1406,7 @@ dialog.sheet::backdrop {
   background: var(--cream);
 }
 
-/* 留守のあいだに・宿敵 */
+/* 留守のあいだに */
 .news {
   margin: 12px 16px 0;
   padding: 8px 10px;
@@ -1424,21 +1424,14 @@ dialog.sheet::backdrop {
   color: var(--yellow);
   font-weight: 400;
 }
-.nemesis-line {
-  margin-top: 4px;
-}
 .tag.red {
   border-color: var(--red);
   color: var(--white);
   background: var(--red);
 }
-.nemesis-win {
+.rival-win {
   color: var(--yellow);
   font-size: 24px;
-}
-.nemesis-lose {
-  color: var(--rose);
-  font-size: 16px;
 }
 
 /* 週間カップ */
@@ -3562,7 +3555,7 @@ main > .growth-line {
 .sides .dash {
   grid-column: 1 / -1;
 }
-/* 明日の卵の帯と、割る卵を選ぶ欄（D396） */
+/* 次の卵の帯と、割る卵を選ぶ欄（D396） */
 .nest-strip {
   display: flex;
   flex-wrap: wrap;

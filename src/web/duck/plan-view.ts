@@ -29,7 +29,7 @@ export interface CardParts {
   course: string;
   /** 合いそうの札（HTML。1戦目は空）。 */
   fit: string;
-  /** 今日の本命の1行（HTML。G1 の札だけ。D399）。 */
+  /** 今日の強敵の1行（HTML。G1 の札だけ。D399）。 */
   favorite: string;
   /** 「〇着以下なら引退」（HTML。引退にならないなら空）。 */
   risk: string;
@@ -63,7 +63,7 @@ function growHtml(card: PlanCard, chance: boolean): string {
 function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null): string {
   const { card, gain, head, course, fit, favorite, risk } = parts;
   const chance = event !== null && card.plan === 'drill';
-  const star = gain.star === null ? '' : `<span class="nobr pc-star">${tr('明日の卵に')}${starsHtml(gain.star)}</span>`;
+  const star = gain.star === null ? '' : `<span class="nobr pc-star">${tr('次の卵に')}${starsHtml(gain.star)}</span>`;
   // チャンスの日も、疲れて負けやすいのは同じ（前はチャンスの文と入れかわって、見えなかった。D400）
   const notes = [chance ? chanceText(event, card.training, mate) : '', tr(PLAN_NOTE[card.plan])].map((x) => x && `<span class="pc-note">${x}</span>`);
   const tag = chance ? `<span class="tag yellow dot" data-chance="${event.kind}">${tr('チャンス')}</span>` : '';

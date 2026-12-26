@@ -9,10 +9,11 @@
  *   発走まではほかのレースを走れない（組待ちのあいだは取り消せる。src/server/kamosg.ts）。
  * - その日のうちに終わらなかったカモは、次の日に、走った分で引退（読み当てと引退カード）。
  * - 1日に何羽でも（D213）: 今日のカモが引退したら（引退の記録を送ったら）、同じ行を次の卵（egg_no を1つ進める）に置きかえる（nextEgg）。
- *   1羽目（egg_no 0）だけ親を受け継ぎ、みんなと同じ出走表。2羽目からは、その人だけの卵と出走表。
+ *   1羽目（egg_no 0）は、みんなと同じ出走表。2羽目からは、その人だけの卵と出走表。親を受け継ぐのは1羽目だけ、巣の卵（版18から）はどの卵でも使える（D408）。
  */
 import { FIRST_EGG_RANK_FROM, newCareer, prizePt } from '../core/duckrace.ts';
 import type { GameCtx, Who } from './ctx.ts';
+import { refuseUsedEgg } from './kamonest.ts';
 import { recordRoomResult } from './kamoroom.ts';
 import { GameError, textOf } from './ctx.ts';
 import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, careerV2, dayRaceCap, PREMIUM_FOODS, ALL_EGGS_FROM, type Rival } from '../core/duckrace.ts';
@@ -42,7 +43,7 @@ export interface SeasonView {
   matches: Record<string, Rival[]>;
   /** 夜の G1 の組の番号 → そのプレイヤーから見た組（再現に使う。D207 で外したファイナルレースの古い組も入る）。 */
   cups: Record<string, FixedRace>;
-  /** 今日の卵の親（選んでいなければ null。D128）。2羽目からの卵（D213）は受け継がないので null。 */
+  /** 今日の卵の親か、割った巣の卵（選んでいなければ null。D128・D408）。 */
   lineage: Lineage | null;
   /** 3代の血統表（親を選んでいなければ null。D142）。 */
   pedigree: Pedigree | null;
@@ -133,7 +134,7 @@ export async function seasonDuck(ctx: GameCtx, playerId: string, key: string): P
   const { map } = await matchesOf(ctx, playerId, week, eggNo);
   return replayTurns(
     key,
-    { date: week, eggNo, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[], lineage: await seasonLineage(ctx, playerId, week, eggNo) },
+    { date: week, eggNo, name: row.name, turns: JSON.parse(row.turns) as TurnChoice[], lineage: await lineageOf(ctx, playerId, week, eggNo) },
     ctx.words.ng,
     map,
     (await cupsOf(ctx, playerId, week)).map,
@@ -148,11 +149,6 @@ async function g1RunsNow(ctx: GameCtx, playerId: string, date: string): Promise<
   const night = await ctx.db.get<{ heats: string }>('SELECT heats FROM kamo_cup_night WHERE date = ?', date);
   if (!night) return false;
   return !(JSON.parse(night.heats) as string[][]).some((h) => h.includes(playerId));
-}
-
-/** その卵の親（親を受け継ぐのは、その日の1羽目の卵だけ。D213）。 */
-async function seasonLineage(ctx: GameCtx, playerId: string, week: string, eggNo: number): Promise<Lineage | undefined> {
-  return eggNo === 0 ? lineageOf(ctx, playerId, week) : undefined;
 }
 
 /** その日のその卵の、引退の記録の番号（まだなら null）。 */
@@ -198,7 +194,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
     lastEgg,
   );
   const lastOpen = !!lastRow && lastRow.turns !== '[]' && (!lastRun || readOpen(lastRun));
-  const lineage = await seasonLineage(ctx, playerId, week, eggNo);
+  const lineage = await lineageOf(ctx, playerId, week, eggNo);
   return {
     week,
     today,
@@ -232,7 +228,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
             turns: JSON.parse(lastRow.turns) as TurnChoice[],
             matches: (await matchesOf(ctx, playerId, lw, lastEgg)).obj,
             cups: (await cupsOf(ctx, playerId, lw)).obj,
-            lineage: (await seasonLineage(ctx, playerId, lw, lastEgg)) ?? null,
+            lineage: (await lineageOf(ctx, playerId, lw, lastEgg)) ?? null,
             runId: lastRun ? Number(lastRun.id) : null,
           }
         : null,
@@ -278,6 +274,12 @@ export async function takeSlot(ctx: GameCtx, playerId: string): Promise<SeasonVi
   return v;
 }
 
+/** 0時を過ぎて WEEK_GRACE_MS までのあいだに、前の日（week）の卵のことが届いたら、前の日の時計にする（D117）。それ以外は、いまの時計のまま。 */
+export function lateContext(base: GameCtx, week: unknown): GameCtx {
+  const late = week !== jstDate(base.now()) && week === jstDate(base.now() - WEEK_GRACE_MS);
+  return late ? { ...base, now: () => base.now() - WEEK_GRACE_MS } : base;
+}
+
 /**
  * 今日の卵の1戦を残す。サーバーが今日の手順を再現して確かめ、ゴースト・図鑑・遊んだ日も残す。
  * @param key プレイヤーの鍵（サーバーが決めたもの）
@@ -285,9 +287,8 @@ export async function takeSlot(ctx: GameCtx, playerId: string): Promise<SeasonVi
 export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknown): Promise<SeasonView> {
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const { week, name, turn } = raw as { week?: unknown; name?: unknown; turn?: unknown };
-  // 夜おそくに出走ボタンを押して、送るのが0時を過ぎたときも、WEEK_GRACE_MS のあいだは前の日の1戦として受け付ける（D117）
-  const late = week !== jstDate(base.now()) && week === jstDate(base.now() - WEEK_GRACE_MS);
-  const ctx: GameCtx = late ? { ...base, now: () => base.now() - WEEK_GRACE_MS } : base;
+  // 夜おそくに出走ボタンを押して、送るのが0時を過ぎたときも、少しのあいだは前の日の1戦として受け付ける（D117）
+  const ctx = lateContext(base, week);
   const today = jstDate(ctx.now());
   if (week !== today) throw new GameError('今日の卵ではありません。開き直してください');
   const v = await getSeason(ctx, who.playerId);
@@ -301,6 +302,7 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   if (PREMIUM_FOODS.some((f) => f === food)) throw new GameError('そのエサは、もう選べません');
   const turns = [...prev, turn as TurnChoice];
   const eggNo = v.eggNo;
+  if (prev.length === 0) await refuseUsedEgg(ctx, who.playerId, v.week, eggNo);
   const { map } = await matchesOf(ctx, who.playerId, v.week, eggNo);
   const cups = (await cupsOf(ctx, who.playerId, v.week)).map;
   const lineage = v.lineage ?? undefined;

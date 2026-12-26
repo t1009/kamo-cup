@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { nestEggOf } from '../../src/core/ducknest.ts';
+import { nestEggOf, starsOf } from '../../src/core/ducknest.ts';
 import { newCareer, type Career } from '../../src/core/duckrace.ts';
 import { PLAN_RULES, rulesFrom } from '../../src/core/duckrules.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
@@ -11,7 +11,7 @@ import { kamoKey } from '../../src/server/kamo.ts';
 import { favoriteFlow } from './favorite20.ts';
 import { hatch } from './first-visit.ts';
 import { planPick } from './picks.ts';
-import { BASE, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
+import { BASE, addClock, jstDay, launchBrowser, noOverflow, say } from './kit.ts';
 
 /** 札の数。 */
 const CARDS = 3;
@@ -68,7 +68,7 @@ async function planFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-auto]');
   // デビュー戦（D405）: 相手のカモも、みんな初出走
   assert.match((await page.textContent('.res-head')) ?? '', /1戦目　デビュー戦/);
-  assert.equal(await page.locator('[data-plan], [data-nest-strip], [data-manual]').count(), 0, '1戦目に、札か明日の卵が出ている');
+  assert.equal(await page.locator('[data-plan], [data-nest-strip], [data-manual]').count(), 0, '1戦目に、札か次の卵が出ている');
   await shot(page, 'plan-first');
   await page.click('[data-auto]');
   // 相手が1羽ずつ見つかる場面で、戦績が見える
@@ -101,7 +101,7 @@ async function planFlow(width: number): Promise<void> {
   );
   // 2戦目は、突発の出来事（コツの日か併せ鴨。D388）が必ず起きる
   assert.equal(await page.locator('[data-plan="drill"] [data-chance]').count(), 1, 'きたえるの札に「チャンス」がない');
-  assert.match((await page.textContent('[data-nest-strip]')) ?? '', /明日の卵.*重賞を勝つ/s, '明日の卵の帯がない');
+  assert.match((await page.textContent('[data-nest-strip]')) ?? '', /次の卵.*重賞を勝つ/s, '次の卵の帯がない');
   await noOverflow(page, `3枚の札（${String(width)}px）`);
   await shot(page, 'plan-cards');
   await page.click('[data-plan="drill"]');
@@ -146,17 +146,17 @@ async function winnerOf(week: string, from: number): Promise<{ pid: string; turn
       turns.push(turn);
       career = playTurn(career, key, turn).career;
     }
-    if (nestEggOf(0, career)) return { pid, turns, career };
+    if (starsOf(career.races) > 0) return { pid, turns, career };
   }
   throw new Error('重賞を勝つカモが見つからない');
 }
 
-/** 重賞を勝って引退したカモの卵が、次の日の巣に入り、選んで割れる。 */
+/** 重賞を勝って引退したカモの卵が、すぐ巣に入り、次の卵として選んで割れる。 */
 async function nestFlow(width: number): Promise<void> {
   await toPlanDay();
   const week = jstDay(await addClock(0));
   const { pid, turns, career } = await winnerOf(week, 0x3_96_00_00 + width * 10_000);
-  const egg = nestEggOf(0, career)!;
+  const egg = nestEggOf(0, career);
   const name = { run: '陸の卵', swim: '水の卵', fly: '空の卵' }[egg.section];
   const post = (path: string, body: unknown): Promise<Response> =>
     fetch(`${BASE}${path}`, { method: 'POST', headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -182,13 +182,16 @@ async function nestFlow(width: number): Promise<void> {
   // 引退カードの下: もらえる卵の絵・星・強さ
   await page.waitForSelector('[data-nest-gain]', { timeout: 30_000 });
   assert.equal(await page.getAttribute('[data-nest-gain]', 'data-nest-gain'), egg.section);
-  assert.match((await page.textContent('[data-nest-gain]')) ?? '', new RegExp(`${name}が巣に入ります.*いちばん得意.*星${String(egg.stars)}つぶん`, 's'));
+  assert.match(
+    (await page.textContent('[data-nest-gain]')) ?? '',
+    new RegExp(`${name}が巣に入りました.*すぐ使えます.*いちばん得意.*星${String(egg.stars)}つぶん`, 's'),
+  );
   await noOverflow(page, `もらえる卵（${String(width)}px）`);
   await shot(page, 'nest-gain');
-  await toNextMorning();
-  await page.goto(`${BASE}/duck.html`);
+  // その日のうちに、次の卵として割れる（D408）
+  await page.click('[data-next-egg]');
   await page.waitForSelector('[data-nest]', { timeout: 30_000 });
-  // はじめは、いちばん新しい巣の卵。ふつうの卵にも変えられる
+  // はじめは、星のいちばん多い巣の卵。ふつうの卵にも変えられる
   const picked = page.locator('[data-nest-egg][aria-pressed="true"]');
   assert.match((await picked.textContent()) ?? '', new RegExp(`${name}.*タマゴ丸が残した卵`, 's'));
   assert.match((await page.textContent('[data-egg-child]')) ?? '', new RegExp(`${name}：.がいちばん得意`));
@@ -215,10 +218,10 @@ async function nestFlow(width: number): Promise<void> {
   await shot(page, 'nest-home');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
-  say(`${String(width)}px: 重賞を勝って引退すると${name}が残り、次の日に選んで割れる（D396）`);
+  say(`${String(width)}px: 重賞を勝って引退すると${name}が残り、その日の次の卵として選んで割れる（D396・D408）`);
 }
 
-/** 札と巣の卵（D396・D397）と、今日の本命（D399）の通し。 */
+/** 札と巣の卵（D396・D397）と、今日の強敵（D399）の通し。 */
 export async function plan19Flows(): Promise<void> {
   for (const width of [390, 320]) await planFlow(width);
   for (const width of [390, 320]) await nestFlow(width);

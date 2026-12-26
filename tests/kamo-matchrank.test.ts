@@ -46,10 +46,7 @@ function setup(day = DAY) {
       new Date().toISOString(),
     );
   };
-  /** player は other に負け越している（宿敵。D082）。 */
-  const versus = (player: string, other: string) =>
-    ctx.db.run('INSERT INTO kamo_versus (player_id, other_id, wins, losses, last_at) VALUES (?, ?, 0, 3, ?)', player, other, new Date().toISOString());
-  return { app, ghost, versus };
+  return { app, ghost };
 }
 
 /** プレイヤーの端末で、raceNo 戦目の相手を決める（stage はそのレースの段。既定は未勝利戦）。 */
@@ -136,23 +133,5 @@ describe('上のクラスで借りる下のクラスのゴースト（D262）', 
       expect(runs).not.toContain(0);
       expect(runs).toContain(3);
     }
-  });
-});
-
-describe('宿敵は、ときどき（D269）', () => {
-  it('宿敵のカモは毎回ではなく、ときどき出走表に入る（持ち主の「宿敵に同じカモが出すぎかも」）', async () => {
-    const { app, ghost, versus } = setup();
-    await ghost('owner-a', 1);
-    await ghost('owner-b', 1);
-    const tries = 40;
-    let nem = 0;
-    for (let k = 0; k < tries; k++) {
-      // プレイヤーの番号は16進の字だけ（ほかの字だと、サーバーが新しいプレイヤーにする）
-      const pid = (0xe00 + k).toString(16);
-      await versus(pid.padStart(32, '0'), 'owner-a');
-      if ((await rivalsAt(app, 1, pid)).some((r) => r.nemesis)) nem++;
-    }
-    expect(nem).toBeGreaterThan(0);
-    expect(nem).toBeLessThan(tries * 0.7);
   });
 });

@@ -215,7 +215,7 @@ export function replayTurns(
   const name = checkDuckName(textOf(input.name ?? ''), ng, missingChars);
   if (!name.ok) throw new GameError(name.reason);
   // 血統（今日の卵だけ。サーバーが記録から決めたもの。D128）
-  let c: Career = { ...newCareer(input.date, key, input.eggNo, input.eggNo === 0 ? input.lineage : undefined), name: name.name };
+  let c: Career = { ...newCareer(input.date, key, input.eggNo, input.lineage), name: name.name };
   const looks = new Set<number>();
   const ghosts: GhostOut[] = [];
   const faced: Faced[] = [];
@@ -249,7 +249,7 @@ export function replayTurns(
     // 図鑑には生まれつきの見た目で数える（出走表には持ち主のかぶりものをかぶった番号が入る。D217）
     for (const e of out.prep.field) looks.add(bornLook(e.look));
     const me = out.prep.field[out.me]!;
-    // 自分以外の枠に、先頭から rivals が入っている（nextField）。その着順を残す（KAMO DERBY の強い CPU は、今日の本命の席ではない。D402）
+    // 自分以外の枠に、先頭から rivals が入っている（nextField）。その着順を残す（KAMO DERBY の強い CPU は、今日の強敵の席ではない。D402）
     const others = out.prep.field.map((e, i) => ({ e, i })).filter((x) => !x.e.isPlayer);
     const g1 = out.prep.option.cup === undefined && others.some((x) => x.e.favorite);
     seatRivals(rivals, g1).forEach((rv, k) => {
@@ -393,10 +393,11 @@ export async function studCandidates(
   ];
 }
 
-/** その週の今週の卵の親（選んでいなければ undefined）。D128 */
-export async function lineageOf(ctx: GameCtx, playerId: string, week: string): Promise<Lineage | undefined> {
+/** その日の eggNo 番の卵の親（選んでいなければ undefined）。D128。親を受け継ぐのは1羽目だけ（D213）、巣の卵はどの卵でも（D408） */
+export async function lineageOf(ctx: GameCtx, playerId: string, week: string, eggNo = 0): Promise<Lineage | undefined> {
   // 版18（D396）: 親のかわりに、割った巣の卵
-  if (rulesFor(week) >= NEST_RULES) return nestLineage(ctx, playerId, week);
+  if (rulesFor(week) >= NEST_RULES) return nestLineage(ctx, playerId, week, eggNo);
+  if (eggNo > 0) return undefined;
   const row = await ctx.db.get<{ sire: number | null; dam: number | null }>(
     'SELECT sire, dam FROM kamo_lineage WHERE player_id = ? AND week = ?',
     playerId,
@@ -486,8 +487,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   // 日が終わった今日の卵と、版2でプレイヤーが「引退させる」を押したカモは、走った分で引退にする（D204）
   const partial = input.date < jstDate(ctx.now()) || (input.retire === true && rulesFor(input.date) >= RETIRE_RULES);
   const cups = (await cupsOf(ctx, who.playerId, input.date)).map;
-  // 親を受け継ぐのは、その日の1羽目の卵だけ（D213）
-  const lineage = input.eggNo === 0 ? await lineageOf(ctx, who.playerId, input.date) : undefined;
+  const lineage = await lineageOf(ctx, who.playerId, input.date, input.eggNo);
   const { career, readHits } = replayRun(key, input, ctx.words.ng, matches, partial, cups, lineage);
   const deco = await equipOf(ctx, who.playerId);
   // レース名の番号（title）も残す（引退カードのひとこと「ファイナルで一発逆転」と、共有カードの「主な勝ち」に使う。D130・D245）
@@ -569,7 +569,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
   return { ...row, ...kept };
 }
 
-/** 走ったレースを残す: ゴースト（ほかの人の相手）・留守のあいだの成績と宿敵・図鑑（一緒に走った見た目）。今日の卵の1戦ごとに呼ぶ。 */
+/** 走ったレースを残す: ゴースト（ほかの人の相手）・留守のあいだの成績・図鑑（一緒に走った見た目）。今日の卵の1戦ごとに呼ぶ。 */
 export async function recordRaces(
   ctx: GameCtx,
   who: Who,
@@ -1027,8 +1027,6 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   const times = new Map<string, number>();
   for (const r of dayRows) for (const x of facedRivals(r.rivals, rivalsFor('kessho'))) times.set(rivalKey(x), (times.get(rivalKey(x)) ?? 0) + 1);
   const tooMany = (g: { rival: string }) => (times.get(rivalKey(JSON.parse(g.rival) as Rival)) ?? 0) >= MAX_SAME_RIVAL_PER_DAY;
-  // この卵で、もう宿敵の札を出したか（D291。1羽の卵で1回まで）
-  const nemesisShown = facedRows.some((r) => (JSON.parse(r.rivals) as Rival[]).some((x) => x.nemesis));
   const fresh = (g: { rival: string }) => !faced.has(rivalKey(JSON.parse(g.rival) as Rival));
   distinct.splice(0, distinct.length, ...distinct.filter((g) => !tooMany(g)));
   const ordered = [
@@ -1037,14 +1035,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     ...shuffle(distinct.filter((g) => !fresh(g))),
   ];
   distinct.splice(0, distinct.length, ...ordered);
-  // 宿敵（いちばん負けている人）のカモが同じ段にいれば、ときどき（NEMESIS_CHANCE）先に入れる（D269。毎回だと同じカモが出すぎた）
-  // 宿敵の札も、その回だけ（たまたま出走表に入っただけの回は、ふつうの相手。人が少ないうちは同じカモがよく入るので、札が出すぎた）
-  // 宿敵のカモは、絞りこみ（戦数の近さ・0戦を入れない）を通った候補の中から（D275。前は別に引いていて、育ちきったカモが入ることがあった）
-  const nemAll = await nemesisOf(ctx, who.playerId);
-  const nem = nemAll && !nemesisShown && Math.random() < NEMESIS_CHANCE ? nemAll : null;
-  const nemAt = nem ? distinct.findIndex((g) => g.owner_player_id === nem.otherId) : -1;
-  if (nemAt > 0) distinct.unshift(...distinct.splice(nemAt, 1));
-  // リスナー参戦（D243）: 部屋の仲間（配信者ならリスナー、リスナーなら配信者）の、同じ段のいちばん新しいカモを、宿敵よりも先に入れる
+  // リスナー参戦（D243）: 部屋の仲間（配信者ならリスナー、リスナーなら配信者）の、同じ段のいちばん新しいカモを、先に入れる
   const mates = await roomMates(ctx, who.playerId, date);
   const role = new Map(mates.map((m) => [m.playerId, m.role]));
   for (const m of [...mates].reverse()) {
@@ -1062,7 +1053,6 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   const rivals = distinct.slice(0, rivalsFor(stage as Stage)).map((g) => ({
     ...(JSON.parse(g.rival) as Rival),
     gid: g.id,
-    ...(nemAt >= 0 && nem?.otherId === g.owner_player_id ? { nemesis: true } : {}),
     ...(role.get(g.owner_player_id) === 'listener' ? { listener: true } : {}),
     ...(role.get(g.owner_player_id) === 'streamer' ? { streamer: true } : {}),
   }));
@@ -1111,25 +1101,13 @@ export async function getHall(ctx: GameCtx): Promise<{ date: string; entries: Ha
   return { date, entries: rows.map((r) => ({ name: r.name, look: r.look, head: r.head, owner: ownerNickname(r.player_id), topPercent: r.top_percent })) };
 }
 
-// ---------------------------------------------------------------- 留守のあいだの成績・宿敵（D082）
+// ---------------------------------------------------------------- 留守のあいだの成績（D082。宿敵は D409 でやめた）
 
 /** 1つ下のクラスのカモを相手に借りない決まりの版（D292）。 */
 const NO_LOWER_RIVAL_RULES = 5;
 
 /** 同じカモ（持ち主と名前）を、1人の出走表に入れる1日の回数の上限（D291。持ち主の「ムクベエとポコ兵衛に当たりすぎ」。こえたら CPU で埋める）。 */
 export const MAX_SAME_RIVAL_PER_DAY = 3;
-
-/** 宿敵のカモを出走表に入れる確率（D269。持ち主の「宿敵に同じカモが出すぎかも」。3回に1回くらい）。1羽の卵で1回まで（D291）。 */
-const NEMESIS_CHANCE = 0.35;
-
-/** 宿敵: いちばん負けている人（2敗以上で、負けが勝ちより多い人。同じなら最近の人）。 */
-export async function nemesisOf(ctx: GameCtx, playerId: string): Promise<{ otherId: string; nick: string; wins: number; losses: number } | null> {
-  const r = await ctx.db.get<{ other_id: string; wins: number; losses: number }>(
-    'SELECT other_id, wins, losses FROM kamo_versus WHERE player_id = ? AND losses >= 2 AND losses > wins ORDER BY losses DESC, last_at DESC LIMIT 1',
-    playerId,
-  );
-  return r ? { otherId: r.other_id, nick: ownerNickname(r.other_id), wins: Number(r.wins), losses: Number(r.losses) } : null;
-}
 
 export interface News {
   /** この番号より新しい記録まで見た（画面は次から since にこれを渡す）。 */
@@ -1138,17 +1116,15 @@ export interface News {
   wins: number;
   podium: number;
   recent: { ghostName: string; place: number; racer: string; racerPlace: number }[];
-  nemesis: { nick: string; wins: number; losses: number } | null;
 }
 
-/** 留守のあいだに、あなたのカモがほかの人のレースで走った成績（since より新しい分）と、宿敵。 */
+/** 留守のあいだに、あなたのカモがほかの人のレースで走った成績（since より新しい分）。 */
 export async function getNews(ctx: GameCtx, playerId: string, since: number): Promise<News> {
   const rows = await ctx.db.all<{ id: number; ghost_name: string; place: number; racer_player_id: string; racer_place: number }>(
     'SELECT id, ghost_name, place, racer_player_id, racer_place FROM kamo_ghost_log WHERE owner_player_id = ? AND id > ? ORDER BY id DESC LIMIT 200',
     playerId,
     since,
   );
-  const nem = await nemesisOf(ctx, playerId);
   return {
     lastId: rows.length ? rows[0]!.id : since,
     races: rows.length,
@@ -1157,6 +1133,5 @@ export async function getNews(ctx: GameCtx, playerId: string, since: number): Pr
     recent: rows
       .slice(0, NEWS_RECENT_MAX)
       .map((r) => ({ ghostName: r.ghost_name, place: r.place, racer: ownerNickname(r.racer_player_id), racerPlace: r.racer_place })),
-    nemesis: nem ? { nick: nem.nick, wins: nem.wins, losses: nem.losses } : null,
   };
 }

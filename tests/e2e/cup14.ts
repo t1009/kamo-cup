@@ -45,7 +45,7 @@ async function cup14Card(page: Page, width: number): Promise<void> {
 
 /** 札 → 出走表のあとに作戦を1つ押すと、出走する（D397）。 */
 async function startByCard(page: Page): Promise<void> {
-  assert.match((await page.textContent('[data-plan] [data-gain]')) ?? '', /KAMO (CUP|DERBY) 優勝.*明日の卵に/s, 'KAMO CUP の札に、ごほうびが出ていない');
+  assert.match((await page.textContent('[data-plan] [data-gain]')) ?? '', /KAMO (CUP|DERBY) 優勝.*次の卵に/s, 'KAMO CUP の札に、ごほうびが出ていない');
   await page.click('[data-plan]');
   await page.click('[data-side="middle"]', { timeout: 30_000 });
 }

@@ -1,14 +1,14 @@
 /**
  * 巣の卵（決まりの版18。D396。持ち主の「血統のシステム要らない」「卵の種類には、〜が得意とかが確定してる」「前の卵での成績に準じて若干有利に」）。
- * 重賞を勝ったカモが引退すると、いちばん速かった区間の卵が巣に残る。次の日からの、1日の1羽目の卵を割るときに使える。
+ * カモが引退すると、いちばん速かった区間の卵がすぐ巣に残り、次の卵から使える（D408。はじめは、重賞を勝ったカモだけ・次の日の1羽目だけだった）。
  * - 陸・水・空の卵: その区間が、生まれつきいちばん得意と決まっている
- * - 星: 前のカモが上まで行くほど多く、少し強く生まれる（重賞を勝つ1・G1 を勝つ2・KAMO CUP で優勝3）
+ * - 星: 前のカモが上まで行くほど多く、少し強く生まれる（重賞を勝つ1・G1 を勝つ2・KAMO CUP で優勝3。勝っていなければ0）
  * duckrace.ts から読むので、ここからは読み込まない。
  */
 import { SECTIONS, type Section } from './duckcourse.ts';
 
 /** 巣の卵の星の数。 */
-export type Stars = 1 | 2 | 3;
+export type Stars = 0 | 1 | 2 | 3;
 
 /** 巣の卵（残したカモの引退の記録から決まる）。 */
 export interface NestEgg {
@@ -21,10 +21,10 @@ export interface NestEgg {
   stars: Stars;
 }
 
-/** 巣に置ける卵の数（新しいほうから）。 */
+/** 巣からえらべる卵の数（星の多い順。同じなら新しい順）。 */
 export const NEST_MAX = 3;
 /** 星の数ごとの、生まれつきの能力の合計に足す分（卵の合計は15。毎日続けても積み上がらない）。 */
-const STAR_BONUS: Record<Stars, number> = { 1: 0.3, 2: 0.6, 3: 1 };
+const STAR_BONUS: Record<Stars, number> = { 0: 0, 1: 0.3, 2: 0.6, 3: 1 };
 
 /** 陸・水・空の3つの能力。 */
 type Sections = Record<Section, number>;
@@ -60,16 +60,14 @@ interface StarRace {
 }
 
 /** レースの記録から、残せる卵の星の数（重賞を勝っていなければ 0）。 */
-export function starsOf(races: readonly StarRace[]): 0 | Stars {
+export function starsOf(races: readonly StarRace[]): Stars {
   const wins = races.filter((r) => r.place === 1);
   if (wins.some((r) => r.cup !== undefined)) return CUP_STARS;
   if (wins.some((r) => r.stage === 'kessho')) return 2;
   return wins.some((r) => r.stage === 'junkessho' || r.stage === 'g2') ? 1 : 0;
 }
 
-/** 引退したカモが巣に残す卵（重賞を勝っていなければ null）。区間は、引退したときにいちばん速かったもの（同じ強さなら陸・水・空の順）。 */
-export function nestEggOf(id: number, c: { ability: Sections; races: readonly StarRace[]; name: string; look: number }): NestEgg | null {
-  const stars = starsOf(c.races);
-  if (stars === 0) return null;
-  return { id, name: c.name, look: c.look, section: strongest(c.ability), stars };
+/** 引退したカモが巣に残す卵。区間は、引退したときにいちばん速かったもの（同じ強さなら陸・水・空の順）。 */
+export function nestEggOf(id: number, c: { ability: Sections; races: readonly StarRace[]; name: string; look: number }): NestEgg {
+  return { id, name: c.name, look: c.look, section: strongest(c.ability), stars: starsOf(c.races) };
 }

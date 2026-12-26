@@ -12,6 +12,7 @@ import { HCAP_LABEL, handicapStep, validVersusPrep, versusCourse, versusEntrant,
 import { checkDuckName } from '../core/duckname.ts';
 import { missingChars } from '../pixel/text.ts';
 import { jstDate, lineageOf } from './kamo.ts';
+import { currentEgg } from './kamonest.ts';
 import { seasonDuck } from './kamoseason.ts';
 import { HTTP } from './http.ts';
 import { DAY_MS } from './time.ts';
@@ -47,7 +48,8 @@ async function myDuck(ctx: GameCtx, who: Who, key: string, name: unknown): Promi
   const nm = checkDuckName(textOf(name ?? ''), ctx.words.ng, missingChars);
   if (!nm.ok) throw new GameError(nm.reason);
   const week = jstDate(ctx.now());
-  return { ...newCareer(week, key, 0, await lineageOf(ctx, who.playerId, week)), name: nm.name };
+  const { eggNo } = await currentEgg(ctx, who.playerId, week);
+  return { ...newCareer(week, key, eggNo, await lineageOf(ctx, who.playerId, week, eggNo)), name: nm.name };
 }
 
 /** カモ小屋の引退したカモ（D154。引退したときのカモを残した記録だけ）。 */
@@ -105,7 +107,7 @@ async function pickDuck(ctx: GameCtx, who: Who, key: string, name: unknown, run:
 const hcapOf = (e: Entrant | null, stage: string): { stage: string; hcap: number | null } =>
   e?.hcap !== undefined ? { stage: HCAP_LABEL[e.hcap] ?? stageLabel(stage), hcap: e.hcap } : { stage: stageLabel(stage), hcap: null };
 
-/** 人どうしの勝ち負けを残す（宿敵にも使う）。 */
+/** 人どうしの勝ち負けを残す。 */
 async function recordVersus(ctx: GameCtx, a: string, b: string, aWon: boolean): Promise<void> {
   if (a === b) return;
   const at = new Date(ctx.now()).toISOString();

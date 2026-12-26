@@ -13,7 +13,7 @@ export interface CareerStats {
   /** 「格上に挑む」の札で勝った数と、そのうちの G1。 */
   upWins: number;
   upG1Wins: number;
-  /** 先着した「今日の本命」の数。 */
+  /** 先着した「今日の強敵」の数。 */
   honmeiBeats: number;
   /** 天気・コースの状態ごとの、勝った数（雨・風・晴れ・重）。 */
   rainWins: number;

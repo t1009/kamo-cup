@@ -1399,7 +1399,7 @@
   },
   "src/server/kamoseason.ts": {
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "unicorn/explicit-length-check": {
       "count": 1

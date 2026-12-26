@@ -1,6 +1,6 @@
 /**
- * 巣の卵（決まりの版18。D396。決まりは src/core/ducknest.ts）の見せ方: 出走前と今日のカモの「明日の卵」の帯・星がついたときの知らせ・
- * 引退したあとの「明日の卵」の欄・卵の画面の「割る卵を選ぶ」。
+ * 巣の卵（決まりの版18。D396。決まりは src/core/ducknest.ts）の見せ方: 出走前と今日のカモの「次の卵」の帯・星がついたときの知らせ・
+ * 引退したあとの「巣に入りました」の欄・卵の画面の「割る卵を選ぶ」。
  */
 import { nestEggOf, starsOf, type NestEgg, type Stars } from '../../core/ducknest.ts';
 import { SECTION_LABEL, type Career, type RaceRecord, type Section } from '../../core/duckrace.ts';
@@ -27,45 +27,43 @@ const eggName = (egg: NestEgg | null): string => tr(egg ? EGG_NAME[egg.section] 
 export const starsHtml = (stars: number, scale = 1): string =>
   `<span class="egg-stars" role="img" aria-label="${tr('星')} ${String(stars)}/${String(STARS_MAX)}">${Array.from({ length: STARS_MAX }, (_, k) => px('star', scale, { gray: k >= stars })).join('')}</span>`;
 
-/** 「明日の卵・いまの星・次の星のとり方」の帯。区間は、引退するまで「？」（読み当ての答えになるので）。 */
+/** 「次の卵・いまの星・次の星のとり方」の帯。区間は、引退するまで「？」（読み当ての答えになるので）。 */
 export function nestStripHtml(races: readonly RaceRecord[]): string {
   const stars = starsOf(races);
   const next = stars === STARS_MAX ? tr('星はこれでいっぱい') : tr('次の星：{x}', { x: tr(NEXT_STAR[stars]) });
-  return `<div class="nest-strip" data-nest-strip="${String(stars)}">${px(PLAIN_EGG, 1)}<span class="dot">${tr('明日の卵')}</span>${starsHtml(stars)}<span class="small">${next}</span></div>`;
+  return `<div class="nest-strip" data-nest-strip="${String(stars)}">${px(PLAIN_EGG, 1)}<span class="dot">${tr('次の卵')}</span>${starsHtml(stars)}<span class="small">${next}</span></div>`;
 }
 
-/** このレースで明日の卵に星がついたときの知らせ（ついていなければ空）。 */
+/** このレースで次の卵に星がついたときの知らせ（ついていなければ空）。 */
 export function starNewsHtml(before: readonly RaceRecord[], after: readonly RaceRecord[]): string {
   const [was, now] = [starsOf(before), starsOf(after)];
   if (now <= was) return '';
-  const text = was === 0 ? tr('引退すると、得意が決まった卵が巣に残ります') : tr('明日のカモが、もっと強く生まれます');
-  return `<div class="waza-new" data-star-news><span class="dot">${tr('明日の卵に星がついた！')}</span> ${starsHtml(now, 2)}<div class="small">${text}</div></div>`;
+  const text = was === 0 ? tr('引退すると残る卵から、強いカモが生まれます') : tr('引退すると残る卵から、もっと強いカモが生まれます');
+  return `<div class="waza-new" data-star-news><span class="dot">${tr('次の卵に星がついた！')}</span> ${starsHtml(now, 2)}<div class="small">${text}</div></div>`;
 }
 
 /** 星の数ごとの、強さのひとこと。 */
-const STAR_POWER: Record<Stars, string> = { 1: '星1つぶん、少し強く生まれます', 2: '星2つぶん、強く生まれます', 3: '星3つぶん、いちばん強く生まれます' };
+const STAR_POWER: Record<Stars, string> = {
+  0: '重賞を勝つと、星がついて強く生まれます',
+  1: '星1つぶん、少し強く生まれます',
+  2: '星2つぶん、強く生まれます',
+  3: '星3つぶん、いちばん強く生まれます',
+};
 
-/** 引退したあとの「明日の0時、水の卵が巣に入ります」の欄。重賞を勝っていなければ、ふつうの卵と、もらい方。 */
-export function nestTomorrowHtml(c: Career, nextStreak: number, duckPicture: string): string {
+/** 引退したあとの「水の卵が巣に入りました」の欄（D408。次の卵ですぐ使える）。 */
+export function nestGainHtml(c: Career, nextStreak: number, duckPicture: string): string {
   const egg = nestEggOf(0, c);
-  const title = egg ? tr('明日の0時、{egg}が巣に入ります', { egg: eggName(egg) }) : tr('明日の0時、新しい卵が届きます');
-  const text = egg
-    ? `${starsHtml(egg.stars)} ${tr('{s}がいちばん得意なカモが、かならず生まれます。{power}', { s: tr(SECTION_LABEL[egg.section]), power: tr(STAR_POWER[egg.stars]) })}`
-    : tr('重賞を勝ったカモは、得意が決まった卵を巣に残します');
-  return `<section class="frame tomorrow-egg" data-tomorrow data-nest-gain="${egg?.section ?? ''}"><div class="tomorrow-pic">${duckPicture}${px(eggSprite(egg), EGG_SCALE)}</div><div>
-    <b class="dot">${title}</b>
+  const text = `${starsHtml(egg.stars)} ${tr('{s}がいちばん得意なカモが、かならず生まれます。{power}', { s: tr(SECTION_LABEL[egg.section]), power: tr(STAR_POWER[egg.stars]) })}`;
+  return `<section class="frame tomorrow-egg" data-tomorrow data-nest-gain="${egg.section}"><div class="tomorrow-pic">${duckPicture}${px(eggSprite(egg), EGG_SCALE)}</div><div>
+    <b class="dot">${tr('{egg}が巣に入りました', { egg: eggName(egg) })}</b>
+    <div class="small hit">${tr('次の卵を割るとき、すぐ使えます')}</div>
     <div class="small">${text}</div>
     <div class="small hit">${tr('明日も走ると、連続{n}日', { n: nextStreak })}</div></div></section>`;
 }
 
-/** 走っている途中でやめる人への「明日の卵が届く」の1行。 */
-export function nestLineHtml(c: Career): string {
-  const text =
-    starsOf(c.races) > 0
-      ? tr('ここでやめても、明日の0時に{name}の卵が巣に入ります', { name: esc(c.name) })
-      : tr('ここでやめても、明日の0時に新しい卵が届きます');
-  return `<div class="small center tomorrow-line" data-tomorrow-line>${text}</div>`;
-}
+/** 走っている途中でやめる人への「明日、このカモの卵が巣に入る」の1行。 */
+export const nestLineHtml = (c: Career): string =>
+  `<div class="small center tomorrow-line" data-tomorrow-line>${tr('ここでやめても、明日の0時に{name}の卵が巣に入ります', { name: esc(c.name) })}</div>`;
 
 /** 今日のカモの画面の、割った卵の1行。 */
 export const nestBornHtml = (egg: NestEgg): string =>
@@ -93,13 +91,13 @@ export interface NestHooks {
 }
 
 /**
- * 卵の画面の「割る卵を選ぶ」。はじめは、まだ選んでいなければいちばん新しい卵。残せなかったら、理由を出して、最後に残せた卵の表示に戻す。
+ * 卵の画面の「割る卵を選ぶ」。はじめは、まだ選んでいなければ、星のいちばん多い卵。残せなかったら、理由を出して、最後に残せた卵の表示に戻す。
  * @param box 欄を入れるところ
  * @param line 選んだ卵の1行を入れるところ
  */
 export function showNest(box: HTMLElement, line: HTMLElement | null, nest: Nest, hooks: NestHooks): void {
   if (nest.eggs.length === 0) {
-    if (line) line.textContent = tr('重賞を勝つと、得意が決まった卵が巣に残ります');
+    if (line) line.textContent = tr('カモが引退すると、得意が決まった卵が巣に残ります');
     return;
   }
   const choices: (NestEgg | null)[] = [...nest.eggs, null];
@@ -108,7 +106,7 @@ export function showNest(box: HTMLElement, line: HTMLElement | null, nest: Nest,
     return `<button type="button" class="nest-egg" data-nest-egg="${String(k)}" aria-pressed="false">${px(eggSprite(egg), 2)}<b class="dot">${eggName(egg)}</b>${egg ? starsHtml(egg.stars) : ''}<span class="owner">${note}</span></button>`;
   };
   box.innerHTML = `<section class="frame nest-box" data-nest><h2>${tr('割る卵を選ぶ')}</h2><div class="nest-list">${choices.map((egg, k) => button(egg, k)).join('')}</div>
-    <div class="small muted">${tr('使った卵は、巣からなくなります。えらべるのは、残っている卵の新しい3つ')}</div>
+    <div class="small muted">${tr('使った卵は、巣からなくなります。えらべるのは、星の多い順に3つ')}</div>
     <div class="small err" data-nest-err></div></section>`;
   const buttons = [...box.querySelectorAll<HTMLButtonElement>('[data-nest-egg]')];
   const show = (k: number): void => {

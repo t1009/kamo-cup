@@ -1,5 +1,5 @@
 /**
- * 肩書きの後半（版22の卵から。D402）。そのカモに本当に起きたこと（本命を倒した・雨の日に何度も勝った・KAMO DERBY を勝った、など）から決める。
+ * 肩書きの後半（版22の卵から。D402）。そのカモに本当に起きたこと（強敵を倒した・雨の日に何度も勝った・KAMO DERBY を勝った、など）から決める。
  * 出来事は段に分け、いちばん上の段に当てはまるものから選ぶ（KAMO CUP・KAMO DERBY → G1 → 目立つ出来事 → そのほか）。
  * 版21までの卵の後半は ducktitle.ts の TITLE_NOUNS（前に出した引退カードの肩書きは変えない）。
  */
@@ -43,8 +43,8 @@ const WORDS = {
     ['二度の頂点', 'Twice on Top'],
   ],
   g1Honmei: [
-    ['本命を倒したカモ', 'Favorite Slayer'],
-    ['本命キラー', 'Favorite Killer'],
+    ['強敵を倒したカモ', 'Champ Slayer'],
+    ['強敵キラー', 'Champ Killer'],
   ],
   g1Up: [
     ['飛び級の王者', 'Grade-skipping Champ'],
@@ -57,7 +57,7 @@ const WORDS = {
   ],
   // 目立つ出来事
   honmei: [
-    ['本命に先着したカモ', 'Favorite Beater'],
+    ['強敵に先着したカモ', 'Champ Beater'],
     ['大物食い', 'Giant Killer'],
   ],
   upset: [
@@ -265,7 +265,7 @@ function g1Stories(races: readonly RaceRecord[], g1: readonly RaceRecord[]): Sto
   return special.length > 0 ? special : ['g1'];
 }
 
-/** 目立つ出来事（本命に先着・格上を勝った・重賞・連勝・逆転など）。 */
+/** 目立つ出来事（強敵に先着・格上を勝った・重賞・連勝・逆転など）。 */
 function highlights(races: readonly RaceRecord[]): Story22[] {
   const wins = races.filter((r) => r.place === 1);
   const graded = wins.filter((r) => r.stage === 'junkessho' || r.stage === 'g2').length;

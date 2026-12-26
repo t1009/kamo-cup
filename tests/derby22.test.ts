@@ -10,7 +10,7 @@ import { DERBY_CUP } from '../src/core/duckyoung.ts';
 import { replayTurns } from '../src/server/kamo.ts';
 
 const DAY = rulesFrom(YOUNG_RULES);
-/** 本命1羽と人のカモ3羽が届いたときの、対戦の番号。 */
+/** 強敵1羽と人のカモ3羽が届いたときの、対戦の番号。 */
 const MATCH = 7;
 
 /** KAMO DERBY の札が出るところまで走ったカモと、その手順。 */
@@ -38,11 +38,11 @@ function ran(races: readonly [RaceRecord['stage'], number][]): Career {
 }
 
 describe('KAMO DERBY に人のカモが出たとき', () => {
-  it('サーバーの再現で、人のカモの着順がそのカモの記録に入る（今日の本命の席は数えない）', () => {
+  it('サーバーの再現で、人のカモの着順がそのカモの記録に入る（今日の強敵の席は数えない）', () => {
     const { key, c, turns } = toDerby();
     const me = c.ability;
     const ghost = (name: string, gid: number, run: number): Rival => ({ name, look: 1, ability: { ...me, run }, cond: 0, tactic: 'jizai', owner: name, gid });
-    const rivals: Rival[] = [{ ...ghost('本命', 1, 9), favorite: true }, ghost('い', 2, 9), ghost('ろ', 3, 5), ghost('は', 4, 1)];
+    const rivals: Rival[] = [{ ...ghost('強敵', 1, 9), favorite: true }, ghost('い', 2, 9), ghost('ろ', 3, 5), ghost('は', 4, 1)];
     const { plan, option, training, food } = planCards(c, key, true)[0]!;
     const last: TurnChoice = { plan, option, training, food, tactic: 'jizai', match: MATCH };
     const out = playTurn(c, key, last, false, rivals);
@@ -56,7 +56,7 @@ describe('KAMO DERBY に人のカモが出たとき', () => {
     expect(faced.map((x) => [x.gid, x.ghostPlace])).toEqual([2, 3, 4].map((gid, k) => [gid, places[k]]));
   });
 
-  it('KAMO DERBY の強い CPU は「今日の本命」ではないので、先着の数を残さない', () => {
+  it('KAMO DERBY の強い CPU は「今日の強敵」ではないので、先着の数を残さない', () => {
     const { key, c } = toDerby();
     const { plan, option, training, food } = planCards(c, key, true)[0]!;
     expect(playTurn(c, key, { plan, option, training, food, tactic: 'jizai' }).career.races.at(-1)!.honmei).toBeUndefined();

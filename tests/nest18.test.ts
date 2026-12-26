@@ -23,7 +23,7 @@ const total = (c: Career): number => c.egg.run + c.egg.swim + c.egg.fly;
 /** 試す鍵の数。 */
 const KEYS = 60;
 /** 星の数ごとの、強さの合計に足す分。 */
-const BONUS: Record<Stars, number> = { 1: 0.3, 2: 0.6, 3: 1 };
+const BONUS: Record<Stars, number> = { 0: 0, 1: 0.3, 2: 0.6, 3: 1 };
 
 describe('巣の卵の名前の案（D396）', () => {
   it('残したカモの名前を受け継ぐ。「二世」などは重ねない。8文字まで', () => {
@@ -40,7 +40,7 @@ describe('巣の卵（版18。D396）', () => {
     expect(DAY).toBe('2026-12-26');
   });
 
-  it('星は、重賞を勝つと1・G1 を勝つと2・KAMO CUP で優勝すると3。重賞を勝っていなければ残らない', () => {
+  it('星は、重賞を勝つと1・G1 を勝つと2・KAMO CUP で優勝すると3。重賞を勝っていなければ0', () => {
     expect(starsOf([rec('maiden', 1), rec('yosen', 1), rec('junkessho', 2)])).toBe(0);
     expect(starsOf([rec('junkessho', 1)])).toBe(1);
     expect(starsOf([rec('g2', 1), rec('kessho', 2)])).toBe(1);
@@ -48,10 +48,10 @@ describe('巣の卵（版18。D396）', () => {
     expect(starsOf([rec('kessho', 1), rec('kessho', 1, 0)])).toBe(3);
   });
 
-  it('残る卵は、引退したときにいちばん速かった区間の卵', () => {
+  it('残る卵は、引退したときにいちばん速かった区間の卵。重賞を勝っていなくても、星のない卵が残る（D408）', () => {
     const c = { ability: { run: 4, swim: 9.5, fly: 9 }, races: [rec('g2', 1)], name: 'ミズ', look: 12 };
     expect(nestEggOf(5, c)).toEqual({ id: 5, name: 'ミズ', look: 12, section: 'swim', stars: 1 });
-    expect(nestEggOf(5, { ...c, races: [rec('yosen', 1)] })).toBeNull();
+    expect(nestEggOf(5, { ...c, races: [rec('maiden', 6)] })).toEqual({ id: 5, name: 'ミズ', look: 12, section: 'swim', stars: 0 });
   });
 
   it('決まった区間が、ただ1つのいちばん得意になる。合計は変わらない', () => {
@@ -67,7 +67,7 @@ describe('巣の卵（版18。D396）', () => {
     }
   });
 
-  it.each([1, 2, 3] as const)('星%dの卵は、その分だけ合計が大きい（能力の上限10に当たるカモのほか）', (stars) => {
+  it.each([0, 1, 2, 3] as const)('星%dの卵は、その分だけ合計が大きい（能力の上限10に当たるカモのほか）', (stars) => {
     for (let k = 0; k < KEYS; k++) {
       const born = newCareer(DAY, `nest-${String(k)}`);
       if (Math.max(...SECTIONS.map((s) => born.egg[s])) > 9) continue;
@@ -76,7 +76,11 @@ describe('巣の卵（版18。D396）', () => {
     }
   });
 
-  it('その日の2羽目からの卵には使えない', () => {
-    expect(newCareer(DAY, 'nest-1', 1, { nest: egg('fly', 3) })).toEqual(newCareer(DAY, 'nest-1', 1));
+  it('その日の2羽目からの卵にも使える（D408。持ち主の「特殊な卵は毎回出てもいい」）', () => {
+    for (let k = 0; k < KEYS; k++) {
+      const born = newCareer(DAY, `nest-${String(k)}`, 2, { nest: egg('fly', 3) });
+      for (const other of ['run', 'swim'] as const) expect(born.egg.fly).toBeGreaterThan(born.egg[other]);
+      expect(born.lineage?.nest?.section).toBe('fly');
+    }
   });
 });

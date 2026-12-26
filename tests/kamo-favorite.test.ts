@@ -1,5 +1,5 @@
 /**
- * 今日の本命をえらぶサーバー（決まりの版20。D399）のテスト。前に G1 を勝ったみんなのカモが、その日の G1 に出る。
+ * 今日の強敵をえらぶサーバー（決まりの版20。D399）のテスト。前に G1 を勝ったみんなのカモが、その日の G1 に出る。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FAVORITE, favoriteCount } from '../src/core/duckfavorite.ts';
@@ -39,14 +39,14 @@ async function retire(id: number, stage: Stage, place: number, more: { by?: stri
     JSON.stringify(duck),
   );
 }
-/** その日の本命の名前。 */
+/** その日の強敵の名前。 */
 const names = async (): Promise<string[]> => (await dayFavorites(env.ctx, ME, DAY)).map((x) => x.name);
 /** 今日の1戦の相手。 */
 const match = async (stage: Stage): Promise<Rival[]> =>
   (await createMatch(env.ctx, { playerId: ME, deviceId: ME, networkKey: 'n' }, { date: DAY, eggNo: 0, raceNo: 5, stage })).rivals;
 
-describe('今日の本命をえらぶ（版20。D399）', () => {
-  it('前に G1 を勝ったカモだけが務める。今日になってから引退したカモは、まだ入れない（途中で本命が変わらない）', async () => {
+describe('今日の強敵をえらぶ（版20。D399）', () => {
+  it('前に G1 を勝ったカモだけが務める。今日になってから引退したカモは、まだ入れない（途中で強敵が変わらない）', async () => {
     await retire(1, 'kessho', 1);
     await retire(2, 'kessho', 2);
     await retire(3, 'junkessho', 1);
@@ -64,7 +64,7 @@ describe('今日の本命をえらぶ（版20。D399）', () => {
     expect(today).not.toContain(next[0]);
   });
 
-  it('G1 の相手に入り、本命の強さで、得意は前のまま。自分のカモなら「あなたが育てたカモ」の印', async () => {
+  it('G1 の相手に入り、強敵の強さで、得意は前のまま。自分のカモなら「あなたが育てたカモ」の印', async () => {
     await retire(1, 'kessho', 1);
     await retire(2, 'kessho', 1, { by: ME });
     const rivals = await match('kessho');
@@ -76,7 +76,7 @@ describe('今日の本命をえらぶ（版20。D399）', () => {
     expect(rivals.map((x) => x.own ?? false).toSorted((a, b) => Number(a) - Number(b))).toEqual([false, true]);
   });
 
-  it('「もう当たったカモ」には、本命と、席に入らなかったカモを数えない', async () => {
+  it('「もう当たったカモ」には、強敵と、席に入らなかったカモを数えない', async () => {
     await retire(1, 'kessho', 1);
     const [favorite] = await dayFavorites(env.ctx, ME, DAY);
     const others = ['い', 'ろ', 'は'].map((name): Rival => ({ ...favorite!, name, favorite: false }));
@@ -85,7 +85,7 @@ describe('今日の本命をえらぶ（版20。D399）', () => {
     expect(facedRivals(JSON.stringify(others), seats).map((x) => x.name)).toEqual(['い', 'ろ', 'は']);
   });
 
-  it('G1 でなければ、本命は入らない。前の日までは、G1 にもいない', async () => {
+  it('G1 でなければ、強敵は入らない。前の日までは、G1 にもいない', async () => {
     await retire(1, 'kessho', 1);
     expect(await match('junkessho')).toEqual([]);
     expect(await dayFavorites(env.ctx, ME, dayBeforeRules(20))).toEqual([]);

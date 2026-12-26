@@ -1,5 +1,5 @@
 /**
- * 今日の本命（版20。D399）の e2e: 前の日に G1 を勝ったカモが、次の日の G1 の札・出走表・結果に「今日の本命」として出る。
+ * 今日の強敵（版20。D399）の e2e: 前の日に G1 を勝ったカモが、次の日の G1 の札・出走表・結果に「今日の強敵」として出る。
  */
 import assert from 'node:assert/strict';
 import { newCareer, type Career } from '../../src/core/duckrace.ts';
@@ -53,7 +53,7 @@ async function run({ pid, turns }: Found, week: string): Promise<void> {
   }
 }
 
-/** 前の日に G1 を勝って引退 → 次の日の G1 に、本命として出る。 */
+/** 前の日に G1 を勝って引退 → 次の日の G1 に、強敵として出る。 */
 export async function favoriteFlow(width: number): Promise<void> {
   await toNextMorning();
   const day = jstDay(await addClock(0));
@@ -77,7 +77,7 @@ export async function favoriteFlow(width: number): Promise<void> {
   const me = await find(today, from + SEARCH_MAX, isG1, isG1);
   await run(me, today);
   const { names } = (await call(me.pid, '/api/kamo/favorites')) as { names: string[] };
-  assert.ok(names.length > 0, '前の日に G1 を勝ったカモがいるのに、今日の本命がいない');
+  assert.ok(names.length > 0, '前の日に G1 を勝ったカモがいるのに、今日の強敵がいない');
 
   const browser = await launchBrowser();
   const context = await browser.newContext({ viewport: { width, height: 740 }, locale: 'ja-JP' });
@@ -92,27 +92,38 @@ export async function favoriteFlow(width: number): Promise<void> {
   await page.click('[data-run]', { timeout: 20_000 });
   const line = page.locator('[data-plan="win"] [data-favorites]');
   await page.waitForFunction((name) => document.querySelector('[data-favorites]')?.textContent.includes(name), names[0]!, { timeout: 20_000 });
-  assert.equal(await line.textContent(), `今日の本命：${names.join('・')}`);
-  await noOverflow(page, `今日の本命の札（${String(width)}px）`);
+  assert.equal(await line.textContent(), `今日の強敵：${names.join('・')}`);
+  await noOverflow(page, `今日の強敵の札（${String(width)}px）`);
   await shot('favorite-card');
   await page.click('[data-plan="win"]');
   await page.waitForSelector('[data-sides]', { timeout: 30_000 });
-  const tags = page.locator('table.entries tr:has([data-favorite])');
-  assert.ok((await tags.count()) >= names.length, '出走表に、本命の印がない');
+  const rows = await page.locator('table.entries tr').allTextContents();
   for (const name of names)
     assert.ok(
-      (await tags.allTextContents()).some((text) => text.includes(name)),
-      `出走表に、本命の${name}がいない`,
+      rows.some((text) => text.includes(name)),
+      `出走表に、強敵の${name}がいない`,
     );
-  await noOverflow(page, `今日の本命の出走表（${String(width)}px）`);
+  // 「本命」の札は、一番人気（◎）のカモだけ（D407）
+  const tagged = page.locator('table.entries tr:has([data-favorite])');
+  const topRow = (
+    await page
+      .locator('table.entries tr')
+      .filter({ has: page.locator('.mark :is([aria-label="◎"], [title="◎"])') })
+      .allTextContents()
+  )[0];
+  assert.ok(topRow, '一番人気（◎）の行がない');
+  const expected = names.some((name) => topRow.includes(name)) ? 1 : 0;
+  assert.equal(await tagged.count(), expected, '「本命」の札の数が、一番人気の強敵の数と合わない');
+  if (expected) assert.equal((await tagged.allTextContents())[0], topRow, '一番人気でないカモに「本命」の札がある');
+  await noOverflow(page, `今日の強敵の出走表（${String(width)}px）`);
   await shot('favorite-field');
   await page.click('[data-side="middle"]');
   await page.click('[data-skip]', { timeout: 30_000 });
   await page.waitForSelector('[data-next]', { timeout: 15_000 });
-  assert.match((await page.textContent('.result-hero')) ?? '', /今日の本命 .+(?:に先着！|には、とどかなかった)/, '結果に、本命との勝ち負けがない');
-  await noOverflow(page, `今日の本命の結果（${String(width)}px）`);
+  assert.match((await page.textContent('.result-hero')) ?? '', /強敵 .+(?:に先着！|には、とどかなかった)/, '結果に、強敵との勝ち負けがない');
+  await noOverflow(page, `今日の強敵の結果（${String(width)}px）`);
   await shot('favorite-result');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
-  say(`${String(width)}px: 前に G1 を勝ったカモが、G1 の札・出走表・結果に「今日の本命」として出る（D399）`);
+  say(`${String(width)}px: 前に G1 を勝ったカモが、G1 の札・出走表・結果に「今日の強敵」として出る（D399）`);
 }

@@ -25,7 +25,7 @@ export const NEST_RULES = 18;
 
 /** 出走前は「勝ちにいく・きたえる・格上に挑む」の札から1枚を選ぶ決まりの版（D397）。 */
 export const PLAN_RULES = 19;
-/** 今日の本命が G1 に出る決まりの版（D399）。 */
+/** 今日の強敵が G1 に出る決まりの版（D399）。 */
 export const FAVORITE_RULES = 20;
 /** レース名を、クラスごとに分ける決まりの版（D401）。 */
 export const RACE_NAME_RULES = 21;
@@ -75,11 +75,11 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: LADDER_RULES, from: '2026-12-26' },
   // 版17（D395）: 成長の型の山を、早熟6・ふつう10・晩成14戦目に。早熟は生まれつきもっと強く、早く衰える
   { version: GROWTH_PEAK_RULES, from: '2026-12-26' },
-  // 版18（D396）: 血統をやめて、巣の卵に（重賞を勝ったカモが、いちばん速かった区間の卵を残す）
+  // 版18（D396）: 血統をやめて、巣の卵に（引退したカモが、いちばん速かった区間の卵を残す。はじめは重賞を勝ったカモだけ。D408）
   { version: NEST_RULES, from: '2026-12-26' },
   // 版19（D397）: 出走前は3枚の札から1つ。どのクラスにも格上のレースが1つある
   { version: PLAN_RULES, from: '2026-12-26' },
-  // 版20（D399）: G1 に、はっきり強い「今日の本命」が1羽か2羽
+  // 版20（D399）: G1 に、はっきり強い「今日の強敵」が1羽か2羽
   { version: FAVORITE_RULES, from: '2026-12-26' },
   // 版21（D401）: レース名の「〇〇」をクラスごとに分け、G2 に「大賞典」を足す（走りは変わらない）
   { version: RACE_NAME_RULES, from: '2026-12-26' },
