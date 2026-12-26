@@ -13,12 +13,12 @@ import {
   newCareer,
   raceOptions,
   raceTitle,
-  RACE_PREFIX,
   type Career,
   type GrowthType,
   type RaceRecord,
   type Stage,
 } from '../src/core/duckrace.ts';
+import { OLD_RACE_PREFIX } from '../src/core/duckracename.ts';
 import { sgQualified } from '../src/core/duckcup.ts';
 import { careerHead } from '../src/core/duckturn.ts';
 
@@ -187,8 +187,8 @@ describe('KAMO CUP（SG）（D215）', () => {
   });
 
   it('CPU の G1 の札は「〇〇大賞」。KAMO CUP の名前は、KAMO CUP（SG）だけ', () => {
-    expect(raceTitle('kessho', 3)).toBe(`${RACE_PREFIX[3]![0]}大賞`);
-    expect(raceTitle('kessho', 3, true)).toBe(`${RACE_PREFIX[3]![1]} Grand Prix`);
+    expect(raceTitle('kessho', 3)).toBe(`${OLD_RACE_PREFIX[3]![0]}大賞`);
+    expect(raceTitle('kessho', 3, true)).toBe(`${OLD_RACE_PREFIX[3]![1]} Grand Prix`);
     expect(raceTitle('kessho', undefined)).toBe('KAMO CUP');
     expect(raceTitle('kessho', -1)).toBe('メインレース');
   });

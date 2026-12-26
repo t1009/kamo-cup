@@ -315,7 +315,7 @@ describe('引退カードの隠れていた答え（D355）', () => {
     expect(renderKamoCardTall({ ...d, answer }).data).not.toEqual(renderKamoCardTall(d).data);
   });
 
-  it('答えと読み当ての札（D355）は、見た目の名前の行（横）にも、いちばん下の帯（縦）にもかぶらない', () => {
+  it('答えと読み当ての札（D355）は、いちばん下の帯（縦）にかぶらない', () => {
     const d = {
       name: 'ガー子',
       look: 123,
@@ -330,10 +330,7 @@ describe('引退カードの隠れていた答え（D355）', () => {
       readOf: 3,
       answer: { strong: '陸・水・空・晴れ', nature: '目立ちたがり・負けずぎらい' },
     };
-    // 横: 見た目の名前の行（右の列の y 200〜240）は、読み当ての札があってもなくても同じ
-    const wide = (readHits: number) => area(renderKamoCard({ ...d, readHits, losers: null }), 488, 200, KAMO_CARD_W - 56 - 488, 40);
-    expect(wide(3)).toEqual(wide(0));
-    // 縦: いちばん下の帯（下から 136〜32）は、読み当てと見物人の行があってもなくても同じ
+    // いちばん下の帯（下から 136〜32）は、読み当てと見物人の行があってもなくても同じ
     const tall = (readHits: number, losers: number | null) =>
       area(renderKamoCardTall({ ...d, readHits, losers }), 32, KAMO_TALL_H - 136, KAMO_TALL_W - 64, 104);
     expect(tall(3, 12)).toEqual(tall(0, null));

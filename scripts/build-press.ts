@@ -51,6 +51,8 @@ const retire: KamoCardData = {
   readOf: 3,
   losers: 12,
   waza: ['スタートダッシュ', '風よみ'],
+  record: '7戦5勝',
+  answer: { strong: '水・雨', nature: 'のんびり屋・まいご', growth: '早熟' },
 };
 
 /** 素材の名前ごとの作り方（写す元のファイルか、描く関数）。 */

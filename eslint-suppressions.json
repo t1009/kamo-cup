@@ -809,7 +809,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 9
+      "count": 8
     },
     "sonarjs/no-dead-store": {
       "count": 1
@@ -999,28 +999,25 @@
   },
   "src/pixel/kamo-card.ts": {
     "complexity": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 16
-    },
-    "unicorn/no-array-for-each": {
-      "count": 6
-    },
-    "unicorn/no-array-reduce": {
       "count": 1
     },
-    "unicorn/prefer-at": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 11
+    },
+    "unicorn/no-array-for-each": {
+      "count": 4
+    },
+    "unicorn/no-array-reduce": {
       "count": 1
     },
     "unicorn/prefer-native-coercion-functions": {
       "count": 2
     },
     "unicorn/prevent-abbreviations": {
-      "count": 3
+      "count": 2
     }
   },
   "src/pixel/logo.ts": {

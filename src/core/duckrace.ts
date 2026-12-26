@@ -12,7 +12,8 @@ import { FAVORITE, favoriteCount, favoriteForm, fieldMarks, fillFavorites, seatR
 import { cpuSumsFor, FIELD_BALANCE_RULES, type CpuSums } from './duckcpusum.ts';
 import { bestAt, starShift, type NestEgg, weakest } from './ducknest.ts';
 import { planGrow, type Plan } from './duckplanrules.ts';
-import { FAVORITE_RULES, LADDER_RULES, PLAN_RULES, RULES, rulesFor, rulesOf } from './duckrules.ts';
+import { FAVORITE_RULES, LADDER_RULES, PLAN_RULES, RACE_NAME_RULES, RULES, rulesFor, rulesOf } from './duckrules.ts';
+import { gradeTitle, LAST_RACE_TITLE, pickTitles, raceTitle } from './duckracename.ts';
 import { LOOK_COUNT } from './ducklooks.ts';
 import { beginnerEase } from './duckease.ts';
 import { DAY_RACES_MAX_V2, growthSpec, type GrowthSpec, type GrowthType } from './duckgrowth.ts';
@@ -2106,6 +2107,7 @@ export function outStreakOf(c: Career): number {
 }
 
 export { RULES, RULES_LATEST, rulesFor, rulesOf } from './duckrules.ts';
+export { LAST_RACE_TITLE, raceTitle } from './duckracename.ts';
 /** 未勝利戦にも作戦が入る決まりの版（D202）。 */
 const MAIDEN_TACTIC_RULES = 2;
 /**
@@ -2804,73 +2806,12 @@ export interface RaceOption {
   grade?: 'yosen' | 'junkessho' | 'g2' | 'kessho';
   /** 格上のレース（版19の「格上に挑む」の札。D397）。 */
   up?: true;
-  /** レース名の番号（L・重賞の「〇〇ステークス」「〇〇賞」「〇〇記念」の〇〇。RACE_PREFIX の番号。D116）。G1 は「KAMO CUP」。 */
+  /** レース名の番号（raceTitle で名前にする。D116・D401）。KAMO CUP にはない。 */
   title?: number;
   /** コースの状態（D161。昼のレース。なければ良）。 */
   going?: Going;
   /** KAMO CUP の札（D227。出走権をとったカモの最後の1戦。記録の cup になる）。 */
   cup?: number;
-}
-
-/** レース名の前半（独自の名前。実在のレース名は使わない。日本語・英語）。 */
-export const RACE_PREFIX: readonly (readonly [string, string])[] = [
-  ['さざなみ', 'Ripple'],
-  ['せせらぎ', 'Brook'],
-  ['水辺', 'Waterside'],
-  ['青葉', 'Green Leaf'],
-  ['朝もや', 'Morning Mist'],
-  ['ひだまり', 'Sunny Spot'],
-  ['白さぎ', 'Egret'],
-  ['かもめ', 'Seagull'],
-  ['はす池', 'Lotus Pond'],
-  ['どんぐり', 'Acorn'],
-  ['夕やけ', 'Sunset'],
-  ['川べり', 'Riverside'],
-  ['つゆ草', 'Dayflower'],
-  ['ねぎ畑', 'Leek Field'],
-  ['ぼたん雪', 'Snowflake'],
-  ['春風', 'Spring Breeze'],
-  ['いわし雲', 'Mackerel Sky'],
-  ['水たまり', 'Puddle'],
-  ['あめんぼ', 'Water Strider'],
-  ['風車', 'Windmill'],
-  ['灯台', 'Lighthouse'],
-  ['かえで', 'Maple'],
-  ['すいれん', 'Water Lily'],
-  ['ほたる', 'Firefly'],
-];
-/** レース名の後半（格で決まる。名前を見れば格が分かる）。 */
-export const RACE_SUFFIX: Record<'yosen' | 'junkessho' | 'g2', readonly [string, string]> = {
-  yosen: ['ステークス', 'Stakes'],
-  junkessho: ['賞', 'Prize'],
-  g2: ['記念', 'Memorial'],
-};
-/** KAMO CUP（SG）のレース名（夜21時の組と、10羽そろうたびの組。D215）。 */
-export const G1_NAME = 'KAMO CUP';
-/** 版2の G1 クラスの CPU の G1 の札のレース名の後半（D215: KAMO CUP は G1 の上の SG になったので、CPU の G1 は「〇〇大賞」）。 */
-export const G1_CARD_SUFFIX: readonly [string, string] = ['大賞', 'Grand Prix'];
-
-/** ファイナルレース（D130。D207 で外した）の記録のレース名の番号。古い記録を読むために残す。 */
-export const LAST_RACE_TITLE = -2;
-
-/**
- * レース名（未勝利戦は名前なし。D116）。
- * @param stage そのレースの格（L = yosen・G3 = junkessho・G2 = g2・G1 = kessho）
- */
-export function raceTitle(stage: Stage, title: number | undefined, en = false): string | null {
-  // 毎晩21時15分のファイナルレース（title が -2。D130。D207 で外したが、古い記録の名前に使う）
-  if (title === LAST_RACE_TITLE) return en ? 'Final Race' : 'ファイナルレース';
-  // G1: 人が足りない夜のメインレース（title が -1。src/core/duckcup.ts の MAIN_TITLE）。版2の CPU の G1 の札（レース名の番号がある）は「〇〇大賞」（D215）。ほかは KAMO CUP
-  if (stage === 'kessho') {
-    if (title === -1) return en ? 'Main Race' : 'メインレース';
-    if (title === undefined || title < 0) return G1_NAME;
-    const g = RACE_PREFIX[title % RACE_PREFIX.length]!;
-    return en ? `${g[1]} ${G1_CARD_SUFFIX[1]}` : `${g[0]}${G1_CARD_SUFFIX[0]}`;
-  }
-  if ((stage !== 'yosen' && stage !== 'junkessho' && stage !== 'g2') || title === undefined) return null;
-  const p = RACE_PREFIX[title % RACE_PREFIX.length]!;
-  const s = RACE_SUFFIX[stage];
-  return en ? `${p[1]} ${s[1]}` : `${p[0]}${s[0]}`;
 }
 
 /**
@@ -2992,16 +2933,10 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   }
   // レース名（L・重賞。同じ表の中で重ならない。D116。版2の G1 クラスの G2・G3 にも）
   if (planned || c.stage === 'yosen' || c.stage === 'junkessho' || (v2 && c.stage === 'kessho')) {
-    const nr = rng(hashSeed(`title:${card}`));
-    const used2 = new Set<number>();
     // 未勝利戦には名前がない（格上の L だけ）
-    for (const o of out) {
-      if (c.stage === 'maiden' && !o.up) continue;
-      let t = Math.floor(nr() * RACE_PREFIX.length);
-      while (used2.has(t)) t = (t + 1) % RACE_PREFIX.length;
-      used2.add(t);
-      o.title = t;
-    }
+    const grades = out.map((o) => (c.stage === 'maiden' && !o.up ? null : (o.grade ?? c.stage)));
+    const titles = pickTitles(grades, rng(hashSeed(`title:${card}`)), rulesOf(c) >= RACE_NAME_RULES);
+    for (const [k, o] of out.entries()) if (titles[k] !== null) o.title = titles[k];
   }
   return [...cup, ...out];
 }
@@ -3065,7 +3000,8 @@ export function cpuRecord(stage: Stage, a: Ability, seed: number, rules = 1): Du
   const wins = CPU_RECORD.base[stage] + (stage === 'maiden' ? 0 : extra);
   const runs = wins + Math.floor(r() * (CPU_RECORD.lossMax + 1));
   const below = CLASS_BELOW[stage];
-  const title = Math.floor(r() * CPU_RECORD.titles);
+  const drawn = Math.floor(r() * CPU_RECORD.titles);
+  const title = rules >= RACE_NAME_RULES ? gradeTitle(drawn) : drawn;
   // 近走（D253）: 戦績と食いちがわないように、最近の戦の勝ちの数を、勝ち・負けの数の中におさめる
   const n = Math.min(RECENT_RUNS, runs);
   const lo = Math.max(0, n - (runs - wins));

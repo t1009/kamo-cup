@@ -24,7 +24,7 @@ const cards: [string, KamoCardData][] = [
       name: 'ポチャ丸',
       look: 505,
       lookName: lookName(505),
-      dayLabel: '11月9日の週',
+      dayLabel: '12月27日の卵',
       head: 'KAMO CUP 優勝',
       tone: 'win',
       races: [
@@ -40,6 +40,8 @@ const cards: [string, KamoCardData][] = [
       readHits: 3,
       losers: null,
       waza: ['雨巧者', 'ラストスパート', '大舞台'],
+      record: '6戦4勝',
+      answer: { strong: '水・雨', nature: 'のんびり屋・まいご', growth: '早熟' },
       nohint: true,
       frame: 'frame-kin',
       stage: 'stage-hoshi',
@@ -52,7 +54,7 @@ const cards: [string, KamoCardData][] = [
       name: 'ガー子',
       look: 110,
       lookName: lookName(110),
-      dayLabel: '11月9日の週',
+      dayLabel: '12月27日の卵',
       head: 'G1 3着',
       tone: 'good',
       races: [
@@ -69,6 +71,8 @@ const cards: [string, KamoCardData][] = [
       readHits: 2,
       losers: 41,
       waza: ['スタートダッシュ'],
+      record: '7戦3勝',
+      answer: { strong: '空・風', nature: '負けずぎらい', growth: 'ふつう' },
     },
   ],
   [
@@ -78,7 +82,7 @@ const cards: [string, KamoCardData][] = [
       name: 'もちお',
       look: 37,
       lookName: lookName(37),
-      dayLabel: '11月9日の週',
+      dayLabel: '12月27日の卵',
       head: '未勝利のまま引退',
       tone: 'bad',
       races: [
@@ -94,6 +98,8 @@ const cards: [string, KamoCardData][] = [
       title: rarityTitle(58),
       readHits: 1,
       losers: null,
+      record: '7戦0勝',
+      answer: { strong: '陸・晴れ', nature: '目立ちたがり', growth: '晩成' },
       frame: 'frame-sakura',
       stage: 'stage-yuki',
     },

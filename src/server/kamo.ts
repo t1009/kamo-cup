@@ -16,8 +16,6 @@ import {
   parimutuelOdds,
   rarityPoints,
   rarityTitle,
-  KUSE_NAME,
-  type Kuse,
   simulateRace,
   topPercentOf,
   type Career,
@@ -52,7 +50,7 @@ import { sha256Hex } from '../core/commit.ts';
 import type { Album } from '../core/duckalbum.ts';
 import { missingChars } from '../pixel/text.ts';
 import type { KamoCardData } from '../pixel/kamo-card.ts';
-import { answerText, answerWords, type AnswerWords } from '../core/duckanswer.ts';
+import { answerText, careerAnswer, type AnswerWords } from '../core/duckanswer.ts';
 import { GameError, textOf, type GameCtx, type Who } from './ctx.ts';
 import { ghostPool } from './kamoghost.ts';
 import { answerLater, readHitsOf, readOpen } from './kamoread.ts';
@@ -514,7 +512,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     JSON.stringify(input.turns),
     createdAt,
     JSON.stringify([...(career.waza ?? []), ...(career.kuse ?? []).map((k) => `kuse:${k}`)]),
-    // ヒントなしの印（D207 でヒントはいつも出すようにしたので、いつも 0。古い記録の印はカードに残る）
+    // ヒントなしの印（D207 でヒントはいつも出すようにしたので、いつも 0。古い記録の印は、縦のカードにだけ出る）
     0,
     input.lang === 'en' ? 'en' : 'ja',
     Object.keys(deco).length ? JSON.stringify(deco) : null,
@@ -731,11 +729,6 @@ export function cardDataOf(run: PublicRun, lookName: string): KamoCardData & Req
     readOf: 3,
     losers: null,
     ...wazaCardOf(run.waza, tx),
-    kuse: (JSON.parse(run.waza ?? '[]') as string[])
-      .filter((w) => w.startsWith('kuse:'))
-      .map((w) => w.slice('kuse:'.length) as Kuse)
-      .filter((k) => k in KUSE_NAME)
-      .map((k) => tx(KUSE_NAME[k])),
     nohint: run.nohint === 1,
     // 隠れていた答え（D355）
     answer: run.answer ? answerText(run.answer, tx, en) : null,
@@ -764,7 +757,7 @@ export function publicRun(row: RunRow): PublicRun {
   if (!row.duck) return pub;
   const duck = JSON.parse(row.duck) as Career;
   const t = careerTitle(duck);
-  return { ...pub, title_ja: t.ja, title_en: t.en, ...(readOpen(row) ? {} : { answer: answerWords(duck.ability) }) };
+  return { ...pub, title_ja: t.ja, title_en: t.en, ...(readOpen(row) ? {} : { answer: careerAnswer(duck) }) };
 }
 
 /** 記録を1件読む（シェアの着地ページ・OGP 用）。 */

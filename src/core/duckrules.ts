@@ -27,6 +27,8 @@ export const NEST_RULES = 18;
 export const PLAN_RULES = 19;
 /** 今日の本命が G1 に出る決まりの版（D399）。 */
 export const FAVORITE_RULES = 20;
+/** レース名を、クラスごとに分ける決まりの版（D401）。 */
+export const RACE_NAME_RULES = 21;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -74,6 +76,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: PLAN_RULES, from: '2026-12-27' },
   // 版20（D399）: G1 に、はっきり強い「今日の本命」が1羽か2羽
   { version: FAVORITE_RULES, from: '2026-12-27' },
+  // 版21（D401）: レース名の「〇〇」をクラスごとに分け、G2 に「大賞典」を足す（走りは変わらない）
+  { version: RACE_NAME_RULES, from: '2026-12-27' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

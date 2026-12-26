@@ -62,9 +62,7 @@ import {
   canPickTactic,
   careerV2,
   ALL_EGGS_FROM,
-  growthOf,
   practiceOf,
-  GROWTH_LABEL,
   hashSeed,
   trainedSection,
   traitChoices,
@@ -151,7 +149,7 @@ import {
 } from '../../core/duckrace.ts';
 import { checkDuckName, DUCK_NAME_MAX, heirNames } from '../../core/duckname.ts';
 import { rankWords, type RankFacts } from '../../core/duckrank.ts';
-import { answerText, answerWords } from '../../core/duckanswer.ts';
+import { answerText, careerAnswer } from '../../core/duckanswer.ts';
 import { remember, forget } from './store.ts';
 import { HOME_PATH_RE, ME_KEY_RE, takeMeTimeout, waitServerBack } from './offline-retry.ts';
 import { weekEvent } from '../../core/duckevent.ts';
@@ -3342,7 +3340,7 @@ function farewellScreen(next: () => void): void {
   app.querySelector('[data-farewell-go]')!.addEventListener('click', next, { once: true });
 }
 
-/** 引退の前の「読み当て」。得意な区間・得意な天気・性格を予想する（当たった数と答えは、引退カードに載る。D355）。 */
+/** 引退の前の「読み当て」。得意な区間・得意な天気・性格を予想する（答えは、引退カードに載る。D355）。 */
 function quizScreen(backers: number | null, lastPlace: number): void {
   const c = career!;
   let sec: Section | null = null;
@@ -3351,7 +3349,7 @@ function quizScreen(backers: number | null, lastPlace: number): void {
   const choices = traitChoices(c.ability, hashFor(c, 'quiz'));
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${c.date === date ? tr('引退の前に、読み当て') : tr('昨日のカモの、読み当て')}</div>
-    ${guide('このカモの得意な区間・天気・性格を当てよう。当たった数が引退カードに載ります')}
+    ${guide('このカモの得意な区間・天気・性格を当てよう。答えは引退カードに載ります')}
     <div class="intro">${myDuck(c.look, DUCK_SCALE_INTRO)}</div>
     <section class="frame"><h2>${esc(c.name)}${tr('が得意だったのは？')}</h2>
       <div class="train">${SECTIONS.map((x) => `<button class="chip big" data-qs="${x}" aria-pressed="false">${tr(SECTION_LABEL[x])}</button>`).join('')}</div></section>
@@ -3411,7 +3409,7 @@ const LONG_WAIT_LOSSES = 3;
 function runEnding(c: Career, quiz: QuizAnswer | null, done: () => void): () => void {
   const marks = quiz ? quizMarks(c, quiz) : null;
   const ct = careerTitle(c);
-  const hidden = answerWords(c.ability); // 答え（得意な区間と天気・性格。引退カードと同じ求め方。D355）
+  const hidden = careerAnswer(c); // 答え（得意な区間と天気・性格。引退カードと同じ求め方。D355）
   const best = hidden.sections.map((w) => tr(w));
   const traits = hidden.nature.map((w) => tr(w));
   const memText = (m: Memory): string => {
@@ -3496,7 +3494,7 @@ function runEnding(c: Career, quiz: QuizAnswer | null, done: () => void): () => 
     row(tr('得意な区間'), best.join(lang === 'en' ? ', ' : '・'), marks?.section ?? null),
     row(tr('得意な天気'), tr(hidden.weather), marks?.weather ?? null),
     row(tr('性格'), traits.join(lang === 'en' ? ', ' : '・'), marks?.trait ?? null),
-    ...(careerV2(c) ? [row(tr('成長'), tr(GROWTH_LABEL[growthOf(c)]), null)] : []),
+    ...(hidden.growth ? [row(tr('成長'), tr(hidden.growth), null)] : []),
   ];
   steps.push([ENDING_MS.memory, () => q('[data-e-ans]').insertAdjacentHTML('beforeend', `<h2>${tr('答え合わせ')}</h2>`)]);
   const hitList = marks ? [marks.section, marks.weather, marks.trait] : [];
@@ -3746,11 +3744,10 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         place: rec?.place ?? null,
         readHits,
         readOf: 3,
-        answer: answerText(answerWords(c.ability), (w) => tr(w), lang === 'en'), // 隠れていた答え（D355）
+        answer: answerText(careerAnswer(c), (w) => tr(w), lang === 'en'), // 隠れていた答え（D355）
         losers,
         waza: (c.waza ?? []).map((w) => tr(WAZA_NAME[w])),
         wazaRank: (c.waza ?? []).map((w) => WAZA_RANK[w]),
-        kuse: (c.kuse ?? []).map((k) => tr(KUSE_NAME[k])),
         ...(wallet?.equip.frame ? { frame: wallet.equip.frame } : {}),
         ...(wallet?.equip.stage ? { stage: wallet.equip.stage } : {}),
       };

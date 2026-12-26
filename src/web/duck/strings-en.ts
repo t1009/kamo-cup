@@ -566,8 +566,8 @@ export const EN: Record<string, string> = {
   'レースを見よう。下は実況。「結果へ」でとばせます': 'Watch the race. Commentary below. "To results" skips ahead',
   '着順と、走りの手がかり（ふりかえり）。「次へ」で次のレースへ': 'Places and clues from the run (review). "Next" goes to the next race',
   '「次のレースへ」で、続けて走ります': '"Next race" keeps your duck racing',
-  'このカモの得意な区間・天気・性格を当てよう。当たった数が引退カードに載ります':
-    "Guess your duck's best section, weather and personality. Your score goes on the retirement card",
+  'このカモの得意な区間・天気・性格を当てよう。答えは引退カードに載ります':
+    "Guess your duck's best section, weather and personality. The answers go on the retirement card",
   '引退カードをシェアしよう（隠れていた得意と性格も載ります）。「次の卵を割る」で、もう1羽':
     'Share the retirement card (it shows the strengths and nature your duck was hiding). "Crack the next egg" for another duck',
   '挑戦状のリンクを友だちに送ると、1対1で勝負できます': 'Send a challenge link to a friend and race 1 on 1',
