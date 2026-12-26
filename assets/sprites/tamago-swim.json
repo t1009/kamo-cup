@@ -1,0 +1,20 @@
+{
+  "name": "水の卵",
+  "note": "巣に残る、水がいちばん得意な卵（D396）。波の模様。",
+  "legend": { ".": null, "k": "ink", "c": "sea", "w": "white", "b": "sky" },
+  "rows": [
+    "....kkkk....",
+    "...kwwcck...",
+    "..kwwcccck..",
+    "..kwcccccck.",
+    ".kccccccccck",
+    ".kbccbbccbbk",
+    ".kcbbccbbcck",
+    ".kccccccccck",
+    ".kbbccbbccbk",
+    "..kcbbccbbk.",
+    "..kccccccck.",
+    "...kccccck..",
+    "....kkkkk..."
+  ]
+}

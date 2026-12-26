@@ -9,7 +9,10 @@
 
 import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
 import { cpuSumsFor, FIELD_BALANCE_RULES, type CpuSums } from './duckcpusum.ts';
-import { LADDER_RULES, RULES, rulesFor, rulesOf } from './duckrules.ts';
+import { bestAt, starShift, type NestEgg, weakest } from './ducknest.ts';
+import { planGrow, type Plan } from './duckplanrules.ts';
+import { LADDER_RULES, PLAN_RULES, RULES, rulesFor, rulesOf } from './duckrules.ts';
+import { LOOK_COUNT } from './ducklooks.ts';
 import { beginnerEase } from './duckease.ts';
 import { DAY_RACES_MAX_V2, growthSpec, type GrowthSpec, type GrowthType } from './duckgrowth.ts';
 import { GRADED_WINNER_OUT_PLACE, gradedOutNeed, gradedOutRun, gradedStreakRule, wonGraded } from './duckretire.ts';
@@ -32,6 +35,7 @@ import {
 } from './duckfood.ts';
 import { pickPractice, practiceGrow, PRACTICE_RULES, type Practice } from './duckpractice.ts';
 export * from './duckfood.ts';
+export { bornLook, dressedLook, lookParts, SEX_LABEL, sexOf, type Sex } from './ducklooks.ts';
 import {
   pickTalk,
   TALK_BOXED,
@@ -450,7 +454,6 @@ const SEED_SALT = {
   zoneEvent: 0x6a09e667,
   forgotStyle: 0x1f83d9ab,
 } as const;
-const SEX_HASH = { mul: 0x9e3779b1, topBit: 31 } as const;
 
 /** 乱数（mulberry32）。同じ種なら同じ並び。 */
 export function rng(seed: number): () => number {
@@ -635,6 +638,8 @@ export interface Parent {
 export interface Lineage {
   sire?: Parent;
   dam?: Parent;
+  /** 割った巣の卵（版18から。親はなくなった。D396）。 */
+  nest?: NestEgg;
 }
 /** 親1羽ごとの、得意な区間への寄せ（scripts で合わせた。親1羽で、得意な区間が親と同じになるのが半分ほど）。 */
 export const PARENT_LEAN = 0.2;
@@ -2355,6 +2360,8 @@ export interface RaceRecord {
   /** 最初・最後の区間のタイムがいちばん速かったか。 */
   firstBest?: boolean;
   lastBest?: boolean;
+  /** 選んだ札（版19から。D397）。 */
+  plan?: Plan;
   /** レース名の番号（D116。raceTitle で名前にする）。 */
   title?: number;
   /** 最初と最後の区間の、そのレースの中の順位（くせのつき方に使う。D113）。 */
@@ -2414,9 +2421,6 @@ function pickName(names: readonly string[], seed: number): string {
   return names[seed % names.length]!;
 }
 
-/** 見た目の種類の数（番号は 0〜999）。 */
-const LOOK_COUNT = 1000;
-
 /** 見た目の番号（その人とその日で1つに決まる。引き直しはできない）。 */
 export function lookFor(playerKey: string, date: string): number {
   return hashSeed(`look:${playerKey}:${date}`) % LOOK_COUNT;
@@ -2430,14 +2434,16 @@ export function lookFor(playerKey: string, date: string): number {
 export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: Lineage): Career {
   const tag = eggNo ? `${date}#${eggNo}` : date;
   const hasParents = !eggNo && (!!lineage?.sire || !!lineage?.dam);
-  const base = eggNo
+  const nest = eggNo ? undefined : lineage?.nest;
+  const plain = eggNo
     ? makeAbility(rng(hashSeed(`egg:${date}:${playerKey}:${eggNo}`)), 0, EGG_SUM)
     : weekAbility(date, playerKey, hasParents ? lineage : undefined);
+  const base = nest ? { ...plain, ...bestAt(plain, nest.section) } : plain;
   // 生まれつきのくせ（D115）と、その分の能力。今週の卵も一羽ずつ（D122）
   const kuse = fitKuse(date, eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : `${date}:${playerKey}`), base);
   const look = lookFor(playerKey, tag);
   // 版2の今日の卵は、成長の型で生まれつきの能力が変わる（早熟は強く、晩成は弱く。D204。2羽目からの卵も。D213）
-  const born = bornShift(date, growthFor(date, eggNo, look));
+  const born = bornShift(date, growthFor(date, eggNo, look)) + starShift(nest);
   const grown = born ? shiftSections(withKuseBonus(base, kuse), born) : withKuseBonus(base, kuse);
   // 版5は、好物がとくべつなエサのことも・きらいなエサもある（D277。別の乱数で決めて、版4までの卵は前のまま）
   const ability = rulesFor(date) >= FOOD_LIKE_RULES ? withLikes(grown, `${date}:${playerKey}:${eggNo}`) : grown;
@@ -2455,7 +2461,7 @@ export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: 
     endReason: null,
     motivation: 0,
     waza: [],
-    ...(hasParents ? { lineage: lineage } : {}),
+    ...(hasParents || nest ? { lineage: lineage } : {}),
   };
 }
 
@@ -2540,9 +2546,7 @@ const BOOST_TRAININGS: readonly Training[] = ['run', 'swim', 'fly'];
 /** この1戦の前の、調教の突発の出来事（コツの日・併せ鴨。版12。D388）。なければ null。 */
 export function practiceOf(c: Career): Practice | null {
   if (rulesOf(c) < PRACTICE_RULES) return null;
-  const lowest = Math.min(...SECTIONS.map((s) => c.ability[s]));
-  const weakest = SECTIONS.find((s) => c.ability[s] === lowest) ?? 'run';
-  return pickPractice(c.races.length, weakest, rng(hashSeed(`practice:${c.date}:${c.eggNo}:${c.look}:${c.races.length}`)));
+  return pickPractice(c.races.length, weakest(c.ability), rng(hashSeed(`practice:${c.date}:${c.eggNo}:${c.look}:${c.races.length}`)));
 }
 
 /** この1戦の調教が、会心の調教になるか（D294）。 */
@@ -2801,7 +2805,9 @@ export interface RaceOption {
   weather: Weather;
   seed: number;
   /** レースの格（重賞の G3 = junkessho・G2 = g2。D112。版2は L の格上挑戦の G3、G1 クラスの G1 = kessho もある。D204）。ないときはカモのクラス。 */
-  grade?: 'junkessho' | 'g2' | 'kessho';
+  grade?: 'yosen' | 'junkessho' | 'g2' | 'kessho';
+  /** 格上のレース（版19の「格上に挑む」の札。D397）。 */
+  up?: true;
   /** レース名の番号（L・重賞の「〇〇ステークス」「〇〇賞」「〇〇記念」の〇〇。RACE_PREFIX の番号。D116）。G1 は「KAMO CUP」。 */
   title?: number;
   /** コースの状態（D161。昼のレース。なければ良）。 */
@@ -2915,11 +2921,23 @@ const EVENT_LEAN = 0.5;
 /** 版2の L で、札の1つが格上の G3 になる確率（D204。持ち主の「3回に1回くらい」）。 */
 const UPGRADE_CHANCE = 0.34;
 
+/** 格上のレースの格（重賞のクラスは G2）。 */
+const UP_GRADE: Partial<Record<Stage, 'yosen' | 'junkessho'>> = { maiden: 'yosen', yosen: 'junkessho' };
+/** 版19（D397）の3つのレースの格: 2つはいまのクラス、3つ目は格上（G1 のクラスは上がないので、ひとつ下の G3）。 */
+function setPlannedGrades(stage: Stage, out: RaceOption[]): void {
+  if (stage === 'junkessho' || stage === 'kessho') for (const o of out) o.grade = stage;
+  const last = out.at(-1)!;
+  if (stage === 'kessho') last.grade = 'junkessho';
+  else {
+    last.up = true;
+    last.grade = UP_GRADE[stage] ?? 'g2';
+  }
+}
+
 /**
  * 次に出られるレース。未勝利戦は3つから選べる（得意なコースと天気で未勝利脱出をねらう）。トーナメントは1つに決まっている。
  * 版2（D204）: L は格上挑戦の G3 が出ることがあり、G1 クラスは G1・G2・G3 の3つから選ぶ。
  */
-
 export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   const no = c.races.length;
   // KAMO CUP の出走権（D227・D257）: 1つ目が KAMO CUP、そのあとにいつもの札（出るかは選べる。前に記録した「0番＝KAMO CUP」の手順も、同じに再現できる）
@@ -2938,6 +2956,8 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   const ev = weekEvent(c.date);
   // その日に出るコース（版3から増える。D216）
   const pool = coursesFor(c.date, c.stage);
+  // 版19（D397）: 3枚の札のレース。3つ目は格上なので、上のクラスのコースから
+  const planned = rulesOf(c) >= PLAN_RULES && count > 1;
   const used = new Set<string>();
   const out: RaceOption[] = [];
   for (let k = 0; k < count; k++) {
@@ -2949,34 +2969,38 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     const pick = r();
     const fav = pickFavored ? favored[Math.floor(pick * favored.length)] : undefined;
     const favoredCourse = fav === undefined ? undefined : eventCourse(pool, fav, rulesFor(c.date), pick * favored.length);
-    let course = favoredCourse ?? pool[Math.floor(pick * pool.length)]!;
-    while (used.has(course.id)) course = pool[Math.floor(r() * pool.length)]!;
+    const from = planned && k === count - 1 ? coursesFor(c.date, 'yosen') : pool;
+    let course = favoredCourse ?? from[Math.floor(pick * from.length)]!;
+    while (used.has(course.id)) course = from[Math.floor(r() * from.length)]!;
     used.add(course.id);
     const w = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
     const weather = ev.weather && lean ? ev.weather : w;
     // レースの種（展開と CPU の相手）は人ごと。コース・天気・レース名・G2 の位置だけ全員おなじにして、上位の人の手順をそっくりまねても同じ結果にならないようにする（D117）
     out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${card}:${k}`), going: goingOf(c.date) });
   }
+  if (planned) setPlannedGrades(c.stage, out);
   // 重賞: 3つのうち1つが G2（相手が強く、勝てば G1 にすぐ届く）、ほかは G3（D112）
-  if (c.stage === 'junkessho') {
+  else if (c.stage === 'junkessho') {
     const g2 = Math.floor(rng(hashSeed(`grade:${card}`))() * out.length);
     out.forEach((o, k) => (o.grade = k === g2 ? 'g2' : 'junkessho'));
   }
   // 版2（D204）: L は3回に1回ほど、札の1つが格上の G3。G1 クラスは G1（CPU）・G2・G3 の3つ
-  if (v2 && c.stage === 'yosen' && count > 1) {
+  if (!planned && v2 && c.stage === 'yosen' && count > 1) {
     const gr = rng(hashSeed(`upgrade:${card}`));
     if (gr() < UPGRADE_CHANCE) out[Math.floor(gr() * out.length)]!.grade = 'junkessho';
   }
-  if (v2 && c.stage === 'kessho' && count > 1) {
+  if (!planned && v2 && c.stage === 'kessho' && count > 1) {
     const order: ('kessho' | 'g2' | 'junkessho')[] = ['kessho', 'g2', 'junkessho'];
     const shift = Math.floor(rng(hashSeed(`grade:${card}`))() * order.length);
     out.forEach((o, k) => (o.grade = order[(k + shift) % order.length]));
   }
   // レース名（L・重賞。同じ表の中で重ならない。D116。版2の G1 クラスの G2・G3 にも）
-  if (c.stage === 'yosen' || c.stage === 'junkessho' || (v2 && c.stage === 'kessho')) {
+  if (planned || c.stage === 'yosen' || c.stage === 'junkessho' || (v2 && c.stage === 'kessho')) {
     const nr = rng(hashSeed(`title:${card}`));
     const used2 = new Set<number>();
+    // 未勝利戦には名前がない（格上の L だけ）
     for (const o of out) {
+      if (c.stage === 'maiden' && !o.up) continue;
       let t = Math.floor(nr() * RACE_PREFIX.length);
       while (used2.has(t)) t = (t + 1) % RACE_PREFIX.length;
       used2.add(t);
@@ -3324,10 +3348,13 @@ function trainGrowth(c: Career, rec: RaceRecord): { ability: Ability; marks: Pic
   // 版5: いつものエサと同じ区間の調教は、伸びが大きい（D277。小魚 × 泳ぎこみ など）。エサの倍率は foodGrow にまとめた（D333）
   // 版5: ときどき、会心の調教で大きく伸びる（D294）
   // 版12: 突発の出来事（コツの日・併せ鴨）で大きく伸びる。会心の調教とは重ねない。走ったら引退する KAMO CUP では起きない（D388）
-  const event = rec.cup === undefined ? practiceOf(c) : null;
+  // 版19（D397）: 突発の出来事と会心の調教は「きたえる」の札だけ。その日の伸びは、さらに大きい
+  const drilled = (rec.plan ?? 'drill') === 'drill';
+  const event = rec.cup === undefined && drilled ? practiceOf(c) : null;
   const eventGrow = practiceGrow(event, rec.training);
-  const boost = eventGrow === 1 && boostAt(c, rec.training);
-  const surprise = boost ? BOOST.mult : eventGrow;
+  const boost = drilled && eventGrow === 1 && boostAt(c, rec.training);
+  const usual = boost ? BOOST.mult : eventGrow;
+  const surprise = rec.plan ? planGrow(rec.plan, usual > 1) : usual;
   let ability = grow(c.ability, rec.training, foodGrow(c.date, rec.food, rec.training) * typeGrow * surprise, rulesOf(c) >= WEAK_RULES);
   // 版12: 木の実は、調教と別に、どの区間も伸びる（D388）
   const spread = foodSpread(rulesOf(c), rec.food);
@@ -3359,7 +3386,10 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     prize += PLACE_PRIZE[grade][rec.place - 1] ?? 0;
     const win = rec.place === 1;
     // 版3（D224）: 1・2戦目で勝てば、L をとばして重賞へ（2歳・3歳戦のように）
-    if (stage === 'maiden' && win) stage = rec.title === LAST_RACE_TITLE || (earlyStakesRules(c) && races.length <= EARLY_STAKES_RACES) ? 'junkessho' : 'yosen';
+    // 版19（D397）: 未勝利のカモが格上の L を勝てば、L を通ったのと同じ
+    if (stage === 'maiden' && win && grade === 'yosen') stage = 'junkessho';
+    else if (stage === 'maiden' && win)
+      stage = rec.title === LAST_RACE_TITLE || (earlyStakesRules(c) && races.length <= EARLY_STAKES_RACES) ? 'junkessho' : 'yosen';
     else if (stage === 'yosen' && win && grade === 'junkessho') {
       // 格上挑戦の G3 を勝った: 重賞へ。勝った分の収得賞金も入る
       stage = 'junkessho';
@@ -3702,46 +3732,4 @@ export function revealLines(a: Ability): string[] {
     `実は${WEATHER_LABEL[a.weather]}の日が得意でした`,
     `性格は${traits}でした`,
   ];
-}
-
-/** オス・メス（D127）。見た目の番号で決まる（半分ずつ）。見た目と名前だけで、能力には関係しない。 */
-export type Sex = 'm' | 'f';
-export const SEX_LABEL: Record<Sex, string> = { m: 'オス', f: 'メス' };
-/** 見た目の番号から性別を決める（番号をかき混ぜて、オスとメスが半分ずつになるように）。 */
-export function sexOf(look: number): Sex {
-  // 着せ替えた番号（D214）は、生まれつきの番号で決める（かぶりものを変えても性別は変わらない）
-  const born = look % LOOK_COUNT;
-  // かけ算のいちばん上のビット（下のビットだと、体の色＝番号の一の位で性別が決まってしまう）
-  return Math.imul(born + 1, SEX_HASH.mul) >>> SEX_HASH.topBit === 0 ? 'm' : 'f';
-}
-
-/** 見た目の番号の1けた（一の位・十の位・百の位がそれぞれ 0〜9）。 */
-const LOOK_DIGIT = 10;
-
-/**
- * 見た目の番号を部品に分ける（一の位が体の色・十の位が頭の模様・百の位がかぶりもの）。
- * 着せ替えた番号（1000 以上。dressedLook）は、千の位から1を引いたものが、かぶりもの（D214）。
- */
-export function lookParts(look: number): { body: number; head: number; hat: number } {
-  const dressed = Math.floor(look / LOOK_COUNT);
-  const hat = dressed > 0 ? dressed - 1 : Math.floor(look / 100) % LOOK_DIGIT;
-  return { body: look % LOOK_DIGIT, head: Math.floor(look / LOOK_DIGIT) % LOOK_DIGIT, hat };
-}
-
-/**
- * 着せ替えた見た目の番号（D214。お店のかぶりもの）。hat が null なら生まれつきのまま。
- * 百の位をそのまま置きかえると、番号から決める性別（sexOf）が変わってしまうので、
- * 生まれつきの番号（0〜999）に「(かぶりもの + 1) × 1000」を足す。絵を描くときだけ使い、図鑑・肩書き・記録は生まれつきの番号のまま。
- */
-export function dressedLook(look: number, hat: number | null): number {
-  if (hat === null) return look;
-  return bornLook(look) + (hat + 1) * LOOK_COUNT;
-}
-
-/**
- * 着せ替えた見た目の番号から、生まれつきの見た目の番号（0〜999）にもどす（D217）。生まれつきの番号はそのまま。
- * レースの出走表には持ち主のかぶりものをかぶった番号が入るので、図鑑（一緒に走った見た目）に数えるときはこれでもどす。
- */
-export function bornLook(look: number): number {
-  return look % LOOK_COUNT;
 }

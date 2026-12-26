@@ -16,7 +16,7 @@ import {
   type Tactic,
   type Training,
 } from '../src/core/duckrace.ts';
-import { PLACE_FACTS, PLACE_TIPS, placeReason } from '../src/core/duckreason.ts';
+import { PLACE_FACTS, PLACE_TIPS, PLAN_TIPS, placeReason } from '../src/core/duckreason.ts';
 import { rulesFrom } from '../src/core/duckrules.ts';
 import { placeReasonHtml } from '../src/web/duck/reason-view.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
@@ -257,5 +257,15 @@ describe('画面（D392）', () => {
 
   it('まとめとすすめに、英語がある', () => {
     expect([...PLACE_FACTS, ...PLACE_TIPS].filter((s) => EN[s] === undefined)).toEqual([]);
+  });
+});
+
+describe('3枚の札の日の、次の一手（D397）', () => {
+  it('なくなった調教選びと作戦の名前を言わず、札とボタンの名前で言う', () => {
+    const words = PLACE_TIPS.map((x) => PLAN_TIPS[x] ?? x);
+    for (const x of words) expect(x).not.toMatch(/\{t\}|自在|先行|作戦も/);
+    expect(words.join('')).toContain('「きたえる」');
+    expect(words.join('')).toContain('「まんなか」');
+    for (const x of Object.values(PLAN_TIPS)) expect(EN[x], x).toBeTruthy();
   });
 });

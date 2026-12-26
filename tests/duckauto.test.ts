@@ -3,8 +3,8 @@
  * 画面（src/web/duck/main.ts の autoPick）と、動画のカモを探す道具（scripts/story-plan.ts）が同じものを使う。
  */
 import { describe, expect, it } from 'vitest';
-import { autoFood, autoOption, autoOptionFor, foodKnowledge, runsTrained } from '../src/core/duckauto.ts';
-import { BASE_FOODS, FOOD_SECTION, newCareer, raceOptions, type BaseFood, type RaceOption, type RaceRecord, type Section } from '../src/core/duckrace.ts';
+import { autoFood, autoOption, foodKnowledge } from '../src/core/duckauto.ts';
+import { BASE_FOODS, FOOD_SECTION, newCareer, raceOptions, type BaseFood, type RaceOption, type RaceRecord } from '../src/core/duckrace.ts';
 
 const DAY = '2026-12-06';
 const KEY = 'auto-0';
@@ -28,44 +28,6 @@ describe('おまかせのレース（D137）', () => {
     expect(autoOption(['○', '◎', '◎'])).toBe(1);
     expect(autoOption(['△', '？', '○'])).toBe(2);
     expect(autoOption(['△', '？'])).toBe(1);
-  });
-});
-
-/** kinds の区間があるコースの札（コースのほかは同じ）。 */
-const card = (kinds: readonly Section[], grade?: RaceOption['grade']): RaceOption => ({
-  ...option(),
-  course: { ...option().course, segments: kinds.map((kind) => ({ kind, len: 60 })) },
-  ...(grade ? { grade } : {}),
-});
-
-describe('チャンスで鍛えた区間があるコース（D393）', () => {
-  const CARDS = [card(['fly', 'swim']), card(['run', 'swim']), card(['fly', 'run'])];
-
-  it('鍛えた区間がないコースなら、その区間があるコースの中で、合いそうの印が強い札にする', () => {
-    expect(autoOptionFor(CARDS, [null, null, null], 'run')).toBe(1);
-    expect(autoOptionFor(CARDS, ['○', '△', '◎'], 'run')).toBe(2);
-  });
-
-  it('いつもの札にその区間があるとき・鍛えていないとき・どの札にもないときは、いつもの札', () => {
-    expect(autoOptionFor(CARDS, [null, null, null], 'swim')).toBe(0);
-    expect(autoOptionFor(CARDS, [null, null, null], null)).toBe(0);
-    expect(autoOptionFor([CARDS[0]!, card(['swim'])], [null, null], 'run')).toBe(0);
-  });
-
-  it('同じ格の札を先に選ぶ（区間のために、格上のレースに出さない）', () => {
-    expect(autoOptionFor([card(['fly'], 'junkessho'), card(['run'], 'g2'), card(['run'], 'junkessho')], ['◎', '○', null], 'run')).toBe(2);
-  });
-
-  it('その区間が、格上のレースにしかなければ、いつもの札のまま。格下にあれば、そちらにする', () => {
-    expect(autoOptionFor([card(['fly']), card(['run'], 'junkessho')], [null, null], 'run')).toBe(0);
-    expect(autoOptionFor([card(['fly'], 'g2'), card(['run'], 'kessho'), card(['run'], 'junkessho')], ['◎', '◎', null], 'run')).toBe(2);
-    expect(autoOptionFor([card(['fly'], 'junkessho'), card(['run'])], ['◎', null], 'run')).toBe(1);
-  });
-
-  it('おまかせで走るコースに、鍛えた区間があるか（格上にしかなければ、ない）', () => {
-    expect(runsTrained(CARDS, [null, null, null], 'run')).toBe(true);
-    expect(runsTrained([CARDS[0]!], [null], 'run')).toBe(false);
-    expect(runsTrained([card(['fly']), card(['run'], 'junkessho')], [null, null], 'run')).toBe(false);
   });
 });
 

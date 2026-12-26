@@ -1665,20 +1665,6 @@ div.kotsu.learned {
   margin: 4px 16px 0;
 }
 /* 大逃げが残る条件の○×（D390） */
-.oonige-check {
-  margin-block: 8px;
-}
-.oonige-check ul {
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.oonige-check li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-block: 2px;
-}
 /* 作戦のボタンの、ふつうの言葉（D094） */
 .tac-btn {
   display: inline-flex;
@@ -2321,30 +2307,6 @@ body.big #app .form-note {
   color: var(--ink);
 }
 /* 調教の突発の出来事（コツの日・併せ鴨。D388） */
-.practice {
-  border-color: var(--yellow);
-}
-.practice-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 6px;
-}
-.practice-row b {
-  color: var(--yellow);
-  font-weight: 400;
-  font-size: 18px;
-}
-/* 併せ鴨は3つ並べ、コツの日は1つを横いっぱいに（字が折れないように） */
-.practice .btns {
-  grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
-  gap: 6px;
-}
-.practice .btns > .btn {
-  padding-inline: 2px;
-  font-size: 14px;
-  white-space: nowrap;
-}
 /* 出走前の使いどきと、選んだ札の効き目の1行（D360。たたんだエサの説明の代わり） */
 .prep-tip {
   margin-top: 8px;
@@ -3468,4 +3430,135 @@ details.how-more[open] {
   margin-block-start: 12px;
   padding-block-start: 10px;
   border-block-start: 2px solid var(--stone);
+}
+
+/* 出走前の3枚の札（D397）。レースの欄（札と同じ中身）と、欄の番号は出さない */
+[data-planned] ~ [data-step='1'],
+[data-planned] ~ * .stepno {
+  display: none;
+}
+.plan-cards {
+  display: grid;
+  gap: 10px;
+  margin: 10px 16px;
+}
+.plan-card {
+  display: grid;
+  gap: 6px;
+  inline-size: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: var(--ink);
+  color: var(--white);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--dusk);
+}
+.plan-card.win {
+  box-shadow: inset 0 0 0 2px var(--yellow);
+}
+.plan-card.drill {
+  box-shadow: inset 0 0 0 2px var(--leaf);
+}
+.plan-card.up {
+  box-shadow: inset 0 0 0 2px var(--red);
+}
+.pc-head,
+.pc-race,
+.pc-gain,
+.pc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.pc-head > b {
+  font-size: 18px;
+  font-weight: 400;
+}
+.pc-head .fit {
+  margin-inline-start: auto;
+}
+.plan-card .secbar {
+  block-size: 14px;
+  margin: 0;
+}
+.plan-card .sec {
+  line-height: 14px;
+}
+.pc-gain {
+  color: var(--yellow);
+}
+.pc-star {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pc-grow .arrows {
+  color: var(--leaf);
+}
+.pc-note {
+  color: var(--cream);
+}
+.plan-card .risk-line {
+  margin: 0;
+}
+/* 作戦の3つのボタン（D397） */
+.sides {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-block-end: 8px;
+}
+.sides .tac-btn {
+  min-inline-size: 0;
+  min-block-size: 72px;
+  padding: 8px 4px;
+  justify-content: center;
+}
+.sides .tac-btn b {
+  font-weight: 400;
+}
+.sides .dash {
+  grid-column: 1 / -1;
+}
+/* 明日の卵の帯と、割る卵を選ぶ欄（D396） */
+.nest-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  margin: 8px 16px;
+}
+.egg-stars {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+.nest-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-block: 8px;
+}
+.nest-egg {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 10px 6px;
+  border: 0;
+  background: var(--ink);
+  color: var(--white);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--dusk);
+}
+.nest-egg b {
+  font-weight: 400;
+}
+.nest-egg[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px var(--yellow);
 }

@@ -26,6 +26,7 @@ import {
   TRAINING_LABEL,
   trainedSection,
 } from './duckrace.ts';
+import { RACES_PER_TRUST, type Plan } from './duckplanrules.ts';
 import { SIX_TACTICS_RULES } from './ducktactic.ts';
 import { WAZA50_RULES } from './duckwaza.ts';
 
@@ -103,7 +104,9 @@ export const TRUST_MAX = 3;
 export const TRUST_FOR = { sections: 1, weather: 2, traits: 3 } as const;
 
 /** カモとの信頼（調教「ふれあう」をした数。TRUST_MAX まで。D196）。 */
-export function trustOf(races: readonly { training: Training }[]): number {
+export function trustOf(races: readonly { training: Training; plan?: Plan }[]): number {
+  // 版19（D397）: いっしょに走った数で上がる
+  if (races.some((r) => r.plan)) return Math.min(TRUST_MAX, Math.floor(races.length / RACES_PER_TRUST));
   return Math.min(TRUST_MAX, races.filter((r) => r.training === 'fureai').length);
 }
 
@@ -189,7 +192,7 @@ export interface Fit {
 }
 
 /** 追い込みをすすめる前に行くカモの数。 */
-const FAST_PACE_FRONT = 3;
+export const FAST_PACE_FRONT = 3;
 /** 最後の区間が陸なら差しをすすめる決まりの版（D375。版11）。 */
 const LAND_ADVICE_RULES = WAZA50_RULES;
 

@@ -1,0 +1,20 @@
+{
+  "name": "陸の卵",
+  "note": "巣に残る、陸がいちばん得意な卵（D396）。草の模様。",
+  "legend": { ".": null, "k": "ink", "c": "wood", "w": "white", "b": "moss" },
+  "rows": [
+    "....kkkk....",
+    "...kwwcck...",
+    "..kwwcccck..",
+    "..kwccccbck.",
+    ".kccbccccbck",
+    ".kcbcbcccbck",
+    ".kccccccccck",
+    ".kccccbccbck",
+    ".kcbcbcbccck",
+    "..kbccccbck.",
+    "..kccbccbck.",
+    "...kccbcck..",
+    "....kkkkk..."
+  ]
+}

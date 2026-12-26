@@ -67,6 +67,7 @@ interface Piece {
  * @param taps 何回で割れるか
  * @param onTap タップのたびに（残り回数）
  * @param onHatched 割れて、カモが出たあと
+ * @param sprite いま割る卵の絵の名前（巣の卵を選びなおすと変わる。D396）
  */
 export function startHatch(
   canvas: HTMLCanvasElement,
@@ -76,12 +77,12 @@ export function startHatch(
   taps: number,
   onTap: (left: number) => void,
   onHatched: () => void,
+  sprite: () => string,
 ): () => void {
   const ctx = canvas.getContext('2d')!;
   canvas.width = HATCH_W;
   canvas.height = HATCH_H;
   ctx.imageSmoothingEnabled = false;
-  const egg = SPRITES.tamago!;
   let count = 0;
   let shakeUntil = 0;
   let broken = false;
@@ -97,6 +98,7 @@ export function startHatch(
   };
 
   const draw = (now: number) => {
+    const egg = SPRITES[sprite()] ?? SPRITES.tamago!;
     // 背景は透明（画面の上の説明に重ねて置くため。D279）
     ctx.clearRect(0, 0, HATCH_W, HATCH_H);
     // 巣（わら）

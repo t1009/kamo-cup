@@ -10,8 +10,9 @@
  * わざの道具（scripts/waza-odds.ts・waza-power.ts）が使う、おまかせで引退まで育てる raiseCareer もここに置く（D373）。
  */
 import { autoFood, autoOption } from '../src/core/duckauto.ts';
-import { keySection, optionFit, readMemo, trustOf } from '../src/core/duckmemo.ts';
+import { keySection, optionFit, trustOf } from '../src/core/duckmemo.ts';
 import { nextDate } from '../src/core/duckevent.ts';
+import { memoOf } from '../src/core/duckplan.ts';
 import { trainAdvice } from '../src/core/duckpreptip.ts';
 import {
   BASE_FOODS,
@@ -21,7 +22,6 @@ import {
   canPickTactic,
   hasKamoCupTicket,
   newCareer,
-  practiceOf,
   raceOptions,
   rulesOf,
   tacticsFor,
@@ -40,16 +40,6 @@ const FIT_LEN_M = 100;
 const FIT_WEATHER = 1.5;
 /** 読んで選んで勝つ場面のレース（何戦目か。0 から。1戦目はおまかせ・2戦目はふれあう）。 */
 export const READ_RACE = 2;
-
-/** そのカモの読みメモ（画面と同じく、走ったレースの手がかりと信頼、コツの日に教わった苦手から）。 */
-export function memoOf(c: Career): ReturnType<typeof readMemo> {
-  const event = practiceOf(c);
-  return readMemo(
-    c.races.map((r) => r.clues ?? {}),
-    trustOf(c.races),
-    event?.kind === 'kotsu' ? event.section : undefined,
-  );
-}
 
 /**
  * 本当の能力で読みきったときのレースの札（G1 のクラスでは G1 の札。ほかは、区間の長さ m あたりの能力と得意な天気がいちばん合う札）。

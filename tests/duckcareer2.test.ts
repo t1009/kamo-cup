@@ -113,11 +113,13 @@ describe('引退', () => {
 describe('格上挑戦と G1 のあと', () => {
   it('版2の L は、3回に1回くらい、札の1つが G3（格上挑戦）', () => {
     let up = 0;
+    // 版19（12/28 の卵）からは、3つ目の札がいつも格上（tests/plan19.test.ts）なので、その前の日まで
+    const days = 28;
     const n = 300;
     for (let k = 0; k < n; k++) {
       // 今日の卵のレース表は、同じ日・同じクラス・同じ戦目なら全員おなじなので、日をずらして数える
-      const day = new Date(Date.parse(`${V2}T00:00:00Z`) + k * 86_400e3).toISOString().slice(0, 10);
-      const c: Career = { ...newCareer(day, `u${k}`), stage: 'yosen', races: [rec('maiden', 1)] };
+      const day = new Date(Date.parse(`${V2}T00:00:00Z`) + (k % days) * 86_400e3).toISOString().slice(0, 10);
+      const c: Career = { ...newCareer(day, `u${k}`), stage: 'yosen', races: Array.from({ length: 1 + Math.floor(k / days) }, () => rec('maiden', 1)) };
       if (raceOptions(c, `u${k}`).some((o) => o.grade === 'junkessho')) up++;
     }
     expect(up / n).toBeGreaterThan(0.2);

@@ -55,6 +55,9 @@ import {
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
 import { cupWinHead } from './duckcup.ts';
+import { isPlanned } from './duckplan.ts';
+import { planCond, type Plan } from './duckplanrules.ts';
+import { PLAN_RULES } from './duckrules.ts';
 import type { Course } from './duckrace.ts';
 
 export const TRAININGS: readonly Training[] = ['run', 'swim', 'fly', 'rest', 'fureai'];
@@ -66,6 +69,8 @@ export interface TurnChoice {
   training: Training;
   food: Food;
   tactic?: Tactic;
+  /** 選んだ札（版19から。D397）。レース・調教・エサは、この札の中身と同じ。 */
+  plan?: Plan;
   /** 自動マッチングの番号（サーバーが選んだ相手で走ったとき）。 */
   match?: number;
   /** 毎晩21時の G1 の組の番号（サーバーが走らせた組。D125）。 */
@@ -96,7 +101,8 @@ export function validChoice(c: Career, key: string, x: unknown): x is TurnChoice
     foodAvailable(c, o.food as Food, raceOptions(c, key)[o.option as number]?.weather) &&
     (o.tactic === undefined || tacticsFor(rulesOf(c)).includes(o.tactic as Tactic)) &&
     (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0)) &&
-    (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0))
+    (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0)) &&
+    (rulesOf(c) < PLAN_RULES ? o.plan === undefined : isPlanned(c, key, o))
   );
 }
 
@@ -150,7 +156,7 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   const foodHistory = c.races.map((r) => r.food).filter((x): x is Food => !!x);
   const fed = feed(c.ability, choice.food, foodHistory, turnSeed(key, c, 'food'), rulesOf(c));
   const lastTraining = c.races.length ? c.races[c.races.length - 1]!.training : null;
-  const mot = motivationPrep(c.motivation, t, lastTraining, fed.mood, choice.food, c.ability, rulesOf(c));
+  const mot = motivationPrep(c.motivation, t, rulesOf(c) >= PLAN_RULES ? null : lastTraining, fed.mood, choice.food, c.ability, rulesOf(c));
   const tactic = canPickTactic(c) ? (choice.tactic ?? 'jizai') : 'jizai';
   // 調教のコツ: そろえば、その場でわざを覚えて、このレースから効く
   const { ready, kotsu, learnedNow } = trainKotsu(c, key, t, f.mark);
@@ -159,7 +165,7 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   const sec = trainedSection(t);
   // 版11（D372）: 調子で効くわざ（逆境の星）は、このレースのやる気で決める
   const racer = { ...ready, ability: fx.ability, ...(rulesOf(c) >= WAZA50_RULES ? { motivation: mot.m } : {}) };
-  const { field } = nextField(racer, key, t, option, mot.m * MOTIVATION_SPEED + fx.cond, tactic, rivals);
+  const { field } = nextField(racer, key, t, option, mot.m * MOTIVATION_SPEED + fx.cond + planCond(choice.plan), tactic, rivals);
   return {
     option,
     feel: sec ? { section: sec, mark: f.mark } : null,
@@ -255,6 +261,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
       ...(fixed?.cup !== undefined ? { cup: fixed.cup } : option.cup !== undefined ? { cup: option.cup } : {}),
       place,
       training: choice.training,
+      ...(choice.plan ? { plan: choice.plan } : {}),
       splits: result.splits[me]!,
       course: option.course.id,
       weather: option.weather,

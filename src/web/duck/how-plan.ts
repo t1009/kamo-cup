@@ -1,0 +1,69 @@
+/**
+ * 遊び方のページの、3枚の札（版19。D397）と巣の卵（版18。D396）の説明。前の決まりの説明（pages.ts）と、その日の卵の版で入れかえる。
+ */
+
+/** 札・作戦の選び方。 */
+const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
+        <p>2戦目からは、<b>札を1枚</b>選んで、<b>作戦を1つ</b>押すと出走です。練習とごはんは、札に合わせてカモが自分でします。</p>
+        <h3>1. 札</h3>
+        <ul class="guide">
+          <li><b>勝ちにいく</b>: いまのクラスの、いちばん合いそうなコース。伸びは少し</li>
+          <li><b>きたえる</b>: いちばん苦手な区間が大きく伸びる。練習で疲れて、その日は負けやすい。「チャンス」の日（苦手のコツをつかみそう・先輩のカモと練習。2戦目は必ず）は、さらに伸びます</li>
+          <li><b>格上に挑む</b>: ひとつ上のクラスのレース。相手は強いけれど、勝てば近道。未勝利から L に勝つと重賞へ、L から G3 に勝つと重賞へ、重賞から G2 に勝つと G1 へ</li>
+        </ul>
+        <p>札には、<b>勝ったら何がもらえるか</b>・どこが伸びるか・負けたら引退かが書いてあります。</p>
+        <h3>2. 作戦</h3>
+        <ul class="guide">
+          <li><b>前へ</b>: 前に行くカモが少ない（スローペース）と、逃げ切れる</li>
+          <li><b>まんなか</b>: 迷ったら。流れに合わせます</li>
+          <li><b>後ろから</b>: 前に行くカモが多い（ハイペース）と、前がばてて届く</li>
+          <li><b>大逃げ</b>: 前に行くカモがいない・コースが長い・最後が空か水、の3つがそろったときだけ「チャンス」で出ます</li>
+        </ul>
+        <h3>勝つためのコツ</h3>
+        <ul class="guide">
+          <li>早いうちに「きたえる」で苦手をなくし、力がついたら「勝ちにいく」。チャンスの日は、きたえるのがお得</li>
+          <li>いっしょに走るほど信頼が上がり、読みメモに得意・苦手・天気・性格が出ます。「合いそう」の札が目安です</li>
+          <li><b>やる気</b>は走り全体の速さに効きます。好物と勝ちで上がり、大きく負けると下がります</li>
+        </ul>`;
+const TIPS_EN = `<h2>Just two choices</h2>
+        <p>From race 2, pick <b>one card</b>, then tap <b>where to run</b>. Your duck trains and eats by itself to match the card.</p>
+        <h3>1. The card</h3>
+        <ul class="guide">
+          <li><b>Go for the win</b>: the best-fitting course in your class. It grows a little</li>
+          <li><b>Train hard</b>: its weakest section grows a lot, but it is tired and harder to win that day. On "Chance" days (about to get the knack, or training with a senior duck; always before race 2) it grows even more</li>
+          <li><b>Aim higher</b>: a race one class up. The rivals are strong, but a win is a shortcut: win an L from maiden to reach graded races, a G3 from L to reach graded races, or a G2 from graded races to reach G1</li>
+        </ul>
+        <p>Each card shows <b>what a win earns</b>, what grows, and whether a loss could end its career.</p>
+        <h3>2. Where to run</h3>
+        <ul class="guide">
+          <li><b>Up front</b>: holds on when few ducks go to the front (slow pace)</li>
+          <li><b>Middle</b>: when in doubt; it goes with the flow</li>
+          <li><b>From behind</b>: gets there when many ducks go to the front and tire (fast pace)</li>
+          <li><b>Runaway</b>: appears as a "Chance" only when nobody else goes to the front, the course is long, and it ends in the sky or water</li>
+        </ul>
+        <h3>How to win</h3>
+        <ul class="guide">
+          <li>Train hard early to fix the weak section, then go for the win. Chance days are the best days to train</li>
+          <li>The more you race together, the more trust grows and the more your notes show: strong and weak sections, weather, personality. Look for "Good fit"</li>
+          <li><b>Motivation</b> affects speed over the whole race. Favorite food and wins raise it; big losses lower it</li>
+        </ul>`;
+/** 巣の卵。 */
+const NEST_JA = `<h2>巣の卵</h2>
+        <ul class="guide">
+          <li>重賞を勝ったカモは、引退すると<b>卵を1つ</b>、巣に残します。次の日からの、1羽目の卵を割るときに選べます</li>
+          <li><b>陸の卵・水の卵・空の卵</b>: 前のカモがいちばん速かった区間の卵。その区間が、かならずいちばん得意なカモが生まれます</li>
+          <li><b>星</b>: 重賞に勝つと1つ・G1 に勝つと2つ・KAMO CUP で優勝すると3つ。多いほど、少し強く生まれます</li>
+          <li>使った卵はなくなります。えらべるのは、残っている卵の新しい3つです</li>
+        </ul>`;
+const NEST_EN = `<h2>Eggs in the nest</h2>
+        <ul class="guide">
+          <li>A duck that wins a graded race leaves <b>one egg</b> in your nest when it retires. You can hatch it as your first egg on a later day</li>
+          <li><b>Land, water and sky eggs</b>: from the section your duck was fastest in. The duck inside is always best at that section</li>
+          <li><b>Stars</b>: one for a graded win, two for a G1 win, three for winning the KAMO CUP. More stars mean it hatches a little stronger</li>
+          <li>A hatched egg is used up. The nest keeps your 3 newest eggs</li>
+        </ul>`;
+
+/** 札・作戦の説明（HTML）。 */
+export const howPlan = (en: boolean): string => (en ? TIPS_EN : TIPS_JA);
+/** 巣の卵の説明（HTML）。 */
+export const howNest = (en: boolean): string => (en ? NEST_EN : NEST_JA);

@@ -23,7 +23,7 @@ import { openManual } from './manual.ts';
 import { CUP14, USUAL_DAY, type CupDay } from './cup14.ts';
 import { g1Pick } from './picks.ts';
 import { gapMatchesTable } from './race-clock.ts';
-import { rules12Flows } from './practice.ts';
+import { plan19Flows } from './plan19.ts';
 import { childEgg, guideToggle, quitMorningFlow, tomorrowNotice } from './tomorrow.ts';
 import { encodeBase64urlNoPadding as toB64url } from '@oslojs/encoding';
 import { careerV2, countsForRank, hasKamoCupTicket, kamoCupOnly, maidenLimit, newCareer, type Career } from '../../src/core/duckrace.ts';
@@ -983,7 +983,7 @@ async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void
   // KAMO CUP は SG（D264）: レースの札の格は「SG」
   assert.equal((await page.textContent('.race-opt .tag.grade'))?.trim(), 'SG', 'KAMO CUP のレースの札が SG でない');
   await day.card?.(page, width);
-  await page.click('[data-auto]');
+  await day.start(page);
   await page.waitForSelector('[data-skip]', { timeout: 30_000 });
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');
@@ -1411,8 +1411,8 @@ try {
   const tacticsOnly = process.env.E2E_ONLY === 'tactics';
   // E2E_ONLY=kamocup は、KAMO CUP の出走権とダイアログ（D227・D257）だけ
   const kamocupOnly = process.env.E2E_ONLY === 'kamocup';
-  const morning = process.env.E2E_ONLY === 'morning';
-  const hourlyOnly = process.env.E2E_ONLY === 'hourly' || tacticsOnly || kamocupOnly || morning;
+  const [morning = false, planOnly = false] = ['morning', 'plan'].map((x) => process.env.E2E_ONLY === x); // plan は、3枚の札と巣の卵（D396・D397）だけ
+  const hourlyOnly = process.env.E2E_ONLY === 'hourly' || tacticsOnly || kamocupOnly || morning || planOnly;
   if (!hourlyOnly) {
     await wideFlow();
     await pwaFlow(390);
@@ -1448,7 +1448,7 @@ try {
   }
   // 毎時の予想レースと、新しい KAMO CUP（D227）は時計を日ごとに進めるので、日ごとの人数を数えたあとに
   if (!pwaOnly) {
-    if (!tacticsOnly && !kamocupOnly && !morning) {
+    if (!tacticsOnly && !kamocupOnly && !morning && !planOnly) {
       await hourlyFlow(390);
       await hourlyFlow(320);
     }
@@ -1473,7 +1473,7 @@ try {
       await roomFlow(390);
       await roomFlow(320);
     }
-    if (!hourlyOnly || morning) await rules12Flows();
+    if (!hourlyOnly || planOnly) await plan19Flows();
     if (!hourlyOnly || kamocupOnly) await kamoCupFlow(320, CUP14);
     if (!hourlyOnly || kamocupOnly) await kamoCupFlow(390, CUP14);
   }

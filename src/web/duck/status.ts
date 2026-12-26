@@ -6,7 +6,18 @@
 import { esc, px } from '../ui.ts';
 import { t as tr } from './i18n.ts';
 import { TRUST_MAX } from '../../core/duckmemo.ts';
-import { FOOD_LABEL, MOTIVATION_LABEL, sulkOdds, TRAINING_LABEL, type Food, type Motivation, type Training } from '../../core/duckrace.ts';
+import {
+  FOOD_LABEL,
+  MOTIVATION_LABEL,
+  retireRisk,
+  sulkOdds,
+  TRAINING_LABEL,
+  type Career,
+  type Food,
+  type Motivation,
+  type Stage,
+  type Training,
+} from '../../core/duckrace.ts';
 import { tailRun } from '../../core/streak.ts';
 
 /** やる気の段ごとの矢印（顔のかわりに色と矢印）。 */
@@ -51,4 +62,24 @@ export function statusStripHtml(s: StatusState): string {
     foodItem(s.foods),
   ];
   return `<div class="status-strip" data-status>${items.join('')}</div><div class="small muted status-note" data-mot-note>${tr('やる気は、好物・休み・勝利で上がる')}</div>`;
+}
+
+/** 引退の予告の文。 */
+function riskText(risk: NonNullable<ReturnType<typeof retireRisk>>): string {
+  if (risk.kind === 'last') return tr('このレースが最後（走ったら引退）');
+  if (risk.from === 2) return tr('勝てなければ、このレースで引退');
+  if (risk.graded) return tr('重賞を勝ったカモは、{p}着以下なら、このレースで引退', { p: risk.from });
+  return tr('{p}着以下なら、このレースで引退', { p: risk.from });
+}
+
+/**
+ * 引退の予告の1行（D238。持ち主の「引退イベントが急だよね」）。次のレースで引退になりうるときだけ、ホームと出走前の画面に出す。
+ * 「最後になるかも」と分かって走るので、そのレースが見せ場になる。
+ */
+export function riskLine(c: Career, stage: Stage = c.stage): string {
+  const risk = retireRisk(c, stage);
+  if (!risk) return '';
+  const text = riskText(risk);
+  // 札のボタンの中にも入るので、span で書く
+  return `<span class="risk-line dot" data-retire-risk><span class="risk-mark" aria-hidden="true">！</span><span>${text}</span></span>`;
 }

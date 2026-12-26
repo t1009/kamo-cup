@@ -38,3 +38,13 @@ export function checkDuckName(raw: string, ng: readonly string[], missing: (s: s
   if (ng.some((w) => norm.includes(normalizeText(w)))) return { ok: false, reason: 'その名前は使えません' };
   return { ok: true, name };
 }
+
+/** 名前を受け継ぐときに付ける終わりの言葉。 */
+const HEIR_TAILS = ['二世', 'ジュニア', 'の子'];
+
+/** 巣の卵から生まれたカモの、名前の案（卵を残したカモの名前を受け継ぐ。D147・D396）。「二世二世」のようには重ねない。長すぎるものは出さない。 */
+export function heirNames(name: string): string[] {
+  const tail = HEIR_TAILS.find((x) => name.length > x.length && name.endsWith(x)) ?? '';
+  const root = name.slice(0, name.length - tail.length);
+  return HEIR_TAILS.map((x) => root + x).filter((heir) => heir !== name && checkDuckName(heir, [], () => []).ok);
+}

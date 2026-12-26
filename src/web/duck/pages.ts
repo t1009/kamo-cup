@@ -3,10 +3,12 @@
  * 規約とプライバシーは下書き。お金・換金・個人情報を扱わないので、専門家の確認は広告で収入が出るときまで後回し（持ち主の判断）。
  * 運営者の名前と問い合わせ先は、サーバーの環境変数（KAMO_OPERATOR・KAMO_CONTACT）から差し込む（コードに書かない）。
  */
+import { howNest, howPlan } from './how-plan.ts';
 import { PRACTICE_RULES } from '../../core/duckpractice.ts';
-import { CLASS_COURSES_RULES, GROWTH_PEAK_RULES, LADDER_RULES, rulesFor } from '../../core/duckrules.ts';
+import { CLASS_COURSES_RULES, GROWTH_PEAK_RULES, LADDER_RULES, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
 import { WAZA50_RULES } from '../../core/duckwaza.ts';
 import { GRADED_OUT_STREAK, gradedStreakRule } from '../../core/duckretire.ts';
+import { t as tr } from './i18n.ts';
 
 export type PageKind = 'how' | 'stream' | 'terms' | 'privacy';
 
@@ -68,9 +70,11 @@ const specialFoodsEn = (v12: boolean): string => (v12 ? SPECIAL_EN_V12 : SPECIAL
 const v12On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= PRACTICE_RULES;
 
 /** その日（卵の日付）のレースが、クラスごとの距離（2区間のコースと、240m の KAMO CUP）か（D390。日付がなければ版14）。 */
-export const v14On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= CLASS_COURSES_RULES;
+const v14On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= CLASS_COURSES_RULES;
 /** その日（卵の日付）の卵は、全員が L を通るか（とび級と降格がない。D394。日付がなければ版16）。 */
 const v16On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= LADDER_RULES;
+/** その日（卵の日付）の出走前が、3枚の札か（D397。巣の卵の版18も同じ日から。日付がなければ版19）。 */
+const v19On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= PLAN_RULES;
 /** 成長の型ごとの、いちばん強い戦目の行（版17の日から。D395）。 */
 const growthLine = (date: string | undefined, en: boolean): string => {
   if (date !== undefined && rulesFor(date) < GROWTH_PEAK_RULES) return '';
@@ -86,11 +90,101 @@ const sectionTip = (date: string | undefined): { pick: string; train: string } =
     ? { pick: '得意な区間があるコース', train: 'そのコースにある区間（札の「速」）' }
     : { pick: '得意な区間が長いコース', train: 'そのコースでいちばん長い区間（札の「効く」）' };
 
+/** その決まりの日なら yes、前の日なら no の文。 */
+const when = (on: boolean, yes: string, no: string): string => (on ? yes : no);
+
+/** 卵の画面の「遊び方とコツ」の一覧（その日の卵の決まりに合わせる）。 */
+export function eggTips(date: string): string {
+  if (v19On(date)) {
+    const lines = [
+      tr('札を1枚えらび、作戦を1つ押すと出走。札には、勝ったら何がもらえるかが書いてある'),
+      tr('「きたえる」は、苦手な区間が大きく伸びる。「チャンス」の日はもっと伸びる'),
+      tr('「格上に挑む」は、相手が強いかわりに、勝てば近道'),
+      tr('前に行くカモが多いレースは「後ろから」、いなければ「前へ」'),
+      tr('重賞を勝つと、得意が決まった卵が巣に残る。上のクラスで勝つほど星が増える'),
+    ];
+    return `<ol class="guide"><li>${lines.join('</li><li>')}</li></ol>`;
+  }
+  return `<ol class="guide"><li><b>${tr(v14On(date) ? '得意な区間があるコース' : '得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
+        <li>${tr('調教は、そのコースで')}<b>${tr(v14On(date) ? '通る区間' : 'いちばん長い区間')}</b>${tr('が効きやすい。前と同じ調教は、あきてやる気が下がる')}</li>
+        <li><b>${tr('好物')}</b>${tr('でやる気が上がる。同じエサが続くとすねる。とくべつなエサは札の「使いどき」に')}</li>
+        <li>${tr('L からは出走表の')}<b>${tr('作戦')}</b>${tr('を見る。先行が多いと「差し」が届く')}</li>
+        <li>${tr('実況と調教のようすに')}<b>${tr('性格')}</b>${tr('が出る。引退の前に当てよう')}</li></ol>`;
+}
+
+/** 勝つためのコツ（3枚の札より前の日）。 */
+const oldTips = (date: string | undefined): string => `<h2>勝つためのコツ</h2>
+        <p>育てた量だけでなく、<b>どのレースを選ぶか</b>と<b>やる気</b>が大きく効きます。</p>
+        <ol class="guide">
+          <li><b>レース選びがいちばん大事</b>: ${sectionTip(date).pick}と、得意な天気の日を選ぶ。読みメモの「合いそう」が目安です</li>
+          <li><b>はじめは読む</b>: まだ調教していない区間（札の「読める」）を試し、手ごたえ（◎○△）とレースの区間の順位から得意を探す。2戦目あたりで1回「ふれあう」と、信頼が1になり、読みメモに区間の得意・苦手と、レースの「合いそう」が出ます（その日の速さと伸びはないので、軽いレースのうちに）</li>
+          <li><b>調教は今日のレースに合わせる</b>: ${sectionTip(date).train}。効き目はそのレースで大きく、ずっと残る伸びは少しです</li>
+          <li><b>同じことを続けない</b>: 前と同じ調教は、あきてやる気が下がる（札の「あきる」）。同じエサは3回目から、すねることがある（札の「すねる〇割」）。前と同じ調教になるとき、やる気がふつう以下なら「ひと休み」（今日の調子とやる気が上がる）、好調以上なら効く調教を続けてもよい</li>
+          <li><b>やる気を保つ</b>: やる気は走り全体の速さに効きます。好物と勝ちで上がり、大きく負けると下がる</li>
+          <li><b>とくべつなエサは「使いどき」に</b>: たとえば、おかゆはやる気が下がったとき。サイダーは、やる気が低くて好物がまだ分からないときや、好物が続いてすねそうなときのつなぎ。木の実は、やる気が絶好調でもう上がらない日に区間の調教をするとき。お祝いケーキは勝った直後（絶好調でなければ）。くせを直す組み合わせにも「使いどき」が出ます</li>
+          <li><b>作戦</b>は、出走表の前に行くカモの数で決める（下の「作戦の読み方」）</li>
+        </ol>
+        <p class="small muted">得意の調教とエサを毎回くり返すだけだと、カモがあきてやる気が下がり、勝ちにくくなります。</p>`;
+
+/** 出走前にすることと作戦の読み方（3枚の札より前の日）。 */
+const oldPrep = `<h2>出走前にすること</h2>
+        <ul class="guide">
+          <li><b>レース</b>: 得意な区間が長いコースを選ぶ。コースはどれもまっすぐで、陸・水・空の長さと順番だけがちがいます</li>
+          <li><b>調教</b>: 「効く」（今日のレースに効く）か「読める」（まだ分からない区間が分かる）</li>
+          <li><b>苦手</b>: 苦手な区間では、レースで余計に遅れます。苦手な区間ほど、調教すると大きく伸びます（苦手が長いコースの前は、その区間を鍛えるのも手）</li>
+          <li><b>エサ</b>: 好物でやる気が上がる。きらいなエサや、同じエサが続くとすねる。パン・小魚・青菜は、同じ区間の調教（飛びこみ・泳ぎこみ・走りこみ）といっしょだと、調教の伸びが大きい。くせも、エサと調教の組み合わせで直ることがある</li>
+          <li><b>作戦</b>（2戦目から）: 下の「作戦の読み方」</li>
+        </ul>
+
+        <h2>作戦の読み方</h2>
+        <ul class="guide">
+          <li>作戦は6つ: 大逃げ・逃げ・先行・自在・差し・追い込み</li>
+          <li>出走表で、前に行くカモ（大逃げ・逃げ・先行）を数える</li>
+          <li><b>多いと前がばてて、差し・追い込みが届く</b>。いなければ逃げが残る</li>
+          <li>先行は、直線で先頭のすぐ後ろにいれば抜け出せる</li>
+          <li>気質で合う作戦がちがう（気が強いと逃げ、おっとりなら追い込み）</li>
+        </ul>`;
+
+/** 勝つためのコツの英語の版。 */
+const oldTipsEn = `<h2>How to win</h2>
+        <p>Not just how much you train: <b>which race you pick</b> and <b>motivation</b> matter a lot.</p>
+        <ol class="guide">
+          <li><b>Picking the race matters most</b>: choose a course where its strong section is long, on its favorite weather. Look for "Good fit" in your notes</li>
+          <li><b>Read it first</b>: try sections you have not trained yet ("Reveal" tag) and find its strong section from the feel (◎○△) and its section ranks in races. Bond once around race 2: at trust 1, your notes show its strong and weak sections and races show "Good fit" (no speed or growth that day, so do it while races are easy)</li>
+          <li><b>Train for today's race</b>: the longest section of that course ("Boost" tag). The effect is big for that race; lasting growth is small</li>
+          <li><b>Don't repeat</b>: the same training as last time bores it and lowers motivation ("Bored" tag). The same food a third time in a row may make it sulk ("Sulk" tag). If you would repeat: when motivation is Normal or lower, Rest (better condition and motivation today); when it is Good or higher, keeping the Boost training is fine</li>
+          <li><b>Keep motivation up</b>: it affects speed over the whole race. Favorites and wins raise it; big losses lower it</li>
+          <li><b>Use special food when it says "Good now"</b>: for example, porridge when motivation is low; soda when motivation is low and you do not know its favorite yet, or as a bridge when its favorite would sulk; berries when motivation is already maxed and you train a section; cake right after a win (unless motivation is already maxed). Combos that fix a habit also show "Good now"</li>
+          <li><b>Tactics</b>: count the front runners in the field (see "Reading tactics" below)</li>
+        </ol>
+        <p class="small muted">If you only repeat its best training and food, the duck gets bored, its motivation drops, and it wins less.</p>`;
+
+/** 出走前にすることの英語の版。 */
+const oldPrepEn = `<h2>Before each race</h2>
+        <ul class="guide">
+          <li><b>Race</b>: pick a course where its best section is long. Every course is straight; only the length and order of land, water and air differ</li>
+          <li><b>Training</b>: "Boost" helps today's race, "Reveal" shows a section you don't know yet</li>
+          <li><b>Weak sections</b>: Your duck loses extra time in a weak section. Weak sections grow the most when trained (before a course with a long weak section, training it can pay off)</li>
+          <li><b>Food</b>: its favorite lifts motivation. A disliked food or the same food too often makes it sulk. Bread, small fish and greens grow more with the matching training (fly, swim, run). Some food and training combos can cure a habit</li>
+          <li><b>Tactic</b> (from race 2): see "Reading tactics" below</li>
+        </ul>
+
+        <h2>Reading tactics</h2>
+        <ul class="guide">
+          <li>Six tactics: Runaway, Leader, Front, Flexible, Closer, Late charge</li>
+          <li>Count the front-runners (Runaway, Leader, Front) in the field</li>
+          <li><b>Many front-runners tire, so closers and late chargers get there</b>. With none, a leader holds on</li>
+          <li>A Front duck just behind the leader can break out in the straight</li>
+          <li>Each duck suits some tactics better (strong-tempered ducks lead, calm ones charge late)</li>
+        </ul>`;
+
 /** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。date は今日の卵の日付（わざの文を版に合わせる）。 */
 export function pageHtml(kind: PageKind, operator: string, contact: string, en = false, date?: string): string {
-  if (en) return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date), v12On(date), v14On(date), v16On(date), growthLine(date, true));
+  if (en)
+    return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date), v12On(date), v14On(date), v16On(date), growthLine(date, true), v19On(date));
   const v11 = v11On(date);
   const v12 = v12On(date);
+  const v19 = v19On(date);
   const streakRetire = streakRetireOn(date);
   const who = operator || '（公開前に記入）';
   const ask = contact || '（公開前に記入）';
@@ -131,22 +225,11 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ol class="guide how-steps">
           <li><b>卵をタップ</b>して割る</li>
           <li><b>名前</b>をつける</li>
-          <li><b>おまかせで出走</b>（レース・調教・エサを自分で選んでもよい）</li>
+          <li><b>${when(v19, '出走！', 'おまかせで出走')}</b>${when(v19, '（1戦目はボタン1つ）', '（レース・調教・エサを自分で選んでもよい）')}</li>
         </ol>
         <p>勝てば上のクラスへ。負けが続くと引退です。</p>
 
-        <h2>勝つためのコツ</h2>
-        <p>育てた量だけでなく、<b>どのレースを選ぶか</b>と<b>やる気</b>が大きく効きます。</p>
-        <ol class="guide">
-          <li><b>レース選びがいちばん大事</b>: ${sectionTip(date).pick}と、得意な天気の日を選ぶ。読みメモの「合いそう」が目安です</li>
-          <li><b>はじめは読む</b>: まだ調教していない区間（札の「読める」）を試し、手ごたえ（◎○△）とレースの区間の順位から得意を探す。2戦目あたりで1回「ふれあう」と、信頼が1になり、読みメモに区間の得意・苦手と、レースの「合いそう」が出ます（その日の速さと伸びはないので、軽いレースのうちに）</li>
-          <li><b>調教は今日のレースに合わせる</b>: ${sectionTip(date).train}。効き目はそのレースで大きく、ずっと残る伸びは少しです</li>
-          <li><b>同じことを続けない</b>: 前と同じ調教は、あきてやる気が下がる（札の「あきる」）。同じエサは3回目から、すねることがある（札の「すねる〇割」）。前と同じ調教になるとき、やる気がふつう以下なら「ひと休み」（今日の調子とやる気が上がる）、好調以上なら効く調教を続けてもよい</li>
-          <li><b>やる気を保つ</b>: やる気は走り全体の速さに効きます。好物と勝ちで上がり、大きく負けると下がる</li>
-          <li><b>とくべつなエサは「使いどき」に</b>: たとえば、おかゆはやる気が下がったとき。サイダーは、やる気が低くて好物がまだ分からないときや、好物が続いてすねそうなときのつなぎ。木の実は、やる気が絶好調でもう上がらない日に区間の調教をするとき。お祝いケーキは勝った直後${v12 ? '' : '（絶好調でなければ）'}。くせを直す組み合わせにも「使いどき」が出ます</li>
-          <li><b>作戦</b>は、出走表の前に行くカモの数で決める（下の「作戦の読み方」）</li>
-        </ol>
-        <p class="small muted">得意の調教とエサを毎回くり返すだけだと、カモがあきてやる気が下がり、勝ちにくくなります。</p>
+        ${v19 ? howPlan(false) : oldTips(date)}
 
         <h2>クラスの上がり方</h2>
         <ol class="how-ladder">
@@ -159,7 +242,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ul class="guide">
           <li><b>未勝利・L</b>: 1着で次のクラスへ。${v16On(date) ? '' : '1・2戦目で勝てば、L をとばして重賞へ（そのときは5戦目までに重賞で勝てないと L に下がります）。'}</li>
           <li><b>重賞</b>: G3 か G2 を選ぶ。賞金（G3 の1着で2・G2 の1着で3・2着で1）が3たまると G1 へ。G2 を勝てばすぐ G1。</li>
-          <li><b>G1</b>: 勝つと KAMO CUP（SG）の出走権。KAMO CUP は最後の1戦で、走ったら引退です（勝てば KAMO CUP 優勝）。出るかはレースの前に選べます。まだ出ないなら G1・G2・G3 を走りつづけて、あとで出られます（出る前に引退が決まると、出られません）。</li>
+          <li><b>G1</b>: 勝つと KAMO CUP（SG）の出走権。KAMO CUP は最後の1戦で、走ったら引退です（勝てば KAMO CUP 優勝）。出るかはレースの前に選べます。まだ出ないなら${when(v19, 'ほかのレース', ' G1・G2・G3 ')}を走りつづけて、あとで出られます（出る前に引退が決まると、出られません）。</li>
           <li>重賞と G1 は8羽立て。KAMO CUP は10羽立てで、人のカモが足りない枠は名物のカモ（G1 並みの強さ）が埋めます。</li>${v14On(date) ? '\n          <li>距離は、未勝利戦が60mと120m、L・重賞・G1 が120mと180m。陸・水・空のうち2つを走ります。KAMO CUP は、陸・水・空が80mずつの240m。苦手な区間もためされます。</li>' : ''}${growthLine(date, false)}
         </ul>
 
@@ -183,31 +266,14 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 
         <h2>カモのひみつ</h2>
         <ul class="guide">
-          <li>卵は一羽ずつちがいます。<b>能力の合計は、成長の型が同じならおなじ</b></li>
+          <li>卵は一羽ずつちがいます。<b>能力の合計は、成長の型が同じならおなじ</b>${when(v19, '（巣の卵の星の分は、少し強い）', '')}</li>
           <li>得意な区間・天気・好物・性格・くせは隠れています。走りと調教の手ごたえから読みます</li>
-          <li><b>くせ</b>（赤）: 出遅れぐせ・雨ぎらいなど。そのぶん得意な区間が速い。出遅れぐせは、はじめて勝つか「ふれあう」で直ります</li>
-          <li><b>わざ</b>（青）: レースと調教で覚えます${v11 ? '。50種類あり、めったに出ないわざ（黄）や、まぼろしのわざ（橙）も' : ''}</li>
+          <li><b>くせ</b>（赤）: 出遅れぐせ・雨ぎらいなど。そのぶん得意な区間が速い。出遅れぐせは、はじめて勝つ${when(v19, 'と', 'か「ふれあう」で')}直ります</li>
+          <li><b>わざ</b>（青）: レースと調教で覚えます${when(v11, '。50種類あり、めったに出ないわざ（黄）や、まぼろしのわざ（橙）も', '')}</li>
           <li>オスは、しっぽの上に巻き毛があります（強さとは関係なし）</li>
         </ul>
 
-        <h2>出走前にすること</h2>
-        <ul class="guide">
-          <li><b>レース</b>: 得意な区間が長いコースを選ぶ。コースはどれもまっすぐで、陸・水・空の長さと順番だけがちがいます</li>
-          <li><b>調教</b>: 「効く」（今日のレースに効く）か「読める」（まだ分からない区間が分かる）</li>
-          <li><b>苦手</b>: 苦手な区間では、レースで余計に遅れます。苦手な区間ほど、調教すると大きく伸びます（苦手が長いコースの前は、その区間を鍛えるのも手）</li>
-          ${v12 ? '<li><b>チャンス</b>: ときどき突然起きる（2戦目は必ず）。<b>コツの日</b>は、苦手な区間の調教で一気に伸びる。<b>併せ鴨</b>は、先輩のカモが来て、どの区間の調教でも大きく伸びる</li>' : ''}
-          <li><b>エサ</b>: 好物でやる気が上がる。きらいなエサや、同じエサが続くとすねる。パン・小魚・青菜は、同じ区間の調教（飛びこみ・泳ぎこみ・走りこみ）といっしょだと、調教の伸びが大きい。くせも、エサと調教の組み合わせで直ることがある</li>
-          <li><b>作戦</b>（2戦目から）: 下の「作戦の読み方」</li>
-        </ul>
-
-        <h2>作戦の読み方</h2>
-        <ul class="guide">
-          <li>作戦は6つ: 大逃げ・逃げ・先行・自在・差し・追い込み</li>
-          <li>出走表で、前に行くカモ（大逃げ・逃げ・先行）を数える</li>
-          <li><b>多いと前がばてて、差し・追い込みが届く</b>。いなければ逃げが残る</li>
-          <li>先行は、直線で先頭のすぐ後ろにいれば抜け出せる</li>
-          <li>気質で合う作戦がちがう（気が強いと逃げ、おっとりなら追い込み）</li>
-        </ul>
+        ${v19 ? howNest(false) : oldPrep}
 
         <h2>もっとくわしく</h2>
         <details class="how-more"><summary>とくべつなエサ</summary>
@@ -237,13 +303,17 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
             <li>実況と調教のようすに、性格が出ます</li>
           </ul>
         </details>
-        <details class="how-more"><summary>血統（親を選ぶ）</summary>
+        ${
+          v19
+            ? ''
+            : `<details class="how-more"><summary>血統（親を選ぶ）</summary>
           <ul class="guide">
             <li>卵を割る前に、自分が育てたカモを親に選べます（父はオス・母はメス。父には種カモも）</li>
             <li>親の得意な区間と天気を受け継ぎやすくなり、何代目かが引退カードに載ります</li>
             <li>強さの合計は全員おなじ。親の得意を知っているほど読みやすい、という差だけです</li>
           </ul>
-        </details>
+        </details>`
+        }
 
         <h2>対戦（人のカモと）</h2>
         <ul class="guide">
@@ -334,6 +404,7 @@ function pageHtmlEn(
   v14: boolean,
   v16: boolean,
   growth: string,
+  v19: boolean,
 ): string {
   const who = operator || '(to be filled in before launch)';
   const ask = contact || '(to be filled in before launch)';
@@ -370,22 +441,11 @@ function pageHtmlEn(
         <ol class="guide how-steps">
           <li><b>Tap the egg</b> to crack it</li>
           <li><b>Name</b> your duck</li>
-          <li><b>Auto race</b> (or pick the race, training and food yourself)</li>
+          <li>${when(v19, '<b>Go!</b> (the first race is one tap)', '<b>Auto race</b> (or pick the race, training and food yourself)')}</li>
         </ol>
         <p>Win to move up a class. Lose too often and it retires.</p>
 
-        <h2>How to win</h2>
-        <p>Not just how much you train: <b>which race you pick</b> and <b>motivation</b> matter a lot.</p>
-        <ol class="guide">
-          <li><b>Picking the race matters most</b>: choose a course ${v14 ? 'that has its strong section' : 'where its strong section is long'}, on its favorite weather. Look for "Good fit" in your notes</li>
-          <li><b>Read it first</b>: try sections you have not trained yet ("Reveal" tag) and find its strong section from the feel (◎○△) and its section ranks in races. Bond once around race 2: at trust 1, your notes show its strong and weak sections and races show "Good fit" (no speed or growth that day, so do it while races are easy)</li>
-          <li><b>Train for today's race</b>: ${v14 ? 'a section of that course ("Spd" mark)' : 'the longest section of that course ("Boost" tag)'}. The effect is big for that race; lasting growth is small</li>
-          <li><b>Don't repeat</b>: the same training as last time bores it and lowers motivation ("Bored" tag). The same food a third time in a row may make it sulk ("Sulk" tag). If you would repeat: when motivation is Normal or lower, Rest (better condition and motivation today); when it is Good or higher, keeping the Boost training is fine</li>
-          <li><b>Keep motivation up</b>: it affects speed over the whole race. Favorites and wins raise it; big losses lower it</li>
-          <li><b>Use special food when it says "Good now"</b>: for example, porridge when motivation is low; soda when motivation is low and you do not know its favorite yet, or as a bridge when its favorite would sulk; berries when motivation is already maxed and you train a section; cake right after a win${v12 ? '' : ' (unless motivation is already maxed)'}. Combos that fix a habit also show "Good now"</li>
-          <li><b>Tactics</b>: count the front runners in the field (see "Reading tactics" below)</li>
-        </ol>
-        <p class="small muted">If you only repeat its best training and food, the duck gets bored, its motivation drops, and it wins less.</p>
+        ${v19 ? howPlan(true) : oldTipsEn}
 
         <h2>Moving up</h2>
         <ol class="how-ladder">
@@ -398,7 +458,7 @@ function pageHtmlEn(
         <ul class="guide">
           <li><b>Maiden and L</b>: a win moves you up.${skipEn(v16)}</li>
           <li><b>Graded</b>: pick a G3 or G2. Earnings (G3 win 2, G2 win 3, 2nd place 1): at 3 you enter the G1. A G2 win gets you there at once.</li>
-          <li><b>G1</b>: a win earns a KAMO CUP (SG) entry. The KAMO CUP is the final race; your duck retires after it (a win makes it a KAMO CUP champion). You choose before each race whether to enter. Not yet? Keep running G1, G2 and G3 races and enter later (if it has to retire first, it misses the cup).</li>
+          <li><b>G1</b>: a win earns a KAMO CUP (SG) entry. The KAMO CUP is the final race; your duck retires after it (a win makes it a KAMO CUP champion). You choose before each race whether to enter. Not yet? Keep running ${when(v19, 'other', 'G1, G2 and G3')} races and enter later (if it has to retire first, it misses the cup).</li>
           <li>Graded races and G1s run 8 ducks. The KAMO CUP runs 10, and empty seats are filled by house ducks (as strong as G1 winners).</li>${v14 ? '\n          <li>Maiden races are 60 m or 120 m. L, graded races and G1s are 120 m or 180 m. Each uses two of land, water and sky. The KAMO CUP is 240 m: 80 m each of land, water and sky, so its weak section is tested too.</li>' : ''}${growth}
         </ul>
 
@@ -422,31 +482,14 @@ function pageHtmlEn(
 
         <h2>Hidden traits</h2>
         <ul class="guide">
-          <li>Every egg is different. <b>Ducks of the same growth type have the same total ability</b></li>
+          <li>Every egg is different. <b>Ducks of the same growth type have the same total ability</b>${when(v19, ' (plus a little for nest-egg stars)', '')}</li>
           <li>Best section, weather, favorite food, personality and habits are hidden. Read them from races and training</li>
-          <li><b>Habits</b> (red): Slow starter, Hates rain and more. In exchange, the best section is faster. Slow starter goes away after a first win or bonding</li>
+          <li><b>Habits</b> (red): Slow starter, Hates rain and more. In exchange, the best section is faster. Slow starter goes away after a first win${when(v19, '', ' or bonding')}</li>
           <li><b>Skills</b> (blue): learned through races and training${v11 ? '. There are 50, including rare skills (yellow) and legendary ones (orange)' : ''}</li>
           <li>Males have a curled tail feather (no effect on strength)</li>
         </ul>
 
-        <h2>Before each race</h2>
-        <ul class="guide">
-          <li><b>Race</b>: pick a course where its best section is long. Every course is straight; only the length and order of land, water and air differ</li>
-          <li><b>Training</b>: "Boost" helps today's race, "Reveal" shows a section you don't know yet</li>
-          <li><b>Weak sections</b>: Your duck loses extra time in a weak section. Weak sections grow the most when trained (before a course with a long weak section, training it can pay off)</li>
-          ${v12 ? '<li><b>Chance</b>: happens now and then (always before race 2). <b>Getting the knack</b>: training the weak section makes it leap ahead. <b>Training partner</b>: an older duck joins, and any section you train grows a lot</li>' : ''}
-          <li><b>Food</b>: its favorite lifts motivation. A disliked food or the same food too often makes it sulk. Bread, small fish and greens grow more with the matching training (fly, swim, run). Some food and training combos can cure a habit</li>
-          <li><b>Tactic</b> (from race 2): see "Reading tactics" below</li>
-        </ul>
-
-        <h2>Reading tactics</h2>
-        <ul class="guide">
-          <li>Six tactics: Runaway, Leader, Front, Flexible, Closer, Late charge</li>
-          <li>Count the front-runners (Runaway, Leader, Front) in the field</li>
-          <li><b>Many front-runners tire, so closers and late chargers get there</b>. With none, a leader holds on</li>
-          <li>A Front duck just behind the leader can break out in the straight</li>
-          <li>Each duck suits some tactics better (strong-tempered ducks lead, calm ones charge late)</li>
-        </ul>
+        ${v19 ? howNest(true) : oldPrepEn}
 
         <h2>More details</h2>
         <details class="how-more"><summary>Special food</summary>
@@ -476,13 +519,17 @@ function pageHtmlEn(
             <li>Commentary and training reveal its personality</li>
           </ul>
         </details>
-        <details class="how-more"><summary>Bloodline (choosing parents)</summary>
+        ${
+          v19
+            ? ''
+            : `<details class="how-more"><summary>Bloodline (choosing parents)</summary>
           <ul class="guide">
             <li>Before cracking the egg, you can choose ducks you raised as parents (sire: male, dam: female; champion sires too)</li>
             <li>The egg tends to inherit their best section and weather, and the generation appears on the retirement card</li>
             <li>Total ability stays the same for everyone; knowing the parents only helps you read</li>
           </ul>
-        </details>
+        </details>`
+        }
 
         <h2>Versus (other players' ducks)</h2>
         <ul class="guide">

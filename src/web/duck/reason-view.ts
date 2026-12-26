@@ -13,7 +13,7 @@ import {
   type Training,
   type Weather,
 } from '../../core/duckrace.ts';
-import { placeReason, type NextStep, type PlaceReason, type ReasonLevel, type ReasonRank } from '../../core/duckreason.ts';
+import { placeReason, type NextStep, type PlaceReason, type ReasonLevel, type ReasonRank, PLAN_TIPS } from '../../core/duckreason.ts';
 import { lang, t as tr } from './i18n.ts';
 import { TACTIC_PLAIN } from './tactic-words.ts';
 
@@ -27,18 +27,20 @@ const row = (key: string, name: string, level: ReasonLevel, verdict: string, not
 /** 上から何番目か。 */
 const rankWord = (x: ReasonRank): string => tr('{n}番目', { n: x.rank });
 
-/** 次の一手の文（区間・調教の名前を入れる）。 */
-const stepText = (x: NextStep): string =>
-  x.section ? tr(x.text, { s: tr(SECTION_LABEL[x.section]), t: tr(TRAINING_LABEL[x.section]), n: x.rank ?? '' }) : tr(x.text);
+/** 次の一手の文（区間・調教の名前を入れる）。planned は、3枚の札の日か（D397）。 */
+const stepText = (x: NextStep, planned: boolean): string => {
+  const text = (planned ? PLAN_TIPS[x.text] : undefined) ?? x.text;
+  return x.section ? tr(text, { s: tr(SECTION_LABEL[x.section]), t: tr(TRAINING_LABEL[x.section]), n: x.rank ?? '' }) : tr(text);
+};
 
 /** 着順のわけの枠（HTML）。place は「4着」。引退したカモには、次のレースへのひとことを出さない。 */
-export function placeReasonHtml(r: PlaceReason, course: Course, view: { place: string; retired: boolean }): string {
+export function placeReasonHtml(r: PlaceReason, course: Course, view: { place: string; retired: boolean; planned?: boolean }): string {
   const stop = lang === 'en' ? '. ' : '。';
   const sections = sectionOrder(course)
     .map((s) => tr(SECTION_LABEL[s]))
     .join(lang === 'en' ? ' + ' : '・');
   const tactic = [tr('{t}（{w}）で走った', { t: tr(TACTIC_LABEL[r.ran]), w: tr(TACTIC_PLAIN[r.ran]) }), tr(PACE_REVIEW[r.pace]), r.stamina && tr(r.stamina)];
-  const tip = r.tip && !view.retired ? `<div class="why-tip" data-why-tip>${stepText(r.tip)}</div>` : '';
+  const tip = r.tip && !view.retired ? `<div class="why-tip" data-why-tip>${stepText(r.tip, view.planned ?? false)}</div>` : '';
   return `<section class="frame why" data-reason><h2>${tr('{p}のわけ', { p: view.place })} <span class="small muted">${tr('{n}羽の中で', { n: r.size })}</span></h2>
     <dl>${row('power', tr('カモの力'), r.power.level, rankWord(r.power), tr('このコース（{s}）での速さ', { s: sections }))}
     ${row('form', tr('今日の調子'), r.form.level, rankWord(r.form), tr('やる気・エサ・天気と、毎回変わる運'))}
@@ -54,7 +56,7 @@ export function reasonBox(
   course: Course,
   weather: Weather,
   training: Training | null,
-  view: { place: string; retired: boolean },
+  view: { place: string; retired: boolean; planned?: boolean },
 ): string {
   if (!result.pace) return '';
   return placeReasonHtml(placeReason(field, result, me, course, weather, training), course, view);

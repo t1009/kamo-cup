@@ -1,0 +1,178 @@
+/**
+ * 出走前の3枚の札（決まりの版19。D397。持ち主の「覚えることを少なくしてゲーム性を上げてほしい」）。
+ * レース・調教・エサを別々に選ぶのをやめて、「勝ちにいく・きたえる・格上に挑む」から1枚を選ぶ。札の中身（どのレース・調教・エサか）はここで決める。
+ * 画面とサーバーが同じ計算をするので、画面は選んだ札の手順（TurnChoice）をそのまま送り、サーバーは同じ中身かを確かめる。
+ */
+import { autoFood, autoOption, foodKnowledge, FOOD_STREAK_MAX } from './duckauto.ts';
+import { starsOf, weakest, type Stars } from './ducknest.ts';
+import { oonigeChecks } from './duckoonige.ts';
+import { FAST_PACE_FRONT, optionFit, readMemo, trustOf, type Memo } from './duckmemo.ts';
+import {
+  BASE_FOODS,
+  FOOD_SECTION,
+  NEW_FOODS_V3,
+  G1_LINE,
+  advance,
+  classIndex,
+  foodAvailable,
+  hasKamoCupTicket,
+  isFront,
+  practiceOf,
+  raceOptions,
+  rulesOf,
+  type Career,
+  type Course,
+  type Food,
+  type RaceOption,
+  type RaceRecord,
+  type Section,
+  type Stage,
+  type Tactic,
+} from './duckrace.ts';
+import type { Plan } from './duckplanrules.ts';
+import { tailRun } from './streak.ts';
+import { PLAN_RULES } from './duckrules.ts';
+
+/** 出走前の札の1枚。 */
+export interface PlanCard {
+  plan: Plan;
+  /** raceOptions の何番目のレースか。 */
+  option: number;
+  race: RaceOption;
+  training: Section;
+  food: Food;
+}
+
+/** 札を選ぶときの読みメモ（コツの日に教わった苦手も入れる）。 */
+export function memoOf(c: Career): Memo {
+  const event = practiceOf(c);
+  return readMemo(
+    c.races.map((r) => r.clues ?? {}),
+    trustOf(c.races),
+    event?.kind === 'kotsu' ? event.section : undefined,
+  );
+}
+
+/** 読みメモの印の順（得意なほうから。まだ分からない区間は、苦手よりは上）。 */
+const MARK_ORDER = ['◎', '○', '？', '△'];
+
+/** 今日の速さのために鍛える区間: コースにある区間のうち、読みメモでいちばん得意なもの（同じ印なら、最後のほうの区間）。 */
+function raceTraining(race: RaceOption, memo: Memo): Section {
+  const rank = (s: Section): number => MARK_ORDER.indexOf(memo.sections[s].grade);
+  return race.course.segments
+    .map((g) => g.kind)
+    .toSorted((a, b) => rank(a) - rank(b))
+    .findLast((s, _, on) => rank(s) === rank(on[0]!))!;
+}
+
+/** きたえる日のエサ: 調教と同じ区間のいつものエサ（きらいと分かっている・続けすぎてすねそうなら、おまかせのエサ）。 */
+function drillFood(c: Career, race: RaceOption, s: Section): Food {
+  const match = BASE_FOODS.find((f) => FOOD_SECTION[f] === s)!;
+  const { history, disliked } = foodKnowledge(c.races);
+  return disliked.has(match) || tailRun(history, match) >= FOOD_STREAK_MAX ? autoFood(c.races, race, rulesOf(c)) : match;
+}
+
+/** レースの日のエサ: 勝ったあとはケーキ・やる気が下がっていればおかゆ（続けすぎない）・その日のレースに効くとくべつなエサ（前と同じものは続けない）・なければおまかせのエサ。 */
+function raceFood(c: Career, race: RaceOption): Food {
+  const usual = autoFood(c.races, race, rulesOf(c));
+  if (usual === 'cake') return usual;
+  const { history, disliked } = foodKnowledge(c.races);
+  if (foodAvailable(c, 'okayu') && tailRun(history, 'okayu') < FOOD_STREAK_MAX) return 'okayu';
+  const last = c.races.at(-1)?.food;
+  const graded = race.grade !== undefined && classIndex(race.grade) >= classIndex('junkessho');
+  const timely = NEW_FOODS_V3.find((f) => f !== 'kinomi' && f !== last && (f !== 'donguri' || graded) && foodAvailable(c, f, race.weather));
+  return timely && !disliked.has(timely) && c.races.length > 0 ? timely : usual;
+}
+
+/** 札の中身をまとめる。 */
+function cardOf(c: Career, plan: Plan, option: number, race: RaceOption, memo: Memo): PlanCard {
+  const training = plan === 'drill' ? weakest(c.ability) : raceTraining(race, memo);
+  return { plan, option, race, training, food: plan === 'drill' ? drillFood(c, race, training) : raceFood(c, race) };
+}
+
+/**
+ * いま選べる札（並びは、勝ちにいく・きたえる・格上に挑む）。1戦目と、KAMO CUP だけが残っているときは「勝ちにいく」の1枚。
+ * KAMO CUP の出走権があるときは、cup で KAMO CUP の札（1枚）か、いつもの札かを選ぶ。
+ */
+export function planCards(c: Career, key: string, cup = false): PlanCard[] {
+  if (rulesOf(c) < PLAN_RULES) return [];
+  const all = raceOptions(c, key).map((race, option) => ({ race, option }));
+  const memo = memoOf(c);
+  const cups = all.filter((x) => x.race.cup !== undefined);
+  const races = hasKamoCupTicket(c) && (cup || all.length === cups.length) ? cups : all.filter((x) => x.race.cup === undefined);
+  const one = races[0]!;
+  if (races.length === 1) return [cardOf(c, 'win', one.option, one.race, memo)];
+  const rank = (x: { race: RaceOption }): number => classIndex(x.race.grade ?? c.stage);
+  const up = races.find((x) => x.race.up);
+  const level = races.filter((x) => !x.race.up);
+  const top = Math.max(...level.map((x) => rank(x)));
+  // 勝ちにいく: いまのクラスのレースで、読みメモにいちばん合いそうなもの。きたえる: 残りのレース（G1 のクラスでは、ひとつ下の重賞）
+  const main = level.filter((x) => rank(x) === top);
+  const win = main[autoOption(main.map((x) => (c.races.length === 0 ? null : optionFit(memo, x.race).mark)))]!;
+  const drill = level.find((x) => x !== win && rank(x) < top) ?? level.find((x) => x !== win) ?? win;
+  return [
+    cardOf(c, 'win', win.option, win.race, memo),
+    cardOf(c, 'drill', drill.option, drill.race, memo),
+    ...(up ? [cardOf(c, 'up', up.option, up.race, memo)] : []),
+  ];
+}
+
+/** 人のカモの相手をさがすクラス（札のレースのクラス。G2 は重賞）。 */
+export function fieldStage(c: Career, race: RaceOption): Stage {
+  const stage = race.grade ?? c.stage;
+  return stage === 'g2' ? 'junkessho' : stage;
+}
+
+/** 送られた手順が、いま選べる札のどれかと同じ中身か（サーバーで確かめる）。 */
+export function isPlanned(c: Career, key: string, x: { plan?: unknown; option?: unknown; training?: unknown; food?: unknown }): boolean {
+  const cards = [...planCards(c, key), ...(hasKamoCupTicket(c) ? planCards(c, key, true) : [])];
+  return cards.some((d) => d.plan === x.plan && d.option === x.option && d.training === x.training && d.food === x.food);
+}
+
+/** 札のレースに勝ったときのごほうび（画面の札に出す）。 */
+export interface CardGain {
+  /** 上がるクラス（上がらなければ null）。 */
+  to: Stage | null;
+  /** 重賞で G1 に届かないとき、あといくつ賞金がいるか。 */
+  left: number | null;
+  /** KAMO CUP の出走権がとれる。 */
+  ticket: boolean;
+  /** 新しくつく、明日の卵の星の数（増えなければ null）。 */
+  star: Stars | null;
+}
+
+/** 札のレースに勝ったら何がもらえるか（レースのあとの決まりと同じ計算で確かめるので、画面とずれない）。 */
+export function cardGain(c: Career, card: PlanCard): CardGain {
+  const { race, plan, training } = card;
+  const rec: RaceRecord = { stage: race.grade ?? c.stage, place: 1, training, splits: [], plan, ...(race.cup === undefined ? {} : { cup: race.cup }) };
+  const after = advance(c, rec, false);
+  const up = after.stage !== 'retired' && classIndex(after.stage) > classIndex(c.stage);
+  const star = starsOf(after.races);
+  return {
+    to: up ? after.stage : null,
+    left: !up && after.stage === 'junkessho' ? G1_LINE - (after.earn ?? 0) : null,
+    ticket: hasKamoCupTicket(after) && !hasKamoCupTicket(c),
+    star: star > starsOf(c.races) && star > 0 ? (star as Stars) : null,
+  };
+}
+
+/** 作戦のボタン: 前へ・まんなか・後ろから。 */
+export interface TacticChoice {
+  side: 'front' | 'middle' | 'back';
+  tactic: Tactic;
+}
+
+/**
+ * 作戦のボタン（6つの作戦から、場面に合うものを3つに）。大逃げは、残る条件が3つともそろったときだけ、いちばん前に足す。
+ * @param rivals 自分のほかのカモの作戦
+ */
+export function tacticChoices(rivals: readonly (Tactic | undefined)[], course: Course): TacticChoice[] {
+  const fronts = rivals.filter((t) => isFront(t)).length;
+  const dash = oonigeChecks(rivals, course).every(Boolean);
+  return [
+    ...(dash ? [{ side: 'front', tactic: 'oonige' } as const] : []),
+    { side: 'front', tactic: fronts === 0 ? 'nige' : 'senko' },
+    { side: 'middle', tactic: 'jizai' },
+    { side: 'back', tactic: fronts >= FAST_PACE_FRONT ? 'oikomi' : 'sashi' },
+  ];
+}

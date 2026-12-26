@@ -107,6 +107,14 @@ const TIP = {
   front: '後ろから行くと、届かないことがある。次は「先行」も',
 } as const;
 type TipKey = keyof typeof TIP;
+/** 3枚の札の日（版19。D397）の言いかえ（調教と6つの作戦は選ばないので、札とボタンの名前で言う）。 */
+export const PLAN_TIPS: Readonly<Record<string, string>> = {
+  [TIP.train]: '遅かったのは{s}（{n}位）。力をつけるなら「きたえる」',
+  [TIP.avoid]: '遅かったのは{s}（{n}位）。もう一度「きたえる」か、得意なコースへ',
+  [TIP.forgot]: '「まんなか」なら、作戦を忘れることがない',
+  [TIP.back]: '前で飛ばすと、ばてやすい。次は「後ろから」も',
+  [TIP.front]: '後ろから行くと、届かないことがある。次は「前へ」も',
+};
 
 /** まとめが調子の悪さなら、調子の話をする。 */
 const LUCK_FACTS: ReadonlySet<FactKey> = new Set(['lackForm', 'badForm']);

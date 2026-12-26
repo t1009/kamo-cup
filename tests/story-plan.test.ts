@@ -3,8 +3,9 @@
  * 録画のカモは、画面の「おまかせ」と同じ選び方で遊ぶ（1戦目は3タップ・2戦目は信頼0なのでふれあう・3戦目からは読みメモの合いそうで選ぶ）。
  */
 import { describe, expect, it } from 'vitest';
-import { clearClue, findStoryPlan, isPhoto, memoOf, screenPick, READ_RACE } from '../scripts/story-plan.ts';
+import { clearClue, findStoryPlan, isPhoto, screenPick, READ_RACE } from '../scripts/story-plan.ts';
 import { autoFood } from '../src/core/duckauto.ts';
+import { memoOf } from '../src/core/duckplan.ts';
 import { trainAdvice } from '../src/core/duckpreptip.ts';
 import { newCareer, practiceOf, raceOptions, type Career } from '../src/core/duckrace.ts';
 import { rulesFrom } from '../src/core/duckrules.ts';

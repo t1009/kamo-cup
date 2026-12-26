@@ -1,0 +1,188 @@
+/**
+ * 出走前の3枚の札（D397）と巣の卵（D396）の e2e。どちらも 2026-12-28 の卵から。時計をその日まで進めるので、前の版の日を試す流れのあと（いちばん最後）に流す。
+ */
+import assert from 'node:assert/strict';
+import type { Page } from 'playwright';
+import { nestEggOf } from '../../src/core/ducknest.ts';
+import { newCareer, type Career } from '../../src/core/duckrace.ts';
+import { PLAN_RULES, rulesFrom } from '../../src/core/duckrules.ts';
+import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
+import { kamoKey } from '../../src/server/kamo.ts';
+import { hatch } from './first-visit.ts';
+import { planPick } from './picks.ts';
+import { BASE, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
+
+/** 札の数。 */
+const CARDS = 3;
+/** 着順のわけの行の数（D392）。 */
+const WHY_ROWS = 3;
+/** 走らせるカモを探す数の上限。 */
+const SEARCH_MAX = 3000;
+
+/** 見本の画像を撮る（置き場所の E2E_SHOTS を渡したときだけ）。 */
+async function shot(page: Page, name: string): Promise<void> {
+  const width = page.viewportSize()?.width ?? 0;
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}-${String(width)}.png`, fullPage: true });
+}
+
+/** 版19の日の朝10時より前なら、そこへ時計を進める。 */
+async function toPlanDay(): Promise<void> {
+  const from = Date.parse(`${rulesFrom(PLAN_RULES)}T10:00:00+09:00`);
+  await addClock(from - (await addClock(0)));
+}
+
+/** レースをとばして、結果の画面まで。 */
+async function toResult(page: Page): Promise<void> {
+  await page.click('[data-skip]', { timeout: 30_000 });
+  await page.waitForSelector('[data-next]', { timeout: 15_000 });
+}
+
+/** 初めての人の1戦目（名前 → 出走！）と、2戦目（札を1枚 → 作戦を1つ）。 */
+async function planFlow(width: number): Promise<void> {
+  await toPlanDay();
+  const browser = await launchBrowser();
+  const page = await (await browser.newContext({ viewport: { width, height: 740 }, locale: 'ja-JP' })).newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-egg]');
+  await hatch(page);
+  await page.click('[data-go]');
+  // 1戦目: ボタン1つ。選ぶものは出さない
+  await page.waitForSelector('[data-auto]');
+  assert.equal(await page.locator('[data-plan], [data-nest-strip], [data-manual]').count(), 0, '1戦目に、札か明日の卵が出ている');
+  await shot(page, 'plan-first');
+  await page.click('[data-auto]');
+  await toResult(page);
+  assert.equal(await page.locator('[data-reason] [data-why]').count(), WHY_ROWS, '結果の画面に「着順のわけ」の3行がない');
+  await page.click('[data-next]');
+  await page.waitForSelector('[data-plans], [data-go]:visible', { timeout: 20_000 });
+  if (await page.isVisible('[data-go]')) await page.click('[data-go]');
+  await page.waitForSelector('[data-plans]');
+  // 2戦目: 3枚の札に、勝ったら何がもらえるか・どの区間が伸びるかが、選ぶ前に見える
+  assert.equal(await page.locator('[data-plan]').count(), CARDS);
+  assert.equal(await page.locator('[data-t]:visible, [data-f]:visible, [data-o]:visible').count(), 0, 'レース・調教・エサの札が出ている');
+  for (const text of await page.locator('[data-plan] [data-gain]').allTextContents()) assert.match(text, /勝つと/, `ごほうびの行がない: ${text}`);
+  assert.ok(
+    Number(await page.getAttribute('[data-plan="drill"] [data-grow]', 'data-grow')) >
+      Number(await page.getAttribute('[data-plan="win"] [data-grow]', 'data-grow')),
+  );
+  // 2戦目は、突発の出来事（コツの日か併せ鴨。D388）が必ず起きる
+  assert.equal(await page.locator('[data-plan="drill"] [data-chance]').count(), 1, 'きたえるの札に「チャンス」がない');
+  assert.match((await page.textContent('[data-nest-strip]')) ?? '', /明日の卵.*重賞を勝つ/s, '明日の卵の帯がない');
+  await noOverflow(page, `3枚の札（${String(width)}px）`);
+  await shot(page, 'plan-cards');
+  await page.click('[data-plan="drill"]');
+  await page.waitForFunction(() => {
+    const box = document.querySelector('[data-mini-train]:not(.hide)')?.getBoundingClientRect();
+    return box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight;
+  });
+  await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
+  assert.match((await page.textContent('[data-feel-train]')) ?? '', /ぐんと伸びた/);
+  // 作戦: 3つのボタン（大逃げは、条件がそろったときだけ足す）。押すまで走らない
+  await page.waitForSelector('[data-sides]', { timeout: 30_000 });
+  for (const side of ['front', 'middle', 'back']) assert.equal(await page.locator(`[data-side="${side}"]`).count(), 1);
+  await noOverflow(page, `作戦の3つのボタン（${String(width)}px）`);
+  const seen = (await page.locator('[data-sides]').boundingBox())!;
+  assert.ok(seen.y >= 0 && seen.y + seen.height <= 740, '作戦のボタンが、画面の中に見えていない');
+  await shot(page, 'plan-sides');
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/plan-sides-view-${String(width)}.png` });
+  await page.click('[data-side="front"]');
+  await toResult(page);
+  assert.equal(await page.locator('[data-boost]').count(), 1, '結果に、チャンスで伸びたことが出ない');
+  await noOverflow(page, `札で走った結果（${String(width)}px）`);
+  await shot(page, 'plan-result');
+  assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
+  await browser.close();
+  say(`${String(width)}px: 1戦目はボタン1つ、2戦目は 札 → 作戦 の2タップで走れて、ごほうびが選ぶ前に見える（D397）`);
+}
+
+/** 「勝ちにいく」だけで走って、重賞を勝って引退するカモ（すぐ引退しないカモも、読み当てまで進めるように引退まで走る）。 */
+async function winnerOf(week: string, from: number): Promise<{ pid: string; turns: TurnChoice[]; career: Career }> {
+  for (let k = 0; k < SEARCH_MAX; k++) {
+    const pid = (from + k).toString(16).padStart(32, '0');
+    const key = await kamoKey('e2e', pid);
+    let career: Career = { ...newCareer(week, key), name: 'タマゴ丸' };
+    const turns: TurnChoice[] = [];
+    while (career.stage !== 'retired') {
+      const turn = planPick(career, key);
+      turns.push(turn);
+      career = playTurn(career, key, turn).career;
+    }
+    if (nestEggOf(0, career)) return { pid, turns, career };
+  }
+  throw new Error('重賞を勝つカモが見つからない');
+}
+
+/** 重賞を勝って引退したカモの卵が、次の日の巣に入り、選んで割れる。 */
+async function nestFlow(width: number): Promise<void> {
+  await toPlanDay();
+  const week = jstDay(await addClock(0));
+  const { pid, turns, career } = await winnerOf(week, 0x3_96_00_00 + width * 10_000);
+  const egg = nestEggOf(0, career)!;
+  const name = { run: '陸の卵', swim: '水の卵', fly: '空の卵' }[egg.section];
+  const post = (path: string, body: unknown): Promise<Response> =>
+    fetch(`${BASE}${path}`, { method: 'POST', headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  for (const turn of turns) {
+    await post('/api/kamo/season/slot', { kind: 'free' });
+    const sent = await post('/api/kamo/season/turn', { week, name: 'タマゴ丸', turn });
+    assert.equal(sent.status, 200, `札の手順を、サーバーが受け付けない: ${await sent.text()} ${JSON.stringify(turn)}`);
+  }
+  const browser = await launchBrowser();
+  const context = await browser.newContext({ viewport: { width, height: 740 }, locale: 'ja-JP' });
+  await context.addCookies([{ name: 'kc_pid', value: pid, url: BASE }]);
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
+  await page.goto(`${BASE}/duck.html`);
+  await page.click('[data-quiz]', { timeout: 20_000 });
+  await page.click('[data-qs="run"]');
+  await page.click('[data-qw="hare"]');
+  await page.locator('[data-qt]').first().click();
+  await page.click('[data-answer]');
+  await page.click('[data-end-skip]', { timeout: 10_000 }).catch(() => null);
+  await page.click('[data-end-next]', { timeout: 30_000 });
+  // 引退カードの下: もらえる卵の絵・星・強さ
+  await page.waitForSelector('[data-nest-gain]', { timeout: 30_000 });
+  assert.equal(await page.getAttribute('[data-nest-gain]', 'data-nest-gain'), egg.section);
+  assert.match((await page.textContent('[data-nest-gain]')) ?? '', new RegExp(`${name}が巣に入ります.*いちばん得意.*星${String(egg.stars)}つぶん`, 's'));
+  await noOverflow(page, `もらえる卵（${String(width)}px）`);
+  await shot(page, 'nest-gain');
+  await toNextMorning();
+  await page.goto(`${BASE}/duck.html`);
+  await page.waitForSelector('[data-nest]', { timeout: 30_000 });
+  // はじめは、いちばん新しい巣の卵。ふつうの卵にも変えられる
+  const picked = page.locator('[data-nest-egg][aria-pressed="true"]');
+  assert.match((await picked.textContent()) ?? '', new RegExp(`${name}.*タマゴ丸が残した卵`, 's'));
+  assert.match((await page.textContent('[data-egg-child]')) ?? '', new RegExp(`${name}：.がいちばん得意`));
+  await noOverflow(page, `割る卵を選ぶ（${String(width)}px）`);
+  await shot(page, 'nest-pick');
+  // 残せなかったら、理由を出して、前に残した卵に戻る
+  await page.route('**/api/kamo/season/nest', (route) => route.fulfill({ status: 400, json: { error: 'ためしの失敗' } }));
+  await page.locator('[data-nest-egg]').last().click();
+  await page.waitForFunction(() => document.querySelector('[data-nest-err]')?.textContent !== '');
+  assert.match((await page.textContent('[data-egg-child]')) ?? '', new RegExp(name), '残せなかったのに、選んだ卵のまま');
+  await page.unroute('**/api/kamo/season/nest');
+  await page.locator('[data-nest-egg]').last().click();
+  assert.match((await page.textContent('[data-egg-child]')) ?? '', /ふつうの卵/);
+  await page.locator('[data-nest-egg]').first().click();
+  await hatch(page);
+  await page.waitForSelector('[data-name]');
+  assert.equal(await page.inputValue('[data-name]'), 'タマゴ丸二世', '名前の案が、残したカモの名前を受け継がない');
+  await page.click('[data-go]');
+  await page.click('[data-auto]', { timeout: 20_000 });
+  await toResult(page);
+  await page.reload();
+  await page.waitForSelector('.season-box', { timeout: 20_000 });
+  assert.match((await page.textContent('.season-box')) ?? '', new RegExp(`${name}.*タマゴ丸が残した卵`, 's'), '画面とサーバーで、割った卵がちがう');
+  await shot(page, 'nest-home');
+  assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
+  await browser.close();
+  say(`${String(width)}px: 重賞を勝って引退すると${name}が残り、次の日に選んで割れる（D396）`);
+}
+
+/** 札と巣の卵（D396・D397）の通し。 */
+export async function plan19Flows(): Promise<void> {
+  for (const width of [390, 320]) await planFlow(width);
+  for (const width of [390, 320]) await nestFlow(width);
+}

@@ -45,7 +45,16 @@ const duckAt = (date: string, key: string, stage: Stage, place = 3): Career => (
 });
 /** そのクラスの札に出た距離。 */
 const lengthsOf = (stage: Stage): number[] =>
-  [...new Set(KEYS.flatMap((key) => raceOptions(duckAt(V14, key, stage), key).map((o) => courseLength(o.course))))].toSorted((a, b) => a - b);
+  [
+    ...new Set(
+      KEYS.flatMap((key) =>
+        raceOptions(duckAt(V14, key, stage), key)
+          // 格上のレース（版19の札）は、上のクラスの距離
+          .filter((o) => !o.up)
+          .map((o) => courseLength(o.course)),
+      ),
+    ),
+  ].toSorted((a, b) => a - b);
 /** その日の KAMO CUP の札（1つ目）と、いつもの札。 */
 function cards(date: string, key: string): { cup: RaceOption; others: RaceOption[] } {
   const [cup, ...others] = raceOptions(duckAt(date, key, 'kessho', 1), key);
@@ -181,7 +190,7 @@ describe('コースのイベントの週（版14。D390）', () => {
     let hit = 0;
     let all = 0;
     for (let k = 0; k < 300; k++)
-      for (const o of raceOptions(duckAt(V14, `ev14-${String(k)}`, 'maiden'), `ev14-${String(k)}`)) {
+      for (const o of raceOptions(duckAt(V14, `ev14-${String(k)}`, 'maiden'), `ev14-${String(k)}`).filter((x) => !x.up)) {
         all++;
         if (!ids.some((id) => o.course.id.startsWith(`${id}-`))) continue;
         hit++;

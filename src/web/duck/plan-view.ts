@@ -1,0 +1,126 @@
+/**
+ * 出走前の3枚の札（決まりの版19。D397。決まりは src/core/duckplan.ts）と、作戦の3つのボタンの見せ方。
+ * 選ぶ前に、勝ったら何がもらえるか・どの区間が伸びるか・負けたらどうなるかを、札に1行ずつ出す。
+ */
+import type { CardGain, PlanCard, TacticChoice } from '../../core/duckplan.ts';
+import type { Plan } from '../../core/duckplanrules.ts';
+import type { Practice } from '../../core/duckpractice.ts';
+import { SECTION_LABEL, TACTIC_LABEL, isFront, type Entrant, type Section, type Tactic } from '../../core/duckrace.ts';
+import { esc, px } from '../ui.ts';
+import { starsHtml } from './nest-view.ts';
+import type { Mate } from './practice-view.ts';
+import { t as tr } from './i18n.ts';
+
+/** 札の名前。 */
+const PLAN_NAME: Record<Plan, string> = { win: '勝ちにいく', drill: 'きたえる', up: '格上に挑む' };
+/** 札の絵（assets/sprites/）。 */
+const PLAN_ICON: Record<Plan, string> = { win: 'star', drill: 'tanren', up: 'trophy' };
+/** 札の、よいことと引きかえのひとこと。 */
+const PLAN_NOTE: Record<Plan, string> = { win: '', drill: '練習で疲れて、今日は負けやすい', up: '相手が強い' };
+/** 「伸びる」の矢印の数（出来事の日のきたえるは、さらに大きい）。 */
+const GROW_ARROWS = { usual: 1, drill: 3, chance: 5 } as const;
+
+/** 札1枚に出す、main.ts が作る部品。 */
+export interface CardParts {
+  card: PlanCard;
+  gain: CardGain;
+  /** 格の札とレース名・コース・天気（HTML）。 */
+  head: string;
+  course: string;
+  /** 合いそうの札（HTML。1戦目は空）。 */
+  fit: string;
+  /** 「〇着以下なら引退」（HTML。引退にならないなら空）。 */
+  risk: string;
+}
+
+/** 勝ったときのごほうびの1行（日本語の文字。何もなければ空）。 */
+export function gainText({ card, gain }: Pick<CardParts, 'card' | 'gain'>): string {
+  if (card.race.cup !== undefined) return tr('勝つと KAMO CUP 優勝！');
+  if (gain.ticket) return tr('勝つと KAMO CUP の出走権');
+  if (gain.to === 'kessho') return tr('勝つと、すぐ G1 へ');
+  if (gain.to === 'junkessho') return card.race.grade === 'yosen' ? tr('勝つと L をとばして重賞へ') : tr('勝つと重賞へ');
+  if (gain.to === 'yosen') return tr('勝つと L へ');
+  return gain.left === null ? tr('勝つと賞金') : tr('勝つと、G1 まで あと{n}', { n: gain.left });
+}
+
+/** 突発の出来事（コツの日・併せ鴨。D388）の、きたえるの札のひとこと。 */
+function chanceText(event: Practice, s: Section, mate: Mate | null): string {
+  return event.kind === 'kotsu'
+    ? tr('{s}のコツをつかみそう！', { s: tr(SECTION_LABEL[s]) })
+    : tr('先輩の{name}が、いっしょに練習！', { name: esc(mate?.name ?? '') });
+}
+
+/** 伸びる区間と、その大きさの矢印。 */
+function growHtml(card: PlanCard, chance: boolean): string {
+  const big = chance ? GROW_ARROWS.chance : GROW_ARROWS.drill;
+  const arrows = card.plan === 'drill' ? big : GROW_ARROWS.usual;
+  return `<span class="pc-grow" data-grow="${String(arrows)}">${tr('伸びる')} <b class="dot">${tr(SECTION_LABEL[card.training])}</b><span class="dot arrows">${'↑'.repeat(arrows)}</span></span>`;
+}
+
+/** 札1枚。 */
+function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null): string {
+  const { card, gain, head, course, fit, risk } = parts;
+  const chance = event !== null && card.plan === 'drill';
+  const star = gain.star === null ? '' : `<span class="nobr pc-star">${tr('明日の卵に')}${starsHtml(gain.star)}</span>`;
+  const note = chance ? chanceText(event, card.training, mate) : tr(PLAN_NOTE[card.plan]);
+  const tag = chance ? `<span class="tag yellow dot" data-chance="${event.kind}">${tr('チャンス')}</span>` : '';
+  return `<button type="button" class="plan-card ${card.plan}" data-plan="${card.plan}">
+    <span class="pc-head">${px(PLAN_ICON[card.plan], 2)}<b class="dot">${tr(PLAN_NAME[card.plan])}</b>${tag}${fit}</span>
+    <span class="pc-race">${head}</span>${course}
+    <span class="pc-gain dot" data-gain>${gainText(parts)}${star}</span>
+    <span class="pc-foot small">${growHtml(card, chance)}<span class="pc-note">${note}</span></span>${risk}</button>`;
+}
+
+/** 3枚の札。 */
+export const planCardsHtml = (cards: readonly CardParts[], event: Practice | null, mate: Mate | null): string =>
+  `<div class="plan-cards" data-plans>${cards.map((x) => cardHtml(x, event, mate)).join('')}</div>`;
+
+/** 調教のあとのひとこと（どの札で、どの出来事だったか）。 */
+export function planFeel(plan: Plan | undefined, s: Section, event: Practice | null, mate: Mate | null): string {
+  const section = tr(SECTION_LABEL[s]);
+  if (!plan) return tr('{s}が少し身についた', { s: section });
+  if (plan !== 'drill') return tr('{s}が少し伸びた', { s: section });
+  if (!event) return tr('{s}が大きく伸びた！', { s: section });
+  return event.kind === 'kotsu'
+    ? tr('コツをつかんだ！ {s}がぐんと伸びた', { s: section })
+    : tr('{name}と競り合って、{s}がぐんと伸びた', { name: esc(mate?.name ?? ''), s: section });
+}
+
+/** 作戦のボタンの名前。 */
+const SIDE_NAME: Record<TacticChoice['side'], string> = { front: '前へ', middle: 'まんなか', back: '後ろから' };
+/** 作戦のボタンのひとこと。 */
+const SIDE_NOTE: Record<TacticChoice['side'], string> = { front: '先に行って、逃げ切る', middle: '流れに合わせる', back: '力をためて、最後に抜く' };
+
+/** 作戦の3つのボタン（押すと出走）。大逃げは、条件がそろったときだけ「チャンス」で足す。hint は予想ペースの行（HTML）。 */
+export function tacticButtonsHtml(choices: readonly TacticChoice[], hint: string): string {
+  const button = ({ side, tactic }: TacticChoice): string => {
+    const dash = tactic === 'oonige';
+    const tag = dash ? `<span class="tag yellow dot">${tr('チャンス')}</span>` : '';
+    return `<button type="button" class="chip big tac-btn${dash ? ' dash' : ''}" data-side="${dash ? 'dash' : side}" data-tactic="${tactic}">${tag}<b class="dot">${dash ? tr('大逃げ') : tr(SIDE_NAME[side])}</b><span class="tac-plain">${dash ? tr('いまなら、はじめから飛ばして残せそう') : tr(SIDE_NOTE[side])}</span></button>`;
+  };
+  return `<section class="frame step-box now" data-sides><h2>${tr('どこを走る？（押すと出走）')}</h2><div class="sides">${choices.map((x) => button(x)).join('')}</div>${hint}</section>`;
+}
+
+/** 出走表の、相手の作戦の札（前め・中ほど・後ろめ）。 */
+function sideLabel(tactic: Tactic | undefined): string {
+  if (isFront(tactic)) return tr('前め');
+  return tactic === undefined || tactic === 'jizai' ? tr('中ほど') : tr('後ろめ');
+}
+
+/** 出走表の作戦のマス。3枚の札の日（planned）は前め・中ほど・後ろめで、自分は出走のときに決める。 */
+export function tacticCell(entrant: Pick<Entrant, 'isPlayer' | 'tactic'>, planned: boolean): string {
+  if (!planned) return tr(TACTIC_LABEL[entrant.tactic ?? 'jizai']);
+  return entrant.isPlayer ? '？' : sideLabel(entrant.tactic);
+}
+
+/** 出走前の、クマの案内（日本語の文字。guide() が訳す）。 */
+export function planGuide(cards: number, first: boolean): string {
+  if (cards > 1) return '札を1枚選ぶ → 作戦を1つ選ぶ → 出走！';
+  return first ? '「出走！」で、はじめてのレースへ' : '札をタップ → 作戦を1つ選ぶ → 出走！';
+}
+
+/** 札を出さないときの、大きなボタン（3枚の札の日の1戦目と、前の日までの「おまかせで出走」）。 */
+export function autoBoxHtml(planned: boolean, simple: boolean): string {
+  const note = simple ? tr('おすすめのレース・調教・エサで、そのまま走ります') : tr('おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から');
+  return `<div class="auto-pick adv"><button class="go dot" data-auto>${planned ? tr('出走！') : tr('おまかせで出走')}</button><span class="small muted">${planned ? '' : note}</span></div>`;
+}

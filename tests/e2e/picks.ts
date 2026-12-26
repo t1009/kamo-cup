@@ -2,6 +2,8 @@
  * e2e で、勝ち上がるカモを探すときの手順の選び方（本当の能力を知っている人。kamo-flow.ts から分けた。D389）。
  */
 import { raceOptions, type Career, type RaceOption, type Section } from '../../src/core/duckrace.ts';
+import { planCards } from '../../src/core/duckplan.ts';
+import { PLAN_RULES, rulesOf } from '../../src/core/duckrules.ts';
 import type { TurnChoice } from '../../src/core/duckturn.ts';
 
 /** そのレースの、いちばん長い区間（同じ長さなら先の区間）。 */
@@ -22,8 +24,15 @@ export function oraclePick(c: Career, key: string): TurnChoice {
   return c.stage === 'maiden' ? base : { ...base, tactic: 'senko' };
 }
 
+/** 版19の日の「勝ちにいく」の札（D397）。作戦はまんなか（1戦目は選べない）。 */
+export function planPick(c: Career, key: string): TurnChoice {
+  const { plan, option, training, food } = planCards(c, key)[0]!;
+  return { plan, option, training, food, ...(c.races.length > 0 ? { tactic: 'jizai' } : {}) };
+}
+
 /** G1 クラスでは G1 の札を選ぶ、読みきった選び方（KAMO CUP（SG）に出られる、G1 を勝つカモを探す。D215）。 */
 export function g1Pick(c: Career, key: string): TurnChoice {
+  if (rulesOf(c) >= PLAN_RULES) return planPick(c, key);
   if (c.stage !== 'kessho') return oraclePick(c, key);
   const options = raceOptions(c, key);
   const k = Math.max(

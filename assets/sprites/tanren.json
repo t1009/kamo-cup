@@ -1,0 +1,16 @@
+{
+  "name": "鍛える",
+  "note": "練習の重り。「きたえる」の札の印（D397）。",
+  "legend": { ".": null, "k": "ink", "s": "stone", "w": "white", "b": "wood" },
+  "rows": [
+    ".kk.....kk.",
+    "kwsk...kwsk",
+    "kssk...kssk",
+    "ksskkkkkssk",
+    "kssbbbbbssk",
+    "ksskkkkkssk",
+    "kssk...kssk",
+    "kssk...kssk",
+    ".kk.....kk."
+  ]
+}

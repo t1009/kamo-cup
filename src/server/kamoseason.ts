@@ -19,7 +19,8 @@ import { careerScore, ownerNickname, CLASS_LABEL, CLASS_ORDER, careerV2, dayRace
 import { titleNames } from './kamotitles.ts';
 import type { FixedRace, TurnChoice } from '../core/duckturn.ts';
 import { fillGhosts } from './kamoghost.ts';
-import { MAX_EGGS_PER_DAY, cupsOf, jstDate, lineageOf, pedigreeOf, recordRaces, replayTurns, type Pedigree } from './kamo.ts';
+import { MAX_EGGS_PER_DAY, cupsOf, jstDate, lineageOf, recordRaces, replayTurns } from './kamo.ts';
+import { pedigreeOf, type Pedigree } from './kamopedigree.ts';
 import type { Career, Lineage } from '../core/duckrace.ts';
 import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
 import { creditPrize } from './kamowallet.ts';

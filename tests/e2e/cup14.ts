@@ -10,6 +10,8 @@ import { toSec, totalsVisible } from './race-clock.ts';
 /** KAMO CUP の通し（kamoCupFlow）を試す日: そこへの進め方と、その日だけの確かめ。 */
 export interface CupDay {
   go: () => Promise<void>;
+  /** 出走前から、レースを始めるまで。 */
+  start: (page: Page) => Promise<void>;
   card?: (page: Page, width: number) => Promise<void>;
   result?: (page: Page, width: number) => Promise<void>;
 }
@@ -29,6 +31,13 @@ async function cup14Card(page: Page, width: number): Promise<void> {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup14-card-${String(width)}.png`, fullPage: true });
 }
 
+/** 札 → 出走表のあとに作戦を1つ押すと、出走する（D397）。 */
+async function startByCard(page: Page): Promise<void> {
+  assert.match((await page.textContent('[data-plan] [data-gain]')) ?? '', /KAMO CUP 優勝.*明日の卵に/s, 'KAMO CUP の札に、ごほうびが出ていない');
+  await page.click('[data-plan]');
+  await page.click('[data-side="middle"]', { timeout: 30_000 });
+}
+
 /** 結果: 合計のタイムが「54.6」か「1:05.0」の形で、着順どおりに並び、表が画面からはみ出さない。 */
 async function cup14Result(page: Page, width: number): Promise<void> {
   await page.locator('.splits-box').evaluate((element) => element.setAttribute('open', ''));
@@ -46,6 +55,6 @@ async function cup14Result(page: Page, width: number): Promise<void> {
 }
 
 /** いつもの日（次の日の朝へ進めるだけ）。 */
-export const USUAL_DAY: CupDay = { go: toNextMorning };
+export const USUAL_DAY: CupDay = { go: toNextMorning, start: (page) => page.click('[data-auto]') };
 /** 240m の3コースの日（版14）。 */
-export const CUP14: CupDay = { go: toCup14Day, card: cup14Card, result: cup14Result };
+export const CUP14: CupDay = { go: toCup14Day, start: startByCard, card: cup14Card, result: cup14Result };

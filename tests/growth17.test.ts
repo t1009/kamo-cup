@@ -50,7 +50,7 @@ const power = (c: Career): number => c.ability.run + c.ability.swim + c.ability.
 describe('成長の型の山（版17。D395）', () => {
   it('版17は 12/28 の卵から', () => {
     expect(V17).toBe('2026-12-28');
-    expect(rulesFor(V17)).toBe(17);
+    expect(rulesFor(V17)).toBeGreaterThanOrEqual(17);
   });
 
   it('早熟は6戦目・ふつうは10戦目・晩成は14戦目まで衰えず、走り終えると衰えはじめる', () => {

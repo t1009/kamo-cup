@@ -36,6 +36,8 @@ import {
 } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
 import { STARS } from '../core/duckstars.ts';
+import { NEST_RULES } from '../core/duckrules.ts';
+import { nestLineage } from './kamonest.ts';
 import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceCapOn, raceGapOn, raceTacticOn, rulesFor } from '../core/duckrace.ts';
 import { careerTitle } from '../core/ducktitle.ts';
 import { wazaCardOf } from '../core/duckwaza.ts';
@@ -220,7 +222,13 @@ export function replayTurns(
   for (const [raceNo, t] of input.turns.entries()) {
     if (c.stage === 'retired') throw new GameError('レースの記録が多すぎます');
     if (!validChoice(c, key, t)) throw new GameError('レースの記録が読めません');
-    const choice: TurnChoice = { option: t.option, training: t.training, food: t.food, ...(t.tactic ? { tactic: t.tactic } : {}) };
+    const choice: TurnChoice = {
+      option: t.option,
+      training: t.training,
+      food: t.food,
+      ...(t.tactic ? { tactic: t.tactic } : {}),
+      ...(t.plan ? { plan: t.plan } : {}),
+    };
     // 自動マッチングの相手（このプレイヤーの、このレースのものだけ）
     let rivals: Rival[] = [];
     if (t.match !== undefined) {
@@ -383,32 +391,10 @@ export async function studCandidates(
   ];
 }
 
-/** 3代の血統表（今週の卵の父母と、その父母の名前）。D142 */
-export interface Pedigree {
-  sire?: { name: string; look: number; sire?: string; dam?: string };
-  dam?: { name: string; look: number; sire?: string; dam?: string };
-}
-/** 父母の記録をたどって血統表を作る（親の記録がないときは null。名物のカモは祖父母を載せない）。 */
-export async function pedigreeOf(ctx: GameCtx, lineage: Lineage | undefined): Promise<Pedigree | null> {
-  if (!lineage) return null;
-  const nameOf = async (id: number | null): Promise<string | undefined> =>
-    id === null ? undefined : (await ctx.db.get<{ name: string }>('SELECT name FROM kamo_run WHERE id = ?', id))?.name;
-  const one = async (p: Parent | undefined) => {
-    if (!p) return undefined;
-    // 名物のカモには、親の記録がない
-    if (p.id < 0) return { name: p.name, look: p.look };
-    const r = await ctx.db.get<{ sire: number | null; dam: number | null }>('SELECT sire, dam FROM kamo_run WHERE id = ?', p.id);
-    const s = await nameOf(r?.sire ?? null);
-    const d = await nameOf(r?.dam ?? null);
-    return { name: p.name, look: p.look, ...(s ? { sire: s } : {}), ...(d ? { dam: d } : {}) };
-  };
-  const sire = await one(lineage.sire);
-  const dam = await one(lineage.dam);
-  return { ...(sire ? { sire } : {}), ...(dam ? { dam } : {}) };
-}
-
 /** その週の今週の卵の親（選んでいなければ undefined）。D128 */
 export async function lineageOf(ctx: GameCtx, playerId: string, week: string): Promise<Lineage | undefined> {
+  // 版18（D396）: 親のかわりに、割った巣の卵
+  if (rulesFor(week) >= NEST_RULES) return nestLineage(ctx, playerId, week);
   const row = await ctx.db.get<{ sire: number | null; dam: number | null }>(
     'SELECT sire, dam FROM kamo_lineage WHERE player_id = ? AND week = ?',
     playerId,
@@ -436,6 +422,7 @@ export async function lineageOf(ctx: GameCtx, playerId: string, week: string): P
 
 /** 今週の卵の親を決める（卵を割る前〜1戦目を走るまで。父はオス、母はメス。どちらも自分の育てたカモ）。D128 */
 export async function setLineage(ctx: GameCtx, playerId: string, week: string, raw: unknown): Promise<Lineage | undefined> {
+  if (rulesFor(week) >= NEST_RULES) throw new GameError('親を選ぶかわりに、巣の卵を選びます');
   if (!raw || typeof raw !== 'object') throw new GameError('送られた中身が読めません');
   const { sire, dam } = raw as { sire?: unknown; dam?: unknown };
   const started = await ctx.db.get<{ races: number; egg_no: number }>('SELECT races, egg_no FROM kamo_season WHERE player_id = ? AND week = ?', playerId, week);

@@ -23,13 +23,36 @@ import {
 describe('英語の辞書', () => {
   it('画面の文（tr の中の日本語）が、すべて辞書にある', () => {
     // 出走前の使いどきの文（D360）は src/web/duck/preptip.ts、出走前のようすの1行（D363）は status.ts、引退の決まりの文（D377）は retire-view.ts、明日の卵の欄（D387）は tomorrow-view.ts に分けた
-    const src = ['main.ts', 'preptip.ts', 'status.ts', 'retire-view.ts', 'tomorrow-view.ts', 'food-chips.ts', 'practice-view.ts', 'food-fit.ts', 'pace-hint.ts']
+    const src = [
+      'main.ts',
+      'preptip.ts',
+      'status.ts',
+      'retire-view.ts',
+      'tomorrow-view.ts',
+      'food-chips.ts',
+      'practice-view.ts',
+      'food-fit.ts',
+      'pace-hint.ts',
+      'plan-view.ts',
+      'nest-view.ts',
+      'memo-view.ts',
+      'pages.ts',
+    ]
       .map((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8'))
       .join('\n');
     // 値を渡す tr('…', { … }) も拾う（D360）
     const keys = [...src.matchAll(/tr\('((?:[^'\\]|\\.)*)'[,)]/g)].map((m) => m[1]!.replace(/\\'/g, "'"));
     const missing = [...new Set(keys)].filter((k) => !(k in EN));
     expect(missing).toEqual([]);
+  });
+
+  it('3枚の札と巣の卵の文（D396・D397。表にまとめた言葉も）が、すべて辞書にある', () => {
+    const words = ['plan-view.ts', 'nest-view.ts']
+      .flatMap((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8').split('\n'))
+      .flatMap((line) => [...line.matchAll(/'([^']*)'/g)].map((m) => m[1]!))
+      .filter((text) => /[ぁ-んァ-ヶ一-龠]/.test(text));
+    expect(words.length).toBeGreaterThan(30);
+    expect(words.filter((k) => !(k in EN))).toEqual([]);
   });
 
   it('ひとやすみのコツ（D254・D361）が、すべて辞書にある', async () => {

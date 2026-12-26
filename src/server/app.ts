@@ -19,6 +19,8 @@ import {
 import { secureHeaders } from 'hono/secure-headers';
 import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
+import { NEST_RULES, rulesFor } from '../core/duckrules.ts';
+import { nestView, pickNest } from './kamonest.ts';
 import { readOpen } from './kamoread.ts';
 import { addStaff, countEvent, countReport, listStaff, removeStaff } from './kamocount.ts';
 import { fillGhostsFor, getSeason, nextEgg, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
@@ -455,9 +457,11 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/parents', async (c) => {
     const pid = playerId(c, true)!;
     const week = jstDate(ctx.now());
+    // 巣の卵の日（版18。D396）は親を選ばないので、候補は調べない（卵を割ったあとに、今日のカモの卵を読むだけ）
+    const old = rulesFor(week) < NEST_RULES;
     return c.json({
-      candidates: await parentCandidates(ctx, pid, week),
-      studs: await studCandidates(ctx, pid, week),
+      candidates: old ? await parentCandidates(ctx, pid, week) : [],
+      studs: old ? await studCandidates(ctx, pid, week) : [],
       lineage: (await lineageOf(ctx, pid, week)) ?? null,
       chosen: !!(await ctx.db.get('SELECT 1 FROM kamo_lineage WHERE player_id = ? AND week = ?', pid, week)),
     });
@@ -467,6 +471,13 @@ export function createApp(deps: AppDeps) {
     const pid = playerId(c, true)!;
     const lineage = await setLineage(ctx, pid, jstDate(ctx.now()), await c.req.json().catch(() => null));
     return c.json({ lineage: lineage ?? null });
+  });
+  /** 巣の卵（D396）: いま巣にある卵と、今日の1羽目に使う卵を決める（1戦目を走るまで）。 */
+  app.get('/api/kamo/nest', async (c) => c.json(await nestView(ctx, playerId(c, true)!, jstDate(ctx.now()))));
+  app.post('/api/kamo/season/nest', async (c) => {
+    limit(c);
+    const pid = playerId(c, true)!;
+    return c.json({ lineage: (await pickNest(ctx, pid, jstDate(ctx.now()), await c.req.json().catch(() => null))) ?? null });
   });
   app.post('/api/kamo/season/slot', async (c) => {
     limit(c);
