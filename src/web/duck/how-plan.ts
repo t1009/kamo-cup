@@ -11,6 +11,7 @@ const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
           <li><b>きたえる</b>: いちばん苦手な区間が大きく伸びる。練習で疲れて、その日は負けやすい。「チャンス」の日（苦手のコツをつかみそう・先輩のカモと練習。2戦目は必ず）は、さらに伸びます</li>
           <li><b>格上に挑む</b>: ひとつ上のクラスのレース。相手は強いけれど、勝てば近道。未勝利から L に勝つと重賞へ、L から G3 に勝つと重賞へ、重賞から G2 に勝つと G1 へ</li>
         </ul>
+        <p>G1 には、毎日1羽か2羽の<b>「今日の本命」</b>が出ます。前に G1 を勝った、みんなのカモが務めます（足りない日は CPU のカモ）。とても強いので、先着できたらじまんできます。</p>
         <p>札には、<b>勝ったら何がもらえるか</b>・どこが伸びるか・負けたら引退かが書いてあります。</p>
         <h3>2. 作戦</h3>
         <ul class="guide">
@@ -33,6 +34,7 @@ const TIPS_EN = `<h2>Just two choices</h2>
           <li><b>Train hard</b>: its weakest section grows a lot, but it is tired and harder to win that day. On "Chance" days (about to get the knack, or training with a senior duck; always before race 2) it grows even more</li>
           <li><b>Aim higher</b>: a race one class up. The rivals are strong, but a win is a shortcut: win an L from maiden to reach graded races, a G3 from L to reach graded races, or a G2 from graded races to reach G1</li>
         </ul>
+        <p>Every G1 has one or two of <b>today's favorites</b>: players' ducks that won a G1 before (or CPU ducks, when there are not enough). They are very strong, so beating one is something to brag about.</p>
         <p>Each card shows <b>what a win earns</b>, what grows, and whether a loss could end its career.</p>
         <h3>2. Where to run</h3>
         <ul class="guide">

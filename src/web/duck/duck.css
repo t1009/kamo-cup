@@ -3490,6 +3490,9 @@ details.how-more[open] {
 .pc-gain {
   color: var(--yellow);
 }
+.pc-fav {
+  color: var(--rose);
+}
 .pc-star {
   display: inline-flex;
   align-items: center;

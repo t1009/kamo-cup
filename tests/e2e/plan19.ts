@@ -8,6 +8,7 @@ import { newCareer, type Career } from '../../src/core/duckrace.ts';
 import { PLAN_RULES, rulesFrom } from '../../src/core/duckrules.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { kamoKey } from '../../src/server/kamo.ts';
+import { favoriteFlow } from './favorite20.ts';
 import { hatch } from './first-visit.ts';
 import { planPick } from './picks.ts';
 import { BASE, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
@@ -181,8 +182,9 @@ async function nestFlow(width: number): Promise<void> {
   say(`${String(width)}px: 重賞を勝って引退すると${name}が残り、次の日に選んで割れる（D396）`);
 }
 
-/** 札と巣の卵（D396・D397）の通し。 */
+/** 札と巣の卵（D396・D397）と、今日の本命（D399）の通し。 */
 export async function plan19Flows(): Promise<void> {
   for (const width of [390, 320]) await planFlow(width);
   for (const width of [390, 320]) await nestFlow(width);
+  for (const width of [390, 320]) await favoriteFlow(width);
 }

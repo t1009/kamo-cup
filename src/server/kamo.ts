@@ -36,6 +36,7 @@ import {
 } from '../core/duckrace.ts';
 import { MAIN_TITLE } from '../core/duckcup.ts';
 import { STARS } from '../core/duckstars.ts';
+import { seatRivals } from '../core/duckfavorite.ts';
 import { NEST_RULES } from '../core/duckrules.ts';
 import { nestLineage } from './kamonest.ts';
 import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceCapOn, raceGapOn, raceTacticOn, rulesFor } from '../core/duckrace.ts';
@@ -57,6 +58,7 @@ import { ghostPool } from './kamoghost.ts';
 import { answerLater, readHitsOf, readOpen } from './kamoread.ts';
 import { roomMates } from './kamoroom.ts';
 import { HTTP } from './http.ts';
+import { dayFavorites, facedRivals } from './kamofavorite.ts';
 import { DATE_DAY_START, DATE_MONTH_END, DATE_MONTH_START, DAY_MS, ISO_DATE_LEN, JST_OFFSET_MS } from './time.ts';
 import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
 import { PODIUM_PLACES } from './numbers.ts';
@@ -250,7 +252,8 @@ export function replayTurns(
     const me = out.prep.field[out.me]!;
     // 自分以外の枠に、先頭から rivals が入っている（nextField）。その着順を残す
     const others = out.prep.field.map((e, i) => ({ e, i })).filter((x) => !x.e.isPlayer);
-    rivals.forEach((rv, k) => {
+    const g1 = others.some((x) => x.e.favorite);
+    seatRivals(rivals, g1).forEach((rv, k) => {
       const o = others[k];
       if (rv.gid && o) faced.push({ gid: rv.gid, ghostPlace: out.result.order.indexOf(o.i) + 1, myPlace: out.place });
     });
@@ -921,6 +924,8 @@ export async function redeemTransfer(ctx: GameCtx, raw: unknown): Promise<string
 
 /** 1レースの相手の数（自分のほかの枠。重賞は8羽、G1 は10羽。D126）。 */
 const rivalsFor = (stage: Stage): number => FIELD_SIZE[stage === 'retired' ? 'kessho' : stage] - 1;
+/** 同じカモかを見分ける鍵（持ち主と名前）。 */
+const rivalKey = (x: Rival): string => `${x.owner}\u0000${x.name}`;
 const STAGES_FOR_MATCH: Stage[] = ['maiden', 'yosen', 'junkessho', 'g2', 'kessho'];
 /** 相手にするゴーストの、戦数のちがいの上限（D250。これより離れたゴーストは、育ち方がちがいすぎるので入れない）。 */
 const GHOST_RUN_GAP = 3;
@@ -1022,22 +1027,15 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     date,
     eggNo,
   );
-  const faced = new Set(facedRows.flatMap((r) => (JSON.parse(r.rivals) as Rival[]).map((x) => `${x.owner}\u0000${x.name}`)));
+  const faced = new Set(facedRows.flatMap((r) => facedRivals(r.rivals, rivalsFor('kessho')).map((x) => rivalKey(x))));
   // 同じカモは1日に MAX_SAME_RIVAL_PER_DAY 回まで（D291。その日のどの卵の出走表でも数える）。こえたカモは入れない
   const dayRows = await ctx.db.all<{ rivals: string }>('SELECT rivals FROM kamo_match WHERE player_id = ? AND date = ?', who.playerId, date);
   const times = new Map<string, number>();
-  for (const r of dayRows)
-    for (const x of JSON.parse(r.rivals) as Rival[]) times.set(`${x.owner}\u0000${x.name}`, (times.get(`${x.owner}\u0000${x.name}`) ?? 0) + 1);
-  const tooMany = (g: { rival: string }) => {
-    const x = JSON.parse(g.rival) as Rival;
-    return (times.get(`${x.owner}\u0000${x.name}`) ?? 0) >= MAX_SAME_RIVAL_PER_DAY;
-  };
+  for (const r of dayRows) for (const x of facedRivals(r.rivals, rivalsFor('kessho'))) times.set(rivalKey(x), (times.get(rivalKey(x)) ?? 0) + 1);
+  const tooMany = (g: { rival: string }) => (times.get(rivalKey(JSON.parse(g.rival) as Rival)) ?? 0) >= MAX_SAME_RIVAL_PER_DAY;
   // この卵で、もう宿敵の札を出したか（D291。1羽の卵で1回まで）
   const nemesisShown = facedRows.some((r) => (JSON.parse(r.rivals) as Rival[]).some((x) => x.nemesis));
-  const fresh = (g: { rival: string }) => {
-    const x = JSON.parse(g.rival) as Rival;
-    return !faced.has(`${x.owner}\u0000${x.name}`);
-  };
+  const fresh = (g: { rival: string }) => !faced.has(rivalKey(JSON.parse(g.rival) as Rival));
   distinct.splice(0, distinct.length, ...distinct.filter((g) => !tooMany(g)));
   const ordered = [
     ...shuffle(distinct.filter((g) => primary.has(g.id) && fresh(g))),
@@ -1082,7 +1080,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     eggNo,
     raceNo as number,
     stage as string,
-    JSON.stringify(rivals),
+    JSON.stringify([...(stage === 'kessho' ? await dayFavorites(ctx, who.playerId, date) : []), ...rivals]),
     new Date(ctx.now()).toISOString(),
   );
   const row = await find();
@@ -1105,10 +1103,8 @@ export interface HallEntry {
   topPercent: number | null;
 }
 
-/** 先週の殿堂: 先週のシーズン（週の月曜の日付）で、点のいちばん高かったカモ3羽（同じ点なら先に引退したほう）。 */
+/** 昨日の殿堂: 前の日に、点のいちばん高かったカモ3羽（同じ点なら先に引退したほう）。 */
 export async function getHall(ctx: GameCtx): Promise<{ date: string; entries: HallEntry[] }> {
-  // 先週のシーズン（月曜の日付）の上位3羽（D106）
-  // 今日の卵（D147）: 前の日のカモの上位3羽
   const date = jstDate(ctx.now() - DAY_MS);
   // 1日に何羽でも（D213）: 1人1羽（その人のいちばんよいカモ）
   const all = await ctx.db.all<RunRow>(

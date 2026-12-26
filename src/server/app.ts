@@ -20,6 +20,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { log } from './log.ts';
 import { NEST_RULES, rulesFor } from '../core/duckrules.ts';
+import { dayFavorites } from './kamofavorite.ts';
 import { nestView, pickNest } from './kamonest.ts';
 import { readOpen } from './kamoread.ts';
 import { addStaff, countEvent, countReport, listStaff, removeStaff } from './kamocount.ts';
@@ -532,6 +533,12 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/hall', async (c) => c.json(await getHall(ctx)));
   /** 最近引退したカモ（D329。みんなの引退カード）。 */
   app.get('/api/kamo/runs/recent', async (c) => c.json({ runs: await recentRuns(ctx) }));
+  /** 今日の本命（D399）: G1 の札に出す名前。日付は、画面がきのうの卵のままでないかを確かめるため。 */
+  app.get('/api/kamo/favorites', async (c) => {
+    const date = jstDate(ctx.now());
+    const list = await dayFavorites(ctx, playerId(c, true)!, date);
+    return c.json({ date, names: list.map((x) => x.name) });
+  });
   /** 自動マッチング: 1レースの相手（ほかの人のカモ）を決める。 */
   app.post('/api/kamo/match', async (c) => {
     limit(c);

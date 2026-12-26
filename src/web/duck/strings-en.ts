@@ -995,6 +995,12 @@ export const EN: Record<string, string> = {
   さん: '',
   勝: 'W ',
   敗: 'L',
+  本命: 'Favorite',
+  あなたが育てたカモ: 'A duck you raised',
+  今日の本命が出る: "Today's favorite is running",
+  '今日の本命：{names}': "Today's favorite: {names}",
+  '今日の本命 {names} に先着！': "Beat today's favorite, {names}!",
+  '今日の本命 {names} には、とどかなかった': "Could not catch today's favorite, {names}",
   '宿敵に勝った！': 'Beat your nemesis!',
   '宿敵に負けた…': 'Lost to your nemesis…',
 

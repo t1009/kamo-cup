@@ -25,6 +25,8 @@ export const NEST_RULES = 18;
 
 /** 出走前は「勝ちにいく・きたえる・格上に挑む」の札から1枚を選ぶ決まりの版（D397）。 */
 export const PLAN_RULES = 19;
+/** 今日の本命が G1 に出る決まりの版（D399）。 */
+export const FAVORITE_RULES = 20;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -70,6 +72,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: NEST_RULES, from: '2026-12-27' },
   // 版19（D397）: 出走前は3枚の札から1つ。どのクラスにも格上のレースが1つある
   { version: PLAN_RULES, from: '2026-12-27' },
+  // 版20（D399）: G1 に、はっきり強い「今日の本命」が1羽か2羽
+  { version: FAVORITE_RULES, from: '2026-12-27' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

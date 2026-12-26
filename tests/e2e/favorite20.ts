@@ -1,0 +1,118 @@
+/**
+ * 今日の本命（版20。D399）の e2e: 前の日に G1 を勝ったカモが、次の日の G1 の札・出走表・結果に「今日の本命」として出る。
+ */
+import assert from 'node:assert/strict';
+import { newCareer, type Career } from '../../src/core/duckrace.ts';
+import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
+import { kamoKey } from '../../src/server/kamo.ts';
+import { planPick } from './picks.ts';
+import { BASE, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
+
+/** カモを探す数の上限。 */
+const SEARCH_MAX = 5000;
+
+/** 探したカモと、そこまでの手順。 */
+interface Found {
+  pid: string;
+  turns: TurnChoice[];
+}
+
+/** 「勝ちにいく」だけで走って、stop になったところで ok のカモ。 */
+async function find(date: string, from: number, stop: (c: Career) => boolean, ok: (c: Career) => boolean): Promise<Found> {
+  for (let k = 0; k < SEARCH_MAX; k++) {
+    const pid = (from + k).toString(16).padStart(32, '0');
+    const key = await kamoKey('e2e', pid);
+    let career: Career = { ...newCareer(date, key), name: 'ゴール丸' };
+    const turns: TurnChoice[] = [];
+    while (!stop(career) && career.stage !== 'retired') {
+      const turn = planPick(career, key);
+      turns.push(turn);
+      career = playTurn(career, key, turn).career;
+    }
+    if (ok(career)) return { pid, turns };
+  }
+  throw new Error('条件に合うカモが見つからない');
+}
+
+/** G1 のクラスにいるか。 */
+const isG1 = (c: Career): boolean => c.stage === 'kessho';
+
+/** その人として、API を呼ぶ。 */
+async function call(pid: string, path: string, body?: unknown): Promise<unknown> {
+  const init = body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) };
+  const response = await fetch(`${BASE}${path}`, { ...init, headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' } });
+  assert.ok(response.ok, `${path}: ${String(response.status)} ${await response.clone().text()}`);
+  return response.json();
+}
+
+/** 見つけた手順で走っておく。 */
+async function run({ pid, turns }: Found, week: string): Promise<void> {
+  for (const turn of turns) {
+    await call(pid, '/api/kamo/season/slot', { kind: 'free' });
+    await call(pid, '/api/kamo/season/turn', { week, name: 'ゴール丸', turn });
+  }
+}
+
+/** 前の日に G1 を勝って引退 → 次の日の G1 に、本命として出る。 */
+export async function favoriteFlow(width: number): Promise<void> {
+  await toNextMorning();
+  const day = jstDay(await addClock(0));
+  const from = 0x3_99_00_00 + width * 100_000;
+  const champion = await find(
+    day,
+    from,
+    () => false,
+    (c) => c.races.some((race) => race.stage === 'kessho' && race.place === 1),
+  );
+  await run(champion, day);
+  await call(champion.pid, '/api/kamo/run', {
+    date: day,
+    eggNo: 0,
+    name: 'ゴール丸',
+    turns: champion.turns,
+    quiz: { section: 'run', weather: 'hare', trait: 'majime' },
+  });
+  await toNextMorning();
+  const today = jstDay(await addClock(0));
+  const me = await find(today, from + SEARCH_MAX, isG1, isG1);
+  await run(me, today);
+  const { names } = (await call(me.pid, '/api/kamo/favorites')) as { names: string[] };
+  assert.ok(names.length > 0, '前の日に G1 を勝ったカモがいるのに、今日の本命がいない');
+
+  const browser = await launchBrowser();
+  const context = await browser.newContext({ viewport: { width, height: 740 }, locale: 'ja-JP' });
+  await context.addCookies([{ name: 'kc_pid', value: me.pid, url: BASE }]);
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
+  const shot = async (name: string): Promise<void> => {
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}-${String(width)}.png`, fullPage: true });
+  };
+  await page.goto(`${BASE}/duck.html`);
+  await page.click('[data-run]', { timeout: 20_000 });
+  const line = page.locator('[data-plan="win"] [data-favorites]');
+  await page.waitForFunction((name) => document.querySelector('[data-favorites]')?.textContent.includes(name), names[0]!, { timeout: 20_000 });
+  assert.equal(await line.textContent(), `今日の本命：${names.join('・')}`);
+  await noOverflow(page, `今日の本命の札（${String(width)}px）`);
+  await shot('favorite-card');
+  await page.click('[data-plan="win"]');
+  await page.waitForSelector('[data-sides]', { timeout: 30_000 });
+  const tags = page.locator('table.entries tr:has([data-favorite])');
+  assert.ok((await tags.count()) >= names.length, '出走表に、本命の印がない');
+  for (const name of names)
+    assert.ok(
+      (await tags.allTextContents()).some((text) => text.includes(name)),
+      `出走表に、本命の${name}がいない`,
+    );
+  await noOverflow(page, `今日の本命の出走表（${String(width)}px）`);
+  await shot('favorite-field');
+  await page.click('[data-side="middle"]');
+  await page.click('[data-skip]', { timeout: 30_000 });
+  await page.waitForSelector('[data-next]', { timeout: 15_000 });
+  assert.match((await page.textContent('.result-hero')) ?? '', /今日の本命 .+(?:に先着！|には、とどかなかった)/, '結果に、本命との勝ち負けがない');
+  await noOverflow(page, `今日の本命の結果（${String(width)}px）`);
+  await shot('favorite-result');
+  assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
+  await browser.close();
+  say(`${String(width)}px: 前に G1 を勝ったカモが、G1 の札・出走表・結果に「今日の本命」として出る（D399）`);
+}

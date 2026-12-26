@@ -1596,16 +1596,16 @@
       "count": 6
     },
     "sonarjs/cognitive-complexity": {
-      "count": 20
+      "count": 19
     },
     "sonarjs/no-all-duplicated-branches": {
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 183
+      "count": 181
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 129
+      "count": 125
     },
     "sonarjs/no-redundant-optional": {
       "count": 2
@@ -1614,7 +1614,7 @@
       "count": 12
     },
     "unicorn/consistent-existence-index-check": {
-      "count": 13
+      "count": 9
     },
     "unicorn/consistent-function-scoping": {
       "count": 13
@@ -1674,7 +1674,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 173
+      "count": 171
     },
     "unicorn/require-css-escape": {
       "count": 8

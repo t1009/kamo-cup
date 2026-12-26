@@ -178,11 +178,12 @@ import { refreshTips, trainAdviceHtml } from './preptip.ts';
 import { motivationTag, riskLine, statusStripHtml, trustHearts } from './status.ts';
 import { reasonBox } from './reason-view.ts';
 import { growthNote, MARK_CLASS, memoHtml, setMemoOpen, trustNextText, trustUpText } from './memo-view.ts';
+import { favoriteSlot, fieldNews, markTags, ownerText, showFavorites } from './favorite-view.ts';
 import { autoBoxHtml, planCardsHtml, planFeel, planGuide, tacticButtonsHtml, tacticCell } from './plan-view.ts';
 import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestTomorrowHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
 import { cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
 import { planCond } from '../../core/duckplanrules.ts';
-import { NEST_RULES, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
+import { FAVORITE_RULES, NEST_RULES, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
 import { INVITE_PT, DECOS, FRAME_COLORS, HAT_DECOS, STAGE_STYLES, hatOfDeco } from '../../core/duckshop.ts';
 import {
@@ -2148,6 +2149,9 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   let cr: Career = c;
   // 札の日（D397）は、札を選んでから、そのレースのクラスで探す（格上の札に、いまのクラスの相手を入れない）
   let matchP = planned ? null : fetchMatch(c);
+  // 今日の本命（D399）は、G1 のクラスの G1 だけ（KAMO CUP には出ない）
+  const favored = c.stage === 'kessho' && !cupRace && rulesOfCareer(c) >= FAVORITE_RULES;
+  if (favored) void showFavorites(app, c.date, () => api<{ date: string; names: string[] }>('/api/kamo/favorites'));
   // 使ったエサの順と、分かっている好物ときらいなエサ（版5は、とくべつなエサの好物ときらいなエサも。D277。おまかせのエサと同じ式。src/core/duckauto.ts）
   const { history: foodHistory, loved: lovedFoods, disliked: dislikedFoods } = foodKnowledge(c.races);
   let option: RaceOption | null = opts.length === 1 ? opts[0]! : null;
@@ -2239,6 +2243,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       course: courseBar(o.course),
       // まだ読めないうちは出さない（どの札も「まだ分からない」になる）
       fit: fit.mark === '？' ? '' : `<span class="fit f${MARK_CLASS[fit.mark]} dot">${tr(fit.label)}</span>`,
+      favorite: favored && stage === 'kessho' ? favoriteSlot(c.date) : '',
       risk: cupRace ? '' : riskLine(c, stage),
     };
   };
@@ -2473,7 +2478,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         <table class="entries">${field
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
-          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.listener ? `<span class="tag yellow" data-listener>${tr('リスナー')}</span>` : ''}${e.streamer ? `<span class="tag yellow" data-streamer>${tr('配信者')}</span>` : ''}<div class="owner">${e.isPlayer ? tr('あなたのカモ') : e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}${e.record ? `<span class="rec dot" data-rec>${recShort(e.record)}</span>` : ''}${e.record?.recent?.length ? recentHtml(e.record.recent) : ''}</div></td>
+          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${markTags(e)}<div class="owner">${ownerText(e)}${e.record ? `<span class="rec dot" data-rec>${recShort(e.record)}</span>` : ''}${e.record?.recent?.length ? recentHtml(e.record.recent) : ''}</div></td>
           ${tournament ? `<td class="tac dot ${isFront(e.tactic) ? 'senko' : ''}">${tacticCell(e, planned)}</td>` : ''}${oddsShown ? `<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`,
           )
           .join('')}</table>
@@ -2828,7 +2833,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       }
       row.className = 'found';
       row.innerHTML = enPunct(
-        `<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${e.nemesis ? `<span class="tag red">${tr('宿敵')}</span>` : ''}${e.listener ? `<span class="tag yellow" data-listener>${tr('リスナー')}</span>` : ''}${e.streamer ? `<span class="tag yellow" data-streamer>${tr('配信者')}</span>` : ''}<div class="owner">${e.owner ? `${esc(e.owner)}${tr('さんのカモ')}` : tr('CPU のカモ')}</div></td>`,
+        `<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${markTags(e)}<div class="owner">${ownerText(e)}</div></td>`,
       );
       sfx('talk');
     }
@@ -3187,15 +3192,9 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   // 明日の卵に星がついた（D397）
   const starLine = rc.outcome && rulesOfCareer(rc.outcome.career) >= NEST_RULES ? starNewsHtml(c?.races ?? [], rc.outcome.career.races) : '';
   if (starLine) sfx('levelup');
-  // 宿敵がいたレースなら、勝ち負けを大きく出す
-  const nemIdx = field.findIndex((e) => e.nemesis);
-  const nemesisLine =
-    me >= 0 && nemIdx >= 0
-      ? result.order.indexOf(me) < result.order.indexOf(nemIdx)
-        ? `<div class="dot nemesis-win">${tr('宿敵に勝った！')}</div>`
-        : `<div class="dot nemesis-lose">${tr('宿敵に負けた…')}</div>`
-      : '';
-  if (nemIdx >= 0 && me >= 0 && result.order.indexOf(me) < result.order.indexOf(nemIdx)) sfx('levelup');
+  // 宿敵と今日の本命（D399）がいたレースなら、勝ち負けを大きく出す
+  const rivalNews = fieldNews(field, result.order, me);
+  if (rivalNews.won) sfx('levelup');
   // このレースで見えた性格（実況で触れられたもの＋調教のようす）
   const seenTraits = rc.outcome
     ? rc.outcome.seenTraits
@@ -3244,7 +3243,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         : `<div class="result-hero"><span class="hop-${happy ? 'up' : 'down'}">${myDuck(c.look, DUCK_SCALE_CARD, happy ? 'joy' : place >= SAD_PLACE ? 'sad' : 'run1')}</span>
       <div><div class="badge dot ${happy ? '' : 'gray'}">${place}${tr('着')}</div>
         <div class="dot hero-line${champ ? ' champ' : ''}">${champ ? `${trx(careerHead(rc.outcome!.career))}${lang === 'en' ? '!' : '！'}` : happy ? (up ? (rc.outcome!.career.stage === 'retired' ? `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('に届いた！（今日はここまで）')}` : `${tr(CLASS_LABEL[CLASS_ORDER[rc.outcome!.career.peak ?? 0]!])}${tr('へ昇級！')}`) : ticketNow ? tr('KAMO CUP の出走権を獲得！') : tr('やったー！')) : `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`}</div>
-        ${keyHtml}${retNote ? `<div class="retire-note" data-retire-note>${trx(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${nemesisLine}${boostLine}${starLine}${learnedLine}${curedLine}${albumLine}
+        ${keyHtml}${retNote ? `<div class="retire-note" data-retire-note>${trx(retNote)}</div>` : ''}${ptsLine}${beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : ''}${rivalNews.html}${boostLine}${starLine}${learnedLine}${curedLine}${albumLine}
         ${retiredNow ? '' : `<div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${after.m !== before ? `<span class="mot-change ${after.m > before ? 'up' : 'down'} dot">${after.m > before ? 'UP!' : '↓'}</span>` : ''}</div>${after.note ? `<div class="small mot-note">${esc(tr(after.note))}</div>` : ''}`}</div></div>`
     }
     ${demo ? betText : ''}

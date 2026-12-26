@@ -29,6 +29,8 @@ export interface CardParts {
   course: string;
   /** 合いそうの札（HTML。1戦目は空）。 */
   fit: string;
+  /** 今日の本命の1行（HTML。G1 の札だけ。D399）。 */
+  favorite: string;
   /** 「〇着以下なら引退」（HTML。引退にならないなら空）。 */
   risk: string;
 }
@@ -59,7 +61,7 @@ function growHtml(card: PlanCard, chance: boolean): string {
 
 /** 札1枚。 */
 function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null): string {
-  const { card, gain, head, course, fit, risk } = parts;
+  const { card, gain, head, course, fit, favorite, risk } = parts;
   const chance = event !== null && card.plan === 'drill';
   const star = gain.star === null ? '' : `<span class="nobr pc-star">${tr('明日の卵に')}${starsHtml(gain.star)}</span>`;
   const note = chance ? chanceText(event, card.training, mate) : tr(PLAN_NOTE[card.plan]);
@@ -68,7 +70,7 @@ function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null): 
     <span class="pc-head">${px(PLAN_ICON[card.plan], 2)}<b class="dot">${tr(PLAN_NAME[card.plan])}</b>${tag}${fit}</span>
     <span class="pc-race">${head}</span>${course}
     <span class="pc-gain dot" data-gain>${gainText(parts)}${star}</span>
-    <span class="pc-foot small">${growHtml(card, chance)}<span class="pc-note">${note}</span></span>${risk}</button>`;
+    <span class="pc-foot small">${growHtml(card, chance)}<span class="pc-note">${note}</span></span>${favorite}${risk}</button>`;
 }
 
 /** 3枚の札。 */

@@ -8,10 +8,11 @@
  */
 
 import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
+import { FAVORITE, favoriteCount, favoriteForm, fieldMarks, fillFavorites, seatRivals, type FieldMarks } from './duckfavorite.ts';
 import { cpuSumsFor, FIELD_BALANCE_RULES, type CpuSums } from './duckcpusum.ts';
 import { bestAt, starShift, type NestEgg, weakest } from './ducknest.ts';
 import { planGrow, type Plan } from './duckplanrules.ts';
-import { LADDER_RULES, PLAN_RULES, RULES, rulesFor, rulesOf } from './duckrules.ts';
+import { FAVORITE_RULES, LADDER_RULES, PLAN_RULES, RULES, rulesFor, rulesOf } from './duckrules.ts';
 import { LOOK_COUNT } from './ducklooks.ts';
 import { beginnerEase } from './duckease.ts';
 import { DAY_RACES_MAX_V2, growthSpec, type GrowthSpec, type GrowthType } from './duckgrowth.ts';
@@ -292,14 +293,9 @@ export interface DuckRecord {
 /** 近走に出す戦の数。 */
 export const RECENT_RUNS = 3;
 
-export interface Entrant {
-  /** 宿敵のカモ（自動マッチングで、あなたがいちばん負けている人のカモ）。 */
-  nemesis?: boolean;
+export interface Entrant extends FieldMarks {
   /** 出走表に出す戦績（D240。版3から）。 */
   record?: DuckRecord;
-  /** リスナー参戦（D243）の札: リスナーのカモ・配信者のカモ。 */
-  listener?: boolean;
-  streamer?: boolean;
   /** 覚えているわざ。 */
   waza?: Waza[];
   /** ついている悪いくせ（D113）。 */
@@ -3014,7 +3010,7 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
  * レースの出走表（自分のカモ＋CPU のカモ5羽）。本番では、同じ時刻にエントリーした人のカモで埋め、足りない分だけ CPU にする。
  */
 /** 自動マッチングで選ばれた、ほかの人のカモ（その人が同じ段で走ったときの記録）。 */
-export interface Rival {
+export interface Rival extends FieldMarks {
   name: string;
   look: number;
   ability: Ability;
@@ -3024,18 +3020,12 @@ export interface Rival {
   owner: string;
   /** ゴーストの番号（留守のあいだの成績に使う）。 */
   gid?: number;
-  /** あなたの宿敵のカモ。 */
-  nemesis?: boolean;
   /** 覚えていたわざ。 */
   waza?: Waza[];
   /** ついていた悪いくせ（D113）。 */
   kuse?: Kuse[];
   /** そのレースの前の戦績（D240。古いゴーストにはない）。 */
   record?: DuckRecord;
-  /** リスナー参戦（D243）: 配信者の部屋に入ったリスナーのカモ（配信者から見て）。 */
-  listener?: boolean;
-  /** リスナー参戦（D243）: 入った部屋の配信者のカモ（リスナーから見て）。 */
-  streamer?: boolean;
 }
 
 /** 出走表に戦績を出す決まりの版（D240）。 */
@@ -3136,7 +3126,10 @@ export function nextField(
   // 選べない作戦（版2の日の大逃げなど。D234）は自在で走る
   const mine = canPickTactic(c) && tacticsFor(rulesOf(c)).includes(tactic) ? tactic : 'jizai';
   const used = new Set<string>([c.name]);
-  const field: Entrant[] = [];
+  let field: Entrant[] = [];
+  // 今日の本命（版20。D399）は G1 だけ。ほかのレースには、届いていても入れない
+  const g1 = grade === 'kessho' && opt.cup === undefined && size === undefined && rulesOf(c) >= FAVORITE_RULES;
+  const guests = seatRivals(rivals, g1);
   let k = 0;
   // 戦績（D240。版3から）: 自分は本当の戦績、ゴーストは走ったときの戦績、CPU は格と能力から
   const withRecord = rulesOf(c) >= FIELD_RECORD_RULES;
@@ -3184,7 +3177,7 @@ export function nextField(
     used.add(nm);
     const t = tournament ? cpuTactic(rulesOf(c), extraRng()) : 'jizai';
     // 自動マッチングで選ばれたほかの人のカモがいれば、その枠はその人のカモ。いなければ CPU（持ち主なし）
-    const rv = rivals[k++];
+    const rv = guests[k++];
     if (rv)
       field.push({
         name: rv.name,
@@ -3194,10 +3187,8 @@ export function nextField(
         look: rv.look,
         // 版2までのレースに入った版3のゴースト（日をまたいだとき）は、前の作戦で走る（D245）
         tactic: tournament ? (tacticsFor(rulesOf(c)).includes(rv.tactic) ? rv.tactic : legacyTactic(rv.tactic)) : 'jizai',
-        owner: rv.owner,
-        ...(rv.nemesis ? { nemesis: true } : {}),
-        ...(rv.listener ? { listener: true } : {}),
-        ...(rv.streamer ? { streamer: true } : {}),
+        ...(rv.own ? {} : { owner: rv.owner }),
+        ...fieldMarks(rv),
         ...(rv.waza?.length ? { waza: rv.waza } : {}),
         ...(rv.kuse?.length ? { kuse: rv.kuse } : {}),
         ...rec(rv.record, rv.ability, lane),
@@ -3208,6 +3199,11 @@ export function nextField(
       field.push({ name: lg.name, lane, ability: la, cond: 0, look: lg.look, tactic: t, ...rec(undefined, la, lane) });
     } else field.push({ name: nm, lane, ability, cond, look, tactic: t, ...rec(undefined, ability, lane) });
   }
+  if (g1)
+    field = fillFavorites(field, favoriteCount(c.date), (x) => {
+      const ability = favoriteForm(x.ability);
+      return { ...x, ability, cond: FAVORITE.cond, ...rec(undefined, ability, x.lane) };
+    });
   // その日の調子のぶれ（D273。版4から）: 全員に、レースごとの乱れ（swing）をつける（別の乱数で。ほかの並びは変えない。cond には混ぜない。D275）
   if (balanced) {
     const sw = rng(opt.seed ^ SEED_SALT.daySwing);
