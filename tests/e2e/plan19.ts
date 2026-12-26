@@ -36,6 +36,19 @@ async function toPlanDay(): Promise<void> {
 async function toResult(page: Page): Promise<void> {
   await page.click('[data-skip]', { timeout: 30_000 });
   await page.waitForSelector('[data-next]', { timeout: 15_000 });
+  // 「次へ」は、下まで送らなくても押せる（画面の下にとまる。D400）
+  const next = (await page.locator('[data-next]').boundingBox())!;
+  assert.ok(next.y + next.height <= (page.viewportSize()?.height ?? 0), `「次へ」が画面の外にある: ${String(next.y)}`);
+}
+
+/** つながらないときの帯が出ても、作戦のボタンにかぶらない（D400）。 */
+async function clearOfNetBar(page: Page): Promise<void> {
+  await page.context().setOffline(true);
+  const bar = (await page.locator('.net-bar.offline').boundingBox())!;
+  const sides = (await page.locator('[data-sides]').boundingBox())!;
+  assert.ok(sides.y + sides.height <= bar.y, `つながらないときの帯が、作戦のボタンにかぶる: ${String(sides.y + sides.height)} > ${String(bar.y)}`);
+  await page.context().setOffline(false);
+  await page.waitForSelector('.net-bar.offline', { state: 'detached' });
 }
 
 /** 初めての人の1戦目（名前 → 出走！）と、2戦目（札を1枚 → 作戦を1つ）。 */
@@ -55,7 +68,12 @@ async function planFlow(width: number): Promise<void> {
   await shot(page, 'plan-first');
   await page.click('[data-auto]');
   await toResult(page);
-  assert.equal(await page.locator('[data-reason] [data-why]').count(), WHY_ROWS, '結果の画面に「着順のわけ」の3行がない');
+  // はじめは、わけの1行だけ。「くわしく見る」を開くと、3つの行（D400）
+  assert.ok(await page.isVisible('[data-reason] [data-why-sum]'), '結果の画面に「着順のわけ」がない');
+  assert.equal(await page.locator('[data-why]:visible').count(), 0, '開く前から、わけの3行が出ている');
+  await shot(page, 'plan-result-first');
+  await page.click('[data-more] > summary');
+  assert.equal(await page.locator('[data-why]:visible').count(), WHY_ROWS, '「くわしく見る」に「着順のわけ」の3行がない');
   await page.click('[data-next]');
   await page.waitForSelector('[data-plans], [data-go]:visible', { timeout: 20_000 });
   if (await page.isVisible('[data-go]')) await page.click('[data-go]');
@@ -84,10 +102,15 @@ async function planFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-sides]', { timeout: 30_000 });
   for (const side of ['front', 'middle', 'back']) assert.equal(await page.locator(`[data-side="${side}"]`).count(), 1);
   await noOverflow(page, `作戦の3つのボタン（${String(width)}px）`);
+  // 相手を見てから押せる: 出走表が、ボタンより上に見えている（D400）
+  await page.waitForFunction(() => (document.querySelector('[data-entries]')?.getBoundingClientRect().top ?? 9999) < 200);
   const seen = (await page.locator('[data-sides]').boundingBox())!;
   assert.ok(seen.y >= 0 && seen.y + seen.height <= 740, '作戦のボタンが、画面の中に見えていない');
+  assert.ok((await page.locator('table.entries tr').first().boundingBox())!.y < seen.y, '出走表が、作戦のボタンより下にある');
+  assert.match((await page.textContent('[data-plan="drill"]')) ?? '', /今日は負けやすい/, 'チャンスの日の「きたえる」に、疲れることが書いていない');
   await shot(page, 'plan-sides');
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/plan-sides-view-${String(width)}.png` });
+  await clearOfNetBar(page);
   await page.click('[data-side="front"]');
   await toResult(page);
   assert.equal(await page.locator('[data-boost]').count(), 1, '結果に、チャンスで伸びたことが出ない');

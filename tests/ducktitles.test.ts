@@ -58,6 +58,10 @@ describe('称号の条件（D165）', () => {
     expect(TITLES.every((t) => !t.name.includes('馬') && !t.note.includes('馬'))).toBe(true);
   });
 
+  it('予想の実績は、予想をしまっているあいだは、取った人にだけ見せる（D400）', () => {
+    expect(TITLES.filter((t) => t.group === 'yoso' && !t.retired).map((t) => t.id)).toEqual([]);
+  });
+
   it('続いた日数は、いちばん長い連続', () => {
     expect(longestStreak([])).toBe(0);
     expect(longestStreak(['2026-11-01', '2026-11-02', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-06'])).toBe(3);
@@ -103,8 +107,8 @@ describe('称号をサーバーで数えて選ぶ（D165）', () => {
     let v = await b<TV>('/api/kamo/titles');
     expect(v.json.earned).toBe(0);
     // 伏せた称号は、取るまで名前を出さない
-    expect(v.json.titles.find((t) => t.id === 'solo1')!.name).toBe('？？？');
-    expect(v.json.titles.find((t) => t.id === 'solo1')!.note).toBe('解除するまでひみつ');
+    expect(v.json.titles.find((t) => t.id === 'heavy1')!.name).toBe('？？？');
+    expect(v.json.titles.find((t) => t.id === 'heavy1')!.note).toBe('解除するまでひみつ');
     expect((await b('/api/kamo/titles/pick', { id: 'hit1' })).status).toBe(400);
     clock.set('2026-11-13T21:05:00+09:00');
     await b('/api/kamo/wallet');
@@ -128,6 +132,6 @@ describe('称号をサーバーで数えて選ぶ（D165）', () => {
     const hit1 = after.json.titles.find((t) => t.id === 'hit1')!;
     expect(hit1.unlockedAt!.slice(0, 10)).toBe('2026-11-13');
     expect(hit1.rate).toBe(100);
-    expect(after.json.titles.find((t) => t.id === 'hit100')!).toMatchObject({ unlockedAt: null, rate: 0 });
+    expect(after.json.titles.find((t) => t.id === 'graded1')!).toMatchObject({ unlockedAt: null, rate: 0 });
   });
 });

@@ -190,7 +190,7 @@ async function backFlow(page: Page): Promise<void> {
   assert.equal(page.url(), game, '結果の画面で「戻る」を押すと、ゲームの外に出た');
   assert.match((await page.textContent('.season-box')) ?? '', /1戦\d勝/, '結果の画面で戻ると、今日のカモの戦績が走る前のまま');
   assert.match((await page.textContent('[data-run]')) ?? '', /2戦目/, '結果の画面で戻ると、次が2戦目にならない');
-  assert.equal(await page.locator('.nav-small button:last-child[data-predict]').count(), 1, '今日のカモの画面で「予想する」が並びの最後でない（D349）');
+  assert.equal(await page.locator('[data-predict]').count(), 0, '今日のカモの画面に、予想の入口がある（D400）');
   await page.click('[data-run]');
   await page.waitForSelector('[data-start]', { state: 'attached', timeout: 20_000 });
   await page.click('[data-pt-bar]');

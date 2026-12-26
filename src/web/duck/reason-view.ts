@@ -1,24 +1,16 @@
 /**
- * 結果の画面の「着順のわけ」の枠（D392）: カモの力・今日の調子・作戦とペースの3行と、まとめの1行。
+ * 結果の画面の「着順のわけ」の枠（D392）: カモの力・今日の調子・作戦とペースの3行と、まとめの1行。はじめはまとめと次の一手だけを見せ、3行は「くわしく」にしまう（D400）。
  */
-import {
-  PACE_REVIEW,
-  SECTION_LABEL,
-  sectionOrder,
-  TACTIC_LABEL,
-  TRAINING_LABEL,
-  type Course,
-  type Entrant,
-  type RaceResult,
-  type Training,
-  type Weather,
-} from '../../core/duckrace.ts';
-import { placeReason, type NextStep, type PlaceReason, type ReasonLevel, type ReasonRank, PLAN_TIPS } from '../../core/duckreason.ts';
+import { PACE_REVIEW, SECTION_LABEL, sectionOrder, TACTIC_LABEL, TRAINING_LABEL, type Course } from '../../core/duckrace.ts';
+import type { NextStep, PlaceReason, ReasonLevel, ReasonRank } from '../../core/duckreason.ts';
+import { PLAN_TIPS, STRONG_HEAD, vary } from '../../core/duckreasonwords.ts';
+import { esc, px } from '../ui.ts';
 import { lang, t as tr } from './i18n.ts';
+import { recall, remember } from './store.ts';
 import { TACTIC_PLAIN } from './tactic-words.ts';
 
 /** 作戦がペースに合ったかの言葉。 */
-const TACTIC_WORD: Record<ReasonLevel, string> = { good: '合った', mid: 'どちらでもない', bad: '合わなかった' };
+const TACTIC_WORD: Record<ReasonLevel, string> = { good: '合った', mid: 'ふつう', bad: '合わなかった' };
 
 /** 1行: 名前・見立て（色つき）・説明。 */
 const row = (key: string, name: string, level: ReasonLevel, verdict: string, note: string): string =>
@@ -28,36 +20,64 @@ const row = (key: string, name: string, level: ReasonLevel, verdict: string, not
 const rankWord = (x: ReasonRank): string => tr('{n}番目', { n: x.rank });
 
 /** 次の一手の文（区間・調教の名前を入れる）。planned は、3枚の札の日か（D397）。 */
-const stepText = (x: NextStep, planned: boolean): string => {
-  const text = (planned ? PLAN_TIPS[x.text] : undefined) ?? x.text;
+const stepText = (x: NextStep, planned: boolean, seed: number): string => {
+  const text = vary((planned ? PLAN_TIPS[x.text] : undefined) ?? x.text, seed);
   return x.section ? tr(text, { s: tr(SECTION_LABEL[x.section]), t: tr(TRAINING_LABEL[x.section]), n: x.rank ?? '' }) : tr(text);
 };
 
-/** 着順のわけの枠（HTML）。place は「4着」。引退したカモには、次のレースへのひとことを出さない。 */
-export function placeReasonHtml(r: PlaceReason, course: Course, view: { place: string; retired: boolean; planned?: boolean }): string {
+/** まとめの1行の文（言いかえを選び、区間・相手の名前・秒を入れる）。 */
+function factText(r: Pick<PlaceReason, 'fact' | 'words' | 'seed'>): string {
+  const strong = r.fact.startsWith(STRONG_HEAD);
+  const text = vary(strong ? r.fact.slice(STRONG_HEAD.length) : r.fact, r.seed);
+  const { s, name = '', n = '' } = r.words;
+  return `${strong ? tr(STRONG_HEAD) : ''}${tr(text, { s: s === undefined ? '' : tr(s), name: esc(name), n })}`;
+}
+
+/** 結果の画面の見せ方。place は「4着」。 */
+interface ReasonView {
+  place: string;
+  /** 引退したカモには、次の一手を出さない。 */
+  retired: boolean;
+  /** 3枚の札の日か（D397）。 */
+  planned?: boolean;
+}
+
+/** はじめに見せる枠（HTML）: わけの1行と、次の一手だけ（D400）。 */
+export function placeSummaryHtml(r: PlaceReason, view: ReasonView): string {
+  const tip = r.tip && !view.retired ? `<div class="why-tip" data-why-tip>${stepText(r.tip, view.planned ?? false, r.seed)}</div>` : '';
+  return `<section class="frame why" data-reason><h2>${tr('{p}のわけ', { p: view.place })}</h2><div data-why-sum>${factText(r)}${tip}</div></section>`;
+}
+
+/** 「くわしく」の中の3つの行（HTML）: カモの力・今日の調子・作戦とペース。 */
+export function placeRowsHtml(r: PlaceReason, course: Course, planned: boolean): string {
   const stop = lang === 'en' ? '. ' : '。';
   const sections = sectionOrder(course)
     .map((s) => tr(SECTION_LABEL[s]))
     .join(lang === 'en' ? ' + ' : '・');
   const tactic = [tr('{t}（{w}）で走った', { t: tr(TACTIC_LABEL[r.ran]), w: tr(TACTIC_PLAIN[r.ran]) }), tr(PACE_REVIEW[r.pace]), r.stamina && tr(r.stamina)];
-  const tip = r.tip && !view.retired ? `<div class="why-tip" data-why-tip>${stepText(r.tip, view.planned ?? false)}</div>` : '';
-  return `<section class="frame why" data-reason><h2>${tr('{p}のわけ', { p: view.place })} <span class="small muted">${tr('{n}羽の中で', { n: r.size })}</span></h2>
+  const form = planned ? tr('やる気・エサ・練習の疲れ・天気と、毎回変わる運') : tr('やる気・エサ・天気と、毎回変わる運');
+  return `<div class="why"><div class="small muted">${tr('{n}羽の中で', { n: r.size })}</div>
     <dl>${row('power', tr('カモの力'), r.power.level, rankWord(r.power), tr('このコース（{s}）での速さ', { s: sections }))}
-    ${row('form', tr('今日の調子'), r.form.level, rankWord(r.form), tr('やる気・エサ・天気と、毎回変わる運'))}
-    ${row('tactic', tr('作戦とペース'), r.tactic, tr(TACTIC_WORD[r.tactic]), tactic.filter(Boolean).join(stop))}</dl>
-    <div class="why-sum" data-why-sum>${tr(r.fact)}${tip}</div></section>`;
+    ${row('form', tr('今日の調子'), r.form.level, rankWord(r.form), form)}
+    ${row('tactic', tr('作戦とペース'), r.tactic, tr(TACTIC_WORD[r.tactic]), tactic.filter(Boolean).join(stop))}</dl></div>`;
 }
 
-/** 走ったレースの、着順のわけの枠（HTML）。ペースのないレース（版7まで）は空。 */
-export function reasonBox(
-  field: readonly Entrant[],
-  result: RaceResult,
-  me: number,
-  course: Course,
-  weather: Weather,
-  training: Training | null,
-  view: { place: string; retired: boolean; planned?: boolean },
-): string {
-  if (!result.pace) return '';
-  return placeReasonHtml(placeReason(field, result, me, course, weather, training), course, view);
+/** ふりかえり（HTML。読みメモにたまる手がかり）。lines は、画面の言葉にした行。 */
+export function reviewHtml(lines: readonly string[]): string {
+  const items = lines.map((x) => `<div class="small">・${x}</div>`).join('');
+  return `<div class="review"><h2>${px('kuma', 2)}${tr('ふりかえり')} <span class="small muted">${tr('→ 読みメモへ')}</span></h2>${items || tr('<div class="small">目立った区間はなし。別のコースや天気も試そう</div>')}</div>`;
+}
+
+/** 結果の画面の「くわしく」（HTML）。body は、着順のわけの3行のあとに並べるもの。一度ひらいた人には、次からもひらいて出す。 */
+export function moreHtml(body: string): string {
+  return `<details class="frame result-more" data-more ${recall(MORE_KEY) === '1' ? 'open' : ''}><summary class="dot">${tr('くわしく見る（力・調子・作戦・ふりかえり）')}</summary>${body}</details>`;
+}
+/** 「くわしく」をひらいておくかを覚える、端末の名前。 */
+const MORE_KEY = 'kamo_result_more';
+/** 「くわしく」を、ひらいた・とじたのとおりに覚える。 */
+export function bindMore(box: ParentNode): void {
+  const more = box.querySelector<HTMLDetailsElement>('[data-more]');
+  more?.addEventListener('toggle', () => {
+    remember(MORE_KEY, more.open ? '1' : '0');
+  });
 }

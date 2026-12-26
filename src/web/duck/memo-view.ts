@@ -4,8 +4,6 @@
 import { TRUST_FOR, TRUST_MAX, type Grade, type Memo } from '../../core/duckmemo.ts';
 import {
   careerV2,
-  growthOf,
-  GROWTH_LABEL,
   pastPeak,
   QUIRK_NAME,
   SECTIONS,
@@ -61,17 +59,10 @@ export function trustNextText(trust: number): string {
 }
 
 /**
- * 読みメモの成長の行（版2。D204）: 衰えはじめたら「体が重そう」（いつでも見える手がかり）。信頼3なら成長の型（早熟・ふつう・晩成）。
+ * 読みメモの成長の行（版2。D204）: 衰えはじめたら「体が重そう」（いつでも見える手がかり）。成長の型は、たたまずに見せる（growth-view.ts。D400）。
  */
-export function growthNote(c: Career, trust: number): string {
-  if (!careerV2(c)) return '';
-  const g = growthOf(c);
-  const lines = [
-    ...(trust >= TRUST_FOR.traits ? [`${tr('成長')}：<b>${tr(GROWTH_LABEL[g])}</b>`] : []),
-    ...(pastPeak(c, c.races.length) ? [tr('このごろ、体が重そう（衰えが見えてきた）')] : []),
-  ];
-  return lines.length > 0 ? `<div class="small memo-growth">${lines.join('<br>')}</div>` : '';
-}
+export const growthNote = (c: Career): string =>
+  careerV2(c) && pastPeak(c, c.races.length) ? `<div class="small memo-growth">${tr('このごろ、体が重そう（衰えが見えてきた）')}</div>` : '';
 
 /**
  * 読みメモ。分かったものだけマスで見せ、まだ分からないものは1行にまとめる（最初から10マス並べない）。

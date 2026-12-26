@@ -1602,10 +1602,10 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 181
+      "count": 172
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 125
+      "count": 121
     },
     "sonarjs/no-redundant-optional": {
       "count": 2
@@ -1638,7 +1638,7 @@
       "count": 1
     },
     "unicorn/no-negated-condition": {
-      "count": 32
+      "count": 29
     },
     "unicorn/no-unreadable-iife": {
       "count": 1
@@ -1674,7 +1674,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 171
+      "count": 169
     },
     "unicorn/require-css-escape": {
       "count": 8

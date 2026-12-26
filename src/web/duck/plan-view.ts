@@ -64,13 +64,14 @@ function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null): 
   const { card, gain, head, course, fit, favorite, risk } = parts;
   const chance = event !== null && card.plan === 'drill';
   const star = gain.star === null ? '' : `<span class="nobr pc-star">${tr('明日の卵に')}${starsHtml(gain.star)}</span>`;
-  const note = chance ? chanceText(event, card.training, mate) : tr(PLAN_NOTE[card.plan]);
+  // チャンスの日も、疲れて負けやすいのは同じ（前はチャンスの文と入れかわって、見えなかった。D400）
+  const notes = [chance ? chanceText(event, card.training, mate) : '', tr(PLAN_NOTE[card.plan])].map((x) => x && `<span class="pc-note">${x}</span>`);
   const tag = chance ? `<span class="tag yellow dot" data-chance="${event.kind}">${tr('チャンス')}</span>` : '';
   return `<button type="button" class="plan-card ${card.plan}" data-plan="${card.plan}">
     <span class="pc-head">${px(PLAN_ICON[card.plan], 2)}<b class="dot">${tr(PLAN_NAME[card.plan])}</b>${tag}${fit}</span>
     <span class="pc-race">${head}</span>${course}
     <span class="pc-gain dot" data-gain>${gainText(parts)}${star}</span>
-    <span class="pc-foot small">${growHtml(card, chance)}<span class="pc-note">${note}</span></span>${favorite}${risk}</button>`;
+    <span class="pc-foot small">${growHtml(card, chance)}${notes.join('')}</span>${favorite}${risk}</button>`;
 }
 
 /** 3枚の札。 */
@@ -93,14 +94,21 @@ const SIDE_NAME: Record<TacticChoice['side'], string> = { front: '前へ', middl
 /** 作戦のボタンのひとこと。 */
 const SIDE_NOTE: Record<TacticChoice['side'], string> = { front: '先に行って、逃げ切る', middle: '流れに合わせる', back: '力をためて、最後に抜く' };
 
-/** 作戦の3つのボタン（押すと出走）。大逃げは、条件がそろったときだけ「チャンス」で足す。hint は予想ペースの行（HTML）。 */
-export function tacticButtonsHtml(choices: readonly TacticChoice[], hint: string): string {
+/** 作戦の3つのボタン（押すと出走）。大逃げは、条件がそろったときだけ「チャンス」で足す。出走表の下に置き、画面の下にとめる（D400）。 */
+export function tacticButtonsHtml(choices: readonly TacticChoice[]): string {
   const button = ({ side, tactic }: TacticChoice): string => {
     const dash = tactic === 'oonige';
     const tag = dash ? `<span class="tag yellow dot">${tr('チャンス')}</span>` : '';
     return `<button type="button" class="chip big tac-btn${dash ? ' dash' : ''}" data-side="${dash ? 'dash' : side}" data-tactic="${tactic}">${tag}<b class="dot">${dash ? tr('大逃げ') : tr(SIDE_NAME[side])}</b><span class="tac-plain">${dash ? tr('いまなら、はじめから飛ばして残せそう') : tr(SIDE_NOTE[side])}</span></button>`;
   };
-  return `<section class="frame step-box now" data-sides><h2>${tr('どこを走る？（押すと出走）')}</h2><div class="sides">${choices.map((x) => button(x)).join('')}</div>${hint}</section>`;
+  return `<section class="frame step-box now" data-sides><h2>${tr('どこを走る？（押すと出走）')}</h2><div class="sides">${choices.map((x) => button(x)).join('')}</div></section>`;
+}
+
+/** 出走表がそろったら、次に選ぶところを見せる。3枚の札の日（planned）は、作戦のボタンが画面の下にとまっているので、出走表の頭（D400）。 */
+export function showChoice(goButton: HTMLElement, planned: boolean): void {
+  const entries = planned ? document.querySelector('[data-entries]') : null;
+  const target = entries ?? document.querySelector('[data-tac]')?.closest('section') ?? goButton;
+  target.scrollIntoView({ block: entries ? 'start' : 'nearest', behavior: 'smooth' });
 }
 
 /** 出走表の、相手の作戦の札（前め・中ほど・後ろめ）。 */

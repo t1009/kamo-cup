@@ -320,15 +320,6 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
           <li>今日のカモか、カモ小屋の引退したカモで、人と勝負できます。戦績と順位には入りません</li>
           <li><b>ハンデ戦</b>: 強いカモほど後ろからスタート（未勝利 0m・L 14m・重賞 24m・G1 32m・G1 優勝 36m。いちばん下の段との差だけ下がる）。未勝利のカモでも、G1 優勝のカモに3回に1回ほど勝てます</li>
           <li><b>挑戦状</b>: コースと天気を見て手順を決め、リンクを友だちに送る。受けた人は1対1で挑めます（負けたら手順を変えて3回まで・7日まで）</li>
-        </ul>
-
-        <h2>予想する（一度遊んだあとから）</h2>
-        <ul class="guide">
-          <li>一度遊ぶと、ホームに「予想する」が出ます。1レースに1羽を予想（無料の pt。外れても減りません）</li>
-          <li><b>毎時の予想レース</b>: 毎時0分に発走。最近の G1・G2 を走った人のカモと名物のカモの10羽</li>
-          <li><b>SG 予想レース</b>: 12時・18時・21時の回。G1 を勝ったカモだけが走り、当たりの pt もふつうの回より多い</li>
-          <li>倍率は、当てた人が少ないほど高い。当たりの pt はもと（ふつうの回は20pt・SG の回は50pt）× 倍率。当てたら「〇人中△人だけ」の的中カードをシェアできます</li>
-          <li>締切のあと、全員で同じレースを見ます</li>
         </ul>`;
     case 'terms':
       return `
@@ -536,15 +527,6 @@ function pageHtmlEn(
           <li>Race today's duck or a retired duck from your stable against other people. It does not count for your records or ranking</li>
           <li><b>Handicap</b>: stronger ducks start farther back (Maiden 0m, L 14m, Graded 24m, G1 32m, G1 winner 36m, by the gap to the lowest class). A maiden duck still beats a G1 winner about one time in three</li>
           <li><b>Challenge</b>: see the course and weather, pick your plan, and send the link to friends. Each person races it one on one (up to 3 tries if they lose; for 7 days)</li>
-        </ul>
-
-        <h2>Predictions (after your first play)</h2>
-        <ul class="guide">
-          <li>After you play once, "Pick" appears on the home screen. Pick one duck per race (free pt; a miss costs nothing)</li>
-          <li><b>Hourly race</b>: starts on the hour. 10 ducks: other players' ducks from recent G1/G2 races and house ducks</li>
-          <li><b>SG race</b>: the 12:00, 18:00 and 21:00 races. Only G1 winners run, and a hit pays more than usual</li>
-          <li>Fewer winners means higher odds. A hit pays the base (20pt, or 50pt in SG races) × odds. A hit gives you a hit card to share ("only N of M got it")</li>
-          <li>After it closes, everyone watches the same race</li>
         </ul>`;
     case 'terms':
       return `

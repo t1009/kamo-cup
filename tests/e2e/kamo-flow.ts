@@ -549,8 +549,8 @@ async function play(width: number): Promise<void> {
   await toTime('20:35');
   await page.reload();
   await page.waitForSelector('.season-box');
-  // ホームの「予想する」→ 予想の画面の21時の欄から（D217）
-  await page.click('[data-predict]');
+  // 予想の画面の21時の欄から（D217。入口のボタンは外した。D400）
+  await page.goto(`${BASE}/duck.html?from=push`);
   await page.waitForSelector('[data-pk]');
   if (await page.$('[data-final]')) {
     await page.click('[data-final]');
@@ -865,7 +865,7 @@ async function cupFlow(width: number, n: number): Promise<void> {
     await noOverflow(page, `KAMO CUP（SG）の組（${width}px）`);
     await shot('sg-seated');
     // 組が決まった昼の KAMO CUP（SG）は、発走まで予想できる（D217）
-    await page.click('[data-predict]');
+    await page.goto(`${BASE}/duck.html?from=push`);
     await page.waitForSelector('[data-pk-race^="sg:"]');
     assert.equal(await page.locator('[data-pk-race^="sg:"] [data-pk]').count(), SG_SIZE, '昼の KAMO CUP の予想が10羽でない');
     await page.click('[data-pk-race^="sg:"] [data-pk$="|4"]');
@@ -882,7 +882,7 @@ async function cupFlow(width: number, n: number): Promise<void> {
     assert.match((await page.textContent('[data-sg-seated] h2')) ?? '', /21:00/);
     await noOverflow(page, `KAMO CUP（SG）の21時の組（${width}px）`);
     await shot('sg-night');
-    await page.click('[data-predict]');
+    await page.goto(`${BASE}/duck.html?from=push`);
     await page.click('[data-final]');
     await page.waitForSelector('[data-b]');
     await noOverflow(page, `KAMO CUP（SG）の予想（${width}px）`);
@@ -1281,7 +1281,7 @@ async function tactics6Flow(width: number): Promise<void> {
 }
 
 /**
- * 毎時の予想レース（D217）: ホームの「予想する」→ 次の毎時のレースで1羽を予想 → 時計を次の0分のあとへ → 結果（当たり・はずれ）→ 結果のレースを見る。
+ * 毎時の予想レース（D217。入口のボタンは外したので、発走の通知のリンクから開く。D400）: 次の毎時のレースで1羽を予想 → 時計を次の0分のあとへ → 結果（当たり・はずれ）→ 結果のレースを見る。
  */
 async function hourlyFlow(width: number): Promise<void> {
   await toNextMorning();

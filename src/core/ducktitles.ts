@@ -7,7 +7,7 @@
 
 /** 称号を決めるための数（サーバーが記録から数える）。 */
 export interface TitleStats {
-  // 予想
+  // 予想（入口をしまっているので、もう取れない印にする。また出すときは、2連単・ワイドのほかの retired を外す。D400）
   /** 単勝（今夜のメインレース）の的中の数。 */
   hits: number;
   /** 10倍以上・30倍以上で当てた数、3倍未満（人気）で当てた数。 */
@@ -78,21 +78,21 @@ export interface TitleDef {
 
 export const TITLES: readonly TitleDef[] = [
   // 予想
-  { id: 'hit1', name: 'はじめての的中', group: 'yoso', note: '予想レースを1回当てる', need: { hits: 1 } },
-  { id: 'hit10', name: '予想好き', group: 'yoso', note: '10回当てる', need: { hits: 10 } },
-  { id: 'hit50', name: '予想の鬼', group: 'yoso', note: '50回当てる', need: { hits: 50 } },
-  { id: 'hit100', name: '名予想家', group: 'yoso', note: '100回当てる', need: { hits: 100 } },
-  { id: 'long1', name: '大穴師', group: 'yoso', note: '10倍以上を当てる', need: { longHits: 1 } },
-  { id: 'long5', name: '大穴コレクター', group: 'yoso', note: '10倍以上を5回当てる', need: { longHits: 5 } },
-  { id: 'huge1', name: '超大穴師', group: 'yoso', note: '30倍以上を当てる', secret: true, need: { hugeHits: 1 } },
-  { id: 'fav10', name: '本命党', group: 'yoso', note: '3倍未満の人気のカモで10回当てる', need: { favHits: 10 } },
-  { id: 'solo1', name: 'ひとり占め', group: 'yoso', note: '当てたのが自分だけ', secret: true, need: { soloHits: 1 } },
+  { id: 'hit1', name: 'はじめての的中', group: 'yoso', note: '予想レースを1回当てる', retired: true, need: { hits: 1 } },
+  { id: 'hit10', name: '予想好き', group: 'yoso', note: '10回当てる', retired: true, need: { hits: 10 } },
+  { id: 'hit50', name: '予想の鬼', group: 'yoso', note: '50回当てる', retired: true, need: { hits: 50 } },
+  { id: 'hit100', name: '名予想家', group: 'yoso', note: '100回当てる', retired: true, need: { hits: 100 } },
+  { id: 'long1', name: '大穴師', group: 'yoso', note: '10倍以上を当てる', retired: true, need: { longHits: 1 } },
+  { id: 'long5', name: '大穴コレクター', group: 'yoso', note: '10倍以上を5回当てる', retired: true, need: { longHits: 5 } },
+  { id: 'huge1', name: '超大穴師', group: 'yoso', note: '30倍以上を当てる', secret: true, retired: true, need: { hugeHits: 1 } },
+  { id: 'fav10', name: '本命党', group: 'yoso', note: '3倍未満の人気のカモで10回当てる', retired: true, need: { favHits: 10 } },
+  { id: 'solo1', name: 'ひとり占め', group: 'yoso', note: '当てたのが自分だけ', secret: true, retired: true, need: { soloHits: 1 } },
   { id: 'exacta1', name: '2連単の目', group: 'yoso', note: '2連単を当てる', retired: true, need: { exactaHits: 1 } },
   { id: 'exacta5', name: '順番まで見える', group: 'yoso', note: '2連単を5回当てる', retired: true, need: { exactaHits: 5 } },
   { id: 'wide5', name: 'ワイドの達人', group: 'yoso', note: 'ワイドを5回当てる', retired: true, need: { wideHits: 5 } },
-  { id: 'betstreak7', name: '毎晩の予想屋', group: 'yoso', note: '7日つづけて予想する', need: { betStreak: 7 } },
-  { id: 'hitstreak3', name: '3日連続的中', group: 'yoso', note: '3日つづけて当てる', need: { hitStreak: 3 } },
-  { id: 'recovery', name: '回収の鬼', group: 'yoso', note: '20回以上予想して、回収率150%以上', need: { bets: 20, recovery: 150 } },
+  { id: 'betstreak7', name: '毎晩の予想屋', group: 'yoso', note: '7日つづけて予想する', retired: true, need: { betStreak: 7 } },
+  { id: 'hitstreak3', name: '3日連続的中', group: 'yoso', note: '3日つづけて当てる', retired: true, need: { hitStreak: 3 } },
+  { id: 'recovery', name: '回収の鬼', group: 'yoso', note: '20回以上予想して、回収率150%以上', retired: true, need: { bets: 20, recovery: 150 } },
   // 育成
   { id: 'win1', name: 'はじめての勝利', group: 'ikusei', note: 'カモをレースで1着にする', need: { wins: 1 } },
   { id: 'reachL', name: '未勝利脱出', group: 'ikusei', note: 'L に上がる', need: { reachedL: 1 } },

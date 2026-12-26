@@ -21,6 +21,9 @@ import {
   type Training,
   type Weather,
 } from './duckrace.ts';
+import { PLAN_EFFECT } from './duckplanrules.ts';
+import { raceStories, type Story } from './duckracestory.ts';
+import { CAUSE, FACT, OUTCLASSED, PACE_MISS, SLOWED_BY, STRONG_HEAD, TIP, type CauseKey, type FactKey, type TipKey } from './duckreasonwords.ts';
 import { isFront } from './ducktactic.ts';
 
 /** 出走したカモの中で、よかった・ふつう・悪かった。 */
@@ -50,80 +53,35 @@ export interface PlaceReason {
   pace: Pace;
   /** スタミナのふりかえり（なければ空）。 */
   stamina: string;
-  /** まとめの1行。 */
+  /** まとめの1行（力があったのに負けたときは、STRONG_HEAD ではじまる）。言いかえは vary で選ぶ。 */
   fact: string;
+  /** まとめの { } に入れる言葉。 */
+  words: Story['words'];
+  /** 言いかえを選ぶ種。 */
+  seed: number;
   /** 負けたときの、次の一手（1つだけ。勝ったときはなし）。 */
   tip?: NextStep;
+}
+
+/** わけを選ぶのに使う、出走表と結果にないこと（D400）。 */
+export interface ReasonMore {
+  /** わけと言いかえを選ぶ種（戦数を足すと、続けて負けても同じ文ばかりにならない）。なければ、いつも基本の文。 */
+  seed?: number;
+  /** 「きたえる」の札で走ったか（疲れて、その日だけ遅い）。 */
+  drilled?: boolean;
+  /** 走る前のやる気が低かったか。 */
+  gloomy?: boolean;
 }
 
 /** よかった・ふつう・悪かったの3つに分ける（6羽なら2羽ずつ、8羽・10羽なら上と下が3羽ずつ）。 */
 const LEVELS = 3;
 
-/** まとめの1行に使う文。 */
-const FACT = {
-  winBoth: '力も調子も上だった',
-  winPower: '力で勝った',
-  winPowerOnly: '調子が悪くても、力で勝った',
-  winForm: '今日は調子のよさで勝てた',
-  winTactic: '作戦がペースに合って勝てた',
-  winFlow: 'レースの流れをつかんで勝った',
-  upForm: '力は足りなくても、調子のよさで上位に入った',
-  upFlow: '力は足りなくても、上位に入った',
-  lackBoth: '力も調子も足りなかった',
-  lackPower: 'まだ力が足りない',
-  lackForm: '力は足りていた。今日は調子が悪かった',
-  badForm: '今日は調子が悪かった',
-  lackFlow: '勝てる力はある。今日はレースの流れが向かなかった',
-  middle: '力も調子も、まんなかくらいだった',
-  formOnly: '調子はよかった。もう少し力がほしい',
-} as const;
-type FactKey = keyof typeof FACT;
-
-/** 力が足りていた（まんなかより上の）カモが負けた、レースの中のわけ。 */
-const CAUSE = {
-  trip: '転んだのが響いた',
-  slowed: '途中で足が止まったのが響いた',
-  late: '出遅れたのが響いた',
-  forgot: '作戦を忘れて、ペースに合わなかった',
-  tactic: '作戦がペースに合わなかった',
-  faded: '最後にばてた',
-  walled: '前が壁になって抜け出せなかった',
-  unspent: '仕掛けが遅れて届かなかった',
-} as const;
-type CauseKey = keyof typeof CAUSE;
-/** 力が上のほうだったカモの、わけの前につける。 */
-const STRONG_HEAD = '力はあった。';
-
-/** 次の一手（D393。「得意な区間のコースへ」と言っても、得意がまだ「？」で決められなかったので、見えたことから1つだけ名指しする）。 */
-const TIP = {
-  train: '遅かったのは{s}（{n}位）。次は{t}で伸ばそう',
-  avoid: '遅かったのは{s}（{n}位）。次は、{s}が短いか、ないコースへ',
-  luck: '調子はレースごとに変わる。次は戻るかも',
-  keep: '育て方はこのままで。次は勝てるかも',
-  accident: 'ハプニングは、どのカモにもときどき起きる。育て方はこのままで',
-  forgot: '「自在」なら、作戦を忘れることがない',
-  pace: '次は、予想ペースを見て作戦を選ぼう',
-  back: '前で飛ばすと、ばてやすい。次は、後ろから行く作戦も',
-  front: '後ろから行くと、届かないことがある。次は「先行」も',
-} as const;
-type TipKey = keyof typeof TIP;
-/** 3枚の札の日（版19。D397）の言いかえ（調教と6つの作戦は選ばないので、札とボタンの名前で言う）。 */
-export const PLAN_TIPS: Readonly<Record<string, string>> = {
-  [TIP.train]: '遅かったのは{s}（{n}位）。力をつけるなら「きたえる」',
-  [TIP.avoid]: '遅かったのは{s}（{n}位）。もう一度「きたえる」か、得意なコースへ',
-  [TIP.forgot]: '「まんなか」なら、作戦を忘れることがない',
-  [TIP.back]: '前で飛ばすと、ばてやすい。次は「後ろから」も',
-  [TIP.front]: '後ろから行くと、届かないことがある。次は「前へ」も',
-};
-
 /** まとめが調子の悪さなら、調子の話をする。 */
 const LUCK_FACTS: ReadonlySet<FactKey> = new Set(['lackForm', 'badForm']);
+/** わけがそのまま次の一手につながるもの（きたえた疲れ・やる気）。 */
+const DIRECT_TIP: Partial<Record<FactKey, TipKey>> = { tired: 'rest', gloomy: 'cheer' };
 /** 力が足りないとまとめたとき（調教か、コースの話をする）。 */
 const TRAIN_FACTS: ReadonlySet<FactKey> = new Set(['upForm', 'upFlow', 'lackBoth', 'lackPower', 'middle', 'formOnly']);
-
-/** 出うるまとめと、ひとこと（英語があるかを確かめるため）。 */
-export const PLACE_FACTS: readonly string[] = [...Object.values(FACT), ...Object.values(CAUSE).flatMap((cause) => [cause, `${STRONG_HEAD}${cause}`])];
-export const PLACE_TIPS: readonly string[] = Object.values(TIP);
 
 /** 途中で足が止まる出来事（パンくず・迷子・スリップ・突風）。追い風の突風と、ただの汗は入らない（slowedByEffect）。 */
 const SLOWED: ReadonlySet<EffectKind> = new Set(['pan', 'maigo', 'slip', 'gust']);
@@ -131,6 +89,8 @@ const SLOWED: ReadonlySet<EffectKind> = new Set(['pan', 'maigo', 'slip', 'gust']
 const LATE_TALK = '、出遅れた！';
 /** 力を使いきれなかったときのふりかえり（staminaReview）に入る言葉。 */
 const UNSPENT_TALK = '力が残っ';
+/** 最後の直線でうまくいかなかったときのふりかえり（staminaReview）に入る言葉。 */
+const BAD_END_TALK = [UNSPENT_TALK, 'ばてた'];
 
 /** 上から何番目かを、よかった・ふつう・悪かったに分ける。 */
 function levelOf(rank: number, size: number): ReasonLevel {
@@ -161,7 +121,7 @@ const WIN_BY_POWER: Record<ReasonLevel, FactKey> = { good: 'winBoth', mid: 'winP
 function winFact(power: ReasonLevel, form: ReasonLevel, tactic: ReasonLevel): FactKey {
   if (power === 'good') return WIN_BY_POWER[form];
   if (form === 'good') return 'winForm';
-  return tactic === 'good' ? 'winTactic' : 'winFlow';
+  return tactic === 'good' ? 'winTactic' : 'winLuck';
 }
 
 /** 力が足りないカモのわけ（上位に入れたら、足りないとだけは言わない）。 */
@@ -172,7 +132,7 @@ function weakFact(form: ReasonLevel, place: ReasonLevel): FactKey {
 
 /** 力がまんなかより上のカモの、調子ごとのまとめ（レースの中のわけがないとき）。 */
 const LOSE_BY_FORM: Record<'good' | 'mid', Record<ReasonLevel, FactKey>> = {
-  good: { good: 'lackFlow', mid: 'lackFlow', bad: 'lackForm' },
+  good: { good: 'lackLuck', mid: 'lackLuck', bad: 'lackForm' },
   mid: { good: 'formOnly', mid: 'middle', bad: 'badForm' },
 };
 
@@ -196,7 +156,7 @@ function findCause(result: ReasonResult, me: number, tactic: ReasonLevel, stamin
 
 /** 着順のわけに使う、レースの結果。 */
 type ReasonResult = Pick<RaceResult, 'order' | 'pace' | 'effects' | 'events' | 'forgot' | 'forgotAs' | 'staminaLeft' | 'spentAt' | 'walled'> &
-  Partial<Pick<RaceResult, 'splits'>>;
+  Partial<Pick<RaceResult, 'splits' | 'table'>>;
 
 /** レースの中のわけごとの、次の一手（最後の直線のわけは、走った作戦の逆のほうをすすめる）。 */
 function causeTip(cause: CauseKey, ran: Tactic): TipKey {
@@ -217,6 +177,95 @@ function slowestStep(result: ReasonResult, me: number, course: Course, training:
   return { text: training && trainedSection(training) === section ? TIP.avoid : TIP.train, section, rank };
 }
 
+/** 種で1つ選ぶ（種が 0 なら、はじめのもの）。 */
+const pick = <T>(list: readonly T[], seed: number): T => list[seed % list.length]!;
+
+/** レースの中のわけの、くわしい言い方（足が止まった出来事・ペースに合わなかった作戦。なければ空）。 */
+function causeDetail(cause: CauseKey, result: ReasonResult, me: number, pace: Pace): string[] {
+  if (cause === 'tactic' && pace !== 'mid') return [PACE_MISS[pace]];
+  if (cause !== 'slowed') return [];
+  const kind = result.effects.find((x) => x.i === me && slowedByEffect(x))?.kind;
+  const said = kind && SLOWED_BY[kind];
+  return said ? [said] : [];
+}
+
+/** 調子が悪かったわけが分かっているとき（きたえた疲れ・やる気の低さ）。疲れた分をもどしても悪いままなら、疲れのせいにはしない。 */
+function formFact({ more, forms, me }: Pick<Lost, 'more' | 'forms' | 'me'>): FactKey | undefined {
+  if (rankOf(forms, me).level !== 'bad') return undefined;
+  const rested = forms.with(me, (forms[me] ?? 0) - PLAN_EFFECT.drill.cond);
+  if (more.drilled && rankOf(rested, me).level !== 'bad') return 'tired';
+  return more.gloomy ? 'gloomy' : undefined;
+}
+
+/** 負けたわけを探すのに使うもの。 */
+interface Lost {
+  field: readonly Entrant[];
+  result: ReasonResult;
+  me: number;
+  course: Course;
+  training: Training | null;
+  more: ReasonMore;
+  /** 出走表の順の、このコースでの力。 */
+  powers: readonly number[];
+  /** 出走表の順の、今日の調子。 */
+  forms: readonly number[];
+  base: Omit<PlaceReason, 'fact' | 'tip'>;
+}
+/** わけと次の一手。 */
+type Found = Pick<PlaceReason, 'fact' | 'tip'> & Partial<Pick<PlaceReason, 'words'>>;
+
+/** 力が上のほうなのに負けたときの、わけの前につける言葉。 */
+const headOf = (power: ReasonRank): string => (power.level === 'good' ? STRONG_HEAD : '');
+
+/** 力も調子も悪くないのに負けたときの、レースの中のわけ（転んだ・作戦・最後の直線）。なければ undefined。 */
+function causeReason({ result, me, course, training, base }: Lost): Found | undefined {
+  const { power, form, tactic, ran, pace, stamina, seed } = base;
+  if (power.level === 'bad' || form.level === 'bad') return undefined;
+  const cause = findCause(result, me, tactic, stamina);
+  if (!cause) return undefined;
+  const key = causeTip(cause, ran);
+  const train = key === 'keep' && power.level !== 'good' ? slowestStep(result, me, course, training) : undefined;
+  return {
+    fact: headOf(power) + pick([CAUSE[cause], ...causeDetail(cause, result, me, pace)], seed),
+    tip: train ?? { text: TIP[key] },
+  };
+}
+
+/** レースで起きたこと（区間のタイムと、勝ったカモの力から）。 */
+function storiesOf({ field, result, me, course, powers }: Lost): Story[] {
+  const winner = result.order[0]!;
+  const names = field.map((x) => x.name);
+  const stories = result.table ? raceStories({ table: result.table, order: result.order }, me, course, names) : [];
+  if (powers[winner] === Math.max(...powers) && powers[winner] > (powers[me] ?? 0)) stories.push({ text: OUTCLASSED, words: { name: names[winner] ?? '' } });
+  return stories;
+}
+
+/** 力と調子からのわけ。調子のせいでなければ、レースで起きたことからも選ぶ（D400）。 */
+function stateReason(lost: Lost): Found {
+  const { result, me, course, training, base } = lost;
+  const { power, form, seed } = base;
+  const place = levelOf(result.order.indexOf(me) + 1, base.size);
+  const key = (power.level === 'bad' ? undefined : formFact(lost)) ?? loseFact(power.level, form.level, place);
+  const direct = LUCK_FACTS.has(key) ? 'luck' : DIRECT_TIP[key];
+  if (direct) return { fact: FACT[key], tip: { text: TIP[direct] } };
+  const tip = (TRAIN_FACTS.has(key) ? slowestStep(result, me, course, training) : undefined) ?? { text: TIP.keep };
+  const story = pick([undefined, ...storiesOf(lost)], seed);
+  return story ? { fact: headOf(power) + story.text, words: story.words, tip } : { fact: FACT[key], tip };
+}
+
+/**
+ * 作戦とペースの行（見立てと、スタミナのふりかえり）。2つが食いちがわないようにする（D400）:
+ * はじめから前に行く作戦に「力が残ったまま、届かなかった」とは言わない。最後の直線でうまくいかなかったら「合った」とは言わない。
+ */
+function tacticRow(result: ReasonResult, me: number, place: number, ran: Tactic): Pick<PlaceReason, 'tactic' | 'stamina'> {
+  const walled = (result.walled?.[me] ?? 0) > 0;
+  const said = staminaReview(result.staminaLeft?.[me] ?? 0, result.spentAt?.[me] ?? -1, place, walled);
+  const stamina = isFront(ran) && !walled && said.includes(UNSPENT_TALK) ? '' : said;
+  const level = tacticLevel(ran, result.pace ?? 'mid');
+  const failed = place > 1 && BAD_END_TALK.some((x) => stamina.includes(x));
+  return { stamina, tactic: level === 'good' && failed ? 'mid' : level };
+}
+
 /** 自分（出走表の me 番目）の着順のわけ。training は、このレースの前の調教。 */
 export function placeReason(
   field: readonly Entrant[],
@@ -225,28 +274,17 @@ export function placeReason(
   course: Course,
   weather: Weather,
   training: Training | null = null,
+  more: ReasonMore = {},
 ): PlaceReason {
   const total = courseLength(course);
-  const size = field.length;
-  const power = rankOf(
-    field.map((duck) => course.segments.reduce((sum, g) => sum + (duck.ability[g.kind] * g.len) / total, 0)),
-    me,
-  );
-  const form = rankOf(
-    field.map((duck) => duck.cond + (duck.swing ?? 0) + (likesWeather(duck.ability, weather) ? WEATHER_SPEED.fav : 0)),
-    me,
-  );
+  const powers = field.map((duck) => course.segments.reduce((sum, g) => sum + (duck.ability[g.kind] * g.len) / total, 0));
+  const forms = field.map((duck) => duck.cond + (duck.swing ?? 0) + (likesWeather(duck.ability, weather) ? WEATHER_SPEED.fav : 0));
+  const [power, form] = [rankOf(powers, me), rankOf(forms, me)];
   const ran = ranInstead(result, me) ?? field[me]?.tactic ?? 'jizai';
   const pace = result.pace ?? 'mid';
-  const tactic = tacticLevel(ran, pace);
   const place = result.order.indexOf(me) + 1;
-  const stamina = staminaReview(result.staminaLeft?.[me] ?? 0, result.spentAt?.[me] ?? -1, place, (result.walled?.[me] ?? 0) > 0);
-  const base = { size, power, form, tactic, ran, pace, stamina };
-  if (place === 1) return { ...base, fact: FACT[winFact(power.level, form.level, tactic)] };
-  // 力も調子も悪くないのに負けたら、レースの中のわけを探す
-  const cause = power.level !== 'bad' && form.level !== 'bad' ? findCause(result, me, tactic, stamina) : undefined;
-  if (cause) return { ...base, fact: `${power.level === 'good' ? STRONG_HEAD : ''}${CAUSE[cause]}`, tip: { text: TIP[causeTip(cause, ran)] } };
-  const key = loseFact(power.level, form.level, levelOf(place, size));
-  if (LUCK_FACTS.has(key)) return { ...base, fact: FACT[key], tip: { text: TIP.luck } };
-  return { ...base, fact: FACT[key], tip: (TRAIN_FACTS.has(key) ? slowestStep(result, me, course, training) : undefined) ?? { text: TIP.keep } };
+  const base = { size: field.length, power, form, ...tacticRow(result, me, place, ran), ran, pace, words: {}, seed: more.seed ?? 0 };
+  if (place === 1) return { ...base, fact: FACT[winFact(power.level, form.level, base.tactic)] };
+  const lost: Lost = { field, result, me, course, training, more, powers, forms, base };
+  return { ...base, ...(causeReason(lost) ?? stateReason(lost)) };
 }

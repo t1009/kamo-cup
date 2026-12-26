@@ -28,6 +28,18 @@ export function motivationTag(m: Motivation): string {
   return `<span class="mot m${m + 2} dot">${MOT_ARROW[m]} ${tr(MOTIVATION_LABEL[m])}</span>`;
 }
 
+/** やる気が動いた印（HTML。上がったら UP!、下がったら ↓。同じなら空）。 */
+export function moodMark(before: number, after: number): string {
+  const [kind, mark] = after > before ? ['up', 'UP!'] : ['down', '↓'];
+  return after === before ? '' : `<span class="mot-change ${kind} dot">${mark}</span>`;
+}
+
+/** 走ったあとのやる気と、その動き（HTML）。 */
+export function moodChangeHtml(before: number, after: { m: Motivation; note: string | null }): string {
+  const note = after.note ? `<div class="small mot-note">${esc(tr(after.note))}</div>` : '';
+  return `<div class="mot-row">${tr('やる気')} ${motivationTag(after.m)}${moodMark(before, after.m)}</div>${note}`;
+}
+
 /** 信頼の段のハート（TRUST_MAX こ。まだのハートは灰色）。 */
 export function trustHearts(trust: number): string {
   return Array.from({ length: TRUST_MAX }, (_, k) => px('heart', 2, { gray: k >= trust })).join('');

@@ -16,9 +16,10 @@ import {
   type Tactic,
   type Training,
 } from '../src/core/duckrace.ts';
-import { PLACE_FACTS, PLACE_TIPS, PLAN_TIPS, placeReason } from '../src/core/duckreason.ts';
+import { placeReason } from '../src/core/duckreason.ts';
+import { PLAN_TIPS, REASON_WORDS, STRONG_HEAD, TIP } from '../src/core/duckreasonwords.ts';
 import { rulesFrom } from '../src/core/duckrules.ts';
-import { placeReasonHtml } from '../src/web/duck/reason-view.ts';
+import { placeRowsHtml, placeSummaryHtml } from '../src/web/duck/reason-view.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
 
 /** 陸と水が同じ長さのコース。 */
@@ -55,6 +56,9 @@ const reason = (mine: Parameters<typeof field>[0], place: number, over: Partial<
 const level = (tactic: Tactic, pace: RaceResult['pace']) => reason({ ...MID, tactic }, 3, { pace }).tactic;
 
 const STRONG = { power: 9, cond: 0 };
+/** 力のあるカモが4着に負けたときの、くわしいほうのわけ（種が 1）。 */
+const detail = (over: Partial<RaceResult>, tactic: Tactic): string =>
+  placeReason(field({ ...STRONG, tactic }), result(4, over), 0, COURSE, 'hare', null, { seed: 1 }).fact;
 const MID = { power: 5.5, cond: 0.05 };
 const WEAK = { power: 2, cond: 0 };
 
@@ -111,7 +115,7 @@ describe('まとめの1行（D392）', () => {
     expect(reason(STRONG, 1).fact).toBe('力で勝った');
     expect(reason({ power: 2, cond: 0.3 }, 1).fact).toBe('今日は調子のよさで勝てた');
     // 力が下のほうでも勝つことがある。「まんなか」とは言わない
-    expect(reason(WEAK, 1).fact).toBe('レースの流れをつかんで勝った');
+    expect(reason(WEAK, 1).fact).toBe('運も味方して勝った');
   });
 
   it('力が足りなくても上位なら、負けたわけにしない', () => {
@@ -120,9 +124,9 @@ describe('まとめの1行（D392）', () => {
 
   it('途中の出来事は、足が止まったものだけをわけにする。追い風の突風は言わない（レビューの指摘）', () => {
     expect(factWith({})).toBe('力はあった。途中で足が止まったのが響いた');
-    expect(factWith({ helped: true })).toBe('勝てる力はある。今日はレースの流れが向かなかった');
+    expect(factWith({ helped: true })).toBe('力は上のほうだった。今日は運がなかった');
     // 汗は、びくびくしているだけのこともある。飛び立つのをためらったときだけ
-    expect(factWith({ kind: 'sweat' })).toBe('勝てる力はある。今日はレースの流れが向かなかった');
+    expect(factWith({ kind: 'sweat' })).toBe('力は上のほうだった。今日は運がなかった');
     expect(factWith({ kind: 'sweat', slowed: true })).toBe('力はあった。途中で足が止まったのが響いた');
   });
 
@@ -142,6 +146,25 @@ describe('まとめの1行（D392）', () => {
     });
     expect(reason(STRONG, 5, { spentAt: [-1], staminaLeft: [0.9], walled: [4] }).fact).toBe('力はあった。前が壁になって抜け出せなかった');
     expect(reason(STRONG, 5, { spentAt: [-1], staminaLeft: [0.9], walled: [0] }).fact).toBe('力はあった。仕掛けが遅れて届かなかった');
+  });
+
+  it('種があれば、足が止まったわけ・ペースに合わなかったわけを、くわしく言う（D400）', () => {
+    expect(detail({ effects: [{ i: 0, kind: 'maigo', from: 5, to: 9 }] }, 'jizai')).toBe('力はあった。道に迷って、足が止まった');
+    expect(detail({ pace: 'high' }, 'nige')).toBe('力はあった。前の争いに加わって、力を使いすぎた');
+    expect(detail({ pace: 'slow' }, 'oikomi')).toBe('力はあった。ゆっくりの流れで、前のカモに逃げきられた');
+  });
+
+  it('やる気が低くて調子が悪かったら、やる気の話をする（D400）', () => {
+    expect(placeReason(field({ power: 9, cond: -0.5 }), result(4), 0, COURSE, 'hare', null, { gloomy: true })).toMatchObject({
+      fact: 'やる気が低くて、力を出しきれなかった',
+      tip: { text: 'やる気は、好物と勝ちで上がる' },
+    });
+  });
+
+  it('同じ力のカモに負けても、相手の力が上だったとは言わない（D400）', () => {
+    const all = field({ power: 7, cond: 0 });
+    const facts = [0, 1, 2, 3].map((seed) => placeReason(all, { ...result(2), order: [5, 0, 1, 2, 3, 4] }, 0, COURSE, 'hare', null, { seed }).fact);
+    expect(facts.join(' ')).not.toContain('ひとつ上だった');
   });
 
   it('作戦を忘れて合わなかったときは、選び方のせいにしない。忘れない「自在」をすすめる（D393）', () => {
@@ -171,7 +194,7 @@ describe('まとめの1行（D392）', () => {
       const me = all.findIndex((entrant) => entrant.isPlayer);
       const { fact } = placeReason(all, raced, me, option.course, option.weather);
       seen.add(fact);
-      expect(PLACE_FACTS).toContain(fact);
+      expect(REASON_WORDS).toContain(fact.replace(STRONG_HEAD, ''));
       if (raced.order[0] === me) expect(fact).not.toMatch(/足りない|足りなかった|悪かった|合わなかった|響いた|ばてた|壁|届かなかった/);
       else expect(fact).not.toMatch(/勝った|勝てた/);
       // 追い風に乗ったときだけなら、足が止まったとは言わない
@@ -232,37 +255,30 @@ describe('次の一手（D393。10組のレビューの「わけは分かった�
 describe('画面（D392）', () => {
   it('3つの行と、まとめの1行。引退したカモには「次は」のすすめを出さない', () => {
     const r = reason({ power: 2, cond: -0.3, tactic: 'nige' }, 6);
-    const html = placeReasonHtml(r, COURSE, { place: '6着', retired: false });
+    const html = placeSummaryHtml(r, { place: '6着', retired: false }) + placeRowsHtml(r, COURSE, false);
     expect(html).toContain('6着のわけ');
     expect(html.match(/data-why=/g)).toHaveLength(3);
     expect(html).toContain('6番目');
     expect(html).toContain('data-why-tip');
-    expect(placeReasonHtml(r, COURSE, { place: '6着', retired: true })).not.toContain('data-why-tip');
+    expect(placeSummaryHtml(r, { place: '6着', retired: true })).not.toContain('data-why-tip');
   });
 
   it('次の一手は、区間と調教の名前を入れて出す（D393）', () => {
     const r = { ...reason(WEAK, 5), tip: { text: '遅かったのは{s}（{n}位）。次は{t}で伸ばそう', section: 'swim' as const, rank: 6 } };
-    expect(placeReasonHtml(r, COURSE, { place: '5着', retired: false })).toContain('遅かったのは水（6位）。次は泳ぎこみで伸ばそう');
+    expect(placeSummaryHtml(r, { place: '5着', retired: false })).toContain('遅かったのは水（6位）。次は泳ぎこみで伸ばそう');
   });
 
   it('競馬を知らない人にも分かる言葉で書く（D393。「自在」「ハイ」「脚を余した」が分からない）', () => {
-    const html = placeReasonHtml(reason({ ...MID, tactic: 'jizai' }, 5, { pace: 'high', spentAt: [-1], staminaLeft: [0.9] }), COURSE, {
-      place: '5着',
-      retired: false,
-    });
+    const html = placeRowsHtml(reason({ ...MID, tactic: 'jizai' }, 5, { pace: 'high', spentAt: [-1], staminaLeft: [0.9] }), COURSE, false);
     expect(html).toContain('自在（おまかせ）で走った');
     expect(html).toContain('速い流れ（ハイペース）');
     expect(html).not.toMatch(/脚を余|ペースは「/);
-  });
-
-  it('まとめとすすめに、英語がある', () => {
-    expect([...PLACE_FACTS, ...PLACE_TIPS].filter((s) => EN[s] === undefined)).toEqual([]);
   });
 });
 
 describe('3枚の札の日の、次の一手（D397）', () => {
   it('なくなった調教選びと作戦の名前を言わず、札とボタンの名前で言う', () => {
-    const words = PLACE_TIPS.map((x) => PLAN_TIPS[x] ?? x);
+    const words = Object.values(TIP).map((x) => PLAN_TIPS[x] ?? x);
     for (const x of words) expect(x).not.toMatch(/\{t\}|自在|先行|作戦も/);
     expect(words.join('')).toContain('「きたえる」');
     expect(words.join('')).toContain('「まんなか」');

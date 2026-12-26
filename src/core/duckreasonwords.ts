@@ -1,0 +1,137 @@
+/**
+ * 着順のわけ（duckreason.ts。D392）の言葉。まとめ・レースの中のわけ・次の一手と、その言いかえ（D400。持ち主の「バリエーションは豊富に」）。
+ * 文を足すときは、画面の英語（src/web/duck/strings-en.ts）も足す。
+ */
+import { hashSeed, type EffectKind } from './duckrace.ts';
+
+/** まとめの1行に使う文。 */
+export const FACT = {
+  winBoth: '力も調子も上だった',
+  winPower: '力で勝った',
+  winPowerOnly: '調子が悪くても、力で勝った',
+  winForm: '今日は調子のよさで勝てた',
+  winTactic: '作戦がペースに合って勝てた',
+  winLuck: '運も味方して勝った',
+  upForm: '力は足りなくても、調子のよさで上位に入った',
+  upFlow: '力は足りなくても、上位に入った',
+  lackBoth: '力も調子も足りなかった',
+  lackPower: 'まだ力が足りない',
+  lackForm: '力は足りていた。今日は調子が悪かった',
+  badForm: '今日は調子が悪かった',
+  lackLuck: '力は上のほうだった。今日は運がなかった',
+  middle: '力も調子も、まんなかくらいだった',
+  formOnly: '調子はよかった。もう少し力がほしい',
+  tired: 'きたえた疲れが残っていた',
+  gloomy: 'やる気が低くて、力を出しきれなかった',
+} as const;
+export type FactKey = keyof typeof FACT;
+
+/** 力が足りていた（まんなかより上の）カモが負けた、レースの中のわけ。 */
+export const CAUSE = {
+  trip: '転んだのが響いた',
+  slowed: '途中で足が止まったのが響いた',
+  late: '出遅れたのが響いた',
+  forgot: '作戦を忘れて、ペースに合わなかった',
+  tactic: '作戦がペースに合わなかった',
+  faded: '最後にばてた',
+  walled: '前が壁になって抜け出せなかった',
+  unspent: '仕掛けが遅れて届かなかった',
+} as const;
+export type CauseKey = keyof typeof CAUSE;
+
+/** 足が止まった出来事ごとの、くわしい言い方。 */
+export const SLOWED_BY: Partial<Record<EffectKind, string>> = {
+  pan: 'パンくずに気をとられて、足が止まった',
+  maigo: '道に迷って、足が止まった',
+  slip: 'すべって、足が止まった',
+  gust: '突風にあおられて、足が止まった',
+  sweat: '飛び立つのをためらって、足が止まった',
+};
+/** 作戦が合わなかったときの、ペースごとのくわしい言い方（前へ行ってハイ・後ろから行ってスロー）。 */
+export const PACE_MISS = { high: '前の争いに加わって、力を使いすぎた', slow: 'ゆっくりの流れで、前のカモに逃げきられた' } as const;
+
+/** レースで起きたこと（src/core/duckracestory.ts）。{s} は区間、{name} は勝ったカモ、{n} は秒。 */
+export const STORY = {
+  led: '{s}の手前までは先頭だった。最後に抜かれた',
+  chased: '最後の{s}で追い上げたが、届かなかった',
+  dropped: '最後の{s}で、順位を落とした',
+  close: '{name}まで、あと{n}秒だった',
+  tie: '{name}とほとんど同時。くちばしの差だった',
+  gap: '{s}の区間で、{name}に{n}秒離された',
+} as const;
+/** 勝ったカモの力が、出走したカモの中でいちばん上だったとき。 */
+export const OUTCLASSED = '{name}の力が、ひとつ上だった';
+
+/** 力が上のほうだったカモの、わけの前につける。 */
+export const STRONG_HEAD = '力はあった。';
+
+/** 次の一手（D393。「得意な区間のコースへ」と言っても、得意がまだ「？」で決められなかったので、見えたことから1つだけ名指しする）。 */
+export const TIP = {
+  train: '遅かったのは{s}（{n}位）。次は{t}で伸ばそう',
+  avoid: '遅かったのは{s}（{n}位）。次は、{s}が短いか、ないコースへ',
+  luck: '調子はレースごとに変わる。次は戻るかも',
+  keep: '育て方はこのままで。次は勝てるかも',
+  accident: 'ハプニングは、どのカモにもときどき起きる。育て方はこのままで',
+  forgot: '「自在」なら、作戦を忘れることがない',
+  pace: '次は、予想ペースを見て作戦を選ぼう',
+  back: '前で飛ばすと、ばてやすい。次は、後ろから行く作戦も',
+  front: '後ろから行くと、届かないことがある。次は「先行」も',
+  rest: '疲れは今日だけ。次は「勝ちにいく」',
+  cheer: 'やる気は、好物と勝ちで上がる',
+} as const;
+export type TipKey = keyof typeof TIP;
+/** 3枚の札の日（版19。D397）の言いかえ（調教と6つの作戦は選ばないので、札とボタンの名前で言う）。 */
+export const PLAN_TIPS: Readonly<Record<string, string>> = {
+  [TIP.train]: '遅かったのは{s}（{n}位）。力をつけるなら「きたえる」',
+  [TIP.avoid]: '遅かったのは{s}（{n}位）。もう一度「きたえる」か、得意なコースへ',
+  [TIP.keep]: 'いい走りはできている。この調子で、次のレースへ',
+  [TIP.forgot]: '「まんなか」なら、作戦を忘れることがない',
+  [TIP.back]: '前で飛ばすと、ばてやすい。次は「後ろから」も',
+  [TIP.front]: '後ろから行くと、届かないことがある。次は「前へ」も',
+};
+
+/** 言いかえ（もとの文 → ほかの言い方）。意味は変えない。 */
+const VARIANTS: Readonly<Record<string, readonly string[]>> = {
+  [FACT.winBoth]: ['力も調子もそろった、文句なしの勝ち'],
+  [FACT.winPower]: ['力の差を見せて勝った'],
+  [FACT.winForm]: ['調子の波に乗って勝てた'],
+  [FACT.winLuck]: ['いろいろかみ合って勝った'],
+  [FACT.upForm]: ['調子のよさで、力の差をうめた'],
+  [FACT.upFlow]: ['力の差があっても、よくねばった'],
+  [FACT.lackBoth]: ['力も調子も、まわりに届かなかった'],
+  [FACT.lackPower]: ['まわりのカモのほうが、力が上だった', 'このクラスで勝つには、もうひと伸びほしい'],
+  [FACT.lackForm]: ['力はあるのに、今日は調子の波が下だった', '実力を出しきれない日だった'],
+  [FACT.badForm]: ['今日は調子の波が下だった', '今日は元気が出なかった'],
+  [FACT.lackLuck]: ['勝っていてもおかしくない力だった。今日は運がなかった', '力は負けていない。今日は運が向かなかった'],
+  [FACT.middle]: ['大きな弱みはないが、決め手もなかった'],
+  [FACT.formOnly]: ['調子のよさだけでは、勝ちきれなかった'],
+  [FACT.tired]: ['練習の疲れで、いつもの足が出なかった'],
+  [FACT.gloomy]: ['やる気が出ない日だった'],
+  [CAUSE.trip]: ['転んで、遅れを取りもどせなかった'],
+  [CAUSE.late]: ['スタートで置いていかれた'],
+  [CAUSE.faded]: ['最後は、足が残っていなかった'],
+  [CAUSE.walled]: ['前がふさがって、力を出しきれなかった'],
+  [CAUSE.unspent]: ['まだ走れるうちに、ゴールが来た'],
+  [OUTCLASSED]: ['{name}が強かった'],
+  [STORY.gap]: ['{s}で{name}についていけず、{n}秒差がついた'],
+  [STORY.chased]: ['最後の{s}で前にせまったが、ゴールが先だった'],
+  [TIP.luck]: ['調子の波は運しだい。気にしなくていい'],
+  [TIP.accident]: ['運が悪かっただけ。気にせず、次へ'],
+  [TIP.rest]: ['きたえた分は残っている。次は「勝ちにいく」'],
+  [PLAN_TIPS[TIP.train]!]: ['{s}が足を引っぱった（{n}位）。「きたえる」で力をつけよう'],
+  [PLAN_TIPS[TIP.keep]!]: ['育て方は合っている。次は勝てるかも'],
+};
+
+/** 言いかえを1つ選ぶ（同じ文と種なら、いつも同じ）。画面を開き直しても、文が変わらない。 */
+export function vary(text: string, seed: number): string {
+  const all = [text, ...(VARIANTS[text] ?? [])];
+  // わけを選ぶ種（duckreason.ts の pick）と同じ進み方だと、いつも同じ組み合わせになるので、別の種にする
+  return all[seed ? hashSeed(`vary:${String(seed)}`) % all.length : 0]!;
+}
+
+/** わけと次の一手の、すべての文（英語があるかを確かめるため）。 */
+export const REASON_WORDS: readonly string[] = [
+  ...[FACT, CAUSE, SLOWED_BY, PACE_MISS, STORY, TIP, PLAN_TIPS].flatMap((x) => Object.values(x)),
+  OUTCLASSED,
+  ...Object.values(VARIANTS).flat(),
+];

@@ -1123,21 +1123,25 @@ table.album-list td {
   margin-block: 4px;
 }
 /* 結果の区間タイムの表は、たたんでおく（ふりかえりを先に読む） */
-details.splits-box summary {
+details.splits-box summary,
+details.result-more summary {
   cursor: pointer;
   font-size: 14px;
   color: var(--cream);
   list-style: none;
   padding: 8px 0;
 }
-details.splits-box summary::before {
+details.splits-box summary::before,
+details.result-more summary::before {
   content: '＋ ';
   color: var(--yellow);
 }
-details.splits-box[open] summary::before {
+details.splits-box[open] summary::before,
+details.result-more[open] summary::before {
   content: '－ ';
 }
-details.splits-box[open] summary {
+details.splits-box[open] summary,
+details.result-more[open] summary {
   margin-bottom: 8px;
 }
 .saved-line {
@@ -1998,9 +2002,12 @@ a.go {
 .vs-menu .btn:first-child {
   margin-top: 0;
 }
+.nav-small {
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+}
 .nav-small .btn {
-  font-size: 16px;
-  padding: 8px 6px;
+  font-size: 14px;
+  padding: 8px 4px;
 }
 .rest-box h2 {
   margin-bottom: 4px;
@@ -2641,6 +2648,10 @@ body.big #app .form-note {
 .net-bar.offline {
   box-shadow: inset 0 4px 0 0 var(--stone);
 }
+/* 下に帯（つながらない・新しい版・思わぬエラー）が出ているあいだは、画面の下にとめたボタンを、帯の上へよける（D400） */
+body:has(> .net-bar, > .crash) #app :is(.go-dock, [data-sides]) {
+  inset-block-end: 76px;
+}
 @media (prefers-reduced-motion: reduce) {
   .net-busy i {
     animation: none;
@@ -2699,6 +2710,19 @@ body.big #app .form-note {
   .go:not(:disabled):hover,
   .snd:hover {
     transform: translateY(-2px);
+  }
+  /* 浮いた 2px のすきまも、ボタンのうちにする。下のふちにマウスがあると、浮く・もどるをくり返してふるえるため（D400） */
+  .btn:not(:disabled):hover::after,
+  .go:not(:disabled):hover::after,
+  .snd:hover::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    block-size: 2px;
+  }
+  /* 音のボタンは 2px の枠線があるので、その外まで */
+  .snd:hover::after {
+    inset-block-start: calc(100% + 2px);
   }
   .chip:not(:disabled):hover,
   .race-opt:hover {
@@ -3426,10 +3450,17 @@ details.how-more[open] {
   margin-block-start: 4px;
   color: var(--yellow);
 }
-.why-sum {
-  margin-block-start: 12px;
-  padding-block-start: 10px;
-  border-block-start: 2px solid var(--stone);
+.result-more .why,
+.result-more .review {
+  margin-block-end: 12px;
+}
+/* 成長の型（D400）。出走前では、ようすの1行のすぐ下 */
+.growth-line b {
+  color: var(--yellow);
+  font-weight: 400;
+}
+main > .growth-line {
+  margin: 8px 16px 0;
 }
 
 /* 出走前の3枚の札（D397）。レースの欄（札と同じ中身）と、欄の番号は出さない */
@@ -3507,7 +3538,12 @@ details.how-more[open] {
 .plan-card .risk-line {
   margin: 0;
 }
-/* 作戦の3つのボタン（D397） */
+/* 作戦の3つのボタン（D397）。相手を見てから押せるように出走表の下に置き、画面の下にとめる（D400） */
+[data-sides] {
+  position: sticky;
+  inset-block-end: 4px;
+  z-index: 5;
+}
 .sides {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

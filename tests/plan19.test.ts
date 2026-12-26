@@ -8,6 +8,7 @@ import { PLAN_EFFECT } from '../src/core/duckplanrules.ts';
 import { trustOf } from '../src/core/duckmemo.ts';
 import { advance, newCareer, raceOptions, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
 import { dayBeforeRules, rulesFrom } from '../src/core/duckrules.ts';
+import { planCardsHtml } from '../src/web/duck/plan-view.ts';
 import { pageHtml } from '../src/web/duck/pages.ts';
 import { replayTurns } from '../src/server/kamo.ts';
 import { playTurn, prepareTurn, validChoice, type TurnChoice } from '../src/core/duckturn.ts';
@@ -215,5 +216,16 @@ describe('作戦の3つのボタン（D397）', () => {
       expect(page(DAY)).not.toMatch(gone);
       expect(page(dayBeforeRules(19))).toMatch(gone);
     }
+  });
+});
+
+describe('札に出す、引きかえ（D400）', () => {
+  it('きたえるの札は、チャンスの日も「疲れて負けやすい」を出す', () => {
+    const c = at('maiden');
+    const cards = planCards(c, KEY).map((card) => ({ card, gain: cardGain(c, card), head: '', course: '', fit: '', favorite: '', risk: '' }));
+    const usual = planCardsHtml(cards, null, null);
+    const chance = planCardsHtml(cards, { kind: 'kotsu', section: 'run' }, null);
+    for (const html of [usual, chance]) expect(html).toContain('練習で疲れて、今日は負けやすい');
+    expect(chance).toContain('のコツをつかみそう！');
   });
 });

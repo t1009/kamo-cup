@@ -34,6 +34,7 @@ describe('英語の辞書', () => {
       'food-fit.ts',
       'pace-hint.ts',
       'favorite-view.ts',
+      'growth-view.ts',
       'plan-view.ts',
       'nest-view.ts',
       'memo-view.ts',
