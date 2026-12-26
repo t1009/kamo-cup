@@ -1590,7 +1590,7 @@
   },
   "src/web/duck/main.ts": {
     "complexity": {
-      "count": 12
+      "count": 11
     },
     "max-lines": {
       "count": 1
@@ -1605,10 +1605,10 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 193
+      "count": 192
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 136
+      "count": 135
     },
     "sonarjs/no-redundant-optional": {
       "count": 2

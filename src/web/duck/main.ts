@@ -21,7 +21,7 @@ import { playRate, playSpeed } from './race-speed.ts';
 import { oonigeCheckHtml, paceHintHtml } from './pace-hint.ts';
 import { fitFood, foodFitLine, foodGrowLine } from './food-fit.ts';
 import { TACTIC_PLAIN } from './tactic-words.ts';
-import { motivationChangeText, pipsHtml, ptsHtml } from './stage-view.ts';
+import { motivationChangeText, ptsHtml } from './stage-view.ts';
 import { growMarks, growthNews, mateOf, practiceFeel, practiceHtml, practiceTag } from './practice-view.ts';
 import { pendingRuns, setPendingRuns } from './pending-runs.ts';
 import { postRun, type Saved } from './run-post.ts';
@@ -1770,7 +1770,7 @@ function eggScreen(): void {
     <div class="btns">${online ? `<button class="btn dot" data-week>${tr('今日の順位')}</button><button class="btn dot" data-shop>${tr('お店')} <span data-pt>${wallet ? `${wallet.pt} pt` : ''}</span></button>` : ''}<button class="btn dot" data-predict>${tr('予想する')}</button></div>`
     }${dateParam ? `<div class="btns">${tr('<button class="btn dot" data-next-day>別の日の卵</button>')}</div>` : ''}
     <details class="frame tips"><summary class="dot">${tr('遊び方とコツ')}</summary>
-      <div class="small">${tr('毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ（1・2戦目で勝てば重賞へ）。重賞（G3・G2）で賞金をためると G1。G1 を勝つと KAMO CUP の出走権（最後の1戦）。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。衰えきっても引退。引退のあと、読み当てと引退カード。')}</div>
+      <div class="small">${tr('毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ。重賞（G3・G2）で賞金をためると G1。G1 を勝つと KAMO CUP の出走権（最後の1戦）。L・重賞は4着以下3連続・未勝利は7〜9戦（成長の型で変わる）で引退。衰えきっても引退。引退のあと、読み当てと引退カード。')}</div>
       <ol class="guide"><li><b>${tr(v14On(date) ? '得意な区間があるコース' : '得意な区間が長いコース')}</b>${tr('を選ぶ（読みメモの「合いそう」を見る）')}</li>
         <li>${tr('調教は、そのコースで')}<b>${tr(v14On(date) ? '通る区間' : 'いちばん長い区間')}</b>${tr('が効きやすい。前と同じ調教は、あきてやる気が下がる')}</li>
         <li><b>${tr('好物')}</b>${tr('でやる気が上がる。同じエサが続くとすねる。とくべつなエサは札の「使いどき」に')}</li>
@@ -3330,7 +3330,7 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
     <div class="intro">${myDuck(c.look, DUCK_SCALE_INTRO, up ? 'joy' : down ? 'sad' : 'run1')}</div>
     <section class="frame small center">${
       down
-        ? `${placeStr(place)}${tr('。')}${tr('{n}戦目までに重賞で勝てなかったので、L に下がりました。L で勝てば、また重賞へ', { n: STAKES_TRIAL_LAST })}${c.earn ? `<br>${tr('重賞でためた「G1 まで」は、なくなりません')}${pipsHtml(c, null)}` : ''}`
+        ? `${placeStr(place)}${tr('。')}${tr('{n}戦目までに重賞で勝てなかったので、L に下がりました。L で勝てば、また重賞へ', { n: STAKES_TRIAL_LAST })}`
         : up
           ? `${(() => {
               const r = c.races[c.races.length - 1];

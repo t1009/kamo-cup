@@ -28,7 +28,7 @@ describe('画面のおまかせと同じ選び方（D365）', () => {
 
   it('コツの日に教わった苦手も、画面と同じく読みメモに入れる（D393）', () => {
     const c = Array.from({ length: KEYS }, (_, k) => `story-${String(k)}`)
-      .map((key) => playTurn(newCareer(rulesFrom(15), key), key, screenPick(newCareer(rulesFrom(15), key), key)).career)
+      .map((key) => playTurn(newCareer(rulesFrom(16), key), key, screenPick(newCareer(rulesFrom(16), key), key)).career)
       .find((x) => x.stage !== 'retired' && practiceOf(x)?.kind === 'kotsu')!;
     const p = practiceOf(c)!;
     if (p.kind !== 'kotsu') throw new Error('コツの日のカモがいない');

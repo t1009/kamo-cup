@@ -8,7 +8,8 @@
  */
 
 import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
-import { DEMOTE_RULES, RULES, rulesFor, rulesOf } from './duckrules.ts';
+import { cpuSumsFor, FIELD_BALANCE_RULES, type CpuSums } from './duckcpusum.ts';
+import { LADDER_RULES, RULES, rulesFor, rulesOf } from './duckrules.ts';
 import { beginnerEase } from './duckease.ts';
 import { GRADED_WINNER_OUT_PLACE, gradedOutNeed, gradedOutRun, gradedStreakRule, wonGraded } from './duckretire.ts';
 import { WAZA50_RULES, WAZA_NAME, hasNewWaza, isRareWaza, kotsuPick, pickWaza, wazaCondV11, wazaScene, wazaSpeedV11 } from './duckwaza.ts';
@@ -482,13 +483,6 @@ const CPU_FLOOR = 0.2;
  */
 const CPU_APT_V4 = { floor: 0.6 } as const;
 /**
- * 版4の CPU の区間の適性の合計の平均（クラスの強さ。版3の CPU の平均にそろえる。版3は上限で削られた分だけ平均が下がっていた）。
- * 合計は、この平均の切り捨てか切り上げのどちらか（平均がちょうどになる割合で）。クラスごと。
- */
-const CPU_SUM_V4: Record<Exclude<Stage, 'retired'>, number> = { maiden: 17, yosen: 19.9, junkessho: 20.4, g2: 21.55, kessho: 23.75 };
-/** CPU の強さをそろえ、その日の調子のぶれを大きくする決まりの版（D273）。 */
-export const FIELD_BALANCE_RULES = 4;
-/**
  * その日の調子のぶれ（D273。決まりの版4から）: 出走表の全員の調子に、レースごとに足す乱れの大きさ（3つの乱数の和で山なりに。±DAY_SWING×3 まで）。
  * 能力の差がそのまま着順になりすぎていた（いちばん人気の勝率 68%）のを、46〜53% くらいに。出走前の表情は、この調子を手がかりにする。
  */
@@ -513,12 +507,13 @@ function cpuSum(roll: number, level: number, v4Mean: number | undefined): number
  * @param level 0 = 弱い相手、1 = 強い相手
  * @param fixedSum 区間の適性の合計（卵は一定にして、当たり外れの日をつくりすぎない）
  * @param leans 寄せる区間（血統。親の得意な区間ごとに重みを PARENT_LEAN だけ足す。D128）
- * @param balanced 決まりの版4の CPU（D273。強さの幅と片寄りをおさえる）
+ * @param sums 決まりの版4からの CPU（D273。強さの幅と片寄りをおさえる）の、クラスごとの合計の平均
  */
-export function makeAbility(r: () => number, level: number, fixedSum?: number, leans: readonly Section[] = [], balanced = false): Ability {
+export function makeAbility(r: () => number, level: number, fixedSum?: number, leans: readonly Section[] = [], sums?: CpuSums): Ability {
+  const balanced = sums !== undefined;
   // クラスは、強さ（OPPONENT_LEVEL）から引く
-  const cls = balanced ? (Object.keys(OPPONENT_LEVEL) as (keyof typeof OPPONENT_LEVEL)[]).find((k) => OPPONENT_LEVEL[k] === level) : undefined;
-  const v4Mean = cls ? CPU_SUM_V4[cls] : undefined;
+  const cls = sums ? (Object.keys(OPPONENT_LEVEL) as (keyof typeof OPPONENT_LEVEL)[]).find((k) => OPPONENT_LEVEL[k] === level) : undefined;
+  const v4Mean = sums && cls ? sums[cls] : undefined;
   // 合計のでたらめは、卵（fixedSum）では引かない（乱数の並びを前のままに）
   const sum = fixedSum ?? cpuSum(r(), level, v4Mean);
   const floor = fixedSum ? EGG_FLOOR : balanced ? CPU_APT_V4.floor : CPU_FLOOR;
@@ -2143,7 +2138,7 @@ export function prizePt(date: string, eggNo: number, prize: number): number {
 
 /**
  * 早く勝ったら重賞へ・勝てなければ L へ（D224。持ち主の「1-2戦目で勝つと重賞クラスに上がれるように。競馬の2歳、3歳戦みたいな印象」
- * 「3,4,5戦目で勝てなかったら6戦目からはLに降格」）。決まりの版3（2026-11-23 の卵）から。
+ * 「3,4,5戦目で勝てなかったら6戦目からはLに降格」）。決まりの版3（2026-11-23 の卵）から、版15まで（版16は、全員が L を通る。D394）。
  */
 const EARLY_STAKES_RULES = 3;
 /** この戦目までに未勝利戦を勝てば、L をとばして重賞へ（戦）。 */
@@ -2153,7 +2148,7 @@ export const STAKES_TRIAL_LAST = 5;
 
 /** 早く勝ったら重賞へ（D224）の決まりの日か。 */
 export function earlyStakesRules(c: Pick<Career, 'date' | 'eggNo'>): boolean {
-  return rulesOf(c) >= EARLY_STAKES_RULES;
+  return rulesOf(c) >= EARLY_STAKES_RULES && rulesOf(c) < LADDER_RULES;
 }
 
 /**
@@ -2489,7 +2484,7 @@ export function train(a: Ability, t: Training): Ability {
 
 /** 調教で育つ分（ずっと残る）。走った数で差がつきすぎないよう小さくする。 */
 export const GROW_PER_TRAINING = 0.25;
-/** クラスが変わったときに、全部の区間が伸びる分（自信がつく。早く勝ち上がっても損をしないように。L へ下がったときも伸びるのは、戻りやすいように残してある。D393）。 */
+/** 勝ち上がったときに、全部の区間が伸びる分（自信がつく。早く勝ち上がっても損をしないように）。 */
 export const GROW_ON_STAGE_UP = 0.5;
 
 /**
@@ -3171,7 +3166,7 @@ export function nextField(
       continue;
     }
     // 能力・調子・見た目を先に引き、名前は別の乱数で選ぶ（自分のカモの名前で、相手の強さが変わらないように）
-    const ability = makeAbility(r, level, undefined, [], balanced);
+    const ability = makeAbility(r, level, undefined, [], cpuSumsFor(rulesOf(c)));
     // はじめの数戦（版10。D344）は、CPU の調子を下げる（乱数の引き方は変えない）
     const cond = (r() - RAND_CENTER) * CPU_COND_SPREAD - beginnerEase(c, grade);
     const look = Math.floor(r() * LOOK_COUNT);
@@ -3407,7 +3402,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     const out = resultRetire && wonGraded(c.races) ? gradedOutRun(races) >= gradedOutNeed(c.date) || (gradedStreakRule(c.date) && streakOut) : streakOut;
     if (trial && stage === 'junkessho' && races.length === STAKES_TRIAL_LAST && !wonSincePromotion(races)) {
       stage = 'yosen';
-      if (rulesOf(c) < DEMOTE_RULES) earn = 0;
+      earn = 0;
     }
     // 衰えきる最後の1戦で G1 を勝ったら、引退の前に KAMO CUP の1戦だけ走れる（D265）
     const lastG1 =
@@ -3467,7 +3462,9 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   let ability = grown;
   // 版2: 成長の型の peak 戦を過ぎると、1戦ごとに衰える
   if (v2 && races.length > GROWTH[growthOf(c)].peak) ability = shiftSections(ability, -DECLINE_PER_RACE);
-  if (stage !== c.stage && stage !== 'retired') {
+  // 版15までの L への降格でも true（やる気と能力が上がる。古い卵の再現のため、わざとそのまま。D394）
+  const stageUp = stage !== c.stage && stage !== 'retired';
+  if (stageUp) {
     ability = {
       ...ability,
       run: Math.min(APT_MAX, ability.run + GROW_ON_STAGE_UP),
@@ -3475,7 +3472,6 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       fly: Math.min(APT_MAX, ability.fly + GROW_ON_STAGE_UP),
     };
   }
-  const stageUp = stage !== 'retired' && (rulesOf(c) >= DEMOTE_RULES ? classIndex(stage) > classIndex(c.stage) : stage !== c.stage);
   const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp, rec.clues?.size, { ability: c.ability, rec }).m;
   const learned = canLearn ? learnWaza(c, rec) : [];
   const cured = kuseCured(c, rec);
@@ -3487,7 +3483,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   };
   const kuse = cured.length ? { kuse: (c.kuse ?? []).filter((k) => !cured.includes(k)) } : {};
   // クラスが上がる・下がったら数え直す（引退したときは、そのままにして理由のひとことに使う）
-  if (stage !== c.stage && stage !== 'retired') outRun = 0;
+  if (stageUp) outRun = 0;
   const run = rulesOf(c) >= OUT_RUN_RULES ? { outRun } : {};
   return { ...c, ...kuse, ...run, races: [...c.races, last], stage, prize, endReason, ability, motivation, waza: [...(c.waza ?? []), ...learned], earn, peak };
 }

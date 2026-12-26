@@ -16,15 +16,15 @@ export function motivationChangeText(place: number, diff: number): string {
  */
 export function ptsHtml(c: Career, gained: number | null): string {
   const stage = c.stage;
-  // 決まりの版3から、1・2戦目の未勝利戦は勝てば L をとばして重賞へ（D224）。そのときは「1着で重賞へ」（D275）
+  // 決まりの版3から版15まで、1・2戦目の未勝利戦は勝てば L をとばして重賞へ（D224）。そのときは「1着で重賞へ」（D275）
   const next = stage === 'maiden' && earlyStakesRules(c) && c.races.length < EARLY_STAKES_RACES ? 'junkessho' : CLASS_ORDER[classIndex(stage) + 1]!;
   if (stage === 'maiden' || stage === 'yosen')
-    return `<div class="small pts-row"><span class="dot">${tr('上がるには')}</span><span>${tr('1着で {cls} へ', { cls: next === 'junkessho' && stage === 'maiden' ? tr('重賞') : tr(CLASS_LABEL[next]) })}</span></div>${c.earn ? pipsHtml(c, gained) : ''}`;
+    return `<div class="small pts-row"><span class="dot">${tr('上がるには')}</span><span>${tr('1着で {cls} へ', { cls: next === 'junkessho' && stage === 'maiden' ? tr('重賞') : tr(CLASS_LABEL[next]) })}</span></div>`;
   return stage === 'junkessho' ? pipsHtml(c, gained) : '';
 }
 
-/** 重賞でためた収得賞金の「G1 まで ●●○ あと1」。L へ降格しても残る（D393）。 */
-export function pipsHtml(c: Career, gained: number | null): string {
+/** 重賞でためた収得賞金の「G1 まで ●●○ あと1」。 */
+function pipsHtml(c: Career, gained: number | null): string {
   const have = Math.min(G1_LINE, c.earn ?? 0);
   const pips = Array.from({ length: G1_LINE }, (_, k) => `<i class="${k < have ? 'on' : ''}"></i>`).join('');
   const color = gained ? 'hit' : 'muted';

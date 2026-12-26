@@ -1900,7 +1900,7 @@ a.go {
   flex-wrap: wrap;
   margin-top: 4px;
 }
-/* まん中にそろえた枠（L へ下がった・勝ち上がりの画面）では、まん中に */
+/* まん中にそろえた枠（クラスの合間の画面）では、まん中に */
 .center > .pts-row {
   justify-content: center;
 }

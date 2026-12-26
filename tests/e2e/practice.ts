@@ -33,7 +33,9 @@ async function practiceFlow(width: number, kind: 'kotsu' | 'awase'): Promise<voi
     await page.goto(`${BASE}/duck.html`);
     await page.click('[data-run]', { timeout: 20_000 });
     await page.waitForSelector('[data-practice-event]', { timeout: 20_000 });
-    if ((await page.getAttribute('[data-practice-event]', 'data-practice-event')) === kind) break;
+    // 鍛えた区間があるコースが、格上の札にしかないカモはとばす。L の2戦目の札は、その日のみんなが同じ（D394）
+    if ((await page.getAttribute('[data-practice-event]', 'data-practice-event')) === kind && (await page.locator('[data-practice-course]').count()) === 1)
+      break;
   }
   assert.equal(await page.locator('[data-practice]').count(), kind === 'kotsu' ? 1 : 3);
   assert.match((await page.textContent('[data-practice-event]')) ?? '', kind === 'kotsu' ? /苦手.*伸びが 400%UP/s : /併せ鴨.*伸びが 150%UP/s);

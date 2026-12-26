@@ -14,8 +14,8 @@ const DATE_LEN = 10;
 /** クラスごとの短い距離（コース・ペース・わざの覚え方・イベントの週）になる決まりの版（D390）。 */
 export const CLASS_COURSES_RULES = 14;
 
-/** L へ降格しても「G1 まで」が残り、降格を「勝った」と数えない決まりの版（D393）。 */
-export const DEMOTE_RULES = 15;
+/** 全員が L を通り（1・2戦目で勝っても重賞へとばない・降格しない）、L の相手が未勝利戦と重賞のまんなかの強さになる決まりの版（D394）。 */
+export const LADDER_RULES = 16;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -50,8 +50,10 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: 13, from: '2026-12-28' },
   // 版14（D390）: クラスごとの距離（未勝利戦 60・120m、L・重賞・G1 120・180m）を2区間のコースで。KAMO CUP は陸・水・空が80mずつの240mで3種類
   { version: CLASS_COURSES_RULES, from: '2026-12-28' },
-  // 版15（D393）: L へ降格しても、重賞でためた「G1 まで」はなくならない。降格した1戦で「勝って、やる気が上がった」ことにしない
-  { version: DEMOTE_RULES, from: '2026-12-28' },
+  // 版15（D393）: L へ降格しても「G1 まで」が残る。始まる前に版16で降格そのものをなくしたので、版15だけの日はない（番号は、版15の画面が本番に出たので使い回さない）
+  { version: 15, from: '2026-12-28' },
+  // 版16（D394）: 全員が 未勝利 → L → 重賞 → G1 の順に上がる（とび級と降格をやめる）。L の相手を、未勝利戦と重賞のまんなかの強さに
+  { version: LADDER_RULES, from: '2026-12-28' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

@@ -1632,8 +1632,8 @@ export const EN: Record<string, string> = {
   '明日の卵：': "Tomorrow's egg: ",
   '今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。': "It reached G1 after tonight's field was set, so it can run the CPU G1 now.",
   '毎日の卵を育てて、その日のうちに未勝利から G1 へ': 'Raise a new egg every day, from maiden to G1 the same day',
-  '毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ（1・2戦目で勝てば重賞へ）。重賞（G3・G2）で賞金をためると G1。G1 を勝つと KAMO CUP の出走権（最後の1戦）。L は4着以下3連続・重賞は2連続・未勝利は7〜9戦（成長の型で変わる）で引退。衰えきっても引退。引退のあと、読み当てと引退カード。':
-    'A new egg every day; race it as many times as you like that day. Win a maiden race to move up (win race 1 or 2 to jump to graded races). Build earnings in graded races (G3, G2) to reach G1. Win a G1 to earn the KAMO CUP, your last race. Retirement: 3 finishes of 4th or worse in a row in L, 2 in graded races, no win in 7 to 9 maiden races (depends on growth type), or when the duck has faded. Then the reading quiz and retirement card.',
+  '毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ。重賞（G3・G2）で賞金をためると G1。G1 を勝つと KAMO CUP の出走権（最後の1戦）。L・重賞は4着以下3連続・未勝利は7〜9戦（成長の型で変わる）で引退。衰えきっても引退。引退のあと、読み当てと引退カード。':
+    'A new egg every day; race it as many times as you like that day. Win a maiden race to move up. Build earnings in graded races (G3, G2) to reach G1. Win a G1 to earn the KAMO CUP, your last race. Retirement: 3 finishes of 4th or worse in a row in L or graded races, no win in 7 to 9 maiden races (depends on growth type), or when the duck has faded. Then the reading quiz and retirement card.',
   今日の: "Today's ",
   '今週のイベント：': "This week's event: ",
   '未勝利戦は1着で L へ。{m}戦で勝てなければ引退（あと{n}戦）。': 'A rookie race win moves up to L. No win in {m} races means retirement ({n} left).',
@@ -2074,11 +2074,10 @@ export const EN: Record<string, string> = {
   '「自在」なら、作戦を忘れることがない': 'With Flexible, it never forgets the plan',
   '前で飛ばすと、ばてやすい。次は、後ろから行く作戦も': 'Going hard in front is tiring. Next time, try coming from behind',
   '後ろから行くと、届かないことがある。次は「先行」も': 'Coming from behind can fall short. Next time, try Front',
-  // チャンスのコース・降格（D393）
+  // チャンスのコース・次の一手（D393）
   '{s}があるコースで走ります': 'Runs on a course with {s}',
   鍛えた区間があるコースで走ります: 'Runs on a course with the section you train',
   やる気が上がった: 'Motivation up',
-  '重賞でためた「G1 まで」は、なくなりません': 'Your progress to G1 is kept',
   '調子はレースごとに変わる。次は戻るかも': 'Form changes every race. It may be back next time',
   '次は、予想ペースを見て作戦を選ぼう': 'Next time, check the expected pace before picking a tactic',
   転んだのが響いた: 'The fall cost it',
