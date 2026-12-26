@@ -23,6 +23,11 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
     /^重賞を勝ったカモが6着以下を(\d+)回続けたので、このレースで引退です$/,
     (m) => `A graded-race winner finishing 6th or worse ${m[1]!} times in a row retires. This was the last race.`,
   ],
+  // だれでも同じ引退の決まり（版22。D402）
+  [
+    /^(\d)着以下が(\d)回続いたので、このレースで引退です$/,
+    (m) => `${ordinal(Number(m[1]))} or worse ${m[2]!} times in a row, so this was the last race. Retiring.`,
+  ],
   // 作戦を忘れて、性格に合う作戦で走った（版11。D375。実況とふりかえり）
   [/^作戦（(.+?)）を忘れて、(.+?)で走っている$/, (m) => `forgot the plan (${L(m[1]!)}) and is running as ${L(m[2]!)}`],
   [
@@ -164,7 +169,8 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^(\d)連勝$/, (m) => `${m[1]} wins in a row`],
   [/^最終戦で(L|重賞|G1)へ$/, (m) => `Up to ${m[1] === '重賞' ? 'graded' : m[1]} in the last race`],
   [/^G1 (\d+)着$/, (m) => `G1, ${ordinal(Number(m[1]))}`],
-  [/^KAMO CUP (\d+)着$/, (m) => `KAMO CUP, ${ordinal(Number(m[1]))}`],
+  [/^(KAMO CUP|KAMO DERBY) (\d+)着$/, (m) => `${m[1]!}, ${ordinal(Number(m[2]))}`],
+  [/^KAMO DERBY 優勝$/, () => 'KAMO DERBY champion'],
   [/^決勝 (\d+)着$/, (m) => `Final: ${ordinal(Number(m[1]))}`],
   // 名前のエラー
   [/^「(.+)」はカードに描けない文字です$/, (m) => `"${m[1]}" cannot be drawn on the card`],

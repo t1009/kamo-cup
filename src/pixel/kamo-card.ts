@@ -335,6 +335,20 @@ function drawCenter(r: Raster, s: string, cx: number, y: number, key: string, sc
   drawText(r, s, cx - Math.round((textWidth(s) * scale) / 2), y, key, scale);
 }
 
+/** 見た目の名前の倍率と、収める幅（縦のカードの幅 1080 から、左右のすきまを引いた分）。 */
+const LOOK_SCALE = 3;
+const LOOK_WIDTH = 1000;
+/** 見た目の名前の1行（部品の名前が多くて長いときは、絵で分かる後ろの部品から省く。D402）。 */
+export function lookLine(lookName: string, en: boolean): string {
+  if (!lookName) return en ? 'Plain duck' : 'ふつうのカモ';
+  const joint = en ? ', ' : '・';
+  const parts = lookName.split(joint);
+  const line = (n: number): string => parts.slice(0, n).join(joint) + (en ? '' : 'のカモ');
+  let n = parts.length;
+  while (n > 1 && textWidth(line(n)) * LOOK_SCALE > LOOK_WIDTH) n--;
+  return line(n);
+}
+
 /**
  * 縦長の引退カード（1080×1920。インスタのストーリーや TikTok 用）。横のカードに載せるもののほかに、見た目の名前・ひとこと・主な勝ち・すべてのわざ・読み当ての数も載せる（D401）。
  * 上から: ロゴと日付 → 舞台とカモ → わざ → 名前・見出し → 戦績 → 上位%と二つ名 → 読み当て・見物人 → 「お金を賭けないカモレース」（D132。卵は一羽ずつになったので「全員おなじ」はやめた）。
@@ -409,7 +423,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   drawCenter(r, d.name, CX, y, 'white', 6);
   y += 110;
   if (d.tag) drawCenter(r, d.tag, CX, y, 'yellow', 3);
-  else drawCenter(r, d.en ? d.lookName || 'Plain duck' : d.lookName ? `${d.lookName}のカモ` : 'ふつうのカモ', CX, y, 'cream', 3);
+  else drawCenter(r, lookLine(d.lookName, d.en === true), CX, y, 'cream', LOOK_SCALE);
   if (d.nohint) {
     y += 64;
     const lab = d.en ? 'NO HINTS' : '自力読み';

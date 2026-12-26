@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { EN } from '../src/web/duck/strings-en.ts';
+import partsJson from '../assets/kamo/parts.json';
+import { TITLES } from '../src/core/ducktitles.ts';
 import { rulesFrom } from '../src/core/duckrules.ts';
 import {
   QUIRK_LABEL,
@@ -28,6 +30,7 @@ describe('英語の辞書', () => {
       'preptip.ts',
       'status.ts',
       'retire-view.ts',
+      'final-view.ts',
       'tomorrow-view.ts',
       'food-chips.ts',
       'practice-view.ts',
@@ -57,9 +60,21 @@ describe('英語の辞書', () => {
     expect(words.filter((k) => !(k in EN))).toEqual([]);
   });
 
+  it('実績の名前と取り方・見た目の部品の名前（D402）が、すべて辞書にある', () => {
+    const words = [
+      ...TITLES.flatMap((title) => [title.name, title.note]),
+      ...Object.values({ ...partsJson, contrast: [] }).flatMap((x) => (Array.isArray(x) ? x.map((part) => part.name) : [])),
+    ];
+    expect(words.length).toBeGreaterThan(150);
+    expect(words.filter((k) => !(k in EN))).toEqual([]);
+  });
+
   it('ひとやすみのコツ（D254・D361）が、すべて辞書にある', async () => {
-    const { REST_TIPS } = await import('../src/web/duck/ads.ts');
-    expect(REST_TIPS.filter((k) => !(k in EN))).toEqual([]);
+    const { REST_TIPS, tipsFor, YOUNG_TIPS } = await import('../src/web/duck/ads.ts');
+    // 版22のコツは、版22の卵にだけ見せる（D402）
+    expect(tipsFor('2026-12-26')).toEqual(REST_TIPS);
+    expect(tipsFor('2026-12-27')).toEqual([...REST_TIPS, ...YOUNG_TIPS]);
+    expect([...REST_TIPS, ...YOUNG_TIPS].filter((k) => !(k in EN))).toEqual([]);
   });
 
   it('出走前の使いどきと調教の効き目の文（D360）が、すべて辞書にある', async () => {

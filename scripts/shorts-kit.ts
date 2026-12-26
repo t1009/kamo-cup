@@ -9,7 +9,7 @@ import { copyFileSync, linkSync, mkdirSync, readFileSync, rmSync, writeFileSync 
 import { join, resolve } from 'node:path';
 import { duckGrid, type Frame } from '../src/web/duck/look.ts';
 import { COLORS } from '../src/web/ui.ts';
-import { LOOK_TOTAL } from '../src/core/duckalbum.ts';
+import { LOOK_COUNT } from '../src/core/ducklooks.ts';
 import { SPRITES } from '../src/generated/art.ts';
 
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
@@ -44,7 +44,7 @@ export function spriteGrid(name: string): string[][] {
 export function looksFor(count: number, step = 389, from = 71): number[] {
   const out: number[] = [];
   for (let k = 0; out.length < count; k++) {
-    const look = (k * step + from) % LOOK_TOTAL;
+    const look = (k * step + from) % LOOK_COUNT;
     if (!out.includes(look)) out.push(look);
   }
   return out;

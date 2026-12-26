@@ -4,8 +4,9 @@
  * 運営者の名前と問い合わせ先は、サーバーの環境変数（KAMO_OPERATOR・KAMO_CONTACT）から差し込む（コードに書かない）。
  */
 import { howNest, howPlan } from './how-plan.ts';
+import { howLastRace, howRetire } from './how-rules.ts';
 import { PRACTICE_RULES } from '../../core/duckpractice.ts';
-import { CLASS_COURSES_RULES, GROWTH_PEAK_RULES, LADDER_RULES, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
+import { CLASS_COURSES_RULES, GROWTH_PEAK_RULES, LADDER_RULES, PLAN_RULES, rulesFor, YOUNG_RULES } from '../../core/duckrules.ts';
 import { WAZA50_RULES } from '../../core/duckwaza.ts';
 import { GRADED_OUT_STREAK, gradedStreakRule } from '../../core/duckretire.ts';
 import { t as tr } from './i18n.ts';
@@ -75,6 +76,8 @@ const v14On = (date: string | undefined): boolean => date === undefined || rules
 const v16On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= LADDER_RULES;
 /** その日（卵の日付）の出走前が、3枚の札か（D397。巣の卵の版18も同じ日から。日付がなければ版19）。 */
 const v19On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= PLAN_RULES;
+/** その日（卵の日付）の決まりが、版22（D402）か（日付がなければ版22）。 */
+const v22On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= YOUNG_RULES;
 /** 成長の型ごとの、いちばん強い戦目の行（版17の日から。D395）。 */
 const growthLine = (date: string | undefined, en: boolean): string => {
   if (date !== undefined && rulesFor(date) < GROWTH_PEAK_RULES) return '';
@@ -178,14 +181,36 @@ const oldPrepEn = `<h2>Before each race</h2>
           <li>Each duck suits some tactics better (strong-tempered ducks lead, calm ones charge late)</li>
         </ul>`;
 
+/** G1 と、そのあとの最後の1戦の行（版21までの卵。日本語）。 */
+const oldLastRaceJa = (
+  date: string | undefined,
+): string => `<li><b>G1</b>: 勝つと KAMO CUP（SG）の出走権。KAMO CUP は最後の1戦で、走ったら引退です（勝てば KAMO CUP 優勝）。出るかはレースの前に選べます。まだ出ないなら${when(v19On(date), 'ほかのレース', ' G1・G2・G3 ')}を走りつづけて、あとで出られます（出る前に引退が決まると、出られません）。</li>
+          <li>重賞と G1 は8羽立て。KAMO CUP は10羽立てで、人のカモが足りない枠は名物のカモ（G1 並みの強さ）が埋めます。</li>${v14On(date) ? '\n          <li>距離は、未勝利戦が60mと120m、L・重賞・G1 が120mと180m。陸・水・空のうち2つを走ります。KAMO CUP は、陸・水・空が80mずつの240m。苦手な区間もためされます。</li>' : ''}`;
+/** 引退するときの一覧（版21までの卵。日本語）。 */
+const oldRetireJa = (date: string | undefined): string => `<li>未勝利戦で勝てないまま、7〜9戦走った（早熟7・ふつう8・晩成9）</li>
+          <li>4着以下が3回続いた（L・重賞・G1。格上・格下のレースも数える。上のクラスに上がると数え直し）</li>
+          <li>重賞を勝ったカモが、${streakRetireOn(date) ? `6着以下を${String(GRADED_OUT_STREAK)}回続けてとった（4着以下が3回続いたときも引退）` : '6着以下をとった（4着・5着なら走りつづけます）'}</li>
+          <li>1日に20戦走った</li>
+          <li>KAMO CUP を走った</li>`;
+/** G1 と、そのあとの最後の1戦の行（版21までの卵。英語）。 */
+const oldLastRaceEn = (
+  date: string | undefined,
+): string => `<li><b>G1</b>: a win earns a KAMO CUP (SG) entry. The KAMO CUP is the final race; your duck retires after it (a win makes it a KAMO CUP champion). You choose before each race whether to enter. Not yet? Keep running ${when(v19On(date), 'other', 'G1, G2 and G3')} races and enter later (if it has to retire first, it misses the cup).</li>
+          <li>Graded races and G1s run 8 ducks. The KAMO CUP runs 10, and empty seats are filled by house ducks (as strong as G1 winners).</li>${v14On(date) ? '\n          <li>Maiden races are 60 m or 120 m. L, graded races and G1s are 120 m or 180 m. Each uses two of land, water and sky. The KAMO CUP is 240 m: 80 m each of land, water and sky, so its weak section is tested too.</li>' : ''}`;
+/** 引退するときの一覧（版21までの卵。英語）。 */
+const oldRetireEn = (date: string | undefined): string => `<li>No win in 7 to 9 maiden races (early 7, normal 8, late 9)</li>
+          <li>4th or worse 3 times in a row (L, graded races and G1; races above or below your class count too; the count resets when you move up)</li>
+          <li>A graded-race winner finishes ${streakRetireOn(date) ? `6th or worse ${String(GRADED_OUT_STREAK)} times in a row (or 4th or worse 3 times in a row)` : '6th or worse (4th and 5th are fine)'}</li>
+          <li>It ran 20 races in a day</li>
+          <li>It ran the KAMO CUP</li>`;
+
 /** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。date は今日の卵の日付（わざの文を版に合わせる）。 */
 export function pageHtml(kind: PageKind, operator: string, contact: string, en = false, date?: string): string {
-  if (en)
-    return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date), v12On(date), v14On(date), v16On(date), growthLine(date, true), v19On(date));
+  if (en) return pageHtmlEn(kind, operator, contact, date);
   const v11 = v11On(date);
   const v12 = v12On(date);
   const v19 = v19On(date);
-  const streakRetire = streakRetireOn(date);
+  const v22 = v22On(date);
   const who = operator || '（公開前に記入）';
   const ask = contact || '（公開前に記入）';
   switch (kind) {
@@ -242,17 +267,12 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ul class="guide">
           <li><b>未勝利・L</b>: 1着で次のクラスへ。${v16On(date) ? '' : '1・2戦目で勝てば、L をとばして重賞へ（そのときは5戦目までに重賞で勝てないと L に下がります）。'}</li>
           <li><b>重賞</b>: G3 か G2 を選ぶ。賞金（G3 の1着で2・G2 の1着で3・2着で1）が3たまると G1 へ。G2 を勝てばすぐ G1。</li>
-          <li><b>G1</b>: 勝つと KAMO CUP（SG）の出走権。KAMO CUP は最後の1戦で、走ったら引退です（勝てば KAMO CUP 優勝）。出るかはレースの前に選べます。まだ出ないなら${when(v19, 'ほかのレース', ' G1・G2・G3 ')}を走りつづけて、あとで出られます（出る前に引退が決まると、出られません）。</li>
-          <li>重賞と G1 は8羽立て。KAMO CUP は10羽立てで、人のカモが足りない枠は名物のカモ（G1 並みの強さ）が埋めます。</li>${v14On(date) ? '\n          <li>距離は、未勝利戦が60mと120m、L・重賞・G1 が120mと180m。陸・水・空のうち2つを走ります。KAMO CUP は、陸・水・空が80mずつの240m。苦手な区間もためされます。</li>' : ''}${growthLine(date, false)}
+          ${v22 ? howLastRace(false) : oldLastRaceJa(date)}${growthLine(date, false)}
         </ul>
 
         <h2>引退するとき</h2>
         <ul class="guide">
-          <li>未勝利戦で勝てないまま、7〜9戦走った（早熟7・ふつう8・晩成9）</li>
-          <li>4着以下が3回続いた（L・重賞・G1。格上・格下のレースも数える。上のクラスに上がると数え直し）</li>
-          <li>重賞を勝ったカモが、${streakRetire ? `6着以下を${String(GRADED_OUT_STREAK)}回続けてとった（4着以下が3回続いたときも引退）` : '6着以下をとった（4着・5着なら走りつづけます）'}</li>
-          <li>1日に20戦走った</li>
-          <li>KAMO CUP を走った</li>
+          ${v22 ? howRetire(false) : oldRetireJa(date)}
         </ul>
         <p class="small muted">2026年11月23日までの卵は前の決まり（重賞は4着以下が2回続いたら・衰えきったら〈早熟8・ふつう11・晩成15戦〉引退）。</p>
         <p>引退がかかるレースの前には、黄色の「！」で知らせます。その日のうちに引退しなかったカモは、次の日に引退します。</p>
@@ -385,18 +405,10 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 }
 
 /** 英語の版。規約とプライバシーは要約で、日本語の版を正とする。 */
-function pageHtmlEn(
-  kind: PageKind,
-  operator: string,
-  contact: string,
-  v11: boolean,
-  streakRetire: boolean,
-  v12: boolean,
-  v14: boolean,
-  v16: boolean,
-  growth: string,
-  v19: boolean,
-): string {
+function pageHtmlEn(kind: PageKind, operator: string, contact: string, date: string | undefined): string {
+  const [v11, v12] = [v11On(date), v12On(date)];
+  const [v16, v19, v22] = [v16On(date), v19On(date), v22On(date)];
+  const growth = growthLine(date, true);
   const who = operator || '(to be filled in before launch)';
   const ask = contact || '(to be filled in before launch)';
   switch (kind) {
@@ -449,17 +461,12 @@ function pageHtmlEn(
         <ul class="guide">
           <li><b>Maiden and L</b>: a win moves you up.${skipEn(v16)}</li>
           <li><b>Graded</b>: pick a G3 or G2. Earnings (G3 win 2, G2 win 3, 2nd place 1): at 3 you enter the G1. A G2 win gets you there at once.</li>
-          <li><b>G1</b>: a win earns a KAMO CUP (SG) entry. The KAMO CUP is the final race; your duck retires after it (a win makes it a KAMO CUP champion). You choose before each race whether to enter. Not yet? Keep running ${when(v19, 'other', 'G1, G2 and G3')} races and enter later (if it has to retire first, it misses the cup).</li>
-          <li>Graded races and G1s run 8 ducks. The KAMO CUP runs 10, and empty seats are filled by house ducks (as strong as G1 winners).</li>${v14 ? '\n          <li>Maiden races are 60 m or 120 m. L, graded races and G1s are 120 m or 180 m. Each uses two of land, water and sky. The KAMO CUP is 240 m: 80 m each of land, water and sky, so its weak section is tested too.</li>' : ''}${growth}
+          ${v22 ? howLastRace(true) : oldLastRaceEn(date)}${growth}
         </ul>
 
         <h2>When a duck retires</h2>
         <ul class="guide">
-          <li>No win in 7 to 9 maiden races (early 7, normal 8, late 9)</li>
-          <li>4th or worse 3 times in a row (L, graded races and G1; races above or below your class count too; the count resets when you move up)</li>
-          <li>A graded-race winner finishes ${streakRetire ? `6th or worse ${String(GRADED_OUT_STREAK)} times in a row (or 4th or worse 3 times in a row)` : '6th or worse (4th and 5th are fine)'}</li>
-          <li>It ran 20 races in a day</li>
-          <li>It ran the KAMO CUP</li>
+          ${v22 ? howRetire(true) : oldRetireEn(date)}
         </ul>
         <p class="small muted">Eggs up to Nov 23, 2026 follow the old rules (2 in a row in graded races, and retirement when it fades: early 8, normal 11, late 15 races).</p>
         <p>A yellow "!" warns you before a race that could end its career. A duck that doesn't retire by the end of the day retires the next day.</p>

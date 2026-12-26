@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import partsJson from '../assets/kamo/parts.json';
-import { LOOK_TOTAL } from '../src/core/duckalbum.ts';
+import { LOOK_COUNT } from '../src/core/ducklooks.ts';
 import { bornLook, dailyFinal, dressedLook, lookParts, sexOf, simulateRace } from '../src/core/duckrace.ts';
 import { DECOS, HAT_DECOS, hatOfDeco } from '../src/core/duckshop.ts';
 
@@ -46,12 +46,12 @@ describe('dressedLook（着せ替えた見た目の番号）', () => {
   });
 
   it('着せ替えた番号は 1000 以上（図鑑の 0〜999 に入らず、生まれつきの見た目とまちがえない）', () => {
-    for (let hat = 0; hat < 10; hat++) expect(dressedLook(12, hat)).toBeGreaterThanOrEqual(LOOK_TOTAL);
+    for (let hat = 0; hat < 10; hat++) expect(dressedLook(12, hat)).toBeGreaterThanOrEqual(LOOK_COUNT);
   });
 
   it('生まれつきの見た目の番号（0〜999）の部品と性別は、前と同じ', () => {
-    expect(lookParts(523)).toEqual({ body: 3, head: 2, hat: 5 });
-    expect(lookParts(dressedLook(523, 1))).toEqual({ body: 3, head: 2, hat: 1 });
+    expect(lookParts(523)).toEqual({ body: 3, head: 2, hat: 5, pattern: 0 });
+    expect(lookParts(dressedLook(523, 1))).toEqual({ body: 3, head: 2, hat: 1, pattern: 0 });
   });
 });
 

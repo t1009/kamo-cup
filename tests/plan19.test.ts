@@ -65,7 +65,7 @@ describe('出走前の3枚の札（版19。D397）', () => {
   it('「格上に挑む」は、ひとつ上のクラスのレース。G1 のクラスには上がない', () => {
     expect(card(at('maiden'), 'up').race.grade).toBe('yosen');
     expect(card(at('yosen'), 'up').race.grade).toBe('junkessho');
-    expect(card(at('junkessho'), 'up').race.grade).toBe('g2');
+    expect(card(at('junkessho'), 'up').race.grade).toBe('kessho'); // 8戦目まで（D402。9戦目からの G2 は tests/young22.test.ts）
     expect(planCards(at('kessho'), KEY).map((d) => d.plan)).toEqual(['win', 'drill']);
     expect(card(at('kessho'), 'win').race.grade).toBe('kessho');
     expect(card(at('kessho'), 'drill').race.grade).toBe('junkessho');
@@ -102,7 +102,7 @@ describe('出走前の3枚の札（版19。D397）', () => {
   it('人のカモの相手は、いまのクラスではなく、札のレースのクラスから探す', () => {
     expect(stage('maiden', 'win')).toBe('maiden');
     expect(stage('maiden', 'up')).toBe('yosen');
-    expect(stage('junkessho', 'up')).toBe('junkessho');
+    expect(stage('junkessho', 'up')).toBe('kessho');
     expect(stage('kessho', 'drill')).toBe('junkessho');
   });
 
@@ -153,7 +153,7 @@ describe('札のごほうび（D397。持ち主の「報酬が見えるように
     expect(cardGain(c, card(c, 'win')).star).toBe(1);
     const again = at('junkessho', { races: [rec('maiden', 1), rec('junkessho', 1)] });
     expect(cardGain(again, card(again, 'win')).star).toBeNull();
-    expect(cardGain(at('kessho'), card(at('kessho'), 'win'))).toMatchObject({ star: 2, ticket: true });
+    expect(cardGain(at('kessho'), card(at('kessho'), 'win'))).toMatchObject({ star: 2, ticket: 'KAMO DERBY' });
     expect(cardGain(at('maiden'), card(at('maiden'), 'win')).star).toBeNull();
   });
 });

@@ -31,7 +31,8 @@ import {
   type RaceRecord,
   type Weather,
 } from './duckrace.ts';
-import { LOOK_TOTAL } from './duckalbum.ts';
+import { LOOK_COUNT } from './ducklooks.ts';
+import { DERBY_CUP, DERBY_NAME } from './duckyoung.ts';
 
 /** KAMO CUP を開く最低の人数（1組の最低の頭数でもある。「5羽中1着」くらいからが勝った手ごたえの出る線）。 */
 export const CUP_MIN = 5;
@@ -125,6 +126,7 @@ export function heatName(kind: NightKind, heat: number): string {
 
 /** 優勝の見出し（引退カード・今週の画面）。heat はその組の番号（0 が本戦）。 */
 export function cupWinHead(heat: number): string {
+  if (heat === DERBY_CUP) return `${DERBY_NAME} 優勝`;
   return heat === 0 ? 'KAMO CUP 優勝' : `KAMO CUP ${heat + 1}組 優勝`;
 }
 
@@ -313,7 +315,7 @@ export function hourlyField(date: string, hour: number, ghosts: readonly Entrant
       lane: 0,
       ability: makeAbility(r, OPPONENT_LEVEL.kessho),
       cond: (r() - HOURLY_CPU_COND_CENTER) * HOURLY_CPU_COND_RANGE,
-      look: Math.floor(r() * LOOK_TOTAL),
+      look: Math.floor(r() * LOOK_COUNT),
       // 毎時の予想レースは版1の計算で走るので、作戦は前の3つ（D245）
       tactic: cpuTactic(LEGACY_SIM_RULES, r()),
     });

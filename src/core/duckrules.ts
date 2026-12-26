@@ -29,6 +29,8 @@ export const PLAN_RULES = 19;
 export const FAVORITE_RULES = 20;
 /** レース名を、クラスごとに分ける決まりの版（D401）。 */
 export const RACE_NAME_RULES = 21;
+/** 若いカモの決まり（8戦目までは格上で G1・KAMO DERBY）、いちばん強い時期を待つ引退の決まり、1区間だけのコースの版（D402）。 */
+export const YOUNG_RULES = 22;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -78,6 +80,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: FAVORITE_RULES, from: '2026-12-27' },
   // 版21（D401）: レース名の「〇〇」をクラスごとに分け、G2 に「大賞典」を足す（走りは変わらない）
   { version: RACE_NAME_RULES, from: '2026-12-27' },
+  // 版22（D402）: 8戦目までは重賞のクラスから格上で G1・早い G1 の勝ちは KAMO DERBY・引退の決まりを全員おなじに・1区間だけのコース
+  { version: YOUNG_RULES, from: '2026-12-27' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

@@ -4,7 +4,7 @@
  * - 能力（区間の得意不得意・持久力・くせ・得意な天気）は画面に出さない。実況・区間タイム・新聞の印・調教の手ごたえから読み、
  *   引退のときに答え合わせをする（「実は水が得意でした」）。
  * - コースは5種類（区間の順番と長さが違う）、天気は晴れ・雨・風。天気によってハプニングが起きる。
- * - 見た目（1000種類）は強さと関係しない。
+ * - 見た目は強さと関係しない。
  */
 
 import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
@@ -12,12 +12,16 @@ import { FAVORITE, favoriteCount, favoriteForm, fieldMarks, fillFavorites, seatR
 import { cpuSumsFor, FIELD_BALANCE_RULES, type CpuSums } from './duckcpusum.ts';
 import { bestAt, starShift, type NestEgg, weakest } from './ducknest.ts';
 import { planGrow, type Plan } from './duckplanrules.ts';
-import { FAVORITE_RULES, LADDER_RULES, PLAN_RULES, RACE_NAME_RULES, RULES, rulesFor, rulesOf } from './duckrules.ts';
+import { FAVORITE_RULES, LADDER_RULES, PLAN_RULES, RACE_NAME_RULES, RULES, rulesFor, rulesOf, YOUNG_RULES } from './duckrules.ts';
+import { DERBY_CUP, DERBY_TITLE, gradedUp, isDerby } from './duckyoung.ts';
+import { G1_LINE, GRADE_EARN, PLACE_PRIZE } from './duckprize.ts';
+export { G1_LINE, GRADE_EARN, PLACE_PRIZE } from './duckprize.ts';
 import { gradeTitle, LAST_RACE_TITLE, pickTitles, raceTitle } from './duckracename.ts';
-import { LOOK_COUNT } from './ducklooks.ts';
+import { LOOK_COUNT, patternedLook, lookFor } from './ducklooks.ts';
+import { hashSeed, rng } from './duckrng.ts';
 import { beginnerEase } from './duckease.ts';
 import { DAY_RACES_MAX_V2, growthSpec, type GrowthSpec, type GrowthType } from './duckgrowth.ts';
-import { GRADED_WINNER_OUT_PLACE, gradedOutNeed, gradedOutRun, gradedStreakRule, wonGraded } from './duckretire.ts';
+import { GRADED_OUT_STREAK, GRADED_WINNER_OUT_PLACE, gradedOutNeed, gradedOutRun, gradedStreakRule, wonGraded } from './duckretire.ts';
 import { WAZA50_RULES, WAZA_NAME, hasNewWaza, isRareWaza, kotsuPick, pickWaza, wazaCondV11, wazaScene, wazaSpeedV11 } from './duckwaza.ts';
 import type { Waza, WazaFacts, WazaTick } from './duckwaza.ts';
 import { tailRun, tailRunBy } from './streak.ts';
@@ -37,7 +41,8 @@ import {
 } from './duckfood.ts';
 import { pickPractice, practiceGrow, PRACTICE_RULES, type Practice } from './duckpractice.ts';
 export * from './duckfood.ts';
-export { bornLook, dressedLook, lookParts, SEX_LABEL, sexOf, type Sex } from './ducklooks.ts';
+export { hashSeed, rng } from './duckrng.ts';
+export { bornLook, dressedLook, lookFor, lookParts, SEX_LABEL, sexOf, type Sex } from './ducklooks.ts';
 import {
   pickTalk,
   TALK_BOXED,
@@ -427,15 +432,7 @@ export interface RaceResult {
   walled?: number[];
 }
 
-/**
- * かき混ぜの定数（ハッシュと乱数。値に意味はなく、変えると結果がすべて変わる）。
- * - MULBERRY32: 乱数 mulberry32 の足す数・シフトの幅・or する数と、0〜1 にする割る数（2^32）
- * - FNV1A: 文字列のハッシュ FNV-1a（32ビット）の初めの値とかける素数
- * - SEED_SALT: 同じ種から別の並びの乱数を作るために xor する数（使う場所ごと）
- * - SEX_HASH: 見た目の番号から性別を決めるかけ算（黄金比の数）と、いちばん上のビットの位置
- */
-const MULBERRY32 = { inc: 0x6d2b79f5, shift1: 15, shift2: 7, or2: 61, shift3: 14, range: 4_294_967_296 } as const;
-const FNV1A = { offset: 0x811c9dc5, prime: 0x01000193 } as const;
+/** 同じ種から別の並びの乱数を作るために xor する数（使う場所ごと。変えると結果がすべて変わる）。 */
 const SEED_SALT = {
   kotsu: 0x3c6ef372,
   traitHint: 0x27d4eb2d,
@@ -451,28 +448,6 @@ const SEED_SALT = {
   zoneEvent: 0x6a09e667,
   forgotStyle: 0x1f83d9ab,
 } as const;
-
-/** 乱数（mulberry32）。同じ種なら同じ並び。 */
-export function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + MULBERRY32.inc) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> MULBERRY32.shift1), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> MULBERRY32.shift2), t | MULBERRY32.or2);
-    return ((t ^ (t >>> MULBERRY32.shift3)) >>> 0) / MULBERRY32.range;
-  };
-}
-
-/** 文字列から種を作る（FNV-1a）。 */
-export function hashSeed(s: string): number {
-  let h: number = FNV1A.offset;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, FNV1A.prime);
-  }
-  return h >>> 0;
-}
 
 /** CPU の相手の区間の適性の合計（base ＋ level×perLevel ＋ 0〜spread-1 のでたらめ）。 */
 const CPU_APT = { base: 12, perLevel: 5, spread: 4 } as const;
@@ -649,7 +624,7 @@ export function genOf(lineage?: Lineage): number {
 
 /** 区間ごとの、境目を越えて入ったときの実況。 */
 /** 1着のゴールの実況を変える、2着との差（tick。close より小さいと「くちばしの差」、big より大きいと「ぶっちぎり」。未勝利戦でそれぞれ1割半ほど。D197）。 */
-const GOAL_MARGIN = { close: 1.2, big: 12 } as const;
+export const GOAL_MARGIN = { close: 1.2, big: 12 } as const;
 
 /** わざの効き目: 合わない場面と、カモに合った場面（D098）。 */
 export const WAZA_BASE = 0.015;
@@ -2107,7 +2082,7 @@ export function outStreakOf(c: Career): number {
 }
 
 export { RULES, RULES_LATEST, rulesFor, rulesOf } from './duckrules.ts';
-export { LAST_RACE_TITLE, raceTitle } from './duckracename.ts';
+export { finalName, LAST_RACE_TITLE, raceTitle } from './duckracename.ts';
 /** 未勝利戦にも作戦が入る決まりの版（D202）。 */
 const MAIDEN_TACTIC_RULES = 2;
 /**
@@ -2204,14 +2179,22 @@ export function kamoCupOnly(c: Career): boolean {
   return hasKamoCupTicket(c) && c.date >= LAST_G1_CUP_FROM && c.races.length >= growthSpecOf(c).life;
 }
 
-/** KAMO CUP の札（コース・天気は、そのカモの種で決める。D227。版14からは80m×3区間の3コース。D390）。 */
+/** KAMO CUP の札（コース・天気は、そのカモの種で決める。D227。版14からは80m×3区間の3コース。D390）。若いうちは KAMO DERBY（D402）。 */
 function kamoCupOption(c: Career, playerKey: string): RaceOption {
-  const card = `kamocup:${playerKey}:${c.date}:${c.eggNo}`;
+  const derby = isDerby(rulesOf(c), c.races.length);
+  const card = `${derby ? 'kamoderby' : 'kamocup'}:${playerKey}:${c.date}:${c.eggNo}`;
   const r = rng(hashSeed(card));
   const pool = kamoCupCoursesFor(c.date);
   const course = pool[Math.floor(r() * pool.length)]!;
   const weather = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
-  return { course, weather, seed: hashSeed(`race:${card}`), grade: 'kessho', cup: 0, going: goingOf(c.date) };
+  return {
+    course,
+    weather,
+    seed: hashSeed(`race:${card}`),
+    grade: 'kessho',
+    ...(derby ? { cup: DERBY_CUP, title: DERBY_TITLE } : { cup: 0 }),
+    going: goingOf(c.date),
+  };
 }
 
 /** レジェンドのカモを、種で混ぜた並び（KAMO CUP の空いた枠に、前から入れる）。 */
@@ -2300,28 +2283,6 @@ export function canPickTactic(c: Pick<Career, 'date' | 'stage' | 'races'>): bool
 export const CLASS_ORDER: readonly Exclude<Stage, 'retired'>[] = ['maiden', 'yosen', 'junkessho', 'kessho'];
 /** カモのクラスの名前（重賞のあいだは「重賞」。レースの格は STAGE_LABEL）。 */
 export const CLASS_LABEL: Record<Stage, string> = { maiden: '未勝利戦', yosen: 'L', junkessho: '重賞', g2: '重賞', kessho: 'G1', retired: '引退' };
-/** 着順ごとの表を、1着から順の配列にする（表の数が何着のものか読めるように、名前を付けて書くため）。 */
-function byPlace(p: { first: number; second: number; third?: number }): readonly number[] {
-  return p.third === undefined ? [p.first, p.second] : [p.first, p.second, p.third];
-}
-
-/**
- * 重賞の収得賞金（G1 に出られるかを決める。1着・2着）。G1_LINE たまると G1 へ。
- * G2 を勝てばすぐ G1。G3 なら、勝ったうえに、もう1つ2着以上（重賞を2つ勝つ、G3 1勝＋重賞2着1回）。
- */
-export const GRADE_EARN: Record<'junkessho' | 'g2', readonly number[]> = {
-  junkessho: byPlace({ first: 2, second: 1 }),
-  g2: byPlace({ first: 3, second: 1 }),
-};
-export const G1_LINE = 3;
-/** 着順ごとの賞金（クラスごと。1着・2着・3着。それより下は0）。 */
-export const PLACE_PRIZE: Record<Exclude<Stage, 'retired'>, readonly number[]> = {
-  maiden: byPlace({ first: 100, second: 30, third: 15 }),
-  yosen: byPlace({ first: 150, second: 50, third: 25 }),
-  junkessho: byPlace({ first: 250, second: 90, third: 45 }),
-  g2: byPlace({ first: 400, second: 150, third: 70 }),
-  kessho: byPlace({ first: 1000, second: 400, third: 200 }),
-};
 /** クラスの番号（未勝利戦 0・L 1・重賞 2・G1 3。G2 のレースも重賞の 2）。 */
 export const classIndex = (s: Stage): number => (s === 'retired' ? -1 : s === 'g2' ? 2 : CLASS_ORDER.indexOf(s));
 
@@ -2353,6 +2314,8 @@ export interface RaceRecord {
   tactic?: Tactic;
   /** 勝ったほかの人のカモ（ゴースト）の数。 */
   beat?: number;
+  /** 先着した「今日の本命」の数（版22から。本命がいたレースだけ。D402）。 */
+  honmei?: number;
   /** 1着なら2着との差、そうでなければ1着との差（計算の秒。画面には clockSec を通す）。わざの覚え方に使う。 */
   margin?: number;
   /** 最初・最後の区間のタイムがいちばん速かったか。 */
@@ -2417,11 +2380,6 @@ export { DUCK_NAMES } from './ducknames.ts';
 /** 名前の表から、種の数で1つ選ぶ。 */
 function pickName(names: readonly string[], seed: number): string {
   return names[seed % names.length]!;
-}
-
-/** 見た目の番号（その人とその日で1つに決まる。引き直しはできない）。 */
-export function lookFor(playerKey: string, date: string): number {
-  return hashSeed(`look:${playerKey}:${date}`) % LOOK_COUNT;
 }
 
 /**
@@ -2858,16 +2816,16 @@ const EVENT_LEAN = 0.5;
 /** 版2の L で、札の1つが格上の G3 になる確率（D204。持ち主の「3回に1回くらい」）。 */
 const UPGRADE_CHANCE = 0.34;
 
-/** 格上のレースの格（重賞のクラスは G2）。 */
+/** 格上のレースの格（重賞のクラスは G2。版22の8戦目までは G1。D402）。 */
 const UP_GRADE: Partial<Record<Stage, 'yosen' | 'junkessho'>> = { maiden: 'yosen', yosen: 'junkessho' };
 /** 版19（D397）の3つのレースの格: 2つはいまのクラス、3つ目は格上（G1 のクラスは上がないので、ひとつ下の G3）。 */
-function setPlannedGrades(stage: Stage, out: RaceOption[]): void {
+function setPlannedGrades(stage: Stage, out: RaceOption[], up: 'g2' | 'kessho'): void {
   if (stage === 'junkessho' || stage === 'kessho') for (const o of out) o.grade = stage;
   const last = out.at(-1)!;
   if (stage === 'kessho') last.grade = 'junkessho';
   else {
     last.up = true;
-    last.grade = UP_GRADE[stage] ?? 'g2';
+    last.grade = UP_GRADE[stage] ?? up;
   }
 }
 
@@ -2915,7 +2873,7 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     // レースの種（展開と CPU の相手）は人ごと。コース・天気・レース名・G2 の位置だけ全員おなじにして、上位の人の手順をそっくりまねても同じ結果にならないようにする（D117）
     out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${card}:${k}`), going: goingOf(c.date) });
   }
-  if (planned) setPlannedGrades(c.stage, out);
+  if (planned) setPlannedGrades(c.stage, out, gradedUp(rulesOf(c), no));
   // 重賞: 3つのうち1つが G2（相手が強く、勝てば G1 にすぐ届く）、ほかは G3（D112）
   else if (c.stage === 'junkessho') {
     const g2 = Math.floor(rng(hashSeed(`grade:${card}`))() * out.length);
@@ -3049,8 +3007,8 @@ export function nextField(
   const level = OPPONENT_LEVEL[grade];
   // 頭数はクラスごと（D126）。未勝利戦・L の6羽は、乱数の引き方も前と同じ
   const lanes = size ?? (opt.cup !== undefined ? KAMO_CUP_FIELD : FIELD_SIZE[grade]);
-  // KAMO CUP（D227）の、人のカモが足りない枠は、レジェンドのカモ（並びは種で混ぜる）
-  const legends = opt.cup !== undefined ? shuffledLegends(opt.seed) : [];
+  // KAMO CUP（D227）の、人のカモが足りない枠は、レジェンドのカモ（並びは種で混ぜる）。KAMO DERBY（D402）は、G1 の強さの若い CPU のカモ
+  const legends = opt.cup !== undefined && opt.cup !== DERBY_CUP ? shuffledLegends(opt.seed) : [];
   const playerLane = 1 + Math.floor(r() * lanes);
   const nameRng = rng(opt.seed ^ SEED_SALT.fieldName);
   // 相手の作戦と持ち主は別の乱数（能力の並びを変えないため）
@@ -3106,7 +3064,7 @@ export function nextField(
     const ability = makeAbility(r, level, undefined, [], cpuSumsFor(rulesOf(c)));
     // はじめの数戦（版10。D344）は、CPU の調子を下げる（乱数の引き方は変えない）
     const cond = (r() - RAND_CENTER) * CPU_COND_SPREAD - beginnerEase(c, grade);
-    const look = Math.floor(r() * LOOK_COUNT);
+    const look = patternedLook(rulesOf(c), Math.floor(r() * LOOK_COUNT), `${String(opt.seed)}:${String(lane)}`);
     const names = duckNamesFor(c.date);
     let nm = names[Math.floor(nameRng() * names.length)]!;
     while (used.has(nm)) nm = names[Math.floor(nameRng() * names.length)]!;
@@ -3129,14 +3087,16 @@ export function nextField(
         ...(rv.kuse?.length ? { kuse: rv.kuse } : {}),
         ...rec(rv.record, rv.ability, lane),
       });
-    else if (opt.cup !== undefined) {
+    else if (legends.length > 0) {
       const lg = legends.shift()!;
       const la = legendAbility(lg.name);
       field.push({ name: lg.name, lane, ability: la, cond: 0, look: lg.look, tactic: t, ...rec(undefined, la, lane) });
     } else field.push({ name: nm, lane, ability, cond, look, tactic: t, ...rec(undefined, ability, lane) });
   }
-  if (g1)
-    field = fillFavorites(field, favoriteCount(c.date), (x) => {
+  // KAMO DERBY（D402）にも、強い CPU のカモが1羽
+  const derby = opt.cup === DERBY_CUP;
+  if (g1 || derby)
+    field = fillFavorites(field, derby ? 1 : favoriteCount(c.date), (x) => {
       const ability = favoriteForm(x.ability);
       return { ...x, ability, cond: FAVORITE.cond, ...rec(undefined, ability, x.lane) };
     });
@@ -3268,7 +3228,7 @@ export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } 
   // stage は走るレースの格（選んだレースの格。格上のレースは、4着以下の続きに数えない。D245）
   const out = (place: number) => advance(c, { stage, place, training: 'rest', splits: [] }, false).stage === 'retired';
   if (out(1)) return { kind: 'last' };
-  const graded = retireByResults(c) && wonGraded(c.races);
+  const graded = retireByResults(c) && rulesOf(c) < YOUNG_RULES && wonGraded(c.races);
   for (let p = 2; p <= RISK_PLACE_MAX; p++) if (out(p)) return { kind: 'lose', from: p, ...(graded ? { graded: true as const } : {}) };
   return null;
 }
@@ -3331,7 +3291,8 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       earn += GRADE_EARN[grade][rec.place - 1] ?? 0;
       if (earn >= G1_LINE) stage = 'kessho';
     }
-    if (stage === 'junkessho' && earn >= G1_LINE) stage = 'kessho';
+    // 版22（D402）: 格上の G1 を勝てば、賞金が足りなくても G1 のクラスへ
+    if (stage === 'junkessho' && (earn >= G1_LINE || (win && grade === 'kessho'))) stage = 'kessho';
     peak = Math.max(peak, classIndex(stage));
     // 引退: 4着以下が続く（L・重賞）／未勝利のまま7戦／成長の型の戦数で衰えきる。G1 を勝っていれば優勝の引退
     const resultRetire = rulesOf(c) >= RESULT_RETIRE_RULES;
@@ -3342,10 +3303,13 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     // 版5（D299）: 重賞を勝ったカモは6着以下を1回とったら引退（12/17 の卵からは6着以下2回・4着以下3回の続き。D379）。勝っていないカモは、4着以下が3回続いたら
     // 版6（D311）: 4着以下の続きは、そのときのクラスで数える（格上挑戦の G3・G1 クラスの G2 も数える）
     const runRules = rulesOf(c) >= OUT_RUN_RULES;
-    outRun = rec.place >= DAY_OUT_PLACE ? (c.outRun ?? 0) + 1 : 0;
+    // 版22（D402）: 4着以下の続きは、いちばん強い戦目を過ぎてから数える。6着以下の続きは、未勝利を抜けた全員に
+    const sameForAll = rulesOf(c) >= YOUNG_RULES;
+    outRun = rec.place >= DAY_OUT_PLACE && (!sameForAll || pastPeak(c, c.races.length)) ? (c.outRun ?? 0) + 1 : 0;
     const streak = runRules ? outRun : outStreak(races, c.stage);
     const streakOut = !trial && stage === c.stage && !!streakNeed && streak >= streakNeed;
-    const out = resultRetire && wonGraded(c.races) ? gradedOutRun(races) >= gradedOutNeed(c.date) || (gradedStreakRule(c.date) && streakOut) : streakOut;
+    const bigLosses = sameForAll ? c.stage !== 'maiden' : resultRetire && wonGraded(c.races);
+    const out = bigLosses ? gradedOutRun(races) >= gradedOutNeed(c.date) || (gradedStreakRule(c.date) && streakOut) : streakOut;
     if (trial && stage === 'junkessho' && races.length === STAKES_TRIAL_LAST && !wonSincePromotion(races)) {
       stage = 'yosen';
       earn = 0;
@@ -3447,6 +3411,13 @@ export function retireNote(c: Career): string {
   if (last.stage === 'maiden' && races.length >= maidenLimit(c) && races.every((r) => r.stage === 'maiden'))
     return `未勝利戦を${maidenLimit(c)}戦で勝てなかったので${tail}`;
   // 版5（D299）からは、衰えきる戦数では引退しない。重賞を勝ったカモは6着以下で引退（12/17 の卵からは2回続いたら。D379）
+  if (rulesOf(c) >= YOUNG_RULES) {
+    // 版22（D402）: だれでも同じ決まり。最後の1戦（KAMO CUP・KAMO DERBY）は、負けたから引退するのではない
+    if (last.cup !== undefined) return '';
+    if (races.length >= DAY_RACES_MAX_V2) return `今日走れる${DAY_RACES_MAX_V2}戦に届いたので${tail}`;
+    if (gradedOutRun(races) >= GRADED_OUT_STREAK) return `${GRADED_WINNER_OUT_PLACE}着以下が${GRADED_OUT_STREAK}回続いたので${tail}`;
+    return (c.outRun ?? 0) >= OUT_RUN_NOTE ? `${DAY_OUT_PLACE}着以下が${OUT_RUN_NOTE}回続いたので${tail}` : '';
+  }
   if (retireByResults(c)) {
     const need = gradedOutNeed(c.date);
     const what = need > 1 ? `を${String(need)}回続けた` : 'だった';
@@ -3481,13 +3452,13 @@ const CAREER_SCORE = { top: 100, champion: 60, noFinal: 7, perFinalPlace: 6, per
 /** 現役生活の点（珍しさの比べ用）。どこまで勝ち上がったか＋着順。 */
 export function careerScore(c: Career): number {
   // シーズン制（D106・D112）: どこまで上がれたか → 優勝 → G1 のいちばんよい着順 → 重賞の収得賞金 → いちばん上のクラスに何戦目で着いたか（早いほどよい）→ 平均の着順
-  // 7戦目で上がった（上のクラスを走れなかった）ときも、上がったことは数える（peak）
+  // 7戦目で上がった（上のクラスを走れなかった）ときも、上がったことは数える（peak）。版22からは、格上の G1 を走っただけでは G1 のクラスに数えない（D402）
   let top = c.peak ?? 0;
-  for (const r of c.races) top = Math.max(top, classIndex(r.stage));
+  if (rulesOf(c) < YOUNG_RULES) for (const r of c.races) top = Math.max(top, classIndex(r.stage));
   const champion = c.races.some((r) => r.stage === 'kessho' && r.place === 1);
   const finals = c.races.filter((r) => r.stage === 'kessho').map((r) => r.place);
-  const bestFinal = finals.length ? Math.min(...finals) : CAREER_SCORE.noFinal;
-  const firstTop = c.races.findIndex((r) => classIndex(r.stage) === top);
+  const bestFinal = finals.length && top >= classIndex('kessho') ? Math.min(...finals) : CAREER_SCORE.noFinal;
+  const firstTop = c.races.findIndex((r) => classIndex(r.stage) >= top);
   const early = firstTop >= 0 ? SEASON_RACES - firstTop : 0;
   const avgPlace = c.races.reduce((a, r) => a + r.place, 0) / Math.max(1, c.races.length);
   const earn = top === 2 ? Math.min(G1_LINE, c.earn ?? 0) : 0;

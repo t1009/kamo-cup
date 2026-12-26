@@ -6,6 +6,7 @@ import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { makeCtx, type Reply } from './helpers.ts';
 import { TITLES, earnedTitles, longestStreak, type TitleStats } from '../src/core/ducktitles.ts';
+import { careerStats } from '../src/core/ducktitlestats.ts';
 import { dailyFinal, simulateRace } from '../src/core/duckrace.ts';
 import { finalSeed } from '../src/server/kamo.ts';
 
@@ -27,15 +28,10 @@ const zero: TitleStats = {
   gradedWins: 0,
   g1Runs: 0,
   g1Wins: 0,
-  cupWins: 0,
   top1: 0,
   read3: 0,
   mishori: 0,
   maxGen: 1,
-  rainWins: 0,
-  heavyWins: 0,
-  cider: 0,
-  cake: 0,
   dayStreak: 0,
   duelWins: 0,
   duelDefends: 0,
@@ -43,6 +39,7 @@ const zero: TitleStats = {
   invites: 0,
   seen: 0,
   beta: 0,
+  ...careerStats([]),
 };
 
 describe('称号の条件（D165）', () => {

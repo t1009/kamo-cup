@@ -7,6 +7,7 @@ import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import type { Career } from '../core/duckrace.ts';
 import { TITLES, TITLE_GROUP_LABEL, earnedTitles, longestStreak, titleById, type TitleGroup, type TitleStats } from '../core/ducktitles.ts';
+import { careerStats } from '../core/ducktitlestats.ts';
 import { hasSeat } from './kamobeta.ts';
 import { CUP_PICK_PT, pickBaseOf } from '../core/duckcup.ts';
 import { PERMILLE, PERMILLE_PER_PERCENT } from './numbers.ts';
@@ -40,15 +41,10 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     gradedWins: 0,
     g1Runs: 0,
     g1Wins: 0,
-    cupWins: 0,
     top1: 0,
     read3: 0,
     mishori: 0,
     maxGen: 1,
-    rainWins: 0,
-    heavyWins: 0,
-    cider: 0,
-    cake: 0,
     dayStreak: 0,
     duelWins: 0,
     duelDefends: 0,
@@ -56,6 +52,7 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     invites: 0,
     seen: 0,
     beta: 0,
+    ...careerStats([]),
   };
   // 育成: 引退の記録（戦績の並びと、引退したときのカモ）
   const runs = await ctx.db.all<{
@@ -78,15 +75,8 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
     if (Number(r.read_hits) === READ_QUIZZES) s.read3++;
     if (r.end_reason === 'mishori') s.mishori++;
     s.maxGen = Math.max(s.maxGen, Number(r.gen) || 1);
-    if (!r.duck) continue;
-    for (const x of (JSON.parse(r.duck) as Career).races) {
-      if (x.cup === 0 && x.stage === 'kessho' && x.place === 1) s.cupWins++;
-      if (x.weather === 'ame' && x.place === 1) s.rainWins++;
-      if (x.going === 'omo' && x.place === 1) s.heavyWins++;
-      if (x.food === 'cider') s.cider++;
-      if (x.food === 'cake') s.cake++;
-    }
   }
+  Object.assign(s, careerStats(runs.flatMap((r) => (r.duck ? [JSON.parse(r.duck) as Career] : []))));
   s.dayStreak = longestStreak((await ctx.db.all<{ date: string }>('SELECT date FROM kamo_day WHERE player_id = ?', playerId)).map((d) => d.date));
   // 予想: 払い戻しの帳面（単勝は 100pt × 倍率。外れは 0 で記帳）と、予想の記録
   const paid = await ctx.db.all<{ kind: string; ref: string; amount: number; note: string | null }>(

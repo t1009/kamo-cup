@@ -63,7 +63,7 @@ import { HTTP } from './http.ts';
 import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
 import { HEX_RADIX, SEED_HEX_LEN } from './encoding.ts';
 import { FILL_COND_CENTER, FILL_COND_RANGE, PODIUM_PLACES, STALE_MINUTES } from './numbers.ts';
-import { LOOK_TOTAL } from '../core/duckalbum.ts';
+import { LOOK_COUNT } from '../core/ducklooks.ts';
 import { creditPrize, dressFor } from './kamowallet.ts';
 import {
   NIGHT_SG_ID,
@@ -372,7 +372,7 @@ export async function fillMain(ctx: GameCtx, date: string, humans: readonly stri
       lane: 0,
       ability: makeAbility(r, OPPONENT_LEVEL.kessho),
       cond: (r() - FILL_COND_CENTER) * FILL_COND_RANGE,
-      look: Math.floor(r() * LOOK_TOTAL),
+      look: Math.floor(r() * LOOK_COUNT),
       tactic: TACTICS[Math.floor(r() * TACTICS.length)]!,
     });
   }

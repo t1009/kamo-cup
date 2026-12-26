@@ -26,6 +26,7 @@ import { paceLength } from '../src/core/duckcourse.ts';
 import { weekEvent } from '../src/core/duckevent.ts';
 import { recommendedTraining } from '../src/core/duckmemo.ts';
 import { dayBeforeRules, rulesFor, rulesFrom } from '../src/core/duckrules.ts';
+import { YOUNG_RACES } from '../src/core/duckyoung.ts';
 import { pageHtml } from '../src/web/duck/pages.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
 
@@ -36,6 +37,9 @@ const CUP_LEG = 80;
 const CUP_LEN = 240;
 const KEYS = Array.from({ length: 60 }, (_, k) => `course14-${String(k)}`);
 const DEBUT = { stage: 'maiden', place: 3, training: 'rest', splits: [1, 1, 1] } satisfies Career['races'][number];
+
+/** 2区間のコース（版22（D402）で同じ日から足した、1区間だけのコースは tests/young22.test.ts）。 */
+const pairsFor = (stage: Stage): Course[] => coursesFor(V14, stage).filter((c) => c.segments.length > 1);
 
 /** そのクラスのカモ（2戦目。eggNo 1 は、人ごとのレース表）。 */
 const duckAt = (date: string, key: string, stage: Stage, place = 3): Career => ({
@@ -55,9 +59,15 @@ const lengthsOf = (stage: Stage): number[] =>
       ),
     ),
   ].toSorted((a, b) => a - b);
+/** G1 を勝って、9戦走ったカモ。 */
+function veteran(date: string, key: string): Career {
+  const c = duckAt(date, key, 'kessho', 1);
+  return { ...c, races: Array.from({ length: YOUNG_RACES + 1 }, () => c.races[0]!) };
+}
 /** その日の KAMO CUP の札（1つ目）と、いつもの札。 */
 function cards(date: string, key: string): { cup: RaceOption; others: RaceOption[] } {
-  const [cup, ...others] = raceOptions(duckAt(date, key, 'kessho', 1), key);
+  // KAMO DERBY（8戦目まで。D402）ではなく KAMO CUP になる、9戦走ったカモ
+  const [cup, ...others] = raceOptions(veteran(date, key), key);
   expect(cup!.cup).toBe(0);
   return { cup: cup!, others };
 }
@@ -74,7 +84,7 @@ describe('いつものレースの距離（版14。D390）', () => {
 
   it('区間は2つで、同じ長さ。陸・水・空の順番の6通りが、どの距離にもある（得意で損をしない）', () => {
     for (const stage of ['maiden', 'yosen'] as const) {
-      const pool = coursesFor(V14, stage);
+      const pool = pairsFor(stage);
       for (const c of pool) {
         expect(c.segments).toHaveLength(2);
         expect(c.segments[0]!.len).toBe(c.segments[1]!.len);
@@ -134,7 +144,7 @@ describe('KAMO CUP のコース（版14。D390）', () => {
   it('10羽が 240m を走りきる', () => {
     for (const key of KEYS.slice(0, 6)) {
       const { cup } = cards(V14, key);
-      const { field } = nextField(duckAt(V14, key, 'kessho', 1), key, 'rest', cup);
+      const { field } = nextField(veteran(V14, key), key, 'rest', cup);
       expect(field).toHaveLength(KAMO_CUP_FIELD);
       const result = simulateRace(field, cup.seed, cup.course, cup.weather, true, cup.going ?? 'ryo', rulesFor(V14));
       expect(result.len).toBe(CUP_LEN);
@@ -213,7 +223,7 @@ describe('遊び方の説明（版14。D390）', () => {
   });
 
   it('2区間のコースはどれも同じ長さで、「効く」の札が出ないので、いちばん長い区間の話をしない', () => {
-    for (const c of coursesFor(V14, 'maiden')) expect(recommendedTraining(c)).toBeNull();
+    for (const c of pairsFor('maiden')) expect(recommendedTraining(c)).toBeNull();
     expect(pageHtml('how', '', '', false, V14)).not.toContain('いちばん長い区間（札の「効く」）');
     expect(pageHtml('how', '', '', true, V14)).not.toContain('longest section of that course');
     expect(pageHtml('how', '', '', false, BEFORE)).toContain('いちばん長い区間（札の「効く」）');

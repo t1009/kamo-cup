@@ -842,16 +842,13 @@
       "count": 7
     },
     "unicorn/no-negated-condition": {
-      "count": 3
+      "count": 1
     },
     "unicorn/no-new-array": {
       "count": 23
     },
     "unicorn/prefer-at": {
       "count": 7
-    },
-    "unicorn/prefer-code-point": {
-      "count": 1
     },
     "unicorn/prefer-includes": {
       "count": 2
@@ -864,6 +861,11 @@
     },
     "unicorn/prevent-abbreviations": {
       "count": 39
+    }
+  },
+  "src/core/duckrng.ts": {
+    "unicorn/prefer-code-point": {
+      "count": 1
     }
   },
   "src/core/duckshop.ts": {
@@ -1005,7 +1007,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 11
+      "count": 10
     },
     "unicorn/no-array-for-each": {
       "count": 4
@@ -1576,10 +1578,10 @@
       "count": 1
     },
     "unicorn/no-array-for-each": {
-      "count": 6
+      "count": 4
     },
     "unicorn/prefer-spread": {
-      "count": 2
+      "count": 1
     }
   },
   "src/web/duck/main.ts": {
@@ -1602,7 +1604,7 @@
       "count": 172
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 121
+      "count": 119
     },
     "sonarjs/no-redundant-optional": {
       "count": 2

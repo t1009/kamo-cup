@@ -46,19 +46,23 @@ describe('調教の突発の出来事（D388）', () => {
   });
 
   it('コツの日は、いちばん苦手な区間。その区間の調教だけ、一気に伸びる', () => {
-    const c = second(V12).find((x) => practiceOf(x)?.kind === 'kotsu')!;
-    const p = practiceOf(c)!;
-    if (p.kind !== 'kotsu') throw new Error('コツの日ではない');
-    expect(c.ability[p.section]).toBe(Math.min(...SECTIONS.map((s) => c.ability[s])));
-    const gain = (t: Training, s = t) => {
-      const after = advance(c, rec(t));
-      return after.ability[s as 'run'] - c.ability[s as 'run'];
-    };
-    expect(gain(p.section)).toBeGreaterThan(0.5);
-    const other = SECTIONS.find((s) => s !== p.section)!;
-    expect(gain(p.section)).toBeGreaterThan(gain(other) * 3);
-    expect(advance(c, rec(p.section)).races.at(-1)?.practice).toBe('kotsu');
-    expect(advance(c, rec(other)).races.at(-1)?.practice).toBeUndefined();
+    // 伸びかたは1羽ごとにちがう（会心もある）ので、コツの日のカモぜんぶの合計で比べる
+    let [weak, others, n] = [0, 0, 0];
+    for (const c of second(V12)) {
+      const p = practiceOf(c);
+      if (p?.kind !== 'kotsu') continue;
+      expect(c.ability[p.section]).toBe(Math.min(...SECTIONS.map((s) => c.ability[s])));
+      const other = SECTIONS.find((s) => s !== p.section)!;
+      const [a, b] = [advance(c, rec(p.section)), advance(c, rec(other))];
+      weak += a.ability[p.section] - c.ability[p.section];
+      others += b.ability[other] - c.ability[other];
+      n++;
+      expect(a.races.at(-1)?.practice).toBe('kotsu');
+      expect(b.races.at(-1)?.practice).toBeUndefined();
+    }
+    expect(n).toBeGreaterThan(100);
+    expect(weak / n).toBeGreaterThan(0.5);
+    expect(weak).toBeGreaterThan(others * 3);
   });
 
   it('併せ鴨は、どの区間の調教でも伸びる。ひと休みでは何も起きない', () => {

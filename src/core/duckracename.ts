@@ -3,6 +3,8 @@
  * 版20までの24個の名前（どの格でも同じものを使い回す。D116）は、前の卵と前に残した記録を読むために残す。どれも独自の名前で、実在のレース名は使わない。
  */
 
+import { DERBY_CUP, DERBY_NAME, DERBY_TITLE } from './duckyoung.ts';
+
 /** 名前のある格（L = yosen・G3 = junkessho・G2 = g2・G1 = kessho）。 */
 type NamedGrade = 'yosen' | 'junkessho' | 'g2' | 'kessho';
 /** レースの格（duckrace.ts の Stage と同じ。読み込むと循環するので、ここに書く）。 */
@@ -123,26 +125,32 @@ export const gradeTitle = (k: number): number => GRADE_TITLE_FROM + k;
 
 /** KAMO CUP（SG）のレース名（夜21時の組と、10羽そろうたびの組。D215）。 */
 const CUP_NAME = 'KAMO CUP';
+/** 最後の1戦のレースの名前（記録の cup の番号から。D402）。 */
+export const finalName = (cup: number): string => (cup === DERBY_CUP ? DERBY_NAME : CUP_NAME);
 /** ファイナルレース（D130。D207 で外した）の記録のレース名の番号。古い記録を読むために残す。 */
 export const LAST_RACE_TITLE = -2;
 
 /** 名前のある格か。 */
 const isNamed = (stage: Grade): stage is NamedGrade => stage !== 'maiden' && stage !== 'retired';
 
+/** 番号が 0 より小さい、特別なレースの名前（番号がなければ KAMO CUP）。 */
+function specialTitle(title: number | undefined, en: boolean): string {
+  // 毎晩21時15分のファイナルレース（title が -2。D130。D207 で外したが、古い記録の名前に使う）
+  if (title === LAST_RACE_TITLE) return en ? 'Final Race' : 'ファイナルレース';
+  if (title === DERBY_TITLE) return DERBY_NAME;
+  // 人が足りない夜のメインレース（title が -1。src/core/duckcup.ts の MAIN_TITLE）
+  if (title === -1) return en ? 'Main Race' : 'メインレース';
+  return CUP_NAME;
+}
+
 /**
  * レース名（未勝利戦は名前なし。D116）。
  * @param stage そのレースの格（L = yosen・G3 = junkessho・G2 = g2・G1 = kessho）
  */
 export function raceTitle(stage: Grade, title: number | undefined, en = false): string | null {
-  // 毎晩21時15分のファイナルレース（title が -2。D130。D207 で外したが、古い記録の名前に使う）
-  if (title === LAST_RACE_TITLE) return en ? 'Final Race' : 'ファイナルレース';
+  if (title === LAST_RACE_TITLE || title === DERBY_TITLE) return specialTitle(title, en);
   if (!isNamed(stage)) return null;
-  if (title === undefined || title < 0) {
-    if (stage !== 'kessho') return null;
-    // 人が足りない夜のメインレース（title が -1。src/core/duckcup.ts の MAIN_TITLE）。番号がなければ KAMO CUP
-    if (title === -1) return en ? 'Main Race' : 'メインレース';
-    return CUP_NAME;
-  }
+  if (title === undefined || title < 0) return stage === 'kessho' ? specialTitle(title, en) : null;
   const lang = en ? 1 : 0;
   const races = GRADE_RACES[stage];
   const [ja, english, suffix] =

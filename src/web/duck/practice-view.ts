@@ -2,7 +2,7 @@
  * 調教の突発の出来事（コツの日・併せ鴨。D388）の見せ方: 併せ鴨の先輩と、結果のひとこと。出走前の札のひとことは plan-view.ts（D397）。
  * 決まり（いつ起きるか・どれだけ伸びるか）は src/core/duckpractice.ts。
  */
-import { LOOK_TOTAL } from '../../core/duckalbum.ts';
+import { LOOK_COUNT } from '../../core/ducklooks.ts';
 import { duckNamesFor } from '../../core/ducknames.ts';
 import type { Practice } from '../../core/duckpractice.ts';
 import { SECTION_LABEL, TRAINING_LABEL, type Section, type Training } from '../../core/duckrace.ts';
@@ -18,7 +18,7 @@ export interface Mate {
 export function mateOf(p: Practice | null, date: string): Mate | null {
   if (p?.kind !== 'awase') return null;
   const names = duckNamesFor(date);
-  return { look: Math.floor(p.pick * LOOK_TOTAL), name: names[Math.floor(p.pick * names.length)] ?? '' };
+  return { look: Math.floor(p.pick * LOOK_COUNT), name: names[Math.floor(p.pick * names.length)] ?? '' };
 }
 
 /** 結果のひとこと: 会心の調教（D294）・コツの日・併せ鴨。どれでもなければ空。 */

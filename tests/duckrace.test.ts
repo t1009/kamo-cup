@@ -370,7 +370,8 @@ describe('決勝の賭け', () => {
 describe('見た目の部品（1000種類）', () => {
   it('体の色10 × 頭の模様10 × かぶりもの10。どの組み合わせも作れる', () => {
     // かぶりものの10番からは、お店だけの着せ替え（D222）。生まれつきの見た目に出るのは先頭の10
-    expect(partsJson.bodies.length * partsJson.heads.length * partsJson.hats.slice(0, 10).length).toBe(1000);
+    // 頭のもようの10番からは、版22の卵から（D402）
+    expect(partsJson.bodies.length * partsJson.heads.slice(0, 10).length * partsJson.hats.slice(0, 10).length).toBe(1000);
     const seen = new Set<string>();
     for (let n = 0; n < 1000; n++) {
       const p = lookParts(n);
@@ -381,7 +382,7 @@ describe('見た目の部品（1000種類）', () => {
 
   it('部品の格子は16列で、色はパレットにある', () => {
     for (const b of partsJson.bodies) expect(paletteKeys).toContain(b.color);
-    for (const part of [...partsJson.heads, ...partsJson.hats]) {
+    for (const part of [...partsJson.heads, ...partsJson.patterns, ...partsJson.hats]) {
       for (const row of part.rows) expect(row.length, part.id).toBe(16);
       for (const v of Object.values(part.legend as Record<string, string>)) expect(paletteKeys).toContain(v);
       for (const row of part.rows) for (const ch of row) if (ch !== '.') expect(Object.keys(part.legend), `${part.id} ${ch}`).toContain(ch);

@@ -1,10 +1,10 @@
 /**
  * KAMO CUP の「カモ図鑑」と連続日数（毎日戻る理由）。
- * 出会ったカモ（出走表で一緒に走ったカモ）と育てたカモの見た目を集める。見た目は1000種類。
+ * 出会ったカモ（出走表で一緒に走ったカモ）と育てたカモの見た目を集める。見た目の番号は ducklooks.ts。
  * 試作では端末に保存する（保存と読み込みは画面の側。ここは中身の計算だけ）。
  */
 
-export const LOOK_TOTAL = 1000;
+import { isBornLook } from './ducklooks.ts';
 
 /** 育てたカモの記録（引退したとき）。 */
 export interface AlbumEntry {
@@ -46,15 +46,7 @@ export function parseAlbum(raw: unknown): Album {
   if (!raw || typeof raw !== 'object') return a;
   const o = raw as Record<string, unknown>;
   if (Array.isArray(o.days)) a.days = o.days.filter(isStr).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
-  if (Array.isArray(o.seen))
-    a.seen = [
-      ...new Set(
-        o.seen
-          .filter(isNum)
-          .filter((n) => n >= 0 && n < LOOK_TOTAL)
-          .map(Math.floor),
-      ),
-    ];
+  if (Array.isArray(o.seen)) a.seen = [...new Set(o.seen.filter(isNum).map(Math.floor).filter(isBornLook))];
   if (Array.isArray(o.raised)) {
     for (const e of o.raised) {
       if (!e || typeof e !== 'object') continue;

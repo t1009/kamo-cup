@@ -5,7 +5,7 @@
 import type { CardGain, PlanCard, TacticChoice } from '../../core/duckplan.ts';
 import type { Plan } from '../../core/duckplanrules.ts';
 import type { Practice } from '../../core/duckpractice.ts';
-import { SECTION_LABEL, TACTIC_LABEL, isFront, type Entrant, type Section, type Tactic } from '../../core/duckrace.ts';
+import { finalName, SECTION_LABEL, TACTIC_LABEL, isFront, type Entrant, type Section, type Tactic } from '../../core/duckrace.ts';
 import { esc, px } from '../ui.ts';
 import { starsHtml } from './nest-view.ts';
 import type { Mate } from './practice-view.ts';
@@ -37,8 +37,8 @@ export interface CardParts {
 
 /** 勝ったときのごほうびの1行（日本語の文字。何もなければ空）。 */
 export function gainText({ card, gain }: Pick<CardParts, 'card' | 'gain'>): string {
-  if (card.race.cup !== undefined) return tr('勝つと KAMO CUP 優勝！');
-  if (gain.ticket) return tr('勝つと KAMO CUP の出走権');
+  if (card.race.cup !== undefined) return tr('勝つと {cup} 優勝！', { cup: finalName(card.race.cup) });
+  if (gain.ticket !== null) return tr('勝つと {cup} の出走権', { cup: gain.ticket });
   if (gain.to === 'kessho') return tr('勝つと、すぐ G1 へ');
   if (gain.to === 'junkessho') return card.race.grade === 'yosen' ? tr('勝つと L をとばして重賞へ') : tr('勝つと重賞へ');
   if (gain.to === 'yosen') return tr('勝つと L へ');

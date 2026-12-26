@@ -20,7 +20,7 @@ import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, noOverflow, say, to
 import { countsFlow } from './counts.ts';
 import { firstRaceMineFlow, firstScreenFlow } from './first-visit.ts';
 import { openManual } from './manual.ts';
-import { CUP14, USUAL_DAY, type CupDay } from './cup14.ts';
+import { CUP14, cupNameOf, ticketShown, USUAL_DAY, type CupDay } from './cup14.ts';
 import { g1Pick } from './picks.ts';
 import { gapMatchesTable } from './race-clock.ts';
 import { plan19Flows } from './plan19.ts';
@@ -938,6 +938,7 @@ async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void
     if (hasKamoCupTicket(c) && !kamoCupOnly(c)) found = { pid, turns };
   }
   assert.ok(found, 'KAMO CUP の出走権をとるカモが見つからない');
+  const cup = cupNameOf(week, found.turns.length);
   const api = (path: string, body?: unknown) =>
     fetch(`${BASE}${path}`, {
       method: body === undefined ? 'GET' : 'POST',
@@ -957,8 +958,7 @@ async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('.season-box');
-  assert.match((await page.textContent('[data-run]')) ?? '', /KAMO\sCUP に出られます/, '出走権をとったのに「KAMO CUP に出られます」がない');
-  assert.match((await page.textContent('.season-box')) ?? '', /KAMO CUP の出走権を獲得しました/);
+  await ticketShown(page, cup);
   assert.equal(await page.locator('[data-sg-entry]').count(), 0, '版3の日なのに、10羽を待つ KAMO CUP（SG）の申し込みの欄がある');
   await noOverflow(page, `KAMO CUP の出走権（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/kamocup-home-${width}.png`, fullPage: true });
@@ -969,16 +969,16 @@ async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/kamocup-ask-${width}.png` });
   await page.click('[data-cup-later]');
   await page.waitForSelector('[data-start]', { state: 'attached' });
-  assert.doesNotMatch((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /KAMO CUP/, '「まだ走る」なのに KAMO CUP の出走前になった');
+  assert.doesNotMatch((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /KAMO (CUP|DERBY)/, '「まだ走る」なのに KAMO CUP の出走前になった');
   assert.ok((await page.locator('[data-o]').count()) > 1, '「まだ走る」なのに、いつもの札が選べない');
   await page.click('[data-home]');
   await page.waitForSelector('.season-box');
-  assert.match((await page.textContent('.season-box')) ?? '', /KAMO CUP の出走権を獲得しました/, '「まだ走る」で出走権がなくなった');
+  await ticketShown(page, cup);
   await page.click('[data-run]');
   await page.waitForSelector('[data-cup-ask]');
   await page.click('[data-cup-go]');
   await page.waitForSelector('[data-start]', { state: 'attached' });
-  assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /KAMO CUP（最後の1戦）/);
+  assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', new RegExp(`${cup}（最後の1戦）`));
   assert.equal(await page.locator('[data-o]').count(), 1, 'KAMO CUP に出るのに、ほかの札もある');
   // KAMO CUP は SG（D264）: レースの札の格は「SG」
   assert.equal((await page.textContent('.race-opt .tag.grade'))?.trim(), 'SG', 'KAMO CUP のレースの札が SG でない');
@@ -989,7 +989,7 @@ async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void
   await page.waitForSelector('[data-next]');
   await day.result?.(page, width);
   assert.match((await page.textContent('[data-next]')) ?? '', /読み当てと引退カードへ/, 'KAMO CUP のあとに引退にならない');
-  assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', /^KAMO CUP 結果/, 'KAMO CUP の結果の見出しに格がついている');
+  assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', new RegExp(`^${cup} 結果`), 'KAMO CUP の結果の見出しに格がついている');
   await noOverflow(page, `KAMO CUP の結果（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/kamocup-result-${width}.png`, fullPage: true });
   await page.click('[data-next]');

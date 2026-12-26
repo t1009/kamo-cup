@@ -26,6 +26,11 @@ describe('宿敵・今日の本命との勝ち負け（D399）', () => {
     expect(news.html).toContain('今日の本命 アオ介・ターボ には、とどかなかった');
   });
 
+  it('KAMO DERBY の強い CPU は「今日の」をつけない', () => {
+    expect(fieldNews(FIELD.slice(0, 3), [1, 0, 2], 0, false).html).toContain('>本命 ターボ に先着！');
+    expect(fieldNews(FIELD.slice(0, 3), [1, 2, 0], 0, false).html).toContain('>本命 アオ介・ターボ には、とどかなかった');
+  });
+
   it('宿敵と本命が両方いれば、両方出す', () => {
     const news = fieldNews(FIELD, [1, 2, 0, 3], 0);
     expect(news.won).toBe(true);

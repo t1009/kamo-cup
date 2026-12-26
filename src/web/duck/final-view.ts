@@ -1,0 +1,44 @@
+/**
+ * G1 を勝ったカモの最後の1戦（KAMO DERBY・KAMO CUP）の見せ方。どちらに出られるかは、そこまでに走った数で決まる（版22。D402）。
+ */
+import { finalName, rulesOf, type Career } from '../../core/duckrace.ts';
+import { DERBY_CUP, isDerby, YOUNG_RACES } from '../../core/duckyoung.ts';
+import { esc } from '../ui.ts';
+import { t as tr } from './i18n.ts';
+
+/** いま出られる最後の1戦が、KAMO DERBY か。 */
+const derbyOf = (c: Career): boolean => isDerby(rulesOf(c), c.races.length);
+/** いま出られる最後の1戦の名前。 */
+export const nextFinal = (c: Career): string => finalName(derbyOf(c) ? DERBY_CUP : 0);
+/** 行の途中で折れない、最後の1戦の名前。 */
+export const nextFinalNobr = (c: Career): string => nextFinal(c).replace(' ', '&nbsp;');
+
+/** 「まだ走る」を選んだら、出走権がどうなるか。 */
+const laterText = (c: Career): string =>
+  derbyOf(c)
+    ? tr('「まだ走る」を選んで{n}戦目までに出なければ、KAMO CUP の出走権に変わります。ただし、出る前に引退が決まると、出られません。', { n: YOUNG_RACES + 1 })
+    : tr('「まだ走る」を選んでも出走権はなくなりません。次のレースの前にも、また聞きます。ただし、出る前に引退が決まると、出られません。');
+
+/**
+ * 出るかを聞くダイアログの中身。
+ * @param only 走れるのがあと1戦で、KAMO CUP だけが残っている（D265・D395）
+ */
+export function finalAskHtml(c: Career, only: boolean): string {
+  const cup = nextFinal(c);
+  const about = tr('{cup} は最後の1戦（10羽立て）。走ったら引退です（勝てば {cup} 優勝）。', { cup });
+  const alone = `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${tr('走れるのは、あと1戦です。KAMO CUP だけが残っています')}</span></div>`;
+  const no = only
+    ? `<button class="btn dot" data-cup-retire>${tr('出ずに引退する')}</button>`
+    : `<button class="btn dot" data-cup-later>${tr('まだ走る')}</button>`;
+  return `<div class="retire-ask" data-cup-ask><p>${tr('{name}は G1 を勝ったので、{cup} に出られます。出場しますか？', { name: esc(c.name), cup })}</p>
+    <p class="small muted">${only ? about : `${about}${laterText(c)}`}</p>
+    ${only ? alone : ''}
+    <div class="btns">${no}<button class="btn yellow dot" data-cup-go>${tr('{cup} に出る', { cup })}</button></div></div>`;
+}
+
+/** 今日のカモの画面の、出走権をもっているときの説明。 */
+export const ticketText = (c: Career): string =>
+  `${tr('{cup} の出走権を獲得しました！ 次のレースの前に、出るかを選べます。', { cup: nextFinal(c) })}${tr('{cup} は最後の1戦（10羽立て）。走ったら引退です（勝てば {cup} 優勝）。', { cup: nextFinal(c) })}${laterText(c)}`;
+
+/** レースの見出しが、最後の1戦（KAMO DERBY・KAMO CUP）のものか。 */
+export const isFinalName = (title: string): boolean => title === finalName(DERBY_CUP) || title === finalName(0);

@@ -5,12 +5,14 @@
  */
 import { autoFood, autoOption, foodKnowledge, FOOD_STREAK_MAX } from './duckauto.ts';
 import { starsOf, weakest, type Stars } from './ducknest.ts';
+import { DERBY_CUP, isDerby } from './duckyoung.ts';
 import { oonigeChecks } from './duckoonige.ts';
 import { FAST_PACE_FRONT, optionFit, readMemo, trustOf, type Memo } from './duckmemo.ts';
 import {
   BASE_FOODS,
   FOOD_SECTION,
   NEW_FOODS_V3,
+  finalName,
   G1_LINE,
   advance,
   classIndex,
@@ -135,8 +137,8 @@ export interface CardGain {
   to: Stage | null;
   /** 重賞で G1 に届かないとき、あといくつ賞金がいるか。 */
   left: number | null;
-  /** KAMO CUP の出走権がとれる。 */
-  ticket: boolean;
+  /** 出走権がとれる最後の1戦（KAMO DERBY か KAMO CUP。とれなければ null）。 */
+  ticket: string | null;
   /** 新しくつく、明日の卵の星の数（増えなければ null）。 */
   star: Stars | null;
 }
@@ -148,10 +150,12 @@ export function cardGain(c: Career, card: PlanCard): CardGain {
   const after = advance(c, rec, false);
   const up = after.stage !== 'retired' && classIndex(after.stage) > classIndex(c.stage);
   const star = starsOf(after.races);
+  const won = hasKamoCupTicket(after) && !hasKamoCupTicket(c);
+  const cup = isDerby(rulesOf(c), after.races.length) ? DERBY_CUP : 0;
   return {
     to: up ? after.stage : null,
     left: !up && after.stage === 'junkessho' ? G1_LINE - (after.earn ?? 0) : null,
-    ticket: hasKamoCupTicket(after) && !hasKamoCupTicket(c),
+    ticket: won ? finalName(cup) : null,
     star: star > starsOf(c.races) && star > 0 ? (star as Stars) : null,
   };
 }

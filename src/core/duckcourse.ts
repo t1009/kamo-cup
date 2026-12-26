@@ -2,7 +2,7 @@
  * コース（陸・水・空の区間の並びと長さ）と、その日に出るコースの決まり（duckrace.ts から分けた。D374）。
  * 版3でコースが増え（D216）、版5で長さが変わり（D293）、版11で区間の並びの偏りを直すコースを足す（D374）。
  */
-import { CLASS_COURSES_RULES, rulesFor } from './duckrules.ts';
+import { CLASS_COURSES_RULES, rulesFor, YOUNG_RULES } from './duckrules.ts';
 import { WAZA50_RULES } from './duckwaza.ts';
 
 export type Section = 'run' | 'swim' | 'fly';
@@ -242,6 +242,19 @@ const MIDDLE_COURSES = pairCourses(MIDDLE);
 const MAIDEN_COURSES: readonly Course[] = [...pairCourses(SPRINT), ...MIDDLE_COURSES];
 /** L・重賞・G1 と、毎時の予想レースのコース（120m・180m）。 */
 const GRADED_COURSES: readonly Course[] = [...MIDDLE_COURSES, ...pairCourses(LONG)];
+/** 版22の、1区間だけのコースの形（D402。持ち主の「G1までは、1色のレースがあってもいい」）。 */
+const SOLO_SHAPES: readonly (Pick<Course, 'id' | 'name' | 'note'> & { kind: Section })[] = [
+  { id: 'harappa', name: '原っぱかけっこコース', note: '陸だけ', kind: 'run' },
+  { id: 'oike', name: '大池わたりコース', note: '水だけ', kind: 'swim' },
+  { id: 'oozora', name: '大空わたりコース', note: '空だけ', kind: 'fly' },
+];
+/** 1区間だけのコースを、その距離で3通り。 */
+const soloCourses = ({ len, paceLen, gapUp }: { len: number; paceLen: number; gapUp: number }): Course[] =>
+  SOLO_SHAPES.map(({ id, name, note, kind }) => ({ id: `${id}-${String(len)}`, name, note, paceLen, gapUp, segments: [{ kind, len }] }));
+/** 版22の未勝利戦のコース（2区間の12通りに、60m の1区間を3通り。5つに1つほど）。 */
+const MAIDEN_COURSES_V22: readonly Course[] = [...MAIDEN_COURSES, ...soloCourses(SPRINT)];
+/** 版22の L・重賞・G1 と、毎時の予想レースのコース（2区間の12通りに、120m の1区間を3通り）。 */
+const GRADED_COURSES_V22: readonly Course[] = [...GRADED_COURSES, ...soloCourses(MIDDLE)];
 /**
  * KAMO CUP だけのコース（D389・D390。持ち主の「KAMOCUPは80mずつの3区間で」）。朝・昼・夕の3つで、始まりと終わりの区間が3つともちがう。
  * それまで2区間のレースで苦手を避けてきたカモも、ここで陸・水・空のぜんぶをためされる。
@@ -256,17 +269,18 @@ const KAMO_CUP_COURSES: readonly Course[] = [
 export const paceLength = (course: Course): number => course.paceLen ?? courseLength(course);
 /** コースを名前の番号で引く（前のコース・版5の距離のちがうコース・版11で足したコース・版14のクラスごとのコースと KAMO CUP のコース。D293・D374・D390）。 */
 export function courseById(id: string): Course | undefined {
-  return [ALL_COURSES, BALANCED_COURSES, MAIDEN_COURSES, GRADED_COURSES, KAMO_CUP_COURSES].flat().find((c) => c.id === id);
+  return [ALL_COURSES, BALANCED_COURSES, MAIDEN_COURSES_V22, GRADED_COURSES_V22, KAMO_CUP_COURSES].flat().find((c) => c.id === id);
 }
 /** 増えたコースが出る決まりの版（D216）。 */
 const MORE_COURSES_RULES = 3;
 /** 偏りを直すコースが出る決まりの版（わざ50種類と同じ版11。D374）。 */
 const BALANCED_COURSES_RULES = WAZA50_RULES;
 /**
- * その日（卵の日）のレース表に出るコース（版3・版5・版11・版14で変わる。前の版の日は前のコースのまま、今日までの記録の再現が変わらない）。
+ * その日（卵の日）のレース表に出るコース（版3・版5・版11・版14・版22で変わる。前の版の日は前のコースのまま、今日までの記録の再現が変わらない）。
  * @param stage カモのクラス（版14は、未勝利戦だけ短い。省くと、L・重賞・G1 と毎時の予想レースのコース）
  */
 export function coursesFor(date: string, stage?: string): readonly Course[] {
+  if (rulesFor(date) >= YOUNG_RULES) return stage === 'maiden' ? MAIDEN_COURSES_V22 : GRADED_COURSES_V22;
   if (rulesFor(date) >= CLASS_COURSES_RULES) return stage === 'maiden' ? MAIDEN_COURSES : GRADED_COURSES;
   if (rulesFor(date) >= BALANCED_COURSES_RULES) return BALANCED_COURSES;
   if (rulesFor(date) >= VARIED_LEN_RULES) return VARIED_COURSES;

@@ -16,11 +16,17 @@ interface Overlay {
   name: string;
   legend: Record<string, string>;
   rows: string[];
+  /** くちばしの色（くちばしの色を変える、頭のもようだけ）。 */
+  beak?: string;
 }
 interface Parts {
   bodies: { id: string; name: string; color: string }[];
   heads: Overlay[];
   hats: Overlay[];
+  /** 羽のもよう（体の色のところだけに描く。D402）。 */
+  patterns: Overlay[];
+  /** 体の色に近くて見えないときに置きかえる色（もようの色 → 体の色 → かわりの色）。 */
+  contrast: Record<string, Record<string, string>>;
 }
 const PARTS = partsJson as unknown as Parts;
 const FRAMES = framesJson as unknown as {
@@ -35,14 +41,40 @@ const isFace = (f: Frame): f is FaceFrame => f === 'smile' || f === 'droopy';
 /** 枠の色（1〜6は競艇と同じ 1白・2黒・3赤・4青・5黄・6緑。毎晩21時の KAMO CUP の10羽のために 7橙・8桃・9水色・10灰。D125）。 */
 export const LANE_COLOR = ['white', 'ink', 'red', 'sea', 'yellow', 'leaf', 'orange', 'rose', 'sky', 'stone'] as const;
 
-/** 見た目の名前（「クリーム・青首・王冠」）。 */
+/** 見た目の名前（「クリーム・青首・水玉・王冠」）。 */
 export function lookName(look: number): string {
   const p = lookParts(look);
   // 先頭はオス・メス（D127）
-  const names = [SEX_LABEL[sexOf(look)], PARTS.bodies[p.body]!.name, PARTS.heads[p.head]!.name, PARTS.hats[p.hat]!.name].filter(
-    (x) => x !== 'ふつう' && x !== 'なし',
-  );
+  const names = [
+    SEX_LABEL[sexOf(look)],
+    PARTS.bodies[p.body]!.name,
+    PARTS.heads[p.head]!.name,
+    PARTS.patterns[p.pattern]!.name,
+    PARTS.hats[p.hat]!.name,
+  ].filter((x) => x !== 'ふつう' && x !== 'なし');
   return names.join('・');
+}
+
+/** 版22で足した頭のもよう（D402）の、はじめの番号。 */
+const LATE_HEADS = 10;
+/** 頭の上（かぶりものがのるところ）の行の数。 */
+const CROWN_ROWS = 5;
+/** くちばしのある、いちばん下の行（それより下の 'o' は足）。 */
+const BEAK_BOTTOM = 8;
+
+/** 重ねる部品の、色のある点を1つずつ渡す。 */
+function eachDot(o: Overlay, put: (x: number, y: number, color: string) => void): void {
+  for (const [y, row] of o.rows.entries())
+    for (let x = 0; x < row.length; x++) {
+      const color = o.legend[row.charAt(x)];
+      if (color) put(x, y, color);
+    }
+}
+
+/** くちばし（足より上の 'o'）の色を変える。 */
+function recolorBeak(grid: (string | null)[][], base: Exclude<Frame, FaceFrame>, color: string): void {
+  for (const [y, row] of FRAMES.frames[base].slice(0, BEAK_BOTTOM + 1).entries())
+    for (let x = 0; x < row.length; x++) if (row.charAt(x) === 'o') grid[y]![x] = color;
 }
 
 /**
@@ -61,13 +93,24 @@ export function duckGrid(look: number, lane: number, frame: Frame, sex = true): 
       return FRAMES.legend[ch] ?? null;
     }),
   );
-  for (const o of [PARTS.heads[p.head]!, PARTS.hats[p.hat]!]) {
-    o.rows.forEach((row, y) =>
-      Array.from(row).forEach((ch, x) => {
-        if (ch !== '.' && o.legend[ch]) grid[y]![x] = o.legend[ch]!;
-      }),
-    );
-  }
+  const [head, hat] = [PARTS.heads[p.head]!, PARTS.hats[p.hat]!];
+  // 体の色に近くて見えない色は、見える色に置きかえる（版22で足したもようだけ。前の見た目は変えない。D402）
+  const seen = (color: string): string => PARTS.contrast[color]?.[body] ?? color;
+  // 羽のもようは、体の色のところだけ（ゼッケンと枠の線は残す）
+  const plain = (x: number, y: number): boolean => ['c', lane >= 1 ? 'c' : 'z'].includes(FRAMES.frames[base][y]?.[x] ?? '');
+  eachDot(PARTS.patterns[p.pattern]!, (x, y, color) => {
+    if (plain(x, y)) grid[y]![x] = seen(color);
+  });
+  if (head.beak) recolorBeak(grid, base, head.beak);
+  const late = p.head >= LATE_HEADS;
+  const crowned = hat.rows.slice(0, CROWN_ROWS).some((row) => /[^.]/.test(row));
+  eachDot(head, (x, y, color) => {
+    // 足した頭のもようの、頭の上に出るところは、頭の上にのるかぶりものの下にかくれる
+    if (!late || !crowned || y >= CROWN_ROWS) grid[y]![x] = late && y >= CROWN_ROWS ? seen(color) : color;
+  });
+  eachDot(hat, (x, y, color) => {
+    grid[y]![x] = color;
+  });
   // オスは、しっぽの上に巻き毛（本物のマガモのオスにある、くるんと上がった羽）
   if (sex && sexOf(look) === 'm') for (const [x, y] of FRAMES.drake[base] ?? FRAMES.drake.default ?? []) grid[y]![x] = 'ink';
   // 表情（D164）: 頭の部品の上から、目とほっぺを置く（_ は目の左どなりの色）

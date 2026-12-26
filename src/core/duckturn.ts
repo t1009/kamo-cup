@@ -18,6 +18,7 @@ import {
   LAST_RACE_TITLE,
   CLASS_LABEL,
   CLASS_ORDER,
+  finalName,
   GRADE_EARN,
   G1_LINE,
   SEASON_RACES,
@@ -57,7 +58,7 @@ import { sectionRanks, type Clues } from './duckmemo.ts';
 import { cupWinHead } from './duckcup.ts';
 import { isPlanned } from './duckplan.ts';
 import { planCond, type Plan } from './duckplanrules.ts';
-import { PLAN_RULES } from './duckrules.ts';
+import { PLAN_RULES, YOUNG_RULES } from './duckrules.ts';
 import type { Course } from './duckrace.ts';
 
 export const TRAININGS: readonly Training[] = ['run', 'swim', 'fly', 'rest', 'fureai'];
@@ -233,6 +234,9 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
     ...new Set<Quirk>([...result.events.filter((e) => e.i === me && e.trait).map((e) => e.trait!), ...(prep.trait ? [prep.trait.trait] : [])]),
   ];
   const beat = result.order.slice(place).filter((i) => field[i]!.owner).length;
+  // 今日の本命がいたレースは、先着した数も残す（肩書きと実績に使う。KAMO DERBY の強い CPU は、今日の本命ではない。D402）
+  const favorites = rulesOf(c) >= YOUNG_RULES && option.cup === undefined && field.some((duck) => duck.favorite);
+  const honmei = result.order.slice(place).filter((i) => field[i]!.favorite).length;
   const seenStats = result.events.filter((e) => e.i === me && e.stat && e.dir).map((e) => ({ stat: e.stat!, dir: e.dir! }));
   const event = option.cup === undefined ? practiceOf(c) : null;
   const clues: Clues = {
@@ -271,6 +275,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
       motivation: prep.motivation,
       tactic: canPickTactic(c) ? (choice.tactic ?? 'jizai') : undefined,
       beat,
+      ...(favorites ? { honmei } : {}),
       margin,
       firstBest: rankOfKind(segs[0]!.kind) === 1,
       lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
@@ -399,13 +404,14 @@ export function careerHead(c: Career): string {
     if (cupWin?.cup !== undefined) return cupWinHead(cupWin.cup);
     // 版3（D227）: KAMO CUP を走って負けた（最後の1戦）
     const cupRun = rulesOf(c) >= KAMO_CUP_RULES ? c.races.find((r) => r.cup !== undefined) : undefined;
-    return cupRun ? `KAMO CUP ${cupRun.place}着` : 'G1 優勝';
+    return cupRun?.cup === undefined ? 'G1 優勝' : `${finalName(cupRun.cup)} ${cupRun.place}着`;
   }
   // シーズン（7戦）を走りきった: G1 に出ていれば、いちばんよい着順。出ていなければ、いちばん上まで行ったクラス（7戦目で上がった分もふくむ）
   const finals = c.races.filter((r) => r.stage === 'kessho').map((r) => r.place);
-  if (finals.length) return `G1 ${Math.min(...finals)}着`;
-  // 重賞を勝っていれば、いちばん上の格の勝ち
+  // 重賞を勝っていれば、いちばん上の格の勝ち（版22からは、格上の G1 で負けただけなら、こちらが先。D402）
   const won = c.races.filter((r) => (r.stage === 'g2' || r.stage === 'junkessho') && r.place === 1).map((r) => r.stage);
+  const triedOnly = rulesOf(c) >= YOUNG_RULES && (c.peak ?? 0) < classIndex('kessho') && won.length > 0;
+  if (finals.length && !triedOnly) return `G1 ${Math.min(...finals)}着`;
   if (won.length) return `${STAGE_LABEL[won.includes('g2') ? 'g2' : 'junkessho']} 勝ち`;
   const top = Math.max(c.peak ?? 0, ...c.races.map((r) => classIndex(r.stage)));
   return `${CLASS_LABEL[CLASS_ORDER[top] ?? 'maiden']}まで`;

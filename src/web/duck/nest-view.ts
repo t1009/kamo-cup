@@ -10,7 +10,7 @@ import { t as tr } from './i18n.ts';
 /** 卵の星の数のいちばん上。 */
 const STARS_MAX = 3;
 /** 次の星のとり方（いまの星の数ごと）。 */
-const NEXT_STAR: Record<0 | 1 | 2, string> = { 0: '重賞を勝つ', 1: 'G1 を勝つ', 2: 'KAMO CUP で優勝' };
+const NEXT_STAR: Record<0 | 1 | 2, string> = { 0: '重賞を勝つ', 1: 'G1 を勝つ', 2: 'KAMO DERBY か KAMO CUP で優勝' };
 /** 卵の名前。 */
 const EGG_NAME: Record<Section, string> = { run: '陸の卵', swim: '水の卵', fly: '空の卵' };
 /** もらった卵の絵の倍率。 */

@@ -2,9 +2,11 @@
  * カモの肩書き（D211）。「どんなカモか（前半）」と「どんな一生だったか（後半）」の組み合わせで、1000通りより多い。
  * 持ち主の「そのカモだけの肩書きこそ、かなりパターンがあったほうがいい」「1000種類くらいあってもいい」。
  * 前半は、かぶりもの・わざ・成長の型・気質・くせから、カモごとに1つ（種で決める）。読み当ての答え（性格・得意な天気・得意な区間）は使わない（シェアに答えが載らないように）。
- * 後半は、戦績から一生の型を決め、型ごとの言いかえの中から1つ。同じカモはいつも同じ肩書き（画面・カード・シェアで同じ）。
+ * 後半は、戦績から一生の型を決め、型ごとの言いかえの中から1つ（版22の卵からは、起きた出来事から決める。ducktitle22.ts。D402）。同じカモはいつも同じ肩書き（画面・カード・シェアで同じ）。
  */
-import { careerV2, classIndex, growthOf, hashSeed, lookParts, statOf, STATS, type Career, type Kuse, type Stat, type Waza } from './duckrace.ts';
+import { careerV2, classIndex, growthOf, hashSeed, lookParts, rulesOf, statOf, STATS, type Career, type Kuse, type Stat, type Waza } from './duckrace.ts';
+import { YOUNG_RULES } from './duckrules.ts';
+import { nounOf22 } from './ducktitle22.ts';
 
 /** 肩書きの前半（どんなカモか）。 */
 export interface TitlePrefix {
@@ -136,6 +138,21 @@ const HAT_PREFIX: readonly TitlePrefix[] = [
   { ja: 'サングラスの', en: 'Shades-wearing' },
 ];
 
+/** 羽のもよう（版22の卵から。0 はもようなし）。assets/kamo/parts.json の patterns と同じ順。 */
+const PATTERN_PREFIX: readonly (TitlePrefix | null)[] = [
+  null,
+  { ja: 'くびわの', en: 'Ring-necked' },
+  { ja: '胸もようの', en: 'Bib-chested' },
+  { ja: 'おなかもようの', en: 'Pale-bellied' },
+  { ja: 'しましまの', en: 'Striped' },
+  { ja: 'まだらの', en: 'Dappled' },
+  { ja: '水玉の', en: 'Polka-dotted' },
+  { ja: 'つばさ鏡の', en: 'Bright-winged' },
+  { ja: '赤いしっぽの', en: 'Red-tailed' },
+  { ja: '星じるしの', en: 'Star-marked' },
+  { ja: 'ハートの', en: 'Heart-marked' },
+];
+
 /** 肩書きの前半の、ぜんぶ（数えるため・テストのため）。 */
 export const TITLE_PREFIXES: readonly TitlePrefix[] = [
   ...Object.values(WAZA_PREFIX),
@@ -143,6 +160,7 @@ export const TITLE_PREFIXES: readonly TitlePrefix[] = [
   ...Object.values(STAT_PREFIX).flat(),
   ...Object.values(KUSE_PREFIX),
   ...HAT_PREFIX,
+  ...PATTERN_PREFIX.filter((p) => p !== null),
 ];
 
 /** 肩書きの後半（一生の型ごとの言いかえ）。 */
@@ -150,7 +168,7 @@ export const TITLE_NOUNS: readonly TitleNoun[] = [
   { story: 'champion', ja: '頂点のカモ', en: 'Champion' },
   { story: 'champion', ja: '伝説のカモ', en: 'Legend' },
   { story: 'champion', ja: 'カモの王者', en: 'King of Ducks' },
-  { story: 'upset', ja: '下剋上の主', en: 'Giant Slayer' },
+  { story: 'upset', ja: '下克上の主', en: 'Giant Slayer' },
   { story: 'unbeaten', ja: '無敗の新星', en: 'Unbeaten Rookie' },
   { story: 'unbeaten', ja: '期待の星', en: 'Rising Star' },
   { story: 'streak', ja: '連勝街道の主', en: 'Streak Master' },
@@ -245,7 +263,9 @@ export function titleStory(c: Career): TitleStory {
 function prefixCandidates(c: Career): TitlePrefix[] {
   const a = c.ability;
   // 読み当ての答え（性格・得意な天気・得意な区間）は使わない（シェアに答えが載らないように）。かぶりものは見た目で分かる
-  const out: TitlePrefix[] = [HAT_PREFIX[lookParts(c.look).hat] ?? HAT_PREFIX[0]!];
+  const { hat, pattern } = lookParts(c.look);
+  const mark = PATTERN_PREFIX[pattern];
+  const out: TitlePrefix[] = [HAT_PREFIX[hat] ?? HAT_PREFIX[0]!, ...(mark ? [mark] : [])];
   for (const w of c.waza ?? []) out.push(WAZA_PREFIX[w]);
   if (careerV2(c)) {
     const g = growthOf(c);
@@ -263,14 +283,19 @@ function prefixCandidates(c: Career): TitlePrefix[] {
 /** 肩書きの長さの上限（日本語の字数。前半と後半のあいだの空白も数える。カードに収まる長さ）。 */
 export const TITLE_MAX_LEN = 18;
 
+/** 版21までの卵の、肩書きの後半。 */
+function oldNoun(c: Career, seed: number): TitleNoun {
+  const story = titleStory(c);
+  const nouns = TITLE_NOUNS.filter((x) => x.story === story);
+  return nouns[seed % nouns.length]!;
+}
+
 /** カモの肩書き（日本語・英語と、前半・後半の日本語）。同じカモはいつも同じ。 */
 export function careerTitle(c: Career): { ja: string; en: string; prefix: string; noun: string } {
   const seed = hashSeed(`title:${c.date}:${c.eggNo}:${c.look}:${c.name}`);
   const cands = prefixCandidates(c);
   const prefix0 = cands[seed % cands.length]!;
-  const story = titleStory(c);
-  const nouns = TITLE_NOUNS.filter((x) => x.story === story);
-  const noun = nouns[Math.floor(seed / cands.length) % nouns.length]!;
+  const noun = rulesOf(c) >= YOUNG_RULES ? nounOf22(c, Math.floor(seed / cands.length)) : oldNoun(c, Math.floor(seed / cands.length));
   // 長すぎる組み合わせ（カードに収まらない）は、収まる前半のうち、選んだものの次から探す（D220。名前の表を増やしたら、長い組み合わせが当たるカモが出た）
   const fits = (p: { ja: string }) => p.ja.length + 1 + noun.ja.length <= TITLE_MAX_LEN;
   const prefix = fits(prefix0)

@@ -5,6 +5,7 @@
  * いまは広告の会社と契約していないので、広告ではない「ひとやすみ」（ゲームのコツを1つ。D254。持ち主の「まだ本物の広告になっていないから、広告の枠って書かないで、違う枠に」）。
  * 「次のレースへ」ですぐ進める（何もしなくても数秒で進む）。本物の広告が通ったら、同じ場所を広告に切りかえる。サーバーの KAMO_ADS が off なら出さない。
  */
+import { rulesFor, YOUNG_RULES } from '../../core/duckrules.ts';
 import { t as tr } from './i18n.ts';
 import { AD_PLACEHOLDER_MS, AD_TICK_MS } from './timing.ts';
 
@@ -30,19 +31,26 @@ export const REST_TIPS: readonly string[] = [
   '苦手な区間ほど、きたえると大きく伸びる',
   'やる気は走り全体の速さに効く。勝つと上がり、大きく負けると下がる',
   '信頼が上がると、読みメモの手がかりが増える',
-  'L では、4着以下が3回続くと引退。勝てそうなレースを選ぶ',
+  '6着以下が2回続くと引退。大きく負けたら、次は勝てそうなレースを選ぶ',
   'はちみつ湯は雨のレース、氷のかけらは晴れのレースだけ出せる',
   '先行のカモは、直線で先頭のすぐ後ろにいれば抜け出せる',
-  '重賞は、G2 を勝てばすぐ G1 へ。G3 は賞金をためる',
+];
+/** 版22の卵からのコツ（D402）。前の卵には見せない。 */
+export const YOUNG_TIPS: readonly string[] = [
+  '8戦目までは、重賞のクラスから「格上に挑む」で G1 に出られる',
   '引退がかかるレースの前には、黄色の枠で知らせが出る',
 ];
+
+/** その日の卵に見せるコツ。 */
+export const tipsFor = (date: string): readonly string[] => (rulesFor(date) >= YOUNG_RULES ? [...REST_TIPS, ...YOUNG_TIPS] : REST_TIPS);
 
 /**
  * 区切りの広告を出してから、done を呼ぶ。off なら、すぐ done。
  * 仮の枠は、画面の上に重ねる（下の画面はそのまま）。数秒で消えて done。
+ * @param date 走っているカモの卵の日（コツは、その卵の決まりに合うもの）
  * @param art 仮の枠に描く絵（ひとやすみするカモ。空っぽの点線の枠は壊れて見えたので。D226）
  */
-export function adBreak(mode: AdsMode, done: () => void, art = ''): void {
+export function adBreak(mode: AdsMode, date: string, done: () => void, art = ''): void {
   if (mode === 'off') {
     done();
     return;
@@ -54,7 +62,8 @@ export function adBreak(mode: AdsMode, done: () => void, art = ''): void {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', tr('ひとやすみ'));
   // コツは日ごとではなく、出すたびに選ぶ（何度見ても同じにならないように）
-  const tip = REST_TIPS[Math.floor(Math.random() * REST_TIPS.length)]!;
+  const tips = tipsFor(date);
+  const tip = tips[Math.floor(Math.random() * tips.length)]!;
   let closed = false;
   const close = () => {
     if (closed) return;

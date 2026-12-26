@@ -50,8 +50,8 @@ export async function showFavorites(box: ParentNode, date: string, load: () => P
   if (slot) slot.textContent = favoriteText(date);
 }
 
-/** 走ったあとの、宿敵・今日の本命との勝ち負け（いなければ空）。won は、どちらかに勝ったか。 */
-export function fieldNews(field: readonly Entrant[], order: readonly number[], me: number): { html: string; won: boolean } {
+/** 走ったあとの、宿敵・今日の本命との勝ち負け（いなければ空）。won は、どちらかに勝ったか。today は「今日の本命」がいるレースか（KAMO DERBY の強い CPU は、ただの「本命」。D402）。 */
+export function fieldNews(field: readonly Entrant[], order: readonly number[], me: number, today = true): { html: string; won: boolean } {
   if (me === -1) return { html: '', won: false };
   // 自分よりあとにゴールしたカモ
   const behind = new Set(order.slice(order.indexOf(me) + 1).map((k) => field[k]!));
@@ -61,7 +61,8 @@ export function fieldNews(field: readonly Entrant[], order: readonly number[], m
   const wonNemesis = nemesis !== undefined && behind.has(nemesis);
   let html = '';
   if (nemesis) html += newsLine(wonNemesis, wonNemesis ? tr('宿敵に勝った！') : tr('宿敵に負けた…'));
-  if (beaten.length > 0) html += newsLine(true, tr('今日の本命 {names} に先着！', { names: nameList(beaten) }));
-  else if (favorites.length > 0) html += `<div class="small">${tr('今日の本命 {names} には、とどかなかった', { names: nameList(favorites) })}</div>`;
+  if (beaten.length > 0) html += newsLine(true, tr(today ? '今日の本命 {names} に先着！' : '本命 {names} に先着！', { names: nameList(beaten) }));
+  else if (favorites.length > 0)
+    html += `<div class="small">${tr(today ? '今日の本命 {names} には、とどかなかった' : '本命 {names} には、とどかなかった', { names: nameList(favorites) })}</div>`;
   return { html, won: wonNemesis || beaten.length > 0 };
 }

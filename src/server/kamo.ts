@@ -248,9 +248,9 @@ export function replayTurns(
     // 図鑑には生まれつきの見た目で数える（出走表には持ち主のかぶりものをかぶった番号が入る。D217）
     for (const e of out.prep.field) looks.add(bornLook(e.look));
     const me = out.prep.field[out.me]!;
-    // 自分以外の枠に、先頭から rivals が入っている（nextField）。その着順を残す
+    // 自分以外の枠に、先頭から rivals が入っている（nextField）。その着順を残す（KAMO DERBY の強い CPU は、今日の本命の席ではない。D402）
     const others = out.prep.field.map((e, i) => ({ e, i })).filter((x) => !x.e.isPlayer);
-    const g1 = others.some((x) => x.e.favorite);
+    const g1 = out.prep.option.cup === undefined && others.some((x) => x.e.favorite);
     seatRivals(rivals, g1).forEach((rv, k) => {
       const o = others[k];
       if (rv.gid && o) faced.push({ gid: rv.gid, ghostPlace: out.result.order.indexOf(o.i) + 1, myPlace: out.place });

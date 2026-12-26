@@ -4,9 +4,10 @@
  * 条件は TitleStats（サーバーが記録から数える）だけで決める。名前と条件は、ここ1か所で直す。
  * 「馬」の字は使わない（D159）。
  */
+import type { CareerStats } from './ducktitlestats.ts';
 
 /** 称号を決めるための数（サーバーが記録から数える）。 */
-export interface TitleStats {
+export interface TitleStats extends CareerStats {
   // 予想（入口をしまっているので、もう取れない印にする。また出すときは、2連単・ワイドのほかの retired を外す。D400）
   /** 単勝（今夜のメインレース）の的中の数。 */
   hits: number;
@@ -33,8 +34,6 @@ export interface TitleStats {
   gradedWins: number;
   g1Runs: number;
   g1Wins: number;
-  /** KAMO CUP（SG）の優勝（夜21時の本戦・10羽そろうたびの昼の組。D215）。 */
-  cupWins: number;
   /** 上位1%のカモ。 */
   top1: number;
   /** 読み当て 3/3。 */
@@ -42,10 +41,6 @@ export interface TitleStats {
   /** 未勝利のまま引退したカモ。 */
   mishori: number;
   maxGen: number;
-  rainWins: number;
-  heavyWins: number;
-  cider: number;
-  cake: number;
   /** 遊んだ日が続いたいちばん長い日数。 */
   dayStreak: number;
   // 対戦
@@ -101,16 +96,53 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'g1win', name: 'G1 ホルダー', group: 'ikusei', note: 'G1 で勝つ', need: { g1Wins: 1 } },
   { id: 'cup1', name: 'KAMO CUP 王者', group: 'ikusei', note: 'KAMO CUP（SG）で優勝', need: { cupWins: 1 } },
   { id: 'g1win3', name: '名門カモ小屋', group: 'ikusei', note: 'G1 で3回勝つ', need: { g1Wins: 3 } },
+  { id: 'g1win10', name: 'G1 コレクター', group: 'ikusei', note: 'G1 で10回勝つ', need: { g1Wins: 10 } },
+  { id: 'derby1', name: 'ダービーオーナー', group: 'ikusei', note: 'KAMO DERBY で優勝', need: { derbyWins: 1 } },
+  { id: 'derby3', name: 'ダービー請負人', group: 'ikusei', note: 'KAMO DERBY で3回優勝', need: { derbyWins: 3 } },
+  { id: 'cup3', name: 'カップの名門', group: 'ikusei', note: 'KAMO CUP で3回優勝', need: { cupWins: 3 } },
+  { id: 'bothcups', name: 'ふたつの頂点', group: 'ikusei', note: 'KAMO DERBY と KAMO CUP の両方で優勝', secret: true, need: { derbyWins: 1, cupWins: 1 } },
+  { id: 'graded10', name: '重賞コレクター', group: 'ikusei', note: '重賞（G3・G2）で10回勝つ', need: { gradedWins: 10 } },
+  { id: 'up1', name: '背のび上手', group: 'ikusei', note: '「格上に挑む」で勝つ', need: { upWins: 1 } },
+  { id: 'up10', name: '下克上の達人', group: 'ikusei', note: '「格上に挑む」で10回勝つ', need: { upWins: 10 } },
+  { id: 'upg1', name: 'いきなり G1', group: 'ikusei', note: '「格上に挑む」で G1 を勝つ', need: { upG1Wins: 1 } },
+  { id: 'honmei1', name: '本命くずし', group: 'ikusei', note: 'G1 で「今日の本命」に先着する', need: { honmeiBeats: 1 } },
+  { id: 'honmei10', name: '本命ハンター', group: 'ikusei', note: '「今日の本命」に10回先着する', need: { honmeiBeats: 10 } },
   { id: 'top1', name: '伝説の育て手', group: 'ikusei', note: '上位1%のカモを育てる', need: { top1: 1 } },
   { id: 'read3', name: '読み当て名人', group: 'ikusei', note: '読み当てを 3/3 で当てる', need: { read3: 1 } },
   { id: 'read10', name: '心が読める', group: 'ikusei', note: '読み当て 3/3 を10回', need: { read3: 10 } },
   { id: 'raised10', name: 'カモ好き', group: 'ikusei', note: 'カモを10羽育てる', need: { raised: 10 } },
   { id: 'raised50', name: 'カモ牧場', group: 'ikusei', note: '50羽育てる', need: { raised: 50 } },
   { id: 'raised100', name: 'カモの親代わり', group: 'ikusei', note: '100羽育てる', need: { raised: 100 } },
-  { id: 'gen3', name: '三代目', group: 'ikusei', note: '3代目のカモを育てる', need: { maxGen: 3 } },
-  { id: 'gen5', name: '血統書つき', group: 'ikusei', note: '5代目のカモを育てる', need: { maxGen: 5 } },
+  // 血統をやめたので（D396）、3代目・5代目はもう取れない
+  { id: 'gen3', name: '三代目', group: 'ikusei', note: '3代目のカモを育てる', retired: true, need: { maxGen: 3 } },
+  { id: 'gen5', name: '血統書つき', group: 'ikusei', note: '5代目のカモを育てる', retired: true, need: { maxGen: 5 } },
   { id: 'rain3', name: '雨カモ使い', group: 'ikusei', note: '雨のレースで3回勝つ', need: { rainWins: 3 } },
   { id: 'heavy1', name: 'どろんこ名人', group: 'ikusei', note: '重のコースで勝つ', secret: true, need: { heavyWins: 1 } },
+  { id: 'rain15', name: '雨の日が待ちどおしい', group: 'ikusei', note: '雨のレースで15回勝つ', need: { rainWins: 15 } },
+  { id: 'wind3', name: '風を読む人', group: 'ikusei', note: '風のレースで3回勝つ', need: { windWins: 3 } },
+  { id: 'sun10', name: 'お日さまの味方', group: 'ikusei', note: '晴れのレースで10回勝つ', need: { sunWins: 10 } },
+  { id: 'solo3', name: 'ひとすじの道', group: 'ikusei', note: '陸だけ・水だけ・空だけのコースで3回勝つ', need: { soloWins: 3 } },
+  { id: 'front5', name: '逃げの美学', group: 'ikusei', note: '「大逃げ」「逃げ」で5回勝つ', need: { frontWins: 5 } },
+  { id: 'closer5', name: '追い込みの美学', group: 'ikusei', note: '「差し」「追い込み」で5回勝つ', need: { closerWins: 5 } },
+  { id: 'photo1', name: 'くちばし差', group: 'ikusei', note: 'くちばしの差で勝つ', secret: true, need: { photoWins: 1 } },
+  { id: 'big1', name: 'ひとり旅', group: 'ikusei', note: '大差で勝つ', secret: true, need: { bigWins: 1 } },
+  { id: 'streak4', name: '4連勝', group: 'ikusei', note: '1羽で4回続けて勝つ', need: { winStreak: 4 } },
+  { id: 'wins50', name: '50勝', group: 'ikusei', note: '育てたカモが合わせて50勝', need: { wins: 50 } },
+  { id: 'wins200', name: '200勝', group: 'ikusei', note: '育てたカモが合わせて200勝', need: { wins: 200 } },
+  { id: 'second10', name: '2着の名人', group: 'ikusei', note: '2着に10回入る', secret: true, need: { seconds: 10 } },
+  { id: 'boost5', name: '会心の手ごたえ', group: 'ikusei', note: '会心の調教が5回', need: { boosts: 5 } },
+  { id: 'awase3', name: '併せ鴨の先生', group: 'ikusei', note: '併せ鴨の調教が3回', need: { awase: 3 } },
+  { id: 'waza10', name: 'わざ集め', group: 'ikusei', note: 'わざを10種類覚えさせる', need: { wazaKinds: 10 } },
+  { id: 'waza30', name: 'わざ博士', group: 'ikusei', note: 'わざを30種類覚えさせる', need: { wazaKinds: 30 } },
+  { id: 'nest1', name: '巣をつぐ者', group: 'ikusei', note: '巣の卵からカモを育てる', need: { nestEggs: 1 } },
+  { id: 'nest10', name: '巣の守り手', group: 'ikusei', note: '巣の卵から10羽育てる', need: { nestEggs: 10 } },
+  { id: 'gold1', name: '金の卵', group: 'ikusei', note: '星3つの巣の卵からカモを育てる', need: { goldEggs: 1 } },
+  { id: 'early1', name: '早咲きを咲かせる', group: 'ikusei', note: '早熟のカモで G1 を勝つ', need: { earlyG1: 1 } },
+  { id: 'late1', name: '遅咲きを待つ', group: 'ikusei', note: '晩成のカモで G1 を勝つ', need: { lateG1: 1 } },
+  { id: 'long15', name: '長く走らせる', group: 'ikusei', note: '1羽で15戦走る', need: { longest: 15 } },
+  { id: 'dayducks3', name: '3羽の日', group: 'ikusei', note: '1日に3羽を引退まで育てる', need: { dayDucks: 3 } },
+  { id: 'patterns5', name: 'もよう集め', group: 'ikusei', note: '羽のもようのちがうカモを5種類育てる', need: { patterns: 5 } },
+  { id: 'patterns10', name: 'もよう名人', group: 'ikusei', note: '羽のもようのちがうカモを10種類育てる', need: { patterns: 10 } },
   { id: 'cider10', name: 'しゅわしゅわ党', group: 'ikusei', note: 'サイダーを10回あげる', need: { cider: 10 } },
   { id: 'cake3', name: 'お祝い上手', group: 'ikusei', note: 'お祝いケーキを3回あげる', need: { cake: 3 } },
   { id: 'mishori10', name: '負けても負けても', group: 'ikusei', note: '未勝利のまま引退を10回', secret: true, need: { mishori: 10 } },
@@ -128,6 +160,7 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'invite10', name: '客寄せ名人', group: 'minna', note: 'シェアから10人が遊びに来る', need: { invites: 10 } },
   { id: 'seen100', name: '図鑑の虫', group: 'minna', note: 'カモ図鑑に100羽', need: { seen: 100 } },
   { id: 'seen300', name: 'カモ博士', group: 'minna', note: 'カモ図鑑に300羽', need: { seen: 300 } },
+  { id: 'seen1000', name: 'カモ大博士', group: 'minna', note: 'カモ図鑑に1000羽', need: { seen: 1000 } },
 ];
 
 /** その称号の条件を満たしているか（need のどの数も、その値以上）。 */

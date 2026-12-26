@@ -3,7 +3,9 @@
  */
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
-import { CLASS_COURSES_RULES, rulesFrom } from '../../src/core/duckrules.ts';
+import { finalName } from '../../src/core/duckracename.ts';
+import { CLASS_COURSES_RULES, rulesFor, rulesFrom } from '../../src/core/duckrules.ts';
+import { DERBY_CUP, isDerby } from '../../src/core/duckyoung.ts';
 import { addClock, jstDay, noOverflow, toNextMorning } from './kit.ts';
 import { toSec, totalsVisible } from './race-clock.ts';
 
@@ -14,6 +16,16 @@ export interface CupDay {
   start: (page: Page) => Promise<void>;
   card?: (page: Page, width: number) => Promise<void>;
   result?: (page: Page, width: number) => Promise<void>;
+}
+
+/** その日の卵が races 戦して出走権をとったときの、最後の1戦の名前（版22の若いカモは KAMO DERBY。D402）。 */
+export const cupNameOf = (day: string, races: number): string => finalName(isDerby(rulesFor(day), races) ? DERBY_CUP : 0);
+
+/** 今日のカモの画面に、最後の1戦 cup の出走権が出ている（「まだ走る」を選んでも残る）。 */
+export async function ticketShown(page: Page, cup: string): Promise<void> {
+  const button = ((await page.textContent('[data-run]')) ?? '').replaceAll('\u00A0', ' ');
+  assert.ok(button.includes(`${cup} に出られます`), `出走権をとったのに「${cup} に出られます」がない: ${button}`);
+  assert.ok((await page.textContent('.season-box'))?.includes(`${cup} の出走権を獲得しました`), `${cup} の出走権の説明がない`);
 }
 
 /** 版14の日の朝10時より前なら、そこへ時計を進める（前へは戻さない）。 */
@@ -33,7 +45,7 @@ async function cup14Card(page: Page, width: number): Promise<void> {
 
 /** 札 → 出走表のあとに作戦を1つ押すと、出走する（D397）。 */
 async function startByCard(page: Page): Promise<void> {
-  assert.match((await page.textContent('[data-plan] [data-gain]')) ?? '', /KAMO CUP 優勝.*明日の卵に/s, 'KAMO CUP の札に、ごほうびが出ていない');
+  assert.match((await page.textContent('[data-plan] [data-gain]')) ?? '', /KAMO (CUP|DERBY) 優勝.*明日の卵に/s, 'KAMO CUP の札に、ごほうびが出ていない');
   await page.click('[data-plan]');
   await page.click('[data-side="middle"]', { timeout: 30_000 });
 }
