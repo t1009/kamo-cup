@@ -185,12 +185,13 @@ describe('コースのイベントの週（版14。D390）', () => {
   });
 
   it('寄せたコースは、短いほうも長いほうも出る', () => {
-    const ids = weekEvent(V14).courses ?? [];
+    const day = WEEKS[0]!;
+    const ids = weekEvent(day).courses ?? [];
     const lens = new Set<number>();
     let hit = 0;
     let all = 0;
     for (let k = 0; k < 300; k++)
-      for (const o of raceOptions(duckAt(V14, `ev14-${String(k)}`, 'maiden'), `ev14-${String(k)}`).filter((x) => !x.up)) {
+      for (const o of raceOptions(duckAt(day, `ev14-${String(k)}`, 'maiden'), `ev14-${String(k)}`).filter((x) => !x.up)) {
         all++;
         if (!ids.some((id) => o.course.id.startsWith(`${id}-`))) continue;
         hit++;

@@ -48,8 +48,8 @@ const won = (date: string, runs = 9): Career => ({ ...duckOf(date, 'soujuku'), s
 const power = (c: Career): number => c.ability.run + c.ability.swim + c.ability.fly;
 
 describe('成長の型の山（版17。D395）', () => {
-  it('版17は 12/28 の卵から', () => {
-    expect(V17).toBe('2026-12-28');
+  it('版17は 12/27 の卵から', () => {
+    expect(V17).toBe('2026-12-27');
     expect(rulesFor(V17)).toBeGreaterThanOrEqual(17);
   });
 

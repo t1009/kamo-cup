@@ -45,8 +45,8 @@ function rivalSum(date: string, stage: Stage): number {
 }
 
 describe('全員が L を通る（版16。D394）', () => {
-  it('版16は 12/28 の卵から', () => {
-    expect(V16).toBe('2026-12-28');
+  it('版16は 12/27 の卵から', () => {
+    expect(V16).toBe('2026-12-27');
     expect(rulesFor(V16)).toBeGreaterThanOrEqual(16);
   });
 
