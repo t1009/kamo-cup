@@ -4,7 +4,7 @@
  * 運営者の名前と問い合わせ先は、サーバーの環境変数（KAMO_OPERATOR・KAMO_CONTACT）から差し込む（コードに書かない）。
  */
 import { PRACTICE_RULES } from '../../core/duckpractice.ts';
-import { CLASS_COURSES_RULES, LADDER_RULES, rulesFor } from '../../core/duckrules.ts';
+import { CLASS_COURSES_RULES, GROWTH_PEAK_RULES, LADDER_RULES, rulesFor } from '../../core/duckrules.ts';
 import { WAZA50_RULES } from '../../core/duckwaza.ts';
 import { GRADED_OUT_STREAK, gradedStreakRule } from '../../core/duckretire.ts';
 
@@ -71,6 +71,13 @@ const v12On = (date: string | undefined): boolean => date === undefined || rules
 export const v14On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= CLASS_COURSES_RULES;
 /** その日（卵の日付）の卵は、全員が L を通るか（とび級と降格がない。D394。日付がなければ版16）。 */
 const v16On = (date: string | undefined): boolean => date === undefined || rulesFor(date) >= LADDER_RULES;
+/** 成長の型ごとの、いちばん強い戦目の行（版17の日から。D395）。 */
+const growthLine = (date: string | undefined, en: boolean): string => {
+  if (date !== undefined && rulesFor(date) < GROWTH_PEAK_RULES) return '';
+  return en
+    ? '\n          <li><b>Growth types</b> (hidden; you can read it at full trust): early bloomers are born strong and strongest around race 6, normal ducks around race 10, late bloomers around race 14. After that they decline, early bloomers fastest.</li>'
+    : '\n          <li><b>成長の型</b>（隠れていて、信頼をいちばん上げると読めます）: いちばん強いのは、早熟は6戦目、ふつうは10戦目、晩成は14戦目のころ。早熟は生まれつき強く、山を過ぎると早く衰えます。</li>';
+};
 /** とび級と降格の文（英語。版16からはない）。 */
 const skipEn = (v16: boolean): string => (v16 ? '' : ' Win race 1 or 2 to skip L and jump to graded races (then no graded win by race 5 sends you back to L).');
 /** 遊び方の、区間の話（版14のコースは区間が同じ長さなので、「いちばん長い区間」と「効く」の札がない。D390）。 */
@@ -81,7 +88,7 @@ const sectionTip = (date: string | undefined): { pick: string; train: string } =
 
 /** ページの本文（HTML）。operator・contact は esc 済みの文字列を渡す。date は今日の卵の日付（わざの文を版に合わせる）。 */
 export function pageHtml(kind: PageKind, operator: string, contact: string, en = false, date?: string): string {
-  if (en) return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date), v12On(date), v14On(date), v16On(date));
+  if (en) return pageHtmlEn(kind, operator, contact, v11On(date), streakRetireOn(date), v12On(date), v14On(date), v16On(date), growthLine(date, true));
   const v11 = v11On(date);
   const v12 = v12On(date);
   const streakRetire = streakRetireOn(date);
@@ -107,7 +114,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         </ul>
         <h2>リスナーと遊ぶ</h2>
         <ol class="guide">
-          <li>今日の卵は一羽ずつちがいます（能力の合計は全員おなじ）。自分のカモの得意は、自分で読みます。レース表（コース・天気・レース名）は全員おなじなので、「今日の G2」の話ができます</li>
+          <li>今日の卵は一羽ずつちがいます（能力の合計は、成長の型が同じならおなじ）。自分のカモの得意は、自分で読みます。レース表（コース・天気・レース名）は全員おなじなので、「今日の G2」の話ができます</li>
           <li>挑戦状のリンクをコメント欄に貼ると、リスナーが1対1で挑めます</li>
           <li><b>リスナー参戦</b>: 「友だちと勝負」の「リスナー参戦（配信者向け）」で部屋を作り、合言葉かリンクを配ると、入ったリスナーのカモが、その日のあなたのレースの相手に出ます（出走表に「リスナー」の札）。あなたのカモも、リスナーのレースに出ます</li>
           <li><b>みんなで予想</b>: 部屋のリスナーは、あなたのカモの次のレースの着（勝つ・2・3着・4着以下）を無料で予想できます。出走前の画面に「みんなの予想」の人数が出るので、読み上げてから走ると盛り上がります</li>
@@ -152,8 +159,8 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ul class="guide">
           <li><b>未勝利・L</b>: 1着で次のクラスへ。${v16On(date) ? '' : '1・2戦目で勝てば、L をとばして重賞へ（そのときは5戦目までに重賞で勝てないと L に下がります）。'}</li>
           <li><b>重賞</b>: G3 か G2 を選ぶ。賞金（G3 の1着で2・G2 の1着で3・2着で1）が3たまると G1 へ。G2 を勝てばすぐ G1。</li>
-          <li><b>G1</b>: 勝つと KAMO CUP（SG）の出走権。KAMO CUP は最後の1戦で、走ったら引退です（勝てば KAMO CUP 優勝）。出るかはレースの前に選べます。まだ出ないなら G1・G2・G3 を走りつづけて、あとで出られます（出る前に衰えきると、出られずに引退）。衰えきる前の最後の1戦で G1 を勝ったときも、そのあと KAMO CUP に1戦だけ出られます。</li>
-          <li>重賞と G1 は8羽立て。KAMO CUP は10羽立てで、人のカモが足りない枠は名物のカモ（G1 並みの強さ）が埋めます。</li>${v14On(date) ? '\n          <li>距離は、未勝利戦が60mと120m、L・重賞・G1 が120mと180m。陸・水・空のうち2つを走ります。KAMO CUP は、陸・水・空が80mずつの240m。苦手な区間もためされます。</li>' : ''}
+          <li><b>G1</b>: 勝つと KAMO CUP（SG）の出走権。KAMO CUP は最後の1戦で、走ったら引退です（勝てば KAMO CUP 優勝）。出るかはレースの前に選べます。まだ出ないなら G1・G2・G3 を走りつづけて、あとで出られます（出る前に引退が決まると、出られません）。</li>
+          <li>重賞と G1 は8羽立て。KAMO CUP は10羽立てで、人のカモが足りない枠は名物のカモ（G1 並みの強さ）が埋めます。</li>${v14On(date) ? '\n          <li>距離は、未勝利戦が60mと120m、L・重賞・G1 が120mと180m。陸・水・空のうち2つを走ります。KAMO CUP は、陸・水・空が80mずつの240m。苦手な区間もためされます。</li>' : ''}${growthLine(date, false)}
         </ul>
 
         <h2>引退するとき</h2>
@@ -176,7 +183,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 
         <h2>カモのひみつ</h2>
         <ul class="guide">
-          <li>卵は一羽ずつちがいます。<b>能力の合計は全員おなじ</b></li>
+          <li>卵は一羽ずつちがいます。<b>能力の合計は、成長の型が同じならおなじ</b></li>
           <li>得意な区間・天気・好物・性格・くせは隠れています。走りと調教の手ごたえから読みます</li>
           <li><b>くせ</b>（赤）: 出遅れぐせ・雨ぎらいなど。そのぶん得意な区間が速い。出遅れぐせは、はじめて勝つか「ふれあう」で直ります</li>
           <li><b>わざ</b>（青）: レースと調教で覚えます${v11 ? '。50種類あり、めったに出ないわざ（黄）や、まぼろしのわざ（橙）も' : ''}</li>
@@ -317,7 +324,17 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 }
 
 /** 英語の版。規約とプライバシーは要約で、日本語の版を正とする。 */
-function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: boolean, streakRetire: boolean, v12: boolean, v14: boolean, v16: boolean): string {
+function pageHtmlEn(
+  kind: PageKind,
+  operator: string,
+  contact: string,
+  v11: boolean,
+  streakRetire: boolean,
+  v12: boolean,
+  v14: boolean,
+  v16: boolean,
+  growth: string,
+): string {
   const who = operator || '(to be filled in before launch)';
   const ask = contact || '(to be filled in before launch)';
   switch (kind) {
@@ -336,7 +353,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: bool
         <ul class="guide"><li>Hurt people with duck names</li><li>Pretend to be the official account or someone else</li><li>Sell goods using the game's art or sounds</li></ul>
         <h2>Play with your viewers</h2>
         <ol class="guide">
-          <li>Every duck is different today (everyone has the same total ability). Read your own duck's strengths. The race card (course, weather, race names) is the same for everyone, so you can talk about today's G2</li>
+          <li>Every duck is different today (ducks of the same growth type have the same total ability). Read your own duck's strengths. The race card (course, weather, race names) is the same for everyone, so you can talk about today's G2</li>
           <li>Paste a challenge link in your chat, and viewers can race you one on one</li>
           <li><b>Viewer races</b>: open a room under "Race a friend" → "Viewer races (for streamers)" and share the code or link. Viewers who join have their ducks race against yours that day (marked "Viewer" in the field), and your duck appears in their races</li>
           <li><b>Viewer picks</b>: viewers in your room can pick how your duck will do in its next race (Win, 2nd-3rd, 4th or lower) for free. The pre-race screen shows the counts, so read them out before you start</li>
@@ -381,8 +398,8 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: bool
         <ul class="guide">
           <li><b>Maiden and L</b>: a win moves you up.${skipEn(v16)}</li>
           <li><b>Graded</b>: pick a G3 or G2. Earnings (G3 win 2, G2 win 3, 2nd place 1): at 3 you enter the G1. A G2 win gets you there at once.</li>
-          <li><b>G1</b>: a win earns a KAMO CUP (SG) entry. The KAMO CUP is the final race; your duck retires after it (a win makes it a KAMO CUP champion). You choose before each race whether to enter. Not yet? Keep running G1, G2 and G3 races and enter later (if it fades first, it retires without the cup). A duck that wins a G1 in its very last race before fading also gets one KAMO CUP run.</li>
-          <li>Graded races and G1s run 8 ducks. The KAMO CUP runs 10, and empty seats are filled by house ducks (as strong as G1 winners).</li>${v14 ? '\n          <li>Maiden races are 60 m or 120 m. L, graded races and G1s are 120 m or 180 m. Each uses two of land, water and sky. The KAMO CUP is 240 m: 80 m each of land, water and sky, so its weak section is tested too.</li>' : ''}
+          <li><b>G1</b>: a win earns a KAMO CUP (SG) entry. The KAMO CUP is the final race; your duck retires after it (a win makes it a KAMO CUP champion). You choose before each race whether to enter. Not yet? Keep running G1, G2 and G3 races and enter later (if it has to retire first, it misses the cup).</li>
+          <li>Graded races and G1s run 8 ducks. The KAMO CUP runs 10, and empty seats are filled by house ducks (as strong as G1 winners).</li>${v14 ? '\n          <li>Maiden races are 60 m or 120 m. L, graded races and G1s are 120 m or 180 m. Each uses two of land, water and sky. The KAMO CUP is 240 m: 80 m each of land, water and sky, so its weak section is tested too.</li>' : ''}${growth}
         </ul>
 
         <h2>When a duck retires</h2>
@@ -405,7 +422,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, v11: bool
 
         <h2>Hidden traits</h2>
         <ul class="guide">
-          <li>Every egg is different. <b>Everyone has the same total ability</b></li>
+          <li>Every egg is different. <b>Ducks of the same growth type have the same total ability</b></li>
           <li>Best section, weather, favorite food, personality and habits are hidden. Read them from races and training</li>
           <li><b>Habits</b> (red): Slow starter, Hates rain and more. In exchange, the best section is faster. Slow starter goes away after a first win or bonding</li>
           <li><b>Skills</b> (blue): learned through races and training${v11 ? '. There are 50, including rare skills (yellow) and legendary ones (orange)' : ''}</li>

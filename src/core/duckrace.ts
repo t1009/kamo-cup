@@ -11,6 +11,7 @@ import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts'
 import { cpuSumsFor, FIELD_BALANCE_RULES, type CpuSums } from './duckcpusum.ts';
 import { LADDER_RULES, RULES, rulesFor, rulesOf } from './duckrules.ts';
 import { beginnerEase } from './duckease.ts';
+import { DAY_RACES_MAX_V2, growthSpec, type GrowthSpec, type GrowthType } from './duckgrowth.ts';
 import { GRADED_WINNER_OUT_PLACE, gradedOutNeed, gradedOutRun, gradedStreakRule, wonGraded } from './duckretire.ts';
 import { WAZA50_RULES, WAZA_NAME, hasNewWaza, isRareWaza, kotsuPick, pickWaza, wazaCondV11, wazaScene, wazaSpeedV11 } from './duckwaza.ts';
 import type { Waza, WazaFacts, WazaTick } from './duckwaza.ts';
@@ -2197,7 +2198,7 @@ export function hasKamoCupTicket(c: Career): boolean {
 
 /** 衰えきる戦数に届いていて、KAMO CUP だけが残っているか（D265。最後の1戦で G1 を勝ったカモ）。 */
 export function kamoCupOnly(c: Career): boolean {
-  return hasKamoCupTicket(c) && c.date >= LAST_G1_CUP_FROM && c.races.length >= GROWTH[growthOf(c)].life;
+  return hasKamoCupTicket(c) && c.date >= LAST_G1_CUP_FROM && c.races.length >= growthSpecOf(c).life;
 }
 
 /** KAMO CUP の札（コース・天気は、そのカモの種で決める。D227。版14からは80m×3区間の3コース。D390）。 */
@@ -2237,42 +2238,21 @@ export function nextIsStakesTrial(c: Career): boolean {
   return stakesTrial(c, next.length > EARLY_STAKES_RACES ? next : [...next, { stage: 'junkessho', place: 0 }]);
 }
 
-/** 成長の型（D204）。早熟は生まれつき強く早く衰える、晩成は弱く生まれてよく伸び、遅く衰える。 */
-export type GrowthType = 'soujuku' | 'futsu' | 'bansei';
-export const GROWTH_LABEL: Record<GrowthType, string> = { soujuku: '早熟', futsu: 'ふつう', bansei: '晩成' };
-/**
- * 成長の型ごとの数: born 生まれつきの区間の能力の足し引き、grow 調教の伸びの倍率、peak この戦数までは衰えない、life この戦数で衰えきって引退。
- * 早熟は8戦・ふつうは11戦・晩成は15戦で引退（持ち主の「7〜15戦くらい」）。
- */
-export const GROWTH: Record<GrowthType, { born: number; grow: number; peak: number; life: number }> = {
-  soujuku: { born: 0.8, grow: 0.8, peak: 4, life: 8 },
-  futsu: { born: 0, grow: 1, peak: 7, life: 11 },
-  bansei: { born: -0.8, grow: 1.5, peak: 10, life: 15 },
-};
-/**
- * 晩成の手直し（D235。決まりの版3から。持ち主の「晩成だと未勝利のまま終わりやすい」）。晩成は未勝利戦を MAIDEN_RACES_V3 戦まで走れ、
- * 生まれつきの弱さは BORN_V3。育成ゲームの晩成と同じく、デビューからしばらくは勝ちにくいが、待つと伸びる。
- */
-const GROWTH_FIX_RULES = 3;
-const MAIDEN_RACES_V3: Record<GrowthType, number> = { soujuku: 7, futsu: 8, bansei: 9 };
-const BORN_V3: Record<GrowthType, number> = { soujuku: 0.8, futsu: 0.3, bansei: -0.6 };
+export { GROWTH, GROWTH_LABEL, type GrowthType } from './duckgrowth.ts';
+/** 成長の型を決めるもの（卵の日付・番号・見た目）。 */
+type EggLook = Pick<Career, 'date' | 'eggNo' | 'look'>;
 /** その日の卵の、成長の型 g の生まれつきの区間の能力の足し引き。 */
 export function bornShift(date: string, g: GrowthType): number {
-  if (rulesFor(date) < CAREER_RULES) return 0;
-  return rulesFor(date) >= GROWTH_FIX_RULES ? BORN_V3[g] : GROWTH[g].born;
+  return rulesFor(date) < CAREER_RULES ? 0 : growthSpec(rulesFor(date), g).born;
 }
 /** そのカモが未勝利戦を走れる数（これで勝てなければ引退）。 */
-export function maidenLimit(c: Pick<Career, 'date' | 'eggNo' | 'look'>): number {
-  return rulesFor(c.date) >= GROWTH_FIX_RULES ? MAIDEN_RACES_V3[growthOf(c)] : SEASON_RACES;
+export function maidenLimit(c: EggLook): number {
+  return growthSpecOf(c).maiden;
 }
-/** 衰え: peak 戦を過ぎると、1戦ごとに区間の能力がこれだけ下がる（下は MIN_APT まで）。 */
-const DECLINE_PER_RACE = 0.3;
 /** 衰えても、区間の能力はこれより下がらない。 */
 const MIN_APT = 1;
 /** 成長の型の割合（早熟・ふつう・晩成。合わせて 100）。 */
 const GROWTH_SHARE = { soujuku: 30, futsu: 40 } as const;
-/** 版2の、今日の卵の1日の戦数の上限（成長の型の引退より大きい。夜の G1 の1戦と、その前後の分のゆとり）。 */
-const DAY_RACES_MAX_V2 = 20;
 
 /** 卵の日付・番号・見た目から、成長の型を決める（同じカモはいつも同じ）。 */
 function growthFor(date: string, eggNo: number, look: number): GrowthType {
@@ -2280,9 +2260,13 @@ function growthFor(date: string, eggNo: number, look: number): GrowthType {
   return h < GROWTH_SHARE.soujuku ? 'soujuku' : h < GROWTH_SHARE.soujuku + GROWTH_SHARE.futsu ? 'futsu' : 'bansei';
 }
 /** そのカモの成長の型。 */
-export function growthOf(c: Pick<Career, 'date' | 'eggNo' | 'look'>): GrowthType {
+export function growthOf(c: EggLook): GrowthType {
   return growthFor(c.date, c.eggNo, c.look);
 }
+/** そのカモの成長の型の数（卵の日の決まりの版のもの）。 */
+export const growthSpecOf = (c: EggLook): GrowthSpec => growthSpec(rulesOf(c), growthOf(c));
+/** runs 戦走ったら、山を過ぎて衰えはじめているか。 */
+export const pastPeak = (c: EggLook, runs: number): boolean => runs > growthSpecOf(c).peak;
 /** その日の今日の卵が、1日に走れる戦数（版1は10戦。版2は衰えで引退するので、ゆとりのある上限）。 */
 export function dayRaceCap(date: string): number {
   return rulesFor(date) >= CAREER_RULES ? DAY_RACES_MAX_V2 : DAY_RACES_MAX;
@@ -3336,7 +3320,7 @@ export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } 
 /** この1戦の調教とエサで伸びた能力と、記録につける印（会心の調教・突発の出来事）。 */
 function trainGrowth(c: Career, rec: RaceRecord): { ability: Ability; marks: Pick<RaceRecord, 'boost' | 'practice'> } {
   // 伸びの倍率: エサ（D158）。版2は成長の型の倍率もかける（D204）
-  const typeGrow = careerV2(c) ? GROWTH[growthOf(c)].grow : 1;
+  const typeGrow = careerV2(c) ? growthSpecOf(c).grow : 1;
   // 版5: いつものエサと同じ区間の調教は、伸びが大きい（D277。小魚 × 泳ぎこみ など）。エサの倍率は foodGrow にまとめた（D333）
   // 版5: ときどき、会心の調教で大きく伸びる（D294）
   // 版12: 突発の出来事（コツの日・併せ鴨）で大きく伸びる。会心の調教とは重ねない。走ったら引退する KAMO CUP では起きない（D388）
@@ -3390,7 +3374,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     // 引退: 4着以下が続く（L・重賞）／未勝利のまま7戦／成長の型の戦数で衰えきる。G1 を勝っていれば優勝の引退
     const resultRetire = rulesOf(c) >= RESULT_RETIRE_RULES;
     const streakNeed = resultRetire ? OUT_STREAK_V5[c.stage] : DAY_OUT_STREAK[c.stage];
-    const life = GROWTH[growthOf(c)].life;
+    const life = growthSpecOf(c).life;
     // 早く重賞に上がったカモ（D224）は、3〜5戦目は試しの戦: 4着以下が続いても引退せず、勝てなければ5戦目のあとに L へ下がる
     const trial = stakesTrial(c, races);
     // 版5（D299）: 重賞を勝ったカモは6着以下を1回とったら引退（12/17 の卵からは6着以下2回・4着以下3回の続き。D379）。勝っていないカモは、4着以下が3回続いたら
@@ -3461,7 +3445,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const { ability: grown, marks } = trainGrowth(c, rec);
   let ability = grown;
   // 版2: 成長の型の peak 戦を過ぎると、1戦ごとに衰える
-  if (v2 && races.length > GROWTH[growthOf(c)].peak) ability = shiftSections(ability, -DECLINE_PER_RACE);
+  if (v2 && pastPeak(c, races.length)) ability = shiftSections(ability, -growthSpecOf(c).decline);
   // 版15までの L への降格でも true（やる気と能力が上がる。古い卵の再現のため、わざとそのまま。D394）
   const stageUp = stage !== c.stage && stage !== 'retired';
   if (stageUp) {
@@ -3508,7 +3492,7 @@ export function retireNote(c: Career): string {
       return `重賞を勝ったカモが${GRADED_WINNER_OUT_PLACE}着以下${what}ので${tail}`;
     if (races.length >= DAY_RACES_MAX_V2) return `今日走れる${DAY_RACES_MAX_V2}戦に届いたので${tail}`;
   } else if (careerV2(c)) {
-    if (races.length >= GROWTH[growthOf(c)].life) return `力を出しきって衰えたので${tail}`;
+    if (races.length >= growthSpecOf(c).life) return `力を出しきって衰えたので${tail}`;
   } else {
     if (last.stage === 'kessho') return '';
     if (races.length >= DAY_RACES_MAX) return `今日走れる${DAY_RACES_MAX}戦に届いたので${tail}`;

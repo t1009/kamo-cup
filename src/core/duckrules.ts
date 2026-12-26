@@ -17,6 +17,9 @@ export const CLASS_COURSES_RULES = 14;
 /** 全員が L を通り（1・2戦目で勝っても重賞へとばない・降格しない）、L の相手が未勝利戦と重賞のまんなかの強さになる決まりの版（D394）。 */
 export const LADDER_RULES = 16;
 
+/** 成長の型ごとの山が、早熟6・ふつう10・晩成14戦目になる決まりの版（D395）。 */
+export const GROWTH_PEAK_RULES = 17;
+
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
   // 版2（D198・D202・D204）: 育成レースに障害物（陸の石・水の流木）。未勝利戦にも作戦。今日の卵は1日の上限なし・成長の型と衰え・自分で引退・格上挑戦・G1 のあとも走る
@@ -54,6 +57,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: 15, from: '2026-12-28' },
   // 版16（D394）: 全員が 未勝利 → L → 重賞 → G1 の順に上がる（とび級と降格をやめる）。L の相手を、未勝利戦と重賞のまんなかの強さに
   { version: LADDER_RULES, from: '2026-12-28' },
+  // 版17（D395）: 成長の型の山を、早熟6・ふつう10・晩成14戦目に。早熟は生まれつきもっと強く、早く衰える
+  { version: GROWTH_PEAK_RULES, from: '2026-12-28' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

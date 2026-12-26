@@ -63,8 +63,8 @@ import {
   careerV2,
   ALL_EGGS_FROM,
   growthOf,
+  pastPeak,
   practiceOf,
-  GROWTH,
   GROWTH_LABEL,
   trainedSection,
   traitChoices,
@@ -98,7 +98,6 @@ import {
   closeSeason,
   hasKamoCupTicket,
   kamoCupOnly,
-  LAST_G1_CUP_FROM,
   nextIsStakesTrial,
   STAKES_TRIAL_LAST,
   countsForRank,
@@ -604,16 +603,13 @@ async function startSeasonRace(): Promise<void> {
  * 出る → KAMO CUP の出走前。まだ走る → いつもの札の出走前（出走権は残る）。どちらも選ばずに閉じたら、今日のカモの画面へ。
  */
 function askKamoCup(c: Career): void {
-  // 次のいつものレースで衰えきるなら、KAMO CUP に出られるのは、いまだけ
-  // retireRisk は G1 の札で試すので、最後の1戦の G1 を勝てば引退しない決まり（D265）のある日は 'last' にならない。衰えきる戦数で見る（D275）
-  const lastChance = c.races.length + 1 >= GROWTH[growthOf(c)].life;
-  // 衰えきる最後の1戦で G1 を勝ったカモ（D265）は、KAMO CUP に出るか、出ずに引退するか
+  // 走れるのがあと1戦のカモ（D265・D395）は、KAMO CUP に出るか、出ずに引退するか
   const only = kamoCupOnly(c);
   const sheet = openSheet(
     tr('KAMO CUP の出走権'),
     `<div class="retire-ask" data-cup-ask><p>${tr('{name}は G1 を勝ったので、KAMO CUP に出られます。出場しますか？', { name: esc(c.name) })}</p>
-    <p class="small muted">${only ? tr('KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。') : tr('KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。「まだ走る」を選んでも出走権はなくなりません。G1・G2・G3 を走りつづけて、次のレースの前にも、また聞きます。ただし、出る前に衰えきると、出られずに引退です。')}</p>
-    ${only ? `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${tr('最後の1戦で G1 を勝ったので、引退の前に KAMO CUP の1戦だけ走れます')}</span></div>` : lastChance ? `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${c.date >= LAST_G1_CUP_FROM ? tr('次のレースで衰えきります。KAMO CUP に出られるのは、いまだけです（G1 を勝てば、そのあと1戦だけ出られます）') : tr('次のレースで衰えきります。KAMO CUP に出られるのは、いまだけです')}</span></div>` : ''}
+    <p class="small muted">${only ? tr('KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。') : tr('KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。「まだ走る」を選んでも出走権はなくなりません。G1・G2・G3 を走りつづけて、次のレースの前にも、また聞きます。ただし、出る前に引退が決まると、出られません。')}</p>
+    ${only ? `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${tr('走れるのは、あと1戦です。KAMO CUP だけが残っています')}</span></div>` : ''}
     <div class="btns">${only ? `<button class="btn dot" data-cup-retire>${tr('出ずに引退する')}</button>` : `<button class="btn dot" data-cup-later>${tr('まだ走る')}</button>`}<button class="btn yellow dot" data-cup-go>${tr('KAMO CUP に出る')}</button></div></div>`,
   );
   let chosen = false;
@@ -775,10 +771,10 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
           )
       : tr('今日のカモは引退しました。明日の0時に、新しい卵。')
     : ticket && kamoCupOnly(c)
-      ? tr('最後の1戦で G1 を勝ったので、引退の前に KAMO CUP の1戦だけ走れます')
+      ? tr('走れるのは、あと1戦です。KAMO CUP だけが残っています')
       : ticket
         ? tr(
-            'KAMO CUP の出走権を獲得しました！ 次のレースの前に、出るかを選べます。KAMO CUP は10羽立て（名物のカモも出ます）で、走ったら引退です（勝てば KAMO CUP 優勝）。出る前に衰えきると、出られずに引退です。',
+            'KAMO CUP の出走権を獲得しました！ 次のレースの前に、出るかを選べます。KAMO CUP は10羽立て（名物のカモも出ます）で、走ったら引退です（勝てば KAMO CUP 優勝）。出る前に引退が決まると、出られません。',
           )
         : c.stage === 'maiden'
           ? careerV2(c)
@@ -2903,7 +2899,7 @@ function growthNote(c: Career, trust: number): string {
   const g = growthOf(c);
   const lines = [
     ...(trust >= TRUST_FOR.traits ? [`${tr('成長')}：<b>${tr(GROWTH_LABEL[g])}</b>`] : []),
-    ...(c.races.length >= GROWTH[g].peak ? [tr('このごろ、体が重そう（衰えが見えてきた）')] : []),
+    ...(pastPeak(c, c.races.length) ? [tr('このごろ、体が重そう（衰えが見えてきた）')] : []),
   ];
   return lines.length ? `<div class="small memo-growth">${lines.join('<br>')}</div>` : '';
 }

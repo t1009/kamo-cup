@@ -405,10 +405,8 @@ export const EN: Record<string, string> = {
   '性格が見えた：': 'Personality spotted: ',
   おまかせで出走: 'Auto race',
   合計: 'Total',
-  'KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。「まだ走る」を選んでも出走権はなくなりません。G1・G2・G3 を走りつづけて、次のレースの前にも、また聞きます。ただし、出る前に衰えきると、出られずに引退です。':
-    'The KAMO CUP is the final race (10 ducks). Your duck retires after it (a win means KAMO CUP champion). Choosing "Not yet" keeps the entry: keep running G1, G2 and G3 races, and we will ask again before each race. But if it fades before entering, it retires without the cup.',
-  '次のレースで衰えきります。KAMO CUP に出られるのは、いまだけです（G1 を勝てば、そのあと1戦だけ出られます）':
-    'It fades after the next race. This is your last chance to enter the KAMO CUP (win a G1 and it can still run one KAMO CUP)',
+  'KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。「まだ走る」を選んでも出走権はなくなりません。G1・G2・G3 を走りつづけて、次のレースの前にも、また聞きます。ただし、出る前に引退が決まると、出られません。':
+    'The KAMO CUP is the final race (10 ducks). Your duck retires after it (a win means KAMO CUP champion). Choosing "Not yet" keeps the entry: keep running G1, G2 and G3 races, and we will ask again before each race. But if it has to retire first, it misses the cup.',
   '予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみに、人気のぶれを足したもの（あなたのカモは、隠れた得意を知らないものとして）。印は、予想オッズの低い順。':
     'Odds come from the computer running this race many times, softened like a crowd would (treating your duck as if its hidden strengths were unknown). Marks follow the odds.',
   '予想の印：': 'Pick marks: ',
@@ -420,7 +418,7 @@ export const EN: Record<string, string> = {
   が得意: ' lover',
   '予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみから（あなたのカモは、隠れた得意を知らないものとして）。記者の印とは別です。':
     'Odds come from the computer running this race many times (treating your duck as if its hidden strengths were unknown). They are separate from the reporter marks.',
-  '最後の1戦で G1 を勝ったので、引退の前に KAMO CUP の1戦だけ走れます': 'It won a G1 in its final race, so it can run one KAMO CUP before retiring',
+  '走れるのは、あと1戦です。KAMO CUP だけが残っています': 'One race left, and only the KAMO CUP remains',
   出ずに引退する: 'Retire without entering',
   'KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。':
     'The KAMO CUP is the final race (10 ducks). Your duck retires after it (a win means KAMO CUP champion).',
@@ -446,9 +444,6 @@ export const EN: Record<string, string> = {
     'The hat stays on for the ducks you raise next. Change it or go back to the natural look any time ("Dress up" on the duck screen)',
   'KAMO CUP の出走権': 'KAMO CUP entry',
   '{name}は G1 を勝ったので、KAMO CUP に出られます。出場しますか？': '{name} won a G1, so it can enter the KAMO CUP. Enter now?',
-  'KAMO CUP は最後の1戦（10羽立て）。走ったら引退です（勝てば KAMO CUP 優勝）。まだ走るなら、G1・G2・G3 を走りつづけて、あとで出られます。ただし、出る前に衰えきると、出られずに引退です。':
-    'The KAMO CUP is the final race (10 ducks). Your duck retires after it (a win means KAMO CUP champion). Not yet? Keep running G1, G2 and G3 races and enter later. But if it fades first, it retires without the cup.',
-  '次のレースで衰えきります。KAMO CUP に出られるのは、いまだけです': 'It fades after the next race. This is your last chance to enter the KAMO CUP',
   'KAMO CUP に出る': 'Enter the KAMO CUP',
   ひとやすみ: 'Break',
   '自分で選ぶ（レース・調教・エサ）': 'Choose myself (race, training, food)',
@@ -593,8 +588,8 @@ export const EN: Record<string, string> = {
   '7日つづけて予想する': 'Predict 7 days in a row',
   予想レースを1回当てる: 'Hit a prediction race once',
   '次のレースへ（KAMO CUP に出られます）': 'Next race (KAMO CUP open)',
-  'KAMO CUP の出走権を獲得しました！ 次のレースの前に、出るかを選べます。KAMO CUP は10羽立て（名物のカモも出ます）で、走ったら引退です（勝てば KAMO CUP 優勝）。出る前に衰えきると、出られずに引退です。':
-    'Your duck earned a KAMO CUP entry! Before each race you choose whether to enter. The KAMO CUP runs 10 ducks (house ducks included), and your duck retires after it (a win means KAMO CUP champion). If it fades before entering, it retires without the cup.',
+  'KAMO CUP の出走権を獲得しました！ 次のレースの前に、出るかを選べます。KAMO CUP は10羽立て（名物のカモも出ます）で、走ったら引退です（勝てば KAMO CUP 優勝）。出る前に引退が決まると、出られません。':
+    'Your duck earned a KAMO CUP entry! Before each race you choose whether to enter. The KAMO CUP runs 10 ducks (house ducks included), and your duck retires after it (a win means KAMO CUP champion). If it has to retire first, it misses the cup.',
   'KAMO CUP（最後の1戦）': 'KAMO CUP (final race)',
   'KAMO CUP の出走権を獲得！': 'KAMO CUP entry earned!',
   友だちと勝負: 'Race a friend',
