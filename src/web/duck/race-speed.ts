@@ -8,8 +8,12 @@ import { courseLength, type Course } from '../../core/duckrace.ts';
 const BASE_SPEED = 0.8;
 /** 計算での、カモのおよその速さ（1秒に m）。 */
 const RUN_M_PER_SEC = 25;
-/** 短いコースを、ゴールまで見せる秒数: どのコースでもかける分と、1m ごとに足す分（60m で8秒・120m で11秒・180m で13秒・240m で16秒ほど）。 */
-const WATCH = { base: 6, perM: 0.04 } as const;
+/** 短いコースを、ゴールまで見せる秒数: どのコースでもかける分と、1m ごとに足す分（60m で6秒・120m で9秒・180m で11秒・240m で14秒ほど）。 */
+const WATCH = { base: 4, perM: 0.04 } as const;
+/** 前の日までのコースの、1m あたりのドット数。 */
+const BASE_DOTS_PER_M = 4;
+/** 短いコースで、景色が流れる速さ（1秒にドット。前の日までのコースは80ほど）。 */
+const FLOW_DOTS_PER_SEC = 100;
 /** ゴール前のスローを始める、ゴールまでの距離（m）と、短いコースでの全長に対する割合。 */
 const GOAL_SLOW = { m: 22, share: 0.12 } as const;
 
@@ -22,6 +26,12 @@ export function playSpeed(course: Course): number {
 
 /** ふだんの速さ（BASE_SPEED）の何倍で流すか（レースの見本も、短いコースは同じだけゆっくりにする）。 */
 export const playRate = (course: Course): number => playSpeed(course) / BASE_SPEED;
+
+/**
+ * 1m を何ドットで描くか（D412）。短いコースはゆっくり流すので、そのままだと景色もゆっくりになり、速く見えない。
+ * そのぶん1m を大きく描いて、景色の流れる速さをそろえる（着順とタイムは同じ）。
+ */
+export const dotsPerM = (course: Course): number => (course.paceLen === undefined ? BASE_DOTS_PER_M : FLOW_DOTS_PER_SEC / (RUN_M_PER_SEC * playSpeed(course)));
 
 /** ゴール前のスローを始める、ゴールまでの距離（m）。 */
 export const goalSlowM = (raceM: number): number => Math.min(GOAL_SLOW.m, raceM * GOAL_SLOW.share);

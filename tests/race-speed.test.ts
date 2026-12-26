@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { TICKS_PER_SEC } from '../src/core/duckclock.ts';
 import { courseLength, coursesFor, kamoCupCoursesFor, newCareer, nextField, raceOptions, simulateRace, type Course } from '../src/core/duckrace.ts';
 import { dayBeforeRules, rulesFrom } from '../src/core/duckrules.ts';
-import { goalSlowM, playSpeed } from '../src/web/duck/race-speed.ts';
+import { dotsPerM, goalSlowM, playSpeed } from '../src/web/duck/race-speed.ts';
 
 const V14 = rulesFrom(14);
 const ALL: readonly Course[] = [...coursesFor(V14, 'maiden'), ...coursesFor(V14), ...kamoCupCoursesFor(V14)];
@@ -22,11 +22,22 @@ function watchSec(course: Course): number {
 const watchM = (total: number): number => watchSec(ALL.find((c) => courseLength(c) === total)!);
 
 describe('レースを見せる速さ（D390）', () => {
-  it('いちばん短い 60m でも、ゴールまで 7秒は見せる。長くても 20秒はこえない', () => {
+  it('いちばん短い 60m でも、ゴールまで 5秒は見せる。長くても 15秒はこえない（D412 で、間のびしないように短くした）', () => {
     for (const course of ALL) {
       const sec = watchSec(course);
-      expect(sec, course.id).toBeGreaterThan(7);
-      expect(sec, course.id).toBeLessThan(20);
+      expect(sec, course.id).toBeGreaterThan(5);
+      expect(sec, course.id).toBeLessThan(15);
+    }
+  });
+
+  it('短いレースをゆっくり流しても、景色が流れる速さ（1秒のドット数）はどの長さでも同じ。前の日までのコースより速い（D412）', () => {
+    /** 1秒に流れるドット数（カモは1秒に25mほど進む）。 */
+    const flow = (course: Course): number => 25 * playSpeed(course) * dotsPerM(course);
+    const old = coursesFor(dayBeforeRules(14))[0]!;
+    expect(dotsPerM(old)).toBe(4);
+    for (const course of ALL) {
+      expect(flow(course), course.id).toBeCloseTo(flow(ALL[0]!));
+      expect(flow(course), course.id).toBeGreaterThan(flow(old));
     }
   });
 

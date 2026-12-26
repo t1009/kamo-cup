@@ -5,7 +5,7 @@
  * いまは広告の会社と契約していないので、広告ではない「ひとやすみ」（ゲームのコツを1つ。D254。持ち主の「まだ本物の広告になっていないから、広告の枠って書かないで、違う枠に」）。
  * 「次のレースへ」ですぐ進める（何もしなくても数秒で進む）。本物の広告が通ったら、同じ場所を広告に切りかえる。サーバーの KAMO_ADS が off なら出さない。
  */
-import { rulesFor, YOUNG_RULES } from '../../core/duckrules.ts';
+import { QUALIFY_RULES, rulesFor, YOUNG_RULES } from '../../core/duckrules.ts';
 import { t as tr } from './i18n.ts';
 import { AD_PLACEHOLDER_MS, AD_TICK_MS } from './timing.ts';
 
@@ -35,14 +35,24 @@ export const REST_TIPS: readonly string[] = [
   'はちみつ湯は雨のレース、氷のかけらは晴れのレースだけ出せる',
   '先行のカモは、直線で先頭のすぐ後ろにいれば抜け出せる',
 ];
+/** 引退の知らせのコツ（版22の卵から）。 */
+const RETIRE_TIP = '引退がかかるレースの前には、黄色の枠で知らせが出る';
 /** 版22の卵からのコツ（D402）。前の卵には見せない。 */
-export const YOUNG_TIPS: readonly string[] = [
-  '8戦目までは、重賞のクラスから「格上に挑む」で G1 に出られる',
-  '引退がかかるレースの前には、黄色の枠で知らせが出る',
+export const YOUNG_TIPS: readonly string[] = ['8戦目までは、重賞のクラスから「格上に挑む」で G1 に出られる', RETIRE_TIP];
+
+/** 版24の卵からのコツ（D410・D411。版22のコツと入れかえる）。 */
+export const QUALIFY_TIPS: readonly string[] = [
+  'G1 には、G3 で1着か、G2 で2着までに入ると出られる',
+  'G1 を勝ったあとも走れる。続けて勝つと「G1 連勝」',
+  RETIRE_TIP,
 ];
 
 /** その日の卵に見せるコツ。 */
-export const tipsFor = (date: string): readonly string[] => (rulesFor(date) >= YOUNG_RULES ? [...REST_TIPS, ...YOUNG_TIPS] : REST_TIPS);
+export function tipsFor(date: string): readonly string[] {
+  const rules = rulesFor(date);
+  if (rules >= QUALIFY_RULES) return [...REST_TIPS, ...QUALIFY_TIPS];
+  return rules >= YOUNG_RULES ? [...REST_TIPS, ...YOUNG_TIPS] : REST_TIPS;
+}
 
 /**
  * 区切りの広告を出してから、done を呼ぶ。off なら、すぐ done。

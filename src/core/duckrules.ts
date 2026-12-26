@@ -33,6 +33,8 @@ export const RACE_NAME_RULES = 21;
 export const YOUNG_RULES = 22;
 /** ごくまれに、下のクラスにも、のちの G1 級のカモが出る決まりの版（D406）。 */
 export const STAR_RULES = 23;
+/** G1 には、G3 の1着か G2 の2着以内で出られる決まりの版（D410）。 */
+export const QUALIFY_RULES = 24;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -87,6 +89,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: YOUNG_RULES, from: '2026-12-26' },
   // 版23（D406）: 未勝利戦・L・重賞に、現実の割合でごくまれに、のちの G1 級の CPU のカモが出る（レースの中身が変わるので、次の日の卵から）
   { version: STAR_RULES, from: '2026-12-27' },
+  // 版24（D410）: 8戦目までの「いきなり G1」と、賞金をためて G1 をやめる。G3 の1着か G2 の2着以内で G1 へ。G1 に出られるカモの札は、いつも G2・G3・G1
+  { version: QUALIFY_RULES, from: '2026-12-27' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

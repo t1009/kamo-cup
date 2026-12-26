@@ -24,6 +24,14 @@ export async function totalsVisible(page: Page, width: number): Promise<void> {
   assert.ok(over <= 0, `合計の列が、枠の右に ${String(over)}px はみ出して見えない（${String(width)}px）`);
 }
 
+/** 結果の数字が、開かなくても見える（D414）: 自分のタイムと、着順と区間タイムの表。 */
+export async function numbersShown(page: Page): Promise<void> {
+  const width = page.viewportSize()?.width ?? 0;
+  assert.match((await page.textContent('.result-hero [data-time]')) ?? '', /タイム [\d:.]+秒/, '結果に、自分のタイムがない');
+  assert.ok(await page.isVisible('table.splits tr.me td.total'), '着順と区間タイムの表が、たたまれている');
+  await totalsVisible(page, width);
+}
+
 /** 「1着まで あと〇秒」（1着でないとき）が、表の自分の合計と1着の合計の差と同じ。 */
 export async function gapMatchesTable(page: Page): Promise<void> {
   const behind = /あと ([\d.]+)秒/.exec((await page.textContent('.result-hero .hero-line')) ?? '')?.[1];

@@ -1,6 +1,7 @@
 /**
  * 遊び方のページの、クラスの上がり方と引退の説明のうち、版22（D402）で変わったところ。前の決まりの説明（pages.ts）と、その日の卵の版で入れかえる。
  */
+import { QUALIFY_RULES, rulesFor } from '../../core/duckrules.ts';
 import { YOUNG_RACES } from '../../core/duckyoung.ts';
 
 /** 最後の1戦を選べる、いちばん遅い KAMO DERBY の戦目。 */
@@ -29,3 +30,36 @@ const RETIRE_EN = `<li>No win in 7 to 9 maiden races (early 7, normal 8, late 9)
           <li>It ran the KAMO DERBY or KAMO CUP</li>`;
 /** 引退するときの一覧（HTML）。 */
 export const howRetire = (en: boolean): string => (en ? RETIRE_EN : RETIRE_JA);
+
+/** 重賞の行（版23までは賞金をためる。版24からは着順。D410）。 */
+const GRADED = {
+  old: {
+    ja: '<li><b>重賞</b>: G3 か G2 を選ぶ。賞金（G3 の1着で2・G2 の1着で3・2着で1）が3たまると G1 へ。G2 を勝てばすぐ G1。</li>',
+    en: '<li><b>Graded</b>: pick a G3 or G2. Earnings (G3 win 2, G2 win 3, 2nd place 1): at 3 you enter the G1. A G2 win gets you there at once.</li>',
+  },
+  now: {
+    ja: '<li><b>重賞</b>: G3 が2つと G2 が1つから選ぶ。<b>G3 で1着か、G2 で2着まで</b>に入ると G1 へ。そのあとは、いつも G2・G3・G1 の3つから選べます。</li>',
+    en: '<li><b>Graded</b>: pick from two G3s and a G2. To reach G1 class, <b>win a G3 or finish in the top 2 of a G2</b>. From then on you always pick from a G2, a G3 and a G1.</li>',
+  },
+} as const;
+/** G1 を勝ったあとの行（版24から。D411）。 */
+const G1_RUN = {
+  ja: '<li><b>G1 の連勝</b>: G1 を勝ったあとも、最後の1戦に出るか引退が決まるまで、続けて走れます。2連勝・3連勝をねらうか、強いうちに最後の1戦へ行くかを選べます。</li>',
+  en: '<li><b>G1 win streaks</b>: after a G1 win your duck can keep racing until it enters its last race or has to retire. Go for two or three G1s in a row, or take the last race while it is still strong.</li>',
+} as const;
+/**
+ * 重賞の行と、G1 の連勝の行（HTML）。
+ * @param rules その日の卵の決まりの版
+ */
+export function howGraded(en: boolean, rules: number): string {
+  const lang = en ? 'en' : 'ja';
+  return rules >= QUALIFY_RULES ? `${GRADED.now[lang]}${G1_RUN[lang]}` : GRADED.old[lang];
+}
+
+/** 卵の画面の「遊び方とコツ」の、はじめの文（日本語。画面が tr で訳す。版23までと、版24から）。 */
+const EGG_INTRO = {
+  old: '毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ。重賞（G3・G2）で賞金をためると G1。G1 を勝つと最後の大一番（KAMO DERBY か KAMO CUP）へ。未勝利は7〜9戦（成長の型で変わる）で勝てないと引退。そのあとは、大きな負けが続くと引退。引退のあと、読み当てと引退カード。',
+  now: '毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ。G3 で1着か、G2 で2着までに入ると G1 へ。G1 を勝つと最後の大一番（KAMO DERBY か KAMO CUP）へ。未勝利は7〜9戦（成長の型で変わる）で勝てないと引退。そのあとは、大きな負けが続くと引退。引退のあと、読み当てと引退カード。',
+} as const;
+/** その日の卵の、はじめの文。 */
+export const eggIntro = (date: string): string => (rulesFor(date) >= QUALIFY_RULES ? EGG_INTRO.now : EGG_INTRO.old);

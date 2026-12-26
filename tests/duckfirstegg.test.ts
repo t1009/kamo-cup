@@ -4,7 +4,7 @@
  * 2026-11-22 の卵から。それより前の日は、前のまま（その日いちばんよいカモで順位・賞金はそのまま pt）。
  */
 import { describe, expect, it } from 'vitest';
-import { FIRST_EGG_RANK_FROM, countsForRank, newCareer, prizePt, type Career } from '../src/core/duckrace.ts';
+import { ANY_EGG_RANK_FROM, FIRST_EGG_RANK_FROM, countsForRank, newCareer, prizePt, type Career } from '../src/core/duckrace.ts';
 import { sgQualified } from '../src/core/duckcup.ts';
 
 /** G1 を勝ったカモ（KAMO CUP（SG）に出られるかを見る）。 */
@@ -25,6 +25,16 @@ describe('順位は1羽目で（D221）', () => {
     expect(sgQualified(g1Winner('2026-11-23', 0))).toBe(true);
     expect(sgQualified(g1Winner('2026-11-23', 1))).toBe(false);
     expect(sgQualified(g1Winner('2026-11-21', 1))).toBe(true);
+  });
+});
+
+describe('どの卵でも順位に入る（D413。持ち主の「1日で何度もユーザーにリピートしていただきたい」）', () => {
+  it('2026-12-27 の卵からは、何羽目でも順位に入り、賞金もそのまま pt に入る。前の日は1羽目だけ', () => {
+    expect(ANY_EGG_RANK_FROM).toBe('2026-12-27');
+    expect(countsForRank(ANY_EGG_RANK_FROM, 5)).toBe(true);
+    expect(prizePt(ANY_EGG_RANK_FROM, 5, 1000)).toBe(1000);
+    expect(countsForRank('2026-12-26', 1)).toBe(false);
+    expect(prizePt('2026-12-26', 1, 1000)).toBe(333);
   });
 });
 

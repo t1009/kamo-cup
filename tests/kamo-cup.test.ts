@@ -119,7 +119,7 @@ describe('出走表の短評と、古いファイナルレースの記録', () =
     const won = playTurn(c, key, first, false, [], { ...solo, title: LAST_RACE_TITLE }).career;
     expect(won.stage).toBe('junkessho');
     expect(raceTitle(won.races[0]!.stage, won.races[0]!.title)).toBe('ファイナルレース');
-    expect(careerTag(won.races, won.endReason)).toBe('ファイナルで一発逆転');
+    expect(careerTag(won.races, won.endReason, 1)).toBe('ファイナルで一発逆転');
     expect(playTurn(c, key, first, false, [], solo).career.stage).toBe('yosen');
   });
 });

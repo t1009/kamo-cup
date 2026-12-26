@@ -1,6 +1,7 @@
 /**
  * 結果の画面の「着順のわけ」の枠（D392）: カモの力・今日の調子・作戦とペースの3行と、まとめの1行。はじめはまとめと次の一手だけを見せ、3行は「くわしく」にしまう（D400）。
  */
+import { clockText, clockTotal } from '../../core/duckclock.ts';
 import { PACE_REVIEW, SECTION_LABEL, sectionOrder, TACTIC_LABEL, TRAINING_LABEL, type Course } from '../../core/duckrace.ts';
 import type { NextStep, PlaceReason, ReasonLevel, ReasonRank } from '../../core/duckreason.ts';
 import { PLAN_TIPS, STRONG_HEAD, vary } from '../../core/duckreasonwords.ts';
@@ -40,6 +41,27 @@ interface ReasonView {
   retired: boolean;
   /** 3枚の札の日か（D397）。 */
   planned?: boolean;
+}
+
+/**
+ * 自分のタイムの1行（HTML。D414）。勝ったら2着との差、負けて上がったら1着との差も（ふつうの負けは、見出しに「1着まで あと」が出る）。
+ * @param table 羽ごとの区間タイム（レースの時計の秒）
+ * @param order 着順（table の番号）
+ * @param me 自分の番号
+ * @param up このレースで上のクラスへ上がったか
+ */
+export function timeHtml(table: readonly (readonly number[])[], order: readonly number[], me: number, up = false): string {
+  const at = (index: number): number => clockTotal(table[index]!);
+  const won = order[0] === me;
+  const rival = order[won ? 1 : 0]!;
+  const gap = Math.abs(at(rival) - at(me)).toFixed(1);
+  const time = clockText(at(me));
+  const text = time.includes(':') ? tr('タイム {t}', { t: time }) : tr('タイム {t}秒', { t: time });
+  const behind = won ? tr('2着に {n}秒差', { n: gap }) : tr('1着と {n}秒差', { n: gap });
+  const same = won ? tr('2着と同じタイム') : tr('1着と同じタイム');
+  const diff = Number(gap) === 0 ? same : behind;
+  const more = won || up ? `　${diff}` : '';
+  return `<div class="small time-line" data-time>${text}${more}</div>`;
 }
 
 /** はじめに見せる枠（HTML）: わけの1行と、次の一手だけ（D400）。 */

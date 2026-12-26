@@ -1,7 +1,8 @@
 /**
  * G1 を勝ったカモの最後の1戦（KAMO DERBY・KAMO CUP）の見せ方。どちらに出られるかは、そこまでに走った数で決まる（版22。D402）。
  */
-import { finalName, rulesOf, type Career } from '../../core/duckrace.ts';
+import { finalName, rulesOf, type Career, type RaceRecord } from '../../core/duckrace.ts';
+import { g1Run, isG1 } from '../../core/duckg1run.ts';
 import { DERBY_CUP, isDerby, YOUNG_RACES } from '../../core/duckyoung.ts';
 import { esc } from '../ui.ts';
 import { t as tr } from './i18n.ts';
@@ -12,6 +13,20 @@ const derbyOf = (c: Career): boolean => isDerby(rulesOf(c), c.races.length);
 export const nextFinal = (c: Career): string => finalName(derbyOf(c) ? DERBY_CUP : 0);
 /** 行の途中で折れない、最後の1戦の名前。 */
 export const nextFinalNobr = (c: Career): string => nextFinal(c).replace(' ', '&nbsp;');
+
+/** 連勝とよぶ、いちばん少ない勝ちの数。 */
+const RUN_MIN = 2;
+/** カモの画面の「G1 2連勝中」の札（HTML。連勝していなければ空。D411）。 */
+export function g1RunTag(c: Career): string {
+  const run = g1Run(c.races);
+  return run < RUN_MIN || c.stage === 'retired' ? '' : `<div><span class="tag yellow dot" data-g1-run>${tr('G1 {n}連勝中', { n: run })}</span></div>`;
+}
+/** 勝ったときの見出し。G1 を続けて勝ったら「G1 2連勝！」。 */
+export function winShout(races: readonly RaceRecord[]): string {
+  const last = races.at(-1);
+  const run = last && isG1(last) ? g1Run(races) : 0;
+  return run < RUN_MIN ? tr('やったー！') : tr('G1 {n}連勝！', { n: run });
+}
 
 /** 「まだ走る」を選んだら、出走権がどうなるか。 */
 const laterText = (c: Career): string =>
@@ -32,6 +47,7 @@ export function finalAskHtml(c: Career, only: boolean): string {
     : `<button class="btn dot" data-cup-later>${tr('まだ走る')}</button>`;
   return `<div class="retire-ask" data-cup-ask><p>${tr('{name}は G1 を勝ったので、{cup} に出られます。出場しますか？', { name: esc(c.name), cup })}</p>
     <p class="small muted">${only ? about : `${about}${laterText(c)}`}</p>
+    ${only ? '' : `<p class="small" data-run-note>${tr('「まだ走る」なら、G1 の連勝もねらえます')}</p>${g1RunTag(c)}`}
     ${only ? alone : ''}
     <div class="btns">${no}<button class="btn yellow dot" data-cup-go>${tr('{cup} に出る', { cup })}</button></div></div>`;
 }

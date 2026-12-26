@@ -69,7 +69,7 @@ export const SG_START_DELAY_MIN = 15;
  * G1 クラスのカモが G2・G3 の札を勝っても（記録の stage は g2・junkessho）出られない。
  */
 export function sgQualified(c: { races: readonly Pick<RaceRecord, 'stage' | 'place'>[]; date?: string; eggNo?: number }): boolean {
-  // 2026-11-22 の卵からは、その日の1羽目だけ（D221。2羽目からはおかわり）
+  // 2026-11-22 から版23の日までは、その日の1羽目だけ（D221。版24の日からは何羽目でも。D413）
   if (c.date !== undefined && c.eggNo !== undefined && !countsForRank(c.date, c.eggNo)) return false;
   return c.races.some((r) => r.stage === 'kessho' && r.place === 1);
 }

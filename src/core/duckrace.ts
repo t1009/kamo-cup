@@ -12,9 +12,22 @@ import { FAVORITE, favoriteCount, favoriteForm, fieldMarks, fillFavorites, seatR
 import { cpuSumsFor, FIELD_BALANCE_RULES, type CpuSums } from './duckcpusum.ts';
 import { bestAt, starShift, type NestEgg, weakest } from './ducknest.ts';
 import { planGrow, type Plan } from './duckplanrules.ts';
-import { FAVORITE_RULES, LADDER_RULES, PLAN_RULES, RACE_NAME_RULES, RULES, rulesFor, rulesOf, STAR_RULES, YOUNG_RULES } from './duckrules.ts';
+import {
+  FAVORITE_RULES,
+  LADDER_RULES,
+  PLAN_RULES,
+  QUALIFY_RULES,
+  RACE_NAME_RULES,
+  RULES,
+  rulesFor,
+  rulesFrom,
+  rulesOf,
+  STAR_RULES,
+  YOUNG_RULES,
+} from './duckrules.ts';
 import { withStars } from './duckstar.ts';
-import { DERBY_CUP, DERBY_TITLE, gradedUp, isDebutRace, isDerby } from './duckyoung.ts';
+import { DERBY_CUP, DERBY_TITLE, isDebutRace, isDerby } from './duckyoung.ts';
+import { reachesG1, setPlannedGrades } from './duckgrades.ts';
 import { G1_LINE, GRADE_EARN, PLACE_PRIZE } from './duckprize.ts';
 export { G1_LINE, GRADE_EARN, PLACE_PRIZE } from './duckprize.ts';
 import { gradeTitle, LAST_RACE_TITLE, pickTitles, raceTitle } from './duckracename.ts';
@@ -2031,7 +2044,7 @@ export type Stage = 'maiden' | 'yosen' | 'junkessho' | 'g2' | 'kessho' | 'retire
 export const STAGE_LABEL: Record<Stage, string> = { maiden: '未勝利戦', yosen: 'L', junkessho: 'G3', g2: 'G2', kessho: 'G1', retired: '引退' };
 /**
  * 1シーズンのレースの数（D106。1週間・1日1戦。持ち主の「1シーズンを1週間・7戦にして毎日来る習慣に」）。負けても引退せず、7戦を走る。
- * 未勝利戦と L は1着で上のクラスへ。重賞（G3・G2）は収得賞金が G1_LINE たまると G1 へ（D112）。G1 は1着で優勝（そこでシーズン終わり）。
+ * 未勝利戦と L は1着で上のクラスへ。重賞（G3・G2）は収得賞金が G1_LINE たまると G1 へ（D112。版24からは着順で決まる。duckgrades.ts）。G1 は1着で優勝（そこでシーズン終わり）。
  */
 export const SEASON_RACES = 7;
 /**
@@ -2103,15 +2116,17 @@ export function careerV2(c: Pick<Career, 'date' | 'eggNo'>): boolean {
  * 持ち主が選んだ案（docs/balance-2026-11-21.md の案A）: 卵を割るほど順位が上がり、読みのうまさより遊んだ時間で決まっていた。2羽目からは、おかわりとして何羽でも遊べる。
  */
 export const FIRST_EGG_RANK_FROM = '2026-11-22';
+/** また何羽目の卵でも順位に入り、賞金もそのまま pt に入る日（D413。持ち主の「1日で何度もユーザーにリピートしていただきたい」）。版24と同じ日から。 */
+export const ANY_EGG_RANK_FROM = rulesFrom(QUALIFY_RULES);
 /** 2羽目からの賞金のうち、手もちの pt に入る分（賞金をこの数で割る。3分の1。D221 の案D）。 */
 const EXTRA_EGG_PRIZE_DIV = 3;
 
-/** その卵のカモが、順位・上位〇%・KAMO CUP（SG）に数えられるか（D221。前の日は何羽目でも）。 */
+/** その卵のカモが、順位・上位〇%・KAMO CUP（SG）に数えられるか（D221。2026-11-21 までと、版24の日からは何羽目でも）。 */
 export function countsForRank(date: string, eggNo: number): boolean {
-  return eggNo === 0 || date < FIRST_EGG_RANK_FROM;
+  return eggNo === 0 || date < FIRST_EGG_RANK_FROM || date >= ANY_EGG_RANK_FROM;
 }
 
-/** 賞金のうち、手もちの pt に入る分（D221。2羽目からは3分の1、切り捨て。1戦ごとに入れるときは、一生の賞金どうしの差で入れると端数がたまらない）。 */
+/** 賞金のうち、手もちの pt に入る分（D221。版23の日までの2羽目からは3分の1、切り捨て。1戦ごとに入れるときは、一生の賞金どうしの差で入れると端数がたまらない）。 */
 export function prizePt(date: string, eggNo: number, prize: number): number {
   return countsForRank(date, eggNo) ? prize : Math.floor(prize / EXTRA_EGG_PRIZE_DIV);
 }
@@ -2816,19 +2831,6 @@ const EVENT_LEAN = 0.5;
 /** 版2の L で、札の1つが格上の G3 になる確率（D204。持ち主の「3回に1回くらい」）。 */
 const UPGRADE_CHANCE = 0.34;
 
-/** 格上のレースの格（重賞のクラスは G2。版22の8戦目までは G1。D402）。 */
-const UP_GRADE: Partial<Record<Stage, 'yosen' | 'junkessho'>> = { maiden: 'yosen', yosen: 'junkessho' };
-/** 版19（D397）の3つのレースの格: 2つはいまのクラス、3つ目は格上（G1 のクラスは上がないので、ひとつ下の G3）。 */
-function setPlannedGrades(stage: Stage, out: RaceOption[], up: 'g2' | 'kessho'): void {
-  if (stage === 'junkessho' || stage === 'kessho') for (const o of out) o.grade = stage;
-  const last = out.at(-1)!;
-  if (stage === 'kessho') last.grade = 'junkessho';
-  else {
-    last.up = true;
-    last.grade = UP_GRADE[stage] ?? up;
-  }
-}
-
 /**
  * 次に出られるレース。未勝利戦は3つから選べる（得意なコースと天気で未勝利脱出をねらう）。トーナメントは1つに決まっている。
  * 版2（D204）: L は格上挑戦の G3 が出ることがあり、G1 クラスは G1・G2・G3 の3つから選ぶ。
@@ -2873,7 +2875,7 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     // レースの種（展開と CPU の相手）は人ごと。コース・天気・レース名・G2 の位置だけ全員おなじにして、上位の人の手順をそっくりまねても同じ結果にならないようにする（D117）
     out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${card}:${k}`), going: goingOf(c.date) });
   }
-  if (planned) setPlannedGrades(c.stage, out, gradedUp(rulesOf(c), no));
+  if (planned) setPlannedGrades(c.stage, out, rulesOf(c), no);
   // 重賞: 3つのうち1つが G2（相手が強く、勝てば G1 にすぐ届く）、ほかは G3（D112）
   else if (c.stage === 'junkessho') {
     const g2 = Math.floor(rng(hashSeed(`grade:${card}`))() * out.length);
@@ -3289,10 +3291,8 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     } else if (stage === 'yosen' && win) stage = 'junkessho';
     else if (stage === 'junkessho' && (grade === 'junkessho' || grade === 'g2')) {
       earn += GRADE_EARN[grade][rec.place - 1] ?? 0;
-      if (earn >= G1_LINE) stage = 'kessho';
     }
-    // 版22（D402）: 格上の G1 を勝てば、賞金が足りなくても G1 のクラスへ
-    if (stage === 'junkessho' && (earn >= G1_LINE || (win && grade === 'kessho'))) stage = 'kessho';
+    if (stage === 'junkessho' && reachesG1(rulesOf(c), earn, grade, rec.place)) stage = 'kessho';
     peak = Math.max(peak, classIndex(stage));
     // 引退: 4着以下が続く（L・重賞）／未勝利のまま7戦／成長の型の戦数で衰えきる。G1 を勝っていれば優勝の引退
     const resultRetire = rulesOf(c) >= RESULT_RETIRE_RULES;

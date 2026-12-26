@@ -4,9 +4,10 @@
  * 運営者の名前と問い合わせ先は、サーバーの環境変数（KAMO_OPERATOR・KAMO_CONTACT）から差し込む（コードに書かない）。
  */
 import { howNest, howPlan } from './how-plan.ts';
-import { howLastRace, howRetire } from './how-rules.ts';
+import { howGraded, howLastRace, howRetire } from './how-rules.ts';
+export { eggIntro } from './how-rules.ts';
 import { PRACTICE_RULES } from '../../core/duckpractice.ts';
-import { CLASS_COURSES_RULES, GROWTH_PEAK_RULES, LADDER_RULES, PLAN_RULES, rulesFor, YOUNG_RULES } from '../../core/duckrules.ts';
+import { CLASS_COURSES_RULES, GROWTH_PEAK_RULES, LADDER_RULES, PLAN_RULES, RULES_LATEST, rulesFor, YOUNG_RULES } from '../../core/duckrules.ts';
 import { WAZA50_RULES } from '../../core/duckwaza.ts';
 import { GRADED_OUT_STREAK, gradedStreakRule } from '../../core/duckretire.ts';
 import { t as tr } from './i18n.ts';
@@ -93,6 +94,8 @@ const sectionTip = (date: string | undefined): { pick: string; train: string } =
     ? { pick: '得意な区間があるコース', train: 'そのコースにある区間（札の「速」）' }
     : { pick: '得意な区間が長いコース', train: 'そのコースでいちばん長い区間（札の「効く」）' };
 
+/** その日の卵の決まりの版（日付がなければ、いちばん新しい版）。 */
+const rulesOn = (date: string | undefined): number => (date === undefined ? RULES_LATEST : rulesFor(date));
 /** その決まりの日なら yes、前の日なら no の文。 */
 const when = (on: boolean, yes: string, no: string): string => (on ? yes : no);
 
@@ -104,7 +107,7 @@ export function eggTips(date: string): string {
       tr('「きたえる」は、苦手な区間が大きく伸びる。「チャンス」の日はもっと伸びる'),
       tr('「格上に挑む」は、相手が強いかわりに、勝てば近道'),
       tr('前に行くカモが多いレースは「後ろから」、いなければ「前へ」'),
-      tr('重賞を勝つと、得意が決まった卵が巣に残る。上のクラスで勝つほど星が増える'),
+      tr('引退すると、得意が決まった卵が巣に残る。重賞・G1 を勝つと星がつく'),
     ];
     return `<ol class="guide"><li>${lines.join('</li><li>')}</li></ol>`;
   }
@@ -254,7 +257,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         </ol>
         <p>勝てば上のクラスへ。負けが続くと引退です。</p>
 
-        ${v19 ? howPlan(false) : oldTips(date)}
+        ${v19 ? howPlan(false, rulesOn(date)) : oldTips(date)}
 
         <h2>クラスの上がり方</h2>
         <ol class="how-ladder">
@@ -266,7 +269,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         </ol>
         <ul class="guide">
           <li><b>未勝利・L</b>: 1着で次のクラスへ。${v16On(date) ? '' : '1・2戦目で勝てば、L をとばして重賞へ（そのときは5戦目までに重賞で勝てないと L に下がります）。'}</li>
-          <li><b>重賞</b>: G3 か G2 を選ぶ。賞金（G3 の1着で2・G2 の1着で3・2着で1）が3たまると G1 へ。G2 を勝てばすぐ G1。</li>
+          ${howGraded(false, rulesOn(date))}
           ${v22 ? howLastRace(false) : oldLastRaceJa(date)}${growthLine(date, false)}
         </ul>
 
@@ -448,7 +451,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, date: str
         </ol>
         <p>Win to move up a class. Lose too often and it retires.</p>
 
-        ${v19 ? howPlan(true) : oldTipsEn}
+        ${v19 ? howPlan(true, rulesOn(date)) : oldTipsEn}
 
         <h2>Moving up</h2>
         <ol class="how-ladder">
@@ -460,7 +463,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, date: str
         </ol>
         <ul class="guide">
           <li><b>Maiden and L</b>: a win moves you up.${skipEn(v16)}</li>
-          <li><b>Graded</b>: pick a G3 or G2. Earnings (G3 win 2, G2 win 3, 2nd place 1): at 3 you enter the G1. A G2 win gets you there at once.</li>
+          ${howGraded(true, rulesOn(date))}
           ${v22 ? howLastRace(true) : oldLastRaceEn(date)}${growth}
         </ul>
 

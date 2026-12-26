@@ -482,7 +482,7 @@ async function runHeat(ctx: GameCtx, salt: string, plan: HeatPlan): Promise<void
     const c = after.career;
     // 夜の1戦の賞金も、手もちの pt へ（D210。前の賞金はシーズンの表から）
     const prev = await ctx.db.get<{ prize: number }>('SELECT prize FROM kamo_season WHERE player_id = ? AND week = ?', h.playerId, week);
-    // 2羽目からは3分の1（D221）
+    // 版23の日までの2羽目からは3分の1（D221）
     await creditPrize(ctx, h.playerId, week, h.eggNo, turns.length, prizePt(week, h.eggNo, c.prize) - prizePt(week, h.eggNo, Number(prev?.prize ?? 0)), c.name);
     const ghost = after.ghosts[after.ghosts.length - 1];
     await ctx.db.batch([

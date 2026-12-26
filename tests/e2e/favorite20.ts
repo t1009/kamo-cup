@@ -6,6 +6,7 @@ import { newCareer, type Career } from '../../src/core/duckrace.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { kamoKey } from '../../src/server/kamo.ts';
 import { planPick } from './picks.ts';
+import { numbersShown } from './race-clock.ts';
 import { BASE, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
 
 /** カモを探す数の上限。 */
@@ -90,12 +91,12 @@ export async function favoriteFlow(width: number): Promise<void> {
   };
   await page.goto(`${BASE}/duck.html`);
   await page.click('[data-run]', { timeout: 20_000 });
-  const line = page.locator('[data-plan="win"] [data-favorites]');
+  const line = page.locator('[data-plan="up"] [data-favorites]');
   await page.waitForFunction((name) => document.querySelector('[data-favorites]')?.textContent.includes(name), names[0]!, { timeout: 20_000 });
   assert.equal(await line.textContent(), `今日の強敵：${names.join('・')}`);
   await noOverflow(page, `今日の強敵の札（${String(width)}px）`);
   await shot('favorite-card');
-  await page.click('[data-plan="win"]');
+  await page.click('[data-plan="up"]');
   await page.waitForSelector('[data-sides]', { timeout: 30_000 });
   const rows = await page.locator('table.entries tr').allTextContents();
   for (const name of names)
@@ -123,6 +124,10 @@ export async function favoriteFlow(width: number): Promise<void> {
   assert.match((await page.textContent('.result-hero')) ?? '', /強敵 .+(?:に先着！|には、とどかなかった)/, '結果に、強敵との勝ち負けがない');
   await noOverflow(page, `今日の強敵の結果（${String(width)}px）`);
   await shot('favorite-result');
+  await numbersShown(page);
+  await page.evaluate(() => document.body.classList.add('big'));
+  await numbersShown(page);
+  await shot('favorite-result-big');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
   say(`${String(width)}px: 前に G1 を勝ったカモが、G1 の札・出走表・結果に「今日の強敵」として出る（D399）`);

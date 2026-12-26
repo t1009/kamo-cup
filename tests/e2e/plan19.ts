@@ -11,6 +11,7 @@ import { kamoKey } from '../../src/server/kamo.ts';
 import { favoriteFlow } from './favorite20.ts';
 import { hatch } from './first-visit.ts';
 import { planPick } from './picks.ts';
+import { numbersShown } from './race-clock.ts';
 import { BASE, addClock, jstDay, launchBrowser, noOverflow, say } from './kit.ts';
 
 /** 札の数。 */
@@ -41,6 +42,7 @@ async function toResult(page: Page): Promise<void> {
   // 「次へ」は、下まで送らなくても押せる（画面の下にとまる。D400）
   const next = (await page.locator('[data-next]').boundingBox())!;
   assert.ok(next.y + next.height <= (page.viewportSize()?.height ?? 0), `「次へ」が画面の外にある: ${String(next.y)}`);
+  await numbersShown(page);
 }
 
 /** つながらないときの帯が出ても、作戦のボタンにかぶらない（D400）。 */

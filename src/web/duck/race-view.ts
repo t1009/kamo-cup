@@ -9,7 +9,7 @@
  * - ゴール前は、先頭の集団に2倍でカットイン（ドット絵なので、拡大は整数倍の切りかえ）。ゴールのあとは引きの絵に戻す。
  */
 import type { Course, EffectKind, Entrant, Obstacle, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
-import { goalSlowM } from './race-speed.ts';
+import { dotsPerM, goalSlowM, playRate } from './race-speed.ts';
 import { PHOTO_FINISH_TICKS, TICKS_PER_SEC } from '../../core/duckclock.ts';
 import { boundaries, courseLength, kindAt, type Going } from '../../core/duckrace.ts';
 import { goalZoomBox } from './zoom.ts';
@@ -27,9 +27,12 @@ const ZOOM_EASE = 0.3;
 const LANE_TOP = 16;
 /** 6羽までのレーンの高さ（6羽をこえたら細くする）。 */
 const LANE_H_BASE = 16;
-/** 距離1あたりのドット数。 */
-const PX = 4;
 const START_X = 40;
+
+/** 区間の境目（岸）の線の、まんなかから端までの幅（ドット）。 */
+const BANK_DOTS = 2;
+/** 速さの線: はじめとゴール前の本数・いちばん長い線（ドット）・景色の何倍の速さで流れるか。 */
+const STREAK = { few: 4, many: 16, len: 22, flow: 1.7 } as const;
 
 /** 粒（水しぶき・羽・土ぼこり・紙吹雪）。x は世界の座標。 */
 interface Particle {
@@ -96,7 +99,10 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const bounds = boundaries(course);
   // 全長とゴールの位置（D293。版5からはコースによって 240〜420m。版14からは 60〜240m。D390）
   const RACE_LEN = courseLength(course);
-  const FINISH_X = START_X + RACE_LEN * PX;
+  // 1m のドット数（短いコースほど大きい）と、足を動かす速さ（ゆっくり流すぶん、速く動かす）
+  const PX = dotsPerM(course);
+  const step = 1 / playRate(course);
+  const FINISH_X = Math.round(START_X + RACE_LEN * PX);
   const n = o.field.length;
   // 6羽をこえるとき（毎晩21時の KAMO CUP は10羽まで。D125）は、レーンを細くして同じ高さに収める（少し重なって、団子で走る絵になる）
   const laneCount = Math.max(6, ...o.field.map((e) => e.lane));
@@ -342,7 +348,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       column(sx, wx, kind, t);
       // 区間の境目（岸・水面）
       for (const b of bounds.slice(0, -1)) {
-        if (Math.abs(p - b) < 0.5) for (let y = LANE_TOP; y < VIEW_H; y += 1) put(sx, y, (y >> 1) % 2 ? 'cream' : 'white');
+        if (Math.abs(p - b) * PX < BANK_DOTS) for (let y = LANE_TOP; y < VIEW_H; y += 1) put(sx, y, (y >> 1) % 2 ? 'cream' : 'white');
       }
       if (Math.abs(wx - START_X) < 1) rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'white');
       // ゴール（市松模様）
@@ -397,6 +403,20 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     }
   };
 
+  /** 速さの線: カモの後ろの地面を、景色より速く流れる横の線。ゴールに近いほど多く、長い。 */
+  const drawStreaks = (leaderP: number) => {
+    const near = Math.max(0, Math.min(1, leaderP / RACE_LEN));
+    const span = W + STREAK.len * 2;
+    for (let k = 0; k < Math.round(STREAK.few + (STREAK.many - STREAK.few) * near * near); k++) {
+      const x = ((Math.floor(hash2(k, 60) * span * 3 - cam * STREAK.flow) % span) + span) % span;
+      const y = LANE_TOP + 3 + Math.floor(hash2(k, Math.floor((hash2(k, 60) * span * 3 - cam * STREAK.flow) / span)) * (VIEW_H - LANE_TOP - 4));
+      const dots = Math.round(STREAK.len * (0.4 + 0.6 * near) * (0.6 + 0.4 * hash2(k, 62)));
+      const sx = x - STREAK.len;
+      const under = kindAt(course, Math.max(0, Math.min(RACE_LEN - 0.01, (Math.round(cam) + sx - START_X) / PX)));
+      rect(sx, y, dots, 1, under === 'run' ? 'cream' : 'white');
+    }
+  };
+
   const drawDucks = (t: number) => {
     const ps = o.field.map((_, i) => posAt(i, t));
     const ls = o.field.map((_, i) => latAt(i, t));
@@ -414,7 +434,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const x = Math.round(START_X + p * PX - cam) - 14;
       let y = latY(ls[i]!) - 1 + nudge[i]!;
       const sec = kindAt(course, Math.min(RACE_LEN - 0.01, p));
-      const beat = Math.floor(t * (sec === 'fly' ? 4 : sec === 'run' ? 3 : 1.5) + i) % 2;
+      const beat = Math.floor(t * step * (sec === 'fly' ? 4 : sec === 'run' ? 3 : 1.5) + i) % 2;
       const frame = `${sec}${beat + 1}` as Frame;
       if (sec === 'swim') y += 2;
       if (sec === 'fly') y += beat ? -1 : 0;
@@ -609,6 +629,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     clock++;
     drawWorld(tick);
     drawObstacles(tick);
+    if (tick > 0 && tick < firstFinish) drawStreaks(leaderP);
     drawDucks(tick);
     if (!confetti && tick >= firstFinish) {
       confetti = true;

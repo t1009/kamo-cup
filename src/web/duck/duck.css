@@ -1122,7 +1122,14 @@ table.album-list td {
   gap: 4px;
   margin-block: 4px;
 }
-/* 結果の区間タイムの表は、たたんでおく（ふりかえりを先に読む） */
+/* 結果の区間タイムの表は、はじめから開いておき、行をつめて数字を多く見せる（D414。前はたたんでいて、数字が見えなかった） */
+table.splits td {
+  padding: 3px 4px;
+}
+.time-line {
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
 details.splits-box summary,
 details.result-more summary {
   cursor: pointer;
@@ -3060,7 +3067,7 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, [data-sides]) {
 /* スマホの幅では、区間タイムの表の余白をつめて、右はしの合計（「1:31.2」）まで入れる（D389）。名前は残りの幅で、入らない分は「…」 */
 @media (max-width: 430px) {
   table.splits td {
-    padding: 6px 3px;
+    padding: 3px;
   }
   table.splits td:nth-child(3) {
     width: 100%;

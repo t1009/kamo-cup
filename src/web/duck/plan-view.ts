@@ -13,6 +13,8 @@ import { t as tr } from './i18n.ts';
 
 /** 札の名前。 */
 const PLAN_NAME: Record<Plan, string> = { win: '勝ちにいく', drill: 'きたえる', up: '格上に挑む' };
+/** 札の名前。G1 の札は、格上でも、もう出られるカモでも「G1 に挑む」（D410）。 */
+const planName = ({ plan, race }: PlanCard): string => tr(plan === 'up' && race.grade === 'kessho' ? 'G1 に挑む' : PLAN_NAME[plan]);
 /** 札の絵（assets/sprites/）。 */
 const PLAN_ICON: Record<Plan, string> = { win: 'star', drill: 'tanren', up: 'trophy' };
 /** 札の、よいことと引きかえのひとこと。 */
@@ -38,8 +40,9 @@ export interface CardParts {
 /** 勝ったときのごほうびの1行（日本語の文字。何もなければ空）。 */
 export function gainText({ card, gain }: Pick<CardParts, 'card' | 'gain'>): string {
   if (card.race.cup !== undefined) return tr('勝つと {cup} 優勝！', { cup: finalName(card.race.cup) });
+  if (gain.run !== null) return tr('勝つと G1 {n}連勝！', { n: gain.run });
   if (gain.ticket !== null) return tr('勝つと {cup} の出走権', { cup: gain.ticket });
-  if (gain.to === 'kessho') return tr('勝つと、すぐ G1 へ');
+  if (gain.to === 'kessho') return gain.within === 2 ? tr('2着までに入ると、G1 へ') : tr('勝つと、すぐ G1 へ');
   if (gain.to === 'junkessho') return card.race.grade === 'yosen' ? tr('勝つと L をとばして重賞へ') : tr('勝つと重賞へ');
   if (gain.to === 'yosen') return tr('勝つと L へ');
   return gain.left === null ? tr('勝つと賞金') : tr('勝つと、G1 まで あと{n}', { n: gain.left });
@@ -68,7 +71,7 @@ function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null): 
   const notes = [chance ? chanceText(event, card.training, mate) : '', tr(PLAN_NOTE[card.plan])].map((x) => x && `<span class="pc-note">${x}</span>`);
   const tag = chance ? `<span class="tag yellow dot" data-chance="${event.kind}">${tr('チャンス')}</span>` : '';
   return `<button type="button" class="plan-card ${card.plan}" data-plan="${card.plan}">
-    <span class="pc-head">${px(PLAN_ICON[card.plan], 2)}<b class="dot">${tr(PLAN_NAME[card.plan])}</b>${tag}${fit}</span>
+    <span class="pc-head">${px(PLAN_ICON[card.plan], 2)}<b class="dot">${planName(card)}</b>${tag}${fit}</span>
     <span class="pc-race">${head}</span>${course}
     <span class="pc-gain dot" data-gain>${gainText(parts)}${star}</span>
     <span class="pc-foot small">${growHtml(card, chance)}${notes.join('')}</span>${favorite}${risk}</button>`;

@@ -11,7 +11,7 @@
  * - 1日に何羽でも（D213）: 今日のカモが引退したら（引退の記録を送ったら）、同じ行を次の卵（egg_no を1つ進める）に置きかえる（nextEgg）。
  *   1羽目（egg_no 0）は、みんなと同じ出走表。2羽目からは、その人だけの卵と出走表。親を受け継ぐのは1羽目だけ、巣の卵（版18から）はどの卵でも使える（D408）。
  */
-import { FIRST_EGG_RANK_FROM, newCareer, prizePt } from '../core/duckrace.ts';
+import { countsForRank, newCareer, prizePt } from '../core/duckrace.ts';
 import type { GameCtx, Who } from './ctx.ts';
 import { refuseUsedEgg } from './kamonest.ts';
 import { recordRoomResult } from './kamoroom.ts';
@@ -327,7 +327,7 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
     careerScore(c),
     createdAt,
   );
-  // 賞金は1戦ごとに手もちの pt へ（D210）。2羽目からは3分の1（D221。一生の賞金どうしの差で入れて、端数をためない）
+  // 賞金は1戦ごとに手もちの pt へ（D210）。版23の日までの2羽目からは3分の1（D221。一生の賞金どうしの差で入れて、端数をためない）
   const gain = prizePt(v.week, eggNo, c.prize) - prizePt(v.week, eggNo, before?.career.prize ?? 0);
   await creditPrize(ctx, who.playerId, v.week, eggNo, turns.length, gain, c.name);
   await ctx.db.run('INSERT OR IGNORE INTO kamo_day (player_id, date) VALUES (?, ?)', who.playerId, today);
@@ -378,19 +378,20 @@ interface DayDuck {
  * 点 → 賞金 → 先に走った順に並べる。
  */
 async function bestDucksOf(ctx: GameCtx, week: string): Promise<DayDuck[]> {
+  /** 2羽目からの卵も数える日か（D221・D413。1 か 0）。 */
+  const anyEgg = Number(countsForRank(week, 1));
   const seasons = await ctx.db.all<{ player_id: string; name: string; stage: string; races: number; prize: number; score: number; updated_at: string }>(
     // 次の卵を割ったばかりで、まだ走っていない卵は並べない
-    // 2026-11-22 の卵からは、1羽目だけ（D221。次の卵を割ると、今日の行は2羽目からになる）
-    'SELECT player_id, name, stage, races, prize, score, updated_at FROM kamo_season WHERE week = ? AND races > 0 AND (egg_no = 0 OR week < ?)',
+    'SELECT player_id, name, stage, races, prize, score, updated_at FROM kamo_season WHERE week = ? AND races > 0 AND (egg_no = 0 OR ?)',
     week,
-    FIRST_EGG_RANK_FROM,
+    anyEgg,
   );
   const runs =
     week >= ALL_EGGS_FROM
       ? await ctx.db.all<{ player_id: string; name: string; strip: string; prize: number; score: number; created_at: string }>(
-          'SELECT player_id, name, strip, prize, score, created_at FROM kamo_run WHERE date = ? AND (egg_no = 0 OR date < ?) ORDER BY id',
+          'SELECT player_id, name, strip, prize, score, created_at FROM kamo_run WHERE date = ? AND (egg_no = 0 OR ?) ORDER BY id',
           week,
-          FIRST_EGG_RANK_FROM,
+          anyEgg,
         )
       : [];
   const all: DayDuck[] = [

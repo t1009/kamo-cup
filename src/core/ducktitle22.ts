@@ -4,7 +4,8 @@
  * 版21までの卵の後半は ducktitle.ts の TITLE_NOUNS（前に出した引退カードの肩書きは変えない）。
  */
 import { classIndex, type Career, type RaceRecord, type Section, courseById } from './duckrace.ts';
-import { bestStreak, cameFromBehind, isSolo, ledAll, wonByBill, wonByFar, wonG1 } from './ducktitlestats.ts';
+import { rulesOf } from './duckrules.ts';
+import { bestStreak, cameFromBehind, isSolo, ledAll, wonAbove, wonByBill, wonByFar, wonG1 } from './ducktitlestats.ts';
 import { DERBY_CUP } from './duckyoung.ts';
 
 /** 出来事から決まる言葉。 */
@@ -254,19 +255,19 @@ type Checks = readonly (readonly [Story22, boolean])[];
 const happened = (checks: Checks): Story22[] => checks.filter(([, ok]) => ok).map(([story]) => story);
 
 /** G1 を勝ったカモの出来事（特別なことがなければ、ふつうの G1 の言葉）。 */
-function g1Stories(races: readonly RaceRecord[], g1: readonly RaceRecord[]): Story22[] {
+function g1Stories(rules: number, races: readonly RaceRecord[], g1: readonly RaceRecord[]): Story22[] {
   const special = happened([
     ['g1Unbeaten', races.every((r) => r.place === 1)],
     ['g1Many', g1.length > NEED.g1Double],
     ['g1Double', g1.length === NEED.g1Double],
     ['g1Honmei', g1.some((r) => (r.honmei ?? 0) > 0)],
-    ['g1Up', g1.some((r) => r.plan === 'up')],
+    ['g1Up', g1.some((r) => wonAbove(rules, r))],
   ]);
   return special.length > 0 ? special : ['g1'];
 }
 
 /** 目立つ出来事（強敵に先着・格上を勝った・重賞・連勝・逆転など）。 */
-function highlights(races: readonly RaceRecord[]): Story22[] {
+function highlights(rules: number, races: readonly RaceRecord[]): Story22[] {
   const wins = races.filter((r) => r.place === 1);
   const graded = wins.filter((r) => r.stage === 'junkessho' || r.stage === 'g2').length;
   const g1Best = Math.min(...races.filter((r) => r.stage === 'kessho').map((r) => r.place), Infinity);
@@ -274,7 +275,7 @@ function highlights(races: readonly RaceRecord[]): Story22[] {
   const unbeaten = firstLoss === -1 && races.length >= NEED.debut;
   return happened([
     ['honmei', races.some((r) => (r.honmei ?? 0) > 0)],
-    ['upset', wins.some((r) => r.plan === 'up')],
+    ['upset', wins.some((r) => wonAbove(rules, r))],
     ['g1Second', g1Best === 2],
     ['g1Third', g1Best === PLACES.near],
     ['g1Run', g1Best > PLACES.near && g1Best < Infinity],
@@ -337,8 +338,8 @@ export function storiesOf(c: Career): Story22[] {
   const g1 = c.races.filter((r) => wonG1(r));
   if (g1.some((r) => r.cup === DERBY_CUP)) return ['derby'];
   if (g1.some((r) => r.cup !== undefined)) return ['cup'];
-  if (g1.length > 0) return g1Stories(c.races, g1);
-  const notable = [...highlights(c.races), ...styleStories(c)];
+  if (g1.length > 0) return g1Stories(rulesOf(c), c.races, g1);
+  const notable = [...highlights(rulesOf(c), c.races), ...styleStories(c)];
   return notable.length > 0 ? notable : [plainStory(c)];
 }
 

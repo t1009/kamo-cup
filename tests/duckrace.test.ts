@@ -228,7 +228,7 @@ describe('現役生活', () => {
     d = advance(d, rec('maiden', 1));
     expect([d.stage, d.peak]).toEqual(['retired', 1]);
     expect(careerHead(d)).toBe('Lまで');
-    expect(careerTag(d.races, d.endReason)).toBe('最終戦で初勝利');
+    expect(careerTag(d.races, d.endReason, 1)).toBe('最終戦で初勝利');
   });
 
   it('今日の卵の引退（D147）: 未勝利は7戦・L は4着以下3連続・重賞は4着以下2連続・G1 は1戦・10戦まで', () => {
@@ -269,11 +269,11 @@ describe('現役生活', () => {
 
   it('ひとこと: 弱くても貼りたくなる言葉が、戦績から1つ出る（D109）', () => {
     const r = (places: number[], stage: 'maiden' | 'yosen' = 'maiden') => places.map((place) => ({ stage, place }));
-    expect(careerTag(r([2, 4, 2, 5, 2, 6, 3]), 'mishori')).toBe('シルバーコレクター');
-    expect(careerTag(r([3, 4, 3, 5, 3, 6, 4]), 'mishori')).toBe('ブロンズコレクター');
-    expect(careerTag(r([6, 6, 6, 6, 5, 4, 5]), 'mishori')).toBe('しんがり職人');
-    expect(careerTag(r([4, 5, 4, 5, 4, 5, 4]), 'mishori')).toBe('のびしろしかない');
-    expect(careerTag([...r([6, 1]), ...r([3, 4, 5, 3, 5], 'yosen')], 'haitai')).toBe('最下位から大逆転');
+    expect(careerTag(r([2, 4, 2, 5, 2, 6, 3]), 'mishori', 1)).toBe('シルバーコレクター');
+    expect(careerTag(r([3, 4, 3, 5, 3, 6, 4]), 'mishori', 1)).toBe('ブロンズコレクター');
+    expect(careerTag(r([6, 6, 6, 6, 5, 4, 5]), 'mishori', 1)).toBe('しんがり職人');
+    expect(careerTag(r([4, 5, 4, 5, 4, 5, 4]), 'mishori', 1)).toBe('のびしろしかない');
+    expect(careerTag([...r([6, 1]), ...r([3, 4, 5, 3, 5], 'yosen')], 'haitai', 1)).toBe('最下位から大逆転');
     expect(
       careerTag(
         [
@@ -282,6 +282,7 @@ describe('現役生活', () => {
           { stage: 'junkessho', place: 3 },
         ],
         'haitai',
+        1,
       ),
     ).toBe('デビュー2連勝');
   });

@@ -20,7 +20,6 @@ import {
   CLASS_ORDER,
   finalName,
   GRADE_EARN,
-  G1_LINE,
   SEASON_RACES,
   feed,
   kotsuFrom,
@@ -59,6 +58,7 @@ import { cupWinHead } from './duckcup.ts';
 import { isPlanned } from './duckplan.ts';
 import { planCond, type Plan } from './duckplanrules.ts';
 import { PLAN_RULES, YOUNG_RULES } from './duckrules.ts';
+import { reachesG1 } from './duckgrades.ts';
 import type { Course } from './duckrace.ts';
 
 export const TRAININGS: readonly Training[] = ['run', 'swim', 'fly', 'rest', 'fureai'];
@@ -343,7 +343,7 @@ const TAG_LINE = {
  * 引退カードの「ひとこと」（D109。弱くても貼りたくなるように、その週の走りから1つ）。戦績（クラスと着順）だけで決まるので、サーバーの OGP の絵にも同じものが出る。
  * 当てはまるものがなければ null。
  */
-export function careerTag(races: readonly { stage: Stage; place: number; title?: number }[], endReason: Career['endReason']): string | null {
+export function careerTag(races: readonly { stage: Stage; place: number; title?: number }[], endReason: Career['endReason'], rules: number): string | null {
   const places = races.map((r) => r.place);
   const n = places.length;
   if (!n) return null;
@@ -359,6 +359,7 @@ export function careerTag(races: readonly { stage: Stage; place: number; title?:
   while (debut < n && places[debut] === 1) debut++;
   // 最後のレースで上のクラスへ上がったか（未勝利戦・L は1着、重賞は収得賞金を数えなおす。D112）
   let earn = 0;
+  let reached = false;
   let promotedLast = false;
   let upTo = '';
   for (const [k, r] of races.entries()) {
@@ -367,9 +368,10 @@ export function careerTag(races: readonly { stage: Stage; place: number; title?:
       up = true;
       upTo = CLASS_LABEL[CLASS_ORDER[classIndex(r.stage) + 1]!];
     } else if (r.stage === 'junkessho' || r.stage === 'g2') {
-      const before = earn;
+      const before = reached;
       earn += GRADE_EARN[r.stage][r.place - 1] ?? 0;
-      if (before < G1_LINE && earn >= G1_LINE) {
+      reached ||= reachesG1(rules, earn, r.stage, r.place);
+      if (!before && reached) {
         up = true;
         upTo = 'G1';
       }

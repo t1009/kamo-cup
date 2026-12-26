@@ -24,9 +24,11 @@ export function oraclePick(c: Career, key: string): TurnChoice {
   return c.stage === 'maiden' ? base : { ...base, tactic: 'senko' };
 }
 
-/** 版19の日の「勝ちにいく」の札（D397）。作戦はまんなか（1戦目は選べない）。 */
+/** 版19の日の「勝ちにいく」の札（D397。G1 のクラスでは G1 の札。D410）。作戦はまんなか（1戦目は選べない）。 */
 export function planPick(c: Career, key: string): TurnChoice {
-  const { plan, option, training, food } = planCards(c, key)[0]!;
+  const cards = planCards(c, key);
+  const g1 = c.stage === 'kessho' ? cards.find((card) => card.race.grade === 'kessho') : undefined;
+  const { plan, option, training, food } = g1 ?? cards[0]!;
   return { plan, option, training, food, ...(c.races.length > 0 ? { tactic: 'jizai' } : {}) };
 }
 

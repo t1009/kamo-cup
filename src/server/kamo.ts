@@ -2,7 +2,7 @@
  * KAMO CUP のサーバー側。画面から届いた手順（TurnChoice の列）を、同じ鍵と種で再現して結果を決め、保存する（D068）。
  * 鍵はサーバーがプレイヤーごとに決める（画面が好きな鍵を選んで、やさしい相手を探せないように）。
  */
-import { FIRST_EGG_RANK_FROM, countsForRank, prizePt, withoutFoodMarks, type RaceRecord } from '../core/duckrace.ts';
+import { countsForRank, prizePt, withoutFoodMarks, type RaceRecord } from '../core/duckrace.ts';
 import {
   LAST_RACE_TITLE,
   careerRecord,
@@ -555,7 +555,7 @@ export async function submitRun(ctx: GameCtx, who: Who, key: string, raw: unknow
     row.id,
   );
   // pt: 賞金と珍しさ pt（記録ごとに1回だけ。D103）。1戦ごとにもう入れた賞金は引く（D210）。
-  // 2羽目からは、賞金は3分の1で、珍しさ pt はない（順位に入らないおかわり。D221）
+  // 版23の日までの2羽目からは、賞金は3分の1で、珍しさ pt はない（順位に入らないおかわり。D221。版24の日からは、どの卵も同じ。D413）
   const paid = await prizeCredited(ctx, who.playerId, input.date, input.eggNo);
   const counted = countsForRank(input.date, input.eggNo);
   await credit(
@@ -656,12 +656,12 @@ export const COUNTED_EGG_SQL = '(egg_no = 0 OR date >= ?)';
  */
 export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'egg_no' | 'score'>): Promise<Rank | null> {
   if (row.egg_no !== 0 && row.date < ALL_EGGS_FROM) return null;
-  // 2026-11-22 の卵からは、1羽目だけ（D221。2羽目からはおかわりで、人と比べる順位はつかない）
+  // 2026-11-22 から版23の日までは、1羽目だけ（D221。2羽目からはおかわりで、人と比べる順位はつかない）
   if (!countsForRank(row.date, row.egg_no)) return null;
   // 同じ回線のまとまりからは、先に来た PER_NETWORK 人までを数える（クッキーを消して低い点を足し、自分の順位を上げるずるを防ぐ）
   const r = await ctx.db.get<{ total: number; better: number; mine: number }>(
     `WITH me AS (SELECT player_id FROM kamo_run WHERE id = ?),
-     b AS (SELECT player_id, MIN(network_key) AS nk, MAX(score) AS score, MIN(id) AS first FROM kamo_run WHERE date = ? AND ${COUNTED_EGG_SQL} AND (egg_no = 0 OR date < ?) GROUP BY player_id),
+     b AS (SELECT player_id, MIN(network_key) AS nk, MAX(score) AS score, MIN(id) AS first FROM kamo_run WHERE date = ? AND ${COUNTED_EGG_SQL} AND (egg_no = 0 OR ?) GROUP BY player_id),
      c AS (SELECT player_id, score, ROW_NUMBER() OVER (PARTITION BY nk ORDER BY first) AS rn FROM b)
      SELECT COUNT(*) AS total,
        SUM(CASE WHEN score > ? AND player_id <> (SELECT player_id FROM me) THEN 1 ELSE 0 END) AS better,
@@ -670,7 +670,7 @@ export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'eg
     row.id,
     row.date,
     ALL_EGGS_FROM,
-    FIRST_EGG_RANK_FROM,
+    Number(countsForRank(row.date, 1)),
     row.score,
     PER_NETWORK,
   );
@@ -712,7 +712,7 @@ export function cardDataOf(run: PublicRun, lookName: string): KamoCardData & Req
       ? `${MONTHS_EN[m - 1]} ${day}${run.egg_no ? (extra ? ' extra egg' : ` · Duck #${run.egg_no + 1}`) : ''}${gen >= 2 ? ` · Gen ${gen}` : ''}`
       : `${m}月${day}日${run.egg_no ? (extra ? 'のおかわり' : `・${run.egg_no + 1}羽目`) : ''}${gen >= 2 ? `・${gen}代目` : ''}`,
     tag: (() => {
-      const t = careerTag(races, run.end_reason as Career['endReason']);
+      const t = careerTag(races, run.end_reason as Career['endReason'], rulesFor(run.date));
       return t && en ? toEnglish(t) : t;
     })(),
     head: tx(run.head),

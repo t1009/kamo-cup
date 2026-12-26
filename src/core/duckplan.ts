@@ -33,7 +33,9 @@ import {
 } from './duckrace.ts';
 import type { Plan } from './duckplanrules.ts';
 import { tailRun } from './streak.ts';
-import { PLAN_RULES } from './duckrules.ts';
+import { hasTrio, TRIO_GRADES } from './duckgrades.ts';
+import { g1Run, isG1 } from './duckg1run.ts';
+import { PLAN_RULES, QUALIFY_RULES } from './duckrules.ts';
 
 /** 出走前の札の1枚。 */
 export interface PlanCard {
@@ -104,6 +106,8 @@ export function planCards(c: Career, key: string, cup = false): PlanCard[] {
   const races = hasKamoCupTicket(c) && (cup || all.length === cups.length) ? cups : all.filter((x) => x.race.cup === undefined);
   const one = races[0]!;
   if (races.length === 1) return [cardOf(c, 'win', one.option, one.race, memo)];
+  // 版24（D410）: G1 に出られるカモは、いつも G2・G3・G1 の3枚
+  if (hasTrio(rulesOf(c), c.stage)) return TRIO_GRADES.map(([plan], k) => cardOf(c, plan, races[k]!.option, races[k]!.race, memo));
   const rank = (x: { race: RaceOption }): number => classIndex(x.race.grade ?? c.stage);
   const up = races.find((x) => x.race.up);
   const level = races.filter((x) => !x.race.up);
@@ -137,6 +141,10 @@ export interface CardGain {
   to: Stage | null;
   /** 重賞で G1 に届かないとき、あといくつ賞金がいるか。 */
   left: number | null;
+  /** 上のクラスへ上がれる、いちばん下の着順（1着だけなら1。上がらなければ null）。 */
+  within: number | null;
+  /** 勝つと G1 の何連勝になるか（G1 でないか、連勝していなければ null。D411）。 */
+  run: number | null;
   /** 出走権がとれる最後の1戦（KAMO DERBY か KAMO CUP。とれなければ null）。 */
   ticket: string | null;
   /** 新しくつく、次の卵の星の数（増えなければ null）。 */
@@ -148,13 +156,22 @@ export function cardGain(c: Career, card: PlanCard): CardGain {
   const { race, plan, training } = card;
   const rec: RaceRecord = { stage: race.grade ?? c.stage, place: 1, training, splits: [], plan, ...(race.cup === undefined ? {} : { cup: race.cup }) };
   const after = advance(c, rec, false);
-  const up = after.stage !== 'retired' && classIndex(after.stage) > classIndex(c.stage);
+  /** その着順なら、上のクラスへ上がるか。 */
+  const ups = (place: number): boolean => {
+    const { stage } = advance(c, { ...rec, place }, false);
+    return stage !== 'retired' && classIndex(stage) > classIndex(c.stage);
+  };
+  const up = ups(1);
+  const lowest = ups(2) ? 2 : 1;
+  const run = isG1(rec) ? g1Run(after.races) : 0;
   const star = starsOf(after.races);
   const won = hasKamoCupTicket(after) && !hasKamoCupTicket(c);
   const cup = isDerby(rulesOf(c), after.races.length) ? DERBY_CUP : 0;
   return {
     to: up ? after.stage : null,
-    left: !up && after.stage === 'junkessho' ? G1_LINE - (after.earn ?? 0) : null,
+    left: !up && after.stage === 'junkessho' && rulesOf(c) < QUALIFY_RULES ? G1_LINE - (after.earn ?? 0) : null,
+    within: up ? lowest : null,
+    run: run > 1 ? run : null,
     ticket: won ? finalName(cup) : null,
     star: star > starsOf(c.races) ? star : null,
   };

@@ -8,7 +8,7 @@ function byPlace(p: { first: number; second: number; third?: number }): readonly
 }
 
 /**
- * 重賞の収得賞金（G1 に出られるかを決める。1着・2着）。G1_LINE たまると G1 へ。
+ * 重賞の収得賞金（G1 に出られるかを決める。1着・2着）。版23の日までは、G1_LINE たまると G1 へ（版24からは着順で決まり、賞金は順位の点だけに使う。D410）。
  * G2 を勝てばすぐ G1。G3 なら、勝ったうえに、もう1つ2着以上（重賞を2つ勝つ、G3 1勝＋重賞2着1回）。
  */
 export const GRADE_EARN: Record<'junkessho' | 'g2', readonly number[]> = {

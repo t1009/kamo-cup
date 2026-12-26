@@ -78,7 +78,8 @@ describe('のちの G1 級（D406）', () => {
   });
 
   it('G1 と、前の日の卵には出ない（G1 には今日の強敵がいる）', () => {
-    expect(rate(fields(300, 'kessho', 1))).toBe(0);
+    // 版24（D410）の G1 のクラスは、G1 が3つ目の札
+    for (const { c, key } of fields(300, 'kessho', 1)) expect(nextField(c, key, 'run', raceOptions(c, key)[2]).field.some((x) => x.star)).toBe(false);
     expect(rate(fields(1500, 'yosen', 1, OLD_DAY))).toBe(0);
   });
 
