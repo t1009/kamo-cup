@@ -21,7 +21,7 @@ describe('答えをカードの形につなげる（D355）', () => {
   });
 
   it('成長の型も答えに載せる（D401）。型のない古い卵には出さない', () => {
-    const c = newCareer('2026-12-27', 'g');
+    const c = newCareer('2026-12-26', 'g');
     expect(['早熟', 'ふつう', '晩成']).toContain(growthWord(c));
     expect(growthWord(newCareer('2026-11-12', 'g'))).toBeUndefined();
     expect(careerAnswer(c)).toEqual({ ...answerWords(c.ability), growth: growthWord(c) });

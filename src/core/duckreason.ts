@@ -260,7 +260,9 @@ function stateReason(lost: Lost): Found {
 function tacticRow(result: ReasonResult, me: number, place: number, ran: Tactic): Pick<PlaceReason, 'tactic' | 'stamina'> {
   const walled = (result.walled?.[me] ?? 0) > 0;
   const said = staminaReview(result.staminaLeft?.[me] ?? 0, result.spentAt?.[me] ?? -1, place, walled);
-  const stamina = isFront(ran) && !walled && said.includes(UNSPENT_TALK) ? '' : said;
+  // 勝ったレースでは、うまくいかなかった話（ばてた など）をしない（D403）
+  const won = place === 1 && BAD_END_TALK.some((x) => said.includes(x));
+  const stamina = won || (isFront(ran) && !walled && said.includes(UNSPENT_TALK)) ? '' : said;
   const level = tacticLevel(ran, result.pace ?? 'mid');
   const failed = place > 1 && BAD_END_TALK.some((x) => stamina.includes(x));
   return { stamina, tactic: level === 'good' && failed ? 'mid' : level };

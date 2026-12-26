@@ -35,9 +35,9 @@ describe('巣の卵の名前の案（D396）', () => {
 });
 
 describe('巣の卵（版18。D396）', () => {
-  it('2026-12-27 の卵から使える', () => {
+  it('2026-12-26 の卵から使える', () => {
     expect(rulesFor(DAY)).toBeGreaterThanOrEqual(18);
-    expect(DAY).toBe('2026-12-27');
+    expect(DAY).toBe('2026-12-26');
   });
 
   it('星は、重賞を勝つと1・G1 を勝つと2・KAMO CUP で優勝すると3。重賞を勝っていなければ残らない', () => {
