@@ -21,6 +21,7 @@ import {
   canPickTactic,
   hasKamoCupTicket,
   newCareer,
+  practiceOf,
   raceOptions,
   rulesOf,
   tacticsFor,
@@ -40,11 +41,13 @@ const FIT_WEATHER = 1.5;
 /** 読んで選んで勝つ場面のレース（何戦目か。0 から。1戦目はおまかせ・2戦目はふれあう）。 */
 export const READ_RACE = 2;
 
-/** そのカモの読みメモ（画面と同じく、走ったレースの手がかりと信頼から）。 */
+/** そのカモの読みメモ（画面と同じく、走ったレースの手がかりと信頼、コツの日に教わった苦手から）。 */
 export function memoOf(c: Career): ReturnType<typeof readMemo> {
+  const event = practiceOf(c);
   return readMemo(
     c.races.map((r) => r.clues ?? {}),
     trustOf(c.races),
+    event?.kind === 'kotsu' ? event.section : undefined,
   );
 }
 

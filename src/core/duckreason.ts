@@ -3,18 +3,22 @@
  * 着順にいちばん効いている「その日の調子」が画面のどこにも出ていなくて、力のあるカモがわけもなく負けたように見えていた。
  */
 import { courseLength } from './duckcourse.ts';
-import { ranInstead } from './duckmemo.ts';
+import { ranInstead, sectionRanks, worstSection } from './duckmemo.ts';
 import {
   isCloser,
   likesWeather,
+  SECTIONS,
   staminaReview,
+  trainedSection,
   WEATHER_SPEED,
   type Course,
   type EffectKind,
   type Entrant,
   type Pace,
   type RaceResult,
+  type Section,
   type Tactic,
+  type Training,
   type Weather,
 } from './duckrace.ts';
 import { isFront } from './ducktactic.ts';
@@ -25,6 +29,12 @@ export type ReasonLevel = 'good' | 'mid' | 'bad';
 export interface ReasonRank {
   rank: number;
   level: ReasonLevel;
+}
+/** 次の一手。text の {s}・{t}・{n} に、区間・その区間の調教・順位を入れる（区間のない文は text だけ）。 */
+export interface NextStep {
+  text: string;
+  section?: Section;
+  rank?: number;
 }
 /** 着順のわけ。 */
 export interface PlaceReason {
@@ -42,8 +52,8 @@ export interface PlaceReason {
   stamina: string;
   /** まとめの1行。 */
   fact: string;
-  /** 次のレースへのひとこと（なければ空）。 */
-  tip: string;
+  /** 負けたときの、次の一手（1つだけ。勝ったときはなし）。 */
+  tip?: NextStep;
 }
 
 /** よかった・ふつう・悪かったの3つに分ける（6羽なら2羽ずつ、8羽・10羽なら上と下が3羽ずつ）。 */
@@ -84,22 +94,24 @@ type CauseKey = keyof typeof CAUSE;
 /** 力が上のほうだったカモの、わけの前につける。 */
 const STRONG_HEAD = '力はあった。';
 
-/** 次のレースへのひとこと。 */
+/** 次の一手（D393。「得意な区間のコースへ」と言っても、得意がまだ「？」で決められなかったので、見えたことから1つだけ名指しする）。 */
 const TIP = {
-  train: '調教で力を伸ばすか、得意な区間のコースへ',
+  train: '遅かったのは{s}（{n}位）。次は{t}で伸ばそう',
+  avoid: '遅かったのは{s}（{n}位）。次は、{s}が短いか、ないコースへ',
   luck: '調子はレースごとに変わる。次は戻るかも',
+  keep: '育て方はこのままで。次は勝てるかも',
+  accident: 'ハプニングは、どのカモにもときどき起きる。育て方はこのままで',
+  forgot: '「自在」なら、作戦を忘れることがない',
   pace: '次は、予想ペースを見て作戦を選ぼう',
+  back: '前で飛ばすと、ばてやすい。次は、後ろから行く作戦も',
+  front: '後ろから行くと、届かないことがある。次は「先行」も',
 } as const;
-const TIP_OF: Partial<Record<FactKey, keyof typeof TIP>> = {
-  upForm: 'train',
-  upFlow: 'train',
-  lackBoth: 'train',
-  lackPower: 'train',
-  middle: 'train',
-  formOnly: 'train',
-  lackForm: 'luck',
-  badForm: 'luck',
-};
+type TipKey = keyof typeof TIP;
+
+/** まとめが調子の悪さなら、調子の話をする。 */
+const LUCK_FACTS: ReadonlySet<FactKey> = new Set(['lackForm', 'badForm']);
+/** 力が足りないとまとめたとき（調教か、コースの話をする）。 */
+const TRAIN_FACTS: ReadonlySet<FactKey> = new Set(['upForm', 'upFlow', 'lackBoth', 'lackPower', 'middle', 'formOnly']);
 
 /** 出うるまとめと、ひとこと（英語があるかを確かめるため）。 */
 export const PLACE_FACTS: readonly string[] = [...Object.values(FACT), ...Object.values(CAUSE).flatMap((cause) => [cause, `${STRONG_HEAD}${cause}`])];
@@ -109,8 +121,8 @@ export const PLACE_TIPS: readonly string[] = Object.values(TIP);
 const SLOWED: ReadonlySet<EffectKind> = new Set(['pan', 'maigo', 'slip', 'gust']);
 /** 出遅れの実況（寝ぼけと、くせのない出遅れの両方。絵の出来事には、寝ぼけだけが残る）。 */
 const LATE_TALK = '、出遅れた！';
-/** 脚を余したときのふりかえり（staminaReview）に入る言葉。 */
-const UNSPENT_TALK = '脚を余し';
+/** 力を使いきれなかったときのふりかえり（staminaReview）に入る言葉。 */
+const UNSPENT_TALK = '力が残っ';
 
 /** 上から何番目かを、よかった・ふつう・悪かったに分ける。 */
 function levelOf(rank: number, size: number): ReasonLevel {
@@ -175,10 +187,37 @@ function findCause(result: ReasonResult, me: number, tactic: ReasonLevel, stamin
 }
 
 /** 着順のわけに使う、レースの結果。 */
-type ReasonResult = Pick<RaceResult, 'order' | 'pace' | 'effects' | 'events' | 'forgot' | 'forgotAs' | 'staminaLeft' | 'spentAt' | 'walled'>;
+type ReasonResult = Pick<RaceResult, 'order' | 'pace' | 'effects' | 'events' | 'forgot' | 'forgotAs' | 'staminaLeft' | 'spentAt' | 'walled'> &
+  Partial<Pick<RaceResult, 'splits'>>;
 
-/** 自分（出走表の me 番目）の着順のわけ。 */
-export function placeReason(field: readonly Entrant[], result: ReasonResult, me: number, course: Course, weather: Weather): PlaceReason {
+/** レースの中のわけごとの、次の一手（最後の直線のわけは、走った作戦の逆のほうをすすめる）。 */
+function causeTip(cause: CauseKey, ran: Tactic): TipKey {
+  if (cause === 'forgot') return 'forgot';
+  if (cause === 'tactic') return 'pace';
+  if (cause === 'faded') return isFront(ran) ? 'back' : 'keep';
+  if (cause === 'walled' || cause === 'unspent') return isCloser(ran) ? 'front' : 'keep';
+  return 'accident';
+}
+
+/** いちばん遅かった区間を伸ばす調教。いま鍛えたばかりの区間なら、続けるとあきるので、その区間が短いコースをすすめる。区間のタイムがなければ undefined。 */
+function slowestStep(result: ReasonResult, me: number, course: Course, training: Training | null): NextStep | undefined {
+  if (!result.splits) return undefined;
+  const ranks = sectionRanks({ splits: result.splits }, me, course);
+  const section = worstSection(ranks);
+  const rank = section ? (ranks[SECTIONS.indexOf(section)] ?? 0) : 0;
+  if (!section || rank <= 1) return undefined;
+  return { text: training && trainedSection(training) === section ? TIP.avoid : TIP.train, section, rank };
+}
+
+/** 自分（出走表の me 番目）の着順のわけ。training は、このレースの前の調教。 */
+export function placeReason(
+  field: readonly Entrant[],
+  result: ReasonResult,
+  me: number,
+  course: Course,
+  weather: Weather,
+  training: Training | null = null,
+): PlaceReason {
   const total = courseLength(course);
   const size = field.length;
   const power = rankOf(
@@ -195,10 +234,11 @@ export function placeReason(field: readonly Entrant[], result: ReasonResult, me:
   const place = result.order.indexOf(me) + 1;
   const stamina = staminaReview(result.staminaLeft?.[me] ?? 0, result.spentAt?.[me] ?? -1, place, (result.walled?.[me] ?? 0) > 0);
   const base = { size, power, form, tactic, ran, pace, stamina };
+  if (place === 1) return { ...base, fact: FACT[winFact(power.level, form.level, tactic)] };
   // 力も調子も悪くないのに負けたら、レースの中のわけを探す
-  const cause = place > 1 && power.level !== 'bad' && form.level !== 'bad' ? findCause(result, me, tactic, stamina) : undefined;
-  if (cause) return { ...base, fact: `${power.level === 'good' ? STRONG_HEAD : ''}${CAUSE[cause]}`, tip: cause === 'tactic' ? TIP.pace : '' };
-  const key = place === 1 ? winFact(power.level, form.level, tactic) : loseFact(power.level, form.level, levelOf(place, size));
-  const tip = TIP_OF[key];
-  return { ...base, fact: FACT[key], tip: tip ? TIP[tip] : '' };
+  const cause = power.level !== 'bad' && form.level !== 'bad' ? findCause(result, me, tactic, stamina) : undefined;
+  if (cause) return { ...base, fact: `${power.level === 'good' ? STRONG_HEAD : ''}${CAUSE[cause]}`, tip: { text: TIP[causeTip(cause, ran)] } };
+  const key = loseFact(power.level, form.level, levelOf(place, size));
+  if (LUCK_FACTS.has(key)) return { ...base, fact: FACT[key], tip: { text: TIP.luck } };
+  return { ...base, fact: FACT[key], tip: (TRAIN_FACTS.has(key) ? slowestStep(result, me, course, training) : undefined) ?? { text: TIP.keep } };
 }

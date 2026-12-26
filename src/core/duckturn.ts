@@ -5,6 +5,7 @@
  */
 import {
   advance,
+  practiceOf,
   classIndex,
   foodAvailable,
   foodRaceEffect,
@@ -189,7 +190,6 @@ export interface TurnOutcome {
   beat: number;
   /** 走ったあとのカモ（勝ち上がり・引退も反映）。 */
   career: Career;
-  stageUp: boolean;
 }
 
 /**
@@ -228,7 +228,9 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
   ];
   const beat = result.order.slice(place).filter((i) => field[i]!.owner).length;
   const seenStats = result.events.filter((e) => e.i === me && e.stat && e.dir).map((e) => ({ stat: e.stat!, dir: e.dir! }));
+  const event = option.cup === undefined ? practiceOf(c) : null;
   const clues: Clues = {
+    ...(event?.kind === 'kotsu' ? { weak: event.section } : {}),
     feel: prep.feel,
     loveSection: prep.loveSection,
     ...(prep.foodLike ? { liked: prep.foodLike } : {}),
@@ -280,7 +282,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
     races[races.length - 1] = { ...last, learned: [prep.learnedNow, ...(last.learned ?? [])] };
     career = { ...raced, races };
   }
-  return { prep, result, me, place, seenTraits, beat, career, stageUp: career.stage !== c.stage && career.stage !== 'retired' };
+  return { prep, result, me, place, seenTraits, beat, career };
 }
 
 /** 引退の前の読み当ての答え。 */

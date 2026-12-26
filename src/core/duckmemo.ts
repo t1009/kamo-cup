@@ -45,6 +45,8 @@ export interface Clues {
   size?: number;
   weather?: Weather;
   place?: number;
+  /** このレースの前に、コツの日で「苦手」と教わった区間（D393）。 */
+  weak?: Section;
   /** 実況や調教のひとことで見えた性格。 */
   traits?: Quirk[];
   /** 実況で見えた気質（-1 は左の端、+1 は右の端）。 */
@@ -66,6 +68,8 @@ const VALUE: Record<Grade, number> = { '◎': 1, '○': 0.5, '△': -0.5, '？':
 
 /** 調教の手ごたえ（◎・○・△）を、区間の点に直す値。 */
 const FEEL_SCORE = { good: 1.5, ok: 0.3, bad: -1.2 } as const;
+/** コツの日に「苦手」と教わった区間の点（本当のことなので、手ごたえの△より少し強い）。 */
+const TOLD_WEAK_SCORE = -1.5;
 /** 好物に大喜びした区間の点（弱い手がかり）。 */
 const LOVE_SCORE = 0.5;
 /** 区間の順位が上の3分の1なら足し、下の3分の1なら引く点。 */
@@ -105,14 +109,24 @@ export function trustOf(races: readonly { training: Training }[]): number {
 
 /**
  * これまでの手がかりから、読みメモを作る。trust（信頼）が低いうちは、印や性格をまだ出さない（手がかりの文は出す。D196）。
+ * コツの日に「苦手」と教わった区間（weakNow は、いまから走るレースの前に教わった分）は、信頼がなくても「苦手」と書く（D393。画面で言い切ったことが、メモで「？」のままだった）。
  */
-export function readMemo(history: readonly Clues[], trust: number): Memo {
+export function readMemo(history: readonly Clues[], trust: number, weakNow?: Section): Memo {
   const score: Record<Section, number[]> = { run: [], swim: [], fly: [] };
   const notes: Record<Section, string[]> = { run: [], swim: [], fly: [] };
   /** 区間ごとの、手がかりのあったレース（何戦目か）。 */
   const races: Record<Section, Set<number>> = { run: new Set(), swim: new Set(), fly: new Set() };
-  history.forEach((h, k) => {
+  const told = new Set<Section>();
+  const clues = weakNow ? [...history, { weak: weakNow }] : history;
+  clues.forEach((h: Clues, k) => {
     const no = `${k + 1}戦目`;
+    if (h.weak) {
+      // その日に鍛えたら、大きく伸びて苦手ではなくなることが多い（34%は、いちばん得意な区間になる）ので、苦手と言い切らない
+      const drilled = h.feel?.section === h.weak;
+      if (drilled) told.delete(h.weak);
+      else told.add(h.weak);
+      notes[h.weak].push(`${no}の前、${SECTION_LABEL[h.weak]}が苦手と${drilled ? '分かり、鍛えた' : '分かった'}`);
+    }
     if (h.feel) {
       score[h.feel.section].push(h.feel.mark === '◎' ? FEEL_SCORE.good : h.feel.mark === '○' ? FEEL_SCORE.ok : FEEL_SCORE.bad);
       races[h.feel.section].add(k);
@@ -136,8 +150,9 @@ export function readMemo(history: readonly Clues[], trust: number): Memo {
       notes[s].push(`${no}、${SECTION_LABEL[s]}の区間は${n}羽中${rank}番目${trained ? '（調教した区間）' : ''}`);
     });
   });
-  const grade = (xs: number[], seen: number): Grade => {
-    if (!xs.length || seen < SECTION_MIN_RACES || trust < TRUST_FOR.sections) return '？';
+  const grade = (s: Section): Grade => {
+    const xs = told.has(s) ? [...score[s], TOLD_WEAK_SCORE] : score[s];
+    if (!xs.length || races[s].size < SECTION_MIN_RACES || trust < TRUST_FOR.sections) return told.has(s) ? '△' : '？';
     const avg = xs.reduce((a, b) => a + b, 0) / xs.length;
     return avg >= SECTION_GRADE.good ? '◎' : avg >= SECTION_GRADE.ok ? '○' : '△';
   };
@@ -155,7 +170,7 @@ export function readMemo(history: readonly Clues[], trust: number): Memo {
     };
   }
   const sections = {} as Memo['sections'];
-  for (const s of SECTIONS) sections[s] = { grade: grade(score[s], races[s].size), notes: notes[s].slice(-NOTES_MAX) };
+  for (const s of SECTIONS) sections[s] = { grade: grade(s), notes: notes[s].slice(-NOTES_MAX) };
   const counts = new Map<Quirk, number>();
   const deep = trust >= TRUST_FOR.traits;
   if (deep) for (const h of history) for (const q of h.traits ?? []) counts.set(q, (counts.get(q) ?? 0) + 1);
@@ -281,6 +296,12 @@ export function keySection(ranks: readonly number[]): Section | undefined {
   return best;
 }
 
+/** 区間の順位（コースにない区間は 0）から、いちばん遅かった区間（同じ順位なら前の区間。どの区間もなければ undefined）。 */
+export function worstSection(ranks: readonly number[]): Section | undefined {
+  const rank = Math.max(...ranks);
+  return rank > 0 ? SECTIONS[ranks.indexOf(rank)] : undefined;
+}
+
 /**
  * 結果の画面の「決め手」の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。
  * いちばん良かった区間（KEY_GOOD_RANK 位まで）を決め手、いちばん悪かった区間（頭数の半分より下）を足りなかった区間として書く。
@@ -297,17 +318,17 @@ export function raceKeyLine(
   place?: number,
 ): string {
   const ranks = sectionRanks(result, me, course);
-  const on = SECTIONS.flatMap((s, i) => (ranks[i] ? [{ s, r: ranks[i] }] : []));
-  if (!on.length) return '';
+  const worst = worstSection(ranks);
+  if (!worst) return '';
   const key = keySection(ranks);
-  const worst = on.reduce((a, x) => (x.r > a.r ? x : a));
+  const worstRank = ranks[SECTIONS.indexOf(worst)] ?? 0;
   const parts: string[] = [];
   if (key) {
     parts.push(`${place === undefined || place === 1 ? '決め手は' : 'よかったのは'}${SECTION_LABEL[key]}の区間（${ranks[SECTIONS.indexOf(key)]}位）`);
     if (training && trainedSection(training) === key) parts.push(`${TRAINING_LABEL[training]}が効いた`);
   }
   // 区間が1つだけのコースで、決め手と同じ区間なら書かない（頭数が少ないとき）
-  if (worst.r > size / 2 && (worst.s !== key || !parts.length)) parts.push(`足りなかったのは${SECTION_LABEL[worst.s]}の区間（${worst.r}位）`);
+  if (worstRank > size / 2 && (worst !== key || !parts.length)) parts.push(`足りなかったのは${SECTION_LABEL[worst]}の区間（${worstRank}位）`);
   return parts.join('。');
 }
 

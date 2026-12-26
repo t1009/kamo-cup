@@ -2,6 +2,7 @@
  * 調教の突発の出来事（D388）の e2e: 版12の日の2戦目の出走前に「チャンス」が必ず出て、ボタン1つでその調教をして出走でき、結果に伸びたことが出る。
  */
 import assert from 'node:assert/strict';
+import { SECTION_LABEL, type Section } from '../../src/core/duckrace.ts';
 import { rulesFrom } from '../../src/core/duckrules.ts';
 import { class14Flow } from './class14.ts';
 import { BASE, addClock, jstDay, launchBrowser, noOverflow, say } from './kit.ts';
@@ -36,6 +37,10 @@ async function practiceFlow(width: number, kind: 'kotsu' | 'awase'): Promise<voi
   }
   assert.equal(await page.locator('[data-practice]').count(), kind === 'kotsu' ? 1 : 3);
   assert.match((await page.textContent('[data-practice-event]')) ?? '', kind === 'kotsu' ? /苦手.*伸びが 400%UP/s : /併せ鴨.*伸びが 150%UP/s);
+  // 教わった苦手は、読みメモにも書く（D393）。押すと、鍛えた区間があるコースで走る
+  const trained = SECTION_LABEL[(await page.locator('[data-practice]').first().getAttribute('data-practice')) as Section];
+  if (kind === 'kotsu') assert.match((await page.textContent('[data-memo] .memo-mini')) ?? '', new RegExp(`${trained} 苦手`));
+  assert.match((await page.textContent('[data-practice-course]')) ?? '', /があるコースで走ります/);
   await noOverflow(page, `突発の出来事（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/practice-${kind}-${width}.png` });
   await page.locator('[data-practice]').first().click();
@@ -51,6 +56,7 @@ async function practiceFlow(width: number, kind: 'kotsu' | 'awase'): Promise<voi
   await page.click('[data-skip]', { timeout: 30_000 });
   await page.waitForSelector('[data-next]', { timeout: 15_000 });
   assert.match((await page.textContent('[data-boost]')) ?? '', kind === 'kotsu' ? /苦手が一気に上達/ : /併せ鴨の成果/);
+  assert.match((await page.textContent('[data-why="power"]')) ?? '', new RegExp(`このコース（.*${trained}.*）`), '鍛えた区間がないコースで走った');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
   say(`${width}px: ${kind === 'kotsu' ? 'コツの日' : '併せ鴨'}の知らせから、1つのボタンで出走できる（D388）`);

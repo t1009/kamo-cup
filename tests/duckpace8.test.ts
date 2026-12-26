@@ -370,10 +370,10 @@ describe('差し・追い込みの末脚と弱み（D327。持ち主の「使い
 
   it('ふりかえりのひとこと: ばてた・前が壁で脚を余した・脚を余した・使いきった', () => {
     expect(staminaReview(0, 30, 6, false)).toBe('スタミナが切れて、最後にばてた');
-    expect(staminaReview(0.3, -1, 6, true)).toBe('前が壁になって、脚を余した');
-    expect(staminaReview(0.3, -1, 6, false)).toBe('脚を余して届かなかった');
+    expect(staminaReview(0.3, -1, 6, true)).toBe('前が壁になって、力が残ってしまった');
+    expect(staminaReview(0.3, -1, 6, false)).toBe('力が残ったまま、届かなかった');
     expect(staminaReview(0.3, -1, 1, false)).toBe('');
-    expect(staminaReview(0.02, -1, 5, false)).toBe('スタミナを使いきって走った');
+    expect(staminaReview(0.02, -1, 5, false)).toBe('力を出しきって走った');
   });
 });
 

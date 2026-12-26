@@ -2,21 +2,23 @@
  * 結果の画面の「着順のわけ」の枠（D392）: カモの力・今日の調子・作戦とペースの3行と、まとめの1行。
  */
 import {
-  PACE_LABEL,
   PACE_REVIEW,
   SECTION_LABEL,
   sectionOrder,
   TACTIC_LABEL,
+  TRAINING_LABEL,
   type Course,
   type Entrant,
   type RaceResult,
+  type Training,
   type Weather,
 } from '../../core/duckrace.ts';
-import { placeReason, type PlaceReason, type ReasonLevel, type ReasonRank } from '../../core/duckreason.ts';
+import { placeReason, type NextStep, type PlaceReason, type ReasonLevel, type ReasonRank } from '../../core/duckreason.ts';
 import { lang, t as tr } from './i18n.ts';
+import { TACTIC_PLAIN } from './tactic-words.ts';
 
 /** 作戦がペースに合ったかの言葉。 */
-const TACTIC_WORD: Record<ReasonLevel, string> = { good: '合った', mid: 'ふつう', bad: '合わなかった' };
+const TACTIC_WORD: Record<ReasonLevel, string> = { good: '合った', mid: 'どちらでもない', bad: '合わなかった' };
 
 /** 1行: 名前・見立て（色つき）・説明。 */
 const row = (key: string, name: string, level: ReasonLevel, verdict: string, note: string): string =>
@@ -25,19 +27,18 @@ const row = (key: string, name: string, level: ReasonLevel, verdict: string, not
 /** 上から何番目か。 */
 const rankWord = (x: ReasonRank): string => tr('{n}番目', { n: x.rank });
 
+/** 次の一手の文（区間・調教の名前を入れる）。 */
+const stepText = (x: NextStep): string =>
+  x.section ? tr(x.text, { s: tr(SECTION_LABEL[x.section]), t: tr(TRAINING_LABEL[x.section]), n: x.rank ?? '' }) : tr(x.text);
+
 /** 着順のわけの枠（HTML）。place は「4着」。引退したカモには、次のレースへのひとことを出さない。 */
 export function placeReasonHtml(r: PlaceReason, course: Course, view: { place: string; retired: boolean }): string {
   const stop = lang === 'en' ? '. ' : '。';
   const sections = sectionOrder(course)
     .map((s) => tr(SECTION_LABEL[s]))
     .join(lang === 'en' ? ' + ' : '・');
-  const tactic = [
-    tr('{t}で走った', { t: tr(TACTIC_LABEL[r.ran]) }),
-    tr('ペースは「{p}」', { p: tr(PACE_LABEL[r.pace]) }),
-    tr(PACE_REVIEW[r.pace]),
-    r.stamina && tr(r.stamina),
-  ];
-  const tip = r.tip && !view.retired ? `<div class="small muted">${tr(r.tip)}</div>` : '';
+  const tactic = [tr('{t}（{w}）で走った', { t: tr(TACTIC_LABEL[r.ran]), w: tr(TACTIC_PLAIN[r.ran]) }), tr(PACE_REVIEW[r.pace]), r.stamina && tr(r.stamina)];
+  const tip = r.tip && !view.retired ? `<div class="why-tip" data-why-tip>${stepText(r.tip)}</div>` : '';
   return `<section class="frame why" data-reason><h2>${tr('{p}のわけ', { p: view.place })} <span class="small muted">${tr('{n}羽の中で', { n: r.size })}</span></h2>
     <dl>${row('power', tr('カモの力'), r.power.level, rankWord(r.power), tr('このコース（{s}）での速さ', { s: sections }))}
     ${row('form', tr('今日の調子'), r.form.level, rankWord(r.form), tr('やる気・エサ・天気と、毎回変わる運'))}
@@ -52,8 +53,9 @@ export function reasonBox(
   me: number,
   course: Course,
   weather: Weather,
+  training: Training | null,
   view: { place: string; retired: boolean },
 ): string {
   if (!result.pace) return '';
-  return placeReasonHtml(placeReason(field, result, me, course, weather), course, view);
+  return placeReasonHtml(placeReason(field, result, me, course, weather, training), course, view);
 }

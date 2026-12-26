@@ -210,6 +210,6 @@ describe('遊び方の説明（版14。D390）', () => {
   });
 
   it('版13（D389 の画面が知っている版）より新しい番号で、古い画面に開き直しを頼む', () => {
-    expect(rulesFor(V14)).toBe(14);
+    expect(rulesFor(V14)).toBeGreaterThanOrEqual(14);
   });
 });

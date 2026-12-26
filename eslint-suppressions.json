@@ -749,17 +749,11 @@
     "sonarjs/no-nested-conditional": {
       "count": 5
     },
-    "sonarjs/reduce-initial-value": {
-      "count": 1
-    },
     "unicorn/explicit-length-check": {
-      "count": 5
+      "count": 4
     },
     "unicorn/no-array-for-each": {
       "count": 2
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
     },
     "unicorn/no-array-sort": {
       "count": 1
@@ -1611,7 +1605,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 194
+      "count": 193
     },
     "sonarjs/no-nested-template-literals": {
       "count": 136
@@ -1647,7 +1641,7 @@
       "count": 1
     },
     "unicorn/no-negated-condition": {
-      "count": 34
+      "count": 33
     },
     "unicorn/no-unreadable-iife": {
       "count": 1

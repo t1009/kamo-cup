@@ -98,6 +98,10 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^(\d+)戦目の調教の手ごたえ (.)$/, (m) => `Race ${m[1]}: training feel ${m[2]}`],
   [/^(\d+)戦目、好物に大喜び（弱い手がかり）$/, (m) => `Race ${m[1]}: loved its food (weak clue)`],
   [
+    /^(\d+)戦目の前、([陸水空])が苦手と(分かった|分かり、鍛えた)$/,
+    (m) => `Before race ${m[1]}: found out it is weak on ${L(m[2]!).toLowerCase()}${m[3] === '分かった' ? '' : ', and trained it'}`,
+  ],
+  [
     /^(\d+)戦目、(.+?)の区間は(\d+)羽中(\d+)番目(（調教した区間）)?$/,
     (m) => `Race ${m[1]}: ${ordinal(Number(m[4]))} of ${m[3]} on ${L(m[2]!).toLowerCase()}${m[5] ? ' (trained section)' : ''}`,
   ],

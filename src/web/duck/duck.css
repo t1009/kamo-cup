@@ -1900,6 +1900,10 @@ a.go {
   flex-wrap: wrap;
   margin-top: 4px;
 }
+/* まん中にそろえた枠（L へ下がった・勝ち上がりの画面）では、まん中に */
+.center > .pts-row {
+  justify-content: center;
+}
 .pts-row .pips {
   display: inline-flex;
   gap: 2px;
@@ -2509,6 +2513,10 @@ body.big #app .form-note {
   align-items: center;
   gap: 8px;
   pointer-events: none;
+}
+.ach-layer.at-top {
+  top: calc(104px + env(safe-area-inset-top));
+  bottom: auto;
 }
 .ach-toast {
   pointer-events: auto;
@@ -3451,6 +3459,10 @@ details.how-more[open] {
 }
 .why-bad {
   color: var(--sky);
+}
+.why-tip {
+  margin-block-start: 4px;
+  color: var(--yellow);
 }
 .why-sum {
   margin-block-start: 12px;

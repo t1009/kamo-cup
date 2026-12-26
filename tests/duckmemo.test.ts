@@ -100,3 +100,36 @@ describe('ふりかえり', () => {
     expect(lines.some((l) => l.includes('いちばん長い水を調教すると'))).toBe(true);
   });
 });
+
+describe('コツの日に教わった苦手（D393）', () => {
+  it('信頼がなくても、教わった区間は「苦手」とメモに残る。ほかの区間は、まだ「？」', () => {
+    const now = readMemo([{}], 0, 'run');
+    expect(now.sections.run.grade).toBe('△');
+    expect(now.sections.run.notes).toEqual(['2戦目の前、陸が苦手と分かった']);
+    expect(now.sections.swim.grade).toBe('？');
+  });
+
+  it('走ったあとも残る。何戦目の前に分かったかも書く', () => {
+    const later = readMemo([{}, { weak: 'fly' }, {}], 0);
+    expect(later.sections.fly.grade).toBe('△');
+    expect(later.sections.fly.notes).toEqual(['2戦目の前、空が苦手と分かった']);
+  });
+
+  it('教わった日にその区間を鍛えたら、もう「苦手」と言い切らない（34%は、いちばん得意な区間になる）', () => {
+    const m = readMemo([{}, { weak: 'fly', feel: { section: 'fly', mark: '△' } }], 0);
+    expect(m.sections.fly.grade).toBe('？');
+    expect(m.sections.fly.notes[0]).toBe('2戦目の前、空が苦手と分かり、鍛えた');
+    expect(readMemo([{}, { weak: 'fly', feel: { section: 'run', mark: '○' } }], 0).sections.fly.grade).toBe('△');
+  });
+
+  it('前に教わって鍛えなかった区間も、あとのコツの日に鍛えたら、「苦手」と言い切らない', () => {
+    const drilled = { weak: 'run' as const, feel: { section: 'run' as const, mark: '○' as const } };
+    expect(readMemo([{}, { weak: 'run' }, drilled], 0).sections.run.grade).toBe('？');
+    expect(readMemo([{}, drilled, { weak: 'run' }], 0).sections.run.grade).toBe('△');
+  });
+
+  it('鍛えて、信頼も上がれば、そのあとの手がかりで印が変わる', () => {
+    const good = { feel: { section: 'run' as const, mark: '◎' as const }, sectionRanks: [1, 0, 0] };
+    expect(readMemo([{ weak: 'run' }, good, good, good], TRUST_MAX).sections.run.grade).not.toBe('△');
+  });
+});

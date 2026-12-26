@@ -4,7 +4,7 @@
  * 調教は duckpreptip.ts の trainAdvice（D362・D363）。
  */
 import type { Fit } from './duckmemo.ts';
-import { BASE_FOODS, BIG_FOOD_RULES, FOOD_SECTION, type BaseFood, type Food, type RaceOption, type RaceRecord } from './duckrace.ts';
+import { BASE_FOODS, BIG_FOOD_RULES, FOOD_SECTION, type BaseFood, type Food, type RaceOption, type RaceRecord, type Section } from './duckrace.ts';
 import { tailRun } from './streak.ts';
 
 /** 合いそうの印ごとの点（大きいほど先に選ぶ。印がない・まだ分からないは 1）。 */
@@ -18,13 +18,41 @@ const FOOD_STREAK_MAX = 2;
  * おまかせのレース: 札ごとの合いそうの印（1戦目は読みメモがないので null）から、いちばん強い札の番号（同じなら前の札）。
  */
 export function autoOption(marks: readonly (Fit['mark'] | null)[]): number {
-  const rank = (k: number): number => {
-    const m = marks[k];
-    return (m ? FIT_RANK[m] : undefined) ?? NO_MARK_RANK;
-  };
   let best = 0;
-  for (let k = 1; k < marks.length; k++) if (rank(k) > rank(best)) best = k;
+  for (const [k, m] of marks.entries()) if (rankOf(m) > rankOf(marks[best] ?? null)) best = k;
   return best;
+}
+
+/** 合いそうの印の点。 */
+const rankOf = (m: Fit['mark'] | null): number => (m ? FIT_RANK[m] : undefined) ?? NO_MARK_RANK;
+
+/** そのレースのコースに、その区間があるか。 */
+const hasSection = (o: RaceOption, s: Section): boolean => o.course.segments.some((g) => g.kind === s);
+/** 札の格の順（低いほうから。格のない札は、いまのクラスのレース）。 */
+const GRADE_ORDER: readonly RaceOption['grade'][] = [undefined, 'junkessho', 'g2', 'kessho'];
+/** 札の格の高さ（GRADE_ORDER の何番目か）。 */
+const gradeRank = (o: RaceOption): number => GRADE_ORDER.indexOf(o.grade);
+
+/**
+ * おまかせのレース（D393）: チャンス（コツの日・併せ鴨）で区間 trained を鍛えたら、その区間があるコースを選ぶ（鍛えた直後のコースにその区間がないことが、3回に1回あった）。
+ * 同じ格の札を先に見て、なければ格下の札（区間のために、いつもの札より格上のレースには出さない）。鍛えていない・そういう札がないときは、いつもの札。
+ */
+export function autoOptionFor(options: readonly RaceOption[], marks: readonly (Fit['mark'] | null)[], trained: Section | null): number {
+  const usual = autoOption(marks);
+  if (!trained || !options[usual] || hasSection(options[usual], trained)) return usual;
+  const usualRank = gradeRank(options[usual]);
+  const on = [...options.keys()].filter((k) => hasSection(options[k]!, trained) && gradeRank(options[k]!) <= usualRank);
+  const sameGrade = on.filter((k) => gradeRank(options[k]!) === usualRank);
+  const from = sameGrade.length > 0 ? sameGrade : on;
+  let best = from[0] ?? usual;
+  for (const k of from) if (rankOf(marks[k] ?? null) > rankOf(marks[best] ?? null)) best = k;
+  return best;
+}
+
+/** チャンスで区間 s を鍛えて、おまかせで走るコースに、その区間があるか（チャンスの知らせに、そのコースで走ると書けるか）。 */
+export function runsTrained(options: readonly RaceOption[], marks: readonly (Fit['mark'] | null)[], s: Section): boolean {
+  const o = options[autoOptionFor(options, marks, s)];
+  return o !== undefined && hasSection(o, s);
 }
 
 /** エサについて分かったこと: 使ったエサの順・好物と分かったもの・きらいと分かったもの。 */

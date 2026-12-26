@@ -8,7 +8,7 @@
  */
 
 import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
-import { RULES, rulesFor, rulesOf } from './duckrules.ts';
+import { DEMOTE_RULES, RULES, rulesFor, rulesOf } from './duckrules.ts';
 import { beginnerEase } from './duckease.ts';
 import { GRADED_WINNER_OUT_PLACE, gradedOutNeed, gradedOutRun, gradedStreakRule, wonGraded } from './duckretire.ts';
 import { WAZA50_RULES, WAZA_NAME, hasNewWaza, isRareWaza, kotsuPick, pickWaza, wazaCondV11, wazaScene, wazaSpeedV11 } from './duckwaza.ts';
@@ -800,8 +800,8 @@ const USED_UP = 0.05;
  */
 export function staminaReview(left: number, spentAt: number, place: number, walled: boolean): string {
   if (spentAt >= 0) return 'スタミナが切れて、最後にばてた';
-  if (left >= LEFTOVER.left) return place <= LEFTOVER.place ? '' : walled ? '前が壁になって、脚を余した' : '脚を余して届かなかった';
-  return left < USED_UP ? 'スタミナを使いきって走った' : '';
+  if (left >= LEFTOVER.left) return place <= LEFTOVER.place ? '' : walled ? '前が壁になって、力が残ってしまった' : '力が残ったまま、届かなかった';
+  return left < USED_UP ? '力を出しきって走った' : '';
 }
 
 /**
@@ -864,9 +864,9 @@ export function lengthTip(raceLen: number): string {
 
 /** 走ったあとのペースのふりかえり（D327）。 */
 export const PACE_REVIEW: Record<Pace, string> = {
-  slow: '前に行ったカモが残りやすい展開だった',
-  mid: '平均的なペースだった',
-  high: '前がばてて、後ろから届く展開だった',
+  slow: 'ゆっくりの流れ（スローペース）で、前のカモが残りやすかった',
+  mid: 'ふつうの流れだった',
+  high: '速い流れ（ハイペース）で、前のカモがばてて、後ろが届いた',
 };
 
 /** コースの長さの分のペースの押し（D327。短いほど＋。長さは paceLength で読みかえたもの。D390）。 */
@@ -2489,7 +2489,7 @@ export function train(a: Ability, t: Training): Ability {
 
 /** 調教で育つ分（ずっと残る）。走った数で差がつきすぎないよう小さくする。 */
 export const GROW_PER_TRAINING = 0.25;
-/** 勝ち上がったときに、全部の区間が伸びる分（自信がつく。早く勝ち上がっても損をしないように）。 */
+/** クラスが変わったときに、全部の区間が伸びる分（自信がつく。早く勝ち上がっても損をしないように。L へ下がったときも伸びるのは、戻りやすいように残してある。D393）。 */
 export const GROW_ON_STAGE_UP = 0.5;
 
 /**
@@ -2752,7 +2752,8 @@ export function badPlace(place: number, size = 6): boolean {
   return place > size - Math.ceil(size / BAD_PLACE_PART);
 }
 
-/** レースのあとのやる気の変化（勝つ・勝ち上がると上がり、大負け（badPlace）だと下がる）。size はそのレースの頭数。 */
+/** やる気が上がったわけ（勝たずに勝ち上がったとき（重賞の2着など）は、「勝って」と言わない。D393）。 */
+export const motivationUpNote = (place: number): string => (place === 1 ? '勝って、やる気が上がった' : 'やる気が上がった');
 /** 勝ち負けのほかに、やる気が動くときの手がかり（D157）。 */
 export interface MoodCtx {
   ability: Ability;
@@ -2770,11 +2771,10 @@ const SABISHIGARI_CROWD = 8;
  * - まじめなカモは、大きく負けても下がらない
  */
 export function motivationAfterRace(m: Motivation, place: number, stageUp: boolean, size = 6, ctx?: MoodCtx): { m: Motivation; note: string | null } {
-  if (place === 1 || stageUp) return { m: clampMotivation(m + 1), note: '勝って、やる気が上がった' };
+  if (place === 1 || stageUp) return { m: clampMotivation(m + 1), note: motivationUpNote(place) };
   const bad = badPlace(place, size);
   if (ctx) {
-    const a = ctx.ability;
-    const rec = ctx.rec;
+    const { ability: a, rec } = ctx;
     const graded = rec.stage === 'junkessho' || rec.stage === 'g2' || rec.stage === 'kessho';
     const lift =
       hasTrait(a, 'makezugirai') && place === 2
@@ -3407,7 +3407,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     const out = resultRetire && wonGraded(c.races) ? gradedOutRun(races) >= gradedOutNeed(c.date) || (gradedStreakRule(c.date) && streakOut) : streakOut;
     if (trial && stage === 'junkessho' && races.length === STAKES_TRIAL_LAST && !wonSincePromotion(races)) {
       stage = 'yosen';
-      earn = 0;
+      if (rulesOf(c) < DEMOTE_RULES) earn = 0;
     }
     // 衰えきる最後の1戦で G1 を勝ったら、引退の前に KAMO CUP の1戦だけ走れる（D265）
     const lastG1 =
@@ -3475,7 +3475,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       fly: Math.min(APT_MAX, ability.fly + GROW_ON_STAGE_UP),
     };
   }
-  const stageUp = stage !== c.stage && stage !== 'retired';
+  const stageUp = stage !== 'retired' && (rulesOf(c) >= DEMOTE_RULES ? classIndex(stage) > classIndex(c.stage) : stage !== c.stage);
   const motivation = motivationAfterRace(rec.motivation ?? c.motivation, rec.place, stageUp, rec.clues?.size, { ability: c.ability, rec }).m;
   const learned = canLearn ? learnWaza(c, rec) : [];
   const cured = kuseCured(c, rec);

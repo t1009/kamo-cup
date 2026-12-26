@@ -1120,7 +1120,7 @@ async function retireRiskFlow(width: number): Promise<void> {
 }
 
 /**
- * レースのペース（D327）: 版8の日（11/27 から）の2戦目の出走前に、作戦の欄の「予想ペース」。作戦を変えると予想ペースも変わりうる。走ったあとのふりかえりに「ペースは」。
+ * レースのペース（D327）: 版8の日（11/27 から）の2戦目の出走前に、作戦の欄の「予想ペース」。作戦を変えると予想ペースも変わりうる。走ったあとの「着順のわけ」に、流れ（ペース）。
  */
 async function paceFlow(width: number): Promise<void> {
   if (jstDay(await addClock(0)) < '2026-11-27') await addClock(Date.parse('2026-11-27T10:00:00+09:00') - (await addClock(0)));
@@ -1189,7 +1189,7 @@ async function paceFlow(width: number): Promise<void> {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/talk-${width}.png` });
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');
-  assert.match((await page.textContent('main')) ?? '', /ペースは「(スロー|平均|ハイ)」/, '走ったあとのふりかえりにペースがない');
+  assert.match((await page.textContent('main')) ?? '', /スローペース|ハイペース|ふつうの流れ/, '走ったあとにペースがない');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
   say(`${width}px: 版8の日は、作戦の欄に予想ペース・走ったあとにペースのふりかえり（D327）`);

@@ -4,8 +4,10 @@
  */
 import { LOOK_TOTAL } from '../../core/duckalbum.ts';
 import { duckNamesFor } from '../../core/ducknames.ts';
+import { runsTrained } from '../../core/duckauto.ts';
+import type { Fit } from '../../core/duckmemo.ts';
 import { PRACTICE, type Practice } from '../../core/duckpractice.ts';
-import { SECTIONS, SECTION_LABEL, TRAINING_LABEL, growPercent, type Section, type Training } from '../../core/duckrace.ts';
+import { SECTIONS, SECTION_LABEL, TRAINING_LABEL, growPercent, type RaceOption, type Section, type Training } from '../../core/duckrace.ts';
 import { esc } from '../ui.ts';
 import { t as tr } from './i18n.ts';
 
@@ -25,8 +27,28 @@ export function mateOf(p: Practice | null, date: string): Mate | null {
 /** 出来事で大きく伸びる調教（コツの日は1つ、併せ鴨は3つ）。 */
 const trainingsOf = (p: Practice): readonly Section[] => (p.kind === 'kotsu' ? [p.section] : SECTIONS);
 
-/** 出走前の知らせ。buttons は、その調教でそのまま出走するボタン（かんたんな出走前だけ）。 */
-export function practiceHtml(p: Practice, duck: { name: string; svg: string }, mate: Mate | null, buttons: boolean): string {
+/** 出走前のレースの札と、おまかせが見る、札ごとの合いそうの印。 */
+export interface Cards {
+  options: readonly RaceOption[];
+  marks: readonly (Fit['mark'] | null)[];
+}
+
+/** 調教を押すと、その区間があるコースで走ること（D393。どのボタンでも、おまかせがそのコースを選ぶときだけ）。 */
+function courseLine(p: Practice, cards: Cards): string {
+  if (!trainingsOf(p).every((s) => runsTrained(cards.options, cards.marks, s))) return '';
+  const text = p.kind === 'kotsu' ? tr('{s}があるコースで走ります', { s: tr(SECTION_LABEL[p.section]) }) : tr('鍛えた区間があるコースで走ります');
+  return `<div class="small center" data-practice-course>${text}</div>`;
+}
+
+/** 調教をして、そのまま出走するボタン。 */
+function practiceButtons(p: Practice): string {
+  const label = (s: Section): string => (p.kind === 'kotsu' ? tr('{t}をして出走', { t: tr(TRAINING_LABEL[s]) }) : tr(TRAINING_LABEL[s]));
+  const buttons = trainingsOf(p).map((s) => `<button type="button" class="btn yellow dot" data-practice="${s}">${label(s)}</button>`);
+  return `<div class="btns" data-practice-btns>${buttons.join('')}</div>`;
+}
+
+/** 出走前の知らせ。buttons は、その調教でそのまま出走するボタンを出すか（かんたんな出走前だけ）。cards はレースの札。 */
+export function practiceHtml(p: Practice, duck: { name: string; svg: string }, mate: Mate | null, buttons: boolean, cards: Cards): string {
   const kotsu = p.kind === 'kotsu';
   const title = kotsu ? tr('{s}のコツをつかみそう！', { s: tr(SECTION_LABEL[p.section]) }) : tr('併せ鴨！ 先輩の{name}が来た', { name: esc(mate?.name ?? '') });
   const text = kotsu
@@ -37,17 +59,9 @@ export function practiceHtml(p: Practice, duck: { name: string; svg: string }, m
         x: growPercent(PRACTICE.kotsuGrow),
       })
     : tr('並んで練習すると、どの区間でも伸びが {x}。どこを伸ばす？', { x: growPercent(PRACTICE.awaseGrow) });
-  const button = (s: Section): string =>
-    `<button type="button" class="btn yellow dot" data-practice="${s}">${kotsu ? tr('{t}をして出走', { t: tr(TRAINING_LABEL[s]) }) : tr(TRAINING_LABEL[s])}</button>`;
   return `<section class="frame practice" data-practice-event="${p.kind}"><span class="tag yellow dot">${tr('チャンス')}</span>
     <div class="practice-row">${duck.svg}<div><b class="dot">${title}</b><div class="small">${text}</div></div></div>
-    ${
-      buttons
-        ? `<div class="btns" data-practice-btns>${trainingsOf(p)
-            .map((s) => button(s))
-            .join('')}</div>`
-        : ''
-    }</section>`;
+    ${buttons ? practiceButtons(p) + courseLine(p, cards) : ''}</section>`;
 }
 
 /** 調教の札の印（コツの日の調教だけ。併せ鴨はどの区間も同じなので、「効く」「あきる」が見えるように印をつけず、「伸」の矢印だけで見せる）。 */

@@ -14,6 +14,7 @@ import {
   type Entrant,
   type RaceResult,
   type Tactic,
+  type Training,
 } from '../src/core/duckrace.ts';
 import { PLACE_FACTS, PLACE_TIPS, placeReason } from '../src/core/duckreason.ts';
 import { rulesFrom } from '../src/core/duckrules.ts';
@@ -143,9 +144,13 @@ describe('まとめの1行（D392）', () => {
     expect(reason(STRONG, 5, { spentAt: [-1], staminaLeft: [0.9], walled: [0] }).fact).toBe('力はあった。仕掛けが遅れて届かなかった');
   });
 
-  it('作戦を忘れて合わなかったときは、選び方のせいにしない', () => {
+  it('作戦を忘れて合わなかったときは、選び方のせいにしない。忘れない「自在」をすすめる（D393）', () => {
     const forgot = reason({ ...STRONG, tactic: 'oikomi' }, 4, { pace: 'high', forgot: [0], forgotAs: ['nige'] });
-    expect(forgot).toMatchObject({ tactic: 'bad', fact: '力はあった。作戦を忘れて、ペースに合わなかった', tip: '' });
+    expect(forgot).toMatchObject({
+      tactic: 'bad',
+      fact: '力はあった。作戦を忘れて、ペースに合わなかった',
+      tip: { text: '「自在」なら、作戦を忘れることがない' },
+    });
   });
 
   it('本当のレースのどの着順でも、着順と食いちがわないまとめが出る。作戦のわけも、出来事のわけも出る', () => {
@@ -184,6 +189,46 @@ describe('まとめの1行（D392）', () => {
   });
 });
 
+/** 6羽の区間のタイム。自分（0番目）が rank 位になる。 */
+const timesAt = (rank: number): number[] => [10, ...Array.from({ length: 5 }, (_, i) => (i + 1 < rank ? 9 : 11))];
+/** 陸 land 位・水 water 位で走った、力の足りないカモの次の一手。 */
+const next = (land: number, water: number, training: Training | null) => {
+  const [run, swim] = [timesAt(land), timesAt(water)];
+  const splits = run.map((x, i) => [x, swim[i]!, 0]);
+  return placeReason(field(WEAK), { ...result(5), splits }, 0, COURSE, 'hare', training).tip;
+};
+
+describe('次の一手（D393。10組のレビューの「わけは分かったが、次に何をすればいいか決められない」）', () => {
+  it('力が足りなければ、いちばん遅かった区間と、それを伸ばす調教を1つだけ名指しする', () => {
+    expect(next(3, 6, 'run')).toEqual({ text: '遅かったのは{s}（{n}位）。次は{t}で伸ばそう', section: 'swim', rank: 6 });
+    expect(next(5, 2, null)).toMatchObject({ section: 'run', rank: 5 });
+  });
+
+  it('その区間をいま鍛えたばかりなら、同じ調教は続けない（あきる）。その区間が短いコースへ', () => {
+    expect(next(3, 6, 'swim')).toEqual({ text: '遅かったのは{s}（{n}位）。次は、{s}が短いか、ないコースへ', section: 'swim', rank: 6 });
+  });
+
+  it('転んだ・出遅れたなど、運のわけなら、育て方は変えなくていいと言う', () => {
+    const keep = { text: 'ハプニングは、どのカモにもときどき起きる。育て方はこのままで' };
+    expect(reason(STRONG, 4, { effects: [{ i: 0, kind: 'trip', from: 5, to: 9 }] }).tip).toEqual(keep);
+    expect(reason(STRONG, 4, { events: [{ tick: 1, who: 'kitsune', text: '1番 d、出遅れた！', i: 0 }] }).tip).toEqual(keep);
+  });
+
+  it('負けたときは、いつも次の一手がある。勝ったときは言わない', () => {
+    for (const mine of [STRONG, MID, WEAK, { power: 9, cond: -0.3 }, { power: 2, cond: -0.3 }]) {
+      expect(reason(mine, 4).tip, JSON.stringify(mine)).toBeDefined();
+      expect(reason(mine, 1).tip).toBeUndefined();
+    }
+    for (const over of [
+      { spentAt: [30], staminaLeft: [0] },
+      { spentAt: [-1], staminaLeft: [0.9], walled: [4] },
+    ]) {
+      expect(reason({ ...STRONG, tactic: 'nige' }, 4, over).tip).toBeDefined();
+      expect(reason({ ...STRONG, tactic: 'sashi' }, 4, over).tip).toBeDefined();
+    }
+  });
+});
+
 describe('画面（D392）', () => {
   it('3つの行と、まとめの1行。引退したカモには「次は」のすすめを出さない', () => {
     const r = reason({ power: 2, cond: -0.3, tactic: 'nige' }, 6);
@@ -191,9 +236,23 @@ describe('画面（D392）', () => {
     expect(html).toContain('6着のわけ');
     expect(html.match(/data-why=/g)).toHaveLength(3);
     expect(html).toContain('6番目');
-    expect(html).toContain(r.tip);
-    expect(r.tip).not.toBe('');
-    expect(placeReasonHtml(r, COURSE, { place: '6着', retired: true })).not.toContain(r.tip);
+    expect(html).toContain('data-why-tip');
+    expect(placeReasonHtml(r, COURSE, { place: '6着', retired: true })).not.toContain('data-why-tip');
+  });
+
+  it('次の一手は、区間と調教の名前を入れて出す（D393）', () => {
+    const r = { ...reason(WEAK, 5), tip: { text: '遅かったのは{s}（{n}位）。次は{t}で伸ばそう', section: 'swim' as const, rank: 6 } };
+    expect(placeReasonHtml(r, COURSE, { place: '5着', retired: false })).toContain('遅かったのは水（6位）。次は泳ぎこみで伸ばそう');
+  });
+
+  it('競馬を知らない人にも分かる言葉で書く（D393。「自在」「ハイ」「脚を余した」が分からない）', () => {
+    const html = placeReasonHtml(reason({ ...MID, tactic: 'jizai' }, 5, { pace: 'high', spentAt: [-1], staminaLeft: [0.9] }), COURSE, {
+      place: '5着',
+      retired: false,
+    });
+    expect(html).toContain('自在（おまかせ）で走った');
+    expect(html).toContain('速い流れ（ハイペース）');
+    expect(html).not.toMatch(/脚を余|ペースは「/);
   });
 
   it('まとめとすすめに、英語がある', () => {

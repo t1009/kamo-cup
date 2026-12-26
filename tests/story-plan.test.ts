@@ -3,10 +3,11 @@
  * 録画のカモは、画面の「おまかせ」と同じ選び方で遊ぶ（1戦目は3タップ・2戦目は信頼0なのでふれあう・3戦目からは読みメモの合いそうで選ぶ）。
  */
 import { describe, expect, it } from 'vitest';
-import { clearClue, findStoryPlan, isPhoto, screenPick, READ_RACE } from '../scripts/story-plan.ts';
+import { clearClue, findStoryPlan, isPhoto, memoOf, screenPick, READ_RACE } from '../scripts/story-plan.ts';
 import { autoFood } from '../src/core/duckauto.ts';
 import { trainAdvice } from '../src/core/duckpreptip.ts';
-import { newCareer, raceOptions, type Career } from '../src/core/duckrace.ts';
+import { newCareer, practiceOf, raceOptions, type Career } from '../src/core/duckrace.ts';
+import { rulesFrom } from '../src/core/duckrules.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 import { kamoKey } from '../src/server/kamo.ts';
 import { REC_SALT } from '../video/kit.ts';
@@ -23,6 +24,15 @@ describe('画面のおまかせと同じ選び方（D365）', () => {
     const c = newCareer(DAY, 'story-0');
     const o = raceOptions(c, 'story-0')[0]!;
     expect(screenPick(c, 'story-0')).toEqual({ option: 0, training: trainAdvice(o, null, c.motivation).pick, food: autoFood([], o) });
+  });
+
+  it('コツの日に教わった苦手も、画面と同じく読みメモに入れる（D393）', () => {
+    const c = Array.from({ length: KEYS }, (_, k) => `story-${String(k)}`)
+      .map((key) => playTurn(newCareer(rulesFrom(15), key), key, screenPick(newCareer(rulesFrom(15), key), key)).career)
+      .find((x) => x.stage !== 'retired' && practiceOf(x)?.kind === 'kotsu')!;
+    const p = practiceOf(c)!;
+    if (p.kind !== 'kotsu') throw new Error('コツの日のカモがいない');
+    expect(memoOf(c).sections[p.section].grade).toBe('△');
   });
 
   it('2戦目も未勝利戦なら、信頼が0なので「ふれあう」（画面のおすすめと同じ。D363）', () => {

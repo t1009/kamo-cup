@@ -20,6 +20,8 @@ import { foodChip, foodChoices, foodFx, fxHtml, type Fx } from './food-chips.ts'
 import { playRate, playSpeed } from './race-speed.ts';
 import { oonigeCheckHtml, paceHintHtml } from './pace-hint.ts';
 import { fitFood, foodFitLine, foodGrowLine } from './food-fit.ts';
+import { TACTIC_PLAIN } from './tactic-words.ts';
+import { motivationChangeText, pipsHtml, ptsHtml } from './stage-view.ts';
 import { growMarks, growthNews, mateOf, practiceFeel, practiceHtml, practiceTag } from './practice-view.ts';
 import { pendingRuns, setPendingRuns } from './pending-runs.ts';
 import { postRun, type Saved } from './run-post.ts';
@@ -102,9 +104,7 @@ import {
   countsForRank,
   retireNote,
   classIndex,
-  EARLY_STAKES_RACES,
   FOOD_LIKE_RULES,
-  earlyStakesRules,
   CLASS_LABEL,
   raceTitle,
   courseById,
@@ -119,7 +119,6 @@ import {
   type Kuse,
   CLASS_ORDER,
   GRADE_EARN,
-  G1_LINE,
   maidenLimit,
   retireRisk,
   recordLine,
@@ -175,7 +174,7 @@ import { afterTouch, firstTouch } from './touched.ts';
 import { suggestName } from '../../core/ducknamesuggest.ts';
 import { pastRuns, COURSE_SHORT, type PastRun } from '../../core/duckform.ts';
 import { demeanor } from '../../core/duckpaddock.ts';
-import { autoFood as pickAutoFood, autoOption, foodKnowledge } from '../../core/duckauto.ts';
+import { autoFood as pickAutoFood, autoOptionFor, foodKnowledge } from '../../core/duckauto.ts';
 import { trainAdvice, trainTip, type TipContext } from '../../core/duckpreptip.ts';
 import { tailRun } from '../../core/streak.ts';
 import { refreshTips, trainAdviceHtml } from './preptip.ts';
@@ -2058,22 +2057,6 @@ function betaFullScreen(): void {
 
 // ---------------------------------------------------------------- 出走前（レースを選ぶ → 調教 → エサ → 出走表）
 
-/**
- * 上のクラスへの進み具合（D112）。未勝利戦・L は「上がるには 1着で〇〇へ」（「昇級」と書くと、昇級したように読めた。D260）。重賞は G1 までの収得賞金（●●○ あと1）。
- * @param gained このレースで入った収得賞金（出さないときは null）
- */
-function ptsHtml(c: Career, gained: number | null): string {
-  const stage = c.stage;
-  // 決まりの版3から、1・2戦目の未勝利戦は勝てば L をとばして重賞へ（D224）。そのときは「1着で重賞へ」（D275）
-  const next = stage === 'maiden' && earlyStakesRules(c) && c.races.length < EARLY_STAKES_RACES ? 'junkessho' : CLASS_ORDER[classIndex(stage) + 1]!;
-  if (stage === 'maiden' || stage === 'yosen')
-    return `<div class="small pts-row"><span class="dot">${tr('上がるには')}</span><span>${tr('1着で {cls} へ', { cls: next === 'junkessho' && stage === 'maiden' ? tr('重賞') : tr(CLASS_LABEL[next]) })}</span></div>`;
-  if (stage !== 'junkessho') return '';
-  const e = Math.min(G1_LINE, c.earn ?? 0);
-  const pips = Array.from({ length: G1_LINE }, (_, k) => `<i class="${k < e ? 'on' : ''}"></i>`).join('');
-  return `<div class="small pts-row"><span class="dot">${tr('G1 まで')}</span><span class="pips">${pips}</span>${gained !== null ? `<b class="${gained > 0 ? 'hit' : 'muted'}">+${gained}</b>` : ''}<span>${tr('あと{n}（G3 1着 2・G2 1着 3・2着 1）', { n: G1_LINE - e })}</span></div>`;
-}
-
 /** そのレースの名前（L・重賞・G1。未勝利戦は null。D116）。 */
 const titleOf = (stage: Stage, title: number | undefined): string | null => raceTitle(stage, title, lang === 'en');
 /** レース名と格（「さざなみ記念（G2）」）。名前がなければ格だけ。 */
@@ -2209,6 +2192,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const memo = readMemo(
     c.races.map((r) => r.clues ?? {}),
     trust,
+    event?.kind === 'kotsu' ? event.section : undefined,
   );
   let feel: Clues['feel'] = null;
   let loveSection: Clues['loveSection'] = null;
@@ -2234,6 +2218,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   };
   // 最初のレースは、読むものがまだないので、読みメモとレースの合いそう度を出さない
   const first = c.races.length === 0;
+  const autoMarks = opts.map((x) => (first ? null : optionFit(memo, x).mark));
   // はじめは「おまかせで出走」とカモだけ（D314。辛口レビューの「字の壁」で、結局おまかせを押し続ける）。レース・調教・エサの欄と説明は「自分で選ぶ」で開く（開いた人は、次からも開いたまま）。
   // デビュー戦も同じ（D364。卵 → 名前 → おまかせで出走の3タップ。D183 の「選ぶ欄をしまった1戦目」はやめた）
   const simple = !manualPref();
@@ -2244,7 +2229,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     ${simple ? guide('「おまかせで出走」で、そのまま走れます。レース・調教・エサを選ぶなら「自分で選ぶ」') : guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
     <div data-risk-slot>${cupRace ? '' : riskLine(c, option?.grade ?? c.stage)}</div>
     <div data-room-votes></div>
-    ${event ? practiceHtml(event, { name: c.name, svg: myDuck(c.look, 2) + (mate ? duck(mate.look, 0, 2, 'run2') : '') }, mate, simple) : ''}
+    ${event ? practiceHtml(event, { name: c.name, svg: myDuck(c.look, 2) + (mate ? duck(mate.look, 0, 2, 'run2') : '') }, mate, simple, { options: opts, marks: autoMarks }) : ''}
     <div class="auto-pick adv"><button class="go dot" data-auto>${tr('おまかせで出走')}</button><span class="small muted">${simple ? tr('おすすめのレース・調教・エサで、そのまま走ります') : tr('おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から')}</span></div>
     ${simple ? `<div class="center manual-row"><button type="button" class="btn dot" data-manual>${tr('自分で選ぶ（レース・調教・エサ）')}</button></div>` : ''}
     ${
@@ -2306,7 +2291,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     sfx('tap');
     setManualPref(true);
     (ev.currentTarget as HTMLElement).closest('.manual-row')?.remove();
-    app.querySelector('[data-practice-btns]')?.remove();
+    for (const el of app.querySelectorAll('[data-practice-btns], [data-practice-course]')) el.remove();
     app.querySelectorAll('.simple-hide').forEach((el) => el.classList.remove('simple-hide'));
     refresh();
   });
@@ -2687,7 +2672,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     const btn = app.querySelector<HTMLButtonElement>('[data-auto]');
     if (btn) btn.disabled = true;
     // レースとエサは src/core/duckauto.ts（動画の道具と同じ選び方。D365）
-    if (!option) app.querySelector<HTMLButtonElement>(`[data-o="${autoOption(opts.map((x) => (first ? null : optionFit(memo, x).mark)))}"]`)?.click();
+    if (!option) app.querySelector<HTMLButtonElement>(`[data-o="${autoOptionFor(opts, autoMarks, event && chosen ? trainedSection(chosen) : null)}"]`)?.click();
     const o = option ?? opts[0]!;
     // 調教は、画面の「おすすめ」と同じ（D362。信頼0のうちは、ふれあうで読みメモを開く。D363）
     const t: Training = chosen ?? trainAdvice(o, lastTraining, c.motivation, read).pick;
@@ -2700,7 +2685,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     sfx('tap');
     autoGo = true;
     // かんたんな出走前（D314）: 調教とエサのようす（手ごたえ）は見せる。選ぶ札と説明はしまったまま
-    for (const row of app.querySelectorAll('.manual-row, [data-practice-btns]')) row.remove();
+    for (const row of app.querySelectorAll('.manual-row, [data-practice-btns], [data-practice-course]')) row.remove();
     app.querySelectorAll('.step-box.simple-hide, .go-dock.simple-hide').forEach((el) => el.classList.remove('simple-hide'));
     app.querySelectorAll('.step-box .adv').forEach((el) => el.classList.add('simple-hide'));
     autoPick(chosen);
@@ -2851,16 +2836,6 @@ function formGuide(field: readonly Entrant[]): string {
           : tr('先行は2羽。展開は五分');
   return `<div class="small form-guide">${tr('近走（成績表）は、区間ごとの順位。')}<span class="fk good">${tr('黄色')}</span>${tr('は得意そうな区間。今日のコースの長い区間と天気に合うカモを探そう')}<br>${tr('ペース：')}${pace}（${tr('先行')} ${senko}${tr('羽')}）</div>`;
 }
-
-/** 作戦の、ふつうの言葉（競馬の言葉が分からない人向け）。 */
-const TACTIC_PLAIN: Record<Tactic, string> = {
-  oonige: 'はじめから飛ばす',
-  nige: '先頭で逃げる',
-  senko: '前の方で粘る',
-  jizai: 'おまかせ',
-  sashi: '後ろから追いこむ',
-  oikomi: '最後方から一気',
-};
 
 /** 記者の予想の印のドット絵（D175。フォントの ◎○▲△ はなめらかな線で、ドットの画面で浮くので、9×9 の絵にする）。 */
 const MARK_SPRITE: Record<string, string> = { '◎': 'mark-honmei', '○': 'mark-taiko', '▲': 'mark-tanana', '△': 'mark-renka' };
@@ -3271,7 +3246,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   // 版8（D327）: 走ったレースのペース
   const paceNow = result.pace;
   // 着順のわけ（D392）: 作戦とペース・スタミナのふりかえりも、この枠に出す（版7までのペースのないレースは、前の1行のまま）
-  const reasonHtml = demo ? '' : reasonBox(field, result, me, rc.course, rc.weather, { place: placeStr(place), retired: retiredNow });
+  const reasonHtml = demo ? '' : reasonBox(field, result, me, rc.course, rc.weather, rc.training, { place: placeStr(place), retired: retiredNow });
   // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
   const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length, place);
   const keyHtml = keyLine
@@ -3341,7 +3316,7 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
       : '';
   const motLine =
     c.motivation !== before
-      ? `<div class="mot-row center">${tr('やる気')} ${motivationTag(before)} → ${motivationTag(c.motivation)}</div><div class="small center">${c.motivation > before ? tr('勝って、やる気が上がった') : tr('大きく負けて、少ししょんぼり。好物・ひと休み・勝利で戻ります')}</div>`
+      ? `<div class="mot-row center">${tr('やる気')} ${motivationTag(before)} → ${motivationTag(c.motivation)}</div><div class="small center">${tr(motivationChangeText(place, c.motivation - before))}</div>`
       : `<div class="mot-row center">${tr('やる気')} ${motivationTag(c.motivation)}</div>`;
   // デビュー戦で勝つと、残りの6戦をすべて上のクラスで走れる（早く上がるほど G1 に届きやすく、順位の点にも入る）
   const debut = up && prev === 'maiden' && c.races.length === 1;
@@ -3355,7 +3330,7 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
     <div class="intro">${myDuck(c.look, DUCK_SCALE_INTRO, up ? 'joy' : down ? 'sad' : 'run1')}</div>
     <section class="frame small center">${
       down
-        ? `${placeStr(place)}${tr('。')}${tr('{n}戦目までに重賞で勝てなかったので、L に下がりました。L で勝てば、また重賞へ', { n: STAKES_TRIAL_LAST })}`
+        ? `${placeStr(place)}${tr('。')}${tr('{n}戦目までに重賞で勝てなかったので、L に下がりました。L で勝てば、また重賞へ', { n: STAKES_TRIAL_LAST })}${c.earn ? `<br>${tr('重賞でためた「G1 まで」は、なくなりません')}${pipsHtml(c, null)}` : ''}`
         : up
           ? `${(() => {
               const r = c.races[c.races.length - 1];
@@ -6062,6 +6037,8 @@ function announceUnlocks(v: TitlesView): void {
     layer.setAttribute('role', 'status');
     document.body.appendChild(layer);
   }
+  // 明日の卵の知らせがある画面（引退カード・今日のカモ）では、それを隠さないように上に出す（D393）
+  layer.classList.toggle('at-top', document.querySelector('[data-tomorrow]') !== null);
   // まとめて1つ（いちばん珍しい実績を見出しに）
   const head = [...fresh].sort((a, b) => (a.rate || Infinity) - (b.rate || Infinity))[0]!;
   [head].forEach((t, k) =>
