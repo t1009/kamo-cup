@@ -12,8 +12,9 @@ import { FAVORITE, favoriteCount, favoriteForm, fieldMarks, fillFavorites, seatR
 import { cpuSumsFor, FIELD_BALANCE_RULES, type CpuSums } from './duckcpusum.ts';
 import { bestAt, starShift, type NestEgg, weakest } from './ducknest.ts';
 import { planGrow, type Plan } from './duckplanrules.ts';
-import { FAVORITE_RULES, LADDER_RULES, PLAN_RULES, RACE_NAME_RULES, RULES, rulesFor, rulesOf, YOUNG_RULES } from './duckrules.ts';
-import { DERBY_CUP, DERBY_TITLE, gradedUp, isDerby } from './duckyoung.ts';
+import { FAVORITE_RULES, LADDER_RULES, PLAN_RULES, RACE_NAME_RULES, RULES, rulesFor, rulesOf, STAR_RULES, YOUNG_RULES } from './duckrules.ts';
+import { withStars } from './duckstar.ts';
+import { DERBY_CUP, DERBY_TITLE, gradedUp, isDebutRace, isDerby } from './duckyoung.ts';
 import { G1_LINE, GRADE_EARN, PLACE_PRIZE } from './duckprize.ts';
 export { G1_LINE, GRADE_EARN, PLACE_PRIZE } from './duckprize.ts';
 import { gradeTitle, LAST_RACE_TITLE, pickTitles, raceTitle } from './duckracename.ts';
@@ -2750,8 +2751,7 @@ export function motivationAfterRace(m: Motivation, place: number, stageUp: boole
 export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.72, yosen: 1.35, junkessho: 1.47, g2: 1.77, kessho: 2.45 };
 
 /**
- * クラスごとの頭数（D126。D150 で持ち主の「重賞は8艇立て。KAMO CUP だけ10艇立て」に）。G1 は8羽: 20時30分のあとの CPU の G1・おかわりの卵の G1・人が少ない夜の G1 メインレース。
- * 毎晩21時の KAMO CUP の組だけ10羽（src/core/duckcup.ts の CUP_MAX）。
+ * クラスごとの頭数（D126。D150 で持ち主の「重賞は8艇立て。KAMO CUP だけ10艇立て」に）。最後の1戦の10羽は KAMO_CUP_FIELD。
  */
 export const FIELD_SIZE: Record<Exclude<Stage, 'retired'>, number> = { maiden: 6, yosen: 6, junkessho: 8, g2: 8, kessho: 8 };
 
@@ -3004,7 +3004,6 @@ export function nextField(
   const opt = option ?? raceOptions(c, playerKey)[0]!;
   const r = rng(opt.seed);
   const grade = opt.grade ?? (c.stage === 'retired' ? 'kessho' : c.stage);
-  const level = OPPONENT_LEVEL[grade];
   // 頭数はクラスごと（D126）。未勝利戦・L の6羽は、乱数の引き方も前と同じ
   const lanes = size ?? (opt.cup !== undefined ? KAMO_CUP_FIELD : FIELD_SIZE[grade]);
   // KAMO CUP（D227）の、人のカモが足りない枠は、レジェンドのカモ（並びは種で混ぜる）。KAMO DERBY（D402）は、G1 の強さの若い CPU のカモ
@@ -3025,9 +3024,10 @@ export function nextField(
   const g1 = grade === 'kessho' && opt.cup === undefined && size === undefined && rulesOf(c) >= FAVORITE_RULES;
   const guests = seatRivals(rivals, g1);
   let k = 0;
-  // 戦績（D240。版3から）: 自分は本当の戦績、ゴーストは走ったときの戦績、CPU は格と能力から
+  // 戦績（D240。版3から）: 自分は本当の戦績、ゴーストは走ったときの戦績、CPU は格と能力から（デビュー戦は、CPU も自分と同じ 0戦0勝。D405）
   const withRecord = rulesOf(c) >= FIELD_RECORD_RULES;
-  const rec = (rv: DuckRecord | undefined, a: Ability, lane: number) => (withRecord ? { record: rv ?? cpuRecord(grade, a, opt.seed + lane, rulesOf(c)) } : {});
+  const cpu = (a: Ability, lane: number) => (isDebutRace(c.date, c.stage, c.races.length) ? careerRecord(c) : cpuRecord(grade, a, opt.seed + lane, rulesOf(c)));
+  const rec = (rv: DuckRecord | undefined, a: Ability, lane: number) => (withRecord ? { record: rv ?? cpu(a, lane) } : {});
   for (let lane = 1; lane <= lanes; lane++) {
     if (lane === playerLane) {
       const wz = c.waza ?? [];
@@ -3061,7 +3061,7 @@ export function nextField(
       continue;
     }
     // 能力・調子・見た目を先に引き、名前は別の乱数で選ぶ（自分のカモの名前で、相手の強さが変わらないように）
-    const ability = makeAbility(r, level, undefined, [], cpuSumsFor(rulesOf(c)));
+    const ability = makeAbility(r, OPPONENT_LEVEL[grade], undefined, [], cpuSumsFor(rulesOf(c)));
     // はじめの数戦（版10。D344）は、CPU の調子を下げる（乱数の引き方は変えない）
     const cond = (r() - RAND_CENTER) * CPU_COND_SPREAD - beginnerEase(c, grade);
     const look = patternedLook(rulesOf(c), Math.floor(r() * LOOK_COUNT), `${String(opt.seed)}:${String(lane)}`);
@@ -3093,8 +3093,9 @@ export function nextField(
       field.push({ name: lg.name, lane, ability: la, cond: 0, look: lg.look, tactic: t, ...rec(undefined, la, lane) });
     } else field.push({ name: nm, lane, ability, cond, look, tactic: t, ...rec(undefined, ability, lane) });
   }
-  // KAMO DERBY（D402）にも、強い CPU のカモが1羽
-  const derby = opt.cup === DERBY_CUP;
+  // のちの G1 級（D406。ごくまれ）
+  if (rulesOf(c) >= STAR_RULES && opt.cup === undefined) field = withStars(field, grade, c.races.length, opt.seed);
+  const derby = opt.cup === DERBY_CUP; // KAMO DERBY（D402）にも、強い CPU のカモが1羽
   if (g1 || derby)
     field = fillFavorites(field, derby ? 1 : favoriteCount(c.date), (x) => {
       const ability = favoriteForm(x.ability);
@@ -3108,7 +3109,6 @@ export function nextField(
   return { field, option: opt };
 }
 
-/** 1レースを走らせて、自分の着順と区間タイムを返す（試算・テスト用）。 */
 /** みんなのカモの予想レースの頭数（予想の枠は1〜6）。 */
 const FINAL_FIELD = 6;
 

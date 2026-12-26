@@ -15,6 +15,8 @@ import { BASE, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning }
 
 /** 札の数。 */
 const CARDS = 3;
+/** 出走表の相手の数（6羽立ての、自分のほか）。 */
+const RIVALS = 5;
 /** 着順のわけの行の数（D392）。 */
 const WHY_ROWS = 3;
 /** 走らせるカモを探す数の上限。 */
@@ -64,9 +66,20 @@ async function planFlow(width: number): Promise<void> {
   await page.click('[data-go]');
   // 1戦目: ボタン1つ。選ぶものは出さない
   await page.waitForSelector('[data-auto]');
+  // デビュー戦（D405）: 相手のカモも、みんな初出走
+  assert.match((await page.textContent('.res-head')) ?? '', /1戦目　デビュー戦/);
   assert.equal(await page.locator('[data-plan], [data-nest-strip], [data-manual]').count(), 0, '1戦目に、札か明日の卵が出ている');
   await shot(page, 'plan-first');
   await page.click('[data-auto]');
+  // 相手が1羽ずつ見つかる場面で、戦績が見える
+  await page.waitForFunction((rivals) => document.querySelectorAll('.entries .found').length === rivals, RIVALS, { timeout: 30_000 });
+  const starts = await page.locator('.entries .found [data-rec]').allTextContents();
+  assert.deepEqual(
+    starts,
+    Array.from({ length: RIVALS }, () => '初出走'),
+    'デビュー戦に、走ったことのあるカモがいる',
+  );
+  await shot(page, 'plan-debut-field');
   await toResult(page);
   // はじめは、わけの1行だけ。「くわしく見る」を開くと、3つの行（D400）
   assert.ok(await page.isVisible('[data-reason] [data-why-sum]'), '結果の画面に「着順のわけ」がない');

@@ -121,7 +121,6 @@ import {
   recordLine,
   recordParts,
   sectionOrder,
-  type DuckRecord,
   DAY_RACES_MAX,
   outStreakNeed,
   outStreakOf,
@@ -181,12 +180,13 @@ import { bindMore, moreHtml, placeRowsHtml, placeSummaryHtml, reviewHtml } from 
 import { placeReason } from '../../core/duckreason.ts';
 import { growthLine, growthNewsHtml } from './growth-view.ts';
 import { growthNote, MARK_CLASS, memoHtml, setMemoOpen, trustNextText, trustUpText } from './memo-view.ts';
-import { favoriteSlot, fieldNews, markTags, ownerText, showFavorites } from './favorite-view.ts';
+import { favoriteSlot, fieldNews, markTags, ownerText, recShort, recTag, showFavorites } from './favorite-view.ts';
 import { autoBoxHtml, planCardsHtml, planFeel, planGuide, showChoice, tacticButtonsHtml, tacticCell } from './plan-view.ts';
 import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestTomorrowHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
 import { cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
 import { planCond } from '../../core/duckplanrules.ts';
 import { FAVORITE_RULES, NEST_RULES, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
+import { isDebutRace } from '../../core/duckyoung.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
 import { INVITE_PT, DECOS, FRAME_COLORS, HAT_DECOS, STAGE_STYLES, hatOfDeco } from '../../core/duckshop.ts';
 import {
@@ -1294,11 +1294,6 @@ function recentHtml(recent: readonly number[]): string {
   return `<span class="recent dot" data-recent>${tr('近走')} ${recent.map((p) => `<b class="rp${p === 1 ? ' win' : ''}">${placeStr(p)}</b>`).join(' ')}</span>`;
 }
 
-/** 出走表の戦績の短い形（D240。「3戦1勝」。英語は「1W 3R」＝勝ち・戦数）。 */
-function recShort(r: DuckRecord): string {
-  return lang === 'en' ? `${r.wins}W ${r.runs}R` : `${r.runs}戦${r.wins}勝`;
-}
-
 /** 見出しの下の pt の帯（いつも出す。D203: 「いくら pt があるか分からない」）。財布をまだ読めていなければ空で出し、読めたら入れる。 */
 function ptBarHtml(): string {
   // 左はしに言葉の切りかえ（D219。持ち主の「トップ画面で英語が欲しい」。下のリンクまで探さなくても見える）
@@ -2060,12 +2055,10 @@ function stripHtml(c: Career): string {
 /** 戦績の並びの、格の短い名前（D219）。 */
 const STRIP_GRADE: Record<Stage, string> = { maiden: '未', yosen: 'L', junkessho: 'G3', g2: 'G2', kessho: 'G1', retired: '' };
 
-/** 下見所の見出し（何戦目と、いまのクラス）。 */
+/** 下見所の見出し（何戦目と、いまのクラス。1戦目は「デビュー戦」。D405）。戦数の上限はクラスで変わるので出さない（D147）。 */
 function stageTitle(c: Career): string {
-  const n = c.races.length + 1;
-  // 今日の卵（D147）は戦数の上限をクラスで変えるので、見出しには出さない
-  const head = `${tr('今日の')}${n}${tr('戦目')}`;
-  return `${head}　${tr(CLASS_LABEL[c.stage === 'retired' ? 'kessho' : c.stage])}`;
+  const stage = c.stage === 'retired' ? 'kessho' : c.stage;
+  return `${tr('今日の')}${c.races.length + 1}${tr('戦目')}　${tr(isDebutRace(c.date, stage, c.races.length) ? 'デビュー戦' : CLASS_LABEL[stage])}`;
 }
 
 /**
@@ -2452,7 +2445,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         <table class="entries">${field
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
-          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${markTags(e)}<div class="owner">${ownerText(e)}${e.record ? `<span class="rec dot" data-rec>${recShort(e.record)}</span>` : ''}${e.record?.recent?.length ? recentHtml(e.record.recent) : ''}</div></td>
+          <td>${esc(e.name)}${e.isPlayer ? tr('<span class="tag yellow">あなた</span>') : ''}${markTags(e)}<div class="owner">${ownerText(e)}${recTag(e)}${e.record?.recent?.length ? recentHtml(e.record.recent) : ''}</div></td>
           ${tournament ? `<td class="tac dot ${isFront(e.tactic) ? 'senko' : ''}">${tacticCell(e, planned)}</td>` : ''}${oddsShown ? `<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`,
           )
           .join('')}</table>
@@ -2808,7 +2801,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       }
       row.className = 'found';
       row.innerHTML = enPunct(
-        `<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${markTags(e)}<div class="owner">${ownerText(e)}</div></td>`,
+        `<td>${laneChip(e.lane)}</td><td>${duck(e.look, e.lane, 2)}</td><td>${esc(e.name)}${markTags(e)}<div class="owner">${ownerText(e)}${recTag(e)}</div></td>`,
       );
       sfx('talk');
     }

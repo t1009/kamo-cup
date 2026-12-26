@@ -17,6 +17,8 @@ export interface FieldMarks {
   favorite?: boolean;
   /** 自分が前に育てたカモ（本命として帰ってきたとき。持ち主の名前は付けない）。 */
   own?: boolean;
+  /** のちの G1 級（D406。src/core/duckstar.ts）。走る前の画面には出さない。 */
+  star?: boolean;
 }
 
 /** 印だけを取り出す（ついているものだけ）。 */
@@ -64,9 +66,9 @@ type Sections = Record<Section, number>;
 /** 3つの合計。 */
 const total = (a: Sections): number => a.run + a.swim + a.fly;
 
-/** 得意と苦手の形を残したまま（どの区間にも同じだけ足して）、本命の強さにした能力。上限をこえる分は、ほかの区間へ。もう強ければそのまま。 */
-export function favoriteForm<T extends Sections & { stamina: number }>(ability: T): T {
-  const out = { ...ability, stamina: Math.max(ability.stamina, FAVORITE.stamina) };
+/** 得意と苦手の形を残したまま（どの区間にも同じだけ足して）、本命の強さにした能力。上限をこえる分は、ほかの区間へ。もう強ければそのまま。stamina は持久力の下限。 */
+export function favoriteForm<T extends Sections & { stamina: number }>(ability: T, stamina: number = FAVORITE.stamina): T {
+  const out = { ...ability, stamina: Math.max(ability.stamina, stamina) };
   // 上限にとどいた区間を外して、残りを配りなおす（毎回どれかが上限にとどくか、合計がそろって終わる）
   let open = SECTIONS.filter((s) => out[s] < SECTION_MAX);
   while (open.length > 0 && FAVORITE.sum - total(out) > ROUNDING) {

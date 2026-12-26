@@ -7,13 +7,14 @@ import { describe, expect, it } from 'vitest';
 import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { makeCtx } from './helpers.ts';
+import { rulesFrom, YOUNG_RULES } from '../src/core/duckrules.ts';
 import { makeAbility, rng, type Rival } from '../src/core/duckrace.ts';
 
 const DAY = '2026-11-23';
 
 /** テスト用のサーバーと、DB に直接ゴーストを入れる道具。 */
-function setup() {
-  const { ctx } = makeCtx(`${DAY}T10:00:00+09:00`);
+function setup(day = DAY) {
+  const { ctx } = makeCtx(`${day}T10:00:00+09:00`);
   const app = createApp({
     ctx,
     adminToken: 'x',
@@ -38,7 +39,7 @@ function setup() {
     };
     return ctx.db.run(
       'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
-      DAY,
+      day,
       'maiden',
       owner,
       JSON.stringify(rival),
@@ -52,13 +53,13 @@ function setup() {
 }
 
 /** プレイヤーの端末で、raceNo 戦目の相手を決める（stage はそのレースの段。既定は未勝利戦）。 */
-async function rivalsAt(app: ReturnType<typeof setup>['app'], raceNo: number, pid = 'b1', stage = 'maiden'): Promise<Rival[]> {
+async function rivalsAt(app: ReturnType<typeof setup>['app'], raceNo: number, pid = 'b1', stage = 'maiden', day = DAY): Promise<Rival[]> {
   const cookie = `kc_pid=${pid.padStart(32, '0')}`;
   await app.request('/api/kamo/season', { headers: { cookie } });
   const res = await app.request('/api/kamo/match', {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie },
-    body: JSON.stringify({ date: DAY, eggNo: 0, raceNo, stage }),
+    body: JSON.stringify({ date: day, eggNo: 0, raceNo, stage }),
   });
   expect(res.status, await res.clone().text()).toBe(200);
   return ((await res.json()) as { rivals: Rival[] }).rivals;
@@ -81,6 +82,34 @@ describe('相手のゴーストは、同じくらいの戦数のとき（D250）
     for (let k = 0; k < tries; k++) if ((await rivalsAt(app, 0, `c${k}`)).length) mixed++;
     expect(mixed).toBeGreaterThan(0);
     expect(mixed).toBeLessThan(tries * 0.45);
+  });
+
+  it('版22の卵のデビュー戦では、同じ1戦目のときのゴーストだけが相手になる（強い相手もまざらない。D405）', async () => {
+    const day = rulesFrom(YOUNG_RULES);
+    const { app, ghost } = setup(day);
+    await ghost('owner-a', 0);
+    await ghost('owner-b', 1);
+    await ghost('owner-c', 7);
+    for (let k = 0; k < 30; k++) expect((await rivalsAt(app, 0, `d${String(k)}`, 'maiden', day)).map((x) => x.record?.runs)).toEqual([0]);
+    // 2戦目は前のまま
+    expect((await rivalsAt(app, 1, 'e1', 'maiden', day)).length).toBeGreaterThan(1);
+  });
+
+  it('デビュー戦では、リスナー参戦（D243）の仲間のカモも、1戦目のときのものだけ。新しい順に並んだ2戦目からのゴーストに押し出されない（D405）', async () => {
+    const day = rulesFrom(YOUNG_RULES);
+    const { app, ghost } = setup(day);
+    const [host, fan] = ['a1', 'a2'].map((pid) => pid.padStart(32, '0')) as [string, string];
+    const post = (pid: string, path: string, body: unknown) =>
+      app.request(path, { method: 'POST', headers: { 'content-type': 'application/json', cookie: `kc_pid=${pid}` }, body: JSON.stringify(body) });
+    const { code } = (await (await post(host, '/api/kamo/room', {})).json()) as { code: string };
+    expect((await post(fan, '/api/kamo/room/join', { code })).status).toBe(200);
+    await ghost(host, 3);
+    expect(await rivalsAt(app, 0, fan, 'maiden', day)).toEqual([]);
+    // 1戦目のときのゴーストがあれば、それが入る（あとから走った60戦ぶんのゴーストがあっても）
+    const other = setup(day);
+    await other.ghost('owner-a', 0);
+    for (let k = 0; k < 70; k++) await other.ghost(`owner-${String(k)}`, 1 + (k % 7));
+    expect((await rivalsAt(other.app, 0, 'b2', 'maiden', day)).map((x) => x.record?.runs)).toEqual([0]);
   });
 
   it('戦数の近いゴーストは、ほかの人のものも入る（人ごとに1羽）', async () => {

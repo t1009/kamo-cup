@@ -26,6 +26,16 @@ describe('宿敵・今日の本命との勝ち負け（D399）', () => {
     expect(news.html).toContain('今日の本命 アオ介・ターボ には、とどかなかった');
   });
 
+  it('のちの G1 級（D406）は、走ったあとに明かす。先着したら大きく出す', () => {
+    const field = [duck('わたし'), duck('アオ介', { star: true }), duck('ターボ')];
+    const lost = fieldNews(field, [1, 0, 2], 0);
+    expect(lost.html).toContain('アオ介は、のちに G1 を勝つ器だった');
+    expect(lost.won).toBe(false);
+    const beat = fieldNews(field, [2, 0, 1], 0);
+    expect(beat.html).toContain('アオ介 に先着！ のちに G1 を勝つ器だった');
+    expect(beat.won).toBe(true);
+  });
+
   it('KAMO DERBY の強い CPU は「今日の」をつけない', () => {
     expect(fieldNews(FIELD.slice(0, 3), [1, 0, 2], 0, false).html).toContain('>本命 ターボ に先着！');
     expect(fieldNews(FIELD.slice(0, 3), [1, 2, 0], 0, false).html).toContain('>本命 アオ介・ターボ には、とどかなかった');

@@ -1245,9 +1245,9 @@ async function tactics6Flow(width: number): Promise<void> {
   await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10_000 });
   const labels = await page.$$eval('[data-tac]', (bs) => bs.map((b) => b.getAttribute('data-tac')));
   assert.deepEqual(labels, ['oonige', 'nige', 'senko', 'jizai', 'sashi', 'oikomi'], '版3の日の作戦のボタンが6つでない');
-  // 出走表のどのカモにも戦績（〇戦〇勝。D240）
+  // 出走表のどのカモにも戦績（〇戦〇勝。まだ走っていなければ「初出走」。D240・D405）
   const recs = await page.$$eval('table.entries tr', (rows) => rows.map((r) => r.querySelector('[data-rec]')?.textContent ?? ''));
-  assert.ok(recs.length >= 6 && recs.every((t) => /^\d+戦\d+勝$/.test(t)), `出走表に戦績がない: ${recs.join(',')}`);
+  assert.ok(recs.length >= 6 && recs.every((t) => /^(?:\d+戦\d+勝|初出走)$/.test(t)), `出走表に戦績がない: ${recs.join(',')}`);
   // 自分のカモの行に近走（D253。1戦走ったので1つ）
   assert.match((await page.textContent('table.entries tr.me [data-recent]')) ?? '', /近走\s*\d+着/, '出走表の自分の行に近走がない');
   await page.click('[data-tac="oikomi"]');

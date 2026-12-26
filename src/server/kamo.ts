@@ -36,6 +36,7 @@ import { MAIN_TITLE } from '../core/duckcup.ts';
 import { STARS } from '../core/duckstars.ts';
 import { seatRivals } from '../core/duckfavorite.ts';
 import { NEST_RULES } from '../core/duckrules.ts';
+import { isDebutRace } from '../core/duckyoung.ts';
 import { nestLineage } from './kamonest.ts';
 import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceCapOn, raceGapOn, raceTacticOn, rulesFor } from '../core/duckrace.ts';
 import { careerTitle } from '../core/ducktitle.ts';
@@ -948,11 +949,12 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     );
   const before = await find();
   if (before) return { id: before.id, rivals: JSON.parse(before.rivals) as Rival[] };
-  // 候補: 同じ段・自分以外・ここ3日と今週。今日（今週）の分を先に、新しい順
-  // ここ3日か今週（シーズンのゴーストは週の月曜の日付で残る）の、早いほうから
+  // 候補: 同じ段・自分以外・ここ3日と今週（シーズンのゴーストは週の月曜の日付で残る）。今日（今週）の分を先に、新しい順
   const since = jstDate(Date.parse(date + 'T12:00:00+09:00') - GHOST_RECENT_DAYS * DAY_MS);
+  // デビュー戦（D405）は、同じ1戦目のときのゴーストだけ
+  const debut = isDebutRace(date, stage as string, raceNo as number) ? "AND json_extract(rival, '$.record.runs') = 0" : '';
   const pool = await ctx.db.all<{ id: number; owner_player_id: string; rival: string }>(
-    'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? ORDER BY (date = ?) DESC, id DESC LIMIT 60',
+    `SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? ${debut} ORDER BY (date = ?) DESC, id DESC LIMIT 60`,
     stage as string,
     who.playerId,
     since,
@@ -989,8 +991,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     const runs = (JSON.parse(g.rival) as Rival).record?.runs;
     return runs === undefined ? GHOST_RUN_GAP : Math.abs(runs - (raceNo as number));
   };
-  // 離れすぎたものを外すのは未勝利戦だけ（上のクラスは人が少ないので、ほかの人のカモを残す。近いものを先にするだけ）
-  // 上のクラスでは、まだ1戦も走っていないとき（0戦）のゴーストは入れない（下のクラスから借りたとき、出走表で「0戦0勝」に印がついていた。D262）
+  // 離れすぎたものを外すのは未勝利戦だけ（上のクラスは人が少ないので残す）。上のクラスでは、0戦のときのゴーストは入れない（D262）
   const neverRan = (g: { rival: string }): boolean => (JSON.parse(g.rival) as Rival).record?.runs === 0;
   const near = pool.filter((g) => (stage === 'maiden' ? runsGap(g) <= GHOST_RUN_GAP : !neverRan(g))).sort((a, b) => runsGap(a) - runsGap(b));
   // ただし未勝利戦でも、ときどき（STRONG_RIVAL_CHANCE）は、戦数の離れた育ったゴーストを1羽まぜる（持ち主の「未勝利クラスでも強いのはでる」）
@@ -1043,13 +1044,12 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   const nem = nemAll && !nemesisShown && Math.random() < NEMESIS_CHANCE ? nemAll : null;
   const nemAt = nem ? distinct.findIndex((g) => g.owner_player_id === nem.otherId) : -1;
   if (nemAt > 0) distinct.unshift(...distinct.splice(nemAt, 1));
-  const nemOn = nemAt >= 0;
   // リスナー参戦（D243）: 部屋の仲間（配信者ならリスナー、リスナーなら配信者）の、同じ段のいちばん新しいカモを、宿敵よりも先に入れる
   const mates = await roomMates(ctx, who.playerId, date);
   const role = new Map(mates.map((m) => [m.playerId, m.role]));
   for (const m of [...mates].reverse()) {
     const g = await ctx.db.get<{ id: number; owner_player_id: string; rival: string }>(
-      'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id = ? AND date = ? ORDER BY id DESC LIMIT 1',
+      `SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id = ? AND date = ? ${debut} ORDER BY id DESC LIMIT 1`,
       stage as string,
       m.playerId,
       date,
@@ -1062,7 +1062,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   const rivals = distinct.slice(0, rivalsFor(stage as Stage)).map((g) => ({
     ...(JSON.parse(g.rival) as Rival),
     gid: g.id,
-    ...(nemOn && nem?.otherId === g.owner_player_id ? { nemesis: true } : {}),
+    ...(nemAt >= 0 && nem?.otherId === g.owner_player_id ? { nemesis: true } : {}),
     ...(role.get(g.owner_player_id) === 'listener' ? { listener: true } : {}),
     ...(role.get(g.owner_player_id) === 'streamer' ? { streamer: true } : {}),
   }));

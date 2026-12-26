@@ -2,9 +2,9 @@
  * 出走表のカモの印と持ち主・今日の本命（決まりの版20。D399）の見せ方。
  */
 import type { FieldMarks } from '../../core/duckfavorite.ts';
-import type { Entrant } from '../../core/duckrace.ts';
+import type { DuckRecord, Entrant } from '../../core/duckrace.ts';
 import { esc } from '../ui.ts';
-import { t as tr } from './i18n.ts';
+import { lang, t as tr } from './i18n.ts';
 
 /** 名前の横の札1つ（on でなければ空）。 */
 const tag = (on: boolean | undefined, color: string, data: string, label: string): string => (on ? `<span class="tag ${color}" ${data}>${label}</span>` : '');
@@ -50,7 +50,14 @@ export async function showFavorites(box: ParentNode, date: string, load: () => P
   if (slot) slot.textContent = favoriteText(date);
 }
 
-/** 走ったあとの、宿敵・今日の本命との勝ち負け（いなければ空）。won は、どちらかに勝ったか。today は「今日の本命」がいるレースか（KAMO DERBY の強い CPU は、ただの「本命」。D402）。 */
+/** のちの G1 級（D406）がいたレースのあとに、明かす1行（いなければ空）。 */
+function starNews(stars: readonly Entrant[], behind: ReadonlySet<Entrant>): string {
+  const beaten = stars.filter((x) => behind.has(x));
+  if (beaten.length > 0) return newsLine(true, tr('{names} に先着！ のちに G1 を勝つ器だった', { names: nameList(beaten) }));
+  return stars.length > 0 ? `<div class="small" data-star>${tr('{names}は、のちに G1 を勝つ器だった', { names: nameList(stars) })}</div>` : '';
+}
+
+/** 走ったあとの、宿敵・今日の本命との勝ち負け（いなければ空）。won は、そのどれか（のちの G1 級もふくむ）に勝ったか。today は「今日の本命」がいるレースか（KAMO DERBY の強い CPU は、ただの「本命」。D402）。 */
 export function fieldNews(field: readonly Entrant[], order: readonly number[], me: number, today = true): { html: string; won: boolean } {
   if (me === -1) return { html: '', won: false };
   // 自分よりあとにゴールしたカモ
@@ -64,5 +71,18 @@ export function fieldNews(field: readonly Entrant[], order: readonly number[], m
   if (beaten.length > 0) html += newsLine(true, tr(today ? '今日の本命 {names} に先着！' : '本命 {names} に先着！', { names: nameList(beaten) }));
   else if (favorites.length > 0)
     html += `<div class="small">${tr(today ? '今日の本命 {names} には、とどかなかった' : '本命 {names} には、とどかなかった', { names: nameList(favorites) })}</div>`;
-  return { html, won: wonNemesis || beaten.length > 0 };
+  const stars = field.filter((x) => x.star);
+  html += starNews(stars, behind);
+  return { html, won: wonNemesis || [...favorites, ...stars].some((x) => behind.has(x)) };
+}
+
+/** 出走表の戦績の短い形（D240。「3戦1勝」。英語は「1W 3R」＝勝ち・戦数）。まだ走っていなければ「初出走」（D405）。 */
+export function recShort(r: DuckRecord): string {
+  if (r.runs === 0) return tr('初出走');
+  return lang === 'en' ? `${r.wins}W ${r.runs}R` : `${r.runs}戦${r.wins}勝`;
+}
+
+/** 名前の下の戦績の札（出走表と、相手が見つかる場面。戦績のないカモは空）。 */
+export function recTag({ record }: { record?: DuckRecord }): string {
+  return record ? `<span class="rec dot" data-rec>${recShort(record)}</span>` : '';
 }
