@@ -70,7 +70,7 @@ describe('引退カード（D401）', () => {
       { ...CARD, answer: null, losers: 12 },
     ];
     // 本当に出る見出しと戦績（日本語・英語）の、すべての組
-    const heads = ['未勝利のまま引退', '重賞まで', 'Lまで', 'G2 勝ち', 'G1 優勝', 'G1 10着', 'KAMO CUP 優勝', 'KAMO CUP 10着'];
+    const heads = ['未勝利のまま引退', '重賞まで', 'Lまで', 'G2 勝ち', 'G1 優勝', 'G1 3着', 'G1 出走', 'KAMO CUP 優勝', 'KAMO CUP 出走', 'KAMO DERBY 出走'];
     for (const head of heads)
       for (const runs of [9, 14])
         for (const en of [false, true]) {

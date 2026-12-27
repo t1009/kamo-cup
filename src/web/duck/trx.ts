@@ -170,6 +170,7 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^最終戦で(L|重賞|G1)へ$/, (m) => `Up to ${m[1] === '重賞' ? 'graded' : m[1]} in the last race`],
   [/^G1 (\d+)着$/, (m) => `G1, ${ordinal(Number(m[1]))}`],
   [/^(KAMO CUP|KAMO DERBY) (\d+)着$/, (m) => `${m[1]!}, ${ordinal(Number(m[2]))}`],
+  [/^(G1|KAMO CUP|KAMO DERBY) 出走$/, (m) => `Ran in the ${m[1]!}`],
   [/^KAMO DERBY 優勝$/, () => 'KAMO DERBY champion'],
   [/^決勝 (\d+)着$/, (m) => `Final: ${ordinal(Number(m[1]))}`],
   // 名前のエラー

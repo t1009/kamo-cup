@@ -9,6 +9,7 @@ import type { GameCtx, Who } from './ctx.ts';
 import { GameError, textOf } from './ctx.ts';
 import { newCareer, ownerNickname, simulateRace, CLASS_LABEL, type Career, type Entrant, type Weather } from '../core/duckrace.ts';
 import { HCAP_LABEL, handicapStep, validVersusPrep, versusCourse, versusEntrant, versusField } from '../core/duckversus.ts';
+import { storedHead } from '../core/duckhead.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { missingChars } from '../pixel/text.ts';
 import { jstDate, lineageOf } from './kamo.ts';
@@ -70,8 +71,8 @@ export const STABLE_LIST_MAX = 60;
 
 /** 自分のカモ小屋（引退したカモ）。 */
 export async function myStable(ctx: GameCtx, playerId: string): Promise<StableDuck[]> {
-  const rows = await ctx.db.all<{ id: number; name: string; look: number; date: string; egg_no: number; head: string; duck: string }>(
-    'SELECT id, name, look, date, egg_no, head, duck FROM kamo_run WHERE player_id = ? AND duck IS NOT NULL ORDER BY id DESC LIMIT 300',
+  const rows = await ctx.db.all<{ id: number; name: string; look: number; date: string; egg_no: number; head: string; strip: string; duck: string }>(
+    'SELECT id, name, look, date, egg_no, head, strip, duck FROM kamo_run WHERE player_id = ? AND duck IS NOT NULL ORDER BY id DESC LIMIT 300',
     playerId,
   );
   return rows
@@ -82,7 +83,7 @@ export async function myStable(ctx: GameCtx, playerId: string): Promise<StableDu
       date: r.date,
       eggNo: Number(r.egg_no),
       hcap: handicapStep(JSON.parse(r.duck) as Career),
-      head: r.head,
+      head: storedHead(r),
     }))
     .sort((a, b) => b.hcap - a.hcap || b.id - a.id)
     .slice(0, STABLE_LIST_MAX);

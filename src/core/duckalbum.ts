@@ -4,6 +4,7 @@
  * 試作では端末に保存する（保存と読み込みは画面の側。ここは中身の計算だけ）。
  */
 
+import { honorHead } from './duckhead.ts';
 import { isBornLook } from './ducklooks.ts';
 
 /** 育てたカモの記録（引退したとき）。 */
@@ -57,7 +58,8 @@ export function parseAlbum(raw: unknown): Album {
           eggNo: r.eggNo,
           look: r.look,
           name: r.name,
-          head: r.head,
+          // 端末の記録には、どのクラスの着順かが残っていないので、「G1 5着」は「G1 出走」になる。サーバーの記録とあわせると、勝ちの見出しになる（D423）
+          head: honorHead(r.head, []),
           topPercent: r.topPercent,
           title: r.title,
           strip: r.strip,
@@ -113,15 +115,15 @@ export function streak(days: string[], today: string): { count: number; playedTo
   return { count, playedToday };
 }
 
-/** 2つの図鑑をあわせる（端末とサーバー。日・育てたカモ・出会ったカモのどれも、重ならずに足す）。 */
-export function mergeAlbum(a: Album, b: Album): Album {
-  const raised = [...a.raised];
-  for (const e of b.raised) {
+/** 端末の図鑑に、サーバーの図鑑をあわせる（日・育てたカモ・出会ったカモのどれも、重ならずに足す。同じカモの見出しは、サーバーのもの）。 */
+export function mergeAlbum(local: Album, server: Album): Album {
+  const raised = [...local.raised];
+  for (const e of server.raised) {
     const at = raised.findIndex((x) => x.date === e.date && x.eggNo === e.eggNo);
     if (at < 0) raised.push(e);
-    // 端末の記録に番号がなければ、サーバーの番号をつける（カードをひらけるように）
-    else if (raised[at]!.id === undefined && e.id !== undefined) raised[at] = { ...raised[at]!, id: e.id };
+    // 見出しはサーバーのものに（D423）。端末の記録に番号がなければ、サーバーの番号をつける（カードをひらけるように）
+    else raised[at] = { ...e, ...raised[at]!, head: e.head };
   }
   raised.sort((x, y) => (x.date === y.date ? x.eggNo - y.eggNo : x.date < y.date ? -1 : 1));
-  return { days: [...new Set([...a.days, ...b.days])].sort(), raised, seen: [...new Set([...a.seen, ...b.seen])] };
+  return { days: [...new Set([...local.days, ...server.days])].sort(), raised, seen: [...new Set([...local.seen, ...server.seen])] };
 }

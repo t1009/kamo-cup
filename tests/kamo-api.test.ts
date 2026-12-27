@@ -8,6 +8,7 @@ vi.setConfig({ testTimeout: 30_000 });
 import { GHOST_TRIALS_MAX, GHOST_TRIALS_MIN, careerScore, newCareer, type Career, type Rival } from '../src/core/duckrace.ts';
 import { HANDICAP_BACK, HCAP_LABEL, handicapStep } from '../src/core/duckversus.ts';
 import { credit } from '../src/server/kamowallet.ts';
+import { cardImagePath } from '../src/core/cardimage.ts';
 import { careerHead, playTurn, quizHits, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
 import { QUIZ, browser, dayOf, playLocally, replaySeason, season, setup } from './kamo-kit.ts';
 
@@ -172,7 +173,7 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     const page = await b(`/k/${row.id}`);
     expect(page.status).toBe(200);
     const html = await page.text();
-    expect(html).toContain(`https://kamo.example/og/k/${row.id}.png`);
+    expect(html).toContain(`https://kamo.example${cardImagePath(row.id)}`);
     expect(html).toContain('<title>ポチャ丸：');
     expect(html).not.toContain('上位'); // ゴーストと比べた%は、説明文にも出さない（D211・D342）
     const png = await b(`/og/k/${row.id}.png`);

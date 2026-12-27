@@ -78,4 +78,11 @@ describe('図鑑とカード（D119）', () => {
     expect(server.raised[0]!.id).toBe(42);
     expect(mergeAlbum(local, server).raised[0]!.id).toBe(42);
   });
+  it('端末に残った4着以下の見出しは「G1 出走」。サーバーの記録があれば、その見出しに（D423）', async () => {
+    const { mergeAlbum } = await import('../src/core/duckalbum.ts');
+    const local = parseAlbum({ days: [], seen: [], raised: [{ ...entry('2026-11-09'), head: 'G1 5着' }] });
+    expect(local.raised[0]!.head).toBe('G1 出走');
+    const server = parseAlbum({ days: [], seen: [], raised: [{ ...entry('2026-11-09'), id: 42, head: 'G3 勝ち' }] });
+    expect(mergeAlbum(local, server).raised[0]).toMatchObject({ id: 42, head: 'G3 勝ち' });
+  });
 });

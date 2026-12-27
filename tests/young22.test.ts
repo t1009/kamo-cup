@@ -96,7 +96,9 @@ describe('KAMO DERBY（D402）', () => {
     expect(end(1)).toMatchObject({ stage: 'retired', endReason: 'kanso' });
     expect(careerHead(end(1))).toBe('KAMO DERBY 優勝');
     expect(cupWinHead(DERBY_CUP)).toBe('KAMO DERBY 優勝');
-    expect(careerHead(end(4))).toBe('KAMO DERBY 4着');
+    expect(careerHead(end(3))).toBe('KAMO DERBY 3着');
+    // 4着以下は、着順のかわりに G1 の勝ち（D423）
+    expect(careerHead(end(4))).toBe('G1 優勝');
   });
   it('10羽立てで、はっきり強い強敵が1羽。レジェンドのカモは出ない', () => {
     const c = ticketAt(5);

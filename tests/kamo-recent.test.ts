@@ -43,6 +43,20 @@ interface Recent {
 }
 
 describe('最近引退したカモ（D329）', () => {
+  it('前に「G1 5着」で残った記録も、着順のかわりに勝ちの見出しで出す（一覧・ページの題・D423）', async () => {
+    const { app, ctx } = setup();
+    await addRun(ctx, 1);
+    const strip = JSON.stringify([
+      { stage: 'junkessho', place: 1 },
+      { stage: 'kessho', place: 5 },
+    ]);
+    await ctx.db.run("UPDATE kamo_run SET head = 'G1 5着', end_reason = 'haitai', strip = ?", strip);
+    const r = (await (await app.request('/api/kamo/runs/recent')).json()) as Recent;
+    expect(r.runs[0]!.head).toBe('G3 勝ち');
+    const page = await (await app.request(`/k/${String(r.runs[0]!.id)}`)).text();
+    expect(page).toContain('カモ1：G3 勝ち');
+    expect(page).not.toContain('5着');
+  });
   it('みんなの引退の記録を、新しい順に上限まで。公開しないもの（持ち主の番号・回線・手順）は出さない', async () => {
     const { app, ctx } = setup();
     for (let k = 1; k <= RECENT_RUNS_MAX + 5; k++) await addRun(ctx, k);

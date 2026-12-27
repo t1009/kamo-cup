@@ -67,14 +67,15 @@ describe('KAMO CUP の出走権（D227）', () => {
     for (const n of LEGEND_NAMES) expect(missingChars(n), n).toEqual([]);
   });
 
-  it('KAMO CUP を走ったら引退。勝てば「KAMO CUP 優勝」、負ければ「KAMO CUP 〇着」', () => {
+  it('KAMO CUP を走ったら引退。勝てば「KAMO CUP 優勝」、負けたら3着以内だけ「KAMO CUP 〇着」、4着以下は「G1 優勝」（D423）', () => {
     const won = advance(g1Winner(V3, 'k6'), rec('kessho', 1, { cup: 0 }));
     expect(won.stage).toBe('retired');
     expect(won.endReason).toBe('kanso');
     expect(careerHead(won)).toBe('KAMO CUP 優勝');
     const lost = advance(g1Winner(V3, 'k7'), rec('kessho', 4, { cup: 0 }));
     expect(lost.stage).toBe('retired');
-    expect(careerHead(lost)).toBe('KAMO CUP 4着');
+    expect(careerHead(lost)).toBe('G1 優勝');
+    expect(careerHead(advance(g1Winner(V3, 'k7'), rec('kessho', 3, { cup: 0 })))).toBe('KAMO CUP 3着');
   });
 
   it('版3の日は、10羽そろうのを待つ KAMO CUP（SG）の決まりではない', () => {

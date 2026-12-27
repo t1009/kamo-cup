@@ -63,6 +63,7 @@ import {
   studCandidates,
   lineageOf,
 } from './kamo.ts';
+import { cardImagePath } from '../core/cardimage.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { rankWords } from '../core/duckrank.ts';
 import { joinRoom, openRoom, placeRoomPick, roomPredictView, roomState } from './kamoroom.ts';
@@ -674,7 +675,7 @@ export function createApp(deps: AppDeps) {
       desc = d.en
         ? `${lead}. Duck racing in pixel art, no money involved. Want to raise one?`
         : `${lead}。ドット絵のカモを育てて走らせるゲーム。あなたも育ててみる？`;
-      img = `${deps.publicOrigin}/og/k/${run.id}.png`;
+      img = `${deps.publicOrigin}${cardImagePath(run.id)}`;
     }
     const meta = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,

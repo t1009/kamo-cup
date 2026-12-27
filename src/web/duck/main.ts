@@ -152,6 +152,8 @@ import {
   dressedLook,
   bornLook,
 } from '../../core/duckrace.ts';
+import { cardImagePath } from '../../core/cardimage.ts';
+import { headTone, reachWords } from '../../core/duckhead.ts';
 import { checkDuckName, DUCK_NAME_MAX, heirNames } from '../../core/duckname.ts';
 import { rankWords, type RankFacts } from '../../core/duckrank.ts';
 import { answerText, careerAnswer } from '../../core/duckanswer.ts';
@@ -1252,14 +1254,7 @@ function shareLines(o: {
       ...(o.myTitle ? [`${tr('実績')} "${trx(o.myTitle)}"`] : []),
       '#KAMOCUP',
     ];
-  // どこまで行ったかを、文の終わりの形にする（「重賞まで」→「重賞まで勝ち上がった」、「G1 2着」→「G1 で2着」）
-  const reach = o.head.endsWith('まで')
-    ? `${o.head}勝ち上がった`
-    : o.head.startsWith('G1 ') && o.head.endsWith('着')
-      ? `G1 で${o.head.slice('G1 '.length)}`
-      : o.head.endsWith(' 勝ち')
-        ? ''
-        : o.head;
+  const reach = reachWords(o.head);
   const story = o.win ? `${o.win}を勝った！${reach ? ` ${reach}` : ''}` : reach;
   return [
     `KAMO CUP ${o.day}｜${o.name}`,
@@ -2969,12 +2964,12 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   mount(
     `
     <div class="hud">
-      <div class="hud-title dot">${esc(rc.title)}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}</div>
+      <div class="hud-title dot">${esc(rc.title)}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}<div class="shot-tag dot hide" data-shot aria-hidden="true"></div></div>
       ${courseBar(rc.course, true)}
       <div class="order" data-order></div>
     </div>
     <div class="race-wrap"><canvas data-canvas style="width:${width * scale}px;height:${VIEW_H * scale}px"></canvas>
-      <div class="photo dot hide" data-photo>${tr('写真判定')}</div><div class="cut-in dot hide" data-cut></div><div class="ahead dot hide" data-ahead aria-live="off"></div><div class="shot-tag dot hide" data-shot aria-hidden="true"></div></div>
+      <div class="photo dot hide" data-photo>${tr('写真判定')}</div><div class="cut-in dot hide" data-cut></div><div class="ahead dot hide" data-ahead aria-live="off"></div></div>
     ${captionHtml()}
     ${guide('レースを見よう。「結果へ」でとばせます')}
     <div class="btns"><button class="btn dot" data-speed>${fast ? tr('ふつうの速さ') : tr('2倍で見る')}</button><button class="btn dot" data-skip>${tr('結果へ')}</button></div>`,
@@ -3713,7 +3708,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         en: lang === 'en',
         dayLabel: dayName,
         head: trx(head),
-        tone: c.endReason === 'mishori' ? 'bad' : c.endReason === 'haitai' ? 'good' : lastPlace === 1 ? 'win' : 'good',
+        tone: headTone(head),
         races: c.races.map((x) => ({ stage: x.stage, place: x.place, ...(x.cup === undefined ? {} : { cup: x.cup }) })),
         ...(({ head, main }) => ({ record: head, mainWin: main }))(recordParts(c, lang === 'en')), // 戦績（D241）
         topPercent,
@@ -4480,7 +4475,7 @@ async function myCardsScreen(): Promise<void> {
         ? cards
             .map(
               (e) =>
-                `<a class="my-card" href="/k/${e.id}"><img class="card-png" src="/og/k/${e.id}.png" alt="${esc(e.name)}${tr('の引退カード')}" width="1200" height="630" loading="lazy"><span class="small">${jpDay(e.date)}　<b>${esc(e.name)}</b>　${esc(trx(e.head))}</span></a>`,
+                `<a class="my-card" href="/k/${e.id}"><img class="card-png" src="${cardImagePath(e.id!)}" alt="${esc(e.name)}${tr('の引退カード')}" width="1200" height="630" loading="lazy"><span class="small">${jpDay(e.date)}　<b>${esc(e.name)}</b>　${esc(trx(e.head))}</span></a>`,
             )
             .join('')
         : `<section class="frame small center">${tr('まだ引退カードがありません')}</section>`
@@ -4537,7 +4532,7 @@ async function recentCardsScreen(): Promise<void> {
         ? runs
             .map(
               (r) =>
-                `<a class="my-card recent-card" href="/k/${r.id}"><img class="card-png" src="/og/k/${r.id}.png" alt="${esc(r.name)}${tr('の引退カード')}" width="1200" height="630" loading="lazy"><span class="small"><b>${esc(r.name)}</b>　${esc(r.owner)}${tr('さんのカモ')}・${esc(trx(r.head))}${recentRank(r)}</span></a>`,
+                `<a class="my-card recent-card" href="/k/${r.id}"><img class="card-png" src="${cardImagePath(r.id)}" alt="${esc(r.name)}${tr('の引退カード')}" width="1200" height="630" loading="lazy"><span class="small"><b>${esc(r.name)}</b>　${esc(r.owner)}${tr('さんのカモ')}・${esc(trx(r.head))}${recentRank(r)}</span></a>`,
             )
             .join('')
         : `<section class="frame small center">${tr('まだ引退カードがありません')}</section>`
@@ -6206,7 +6201,7 @@ async function landingScreen(id: number): Promise<void> {
   const name = typeof run?.name === 'string' ? run.name : '';
   mount(`
     <div role="heading" aria-level="1" class="res-head dot">${name ? `${esc(name)}${tr('の引退カード')}` : 'KAMO CUP'}</div>
-    ${run ? `<section class="retire card-img"><img class="card-png" src="/og/k/${id}.png" alt="${esc(name)}${tr('の引退カード')}" width="1200" height="630"></section>` : tr('<section class="frame small center">カードが見つかりませんでした</section>')}
+    ${run ? `<section class="retire card-img"><img class="card-png" src="${cardImagePath(id)}" alt="${esc(name)}${tr('の引退カード')}" width="1200" height="630"></section>` : tr('<section class="frame small center">カードが見つかりませんでした</section>')}
     ${inviteLine()}
     <section class="frame small center">${tr('お金を賭けない、ドット絵のカモレース。毎日の卵を、その日のうちに未勝利から G1 へ。')}<br>${tr('G1 を勝つと、最後の大一番へ。')}<br>${tr('1戦1分ほど、登録なし。')}</section>
     ${run?.mine === true ? `<div class="btns one"><button class="btn dot" data-my-cards>${tr('自分の引退カードをすべて見る')}</button></div>` : ''}

@@ -207,11 +207,11 @@ describe('毎晩21時の KAMO CUP（D125）', () => {
       expect(v.finished).toBe(true);
       heads.push(careerHead(c));
     }
-    // 1組なので、優勝は多くて1羽（本戦の1着 = KAMO CUP 優勝。足した名物のカモが1着なら、その夜は人の優勝なし。D150）。ほかは G1 の着順
+    // 1組なので、優勝は多くて1羽（本戦の1着 = KAMO CUP 優勝。足した名物のカモが1着なら、その夜は人の優勝なし。D150）。ほかは G1 の着順（3着以内だけ）か、重賞の勝ちか「G1 出走」（D423）
     const heat = await s.ctx.db.get<{ players: string; places: string }>('SELECT players, places FROM kamo_cup_heat WHERE date = ? AND heat = 0', WEEK);
     const humanWon = (JSON.parse(heat!.players) as (string | null)[])[(JSON.parse(heat!.places) as number[])[0]!] !== null;
     expect(heads.filter((h) => h === 'KAMO CUP 優勝')).toHaveLength(humanWon ? 1 : 0);
-    expect(heads.filter((h) => /^G1 \d+着$/.test(h))).toHaveLength(humanWon ? 5 : 6);
+    expect(heads.filter((h) => /^(G1 ([1-3]着|出走)|G[23] 勝ち)$/.test(h))).toHaveLength(humanWon ? 5 : 6);
     // レーティングは人のカモのあいだだけで動く（足した4羽は数えない）
     const rated = await s.ctx.db.all<{ rating: number }>('SELECT rating FROM kamo_rating');
     expect(rated).toHaveLength(6);

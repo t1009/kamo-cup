@@ -24,6 +24,7 @@ import { CUP14, cupNameOf, ticketShown, USUAL_DAY, type CupDay } from './cup14.t
 import { g1Pick } from './picks.ts';
 import { gapMatchesTable } from './race-clock.ts';
 import { plan19Flows } from './plan19.ts';
+import { checkRaceBands } from './race-bands.ts';
 import { childEgg, guideToggle, quitMorningFlow, tomorrowNotice } from './tomorrow.ts';
 import { encodeBase64urlNoPadding as toB64url } from '@oslojs/encoding';
 import { careerV2, countsForRank, hasKamoCupTicket, kamoCupOnly, maidenLimit, newCareer, type Career } from '../../src/core/duckrace.ts';
@@ -1179,12 +1180,7 @@ async function paceFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-skip]', { timeout: 30_000 });
   // 実況は、絵のすぐ下の帯に大きく1行（D419。持ち主の「字幕が邪魔」「下の実況履歴要るんですか？」。前は D332 の履歴の欄）
   await page.waitForFunction(() => document.querySelectorAll('[data-caption] .line').length === 1, null, { timeout: 30_000 });
-  const caption = await page.evaluate(() => {
-    const [canvas, band] = ['[data-canvas]', '[data-caption]'].map((q) => document.querySelector(q)!);
-    return { gap: band!.getBoundingClientRect().top - canvas!.getBoundingClientRect().bottom, log: band!.getAttribute('role') };
-  });
-  assert.ok(caption.gap >= 0, `実況の帯が、レースの絵に重なっている（${String(caption.gap)}px）`);
-  assert.equal(caption.log, 'log', '実況の帯が log の役割でない');
+  await checkRaceBands(page);
   await noOverflow(page, `実況の欄（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/talk-${width}.png` });
   await page.click('[data-skip]');

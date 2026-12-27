@@ -116,6 +116,7 @@ table.splits td.best {
   padding: 8px 10px 6px;
 }
 .hud-title {
+  position: relative;
   color: var(--yellow);
   font-size: 16px;
 }
@@ -274,22 +275,22 @@ table.splits td.best {
   background: var(--yellow);
   color: var(--ink);
 }
-/* 寄った絵の札（先頭・1着。D419） */
+/* 寄ったカモの札（先頭・1着。D419）。絵の四すみのどこに置いてもカモに重なるので、絵の上のレース名の行に、名前のかわりに出す（D422） */
 .shot-tag {
   position: absolute;
-  left: 8px;
-  top: 8px;
+  inset: 0;
   z-index: 1;
   display: flex;
   gap: 6px;
   align-items: center;
-  padding-right: 10px;
   background: var(--ink);
   color: var(--white);
   font-size: 18px;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 .shot-tag b {
-  padding: 2px 8px;
+  padding: 0 8px;
   background: var(--red);
   font-weight: 400;
 }
@@ -303,8 +304,7 @@ table.splits td.best {
   }
 }
 @media (width >= 700px) {
-  .caption .line,
-  .shot-tag {
+  .caption .line {
     font-size: 26px;
   }
 }

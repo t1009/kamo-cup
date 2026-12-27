@@ -36,7 +36,6 @@ import {
   FOOD_LABEL,
   MOTIVATION_SPEED,
   SECTIONS,
-  STAGE_LABEL,
   tacticsFor,
   WEATHERS,
   type Career,
@@ -55,6 +54,7 @@ import {
 } from './duckrace.ts';
 import { sectionRanks, type Clues } from './duckmemo.ts';
 import { cupWinHead } from './duckcup.ts';
+import { bestWinHead, honorHead, MAIDEN_HEAD } from './duckhead.ts';
 import { isPlanned } from './duckplan.ts';
 import { planCond, type Plan } from './duckplanrules.ts';
 import { PLAN_RULES, YOUNG_RULES } from './duckrules.ts';
@@ -403,25 +403,25 @@ export function careerTag(races: readonly { stage: Stage; place: number; title?:
   return null;
 }
 
-/** 引退の見出し（「未勝利のまま引退」「Lまで」「重賞まで」「G2 勝ち」「G1 2着」「G1 優勝」。D112）。 */
+/** 引退の見出し（「未勝利のまま引退」「Lまで」「重賞まで」「G2 勝ち」「G1 2着」「G1 優勝」。D112）。G1 と KAMO CUP の4着以下は、着順を出さない（duckhead.ts。D423）。 */
 export function careerHead(c: Career): string {
   const last = c.races[c.races.length - 1];
-  if (c.endReason === 'mishori' || !last) return '未勝利のまま引退';
+  if (c.endReason === 'mishori' || !last) return MAIDEN_HEAD;
   // KAMO CUP の優勝は、組の名前つき（本戦なら「KAMO CUP 優勝」。D125）。版2は KAMO CUP（SG）のあとも走るので、最後のレースでなくても見る（D215）
   if (c.endReason === 'kanso') {
     const cupWin = c.races.find((r) => r.cup !== undefined && r.place === 1);
     if (cupWin?.cup !== undefined) return cupWinHead(cupWin.cup);
     // 版3（D227）: KAMO CUP を走って負けた（最後の1戦）
     const cupRun = rulesOf(c) >= KAMO_CUP_RULES ? c.races.find((r) => r.cup !== undefined) : undefined;
-    return cupRun?.cup === undefined ? 'G1 優勝' : `${finalName(cupRun.cup)} ${cupRun.place}着`;
+    return cupRun?.cup === undefined ? 'G1 優勝' : honorHead(`${finalName(cupRun.cup)} ${cupRun.place}着`, c.races);
   }
   // シーズン（7戦）を走りきった: G1 に出ていれば、いちばんよい着順。出ていなければ、いちばん上まで行ったクラス（7戦目で上がった分もふくむ）
   const finals = c.races.filter((r) => r.stage === 'kessho').map((r) => r.place);
   // 重賞を勝っていれば、いちばん上の格の勝ち（版22からは、格上の G1 で負けただけなら、こちらが先。D402）
-  const won = c.races.filter((r) => (r.stage === 'g2' || r.stage === 'junkessho') && r.place === 1).map((r) => r.stage);
-  const triedOnly = rulesOf(c) >= YOUNG_RULES && (c.peak ?? 0) < classIndex('kessho') && won.length > 0;
-  if (finals.length && !triedOnly) return `G1 ${Math.min(...finals)}着`;
-  if (won.length) return `${STAGE_LABEL[won.includes('g2') ? 'g2' : 'junkessho']} 勝ち`;
+  const won = bestWinHead(c.races);
+  const triedOnly = rulesOf(c) >= YOUNG_RULES && (c.peak ?? 0) < classIndex('kessho') && won !== null;
+  if (finals.length && !triedOnly) return honorHead(`G1 ${Math.min(...finals)}着`, c.races);
+  if (won !== null) return won;
   const top = Math.max(c.peak ?? 0, ...c.races.map((r) => classIndex(r.stage)));
   return `${CLASS_LABEL[CLASS_ORDER[top] ?? 'maiden']}まで`;
 }

@@ -908,7 +908,7 @@
       "count": 5
     },
     "unicorn/explicit-length-check": {
-      "count": 3
+      "count": 2
     },
     "unicorn/no-negated-condition": {
       "count": 4
@@ -1170,7 +1170,7 @@
   },
   "src/server/kamo.ts": {
     "complexity": {
-      "count": 4
+      "count": 3
     },
     "max-lines": {
       "count": 1
@@ -1185,7 +1185,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 8
+      "count": 7
     },
     "sonarjs/no-nested-template-literals": {
       "count": 4
@@ -1207,9 +1207,6 @@
     },
     "unicorn/no-array-sort": {
       "count": 3
-    },
-    "unicorn/prefer-at": {
-      "count": 1
     },
     "unicorn/prefer-number-properties": {
       "count": 1
@@ -1598,7 +1595,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 172
+      "count": 168
     },
     "sonarjs/no-nested-template-literals": {
       "count": 117

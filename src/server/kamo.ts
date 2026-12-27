@@ -42,6 +42,7 @@ import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceCapOn, raceGapOn,
 import { careerTitle } from '../core/ducktitle.ts';
 import { wazaCardOf } from '../core/duckwaza.ts';
 import { careerHead, playTurn, validChoice, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
+import { headTone, storedHead } from '../core/duckhead.ts';
 import { polishCond } from '../core/duckgoal.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { decoOf } from '../core/duckshop.ts';
@@ -686,8 +687,6 @@ export async function rankOf(ctx: GameCtx, row: Pick<RunRow, 'id' | 'date' | 'eg
 /** 引退カードの絵に渡す中身（サーバーで OGP 画像を描くとき）。 */
 export function cardDataOf(run: PublicRun, lookName: string): KamoCardData & Required<Pick<KamoCardData, 'en' | 'rankReal' | 'place' | 'record'>> {
   const races = JSON.parse(run.strip) as { stage: Stage; place: number; title?: number; cup?: number }[];
-  const last = races[races.length - 1];
-  const tone = run.end_reason === 'mishori' ? 'bad' : run.end_reason === 'kanso' && last?.place === 1 ? 'win' : 'good';
   const top = run.top_percent ?? 100;
   const en = run.lang === 'en';
   const m = Number(run.date.slice(DATE_MONTH_START, DATE_MONTH_END));
@@ -718,7 +717,7 @@ export function cardDataOf(run: PublicRun, lookName: string): KamoCardData & Req
       return t && en ? toEnglish(t) : t;
     })(),
     head: tx(run.head),
-    tone,
+    tone: headTone(run.head),
     races,
     // 戦績（D241・D245）: 着順の帯（レース名の番号つき）から
     ...cardRecordOf(races, en),
@@ -756,7 +755,8 @@ const HIDDEN_RUN_KEYS: ReadonlySet<string> = new Set(['player_id', 'network_key'
 /** 記録の行から、外に出さない項目（プレイヤーの番号・回線の符号・手順・生まれつきの得意など）を外す。 */
 export function publicRun(row: RunRow): PublicRun {
   // 生まれつきの能力の数（行の best・weather・duck）は出さない。答えの言葉（得意と性格）は、引退カードに載せるので出す（D355。前は D128 で伏せていた）
-  const pub = Object.fromEntries(Object.entries(row).filter(([k]) => !HIDDEN_RUN_KEYS.has(k))) as PublicRun;
+  const shown: [string, unknown][] = Object.entries({ ...row, head: storedHead(row) });
+  const pub = Object.fromEntries(shown.filter(([k]) => !HIDDEN_RUN_KEYS.has(k))) as PublicRun;
   if (!row.duck) return pub;
   const duck = JSON.parse(row.duck) as Career;
   const t = careerTitle(duck);
@@ -881,7 +881,7 @@ export async function getAlbum(ctx: GameCtx, playerId: string): Promise<Album> {
       eggNo: r.egg_no,
       look: r.look,
       name: r.name,
-      head: r.head,
+      head: storedHead(r),
       topPercent: r.top_percent ?? 100,
       title: rarityTitle(r.top_percent ?? 100),
       strip: (JSON.parse(r.strip) as { place: number }[]).map((x) => x.place).join('-'),
@@ -1100,7 +1100,10 @@ export async function getHall(ctx: GameCtx): Promise<{ date: string; entries: Ha
   );
   const rows: RunRow[] = [];
   for (const r of all) if (rows.length < HALL_SIZE && !rows.some((x) => x.player_id === r.player_id)) rows.push(r);
-  return { date, entries: rows.map((r) => ({ name: r.name, look: r.look, head: r.head, owner: ownerNickname(r.player_id), topPercent: r.top_percent })) };
+  return {
+    date,
+    entries: rows.map((r) => ({ name: r.name, look: r.look, head: storedHead(r), owner: ownerNickname(r.player_id), topPercent: r.top_percent })),
+  };
 }
 
 // ---------------------------------------------------------------- 留守のあいだの成績（D082。宿敵は D409 でやめた）
