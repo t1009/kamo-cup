@@ -58,6 +58,7 @@ import { cupWinHead } from './duckcup.ts';
 import { isPlanned } from './duckplan.ts';
 import { planCond, type Plan } from './duckplanrules.ts';
 import { PLAN_RULES, YOUNG_RULES } from './duckrules.ts';
+import { polishCond } from './duckgoal.ts';
 import { reachesG1 } from './duckgrades.ts';
 import type { Course } from './duckrace.ts';
 
@@ -166,7 +167,9 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   const sec = trainedSection(t);
   // 版11（D372）: 調子で効くわざ（逆境の星）は、このレースのやる気で決める
   const racer = { ...ready, ability: fx.ability, ...(rulesOf(c) >= WAZA50_RULES ? { motivation: mot.m } : {}) };
-  const { field } = nextField(racer, key, t, option, mot.m * MOTIVATION_SPEED + fx.cond + planCond(choice.plan), tactic, rivals);
+  // 版25（D415）: G1 の仕上げ
+  const cond = mot.m * MOTIVATION_SPEED + fx.cond + planCond(choice.plan) + polishCond(c, option);
+  const { field } = nextField(racer, key, t, option, cond, tactic, rivals);
   return {
     option,
     feel: sec ? { section: sec, mark: f.mark } : null,

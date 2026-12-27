@@ -181,11 +181,13 @@ import { placeReason } from '../../core/duckreason.ts';
 import { growthLine, growthNewsHtml } from './growth-view.ts';
 import { growthNote, MARK_CLASS, memoHtml, setMemoOpen, trustNextText, trustUpText } from './memo-view.ts';
 import { favoriteSlot, fieldNews, markTags, ownerText, recShort, recTag, showFavorites } from './favorite-view.ts';
-import { autoBoxHtml, planCardsHtml, planFeel, planGuide, showChoice, tacticButtonsHtml, tacticCell } from './plan-view.ts';
+import { autoBoxHtml, bindPlans, planCardsHtml, planFeel, planGuide, showChoice, tacticButtonsHtml, tacticCell } from './plan-view.ts';
 import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestGainHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
-import { cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
+import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
 import { planCond } from '../../core/duckplanrules.ts';
-import { FAVORITE_RULES, NEST_RULES, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
+import { polishCond } from '../../core/duckgoal.ts';
+import { courseBar, dayGoalHtml, goalOf, polishNews } from './goal-view.ts';
+import { FAVORITE_RULES, NEST_RULES, nextDay, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
 import { isDebutRace } from '../../core/duckyoung.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
 import { INVITE_PT, DECOS, FRAME_COLORS, HAT_DECOS, STAGE_STYLES, hatOfDeco } from '../../core/duckshop.ts';
@@ -1449,10 +1451,6 @@ const jpDay = (d: string) => {
 const WEATHER_ICON: Record<Weather, string> = { hare: 'taiyou', ame: 'icon-ame', kaze: 'icon-kaze' };
 /** 天気の札（ドット絵のアイコンと名前）。 */
 const weatherTag = (w: Weather) => `<span class="wtag ${w} dot">${px(WEATHER_ICON[w], 1)}${tr(WEATHER_LABEL[w])}</span>`;
-/** コースの区間の帯（長さに比例）。 */
-const courseBar = (c: Course, marker = false) =>
-  `<div class="secbar">${c.segments.map((s) => `<span class="sec ${s.kind} dot" style="flex:${s.len}">${tr(SECTION_LABEL[s.kind])}</span>`).join('')}${marker ? '<i class="marker" data-marker></i>' : ''}</div>`;
-
 /** レースの絵の倍率と横幅（ドット）。どのスマホでも2倍以上で映し、横幅で画面に合わせる。 */
 function raceView(): { scale: number; width: number } {
   const wide = window.matchMedia(WIDE_QUERY).matches;
@@ -1602,12 +1600,6 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
   });
   window.scrollTo(0, 0);
 }
-/** 次の日（YYYY-MM-DD）。 */
-function nextDay(d: string): string {
-  const x = new Date(`${d}T00:00:00Z`);
-  x.setUTCDate(x.getUTCDate() + 1);
-  return x.toISOString().slice(0, ISO_DATE_LEN);
-}
 
 // ---------------------------------------------------------------- 卵（今日の卵）
 
@@ -1697,6 +1689,8 @@ function eggScreen(): void {
   const fresh = al.days.length === 0;
   const streakNote = back && st.count > 0 && !st.playedToday ? `<small>${tr('割ると連続{n}日', { n: st.count + 1 })}</small>` : '';
   // 初めての人（D335）: 大きなロゴのかわりに、カモが走るレースの見本を流す（開いた人の6〜8割が、何のゲームか分からないまま卵を割らずに帰っていた）。背の低い画面（縦 600px）でも卵と「卵を割る」のボタンが入るよう、説明の1行は卵の下に置き、見出しの余白をつめる
+  // はじめての人には出さない（1戦目までの画面を増やさない。D415）
+  const goalToday = back || eggNo > 0 ? dayGoalHtml('today', date) : '';
   const demoW = demoWidth();
   const demo = `<div class="demo-race"><div class="demo-stage"><canvas data-demo-race style="width:${demoW * DEMO_SCALE}px;height:${VIEW_H * DEMO_SCALE}px" aria-label="${tr('カモのレース（見本）')}" role="img"></canvas><div class="demo-goal dot" data-demo-goal hidden></div></div><div class="center demo-what">${tr('カモを育てて走らせ、得意を見抜くゲーム')}</div></div>`;
   mount(`
@@ -1710,7 +1704,7 @@ function eggScreen(): void {
     ${back ? '' : guide('名前をつけたら、すぐ1戦目。登録はいりません')}
     ${back ? todayBar(date) : ''}
     ${countsForRank(date, eggNo) ? '' : `<div class="small center muted" data-extra-egg>${tr('おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）')}</div>`}
-    ${parentsOk ? '<div data-parents></div>' : ''}
+    ${goalToday}${parentsOk ? '<div data-parents></div>' : ''}
     ${season?.last?.runId ? yesterdayHtml(season.last.name, season.last.turns.length) : ''}
     <div data-pick-box></div>
     <div data-news></div>
@@ -2147,7 +2141,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   /** 出走表の下見に使うカモ（エサでその1戦だけ変わる気質。サーバーの prepareTurn と同じ。D158）。 */
   const prepCareer = (): Career => (food ? { ...cr, ability: foodRaceEffect(cr.ability, food, rulesOfCareer(c)).ability } : cr);
   /** エサと札で、その1戦だけ変わる調子（D158・D397）。 */
-  const extraCond = (): number => (food ? foodRaceEffect(cr.ability, food, rulesOfCareer(c)).cond : 0) + planCond(plan?.plan);
+  const extraCond = (): number =>
+    (food ? foodRaceEffect(cr.ability, food, rulesOfCareer(c)).cond : 0) + planCond(plan?.plan) + (option ? polishCond(c, option) : 0);
   /** 調教の効き目（速＝今日の速さ・伸＝能力の伸び・気＝やる気。シンプルな作戦の手がかり。D163）。 */
   const trainFx = (t: Training): Fx => {
     if (!option) return [];
@@ -2176,6 +2171,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const trust = trustOf(c.races);
   const read = { trust, races: c.races.length, stage: c.stage };
   const memo = memoOf(c);
+  const goal = cupRace ? null : goalOf(c, memo);
   let feel: Clues['feel'] = null;
   let loveSection: Clues['loveSection'] = null;
   let traitSeen: Quirk | null = null;
@@ -2231,7 +2227,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     <div data-risk-slot>${cupRace || showCards ? '' : riskLine(c, option?.grade ?? c.stage)}</div>
     ${planned && !first ? nestStripHtml(c.races) : ''}
     <div data-room-votes></div>
-    ${showCards ? planCardsHtml(plans.map(cardParts), event, mate) : autoBoxHtml(planned, simple)}
+    ${showCards ? planCardsHtml(plans.map(cardParts), event, mate, goal) : autoBoxHtml(planned, simple)}
     ${simple && !planned ? `<div class="center manual-row"><button type="button" class="btn dot" data-manual>${tr('自分で選ぶ（レース・調教・エサ）')}</button></div>` : ''}
     ${
       first
@@ -2617,7 +2613,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         const th = traitHint(c.ability, hashFor(c, 'trait'));
         traitSeen = th?.trait ?? null;
         feelEl.innerHTML = enPunct(
-          `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${planFeel(plan?.plan, sec, event, mate)}</span>${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
+          `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${planFeel(plan?.plan, sec, event, mate)}</span>${polishNews(c, plan?.plan, sec)}${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
         );
         // 調教のコツ（2つそろうと、わざを覚える）
         const ks = trainKotsu(c, KEY, t, f.mark);
@@ -2708,15 +2704,11 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     plan = plans[0] ?? null;
     goAuto();
   });
-  for (const b of app.querySelectorAll<HTMLButtonElement>('[data-plan]'))
-    b.addEventListener('click', () => {
-      if (plan) return;
-      plan = plans.find((x) => x.plan === b.dataset.plan)!;
-      // 選んだ札だけを残す
-      for (const x of app.querySelectorAll('[data-plan]')) x.classList.toggle('simple-hide', x !== b);
-      b.disabled = true;
-      goAuto();
-    });
+  bindPlans(app, (name, aim) => {
+    const card = plans.find((x) => x.plan === name)!;
+    plan = aim ? aimed(c, card, aim) : card;
+    goAuto();
+  });
   goBtn.addEventListener('click', async () => {
     if (!fieldInfo || !training || !food || goBtn.dataset.done) return;
     goBtn.dataset.done = '1';
@@ -3182,6 +3174,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
           seed: hashSeed(`why:${c.date}:${String(c.eggNo)}:${c.name}`) + c.races.length,
           drilled: lastRec?.plan === 'drill',
           gloomy: before < 0,
+          polish: rc.outcome ? polishCond(c, rc.outcome.prep.option) : 0,
         });
   // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
   const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length, place);

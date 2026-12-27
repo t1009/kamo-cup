@@ -1,7 +1,7 @@
 /**
  * 遊び方のページの、3枚の札（版19。D397）と巣の卵（版18。D396）の説明。前の決まりの説明（pages.ts）と、その日の卵の版で入れかえる。
  */
-import { QUALIFY_RULES } from '../../core/duckrules.ts';
+import { AIM_RULES, QUALIFY_RULES } from '../../core/duckrules.ts';
 
 /** 札・作戦の選び方。 */
 const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
@@ -9,7 +9,7 @@ const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
         <h3>1. 札</h3>
         <ul class="guide">
           <li><b>勝ちにいく</b>: いまのクラスの、いちばん合いそうなコース@WIN@。伸びは少し</li>
-          <li><b>きたえる</b>: いちばん苦手な区間が大きく伸びる。練習で疲れて、その日は負けやすい。「チャンス」の日（苦手のコツをつかみそう・先輩のカモと練習。2戦目は必ず）は、さらに伸びます</li>
+          <li><b>きたえる</b>: @DRILL@。練習で疲れて、その日は負けやすい。「チャンス」の日（苦手のコツをつかみそう・先輩のカモと練習。2戦目は必ず）は、さらに伸びます</li>
           <li><b>格上に挑む</b>: ひとつ上のクラスのレース。相手は強いけれど、勝てば近道。未勝利から L に勝つと重賞へ。@UP@</li>
         </ul>
         <p>G1 には、毎日1羽か2羽の<b>「今日の強敵」</b>が出ます。前に G1 を勝った、みんなのカモが務めます（足りない日は CPU のカモ）。とても強いので、先着できたらじまんできます。</p>
@@ -23,7 +23,7 @@ const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
         </ul>
         <h3>勝つためのコツ</h3>
         <ul class="guide">
-          <li>早いうちに「きたえる」で苦手をなくし、力がついたら「勝ちにいく」。チャンスの日は、きたえるのがお得</li>
+          <li>@TIP@。力がついたら「勝ちにいく」。チャンスの日は、きたえるのがお得</li>
           <li>いっしょに走るほど信頼が上がり、読みメモに得意・苦手・天気・性格が出ます。「合いそう」の札が目安です</li>
           <li><b>やる気</b>は走り全体の速さに効きます。好物と勝ちで上がり、大きく負けると下がります</li>
         </ul>`;
@@ -32,7 +32,7 @@ const TIPS_EN = `<h2>Just two choices</h2>
         <h3>1. The card</h3>
         <ul class="guide">
           <li><b>Go for the win</b>: the best-fitting course in your class@WIN@. It grows a little</li>
-          <li><b>Train hard</b>: its weakest section grows a lot, but it is tired and harder to win that day. On "Chance" days (about to get the knack, or training with a senior duck; always before race 2) it grows even more</li>
+          <li><b>Train hard</b>: @DRILL@ On "Chance" days (about to get the knack, or training with a senior duck; always before race 2) it grows even more</li>
           <li><b>Aim higher</b>: a race one class up. The rivals are strong, but a win is a shortcut: win an L from maiden to reach graded races. @UP@</li>
         </ul>
         <p>Every G1 has one or two <b>champions</b>: players' ducks that won a G1 before (or CPU ducks, when there are not enough). They are very strong, so beating one is something to brag about.</p>
@@ -46,7 +46,7 @@ const TIPS_EN = `<h2>Just two choices</h2>
         </ul>
         <h3>How to win</h3>
         <ul class="guide">
-          <li>Train hard early to fix the weak section, then go for the win. Chance days are the best days to train</li>
+          <li>@TIP@ Chance days are the best days to train</li>
           <li>The more you race together, the more trust grows and the more your notes show: strong and weak sections, weather, personality. Look for "Good fit"</li>
           <li><b>Motivation</b> affects speed over the whole race. Favorite food and wins raise it; big losses lower it</li>
         </ul>`;
@@ -80,13 +80,33 @@ const UP_NEW = {
   en: 'Win a G3 from L to go straight to G1 class. From graded races you can challenge a G2, and <b>a top-2 finish there reaches G1 class</b>. From then on this card becomes "Take on a G1"',
 } as const;
 
+/** 「きたえる」の説明と、いちばんはじめのコツ（版24までは、いちばん苦手な区間。版25からは、区間を選ぶ。D415）。 */
+const DRILL_OLD = {
+  ja: 'いちばん苦手な区間が大きく伸びる',
+  en: 'its weakest section grows a lot, but it is tired and harder to win that day.',
+  tipJa: '早いうちに「きたえる」で苦手をなくす',
+  tipEn: 'Train hard early to fix the weak section, then go for the win.',
+} as const;
+const DRILL_NEW = {
+  ja: '陸・水・空から選んだ区間が大きく伸びる。<b>今日の G1</b> に出る区間をきたえると「仕上げ」がたまり、G1 でだけ速くなる（3回まで）',
+  en: "the section you pick (land, water or sky) grows a lot, but it is tired and harder to win that day. Training hard on a section used in <b>today's G1</b> also adds G1 prep: faster in G1s only, up to 3 times.",
+  tipJa: '今日の G1 は、どれも同じコース。出る区間をきたえるほど G1 に強く、苦手をなくすほど、陸・水・空ぜんぶを走る最後の1戦に強くなる',
+  tipEn:
+    "Every one of today's G1s uses the same course. Train its sections to be strong in G1s, or fix the weak section to be strong in the last race, which uses all three. Once your duck is strong, go for the win.",
+} as const;
+
 /**
  * 札・作戦の説明（HTML）。
  * @param rules その日の卵の決まりの版
  */
 export function howPlan(en: boolean, rules: number): string {
   const up = rules >= QUALIFY_RULES ? UP_NEW : UP_OLD;
-  return (en ? TIPS_EN : TIPS_JA).replace('@UP@', en ? up.en : up.ja).replace('@WIN@', en ? up.winEn : up.winJa);
+  const drill = rules >= AIM_RULES ? DRILL_NEW : DRILL_OLD;
+  return (en ? TIPS_EN : TIPS_JA)
+    .replace('@DRILL@', en ? drill.en : drill.ja)
+    .replace('@TIP@', en ? drill.tipEn : drill.tipJa)
+    .replace('@UP@', en ? up.en : up.ja)
+    .replace('@WIN@', en ? up.winEn : up.winJa);
 }
 /** 巣の卵の説明（HTML）。 */
 export const howNest = (en: boolean): string => (en ? NEST_EN : NEST_JA);

@@ -7,6 +7,7 @@ import type { Plan } from '../../core/duckplanrules.ts';
 import type { Practice } from '../../core/duckpractice.ts';
 import { finalName, SECTION_LABEL, TACTIC_LABEL, isFront, type Entrant, type Section, type Tactic } from '../../core/duckrace.ts';
 import { esc, px } from '../ui.ts';
+import { aimButtonsHtml, chanceAt, goalStripHtml, GROW_ARROWS, type Goal } from './goal-view.ts';
 import { starsHtml } from './nest-view.ts';
 import type { Mate } from './practice-view.ts';
 import { t as tr } from './i18n.ts';
@@ -19,8 +20,6 @@ const planName = ({ plan, race }: PlanCard): string => tr(plan === 'up' && race.
 const PLAN_ICON: Record<Plan, string> = { win: 'star', drill: 'tanren', up: 'trophy' };
 /** 札の、よいことと引きかえのひとこと。 */
 const PLAN_NOTE: Record<Plan, string> = { win: '', drill: '練習で疲れて、今日は負けやすい', up: '相手が強い' };
-/** 「伸びる」の矢印の数（出来事の日のきたえるは、さらに大きい）。 */
-const GROW_ARROWS = { usual: 1, drill: 3, chance: 5 } as const;
 
 /** 札1枚に出す、main.ts が作る部品。 */
 export interface CardParts {
@@ -62,31 +61,46 @@ function growHtml(card: PlanCard, chance: boolean): string {
   return `<span class="pc-grow" data-grow="${String(arrows)}">${tr('伸びる')} <b class="dot">${tr(SECTION_LABEL[card.training])}</b><span class="dot arrows">${'↑'.repeat(arrows)}</span></span>`;
 }
 
-/** 札1枚。 */
-function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null): string {
+/** 札1枚。版25からの「きたえる」（goal があるとき。D415）は、中の区間のボタンを押すので、札そのものは押せない。 */
+function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null, goal: Goal | null): string {
   const { card, gain, head, course, fit, favorite, risk } = parts;
   const chance = event !== null && card.plan === 'drill';
   const star = gain.star === null ? '' : `<span class="nobr pc-star">${tr('次の卵に')}${starsHtml(gain.star)}</span>`;
   // チャンスの日も、疲れて負けやすいのは同じ（前はチャンスの文と入れかわって、見えなかった。D400）
   const notes = [chance ? chanceText(event, card.training, mate) : '', tr(PLAN_NOTE[card.plan])].map((x) => x && `<span class="pc-note">${x}</span>`);
-  const tag = chance ? `<span class="tag yellow dot" data-chance="${event.kind}">${tr('チャンス')}</span>` : '';
-  return `<button type="button" class="plan-card ${card.plan}" data-plan="${card.plan}">
+  const aims = card.plan === 'drill' && goal ? aimButtonsHtml(goal, event) : '';
+  const tag = chance && !aims ? `<span class="tag yellow dot" data-chance="${event.kind}">${tr('チャンス')}</span>` : '';
+  const [open, close] = aims ? ['div', 'div'] : ['button type="button"', 'button'];
+  return `<${open} class="plan-card ${card.plan}" data-plan="${card.plan}">
     <span class="pc-head">${px(PLAN_ICON[card.plan], 2)}<b class="dot">${planName(card)}</b>${tag}${fit}</span>
     <span class="pc-race">${head}</span>${course}
     <span class="pc-gain dot" data-gain>${gainText(parts)}${star}</span>
-    <span class="pc-foot small">${growHtml(card, chance)}${notes.join('')}</span>${favorite}${risk}</button>`;
+    ${aims}<span class="pc-foot small">${aims ? '' : growHtml(card, chance)}${notes.join('')}</span>${favorite}${risk}</${close}>`;
 }
 
-/** 3枚の札。 */
-export const planCardsHtml = (cards: readonly CardParts[], event: Practice | null, mate: Mate | null): string =>
-  `<div class="plan-cards" data-plans>${cards.map((x) => cardHtml(x, event, mate)).join('')}</div>`;
+/** 3枚の札（版25からは、上に「今日の G1」の帯。goal は、版24までの卵と、最後の1戦では null）。 */
+export const planCardsHtml = (cards: readonly CardParts[], event: Practice | null, mate: Mate | null, goal: Goal | null = null): string =>
+  `${goal ? goalStripHtml(goal) : ''}<div class="plan-cards" data-plans>${cards.map((x) => cardHtml(x, event, mate, goal)).join('')}</div>`;
+
+/** 札（きたえるは、中の区間）を1つ押したら、ほかの札をしまって choose に渡す。1回だけ。 */
+export function bindPlans(root: HTMLElement, choose: (plan: string, aim?: Section) => void): void {
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>('button[data-plan], [data-aim]')];
+  for (const button of buttons)
+    button.addEventListener('click', () => {
+      const card = button.closest<HTMLElement>('[data-plan]')!;
+      for (const x of root.querySelectorAll('[data-plan]')) x.classList.toggle('simple-hide', x !== card);
+      for (const x of buttons) x.disabled = true;
+      if (button.dataset.aim) button.setAttribute('aria-pressed', 'true');
+      choose(card.dataset.plan!, button.dataset.aim as Section | undefined);
+    });
+}
 
 /** 調教のあとのひとこと（どの札で、どの出来事だったか）。 */
 export function planFeel(plan: Plan | undefined, s: Section, event: Practice | null, mate: Mate | null): string {
   const section = tr(SECTION_LABEL[s]);
   if (!plan) return tr('{s}が少し身についた', { s: section });
   if (plan !== 'drill') return tr('{s}が少し伸びた', { s: section });
-  if (!event) return tr('{s}が大きく伸びた！', { s: section });
+  if (!event || !chanceAt(event, s)) return tr('{s}が大きく伸びた！', { s: section });
   return event.kind === 'kotsu'
     ? tr('コツをつかんだ！ {s}がぐんと伸びた', { s: section })
     : tr('{name}と競り合って、{s}がぐんと伸びた', { name: esc(mate?.name ?? ''), s: section });

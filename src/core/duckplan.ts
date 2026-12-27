@@ -12,6 +12,7 @@ import {
   BASE_FOODS,
   FOOD_SECTION,
   NEW_FOODS_V3,
+  SECTIONS,
   finalName,
   G1_LINE,
   advance,
@@ -35,7 +36,7 @@ import type { Plan } from './duckplanrules.ts';
 import { tailRun } from './streak.ts';
 import { hasTrio, TRIO_GRADES } from './duckgrades.ts';
 import { g1Run, isG1 } from './duckg1run.ts';
-import { PLAN_RULES, QUALIFY_RULES } from './duckrules.ts';
+import { AIM_RULES, PLAN_RULES, QUALIFY_RULES } from './duckrules.ts';
 
 /** 出走前の札の1枚。 */
 export interface PlanCard {
@@ -123,6 +124,13 @@ export function planCards(c: Career, key: string, cup = false): PlanCard[] {
   ];
 }
 
+/** 「きたえる」の札で、その区間を選んだときの中身（エサも、その区間に合わせる。版25。D415）。 */
+export const aimed = (c: Career, card: PlanCard, training: Section): PlanCard => ({ ...card, training, food: drillFood(c, card.race, training) });
+
+/** 札から選べる中身のぜんぶ。版25からの「きたえる」は、陸・水・空の3通り。 */
+export const planChoices = (c: Career, cards: readonly PlanCard[]): PlanCard[] =>
+  cards.flatMap((d) => (d.plan === 'drill' && rulesOf(c) >= AIM_RULES ? SECTIONS.map((s) => aimed(c, d, s)) : [d]));
+
 /** 人のカモの相手をさがすクラス（札のレースのクラス。G2 は重賞）。 */
 export function fieldStage(c: Career, race: RaceOption): Stage {
   const stage = race.grade ?? c.stage;
@@ -132,7 +140,7 @@ export function fieldStage(c: Career, race: RaceOption): Stage {
 /** 送られた手順が、いま選べる札のどれかと同じ中身か（サーバーで確かめる）。 */
 export function isPlanned(c: Career, key: string, x: { plan?: unknown; option?: unknown; training?: unknown; food?: unknown }): boolean {
   const cards = [...planCards(c, key), ...(hasKamoCupTicket(c) ? planCards(c, key, true) : [])];
-  return cards.some((d) => d.plan === x.plan && d.option === x.option && d.training === x.training && d.food === x.food);
+  return planChoices(c, cards).some((d) => d.plan === x.plan && d.option === x.option && d.training === x.training && d.food === x.food);
 }
 
 /** 札のレースに勝ったときのごほうび（画面の札に出す）。 */

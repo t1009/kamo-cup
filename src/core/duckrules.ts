@@ -8,7 +8,7 @@
  * 新しい決まりのコードは `rulesOf(c) >= 2` のように版で分ける（古い版のコードは、その版の週がすべて終わるまで消さない）。
  */
 /** 1日の長さ（ミリ秒）と、日付の文字列（YYYY-MM-DD）の長さ。 */
-const DAY_MS = 86_400e3;
+export const DAY_MS = 86_400e3;
 const DATE_LEN = 10;
 
 /** クラスごとの短い距離（コース・ペース・わざの覚え方・イベントの週）になる決まりの版（D390）。 */
@@ -35,6 +35,8 @@ export const YOUNG_RULES = 22;
 export const STAR_RULES = 23;
 /** G1 には、G3 の1着か G2 の2着以内で出られる決まりの版（D410）。 */
 export const QUALIFY_RULES = 24;
+/** きたえる区間を自分で選び、今日の G1 のコースが決まっている版（D415）。 */
+export const AIM_RULES = 25;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -91,6 +93,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: STAR_RULES, from: '2026-12-27' },
   // 版24（D410）: 8戦目までの「いきなり G1」と、賞金をためて G1 をやめる。G3 の1着か G2 の2着以内で G1 へ。G1 に出られるカモの札は、いつも G2・G3・G1
   { version: QUALIFY_RULES, from: '2026-12-27' },
+  // 版25（D415）: きたえる区間を自分で選ぶ。その日の G1 はどれも同じコースで、そこに出る区間をきたえると、G1 でだけ速くなる（G1 の仕上げ）
+  { version: AIM_RULES, from: '2026-12-28' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;
@@ -106,6 +110,8 @@ export function rulesFrom(version: number): string {
   if (!r) throw new Error(`決まりの版 ${String(version)} はない`);
   return r.from;
 }
+/** 次の日（YYYY-MM-DD）。 */
+export const nextDay = (date: string): string => new Date(Date.parse(`${date}T00:00:00Z`) + DAY_MS).toISOString().slice(0, DATE_LEN);
 /** その版が始まる前の日（ひとつ前の版の、最後の日）。 */
 export function dayBeforeRules(version: number): string {
   return new Date(Date.parse(`${rulesFrom(version)}T00:00:00Z`) - DAY_MS).toISOString().slice(0, DATE_LEN);

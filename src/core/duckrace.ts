@@ -2875,7 +2875,7 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     // レースの種（展開と CPU の相手）は人ごと。コース・天気・レース名・G2 の位置だけ全員おなじにして、上位の人の手順をそっくりまねても同じ結果にならないようにする（D117）
     out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${card}:${k}`), going: goingOf(c.date) });
   }
-  if (planned) setPlannedGrades(c.stage, out, rulesOf(c), no);
+  if (planned) setPlannedGrades(c.stage, out, c.date, no);
   // 重賞: 3つのうち1つが G2（相手が強く、勝てば G1 にすぐ届く）、ほかは G3（D112）
   else if (c.stage === 'junkessho') {
     const g2 = Math.floor(rng(hashSeed(`grade:${card}`))() * out.length);
@@ -3248,7 +3248,7 @@ function trainGrowth(c: Career, rec: RaceRecord): { ability: Ability; marks: Pic
   const eventGrow = practiceGrow(event, rec.training);
   const boost = drilled && eventGrow === 1 && boostAt(c, rec.training);
   const usual = boost ? BOOST.mult : eventGrow;
-  const surprise = rec.plan ? planGrow(rec.plan, usual > 1) : usual;
+  const surprise = rec.plan ? planGrow(rec.plan, usual > 1, rulesOf(c)) : usual;
   let ability = grow(c.ability, rec.training, foodGrow(c.date, rec.food, rec.training) * typeGrow * surprise, rulesOf(c) >= WEAK_RULES);
   // 版12: 木の実は、調教と別に、どの区間も伸びる（D388）
   const spread = foodSpread(rulesOf(c), rec.food);

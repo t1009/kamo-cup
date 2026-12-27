@@ -7,7 +7,7 @@ import { howNest, howPlan } from './how-plan.ts';
 import { howGraded, howLastRace, howRetire } from './how-rules.ts';
 export { eggIntro } from './how-rules.ts';
 import { PRACTICE_RULES } from '../../core/duckpractice.ts';
-import { CLASS_COURSES_RULES, GROWTH_PEAK_RULES, LADDER_RULES, PLAN_RULES, RULES_LATEST, rulesFor, YOUNG_RULES } from '../../core/duckrules.ts';
+import { AIM_RULES, CLASS_COURSES_RULES, GROWTH_PEAK_RULES, LADDER_RULES, PLAN_RULES, RULES_LATEST, rulesFor, YOUNG_RULES } from '../../core/duckrules.ts';
 import { WAZA50_RULES } from '../../core/duckwaza.ts';
 import { GRADED_OUT_STREAK, gradedStreakRule } from '../../core/duckretire.ts';
 import { t as tr } from './i18n.ts';
@@ -104,7 +104,9 @@ export function eggTips(date: string): string {
   if (v19On(date)) {
     const lines = [
       tr('札を1枚えらび、作戦を1つ押すと出走。札には、勝ったら何がもらえるかが書いてある'),
-      tr('「きたえる」は、苦手な区間が大きく伸びる。「チャンス」の日はもっと伸びる'),
+      rulesFor(date) >= AIM_RULES
+        ? tr('「きたえる」は、陸・水・空から選んだ区間が大きく伸びる。今日の G1 に出る区間なら、G1 でも速くなる')
+        : tr('「きたえる」は、苦手な区間が大きく伸びる。「チャンス」の日はもっと伸びる'),
       tr('「格上に挑む」は、相手が強いかわりに、勝てば近道'),
       tr('前に行くカモが多いレースは「後ろから」、いなければ「前へ」'),
       tr('引退すると、得意が決まった卵が巣に残る。重賞・G1 を勝つと星がつく'),

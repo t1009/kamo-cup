@@ -52,6 +52,10 @@ const result = (place: number, over: Partial<RaceResult> = {}): Pick<RaceResult,
 const reason = (mine: Parameters<typeof field>[0], place: number, over: Partial<RaceResult> = {}, course: Course = COURSE) =>
   placeReason(field(mine), result(place, over), 0, course, 'hare');
 
+/** 調子 0.25 のカモが、そのうち polish だけ仕上げでもらっていたときの、まとめ。 */
+const said = (power: number, place: number, polish: number) =>
+  placeReason(field({ power, cond: 0.25 }), result(place), 0, COURSE, 'hare', null, { polish }).fact;
+
 /** 力も調子もまんなかのカモが、tactic で pace のレースを走ったときの、作戦の見立て。 */
 const level = (tactic: Tactic, pace: RaceResult['pace']) => reason({ ...MID, tactic }, 3, { pace }).tactic;
 
@@ -152,6 +156,20 @@ describe('まとめの1行（D392）', () => {
     expect(detail({ effects: [{ i: 0, kind: 'maigo', from: 5, to: 9 }] }, 'jizai')).toBe('力はあった。道に迷って、足が止まった');
     expect(detail({ pace: 'high' }, 'nige')).toBe('力はあった。前の争いに加わって、力を使いすぎた');
     expect(detail({ pace: 'slow' }, 'oikomi')).toBe('力はあった。ゆっくりの流れで、前のカモに逃げきられた');
+  });
+
+  it('G1 の仕上げのおかげで調子が上のほうになったら、調子のよさではなく、仕上げが効いたと言う（D415）', () => {
+    expect([said(9, 1, 0.165), said(5, 1, 0.165), said(1, 2, 0.165)]).toEqual([
+      'G1 の仕上げが効いて勝てた',
+      'G1 の仕上げが効いて勝てた',
+      '力は足りなくても、G1 の仕上げが効いて上位に入った',
+    ]);
+    // 仕上げがなくても調子が上のほうなら、いつものわけ
+    expect([said(9, 1, 0.055), said(5, 1, 0), said(1, 2, 0)]).toEqual([
+      '力も調子も上だった',
+      '今日は調子のよさで勝てた',
+      '力は足りなくても、調子のよさで上位に入った',
+    ]);
   });
 
   it('やる気が低くて調子が悪かったら、やる気の話をする（D400）', () => {

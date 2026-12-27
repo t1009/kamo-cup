@@ -5,6 +5,7 @@
 import { nestEggOf, starsOf, type NestEgg, type Stars } from '../../core/ducknest.ts';
 import { SECTION_LABEL, type Career, type RaceRecord, type Section } from '../../core/duckrace.ts';
 import { esc, px } from '../ui.ts';
+import { dayGoalHtml } from './goal-view.ts';
 import { t as tr } from './i18n.ts';
 
 /** 卵の星の数のいちばん上。 */
@@ -58,7 +59,7 @@ export function nestGainHtml(c: Career, nextStreak: number, duckPicture: string)
     <b class="dot">${tr('{egg}が巣に入りました', { egg: eggName(egg) })}</b>
     <div class="small hit">${tr('次の卵を割るとき、すぐ使えます')}</div>
     <div class="small">${text}</div>
-    <div class="small hit">${tr('明日も走ると、連続{n}日', { n: nextStreak })}</div></div></section>`;
+    <div class="small hit">${tr('明日も走ると、連続{n}日', { n: nextStreak })}</div></div></section>${dayGoalHtml('tomorrow', c.date)}`;
 }
 
 /** 走っている途中でやめる人への「明日、このカモの卵が巣に入る」の1行。 */

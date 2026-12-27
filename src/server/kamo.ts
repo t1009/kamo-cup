@@ -42,6 +42,7 @@ import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceCapOn, raceGapOn,
 import { careerTitle } from '../core/ducktitle.ts';
 import { wazaCardOf } from '../core/duckwaza.ts';
 import { careerHead, playTurn, validChoice, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
+import { polishCond } from '../core/duckgoal.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { decoOf } from '../core/duckshop.ts';
 import { credit, dressFor, equipOf, prizeCredited } from './kamowallet.ts';
@@ -244,7 +245,7 @@ export function replayTurns(
       const want = fixed?.title === LAST_RACE_TITLE ? 'maiden' : 'kessho';
       if (!fixed || c.stage !== want) throw new GameError('G1 の組の記録が見つかりません');
     }
-    const stage = c.stage;
+    const { stage } = c;
     const out = playTurn(c, key, choice, false, rivals, fixed);
     // 図鑑には生まれつきの見た目で数える（出走表には持ち主のかぶりものをかぶった番号が入る。D217）
     for (const e of out.prep.field) looks.add(bornLook(e.look));
@@ -262,7 +263,8 @@ export function replayTurns(
         name: me.name,
         look: me.look,
         ability: withoutFoodMarks(me.ability),
-        cond: me.cond,
+        // G1 の仕上げは、相手になったときには入れない（ほかの日の G1 はコースがちがう。同じ日の相手にも足さず、仕上げは自分だけの強みにする。D415）
+        cond: me.cond - polishCond(c, out.prep.option),
         tactic: me.tactic ?? 'jizai',
         ...(me.waza?.length ? { waza: me.waza } : {}),
         ...(me.kuse?.length ? { kuse: me.kuse } : {}),

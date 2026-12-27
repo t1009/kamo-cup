@@ -2,15 +2,18 @@
  * 3枚の札のレースの格（決まりの版19。D397）と、G1 に出られる決まり（版24。D410。持ち主の「G1に毎回挑めちゃうとG3,G2の価値がない」）。
  * duckrace.ts から読むので、ここからは読み込まない。
  */
+import type { Course } from './duckcourse.ts';
+import { g1CourseOf } from './duckgoal.ts';
 import type { Plan } from './duckplanrules.ts';
 import { G1_LINE } from './duckprize.ts';
-import { QUALIFY_RULES, YOUNG_RULES } from './duckrules.ts';
+import { AIM_RULES, QUALIFY_RULES, rulesFor, YOUNG_RULES } from './duckrules.ts';
 import { YOUNG_RACES } from './duckyoung.ts';
 
 /** 札のレースの格。 */
 type Grade = 'yosen' | 'junkessho' | 'g2' | 'kessho';
 /** 格を決めるレース（duckrace.ts の RaceOption）。 */
 interface Graded {
+  course: Course;
   grade?: Grade;
   up?: true;
 }
@@ -41,13 +44,26 @@ export function reachesG1(rules: number, earn: number, grade: string, place: num
   return earn >= G1_LINE || (grade === 'kessho' && place === 1);
 }
 
+/** 今日の G1 のコースにする（版25。D415）。ほかの札が同じコースなら、もとの G1 のコースと入れかえる。 */
+function setTodaysG1(out: Graded[], date: string): void {
+  const g1 = out.find((o) => o.grade === 'kessho');
+  if (!g1) return;
+  const today = g1CourseOf(date);
+  const same = out.find((o) => o !== g1 && o.course.id === today.id);
+  if (same) same.course = g1.course;
+  g1.course = today;
+}
+
 /**
  * 3枚の札のレースの格を決める。2つがいまのクラス、3つ目が格上（版23までの G1 のクラスは上がないので、ひとつ下の G3）。
+ * @param date 卵の日
  * @param raced そこまでに走った数
  */
-export function setPlannedGrades(stage: string, out: Graded[], rules: number, raced: number): void {
+export function setPlannedGrades(stage: string, out: Graded[], date: string, raced: number): void {
+  const rules = rulesFor(date);
   if (hasTrio(rules, stage)) {
     for (const [k, [, grade]] of TRIO_GRADES.entries()) out[k]!.grade = grade;
+    if (rules >= AIM_RULES) setTodaysG1(out, date);
     return;
   }
   if (stage === 'junkessho' || stage === 'kessho') for (const o of out) o.grade = stage;

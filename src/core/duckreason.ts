@@ -71,6 +71,8 @@ export interface ReasonMore {
   drilled?: boolean;
   /** 走る前のやる気が低かったか。 */
   gloomy?: boolean;
+  /** 調子のうち、G1 の仕上げでもらった分（D415）。 */
+  polish?: number;
 }
 
 /** よかった・ふつう・悪かったの3つに分ける（6羽なら2羽ずつ、8羽・10羽なら上と下が3羽ずつ）。 */
@@ -81,7 +83,7 @@ const LUCK_FACTS: ReadonlySet<FactKey> = new Set(['lackForm', 'badForm']);
 /** わけがそのまま次の一手につながるもの（きたえた疲れ・やる気）。 */
 const DIRECT_TIP: Partial<Record<FactKey, TipKey>> = { tired: 'rest', gloomy: 'cheer' };
 /** 力が足りないとまとめたとき（調教か、コースの話をする）。 */
-const TRAIN_FACTS: ReadonlySet<FactKey> = new Set(['upForm', 'upFlow', 'lackBoth', 'lackPower', 'middle', 'formOnly']);
+const TRAIN_FACTS: ReadonlySet<FactKey> = new Set(['upForm', 'upPolish', 'upFlow', 'lackBoth', 'lackPower', 'middle', 'formOnly']);
 
 /** 途中で足が止まる出来事（パンくず・迷子・スリップ・突風）。追い風の突風と、ただの汗は入らない（slowedByEffect）。 */
 const SLOWED: ReadonlySet<EffectKind> = new Set(['pan', 'maigo', 'slip', 'gust']);
@@ -197,6 +199,12 @@ function formFact({ more, forms, me }: Pick<Lost, 'more' | 'forms' | 'me'>): Fac
   return more.gloomy ? 'gloomy' : undefined;
 }
 
+/** 調子が上のほうだったのは、G1 の仕上げのおかげか（仕上げの分を引くと、上のほうではなくなるか）。 */
+function byPolish({ more, forms, me }: Pick<Lost, 'more' | 'forms' | 'me'>): boolean {
+  if (!more.polish || rankOf(forms, me).level !== 'good') return false;
+  return rankOf(forms.with(me, (forms[me] ?? 0) - more.polish), me).level !== 'good';
+}
+
 /** 負けたわけを探すのに使うもの。 */
 interface Lost {
   field: readonly Entrant[];
@@ -245,7 +253,8 @@ function stateReason(lost: Lost): Found {
   const { result, me, course, training, base } = lost;
   const { power, form, seed } = base;
   const place = levelOf(result.order.indexOf(me) + 1, base.size);
-  const key = (power.level === 'bad' ? undefined : formFact(lost)) ?? loseFact(power.level, form.level, place);
+  const plain = (power.level === 'bad' ? undefined : formFact(lost)) ?? loseFact(power.level, form.level, place);
+  const key = plain === 'upForm' && byPolish(lost) ? 'upPolish' : plain;
   const direct = LUCK_FACTS.has(key) ? 'luck' : DIRECT_TIP[key];
   if (direct) return { fact: FACT[key], tip: { text: TIP[direct] } };
   const tip = (TRAIN_FACTS.has(key) ? slowestStep(result, me, course, training) : undefined) ?? { text: TIP.keep };
@@ -286,7 +295,7 @@ export function placeReason(
   const pace = result.pace ?? 'mid';
   const place = result.order.indexOf(me) + 1;
   const base = { size: field.length, power, form, ...tacticRow(result, me, place, ran), ran, pace, words: {}, seed: more.seed ?? 0 };
-  if (place === 1) return { ...base, fact: FACT[winFact(power.level, form.level, base.tactic)] };
+  if (place === 1) return { ...base, fact: FACT[byPolish({ more, forms, me }) ? 'winPolish' : winFact(power.level, form.level, base.tactic)] };
   const lost: Lost = { field, result, me, course, training, more, powers, forms, base };
   return { ...base, ...(causeReason(lost) ?? stateReason(lost)) };
 }

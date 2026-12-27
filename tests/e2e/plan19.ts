@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { nestEggOf, starsOf } from '../../src/core/ducknest.ts';
 import { newCareer, type Career } from '../../src/core/duckrace.ts';
-import { PLAN_RULES, rulesFrom } from '../../src/core/duckrules.ts';
+import { AIM_RULES, rulesFrom } from '../../src/core/duckrules.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { kamoKey } from '../../src/server/kamo.ts';
 import { favoriteFlow } from './favorite20.ts';
@@ -16,6 +16,9 @@ import { BASE, addClock, jstDay, launchBrowser, noOverflow, say } from './kit.ts
 
 /** 札の数。 */
 const CARDS = 3;
+/** きたえる区間のボタンの数（陸・水・空）と、指で押しやすい高さ（px）。 */
+const SECTION_BUTTONS = 3;
+const TOUCH_MIN = 44;
 /** 出走表の相手の数（6羽立ての、自分のほか）。 */
 const RIVALS = 5;
 /** 着順のわけの行の数（D392）。 */
@@ -29,9 +32,9 @@ async function shot(page: Page, name: string): Promise<void> {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}-${String(width)}.png`, fullPage: true });
 }
 
-/** 版19の日の朝10時より前なら、そこへ時計を進める。 */
+/** 札で区間を選べる版25（D415）の日の朝10時より前なら、そこへ時計を進める。 */
 async function toPlanDay(): Promise<void> {
-  const from = Date.parse(`${rulesFrom(PLAN_RULES)}T10:00:00+09:00`);
+  const from = Date.parse(`${rulesFrom(AIM_RULES)}T10:00:00+09:00`);
   await addClock(from - (await addClock(0)));
 }
 
@@ -98,21 +101,32 @@ async function planFlow(width: number): Promise<void> {
   assert.equal(await page.locator('[data-t]:visible, [data-f]:visible, [data-o]:visible').count(), 0, 'レース・調教・エサの札が出ている');
   for (const text of await page.locator('[data-plan] [data-gain]').allTextContents()) assert.match(text, /勝つと/, `ごほうびの行がない: ${text}`);
   assert.ok(
-    Number(await page.getAttribute('[data-plan="drill"] [data-grow]', 'data-grow')) >
+    Number(await page.locator('[data-plan="drill"] [data-grow]').first().getAttribute('data-grow')) >
       Number(await page.getAttribute('[data-plan="win"] [data-grow]', 'data-grow')),
   );
   // 2戦目は、突発の出来事（コツの日か併せ鴨。D388）が必ず起きる
-  assert.equal(await page.locator('[data-plan="drill"] [data-chance]').count(), 1, 'きたえるの札に「チャンス」がない');
+  const chances = await page.locator('[data-plan="drill"] [data-chance]').count();
+  assert.ok(chances === 1 || chances === SECTION_BUTTONS, `「チャンス」の付いた区間の数がおかしい: ${String(chances)}`);
+  // 今日の G1 と、きたえる区間のボタン（D415）
+  assert.equal(await page.getAttribute('[data-goal] [data-polish]', 'data-polish'), '0');
+  assert.equal(await page.locator('[data-plan="drill"] [data-aim]').count(), SECTION_BUTTONS);
+  for (const button of await page.locator('[data-aim]').all()) assert.ok((await button.boundingBox())!.height >= TOUCH_MIN, '区間のボタンが小さい');
   assert.match((await page.textContent('[data-nest-strip]')) ?? '', /次の卵.*重賞を勝つ/s, '次の卵の帯がない');
   await noOverflow(page, `3枚の札（${String(width)}px）`);
   await shot(page, 'plan-cards');
-  await page.click('[data-plan="drill"]');
+  // きたえるの札そのものは、押しても決まらない。チャンスの付いた区間を押す
+  await page.click('[data-plan="drill"] .pc-head');
+  assert.equal(await page.locator('[data-plan]:visible').count(), CARDS);
+  const chance = page.locator('[data-aim]:has([data-chance])').first();
+  const goal = (await chance.textContent())!.includes('G1 仕上げ');
+  await chance.click();
   await page.waitForFunction(() => {
     const box = document.querySelector('[data-mini-train]:not(.hide)')?.getBoundingClientRect();
     return box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight;
   });
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   assert.match((await page.textContent('[data-feel-train]')) ?? '', /ぐんと伸びた/);
+  assert.equal(await page.locator('[data-feel-train] [data-polish-news]').count(), goal ? 1 : 0, 'G1 の仕上げの知らせが、押した区間と合わない');
   // 作戦: 3つのボタン（大逃げは、条件がそろったときだけ足す）。押すまで走らない
   await page.waitForSelector('[data-sides]', { timeout: 30_000 });
   for (const side of ['front', 'middle', 'back']) assert.equal(await page.locator(`[data-side="${side}"]`).count(), 1);
@@ -188,11 +202,13 @@ async function nestFlow(width: number): Promise<void> {
     (await page.textContent('[data-nest-gain]')) ?? '',
     new RegExp(`${name}が巣に入りました.*すぐ使えます.*いちばん得意.*星${String(egg.stars)}つぶん`, 's'),
   );
+  assert.equal(await page.locator('[data-goal-day="tomorrow"]').count(), 1, '引退のあとに、明日の G1 がない');
   await noOverflow(page, `もらえる卵（${String(width)}px）`);
   await shot(page, 'nest-gain');
   // その日のうちに、次の卵として割れる（D408）
   await page.click('[data-next-egg]');
   await page.waitForSelector('[data-nest]', { timeout: 30_000 });
+  assert.equal(await page.locator('[data-goal-day="today"]').count(), 1, '次の卵を選ぶ画面に、今日の G1 がない');
   // はじめは、星のいちばん多い巣の卵。ふつうの卵にも変えられる
   const picked = page.locator('[data-nest-egg][aria-pressed="true"]');
   assert.match((await picked.textContent()) ?? '', new RegExp(`${name}.*タマゴ丸が残した卵`, 's'));
