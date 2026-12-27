@@ -12,6 +12,8 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      // 公開しない文書と、その中の撮影の道具（別の git。tsconfig にも入れていない）
+      'docs/**',
       'src/generated/**',
       'node_modules/**',
       '.wrangler/**',
