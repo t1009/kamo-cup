@@ -4,6 +4,7 @@
  * 能力（得意の強さ）と調子は、走りから読み当てるものなので出さない。
  */
 import { esc, px } from '../ui.ts';
+import { arrowHtml } from './arrow.ts';
 import { t as tr } from './i18n.ts';
 import { TRUST_MAX } from '../../core/duckmemo.ts';
 import {
@@ -20,17 +21,19 @@ import {
 } from '../../core/duckrace.ts';
 import { tailRun } from '../../core/streak.ts';
 
-/** やる気の段ごとの矢印（顔のかわりに色と矢印）。 */
-const MOT_ARROW: Record<Motivation, string> = { [-2]: '↓↓', [-1]: '↓', 0: '→', 1: '↑', 2: '↑↑' };
+/** やる気の印の倍率と、絶不調（-2）を1番にする足し算（assets/sprites/yaruki-1〜5.json）。 */
+const MOT_SCALE = 2;
+const MOT_FIRST = 3;
 
-/** やる気の札（5段階。顔のかわりに色と矢印）。 */
+/** やる気の札（5段階。やる気があるほど、焚き火の火が大きい。前は文字の「↑↑」だった。D420）。 */
 export function motivationTag(m: Motivation): string {
-  return `<span class="mot m${m + 2} dot">${MOT_ARROW[m]} ${tr(MOTIVATION_LABEL[m])}</span>`;
+  const fire = px(`yaruki-${String(m + MOT_FIRST)}`, MOT_SCALE);
+  return `<span class="mot m${m + 2} dot"><span class="mot-fire" aria-hidden="true">${fire}</span>${tr(MOTIVATION_LABEL[m])}</span>`;
 }
 
-/** やる気が動いた印（HTML。上がったら UP!、下がったら ↓。同じなら空）。 */
+/** やる気が動いた印（HTML。上がったら UP!、下がったら下向きの矢印。同じなら空）。 */
 export function moodMark(before: number, after: number): string {
-  const [kind, mark] = after > before ? ['up', 'UP!'] : ['down', '↓'];
+  const [kind, mark] = after > before ? ['up', 'UP!'] : ['down', arrowHtml(-1)];
   return after === before ? '' : `<span class="mot-change ${kind} dot">${mark}</span>`;
 }
 

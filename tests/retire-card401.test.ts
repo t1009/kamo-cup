@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { renderKamoCard, renderKamoCardTall, KAMO_CARD_H, KAMO_CARD_W, type KamoCardData } from '../src/pixel/kamo-card.ts';
 import type { Raster } from '../src/pixel/raster.ts';
 import { recordParts } from '../src/core/duckrace.ts';
+import { WAZA_NAME } from '../src/core/duckwaza.ts';
 import { toEnglish } from '../src/web/duck/trx.ts';
 
 const CARD: KamoCardData = {
@@ -31,8 +32,10 @@ const area = (r: Raster, x: number, y: number, w: number, h: number): string =>
   Array.from({ length: h }, (_, k) => r.data.subarray((y + k) * r.w + x, (y + k) * r.w + x + w).join('')).join('/');
 /** 右の列の左はし。 */
 const RIGHT = 488;
+/** 右の列の右どなり（内がわの枠まで）。 */
+const side = (r: Raster): string => area(r, KAMO_CARD_W - 54, 130, 20, 440);
 /** 右の列の右どなり（内がわの枠まで）と、答えの行の下（同じく）。はみ出した字がないかを見る。 */
-const margins = (r: Raster): string[] => [area(r, KAMO_CARD_W - 54, 130, 20, 440), area(r, RIGHT, 576, KAMO_CARD_W - 56 - RIGHT, 20)];
+const margins = (r: Raster): string[] => [side(r), area(r, RIGHT, 576, KAMO_CARD_W - 56 - RIGHT, 20)];
 
 describe('引退カード（D401）', () => {
   it('成長の型が、横にも縦にも載る', () => {
@@ -75,6 +78,15 @@ describe('引退カード（D401）', () => {
           long.push({ ...CARD, en, head: en ? toEnglish(head) : head, races, record: recordParts({ races }, en).head });
         }
     for (const [k, d] of long.entries()) expect(margins(renderKamoCard(d)), String(k)).toEqual(clean);
+  });
+
+  it('どのわざの英語の名前も、2けたの戦績のとなりで、枠にはみ出さない', () => {
+    const clean = side(renderKamoCard({ ...CARD, name: '', title: '', record: '', races: [], head: '', answer: null, readHits: 0 }));
+    const over = Object.values(WAZA_NAME).filter((name) => {
+      const card = { ...CARD, en: true, races: [], title: '', answer: null, record: '20 starts, 10 wins', waza: [toEnglish(name)] };
+      return side(renderKamoCard(card)) !== clean;
+    });
+    expect(over).toEqual([]);
   });
 
   it('同じめずらしさのわざなら、あとから覚えたほう（KAMO CUP で覚える「金のくちばし」がカードに残る）', () => {

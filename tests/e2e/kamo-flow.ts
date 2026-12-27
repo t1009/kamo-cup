@@ -1152,7 +1152,7 @@ async function paceFlow(width: number): Promise<void> {
   await page.click('[data-t-ok]');
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   // エサの効き目を見せる（D333。持ち主の「餌の効能が見えないよね」）: 走りこみを選ぶと、青菜の札に「伸↑」と、合うエサの1行が出る
-  assert.match((await page.textContent('[data-f="aona"] .fx')) ?? '', /伸↑/, '走りこみのあと、青菜の札に「伸↑」がない');
+  assert.match((await page.textContent('[data-f="aona"] .fx .up')) ?? '', /伸/, '走りこみのあと、青菜の札に「伸」が上がる印がない');
   assert.match((await page.textContent('[data-food-fit]')) ?? '', /走りこみに合うエサ：青菜（調教の伸び 40%UP）/, '調教に合うエサの1行がない');
   if (process.env.E2E_SHOTS) await page.locator('[data-step="3"]').screenshot({ path: `${process.env.E2E_SHOTS}/food-fit-${width}.png` });
   await page.click('[data-f="aona"]');
@@ -1177,14 +1177,14 @@ async function paceFlow(width: number): Promise<void> {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/pace-${width}.png`, fullPage: true });
   await page.click('[data-start]');
   await page.waitForSelector('[data-skip]', { timeout: 30_000 });
-  // 実況は3行で消さず、全部残す（D332。持ち主の「3行しか表示されていないのがまずい」）。欄は高さが決まっていて、中でさかのぼれる
-  await page.waitForFunction(() => document.querySelectorAll('[data-talk] .line').length > 3, null, { timeout: 30_000 });
-  const talkBox = await page.evaluate(() => {
-    const el = document.querySelector<HTMLElement>('[data-talk]')!;
-    return { overflow: getComputedStyle(el).overflowY, log: el.getAttribute('role') };
+  // 実況は、絵のすぐ下の帯に大きく1行（D419。持ち主の「字幕が邪魔」「下の実況履歴要るんですか？」。前は D332 の履歴の欄）
+  await page.waitForFunction(() => document.querySelectorAll('[data-caption] .line').length === 1, null, { timeout: 30_000 });
+  const caption = await page.evaluate(() => {
+    const [canvas, band] = ['[data-canvas]', '[data-caption]'].map((q) => document.querySelector(q)!);
+    return { gap: band!.getBoundingClientRect().top - canvas!.getBoundingClientRect().bottom, log: band!.getAttribute('role') };
   });
-  assert.equal(talkBox.overflow, 'auto', '実況の欄が、中でさかのぼれない');
-  assert.equal(talkBox.log, 'log', '実況の欄が log の役割でない');
+  assert.ok(caption.gap >= 0, `実況の帯が、レースの絵に重なっている（${String(caption.gap)}px）`);
+  assert.equal(caption.log, 'log', '実況の帯が log の役割でない');
   await noOverflow(page, `実況の欄（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/talk-${width}.png` });
   await page.click('[data-skip]');

@@ -1,0 +1,20 @@
+{
+  "name": "絶好調",
+  "note": "やる気の印の焚き火（D420）。燃えさかっている。やる気があるほど火が大きい。",
+  "legend": { ".": null, "n": "wood", "b": "bark", "r": "red", "o": "orange", "y": "yellow", "w": "white" },
+  "rows": [
+    ".....r...r.",
+    ".r..rr.....",
+    "....rrr.r..",
+    ".r.rrorrr..",
+    ".rrroorrr..",
+    ".rrooyorrr.",
+    "rrooyyoorrr",
+    "rroyywyyorr",
+    "rroywwwyorr",
+    "rroywwwyorr",
+    ".nn.....nn.",
+    "nbbnnnnnbbn",
+    ".bb.bbb.bb."
+  ]
+}

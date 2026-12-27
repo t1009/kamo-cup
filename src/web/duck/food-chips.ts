@@ -15,16 +15,17 @@ import {
   type Food,
   type Weather,
 } from '../../core/duckrace.ts';
+import { arrowHtml } from './arrow.ts';
 import { t as tr } from './i18n.ts';
 
 /** 効き目の並び（速＝今日の速さ・伸＝能力の伸び・気＝やる気・信＝信頼。数は矢印の数、マイナスは下がる。D163・D196）。 */
 export type Fx = ['速' | '伸' | '気' | '信', number][];
 
-/** 効き目の印（「速↑ 伸↑」）。 */
+/** 効き目の印（「速」「伸」と、上がる・下がるの矢印の絵。D420）。 */
 export function fxHtml(fx: Fx): string {
   return fx
     .filter(([, v]) => v !== 0)
-    .map(([k, v]) => `<i class="${v > 0 ? 'up' : 'down'}">${tr(k)}${v > 0 ? '↑'.repeat(v) : '↓'.repeat(-v)}</i>`)
+    .map(([k, v]) => `<i class="${v > 0 ? 'up' : 'down'}">${tr(k)}${arrowHtml(v)}</i>`)
     .join('');
 }
 

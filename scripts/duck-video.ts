@@ -272,7 +272,7 @@ async function raceTurn(p: Page, st: TurnChoice, opts: { slow: boolean; full: bo
     // ゴールの瞬間（実況に1着のゴール〔ducktalk の TALK_GOAL〕か、見せ場のカットインが出たとき）
     await p
       .waitForFunction(
-        () => /1着|ゴールイン/.test(document.querySelector('[data-talk]')?.textContent ?? '') || !!document.querySelector('[data-cut]:not(.hide)'),
+        () => /1着|ゴールイン/.test(document.querySelector('[data-caption]')?.textContent ?? '') || !!document.querySelector('[data-cut]:not(.hide)'),
         undefined,
         {
           timeout: 120_000,

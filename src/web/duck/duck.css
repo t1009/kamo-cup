@@ -232,41 +232,81 @@ table.splits td.best {
 .hide {
   display: none !important;
 }
-/* 実況の欄（D332）: 行は消さずに積み、高さを決めて中でさかのぼれる。高さは4行半（半分見える行で、続きがあると分かる） */
-.talk {
-  margin: 10px 16px 0;
-  height: 172px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-top: 2px solid var(--stone);
-  border-bottom: 2px solid var(--stone);
-}
-/* 背の低い画面では3行半にして、下のボタンが画面に残るように */
-@media (max-height: 700px) {
-  .talk {
-    height: 134px;
-  }
-}
-.talk .line {
-  display: grid;
-  grid-template-columns: 36px 1fr;
-  gap: 8px;
+/* いまの実況（D419）: 絵のすぐ下の帯に、大きく1行。絵には重ねない。3行分の高さをいつもとり、行の長さが変わっても下のボタンが動かないようにする */
+.caption {
+  display: flex;
   align-items: center;
-  font-size: 14px;
-  padding: 3px 0;
+  min-height: 88px;
+  padding: 4px 12px;
+  background: var(--ink);
+  border-bottom: 4px solid var(--yellow);
 }
-/* ハプニングの実況の札（D198） */
-.talk .hap-tag {
+.caption:has(.hap) {
+  border-bottom-color: var(--red);
+}
+.caption .line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--white);
+  font-family: 'DotGothic16', monospace;
+  font-size: 20px;
+  line-height: 1.25;
+}
+/* ハプニングの札は赤い「！」だけ（行を短く。色だけに頼らない）。「ハプニング」の字は、読み上げのために残す。覚醒は金の札 */
+.caption .hap-tag {
   display: inline-block;
   margin-right: 6px;
-  padding: 0 4px;
-  font-size: 11px;
-  color: var(--white);
+  padding: 0 6px;
   background: var(--red);
+  color: var(--white);
 }
-/* 実況の古い行は字を灰に（半透明にするとキャラの絵まで薄くなり、パレットにない色が出る。D176） */
-.talk .line + .line {
-  color: var(--stone);
+.caption .hap-tag:not(.gold) {
+  padding: 0 2px;
+  font-size: 0;
+}
+.caption .hap-tag:not(.gold)::before {
+  content: '！';
+  content: '！' / '';
+  font-size: 18px;
+}
+.caption .hap-tag.gold {
+  background: var(--yellow);
+  color: var(--ink);
+}
+/* 寄った絵の札（先頭・1着。D419） */
+.shot-tag {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-right: 10px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 18px;
+}
+.shot-tag b {
+  padding: 2px 8px;
+  background: var(--red);
+  font-weight: 400;
+}
+.shot-tag[data-kind='winner'] b {
+  background: var(--yellow);
+  color: var(--ink);
+}
+@media (width < 360px) {
+  .caption .line {
+    font-size: 18px;
+  }
+}
+@media (width >= 700px) {
+  .caption .line,
+  .shot-tag {
+    font-size: 26px;
+  }
 }
 
 /* 戦績の帯 */
@@ -722,9 +762,22 @@ table.splits td.best {
   justify-content: center;
 }
 .mot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 16px;
-  padding: 1px 8px;
+  padding: 3px 8px;
   background: var(--ink);
+}
+/* やる気の焚き火と、上がる・下がるの矢印（D420） */
+.mot-fire .px,
+.ya {
+  display: inline-flex;
+}
+.ya {
+  gap: 2px;
+  vertical-align: -1px;
+  margin-left: 2px;
 }
 /* 絶好調: 字は黄色（黒い地の赤い字は、色の見分けにくい人に読みにくい。D248）。枠は赤のまま */
 .mot.m4 {
@@ -3732,10 +3785,6 @@ div.plan-card {
   background: var(--sea);
   color: var(--white);
   opacity: 1;
-}
-.talk .hap-tag.gold {
-  background: var(--yellow);
-  color: var(--ink);
 }
 
 /* 大化け（D418）: メーターが順にのびて、5段を突き抜ける */

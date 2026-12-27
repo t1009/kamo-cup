@@ -156,7 +156,7 @@ async function toPaddock(p: Page): Promise<void> {
 /** レースの絵で、1着がゴールした時刻に印を残す（実況に1着のゴールが出たとき。rec-marks.ts の GOAL_TALK）。とれなければすぐ止める（前は言うだけで、5分ほど撮ってから止まった。6回目のレビュー）。 */
 async function markGoal(s: Session, name: string): Promise<void> {
   await s.page
-    .waitForFunction((pattern) => new RegExp(pattern).test(document.querySelector('[data-talk]')?.textContent ?? ''), GOAL_TALK.source, {
+    .waitForFunction((pattern) => new RegExp(pattern).test(document.querySelector('[data-caption]')?.textContent ?? ''), GOAL_TALK.source, {
       timeout: RACE_WAIT_MS,
       polling: 50,
     })

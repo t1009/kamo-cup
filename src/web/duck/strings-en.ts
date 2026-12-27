@@ -566,7 +566,9 @@ export const EN: Record<string, string> = {
   '名前をつけて「1戦目へ」。次の「おまかせで出走」で、そのまま走れます': 'Name your duck and tap "To race 1". Then "Auto race" runs it right away',
   '上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」':
     'From the top: pick a race, training and food, then "Go!". Not sure? Use "Auto race"',
-  'レースを見よう。下は実況。「結果へ」でとばせます': 'Watch the race. Commentary below. "To results" skips ahead',
+  'レースを見よう。「結果へ」でとばせます': 'Watch the race. "To results" skips ahead',
+  上がる: 'Up',
+  下がる: 'Down',
   '着順と、走りの手がかり（ふりかえり）。「次へ」で次のレースへ': 'Places and clues from the run (review). "Next" goes to the next race',
   '「次のレースへ」で、続けて走ります': '"Next race" keeps your duck racing',
   'このカモの得意な区間・天気・性格を当てよう。答えは引退カードに載ります':

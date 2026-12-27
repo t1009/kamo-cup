@@ -845,7 +845,7 @@
       "count": 1
     },
     "unicorn/no-new-array": {
-      "count": 23
+      "count": 22
     },
     "unicorn/prefer-at": {
       "count": 7
@@ -1004,10 +1004,10 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 10
+      "count": 8
     },
     "unicorn/no-array-for-each": {
-      "count": 4
+      "count": 3
     },
     "unicorn/no-array-reduce": {
       "count": 1
@@ -1649,7 +1649,7 @@
       "count": 8
     },
     "unicorn/prefer-global-this": {
-      "count": 23
+      "count": 20
     },
     "unicorn/prefer-modern-dom-apis": {
       "count": 1
@@ -1736,9 +1736,6 @@
     },
     "sonarjs/no-nested-conditional": {
       "count": 4
-    },
-    "unicorn/consistent-existence-index-check": {
-      "count": 5
     },
     "unicorn/explicit-length-check": {
       "count": 1
@@ -2390,7 +2387,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 19
+      "count": 18
     }
   },
   "tests/foodgrow.test.ts": {

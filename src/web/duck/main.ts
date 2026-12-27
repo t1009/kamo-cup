@@ -31,7 +31,9 @@ import { talkItem } from './talk-line.ts';
 import { bakeHtml, surpriseHtml } from './wonder-view.ts';
 import { showAwakeCut, showCut } from './cut-in.ts';
 import { isSurprise } from '../../core/duckwonder.ts';
-import { eventSfx, nextTalk, pushTalk, type TalkQueue } from './talkqueue.ts';
+import { eventSfx } from './talkqueue.ts';
+import { captionHtml, runCaption, showShot } from './caption.ts';
+import { laneChip } from './lane-chip.ts';
 import {
   GOING_LABEL,
   GOING_NOTE,
@@ -314,8 +316,6 @@ const SENKO_CROWD = 3;
 const MARKS_SEED_SHIFT = 7;
 /** 観客の賭け（決勝のオッズ）の種を、レースの種からずらす数。サーバーと同じ。 */
 const CROWD_SEED_SHIFT = 11;
-/** 実況の待ちを見に行く間（ミリ秒。D330）。 */
-const TALK_TICK_MS = 100;
 /** マッチング中の「...」の点の数の上限（1〜この数をくり返す）。 */
 const MATCH_DOTS_MAX = 3;
 /** ゴーストと比べるとき、1回の描画のあいだに比べる羽数（1羽が8〜10戦走るので、少しずつ。D284）。 */
@@ -1381,8 +1381,6 @@ const placeCells = (places: readonly number[]): string =>
         .map((p) => `<i class="pc${p === 1 ? ' p1' : p === 2 ? ' p2' : ''}">${p}</i>`)
         .join('')}</span>`
     : '';
-/** 枠の番号の札（枠の色で）。 */
-const laneChip = (lane: number) => `<span class="lane l${lane} dot">${lane}</span>`;
 /** カモのドット絵（見た目・枠・倍率・ポーズを選ぶ）。 */
 const duck = (look: number, lane: number, scale: number, frame: Frame = 'run1') => `<span class="px">${duckSvg(look, lane, frame, COLORS, scale)}</span>`;
 /**
@@ -2976,29 +2974,24 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       <div class="order" data-order></div>
     </div>
     <div class="race-wrap"><canvas data-canvas style="width:${width * scale}px;height:${VIEW_H * scale}px"></canvas>
-      <div class="photo dot hide" data-photo>${tr('写真判定')}</div><div class="cut-in dot hide" data-cut></div><div class="ahead dot hide" data-ahead aria-live="off"></div></div>
-    ${guide('レースを見よう。下は実況。「結果へ」でとばせます')}
-    <div class="talk" data-talk role="log" aria-label="${tr('実況')}" tabindex="0"></div>
+      <div class="photo dot hide" data-photo>${tr('写真判定')}</div><div class="cut-in dot hide" data-cut></div><div class="ahead dot hide" data-ahead aria-live="off"></div><div class="shot-tag dot hide" data-shot aria-hidden="true"></div></div>
+    ${captionHtml()}
+    ${guide('レースを見よう。「結果へ」でとばせます')}
     <div class="btns"><button class="btn dot" data-speed>${fast ? tr('ふつうの速さ') : tr('2倍で見る')}</button><button class="btn dot" data-skip>${tr('結果へ')}</button></div>`,
     'race',
   );
-  const talk = app.querySelector<HTMLElement>('[data-talk]')!;
+  const shotTag = app.querySelector<HTMLElement>('[data-shot]')!;
   const orderEl = app.querySelector<HTMLElement>('[data-order]')!;
   const marker = app.querySelector<HTMLElement>('[data-marker]')!;
-  // 実況は、1行ずつ間をあけて出し、古くなった大事でない行は捨てる（D330）。出した行は上へ積み、欄の中でさかのぼって読める（D332）
-  let talkQ: TalkQueue = { wait: [], lastAt: -Infinity };
-  const talkTimer = window.setInterval(() => {
-    const n = nextTalk(talkQ, performance.now());
-    talkQ = n.q;
-    if (!n.show) return;
-    talk.insertAdjacentHTML('afterbegin', n.show.html);
-    if (!n.show.quiet) sfx('talk');
-  }, TALK_TICK_MS);
+  const caption = runCaption(app.querySelector('[data-caption]')!, (quiet) => {
+    if (!quiet) sfx('talk');
+  });
+  const goalTick = Math.ceil(Math.min(...result.finish));
   let left = false;
   const done = () => {
     if (left) return;
     left = true;
-    window.clearInterval(talkTimer);
+    caption.stop();
     if (rc.onDone) rc.onDone();
     else resultScreen(field, result, rc);
   };
@@ -3013,6 +3006,10 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     colors: COLORS,
     width,
     speed: () => playSpeed(rc.course) * (fast ? 2 : 1),
+    hurry: () => (fast ? 2 : 1),
+    onShot: (shot) => {
+      showShot(shotTag, shot, field);
+    },
     onOrder: (order) => {
       orderEl.innerHTML = order
         .map(
@@ -3033,10 +3030,10 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     },
     onEvent: (e) => {
       const mine = e.i !== undefined && field[e.i]?.isPlayer === true;
-      // 自分のカモが転んだら、その場で「ずっこけ」の音（D198。D376 で転んだ絵と同じときに）。ハプニングの実況は赤い札（D198）。大事な行は捨てない（D330）
+      // 自分のカモが転んだら、その場で「ずっこけ」の音（D198。D376 で転んだ絵と同じときに）。ハプニングの実況は赤い「！」の札（D198・D419）。大事な行は捨てない（D330）
       const se = eventSfx(e, mine);
       if (se) sfx(se);
-      talkQ = pushTalk(talkQ, talkItem(e, mine, se !== null), performance.now());
+      caption.push(talkItem(e, { mine, quiet: se !== null, goal: e.tick === goalTick && e.who === 'kuma' && e.i === undefined }));
     },
     onPhoto: (on) => app.querySelector('[data-photo]')?.classList.toggle('hide', !on),
     // 見せ場のカットイン（D229。大逆転・KAMO CUP 優勝。配信で切り抜きたくなる瞬間）
@@ -3060,7 +3057,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     },
   });
   stop = () => {
-    window.clearInterval(talkTimer);
+    caption.stop();
     play.stop();
   };
   sfx('start');

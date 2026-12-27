@@ -15,7 +15,7 @@ describe('遊び方（D400）', () => {
 describe('走ったあとのやる気（D400）', () => {
   it('上がった・下がった・そのまま、を印で言う。わけがあれば書く', () => {
     expect(moodChangeHtml(0, { m: 1, note: '勝って、うれしそう' })).toMatch(/mot-change up.*UP!.*勝って、うれしそう/s);
-    expect(moodChangeHtml(1, { m: 0, note: null })).toMatch(/mot-change down.*↓/s);
+    expect(moodChangeHtml(1, { m: 0, note: null })).toMatch(/mot-change down.*<svg/s);
     expect(moodChangeHtml(0, { m: 0, note: null })).not.toContain('mot-change');
     expect(moodChangeHtml(0, { m: 0, note: null })).not.toContain('mot-note');
   });

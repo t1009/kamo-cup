@@ -39,6 +39,8 @@ export const QUALIFY_RULES = 24;
 export const AIM_RULES = 25;
 /** うれしい裏切り（覚醒・大化け・びっくり卵）が起きる決まりの版（D418）。 */
 export const WONDER_RULES = 26;
+/** 転ぶことを、起こりにくく・重くした決まりの版（D421）。 */
+export const TRIP_RULES = 27;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -99,6 +101,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: AIM_RULES, from: '2026-12-28' },
   // 版26（D418）: 覚醒・大化け（会心の調教を置きかえる）・びっくり卵。G1 の相手を少し強く。版25と同じ日から始めたので、版25だけの日はない
   { version: WONDER_RULES, from: '2026-12-28' },
+  // 版27（D421）: 石・流木で転ぶ見込みを半分に、転んだときの損を2倍あまりに。版25・版26と同じ日から始めたので、版26だけの日はない
+  { version: TRIP_RULES, from: '2026-12-28' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

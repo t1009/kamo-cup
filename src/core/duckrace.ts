@@ -84,6 +84,7 @@ import { COURSES, SECTIONS, boundaries, courseById, courseLength, coursesFor, ev
 import type { Course, Section } from './duckcourse.ts';
 import { QUIRKS, QUIRK_NAME, type Quirk } from './duckquirk.ts';
 import { ALL_TACTICS, CPU_TACTIC_WEIGHT_V4, SIX_TACTICS_RULES, TACTICS, TACTIC_LABEL, forgotTactic, isFront, tacticsFor, type Tactic } from './ducktactic.ts';
+import { tripChance, tripSoft } from './ducktrip.ts';
 /** コースの表と、その日に出るコースの決まりは duckcourse.ts（D374）。 */
 export {
   ALL_COURSES,
@@ -1091,9 +1092,9 @@ const SLIP = { from: 20, chance: 0.012, ticks: 12, rate: 0.25 } as const;
 const GUST = { chance: 0.015, lucky: 0.4, luckyWits: 0.1, slow: 0.3, slowWeight: 0.08, ticks: 12 } as const;
 /**
  * 障害物（D198）: 区間の長さの from〜from+span の割合のところに置く。障害物のレーンから half より近いカモは、
- * trip − 賢さ×wits の確率で転び、ticks の間ほとんど止まる。転ばなければ hop tick のあいだ飛びこえる。
+ * ducktrip.ts の見込みで転び、ticks の間ほとんど止まる。転ばなければ hop tick のあいだ飛びこえる。
  */
-const OBSTACLE = { from: 0.25, span: 0.5, half: 0.6, trip: 0.45, wits: 0.1, ticks: 10, hop: 5 } as const;
+const OBSTACLE = { from: 0.25, span: 0.5, half: 0.6, ticks: 10, hop: 5 } as const;
 /** 障害物が出る決まりの版（D198）。 */
 const OBSTACLE_RULES = 2;
 
@@ -1255,7 +1256,7 @@ export function simulateRace(
     wobbly[i] ? SWAY.wobbly * Math.sin(t * SWAY.wobblyFreq + i * SWAY.phase) : SWAY.amp * Math.sin(t * SWAY.freq + i * SWAY.phase);
   const finish = new Array<number>(n).fill(Infinity);
   const cross = entrants.map(() => bounds.map(() => Infinity));
-  const stopUntil = new Array<number>(n).fill(-1);
+  const [stopUntil, tripUntil] = [Array.from({ length: n }, () => -1), Array.from({ length: n }, () => -1)];
   const slowUntil = new Array<number>(n).fill(-1);
   const slowRate = new Array<number>(n).fill(1);
   const boostUntil = new Array<number>(n).fill(-1);
@@ -1760,7 +1761,7 @@ export function simulateRace(
       // 版6・11/25 からの予想レースなど（D307）: 開きを縮めたぶん、ハプニングで遅くなる・止まる分も小さく（当たると勝てない、にしない）
       const soft = speedCap ? HAP_SOFT : 1;
       if (t < slowUntil[i]!) v *= 1 - (1 - slowRate[i]!) * soft;
-      if (t < stopUntil[i]!) v -= (v - STOP_SPEED) * soft;
+      if (t < stopUntil[i]!) v -= (v - STOP_SPEED) * (t < tripUntil[i]! ? tripSoft(rules, soft) : soft);
       if (t < boostUntil[i]!) v += BOOST_SPEED;
       if (hasTrait(a, 'oikomi') && pos[i]! >= bounds[bounds.length - 2]! && rankNow[i]! >= 2) {
         v += TRAIT_SPEED.oikomi;
@@ -1780,8 +1781,9 @@ export function simulateRace(
       // 障害物（D198）: そのレーンを通ったら、飛びこえるか、転ぶ（賢いほど転びにくい）
       obstacles.forEach((ob, k) => {
         if (!(before < ob.pos && pos[i]! >= ob.pos) || Math.abs(lat[i]! - ob.lat) >= OBSTACLE.half) return;
-        if (ro() < OBSTACLE.trip - OBSTACLE.wits * raceWits(a)) {
-          stopUntil[i] = Math.max(stopUntil[i]!, t + OBSTACLE.ticks);
+        if (ro() < tripChance(rules, raceWits(a))) {
+          tripUntil[i] = t + OBSTACLE.ticks;
+          stopUntil[i] = Math.max(stopUntil[i]!, tripUntil[i]!);
           effects.push({ i, kind: 'trip', from: t, to: t + OBSTACLE.ticks });
           say(t, 'kitsune', pickTalk(TALK_TRIP[ob.kind], seed, 'trip', k, i)(name(i)), i, undefined, 'trip');
         } else {
