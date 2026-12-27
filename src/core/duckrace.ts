@@ -29,7 +29,9 @@ import { withStars } from './duckstar.ts';
 import { AWAKE, awakening, BAKE, bakesIn, BOOST, boostAt, bornEgg, type WonderMarks } from './duckwonder.ts';
 import { DERBY_CUP, DERBY_TITLE, isDebutRace, isDerby } from './duckyoung.ts';
 import { reachesG1, setPlannedGrades } from './duckgrades.ts';
-import { G1_LINE, GRADE_EARN, PLACE_PRIZE } from './duckprize.ts';
+import { paceBurn, paceEnd, spurtCap, sprintHold, type Pace } from './duckpace.ts';
+export type { Pace } from './duckpace.ts';
+import { G1_LINE, GRADE_EARN, PLACE_PRIZE, placePrize } from './duckprize.ts';
 export { G1_LINE, GRADE_EARN, PLACE_PRIZE } from './duckprize.ts';
 import { gradeTitle, LAST_RACE_TITLE, pickTitles, raceTitle } from './duckracename.ts';
 import { LOOK_COUNT, patternedLook, lookFor } from './ducklooks.ts';
@@ -720,8 +722,6 @@ export const WEAK = { below: 4, per: 0.03, cap: 2, growPer: 0.25, talk: 2 } as c
 /** 苦手を鍛える意味が入る決まりの版と、予想レースなどで入る時刻（D331）。 */
 export const WEAK_RULES = 9;
 const WEAK_FROM_MS = Date.parse('2026-11-28T00:00:00+09:00');
-/** レースのペース。 */
-export type Pace = 'slow' | 'mid' | 'high';
 /**
  * ペースの決め方（D327）: 前に行く作戦の重み（weight）の合計に、コースの長さ（lenCenter m より lenStep m 短いごとに ＋lenPer。短いコースは全員が最初から飛ばすので速く、長いコースは落ち着く）と、
  * 運（± spread ÷ 2）を足し、slow 未満ならスロー、high 以上ならハイ。予想ペース（出走前に見せる）は運を足さない。
@@ -736,15 +736,6 @@ export const PACE = {
   high: 1.9,
 } as const;
 /**
- * ゴールのときに、作戦の位置（前半の終わりの位置 lead）の何倍が残るか（D327）。front は前に行く作戦（lead が＋）、back は後ろで控える作戦（lead が−）。
- * スローは前が残り、後ろは届ききらない。ハイは前がばてて沈み（＋が−に）、後ろが伸びて前に出る（−が＋に）。
- */
-const PACE_END: Record<Pace, { front: number; back: number }> = {
-  slow: { front: 1.2, back: 0.8 },
-  mid: { front: 0.7, back: 0.4 },
-  high: { front: 0, back: -0.2 },
-};
-/**
  * ペース配分（D327）: ハイペースのばては、持久力しだい。持久力が平均（mid）より1多いごとに、ばてが per だけ小さくなる（大きくなる）。小さくなるのは max まで。
  * どの作戦も、直線では持久力が平均より1多いごとに、ゴールで kick m（300m のコース）前に出る（同じ作戦どうしでも、ゴールに差がつく）。
  */
@@ -756,23 +747,17 @@ const PACE_STAMINA = { mid: 5.5, per: 0.12, max: 0.6, kick: 1.5 } as const;
  * 平均ペースの自在で、ふつうの持久力なら、ゴールで2割ほど残る。使いきると、1 tick に spentSlow m 遅くなる。
  */
 const GAUGE = { burn: 0.8, staminaPer: 0.07, minFactor: 0.5, spentSlow: 0.16 } as const;
-const PACE_BURN: Record<Pace, number> = { slow: 0.85, mid: 1, high: 1.25 };
 const TACTIC_BURN: Record<Tactic, number> = { oonige: 1.25, nige: 1.15, senko: 1.07, jizai: 1, sashi: 0.95, oikomi: 0.92 };
 /** ペースの速さをどれだけ受けるか（前の組にいるほど 1 に近い）。 */
 const PACE_EXPOSURE: Record<Tactic, number> = { oonige: 1, nige: 1, senko: 0.8, jizai: 0.4, sashi: 0.15, oikomi: 0 };
 /**
  * 末脚（D327。持ち主の「差しと追い込みで使い切れない場合、後方のままで終わってしまうことあるかな」）。
- * 直線に入ったとき、ゴールまでふつうに走るのに要るスタミナ＋reserve より多く残っている分（SPURT_CAP まで）を、ゴールまでに使いきり、
+ * 直線に入ったとき、ゴールまでふつうに走るのに要るスタミナ＋reserve より多く残っている分（spurtCap まで）を、ゴールまでに使いきり、
  * 1 につき m m（300m のコース）前に出る。talk 以上ためていれば、自分のカモの実況で「末脚」。
  */
 const SPURT = { m: 20, reserve: 0.04, talk: 0.1 } as const;
 /** 「ためた脚で末脚」と実況する順位（0 が先頭。これより後ろのときだけ。D330）。 */
 const SPURT_TALK_RANK = 2;
-/**
- * 末脚に使えるスタミナの上限（ペースごと。D327。持ち主の「使い切れないまま終わることもあり得る」）。
- * スローは前も脚が残っていて瞬発力の勝負になり、ためた脚を使いきれない（脚を余す）。ハイは前がばてて、ためた脚をぜんぶ使える。
- */
-const SPURT_CAP: Record<Pace, number> = { slow: 0.1, mid: 0.2, high: 0.3 };
 /**
  * 前が壁（D327。持ち主の「前が壁になることもある」）。直線ですぐ前がふさがり、外にも出られないと、そこから ticks tick（かしこさ +1 ごとに perWits 短く。
  * minTicks より短くはしない）は抜け出せない。そのあいだは末脚が止まり、1 tick に slow m 遅くなる。壁になるのは1レースに1度まで。
@@ -795,7 +780,7 @@ export function staminaReview(left: number, spentAt: number, place: number, wall
 }
 
 /**
- * 最後の区間の種類で変わる有利不利（D327。持ち主の「最後が土だったらこうとか、最後が空だと逆転しづらいとか」）。PACE_END に足す。
+ * 最後の区間の種類で変わる有利不利（D327。持ち主の「最後が土だったらこうとか、最後が空だと逆転しづらいとか」）。paceEnd に足す。
  * 陸（土）: 脚を使って差せる（前は残りにくく、後ろは前に出やすい）。空: 空では抜きにくい（前が残り、後ろは届きにくい）。水: 粘り比べ（持久力の差が kick 倍）。
  */
 const FINAL_ADJ: Record<Section, { front: number; back: number; kick: number }> = {
@@ -832,12 +817,6 @@ const PACE_TALK: Record<Pace, string> = {
 
 /** ペースの名前（画面に出す）。 */
 export const PACE_LABEL: Record<Pace, string> = { slow: 'スロー', mid: '平均', high: 'ハイ' };
-/** 予想ペースのひとこと（出走前。D327）。 */
-export const PACE_HINT: Record<Pace, string> = {
-  slow: '前に行く作戦が残りやすい',
-  mid: 'どの作戦も勝負になる',
-  high: '前がばてて、後ろが届きやすい',
-};
 /** 最後の区間の種類の、出走前のひとこと（D327）。 */
 export const FINAL_TIP: Record<Section, string> = {
   run: '最後が陸のコースは、後ろから差しやすい',
@@ -851,13 +830,6 @@ export function lengthTip(raceLen: number): string {
   if (raceLen > PACE.lenCenter + PACE.lenStep) return '長いコースは、ペースが落ち着きがち';
   return '';
 }
-
-/** 走ったあとのペースのふりかえり（D327）。 */
-export const PACE_REVIEW: Record<Pace, string> = {
-  slow: 'ゆっくりの流れ（スローペース）で、前のカモが残りやすかった',
-  mid: 'ふつうの流れだった',
-  high: '速い流れ（ハイペース）で、前のカモがばてて、後ろが届いた',
-};
 
 /** コースの長さの分のペースの押し（D327。短いほど＋。長さは paceLength で読みかえたもの。D390）。 */
 function lenPush(raceLen: number): number {
@@ -883,10 +855,18 @@ export function tacticOffset(tactic: Tactic | undefined, prog: number, raceLen: 
 }
 
 /**
- * 版8の作戦の位置どり（m。D327）。前半は版7と同じ。直線では、ゴールで作戦の位置の PACE_END 倍になるように動く。
- * 前に行く作戦のハイペースのばては、持久力しだい（ペース配分）で、直線の後ろほど大きく出る（最後に沈む）。
+ * 版8の作戦の位置どり（m。D327）。前半は版7と同じ。直線では、ゴールで作戦の位置の paceEnd 倍になるように動く。
+ * 前に行く作戦のハイペースのばては、持久力しだい（ペース配分）で、直線の後ろほど大きく出る（最後に沈む）。hold は、短い距離のハイペースで前が残る割合（版28。D425）。
  */
-export function paceOffset(tactic: Tactic | undefined, prog: number, raceLen: number, pace: Pace, stamina: number, finalKind: Section = 'run'): number {
+export function paceOffset(
+  tactic: Tactic | undefined,
+  prog: number,
+  raceLen: number,
+  pace: Pace,
+  stamina: number,
+  finalKind: Section = 'run',
+  hold = 0,
+): number {
   const scale = raceLen / RACE_LEN;
   const lead = (tactic ? TACTIC_SHAPE.lead[tactic] : 0) * scale;
   const p = Math.min(1, Math.max(0, prog));
@@ -897,10 +877,10 @@ export function paceOffset(tactic: Tactic | undefined, prog: number, raceLen: nu
   const kick = (stamina - PACE_STAMINA.mid) * PACE_STAMINA.kick * adj.kick * scale * u;
   if (lead === 0) return kick;
   const front = lead > 0;
-  let end = (front ? PACE_END[pace].front : PACE_END[pace].back) + (front ? adj.front : adj.back);
+  let end = paceEnd(pace, front, hold) + (front ? adj.front : adj.back);
   if (front && pace === 'high') {
     const help = Math.min(PACE_STAMINA.max, Math.max(-PACE_STAMINA.max, (stamina - PACE_STAMINA.mid) * PACE_STAMINA.per));
-    end = end * (1 - help);
+    end = end * (1 - help * (1 - hold));
   }
   // 前に行く作戦のばては、直線の後ろほど大きく（u の2乗）。後ろの伸びは、まっすぐ
   const w = front && end < 1 ? u * u : u;
@@ -1331,6 +1311,7 @@ export function simulateRace(
           (rng(seed ^ PACE_SALT)() - RAND_CENTER) * PACE.spread,
       )
     : null;
+  const hold = sprintHold(tacticShape, raceLen);
   let paceSaid = false;
   // 版8（D327）: スタミナ（1 で満タン。走った距離に合わせて、ペース・作戦・持久力で決まる速さで減る）と、使いきった tick（まだなら -1）
   const gauge = new Array<number>(n).fill(1);
@@ -1339,7 +1320,7 @@ export function simulateRace(
     pace
       ? GAUGE.burn *
         TACTIC_BURN[e.tactic ?? 'jizai'] *
-        (1 + (PACE_BURN[pace] - 1) * PACE_EXPOSURE[e.tactic ?? 'jizai']) *
+        (1 + (paceBurn(pace, hold) - 1) * PACE_EXPOSURE[e.tactic ?? 'jizai']) *
         Math.max(GAUGE.minFactor, 1 - (e.ability.stamina - PACE_STAMINA.mid) * GAUGE.staminaPer)
       : 0,
   );
@@ -1701,7 +1682,7 @@ export function simulateRace(
       }
       // 版7（D319）: 作戦の位置どり。前半で作戦どおりの位置へ動き、直線でもとにもどる（差し引きゼロなので、勝ち負けのつり合いは版6のまま。差を縮める計算のあとに足すので、見える）
       if (tacticShape >= TACTIC_SHAPE_RULES) {
-        const off = pace ? paceOffset(e.tactic, prog, raceLen, pace, a.stamina, lastKind) : tacticOffset(e.tactic, prog, raceLen);
+        const off = pace ? paceOffset(e.tactic, prog, raceLen, pace, a.stamina, lastKind, hold) : tacticOffset(e.tactic, prog, raceLen);
         v += off - shapeOff[i]!;
         shapeOff[i] = off;
       }
@@ -1721,7 +1702,7 @@ export function simulateRace(
         // 末脚: 直線に入ったら、ゴールまでに要る分より多いスタミナを、ゴールまでに使いきって前に出る
         if (prog > STRETCH && spurtFrom[i]! < 0) {
           spurtFrom[i] = prog;
-          spurtPlan[i] = Math.min(SPURT_CAP[pace], Math.max(0, gauge[i]! - (1 - prog) * burn[i]! - SPURT.reserve));
+          spurtPlan[i] = Math.min(spurtCap(pace, hold), Math.max(0, gauge[i]! - (1 - prog) * burn[i]! - SPURT.reserve));
           // 前の2羽にいるカモは脚をためていないので言わない（D330。先頭のカモに「ためた脚」はうそになる）
           if (e.isPlayer && spurtPlan[i]! >= SPURT.talk && rankNow[i]! >= SPURT_TALK_RANK) say(t, 'kuma', `${name(i)}、ためた脚で末脚を伸ばす！`, i);
         }
@@ -3270,8 +3251,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   // シーズン制（D106・D112）: 未勝利戦と L は1着で上のクラスへ。重賞は収得賞金がたまったら G1 へ。G1 の1着は優勝でシーズン終わり。7戦走ったら終わり
   if (stage !== 'retired' && rec.cup !== undefined && kamoCupRules(c)) {
     // 版3（D227）: KAMO CUP は最後の1戦。走ったら、勝っても負けても引退（G1 を勝っているので優勝の引退）
-    const grade: Exclude<Stage, 'retired'> = 'kessho';
-    prize += PLACE_PRIZE[grade][rec.place - 1] ?? 0;
+    prize += placePrize(rulesOf(c), { grade: 'kessho', place: rec.place, cup: rec.cup });
     stage = 'retired';
     endReason = 'kanso';
   } else if (stage !== 'retired' && careerV2(c)) {

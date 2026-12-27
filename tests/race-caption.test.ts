@@ -43,16 +43,14 @@ describe('1行の実況', () => {
     expect(captionHtml()).toMatch(/data-caption[^>]*role="log"/);
   });
 
-  it('寄ったカモの札は、先頭と1着だけ。自分のカモに寄ったときは出さない（▼で分かる）', () => {
+  it('札が出るのは、勝ったカモだけ。自分のカモに寄ったときは出さない（▼で分かる）', () => {
     const duck = { lane: 3, name: 'モナカ' };
-    expect(shotHtml({ i: 0, kind: 'lead' }, duck)).toMatch(/先頭.*モナカ/s);
     expect(shotHtml({ i: 0, kind: 'winner' }, duck)).toMatch(/1着.*モナカ/s);
     expect(shotHtml({ i: 0, kind: 'mine' }, duck)).toBe('');
-    expect(shotHtml({ i: 0, kind: 'start' }, duck)).toBe('');
     expect(shotHtml(null, duck)).toBe('');
   });
 
   it('カモの名前は、HTML として読まれない', () => {
-    expect(shotHtml({ i: 0, kind: 'lead' }, { lane: 1, name: '<b>x' })).not.toContain('<b>x');
+    expect(shotHtml({ i: 0, kind: 'winner' }, { lane: 1, name: '<b>x' })).not.toContain('<b>x');
   });
 });

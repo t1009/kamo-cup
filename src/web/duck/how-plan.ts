@@ -1,7 +1,7 @@
 /**
  * 遊び方のページの、3枚の札（版19。D397）と巣の卵（版18。D396）の説明。前の決まりの説明（pages.ts）と、その日の卵の版で入れかえる。
  */
-import { AIM_RULES, QUALIFY_RULES } from '../../core/duckrules.ts';
+import { AIM_RULES, QUALIFY_RULES, SPRINT_RULES } from '../../core/duckrules.ts';
 
 /** 札・作戦の選び方。 */
 const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
@@ -16,7 +16,7 @@ const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
         <p>札には、<b>勝ったら何がもらえるか</b>・どこが伸びるか・負けたら引退かが書いてあります。</p>
         <h3>2. 作戦</h3>
         <ul class="guide">
-          <li><b>前へ</b>: 前に行くカモが少ない（スローペース）と、逃げ切れる</li>
+          <li><b>前へ</b>: 前に行くカモが少ない（スローペース）と、逃げ切れる@SHORT@</li>
           <li><b>まんなか</b>: 迷ったら。流れに合わせます</li>
           <li><b>後ろから</b>: 前に行くカモが多い（ハイペース）と、前がばてて届く</li>
           <li><b>大逃げ</b>: 前に行くカモがいない・コースが長い・最後が空か水、の3つがそろったときだけ「チャンス」で出ます</li>
@@ -39,7 +39,7 @@ const TIPS_EN = `<h2>Just two choices</h2>
         <p>Each card shows <b>what a win earns</b>, what grows, and whether a loss could end its career.</p>
         <h3>2. Where to run</h3>
         <ul class="guide">
-          <li><b>Up front</b>: holds on when few ducks go to the front (slow pace)</li>
+          <li><b>Up front</b>: holds on when few ducks go to the front (slow pace)@SHORT@</li>
           <li><b>Middle</b>: when in doubt; it goes with the flow</li>
           <li><b>From behind</b>: gets there when many ducks go to the front and tire (fast pace)</li>
           <li><b>Runaway</b>: appears as a "Chance" only when nobody else goes to the front, the course is long, and it ends in the sky or water</li>
@@ -80,6 +80,12 @@ const UP_NEW = {
   en: 'Win a G3 from L to go straight to G1 class. From graded races you can challenge a G2, and <b>a top-2 finish there reaches G1 class</b>. From then on this card becomes "Take on a G1"',
 } as const;
 
+/** 「前へ」の足し書き（版28から。短い距離ではハイペースでも前が残る。D425）。 */
+const SHORT = {
+  ja: '。60m なら、ハイペースでも残れる（120m は少しばてる）',
+  en: '. Over 60 m it can hold on even at a fast pace (over 120 m it tires a little)',
+} as const;
+
 /** 「きたえる」の説明と、いちばんはじめのコツ（版24までは、いちばん苦手な区間。版25からは、区間を選ぶ。D415）。 */
 const DRILL_OLD = {
   ja: 'いちばん苦手な区間が大きく伸びる',
@@ -102,7 +108,9 @@ const DRILL_NEW = {
 export function howPlan(en: boolean, rules: number): string {
   const up = rules >= QUALIFY_RULES ? UP_NEW : UP_OLD;
   const drill = rules >= AIM_RULES ? DRILL_NEW : DRILL_OLD;
+  const short = en ? SHORT.en : SHORT.ja;
   return (en ? TIPS_EN : TIPS_JA)
+    .replace('@SHORT@', rules >= SPRINT_RULES ? short : '')
     .replace('@DRILL@', en ? drill.en : drill.ja)
     .replace('@TIP@', en ? drill.tipEn : drill.tipJa)
     .replace('@UP@', en ? up.en : up.ja)

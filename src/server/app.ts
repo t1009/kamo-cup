@@ -30,6 +30,7 @@ import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamo
 import { ALL_COURSES, RULES_LATEST, WEATHER_LABEL, courseById } from '../core/duckrace.ts';
 import { buyDeco, equipDeco, settleFinals, walletView } from './kamowallet.ts';
 import { myPickResults, placePick, predictHub, settlePicks } from './kamopick.ts';
+import { prizeRanking } from './kamoprize.ts';
 import { recentRuns } from './kamorecent.ts';
 import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts';
 import { settleTickets } from './kamoticket.ts';
@@ -541,6 +542,8 @@ export function createApp(deps: AppDeps) {
   app.get('/api/kamo/hall', async (c) => c.json(await getHall(ctx)));
   /** 最近引退したカモ（D329。みんなの引退カード）。 */
   app.get('/api/kamo/runs/recent', async (c) => c.json({ runs: await recentRuns(ctx) }));
+  /** 賞金ランキング（D426。かせいだ賞金の多い順）。 */
+  app.get('/api/kamo/runs/prize', async (c) => c.json({ runs: await prizeRanking(ctx, playerId(c, false)) }));
   /** 今日の強敵（D399）: G1 の札に出す名前。日付は、画面がきのうの卵のままでないかを確かめるため。 */
   app.get('/api/kamo/favorites', async (c) => {
     const date = jstDate(ctx.now());

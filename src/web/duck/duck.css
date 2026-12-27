@@ -275,7 +275,7 @@ table.splits td.best {
   background: var(--yellow);
   color: var(--ink);
 }
-/* 寄ったカモの札（先頭・1着。D419）。絵の四すみのどこに置いてもカモに重なるので、絵の上のレース名の行に、名前のかわりに出す（D422） */
+/* 勝ったカモの札（1着。D419）。絵の四すみのどこに置いてもカモに重なるので、絵の上のレース名の行に、名前のかわりに出す（D422） */
 .shot-tag {
   position: absolute;
   inset: 0;
@@ -291,12 +291,9 @@ table.splits td.best {
 }
 .shot-tag b {
   padding: 0 8px;
-  background: var(--red);
-  font-weight: 400;
-}
-.shot-tag[data-kind='winner'] b {
   background: var(--yellow);
   color: var(--ink);
+  font-weight: 400;
 }
 @media (width < 360px) {
   .caption .line {
@@ -1469,6 +1466,34 @@ dialog.sheet::backdrop {
 }
 .hall-rank.r2 {
   background: var(--cream);
+}
+
+/* 賞金ランキング（D426） */
+.order-row {
+  justify-content: center;
+  margin: 12px 16px 0;
+}
+.prize-list {
+  margin-bottom: 16px;
+}
+.prize-row {
+  grid-template-columns: 26px auto 1fr auto;
+  padding: 6px 4px;
+  text-decoration: none;
+}
+.prize-row + .prize-row {
+  border-top: 2px solid var(--night);
+}
+.prize-head {
+  display: block;
+  font-size: 12px;
+}
+.prize-row.mine .owner,
+.prize-pt {
+  color: var(--yellow);
+}
+.prize-pt {
+  white-space: nowrap;
 }
 
 /* 留守のあいだに */

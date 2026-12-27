@@ -12,7 +12,7 @@ export async function checkRaceBands(page: Page): Promise<void> {
     const before = canvas!.getBoundingClientRect().top;
     const [kept, inside] = [tag!.className, tag!.innerHTML];
     tag!.classList.remove('hide');
-    tag!.innerHTML = '<b>先頭</b><span class="lane l8 dot">8</span><span>ああああああああ</span>';
+    tag!.innerHTML = '<b>1着</b><span class="lane l8 dot">8</span><span>ああああああああ</span>';
     const picture = canvas!.getBoundingClientRect();
     const shown = tag!.getBoundingClientRect();
     const found = {

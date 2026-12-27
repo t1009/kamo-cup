@@ -66,6 +66,7 @@ export const STORY = {
   close: '{name}まで、あと{n}秒だった',
   tie: '{name}とほとんど同時。くちばしの差だった',
   gap: '{s}の区間で、{name}に{n}秒離された',
+  stamina: '最後の{s}で、スタミナの差が出た',
 } as const;
 /** 勝ったカモの力が、出走したカモの中でいちばん上だったとき。 */
 export const OUTCLASSED = '{name}の力が、ひとつ上だった';

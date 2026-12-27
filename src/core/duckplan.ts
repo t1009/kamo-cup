@@ -157,6 +157,8 @@ export interface CardGain {
   ticket: string | null;
   /** 新しくつく、次の卵の星の数（増えなければ null）。 */
   star: Stars | null;
+  /** 最後の1戦の、優勝の賞金（pt。ほかのレースは null。D426）。 */
+  prize: number | null;
 }
 
 /** 札のレースに勝ったら何がもらえるか（レースのあとの決まりと同じ計算で確かめるので、画面とずれない）。 */
@@ -182,6 +184,7 @@ export function cardGain(c: Career, card: PlanCard): CardGain {
     run: run > 1 ? run : null,
     ticket: won ? finalName(cup) : null,
     star: star > starsOf(c.races) ? star : null,
+    prize: race.cup === undefined ? null : after.prize - c.prize,
   };
 }
 

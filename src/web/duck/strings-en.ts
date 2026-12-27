@@ -240,6 +240,11 @@ export const EN: Record<string, string> = {
   '苦手な区間ほど、鍛えると大きく伸びる（レースでの遅れも減る）': 'Weak sections grow the most when trained (and you lose less time there)',
   // 自分の予想の結果・最近引退したカモ（D329）
   最近引退したカモ: 'Recently retired ducks',
+  '引退したカモ・賞金ランキング': 'Retired ducks & prize ranking',
+  賞金ランキング: 'Prize ranking',
+  新しい順: 'Newest',
+  'かせいだ賞金の多い順（引退したカモ）。押すと引退カードが見られます': 'Retired ducks by prize money won. Tap one to see its card',
+  まだ賞金をかせいだカモがいません: 'No duck has won prize money yet',
   'みんなの引退カード（新しい順）。押すと大きく見られます': "Everyone's retirement cards (newest first). Tap to see one up close",
   '押すと、結果のレースを見られます': 'Tap to watch the race',
   'ほか{n}件': '+{n} more',
@@ -260,9 +265,13 @@ export const EN: Record<string, string> = {
   前に行く作戦が残りやすい: 'front-runners tend to hold on',
   どの作戦も勝負になる: 'any tactic can win',
   '前がばてて、後ろが届きやすい': 'the front tires and closers get there',
+  '短いので、前も残れる': 'the race is short, so the front can hold on',
+  '前は少しばてるけど、短いので残ることもある': 'the front tires a little, but can still hold on in a short race',
   'ゆっくりの流れ（スローペース）で、前のカモが残りやすかった': 'A slow pace, so the ducks in front held on easily',
   ふつうの流れだった: 'An even pace',
   '速い流れ（ハイペース）で、前のカモがばてて、後ろが届いた': 'A fast pace: the front tired and the ducks behind got there',
+  '速い流れ（ハイペース）でも、短いので前のカモも残りやすかった': 'A fast pace, but in such a short race the front could hold on too',
+  '速い流れ（ハイペース）で、前のカモは少しばてた。短いので、残ることもある': 'A fast pace: the front tired a little, but in a short race it can still hold on',
   '予想ペース：{p}（前に行くカモ {n}羽）。{h}': 'Expected pace: {p} ({n} front-runners). {h}',
   '配信・動画OK': 'Streaming OK',
   前の方で粘る: 'stay up front',
@@ -2127,6 +2136,7 @@ export const EN: Record<string, string> = {
   '{s}の手前までは先頭だった。最後に抜かれた': 'It led until the {s} section, then got passed at the end',
   '最後の{s}で追い上げたが、届かなかった': 'It closed in on the final {s} section but fell short',
   '最後の{s}で、順位を落とした': 'It lost places on the final {s} section',
+  '最後の{s}で、スタミナの差が出た': 'On the final {s} section, the others had more stamina',
   '{name}まで、あと{n}秒だった': 'Just {n}s behind {name}',
   '{name}とほとんど同時。くちばしの差だった': 'Almost level with {name}. It came down to a beak',
   '{s}の区間で、{name}に{n}秒離された': 'It lost {n}s to {name} on the {s} section',
@@ -2305,8 +2315,8 @@ export const EN: Record<string, string> = {
   '{cup} の出走権': '{cup} entry',
   '{name}は G1 を勝ったので、{cup} に出られます。出場しますか？': '{name} won a G1, so it can enter the {cup}. Enter now?',
   '{cup} に出る': 'Enter the {cup}',
-  '{cup} は最後の1戦（10羽立て）。走ったら引退です（勝てば {cup} 優勝）。':
-    'The {cup} is the final race (10 ducks). Your duck retires after it (a win means {cup} champion). ',
+  '{cup} は最後の1戦（10羽立て）。走ったら引退です（優勝の賞金 {n} pt）。':
+    "The {cup} is the final race (10 ducks). Your duck retires after it (winner's prize: {n} pt). ",
   '「まだ走る」を選んで{n}戦目までに出なければ、KAMO CUP の出走権に変わります。ただし、出る前に引退が決まると、出られません。':
     'Choose "Not yet" and, if it has not entered by race {n}, the spot turns into a KAMO CUP entry. But if it has to retire first, it misses the race.',
   '「まだ走る」を選んでも出走権はなくなりません。次のレースの前にも、また聞きます。ただし、出る前に引退が決まると、出られません。':
@@ -2316,7 +2326,7 @@ export const EN: Record<string, string> = {
   '{cup} 優勝！': '{cup} champion!',
   '{cup}（最後の1戦）': '{cup} (final race)',
   '次のレースへ（{cup} に出られます）': 'Next race ({cup} open)',
-  '勝つと {cup} 優勝！': 'Win to be {cup} champion!',
+  '勝つと優勝！ 賞金 {n} pt': 'Win the title! Prize {n} pt',
   '勝つと {cup} の出走権': 'Win for a {cup} spot',
   '6着以下が{n}回続くか、4着以下が{k}回続くと引退（いま6着以下{m}回・4着以下{j}回）。いつでも自分で引退させられます。':
     'Retires after {n} finishes of 6th or worse in a row, or {k} of 4th or worse in a row (now {m} and {j}). You can retire it any time.',

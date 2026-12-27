@@ -1616,7 +1616,7 @@
       "count": 1
     },
     "unicorn/explicit-length-check": {
-      "count": 52
+      "count": 51
     },
     "unicorn/no-array-callback-reference": {
       "count": 6
@@ -1667,7 +1667,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 169
+      "count": 168
     },
     "unicorn/require-css-escape": {
       "count": 8

@@ -5,7 +5,7 @@
 import type { CardGain, PlanCard, TacticChoice } from '../../core/duckplan.ts';
 import type { Plan } from '../../core/duckplanrules.ts';
 import type { Practice } from '../../core/duckpractice.ts';
-import { finalName, SECTION_LABEL, TACTIC_LABEL, isFront, type Entrant, type Section, type Tactic } from '../../core/duckrace.ts';
+import { SECTION_LABEL, TACTIC_LABEL, isFront, type Entrant, type Section, type Tactic } from '../../core/duckrace.ts';
 import { esc, px } from '../ui.ts';
 import { aimButtonsHtml, chanceAt, goalStripHtml, GROW_LEVEL, growMeter, type Goal } from './goal-view.ts';
 import { starsHtml } from './nest-view.ts';
@@ -38,7 +38,7 @@ export interface CardParts {
 
 /** 勝ったときのごほうびの1行（日本語の文字。何もなければ空）。 */
 export function gainText({ card, gain }: Pick<CardParts, 'card' | 'gain'>): string {
-  if (card.race.cup !== undefined) return tr('勝つと {cup} 優勝！', { cup: finalName(card.race.cup) });
+  if (gain.prize !== null) return tr('勝つと優勝！ 賞金 {n} pt', { n: gain.prize.toLocaleString() });
   if (gain.run !== null) return tr('勝つと G1 {n}連勝！', { n: gain.run });
   if (gain.ticket !== null) return tr('勝つと {cup} の出走権', { cup: gain.ticket });
   if (gain.to === 'kessho') return gain.within === 2 ? tr('2着までに入ると、G1 へ') : tr('勝つと、すぐ G1 へ');

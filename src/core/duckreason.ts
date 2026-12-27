@@ -8,6 +8,7 @@ import { ranInstead, sectionRanks, worstSection } from './duckmemo.ts';
 import {
   isCloser,
   likesWeather,
+  SECTION_LABEL,
   SECTIONS,
   staminaReview,
   trainedSection,
@@ -25,7 +26,8 @@ import {
 } from './duckrace.ts';
 import { PLAN_EFFECT } from './duckplanrules.ts';
 import { raceStories, type Story } from './duckracestory.ts';
-import { CAUSE, FACT, OUTCLASSED, PACE_MISS, SLOWED_BY, STRONG_HEAD, TIP, type CauseKey, type FactKey, type TipKey } from './duckreasonwords.ts';
+import { CAUSE, FACT, OUTCLASSED, PACE_MISS, SLOWED_BY, STORY, STRONG_HEAD, TIP, type CauseKey, type FactKey, type TipKey } from './duckreasonwords.ts';
+import { sprintHold } from './duckpace.ts';
 import { isFront } from './ducktactic.ts';
 
 /** 出走したカモの中で、よかった・ふつう・悪かった。 */
@@ -59,6 +61,8 @@ export interface PlaceReason {
   /** 本当に走った作戦（忘れたときは、かわりに走った作戦）。 */
   ran: Tactic;
   pace: Pace;
+  /** 短い距離のハイペースで、前が残った割合（0〜1。D425）。 */
+  hold: number;
   /** スタミナのふりかえり（なければ空）。 */
   stamina: string;
   /** まとめの1行（力があったのに負けたときは、STRONG_HEAD ではじまる）。言いかえは vary で選ぶ。 */
@@ -83,6 +87,8 @@ export interface ReasonMore {
   foodCond?: number;
   /** 調子のうち、G1 の仕上げでもらった分（D415）。 */
   polish?: number;
+  /** 決まりの版（短い距離のハイペースで、前が残るか。D425）。なければ、残らない。 */
+  rules?: number;
 }
 
 /** よかった・ふつう・悪かったの3つに分ける（6羽なら2羽ずつ、8羽・10羽なら上と下が3羽ずつ）。 */
@@ -118,10 +124,16 @@ function rankOf(values: readonly number[], me: number): ReasonRank {
   return { rank, level: levelOf(rank, values.length) };
 }
 
-/** 作戦がペースに合ったか: スローは前が残り、ハイは後ろが届く（D327 の PACE_REVIEW と同じ見立て）。自在はどちらでもない。 */
-function tacticLevel(tactic: Tactic, pace: Pace): ReasonLevel {
-  if (pace === 'mid') return 'mid';
-  if (isFront(tactic)) return pace === 'slow' ? 'good' : 'bad';
+/**
+ * 作戦がペースに合ったか: スローは前が残り、ハイは後ろが届く（D327 の paceReview と同じ見立て）。自在はどちらでもない。
+ * 短い距離のハイペース（hold が 0 より大きい。D425）では、前も残るので、前に行く作戦を悪かったと言わない。後ろが届きやすいのは、hold が 1 になるまで。
+ */
+function tacticLevel(tactic: Tactic, pace: Pace, hold: number): ReasonLevel {
+  if (pace === 'mid' || (pace === 'high' && hold >= 1)) return 'mid';
+  if (isFront(tactic)) {
+    if (pace === 'slow') return 'good';
+    return hold > 0 ? 'mid' : 'bad';
+  }
   if (isCloser(tactic)) return pace === 'high' ? 'good' : 'bad';
   return 'mid';
 }
@@ -154,12 +166,30 @@ const loseFact = (power: ReasonLevel, form: ReasonLevel, place: ReasonLevel): Fa
 /** その出来事で、足が止まったか。 */
 const slowedByEffect = (x: RaceResult['effects'][number]): boolean => x.slowed === true || (SLOWED.has(x.kind) && !x.helped);
 
-/** レースの中のわけを、画面で見えた順（転んだ・足が止まった・出遅れた → 作戦 → 最後の直線）に探す。なければ undefined。 */
-function findCause(result: ReasonResult, me: number, tactic: ReasonLevel, stamina: string): CauseKey | undefined {
+/** その区間のタイムが、出走したカモの中でどうだったか（at は何番目の区間か。-1 は最後）。タイムの表がない古いレースと、区間が1つだけ・同じ区間が2回あるコース（表は種類ごとの合計）では分からないので undefined。 */
+function sectionLevel({ result: { table }, me, course }: Lost, at: number): ReasonLevel | undefined {
+  const kinds = course.segments.map((x) => x.kind);
+  const segment = course.segments.at(at);
+  if (!table || !segment || kinds.length < 2 || new Set(kinds).size < kinds.length) return undefined;
+  const column = SECTIONS.indexOf(segment.kind);
+  return rankOf(
+    table.map((row) => -(row[column] ?? 0)),
+    me,
+  ).level;
+}
+
+/** レースの中のわけを、画面で見えた順（転んだ・足が止まった・出遅れた → 作戦 → 最後の直線）に探す。なければ undefined。出遅れても、はじめの区間が速かったら、出遅れのせいにはしない（D427）。 */
+function findCause(lost: Lost): CauseKey | undefined {
+  const {
+    result,
+    me,
+    base: { tactic, stamina },
+  } = lost;
   const mine = result.effects.filter((x) => x.i === me);
   if (mine.some((x) => x.kind === 'trip')) return 'trip';
   if (mine.some((x) => slowedByEffect(x))) return 'slowed';
-  if (result.events.some((x) => x.i === me && x.text.includes(LATE_TALK))) return 'late';
+  const late = result.events.some((x) => x.i === me && x.text.includes(LATE_TALK));
+  if (late && sectionLevel(lost, 0) !== 'good') return 'late';
   if (tactic === 'bad') return ranInstead(result, me) ? 'forgot' : 'tactic';
   if ((result.spentAt?.[me] ?? -1) >= 0) return 'faded';
   if (!stamina.includes(UNSPENT_TALK)) return undefined;
@@ -262,10 +292,11 @@ type Found = Pick<PlaceReason, 'fact' | 'tip'> & Partial<Pick<PlaceReason, 'word
 const headOf = (power: ReasonRank): string => (power.level === 'good' ? STRONG_HEAD : '');
 
 /** 力も調子も悪くないのに負けたときの、レースの中のわけ（転んだ・作戦・最後の直線）。なければ undefined。 */
-function causeReason({ result, me, course, training, base }: Lost): Found | undefined {
-  const { power, form, tactic, ran, pace, stamina, seed } = base;
+function causeReason(lost: Lost): Found | undefined {
+  const { result, me, course, training, base } = lost;
+  const { power, form, ran, pace, seed } = base;
   if (power.level === 'bad' || form.level === 'bad') return undefined;
-  const cause = findCause(result, me, tactic, stamina);
+  const cause = findCause(lost);
   if (!cause) return undefined;
   const key = causeTip(cause, ran);
   const train = key === 'keep' && power.level !== 'good' ? slowestStep(result, me, course, training) : undefined;
@@ -284,6 +315,19 @@ function storiesOf({ field, result, me, course, powers }: Lost): Story[] {
   return stories;
 }
 
+/** スタミナの差が出たと言う、相手の平均との差の下限。 */
+const STAMINA_GAP = 2;
+/** 相手よりスタミナがずっと低く、最後の区間が遅かったら、そのこと（D427。カモの力の順番は区間の速さだけなので、スタミナの差が見えない）。なければ undefined。力が残ったまま負けたときは、くわしくの行と食いちがうので言わない。 */
+function staminaStory(lost: Lost): Story | undefined {
+  const { field, me, course, base } = lost;
+  const last = course.segments.at(-1);
+  const rivals = field.filter((_, i) => i !== me);
+  const mean = rivals.reduce((sum, duck) => sum + duck.ability.stamina, 0) / rivals.length;
+  const short = mean - (field[me]?.ability.stamina ?? mean) >= STAMINA_GAP;
+  if (!last || !short || base.stamina.includes(UNSPENT_TALK) || sectionLevel(lost, -1) !== 'bad') return undefined;
+  return { text: STORY.stamina, words: { s: SECTION_LABEL[last.kind] } };
+}
+
 /** 力と調子からのわけ。調子のせいでなければ、レースで起きたことからも選ぶ（D400）。 */
 function stateReason(lost: Lost): Found {
   const { result, me, course, training, base } = lost;
@@ -294,7 +338,7 @@ function stateReason(lost: Lost): Found {
   const direct = LUCK_FACTS.has(key) ? 'luck' : DIRECT_TIP[key];
   if (direct) return { fact: FACT[key], tip: { text: TIP[direct] } };
   const tip = (TRAIN_FACTS.has(key) ? slowestStep(result, me, course, training) : undefined) ?? { text: TIP.keep };
-  const story = pick([undefined, ...storiesOf(lost)], seed);
+  const story = pick([staminaStory(lost), ...storiesOf(lost)], seed);
   return story ? { fact: headOf(power) + story.text, words: story.words, tip } : { fact: FACT[key], tip };
 }
 
@@ -302,13 +346,17 @@ function stateReason(lost: Lost): Found {
  * 作戦とペースの行（見立てと、スタミナのふりかえり）。2つが食いちがわないようにする（D400）:
  * はじめから前に行く作戦に「力が残ったまま、届かなかった」とは言わない。最後の直線でうまくいかなかったら「合った」とは言わない。
  */
-function tacticRow(result: ReasonResult, me: number, place: number, ran: Tactic): Pick<PlaceReason, 'tactic' | 'stamina'> {
+function tacticRow(
+  result: ReasonResult,
+  me: number,
+  { place, ran, hold }: Pick<PlaceReason, 'ran' | 'hold'> & { place: number },
+): Pick<PlaceReason, 'tactic' | 'stamina'> {
   const walled = (result.walled?.[me] ?? 0) > 0;
   const said = staminaReview(result.staminaLeft?.[me] ?? 0, result.spentAt?.[me] ?? -1, place, walled);
   // 勝ったレースでは、うまくいかなかった話（ばてた など）をしない（D403）
   const won = place === 1 && BAD_END_TALK.some((x) => said.includes(x));
   const stamina = won || (isFront(ran) && !walled && said.includes(UNSPENT_TALK)) ? '' : said;
-  const level = tacticLevel(ran, result.pace ?? 'mid');
+  const level = tacticLevel(ran, result.pace ?? 'mid', hold);
   const failed = place > 1 && BAD_END_TALK.some((x) => stamina.includes(x));
   return { stamina, tactic: level === 'good' && failed ? 'mid' : level };
 }
@@ -339,15 +387,17 @@ export function placeReason(
   const pace = result.pace ?? 'mid';
   const place = result.order.indexOf(me) + 1;
   const motivation = more.motivation ?? 0;
+  const hold = sprintHold(more.rules ?? 0, total);
   const base = {
     size: field.length,
     power,
     form,
     parts: formParts(field, me, weather, more),
     motivation,
-    ...tacticRow(result, me, place, ran),
+    ...tacticRow(result, me, { place, ran, hold }),
     ran,
     pace,
+    hold,
     words: {},
     seed: more.seed ?? 0,
   };

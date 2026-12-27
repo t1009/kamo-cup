@@ -1,10 +1,11 @@
 /**
- * レースの中継のカメラ（D419）: いつ・だれに寄るか。ふだんは引きの絵で、見せ場だけ2倍に切りかえる。
- * 絵を切り取って映すのは race-view.ts。ゴール前の寄り（zoom.ts）は、ここより先に使う。
+ * レースの中継のカメラ（D419 → D424）: いつ・だれに寄るかと、寄り方。
+ * D419 は平均3.5回、映像の4割を2倍に寄せていて、持ち主の「ズームが多すぎて目が痛い」。D424 から、寄るのは自分のカモのハプニングに1回と、ゴールに1回まで。
+ * 寄り方は、見ているカモの場所を動かさずに、その場で1段（1ドットを1画素）だけ大きくする。ゴール前の寄り（zoom.ts）も、同じ寄り方。
  */
 
-/** 寄りのわけ（スタート・自分のカモの出来事・先頭・勝ったカモ）。 */
-export type ShotKind = 'start' | 'mine' | 'lead' | 'winner';
+/** 寄りのわけ（自分のカモのハプニング・勝ったカモ）。 */
+export type ShotKind = 'mine' | 'winner';
 /** 1つの寄り。i は映すカモ（出走表の添字）。 */
 export interface Shot {
   i: number;
@@ -12,69 +13,69 @@ export interface Shot {
 }
 
 /** 寄っている長さ（ミリ秒）。 */
-export const SHOT_MS: Record<ShotKind, number> = { start: 1300, mine: 1500, lead: 1400, winner: 4500 };
-/** 寄りと寄りのあいだに、引きの絵を見せておく長さ（ミリ秒。すぐ切りかわると、位置が分からなくなる）。 */
-export const WIDE_MS = 1100;
+export const SHOT_MS: Record<ShotKind, number> = { mine: 1800, winner: 4500 };
 /** 自分のカモがゴールしてから、勝ったカモに切りかえるまで（ミリ秒。自分のゴールの瞬間を見せる）。 */
 export const GOAL_HOLD_MS = 500;
-/** 先頭を映しに行く進み（全長に対する割合）と、ふつうの寄りをやめる進み（ゴール前は、ゴール前の寄りにまかせる）。 */
-const LEAD_AT = 0.45;
+/** ハプニングに寄るのをやめる進み（全長に対する割合）。ゴールの寄りと続けて2回にならないように。 */
 const LAST_AT = 0.8;
-/** 寄ったとき、カモを枠のどこに入れるか（絵の幅・高さに対する割合。前を広く見せる）。 */
-const FRAME_AT = { x: 0.2, y: 0.24 } as const;
+/** 絵のはしから、カモの体の半分とすこし（ドット）。これより外は切れないように、はしに合わせて寄る。 */
+const EDGE = 16;
 
-/** 0〜max に収めた、整数の位置。 */
-const inside = (value: number, max: number): number => Math.round(Math.max(0, Math.min(max, value)));
+/** 寄った絵の映し方。dot は1ドットの大きさ（画素）、left・top は絵の左上を置く場所（画素。0 以下）。 */
+export interface CloseUp {
+  dot: number;
+  left: number;
+  top: number;
+}
 
-/** 寄るときに切り取る、2倍の枠（たて横とも絵の半分）の左上。x・y はカモのまんなか（画素）。 */
-export function closeUp(x: number, y: number, width: number, height: number): { x: number; y: number } {
-  return { x: inside(x - width * FRAME_AT.x, width / 2), y: inside(y - height * FRAME_AT.y, height / 2) };
+/** 寄るときに動かさない点（0〜size）。まんなかでは見ている点のまま、はしに近いときは、はしに合わせる。 */
+const anchor = (at: number, size: number): number => Math.max(0, Math.min(1, (at - EDGE) / (size - EDGE * 2))) * size;
+
+/** 見ている点 at（ドット）の場所を動かさずに、1ドットを scale 画素から1画素だけ大きくした映し方。 */
+export function closeUp(at: { x: number; y: number }, width: number, height: number, scale: number): CloseUp {
+  return { dot: scale + 1, left: -Math.round(anchor(at.x, width)), top: -Math.round(anchor(at.y, height)) };
 }
 
 /** カメラ係。now はカメラの時計（ミリ秒。2倍で見るときは2倍で進む）、prog は先頭の進み（0〜1）。 */
 export interface Director {
-  start: (now: number) => void;
-  /** 自分のカモの実況が出た。big はハプニング（待たずに寄る）。 */
-  event: (now: number, prog: number, big: boolean) => void;
-  /** 1着がゴールしたあと、毎コマ呼ぶ。mineDone（自分のカモがゴールした。見物なら true）になって少ししたら、勝ったカモ i に1回だけ寄る。それまでは引きの絵で、自分のゴールを映す。 */
-  goal: (i: number, now: number, mineDone: boolean) => void;
+  /** 自分のカモにハプニングが起きた（1レースに1回だけ寄る）。 */
+  mishap: (now: number, prog: number) => void;
+  /** ゴール前に寄った（zoom.ts）。ゴールのあとは、もう寄らない。 */
+  closeFinish: () => void;
+  /** 1着がゴールしたあと、毎コマ呼ぶ。mineDone（自分のカモがゴールした。見物なら true）になって少ししたら、勝ったカモ i に1回だけ寄る。それまでは引きの絵で、自分のゴールを映す。そのとき勝ったカモがもう絵の外（inView が false）なら、寄らない。 */
+  goal: (i: number, now: number, mineDone: boolean, inView: boolean) => void;
   /** いまの寄り（引きの絵なら null）。 */
-  look: (now: number, prog: number, leader: number) => Shot | null;
+  look: (now: number) => Shot | null;
 }
 
 /** カメラ係を作る。mine は自分のカモ（見物のレースは -1）。 */
 export function director(mine: number): Director {
   let shot: (Shot & { to: number }) | null = null;
-  let freeAt = 0;
-  let leadDone = false;
-  /** 1着がゴールしたか・自分のカモがゴールした時刻・勝ったカモに寄ったか。 */
-  const goal = { over: false, mineAt: Infinity, cut: false };
+  let mishapDone = false;
+  /** 1着がゴールしたか・自分のカモがゴールした時刻・ゴールの寄りがすんだか。 */
+  const goal = { over: false, mineAt: Infinity, done: false };
   const cut = (i: number, kind: ShotKind, now: number): void => {
     shot = { i, kind, to: now + SHOT_MS[kind] };
-    freeAt = shot.to + WIDE_MS;
   };
   return {
-    start: (now) => {
-      if (mine !== -1) cut(mine, 'start', now);
+    mishap: (now, prog) => {
+      if (mine === -1 || mishapDone || goal.over || prog >= LAST_AT) return;
+      mishapDone = true;
+      cut(mine, 'mine', now);
     },
-    event: (now, prog, big) => {
-      if (goal.over) return;
-      if (mine !== -1 && (big || (now >= freeAt && prog < LAST_AT))) cut(mine, 'mine', now);
+    closeFinish: () => {
+      goal.done = true;
     },
-    goal: (i, now, mineDone) => {
+    goal: (i, now, mineDone, inView) => {
       if (!goal.over) shot = null;
       goal.over = true;
       if (mineDone) goal.mineAt = Math.min(goal.mineAt, now);
       const hold = mine === -1 || mine === i ? 0 : GOAL_HOLD_MS;
-      if (goal.cut || now < goal.mineAt + hold) return;
-      goal.cut = true;
-      cut(i, 'winner', now);
+      if (goal.done || now < goal.mineAt + hold) return;
+      goal.done = true;
+      if (inView) cut(i, 'winner', now);
     },
-    look: (now, prog, leader) => {
-      if (!leadDone && leader !== mine && prog >= LEAD_AT && prog < LAST_AT && now >= freeAt) {
-        leadDone = true;
-        cut(leader, 'lead', now);
-      }
+    look: (now) => {
       if (shot && now >= shot.to) shot = null;
       return shot && { i: shot.i, kind: shot.kind };
     },

@@ -2,7 +2,8 @@
  * 結果の画面の「着順のわけ」の枠（D392）: カモの力・今日の出来・作戦とペースの3行と、まとめの1行。はじめはまとめと次の一手だけを見せ、3行は「くわしく」にしまう（D400）。
  */
 import { clockText, clockTotal } from '../../core/duckclock.ts';
-import { MOTIVATION_LABEL, PACE_REVIEW, SECTION_LABEL, sectionOrder, TACTIC_LABEL, TRAINING_LABEL, type Course } from '../../core/duckrace.ts';
+import { paceReview } from '../../core/duckpace.ts';
+import { MOTIVATION_LABEL, SECTION_LABEL, sectionOrder, TACTIC_LABEL, TRAINING_LABEL, type Course } from '../../core/duckrace.ts';
 import type { FormPart, NextStep, PlaceReason, ReasonLevel, ReasonRank } from '../../core/duckreason.ts';
 import { PLAN_TIPS, STRONG_HEAD, vary } from '../../core/duckreasonwords.ts';
 import { esc, px } from '../ui.ts';
@@ -97,7 +98,11 @@ export function placeRowsHtml(r: PlaceReason, course: Course): string {
   const sections = sectionOrder(course)
     .map((s) => tr(SECTION_LABEL[s]))
     .join(lang === 'en' ? ' + ' : '・');
-  const tactic = [tr('{t}（{w}）で走った', { t: tr(TACTIC_LABEL[r.ran]), w: tr(TACTIC_PLAIN[r.ran]) }), tr(PACE_REVIEW[r.pace]), r.stamina && tr(r.stamina)];
+  const tactic = [
+    tr('{t}（{w}）で走った', { t: tr(TACTIC_LABEL[r.ran]), w: tr(TACTIC_PLAIN[r.ran]) }),
+    tr(paceReview(r.pace, r.hold)),
+    r.stamina && tr(r.stamina),
+  ];
   return `<div class="why"><div class="small muted">${tr('{n}羽の中で', { n: r.size })}</div>
     <dl>${row('power', tr('カモの力'), r.power.level, rankWord(r.power), tr('このコース（{s}）での速さ', { s: sections }))}
     ${row('form', tr('今日の出来'), r.form.level, rankWord(r.form), partsText(r))}

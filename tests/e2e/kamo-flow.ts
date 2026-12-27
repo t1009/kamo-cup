@@ -25,6 +25,7 @@ import { g1Pick } from './picks.ts';
 import { gapMatchesTable } from './race-clock.ts';
 import { plan19Flows } from './plan19.ts';
 import { checkRaceBands } from './race-bands.ts';
+import { checkRetiredList } from './retired-list.ts';
 import { childEgg, guideToggle, quitMorningFlow, tomorrowNotice } from './tomorrow.ts';
 import { encodeBase64urlNoPadding as toB64url } from '@oslojs/encoding';
 import { careerV2, countsForRank, hasKamoCupTicket, kamoCupOnly, maidenLimit, newCareer, type Career } from '../../src/core/duckrace.ts';
@@ -441,13 +442,9 @@ async function play(width: number): Promise<void> {
   // 最近引退したカモ（D329）: 育てたことのある人には、殿堂の下に入口。押すと、みんなの引退カード（新しい順）
   await page.waitForSelector('[data-recent-cards]', { timeout: 10_000 });
   await page.click('[data-recent-cards]');
-  await page.waitForSelector(`.recent-card[href="/k/${no}"]`);
-  assert.match((await page.textContent('main')) ?? '', /最近引退したカモ/);
-  await noOverflow(page, `最近引退したカモ（${width}px）`);
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/recent-cards-${width}.png`, fullPage: true });
-  await page.click('[data-back]');
+  await checkRetiredList(page, no, () => noOverflow(page, `引退したカモの一覧（${width}px）`));
   await page.waitForSelector('.season-box');
-  say(`${width}px: 最近引退したカモ（みんなの引退カード。D329）`);
+  say(`${width}px: 最近引退したカモ（みんなの引退カード。D329）と、賞金ランキング（D426）`);
   // 着せ替え（D214）: お店の「着せ替え（かぶりもの）」の欄に16（10番からはお店だけ。D222）。pt が足りればシルクハットを買ってかぶる。足りなければ買うボタンが押せない
   await page.click('[data-shop]');
   await page.waitForSelector('[data-hat-shop]');

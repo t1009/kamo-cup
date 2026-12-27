@@ -153,9 +153,10 @@ import {
   bornLook,
 } from '../../core/duckrace.ts';
 import { cardImagePath } from '../../core/cardimage.ts';
+import { RETIRED_GUIDE, RETIRED_TITLE, retiredHtml, type RetiredOrder } from './retired-view.ts';
 import { headTone, reachWords } from '../../core/duckhead.ts';
 import { checkDuckName, DUCK_NAME_MAX, heirNames } from '../../core/duckname.ts';
-import { rankWords, type RankFacts } from '../../core/duckrank.ts';
+import { rankWords } from '../../core/duckrank.ts';
 import { answerText, careerAnswer } from '../../core/duckanswer.ts';
 import { remember, forget } from './store.ts';
 import { HOME_PATH_RE, ME_KEY_RE, takeMeTimeout, waitServerBack } from './offline-retry.ts';
@@ -1456,7 +1457,7 @@ function raceView(): { scale: number; width: number } {
   const scale = wide ? RACE_SCALE_WIDE : 2;
   return { scale, width: raceViewWidth(w, scale) };
 }
-/** レースの絵の横幅（ドット）。w は映す幅（画素）。横幅は偶数（ゴール前の2倍のカットインを、ちょうど整数倍にするため。D129）。 */
+/** レースの絵の横幅（ドット）。w は映す幅（画素）。横幅は偶数（覚醒の2倍の絵を、ちょうど整数倍にするため。D129・D418）。 */
 function raceViewWidth(w: number, scale: number): number {
   return Math.max(RACE_VIEW_MIN, Math.min(RACE_VIEW_MAX, Math.floor(w / scale))) & ~1;
 }
@@ -3000,6 +3001,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     ...(rc.going ? { going: rc.going } : {}),
     colors: COLORS,
     width,
+    scale,
     speed: () => playSpeed(rc.course) * (fast ? 2 : 1),
     hurry: () => (fast ? 2 : 1),
     onShot: (shot) => {
@@ -3168,6 +3170,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
           motivation: before,
           foodCond: lastRec?.food ? foodRaceEffect(c.ability, lastRec.food, rulesOfCareer(c)).cond : 0,
           polish: rc.outcome ? polishCond(c, rc.outcome.prep.option) : 0,
+          rules: rulesOfCareer(c),
         });
   // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
   const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length, place);
@@ -4484,60 +4487,20 @@ async function myCardsScreen(): Promise<void> {
   app.querySelector('[data-back]')?.addEventListener('click', () => void goHome());
 }
 
-/** 最近引退したカモ1羽（サーバーの /api/kamo/runs/recent）。 */
-interface RecentRun {
-  id: number;
-  date: string;
-  name: string;
-  look: number;
-  head: string;
-  owner: string;
-  /** 順位の言葉の材料（D342。ゴーストとの比べは rankWords が出さない）。 */
-  rank: RankFacts | null;
-}
-
-/** 最近引退したカモの順位の言葉（「・7人中 2位」。本物のプレイヤーと比べたときだけ。D342）。 */
-function recentRank(r: RecentRun): string {
-  const w = r.rank ? rankWords(r.rank, lang === 'en') : null;
-  return w ? `・${esc(w.short)}` : '';
-}
-
-/** サーバーから届いた、最近引退したカモか（形だけ確かめる）。 */
-function isRecentRun(x: unknown): x is RecentRun {
-  if (!x || typeof x !== 'object') return false;
-  const o = x as Record<string, unknown>;
-  const texts = ['name', 'head', 'owner', 'date'].every((k) => typeof o[k] === 'string');
-  return typeof o.id === 'number' && texts && typeof o.rank === 'object';
-}
-
 /**
- * 最近引退したカモ（D329。持ち主の「KAMOCUP内でコミュニティみたいに、カモの引退カードを他の人からも見られるようにしたい」）。
- * みんなの引退カードを新しい順に。押すと大きく見られる（シェアの着地ページ /k/番号）。
+ * みんなの引退したカモ（D329。持ち主の「KAMOCUP内でコミュニティみたいに、カモの引退カードを他の人からも見られるようにしたい」）。
+ * 新しい順の引退カードと、賞金ランキング（D426）を、上の2つのボタンで切りかえる。押すと大きく見られる（シェアの着地ページ /k/番号）。
  */
-async function recentCardsScreen(): Promise<void> {
+async function retiredScreen(order: RetiredOrder = 'recent'): Promise<void> {
   mount(tr('<div class="boot">引退カードをひらいています…</div>'));
-  let runs: RecentRun[] = [];
-  try {
-    const res = await fetch('/api/kamo/runs/recent', { credentials: 'same-origin' });
-    const body = res.ok ? ((await res.json()) as { runs?: unknown }) : {};
-    runs = Array.isArray(body.runs) ? body.runs.filter(isRecentRun) : [];
-  } catch {
-    runs = [];
-  }
+  const html = await retiredHtml(order);
   mount(`
-    <div role="heading" aria-level="1" class="res-head dot">${tr('最近引退したカモ')}</div>
-    ${guide('みんなの引退カード（新しい順）。押すと大きく見られます')}
-    ${
-      runs.length
-        ? runs
-            .map(
-              (r) =>
-                `<a class="my-card recent-card" href="/k/${r.id}"><img class="card-png" src="${cardImagePath(r.id)}" alt="${esc(r.name)}${tr('の引退カード')}" width="1200" height="630" loading="lazy"><span class="small"><b>${esc(r.name)}</b>　${esc(r.owner)}${tr('さんのカモ')}・${esc(trx(r.head))}${recentRank(r)}</span></a>`,
-            )
-            .join('')
-        : `<section class="frame small center">${tr('まだ引退カードがありません')}</section>`
-    }
+    <div role="heading" aria-level="1" class="res-head dot">${tr(RETIRED_TITLE[order])}</div>
+    ${guide(RETIRED_GUIDE[order])}
+    ${html}
     <div class="btns"><button class="btn dot" data-back>${tr('卵にもどる')}</button></div>`);
+  for (const button of app.querySelectorAll<HTMLElement>('[data-order]'))
+    button.addEventListener('click', () => void retiredScreen(button.dataset.order === 'prize' ? 'prize' : 'recent'), { once: true });
   app.querySelector('[data-back]')?.addEventListener('click', () => void goHome());
 }
 
@@ -6150,12 +6113,14 @@ async function showHall(): Promise<void> {
     const box = app.querySelector('[data-hall]');
     // 最近引退したカモ（D329）の入口は、育てたことのある人にだけ（はじめての人の最初の画面には足さない）
     const recent =
-      loadAlbum().raised.length > 0 ? `<div class="btns one"><button class="btn dot" data-recent-cards>${tr('最近引退したカモ')}</button></div>` : '';
+      loadAlbum().raised.length > 0
+        ? `<div class="btns one"><button class="btn dot" data-recent-cards>${tr('引退したカモ・賞金ランキング')}</button></div>`
+        : '';
     if (!box || (!h.entries?.length && !recent)) return;
     box.innerHTML = enPunct(
       `${h.entries?.length ? `<section class="hall"><div class="hall-title dot">${tr('昨日の殿堂')}</div>${h.entries.map((e, i) => `<div class="hall-row"><span class="hall-rank dot r${i + 1}">${i + 1}</span>${duck(Number(e.look) || 0, 0, 2, i === 0 ? 'joy' : 'run1')}<span><b>${esc(String(e.name))}</b><span class="owner">${esc(String(e.owner))}${tr('さんのカモ')}・${esc(trx(String(e.head)))}</span></span></div>`).join('')}</section>` : ''}${recent}`,
     );
-    box.querySelector('[data-recent-cards]')?.addEventListener('click', () => void recentCardsScreen(), { once: true });
+    box.querySelector('[data-recent-cards]')?.addEventListener('click', () => void retiredScreen(), { once: true });
   } catch {
     /* 出さない */
   }

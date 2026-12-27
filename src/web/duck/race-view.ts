@@ -6,8 +6,8 @@
  * - ハプニングは、カモの頭の上に吹き出し（何がおきたかの絵）を出し、自分のカモなら少しスローにする（D198）。
  * - 障害物（陸の石・水の流木。D198）: 飛びこえると跳ね、転ぶと横だおしになって星がまわる。
  * - コースは全部まっすぐ（D194）。レーンも曲がらない。
- * - 中継のカメラ（D419。camera.ts）: スタート・自分のカモの出来事・中ほどの先頭・勝ったカモに、2倍で切りかえる。
- * - ゴール前は、先頭の集団に2倍でカットイン（ドット絵なので、拡大は整数倍の切りかえ）。ゴールのあとは引きの絵に戻す。
+ * - 中継のカメラ（D424。camera.ts）: 寄るのは、自分のカモのハプニングに1回と、ゴールに1回まで。見ているカモの場所を動かさずに、1ドットを1画素だけ大きくする。
+ * - ゴール前は、先頭の集団に同じ寄り方で寄る（ドット絵なので、1ドットはいつも整数の画素）。ゴールのあとは引きの絵に戻す。
  */
 import type { Course, EffectKind, Entrant, Obstacle, RaceEvent, RaceResult, Section, Weather } from '../../core/duckrace.ts';
 import { dotsPerM, goalSlowM, playRate } from './race-speed.ts';
@@ -15,7 +15,7 @@ import { PHOTO_FINISH_TICKS, TICKS_PER_SEC } from '../../core/duckclock.ts';
 import { boundaries, courseLength, kindAt, type Going } from '../../core/duckrace.ts';
 import { withoutWorry } from '../../core/duckwonder.ts';
 import { goalZoomBox } from './zoom.ts';
-import { closeUp, director, type Shot } from './camera.ts';
+import { closeUp, director, type CloseUp, type Shot } from './camera.ts';
 import { AWAKE_SLOW, AWAKE_STOP_MS, drawAura, drawAwakening } from './awake-view.ts';
 import { leaderAhead, overlapNudge } from './race-aid.ts';
 import { SPRITES } from '../../generated/art.ts';
@@ -24,12 +24,14 @@ import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
 /** 既定の横幅（ドット）。画面が狭いときは width で変える（どのスマホでも2倍以上で映すため）。 */
 export const VIEW_W = 192;
 export const VIEW_H = 112;
-/** ゴール前の2倍の寄りで、枠のはしに残すすきま（カモの絵の幅と高さのぶん。画素）と、カメラの追いかけの速さ（1コマで差の何割）。D219 */
+/** ゴール前の寄りで、争っているカモを囲む枠（絵の半分の広さ。実際に映る広さより狭くして、固まっているときだけ寄る）のはしに残すすきま（カモの絵の幅と高さのぶん。ドット）と、カメラの追いかけの速さ（1コマで差の何割）。D219 */
 const ZOOM_MARGIN_X = 28;
 const ZOOM_MARGIN_Y = 24;
 const ZOOM_EASE = 0.3;
-/** ゴールのあと、勝ったカモを映す横の位置（幅に対する割合）と、カメラの追いかけの速さ（1コマで差の何割）。D419 */
-const WINNER_AT = { x: 0.36, ease: 0.35 } as const;
+/** 覚醒の絵の、引きの絵に対する倍率（D418）。 */
+const AWAKE_ZOOM = 2;
+/** カモの絵（16ドット）の左上から、体のまんなかまで（ドット）と、走る位置の印から体のまんなかまで。 */
+const BODY = { half: 8, back: 6, down: 7 } as const;
 const LANE_TOP = 16;
 /** 6羽までのレーンの高さ（6羽をこえたら細くする）。 */
 const LANE_H_BASE = 16;
@@ -60,6 +62,8 @@ export interface PlayOptions {
   colors: Record<string, string>;
   /** 絵の横幅（ドット）。省略すると VIEW_W。 */
   width?: number;
+  /** 1ドットを何画素で見せるか（整数。寄るときは、これより1画素大きくする。D424）。省略すると 2。 */
+  scale?: number;
   /** 再生の速さ（1 = 実時間）。 */
   speed?: () => number;
   onOrder?: (order: number[], leaderPos: number) => void;
@@ -96,10 +100,11 @@ function hash2(x: number, y: number): number {
 export function playRace(o: PlayOptions): { stop: () => void } {
   const out = o.canvas.getContext('2d')!;
   const W = o.width ?? VIEW_W;
-  o.canvas.width = W;
-  o.canvas.height = VIEW_H;
+  const dot = o.scale ?? 2;
+  o.canvas.width = W * dot;
+  o.canvas.height = VIEW_H * dot;
   out.imageSmoothingEnabled = false;
-  // 絵はいったん裏の画用紙に描き、カメラ（ゴール前の2倍のカットイン）で切り取って映す
+  // 絵はいったん裏の画用紙に描き、カメラの大きさに合わせて映す
   const buf = document.createElement('canvas');
   buf.width = W;
   buf.height = VIEW_H;
@@ -147,7 +152,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const skyBody = rain ? 'stone' : 'sky';
   let tick = 0;
   let cam = 0;
-  /** ゴール前の2倍のカットイン（その位置。null は引きの絵）。 */
+  /** ゴール前の寄りの、見ている点（争っているカモのまんなか。null は引きの絵）。 */
   let zoom: { x: number; y: number } | null = null;
   /** ゴール前に一度寄ってから離れた（もう寄らない。D232）。 */
   let zoomOff = false;
@@ -162,10 +167,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const camera = o.onShot && !still ? director(meIdx) : null;
   let cameraMs = 0;
   let lastTag = '';
-  /** いまのコマで、勝ったカモに寄っているか（寄っているあいだだけ、カメラが追う）。 */
-  let onWinner = false;
+  /** 勝ったカモに寄りはじめたときの、横の場所（ドット。寄っているあいだは、カメラがそこに置いたまま追う。寄っていなければ null）。 */
+  let winnerX: number | null = null;
   const champion = o.result.order[0]!;
-  camera?.start(0);
   let evIdx = 0;
   let last = performance.now();
   let raf = 0;
@@ -602,12 +606,15 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     }
   };
 
-  /** 映す枠（2倍の左上。引きの絵なら null。D419）: 中継のカメラの寄りか、ゴール前の寄り goalZoom（勝ったカモの寄りのほかは、こちらを先に）。 */
-  const shotView = (ps: readonly number[], leader: number, goalZoom: { x: number; y: number } | null): { x: number; y: number } | null => {
-    if (goalShown) camera?.goal(champion, cameraMs, meIdx === -1 || tick >= finish[meIdx]!);
-    const seen = camera?.look(cameraMs, ps[leader]! / RACE_LEN, leader) ?? null;
-    const shot = goalZoom && seen?.kind !== 'winner' ? null : seen;
-    onWinner = shot?.kind === 'winner';
+  /** 寄った絵の映し方（引きの絵なら null。D424）: 中継のカメラの寄りか、ゴール前の寄り goalZoom（見ている点）。 */
+  const shotView = (ps: readonly number[], goalZoom: { x: number; y: number } | null): CloseUp | null => {
+    const at = (i: number) => ({ x: START_X + ps[i]! * PX - cam - BODY.back, y: latY(latAt(i, tick)) + BODY.down });
+    // 勝ったカモに寄るのは、まだ絵の中にいるときだけ（先に行ってしまっていたら、引きの絵のまま。急に別の場所を映さない）
+    const inView = at(champion).x + BODY.half <= W;
+    if (goalShown) camera?.goal(champion, cameraMs, meIdx === -1 || tick >= finish[meIdx]!, inView);
+    if (goalZoom) camera?.closeFinish();
+    const shot = camera?.look(cameraMs) ?? null;
+    winnerX = shot?.kind === 'winner' ? (winnerX ?? at(champion).x) : null;
     // 1着がゴールしたら、引きの絵のあいだも「1着」の札を出しておく
     const tag: Shot | null = goalShown ? { i: champion, kind: 'winner' } : shot;
     const key = tag ? `${String(tag.i)}:${tag.kind}` : '';
@@ -615,7 +622,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       lastTag = key;
       o.onShot?.(tag);
     }
-    return shot ? closeUp(START_X + ps[shot.i]! * PX - cam - 6, latY(latAt(shot.i, tick)) + 7, W, VIEW_H) : goalZoom;
+    const focus = shot ? at(shot.i) : goalZoom;
+    return focus && closeUp(focus, W, VIEW_H, dot);
   };
 
   const frame = (now: number) => {
@@ -653,18 +661,18 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     let want = START_X + leaderP * PX - Math.round(W * 0.66);
     if (meIdx >= 0) want = Math.min(want, START_X + ps[meIdx]! * PX - Math.round(W * 0.24));
     const target = Math.max(camMin, Math.min(FINISH_X + 60 - W, want));
-    // 勝ったカモに寄っているあいだは、そのカモを追う（だれもいない走路を映さない。D419）
-    const camTo = onWinner ? START_X + ps[champion]! * PX - W * WINNER_AT.x : target;
-    cam += (camTo - cam) * (onWinner ? WINNER_AT.ease : 0.2);
-    // ゴール前: 2倍でカットイン。ゴールのあと少しして引きの絵に戻す。
+    // 勝ったカモに寄っているあいだは、画面の同じ場所に置いたまま追う（だれもいない走路を映さない。D419）
+    if (winnerX === null) cam += (target - cam) * 0.2;
+    else cam = START_X + ps[champion]! * PX - BODY.back - winnerX;
+    // ゴール前に寄る。ゴールのあと少しして引きの絵に戻す。
     // 自分のカモが3着以内で競っているときだけ寄る。後ろにいるときは引きのまま（自分のカモが見えるように）。見物のレースは先頭に寄る
     const byPos = [...ps.keys()].sort((a, b) => ps[b]! - ps[a]!);
     const myRank = meIdx >= 0 ? byPos.indexOf(meIdx) : -1;
     const stretch = leaderP > RACE_LEN * 0.92 && tick < firstFinish + 5 && (meIdx < 0 || myRank <= 2);
     if (stretch) {
-      const sx = (i: number) => START_X + Math.min(ps[i]!, RACE_LEN + 4) * PX - cam - 6;
-      const sy = (i: number) => latY(latAt(i, tick)) + 3;
-      // 先頭と横に近いカモ（ゴールを争っているカモ）の全員が2倍の枠に入るときだけ寄る（D232。持ち主の「内と外で大きく分かれたときが、わかりにくい」）。
+      const sx = (i: number) => START_X + Math.min(ps[i]!, RACE_LEN + 4) * PX - cam - BODY.back;
+      const sy = (i: number) => latY(latAt(i, tick)) + BODY.down;
+      // 先頭と横に近いカモ（ゴールを争っているカモ）の全員が枠に入るときだけ寄る（D232。持ち主の「内と外で大きく分かれたときが、わかりにくい」）。
       // 入らない（内と外に分かれた）・争う相手がいない・自分のカモが争いの外のときは、寄らない（引きの絵のまま、全員が見える）
       const main = meIdx >= 0 ? meIdx : byPos[0]!;
       const pts = ps.map((_, i) => ({ x: sx(i), y: sy(i) }));
@@ -672,14 +680,12 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       // 一度寄ってから離れたら、そのレースはもう寄らない（枠のふちで、寄ったり離れたりをくり返さないように）
       if (!box && zoom) zoomOff = true;
       if (box) {
-        const fx = (box.x0 + box.x1) / 2;
-        const fy = (box.y0 + box.y1) / 2;
-        const want2 = { x: Math.round(Math.max(0, Math.min(W / 2, fx - W / 4))), y: Math.round(Math.max(0, Math.min(VIEW_H / 2, fy - VIEW_H / 4))) };
+        const middle = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
         // 寄ったら、集団に合わせてなめらかに動かす（はじめはすぐその位置）
-        zoom = zoom ? { x: Math.round(zoom.x + (want2.x - zoom.x) * ZOOM_EASE), y: Math.round(zoom.y + (want2.y - zoom.y) * ZOOM_EASE) } : want2;
+        zoom = zoom ? { x: zoom.x + (middle.x - zoom.x) * ZOOM_EASE, y: zoom.y + (middle.y - zoom.y) * ZOOM_EASE } : middle;
       } else zoom = null;
     } else zoom = null;
-    let view = shotView(ps, byPos[0]!, zoom);
+    let view = shotView(ps, zoom);
     clock++;
     drawWorld(tick);
     drawObstacles(tick);
@@ -705,14 +711,14 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const { look, lane } = o.field[meIdx]!;
       const close = { x: Math.floor(W / 4) - 11, y: 13 };
       drawAwakening(ctx, C, [W, VIEW_H], { look, lane, frame: 'run1', ...close }, (now - awakeSince) / AWAKE_STOP_MS, still);
-      view = { x: 0, y: 0 };
+      view = { dot: dot * AWAKE_ZOOM, left: 0, top: 0 };
       lastMine = close;
     }
-    // カメラで切り取って映す（2倍のときは、裏の絵の4分の1を整数倍で）
-    if (view) out.drawImage(buf, view.x, view.y, Math.floor(W / 2), VIEW_H / 2, 0, 0, Math.floor(W / 2) * 2, VIEW_H);
-    else out.drawImage(buf, 0, 0);
-    // 自分のカモが映っている場所（絵の画素）を canvas に書く（D341。ロング動画の道具が、自分のカモを追って切り出す。変わったときだけ書く）
-    const seen = lastMine && view ? { x: (lastMine.x - view.x) * 2, y: (lastMine.y - view.y) * 2 } : lastMine;
+    // カメラの大きさで映す（1ドットは、いつも整数の画素）
+    const { dot: size, left, top } = view ?? { dot, left: 0, top: 0 };
+    out.drawImage(buf, left, top, W * size, VIEW_H * size);
+    // 自分のカモが映っている場所（引きの絵のドットで数えたもの）を canvas に書く（D341。ロング動画の道具が、自分のカモを追って切り出す。変わったときだけ書く）
+    const seen = lastMine && { x: (lastMine.x * size + left) / dot, y: (lastMine.y * size + top) / dot };
     const mineAt = seen ? `${Math.round(seen.x)},${Math.round(seen.y)}` : '';
     if (o.canvas.dataset.mine !== mineAt) o.canvas.dataset.mine = mineAt;
     const order = [...ps.keys()].sort((a, b) => {
@@ -739,7 +745,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     // 進める添字は、呼び出しの引数に書かない（onEvent がないと、?. で引数ごと飛ばされて添字が進まず、止まらなくなる。D335 のレースの見本で起きた）
     while (evIdx < events.length && events[evIdx]!.tick <= tick) {
       const ev = events[evIdx++]!;
-      if (ev.i === meIdx && ev.tick > 0) camera?.event(cameraMs, leaderP / RACE_LEN, ev.hap !== undefined);
+      if (ev.i === meIdx && ev.tick > 0 && ev.hap !== undefined) camera?.mishap(cameraMs, leaderP / RACE_LEN);
       o.onEvent?.(ev);
     }
     if (!ended && tick >= Math.max(...finish) + 6) {

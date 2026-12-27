@@ -3,6 +3,7 @@
  */
 import { finalName, rulesOf, type Career, type RaceRecord } from '../../core/duckrace.ts';
 import { g1Run, isG1 } from '../../core/duckg1run.ts';
+import { placePrize } from '../../core/duckprize.ts';
 import { DERBY_CUP, isDerby, YOUNG_RACES } from '../../core/duckyoung.ts';
 import { esc } from '../ui.ts';
 import { t as tr } from './i18n.ts';
@@ -13,6 +14,12 @@ const derbyOf = (c: Career): boolean => isDerby(rulesOf(c), c.races.length);
 export const nextFinal = (c: Career): string => finalName(derbyOf(c) ? DERBY_CUP : 0);
 /** 行の途中で折れない、最後の1戦の名前。 */
 export const nextFinalNobr = (c: Career): string => nextFinal(c).replace(' ', '&nbsp;');
+
+/** いま出られる最後の1戦が、どんなレースか（優勝の賞金も。D426）。 */
+function aboutText(c: Career): string {
+  const prize = placePrize(rulesOf(c), { grade: 'kessho', place: 1, cup: derbyOf(c) ? DERBY_CUP : 0 });
+  return tr('{cup} は最後の1戦（10羽立て）。走ったら引退です（優勝の賞金 {n} pt）。', { cup: nextFinal(c), n: prize.toLocaleString() });
+}
 
 /** 連勝とよぶ、いちばん少ない勝ちの数。 */
 const RUN_MIN = 2;
@@ -40,7 +47,7 @@ const laterText = (c: Career): string =>
  */
 export function finalAskHtml(c: Career, only: boolean): string {
   const cup = nextFinal(c);
-  const about = tr('{cup} は最後の1戦（10羽立て）。走ったら引退です（勝てば {cup} 優勝）。', { cup });
+  const about = aboutText(c);
   const alone = `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${tr('走れるのは、あと1戦です。KAMO CUP だけが残っています')}</span></div>`;
   const no = only
     ? `<button class="btn dot" data-cup-retire>${tr('出ずに引退する')}</button>`
@@ -54,7 +61,7 @@ export function finalAskHtml(c: Career, only: boolean): string {
 
 /** 今日のカモの画面の、出走権をもっているときの説明。 */
 export const ticketText = (c: Career): string =>
-  `${tr('{cup} の出走権を獲得しました！ 次のレースの前に、出るかを選べます。', { cup: nextFinal(c) })}${tr('{cup} は最後の1戦（10羽立て）。走ったら引退です（勝てば {cup} 優勝）。', { cup: nextFinal(c) })}${laterText(c)}`;
+  `${tr('{cup} の出走権を獲得しました！ 次のレースの前に、出るかを選べます。', { cup: nextFinal(c) })}${aboutText(c)}${laterText(c)}`;
 
 /** レースの見出しが、最後の1戦（KAMO DERBY・KAMO CUP）のものか。 */
 export const isFinalName = (title: string): boolean => title === finalName(DERBY_CUP) || title === finalName(0);

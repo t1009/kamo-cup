@@ -1,6 +1,8 @@
 /**
- * レースの賞金と、重賞の収得賞金（duckrace.ts から分けた。D402）。ほかのモジュールを読み込まない。
+ * レースの賞金と、重賞の収得賞金（duckrace.ts から分けた。D402）。
  */
+import { SPRINT_RULES } from './duckrules.ts';
+import { DERBY_CUP } from './duckyoung.ts';
 
 /** 着順ごとの表を、1着から順の配列にする（表の数が何着のものか読めるように、名前を付けて書くため）。 */
 function byPlace(p: { first: number; second: number; third?: number }): readonly number[] {
@@ -25,3 +27,22 @@ export const PLACE_PRIZE: Record<'maiden' | 'yosen' | 'junkessho' | 'g2' | 'kess
   g2: byPlace({ first: 400, second: 150, third: 70 }),
   kessho: byPlace({ first: 1000, second: 400, third: 200 }),
 };
+
+/** 最後の1戦の賞金（版28。D426）。G1 を勝ったカモだけが走れるので、G1 の優勝（1,000）より高い。 */
+const LAST_PRIZE = {
+  cup: byPlace({ first: 3000, second: 1200, third: 600 }),
+  derby: byPlace({ first: 2000, second: 800, third: 400 }),
+} as const;
+
+/** 賞金を引くのに要ること。cup は最後の1戦の番号（DERBY_CUP なら KAMO DERBY、ほかは KAMO CUP。ふつうのレースは null）。 */
+export interface PrizeRace {
+  grade: keyof typeof PLACE_PRIZE;
+  place: number;
+  cup: number | null;
+}
+/** そのレースの、着順の賞金（pt）。版27までは、最後の1戦も G1 と同じ。 */
+export function placePrize(rules: number, { grade, place, cup }: PrizeRace): number {
+  const last = cup === DERBY_CUP ? LAST_PRIZE.derby : LAST_PRIZE.cup;
+  const table = cup !== null && rules >= SPRINT_RULES ? last : PLACE_PRIZE[grade];
+  return table[place - 1] ?? 0;
+}
