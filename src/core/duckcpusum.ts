@@ -1,7 +1,7 @@
 /**
  * CPU の相手の強さ（区間の適性の合計の平均）の、クラスごとの表（D273・D394。duckrace.ts から分けた）。
  */
-import { LADDER_RULES } from './duckrules.ts';
+import { LADDER_RULES, WONDER_RULES } from './duckrules.ts';
 
 /** クラスごとの、陸・水・空の合計の平均。 */
 export type CpuSums = Readonly<Record<'maiden' | 'yosen' | 'junkessho' | 'g2' | 'kessho', number>>;
@@ -15,9 +15,12 @@ export const FIELD_BALANCE_RULES = 4;
 const CPU_SUM_V4: CpuSums = { maiden: 17, yosen: 19.9, junkessho: 20.4, g2: 21.55, kessho: 23.75 };
 /** 版16（D394）: L を、未勝利戦と重賞のまんなかに（前は G3 とほとんど同じで、段階になっていなかった）。 */
 const CPU_SUM_V16: CpuSums = { ...CPU_SUM_V4, yosen: 18.5 };
+/** 版26（D418）: 覚醒・大化け・びっくり卵で勝ちやすくなる分だけ、G1 の相手を強く。 */
+const CPU_SUM_V26: CpuSums = { ...CPU_SUM_V16, kessho: 24.8 };
 
-/** その決まりの版の CPU の強さの表（版3までは、表でなく強さの式で決めるので undefined）。 */
-export function cpuSumsFor(rules: number): CpuSums | undefined {
+/** その決まりの版の CPU の強さの表（版3までは、表でなく強さの式で決めるので undefined）。final は、最後の1戦（KAMO DERBY）か（G1 と同じ格で走るが、版26でも強くしない）。 */
+export function cpuSumsFor(rules: number, final = false): CpuSums | undefined {
+  if (rules >= WONDER_RULES && !final) return CPU_SUM_V26;
   if (rules >= LADDER_RULES) return CPU_SUM_V16;
   return rules >= FIELD_BALANCE_RULES ? CPU_SUM_V4 : undefined;
 }

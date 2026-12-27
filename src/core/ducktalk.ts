@@ -28,6 +28,9 @@ export const TALK_START: readonly ((course: string, weather: string, n: number) 
   (c, w, n) => `${w}の${c}。${n}羽のゲートが開いた！`,
 ];
 
+/** 覚醒した（版26。D418。名前のあとに続ける）。 */
+export const TALK_AWAKE = '目が光った……！ これは、覚醒だ！';
+
 /** 先頭が替わった（名前は「1番 ガー子」）。 */
 export const TALK_LEAD: readonly ((name: string) => string)[] = [
   (x) => `${x}が先頭に立った！`,

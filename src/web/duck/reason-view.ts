@@ -1,9 +1,9 @@
 /**
- * 結果の画面の「着順のわけ」の枠（D392）: カモの力・今日の調子・作戦とペースの3行と、まとめの1行。はじめはまとめと次の一手だけを見せ、3行は「くわしく」にしまう（D400）。
+ * 結果の画面の「着順のわけ」の枠（D392）: カモの力・今日の出来・作戦とペースの3行と、まとめの1行。はじめはまとめと次の一手だけを見せ、3行は「くわしく」にしまう（D400）。
  */
 import { clockText, clockTotal } from '../../core/duckclock.ts';
-import { PACE_REVIEW, SECTION_LABEL, sectionOrder, TACTIC_LABEL, TRAINING_LABEL, type Course } from '../../core/duckrace.ts';
-import type { NextStep, PlaceReason, ReasonLevel, ReasonRank } from '../../core/duckreason.ts';
+import { MOTIVATION_LABEL, PACE_REVIEW, SECTION_LABEL, sectionOrder, TACTIC_LABEL, TRAINING_LABEL, type Course } from '../../core/duckrace.ts';
+import type { FormPart, NextStep, PlaceReason, ReasonLevel, ReasonRank } from '../../core/duckreason.ts';
 import { PLAN_TIPS, STRONG_HEAD, vary } from '../../core/duckreasonwords.ts';
 import { esc, px } from '../ui.ts';
 import { lang, t as tr } from './i18n.ts';
@@ -70,17 +70,37 @@ export function placeSummaryHtml(r: PlaceReason, view: ReasonView): string {
   return `<section class="frame why" data-reason><h2>${tr('{p}のわけ', { p: view.place })}</h2><div data-why-sum>${factText(r)}${tip}</div></section>`;
 }
 
-/** 「くわしく」の中の3つの行（HTML）: カモの力・今日の調子・作戦とペース。 */
-export function placeRowsHtml(r: PlaceReason, course: Course, planned: boolean): string {
+/** 今日の出来のもとの名前（やる気は、段の名前も入れる）。 */
+const PART_NAME: Record<FormPart, string> = {
+  mood: 'やる気（{m}）',
+  food: 'エサ',
+  tired: '練習の疲れ',
+  weather: '得意な天気',
+  polish: 'G1 の仕上げ',
+  luck: '運',
+};
+
+/** 今日の出来の中身（「よかった：やる気（絶好調）　悪かった：運」。D418）。 */
+function partsText({ parts, motivation }: Pick<PlaceReason, 'parts' | 'motivation'>): string {
+  const join = (list: readonly FormPart[]): string =>
+    list.map((x) => tr(PART_NAME[x], { m: tr(MOTIVATION_LABEL[motivation]) })).join(lang === 'en' ? ', ' : '・');
+  const said = [
+    parts.good.length > 0 ? tr('よかった：{x}', { x: join(parts.good) }) : '',
+    parts.bad.length > 0 ? tr('悪かった：{x}', { x: join(parts.bad) }) : '',
+  ];
+  return said.filter(Boolean).join('<br>') || tr('とくに変わったことはなし');
+}
+
+/** 「くわしく」の中の3つの行（HTML）: カモの力・今日の出来・作戦とペース。 */
+export function placeRowsHtml(r: PlaceReason, course: Course): string {
   const stop = lang === 'en' ? '. ' : '。';
   const sections = sectionOrder(course)
     .map((s) => tr(SECTION_LABEL[s]))
     .join(lang === 'en' ? ' + ' : '・');
   const tactic = [tr('{t}（{w}）で走った', { t: tr(TACTIC_LABEL[r.ran]), w: tr(TACTIC_PLAIN[r.ran]) }), tr(PACE_REVIEW[r.pace]), r.stamina && tr(r.stamina)];
-  const form = planned ? tr('やる気・エサ・練習の疲れ・天気と、毎回変わる運') : tr('やる気・エサ・天気と、毎回変わる運');
   return `<div class="why"><div class="small muted">${tr('{n}羽の中で', { n: r.size })}</div>
     <dl>${row('power', tr('カモの力'), r.power.level, rankWord(r.power), tr('このコース（{s}）での速さ', { s: sections }))}
-    ${row('form', tr('今日の調子'), r.form.level, rankWord(r.form), form)}
+    ${row('form', tr('今日の出来'), r.form.level, rankWord(r.form), partsText(r))}
     ${row('tactic', tr('作戦とペース'), r.tactic, tr(TACTIC_WORD[r.tactic]), tactic.filter(Boolean).join(stop))}</dl></div>`;
 }
 
@@ -92,7 +112,7 @@ export function reviewHtml(lines: readonly string[]): string {
 
 /** 結果の画面の「くわしく」（HTML）。body は、着順のわけの3行のあとに並べるもの。一度ひらいた人には、次からもひらいて出す。 */
 export function moreHtml(body: string): string {
-  return `<details class="frame result-more" data-more ${recall(MORE_KEY) === '1' ? 'open' : ''}><summary class="dot">${tr('くわしく見る（力・調子・作戦・ふりかえり）')}</summary>${body}</details>`;
+  return `<details class="frame result-more" data-more ${recall(MORE_KEY) === '1' ? 'open' : ''}><summary class="dot">${tr('くわしく見る（力・今日の出来・作戦・ふりかえり）')}</summary>${body}</details>`;
 }
 /** 「くわしく」をひらいておくかを覚える、端末の名前。 */
 const MORE_KEY = 'kamo_result_more';

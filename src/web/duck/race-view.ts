@@ -12,7 +12,9 @@ import type { Course, EffectKind, Entrant, Obstacle, RaceEvent, RaceResult, Sect
 import { dotsPerM, goalSlowM, playRate } from './race-speed.ts';
 import { PHOTO_FINISH_TICKS, TICKS_PER_SEC } from '../../core/duckclock.ts';
 import { boundaries, courseLength, kindAt, type Going } from '../../core/duckrace.ts';
+import { withoutWorry } from '../../core/duckwonder.ts';
 import { goalZoomBox } from './zoom.ts';
+import { AWAKE_SLOW, AWAKE_STOP_MS, drawAura, drawAwakening } from './awake-view.ts';
 import { leaderAhead, overlapNudge } from './race-aid.ts';
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
@@ -68,6 +70,8 @@ export interface PlayOptions {
   /** 先頭が画面の右に外れたとき、先頭の添字と自分のカモから何m 先か（外れていなければ null。変わったときだけ。D237）。 */
   onAhead?: (a: { lead: number; meters: number } | null) => void;
   onEnd?: () => void;
+  /** 自分のカモが覚醒した（時間が止まったとき。1回だけ。D418）。 */
+  onAwake?: () => void;
 }
 
 /** 自分のカモにおきたら、少しスローにするハプニング（D198）。 */
@@ -94,7 +98,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const ctx = buf.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
   const C = o.colors;
-  const { track, finish, events, effects } = o.result;
+  const { track, finish, effects } = o.result;
+  const events = withoutWorry(o.result.events, effects);
   const course = o.course;
   const bounds = boundaries(course);
   // 全長とゴールの位置（D293。版5からはコースによって 240〜420m。版14からは 60〜240m。D390）
@@ -149,6 +154,10 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   let raf = 0;
   let pausedUntil = 0;
   let photoShown = false;
+  /** 自分のカモが覚醒する tick（しなければ Infinity）と、時間を止めはじめた時刻（まだなら null）。D418 */
+  const awakeFrom = effects.find((ef) => ef.kind === 'awake' && ef.i === meIdx)?.from ?? Infinity;
+  let awakeSince: number | null = null;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let goalShown = false;
   let ended = false;
   let clock = 0;
@@ -455,7 +464,10 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         ctx.rotate(Math.PI / 2);
         ctx.drawImage(duckCanvas(e.look, e.lane, frame, C), 0, 0);
         ctx.restore();
-      } else ctx.drawImage(duckCanvas(e.look, e.lane, tripEf ? 'sad' : frame, C), dx, y);
+      } else {
+        if (i === meIdx && t >= awakeFrom) drawAura(ctx, C, { look: e.look, lane: e.lane, frame, x: dx, y }, t, true);
+        ctx.drawImage(duckCanvas(e.look, e.lane, tripEf ? 'sad' : frame, C), dx, y);
+      }
       if (!down) lanePlate(e.lane, dx + 1, y + 2);
       if (tripEf) {
         // 頭の上をまわる星
@@ -583,7 +595,13 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const slow = leaderP > RACE_LEN - goalSlowM(RACE_LEN) && tick < firstFinish + 0.5 ? 0.45 : 1;
       // 自分のカモにハプニングがおきたら、はじめの少しのあいだスロー（見のがさないように。D198）
       const hapSlow = meIdx >= 0 && effects.some((ef) => ef.i === meIdx && HAP_SLOW.has(ef.kind) && tick >= ef.from && tick < ef.from + 8) ? 0.5 : 1;
-      tick += dt * TICKS_PER_SEC * (o.speed?.() ?? 1) * slow * hapSlow;
+      tick += dt * TICKS_PER_SEC * (o.speed?.() ?? 1) * slow * hapSlow * (tick >= awakeFrom && tick < awakeFrom + AWAKE_SLOW.ticks ? AWAKE_SLOW.rate : 1);
+      if (awakeSince === null && tick >= awakeFrom) {
+        awakeSince = now;
+        tick = awakeFrom;
+        pausedUntil = now + AWAKE_STOP_MS;
+        o.onAwake?.();
+      }
       if (photo && !photoShown && tick >= firstFinish) {
         photoShown = true;
         tick = firstFinish;
@@ -646,6 +664,14 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     }
     drawParticles();
     drawWeather(tick);
+    // 覚醒で時間が止まっているあいだは、自分のカモに寄った絵（2倍で切り取るので、左上の4分の1に描く）
+    if (awakeSince !== null && now < awakeSince + AWAKE_STOP_MS) {
+      const { look, lane } = o.field[meIdx]!;
+      const close = { x: Math.floor(W / 4) - 11, y: 13 };
+      drawAwakening(ctx, C, [W, VIEW_H], { look, lane, frame: 'run1', ...close }, (now - awakeSince) / AWAKE_STOP_MS, still);
+      zoom = { x: 0, y: 0 };
+      lastMine = close;
+    }
     // カメラで切り取って映す（2倍のときは、裏の絵の4分の1を整数倍で）
     if (zoom) out.drawImage(buf, zoom.x, zoom.y, Math.floor(W / 2), VIEW_H / 2, 0, 0, Math.floor(W / 2) * 2, VIEW_H);
     else out.drawImage(buf, 0, 0);

@@ -188,6 +188,11 @@ table.splits td.best {
     4px 0 0 0 var(--ink);
   animation: cut-in 0.4s steps(4);
 }
+.cut-in[data-cut='awake'] {
+  top: 82%;
+  background: var(--yellow);
+  color: var(--ink);
+}
 .cut-in[data-cut='kamocup'] {
   background: var(--yellow);
   color: var(--ink);
@@ -1521,6 +1526,18 @@ dialog.sheet::backdrop {
 .waza-new b {
   color: var(--yellow);
   font-weight: 400;
+}
+/* うれしい裏切り（覚醒・大化け・びっくり卵。D418）の知らせ */
+.waza-new.wonder {
+  background: var(--yellow);
+  color: var(--ink);
+}
+.waza-new.wonder > .dot {
+  color: var(--ink);
+}
+/* 生まれた画面の、びっくり卵の知らせ（ほかの枠と同じ幅） */
+.waza-new[data-wonder='egg'] {
+  margin: 0 16px 8px;
 }
 /* 調教のコツ（2つそろうと、わざを覚える） */
 div.kotsu {
@@ -3712,7 +3729,72 @@ div.plan-card {
   opacity: 0.35;
 }
 .aim[aria-pressed='true'] {
-  background: var(--moss);
+  background: var(--sea);
   color: var(--white);
   opacity: 1;
+}
+.talk .hap-tag.gold {
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+/* 大化け（D418）: メーターが順にのびて、5段を突き抜ける */
+.bake-box {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  background: var(--ink);
+  color: var(--white);
+}
+.bake-box b {
+  font-size: 26px;
+  color: var(--yellow);
+}
+.bake-meter {
+  display: grid;
+  align-items: end;
+  height: 76px;
+}
+.bake-meter > * {
+  grid-area: 1 / 1;
+  align-self: end;
+  visibility: hidden;
+  animation: bake-step 0.3s;
+}
+.bake-meter > :nth-child(2) {
+  animation-delay: 0.3s;
+}
+.bake-meter > :nth-child(3) {
+  animation-delay: 0.6s;
+}
+.bake-meter > :last-child {
+  animation: bake-in 0.3s steps(3) 0.9s forwards;
+}
+/* 1コマずつ、自分の番のあいだだけ見せる */
+@keyframes bake-step {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+@keyframes bake-in {
+  from {
+    transform: translateY(40px);
+    visibility: visible;
+  }
+  to {
+    visibility: visible;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bake-meter > * {
+    animation: none;
+    visibility: hidden;
+  }
+  .bake-meter > :last-child {
+    animation: none;
+    visibility: visible;
+  }
 }

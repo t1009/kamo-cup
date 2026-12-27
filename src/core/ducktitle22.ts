@@ -307,7 +307,7 @@ function styleStories(c: Career): Story22[] {
     ['soloFly', solo('fly')],
     ['photo', wins.some((r) => wonByBill(r))],
     ['far', wins.some((r) => wonByFar(r))],
-    ['practice', c.races.filter((r) => r.boost === true || r.practice !== undefined).length >= NEED.practice],
+    ['practice', c.races.filter((r) => r.boost === true || r.bake === true || r.practice !== undefined).length >= NEED.practice],
     ['waza', (c.waza ?? []).length >= NEED.waza],
     ['rivals', c.races.reduce((sum, r) => sum + (r.beat ?? 0), 0) >= NEED.rivals],
     ['fullCard', n >= NEED.full],

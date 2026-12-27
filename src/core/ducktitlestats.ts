@@ -31,7 +31,7 @@ export interface CareerStats {
   bigWins: number;
   /** 2着の数。 */
   seconds: number;
-  /** 会心の調教・併せ鴨の数。 */
+  /** 会心の調教（版26からは、大化けと覚醒）・併せ鴨の数。 */
   boosts: number;
   awase: number;
   /** あげたサイダー・ケーキの数。 */
@@ -124,7 +124,7 @@ export function careerStats(ducks: readonly Career[]): CareerStats {
     photoWins: count(wins, wonByBill),
     bigWins: count(wins, wonByFar),
     seconds: count(races, (r) => r.place === 2),
-    boosts: count(races, (r) => r.boost === true),
+    boosts: count(races, (r) => r.boost === true || r.bake === true || r.awake === true),
     awase: count(races, (r) => r.practice === 'awase'),
     cider: count(races, (r) => r.food === 'cider'),
     cake: count(races, (r) => r.food === 'cake'),

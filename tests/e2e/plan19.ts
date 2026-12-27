@@ -170,7 +170,9 @@ async function laterRaces(page: Page, width: number): Promise<void> {
   await toResult(page);
   await toCards(page);
   assert.equal(await page.locator('[data-goal] [data-polish]').count(), 1, '4戦目の出走前に、今日の G1 がない');
-  assert.match((await page.textContent('[data-nest-strip]')) ?? '', /次の卵.*重賞を勝つ/s, '次の卵の帯がない');
+  // 100羽に1羽ほどは、3戦目までに重賞を勝って、もう星がある（次の星のとり方が変わる。D418）
+  const plain = (await page.getAttribute('[data-nest-strip]', 'data-nest-strip')) === '0';
+  assert.match((await page.textContent('[data-nest-strip]')) ?? '', plain ? /次の卵.*重賞を勝つ/s : /次の卵.*次の星/s, '次の卵の帯がない');
   await noOverflow(page, `4戦目の札（${String(width)}px）`);
   await shot(page, 'plan-cards4');
 }

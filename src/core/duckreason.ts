@@ -1,5 +1,6 @@
 /**
- * 着順のわけ（D392）: 結果の画面で、カモの力・今日の調子・作戦とペースが、出走したカモの中でどうだったかと、まとめの1行を出す。
+ * 着順のわけ（D392）: 結果の画面で、カモの力・今日の出来・作戦とペースが、出走したカモの中でどうだったかと、まとめの1行を出す。
+ * 「今日の出来」は、はじめ「今日の調子」だった。やる気が「絶好調」なのに「調子は8番目」と出て、うそに見えたので、名前を変え、何がよくて何が悪かったかも出す（D418）。
  * 着順にいちばん効いている「その日の調子」が画面のどこにも出ていなくて、力のあるカモがわけもなく負けたように見えていた。
  */
 import { courseLength } from './duckcourse.ts';
@@ -14,6 +15,7 @@ import {
   type Course,
   type EffectKind,
   type Entrant,
+  type Motivation,
   type Pace,
   type RaceResult,
   type Section,
@@ -39,6 +41,8 @@ export interface NextStep {
   section?: Section;
   rank?: number;
 }
+/** 今日の出来のもと: やる気・エサ・練習の疲れ・得意な天気・G1 の仕上げ・毎回変わる運（わざの分は、出走前のわざの説明にあるので入れない）。 */
+export type FormPart = 'mood' | 'food' | 'tired' | 'weather' | 'polish' | 'luck';
 /** 着順のわけ。 */
 export interface PlaceReason {
   size: number;
@@ -46,6 +50,10 @@ export interface PlaceReason {
   power: ReasonRank;
   /** 出走前の調子（やる気・エサ・休み）と、その日のぶれ・得意な天気。 */
   form: ReasonRank;
+  /** 今日の出来のうち、よかったものと悪かったもの（D418）。 */
+  parts: { good: FormPart[]; bad: FormPart[] };
+  /** 走る前のやる気（-2〜2）。 */
+  motivation: Motivation;
   /** 作戦がペースに合ったか。 */
   tactic: ReasonLevel;
   /** 本当に走った作戦（忘れたときは、かわりに走った作戦）。 */
@@ -69,8 +77,10 @@ export interface ReasonMore {
   seed?: number;
   /** 「きたえる」の札で走ったか（疲れて、その日だけ遅い）。 */
   drilled?: boolean;
-  /** 走る前のやる気が低かったか。 */
-  gloomy?: boolean;
+  /** 走る前のやる気（-2〜2）。 */
+  motivation?: Motivation;
+  /** 今日の出来のうち、エサの分（お祝いケーキは、やる気3段ぶんほど効く）。 */
+  foodCond?: number;
   /** 調子のうち、G1 の仕上げでもらった分（D415）。 */
   polish?: number;
 }
@@ -78,8 +88,8 @@ export interface ReasonMore {
 /** よかった・ふつう・悪かったの3つに分ける（6羽なら2羽ずつ、8羽・10羽なら上と下が3羽ずつ）。 */
 const LEVELS = 3;
 
-/** まとめが調子の悪さなら、調子の話をする。 */
-const LUCK_FACTS: ReadonlySet<FactKey> = new Set(['lackForm', 'badForm']);
+/** まとめが今日の出来の悪さなら、出来の話をする。 */
+const LUCK_FACTS: ReadonlySet<FactKey> = new Set(['lackForm', 'badForm', 'unlucky', 'othersUp', 'othersUpStrong']);
 /** わけがそのまま次の一手につながるもの（きたえた疲れ・やる気）。 */
 const DIRECT_TIP: Partial<Record<FactKey, TipKey>> = { tired: 'rest', gloomy: 'cheer' };
 /** 力が足りないとまとめたとき（調教か、コースの話をする）。 */
@@ -196,7 +206,33 @@ function formFact({ more, forms, me }: Pick<Lost, 'more' | 'forms' | 'me'>): Fac
   if (rankOf(forms, me).level !== 'bad') return undefined;
   const rested = forms.with(me, (forms[me] ?? 0) - PLAN_EFFECT.drill.cond);
   if (more.drilled && rankOf(rested, me).level !== 'bad') return 'tired';
-  return more.gloomy ? 'gloomy' : undefined;
+  return (more.motivation ?? 0) < 0 ? 'gloomy' : undefined;
+}
+
+/** 出来が悪かったのが、運のせいか、まわりがよかったせいか（D418。運が悪くないのに、運のせいにしない）。 */
+function luckFact(key: FactKey, { parts, motivation }: Lost['base']): FactKey {
+  if (key !== 'lackForm' && key !== 'badForm') return key;
+  if (!parts.bad.includes('luck')) return key === 'lackForm' ? 'othersUpStrong' : 'othersUp';
+  return motivation > 0 ? 'unlucky' : key;
+}
+
+/** 運がよかった・悪かったと言う、みんなの平均との差（速さの割合。やる気1段は 0.035）。 */
+const LUCK_SHOWN = 0.05;
+
+/** 今日の出来のうち、よかったものと悪かったもの。 */
+function formParts(field: readonly Entrant[], me: number, weather: Weather, more: ReasonMore): PlaceReason['parts'] {
+  const mine = field[me]!;
+  const luck = (mine.swing ?? 0) - field.reduce((sum, duck) => sum + (duck.swing ?? 0), 0) / field.length;
+  const { motivation: mood = 0, foodCond: food = 0 } = more;
+  const found: [FormPart, boolean, boolean][] = [
+    ['mood', mood > 0, mood < 0],
+    ['food', food > 0, food < 0],
+    ['tired', false, more.drilled === true],
+    ['weather', likesWeather(mine.ability, weather), false],
+    ['polish', (more.polish ?? 0) > 0, false],
+    ['luck', luck > LUCK_SHOWN, luck < -LUCK_SHOWN],
+  ];
+  return { good: found.filter((x) => x[1]).map((x) => x[0]), bad: found.filter((x) => x[2]).map((x) => x[0]) };
 }
 
 /** 調子が上のほうだったのは、G1 の仕上げのおかげか（仕上げの分を引くと、上のほうではなくなるか）。 */
@@ -254,7 +290,7 @@ function stateReason(lost: Lost): Found {
   const { power, form, seed } = base;
   const place = levelOf(result.order.indexOf(me) + 1, base.size);
   const plain = (power.level === 'bad' ? undefined : formFact(lost)) ?? loseFact(power.level, form.level, place);
-  const key = plain === 'upForm' && byPolish(lost) ? 'upPolish' : plain;
+  const key = plain === 'upForm' && byPolish(lost) ? 'upPolish' : luckFact(plain, base);
   const direct = LUCK_FACTS.has(key) ? 'luck' : DIRECT_TIP[key];
   if (direct) return { fact: FACT[key], tip: { text: TIP[direct] } };
   const tip = (TRAIN_FACTS.has(key) ? slowestStep(result, me, course, training) : undefined) ?? { text: TIP.keep };
@@ -277,6 +313,14 @@ function tacticRow(result: ReasonResult, me: number, place: number, ran: Tactic)
   return { stamina, tactic: level === 'good' && failed ? 'mid' : level };
 }
 
+/** 覚醒したと言って「あと少し届かなかった」と言う、いちばん下の着順。 */
+const CLOSE_PLACE = 3;
+/** 覚醒したレースのわけ（D418）。 */
+function awakeReason(place: number): Found {
+  if (place === 1) return { fact: FACT.winAwake };
+  return { fact: place <= CLOSE_PLACE ? FACT.upAwake : FACT.farAwake, tip: { text: TIP.keep } };
+}
+
 /** 自分（出走表の me 番目）の着順のわけ。training は、このレースの前の調教。 */
 export function placeReason(
   field: readonly Entrant[],
@@ -294,7 +338,21 @@ export function placeReason(
   const ran = ranInstead(result, me) ?? field[me]?.tactic ?? 'jizai';
   const pace = result.pace ?? 'mid';
   const place = result.order.indexOf(me) + 1;
-  const base = { size: field.length, power, form, ...tacticRow(result, me, place, ran), ran, pace, words: {}, seed: more.seed ?? 0 };
+  const motivation = more.motivation ?? 0;
+  const base = {
+    size: field.length,
+    power,
+    form,
+    parts: formParts(field, me, weather, more),
+    motivation,
+    ...tacticRow(result, me, place, ran),
+    ran,
+    pace,
+    words: {},
+    seed: more.seed ?? 0,
+  };
+  // 覚醒したレースは、いつもそのことを言う（D418）
+  if (result.effects.some((x) => x.i === me && x.kind === 'awake')) return { ...base, stamina: '', ...awakeReason(place) };
   if (place === 1) return { ...base, fact: FACT[byPolish({ more, forms, me }) ? 'winPolish' : winFact(power.level, form.level, base.tactic)] };
   const lost: Lost = { field, result, me, course, training, more, powers, forms, base };
   return { ...base, ...(causeReason(lost) ?? stateReason(lost)) };

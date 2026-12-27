@@ -138,7 +138,7 @@ describe('わけの種類（D400）', () => {
 
   it('わけを選ぶ種がひとまわりしても、言いかえは変わる（どの言い方も、どの候補の番でも出る）', () => {
     for (const round of [2, 3, 4]) {
-      const said = new Set(Array.from({ length: 60 }, (_, k) => vary('力も調子も、まんなかくらいだった', k * round)));
+      const said = new Set(Array.from({ length: 60 }, (_, k) => vary('力も今日の出来も、まんなかくらいだった', k * round)));
       expect(said.size, `${String(round)}つの候補`).toBe(2);
     }
   });
@@ -163,6 +163,6 @@ describe('わけの種類（D400）', () => {
     const summary = placeSummaryHtml(lost.reason, { place: '3着', retired: false });
     expect(summary).toContain('data-why-tip');
     expect(summary).not.toContain('data-why=');
-    expect(placeRowsHtml(lost.reason, raceOptions(newCareer(rulesFrom(19), 'x'), 'x')[0]!.course, true).match(/data-why=/g)).toHaveLength(3);
+    expect(placeRowsHtml(lost.reason, raceOptions(newCareer(rulesFrom(19), 'x'), 'x')[0]!.course).match(/data-why=/g)).toHaveLength(3);
   });
 });

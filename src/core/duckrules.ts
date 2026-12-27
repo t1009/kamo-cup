@@ -37,6 +37,8 @@ export const STAR_RULES = 23;
 export const QUALIFY_RULES = 24;
 /** きたえる区間を自分で選び、今日の G1 のコースが決まっている版（D415）。 */
 export const AIM_RULES = 25;
+/** うれしい裏切り（覚醒・大化け・びっくり卵）が起きる決まりの版（D418）。 */
+export const WONDER_RULES = 26;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -95,6 +97,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: QUALIFY_RULES, from: '2026-12-27' },
   // 版25（D415）: きたえる区間を自分で選ぶ。その日の G1 はどれも同じコースで、そこに出る区間をきたえると、G1 でだけ速くなる（G1 の仕上げ）
   { version: AIM_RULES, from: '2026-12-28' },
+  // 版26（D418）: 覚醒・大化け（会心の調教を置きかえる）・びっくり卵。G1 の相手を少し強く。版25と同じ日から始めたので、版25だけの日はない
+  { version: WONDER_RULES, from: '2026-12-28' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

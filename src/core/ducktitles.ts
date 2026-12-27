@@ -132,7 +132,7 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'wins50', name: '50勝', group: 'ikusei', note: '育てたカモが合わせて50勝', need: { wins: 50 } },
   { id: 'wins200', name: '200勝', group: 'ikusei', note: '育てたカモが合わせて200勝', need: { wins: 200 } },
   { id: 'second10', name: '2着の名人', group: 'ikusei', note: '2着に10回入る', secret: true, need: { seconds: 10 } },
-  { id: 'boost5', name: '会心の手ごたえ', group: 'ikusei', note: '会心の調教が5回', need: { boosts: 5 } },
+  { id: 'boost5', name: '会心の手ごたえ', group: 'ikusei', note: '会心の調教・大化け・覚醒が、合わせて5回', need: { boosts: 5 } },
   { id: 'awase3', name: '併せ鴨の先生', group: 'ikusei', note: '併せ鴨の調教が3回', need: { awase: 3 } },
   { id: 'waza10', name: 'わざ集め', group: 'ikusei', note: 'わざを10種類覚えさせる', need: { wazaKinds: 10 } },
   { id: 'waza30', name: 'わざ博士', group: 'ikusei', note: 'わざを30種類覚えさせる', need: { wazaKinds: 30 } },

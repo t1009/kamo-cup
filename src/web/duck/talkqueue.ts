@@ -15,11 +15,12 @@ export const TALK_STALE_MS = 2400;
 /** 待たせておく行の数の上限。 */
 export const TALK_WAIT_MAX = 4;
 
-/** 実況の1行（key は大事な行: スタート・自分のカモの行・ハプニング。quiet は、その場で音を鳴らしたので、欄に出すときの文字送りの音を鳴らさない行）。 */
+/** 実況の1行（key は大事な行: スタート・自分のカモの行・ハプニング。quiet は、その場で音を鳴らしたので、欄に出すときの文字送りの音を鳴らさない行、first は待っている行を捨てて先に出す行＝覚醒。D418）。 */
 export interface TalkItem {
   html: string;
   key: boolean;
   quiet?: boolean;
+  first?: boolean;
 }
 
 /** 待っている行（来た時刻つき）と、最後に出した時刻。 */
@@ -30,6 +31,7 @@ export interface TalkQueue {
 
 /** 実況の1行を待ちに入れる（あふれたら、大事でない古い行から捨てる。大事な行だけなら古い行から）。 */
 export function pushTalk(q: TalkQueue, item: TalkItem, now: number): TalkQueue {
+  if (item.first) return { wait: [{ ...item, at: now }], lastAt: -Infinity };
   const wait = [...q.wait, { ...item, at: now }];
   while (wait.length > TALK_WAIT_MAX) {
     const k = wait.findIndex((w) => !w.key);

@@ -62,12 +62,40 @@ interface Piece {
   k: string;
 }
 
+/** 割れて飛び散る殻の色（多い順）と、びっくり卵のときの色。 */
+const SHELL = ['cream', 'white', 'wood'] as const;
+const GOLD_SHELL = ['yellow', 'white', 'orange'] as const;
+
+/** 割れたときに飛び散る殻（colors は多い順の3色）。 */
+const shellPieces = (colors: readonly [string, string, string]): Piece[] =>
+  Array.from({ length: 24 }, (_, k) => {
+    const rare = k % 2 ? colors[1] : colors[2];
+    return {
+      x: EGG_X + 2 + Math.random() * 8,
+      y: EGG_Y + 2 + Math.random() * 6,
+      vx: (Math.random() - 0.5) * 2.4,
+      vy: -1 - Math.random() * 1.4,
+      life: 30 + k,
+      k: k % 3 ? colors[0] : rare,
+    };
+  });
+
+/** びっくり卵の、カモの後ろからのびる金色の光（t は割れてからの秒）。 */
+function drawRays(put: (x: number, y: number, k: string) => void, t: number): void {
+  for (let a = 0; a < 16; a++) {
+    const angle = (a / 16) * Math.PI * 2 + t * 0.5;
+    for (let r = 8 + ((a + Math.floor(t * 12)) % 3); r < Math.min(30, 6 + t * 60); r += 2)
+      put(16 + Math.cos(angle) * r, 17 + Math.sin(angle) * r, a % 2 ? 'yellow' : 'orange');
+  }
+}
+
 /**
  * 割る遊びを始める。卵の絵と、卵の下の「卵を割る」のボタン（D386）の、どちらをたたいても割れる。
  * @param taps 何回で割れるか
  * @param onTap タップのたびに（残り回数）
  * @param onHatched 割れて、カモが出たあと
  * @param sprite いま割る卵の絵の名前（巣の卵を選びなおすと変わる。D396）
+ * @param wonder 割れたとき、びっくり卵か（金色の光と殻で見せ、少し長く待つ。D418）
  */
 export function startHatch(
   canvas: HTMLCanvasElement,
@@ -78,6 +106,7 @@ export function startHatch(
   onTap: (left: number) => void,
   onHatched: () => void,
   sprite: () => string,
+  wonder: () => boolean,
 ): () => void {
   const ctx = canvas.getContext('2d')!;
   canvas.width = HATCH_W;
@@ -86,6 +115,7 @@ export function startHatch(
   let count = 0;
   let shakeUntil = 0;
   let broken = false;
+  let gold = false;
   let brokenAt = 0;
   let raf = 0;
   let hatchTimer = 0;
@@ -118,6 +148,7 @@ export function startHatch(
     } else {
       // 下半分の殻と、飛び出したカモ
       const t = (now - brokenAt) / 1000;
+      if (gold) drawRays(put, still ? 1 : t);
       const hop = Math.max(0, Math.sin(Math.min(1, t * 2.2) * Math.PI) * 6);
       ctx.drawImage(duckCanvas(look, 0, 'run1', colors), 8, Math.round(10 - hop));
       egg.rows.forEach((row, y) => {
@@ -152,22 +183,14 @@ export function startHatch(
       pieces.push({ x: EGG_X + 6, y: EGG_Y + 4, vx: (Math.random() - 0.5) * 1.2, vy: -0.6 - Math.random() * 0.5, life: 14, k: 'cream' });
     if (count >= taps) {
       broken = true;
+      gold = wonder();
       brokenAt = now;
       button.classList.remove('now');
-      for (let k = 0; k < 24; k++) {
-        pieces.push({
-          x: EGG_X + 2 + Math.random() * 8,
-          y: EGG_Y + 2 + Math.random() * 6,
-          vx: (Math.random() - 0.5) * 2.4,
-          vy: -1 - Math.random() * 1.4,
-          life: 30 + k,
-          k: k % 3 ? 'cream' : k % 2 ? 'white' : 'wood',
-        });
-      }
+      pieces.push(...shellPieces(gold ? GOLD_SHELL : SHELL));
       canvas.removeEventListener('click', tap);
       button.removeEventListener('click', tap);
       onTap(0);
-      hatchTimer = window.setTimeout(onHatched, 1300);
+      hatchTimer = window.setTimeout(onHatched, gold ? 2600 : 1300);
       return;
     }
     onTap(taps - count);

@@ -105,8 +105,8 @@ describe('作戦とペース（D392）', () => {
 
 describe('まとめの1行（D392）', () => {
   it('負けたわけは、足りなかったものを言う', () => {
-    expect(reason({ power: 9, cond: -0.3 }, 4).fact).toBe('力は足りていた。今日は調子が悪かった');
-    expect(reason({ power: 2, cond: -0.3 }, 6).fact).toBe('力も調子も足りなかった');
+    expect(reason({ power: 9, cond: -0.3 }, 4).fact).toBe('力は足りていた。今日は、まわりのカモの出来がよかった');
+    expect(reason({ power: 2, cond: -0.3 }, 6).fact).toBe('力も今日の出来も足りなかった');
     expect(reason(WEAK, 5).fact).toBe('まだ力が足りない');
     expect(reason({ ...STRONG, tactic: 'nige' }, 4, { pace: 'high' }).fact).toBe('力はあった。作戦がペースに合わなかった');
     expect(reason(STRONG, 4, { effects: [{ i: 0, kind: 'trip', from: 5, to: 9 }] }).fact).toBe('力はあった。転んだのが響いた');
@@ -115,22 +115,22 @@ describe('まとめの1行（D392）', () => {
   });
 
   it('勝ったわけは、よかったものを言う', () => {
-    expect(reason({ power: 9, cond: 0.3 }, 1).fact).toBe('力も調子も上だった');
+    expect(reason({ power: 9, cond: 0.3 }, 1).fact).toBe('力も今日の出来も上だった');
     expect(reason(STRONG, 1).fact).toBe('力で勝った');
-    expect(reason({ power: 2, cond: 0.3 }, 1).fact).toBe('今日は調子のよさで勝てた');
+    expect(reason({ power: 2, cond: 0.3 }, 1).fact).toBe('今日は出来のよさで勝てた');
     // 力が下のほうでも勝つことがある。「まんなか」とは言わない
     expect(reason(WEAK, 1).fact).toBe('運も味方して勝った');
   });
 
   it('力が足りなくても上位なら、負けたわけにしない', () => {
-    expect(reason({ power: 2, cond: 0.3 }, 2).fact).toBe('力は足りなくても、調子のよさで上位に入った');
+    expect(reason({ power: 2, cond: 0.3 }, 2).fact).toBe('力は足りなくても、今日の出来のよさで上位に入った');
   });
 
   it('途中の出来事は、足が止まったものだけをわけにする。追い風の突風は言わない（レビューの指摘）', () => {
     expect(factWith({})).toBe('力はあった。途中で足が止まったのが響いた');
-    expect(factWith({ helped: true })).toBe('力は上のほうだった。今日は運がなかった');
+    expect(factWith({ helped: true })).toBe('力は上のほうだった。あと一歩、及ばなかった');
     // 汗は、びくびくしているだけのこともある。飛び立つのをためらったときだけ
-    expect(factWith({ kind: 'sweat' })).toBe('力は上のほうだった。今日は運がなかった');
+    expect(factWith({ kind: 'sweat' })).toBe('力は上のほうだった。あと一歩、及ばなかった');
     expect(factWith({ kind: 'sweat', slowed: true })).toBe('力はあった。途中で足が止まったのが響いた');
   });
 
@@ -166,14 +166,14 @@ describe('まとめの1行（D392）', () => {
     ]);
     // 仕上げがなくても調子が上のほうなら、いつものわけ
     expect([said(9, 1, 0.055), said(5, 1, 0), said(1, 2, 0)]).toEqual([
-      '力も調子も上だった',
-      '今日は調子のよさで勝てた',
-      '力は足りなくても、調子のよさで上位に入った',
+      '力も今日の出来も上だった',
+      '今日は出来のよさで勝てた',
+      '力は足りなくても、今日の出来のよさで上位に入った',
     ]);
   });
 
-  it('やる気が低くて調子が悪かったら、やる気の話をする（D400）', () => {
-    expect(placeReason(field({ power: 9, cond: -0.5 }), result(4), 0, COURSE, 'hare', null, { gloomy: true })).toMatchObject({
+  it('やる気が低くて出来が悪かったら、やる気の話をする（D400）', () => {
+    expect(placeReason(field({ power: 9, cond: -0.5 }), result(4), 0, COURSE, 'hare', null, { motivation: -1 })).toMatchObject({
       fact: 'やる気が低くて、力を出しきれなかった',
       tip: { text: 'やる気は、好物と勝ちで上がる' },
     });
@@ -273,7 +273,7 @@ describe('次の一手（D393。10組のレビューの「わけは分かった�
 describe('画面（D392）', () => {
   it('3つの行と、まとめの1行。引退したカモには「次は」のすすめを出さない', () => {
     const r = reason({ power: 2, cond: -0.3, tactic: 'nige' }, 6);
-    const html = placeSummaryHtml(r, { place: '6着', retired: false }) + placeRowsHtml(r, COURSE, false);
+    const html = placeSummaryHtml(r, { place: '6着', retired: false }) + placeRowsHtml(r, COURSE);
     expect(html).toContain('6着のわけ');
     expect(html.match(/data-why=/g)).toHaveLength(3);
     expect(html).toContain('6番目');
@@ -287,7 +287,7 @@ describe('画面（D392）', () => {
   });
 
   it('競馬を知らない人にも分かる言葉で書く（D393。「自在」「ハイ」「脚を余した」が分からない）', () => {
-    const html = placeRowsHtml(reason({ ...MID, tactic: 'jizai' }, 5, { pace: 'high', spentAt: [-1], staminaLeft: [0.9] }), COURSE, false);
+    const html = placeRowsHtml(reason({ ...MID, tactic: 'jizai' }, 5, { pace: 'high', spentAt: [-1], staminaLeft: [0.9] }), COURSE);
     expect(html).toContain('自在（おまかせ）で走った');
     expect(html).toContain('速い流れ（ハイペース）');
     expect(html).not.toMatch(/脚を余|ペースは「/);

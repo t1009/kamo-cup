@@ -8,7 +8,7 @@
  */
 
 import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
-import { FAVORITE, favoriteCount, favoriteForm, fieldMarks, fillFavorites, seatRivals, type FieldMarks } from './duckfavorite.ts';
+import { FAVORITE, favoriteCond, favoriteCount, favoriteForm, fieldMarks, fillFavorites, seatRivals, type FieldMarks } from './duckfavorite.ts';
 import { cpuSumsFor, FIELD_BALANCE_RULES, type CpuSums } from './duckcpusum.ts';
 import { bestAt, starShift, type NestEgg, weakest } from './ducknest.ts';
 import { planGrow, type Plan } from './duckplanrules.ts';
@@ -26,6 +26,7 @@ import {
   YOUNG_RULES,
 } from './duckrules.ts';
 import { withStars } from './duckstar.ts';
+import { AWAKE, awakening, BAKE, bakesIn, BOOST, boostAt, bornEgg, type WonderMarks } from './duckwonder.ts';
 import { DERBY_CUP, DERBY_TITLE, isDebutRace, isDerby } from './duckyoung.ts';
 import { reachesG1, setPlannedGrades } from './duckgrades.ts';
 import { G1_LINE, GRADE_EARN, PLACE_PRIZE } from './duckprize.ts';
@@ -59,6 +60,7 @@ export { hashSeed, rng } from './duckrng.ts';
 export { bornLook, dressedLook, lookFor, lookParts, SEX_LABEL, sexOf, type Sex } from './ducklooks.ts';
 import {
   pickTalk,
+  TALK_AWAKE,
   TALK_BOXED,
   TALK_CHASE,
   TALK_CHASE_GOOD,
@@ -398,9 +400,9 @@ export interface RaceEvent {
   hap?: Happening;
 }
 
-export type EffectKind = 'zzz' | 'pan' | 'maigo' | 'slip' | 'gust' | 'fire' | 'sweat' | 'note' | 'trip' | 'hop';
-/** 実況のハプニングの種類（出走の寝ぼけ・パンくず・迷子・ためらい・スリップ・突風・火がつく・障害物で転ぶ）。 */
-export type Happening = 'zzz' | 'pan' | 'maigo' | 'sweat' | 'slip' | 'gust' | 'fire' | 'trip';
+export type EffectKind = 'zzz' | 'pan' | 'maigo' | 'slip' | 'gust' | 'fire' | 'sweat' | 'note' | 'trip' | 'hop' | 'awake';
+/** 実況のハプニングの種類（出走の寝ぼけ・パンくず・迷子・ためらい・スリップ・突風・火がつく・障害物で転ぶ・覚醒）。 */
+export type Happening = 'zzz' | 'pan' | 'maigo' | 'sweat' | 'slip' | 'gust' | 'fire' | 'trip' | 'awake';
 
 /** コースの障害物（D198。陸は石、水は流木）。pos は m、lat は横の位置（レーン1つ分を 1。0 がラチ沿い）。 */
 export interface Obstacle {
@@ -1389,6 +1391,8 @@ export function simulateRace(
   const walledTicks = new Array<number>(n).fill(0);
   const wallLost = new Array<number>(n).fill(0);
   const lastProg = new Array<number>(n).fill(0);
+  // 覚醒（版26。D418）
+  const awake = awakening(entrants, raceLen);
   // 気まぐれは、レースごとの機嫌（種で決まる）
   const whim = entrants.map((e) => (hasTrait(e.ability, 'kimagure') ? (r() - RAND_CENTER) * WHIM.spread : 0));
   const rankOf = () => {
@@ -1470,7 +1474,7 @@ export function simulateRace(
       want = Math.max(0, Math.min(latMax, want));
       if (wobbly[i] && e.isPlayer && t === SWAY.talkTick) say(t, 'kitsune', `${name(i)}、まっすぐ走れず、ふらふら……`, i);
       // 版8（D327）: 前が壁のあいだは、横にも動けない
-      walledNow[i] = t < wallUntil[i]!;
+      walledNow[i] = t < wallUntil[i]! && !awake.on(i);
       if (walledNow[i]) continue;
       if (prog > STRETCH && !isFront(e.tactic)) {
         const blocked = boxedAt(i, lat[i]!);
@@ -1481,7 +1485,7 @@ export function simulateRace(
           const inner = Math.max(0, Math.round(lat[i]!) - 1);
           const outShut = out === Math.round(lat[i]!) || sideShut(i, out);
           const innerShut = wits < 1 || inner === Math.round(lat[i]!) || sideShut(i, inner);
-          if (outShut && innerShut && wallUntil[i] === 0) {
+          if (outShut && innerShut && wallUntil[i] === 0 && !awake.on(i)) {
             wallUntil[i] = t + Math.max(WALL.minTicks, WALL.ticks - Math.max(0, wits) * WALL.perWits);
             walledNow[i] = true;
             continue;
@@ -1747,6 +1751,11 @@ export function simulateRace(
           }
         }
       }
+      if (awake.starts(i, prog, rankNow[i]!)) {
+        effects.push({ i, kind: 'awake', from: t, to: MAX_TICKS });
+        say(t, 'kuma', `${name(i)}、${TALK_AWAKE}`, i, undefined, 'awake');
+      }
+      v += awake.push(i, prog);
       if (t < fireUntil[i]!) v += FIRE.speed;
       // 版6・11/25 からの予想レースなど（D307）: 開きを縮めたぶん、ハプニングで遅くなる・止まる分も小さく（当たると勝てない、にしない）
       const soft = speedCap ? HAP_SOFT : 1;
@@ -2311,7 +2320,7 @@ export function trainedSection(t: Training): Section | null {
   return t === 'rest' || t === 'fureai' ? null : t;
 }
 
-export interface RaceRecord {
+export interface RaceRecord extends WonderMarks {
   stage: Stage;
   place: number;
   /** 毎晩21時の KAMO CUP の組の番号（0 が本戦。D125）。メインレースや CPU の G1 にはない。 */
@@ -2415,7 +2424,7 @@ export function newCareer(date: string, playerKey: string, eggNo = 0, lineage?: 
   const kuse = fitKuse(date, eggKuse(eggNo ? `${date}:${playerKey}:${eggNo}` : `${date}:${playerKey}`), base);
   const look = lookFor(playerKey, tag);
   // 版2の今日の卵は、成長の型で生まれつきの能力が変わる（早熟は強く、晩成は弱く。D204。2羽目からの卵も。D213）
-  const born = bornShift(date, growthFor(date, eggNo, look)) + starShift(nest);
+  const born = bornShift(date, growthFor(date, eggNo, look)) + starShift(bornEgg(nest, date, eggNo));
   const grown = born ? shiftSections(withKuseBonus(base, kuse), born) : withKuseBonus(base, kuse);
   // 版5は、好物がとくべつなエサのことも・きらいなエサもある（D277。別の乱数で決めて、版4までの卵は前のまま）
   const ability = rulesFor(date) >= FOOD_LIKE_RULES ? withLikes(grown, `${date}:${playerKey}:${eggNo}`) : grown;
@@ -2505,26 +2514,11 @@ export function traitHint(a: Ability, seed: number): { trait: Quirk; text: strin
 const LIKE_SPECIALS: readonly Food[] = ['donguri', 'kinomi', 'cider'];
 /** 好物がとくべつなエサになる割合・きらいなエサがある割合（版5）。 */
 const LIKE_ODDS = { special: 0.25, dislike: 0.5 } as const;
-/**
- * 会心の調教（D294。持ち主の「たまに調教でかなり成長するようにもしてほしい」）: 版5から、区間の調教（走りこみ・泳ぎこみ・飛びこみ）で、
- * chance の見込みで、その調教の伸びが mult 倍。起きるかは、卵の日・何羽目・見た目・何戦目で決まる（サーバーと画面で同じ）。
- */
-export const BOOST = { chance: 0.12, mult: 2.5 } as const;
-/** 会心の調教がある決まりの版。 */
-const BOOST_RULES = 5;
-/** 会心の調教が起きる調教（区間の調教）。 */
-const BOOST_TRAININGS: readonly Training[] = ['run', 'swim', 'fly'];
 
 /** この1戦の前の、調教の突発の出来事（コツの日・併せ鴨。版12。D388）。なければ null。 */
 export function practiceOf(c: Career): Practice | null {
   if (rulesOf(c) < PRACTICE_RULES) return null;
   return pickPractice(c.races.length, weakest(c.ability), rng(hashSeed(`practice:${c.date}:${c.eggNo}:${c.look}:${c.races.length}`)));
-}
-
-/** この1戦の調教が、会心の調教になるか（D294）。 */
-function boostAt(c: Career, training: Training): boolean {
-  if (rulesOf(c) < BOOST_RULES || !BOOST_TRAININGS.includes(training)) return false;
-  return rng(hashSeed(`boost:${c.date}:${c.eggNo}:${c.look}:${c.races.length}`))() < BOOST.chance;
 }
 
 /** 版5の好み（好物をとくべつなエサにすることがある・きらいなエサ）。卵の能力とは別の乱数で決める。 */
@@ -3063,7 +3057,7 @@ export function nextField(
       continue;
     }
     // 能力・調子・見た目を先に引き、名前は別の乱数で選ぶ（自分のカモの名前で、相手の強さが変わらないように）
-    const ability = makeAbility(r, OPPONENT_LEVEL[grade], undefined, [], cpuSumsFor(rulesOf(c)));
+    const ability = makeAbility(r, OPPONENT_LEVEL[grade], undefined, [], cpuSumsFor(rulesOf(c), opt.cup === DERBY_CUP));
     // はじめの数戦（版10。D344）は、CPU の調子を下げる（乱数の引き方は変えない）
     const cond = (r() - RAND_CENTER) * CPU_COND_SPREAD - beginnerEase(c, grade);
     const look = patternedLook(rulesOf(c), Math.floor(r() * LOOK_COUNT), `${String(opt.seed)}:${String(lane)}`);
@@ -3101,7 +3095,7 @@ export function nextField(
   if (g1 || derby)
     field = fillFavorites(field, derby ? 1 : favoriteCount(c.date), (x) => {
       const ability = favoriteForm(x.ability);
-      return { ...x, ability, cond: FAVORITE.cond, ...rec(undefined, ability, x.lane) };
+      return { ...x, ability, cond: derby ? FAVORITE.cond : favoriteCond(rulesOf(c)), ...rec(undefined, ability, x.lane) };
     });
   // その日の調子のぶれ（D273。版4から）: 全員に、レースごとの乱れ（swing）をつける（別の乱数で。ほかの並びは変えない。cond には混ぜない。D275）
   if (balanced) {
@@ -3235,8 +3229,8 @@ export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } 
   return null;
 }
 
-/** この1戦の調教とエサで伸びた能力と、記録につける印（会心の調教・突発の出来事）。 */
-function trainGrowth(c: Career, rec: RaceRecord): { ability: Ability; marks: Pick<RaceRecord, 'boost' | 'practice'> } {
+/** この1戦の調教とエサで伸びた能力と、記録につける印（会心の調教・大化け・突発の出来事）。 */
+function trainGrowth(c: Career, rec: RaceRecord): { ability: Ability; marks: Pick<RaceRecord, 'boost' | 'bake' | 'practice'> } {
   // 伸びの倍率: エサ（D158）。版2は成長の型の倍率もかける（D204）
   const typeGrow = careerV2(c) ? growthSpecOf(c).grow : 1;
   // 版5: いつものエサと同じ区間の調教は、伸びが大きい（D277。小魚 × 泳ぎこみ など）。エサの倍率は foodGrow にまとめた（D333）
@@ -3247,13 +3241,17 @@ function trainGrowth(c: Career, rec: RaceRecord): { ability: Ability; marks: Pic
   const event = rec.cup === undefined && drilled ? practiceOf(c) : null;
   const eventGrow = practiceGrow(event, rec.training);
   const boost = drilled && eventGrow === 1 && boostAt(c, rec.training);
+  // 版26（D418）: ときどき大化けする
+  const bake = bakesIn(c, rec);
   const usual = boost ? BOOST.mult : eventGrow;
   const surprise = rec.plan ? planGrow(rec.plan, usual > 1, rulesOf(c)) : usual;
-  let ability = grow(c.ability, rec.training, foodGrow(c.date, rec.food, rec.training) * typeGrow * surprise, rulesOf(c) >= WEAK_RULES);
+  const amount = foodGrow(c.date, rec.food, rec.training) * typeGrow * surprise * (bake ? BAKE.grow : 1);
+  let ability = grow(c.ability, rec.training, amount, rulesOf(c) >= WEAK_RULES);
+  if (rec.awake) ability = shiftSections(ability, AWAKE.grow);
   // 版12: 木の実は、調教と別に、どの区間も伸びる（D388）
   const spread = foodSpread(rulesOf(c), rec.food);
   if (spread) for (const s of SECTIONS) ability = grow(ability, s, spread * typeGrow, true);
-  return { ability, marks: { ...(boost ? { boost } : {}), ...(event && eventGrow > 1 ? { practice: event.kind } : {}) } };
+  return { ability, marks: { ...(boost ? { boost } : {}), ...(bake ? { bake } : {}), ...(event && eventGrow > 1 ? { practice: event.kind } : {}) } };
 }
 
 /**

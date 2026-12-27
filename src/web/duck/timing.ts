@@ -80,6 +80,10 @@ export const AD_PLACEHOLDER_MS = 6000;
 export const AD_TICK_MS = 1000;
 /** 見せ場のカットイン（大逆転・KAMO CUP 優勝）を見せる長さ（ミリ秒。D229）。 */
 export const CUT_IN_MS = 2200;
+/** 覚醒（D418）で時間が止まってから、カットインを出すまで（ミリ秒。目が光るのを先に見せる）。 */
+export const AWAKE_CUT_DELAY_MS = 620;
+/** 覚醒のカットインを見せる長さ（ミリ秒。レースの続きにかぶらないよう短く）。 */
+export const AWAKE_CUT_MS = 1700;
 /** 発走の知らせ（D261）を、発走の時刻からこれだけ遅らせて出す（ミリ秒。サーバーが発走を決めるのを待つ）。 */
 export const RACE_START_DELAY_MS = 3000;
 /** 発走の知らせを出しておく時間（ミリ秒）。 */

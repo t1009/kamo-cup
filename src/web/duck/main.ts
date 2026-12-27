@@ -27,6 +27,10 @@ import { pendingRuns, setPendingRuns } from './pending-runs.ts';
 import { postRun, type Saved } from './run-post.ts';
 import { initBackGuard } from './back.ts';
 import { loadFontsOnce } from './fonts.ts';
+import { talkItem } from './talk-line.ts';
+import { bakeHtml, surpriseHtml } from './wonder-view.ts';
+import { showAwakeCut, showCut } from './cut-in.ts';
+import { isSurprise } from '../../core/duckwonder.ts';
 import { eventSfx, nextTalk, pushTalk, type TalkQueue } from './talkqueue.ts';
 import {
   GOING_LABEL,
@@ -233,7 +237,6 @@ import {
   SECOND_MS,
   AUTO_FOOD_DELAY_MS,
   AUTO_GO_DELAY_MS,
-  CUT_IN_MS,
   ENDING_MS,
   PT_POP_MS,
   HOUR_MS,
@@ -1727,7 +1730,7 @@ function eggScreen(): void {
   const next = newCareer(date, KEY, eggNo);
   const taps = HATCH_TAPS_MIN + (next.look % HATCH_TAPS_SPREAD);
   const say = [tr('コツン'), tr('ピシッ'), tr('ゆらゆら'), tr('パキッ'), tr('もうすこし')];
-  hatchSprite = 'tamago';
+  hatchEgg = null;
   stop = startHatch(
     app.querySelector('[data-egg]')!,
     app.querySelector('[data-crack]')!,
@@ -1763,7 +1766,8 @@ function eggScreen(): void {
         .catch(() => undefined)
         .finally(done);
     },
-    () => hatchSprite,
+    () => eggSprite(hatchEgg),
+    () => isSurprise(hatchEgg, date, eggNo),
   );
   // 初めての人のレースの見本（D335）。画面をかえると、卵といっしょに止まる
   const demoCanvas = app.querySelector<HTMLCanvasElement>('[data-demo-race]');
@@ -1808,8 +1812,8 @@ interface ParentCand extends Parent {
   note?: string;
 }
 
-/** 卵の画面に描く、割る卵の絵（巣の卵は、区間ごとの絵。D396）。 */
-let hatchSprite = 'tamago';
+/** 卵の画面で割る、巣の卵（ふつうの卵なら null。絵は区間ごと。D396）。 */
+let hatchEgg: Nest['eggs'][number] | null = null;
 /** 卵の画面の「割る卵を選ぶ」欄（巣の卵。版18。D396）。 */
 async function fillNest(eggNo: number): Promise<void> {
   const box = app.querySelector<HTMLElement>('[data-parents]');
@@ -1819,7 +1823,7 @@ async function fillNest(eggNo: number): Promise<void> {
   showNest(box, app.querySelector('[data-egg-child]'), nest, {
     locked: () => parentsLocked,
     show: (egg) => {
-      hatchSprite = eggSprite(egg);
+      hatchEgg = egg;
     },
     save: async (egg) => {
       // 続けて押しても、送った順にサーバーに届くように、前の保存のあとに送る。卵が割れるときは、失敗しても待つだけ
@@ -1950,7 +1954,7 @@ function introScreen(): void {
   if (inherited.length) career = { ...c0, name: inherited[0]! };
   const c = career!;
   mount(`
-    <div role="heading" aria-level="1" class="res-head dot">${tr('かえった！')}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${tr('かえった！')}</div>${surpriseHtml(c)}
     ${guide(rulesOfCareer(c) >= PLAN_RULES ? '名前をつけて「1戦目へ」。次の「出走！」で、そのまま走れます' : '名前をつけて「1戦目へ」。次の「おまかせで出走」で、そのまま走れます')}
     <div class="intro">${duck(c.look, 0, DUCK_SCALE_HERO)}</div>
     <form data-name-form>
@@ -2618,7 +2622,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         const th = traitHint(c.ability, hashFor(c, 'trait'));
         traitSeen = th?.trait ?? null;
         feelEl.innerHTML = enPunct(
-          `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${planFeel(plan?.plan, sec, event, mate)}</span>${polishNews(goal, c, plan?.plan, sec)}${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
+          `${bakeHtml(c, plan?.plan, sec)}<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${planFeel(plan?.plan, sec, event, mate)}</span>${polishNews(goal, c, plan?.plan, sec)}${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
         );
         // 調教のコツ（2つそろうと、わざを覚える）
         const ks = trainKotsu(c, KEY, t, f.mark);
@@ -3032,15 +3036,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       // 自分のカモが転んだら、その場で「ずっこけ」の音（D198。D376 で転んだ絵と同じときに）。ハプニングの実況は赤い札（D198）。大事な行は捨てない（D330）
       const se = eventSfx(e, mine);
       if (se) sfx(se);
-      talkQ = pushTalk(
-        talkQ,
-        {
-          html: `<div class="line${e.hap ? ' hap' : ''}">${px(e.who, 2, { flip: e.who === 'kitsune' })}<span>${e.hap ? `<span class="hap-tag dot">${tr('ハプニング')}</span>` : ''}${esc(trx(e.text))}</span></div>`,
-          key: e.tick === 0 || mine || e.hap !== undefined,
-          quiet: se !== null,
-        },
-        performance.now(),
-      );
+      talkQ = pushTalk(talkQ, talkItem(e, mine, se !== null), performance.now());
     },
     onPhoto: (on) => app.querySelector('[data-photo]')?.classList.toggle('hide', !on),
     // 見せ場のカットイン（D229。大逆転・KAMO CUP 優勝。配信で切り抜きたくなる瞬間）
@@ -3052,11 +3048,10 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       );
       const cut = app.querySelector<HTMLElement>('[data-cut]');
       if (!hl || !cut) return;
-      cut.textContent = hl === 'kamocup' ? tr('{cup} 優勝！', { cup: rc.title }) : tr('大逆転！');
-      cut.dataset.cut = hl;
-      cut.classList.remove('hide');
-      sfx('levelup');
-      window.setTimeout(() => cut.classList.add('hide'), CUT_IN_MS);
+      showCut(cut, hl, hl === 'kamocup' ? tr('{cup} 優勝！', { cup: rc.title }) : tr('大逆転！'));
+    },
+    onAwake: () => {
+      showAwakeCut(app.querySelector('[data-cut]')!);
     },
     onEnd: () => {
       const meIdx = field.findIndex((x) => x.isPlayer);
@@ -3149,8 +3144,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const curedLine = cured.length
     ? `<div class="waza-new" data-cured><span class="dot">${tr('くせが直った！')}</span>${cured.map((k) => `<div class="small"><b>${esc(tr(KUSE_NAME[k]))}</b>　${tr(CURED_TEXT[k])}</div>`).join('')}</div>`
     : '';
-  // 会心の調教（D294）・コツの日・併せ鴨（D388）: このレースの調教で、大きく伸びた
-  const boostLine = growthNews(rc.outcome?.career.races.at(-1));
+  // 会心の調教（D294）・大化け・覚醒（D418）・コツの日・併せ鴨（D388）: このレースの調教で、大きく伸びた
+  const boostLine = growthNews(rc.outcome?.career.races.at(-1), retiredNow);
   if (boostLine) sfx('levelup');
   const learnedLine = learned.length
     ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>${wazaRankTag(w)}　${esc(wazaEffect(w))}</div>`).join('')}</div>`
@@ -3178,7 +3173,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       : placeReason(field, result, me, rc.course, rc.weather, rc.training, {
           seed: hashSeed(`why:${c.date}:${String(c.eggNo)}:${c.name}`) + c.races.length,
           drilled: lastRec?.plan === 'drill',
-          gloomy: before < 0,
+          motivation: before,
+          foodCond: lastRec?.food ? foodRaceEffect(c.ability, lastRec.food, rulesOfCareer(c)).cond : 0,
           polish: rc.outcome ? polishCond(c, rc.outcome.prep.option) : 0,
         });
   // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
@@ -3208,7 +3204,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   // 「くわしく」にしまうもの（D400）: 着順のわけの3行・決め手・勝った人のカモの数・図鑑・やる気・ふりかえり
   const review = demo ? [] : [...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview];
   const moreLines = [
-    reason ? placeRowsHtml(reason, rc.course, planned) : '',
+    reason ? placeRowsHtml(reason, rc.course) : '',
     keyHtml,
     beat > 0 ? `<div class="small">${tr('ほかの人のカモに')} <b class="hit">${beat}${tr('羽')}</b> ${tr('勝った')}</div>` : '',
     albumLine,

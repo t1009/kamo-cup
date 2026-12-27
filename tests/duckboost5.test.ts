@@ -2,7 +2,8 @@
  * ときどき調教で大きく伸びる（会心の調教。D294。版5の卵から）のテスト。持ち主の「たまに調教でかなり成長するようにもしてほしいね」。
  */
 import { describe, expect, it } from 'vitest';
-import { BOOST, advance, newCareer, type RaceRecord, type Training } from '../src/core/duckrace.ts';
+import { advance, newCareer, type RaceRecord, type Training } from '../src/core/duckrace.ts';
+import { BOOST } from '../src/core/duckwonder.ts';
 
 /** 1戦の記録。 */
 const rec = (training: Training): RaceRecord => ({ stage: 'maiden', place: 4, training, food: 'pan', splits: [1, 1, 1] });

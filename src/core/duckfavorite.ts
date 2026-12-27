@@ -5,6 +5,7 @@
  * duckrace.ts から読むので、ここからは読み込まない。
  */
 import { SECTIONS, type Section } from './duckcourse.ts';
+import { WONDER_RULES } from './duckrules.ts';
 
 /** 出走表のカモにつく印。 */
 export interface FieldMarks {
@@ -18,6 +19,8 @@ export interface FieldMarks {
   own?: boolean;
   /** のちの G1 級（D406。src/core/duckstar.ts）。走る前の画面には出さない。 */
   star?: boolean;
+  /** このレースで、後ろのほうにいたら覚醒する（D418。src/core/duckwonder.ts）。走る前の出走表にはつけない。 */
+  awake?: boolean;
 }
 
 /** 印だけを取り出す（ついているものだけ）。 */
@@ -28,8 +31,12 @@ export const fieldMarks = (x: FieldMarks): FieldMarks => ({
   ...(x.own ? { own: true } : {}),
 });
 
-/** 強敵の強さ: 陸・水・空の合計（G1 の CPU は平均 23.75。1区間の上限は 10）・スタミナの下限・その日の調子。 */
+/** 強敵の強さ: 陸・水・空の合計（G1 の CPU の平均は 23.75、版26からは 24.8。1区間の上限は 10）・スタミナの下限・その日の調子。 */
 export const FAVORITE = { sum: 26, stamina: 9, cond: 0.1 };
+/** 版26（D418）からの、G1 の強敵のその日の調子（覚醒・大化け・びっくり卵で勝ちやすくなる分だけ強く。KAMO DERBY の強い CPU は前のまま）。 */
+const G1_COND_V26 = 0.2;
+/** その決まりの版の、G1 の強敵のその日の調子。 */
+export const favoriteCond = (rules: number): number => (rules >= WONDER_RULES ? G1_COND_V26 : FAVORITE.cond);
 /** 1区間の能力の上限。 */
 const SECTION_MAX = 10;
 /** 小数の計算の誤差とみなす差。 */

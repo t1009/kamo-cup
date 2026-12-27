@@ -856,9 +856,6 @@
     "unicorn/prefer-includes-over-repeated-comparisons": {
       "count": 1
     },
-    "unicorn/prefer-set-has": {
-      "count": 1
-    },
     "unicorn/prevent-abbreviations": {
       "count": 39
     }
@@ -1547,7 +1544,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 4
+      "count": 3
     },
     "unicorn/no-array-for-each": {
       "count": 4
@@ -1604,7 +1601,7 @@
       "count": 172
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 118
+      "count": 117
     },
     "sonarjs/no-redundant-optional": {
       "count": 2
@@ -1652,7 +1649,7 @@
       "count": 8
     },
     "unicorn/prefer-global-this": {
-      "count": 24
+      "count": 23
     },
     "unicorn/prefer-modern-dom-apis": {
       "count": 1

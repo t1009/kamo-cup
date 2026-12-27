@@ -60,6 +60,7 @@ import { planCond, type Plan } from './duckplanrules.ts';
 import { PLAN_RULES, YOUNG_RULES } from './duckrules.ts';
 import { polishCond } from './duckgoal.ts';
 import { reachesG1 } from './duckgrades.ts';
+import { awakens } from './duckwonder.ts';
 import type { Course } from './duckrace.ts';
 
 export const TRAININGS: readonly Training[] = ['run', 'swim', 'fly', 'rest', 'fureai'];
@@ -230,7 +231,9 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
     : prep0;
   const { option, field } = prep;
   // 決まった組のレース（夜の KAMO CUP など）はサーバーが版1で走らせているので、ここも版1。育成レースはカモの日付の版（D198）
-  const result = simulateRace(field, option.seed, option.course, option.weather, record, fixed ? 'ryo' : (option.going ?? 'ryo'), fixed ? 1 : rulesOf(c));
+  // 覚醒する1戦の印は、走らせるときだけつける（走る前の出走表につけると、オッズに出てしまう。D418）
+  const racers = !fixed && awakens(c) ? field.map((entrant) => (entrant.isPlayer ? { ...entrant, awake: true } : entrant)) : field;
+  const result = simulateRace(racers, option.seed, option.course, option.weather, record, fixed ? 'ryo' : (option.going ?? 'ryo'), fixed ? 1 : rulesOf(c));
   const me = field.findIndex((e) => e.isPlayer);
   const place = result.order.indexOf(me) + 1;
   const seenTraits = [
@@ -279,6 +282,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
       tactic: canPickTactic(c) ? (choice.tactic ?? 'jizai') : undefined,
       beat,
       ...(favorites ? { honmei } : {}),
+      ...(result.effects.some((x) => x.kind === 'awake') ? { awake: true as const } : {}),
       margin,
       firstBest: rankOfKind(segs[0]!.kind) === 1,
       lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,

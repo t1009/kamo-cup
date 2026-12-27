@@ -1,7 +1,7 @@
 /**
  * 今日の強敵（決まりの版20。D399。決まりは src/core/duckfavorite.ts）。前に G1 を勝ったみんなのカモから、その日の1羽か2羽をえらぶ。
  */
-import { FAVORITE, favoriteForm, favoriteSeats } from '../core/duckfavorite.ts';
+import { favoriteCond, favoriteForm, favoriteSeats } from '../core/duckfavorite.ts';
 import { careerRecord, ownerNickname, type Career, type RaceRecord, type Rival } from '../core/duckrace.ts';
 import { FAVORITE_RULES, rulesFor } from '../core/duckrules.ts';
 import type { GameCtx as GameContext } from './ctx.ts';
@@ -33,17 +33,16 @@ export async function dayFavorites(ctx: GameContext, playerId: string, date: str
   const ducks = await Promise.all(
     chosen.map((row) => ctx.db.get<{ player_id: string; name: string; duck: string }>('SELECT player_id, name, duck FROM kamo_run WHERE id = ?', row.id)),
   );
-  return ducks.flatMap((row) => (row ? [asFavorite(row, playerId)] : []));
+  return ducks.flatMap((row) => (row ? [{ ...asFavorite(row, playerId), cond: favoriteCond(rulesFor(date)) }] : []));
 }
 
-/** 引退の記録のカモを、強敵として走る相手にする。名前は、あとから直した記録のほう。 */
-function asFavorite(row: { player_id: string; name: string; duck: string }, playerId: string): Rival {
+/** 引退の記録のカモを、強敵として走る相手にする。名前は、あとから直した記録のほう。その日の調子は、呼ぶほうで足す。 */
+function asFavorite(row: { player_id: string; name: string; duck: string }, playerId: string): Omit<Rival, 'cond'> {
   const duck = JSON.parse(row.duck) as Career;
   return {
     name: row.name,
     look: duck.look,
     ability: favoriteForm(duck.ability),
-    cond: FAVORITE.cond,
     tactic: duck.races.findLast((race) => race.tactic !== undefined)?.tactic ?? 'senko',
     owner: ownerNickname(row.player_id),
     favorite: true,
