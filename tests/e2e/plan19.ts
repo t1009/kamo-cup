@@ -21,8 +21,8 @@ const SECTION_BUTTONS = 3;
 const TOUCH_MIN = 44;
 /** 出走表の相手の数（6羽立ての、自分のほか）。 */
 const RIVALS = 5;
-/** 着順のわけの行の数（D392）。 */
-const WHY_ROWS = 3;
+/** 着順のわけの行の数（D392。版29からスタミナも。D428）。 */
+const WHY_ROWS = 4;
 /** 走らせるカモを探す数の上限。 */
 const SEARCH_MAX = 3000;
 
@@ -94,12 +94,12 @@ async function planFlow(width: number): Promise<void> {
   );
   await shot(page, 'plan-debut-field');
   await toResult(page);
-  // はじめは、わけの1行だけ。「くわしく見る」を開くと、3つの行（D400）
+  // はじめは、わけの1行だけ。「くわしく見る」を開くと、4つの行（D400・D428）
   assert.ok(await page.isVisible('[data-reason] [data-why-sum]'), '結果の画面に「着順のわけ」がない');
-  assert.equal(await page.locator('[data-why]:visible').count(), 0, '開く前から、わけの3行が出ている');
+  assert.equal(await page.locator('[data-why]:visible').count(), 0, '開く前から、わけの行が出ている');
   await shot(page, 'plan-result-first');
   await page.click('[data-more] > summary');
-  assert.equal(await page.locator('[data-why]:visible').count(), WHY_ROWS, '「くわしく見る」に「着順のわけ」の3行がない');
+  assert.equal(await page.locator('[data-why]:visible').count(), WHY_ROWS, '「くわしく見る」に「着順のわけ」の行がない');
   await toCards(page);
   // 2戦目: 3枚の札に、勝ったら何がもらえるか・どの区間が伸びるかが、選ぶ前に見える
   assert.equal(await page.locator('[data-plan]').count(), CARDS);

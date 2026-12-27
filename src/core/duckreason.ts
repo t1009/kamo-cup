@@ -28,6 +28,7 @@ import { PLAN_EFFECT } from './duckplanrules.ts';
 import { raceStories, type Story } from './duckracestory.ts';
 import { CAUSE, FACT, OUTCLASSED, PACE_MISS, SLOWED_BY, STORY, STRONG_HEAD, TIP, type CauseKey, type FactKey, type TipKey } from './duckreasonwords.ts';
 import { sprintHold } from './duckpace.ts';
+import { STAMINA_RULES } from './duckrules.ts';
 import { isFront } from './ducktactic.ts';
 
 /** 出走したカモの中で、よかった・ふつう・悪かった。 */
@@ -52,6 +53,9 @@ export interface PlaceReason {
   power: ReasonRank;
   /** 出走前の調子（やる気・エサ・休み）と、その日のぶれ・得意な天気。 */
   form: ReasonRank;
+  /** スタミナの順番と、育ててつくか（D428）。 */
+  staminaRank: ReasonRank;
+  staminaGrows: boolean;
   /** 今日の出来のうち、よかったものと悪かったもの（D418）。 */
   parts: { good: FormPart[]; bad: FormPart[] };
   /** 走る前のやる気（-2〜2）。 */
@@ -338,8 +342,10 @@ function stateReason(lost: Lost): Found {
   const direct = LUCK_FACTS.has(key) ? 'luck' : DIRECT_TIP[key];
   if (direct) return { fact: FACT[key], tip: { text: TIP[direct] } };
   const tip = (TRAIN_FACTS.has(key) ? slowestStep(result, me, course, training) : undefined) ?? { text: TIP.keep };
-  const story = pick([staminaStory(lost), ...storiesOf(lost)], seed);
-  return story ? { fact: headOf(power) + story.text, words: story.words, tip } : { fact: FACT[key], tip };
+  const short = staminaStory(lost);
+  const story = pick([short, ...storiesOf(lost)], seed);
+  const next = story && story === short && base.staminaGrows ? { text: TIP.stamina } : tip;
+  return story ? { fact: headOf(power) + story.text, words: story.words, tip: next } : { fact: FACT[key], tip };
 }
 
 /**
@@ -392,6 +398,11 @@ export function placeReason(
     size: field.length,
     power,
     form,
+    staminaRank: rankOf(
+      field.map((duck) => duck.ability.stamina),
+      me,
+    ),
+    staminaGrows: (more.rules ?? 0) >= STAMINA_RULES,
     parts: formParts(field, me, weather, more),
     motivation,
     ...tacticRow(result, me, { place, ran, hold }),

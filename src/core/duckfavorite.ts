@@ -5,7 +5,7 @@
  * duckrace.ts から読むので、ここからは読み込まない。
  */
 import { SECTIONS, type Section } from './duckcourse.ts';
-import { WONDER_RULES } from './duckrules.ts';
+import { STAMINA_RULES, WONDER_RULES } from './duckrules.ts';
 
 /** 出走表のカモにつく印。 */
 export interface FieldMarks {
@@ -31,12 +31,16 @@ export const fieldMarks = (x: FieldMarks): FieldMarks => ({
   ...(x.own ? { own: true } : {}),
 });
 
-/** 強敵の強さ: 陸・水・空の合計（G1 の CPU の平均は 23.75、版26からは 24.8。1区間の上限は 10）・スタミナの下限・その日の調子。 */
+/** 強敵の強さ: 陸・水・空の合計（G1 の CPU の平均は 23.75、版26からは 24.8、版29からは 27。1区間の上限は 10）・スタミナの下限・その日の調子。 */
 export const FAVORITE = { sum: 26, stamina: 9, cond: 0.1 };
 /** 版26（D418）からの、G1 の強敵のその日の調子（覚醒・大化け・びっくり卵で勝ちやすくなる分だけ強く。KAMO DERBY の強い CPU は前のまま）。 */
 const G1_COND_V26 = 0.2;
 /** その決まりの版の、G1 の強敵のその日の調子。 */
 export const favoriteCond = (rules: number): number => (rules >= WONDER_RULES ? G1_COND_V26 : FAVORITE.cond);
+/** 版29（D428）からの、今日の強敵の合計（G1 の相手を強くした分だけ強く。KAMO DERBY の強い CPU と、L から上に出る、のちの G1 級 duckstar.ts も同じ）。 */
+const FAVORITE_SUM_V29 = 28;
+/** その決まりの版の、今日の強敵の陸・水・空の合計。 */
+export const favoriteSum = (rules: number): number => (rules >= STAMINA_RULES ? FAVORITE_SUM_V29 : FAVORITE.sum);
 /** 1区間の能力の上限。 */
 const SECTION_MAX = 10;
 /** 小数の計算の誤差とみなす差。 */
@@ -71,13 +75,13 @@ type Sections = Record<Section, number>;
 /** 3つの合計。 */
 const total = (a: Sections): number => a.run + a.swim + a.fly;
 
-/** 得意と苦手の形を残したまま（どの区間にも同じだけ足して）、強敵の強さにした能力。上限をこえる分は、ほかの区間へ。もう強ければそのまま。stamina は持久力の下限。 */
-export function favoriteForm<T extends Sections & { stamina: number }>(ability: T, stamina: number = FAVORITE.stamina): T {
+/** 得意と苦手の形を残したまま（どの区間にも同じだけ足して）、強敵の強さにした能力。上限をこえる分は、ほかの区間へ。もう強ければそのまま。stamina は持久力の下限、sum は3つの合計。 */
+export function favoriteForm<T extends Sections & { stamina: number }>(ability: T, stamina: number = FAVORITE.stamina, sum: number = FAVORITE.sum): T {
   const out = { ...ability, stamina: Math.max(ability.stamina, stamina) };
   // 上限にとどいた区間を外して、残りを配りなおす（毎回どれかが上限にとどくか、合計がそろって終わる）
   let open = SECTIONS.filter((s) => out[s] < SECTION_MAX);
-  while (open.length > 0 && FAVORITE.sum - total(out) > ROUNDING) {
-    const each = (FAVORITE.sum - total(out)) / open.length;
+  while (open.length > 0 && sum - total(out) > ROUNDING) {
+    const each = (sum - total(out)) / open.length;
     for (const s of open) (out as Sections)[s] = Math.min(SECTION_MAX, out[s] + each);
     open = open.filter((s) => out[s] < SECTION_MAX);
   }

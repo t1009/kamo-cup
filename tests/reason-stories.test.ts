@@ -158,11 +158,11 @@ describe('わけの種類（D400）', () => {
     expect(html).toContain('&lt;b&gt;x');
   });
 
-  it('はじめに見せるのは、わけの1行と次の一手だけ。3つの行は「くわしく」に分ける', () => {
+  it('はじめに見せるのは、わけの1行と次の一手だけ。4つの行は「くわしく」に分ける', () => {
     const lost = races(20, () => ({})).find((x) => x.place > 1)!;
     const summary = placeSummaryHtml(lost.reason, { place: '3着', retired: false });
     expect(summary).toContain('data-why-tip');
     expect(summary).not.toContain('data-why=');
-    expect(placeRowsHtml(lost.reason, raceOptions(newCareer(rulesFrom(19), 'x'), 'x')[0]!.course).match(/data-why=/g)).toHaveLength(3);
+    expect(placeRowsHtml(lost.reason, raceOptions(newCareer(rulesFrom(19), 'x'), 'x')[0]!.course).match(/data-why=/g)).toHaveLength(4);
   });
 });

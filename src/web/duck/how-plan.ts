@@ -1,7 +1,7 @@
 /**
  * 遊び方のページの、3枚の札（版19。D397）と巣の卵（版18。D396）の説明。前の決まりの説明（pages.ts）と、その日の卵の版で入れかえる。
  */
-import { AIM_RULES, QUALIFY_RULES, SPRINT_RULES } from '../../core/duckrules.ts';
+import { AIM_RULES, QUALIFY_RULES, SPRINT_RULES, STAMINA_RULES } from '../../core/duckrules.ts';
 
 /** 札・作戦の選び方。 */
 const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
@@ -10,7 +10,7 @@ const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
         <ul class="guide">
           <li><b>勝ちにいく</b>: いまのクラスの、いちばん合いそうなコース@WIN@。伸びは少し</li>
           <li><b>きたえる</b>: @DRILL@。練習で疲れて、その日は負けやすい。「チャンス」の日（苦手のコツをつかみそう・先輩のカモと練習。2戦目は必ず）は、さらに伸びます</li>
-          <li><b>格上に挑む</b>: ひとつ上のクラスのレース。相手は強いけれど、勝てば近道。未勝利から L に勝つと重賞へ。@UP@</li>
+          <li><b>格上に挑む</b>: ひとつ上のクラスのレース。相手は強いけれど、勝てば近道。未勝利から L に勝つと重賞へ。@UP@@STAMINA@</li>
         </ul>
         <p>G1 には、毎日1羽か2羽の<b>「今日の強敵」</b>が出ます。前に G1 を勝った、みんなのカモが務めます（足りない日は CPU のカモ）。とても強いので、先着できたらじまんできます。</p>
         <p>札には、<b>勝ったら何がもらえるか</b>・どこが伸びるか・負けたら引退かが書いてあります。</p>
@@ -33,7 +33,7 @@ const TIPS_EN = `<h2>Just two choices</h2>
         <ul class="guide">
           <li><b>Go for the win</b>: the best-fitting course in your class@WIN@. It grows a little</li>
           <li><b>Train hard</b>: @DRILL@ On "Chance" days (about to get the knack, or training with a senior duck; always before race 2) it grows even more</li>
-          <li><b>Aim higher</b>: a race one class up. The rivals are strong, but a win is a shortcut: win an L from maiden to reach graded races. @UP@</li>
+          <li><b>Aim higher</b>: a race one class up. The rivals are strong, but a win is a shortcut: win an L from maiden to reach graded races. @UP@@STAMINA@</li>
         </ul>
         <p>Every G1 has one or two <b>champions</b>: players' ducks that won a G1 before (or CPU ducks, when there are not enough). They are very strong, so beating one is something to brag about.</p>
         <p>Each card shows <b>what a win earns</b>, what grows, and whether a loss could end its career.</p>
@@ -86,6 +86,12 @@ const SHORT = {
   en: '. Over 60 m it can hold on even at a fast pace (over 120 m it tires a little)',
 } as const;
 
+/** スタミナの足し書き（版29から。D428）。 */
+const STAMINA = {
+  ja: '。「きたえる」か、格上や G1 に挑むと、負けても<b>スタミナもつく</b>。スタミナは、最後の区間で効きます',
+  en: '. "Train hard", aiming higher and taking on a G1 also build <b>stamina</b>, win or lose. Stamina counts on the final section',
+} as const;
+
 /** 「きたえる」の説明と、いちばんはじめのコツ（版24までは、いちばん苦手な区間。版25からは、区間を選ぶ。D415）。 */
 const DRILL_OLD = {
   ja: 'いちばん苦手な区間が大きく伸びる',
@@ -109,7 +115,9 @@ export function howPlan(en: boolean, rules: number): string {
   const up = rules >= QUALIFY_RULES ? UP_NEW : UP_OLD;
   const drill = rules >= AIM_RULES ? DRILL_NEW : DRILL_OLD;
   const short = en ? SHORT.en : SHORT.ja;
+  const stamina = en ? STAMINA.en : STAMINA.ja;
   return (en ? TIPS_EN : TIPS_JA)
+    .replace('@STAMINA@', rules >= STAMINA_RULES ? stamina : '')
     .replace('@SHORT@', rules >= SPRINT_RULES ? short : '')
     .replace('@DRILL@', en ? drill.en : drill.ja)
     .replace('@TIP@', en ? drill.tipEn : drill.tipJa)

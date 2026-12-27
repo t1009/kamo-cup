@@ -159,6 +159,8 @@ export interface CardGain {
   star: Stars | null;
   /** 最後の1戦の、優勝の賞金（pt。ほかのレースは null。D426）。 */
   prize: number | null;
+  /** 走ると、スタミナもつくか（着順にはよらない。D428）。 */
+  stamina: boolean;
 }
 
 /** 札のレースに勝ったら何がもらえるか（レースのあとの決まりと同じ計算で確かめるので、画面とずれない）。 */
@@ -185,6 +187,7 @@ export function cardGain(c: Career, card: PlanCard): CardGain {
     ticket: won ? finalName(cup) : null,
     star: star > starsOf(c.races) ? star : null,
     prize: race.cup === undefined ? null : after.prize - c.prize,
+    stamina: after.ability.stamina > c.ability.stamina,
   };
 }
 

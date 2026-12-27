@@ -43,6 +43,8 @@ export const WONDER_RULES = 26;
 export const TRIP_RULES = 27;
 /** 短い距離ではハイペースでも前が残り、最後の1戦の賞金が高い決まりの版（D425・D426）。 */
 export const SPRINT_RULES = 28;
+/** 「きたえる」と「格上に挑む」でスタミナもつく決まりの版（D428）。 */
+export const STAMINA_RULES = 29;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -107,6 +109,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: TRIP_RULES, from: '2026-12-28' },
   // 版28（D425・D426）: 60m・120m ではハイペースでも前が残る。KAMO CUP・KAMO DERBY の賞金を G1 より高く。版25〜版27と同じ日から始めたので、版27だけの日はない
   { version: SPRINT_RULES, from: '2026-12-28' },
+  // 版29（D428）: 「きたえる」と「格上に挑む」でスタミナもつく。その分、L から上の相手と今日の強敵を強く。版25〜版28と同じ日から始めたので、版28だけの日はない
+  { version: STAMINA_RULES, from: '2026-12-28' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

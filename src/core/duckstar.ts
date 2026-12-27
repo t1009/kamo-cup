@@ -8,7 +8,7 @@
  * - L: G1 を勝つ前に平均 0.7 回ほど走る → 約9回 ÷ のべ 1,800
  * - 重賞: G1 を勝つ前に平均 1.4 回ほど走る → 約18回 ÷ のべ 1,480
  *
- * 強さは今日の強敵と同じ（favoriteForm）。未勝利戦までは、持久力がまだ育っていない（YOUNG_STAMINA）。
+ * 強さは今日の強敵と同じ（favoriteForm）。未勝利戦までは、持久力がまだ育っていない（YOUNG_STAMINA）。版29から強敵が強くなった分（D428）も、L から上だけ。
  * デビュー戦を勝つ割合を現実に合わせた: 2・3歳の G1 を勝った 78 のうち 57（73%）がデビュー戦を勝ち、72（92%）が2着まで。
  * この強さでは、ほかの相手が CPU のとき、1羽目の卵で 70%・92%、2羽目からの卵で 76%・92%（1羽目は、はじめの数戦の調子の引き分 beginnerEase が、この CPU からも引かれる）。L では 59%、重賞では 43% 勝つ。
  */
@@ -52,8 +52,8 @@ function starRecord<R extends NonNullable<Seat['record']>>(record: R, race: Star
   return { ...record, runs: record.wins + (lost ? 1 : 0), recent };
 }
 
-/** CPU の枠を1つずつ引いて、当たった枠を、のちの G1 級にする（人のカモと自分のカモの枠は、引くだけで変えない）。 */
-export function withStars<T extends Seat>(field: T[], grade: string, raced: number, seed: number): T[] {
+/** CPU の枠を1つずつ引いて、当たった枠を、のちの G1 級にする（人のカモと自分のカモの枠は、引くだけで変えない）。sum は、L から上での陸・水・空の合計（なければ版28までの強敵の値）。 */
+export function withStars<T extends Seat>(field: T[], grade: string, raced: number, seed: number, sum?: number): T[] {
   const race = starRace(grade, raced);
   if (!race) return field;
   const r = rng(seed ^ STAR_SALT);
@@ -61,6 +61,6 @@ export function withStars<T extends Seat>(field: T[], grade: string, raced: numb
     const [hit, roll] = [r() < STAR_CHANCE[race], r()];
     if (!hit || x.isPlayer || x.owner || x.own) return x;
     const record = x.record ? { record: starRecord(x.record, race, roll) } : {};
-    return { ...x, ability: grade === 'maiden' ? favoriteForm(x.ability, YOUNG_STAMINA) : favoriteForm(x.ability), ...record, star: true };
+    return { ...x, ability: grade === 'maiden' ? favoriteForm(x.ability, YOUNG_STAMINA) : favoriteForm(x.ability, undefined, sum), ...record, star: true };
   });
 }

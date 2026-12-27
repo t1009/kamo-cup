@@ -1,15 +1,15 @@
 /**
  * カモのレース。陸・水・空の区間がつながったコースを走る（未勝利戦・L は6羽、重賞（G1 もふくむ）は8羽、毎晩21時の KAMO CUP だけ10羽。D126・D150）。
  * - 結果は「出走メンバー＋コース＋天気＋乱数の種」だけで決まる（サーバーは種と出走表を記録し、走る様子は端末で再生する想定）。
- * - 能力（区間の得意不得意・持久力・くせ・得意な天気）は画面に出さない。実況・区間タイム・新聞の印・調教の手ごたえから読み、
+ * - 能力（区間の得意不得意・持久力・くせ・得意な天気）は画面に出さない（レースのあとに、スタミナの順番だけは出す。D428）。実況・区間タイム・新聞の印・調教の手ごたえから読み、
  *   引退のときに答え合わせをする（「実は水が得意でした」）。
  * - コースは5種類（区間の順番と長さが違う）、天気は晴れ・雨・風。天気によってハプニングが起きる。
  * - 見た目は強さと関係しない。
  */
 
 import { LEGENDS, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from './ducknames.ts';
-import { FAVORITE, favoriteCond, favoriteCount, favoriteForm, fieldMarks, fillFavorites, seatRivals, type FieldMarks } from './duckfavorite.ts';
-import { cpuSumsFor, FIELD_BALANCE_RULES, type CpuSums } from './duckcpusum.ts';
+import { FAVORITE, favoriteCond, favoriteCount, favoriteForm, favoriteSum, fieldMarks, fillFavorites, seatRivals, type FieldMarks } from './duckfavorite.ts';
+import { cpuSumsFor, FIELD_BALANCE_RULES, legendLift, type CpuSums } from './duckcpusum.ts';
 import { bestAt, starShift, type NestEgg, weakest } from './ducknest.ts';
 import { planGrow, type Plan } from './duckplanrules.ts';
 import {
@@ -25,6 +25,7 @@ import {
   STAR_RULES,
   YOUNG_RULES,
 } from './duckrules.ts';
+import { staminaAfter } from './duckstamina.ts';
 import { withStars } from './duckstar.ts';
 import { AWAKE, awakening, BAKE, bakesIn, BOOST, boostAt, bornEgg, type WonderMarks } from './duckwonder.ts';
 import { DERBY_CUP, DERBY_TITLE, isDebutRace, isDerby } from './duckyoung.ts';
@@ -2216,10 +2217,10 @@ function shuffledLegends(seed: number): { name: string; look: number }[] {
   return out;
 }
 
-/** レジェンドのカモの能力（G1 並み。区間は平ら、気質はなし。名前で毎回同じ）。 */
-function legendAbility(name: string): Ability {
+/** レジェンドのカモの能力（G1 並み。区間は平ら、気質はなし。名前で毎回同じ。版29からは、G1 の相手に合わせて強く）。 */
+function legendAbility(name: string, rules: number): Ability {
   const base = makeAbility(rng(hashSeed(`legend:${name}`)), OPPONENT_LEVEL.kessho);
-  const avg = Math.round((base.run + base.swim + base.fly) / SECTIONS.length);
+  const avg = Math.round((base.run + base.swim + base.fly) / SECTIONS.length) + legendLift(rules);
   return { ...base, run: avg, swim: avg, fly: avg, weight: 0, temper: 0, wits: 0, grit: 0 };
 }
 
@@ -3068,16 +3069,16 @@ export function nextField(
       });
     else if (legends.length > 0) {
       const lg = legends.shift()!;
-      const la = legendAbility(lg.name);
+      const la = legendAbility(lg.name, rulesOf(c));
       field.push({ name: lg.name, lane, ability: la, cond: 0, look: lg.look, tactic: t, ...rec(undefined, la, lane) });
     } else field.push({ name: nm, lane, ability, cond, look, tactic: t, ...rec(undefined, ability, lane) });
   }
   // のちの G1 級（D406。ごくまれ）
-  if (rulesOf(c) >= STAR_RULES && opt.cup === undefined) field = withStars(field, grade, c.races.length, opt.seed);
+  if (rulesOf(c) >= STAR_RULES && opt.cup === undefined) field = withStars(field, grade, c.races.length, opt.seed, favoriteSum(rulesOf(c)));
   const derby = opt.cup === DERBY_CUP; // KAMO DERBY（D402）にも、強い CPU のカモが1羽
   if (g1 || derby)
     field = fillFavorites(field, derby ? 1 : favoriteCount(c.date), (x) => {
-      const ability = favoriteForm(x.ability);
+      const ability = favoriteForm(x.ability, FAVORITE.stamina, favoriteSum(rulesOf(c)));
       return { ...x, ability, cond: derby ? FAVORITE.cond : favoriteCond(rulesOf(c)), ...rec(undefined, ability, x.lane) };
     });
   // その日の調子のぶれ（D273。版4から）: 全員に、レースごとの乱れ（swing）をつける（別の乱数で。ほかの並びは変えない。cond には混ぜない。D275）
@@ -3234,6 +3235,7 @@ function trainGrowth(c: Career, rec: RaceRecord): { ability: Ability; marks: Pic
   // 版12: 木の実は、調教と別に、どの区間も伸びる（D388）
   const spread = foodSpread(rulesOf(c), rec.food);
   if (spread) for (const s of SECTIONS) ability = grow(ability, s, spread * typeGrow, true);
+  ability = { ...ability, stamina: staminaAfter(rulesOf(c), ability.stamina, rec.plan) };
   return { ability, marks: { ...(boost ? { boost } : {}), ...(bake ? { bake } : {}), ...(event && eventGrow > 1 ? { practice: event.kind } : {}) } };
 }
 

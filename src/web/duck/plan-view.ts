@@ -5,7 +5,8 @@
 import type { CardGain, PlanCard, TacticChoice } from '../../core/duckplan.ts';
 import type { Plan } from '../../core/duckplanrules.ts';
 import type { Practice } from '../../core/duckpractice.ts';
-import { SECTION_LABEL, TACTIC_LABEL, isFront, type Entrant, type Section, type Tactic } from '../../core/duckrace.ts';
+import { staminaAfter } from '../../core/duckstamina.ts';
+import { SECTION_LABEL, TACTIC_LABEL, isFront, rulesOf, type Career, type Entrant, type Section, type Tactic } from '../../core/duckrace.ts';
 import { esc, px } from '../ui.ts';
 import { aimButtonsHtml, chanceAt, goalStripHtml, GROW_LEVEL, growMeter, type Goal } from './goal-view.ts';
 import { starsHtml } from './nest-view.ts';
@@ -67,7 +68,9 @@ function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null, g
   const chance = event !== null && card.plan === 'drill';
   const star = gain.star === null ? '' : `<span class="nobr pc-star">${tr('次の卵に')}${starsHtml(gain.star)}</span>`;
   // チャンスの日も、疲れて負けやすいのは同じ（前はチャンスの文と入れかわって、見えなかった。D400）
-  const notes = [chance ? chanceText(event, card.training, mate) : '', tr(PLAN_NOTE[card.plan])].map((x) => x && `<span class="pc-note">${x}</span>`);
+  const notes = [chance ? chanceText(event, card.training, mate) : '', gain.stamina ? tr('スタミナもつく') : '', tr(PLAN_NOTE[card.plan])].map(
+    (x) => x && `<span class="pc-note">${x}</span>`,
+  );
   const aims = card.plan === 'drill' && goal ? aimButtonsHtml(goal, event) : '';
   const tag = chance && (!aims || event.kind === 'awase') ? `<span class="tag yellow dot" data-chance="${event.kind}">${tr('チャンス')}</span>` : '';
   const [open, close] = aims ? ['div', 'div'] : ['button type="button"', 'button'];
@@ -105,6 +108,10 @@ export function planFeel(plan: Plan | undefined, s: Section, event: Practice | n
     ? tr('コツをつかんだ！ {s}がぐんと伸びた', { s: section })
     : tr('{name}と競り合って、{s}がぐんと伸びた', { name: esc(mate?.name ?? ''), s: section });
 }
+
+/** スタミナがつく札なら、練習のあとの「スタミナもついた」（HTML。つかなければ空。D428）。 */
+export const staminaNews = (c: Career, plan: Plan | undefined): string =>
+  staminaAfter(rulesOf(c), c.ability.stamina, plan) > c.ability.stamina ? `<br><span class="spark dot">＋ ${tr('スタミナもついた')}</span>` : '';
 
 /** 作戦のボタンの名前。 */
 const SIDE_NAME: Record<TacticChoice['side'], string> = { front: '前へ', middle: 'まんなか', back: '後ろから' };

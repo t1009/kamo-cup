@@ -6,6 +6,7 @@
  * - 自分のカモは、隠れた得意（区間の並び・持久力・得意な天気・性格・気質）がオッズから読めないように、平らな能力で見る（記者の印と同じ。D140）。
  * - 1回の計算は数ミリ秒かかるので、走らせるのは ODDS_SIMS 回だけ。勝つ見こみは、タイムを正規分布とみなして ODDS_DRAWS 回くじを引いて数える。
  */
+import { STAMINA_RULES } from './duckrules.ts';
 import { SECTIONS, WEATHERS, rng, simulateRace, type Course, type Entrant, type Going, type Weather } from './duckrace.ts';
 
 /** 走らせる回数。 */
@@ -27,7 +28,7 @@ const WIN_PRIOR = 0.5;
 const ODDS_SALT = 0x2f6e1a9d;
 /** 走らせる回ごとに種をずらす数（素数）。 */
 const SIM_STEP = 7919;
-/** 自分のカモを見るときの持久力（卵の平均。記者の印と同じ）。 */
+/** 版28まで、自分のカモを見るときの持久力（卵の平均。記者の印と同じ）。版29からは、育ててつき、結果で順番も見せるので、そのまま見る（D428）。 */
 const PLAYER_STAMINA = 5.5;
 /**
  * 人気のぶれ（D272。持ち主の「オッズ1.1倍は偏りすぎな気がする」）: 予想オッズは本当の勝つ見こみではなく、みんなの予想。
@@ -42,22 +43,23 @@ const TWO_PI = 2 * Math.PI;
 const BOX_MULLER_LOG = -2;
 
 /**
- * 自分のカモの、オッズで見る平らな能力（区間は合計を3つに等しく・持久力は卵の平均・得意な天気はこのレースの天気でない・性格と気質はなし）。
+ * 自分のカモの、オッズで見る平らな能力（区間は合計を3つに等しく・持久力は卵の平均（版29からは、そのまま）・得意な天気はこのレースの天気でない・性格と気質はなし）。
  * 作戦はいつも自在・調子はふつう（D272。持ち主の「作戦を変えるとオッズが変わるとバレちゃう」。選び方でオッズが動くと、合う作戦や効く調教が読めてしまう）。
  * 調教で上がった分は、画面のほうで調教の前の能力を渡す（fieldOdds）。
  */
-function publicView(e: Entrant, weather: Weather): Entrant {
+function publicView(e: Entrant, weather: Weather, rules: number): Entrant {
   if (!e.isPlayer) return e;
   const a = e.ability;
   const avg = (a.run + a.swim + a.fly) / SECTIONS.length;
   const other = WEATHERS.find((w) => w !== weather)!;
   const rest = { ...a };
+  const stamina = rules >= STAMINA_RULES ? a.stamina : PLAYER_STAMINA;
   delete rest.quirk2;
   return {
     ...e,
     tactic: 'jizai',
     cond: 0,
-    ability: { ...rest, run: avg, swim: avg, fly: avg, stamina: PLAYER_STAMINA, weather: other, quirk: 'majime', weight: 0, temper: 0, wits: 0, grit: 0 },
+    ability: { ...rest, run: avg, swim: avg, fly: avg, stamina, weather: other, quirk: 'majime', weight: 0, temper: 0, wits: 0, grit: 0 },
   };
 }
 
@@ -67,7 +69,7 @@ function publicView(e: Entrant, weather: Weather): Entrant {
  * @param seed そのレースの種（ここから別の種を作って走らせる）
  */
 export function simOdds(field: readonly Entrant[], course: Course, weather: Weather, going: Going, rules: number, seed: number): number[] {
-  const view = field.map((e) => publicView(e, weather));
+  const view = field.map((e) => publicView(e, weather, rules));
   const n = view.length;
   const times: number[][] = view.map(() => []);
   for (let k = 0; k < ODDS_SIMS; k++) {

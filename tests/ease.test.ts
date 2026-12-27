@@ -81,7 +81,7 @@ describe('はじめての1羽の出走前は、少しずつ出す（D417）', ()
     expect(aimButtonsHtml(goal, null)).not.toContain('？</span>');
     const cards = planCards(c, KEY).map((card) => ({
       card,
-      gain: { to: null, within: 1, left: null, ticket: null, run: null, star: null, prize: null },
+      gain: { to: null, within: 1, left: null, ticket: null, run: null, star: null, prize: null, stamina: false },
       head: '',
       course: '',
       fit: '',

@@ -271,11 +271,11 @@ describe('次の一手（D393。10組のレビューの「わけは分かった�
 });
 
 describe('画面（D392）', () => {
-  it('3つの行と、まとめの1行。引退したカモには「次は」のすすめを出さない', () => {
+  it('4つの行（版29からスタミナも。D428）と、まとめの1行。引退したカモには「次は」のすすめを出さない', () => {
     const r = reason({ power: 2, cond: -0.3, tactic: 'nige' }, 6);
     const html = placeSummaryHtml(r, { place: '6着', retired: false }) + placeRowsHtml(r, COURSE);
     expect(html).toContain('6着のわけ');
-    expect(html.match(/data-why=/g)).toHaveLength(3);
+    expect(html.match(/data-why=/g)).toHaveLength(4);
     expect(html).toContain('6番目');
     expect(html).toContain('data-why-tip');
     expect(placeSummaryHtml(r, { place: '6着', retired: true })).not.toContain('data-why-tip');

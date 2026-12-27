@@ -92,7 +92,10 @@ function partsText({ parts, motivation }: Pick<PlaceReason, 'parts' | 'motivatio
   return said.filter(Boolean).join('<br>') || tr('とくに変わったことはなし');
 }
 
-/** 「くわしく」の中の3つの行（HTML）: カモの力・今日の出来・作戦とペース。 */
+/** スタミナの行の説明: 育ててつく決まりの卵と、前の決まりの卵（D428）。 */
+const STAMINA_NOTE = { grows: '終わりまで速さを保つ力。「きたえる」か、格上や G1 に挑むとつく', fixed: '終わりまで速さを保つ力' } as const;
+
+/** 「くわしく」の中の4つの行（HTML）: カモの力・スタミナ・今日の出来・作戦とペース。 */
 export function placeRowsHtml(r: PlaceReason, course: Course): string {
   const stop = lang === 'en' ? '. ' : '。';
   const sections = sectionOrder(course)
@@ -105,6 +108,7 @@ export function placeRowsHtml(r: PlaceReason, course: Course): string {
   ];
   return `<div class="why"><div class="small muted">${tr('{n}羽の中で', { n: r.size })}</div>
     <dl>${row('power', tr('カモの力'), r.power.level, rankWord(r.power), tr('このコース（{s}）での速さ', { s: sections }))}
+    ${row('stamina', tr('スタミナ'), r.staminaRank.level, rankWord(r.staminaRank), tr(STAMINA_NOTE[r.staminaGrows ? 'grows' : 'fixed']))}
     ${row('form', tr('今日の出来'), r.form.level, rankWord(r.form), partsText(r))}
     ${row('tactic', tr('作戦とペース'), r.tactic, tr(TACTIC_WORD[r.tactic]), tactic.filter(Boolean).join(stop))}</dl></div>`;
 }
@@ -117,7 +121,7 @@ export function reviewHtml(lines: readonly string[]): string {
 
 /** 結果の画面の「くわしく」（HTML）。body は、着順のわけの3行のあとに並べるもの。一度ひらいた人には、次からもひらいて出す。 */
 export function moreHtml(body: string): string {
-  return `<details class="frame result-more" data-more ${recall(MORE_KEY) === '1' ? 'open' : ''}><summary class="dot">${tr('くわしく見る（力・今日の出来・作戦・ふりかえり）')}</summary>${body}</details>`;
+  return `<details class="frame result-more" data-more ${recall(MORE_KEY) === '1' ? 'open' : ''}><summary class="dot">${tr('くわしく見る（力・スタミナ・出来・作戦・ふりかえり）')}</summary>${body}</details>`;
 }
 /** 「くわしく」をひらいておくかを覚える、端末の名前。 */
 const MORE_KEY = 'kamo_result_more';
