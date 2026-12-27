@@ -29,10 +29,14 @@ const GRADE_WORD: Record<Grade, string> = { '◎': '得意', '○': 'ふつう',
 /** 印の言葉（画面の言葉で）。 */
 const word = (g: Grade): string => (g === '？' ? g : tr(GRADE_WORD[g]));
 
+/** 区間の印の言葉。得意は、手がかりがたまるまで「得意かも」（D417）。 */
+const sectionWord = ({ grade, sure }: Memo['sections']['run']): string => (grade === '◎' && !sure ? tr('得意かも') : word(grade));
+
 /** 名前と印のマス1つ。 */
 const cell = (name: string, body: string): string => `<span class="memo-cell"><span class="dot">${name}</span>${body}</span>`;
 /** 名前と、読みメモの判定の札のマス。 */
-const gradeCell = (name: string, g: Grade): string => cell(name, `<span class="grade g${String(g === '？' ? 0 : MARK_CLASS[g])} dot">${word(g)}</span>`);
+const gradeCell = (name: string, g: Grade, said = word(g)): string =>
+  cell(name, `<span class="grade g${String(g === '？' ? 0 : MARK_CLASS[g])} dot">${said}</span>`);
 /** 気質のどちら側か（言葉）。 */
 const statEnd = (memo: Memo, s: keyof Memo['stats']): string => tr(STAT_ENDS[s][memo.stats[s] < 0 ? 0 : 1]);
 
@@ -92,13 +96,13 @@ export function memoHtml(memo: Memo, trust: number, growth: string, planned: boo
   // 信頼が足りなくて区間が「？」のままのときは、たたんでいても理由を出す（D262。レビューの「何戦しても？のまま」）
   const between = lang === 'en' ? ', ' : '・';
   const mini = [
-    ...SECTIONS.map((s) => `${tr(SECTION_LABEL[s])} ${word(memo.sections[s].grade)}`),
+    ...SECTIONS.map((s) => `${tr(SECTION_LABEL[s])} ${sectionWord(memo.sections[s])}`),
     ...knownW.map((w) => `${tr(WEATHER_LABEL[w])} ${word(memo.weather[w].grade)}`),
   ].join(between);
   const trustHint = planned ? tr('いっしょに走るほど信頼が上がり、得意・苦手が読めます') : tr('区間の得意・苦手は、調教の「ふれあう」で信頼を上げると読めます');
   const unknownHint = planned ? tr('（走るほど見えてきます）') : tr('（走って、ふれあうと見えてきます）');
   const cells = [
-    ...SECTIONS.map((s) => gradeCell(tr(SECTION_LABEL[s]), memo.sections[s].grade)),
+    ...SECTIONS.map((s) => gradeCell(tr(SECTION_LABEL[s]), memo.sections[s].grade, sectionWord(memo.sections[s]))),
     ...knownW.map((w) => gradeCell(tr(WEATHER_LABEL[w]), memo.weather[w].grade)),
   ].join('');
   const noteItems = notes.map((n) => `<li>${esc(n)}</li>`).join('');
@@ -106,7 +110,7 @@ export function memoHtml(memo: Memo, trust: number, growth: string, planned: boo
   const rest = `<div class="small memo-unknown">${tr('まだ分からない：')}${unknown.join(between)}${unknownHint}</div>`;
   const more = `<details class="memo-more"><summary class="small">${tr('手がかりをくわしく見る')}</summary><ul class="memo-notes">${noteItems}</ul></details>`;
   return `<details class="frame memo memo-fold" data-memo ${memoOpen() ? 'open' : ''}><summary><h2>${tr('読みメモ')}<span class="fold-mark dot" aria-hidden="true"></span></h2><div class="small memo-mini">${esc(mini)}</div>${hint}</summary>
-    <div class="small muted memo-lead">${tr('見えた手がかりから自動で書きます')}</div>
+    <div class="small muted memo-lead">${tr('見えた手がかりから自動で書きます。「かも」は、まだ外れることがあります')}</div>
     ${growth}
     <div class="memo-row">${cells}</div>
     ${statsRow}${traitsRow}

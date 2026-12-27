@@ -3532,8 +3532,10 @@ div.plan-card {
   align-items: center;
   gap: 4px;
 }
-.pc-grow .arrows {
-  color: var(--leaf);
+.pc-grow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .pc-note {
   color: var(--cream);
@@ -3603,6 +3605,29 @@ div.plan-card {
 }
 .nest-egg[aria-pressed='true'] {
   box-shadow: inset 0 0 0 3px var(--yellow);
+}
+
+/* 初めての人の卵の画面の、流れの3つ（D417） */
+.top-steps {
+  display: grid;
+  gap: 10px;
+  margin: 14px 16px 10px;
+  padding: 0;
+  list-style: none;
+}
+.top-steps li {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.top-steps li > :first-child {
+  justify-self: center;
+}
+.top-steps b {
+  display: block;
+  color: var(--yellow);
+  font-weight: 400;
 }
 
 /* 今日の G1 の帯と、「きたえる」の札の区間のボタン（D415） */
@@ -3679,9 +3704,6 @@ div.plan-card {
   font-size: 18px;
   font-weight: 400;
 }
-.aim .arrows {
-  color: var(--leaf);
-}
 .aim-g1 {
   color: var(--yellow);
   font-size: 12px;
@@ -3690,10 +3712,7 @@ div.plan-card {
   opacity: 0.35;
 }
 .aim[aria-pressed='true'] {
-  background: var(--leaf);
-  color: var(--ink);
+  background: var(--moss);
+  color: var(--white);
   opacity: 1;
-}
-.aim[aria-pressed='true'] :is(.arrows, .aim-g1, .tag) {
-  color: var(--ink);
 }

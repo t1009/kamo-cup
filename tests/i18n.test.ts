@@ -41,6 +41,8 @@ describe('英語の辞書', () => {
       'plan-view.ts',
       'nest-view.ts',
       'memo-view.ts',
+      'goal-view.ts',
+      'top-view.ts',
       'pages.ts',
     ]
       .map((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8'))

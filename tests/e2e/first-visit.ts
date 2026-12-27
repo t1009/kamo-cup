@@ -23,7 +23,7 @@ export async function hatch(page: Page, target = '[data-egg]'): Promise<void> {
 
 /**
  * 初めて来た人の最初の画面（D335。開いた人の6〜8割が卵を割らずに帰っていた）: 卵の上で、カモが走るレースの見本が流れる。
- * 1画面目に、レースの見本と卵がどちらも入る。G1・KAMO CUP・今日のお知らせ（コースの状態）など、初めての人に分からない話は出さない。
+ * 1画面目に、レースの見本と卵がどちらも入る。KAMO CUP・今日のお知らせ（コースの状態）など、初めての人に分からない話は出さない。
  */
 export async function firstScreenFlow(width: number): Promise<void> {
   const browser = await launchBrowser();
@@ -52,20 +52,21 @@ export async function firstScreenFlow(width: number): Promise<void> {
   // 見えている字だけ（閉じた「遊び方とコツ」の中は数えない）
   assert.equal(
     await page
-      .getByText(/G1|KAMO CUP へ|今日のお知らせ/)
+      .getByText(/KAMO CUP へ|今日のお知らせ/)
       .filter({ visible: true })
       .count(),
     0,
-    '初めての人の卵の画面に、G1・KAMO CUP・今日のお知らせが出ている',
+    '初めての人の卵の画面に、KAMO CUP・今日のお知らせが出ている',
   );
   await noOverflow(page, `初めての人の卵の画面（${width}px）`);
   // 5組のレビュー（D336）: 割る前は、0 の並ぶ帯（連続・実績・図鑑）と、今日の順位・お店のボタンを出さない。予想の入口も出さない（D349。予想はしまっておく）
   assert.equal(await page.locator('[data-album]').count(), 0, '初めての人の卵の画面に「連続・実績・図鑑」の帯がある');
   assert.equal(await page.locator('[data-shop], [data-week]').count(), 0, '初めての人の卵の画面に、お店・今日の順位のボタンがある');
   assert.equal(await page.locator('[data-predict]').count(), 0, '初めての人の卵の画面に、予想レースの入口がある（D349）');
-  // 見出しは日付ではなく、このゲームの問いかけ（D387。得意を見抜くゲームだと、最初の画面で分かるように）
-  assert.match((await page.textContent('.first-head')) ?? '', /得意は、陸・水・空のどれ/, '初めての人の卵の見出しで、何を当てるゲームかが分からない');
-  assert.match((await page.textContent('.demo-race')) ?? '', /育てて走らせ、得意を見抜くゲーム/, 'レースの見本の下に、何のゲームかの1行がない');
+  // 見出しは日付ではなく、何をめざすゲームか（D417。前の「得意は、陸・水・空のどれ？」は、クイズに見えた）。ボタンの下に、流れを3つ
+  assert.match((await page.textContent('.first-head')) ?? '', /カモを育てて、G1 へ/, '初めての人の卵の見出しで、何をめざすゲームかが分からない');
+  assert.match((await page.textContent('.demo-race')) ?? '', /カモの育成レース/, 'レースの見本の下に、何のゲームかの1行がない');
+  assert.equal(await page.locator('[data-top-steps] li').count(), 3, '初めての人の卵の画面に、流れの3つがない');
   // 初めての人の上の帯は、言葉の切りかえだけ（D386。まだ使えない pt と「説明 ON」は、卵を割ってから）
   assert.equal(
     await page.locator('[data-pt-bar], [data-guide-toggle]').filter({ visible: true }).count(),

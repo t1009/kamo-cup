@@ -55,7 +55,8 @@ export interface Clues {
 }
 
 export interface Memo {
-  sections: Record<Section, { grade: Grade; notes: string[] }>;
+  /** sure は、手がかりがたまって、◎を言い切ってよいか（△は見ない。D417）。 */
+  sections: Record<Section, { grade: Grade; notes: string[]; sure: boolean }>;
   weather: Record<Weather, { grade: Grade; places: number[] }>;
   /** 見えた性格と、見えた回数（多い順）。 */
   traits: { trait: Quirk; count: number }[];
@@ -85,6 +86,11 @@ const BASE_FIELD = 6;
 const WEATHER_GRADE = { good: 2, ok: 4 } as const;
 /** 区間の得意・苦手の印をつけるのに要る、手がかりのあったレースの数（1戦では決めない。D194: ネタばれが早すぎた）。 */
 const SECTION_MIN_RACES = 2;
+/**
+ * 区間の◎を「得意」と言い切るのに要る、手がかりのあったレースの数（D417）。
+ * ◎の区間が本当にいちばん得意な割合は、7戦分までは 56〜73%、8戦分からは 71〜84%（900羽ずつ）。△は少なくても 8〜9割当たる。
+ */
+export const SURE_RACES = 8;
 /** 区間ごとに見せる手がかりの数（新しいほうから）。 */
 const NOTES_MAX = 3;
 /** 合いそう度で、天気のメモにかける重み。 */
@@ -173,7 +179,7 @@ export function readMemo(history: readonly Clues[], trust: number, weakNow?: Sec
     };
   }
   const sections = {} as Memo['sections'];
-  for (const s of SECTIONS) sections[s] = { grade: grade(s), notes: notes[s].slice(-NOTES_MAX) };
+  for (const s of SECTIONS) sections[s] = { grade: grade(s), notes: notes[s].slice(-NOTES_MAX), sure: races[s].size >= SURE_RACES };
   const counts = new Map<Quirk, number>();
   const deep = trust >= TRUST_FOR.traits;
   if (deep) for (const h of history) for (const q of h.traits ?? []) counts.set(q, (counts.get(q) ?? 0) + 1);

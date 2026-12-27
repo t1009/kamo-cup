@@ -7,7 +7,7 @@ import type { Plan } from '../../core/duckplanrules.ts';
 import type { Practice } from '../../core/duckpractice.ts';
 import { finalName, SECTION_LABEL, TACTIC_LABEL, isFront, type Entrant, type Section, type Tactic } from '../../core/duckrace.ts';
 import { esc, px } from '../ui.ts';
-import { aimButtonsHtml, chanceAt, goalStripHtml, GROW_ARROWS, type Goal } from './goal-view.ts';
+import { aimButtonsHtml, chanceAt, goalStripHtml, GROW_LEVEL, growMeter, type Goal } from './goal-view.ts';
 import { starsHtml } from './nest-view.ts';
 import type { Mate } from './practice-view.ts';
 import { t as tr } from './i18n.ts';
@@ -43,7 +43,7 @@ export function gainText({ card, gain }: Pick<CardParts, 'card' | 'gain'>): stri
   if (gain.ticket !== null) return tr('勝つと {cup} の出走権', { cup: gain.ticket });
   if (gain.to === 'kessho') return gain.within === 2 ? tr('2着までに入ると、G1 へ') : tr('勝つと、すぐ G1 へ');
   if (gain.to === 'junkessho') return card.race.grade === 'yosen' ? tr('勝つと L をとばして重賞へ') : tr('勝つと重賞へ');
-  if (gain.to === 'yosen') return tr('勝つと L へ');
+  if (gain.to === 'yosen') return tr('勝つと、次のクラス L へ');
   return gain.left === null ? tr('勝つと賞金') : tr('勝つと、G1 まで あと{n}', { n: gain.left });
 }
 
@@ -54,11 +54,11 @@ function chanceText(event: Practice, s: Section, mate: Mate | null): string {
     : tr('先輩の{name}が、いっしょに練習！', { name: esc(mate?.name ?? '') });
 }
 
-/** 伸びる区間と、その大きさの矢印。 */
+/** 伸びる区間と、その大きさのメーター。 */
 function growHtml(card: PlanCard, chance: boolean): string {
-  const big = chance ? GROW_ARROWS.chance : GROW_ARROWS.drill;
-  const arrows = card.plan === 'drill' ? big : GROW_ARROWS.usual;
-  return `<span class="pc-grow" data-grow="${String(arrows)}">${tr('伸びる')} <b class="dot">${tr(SECTION_LABEL[card.training])}</b><span class="dot arrows">${'↑'.repeat(arrows)}</span></span>`;
+  const big = chance ? GROW_LEVEL.chance : GROW_LEVEL.drill;
+  const level = card.plan === 'drill' ? big : GROW_LEVEL.usual;
+  return `<span class="pc-grow" data-grow="${String(level)}">${tr('伸びる')} <b class="dot">${tr(SECTION_LABEL[card.training])}</b>${growMeter(level, 2)}</span>`;
 }
 
 /** 札1枚。版25からの「きたえる」（goal があるとき。D415）は、中の区間のボタンを押すので、札そのものは押せない。 */
@@ -69,7 +69,7 @@ function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null, g
   // チャンスの日も、疲れて負けやすいのは同じ（前はチャンスの文と入れかわって、見えなかった。D400）
   const notes = [chance ? chanceText(event, card.training, mate) : '', tr(PLAN_NOTE[card.plan])].map((x) => x && `<span class="pc-note">${x}</span>`);
   const aims = card.plan === 'drill' && goal ? aimButtonsHtml(goal, event) : '';
-  const tag = chance && !aims ? `<span class="tag yellow dot" data-chance="${event.kind}">${tr('チャンス')}</span>` : '';
+  const tag = chance && (!aims || event.kind === 'awase') ? `<span class="tag yellow dot" data-chance="${event.kind}">${tr('チャンス')}</span>` : '';
   const [open, close] = aims ? ['div', 'div'] : ['button type="button"', 'button'];
   return `<${open} class="plan-card ${card.plan}" data-plan="${card.plan}">
     <span class="pc-head">${px(PLAN_ICON[card.plan], 2)}<b class="dot">${planName(card)}</b>${tag}${fit}</span>

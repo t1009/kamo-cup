@@ -1,0 +1,18 @@
+{
+  "name": "少し伸びる",
+  "note": "伸びメーター（5段の階段）の1段。「勝ちにいく」など（D417）。",
+  "legend": { ".": null, "w": "white", "g": "leaf", "m": "moss", "d": "dusk" },
+  "rows": [
+    "................ddd",
+    "................ddd",
+    "............ddd.ddd",
+    "............ddd.ddd",
+    "........ddd.ddd.ddd",
+    "........ddd.ddd.ddd",
+    "....ddd.ddd.ddd.ddd",
+    "....ddd.ddd.ddd.ddd",
+    "www.ddd.ddd.ddd.ddd",
+    "ggm.ddd.ddd.ddd.ddd",
+    "ggm.ddd.ddd.ddd.ddd"
+  ]
+}

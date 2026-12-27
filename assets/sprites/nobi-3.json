@@ -1,0 +1,18 @@
+{
+  "name": "大きく伸びる",
+  "note": "伸びメーターの3段。「きたえる」（D417）。",
+  "legend": { ".": null, "w": "white", "g": "leaf", "m": "moss", "d": "dusk" },
+  "rows": [
+    "................ddd",
+    "................ddd",
+    "............ddd.ddd",
+    "............ddd.ddd",
+    "........www.ddd.ddd",
+    "........ggm.ddd.ddd",
+    "....www.ggm.ddd.ddd",
+    "....ggm.ggm.ddd.ddd",
+    "www.ggm.ggm.ddd.ddd",
+    "ggm.ggm.ggm.ddd.ddd",
+    "ggm.ggm.ggm.ddd.ddd"
+  ]
+}

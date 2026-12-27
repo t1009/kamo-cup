@@ -48,6 +48,14 @@ async function toResult(page: Page): Promise<void> {
   await numbersShown(page);
 }
 
+/** 結果の「次へ」から、次のレースの札まで（勝ち上がりの画面があれば進む）。 */
+async function toCards(page: Page): Promise<void> {
+  await page.click('[data-next]');
+  await page.waitForSelector('[data-plans], [data-go]:visible', { timeout: 20_000 });
+  if (await page.isVisible('[data-go]')) await page.click('[data-go]');
+  await page.waitForSelector('[data-plans]');
+}
+
 /** つながらないときの帯が出ても、作戦のボタンにかぶらない（D400）。 */
 async function clearOfNetBar(page: Page): Promise<void> {
   await page.context().setOffline(true);
@@ -92,10 +100,7 @@ async function planFlow(width: number): Promise<void> {
   await shot(page, 'plan-result-first');
   await page.click('[data-more] > summary');
   assert.equal(await page.locator('[data-why]:visible').count(), WHY_ROWS, '「くわしく見る」に「着順のわけ」の3行がない');
-  await page.click('[data-next]');
-  await page.waitForSelector('[data-plans], [data-go]:visible', { timeout: 20_000 });
-  if (await page.isVisible('[data-go]')) await page.click('[data-go]');
-  await page.waitForSelector('[data-plans]');
+  await toCards(page);
   // 2戦目: 3枚の札に、勝ったら何がもらえるか・どの区間が伸びるかが、選ぶ前に見える
   assert.equal(await page.locator('[data-plan]').count(), CARDS);
   assert.equal(await page.locator('[data-t]:visible, [data-f]:visible, [data-o]:visible').count(), 0, 'レース・調教・エサの札が出ている');
@@ -106,19 +111,23 @@ async function planFlow(width: number): Promise<void> {
   );
   // 2戦目は、突発の出来事（コツの日か併せ鴨。D388）が必ず起きる
   const chances = await page.locator('[data-plan="drill"] [data-chance]').count();
-  assert.ok(chances === 1 || chances === SECTION_BUTTONS, `「チャンス」の付いた区間の数がおかしい: ${String(chances)}`);
-  // 今日の G1 と、きたえる区間のボタン（D415）
-  assert.equal(await page.getAttribute('[data-goal] [data-polish]', 'data-polish'), '0');
+  assert.equal(chances, 1, `「チャンス」の札は1つ（コツの区間か、先輩と練習の日の札の頭）のはず: ${String(chances)}`);
+  // はじめての1羽の2戦目は軽くする（D417）: 今日の G1・仕上げ・次の卵・読みメモ・コースの状態の札は、まだ出さない
+  assert.equal(
+    await page.locator('[data-goal], .aim-g1, [data-nest-strip], [data-memo], .plan-card .going').count(),
+    0,
+    '2戦目の出走前に、あとから出すものが出ている',
+  );
+  // きたえる区間のボタン（D415）
   assert.equal(await page.locator('[data-plan="drill"] [data-aim]').count(), SECTION_BUTTONS);
   for (const button of await page.locator('[data-aim]').all()) assert.ok((await button.boundingBox())!.height >= TOUCH_MIN, '区間のボタンが小さい');
-  assert.match((await page.textContent('[data-nest-strip]')) ?? '', /次の卵.*重賞を勝つ/s, '次の卵の帯がない');
   await noOverflow(page, `3枚の札（${String(width)}px）`);
   await shot(page, 'plan-cards');
   // きたえるの札そのものは、押しても決まらない。チャンスの付いた区間を押す
   await page.click('[data-plan="drill"] .pc-head');
   assert.equal(await page.locator('[data-plan]:visible').count(), CARDS);
-  const chance = page.locator('[data-aim]:has([data-chance])').first();
-  const goal = (await chance.textContent())!.includes('G1 仕上げ');
+  const kotsu = page.locator('[data-aim]:has([data-chance])');
+  const chance = (await kotsu.count()) > 0 ? kotsu.first() : page.locator('[data-aim]').first();
   await chance.click();
   await page.waitForFunction(() => {
     const box = document.querySelector('[data-mini-train]:not(.hide)')?.getBoundingClientRect();
@@ -126,7 +135,7 @@ async function planFlow(width: number): Promise<void> {
   });
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   assert.match((await page.textContent('[data-feel-train]')) ?? '', /ぐんと伸びた/);
-  assert.equal(await page.locator('[data-feel-train] [data-polish-news]').count(), goal ? 1 : 0, 'G1 の仕上げの知らせが、押した区間と合わない');
+  assert.equal(await page.locator('[data-feel-train] [data-polish-news]').count(), 0, 'まだ見せていない G1 の仕上げの知らせが出ている');
   // 作戦: 3つのボタン（大逃げは、条件がそろったときだけ足す）。押すまで走らない
   await page.waitForSelector('[data-sides]', { timeout: 30_000 });
   for (const side of ['front', 'middle', 'back']) assert.equal(await page.locator(`[data-side="${side}"]`).count(), 1);
@@ -145,9 +154,25 @@ async function planFlow(width: number): Promise<void> {
   assert.equal(await page.locator('[data-boost]').count(), 1, '結果に、チャンスで伸びたことが出ない');
   await noOverflow(page, `札で走った結果（${String(width)}px）`);
   await shot(page, 'plan-result');
+  await laterRaces(page, width);
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
   say(`${String(width)}px: 1戦目はボタン1つ、2戦目は 札 → 作戦 の2タップで走れて、ごほうびが選ぶ前に見える（D397）`);
+}
+
+/** はじめての1羽の3戦目と4戦目（D417）: 3戦目で読みメモ、4戦目で今日の G1・仕上げ・次の卵が出そろう。 */
+async function laterRaces(page: Page, width: number): Promise<void> {
+  await toCards(page);
+  assert.equal(await page.locator('[data-memo]').count(), 1, '3戦目の出走前に、読みメモがない');
+  await shot(page, 'plan-cards3');
+  await page.click('[data-plan="win"]');
+  await page.click('[data-side="middle"]', { timeout: 30_000 });
+  await toResult(page);
+  await toCards(page);
+  assert.equal(await page.locator('[data-goal] [data-polish]').count(), 1, '4戦目の出走前に、今日の G1 がない');
+  assert.match((await page.textContent('[data-nest-strip]')) ?? '', /次の卵.*重賞を勝つ/s, '次の卵の帯がない');
+  await noOverflow(page, `4戦目の札（${String(width)}px）`);
+  await shot(page, 'plan-cards4');
 }
 
 /** 「勝ちにいく」だけで走って、重賞を勝って引退するカモ（すぐ引退しないカモも、読み当てまで進めるように引退まで走る）。 */

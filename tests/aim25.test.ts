@@ -187,7 +187,9 @@ describe('画面（版25）', () => {
     const kotsu = aimButtonsHtml(goal, { kind: 'kotsu', section: 'swim' });
     expect(SECTIONS.filter((s) => button(kotsu, s).includes('data-chance'))).toEqual(['swim']);
     const awase = aimButtonsHtml(goal, { kind: 'awase', pick: 0 });
-    expect(SECTIONS.filter((s) => button(awase, s).includes('data-chance'))).toEqual([...SECTIONS]);
+    // 3つとも同じチャンスの日は、ボタンではなく札に1つ（D417）。伸びのメーターは3つとも5段
+    expect(SECTIONS.filter((s) => button(awase, s).includes('data-chance'))).toEqual([]);
+    for (const s of SECTIONS) expect(button(awase, s)).toContain('data-grow="5"');
   });
 
   it('帯は、あと何をすればよいかを言う。3つたまったら、KAMO CUP のほうをすすめる', () => {
@@ -212,11 +214,13 @@ describe('画面（版25）', () => {
 
   it('仕上げがたまった知らせは、たまったときだけ', () => {
     const c = at('yosen', drilled(on[0]!, 1));
-    expect(polishNews(c, 'drill', on[0]!)).toContain('2/3');
-    expect(polishNews(c, 'drill', off[0]!)).toBe('');
-    expect(polishNews(c, 'win', on[0]!)).toBe('');
-    expect(polishNews(at('yosen', drilled(on[0]!, 3)), 'drill', on[0]!)).toBe('');
-    expect(polishNews(at('yosen', [], OLD_DAY), 'drill', on[0]!)).toBe('');
+    const full = at('yosen', drilled(on[0]!, 3));
+    const old = at('yosen', [], OLD_DAY);
+    expect(polishNews(goalOf(c, memoOf(c)), c, 'drill', on[0]!)).toContain('2/3');
+    expect(polishNews(goalOf(c, memoOf(c)), c, 'drill', off[0]!)).toBe('');
+    expect(polishNews(goalOf(c, memoOf(c)), c, 'win', on[0]!)).toBe('');
+    expect(polishNews(goalOf(full, memoOf(full)), full, 'drill', on[0]!)).toBe('');
+    expect(polishNews(goalOf(old, memoOf(old)), old, 'drill', on[0]!)).toBe('');
   });
 
   it('遊び方とコツは、卵の日の決まりに合う', () => {

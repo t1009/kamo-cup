@@ -186,6 +186,8 @@ import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestGainHtml, sho
 import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
 import { planCond } from '../../core/duckplanrules.ts';
 import { polishCond } from '../../core/duckgoal.ts';
+import { easeOf, isFirstDuck } from './ease-view.ts';
+import { topHeadHtml, topStepsHtml, topWhat } from './top-view.ts';
 import { courseBar, dayGoalHtml, goalOf, polishNews } from './goal-view.ts';
 import { FAVORITE_RULES, NEST_RULES, nextDay, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
 import { isDebutRace } from '../../core/duckyoung.ts';
@@ -792,7 +794,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
         <div><span class="tag${champion ? ' yellow' : ''}">${champion ? tr('優勝') : done ? trx(careerHead(c)) : tr(CLASS_LABEL[c.stage])}</span> <span class="small">${esc(recordLine(c, lang === 'en'))}・${tr('このカモの賞金')} ${c.prize} pt</span></div>
         ${c.lineage ? `<div class="small lineage">${lineageLine(c.lineage)}</div>` : ''}${v.pedigree ? pedigreeHtml(c.name, v.pedigree) : ''}
         ${done ? '' : `<div class="small">${tr('やる気')} ${motivationTag(c.motivation)}</div>`}${growthLine(c)}${done ? '' : ptsHtml(c, null)}${g1RunTag(c)}</div></div>
-      ${!done && c.races.length > 0 && rulesOfCareer(c) >= NEST_RULES ? nestStripHtml(c.races) : ''}
+      ${!done && c.races.length > 0 && rulesOfCareer(c) >= NEST_RULES && easeOf(c, isFirstDuck(c, loadAlbum().days)).goal ? nestStripHtml(c.races) : ''}
       ${stripHtml(c)}
       <div class="small muted">${rule}</div>
       ${done ? '' : riskLine(c)}
@@ -1691,17 +1693,18 @@ function eggScreen(): void {
   // 初めての人（D335）: 大きなロゴのかわりに、カモが走るレースの見本を流す（開いた人の6〜8割が、何のゲームか分からないまま卵を割らずに帰っていた）。背の低い画面（縦 600px）でも卵と「卵を割る」のボタンが入るよう、説明の1行は卵の下に置き、見出しの余白をつめる
   // はじめての人には出さない（1戦目までの画面を増やさない。D415）
   const goalToday = back || eggNo > 0 ? dayGoalHtml('today', date) : '';
+  const below = fresh ? topStepsHtml() : guide('名前をつけたら、すぐ1戦目。登録はいりません');
   const demoW = demoWidth();
-  const demo = `<div class="demo-race"><div class="demo-stage"><canvas data-demo-race style="width:${demoW * DEMO_SCALE}px;height:${VIEW_H * DEMO_SCALE}px" aria-label="${tr('カモのレース（見本）')}" role="img"></canvas><div class="demo-goal dot" data-demo-goal hidden></div></div><div class="center demo-what">${tr('カモを育てて走らせ、得意を見抜くゲーム')}</div></div>`;
+  const demo = `<div class="demo-race"><div class="demo-stage"><canvas data-demo-race style="width:${demoW * DEMO_SCALE}px;height:${VIEW_H * DEMO_SCALE}px" aria-label="${tr('カモのレース（見本）')}" role="img"></canvas><div class="demo-goal dot" data-demo-goal hidden></div></div><div class="center demo-what">${topWhat()}</div></div>`;
   mount(`
     ${back ? '' : demo}
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
-    <div role="heading" aria-level="1" class="res-head dot${back ? '' : ' first-head'}${fresh ? ' fresh-head' : ''}">${fresh ? tr('得意は、陸・水・空のどれ？') : eggTitle(date, eggNo)}</div>
+    <div role="heading" aria-level="1" class="res-head dot${back ? '' : ' first-head'}${fresh ? ' fresh-head' : ''}">${fresh ? topHeadHtml() : eggTitle(date, eggNo)}</div>
     ${(back || eggNo > 0) && parentsOk ? '<div class="egg-child dot" data-egg-child></div>' : ''}
     ${back ? guide('今日の新しい卵。タップして割り、名前をつけたら1戦目') : ''}
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
     <button class="go dot crack${fresh ? ' now' : ''}" data-crack><span data-hint>${tr('卵を割る')}</span>${streakNote}</button>
-    ${back ? '' : guide('名前をつけたら、すぐ1戦目。登録はいりません')}
+    ${back ? '' : below}
     ${back ? todayBar(date) : ''}
     ${countsForRank(date, eggNo) ? '' : `<div class="small center muted" data-extra-egg>${tr('おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）')}</div>`}
     ${goalToday}${parentsOk ? '<div data-parents></div>' : ''}
@@ -2171,7 +2174,9 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const trust = trustOf(c.races);
   const read = { trust, races: c.races.length, stage: c.stage };
   const memo = memoOf(c);
-  const goal = cupRace ? null : goalOf(c, memo);
+  /** 何をいつから出すか（はじめての1羽は、少しずつ。D417）。 */
+  const ease = easeOf(c, planned && isFirstDuck(c, loadAlbum().days));
+  const goal = cupRace ? null : goalOf(c, memo, ease.goal);
   let feel: Clues['feel'] = null;
   let loveSection: Clues['loveSection'] = null;
   let traitSeen: Quirk | null = null;
@@ -2213,10 +2218,10 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     return {
       card,
       gain: cardGain(c, card),
-      head: `<span class="tag grade ${stage}">${cupRace ? 'SG' : tr(STAGE_LABEL[stage])}</span>${name ? `<span class="race-name dot">${esc(name)}</span>` : ''}<b class="nobr">${esc(courseLabel(o.course))}</b>${weatherTag(o.weather)}${goingTag(o.going)}`,
+      head: `<span class="tag grade ${stage}">${cupRace ? 'SG' : tr(STAGE_LABEL[stage])}</span>${name ? `<span class="race-name dot">${esc(name)}</span>` : ''}<b class="nobr">${esc(courseLabel(o.course))}</b>${weatherTag(o.weather)}${ease.memo ? goingTag(o.going) : ''}`,
       course: courseBar(o.course),
       // まだ読めないうちは出さない（どの札も「まだ分からない」になる）
-      fit: fit.mark === '？' ? '' : `<span class="fit f${MARK_CLASS[fit.mark]} dot">${tr(fit.label)}</span>`,
+      fit: fit.mark === '？' || !ease.memo ? '' : `<span class="fit f${MARK_CLASS[fit.mark]} dot">${tr(fit.label)}</span>`,
       favorite: favored && stage === 'kessho' ? favoriteSlot(c.date) : '',
       risk: cupRace ? '' : riskLine(c, stage),
     };
@@ -2225,7 +2230,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     <div role="heading" aria-level="1" class="res-head dot">${cupRace ? tr('{cup}（最後の1戦）', { cup: nextFinal(c) }) : esc(stageTitle(c))}</div>
     ${planned ? guide(planGuide(plans.length, first)) : simple ? guide('「おまかせで出走」で、そのまま走れます。レース・調教・エサを選ぶなら「自分で選ぶ」') : guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
     <div data-risk-slot>${cupRace || showCards ? '' : riskLine(c, option?.grade ?? c.stage)}</div>
-    ${planned && !first ? nestStripHtml(c.races) : ''}
+    ${planned && !first && ease.goal ? nestStripHtml(c.races) : ''}
     <div data-room-votes></div>
     ${showCards ? planCardsHtml(plans.map(cardParts), event, mate, goal) : autoBoxHtml(planned, simple)}
     ${simple && !planned ? `<div class="center manual-row"><button type="button" class="btn dot" data-manual>${tr('自分で選ぶ（レース・調教・エサ）')}</button></div>` : ''}
@@ -2237,7 +2242,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1} · Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `${lang === 'en' ? ' · ' : '　'}${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join(lang === 'en' ? ', ' : '・')}` : ''}${lastTraining ? `${lang === 'en' ? ' · ' : '　'}${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></details>`
     }
     ${first ? '' : growthLine(c)}
-    ${first ? '' : memoHtml(memo, trust, growthNote(c), planned)}
+    ${first || !ease.memo ? '' : memoHtml(memo, trust, growthNote(c), planned)}
     <section class="frame step-box adv" data-step="1"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
       <div class="opts-list">${opts
         .map(
@@ -2613,7 +2618,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         const th = traitHint(c.ability, hashFor(c, 'trait'));
         traitSeen = th?.trait ?? null;
         feelEl.innerHTML = enPunct(
-          `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${planFeel(plan?.plan, sec, event, mate)}</span>${polishNews(c, plan?.plan, sec)}${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
+          `<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${planFeel(plan?.plan, sec, event, mate)}</span>${polishNews(goal, c, plan?.plan, sec)}${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
         );
         // 調教のコツ（2つそろうと、わざを覚える）
         const ks = trainKotsu(c, KEY, t, f.mark);

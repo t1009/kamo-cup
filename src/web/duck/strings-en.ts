@@ -130,6 +130,9 @@ export const EN: Record<string, string> = {
   // ---- 出走前
   '<span class="muted small">まだ走っていません</span>': '<span class="muted small">No races yet</span>',
   得意: 'Strong',
+  得意かも: 'Strong?',
+  '伸びの大きさ {n}/5': 'Growth {n}/5',
+  かも: '?',
   苦手: 'Weak',
   'レース・調教・エサを選ぶと出走': 'Pick a race, training and food to start',
   調教とエサを選ぶと出走: 'Pick training and food to start',
@@ -314,7 +317,13 @@ export const EN: Record<string, string> = {
   '＋ やる気が上がった': '+ Motivation up',
   // 初めての人の卵の画面（D335）
   'カモのレース（見本）': 'A duck race (sample)',
-  'カモを育てて走らせ、得意を見抜くゲーム': 'Raise a duck, race it, and work out its strength',
+  'ドット絵のカモの育成レース（無料）': 'A free pixel-art duck raising and racing game',
+  '卵を割って、名前をつける': 'Hatch an egg and name it',
+  'すぐ1戦目。登録はいりません': 'Straight to race 1. No sign-up',
+  'きたえて、走らせる': 'Train it and race it',
+  '勝つたびに、上のクラスへ': 'Each win moves it up a class',
+  'いちばん大きなレース、G1 をめざす': 'Aim for a G1, the biggest race',
+  '引退したら、その子の卵が残る': 'When it retires, it leaves you an egg',
   '毎日0時に、新しい卵が届きます': 'A new egg arrives every day at midnight',
   '1着は {n}番！': 'Winner: #{n}!',
   // エサの効き目（D333）
@@ -758,7 +767,7 @@ export const EN: Record<string, string> = {
   '生まれつきの得意「{s}」を受け継ぎやすい卵です。今日分かったことが、明日の読みのヒントになります':
     'It often inherits the section your duck was born best at: {s}. What you learned today is a hint for tomorrow',
   '明日も走ると、連続{n}日': 'Race again tomorrow for a {n}-day streak',
-  '得意は、陸・水・空のどれ？': 'Best at land, water or sky?',
+  'カモを育てて、G1 へ！': 'Raise a duck for the G1!',
   '昨日のカモの、読み当て': "Guess about yesterday's duck",
   '昨日の{name}は{n}戦で引退しました': 'Yesterday, {name} retired after {n} races',
   '読み当てをして、引退カードを見る': 'Guess its strengths and see its card',
@@ -1519,7 +1528,8 @@ export const EN: Record<string, string> = {
   '途中から参加した分。今週中ならいつでも、あと{n}戦走れます': 'For the days before you joined: {n} more race(s), any time this week',
   // 読みメモをたたむ（D138）
   読みメモ: 'Reading notes',
-  見えた手がかりから自動で書きます: 'Written automatically from the clues you have seen',
+  '見えた手がかりから自動で書きます。「かも」は、まだ外れることがあります':
+    'Written automatically from the clues you have seen. "?" means it could still be wrong',
   // 負けたときのやる気の言い方（D140）
   '大きく負けて、少ししょんぼり。好物・ひと休み・勝利で戻ります': 'A big loss, so a little down. Favorite food, rest or a win brings it back',
   今日のレースで速くなる: "faster in today's race",
@@ -2214,7 +2224,7 @@ export const EN: Record<string, string> = {
   '勝つと、すぐ G1 へ': 'Win to go straight to G1',
   '勝つと L をとばして重賞へ': 'Win to skip L and go to graded races',
   勝つと重賞へ: 'Win to reach graded races',
-  '勝つと L へ': 'Win to reach L',
+  '勝つと、次のクラス L へ': 'Win to reach the next class, L',
   勝つと賞金: 'Win for the prize',
   '2着までに入ると、G1 へ': 'Finish 1st or 2nd to reach G1',
   'G3 で1着か、G2 で2着までに入ると G1 へ': 'Win a G3, or finish 1st or 2nd in a G2, to reach G1',
