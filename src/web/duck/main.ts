@@ -174,6 +174,7 @@ import { PAGE_PATH, PAGE_TITLE, eggIntro, eggTips, pageHtml, type PageKind } fro
 import { oddsMarks, simOdds } from '../../core/duckodds.ts';
 import { clockSec, clockText, clockTotal } from '../../core/duckclock.ts';
 import { sourceOf, viaOf } from '../../core/duckcount.ts';
+import { postUrl } from './post-url.ts';
 import { count, sendCount } from './count.ts';
 import { afterTouch, firstTouch } from './touched.ts';
 import { suggestName } from '../../core/ducknamesuggest.ts';
@@ -434,7 +435,7 @@ async function shareOut(text: string, url: string, file?: File | null): Promise<
     await nav.share(data).catch(() => undefined);
     return;
   }
-  const xUrl = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+  const xUrl = postUrl(text, url);
   const lineUrl = `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
   const el = openSheet(
     tr('シェアする'),

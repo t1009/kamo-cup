@@ -24,6 +24,7 @@ import { CUP14, cupNameOf, ticketShown, USUAL_DAY, type CupDay } from './cup14.t
 import { g1Pick } from './picks.ts';
 import { gapMatchesTable } from './race-clock.ts';
 import { plan19Flows } from './plan19.ts';
+import { lifeFlows } from './life.ts';
 import { checkRaceBands } from './race-bands.ts';
 import { checkRetiredList } from './retired-list.ts';
 import { childEgg, guideToggle, quitMorningFlow, tomorrowNotice } from './tomorrow.ts';
@@ -1404,8 +1405,8 @@ try {
   const tacticsOnly = process.env.E2E_ONLY === 'tactics';
   // E2E_ONLY=kamocup は、KAMO CUP の出走権とダイアログ（D227・D257）だけ
   const kamocupOnly = process.env.E2E_ONLY === 'kamocup';
-  const [morning = false, planOnly = false] = ['morning', 'plan'].map((x) => process.env.E2E_ONLY === x); // plan は、3枚の札と巣の卵（D396・D397）だけ
-  const hourlyOnly = process.env.E2E_ONLY === 'hourly' || tacticsOnly || kamocupOnly || morning || planOnly;
+  const [morning = false, planOnly = false, lifeOnly = false] = ['morning', 'plan', 'life'].map((x) => process.env.E2E_ONLY === x); // plan は、3枚の札と巣の卵（D396・D397）だけ。life は「競走ガモに生まれたら」（D430）だけ
+  const hourlyOnly = process.env.E2E_ONLY === 'hourly' || tacticsOnly || kamocupOnly || morning || planOnly || lifeOnly;
   if (!hourlyOnly) {
     await wideFlow();
     await pwaFlow(390);
@@ -1441,7 +1442,7 @@ try {
   }
   // 毎時の予想レースと、新しい KAMO CUP（D227）は時計を日ごとに進めるので、日ごとの人数を数えたあとに
   if (!pwaOnly) {
-    if (!tacticsOnly && !kamocupOnly && !morning && !planOnly) {
+    if (!tacticsOnly && !kamocupOnly && !morning && !planOnly && !lifeOnly) {
       await hourlyFlow(390);
       await hourlyFlow(320);
     }
@@ -1466,6 +1467,7 @@ try {
       await roomFlow(390);
       await roomFlow(320);
     }
+    if (!hourlyOnly || lifeOnly) await lifeFlows();
     if (!hourlyOnly || planOnly) await plan19Flows();
     if (!hourlyOnly || kamocupOnly) await kamoCupFlow(320, CUP14);
     if (!hourlyOnly || kamocupOnly) await kamoCupFlow(390, CUP14);

@@ -40,6 +40,11 @@ for (const r of rows) process.stdout.write(`${r.date}  ${rateCols.map((c) => pad
 process.stdout.write(`\n来た元      ${srcCols.map((c) => pad(c, 11)).join('')}\n`);
 for (const r of rows) process.stdout.write(`${r.date}  ${srcCols.map((c) => pad(String(r.counts[c] ?? 0), 11)).join('')}\n`);
 
+// 「競走ガモに生まれたら」（D430）: 開いた → 流しはじめた → カードまで見た → シェア → そこからゲームへ
+const lifeCols = ['life_open', 'life_play', 'life_end', 'life_share', 'via_umaretara'];
+process.stdout.write(`\n生まれたら  ${lifeCols.map((c) => pad(c, 15)).join('')}\n`);
+for (const r of rows) process.stdout.write(`${r.date}  ${lifeCols.map((c) => pad(String(r.counts[c] ?? 0), 15)).join('')}\n`);
+
 // 来た元ごとの「開いた → さわった → 卵を割った → 2戦目 → 次の日も来た」（D320。?via= のしるしがある人は、しるしのほうに入る）
 process.stdout.write(`
 来た元ごと（開いた/さわった/卵/2戦目/次の日。さわったは 2026-12-26 から）

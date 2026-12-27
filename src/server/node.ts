@@ -67,6 +67,8 @@ const dist = join(root, 'dist');
 const deflateAsync = promisify(deflate);
 /** 作り出した画面の HTML（dist/duck.html）を読む。毎回読むので、作り直せばすぐ変わる。 */
 const duckHtml = () => readFile(join(dist, 'duck.html'), 'utf8');
+/** 「競走ガモに生まれたら」の画面の HTML（dist/life.html）を読む。 */
+const lifeHtml = () => readFile(join(dist, 'life.html'), 'utf8');
 
 const app = new Hono();
 app.route(
@@ -78,6 +80,7 @@ app.route(
     publicOrigin,
     deflate: async (raw) => new Uint8Array(await deflateAsync(raw)),
     duckHtml,
+    lifeHtml,
     kamoOperator: env.KAMO_OPERATOR,
     kamoContact: env.KAMO_CONTACT,
     betaSeats: Number(env.KAMO_BETA_SEATS ?? 0) || 0,

@@ -8,7 +8,7 @@ import { GameError } from './ctx.ts';
 import { HTTP } from './http.ts';
 import { ISO_DATE_LEN } from './time.ts';
 import { PERMILLE, PERMILLE_PER_PERCENT } from './numbers.ts';
-import { SOURCE_KINDS, VIA_KINDS } from '../core/duckcount.ts';
+import { LIFE_KINDS, SOURCE_KINDS, VIA_KINDS } from '../core/duckcount.ts';
 
 export { SOURCE_KINDS, VIA_KINDS, sourceOf, viaOf } from '../core/duckcount.ts';
 
@@ -32,6 +32,7 @@ export const COUNT_EVENTS = [
   'child_egg', // 途中でやめた次の朝に、子の卵の画面から始まった（D387。この人は読み当てをしないかぎり retire に入らない）
   ...SOURCE_KINDS, // 開いたときの来た元（5つの分け方だけ）
   ...VIA_KINDS, // 開いたアドレスの ?via= のしるし（D320。投稿サイト・記事ごと）
+  ...LIFE_KINDS, // 「競走ガモに生まれたら」のページ（D430。ゲームを開いた人数とは別に数える）
 ] as const;
 /** 画面からは送れない出来事（サーバーが数える）。 */
 const SERVER_ONLY: readonly CountEvent[] = ['return'];

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>競走ガモに生まれたら｜KAMO CUP</title>
+    <meta name="theme-color" content="#14141f" />
+    <link rel="icon" href="/kamo-favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/kamo-apple-touch-icon.png" />
+    <!--OGP-->
+    <!-- ゲームの色（組み立てのときに scripts/boot-html.ts が入れる） -->
+    <!--BOOT_COLORS-->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="./life/life.css" />
+  </head>
+  <body>
+    <main>
+      <!-- はじめの画面。JavaScript が動く前から、題と名前の欄が見える -->
+      <section data-view="top">
+        <h1>競走ガモに<wbr />生まれたら</h1>
+        <!-- 一生のリンクから来た人には、その一生のカードを先に見せる -->
+        <div class="shared" data-shared hidden>
+          <canvas data-shared-card role="img"></canvas>
+          <button type="button" class="plain" data-watch>この一生を見る</button>
+          <p>あなたの名前なら、どんな一生？</p>
+        </div>
+        <div data-egg>
+          <!--BOOT_EGG-->
+          <p>名前を入れると、30秒で<wbr />カモの一生が流れます。</p>
+        </div>
+        <form data-form>
+          <input name="duck" maxlength="16" autocomplete="off" placeholder="名前（なくてもOK）" aria-label="カモの名前" aria-describedby="name-note" />
+          <button type="submit">生まれる</button>
+          <p id="name-note" class="note" data-note role="status"></p>
+        </form>
+        <p class="small">同じ名前なら、だれが押しても同じ一生です。</p>
+      </section>
+
+      <section data-view="film" hidden>
+        <canvas data-screen role="img" aria-label="カモの一生の映像"></canvas>
+        <div class="row">
+          <button type="button" class="link" data-sound>音を出す</button>
+          <button type="button" class="link" data-skip>とばす</button>
+        </div>
+      </section>
+
+      <section data-view="result" hidden>
+        <h2 data-sentence tabindex="-1"></h2>
+        <canvas data-card role="img"></canvas>
+        <!-- カードの小さい字は、スマホでは読めないので、文字でも出す -->
+        <p class="small" data-after></p>
+        <a class="button" data-post target="_blank" rel="noopener">Xで見せる</a>
+        <div class="row">
+          <button type="button" class="link" data-save>画像を保存</button>
+          <button type="button" class="link" data-copy>文とリンクをコピー</button>
+        </div>
+        <p class="note" data-result-note role="status"></p>
+        <a class="button" href="/?via=umaretara">次は、自分で育てる</a>
+        <p class="small">KAMO CUP は、毎日の卵からカモを育てて走らせる、無料のゲームです。登録はいりません。</p>
+        <div class="row">
+          <button type="button" class="plain" data-again>もう一度生まれる</button>
+          <button type="button" class="plain" data-other>ちがう名前で</button>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <p>レースは、<a href="/?via=umaretara">KAMO CUP</a> と同じ計算で走らせています。「約〇羽に1羽」は、同じように走らせたカモを数えた割合です。</p>
+      <p><a href="/privacy">プライバシー</a>　<a href="/terms">利用規約</a>　<a href="/about">運営者情報</a></p>
+      <p>音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材</p>
+    </footer>
+    <script type="module" src="./life/main.ts"></script>
+  </body>
+</html>

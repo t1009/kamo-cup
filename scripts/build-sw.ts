@@ -18,9 +18,12 @@ function walk(dir: string): string[] {
   });
 }
 
-// プレスキット（D181）は記事を書く人のためのもので大きいので、遊ぶ人の端末にはしまわない
+/** 「競走ガモに生まれたら」（D430）だけで使うファイルか。 */
+const isLifePage = (p: string): boolean => p === '/life.html' || p.startsWith('/assets/life-');
+
+// プレスキット（D181）は記事を書く人のためのもので大きいので、「競走ガモに生まれたら」（D430）はゲームとは別のページなので、遊ぶ人の端末にはしまわない
 const files = walk(DIST)
-  .filter((p) => p !== '/sw.js' && p !== '/_headers' && !p.startsWith('/sound/') && !p.startsWith('/press/') && !p.endsWith('.map'))
+  .filter((p) => p !== '/sw.js' && p !== '/_headers' && !p.startsWith('/sound/') && !p.startsWith('/press/') && !p.endsWith('.map') && !isLifePage(p))
   .sort();
 const hash = createHash('sha256');
 for (const f of files) hash.update(f).update(readFileSync(join(DIST, f)));

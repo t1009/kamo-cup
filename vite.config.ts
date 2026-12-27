@@ -13,8 +13,8 @@ export default defineConfig({
     outDir: '../../dist',
     emptyOutDir: true,
     assetsInlineLimit: 0,
-    // KAMO CUP の画面（duck.html）
-    rollupOptions: { input: { duck: resolve(root, 'duck.html') } },
+    // KAMO CUP の画面（duck.html）と、「競走ガモに生まれたら」（life.html。D430）
+    rollupOptions: { input: { duck: resolve(root, 'duck.html'), life: resolve(root, 'life.html') } },
   },
-  server: { proxy: { '/api': 'http://localhost:8787', '/og': 'http://localhost:8787', '/k': 'http://localhost:8787' } },
+  server: { proxy: { '/api': 'http://localhost:8787', '/og': 'http://localhost:8787', '/k': 'http://localhost:8787', '/umaretara': 'http://localhost:8787' } },
 });

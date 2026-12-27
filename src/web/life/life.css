@@ -1,0 +1,129 @@
+/* 「競走ガモに生まれたら」（D430）のページ。色は、組み立てのときに head に入るゲームの色（--ink など）を使う */
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--cream);
+  font-family: 'DotGothic16', ui-monospace, monospace;
+  font-size: 16px;
+  line-height: 1.6;
+  text-align: center;
+  word-break: auto-phrase;
+}
+main {
+  /* 映像は 360 ドットの幅。スマホでは1ドット1ピクセルで、はしからはしまで出す */
+  max-width: 392px;
+  margin: 0 auto;
+}
+section {
+  padding: 16px;
+}
+section[data-view='film'] {
+  padding: 0;
+}
+h1 {
+  margin: 24px 0 8px;
+  color: var(--yellow);
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+h2 {
+  margin: 8px 0 12px;
+  color: var(--yellow);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+h2:focus {
+  outline: none;
+}
+p {
+  margin: 8px 0;
+}
+a {
+  color: var(--yellow);
+}
+input,
+button,
+.button {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 4px solid var(--ink);
+  border-radius: 0;
+  background: var(--yellow);
+  color: var(--ink);
+  font: inherit;
+  font-size: 22px;
+  text-align: center;
+  text-decoration: none;
+}
+button,
+.button {
+  cursor: pointer;
+}
+input,
+.plain {
+  background: var(--cream);
+}
+input::placeholder {
+  color: var(--dusk);
+  opacity: 1;
+}
+.link {
+  min-height: 44px;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font-size: 16px;
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 4px solid var(--sky);
+  outline-offset: 2px;
+}
+.row {
+  display: flex;
+  gap: 8px;
+}
+.row .plain {
+  padding-inline: 4px;
+  font-size: 17px;
+}
+.note {
+  min-height: 1.6em;
+  color: var(--yellow);
+}
+.small {
+  font-size: 14px;
+}
+canvas {
+  display: block;
+  margin: 0 auto;
+}
+[data-screen] {
+  width: 360px;
+  max-width: 100%;
+  image-rendering: pixelated;
+}
+/* カードは 1200×630。縮めて見せる（保存する画像と、シェアの絵は元の大きさ） */
+[data-card],
+[data-shared-card] {
+  width: 100%;
+}
+footer {
+  max-width: 392px;
+  margin: 0 auto;
+  padding: 16px 16px 48px;
+  font-size: 13px;
+}

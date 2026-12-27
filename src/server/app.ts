@@ -18,6 +18,7 @@ import {
 } from './auth.ts';
 import { secureHeaders } from 'hono/secure-headers';
 import { GameError, type GameCtx, type Who } from './ctx.ts';
+import { addLifePage } from './lifepage.ts';
 import { log } from './log.ts';
 import { NEST_RULES, rulesFor } from '../core/duckrules.ts';
 import { dayFavorites } from './kamofavorite.ts';
@@ -98,6 +99,8 @@ export interface AppDeps {
   deflate: Deflate;
   /** 画面（duck.html）の中身。トップページとシェアの着地ページに OGP を差し込んで返す。 */
   duckHtml: () => Promise<string>;
+  /** 「競走ガモに生まれたら」の画面（life.html）の中身（D430。なければ、そのページを出さない）。 */
+  lifeHtml?: () => Promise<string>;
   /** 運営者の名前と問い合わせ先（規約・プライバシーのページに出す。環境変数 KAMO_OPERATOR・KAMO_CONTACT）。 */
   kamoOperator?: string;
   kamoContact?: string;
@@ -816,6 +819,7 @@ export function createApp(deps: AppDeps) {
   for (const kind of Object.keys(SITE_PATH) as SitePage[])
     app.get(SITE_PATH[kind], (c) => c.html(sitePageHtml(kind, deps.publicOrigin, deps.kamoOperator ?? '', deps.kamoContact ?? '', jstDate(ctx.now()))));
   app.get('/sitemap.xml', (c) => c.body(sitemapXml(deps.publicOrigin), HTTP.okMin, { 'content-type': 'application/xml; charset=utf-8' }));
+  if (deps.lifeHtml) addLifePage(app, { publicOrigin: deps.publicOrigin, ng: ctx.words.ng, deflate: deps.deflate, lifeHtml: deps.lifeHtml });
   /** トップページ。 */
   app.get('/', async (c) => kamoPage(c, null));
 

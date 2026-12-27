@@ -1,7 +1,7 @@
 /**
  * どこでやめているかを数える出来事を、サーバーに送る（D391 で main.ts から分けた）。
  */
-import type { SourceKind, ViaKind } from '../../core/duckcount.ts';
+import type { LifeKind, SourceKind, ViaKind } from '../../core/duckcount.ts';
 
 /** 自動の見回り（検索エンジン・広告の審査・SNS のリンクの下見など）の名前。 */
 // 語の切れ目で見る（D275。「Cubot」のような端末の名前を外さないように。「preview」は人のブラウザにも入るので外した）
@@ -23,6 +23,7 @@ type CountName =
   | 'child_egg'
   | 'egg_tap'
   | 'touch'
+  | LifeKind
   | SourceKind
   | ViaKind;
 

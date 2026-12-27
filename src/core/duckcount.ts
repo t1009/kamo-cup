@@ -23,6 +23,10 @@ const SNS_APPS =
   /^(jp\.naver\.line\.android|com\.slack|com\.facebook\.|com\.instagram\.|com\.discord|com\.reddit\.|com\.zhiliaoapp\.musically|com\.google\.android\.youtube|com\.bsky\.|net\.threads\.)/i;
 const SEARCH_APPS = /^(com\.google\.android\.googlequicksearchbox|jp\.co\.yahoo\.|com\.microsoft\.bing)/i;
 
+/** 「競走ガモに生まれたら」（D430）の出来事: 開いた・一生を流しはじめた・カードまで見た・シェアか画像の保存を押した。 */
+export const LIFE_KINDS = ['life_open', 'life_play', 'life_end', 'life_share'] as const;
+export type LifeKind = (typeof LIFE_KINDS)[number];
+
 /** シェアの着地ページ（引退カード・的中カード・挑戦状・毎日の予告）。 */
 const SHARE_PATH = /^\/(k|h|c|d)\//;
 /** このサイトの名前（自分のサイトの中から来たときは直接）。 */
@@ -77,6 +81,7 @@ export const VIA_TAGS = [
   'discord', // Discord（持ち主がいるサーバー。アプリから開くと来た元が残らず「直接」に混ざる）
   'keiba', // 競馬の人に向けた投稿（批評の施策2）
   'press', // プレスキット・紹介のページ
+  'umaretara', // 「競走ガモに生まれたら」（D430）の「次は、自分で育てる」
 ] as const;
 export type ViaTag = (typeof VIA_TAGS)[number];
 /** しるしの出来事の名前（via_itch など）。 */

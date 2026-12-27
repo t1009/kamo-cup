@@ -4,6 +4,7 @@
  * 運営者情報とお問い合わせ（/about）と、ページの一覧（/sitemap.xml）もここで作る。運営者と問い合わせ先は環境変数から。
  */
 import { PALETTES } from '../generated/art.ts';
+import { LIFE_PATH } from '../core/lifelink.ts';
 import { PAGE_PATH, PAGE_TITLE, pageHtml, type PageKind } from '../web/duck/pages.ts';
 
 /** URL で開けるページの種類（ゲームの中の4つと、運営者情報）。 */
@@ -111,13 +112,13 @@ nav b{color:var(--cream)}
 <header><a href="/"><img src="/kamo-cup-title.png" width="312" height="142" alt="KAMO CUP カモカップ"></a><a class="play" href="/">KAMO CUP で遊ぶ</a></header>
 <h1>${title}</h1>
 ${body}
-<nav>${nav}<a href="/press">プレスキット</a><a href="/">ゲームへ</a></nav>
+<nav>${nav}<a href="${LIFE_PATH}">競走ガモに生まれたら</a><a href="/press">プレスキット</a><a href="/">ゲームへ</a></nav>
 </main></body></html>`;
 }
 
 /** 検索の巡回に知らせるページの一覧（/sitemap.xml）。 */
 export function sitemapXml(origin: string): string {
-  const paths = ['/', ...Object.values(SITE_PATH), '/press'];
+  const paths = ['/', ...Object.values(SITE_PATH), LIFE_PATH, '/press'];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${paths.map((p) => `<url><loc>${esc(origin)}${p}</loc></url>`).join('\n')}

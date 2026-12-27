@@ -1,5 +1,5 @@
 /**
- * 読み込み中の画面（duck.html）に、ゲームの色とドット絵の卵を入れる（D386。vite.config.ts が組み立てのときに呼ぶ）。
+ * 読み込み中の画面（duck.html と life.html）に、ゲームの色とドット絵の卵を入れる（D386。vite.config.ts が組み立てのときに呼ぶ）。
  * 前は、JavaScript が動くまで色が決まらず、黒い画面に字だけが出ていた。色と絵はゲームと同じデータから入れるので、二重に持たない。
  */
 import { PALETTES, SPRITES } from '../src/generated/art.ts';
@@ -13,11 +13,11 @@ const EGG_MARK = '<!--BOOT_EGG-->';
 
 /** しるしを中身に置きかえる。しるしがなければ止める（卵や色がないまま本番に出さない）。 */
 function fill(html: string, mark: string, content: string): string {
-  if (!html.includes(mark)) throw new Error(`duck.html に ${mark} がありません`);
+  if (!html.includes(mark)) throw new Error(`HTML に ${mark} がありません`);
   return html.replace(mark, () => content);
 }
 
-/** duck.html に、ゲームの色（CSS の変数）と、ドット絵の卵を入れて返す。 */
+/** 画面の HTML（duck.html・life.html）に、ゲームの色（CSS の変数）と、ドット絵の卵を入れて返す。 */
 export function fillBootHtml(html: string): string {
   const colors = PALETTES.jikkyo!.colors;
   const variables = Object.entries(colors)

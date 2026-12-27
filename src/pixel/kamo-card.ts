@@ -13,6 +13,7 @@ import type { CardAnswer } from '../core/duckanswer.ts';
 import { drawStrip, fitStrip, type StripRace } from './race-strip.ts';
 import { rankWords, type RankWords } from '../core/duckrank.ts';
 import { SPRITES } from '../generated/art.ts';
+import { drawCenter, drawRight, drawShadowed, fitScale, scaleFor } from './text-lay.ts';
 
 /**
  * 舞台の左上の印（D170。タイムラインの小さい絵でも、すごい結果が一目で分かるように）: G1 優勝は金メダル、上位1%は星。
@@ -180,11 +181,6 @@ function drawTinted(r: Raster, line: Tinted, x: number, y: number, scale: number
   }
 }
 
-/** 文字を右寄せで書く。 */
-function drawRight(r: Raster, s: string, right: number, y: number, key: string, scale: number): void {
-  drawText(r, s, right - textWidth(s) * scale, y, key, scale);
-}
-
 /** 引退カードを描く。 */
 export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   const W = KAMO_CARD_W;
@@ -281,12 +277,6 @@ function drawPlaque(r: Raster, d: KamoCardData, box: { x: number; y: number; wid
   drawCenter(r, d.head, box.x + box.width / 2, box.y + 8 + Math.round((box.height - 8 - 16 * scale) / 2), 'ink', scale);
 }
 
-/** 影をつけて、大きな字を書く（影は、右下に1ドット）。 */
-function drawShadowed(r: Raster, text: string, x: number, y: number, tones: readonly [ink: string, shadow: string], scale: number): void {
-  drawText(r, text, x + scale, y + scale, tones[1], scale);
-  drawText(r, text, x, y, tones[0], scale);
-}
-
 /** 小さな見出しの札（「得意」「わざ」）。書いた幅を返す。 */
 function drawTag(r: Raster, text: string, x: number, y: number): number {
   const width = textWidth(text) * 2 + 16;
@@ -351,11 +341,6 @@ const stripRaces = (d: KamoCardData): StripRace[] => d.races.map((rc) => ({ labe
 
 export const KAMO_TALL_W = 1080;
 export const KAMO_TALL_H = 1920;
-
-/** 文字を左右の真ん中に書く。 */
-function drawCenter(r: Raster, s: string, cx: number, y: number, key: string, scale: number): void {
-  drawText(r, s, cx - Math.round((textWidth(s) * scale) / 2), y, key, scale);
-}
 
 /** 見た目の名前の倍率と、収める幅（縦のカードの幅 1080 から、左右のすきまを引いた分）。 */
 const LOOK_SCALE = 3;
@@ -597,13 +582,4 @@ const STORY_STRIP_H = 144;
 /** 本物のプレイヤーと比べた順位（大きく出す「上位〇%」か「〇人中 △位」と、小さく添える言葉。でたらめに育てたカモとの比べなら null。D211・D316・D342）。 */
 function rankBig(d: KamoCardData): RankWords | null {
   return rankWords({ real: d.rankReal ?? false, topPercent: d.topPercent, trials: d.trials, place: d.place ?? null }, d.en ?? false);
-}
-
-/** 文字が幅に収まる、いちばん大きい倍率（どれも収まらなければ、いちばん小さいもの）。 */
-function fitScale(text: string, width: number, scales: readonly number[]): number {
-  return scaleFor(textWidth(text), width, scales);
-}
-/** 幅 dots（倍率をかける前）のものが収まる、いちばん大きい倍率。 */
-function scaleFor(dots: number, width: number, scales: readonly number[]): number {
-  return scales.find((s) => dots * s <= width) ?? scales.at(-1)!;
 }
