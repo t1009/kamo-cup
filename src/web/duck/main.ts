@@ -192,7 +192,7 @@ import { growthNote, MARK_CLASS, memoHtml, setMemoOpen, trustNextText, trustUpTe
 import { favoriteSlot, fieldNews, markTags, ownerText, recShort, recTag, showFavorites } from './favorite-view.ts';
 import { autoBoxHtml, bindPlans, planCardsHtml, planFeel, staminaNews, planGuide, showChoice, tacticButtonsHtml, tacticCell } from './plan-view.ts';
 import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestGainHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
-import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
+import { aimed, cardGain, winsMost, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
 import { planCond } from '../../core/duckplanrules.ts';
 import { polishCond } from '../../core/duckgoal.ts';
 import { easeOf, isFirstDuck } from './ease-view.ts';
@@ -2216,6 +2216,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     return {
       card,
       gain: cardGain(c, card),
+      best: winsMost(plans, memo),
       head: `<span class="tag grade ${stage}">${cupRace ? 'SG' : tr(STAGE_LABEL[stage])}</span>${name ? `<span class="race-name dot">${esc(name)}</span>` : ''}<b class="nobr">${esc(courseLabel(o.course))}</b>${weatherTag(o.weather)}${ease.memo ? goingTag(o.going) : ''}`,
       course: courseBar(o.course),
       // まだ読めないうちは出さない（どの札も「まだ分からない」になる）

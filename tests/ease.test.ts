@@ -7,7 +7,7 @@ import { memoOf, planCards } from '../src/core/duckplan.ts';
 import { newCareer, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
 import { AIM_RULES, dayBeforeRules, nextDay, rulesFrom } from '../src/core/duckrules.ts';
 import { easeOf, isFirstDuck } from '../src/web/duck/ease-view.ts';
-import { aimButtonsHtml, GROW_LEVEL, growMeter, goalOf, goalStripHtml, polishNews } from '../src/web/duck/goal-view.ts';
+import { aimButtonsHtml, growLevel, growMeter, goalOf, goalStripHtml, polishNews } from '../src/web/duck/goal-view.ts';
 import { memoHtml } from '../src/web/duck/memo-view.ts';
 import { planCardsHtml } from '../src/web/duck/plan-view.ts';
 import { topHeadHtml, topStepsHtml } from '../src/web/duck/top-view.ts';
@@ -81,7 +81,7 @@ describe('はじめての1羽の出走前は、少しずつ出す（D417）', ()
     expect(aimButtonsHtml(goal, null)).not.toContain('？</span>');
     const cards = planCards(c, KEY).map((card) => ({
       card,
-      gain: { to: null, within: 1, left: null, ticket: null, run: null, star: null, prize: null, stamina: false },
+      gain: { to: null, within: 1, left: null, ticket: null, run: null, star: null, prize: null, stamina: false, tired: 'half' as const },
       head: '',
       course: '',
       fit: '',
@@ -97,7 +97,9 @@ describe('はじめての1羽の出走前は、少しずつ出す（D417）', ()
 
 describe('伸びの大きさ（D417。持ち主の「矢印がチープすぎる」）', () => {
   it('文字の矢印ではなく、ドット絵の5段のメーターで出す。大きいほど高くまで光る', () => {
-    const [usual, drill, chance] = [GROW_LEVEL.usual, GROW_LEVEL.drill, GROW_LEVEL.chance].map((n) => growMeter(n, 2));
+    const [usual, drill, chance] = [growLevel('win', false, AIM_RULES), growLevel('drill', false, AIM_RULES), growLevel('drill', true, AIM_RULES)].map((n) =>
+      growMeter(n, 2),
+    );
     for (const html of [usual, drill, chance]) expect(html).toContain('<svg');
     expect(new Set([usual, drill, chance]).size).toBe(3);
     const c = after(1);

@@ -225,7 +225,7 @@ describe('札に出す、引きかえ（D400）', () => {
     const cards = planCards(c, KEY).map((card) => ({ card, gain: cardGain(c, card), head: '', course: '', fit: '', favorite: '', risk: '' }));
     const usual = planCardsHtml(cards, null, null);
     const chance = planCardsHtml(cards, { kind: 'kotsu', section: 'run' }, null);
-    for (const html of [usual, chance]) expect(html).toContain('練習で疲れて、今日は負けやすい');
+    for (const html of [usual, chance]) expect(html).toContain('疲れて、勝つ見こみは半分くらい');
     expect(chance).toContain('のコツをつかみそう！');
   });
 });

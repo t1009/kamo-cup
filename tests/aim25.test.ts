@@ -187,9 +187,9 @@ describe('画面（版25）', () => {
     const kotsu = aimButtonsHtml(goal, { kind: 'kotsu', section: 'swim' });
     expect(SECTIONS.filter((s) => button(kotsu, s).includes('data-chance'))).toEqual(['swim']);
     const awase = aimButtonsHtml(goal, { kind: 'awase', pick: 0 });
-    // 3つとも同じチャンスの日は、ボタンではなく札に1つ（D417）。伸びのメーターは3つとも5段
+    // 3つとも同じチャンスの日は、ボタンではなく札に1つ（D417）。伸びのメーターは3つとも4段
     expect(SECTIONS.filter((s) => button(awase, s).includes('data-chance'))).toEqual([]);
-    for (const s of SECTIONS) expect(button(awase, s)).toContain('data-grow="5"');
+    for (const s of SECTIONS) expect(button(awase, s)).toContain('data-grow="4"');
   });
 
   it('帯は、あと何をすればよいかを言う。3つたまったら、KAMO CUP のほうをすすめる', () => {

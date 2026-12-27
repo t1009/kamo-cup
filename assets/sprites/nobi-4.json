@@ -1,0 +1,18 @@
+{
+  "name": "ぐんと伸びる",
+  "note": "伸びメーターの4段。版25からの、チャンスの日の「きたえる」（3.5倍）。金色で、光が2つ（D429）。",
+  "legend": { ".": null, "w": "white", "y": "yellow", "o": "orange", "d": "dusk" },
+  "rows": [
+    "................ddd",
+    ".......w........ddd",
+    "..w.........www.ddd",
+    ".www........yyo.ddd",
+    "..w.....www.yyo.ddd",
+    "........yyo.yyo.ddd",
+    "....www.yyo.yyo.ddd",
+    "....yyo.yyo.yyo.ddd",
+    "www.yyo.yyo.yyo.ddd",
+    "yyo.yyo.yyo.yyo.ddd",
+    "yyo.yyo.yyo.yyo.ddd"
+  ]
+}

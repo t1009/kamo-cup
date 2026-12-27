@@ -145,7 +145,7 @@ async function planFlow(width: number): Promise<void> {
   const seen = (await page.locator('[data-sides]').boundingBox())!;
   assert.ok(seen.y >= 0 && seen.y + seen.height <= 740, '作戦のボタンが、画面の中に見えていない');
   assert.ok((await page.locator('table.entries tr').first().boundingBox())!.y < seen.y, '出走表が、作戦のボタンより下にある');
-  assert.match((await page.textContent('[data-plan="drill"]')) ?? '', /今日は負けやすい/, 'チャンスの日の「きたえる」に、疲れることが書いていない');
+  assert.match((await page.textContent('[data-plan="drill"]')) ?? '', /勝つ見こみは半分くらい/, 'チャンスの日の「きたえる」に、疲れることが書いていない');
   await shot(page, 'plan-sides');
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/plan-sides-view-${String(width)}.png` });
   await clearOfNetBar(page);

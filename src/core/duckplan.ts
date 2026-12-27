@@ -143,7 +143,7 @@ export function isPlanned(c: Career, key: string, x: { plan?: unknown; option?: 
   return planChoices(c, cards).some((d) => d.plan === x.plan && d.option === x.option && d.training === x.training && d.food === x.food);
 }
 
-/** 札のレースに勝ったときのごほうび（画面の札に出す）。 */
+/** 札の損得: 勝ったときのごほうびと、「きたえる」の疲れ（画面の札に出す）。 */
 export interface CardGain {
   /** 上がるクラス（上がらなければ null）。 */
   to: Stage | null;
@@ -161,6 +161,27 @@ export interface CardGain {
   prize: number | null;
   /** 走ると、スタミナもつくか（着順にはよらない。D428）。 */
   stamina: boolean;
+  /** 「きたえる」の疲れで、勝つ見こみがどれだけ下がるか。D429）。 */
+  tired: Tired;
+}
+
+/** 「きたえる」の疲れで、勝つ見こみがどれだけ下がるか: 少し・半分くらい・半分以下。 */
+export type Tired = 'little' | 'half' | 'below';
+/**
+ * クラスごとの、きたえる日の勝つ見こみ（D429）。「勝ちにいく」と「きたえる」を同じ場面で走らせた勝率から（docs/sample/d429/gap.mts。相手の強さや疲れを変えたら、測り直す）。
+ * 版29: 未勝利 45% → 24%・L 35% → 16%・重賞 35% → 14%・G1 のクラス 30% → 22%。版24: 41% → 20%・38% → 11%・29% → 9%・26% → 14%。
+ */
+const TIRED: Partial<Record<Stage, Tired>> = { maiden: 'half', yosen: 'half', junkessho: 'below', kessho: 'little' };
+const TIRED_V24: Partial<Record<Stage, Tired>> = { maiden: 'half', yosen: 'below', junkessho: 'below', kessho: 'half' };
+/** そのカモが、きたえる日の勝つ見こみ。 */
+const tiredOf = (c: Career): Tired => (rulesOf(c) >= AIM_RULES ? TIRED : TIRED_V24)[c.stage] ?? 'half';
+
+/** 合いそう度の印の、よい順。 */
+const FIT_ORDER = ['◎', '○', '△'];
+/** 「勝ちにいく」が3枚の中でいちばん勝ちやすいと言えるか。コースの合い方が、ほかの札より悪いとき（測ると、勝率に差がない）は言わない（D429）。 */
+export function winsMost(cards: readonly PlanCard[], memo: Memo): boolean {
+  const [win, ...others] = cards.map((card) => FIT_ORDER.indexOf(optionFit(memo, card.race).mark));
+  return win !== undefined && others.length === 2 && others.every((mark) => mark === -1 || win <= mark);
 }
 
 /** 札のレースに勝ったら何がもらえるか（レースのあとの決まりと同じ計算で確かめるので、画面とずれない）。 */
@@ -188,6 +209,7 @@ export function cardGain(c: Career, card: PlanCard): CardGain {
     star: star > starsOf(c.races) ? star : null,
     prize: race.cup === undefined ? null : after.prize - c.prize,
     stamina: after.ability.stamina > c.ability.stamina,
+    tired: tiredOf(c),
   };
 }
 

@@ -4,11 +4,12 @@
  */
 import type { CardGain, PlanCard, TacticChoice } from '../../core/duckplan.ts';
 import type { Plan } from '../../core/duckplanrules.ts';
+import { AIM_RULES } from '../../core/duckrules.ts';
 import type { Practice } from '../../core/duckpractice.ts';
 import { staminaAfter } from '../../core/duckstamina.ts';
 import { SECTION_LABEL, TACTIC_LABEL, isFront, rulesOf, type Career, type Entrant, type Section, type Tactic } from '../../core/duckrace.ts';
 import { esc, px } from '../ui.ts';
-import { aimButtonsHtml, chanceAt, goalStripHtml, GROW_LEVEL, growMeter, type Goal } from './goal-view.ts';
+import { aimButtonsHtml, chanceAt, goalStripHtml, growLevel, growMeter, type Goal } from './goal-view.ts';
 import { starsHtml } from './nest-view.ts';
 import type { Mate } from './practice-view.ts';
 import { t as tr } from './i18n.ts';
@@ -19,13 +20,25 @@ const PLAN_NAME: Record<Plan, string> = { win: '勝ちにいく', drill: 'きた
 const planName = ({ plan, race }: PlanCard): string => tr(plan === 'up' && race.grade === 'kessho' ? 'G1 に挑む' : PLAN_NAME[plan]);
 /** 札の絵（assets/sprites/）。 */
 const PLAN_ICON: Record<Plan, string> = { win: 'star', drill: 'tanren', up: 'trophy' };
-/** 札の、よいことと引きかえのひとこと。 */
-const PLAN_NOTE: Record<Plan, string> = { win: '', drill: '練習で疲れて、今日は負けやすい', up: '相手が強い' };
+/** 「きたえる」の札の、引きかえのひとこと（疲れて、勝つ見こみがどれだけ下がるか）。 */
+const TIRED_NOTE: Record<CardGain['tired'], string> = {
+  little: '疲れて、少し負けやすい',
+  half: '疲れて、勝つ見こみは半分くらい',
+  below: '疲れて、勝つ見こみは半分以下',
+};
+/** 札の、よいことと引きかえのひとこと。D429）。 */
+function planNote({ card: { plan }, gain: { tired }, best }: CardParts): string {
+  if (plan === 'drill') return tr(TIRED_NOTE[tired]);
+  if (plan === 'up') return tr('相手が強い');
+  return best ? tr('3枚の中で、いちばん勝ちやすい') : '';
+}
 
 /** 札1枚に出す、main.ts が作る部品。 */
 export interface CardParts {
   card: PlanCard;
   gain: CardGain;
+  /** 「勝ちにいく」が、3枚の中でいちばん勝ちやすいか（winsMost。D429）。 */
+  best?: boolean;
   /** 格の札とレース名・コース・天気（HTML）。 */
   head: string;
   course: string;
@@ -57,8 +70,8 @@ function chanceText(event: Practice, s: Section, mate: Mate | null): string {
 
 /** 伸びる区間と、その大きさのメーター。 */
 function growHtml(card: PlanCard, chance: boolean): string {
-  const big = chance ? GROW_LEVEL.chance : GROW_LEVEL.drill;
-  const level = card.plan === 'drill' ? big : GROW_LEVEL.usual;
+  // 「きたえる」がここに来るのは、版24までの卵だけ（版25からは、区間のボタンに出す）
+  const level = growLevel(card.plan, chance, AIM_RULES - 1);
   return `<span class="pc-grow" data-grow="${String(level)}">${tr('伸びる')} <b class="dot">${tr(SECTION_LABEL[card.training])}</b>${growMeter(level, 2)}</span>`;
 }
 
@@ -68,7 +81,7 @@ function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null, g
   const chance = event !== null && card.plan === 'drill';
   const star = gain.star === null ? '' : `<span class="nobr pc-star">${tr('次の卵に')}${starsHtml(gain.star)}</span>`;
   // チャンスの日も、疲れて負けやすいのは同じ（前はチャンスの文と入れかわって、見えなかった。D400）
-  const notes = [chance ? chanceText(event, card.training, mate) : '', gain.stamina ? tr('スタミナもつく') : '', tr(PLAN_NOTE[card.plan])].map(
+  const notes = [chance ? chanceText(event, card.training, mate) : '', gain.stamina ? tr('スタミナもつく') : '', planNote(parts)].map(
     (x) => x && `<span class="pc-note">${x}</span>`,
   );
   const aims = card.plan === 'drill' && goal ? aimButtonsHtml(goal, event) : '';

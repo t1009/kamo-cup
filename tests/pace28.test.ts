@@ -87,7 +87,10 @@ describe('着順のわけ（版28）', () => {
 
 /** 最後の1戦の札に出る、勝ったときの1行。 */
 const last = (cup: number, prize: number): string =>
-  gainText({ card: { race: { cup } } as PlanCard, gain: { to: null, left: null, within: null, run: null, ticket: null, star: null, prize, stamina: false } });
+  gainText({
+    card: { race: { cup } } as PlanCard,
+    gain: { to: null, left: null, within: null, run: null, ticket: null, star: null, prize, stamina: false, tired: 'half' },
+  });
 
 describe('賞金の見せ方（版28）', () => {
   it('最後の1戦の札に、賞金が出る', () => {

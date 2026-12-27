@@ -5,7 +5,7 @@
 import { SECTIONS, type Course, type Section } from '../../core/duckcourse.ts';
 import { g1CourseOf, POLISH, polishOf, runsIn } from '../../core/duckgoal.ts';
 import type { Memo } from '../../core/duckmemo.ts';
-import type { Plan } from '../../core/duckplanrules.ts';
+import { planGrow, type Plan } from '../../core/duckplanrules.ts';
 import type { Practice } from '../../core/duckpractice.ts';
 import { SECTION_LABEL, type Career } from '../../core/duckrace.ts';
 import { AIM_RULES, nextDay, rulesFor, rulesOf } from '../../core/duckrules.ts';
@@ -18,11 +18,12 @@ export function courseBar(c: Course, marker = false): string {
   return `<div class="secbar">${sections}${marker ? '<i class="marker" data-marker></i>' : ''}</div>`;
 }
 
-/** 伸びの大きさ（5段のメーターの段。出来事の日のきたえるは、さらに大きい）。 */
-export const GROW_LEVEL = { usual: 1, drill: 3, chance: 5 } as const;
+/** 伸びのメーターの段の数。 */
+const GROW_BARS = 5;
+/** 札の伸びの大きさ（メーターの段）。実際の倍率を丸める（前は、版25で小さくなった「きたえる」も3段のままで、実際より差が大きく見えた。D429）。 */
+export const growLevel = (plan: Plan, chance: boolean, rules: number): number => Math.min(GROW_BARS, Math.round(planGrow(plan, chance, rules)));
 /** 伸びのメーター（assets/sprites/nobi-〇.json。前は文字の「↑」を並べていた。D417）。 */
-export const growMeter = (level: (typeof GROW_LEVEL)[keyof typeof GROW_LEVEL], scale: number): string =>
-  px(`nobi-${String(level)}`, scale, { title: tr('伸びの大きさ {n}/5', { n: level }) });
+export const growMeter = (level: number, scale: number): string => px(`nobi-${String(level)}`, scale, { title: tr('伸びの大きさ {n}/5', { n: level }) });
 /** 区間のボタンのメーターの倍率。 */
 const AIM_SCALE = 3;
 
@@ -70,7 +71,7 @@ function markHtml({ grade, sure }: Memo['sections']['run']): string {
 export function aimButtonsHtml({ course, polish, memo, show }: Goal, event: Practice | null): string {
   const button = (s: Section): string => {
     const chance = chanceAt(event, s);
-    const level = chance ? GROW_LEVEL.chance : GROW_LEVEL.drill;
+    const level = growLevel('drill', chance, AIM_RULES);
     // 先輩と練習の日は3つとも同じなので、札の頭に1つだけ出す（plan-view.ts。D417）
     const tag = event?.kind === 'kotsu' && chance ? `<span class="tag yellow dot" data-chance="kotsu">${tr('チャンス')}</span>` : '';
     const goal = polish < POLISH.max ? `<span class="aim-g1 dot">${tr('G1 仕上げ')}</span>` : `<span class="small">${tr('仕上げずみ')}</span>`;
