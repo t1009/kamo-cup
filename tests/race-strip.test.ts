@@ -17,8 +17,8 @@ const races = (text: string): StripRace[] =>
   });
 /** 持ち主の画面にあった、20戦のカモ。 */
 const TWENTY = races('未:2 未:2 未:4 未:2 未:2 未:1 L:1 G3:3 G3:2 G3:2 G3:1 G3:1 G1:2 G1:2 G3:7 G1:2 G1:2 G3:4 G1:5 G1:5');
-/** クラスが毎戦かわる20戦（いちばん場所をとる並び）。 */
-const ZIGZAG: StripRace[] = Array.from({ length: 20 }, (_, k) => ({ label: k % 2 ? 'G1' : 'G3', place: 10 }));
+/** クラスが毎戦かわる20戦と、21戦目の KAMO CUP（いちばん場所をとる並び。版30。D432）。 */
+const ZIGZAG: StripRace[] = [...Array.from({ length: 20 }, (_, k) => ({ label: k % 2 ? 'G1' : 'G3', place: 10 })), { label: 'SG', place: 10 }];
 
 describe('着順の帯（D419）', () => {
   it('続けて走った同じクラスを、1つのかたまりにする', () => {

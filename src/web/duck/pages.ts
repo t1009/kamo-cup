@@ -277,7 +277,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
 
         <h2>引退するとき</h2>
         <ul class="guide">
-          ${v22 ? howRetire(false) : oldRetireJa(date)}
+          ${v22 ? howRetire(false, rulesOn(date)) : oldRetireJa(date)}
         </ul>
         <p class="small muted">2026年11月23日までの卵は前の決まり（重賞は4着以下が2回続いたら・衰えきったら〈早熟8・ふつう11・晩成15戦〉引退）。</p>
         <p>引退がかかるレースの前には、黄色の「！」で知らせます。その日のうちに引退しなかったカモは、次の日に引退します。</p>
@@ -471,7 +471,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, date: str
 
         <h2>When a duck retires</h2>
         <ul class="guide">
-          ${v22 ? howRetire(true) : oldRetireEn(date)}
+          ${v22 ? howRetire(true, rulesOn(date)) : oldRetireEn(date)}
         </ul>
         <p class="small muted">Eggs up to Nov 23, 2026 follow the old rules (2 in a row in graded races, and retirement when it fades: early 8, normal 11, late 15 races).</p>
         <p>A yellow "!" warns you before a race that could end its career. A duck that doesn't retire by the end of the day retires the next day.</p>

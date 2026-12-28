@@ -1,7 +1,7 @@
 /**
  * 遊び方のページの、クラスの上がり方と引退の説明のうち、版22（D402）で変わったところ。前の決まりの説明（pages.ts）と、その日の卵の版で入れかえる。
  */
-import { QUALIFY_RULES, rulesFor } from '../../core/duckrules.ts';
+import { LAST_CUP_RULES, QUALIFY_RULES, rulesFor } from '../../core/duckrules.ts';
 import { YOUNG_RACES } from '../../core/duckyoung.ts';
 
 /** 最後の1戦を選べる、いちばん遅い KAMO DERBY の戦目。 */
@@ -21,15 +21,21 @@ export const howLastRace = (en: boolean): string => (en ? LAST_RACE_EN : LAST_RA
 const RETIRE_JA = `<li>未勝利戦で勝てないまま、7〜9戦走った（早熟7・ふつう8・晩成9）</li>
           <li><b>6着以下が2回続いた</b>（未勝利を抜けたあと。どのカモも同じ）</li>
           <li><b>4着以下が3回続いた</b>（いちばん強い時期を過ぎてから。早熟は7戦目、ふつうは11戦目、晩成は15戦目から数えます。上のクラスに上がると数え直し）</li>
-          <li>1日に20戦走った</li>
+          <li>1日に20戦走った@LAST@</li>
           <li>KAMO DERBY か KAMO CUP を走った</li>`;
 const RETIRE_EN = `<li>No win in 7 to 9 maiden races (early 7, normal 8, late 9)</li>
           <li><b>6th or worse 2 times in a row</b> (once out of maiden class; the same for every duck)</li>
           <li><b>4th or worse 3 times in a row</b>, once past its best (counted from race 7 for early bloomers, 11 for normal ducks, 15 for late bloomers; the count resets when it moves up)</li>
-          <li>It ran 20 races in a day</li>
+          <li>It ran 20 races in a day@LAST@</li>
           <li>It ran the KAMO DERBY or KAMO CUP</li>`;
-/** 引退するときの一覧（HTML）。 */
-export const howRetire = (en: boolean): string => (en ? RETIRE_EN : RETIRE_JA);
+/** 20戦目で G1 を勝ったときの、1戦の足し前（版30から。D432）。 */
+const LAST_CUP_JA = '（20戦目で G1 を勝ったら、もう1戦、KAMO CUP だけ走れます）';
+const LAST_CUP_EN = ' (winning a G1 in race 20 earns one more race: the KAMO CUP)';
+/** その日の決まりの、引退するときの一覧（HTML）。 */
+export function howRetire(en: boolean, rules: number): string {
+  const last = en ? LAST_CUP_EN : LAST_CUP_JA;
+  return (en ? RETIRE_EN : RETIRE_JA).replace('@LAST@', rules >= LAST_CUP_RULES ? last : '');
+}
 
 /** 重賞の行（版23までは賞金をためる。版24からは着順。D410）。 */
 const GRADED = {

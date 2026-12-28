@@ -43,7 +43,7 @@ const FIX_V3: Record<GrowthType, { born: number; maiden: number }> = {
   bansei: { born: -0.6, maiden: 9 },
 };
 
-/** 版2からの、今日の卵の1日の戦数の上限（成長の型の引退より大きい。夜の G1 の1戦と、その前後の分のゆとり）。 */
+/** 版2からの、今日の卵の1日の戦数の上限（成長の型の引退より大きい。夜の G1 の1戦と、その前後の分のゆとり）。版30からは、20戦目で G1 を勝ったカモだけもう1戦あるので、その日に走れる数は dayRaceCap（duckrace.ts）を使う。 */
 export const DAY_RACES_MAX_V2 = 20;
 /** 版17の life: 型によらず、1日の最後の1戦だけを KAMO CUP のために残す。 */
 const LIFE_V17 = DAY_RACES_MAX_V2 - 1;

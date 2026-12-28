@@ -15,6 +15,7 @@ import { planGrow, type Plan } from './duckplanrules.ts';
 import {
   FAVORITE_RULES,
   LADDER_RULES,
+  LAST_CUP_RULES,
   PLAN_RULES,
   QUALIFY_RULES,
   RACE_NAME_RULES,
@@ -2262,8 +2263,9 @@ export function growthOf(c: EggLook): GrowthType {
 export const growthSpecOf = (c: EggLook): GrowthSpec => growthSpec(rulesOf(c), growthOf(c));
 /** runs 戦走ったら、山を過ぎて衰えはじめているか。 */
 export const pastPeak = (c: EggLook, runs: number): boolean => runs > growthSpecOf(c).peak;
-/** その日の今日の卵が、1日に走れる戦数（版1は10戦。版2は衰えで引退するので、ゆとりのある上限）。 */
+/** その日の今日の卵が、1日に走れる戦数（版1は10戦。版2は衰えで引退するので、ゆとりのある上限。版30は、20戦目で G1 を勝ったカモの KAMO CUP の1戦を足す）。 */
 export function dayRaceCap(date: string): number {
+  if (rulesFor(date) >= LAST_CUP_RULES) return DAY_RACES_MAX_V2 + 1;
   return rulesFor(date) >= CAREER_RULES ? DAY_RACES_MAX_V2 : DAY_RACES_MAX;
 }
 /** 区間の能力を d だけ動かす（MIN_APT〜APT_MAX）。 */
@@ -3296,13 +3298,15 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       stage = 'yosen';
       earn = 0;
     }
-    // 衰えきる最後の1戦で G1 を勝ったら、引退の前に KAMO CUP の1戦だけ走れる（D265）
+    // 走れる最後の1戦（衰えきる戦目か、1日の上限）で G1 を勝ったら、引退の前に KAMO CUP の1戦だけ走れる（D265）。版5〜版29は、上限の20戦目で勝っても引退していた（D432）
     const lastG1 =
       c.date >= LAST_G1_CUP_FROM && kamoCupRules(c) && !out && rec.stage === 'kessho' && rec.place === 1 && !races.some((r) => r.cup !== undefined);
+    const cupLeft = lastG1 && (!resultRetire || rulesOf(c) >= LAST_CUP_RULES);
+    const raceLimit = resultRetire ? DAY_RACES_MAX_V2 : life;
     if (stage === 'maiden' && races.length >= maidenLimit(c)) {
       stage = 'retired';
       endReason = 'mishori';
-    } else if (out || (resultRetire ? races.length >= DAY_RACES_MAX_V2 : races.length >= life && !lastG1)) {
+    } else if (out || (races.length >= raceLimit && !cupLeft)) {
       endReason = wonG1(races) ? 'kanso' : stage === 'maiden' ? 'mishori' : 'haitai';
       stage = 'retired';
     }
@@ -3396,6 +3400,8 @@ export function retireNote(c: Career): string {
   if (rulesOf(c) >= YOUNG_RULES) {
     // 版22（D402）: だれでも同じ決まり。最後の1戦（KAMO CUP・KAMO DERBY）は、負けたから引退するのではない
     if (last.cup !== undefined) return '';
+    // 版30（D432）: 20戦目で G1 を勝って、KAMO CUP に出ずに引退した（自分で決めた引退）
+    if (rulesOf(c) >= LAST_CUP_RULES && last.stage === 'kessho' && last.place === 1) return '';
     if (races.length >= DAY_RACES_MAX_V2) return `今日走れる${DAY_RACES_MAX_V2}戦に届いたので${tail}`;
     if (gradedOutRun(races) >= GRADED_OUT_STREAK) return `${GRADED_WINNER_OUT_PLACE}着以下が${GRADED_OUT_STREAK}回続いたので${tail}`;
     return (c.outRun ?? 0) >= OUT_RUN_NOTE ? `${DAY_OUT_PLACE}着以下が${OUT_RUN_NOTE}回続いたので${tail}` : '';
