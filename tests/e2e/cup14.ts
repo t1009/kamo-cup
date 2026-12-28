@@ -11,6 +11,8 @@ import { toSec, totalsVisible } from './race-clock.ts';
 
 /** KAMO CUP の通し（kamoCupFlow）を試す日: そこへの進め方と、その日だけの確かめ。 */
 export interface CupDay {
+  /** 探すカモの、最後の1戦の名前（省くと、どちらでもよい）。 */
+  final?: string;
   go: () => Promise<void>;
   /** 出走前から、レースを始めるまで。 */
   start: (page: Page) => Promise<void>;
@@ -40,9 +42,8 @@ async function toCup14Day(): Promise<void> {
 async function cup14Card(page: Page, width: number): Promise<void> {
   const heading = (await page.textContent('[role="heading"][aria-level="1"]')) ?? '';
   const meters = rulesFor(jstDay(await addClock(0))) >= SIDE_RULES && heading.includes('KAMO CUP') ? '320m' : '240m';
-  const card = (await page.textContent('.race-opt')) ?? '';
-  assert.match(card, /(あかつき|ひなた|ゆうなぎ)コース/, `最後の1戦の札が3コースのどれでもない: ${card}`);
-  assert.ok(card.includes(meters), `${heading} の札が ${meters} のコースでない: ${card}`);
+  const card = (await page.textContent('[data-plan]')) ?? '';
+  assert.match(card, new RegExp(String.raw`(あかつき|ひなた|ゆうなぎ)コース\s*${meters}`), `${heading} の札が、3コースのどれかの ${meters} でない: ${card}`);
   await noOverflow(page, `3コースの KAMO CUP の出走前（${String(width)}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup14-card-${String(width)}.png`, fullPage: true });
 }
@@ -72,5 +73,6 @@ async function cup14Result(page: Page, width: number): Promise<void> {
 
 /** いつもの日（次の日の朝へ進めるだけ）。 */
 export const USUAL_DAY: CupDay = { go: toNextMorning, start: (page) => page.click('[data-auto]') };
-/** 3コースの日（版14から）。 */
-export const CUP14: CupDay = { go: toCup14Day, start: startByCard, card: cup14Card, result: cup14Result };
+/** 3コースの日（版14から）に、最後の1戦が KAMO CUP のカモと、KAMO DERBY のカモで試す（どちらになるかを、カモの探し方まかせにしない）。 */
+export const CUP14: CupDay = { go: toCup14Day, start: startByCard, card: cup14Card, result: cup14Result, final: finalName(0) };
+export const DERBY14: CupDay = { ...CUP14, final: finalName(DERBY_CUP) };

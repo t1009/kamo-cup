@@ -22,7 +22,7 @@ import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, noOverflow, say, to
 import { countsFlow } from './counts.ts';
 import { firstRaceMineFlow, firstScreenFlow } from './first-visit.ts';
 import { openManual } from './manual.ts';
-import { CUP14, cupNameOf, ticketShown, USUAL_DAY, type CupDay } from './cup14.ts';
+import { CUP14, cupNameOf, DERBY14, ticketShown, USUAL_DAY, type CupDay } from './cup14.ts';
 import { g1Pick } from './picks.ts';
 import { gapMatchesTable } from './race-clock.ts';
 import { plan19Flows } from './plan19.ts';
@@ -918,7 +918,7 @@ async function cupFlow(width: number, n: number): Promise<void> {
  * KAMO CUP は、出走権をとったカモの最後の1戦（D227）: 版3の日に、G1 を勝つ手順をサーバーに送っておき（手順は core で探す）、
  * 画面で「次のレースへ」→ 出るかを聞くダイアログ（D257）→「まだ走る」ならいつもの札（出走権は残る）→ もどって「KAMO CUP に出る」
  * → 出走前の見出し「KAMO CUP（最後の1戦）」と10羽の出走表 → 出走 → 結果 → 引退（読み当て）。
- * @param day 試す日への進め方と、その日だけの確かめ（3コースの日は CUP14。D390）
+ * @param day 試す日への進め方と、その日だけの確かめ（3コースの日は CUP14 と DERBY14。D390）
  */
 async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void> {
   await day.go();
@@ -936,7 +936,7 @@ async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void
       c = playTurn(c, key, t).career;
     }
     // 衰えきる最後の1戦で出走権をとったカモ（D265。KAMO CUP だけが残る）ではなく、「まだ走る」も選べるカモを探す
-    if (hasKamoCupTicket(c) && !kamoCupOnly(c)) found = { pid, turns };
+    if (hasKamoCupTicket(c) && !kamoCupOnly(c) && [undefined, cupNameOf(week, turns.length)].includes(day.final)) found = { pid, turns };
   }
   assert.ok(found, 'KAMO CUP の出走権をとるカモが見つからない');
   const cup = cupNameOf(week, found.turns.length);
@@ -1004,7 +1004,7 @@ async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void
   await page.waitForSelector('[data-qs]');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
-  say(`${width}px: KAMO CUP の出走権 → 出るかを聞く（まだ走る → もどって出る。D257）→ KAMO CUP（最後の1戦）→ 引退（D227）`);
+  say(`${width}px: ${cup} の出走権 → 出るかを聞く（まだ走る → もどって出る。D257）→ ${cup}（最後の1戦）→ 引退（D227）`);
 }
 
 /**
@@ -1445,7 +1445,7 @@ try {
   }
   // 毎時の予想レースと、新しい KAMO CUP（D227）は時計を日ごとに進めるので、日ごとの人数を数えたあとに
   if (!pwaOnly) {
-    if (!tacticsOnly && !kamocupOnly && !morning && !planOnly && !lifeOnly && !sideOnly) {
+    if (!hourlyOnly || process.env.E2E_ONLY === 'hourly') {
       await hourlyFlow(390);
       await hourlyFlow(320);
     }
@@ -1473,8 +1473,8 @@ try {
     if (!hourlyOnly || lifeOnly) await lifeFlows();
     if (!hourlyOnly || planOnly) await plan19Flows();
     if (!hourlyOnly || sideOnly) await side31Flows();
-    if (!hourlyOnly || kamocupOnly || sideOnly) await kamoCupFlow(320, CUP14); // side のときと通しでは、版31の日の KAMO CUP・KAMO DERBY
-    if (!hourlyOnly || kamocupOnly || sideOnly) await kamoCupFlow(390, CUP14);
+    if (!hourlyOnly || kamocupOnly || sideOnly) await kamoCupFlow(320, CUP14); // 通しと side では時計が進んでいて版31（320m）。版30までの 240m は E2E_ONLY=kamocup だけで見る
+    if (!hourlyOnly || kamocupOnly || sideOnly) await kamoCupFlow(390, DERBY14);
   }
   say('完了');
 } catch (e) {
