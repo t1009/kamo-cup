@@ -7,7 +7,17 @@ import { howNest, howPlan } from './how-plan.ts';
 import { howGraded, howLastRace, howRetire } from './how-rules.ts';
 export { eggIntro } from './how-rules.ts';
 import { PRACTICE_RULES } from '../../core/duckpractice.ts';
-import { AIM_RULES, CLASS_COURSES_RULES, GROWTH_PEAK_RULES, LADDER_RULES, PLAN_RULES, RULES_LATEST, rulesFor, YOUNG_RULES } from '../../core/duckrules.ts';
+import {
+  AIM_RULES,
+  CLASS_COURSES_RULES,
+  GROWTH_PEAK_RULES,
+  LADDER_RULES,
+  PLAN_RULES,
+  RULES_LATEST,
+  rulesFor,
+  SIDE_RULES,
+  YOUNG_RULES,
+} from '../../core/duckrules.ts';
 import { WAZA50_RULES } from '../../core/duckwaza.ts';
 import { GRADED_OUT_STREAK, gradedStreakRule } from '../../core/duckretire.ts';
 import { t as tr } from './i18n.ts';
@@ -108,7 +118,9 @@ export function eggTips(date: string): string {
         ? tr('「きたえる」は、陸・水・空から選んだ区間が大きく伸びる。今日の G1 に出る区間なら、G1 でも速くなる')
         : tr('「きたえる」は、苦手な区間が大きく伸びる。「チャンス」の日はもっと伸びる'),
       tr('「格上に挑む」は、相手が強いかわりに、勝てば近道'),
-      tr('前に行くカモが多いレースは「後ろから」、いなければ「前へ」'),
+      rulesFor(date) >= SIDE_RULES
+        ? tr('作戦は、相手の並びと、カモの性格（前が好きか、後ろが好きか）の両方を見て選ぶ')
+        : tr('前に行くカモが多いレースは「後ろから」、いなければ「前へ」'),
       tr('引退すると、得意が決まった卵が巣に残る。重賞・G1 を勝つと星がつく'),
     ];
     return `<ol class="guide"><li>${lines.join('</li><li>')}</li></ol>`;
@@ -272,7 +284,7 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ul class="guide">
           <li><b>未勝利・L</b>: 1着で次のクラスへ。${v16On(date) ? '' : '1・2戦目で勝てば、L をとばして重賞へ（そのときは5戦目までに重賞で勝てないと L に下がります）。'}</li>
           ${howGraded(false, rulesOn(date))}
-          ${v22 ? howLastRace(false) : oldLastRaceJa(date)}${growthLine(date, false)}
+          ${v22 ? howLastRace(false, rulesOn(date)) : oldLastRaceJa(date)}${growthLine(date, false)}
         </ul>
 
         <h2>引退するとき</h2>
@@ -466,7 +478,7 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, date: str
         <ul class="guide">
           <li><b>Maiden and L</b>: a win moves you up.${skipEn(v16)}</li>
           ${howGraded(true, rulesOn(date))}
-          ${v22 ? howLastRace(true) : oldLastRaceEn(date)}${growth}
+          ${v22 ? howLastRace(true, rulesOn(date)) : oldLastRaceEn(date)}${growth}
         </ul>
 
         <h2>When a duck retires</h2>

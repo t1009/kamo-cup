@@ -2,7 +2,7 @@
  * コース（陸・水・空の区間の並びと長さ）と、その日に出るコースの決まり（duckrace.ts から分けた。D374）。
  * 版3でコースが増え（D216）、版5で長さが変わり（D293）、版11で区間の並びの偏りを直すコースを足す（D374）。
  */
-import { CLASS_COURSES_RULES, rulesFor, YOUNG_RULES } from './duckrules.ts';
+import { CLASS_COURSES_RULES, rulesFor, SIDE_RULES, YOUNG_RULES } from './duckrules.ts';
 import { WAZA50_RULES } from './duckwaza.ts';
 
 export type Section = 'run' | 'swim' | 'fly';
@@ -265,21 +265,52 @@ const KAMO_CUP_COURSES: readonly Course[] = [
   { id: 'cup-yunagi', name: 'ゆうなぎコース', note: '最後は水', kinds: ['fly', 'run', 'swim'] as const },
 ].map(({ kinds, ...c }) => ({ ...c, paceLen: CUP_LEG.paceLen, gapUp: CUP_LEG.gapUp, segments: kinds.map((kind) => ({ kind, len: CUP_LEG.len })) }));
 
+/** 版31の、ペースの計算での長さ（m。版31のペースは前にいるカモの数だけで決まるので、どの距離も同じ）と、速さの差をひらく倍率（距離が変わっても、ゴールでの力の差が同じ m になるように、長さに反比例させる）。cupGap は、KAMO CUP（320m）の倍率（240m で 1.5 倍だった前の KAMO CUP と、同じ m の差になるように）。 */
+const STEP = { paceLen: 330, gapMeters: 192, cupGap: 1.1 } as const;
+/** 版31の、その距離のコースを作るときの数。 */
+const stepOf = (total: number): { len: number; paceLen: number; gapUp: number } => ({ len: total, paceLen: STEP.paceLen, gapUp: STEP.gapMeters / total });
+/** 版31のコースの番号（「元の番号-長さm」。前の版の同じ長さのコースは、区間の割合や倍率がちがうので、番号を分ける）。 */
+const renamed = (list: readonly Course[]): Course[] => list.map((c) => ({ ...c, id: `${c.id}m` }));
+/** 版31の距離（m。40m きざみ。D435。持ち主の「40m間隔」「G1は120-240まで」）。 */
+const STEPS = { shortest: 80, short: 120, middle: 160, long: 200, longest: 240 } as const;
+/** 未勝利戦の距離と、L・重賞・G1 の距離。 */
+const STEP_LENS = { maiden: [STEPS.shortest, STEPS.short], graded: [STEPS.short, STEPS.middle, STEPS.long, STEPS.longest] } as const;
+/** 版31の未勝利戦のコース（2区間を12通りと、80m の1区間を3通り）。 */
+const MAIDEN_COURSES_V31: readonly Course[] = renamed([
+  ...STEP_LENS.maiden.flatMap((total) => pairCourses(stepOf(total))),
+  ...soloCourses(stepOf(STEPS.shortest)),
+]);
+/** 版31の L・重賞・G1 と、毎時の予想レースのコース（2区間を24通りと、120m の1区間を3通り）。 */
+const GRADED_COURSES_V31: readonly Course[] = renamed([
+  ...STEP_LENS.graded.flatMap((total) => pairCourses(stepOf(total))),
+  ...soloCourses(stepOf(STEPS.short)),
+]);
+/** 最後の区間の説明。 */
+const LAST_NOTE: Record<Section, string> = { run: '最後は陸', swim: '最後は水', fly: '最後は空' };
+/** 版31の KAMO CUP のコース（80m を4つで 320m。3つの区間を走ったあと、はじめの区間にもう一度もどる。D435）。 */
+const KAMO_CUP_COURSES_V31: readonly Course[] = KAMO_CUP_COURSES.map((c) => {
+  const first = c.segments[0]!;
+  return { ...c, id: `${c.id}-long`, note: LAST_NOTE[first.kind], gapUp: STEP.cupGap, segments: [...c.segments, first] };
+});
+
 /** ペースの計算での、コースの長さ（m。版14の短いコースは、前のコースの長さに読みかえる。ほかは全長のまま。D390）。 */
 export const paceLength = (course: Course): number => course.paceLen ?? courseLength(course);
 /** コースを名前の番号で引く（前のコース・版5の距離のちがうコース・版11で足したコース・版14のクラスごとのコースと KAMO CUP のコース。D293・D374・D390）。 */
 export function courseById(id: string): Course | undefined {
-  return [ALL_COURSES, BALANCED_COURSES, MAIDEN_COURSES_V22, GRADED_COURSES_V22, KAMO_CUP_COURSES].flat().find((c) => c.id === id);
+  return [ALL_COURSES, BALANCED_COURSES, MAIDEN_COURSES_V22, GRADED_COURSES_V22, KAMO_CUP_COURSES, MAIDEN_COURSES_V31, GRADED_COURSES_V31, KAMO_CUP_COURSES_V31]
+    .flat()
+    .find((c) => c.id === id);
 }
 /** 増えたコースが出る決まりの版（D216）。 */
 const MORE_COURSES_RULES = 3;
 /** 偏りを直すコースが出る決まりの版（わざ50種類と同じ版11。D374）。 */
 const BALANCED_COURSES_RULES = WAZA50_RULES;
 /**
- * その日（卵の日）のレース表に出るコース（版3・版5・版11・版14・版22で変わる。前の版の日は前のコースのまま、今日までの記録の再現が変わらない）。
+ * その日（卵の日）のレース表に出るコース（版3・版5・版11・版14・版22・版31で変わる。前の版の日は前のコースのまま、今日までの記録の再現が変わらない）。
  * @param stage カモのクラス（版14は、未勝利戦だけ短い。省くと、L・重賞・G1 と毎時の予想レースのコース）
  */
 export function coursesFor(date: string, stage?: string): readonly Course[] {
+  if (rulesFor(date) >= SIDE_RULES) return stage === 'maiden' ? MAIDEN_COURSES_V31 : GRADED_COURSES_V31;
   if (rulesFor(date) >= YOUNG_RULES) return stage === 'maiden' ? MAIDEN_COURSES_V22 : GRADED_COURSES_V22;
   if (rulesFor(date) >= CLASS_COURSES_RULES) return stage === 'maiden' ? MAIDEN_COURSES : GRADED_COURSES;
   if (rulesFor(date) >= BALANCED_COURSES_RULES) return BALANCED_COURSES;
@@ -287,8 +318,9 @@ export function coursesFor(date: string, stage?: string): readonly Course[] {
   return rulesFor(date) >= MORE_COURSES_RULES ? ALL_COURSES : COURSES;
 }
 
-/** その日（卵の日）の KAMO CUP（G1 を勝ったカモの最後の1戦）に出るコース。版12までは、その日のいつものコース。 */
-export function kamoCupCoursesFor(date: string): readonly Course[] {
+/** その日（卵の日）の最後の1戦（G1 を勝ったカモの KAMO CUP か KAMO DERBY）に出るコース。版12までは、その日のいつものコース。版31からは、KAMO CUP だけ長い。 */
+export function kamoCupCoursesFor(date: string, derby = false): readonly Course[] {
+  if (rulesFor(date) >= SIDE_RULES && !derby) return KAMO_CUP_COURSES_V31;
   return rulesFor(date) >= CLASS_COURSES_RULES ? KAMO_CUP_COURSES : coursesFor(date);
 }
 

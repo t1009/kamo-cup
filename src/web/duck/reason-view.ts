@@ -79,6 +79,10 @@ const PART_NAME: Record<FormPart, string> = {
   weather: '得意な天気',
   polish: 'G1 の仕上げ',
   luck: '運',
+  light: '体の軽さ',
+  practice: 'はかどった練習',
+  fire: '燃える気持ち',
+  bake: '大化け',
 };
 
 /** 今日の出来の中身（「よかった：やる気（絶好調）　悪かった：運」。D418）。 */
@@ -92,6 +96,9 @@ function partsText({ parts, motivation }: Pick<PlaceReason, 'parts' | 'motivatio
   return said.filter(Boolean).join('<br>') || tr('とくに変わったことはなし');
 }
 
+/** 走ったところが性格に合ったか（版31。D435）。まんなかを走った日は言わない。 */
+const SUIT_TEXT = { 1: '性格に合う走りだった', 0: '前でも後ろでも走れる性格', '-1': '性格に合わない走りだった' } as const;
+
 /** スタミナの行の説明: 育ててつく決まりの卵と、前の決まりの卵（D428）。 */
 const STAMINA_NOTE = { grows: '終わりまで速さを保つ力。「きたえる」か、格上や G1 に挑むとつく', fixed: '終わりまで速さを保つ力' } as const;
 
@@ -104,6 +111,7 @@ export function placeRowsHtml(r: PlaceReason, course: Course): string {
   const tactic = [
     tr('{t}（{w}）で走った', { t: tr(TACTIC_LABEL[r.ran]), w: tr(TACTIC_PLAIN[r.ran]) }),
     tr(paceReview(r.pace, r.hold)),
+    r.suits !== undefined && tr(SUIT_TEXT[r.suits]),
     r.stamina && tr(r.stamina),
   ];
   return `<div class="why"><div class="small muted">${tr('{n}羽の中で', { n: r.size })}</div>

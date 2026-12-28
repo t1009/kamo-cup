@@ -19,8 +19,13 @@ const bakeText = (s: Section): string => tr('{s}が、ふつうの何倍も伸�
 /** 調教のあとの、大化けの知らせ（起きなければ空）。s はきたえた区間（区間の調教でなければ null）。 */
 export function bakeHtml(c: Career, plan: Plan | undefined, s: Section | null): string {
   if (s === null || !bakesIn(c, { plan, training: s })) return '';
+  return bakeBox(bakeText(s));
+}
+
+/** 大化けの絵（メーターが5段を突き抜ける）と、そのわけの枠。 */
+export function bakeBox(text: string): string {
   const frames = BAKE_FRAMES.map((x) => px(x, BAKE_SCALE)).join('');
-  return `<div class="bake-box" data-bake><span class="bake-meter" aria-hidden="true">${frames}</span><b class="dot">${tr('大化け！')}</b><span class="small">${bakeText(s)}</span></div>`;
+  return `<div class="bake-box" data-bake><span class="bake-meter" aria-hidden="true">${frames}</span><b class="dot">${tr('大化け！')}</b><span class="small">${text}</span></div>`;
 }
 
 /** 知らせの枠（金色）。 */

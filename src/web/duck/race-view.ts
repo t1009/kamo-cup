@@ -115,7 +115,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const events = withoutWorry(o.result.events, effects);
   const course = o.course;
   const bounds = boundaries(course);
-  // 全長とゴールの位置（D293。版5からはコースによって 240〜420m。版14からは 60〜240m。D390）
+  // 全長とゴールの位置（D293。版5からはコースによって 240〜420m。版14からは 60〜240m、版31の KAMO CUP は 320m。D390・D435）
   const RACE_LEN = courseLength(course);
   // 1m のドット数（短いコースほど大きい）と、足を動かす速さ（ゆっくり流すぶん、速く動かす）
   const PX = dotsPerM(course);

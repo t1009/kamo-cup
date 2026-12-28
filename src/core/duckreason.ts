@@ -6,7 +6,6 @@
 import { courseLength } from './duckcourse.ts';
 import { ranInstead, sectionRanks, worstSection } from './duckmemo.ts';
 import {
-  isCloser,
   likesWeather,
   SECTION_LABEL,
   SECTIONS,
@@ -28,8 +27,9 @@ import { PLAN_EFFECT } from './duckplanrules.ts';
 import { raceStories, type Story } from './duckracestory.ts';
 import { CAUSE, FACT, OUTCLASSED, PACE_MISS, SLOWED_BY, STORY, STRONG_HEAD, TIP, type CauseKey, type FactKey, type TipKey } from './duckreasonwords.ts';
 import { sprintHold } from './duckpace.ts';
-import { STAMINA_RULES } from './duckrules.ts';
-import { isFront } from './ducktactic.ts';
+import { SIDE_RULES, STAMINA_RULES } from './duckrules.ts';
+import { sideLevel, type Suit } from './ducklean.ts';
+import { isCloser, isFront } from './ducktactic.ts';
 
 /** 出走したカモの中で、よかった・ふつう・悪かった。 */
 export type ReasonLevel = 'good' | 'mid' | 'bad';
@@ -44,8 +44,10 @@ export interface NextStep {
   section?: Section;
   rank?: number;
 }
-/** 今日の出来のもと: やる気・エサ・練習の疲れ・得意な天気・G1 の仕上げ・毎回変わる運（わざの分は、出走前のわざの説明にあるので入れない）。 */
-export type FormPart = 'mood' | 'food' | 'tired' | 'weather' | 'polish' | 'luck';
+/** 今日の出来のもと: やる気・エサ・練習の疲れ・得意な天気・G1 の仕上げ・毎回変わる運と、版31の今日の出来事（体が軽い・いい練習・強い相手に燃えた・大化け。D434）。わざの分は、出走前のわざの説明にあるので入れない。 */
+export type FormPart = 'mood' | 'food' | 'tired' | 'weather' | 'polish' | 'luck' | EventPart;
+/** 今日の出来をよくした出来事。 */
+export type EventPart = 'light' | 'practice' | 'fire' | 'bake';
 /** 着順のわけ。 */
 export interface PlaceReason {
   size: number;
@@ -62,9 +64,13 @@ export interface PlaceReason {
   motivation: Motivation;
   /** 作戦がペースに合ったか。 */
   tactic: ReasonLevel;
+  /** 走ったところが、性格に合ったか（版31から。まんなかを走ったときと、前の版では、なし。D435）。 */
+  suits?: Suit;
   /** 本当に走った作戦（忘れたときは、かわりに走った作戦）。 */
   ran: Tactic;
   pace: Pace;
+  /** 走るところと性格の読み合いの決まりか（版31から）。 */
+  sided: boolean;
   /** 短い距離のハイペースで、前が残った割合（0〜1。D425）。 */
   hold: number;
   /** スタミナのふりかえり（なければ空）。 */
@@ -91,6 +97,8 @@ export interface ReasonMore {
   foodCond?: number;
   /** 調子のうち、G1 の仕上げでもらった分（D415）。 */
   polish?: number;
+  /** 今日の出来をよくした出来事（版31。D434）。 */
+  event?: EventPart;
   /** 決まりの版（短い距離のハイペースで、前が残るか。D425）。なければ、残らない。 */
   rules?: number;
 }
@@ -146,10 +154,11 @@ function tacticLevel(tactic: Tactic, pace: Pace, hold: number): ReasonLevel {
 const WIN_BY_POWER: Record<ReasonLevel, FactKey> = { good: 'winBoth', mid: 'winPower', bad: 'winPowerOnly' };
 
 /** 勝ったわけ。 */
-function winFact(power: ReasonLevel, form: ReasonLevel, tactic: ReasonLevel): FactKey {
+function winFact(power: ReasonLevel, form: ReasonLevel, { tactic, suits }: Pick<PlaceReason, 'tactic' | 'suits'>): FactKey {
   if (power === 'good') return WIN_BY_POWER[form];
   if (form === 'good') return 'winForm';
-  return tactic === 'good' ? 'winTactic' : 'winLuck';
+  if (tactic !== 'good') return 'winLuck';
+  return suits === 1 ? 'winSuited' : 'winTactic';
 }
 
 /** 力が足りないカモのわけ（上位に入れたら、足りないとだけは言わない）。 */
@@ -187,14 +196,17 @@ function findCause(lost: Lost): CauseKey | undefined {
   const {
     result,
     me,
-    base: { tactic, stamina },
+    base: { tactic, stamina, suits },
   } = lost;
   const mine = result.effects.filter((x) => x.i === me);
   if (mine.some((x) => x.kind === 'trip')) return 'trip';
   if (mine.some((x) => slowedByEffect(x))) return 'slowed';
   const late = result.events.some((x) => x.i === me && x.text.includes(LATE_TALK));
   if (late && sectionLevel(lost, 0) !== 'good') return 'late';
-  if (tactic === 'bad') return ranInstead(result, me) ? 'forgot' : 'tactic';
+  if (tactic === 'bad') {
+    if (suits === -1) return ranInstead(result, me) ? 'forgotSuit' : 'unsuited';
+    return ranInstead(result, me) ? 'forgot' : 'tactic';
+  }
   if ((result.spentAt?.[me] ?? -1) >= 0) return 'faded';
   if (!stamina.includes(UNSPENT_TALK)) return undefined;
   return (result.walled?.[me] ?? 0) > 0 ? 'walled' : 'unspent';
@@ -204,10 +216,15 @@ function findCause(lost: Lost): CauseKey | undefined {
 type ReasonResult = Pick<RaceResult, 'order' | 'pace' | 'effects' | 'events' | 'forgot' | 'forgotAs' | 'staminaLeft' | 'spentAt' | 'walled'> &
   Partial<Pick<RaceResult, 'splits' | 'table'>>;
 
+/** 最後の直線のわけ。 */
+const END_CAUSES: ReadonlySet<CauseKey> = new Set(['faded', 'walled', 'unspent']);
 /** レースの中のわけごとの、次の一手（最後の直線のわけは、走った作戦の逆のほうをすすめる）。 */
-function causeTip(cause: CauseKey, ran: Tactic): TipKey {
-  if (cause === 'forgot') return 'forgot';
-  if (cause === 'tactic') return 'pace';
+function causeTip(cause: CauseKey, { ran, suits, sided }: Pick<PlaceReason, 'ran' | 'suits' | 'sided'>): TipKey {
+  if (cause === 'forgot' || cause === 'forgotSuit') return 'forgot';
+  if (cause === 'unsuited') return isFront(ran) ? 'suitBack' : 'suitFront';
+  if (cause === 'tactic') return sided ? 'crowd' : 'pace';
+  // 性格に合うところを走ったのに、逆をすすめない（版31）
+  if (suits === 1 && END_CAUSES.has(cause)) return 'keep';
   if (cause === 'faded') return isFront(ran) ? 'back' : 'keep';
   if (cause === 'walled' || cause === 'unspent') return isCloser(ran) ? 'front' : 'keep';
   return 'accident';
@@ -261,11 +278,13 @@ function formParts(field: readonly Entrant[], me: number, weather: Weather, more
   const found: [FormPart, boolean, boolean][] = [
     ['mood', mood > 0, mood < 0],
     ['food', food > 0, food < 0],
-    ['tired', false, more.drilled === true],
+    // いい練習や大化けの日は、疲れよりずっと速くなっている（D434）
+    ['tired', false, more.drilled === true && !more.event],
     ['weather', likesWeather(mine.ability, weather), false],
     ['polish', (more.polish ?? 0) > 0, false],
     ['luck', luck > LUCK_SHOWN, luck < -LUCK_SHOWN],
   ];
+  if (more.event) found.unshift([more.event, true, false]);
   return { good: found.filter((x) => x[1]).map((x) => x[0]), bad: found.filter((x) => x[2]).map((x) => x[0]) };
 }
 
@@ -298,11 +317,11 @@ const headOf = (power: ReasonRank): string => (power.level === 'good' ? STRONG_H
 /** 力も調子も悪くないのに負けたときの、レースの中のわけ（転んだ・作戦・最後の直線）。なければ undefined。 */
 function causeReason(lost: Lost): Found | undefined {
   const { result, me, course, training, base } = lost;
-  const { power, form, ran, pace, seed } = base;
+  const { power, form, pace, seed } = base;
   if (power.level === 'bad' || form.level === 'bad') return undefined;
   const cause = findCause(lost);
   if (!cause) return undefined;
-  const key = causeTip(cause, ran);
+  const key = causeTip(cause, base);
   const train = key === 'keep' && power.level !== 'good' ? slowestStep(result, me, course, training) : undefined;
   return {
     fact: headOf(power) + pick([CAUSE[cause], ...causeDetail(cause, result, me, pace)], seed),
@@ -355,14 +374,13 @@ function stateReason(lost: Lost): Found {
 function tacticRow(
   result: ReasonResult,
   me: number,
-  { place, ran, hold }: Pick<PlaceReason, 'ran' | 'hold'> & { place: number },
+  { place, ran, level }: { place: number; ran: Tactic; level: ReasonLevel },
 ): Pick<PlaceReason, 'tactic' | 'stamina'> {
   const walled = (result.walled?.[me] ?? 0) > 0;
   const said = staminaReview(result.staminaLeft?.[me] ?? 0, result.spentAt?.[me] ?? -1, place, walled);
   // 勝ったレースでは、うまくいかなかった話（ばてた など）をしない（D403）
   const won = place === 1 && BAD_END_TALK.some((x) => said.includes(x));
   const stamina = won || (isFront(ran) && !walled && said.includes(UNSPENT_TALK)) ? '' : said;
-  const level = tacticLevel(ran, result.pace ?? 'mid', hold);
   const failed = place > 1 && BAD_END_TALK.some((x) => stamina.includes(x));
   return { stamina, tactic: level === 'good' && failed ? 'mid' : level };
 }
@@ -393,7 +411,10 @@ export function placeReason(
   const pace = result.pace ?? 'mid';
   const place = result.order.indexOf(me) + 1;
   const motivation = more.motivation ?? 0;
-  const hold = sprintHold(more.rules ?? 0, total);
+  // 版31（D435）: 短い距離で前が残る決まりは、走るところと性格の読み合いに置きかわった
+  const sided = (more.rules ?? 0) >= SIDE_RULES;
+  const hold = sided ? 0 : sprintHold(more.rules ?? 0, total);
+  const run = sided ? sideLevel({ ran, pace, ability: field[me]!.ability, course, lengthM: total }) : { level: tacticLevel(ran, pace, hold) };
   const base = {
     size: field.length,
     power,
@@ -405,7 +426,9 @@ export function placeReason(
     staminaGrows: (more.rules ?? 0) >= STAMINA_RULES,
     parts: formParts(field, me, weather, more),
     motivation,
-    ...tacticRow(result, me, { place, ran, hold }),
+    ...tacticRow(result, me, { place, ran, level: run.level }),
+    ...('suits' in run ? { suits: run.suits } : {}),
+    sided,
     ran,
     pace,
     hold,
@@ -414,7 +437,7 @@ export function placeReason(
   };
   // 覚醒したレースは、いつもそのことを言う（D418）
   if (result.effects.some((x) => x.i === me && x.kind === 'awake')) return { ...base, stamina: '', ...awakeReason(place) };
-  if (place === 1) return { ...base, fact: FACT[byPolish({ more, forms, me }) ? 'winPolish' : winFact(power.level, form.level, base.tactic)] };
+  if (place === 1) return { ...base, fact: FACT[byPolish({ more, forms, me }) ? 'winPolish' : winFact(power.level, form.level, base)] };
   const lost: Lost = { field, result, me, course, training, more, powers, forms, base };
   return { ...base, ...(causeReason(lost) ?? stateReason(lost)) };
 }

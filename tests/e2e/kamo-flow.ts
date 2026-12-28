@@ -15,6 +15,8 @@ import type { Page } from 'playwright';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { kamoKey } from '../../src/server/kamo.ts';
+import { side31Flows } from './side31.ts';
+import { reloadOnceFlow } from './reload-once.ts';
 import { assertPortFree, offlineAndBack, waitServerUp } from './back-online.ts';
 import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
 import { countsFlow } from './counts.ts';
@@ -916,7 +918,7 @@ async function cupFlow(width: number, n: number): Promise<void> {
  * KAMO CUP は、出走権をとったカモの最後の1戦（D227）: 版3の日に、G1 を勝つ手順をサーバーに送っておき（手順は core で探す）、
  * 画面で「次のレースへ」→ 出るかを聞くダイアログ（D257）→「まだ走る」ならいつもの札（出走権は残る）→ もどって「KAMO CUP に出る」
  * → 出走前の見出し「KAMO CUP（最後の1戦）」と10羽の出走表 → 出走 → 結果 → 引退（読み当て）。
- * @param day 試す日への進め方と、その日だけの確かめ（240m の3コースの日は CUP14。D390）
+ * @param day 試す日への進め方と、その日だけの確かめ（3コースの日は CUP14。D390）
  */
 async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void> {
   await day.go();
@@ -1405,12 +1407,13 @@ try {
   const tacticsOnly = process.env.E2E_ONLY === 'tactics';
   // E2E_ONLY=kamocup は、KAMO CUP の出走権とダイアログ（D227・D257）だけ
   const kamocupOnly = process.env.E2E_ONLY === 'kamocup';
-  const [morning = false, planOnly = false, lifeOnly = false] = ['morning', 'plan', 'life'].map((x) => process.env.E2E_ONLY === x); // plan は、3枚の札と巣の卵（D396・D397）だけ。life は「競走ガモに生まれたら」（D430）だけ
-  const hourlyOnly = process.env.E2E_ONLY === 'hourly' || tacticsOnly || kamocupOnly || morning || planOnly || lifeOnly;
+  const [morning = false, planOnly = false, lifeOnly = false, sideOnly = false] = ['morning', 'plan', 'life', 'side'].map((x) => process.env.E2E_ONLY === x); // plan は、3枚の札と巣の卵（D396・D397）だけ。life は「競走ガモに生まれたら」（D430）だけ。side は、版31の作戦の盤と出来事（D434・D435）だけ
+  const hourlyOnly = process.env.E2E_ONLY === 'hourly' || tacticsOnly || kamocupOnly || morning || planOnly || lifeOnly || sideOnly;
   if (!hourlyOnly) {
     await wideFlow();
     await pwaFlow(390);
     await pwaFlow(320);
+    await reloadOnceFlow();
   }
   if (!pwaOnly && !hourlyOnly && process.env.E2E_ONLY !== 'cup' && process.env.E2E_ONLY !== 'watch') {
     await play(390);
@@ -1442,7 +1445,7 @@ try {
   }
   // 毎時の予想レースと、新しい KAMO CUP（D227）は時計を日ごとに進めるので、日ごとの人数を数えたあとに
   if (!pwaOnly) {
-    if (!tacticsOnly && !kamocupOnly && !morning && !planOnly && !lifeOnly) {
+    if (!tacticsOnly && !kamocupOnly && !morning && !planOnly && !lifeOnly && !sideOnly) {
       await hourlyFlow(390);
       await hourlyFlow(320);
     }
@@ -1469,8 +1472,9 @@ try {
     }
     if (!hourlyOnly || lifeOnly) await lifeFlows();
     if (!hourlyOnly || planOnly) await plan19Flows();
-    if (!hourlyOnly || kamocupOnly) await kamoCupFlow(320, CUP14);
-    if (!hourlyOnly || kamocupOnly) await kamoCupFlow(390, CUP14);
+    if (!hourlyOnly || sideOnly) await side31Flows();
+    if (!hourlyOnly || kamocupOnly || sideOnly) await kamoCupFlow(320, CUP14); // side のときと通しでは、版31の日の KAMO CUP・KAMO DERBY
+    if (!hourlyOnly || kamocupOnly || sideOnly) await kamoCupFlow(390, CUP14);
   }
   say('完了');
 } catch (e) {

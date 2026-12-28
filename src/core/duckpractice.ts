@@ -19,10 +19,10 @@ export type Practice = { kind: 'kotsu'; section: Sec } | { kind: 'awase'; pick: 
  */
 export const PRACTICE = { sureAfter: 1, chance: 0.25, kotsuShare: 0.6, kotsuGrow: 5, awaseGrow: 2.5 } as const;
 
-/** この1戦の前に起きる出来事（なければ null）。races は走った数、weakest はいちばん苦手な区間、random は決まった種の乱数。 */
-export function pickPractice(races: number, weakest: Sec, random: () => number): Practice | null {
+/** この1戦の前に起きる出来事（なければ null）。races は走った数、weakest はいちばん苦手な区間、random は決まった種の乱数、chance は起きる見込み（版31からは少ない。D434）。 */
+export function pickPractice(races: number, weakest: Sec, random: () => number, chance: number = PRACTICE.chance): Practice | null {
   if (races < PRACTICE.sureAfter) return null;
-  const happens = random() < PRACTICE.chance || races === PRACTICE.sureAfter;
+  const happens = random() < chance || races === PRACTICE.sureAfter;
   if (!happens) return null;
   return random() < PRACTICE.kotsuShare ? { kind: 'kotsu', section: weakest } : { kind: 'awase', pick: random() };
 }

@@ -3,6 +3,7 @@
  * レース・調教・エサを別々に選ぶのをやめて、「勝ちにいく・きたえる・格上に挑む」から1枚を選ぶ。札の中身（どのレース・調教・エサか）はここで決める。
  * 画面とサーバーが同じ計算をするので、画面は選んだ札の手順（TurnChoice）をそのまま送り、サーバーは同じ中身かを確かめる。
  */
+import type { Side } from './duckside.ts';
 import { autoFood, autoOption, foodKnowledge, FOOD_STREAK_MAX } from './duckauto.ts';
 import { starsOf, weakest, type Stars } from './ducknest.ts';
 import { DERBY_CUP, isDerby } from './duckyoung.ts';
@@ -36,7 +37,7 @@ import type { Plan } from './duckplanrules.ts';
 import { tailRun } from './streak.ts';
 import { hasTrio, TRIO_GRADES } from './duckgrades.ts';
 import { g1Run, isG1 } from './duckg1run.ts';
-import { AIM_RULES, PLAN_RULES, QUALIFY_RULES } from './duckrules.ts';
+import { AIM_RULES, PLAN_RULES, QUALIFY_RULES, SIDE_RULES } from './duckrules.ts';
 
 /** 出走前の札の1枚。 */
 export interface PlanCard {
@@ -169,7 +170,7 @@ export interface CardGain {
 export type Tired = 'little' | 'half' | 'below';
 /**
  * クラスごとの、きたえる日の勝つ見こみ（D429）。「勝ちにいく」と「きたえる」を同じ場面で走らせた勝率から（docs/sample/d429/gap.mts。相手の強さや疲れを変えたら、測り直す）。
- * 版29: 未勝利 45% → 24%・L 35% → 16%・重賞 35% → 14%・G1 のクラス 30% → 22%。版24: 41% → 20%・38% → 11%・29% → 9%・26% → 14%。
+ * 版31: 未勝利 45% → 26%・L 29% → 15%・重賞 27% → 11%・G1 のクラス 21% → 16%（言葉は版29と同じでよい）。版29: 未勝利 45% → 24%・L 35% → 16%・重賞 35% → 14%・G1 のクラス 30% → 22%。版24: 41% → 20%・38% → 11%・29% → 9%・26% → 14%。
  */
 const TIRED: Partial<Record<Stage, Tired>> = { maiden: 'half', yosen: 'half', junkessho: 'below', kessho: 'little' };
 const TIRED_V24: Partial<Record<Stage, Tired>> = { maiden: 'half', yosen: 'below', junkessho: 'below', kessho: 'half' };
@@ -215,17 +216,17 @@ export function cardGain(c: Career, card: PlanCard): CardGain {
 
 /** 作戦のボタン: 前へ・まんなか・後ろから。 */
 export interface TacticChoice {
-  side: 'front' | 'middle' | 'back';
+  side: Side;
   tactic: Tactic;
 }
 
 /**
- * 作戦のボタン（6つの作戦から、場面に合うものを3つに）。大逃げは、残る条件が3つともそろったときだけ、いちばん前に足す。
+ * 作戦のボタン（6つの作戦から、場面に合うものを3つに）。大逃げは、残る条件が3つともそろったときだけ、いちばん前に足す（版31からは出さない。どこを走るとよいかを、相手の並びと性格から自分で読む。D435）。
  * @param rivals 自分のほかのカモの作戦
  */
-export function tacticChoices(rivals: readonly (Tactic | undefined)[], course: Course): TacticChoice[] {
+export function tacticChoices(rivals: readonly (Tactic | undefined)[], course: Course, rules: number): TacticChoice[] {
   const fronts = rivals.filter((t) => isFront(t)).length;
-  const dash = oonigeChecks(rivals, course).every(Boolean);
+  const dash = rules < SIDE_RULES && oonigeChecks(rivals, course).every(Boolean);
   return [
     ...(dash ? [{ side: 'front', tactic: 'oonige' } as const] : []),
     { side: 'front', tactic: fronts === 0 ? 'nige' : 'senko' },

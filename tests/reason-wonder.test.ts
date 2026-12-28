@@ -31,6 +31,8 @@ const duck = (power: number, cond: number, swing: number, me = false): Entrant =
   tactic: 'jizai',
   ...(me ? { isPlayer: true } : {}),
 });
+/** 結果のひとこと（版26の卵。陸を練習して3着）。 */
+const news = (marks: { awake?: true; bake?: true }, retired = false): string => growthNews({ training: 'run', place: 3, ...marks }, retired, WONDER_RULES);
 /** 自分（力 power・調子 cond・運 swing）が、同じくらいのカモ5羽と走って place 着だったわけ。 */
 function why(mine: { power?: number; cond: number; swing: number }, place: number, more: ReasonMore = {}, effects: RaceResult['effects'] = []): PlaceReason {
   const field = [duck(mine.power ?? 5, mine.cond, mine.swing, true), ...[4, 4.5, 5, 5.5, 6].map((power) => duck(power, 0, 0))];
@@ -139,15 +141,15 @@ describe('裏切りの知らせ（D418）', () => {
   });
 
   it('結果の画面でも、覚醒と大化けをふりかえる', () => {
-    expect(growthNews({ training: 'run', awake: true }, false)).toContain('この力は、引退まで残る');
-    expect(growthNews({ training: 'run', bake: true }, false)).toContain('陸が、ふつうの何倍も伸びた');
-    expect(growthNews({ training: 'run' }, false)).toBe('');
+    expect(news({ awake: true })).toContain('この力は、引退まで残る');
+    expect(news({ bake: true })).toContain('陸が、ふつうの何倍も伸びた');
+    expect(news({})).toBe('');
   });
 
   it('引退が決まったレースの覚醒では、これからの話をしない', () => {
-    const news = growthNews({ training: 'run', awake: true }, true);
-    expect(news).toContain('覚醒した！');
-    expect(news).not.toContain('引退まで残る');
+    const text = news({ awake: true }, true);
+    expect(text).toContain('覚醒した！');
+    expect(text).not.toContain('引退まで残る');
   });
 
   it('覚醒の実況は、名前をつけても英語の文になる', () => {

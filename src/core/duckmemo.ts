@@ -27,6 +27,7 @@ import {
   trainedSection,
 } from './duckrace.ts';
 import { RACES_PER_TRUST, type Plan } from './duckplanrules.ts';
+import type { SideClue } from './ducklean.ts';
 import { SIX_TACTICS_RULES } from './ducktactic.ts';
 import { WAZA50_RULES } from './duckwaza.ts';
 
@@ -48,6 +49,8 @@ export interface Clues {
   place?: number;
   /** このレースの前に、コツの日で「苦手」と教わった区間（D393）。 */
   weak?: Section;
+  /** 前か後ろを走ってみて、性格に合ったか（版31。D435）。 */
+  ran?: SideClue;
   /** 実況や調教のひとことで見えた性格。 */
   traits?: Quirk[];
   /** 実況で見えた気質（-1 は左の端、+1 は右の端）。 */
@@ -55,8 +58,8 @@ export interface Clues {
 }
 
 export interface Memo {
-  /** sure は、手がかりがたまって、◎を言い切ってよいか（△は見ない。D417）。 */
-  sections: Record<Section, { grade: Grade; notes: string[]; sure: boolean }>;
+  /** average は、手がかりの点の平均（印より細かい。札どうしをくらべるのに使う。D434）。sure は、手がかりがたまって、◎を言い切ってよいか（△は見ない。D417）。 */
+  sections: Record<Section, { grade: Grade; notes: string[]; sure: boolean; average?: number }>;
   weather: Record<Weather, { grade: Grade; places: number[] }>;
   /** 見えた性格と、見えた回数（多い順）。 */
   traits: { trait: Quirk; count: number }[];
@@ -116,6 +119,9 @@ export function trustOf(races: readonly { training: Training; plan?: Plan }[]): 
   return Math.min(TRUST_MAX, races.filter((r) => r.training === 'fureai').length);
 }
 
+/** 読めた区間だけに、点の平均をつける。 */
+const averagePart = (mark: Grade, average: number | null): { average?: number } => (mark === '？' || average === null ? {} : { average });
+
 /**
  * これまでの手がかりから、読みメモを作る。trust（信頼）が低いうちは、印や性格をまだ出さない（手がかりの文は出す。D196）。
  * コツの日に「苦手」と教わった区間（weakNow は、いまから走るレースの前に教わった分）は、信頼がなくても「苦手」と書く（D393。画面で言い切ったことが、メモで「？」のままだった）。
@@ -159,10 +165,14 @@ export function readMemo(history: readonly Clues[], trust: number, weakNow?: Sec
       notes[s].push(`${no}、${SECTION_LABEL[s]}の区間は${n}羽中${rank}番目${trained ? '（調教した区間）' : ''}`);
     });
   });
-  const grade = (s: Section): Grade => {
+  /** 区間の点の平均（手がかりがなければ null）。 */
+  const averageOf = (s: Section): number | null => {
     const xs = told.has(s) ? [...score[s], TOLD_WEAK_SCORE] : score[s];
-    if (!xs.length || races[s].size < SECTION_MIN_RACES || trust < TRUST_FOR.sections) return told.has(s) ? '△' : '？';
-    const avg = xs.reduce((a, b) => a + b, 0) / xs.length;
+    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+  };
+  const grade = (s: Section): Grade => {
+    const avg = averageOf(s);
+    if (avg === null || races[s].size < SECTION_MIN_RACES || trust < TRUST_FOR.sections) return told.has(s) ? '△' : '？';
     return avg >= SECTION_GRADE.good ? '◎' : avg >= SECTION_GRADE.ok ? '○' : '△';
   };
   const weather = {} as Memo['weather'];
@@ -179,7 +189,15 @@ export function readMemo(history: readonly Clues[], trust: number, weakNow?: Sec
     };
   }
   const sections = {} as Memo['sections'];
-  for (const s of SECTIONS) sections[s] = { grade: grade(s), notes: notes[s].slice(-NOTES_MAX), sure: races[s].size >= SURE_RACES };
+  for (const s of SECTIONS) {
+    const [mark, average] = [grade(s), averageOf(s)];
+    sections[s] = {
+      grade: mark,
+      notes: notes[s].slice(-NOTES_MAX),
+      sure: races[s].size >= SURE_RACES,
+      ...averagePart(mark, average),
+    };
+  }
   const counts = new Map<Quirk, number>();
   const deep = trust >= TRUST_FOR.traits;
   if (deep) for (const h of history) for (const q of h.traits ?? []) counts.set(q, (counts.get(q) ?? 0) + 1);
@@ -241,6 +259,12 @@ function lengthWhy(memo: Memo, course: Course): string {
   return top.length === 1 ? `いちばん長いのは${named}` : `${named}が同じ長さ`;
 }
 
+/** 天気のメモの分の、合いそう度（まだ分からなければ 0）。 */
+export function weatherFit(memo: Memo, weather: Weather): number {
+  const { grade } = memo.weather[weather];
+  return grade === '？' ? 0 : VALUE[grade] * WEATHER_WEIGHT;
+}
+
 /** 読みメモから見た、レースの合いそう度（区間の長さで重みをつける）。 */
 export function optionFit(memo: Memo, o: RaceOption): Fit {
   let known = 0;
@@ -252,10 +276,9 @@ export function optionFit(memo: Memo, o: RaceOption): Fit {
     sum += VALUE[gr] * g.len;
   }
   const w = memo.weather[o.weather].grade;
-  const weatherBonus = w === '？' ? 0 : VALUE[w] * WEATHER_WEIGHT;
   if (known < FIT_KNOWN_MIN && w === '？')
     return { label: 'まだ分からない', mark: '？', why: memo.sectionsLocked ? 'ふれあうで信頼を1にすると出る' : 'まだ手がかりが少ない' };
-  const v = (known ? sum / known : 0) * (known / courseLength(o.course)) + weatherBonus;
+  const v = (known ? sum / known : 0) * (known / courseLength(o.course)) + weatherFit(memo, o.weather);
   const why = `${lengthWhy(memo, o.course)}、${WEATHER_LABEL[o.weather]}（メモ ${w}）`;
   if (v >= FIT_GOOD) return { label: '合いそう', mark: '◎', why };
   if (v >= 0) return { label: 'ふつう', mark: '○', why };

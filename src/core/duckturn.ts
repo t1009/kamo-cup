@@ -52,14 +52,16 @@ import {
   type Training,
   type Weather,
 } from './duckrace.ts';
-import { sectionRanks, type Clues } from './duckmemo.ts';
+import { ranInstead, sectionRanks, type Clues } from './duckmemo.ts';
+import { sideClue } from './ducklean.ts';
 import { cupWinHead } from './duckcup.ts';
 import { bestWinHead, honorHead, MAIDEN_HEAD } from './duckhead.ts';
 import { isPlanned } from './duckplan.ts';
 import { planCond, type Plan } from './duckplanrules.ts';
-import { PLAN_RULES, YOUNG_RULES } from './duckrules.ts';
+import { PLAN_RULES, SIDE_RULES, YOUNG_RULES } from './duckrules.ts';
 import { polishCond } from './duckgoal.ts';
 import { reachesG1 } from './duckgrades.ts';
+import { eventCond, planEvent } from './duckluck.ts';
 import { awakens } from './duckwonder.ts';
 import type { Course } from './duckrace.ts';
 
@@ -150,6 +152,17 @@ export function trainKotsu(c: Career, key: string, t: Training, mark: '◎' | '�
   return { kotsu: { waza: kw, count }, learnedNow: null, ready: { ...c, kotsu: { ...(c.kotsu ?? {}), [kw]: count } } };
 }
 
+/** 札・G1 の仕上げ・今日の出来事（版31。D434）で、その1戦だけ変わる調子（画面の出走表の下見と、サーバーで同じ）。 */
+export function planTurnCond(c: Career, option: RaceOption, choice: Pick<TurnChoice, 'plan' | 'training'>): number {
+  return planCond(choice.plan) + dayCond(c, option, choice);
+}
+
+/** そのうち、その日だけの強み（G1 の仕上げと、今日の出来事）。人の相手として残す記録からは引く（サーバー）。 */
+export function dayCond(c: Career, option: RaceOption, { plan, training }: Pick<TurnChoice, 'plan' | 'training'>): number {
+  const event = planEvent(c, practiceOf(c), { training, ...(plan ? { plan } : {}), ...(option.cup === undefined ? {} : { cup: option.cup }) });
+  return polishCond(c, option) + eventCond(event, plan);
+}
+
 /** 走る前の準備をまとめて決める（調教の手ごたえ・性格のひとこと・エサの反応・やる気・出走表・コツ）。種は手順から作るので、画面とサーバーで同じになる。 */
 export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: readonly Rival[] = []): Prep {
   const option = raceOptions(c, key)[choice.option]!;
@@ -168,8 +181,7 @@ export function prepareTurn(c: Career, key: string, choice: TurnChoice, rivals: 
   const sec = trainedSection(t);
   // 版11（D372）: 調子で効くわざ（逆境の星）は、このレースのやる気で決める
   const racer = { ...ready, ability: fx.ability, ...(rulesOf(c) >= WAZA50_RULES ? { motivation: mot.m } : {}) };
-  // 版25（D415）: G1 の仕上げ
-  const cond = mot.m * MOTIVATION_SPEED + fx.cond + planCond(choice.plan) + polishCond(c, option);
+  const cond = mot.m * MOTIVATION_SPEED + fx.cond + planTurnCond(c, option, choice);
   const { field } = nextField(racer, key, t, option, cond, tactic, rivals);
   return {
     option,
@@ -245,7 +257,9 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
   const honmei = result.order.slice(place).filter((i) => field[i]!.favorite).length;
   const seenStats = result.events.filter((e) => e.i === me && e.stat && e.dir).map((e) => ({ stat: e.stat!, dir: e.dir! }));
   const event = option.cup === undefined ? practiceOf(c) : null;
+  const ran = rulesOf(c) >= SIDE_RULES ? sideClue(field[me]!.ability, ranInstead(result, me) ?? field[me]!.tactic) : undefined;
   const clues: Clues = {
+    ...(ran ? { ran } : {}),
     ...(event?.kind === 'kotsu' ? { weak: event.section } : {}),
     feel: prep.feel,
     loveSection: prep.loveSection,

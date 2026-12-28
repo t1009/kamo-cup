@@ -3662,6 +3662,33 @@ div.plan-card {
 .sides .dash {
   grid-column: 1 / -1;
 }
+/* 相手が走るところの盤（D435）。列はボタンとそろえ、カモは下の線の上に立たせる */
+.lean-line {
+  margin: 4px 0;
+}
+.lean-line b {
+  color: var(--yellow);
+  font-weight: 400;
+}
+.side-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-block: 4px 8px;
+  border-block-end: 4px solid var(--leaf);
+}
+.sb-col {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-end;
+  min-block-size: 40px;
+  padding-inline-end: 12px;
+}
+/* 3羽目からも1段におさまるよう、少し重ねる */
+.sb-col > * {
+  margin-inline-end: -12px;
+}
 /* 次の卵の帯と、割る卵を選ぶ欄（D396） */
 .nest-strip {
   display: flex;

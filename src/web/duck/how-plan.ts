@@ -1,7 +1,7 @@
 /**
  * 遊び方のページの、3枚の札（版19。D397）と巣の卵（版18。D396）の説明。前の決まりの説明（pages.ts）と、その日の卵の版で入れかえる。
  */
-import { AIM_RULES, QUALIFY_RULES, SPRINT_RULES, STAMINA_RULES } from '../../core/duckrules.ts';
+import { AIM_RULES, QUALIFY_RULES, SIDE_RULES, SPRINT_RULES, STAMINA_RULES } from '../../core/duckrules.ts';
 
 /** 札・作戦の選び方。 */
 const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
@@ -9,22 +9,17 @@ const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
         <h3>1. 札</h3>
         <ul class="guide">
           <li><b>勝ちにいく</b>: いまのクラスの、いちばん合いそうなコース@WIN@。伸びは少し</li>
-          <li><b>きたえる</b>: @DRILL@。練習で疲れて、その日は負けやすい。「チャンス」の日（苦手のコツをつかみそう・先輩のカモと練習。2戦目は必ず）は、さらに伸びます</li>
+          <li><b>きたえる</b>: @DRILL@。練習で疲れて、その日は負けやすい。@CHANCE@</li>
           <li><b>格上に挑む</b>: ひとつ上のクラスのレース。相手は強いけれど、勝てば近道。未勝利から L に勝つと重賞へ。@UP@@STAMINA@</li>
-        </ul>
+        </ul>@LUCK@
         <p>G1 には、毎日1羽か2羽の<b>「今日の強敵」</b>が出ます。前に G1 を勝った、みんなのカモが務めます（足りない日は CPU のカモ）。とても強いので、先着できたらじまんできます。</p>
         <p>札には、<b>勝ったら何がもらえるか</b>・どこが伸びるか・負けたら引退かが書いてあります。</p>
         <h3>2. 作戦</h3>
-        <ul class="guide">
-          <li><b>前へ</b>: 前に行くカモが少ない（スローペース）と、逃げ切れる@SHORT@</li>
-          <li><b>まんなか</b>: 迷ったら。流れに合わせます</li>
-          <li><b>後ろから</b>: 前に行くカモが多い（ハイペース）と、前がばてて届く</li>
-          <li><b>大逃げ</b>: 前に行くカモがいない・コースが長い・最後が空か水、の3つがそろったときだけ「チャンス」で出ます</li>
-        </ul>
+        @SIDES@
         <h3>勝つためのコツ</h3>
         <ul class="guide">
-          <li>@TIP@。力がついたら「勝ちにいく」。チャンスの日は、きたえるのがお得</li>
-          <li>いっしょに走るほど信頼が上がり、読みメモに得意・苦手・天気・性格が出ます。「合いそう」の札が目安です</li>
+          <li>@TIP@。力がついたら「勝ちにいく」@BEST@</li>
+          <li>いっしょに走るほど信頼が上がり、読みメモに得意・苦手・天気・性格が出ます。@FIT@</li>
           <li><b>やる気</b>は走り全体の速さに効きます。好物と勝ちで上がり、大きく負けると下がります</li>
         </ul>`;
 const TIPS_EN = `<h2>Just two choices</h2>
@@ -32,22 +27,17 @@ const TIPS_EN = `<h2>Just two choices</h2>
         <h3>1. The card</h3>
         <ul class="guide">
           <li><b>Go for the win</b>: the best-fitting course in your class@WIN@. It grows a little</li>
-          <li><b>Train hard</b>: @DRILL@ On "Chance" days (about to get the knack, or training with a senior duck; always before race 2) it grows even more</li>
+          <li><b>Train hard</b>: @DRILL@ @CHANCE@</li>
           <li><b>Aim higher</b>: a race one class up. The rivals are strong, but a win is a shortcut: win an L from maiden to reach graded races. @UP@@STAMINA@</li>
-        </ul>
+        </ul>@LUCK@
         <p>Every G1 has one or two <b>champions</b>: players' ducks that won a G1 before (or CPU ducks, when there are not enough). They are very strong, so beating one is something to brag about.</p>
         <p>Each card shows <b>what a win earns</b>, what grows, and whether a loss could end its career.</p>
         <h3>2. Where to run</h3>
-        <ul class="guide">
-          <li><b>Up front</b>: holds on when few ducks go to the front (slow pace)@SHORT@</li>
-          <li><b>Middle</b>: when in doubt; it goes with the flow</li>
-          <li><b>From behind</b>: gets there when many ducks go to the front and tire (fast pace)</li>
-          <li><b>Runaway</b>: appears as a "Chance" only when nobody else goes to the front, the course is long, and it ends in the sky or water</li>
-        </ul>
+        @SIDES@
         <h3>How to win</h3>
         <ul class="guide">
-          <li>@TIP@ Chance days are the best days to train</li>
-          <li>The more you race together, the more trust grows and the more your notes show: strong and weak sections, weather, personality. Look for "Good fit"</li>
+          <li>@TIP@@BEST@</li>
+          <li>The more you race together, the more trust grows and the more your notes show: strong and weak sections, weather, personality. @FIT@</li>
           <li><b>Motivation</b> affects speed over the whole race. Favorite food and wins raise it; big losses lower it</li>
         </ul>`;
 /** 巣の卵。 */
@@ -86,6 +76,64 @@ const SHORT = {
   en: '. Over 60 m it can hold on even at a fast pace (over 120 m it tires a little)',
 } as const;
 
+/** 日本語と英語の文。 */
+type Words = Readonly<Record<'ja' | 'en', string>>;
+/** 何も足さない。 */
+const NONE: Words = { ja: '', en: '' };
+
+/** 作戦の説明（版30まで）。 */
+const SIDES_OLD = {
+  ja: `<ul class="guide">
+          <li><b>前へ</b>: 前に行くカモが少ない（スローペース）と、逃げ切れる@SHORT@</li>
+          <li><b>まんなか</b>: 迷ったら。流れに合わせます</li>
+          <li><b>後ろから</b>: 前に行くカモが多い（ハイペース）と、前がばてて届く</li>
+          <li><b>大逃げ</b>: 前に行くカモがいない・コースが長い・最後が空か水、の3つがそろったときだけ「チャンス」で出ます</li>
+        </ul>`,
+  en: `<ul class="guide">
+          <li><b>Up front</b>: holds on when few ducks go to the front (slow pace)@SHORT@</li>
+          <li><b>Middle</b>: when in doubt; it goes with the flow</li>
+          <li><b>From behind</b>: gets there when many ducks go to the front and tire (fast pace)</li>
+          <li><b>Runaway</b>: appears as a "Chance" only when nobody else goes to the front, the course is long, and it ends in the sky or water</li>
+        </ul>`,
+} as const;
+/** 作戦の説明（版31から。相手の並びと性格の両方を読む。D435）。 */
+const SIDES_NEW = {
+  ja: `<p>ボタンの上に、相手がどこを走るかが並びます。<b>相手の並び</b>と、<b>あなたのカモの性格</b>の両方を見て選びます。</p>
+        <ul class="guide">
+          <li><b>前へ</b>: 前へ行く相手が少ないほど、そのまま残れる</li>
+          <li><b>まんなか</b>: 得も損もしない。迷ったら</li>
+          <li><b>後ろから</b>: 前へ行く相手が多いほど、つかれた前を最後に抜ける。長いコースは、少し届きやすい</li>
+          <li><b>性格</b>: 前へ行きたがるカモ・後ろが好きなカモ・どちらでも走れるカモがいます。前か後ろを走らせると、結果の「くわしく見る」で合っていたかが分かり、次からはボタンの上に出ます。練習や実況で見えた性格から、「かも」と出ることもあります</li>
+        </ul>`,
+  en: `<p>Above the buttons you see where your rivals will run. Weigh up <b>the line-up</b> and <b>your duck's personality</b>.</p>
+        <ul class="guide">
+          <li><b>Up front</b>: the fewer rivals go to the front, the better it holds on</li>
+          <li><b>Middle</b>: nothing gained, nothing lost; when in doubt</li>
+          <li><b>From behind</b>: the more rivals go to the front, the more they tire and the easier they are to pass. Long courses help a little</li>
+          <li><b>Personality</b>: some ducks love to lead, some like to come from behind, some do not mind. Run your duck up front or from behind once, and "Details" in the result tells you whether it suited. After that it is shown above the buttons. Traits seen in practice or commentary can also give you a "may"</li>
+        </ul>`,
+} as const;
+
+/** 「チャンス」の説明（版30までは「きたえる」だけ。版31からは、どの札にも。D434）。 */
+const CHANCE_OLD = {
+  ja: '「チャンス」の日（苦手のコツをつかみそう・先輩のカモと練習。2戦目は必ず）は、さらに伸びます',
+  en: 'On "Chance" days (about to get the knack, or training with a senior duck; always before race 2) it grows even more',
+} as const;
+const CHANCE_NEW = {
+  ja: '2戦目はかならず「チャンス」の日で、さらに伸びます',
+  en: 'Race 2 is always a "Chance" day, when it grows even more',
+} as const;
+/** 札の一覧のあとの、チャンスと大化けの説明（版31から）。 */
+const LUCK = {
+  ja: '<p><b>うれしい出来事</b>が、ときどき起きます。「チャンス」の札が出る日もあれば、札を選んだあとや、ゴールのあとに分かる日もあります。どの札でも起きて、ぐんと伸びます。</p>',
+  en: '<p><b>Lucky moments</b> happen now and then. Some days a card says "Chance"; other days you only find out after choosing, or after the finish. They can happen with any card, and your duck grows a lot.</p>',
+} as const;
+/** チャンスの日のすすめ（版30まで）。 */
+const BEST_OLD = { ja: '。チャンスの日は、きたえるのがお得', en: ' Chance days are the best days to train' } as const;
+/** 札の「合いそう」の説明（版31からは、3枚をくらべる）。 */
+const FIT_OLD = { ja: '「合いそう」の札が目安です', en: 'Look for "Good fit"' } as const;
+const FIT_NEW = { ja: '3枚をくらべた「いちばん合う」が目安です', en: 'Look for "Best fit" among the three cards' } as const;
+
 /** スタミナの足し書き（版29から。D428）。 */
 const STAMINA = {
   ja: '。「きたえる」か、格上や G1 に挑むと、負けても<b>スタミナもつく</b>。スタミナは、最後の区間で効きます',
@@ -112,16 +160,22 @@ const DRILL_NEW = {
  * @param rules その日の卵の決まりの版
  */
 export function howPlan(en: boolean, rules: number): string {
-  const up = rules >= QUALIFY_RULES ? UP_NEW : UP_OLD;
+  const lang = en ? 'en' : 'ja';
+  /** 版 from からは now、前の版は old の文。 */
+  const since = (from: number, now: Words, old: Words = NONE): string => (rules >= from ? now : old)[lang];
   const drill = rules >= AIM_RULES ? DRILL_NEW : DRILL_OLD;
-  const short = en ? SHORT.en : SHORT.ja;
-  const stamina = en ? STAMINA.en : STAMINA.ja;
+  const up = rules >= QUALIFY_RULES ? UP_NEW : UP_OLD;
   return (en ? TIPS_EN : TIPS_JA)
-    .replace('@STAMINA@', rules >= STAMINA_RULES ? stamina : '')
-    .replace('@SHORT@', rules >= SPRINT_RULES ? short : '')
-    .replace('@DRILL@', en ? drill.en : drill.ja)
+    .replace('@SIDES@', since(SIDE_RULES, SIDES_NEW, SIDES_OLD))
+    .replace('@CHANCE@', since(SIDE_RULES, CHANCE_NEW, CHANCE_OLD))
+    .replace('@BEST@', since(SIDE_RULES, NONE, BEST_OLD))
+    .replace('@LUCK@', since(SIDE_RULES, LUCK))
+    .replace('@FIT@', since(SIDE_RULES, FIT_NEW, FIT_OLD))
+    .replace('@STAMINA@', since(STAMINA_RULES, STAMINA))
+    .replace('@SHORT@', since(SPRINT_RULES, SHORT))
+    .replace('@DRILL@', drill[lang])
     .replace('@TIP@', en ? drill.tipEn : drill.tipJa)
-    .replace('@UP@', en ? up.en : up.ja)
+    .replace('@UP@', up[lang])
     .replace('@WIN@', en ? up.winEn : up.winJa);
 }
 /** 巣の卵の説明（HTML）。 */

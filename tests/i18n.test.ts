@@ -4,7 +4,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { EN } from '../src/web/duck/strings-en.ts';
-import { dayBeforeRules, rulesFrom, YOUNG_RULES } from '../src/core/duckrules.ts';
+import { coursesFor, kamoCupCoursesFor } from '../src/core/duckcourse.ts';
+import { REASON_WORDS } from '../src/core/duckreasonwords.ts';
+import { dayBeforeRules, rulesFrom, SIDE_RULES, YOUNG_RULES } from '../src/core/duckrules.ts';
 import partsJson from '../assets/kamo/parts.json';
 import { TITLES } from '../src/core/ducktitles.ts';
 import {
@@ -44,6 +46,9 @@ describe('英語の辞書', () => {
       'goal-view.ts',
       'top-view.ts',
       'pages.ts',
+      'luck-view.ts',
+      'side-view.ts',
+      'fit-view.ts',
     ]
       .map((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8'))
       .join('\n');
@@ -54,12 +59,16 @@ describe('英語の辞書', () => {
   });
 
   it('3枚の札と巣の卵の文（D396・D397。表にまとめた言葉も）が、すべて辞書にある', () => {
-    const words = ['plan-view.ts', 'nest-view.ts', 'reason-view.ts', 'wonder-view.ts']
+    const words = ['plan-view.ts', 'nest-view.ts', 'reason-view.ts', 'wonder-view.ts', 'luck-view.ts', 'side-view.ts', 'fit-view.ts', 'pace-hint.ts']
       .flatMap((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8').split('\n'))
       .flatMap((line) => [...line.matchAll(/'([^']*)'/g)].map((m) => m[1]!))
       .filter((text) => /[ぁ-んァ-ヶ一-龠]/.test(text));
     expect(words.length).toBeGreaterThan(30);
     expect(words.filter((k) => !(k in EN))).toEqual([]);
+  });
+
+  it('着順のわけの文（言いかえも）が、すべて辞書にある', () => {
+    expect(REASON_WORDS.filter((k) => !(k in EN))).toEqual([]);
   });
 
   it('実績の名前と取り方・見た目の部品の名前（D402）が、すべて辞書にある', () => {
@@ -96,7 +105,12 @@ describe('英語の辞書', () => {
       ...Object.values(QUIRK_NAME),
       ...Object.values(QUIRK_LABEL),
       ...Object.values(MOTIVATION_LABEL),
-      ...COURSES.flatMap((c) => [c.name, c.note]),
+      ...[
+        ...COURSES,
+        ...coursesFor(rulesFrom(SIDE_RULES), 'maiden'),
+        ...coursesFor(rulesFrom(SIDE_RULES)),
+        ...kamoCupCoursesFor(rulesFrom(SIDE_RULES)),
+      ].flatMap((c) => [c.name, c.note]),
       ...[0.5, 3, 10, 30, 80].map(rarityTitle),
     ];
     expect(names.filter((k) => !(k in EN))).toEqual([]);

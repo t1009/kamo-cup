@@ -28,6 +28,8 @@ export function tacticsFor(rules: number): readonly Tactic[] {
   return rules >= SIX_TACTICS_RULES ? ALL_TACTICS : TACTICS;
 }
 
+/** 後ろで控える作戦か（差し・追い込み）。 */
+export const isCloser = (t: Tactic | undefined): boolean => t === 'sashi' || t === 'oikomi';
 /** 前に行く作戦か（D234）。 */
 export const isFront = (t: Tactic | undefined): boolean => t !== undefined && FRONT_TACTICS.includes(t);
 

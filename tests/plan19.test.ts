@@ -7,7 +7,7 @@ import { weakest } from '../src/core/ducknest.ts';
 import { PLAN_EFFECT } from '../src/core/duckplanrules.ts';
 import { trustOf } from '../src/core/duckmemo.ts';
 import { advance, newCareer, raceOptions, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
-import { dayBeforeRules, rulesFrom } from '../src/core/duckrules.ts';
+import { dayBeforeRules, PLAN_RULES, rulesFrom } from '../src/core/duckrules.ts';
 import { planCardsHtml } from '../src/web/duck/plan-view.ts';
 import { pageHtml } from '../src/web/duck/pages.ts';
 import { replayTurns } from '../src/server/kamo.ts';
@@ -161,13 +161,13 @@ describe('札のごほうび（D397。持ち主の「報酬が見えるように
 describe('作戦の3つのボタン（D397）', () => {
   const course = raceOptions(newCareer(DAY, KEY), KEY)[0]!.course;
   it('前へ・まんなか・後ろから。前へは、前に行くカモがいなければ逃げ、いれば先行', () => {
-    expect(tacticChoices([], course).slice(0, 3)).toEqual([
+    expect(tacticChoices([], course, PLAN_RULES).slice(0, 3)).toEqual([
       { side: 'front', tactic: 'nige' },
       { side: 'middle', tactic: 'jizai' },
       { side: 'back', tactic: 'sashi' },
     ]);
-    expect(tacticChoices(['nige'], course)[0]!.tactic).toBe('senko');
-    expect(tacticChoices(['nige', 'senko', 'oonige'], course).at(-1)).toEqual({ side: 'back', tactic: 'oikomi' });
+    expect(tacticChoices(['nige'], course, PLAN_RULES)[0]!.tactic).toBe('senko');
+    expect(tacticChoices(['nige', 'senko', 'oonige'], course, PLAN_RULES).at(-1)).toEqual({ side: 'back', tactic: 'oikomi' });
   });
 
   it('大逃げは、残る条件が3つともそろったときだけ出る', () => {
@@ -180,9 +180,9 @@ describe('作戦の3つのボタン（D397）', () => {
         { kind: 'swim' as const, len: 90 },
       ],
     };
-    expect(tacticChoices(['sashi'], water).map((t) => t.tactic)).toContain('oonige');
-    expect(tacticChoices(['nige'], water).map((t) => t.tactic)).not.toContain('oonige');
-    expect(tacticChoices(['sashi'], { ...water, segments: water.segments.toReversed() }).map((t) => t.tactic)).not.toContain('oonige');
+    expect(tacticChoices(['sashi'], water, PLAN_RULES).map((t) => t.tactic)).toContain('oonige');
+    expect(tacticChoices(['nige'], water, PLAN_RULES).map((t) => t.tactic)).not.toContain('oonige');
+    expect(tacticChoices(['sashi'], { ...water, segments: water.segments.toReversed() }, PLAN_RULES).map((t) => t.tactic)).not.toContain('oonige');
   });
 
   it('サーバーの再現は、画面と同じ伸び方になる（選んだ札を落とさない）', () => {

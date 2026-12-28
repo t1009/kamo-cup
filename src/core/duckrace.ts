@@ -20,6 +20,7 @@ import {
   QUALIFY_RULES,
   RACE_NAME_RULES,
   RULES,
+  SIDE_RULES,
   rulesFor,
   rulesFrom,
   rulesOf,
@@ -31,7 +32,11 @@ import { withStars } from './duckstar.ts';
 import { AWAKE, awakening, BAKE, bakesIn, BOOST, boostAt, bornEgg, type WonderMarks } from './duckwonder.ts';
 import { DERBY_CUP, DERBY_TITLE, isDebutRace, isDerby } from './duckyoung.ts';
 import { reachesG1, setPlannedGrades } from './duckgrades.ts';
-import { paceBurn, paceEnd, spurtCap, sprintHold, type Pace } from './duckpace.ts';
+import { paceBurn, spurtCap, sprintHold, type Pace } from './duckpace.ts';
+import { PACE_STAMINA, paceOffset, RACE_LEN, STRETCH, tacticOffset } from './duckposition.ts';
+export { paceOffset, RACE_LEN, STRETCH, tacticOffset } from './duckposition.ts';
+import { CPU_SIDE_WEIGHT, fitOf, keepOf, leanOf, paceBy, payOf, sideOffset, sideOf } from './duckside.ts';
+import { eventGrow, eventMarks, LUCK, planEvent } from './duckluck.ts';
 export type { Pace } from './duckpace.ts';
 import { G1_LINE, GRADE_EARN, PLACE_PRIZE, placePrize } from './duckprize.ts';
 export { G1_LINE, GRADE_EARN, PLACE_PRIZE } from './duckprize.ts';
@@ -87,7 +92,18 @@ import { TICKS_PER_SEC, clockTable } from './duckclock.ts';
 import { COURSES, SECTIONS, boundaries, courseById, courseLength, coursesFor, eventCourse, kamoCupCoursesFor, kindAt, paceLength } from './duckcourse.ts';
 import type { Course, Section } from './duckcourse.ts';
 import { QUIRKS, QUIRK_NAME, type Quirk } from './duckquirk.ts';
-import { ALL_TACTICS, CPU_TACTIC_WEIGHT_V4, SIX_TACTICS_RULES, TACTICS, TACTIC_LABEL, forgotTactic, isFront, tacticsFor, type Tactic } from './ducktactic.ts';
+import {
+  ALL_TACTICS,
+  CPU_TACTIC_WEIGHT_V4,
+  SIX_TACTICS_RULES,
+  TACTICS,
+  TACTIC_LABEL,
+  forgotTactic,
+  isCloser,
+  isFront,
+  tacticsFor,
+  type Tactic,
+} from './ducktactic.ts';
 import { tripChance, tripSoft } from './ducktrip.ts';
 /** コースの表と、その日に出るコースの決まりは duckcourse.ts（D374）。 */
 export {
@@ -128,7 +144,8 @@ const CPU_TACTIC_WEIGHT: Record<Tactic, number> = { oonige: 1, nige: 2, senko: 2
 /** CPU の作戦を、0〜1 の乱数 x から選ぶ（版2までは前の3つから等しく。前の記録の並びのまま）。 */
 export function cpuTactic(rules: number, x: number): Tactic {
   if (rules < SIX_TACTICS_RULES) return TACTICS[Math.floor(x * TACTICS.length)]!;
-  const weight = rules >= FIELD_BALANCE_RULES ? CPU_TACTIC_WEIGHT_V4 : CPU_TACTIC_WEIGHT;
+  const before = rules >= FIELD_BALANCE_RULES ? CPU_TACTIC_WEIGHT_V4 : CPU_TACTIC_WEIGHT;
+  const weight = rules >= SIDE_RULES ? CPU_SIDE_WEIGHT : before;
   const total = ALL_TACTICS.reduce((a, t) => a + weight[t], 0);
   let k = x * total;
   for (const t of ALL_TACTICS) {
@@ -147,9 +164,6 @@ export function legacyTactic(t: Tactic): Tactic {
 }
 /** 版1の計算で走らせるレース（毎時の予想レース・昼と夜の KAMO CUP の組・前の夜の決勝）の決まりの版（作戦は前の3つ）。 */
 export const LEGACY_SIM_RULES = 1;
-
-/** 後ろで控える作戦か（差し・追い込み）。 */
-export const isCloser = (t: Tactic | undefined): boolean => t === 'sashi' || t === 'oikomi';
 
 /** 区間の適性の上限（適性は 1〜10。調教や勝ち上がりで伸びても、ここで止まる）。 */
 const APT_MAX = 10;
@@ -387,9 +401,6 @@ export function goingOf(date: string): Going {
   if (w === 'kaze') return h < GOING_CHANCE.yayaomoAfterKaze ? 'yayaomo' : 'ryo';
   return 'ryo';
 }
-
-/** 基準の全長（m。版4まではどのコースもこの長さ。いまは、作戦の位置や末脚の長さを決めるもと）。 */
-export const RACE_LEN = 300;
 
 export interface RaceEvent {
   tick: number;
@@ -665,8 +676,6 @@ export const SASHI_WAIT = 0.55;
 export const SASHI_EARLY = 0.3;
 export const SASHI_KICK = 0.5;
 export const SASHI_KICK_PER = 0.15;
-/** 最後の直線の始まり（距離の割合）。 */
-export const STRETCH = 0.65;
 export const DRAFT_SASHI = 0.07;
 /**
  * 版3の作戦の形（D234。6つの作戦。版2までは上の先行・差しの数のまま）。
@@ -702,12 +711,6 @@ const TACTIC_SCALE_V5 = 0.3;
  */
 const TACTIC_SHAPE_RULES = 7;
 const TACTIC_SHAPE_FROM_MS = Date.parse('2026-11-26T00:00:00+09:00');
-/** 版7の作戦の位置（m。300m のコースで、前半の終わりに、みんなより前〈＋〉・後ろ〈−〉にいる距離。コースの長さに合わせてのびちぢみ）と、その位置まで動く前半の割合。 */
-const TACTIC_SHAPE = {
-  lead: { oonige: 10, nige: 6, senko: 2.5, jizai: 0, sashi: -6, oikomi: -10 } as Record<Tactic, number>,
-  rise: 0.25,
-} as const;
-
 /**
  * レースのペースの版（D327。持ち主の「レースの展開のアヤ。ペースによって勝ち負けが影響したり。逆もしかり。ペース配分的なところも」）。
  * 版7は、作戦の位置どりをゴールで 0 にもどしていたので、85% が写真判定で、前に行くカモの数で勝つ作戦が変わらなかった（docs/reviews/race-2026-11-26）。
@@ -737,11 +740,6 @@ export const PACE = {
   slow: 0.9,
   high: 1.9,
 } as const;
-/**
- * ペース配分（D327）: ハイペースのばては、持久力しだい。持久力が平均（mid）より1多いごとに、ばてが per だけ小さくなる（大きくなる）。小さくなるのは max まで。
- * どの作戦も、直線では持久力が平均より1多いごとに、ゴールで kick m（300m のコース）前に出る（同じ作戦どうしでも、ゴールに差がつく）。
- */
-const PACE_STAMINA = { mid: 5.5, per: 0.12, max: 0.6, kick: 1.5 } as const;
 /**
  * スタミナの減り（D327。持ち主の「スタミナを消費しきると、こうなる。このペースだとスタミナをこう消費する」）。
  * 走った距離の割合 × burn × 作戦の倍率 × ペースの倍率 × 持久力の倍率（平均より1多いごとに staminaPer 小さく。minFactor より小さくはしない）だけ減る。
@@ -781,15 +779,6 @@ export function staminaReview(left: number, spentAt: number, place: number, wall
   return left < USED_UP ? '力を出しきって走った' : '';
 }
 
-/**
- * 最後の区間の種類で変わる有利不利（D327。持ち主の「最後が土だったらこうとか、最後が空だと逆転しづらいとか」）。paceEnd に足す。
- * 陸（土）: 脚を使って差せる（前は残りにくく、後ろは前に出やすい）。空: 空では抜きにくい（前が残り、後ろは届きにくい）。水: 粘り比べ（持久力の差が kick 倍）。
- */
-const FINAL_ADJ: Record<Section, { front: number; back: number; kick: number }> = {
-  run: { front: -0.4, back: -0.4, kick: 1 },
-  fly: { front: 0.4, back: 0.4, kick: 1 },
-  swim: { front: 0, back: 0, kick: 2 },
-};
 /** ペースのいちばん外の運の種（ほかの乱数の並びを変えないよう、別の乱数で決める）。 */
 const PACE_SALT = 0x1f83d9ab;
 /** 版8の直線の、速さの差を縮める倍率（D327。版5〜7は 0.3。直線だけゆるめて、ゴールで力の差が見えるように）。 */
@@ -846,47 +835,6 @@ export function predictPace(tactics: readonly (Tactic | undefined)[], raceLen = 
 /** 前に行く重みの合計から、ペース。 */
 function paceOf(pressure: number): Pace {
   return pressure < PACE.slow ? 'slow' : pressure >= PACE.high ? 'high' : 'mid';
-}
-
-/** 版7の作戦の位置どり（m）。前半 rise までに作戦の位置へ動き、直線の入り口からゴールまでで 0 にもどる（D319）。 */
-export function tacticOffset(tactic: Tactic | undefined, prog: number, raceLen: number): number {
-  if (!tactic) return 0;
-  const p = Math.min(1, Math.max(0, prog));
-  const shape = p < TACTIC_SHAPE.rise ? p / TACTIC_SHAPE.rise : p <= STRETCH ? 1 : (1 - p) / (1 - STRETCH);
-  return TACTIC_SHAPE.lead[tactic] * shape * (raceLen / RACE_LEN);
-}
-
-/**
- * 版8の作戦の位置どり（m。D327）。前半は版7と同じ。直線では、ゴールで作戦の位置の paceEnd 倍になるように動く。
- * 前に行く作戦のハイペースのばては、持久力しだい（ペース配分）で、直線の後ろほど大きく出る（最後に沈む）。hold は、短い距離のハイペースで前が残る割合（版28。D425）。
- */
-export function paceOffset(
-  tactic: Tactic | undefined,
-  prog: number,
-  raceLen: number,
-  pace: Pace,
-  stamina: number,
-  finalKind: Section = 'run',
-  hold = 0,
-): number {
-  const scale = raceLen / RACE_LEN;
-  const lead = (tactic ? TACTIC_SHAPE.lead[tactic] : 0) * scale;
-  const p = Math.min(1, Math.max(0, prog));
-  if (p < TACTIC_SHAPE.rise) return lead * (p / TACTIC_SHAPE.rise);
-  if (p <= STRETCH) return lead;
-  const u = (p - STRETCH) / (1 - STRETCH);
-  const adj = FINAL_ADJ[finalKind];
-  const kick = (stamina - PACE_STAMINA.mid) * PACE_STAMINA.kick * adj.kick * scale * u;
-  if (lead === 0) return kick;
-  const front = lead > 0;
-  let end = paceEnd(pace, front, hold) + (front ? adj.front : adj.back);
-  if (front && pace === 'high') {
-    const help = Math.min(PACE_STAMINA.max, Math.max(-PACE_STAMINA.max, (stamina - PACE_STAMINA.mid) * PACE_STAMINA.per));
-    end = end * (1 - help * (1 - hold));
-  }
-  // 前に行く作戦のばては、直線の後ろほど大きく（u の2乗）。後ろの伸びは、まっすぐ
-  const w = front && end < 1 ? u * u : u;
-  return lead * (1 + (end - 1) * w) + kick;
 }
 
 /**
@@ -1197,11 +1145,15 @@ export function simulateRace(
   const rf = rng(seed ^ SEED_SALT.forgotStyle);
   const forgot: number[] = [];
   const forgotAs: Tactic[] = [];
+  // 版31（D435）: 走るところ（前・まんなか・後ろ）と、ペース・性格の読み合い
+  const sided = rules >= SIDE_RULES;
+  const leanAt = ({ ability }: Entrant): number => leanOf([ability.quirk, ability.quirk2]);
   const entrants: readonly Entrant[] =
     rules >= TACTIC_WITS_RULES
       ? entrants0.map((e, i) => {
           if (!e.tactic || e.tactic === 'jizai') return e;
-          if (rt() < tacticKeepChance(raceWits(e.ability))) return e;
+          const wits = raceWits(e.ability);
+          if (rt() < (sided ? keepOf(wits, fitOf(leanAt(e), sideOf(e.tactic))) : tacticKeepChance(wits))) return e;
           forgot.push(i);
           if (rules < FORGOT_STYLE_RULES) return { ...e, tactic: 'jizai' };
           const ran = forgotTactic(e.ability, e.tactic, rf());
@@ -1306,13 +1258,13 @@ export function simulateRace(
   const senkoCount = entrants.filter((e) => isFront(e.tactic)).length;
   // 版8（D327）: このレースのペース（前に行く作戦の重み＋運。運はほかの乱数の並びを変えないよう、別の乱数で）
   const paceOn = tacticShape >= PACE_RULES;
-  const pace: Pace | null = paceOn
-    ? paceOf(
-        entrants.reduce((s, e) => s + (e.tactic ? PACE.weight[e.tactic] : 0), 0) +
-          lenPush(paceLength(course)) +
-          (rng(seed ^ PACE_SALT)() - RAND_CENTER) * PACE.spread,
-      )
-    : null;
+  const paceLuck = rng(seed ^ PACE_SALT)();
+  const pressure = (): number => entrants.reduce((s, e) => s + (e.tactic ? PACE.weight[e.tactic] : 0), 0) + lenPush(paceLength(course));
+  const paceFrom = (): Pace => (sided ? paceBy(senkoCount, paceLuck) : paceOf(pressure() + (paceLuck - RAND_CENTER) * PACE.spread));
+  const pace: Pace | null = paceOn ? paceFrom() : null;
+  // 版31: 走るところと性格で、ゴールでどれだけ前に出るか・下がるか（m）
+  const ends = entrants.map((e) => (sided && pace ? payOf({ pace, side: sideOf(e.tactic), lean: leanAt(e), lengthM: raceLen, last: lastKind }) : 0));
+  // 短い距離での残りやすさは、版31でもスタミナの減り方には効く（ゴールでの前後の差だけを、上の ends に置きかえた）
   const hold = sprintHold(tacticShape, raceLen);
   let paceSaid = false;
   // 版8（D327）: スタミナ（1 で満タン。走った距離に合わせて、ペース・作戦・持久力で決まる速さで減る）と、使いきった tick（まだなら -1）
@@ -1551,7 +1503,7 @@ export function simulateRace(
         say(t, 'kuma', `${name(i)}、好位から抜け出しにかかる！`, i);
       }
       // 版5は作戦の速さの差を小さく（D278。直線で 50m 差を差し切るような、ありえない速さの差にしない）
-      if (rules >= REAL_TACTIC_RULES) td *= TACTIC_SCALE_V5;
+      if (rules >= REAL_TACTIC_RULES) td *= sided ? 0 : TACTIC_SCALE_V5;
       // 賢いほど作戦をうまく使う（得は大きく、損は小さく）。素直なほど作戦の得は小さい
       v += td > 0 ? td * (1 + WITS_TACTIC.gain * S) : td * (1 - WITS_TACTIC.loss * S);
       // 賢いカモは、2位を大きく離して先頭に立つと手を抜く（素直なカモは最後まで全力）
@@ -1684,7 +1636,8 @@ export function simulateRace(
       }
       // 版7（D319）: 作戦の位置どり。前半で作戦どおりの位置へ動き、直線でもとにもどる（差し引きゼロなので、勝ち負けのつり合いは版6のまま。差を縮める計算のあとに足すので、見える）
       if (tacticShape >= TACTIC_SHAPE_RULES) {
-        const off = pace ? paceOffset(e.tactic, prog, raceLen, pace, a.stamina, lastKind, hold) : tacticOffset(e.tactic, prog, raceLen);
+        const before = (): number => (pace ? paceOffset(e.tactic, prog, raceLen, pace, a.stamina, lastKind, hold) : tacticOffset(e.tactic, prog, raceLen));
+        const off = sided ? sideOffset({ tactic: e.tactic, prog, raceLen, stamina: a.stamina, last: lastKind, end: ends[i]! }) : before();
         v += off - shapeOff[i]!;
         shapeOff[i] = off;
       }
@@ -2194,7 +2147,7 @@ function kamoCupOption(c: Career, playerKey: string): RaceOption {
   const derby = isDerby(rulesOf(c), c.races.length);
   const card = `${derby ? 'kamoderby' : 'kamocup'}:${playerKey}:${c.date}:${c.eggNo}`;
   const r = rng(hashSeed(card));
-  const pool = kamoCupCoursesFor(c.date);
+  const pool = kamoCupCoursesFor(c.date, derby);
   const course = pool[Math.floor(r() * pool.length)]!;
   const weather = WEATHERS[Math.floor(r() * WEATHERS.length)]!;
   return {
@@ -2504,7 +2457,8 @@ const LIKE_ODDS = { special: 0.25, dislike: 0.5 } as const;
 /** この1戦の前の、調教の突発の出来事（コツの日・併せ鴨。版12。D388）。なければ null。 */
 export function practiceOf(c: Career): Practice | null {
   if (rulesOf(c) < PRACTICE_RULES) return null;
-  return pickPractice(c.races.length, weakest(c.ability), rng(hashSeed(`practice:${c.date}:${c.eggNo}:${c.look}:${c.races.length}`)));
+  const chance = rulesOf(c) >= SIDE_RULES ? LUCK.practice : undefined;
+  return pickPractice(c.races.length, weakest(c.ability), rng(hashSeed(`practice:${c.date}:${c.eggNo}:${c.look}:${c.races.length}`)), chance);
 }
 
 /** 版5の好み（好物をとくべつなエサにすることがある・きらいなエサ）。卵の能力とは別の乱数で決める。 */
@@ -3216,7 +3170,7 @@ export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } 
 }
 
 /** この1戦の調教とエサで伸びた能力と、記録につける印（会心の調教・大化け・突発の出来事）。 */
-function trainGrowth(c: Career, rec: RaceRecord): { ability: Ability; marks: Pick<RaceRecord, 'boost' | 'bake' | 'practice'> } {
+function trainGrowth(c: Career, rec: RaceRecord): { ability: Ability; marks: Pick<RaceRecord, 'boost' | 'bake' | 'practice' | 'lucky'> } {
   // 伸びの倍率: エサ（D158）。版2は成長の型の倍率もかける（D204）
   const typeGrow = careerV2(c) ? growthSpecOf(c).grow : 1;
   // 版5: いつものエサと同じ区間の調教は、伸びが大きい（D277。小魚 × 泳ぎこみ など）。エサの倍率は foodGrow にまとめた（D333）
@@ -3225,20 +3179,25 @@ function trainGrowth(c: Career, rec: RaceRecord): { ability: Ability; marks: Pic
   // 版19（D397）: 突発の出来事と会心の調教は「きたえる」の札だけ。その日の伸びは、さらに大きい
   const drilled = (rec.plan ?? 'drill') === 'drill';
   const event = rec.cup === undefined && drilled ? practiceOf(c) : null;
-  const eventGrow = practiceGrow(event, rec.training);
-  const boost = drilled && eventGrow === 1 && boostAt(c, rec.training);
+  const practiced = practiceGrow(event, rec.training);
+  const boost = drilled && practiced === 1 && boostAt(c, rec.training);
   // 版26（D418）: ときどき大化けする
   const bake = bakesIn(c, rec);
-  const usual = boost ? BOOST.mult : eventGrow;
+  const usual = boost ? BOOST.mult : practiced;
   const surprise = rec.plan ? planGrow(rec.plan, usual > 1, rulesOf(c)) : usual;
-  const amount = foodGrow(c.date, rec.food, rec.training) * typeGrow * surprise * (bake ? BAKE.grow : 1);
+  // 版31（D434）: 予告のあるチャンス・選んだあとに分かるチャンス・大化けは、どの札でも起きる
+  const happened = planEvent(c, practiceOf(c), rec);
+  const amount = foodGrow(c.date, rec.food, rec.training) * typeGrow * surprise * (bake ? BAKE.grow : 1) * eventGrow(happened, rec.plan);
   let ability = grow(c.ability, rec.training, amount, rulesOf(c) >= WEAK_RULES);
   if (rec.awake) ability = shiftSections(ability, AWAKE.grow);
   // 版12: 木の実は、調教と別に、どの区間も伸びる（D388）
   const spread = foodSpread(rulesOf(c), rec.food);
   if (spread) for (const s of SECTIONS) ability = grow(ability, s, spread * typeGrow, true);
   ability = { ...ability, stamina: staminaAfter(rulesOf(c), ability.stamina, rec.plan) };
-  return { ability, marks: { ...(boost ? { boost } : {}), ...(bake ? { bake } : {}), ...(event && eventGrow > 1 ? { practice: event.kind } : {}) } };
+  return {
+    ability,
+    marks: { ...(boost ? { boost } : {}), ...(bake ? { bake } : {}), ...(event && practiced > 1 ? { practice: event.kind } : {}), ...eventMarks(happened) },
+  };
 }
 
 /**

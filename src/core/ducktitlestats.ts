@@ -124,7 +124,7 @@ export function careerStats(ducks: readonly Career[]): CareerStats {
     photoWins: count(wins, wonByBill),
     bigWins: count(wins, wonByFar),
     seconds: count(races, (r) => r.place === 2),
-    boosts: count(races, (r) => r.boost === true || r.bake === true || r.awake === true),
+    boosts: count(races, (r) => r.boost === true || r.bake === true || r.awake === true || r.lucky !== undefined),
     awase: count(races, (r) => r.practice === 'awase'),
     cider: count(races, (r) => r.food === 'cider'),
     cake: count(races, (r) => r.food === 'cake'),

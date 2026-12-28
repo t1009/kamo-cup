@@ -22,7 +22,12 @@ import { paceHintHtml } from './pace-hint.ts';
 import { fitFood, foodFitLine, foodGrowLine } from './food-fit.ts';
 import { TACTIC_PLAIN } from './tactic-words.ts';
 import { motivationChangeText, ptsHtml } from './stage-view.ts';
-import { growthNews, mateOf } from './practice-view.ts';
+import { growthNews } from './practice-view.ts';
+import { mateOf } from './mate.ts';
+import { eventPart, hiddenHtml, isTold, luckyFeel } from './luck-view.ts';
+import { cardFits } from './fit-view.ts';
+import { sideBoardHtml } from './side-view.ts';
+import { planTurnCond } from '../../core/duckturn.ts';
 import { pendingRuns, setPendingRuns } from './pending-runs.ts';
 import { postRun, type Saved } from './run-post.ts';
 import { initBackGuard } from './back.ts';
@@ -193,8 +198,7 @@ import { growthNote, MARK_CLASS, memoHtml, setMemoOpen, trustNextText, trustUpTe
 import { favoriteSlot, fieldNews, markTags, ownerText, recShort, recTag, showFavorites } from './favorite-view.ts';
 import { autoBoxHtml, bindPlans, planCardsHtml, planFeel, staminaNews, planGuide, showChoice, tacticButtonsHtml, tacticCell } from './plan-view.ts';
 import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestGainHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
-import { aimed, cardGain, winsMost, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
-import { planCond } from '../../core/duckplanrules.ts';
+import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
 import { polishCond } from '../../core/duckgoal.ts';
 import { easeOf, isFirstDuck } from './ease-view.ts';
 import { topHeadHtml, topStepsHtml, topWhat } from './top-view.ts';
@@ -2142,9 +2146,10 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const mate = mateOf(event, c.date);
   /** 出走表の下見に使うカモ（エサでその1戦だけ変わる気質。サーバーの prepareTurn と同じ。D158）。 */
   const prepCareer = (): Career => (food ? { ...cr, ability: foodRaceEffect(cr.ability, food, rulesOfCareer(c)).ability } : cr);
-  /** エサと札で、その1戦だけ変わる調子（D158・D397）。 */
+  /** エサ・札・今日の出来事で、その1戦だけ変わる調子（D158・D397・D434）。 */
   const extraCond = (): number =>
-    (food ? foodRaceEffect(cr.ability, food, rulesOfCareer(c)).cond : 0) + planCond(plan?.plan) + (option ? polishCond(c, option) : 0);
+    (food ? foodRaceEffect(cr.ability, food, rulesOfCareer(c)).cond : 0) +
+    (option && training ? planTurnCond(c, option, { training, ...(plan ? { plan: plan.plan } : {}) }) : 0);
   /** 調教の効き目（速＝今日の速さ・伸＝能力の伸び・気＝やる気。シンプルな作戦の手がかり。D163）。 */
   const trainFx = (t: Training): Fx => {
     if (!option) return [];
@@ -2208,20 +2213,21 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const foodStreak = (f: Food) => tailRun(foodHistory, f);
   // 1戦目（札は1枚だけ）は、「出走！」のボタンだけ
   const showCards = plans.length > 0 && !first;
+  const fits = cardFits(c, plans, memo);
   /** 札に出すもの（D397）。 */
-  const cardParts = (card: PlanCard) => {
+  const cardParts = (card: PlanCard, at: number) => {
     const o = card.race;
     const stage = o.grade ?? c.stage;
-    const fit = optionFit(memo, o);
     const name = titleOf(stage, o.title);
     return {
       card,
       gain: cardGain(c, card),
-      best: winsMost(plans, memo),
+      best: fits.best,
+      told: isTold(c, card),
       head: `<span class="tag grade ${stage}">${cupRace ? 'SG' : tr(STAGE_LABEL[stage])}</span>${name ? `<span class="race-name dot">${esc(name)}</span>` : ''}<b class="nobr">${esc(courseLabel(o.course))}</b>${weatherTag(o.weather)}${ease.memo ? goingTag(o.going) : ''}`,
       course: courseBar(o.course),
       // まだ読めないうちは出さない（どの札も「まだ分からない」になる）
-      fit: fit.mark === '？' || !ease.memo ? '' : `<span class="fit f${MARK_CLASS[fit.mark]} dot">${tr(fit.label)}</span>`,
+      fit: ease.memo ? fits.tags[at]! : '',
       favorite: favored && stage === 'kessho' ? favoriteSlot(c.date) : '',
       risk: cupRace ? '' : riskLine(c, stage),
     };
@@ -2441,7 +2447,12 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       refresh();
       return;
     }
-    const rivalTactics = field.filter((rival) => !rival.isPlayer).map((rival) => rival.tactic);
+    const others = field.filter((rival) => !rival.isPlayer);
+    const board = (): string =>
+      sideBoardHtml(
+        c,
+        others.map((x) => ({ tactic: x.tactic, duck: lookDuck(x, pdSeed, field.length, 2) })),
+      );
     app.querySelector('[data-field]')!.innerHTML = `
       <section class="frame" data-entries><h2><span class="stepno dot">${PADDOCK_STEP.field}</span>${tr('出走表')}　<span class="nobr">${esc(courseLabel(option.course))}</span> ${weatherTag(option.weather)}</h2>
         ${planned && tournament ? paceHintHtml(field, rulesOfCareer(c), option.course) : ''}
@@ -2453,7 +2464,18 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
           )
           .join('')}</table>
         <details class="paddock"><summary class="small dot">${tr('見かた')}</summary><div class="small muted">${oddsShown ? markLegend() : ''}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${oddsShown ? tr('予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみに、人気のぶれを足したもの（あなたのカモは、隠れた得意を知らないものとして）。印は、予想オッズの低い順。') : tr('印と予想オッズは、未勝利戦を勝ち上がると出ます。')}</div></details></section>
-      ${planned && tournament ? tacticButtonsHtml(tacticChoices(rivalTactics, option.course)) : ''}
+      ${
+        planned && tournament
+          ? tacticButtonsHtml(
+              tacticChoices(
+                others.map((x) => x.tactic),
+                option.course,
+                rulesOfCareer(c),
+              ),
+              board(),
+            )
+          : ''
+      }
       ${
         tournament && !planned
           ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
@@ -2618,7 +2640,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         const th = traitHint(c.ability, hashFor(c, 'trait'));
         traitSeen = th?.trait ?? null;
         feelEl.innerHTML = enPunct(
-          `${bakeHtml(c, plan?.plan, sec)}<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${planFeel(plan?.plan, sec, event, mate)}</span>${staminaNews(c, plan?.plan)}${polishNews(goal, c, plan?.plan, sec)}${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
+          `${bakeHtml(c, plan?.plan, sec)}${hiddenHtml(c, plan, sec)}<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${luckyFeel(c, plan, sec, planFeel(plan?.plan, sec, event, mate))}</span>${staminaNews(c, plan?.plan)}${polishNews(goal, c, plan?.plan, sec)}${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
         );
         // 調教のコツ（2つそろうと、わざを覚える）
         const ks = trainKotsu(c, KEY, t, f.mark);
@@ -3141,7 +3163,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     ? `<div class="waza-new" data-cured><span class="dot">${tr('くせが直った！')}</span>${cured.map((k) => `<div class="small"><b>${esc(tr(KUSE_NAME[k]))}</b>　${tr(CURED_TEXT[k])}</div>`).join('')}</div>`
     : '';
   // 会心の調教（D294）・大化け・覚醒（D418）・コツの日・併せ鴨（D388）: このレースの調教で、大きく伸びた
-  const boostLine = growthNews(rc.outcome?.career.races.at(-1), retiredNow);
+  const boostLine = growthNews(rc.outcome?.career.races.at(-1), retiredNow, c ? rulesOfCareer(c) : 0);
   if (boostLine) sfx('levelup');
   const learnedLine = learned.length
     ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>${wazaRankTag(w)}　${esc(wazaEffect(w))}</div>`).join('')}</div>`
@@ -3173,6 +3195,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
           foodCond: lastRec?.food ? foodRaceEffect(c.ability, lastRec.food, rulesOfCareer(c)).cond : 0,
           polish: rc.outcome ? polishCond(c, rc.outcome.prep.option) : 0,
           rules: rulesOfCareer(c),
+          event: lastRec ? eventPart(lastRec) : undefined,
         });
   // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
   const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length, place);

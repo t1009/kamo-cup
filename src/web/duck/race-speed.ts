@@ -8,7 +8,7 @@ import { courseLength, type Course } from '../../core/duckrace.ts';
 const BASE_SPEED = 0.8;
 /** 計算での、カモのおよその速さ（1秒に m）。 */
 const RUN_M_PER_SEC = 25;
-/** 短いコースを、ゴールまで見せる秒数: どのコースでもかける分と、1m ごとに足す分（60m で6秒・120m で9秒・180m で11秒・240m で14秒ほど）。 */
+/** 短いコースを、ゴールまで見せる秒数: どのコースでもかける分と、1m ごとに足す分（60m で6秒・120m で9秒・180m で11秒・240m で14秒・320m で17秒ほど）。 */
 const WATCH = { base: 4, perM: 0.04 } as const;
 /** 前の日までのコースの、1m あたりのドット数。 */
 const BASE_DOTS_PER_M = 4;

@@ -1,10 +1,10 @@
 /**
- * 240m の KAMO CUP（D390）の e2e の部品: 版14の日へ進める・出走前の札・結果のタイム（カモらしい速さの時計）。
+ * 3コースの KAMO CUP（版14から 240m。D390。版31からは、KAMO DERBY が 240m・KAMO CUP が 320m。D435）の e2e の部品: その日へ進める・出走前の札・結果のタイム（カモらしい速さの時計）。
  */
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { finalName } from '../../src/core/duckracename.ts';
-import { CLASS_COURSES_RULES, rulesFor, rulesFrom } from '../../src/core/duckrules.ts';
+import { CLASS_COURSES_RULES, rulesFor, rulesFrom, SIDE_RULES } from '../../src/core/duckrules.ts';
 import { DERBY_CUP, isDerby } from '../../src/core/duckyoung.ts';
 import { addClock, jstDay, noOverflow, toNextMorning } from './kit.ts';
 import { toSec, totalsVisible } from './race-clock.ts';
@@ -36,10 +36,14 @@ async function toCup14Day(): Promise<void> {
   assert.ok(jstDay(await addClock(0)) >= rulesFrom(CLASS_COURSES_RULES));
 }
 
-/** 出走前: レースの札が3コースのどれかの 240m。 */
+/** 出走前: レースの札が3コースのどれかで、長さが版とレースの名前に合う（通しでは、時計が版31の日まで進んでいる）。 */
 async function cup14Card(page: Page, width: number): Promise<void> {
-  assert.match((await page.textContent('.race-opt')) ?? '', /(あかつき|ひなた|ゆうなぎ)コース\s*240m/, 'KAMO CUP の札が 240m のコースでない');
-  await noOverflow(page, `240m の KAMO CUP の出走前（${String(width)}px）`);
+  const heading = (await page.textContent('[role="heading"][aria-level="1"]')) ?? '';
+  const meters = rulesFor(jstDay(await addClock(0))) >= SIDE_RULES && heading.includes('KAMO CUP') ? '320m' : '240m';
+  const card = (await page.textContent('.race-opt')) ?? '';
+  assert.match(card, /(あかつき|ひなた|ゆうなぎ)コース/, `最後の1戦の札が3コースのどれでもない: ${card}`);
+  assert.ok(card.includes(meters), `${heading} の札が ${meters} のコースでない: ${card}`);
+  await noOverflow(page, `3コースの KAMO CUP の出走前（${String(width)}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup14-card-${String(width)}.png`, fullPage: true });
 }
 
@@ -63,10 +67,10 @@ async function cup14Result(page: Page, width: number): Promise<void> {
   );
   if (process.env.E2E_SHOTS) await page.locator('.splits-box').screenshot({ path: `${process.env.E2E_SHOTS}/cup14-splits-${String(width)}.png` });
   await totalsVisible(page, width);
-  await noOverflow(page, `240m の KAMO CUP の区間タイム（${String(width)}px）`);
+  await noOverflow(page, `3コースの KAMO CUP の区間タイム（${String(width)}px）`);
 }
 
 /** いつもの日（次の日の朝へ進めるだけ）。 */
 export const USUAL_DAY: CupDay = { go: toNextMorning, start: (page) => page.click('[data-auto]') };
-/** 240m の3コースの日（版14）。 */
+/** 3コースの日（版14から）。 */
 export const CUP14: CupDay = { go: toCup14Day, start: startByCard, card: cup14Card, result: cup14Result };

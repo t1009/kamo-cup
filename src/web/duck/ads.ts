@@ -5,7 +5,7 @@
  * いまは広告の会社と契約していないので、広告ではない「ひとやすみ」（ゲームのコツを1つ。D254。持ち主の「まだ本物の広告になっていないから、広告の枠って書かないで、違う枠に」）。
  * 「次のレースへ」ですぐ進める（何もしなくても数秒で進む）。本物の広告が通ったら、同じ場所を広告に切りかえる。サーバーの KAMO_ADS が off なら出さない。
  */
-import { AIM_RULES, QUALIFY_RULES, rulesFor, YOUNG_RULES } from '../../core/duckrules.ts';
+import { AIM_RULES, QUALIFY_RULES, rulesFor, SIDE_RULES, YOUNG_RULES } from '../../core/duckrules.ts';
 import { t as tr } from './i18n.ts';
 import { AD_PLACEHOLDER_MS, AD_TICK_MS } from './timing.ts';
 
@@ -22,6 +22,9 @@ export function isMaidenEscape(prev: string, now: string): boolean {
   return prev === 'maiden' && now !== 'maiden' && now !== 'retired';
 }
 
+/** 版30までの卵だけのコツ（版31からは、好位の得がない。D435）。 */
+const DRAFT_TIP = '先行のカモは、直線で先頭のすぐ後ろにいれば抜け出せる';
+
 /** ひとやすみで見せる、ゲームのコツ（D254。読むと次のレースから役に立つもの。未勝利を抜けたあとに出るので、未勝利戦の話は入れない。D259）。 */
 export const REST_TIPS: readonly string[] = [
   '前に行くカモ（大逃げ・逃げ・先行）が多いレースは、差し・追い込みが届きやすい',
@@ -33,7 +36,7 @@ export const REST_TIPS: readonly string[] = [
   '信頼が上がると、読みメモの手がかりが増える',
   '6着以下が2回続くと引退。大きく負けたら、次は勝てそうなレースを選ぶ',
   'はちみつ湯は雨のレース、氷のかけらは晴れのレースだけ出せる',
-  '先行のカモは、直線で先頭のすぐ後ろにいれば抜け出せる',
+  DRAFT_TIP,
 ];
 /** 引退の知らせのコツ（版22の卵から）。 */
 const RETIRE_TIP = '引退がかかるレースの前には、黄色の枠で知らせが出る';
@@ -53,9 +56,16 @@ export const AIM_TIPS: readonly string[] = [
   'KAMO DERBY と KAMO CUP は、陸・水・空のぜんぶを走る。苦手を残すと苦しい',
 ];
 
+/** 版31の卵から足すコツ（D435）。 */
+export const SIDE_TIPS: readonly string[] = [
+  '前か後ろを走らせると、カモの性格に合ったかが、結果の「くわしく見る」で分かる',
+  '長いコースは、後ろからが少し届きやすい',
+];
+
 /** その日の卵に見せるコツ。 */
 export function tipsFor(date: string): readonly string[] {
   const rules = rulesFor(date);
+  if (rules >= SIDE_RULES) return [...REST_TIPS.filter((x) => x !== DRAFT_TIP), ...QUALIFY_TIPS, ...AIM_TIPS, ...SIDE_TIPS];
   if (rules >= AIM_RULES) return [...REST_TIPS, ...QUALIFY_TIPS, ...AIM_TIPS];
   if (rules >= QUALIFY_RULES) return [...REST_TIPS, ...QUALIFY_TIPS];
   return rules >= YOUNG_RULES ? [...REST_TIPS, ...YOUNG_TIPS] : REST_TIPS;

@@ -9,7 +9,7 @@
 import { SECTIONS, type Section } from './duckcourse.ts';
 import type { NestEgg } from './ducknest.ts';
 import { hashSeed, rng } from './duckrng.ts';
-import { rulesFor, rulesOf, WONDER_RULES } from './duckrules.ts';
+import { rulesFor, rulesOf, SIDE_RULES, WONDER_RULES } from './duckrules.ts';
 
 /**
  * 覚醒: 起きるのは afterRaces 戦を走ったあとから。見込みは base ＋ 4着以下が続いた数×perLoss（max まで）。
@@ -24,7 +24,7 @@ export const SURPRISE = { chance: 0.12, stars: 2 } as const;
 const PODIUM = 3;
 
 /** 起きるかを決めるのに見るもの（Career）。 */
-interface Duck {
+export interface Duck {
   date: string;
   eggNo: number;
   look: number;
@@ -36,10 +36,12 @@ export interface WonderMarks {
   bake?: true;
   /** このレースで覚醒した。 */
   awake?: true;
+  /** チャンスの日（版31。D434）: 予告のあったチャンスの札を選んだ・選んだあとに分かった。 */
+  lucky?: 'told' | 'hidden';
 }
 
 /** そのカモの、その1戦のくじ（0 以上 1 未満。サーバーと画面で同じ）。 */
-const roll = (what: string, c: Duck): number => rng(hashSeed(`${what}:${c.date}:${String(c.eggNo)}:${String(c.look)}:${String(c.races.length)}`))();
+export const roll = (what: string, c: Duck): number => rng(hashSeed(`${what}:${c.date}:${String(c.eggNo)}:${String(c.look)}:${String(c.races.length)}`))();
 
 /** 4着以下が、いま何回続いているか。 */
 function losses(races: Duck['races']): number {
@@ -53,11 +55,11 @@ export function awakens(c: Duck): boolean {
   return roll('awake', c) < Math.min(AWAKE.max, AWAKE.base + AWAKE.perLoss * losses(c.races));
 }
 
-/** その1戦の「きたえる」で、大化けするか（c は走る前のカモ。区間をきたえた日だけ。1戦目と、走ったら引退する KAMO CUP では起きない）。 */
+/** その1戦の「きたえる」で、大化けするか（c は走る前のカモ。区間をきたえた日だけ。1戦目と、走ったら引退する KAMO CUP では起きない。版31からは duckluck.ts の planEvent）。 */
 export function bakesIn(c: Duck & { ability: Record<Section, number> }, race: { plan?: string; cup?: number; training: string }): boolean {
   const section = SECTIONS.find((s) => s === race.training);
   if (!section || (race.plan ?? 'drill') !== 'drill' || race.cup !== undefined) return false;
-  if (rulesOf(c) < WONDER_RULES || c.races.length === 0 || c.ability[section] > BAKE.below) return false;
+  if (rulesOf(c) < WONDER_RULES || rulesOf(c) >= SIDE_RULES || c.races.length === 0 || c.ability[section] > BAKE.below) return false;
   return roll('bake', c) < BAKE.chance;
 }
 

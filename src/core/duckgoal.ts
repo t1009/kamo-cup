@@ -7,7 +7,7 @@
 import { coursesFor, type Course } from './duckcourse.ts';
 import { AIM_RULES, DAY_MS, rulesOf } from './duckrules.ts';
 
-/** コースを選ぶときの歩幅。コースの数（15）と互いに素なので、ひとめぐりするまで同じコースが出ない。 */
+/** コースを選ぶときの歩幅。コースの数（15。版31からは27）と互いに素なので、ひとめぐりするまで同じコースが出ない。 */
 const COURSE_STEP = 7;
 
 /** その日（卵の日）の G1 のコース。 */

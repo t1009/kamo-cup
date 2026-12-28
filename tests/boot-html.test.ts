@@ -16,6 +16,12 @@ describe('読み込み中の画面の色と卵（D386）', () => {
     for (const [name, color] of Object.entries(PALETTES.jikkyo!.colors)) expect(head).toContain(`--${name}:${color}`);
   });
 
+  it('画面のファイルが見つからないときに開き直す script が、画面の本体より先にある（D436）', () => {
+    const reload = built.indexOf('location.reload()');
+    expect(reload).toBeGreaterThan(0);
+    expect(reload).toBeLessThan(built.indexOf('src="./duck/main.ts"'));
+  });
+
   it('「ひらいています」の上に、ドット絵の卵がある（読み上げでは飛ばす）', () => {
     const boot = built.slice(built.indexOf('<div class="boot">'));
     const egg = boot.indexOf('<svg');

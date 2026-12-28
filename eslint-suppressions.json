@@ -818,7 +818,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 37
+      "count": 36
     },
     "unicorn/consistent-existence-index-check": {
       "count": 4
@@ -857,7 +857,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 39
+      "count": 38
     }
   },
   "src/core/duckrng.ts": {

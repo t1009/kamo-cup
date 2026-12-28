@@ -41,9 +41,8 @@ import { nestLineage } from './kamonest.ts';
 import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceCapOn, raceGapOn, raceTacticOn, rulesFor } from '../core/duckrace.ts';
 import { careerTitle } from '../core/ducktitle.ts';
 import { wazaCardOf } from '../core/duckwaza.ts';
-import { careerHead, playTurn, validChoice, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
+import { careerHead, dayCond, playTurn, validChoice, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
 import { headTone, storedHead } from '../core/duckhead.ts';
-import { polishCond } from '../core/duckgoal.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { decoOf } from '../core/duckshop.ts';
 import { credit, dressFor, equipOf, prizeCredited } from './kamowallet.ts';
@@ -264,8 +263,8 @@ export function replayTurns(
         name: me.name,
         look: me.look,
         ability: withoutFoodMarks(me.ability),
-        // G1 の仕上げは、相手になったときには入れない（ほかの日の G1 はコースがちがう。同じ日の相手にも足さず、仕上げは自分だけの強みにする。D415）
-        cond: me.cond - polishCond(c, out.prep.option),
+        // 今日の出来事（チャンス・大化け。D434）と G1 の仕上げは、相手になったときには入れない（ほかの日の G1 はコースがちがう。同じ日の相手にも足さず、仕上げは自分だけの強みにする。D415）
+        cond: me.cond - dayCond(c, out.prep.option, choice),
         tactic: me.tactic ?? 'jizai',
         ...(me.waza?.length ? { waza: me.waza } : {}),
         ...(me.kuse?.length ? { kuse: me.kuse } : {}),
