@@ -1,7 +1,8 @@
 /** 「競走ガモに生まれたら」（D430）の結果のカード（1200×630。X のリンクの絵と、保存する画像）。 */
 import type { Life } from '../core/life.ts';
 import type { Story } from '../core/lifestory.ts';
-import { drawBird, drawCells } from './life-scene.ts';
+import { drawBird } from './bird.ts';
+import { drawCells } from './life-scene.ts';
 import { drawWordmark } from './logo.ts';
 import { Raster } from './raster.ts';
 import { drawRight, drawShadowed, fitScale } from './text-lay.ts';

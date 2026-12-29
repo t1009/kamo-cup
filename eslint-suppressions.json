@@ -1047,20 +1047,6 @@
       "count": 1
     }
   },
-  "src/pixel/site-card.ts": {
-    "unicorn/no-array-for-each": {
-      "count": 3
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
-    },
-    "unicorn/prefer-native-coercion-functions": {
-      "count": 1
-    },
-    "unicorn/prefer-spread": {
-      "count": 2
-    }
-  },
   "src/pixel/svg.ts": {
     "unicorn/no-array-for-each": {
       "count": 2
@@ -1646,7 +1632,7 @@
       "count": 8
     },
     "unicorn/prefer-global-this": {
-      "count": 20
+      "count": 18
     },
     "unicorn/prefer-modern-dom-apis": {
       "count": 1
@@ -1667,7 +1653,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 168
+      "count": 166
     },
     "unicorn/require-css-escape": {
       "count": 8

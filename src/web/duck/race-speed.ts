@@ -24,7 +24,7 @@ export function playSpeed(course: Course): number {
   return Math.min(BASE_SPEED, total / RUN_M_PER_SEC / (WATCH.base + WATCH.perM * total));
 }
 
-/** ふだんの速さ（BASE_SPEED）の何倍で流すか（レースの見本も、短いコースは同じだけゆっくりにする）。 */
+/** ふだんの速さ（BASE_SPEED）の何倍で流すか。 */
 export const playRate = (course: Course): number => playSpeed(course) / BASE_SPEED;
 
 /**

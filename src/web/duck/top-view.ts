@@ -5,7 +5,7 @@
 import { px } from '../ui.ts';
 import { t as tr } from './i18n.ts';
 
-/** レースの見本の下の、何のゲームかの1行。 */
+/** 映像の下の、何のゲームかの1行。 */
 export const topWhat = (): string => tr('ドット絵のカモの育成レース（無料）');
 /** 見出し。 */
 export const topHeadHtml = (): string => tr('カモを育てて、G1 へ！');

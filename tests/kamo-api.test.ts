@@ -360,8 +360,8 @@ describe('本番の設定（R12）', () => {
     expect(html).toContain('og:url" content="https://kamo.example/"');
     // 検索結果で、同じ名前のほかの大会と見分けられるように、何のゲームかを書く（D310）
     expect(html).toContain('<title>KAMO CUP カモカップ｜ドット絵のカモを育てて走らせるブラウザゲーム</title>');
-    // 最初の一言は「カモを育てて、レースに出す・1日3分・登録なし」（sns-strategy.md。「お金を賭けない」は先に出さない）
-    expect(html).toMatch(/<meta name="description" content="ドット絵のカモを育てて、レースに出すブラウザゲーム。[^"]*1日3分・登録なし/);
+    // 最初の一言は「カモを育てて、レースに出す・1羽10分ほど・登録なし」（sns-strategy.md。「お金を賭けない」は先に出さない）
+    expect(html).toMatch(/<meta name="description" content="ドット絵のカモを育てて、レースに出すブラウザゲーム。[^"]*1羽10分ほど・登録なし/);
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('x-frame-options')).toBeTruthy();
   });

@@ -45,6 +45,7 @@ describe('英語の辞書', () => {
       'memo-view.ts',
       'goal-view.ts',
       'top-view.ts',
+      'top-demo.ts',
       'pages.ts',
       'luck-view.ts',
       'side-view.ts',

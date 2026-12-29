@@ -4,6 +4,7 @@
  * 文はゲームの中と同じく、お金を賭けないこと・登録がいらないことをはっきり書く。
  */
 import { PALETTES } from '../generated/art.ts';
+import { SITE_CARD_PATH } from './sitepages.ts';
 
 /** 素材の1つ（/press/ の下のファイル名と、ページに出す名前・説明）。 */
 export interface PressFile {
@@ -16,7 +17,7 @@ export interface PressFile {
 
 /** 素材の一覧（scripts/build-press.ts がこの名前で src/web/public/press/ に置く）。 */
 export const PRESS_FILES: readonly PressFile[] = [
-  { file: 'kamo-cup-key-visual.png', title: 'キービジュアル', note: '1200×630。ロゴと走るカモたち', group: 'logo' },
+  { file: 'kamo-cup-key-visual.png', title: 'キービジュアル', note: '1200×630。卵を割る・きたえる・G1 で1着 の3コマ', group: 'logo' },
   { file: 'kamo-cup-logo.png', title: 'ロゴ（カタカナの読みつき）', note: '暗い地の上で使うロゴ', group: 'logo' },
   { file: 'kamo-cup-logo-small.png', title: 'ロゴ（小）', note: '見出し用', group: 'logo' },
   { file: 'kamo-cup-icon.png', title: 'アイコン', note: '512×512', group: 'logo' },
@@ -88,7 +89,7 @@ export function pressHtml(origin: string, operator: string, contact: string): st
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>プレスキット｜KAMO CUP</title>
 <meta name="description" content="${esc(PRESS_TEXT.middle)}">
-<meta property="og:title" content="プレスキット｜KAMO CUP"><meta property="og:image" content="${esc(origin)}/press/kamo-cup-key-visual.png">
+<meta property="og:title" content="プレスキット｜KAMO CUP"><meta property="og:image" content="${esc(origin)}${SITE_CARD_PATH}">
 <style>
 :root{${vars}}
 *{box-sizing:border-box}

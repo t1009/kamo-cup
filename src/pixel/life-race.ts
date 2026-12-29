@@ -2,7 +2,8 @@
 import { courseLength, kindAt, type EffectKind, type Section } from '../core/duckrace.ts';
 import type { TurnOutcome } from '../core/duckturn.ts';
 import type { Frame } from '../web/duck/look.ts';
-import { drawBird, drawTell, headline, placeInk, shiftOf, tellTop } from './life-scene.ts';
+import { drawBird } from './bird.ts';
+import { drawTell, headline, placeInk, shiftOf, tellTop } from './life-scene.ts';
 import type { Raster } from './raster.ts';
 import { drawText, textWidth } from './text.ts';
 

@@ -1,5 +1,5 @@
 /**
- * 初めて来た人の流れの e2e（D341。kamo-flow.ts から分けた）: 最初の画面（レースの見本。D335・D336）と、
+ * 初めて来た人の流れの e2e（D341。kamo-flow.ts から分けた）: 最初の画面（1羽の一生の映像。D335・D438）と、
  * 1戦目のレースで、自分のカモが絵のどこにいるかが canvas に出ていること（動画の道具が自分のカモを追うため。D341）。
  */
 import assert from 'node:assert/strict';
@@ -9,6 +9,10 @@ import { touchFlow } from './touch.ts';
 
 /** 図鑑の返事を遅らせる時間（ミリ秒）。そのあいだに、今日のカモを読みはじめるかを見る。 */
 const ALBUM_DELAY_MS = 800;
+/** 映像の次の場面を待つ時間（ミリ秒。1回りは11秒）。 */
+const FILM_WAIT_MS = 30_000;
+/** 止まった絵が動かないことを見ている、画面の描きかえの回数（約0.7秒）。 */
+const STILL_FRAMES = 40;
 
 /** 卵を割る（割れて卵の絵が消えるまで、ひびの字が変わるのを待ちながらたたく）。たたくのは卵の絵か、卵の下のボタン。 */
 export async function hatch(page: Page, target = '[data-egg]'): Promise<void> {
@@ -22,8 +26,8 @@ export async function hatch(page: Page, target = '[data-egg]'): Promise<void> {
 }
 
 /**
- * 初めて来た人の最初の画面（D335。開いた人の6〜8割が卵を割らずに帰っていた）: 卵の上で、カモが走るレースの見本が流れる。
- * 1画面目に、レースの見本と卵がどちらも入る。KAMO CUP・今日のお知らせ（コースの状態）など、初めての人に分からない話は出さない。
+ * 初めて来た人の最初の画面（D335。開いた人の6〜8割が卵を割らずに帰っていた）: 卵の上で、1羽が卵からかえって G1 を勝つまでの映像が流れる（D438。前は、知らないカモたちのレース）。
+ * 1画面目に、映像と卵がどちらも入る。KAMO CUP・今日のお知らせ（コースの状態）など、初めての人に分からない話は出さない。
  */
 export async function firstScreenFlow(width: number): Promise<void> {
   const browser = await launchBrowser();
@@ -38,9 +42,9 @@ export async function firstScreenFlow(width: number): Promise<void> {
   const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
   const demo = await box('[data-demo-race]');
   const egg = await box('[data-egg]');
-  assert.ok(demo.y + demo.height <= egg.y, 'レースの見本が卵の上にない');
+  assert.ok(demo.y + demo.height <= egg.y, '映像が卵の上にない');
   assert.ok(egg.y + egg.height <= height, `卵が1画面目に入っていない（${Math.round(egg.y + egg.height)}px）`);
-  // 見本は動いている（絵が変わるのを待つ）
+  // 映像は動いている（絵が変わるのを待つ）
   await page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>('[data-demo-race]')!;
     canvas.dataset.firstFrame = canvas.toDataURL();
@@ -65,7 +69,7 @@ export async function firstScreenFlow(width: number): Promise<void> {
   assert.equal(await page.locator('[data-predict]').count(), 0, '初めての人の卵の画面に、予想レースの入口がある（D349）');
   // 見出しは日付ではなく、何をめざすゲームか（D417。前の「得意は、陸・水・空のどれ？」は、クイズに見えた）。ボタンの下に、流れを3つ
   assert.match((await page.textContent('.first-head')) ?? '', /カモを育てて、G1 へ/, '初めての人の卵の見出しで、何をめざすゲームかが分からない');
-  assert.match((await page.textContent('.demo-race')) ?? '', /カモの育成レース/, 'レースの見本の下に、何のゲームかの1行がない');
+  assert.match((await page.textContent('.demo-race')) ?? '', /カモの育成レース/, '映像の下に、何のゲームかの1行がない');
   assert.equal(await page.locator('[data-top-steps] li').count(), 3, '初めての人の卵の画面に、流れの3つがない');
   // 初めての人の上の帯は、言葉の切りかえだけ（D386。まだ使えない pt と「説明 ON」は、卵を割ってから）
   assert.equal(
@@ -74,9 +78,9 @@ export async function firstScreenFlow(width: number): Promise<void> {
     '初めての人の卵の画面に、pt か説明のボタンが出ている',
   );
   assert.ok(await page.locator('[data-lang-top]').isVisible(), '初めての人の卵の画面に、言葉の切りかえがない');
-  // 見本のゴールで「1着は〇番！」を見せる（ただの動く背景にしない）
-  await page.waitForSelector('[data-demo-goal]:not([hidden])', { timeout: 60_000 });
-  assert.match((await page.textContent('[data-demo-goal]')) ?? '', /1着は \d+番！/, '見本のゴールに1着が出ない');
+  // 育てるゲームだと分かるように、きたえる場面と、G1 で1着の場面を見せる（D438）
+  for (const words of ['うまれた！', '陸をきたえる', 'G1 に出走！', 'G1 で1着！'])
+    await page.locator('[data-demo-words]', { hasText: words }).waitFor({ timeout: FILM_WAIT_MS });
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/first-goal-${width}.png` });
   // 卵の下の「卵を割る」のボタンだけで割れる（D386。前は黄色い字で、押せる物に見えなかった）。キーボードでも押せる
   const crack = page.locator('button[data-crack]');
@@ -84,13 +88,31 @@ export async function firstScreenFlow(width: number): Promise<void> {
   await crack.focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('[data-hint]')?.textContent === 'コツン');
-  // 割ると、見本は止まって名前の画面へ
+  // 割ると、映像は止まって名前の画面へ
   await hatch(page, '[data-crack]');
   await page.waitForSelector('[data-demo-race]', { state: 'detached', timeout: 10_000 });
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
-  say(`${width}px: 初めての人の卵の画面に、レースの見本と卵が1画面に入る（D335）`);
+  await stillFlow(width);
+  say(`${width}px: 初めての人の卵の画面に、1羽の一生の映像と卵が1画面に入る（D335・D438）`);
   await hitLandingFlow(width);
+}
+
+/** 動きを減らす設定の人には、映像を動かさず、1着の場面の絵だけを見せる（D438）。 */
+async function stillFlow(width: number): Promise<void> {
+  const browser = await launchBrowser();
+  const page = await (await browser.newContext({ viewport: { width, height: 740 }, locale: 'ja-JP', reducedMotion: 'reduce' })).newPage();
+  await page.goto(`${BASE}/duck.html`);
+  await page.locator('[data-demo-words]', { hasText: 'G1 で1着！' }).waitFor();
+  // 画面が STILL_FRAMES 回描かれるあいだ、絵が変わらないこと
+  const moved = await page.evaluate(async (frames) => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-demo-race]')!;
+    const first = canvas.toDataURL();
+    for (let k = 0; k < frames; k++) await new Promise((done) => requestAnimationFrame(done));
+    return canvas.toDataURL() !== first;
+  }, STILL_FRAMES);
+  assert.equal(moved, false, '動きを減らす設定なのに、映像が動いている');
+  await browser.close();
 }
 
 /**

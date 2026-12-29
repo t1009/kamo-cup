@@ -223,7 +223,7 @@ function cardHtml(kind: 'title' | 'end' | 'endIntro' | 'explain', base: string, 
     return `${head}<img src="${base}/kamo-icon-192.png" width="96" height="96" alt=""><div class="big">${text.split('\n').join('<br>')}</div></body></html>`;
   // 紹介動画の終わりの札（何のゲームか・登録なし・無料。持ち主の「カモを育ててレースに出走ってのがメインゲーム」。「お金を賭けない」は、かえって賭けごとを思わせるので出さない）
   if (kind === 'endIntro')
-    return `${head}<img src="${base}/kamo-cup-title.png" style="width:{W}px" alt="KAMO CUP"><div class="frame mid">カモを育てて走らせる<br>登録なし・無料<br>スマホで1日3分</div><div class="url">kamocup.app</div><div class="small">${CREDIT}</div></body></html>`;
+    return `${head}<img src="${base}/kamo-cup-title.png" style="width:{W}px" alt="KAMO CUP"><div class="frame mid">カモを育てて走らせる<br>登録なし・無料<br>1羽10分ほど</div><div class="url">kamocup.app</div><div class="small">${CREDIT}</div></body></html>`;
   return `${head}<img src="${base}/kamo-cup-title.png" style="width:{W}px" alt="KAMO CUP"><div class="frame mid">毎日0時に、新しい卵<br>G1 を勝ったら KAMO CUP</div><div class="url">kamocup.app</div><div class="small">${CREDIT}</div></body></html>`;
 }
 

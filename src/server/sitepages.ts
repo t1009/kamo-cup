@@ -13,6 +13,9 @@ export type SitePage = PageKind | 'about';
 /** ページの URL（ゲームの中の「遊び方」は /guide）。並びはページの下の案内の順。 */
 export const SITE_PATH: Record<SitePage, string> = { ...PAGE_PATH, about: '/about' };
 
+/** リンクを貼ると出る、サイトのカード（1200×630）の住所。絵を変えたら v を上げる（SNS が前の絵を覚えているので、住所を変えて取りなおしてもらう。D438）。 */
+export const SITE_CARD_PATH = '/kamo-cup-og.png?v=2';
+
 /** 運営者情報のページの見出し。 */
 const ABOUT_TITLE = '運営者情報';
 
@@ -75,7 +78,7 @@ export function sitePageHtml(kind: SitePage, origin: string, operator: string, c
 <title>${title}｜KAMO CUP カモカップ</title>
 <meta name="description" content="${esc(SITE_DESC[kind])}">
 <link rel="canonical" href="${esc(url)}">
-<meta property="og:title" content="${title}｜KAMO CUP"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(origin)}/kamo-cup-og.png">
+<meta property="og:title" content="${title}｜KAMO CUP"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(origin)}${SITE_CARD_PATH}">
 <link rel="icon" href="/kamo-favicon.svg" type="image/svg+xml">
 <style>
 :root{${vars}}

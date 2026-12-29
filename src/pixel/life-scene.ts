@@ -1,9 +1,9 @@
-/** 「競走ガモに生まれたら」（D430）の映像の、どの場面でも使う部品: カモ・池の景色・上の題の帯・下の語りの帯・着順のマス。 */
+/** 「競走ガモに生まれたら」（D430）の映像の、どの場面でも使う部品: 池の景色・上の題の帯・下の語りの帯・着順のマス。 */
 import type { RaceRecord } from '../core/duckrace.ts';
-import { duckGrid, type Frame } from '../web/duck/look.ts';
 import type { Raster } from './raster.ts';
 import { drawCenter, fitScale } from './text-lay.ts';
 import { drawText, textWidth } from './text.ts';
+import { wrapAt } from './wrap.ts';
 
 /** 映像の幅と、縦のいちばん長い・短い大きさ（ドット）。縦は、スマホの画面に語りの帯まで入るように変える。 */
 export const FILM_W = 360;
@@ -20,13 +20,6 @@ export function headline(r: Raster, text: string, y: number, key: string, scales
   drawCenter(r, text, r.w / 2, y, key, fitScale(text, width, scales));
 }
 
-/** カモを1羽描く（scale は、絵の1ドットの大きさ）。 */
-export function drawBird(r: Raster, bird: { look: number; frame: Frame; lane?: number }, x: number, y: number, scale: number): void {
-  const [left, top] = [Math.round(x), Math.round(y)];
-  for (const [row, line] of duckGrid(bird.look, bird.lane ?? 0, bird.frame).entries())
-    for (const [column, key] of line.entries()) if (key) r.rect(left + column * scale, top + row * scale, scale, scale, key);
-}
-
 /** 景色の色（空・丘・水・波・草・草の点）。 */
 const MOODS = {
   day: { sky: 'sky', hill: 'moss', water: 'sea', wave: 'sky', grass: 'leaf', tuft: 'moss' },
@@ -35,9 +28,6 @@ const MOODS = {
   snow: { sky: 'stone', hill: 'dusk', water: 'sea', wave: 'white', grass: 'white', tuft: 'stone' },
 } as const;
 export type Mood = keyof typeof MOODS;
-
-/** 0 以上 width 未満にそろえる（横に流れる物が、反対のはしから出てくるように）。 */
-const wrapAt = (x: number, width: number): number => ((x % width) + width) % width;
 
 /** 空にあるもの（昼は雲・夕方は日・夜は星）。 */
 function drawSky(r: Raster, mood: Mood, scroll: number, drop: number): void {

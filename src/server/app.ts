@@ -43,7 +43,7 @@ import { renderDailyCard } from '../pixel/daily-card.ts';
 import { dailyPostText } from '../core/dailypost.ts';
 import { dailyDateOk, dailyPostData } from './kamodaily.ts';
 import { pressHtml } from './presskit.ts';
-import { SITE_PATH, sitePageHtml, sitemapXml, type SitePage } from './sitepages.ts';
+import { SITE_CARD_PATH, SITE_PATH, sitePageHtml, sitemapXml, type SitePage } from './sitepages.ts';
 import { betaView, claimSeat } from './kamobeta.ts';
 import { listFeedback, postFeedback } from './kamofeedback.ts';
 import {
@@ -667,11 +667,11 @@ export function createApp(deps: AppDeps) {
     const run = id === null ? null : await getRun(ctx, id);
     // 検索結果で、同じ名前のほかの大会と見分けられるように、何のゲームかを書く（D310）
     let title = 'KAMO CUP カモカップ｜ドット絵のカモを育てて走らせるブラウザゲーム';
-    // 予想レースはしまってあるので書かない（D349・D383）。最初の一言は「カモを育てて、レースに出す・1日3分・登録なし」（D310。sns-strategy.md。「お金を賭けない」は、かえって賭けごとを思わせるので先に出さない）
+    // 予想レースはしまってあるので書かない（D349・D383）。最初の一言は「カモを育てて、レースに出す・1羽10分ほど・登録なし」（D310。sns-strategy.md。「お金を賭けない」は、かえって賭けごとを思わせるので先に出さない）
     let desc =
-      'ドット絵のカモを育てて、レースに出すブラウザゲーム。毎日0時に新しい卵。名前をつけたら出走、1日3分・登録なし。隠れた得意と性格を走りから読み当て、G1 を勝ったカモは、最後の大一番へ。';
+      'ドット絵のカモを育てて、レースに出すブラウザゲーム。毎日0時に新しい卵。名前をつけたら出走、1羽10分ほど・登録なし。隠れた得意と性格を走りから読み当て、G1 を勝ったカモは、最後の大一番へ。';
     // 引退カードがないときは、サイトのカード（D173。1200×630）
-    let img = `${deps.publicOrigin}/kamo-cup-og.png`;
+    let img = `${deps.publicOrigin}${SITE_CARD_PATH}`;
     if (run) {
       const d = cardDataOf(run, '');
       title = d.en ? `${run.name}: ${d.head} | KAMO CUP` : `${run.name}：${run.head}｜KAMO CUP`;
@@ -715,8 +715,8 @@ export function createApp(deps: AppDeps) {
       ? d.en
         ? `${hitRareText(d).main}: ${d.name} (${d.odds.toFixed(1)}x). Duck racing in pixel art, no money involved.`
         : `${hitRareText(d).main}。${d.name}（倍率 ${d.odds.toFixed(1)}倍）。ドット絵のカモを育てて走らせるゲーム。予想は無料。`
-      : 'ドット絵のカモを育てて、レースに出すブラウザゲーム。1日3分・登録なし。';
-    const img = h ? `${deps.publicOrigin}/og/h/${h.code}.png` : `${deps.publicOrigin}/kamo-cup-og.png`;
+      : 'ドット絵のカモを育てて、レースに出すブラウザゲーム。1羽10分ほど・登録なし。';
+    const img = h ? `${deps.publicOrigin}/og/h/${h.code}.png` : `${deps.publicOrigin}${SITE_CARD_PATH}`;
     const meta = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(desc)}">`,
@@ -798,11 +798,11 @@ export function createApp(deps: AppDeps) {
     const title = d ? `カモ「${d.duck.name}」からの挑戦状｜KAMO CUP` : 'KAMO CUP カモカップ';
     const desc = d
       ? `カモ「${d.duck.name}」（${d.duck.stage}）に勝てる？ ドット絵のカモを育てて走らせるゲーム。登録なし、1分で勝負。`
-      : 'ドット絵のカモを育てて、レースに出すブラウザゲーム。1日3分・登録なし。';
+      : 'ドット絵のカモを育てて、レースに出すブラウザゲーム。1羽10分ほど・登録なし。';
     const meta = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(desc)}">`,
-      `<meta property="og:image" content="${escapeHtml(d ? `${deps.publicOrigin}/og/c/${d.code}.png` : `${deps.publicOrigin}/kamo-cup-og.png`)}">`,
+      `<meta property="og:image" content="${escapeHtml(d ? `${deps.publicOrigin}/og/c/${d.code}.png` : `${deps.publicOrigin}${SITE_CARD_PATH}`)}">`,
       '<meta property="og:image:width" content="1200">',
       '<meta property="og:image:height" content="630">',
       '<meta property="og:type" content="website">',

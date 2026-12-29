@@ -17,7 +17,7 @@ import { kotsuPips, wazaChips, wazaEffect, wazaRankTag } from './waza-view.ts';
 import { retireRuleText } from './retire-view.ts';
 import { tomorrowHtml, tomorrowLineHtml, tomorrowOf, yesterdayHtml } from './tomorrow-view.ts';
 import { foodChip, foodChoices, foodFx, fxHtml, type Fx } from './food-chips.ts';
-import { playRate, playSpeed } from './race-speed.ts';
+import { playSpeed } from './race-speed.ts';
 import { paceHintHtml } from './pace-hint.ts';
 import { fitFood, foodFitLine, foodGrowLine } from './food-fit.ts';
 import { TACTIC_PLAIN } from './tactic-words.ts';
@@ -201,7 +201,8 @@ import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestGainHtml, sho
 import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
 import { polishCond } from '../../core/duckgoal.ts';
 import { easeOf, isFirstDuck } from './ease-view.ts';
-import { topHeadHtml, topStepsHtml, topWhat } from './top-view.ts';
+import { startTopDemo, TOP_DEMO_SCALE, topDemoHtml } from './top-demo.ts';
+import { topHeadHtml, topStepsHtml } from './top-view.ts';
 import { courseBar, dayGoalHtml, goalOf, polishNews } from './goal-view.ts';
 import { FAVORITE_RULES, NEST_RULES, nextDay, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
 import { isDebutRace } from '../../core/duckyoung.ts';
@@ -1607,64 +1608,9 @@ function mount(html: string, music: 'home' | 'race' = 'home'): void {
 
 // ---------------------------------------------------------------- 卵（今日の卵）
 
-/** レースの見本（D335）の拡大の倍率（狭い画面の出走と同じ2倍）。 */
-const DEMO_SCALE = 2;
-/** レースの見本の再生の速さ（1 = 実時間。本物より速く回して、ゴールまで見せる）。 */
-const DEMO_SPEED = 1.6;
-/** レースの見本の、1レース終わってから次を始めるまでの間（ミリ秒）。 */
-const DEMO_GAP_MS = 1200;
-
-/** レースの見本の絵の横幅（ドット。出走の画面と同じ決め方で、2倍に映す。横幅は偶数）。 */
+/** 最初の画面の映像（D438）の横幅（ドット。出走の画面と同じ決め方で、2倍に映す。横幅は偶数）。 */
 function demoWidth(): number {
-  return raceViewWidth(Math.min(window.innerWidth, RACE_MAX_W), DEMO_SCALE);
-}
-
-/**
- * 初めての人の卵の画面に流す、カモのレースの見本（D335）。音は出さない。1レース終わると、別のカモたちで次のレースを流す。
- * 返り値は止める関数（画面をかえたとき）。
- */
-function startDemoRace(canvas: HTMLCanvasElement, width: number): () => void {
-  let n = 0;
-  let cur: { stop: () => void } | null = null;
-  let timer = 0;
-  let stopped = false;
-  const goal = canvas.parentElement?.querySelector<HTMLElement>('[data-demo-goal]');
-  const one = (): void => {
-    if (stopped || !canvas.isConnected) return;
-    const key = `demo-${n++}`;
-    const c = newCareer(date, key);
-    const opt = raceOptions(c, key)[0]!;
-    // 見本なので「あなた」の印は出さない（走りの計算は、出走表のまま）
-    const field = nextField(c, key, 'run', opt).field;
-    const result = simulateRace(field, opt.seed, opt.course, opt.weather, true, 'ryo', rulesOfCareer(c));
-    if (goal) goal.hidden = true;
-    cur = playRace({
-      canvas,
-      field: field.map((e) => ({ ...e, isPlayer: false })),
-      result,
-      course: opt.course,
-      weather: opt.weather,
-      colors: COLORS,
-      width,
-      speed: () => DEMO_SPEED * playRate(opt.course),
-      // ゴールで「1着は〇番！」（D336。5組のレビューの「ゴールしても着順が出ず、ただの動く背景」）
-      onGoal: () => {
-        const win = field[result.order[0]!];
-        if (!goal || !win) return;
-        goal.innerHTML = tr('1着は {n}番！', { n: laneChip(win.lane) });
-        goal.hidden = false;
-      },
-      onEnd: () => {
-        timer = window.setTimeout(one, DEMO_GAP_MS);
-      },
-    });
-  };
-  one();
-  return () => {
-    stopped = true;
-    window.clearTimeout(timer);
-    cur?.stop();
-  };
+  return raceViewWidth(Math.min(window.innerWidth, RACE_MAX_W), TOP_DEMO_SCALE);
 }
 
 /** 卵の画面の見出し（2羽目からは「今日の2羽目の卵」。D213）。 */
@@ -1692,14 +1638,12 @@ function eggScreen(): void {
   // まだ一度も遊んでいない人（D336。5組のレビュー）: 卵を割る前は、0 の並ぶ帯（連続・実績・図鑑）と、今日の順位・お店のボタンを出さない。予想は小さなリンクで残す
   const fresh = al.days.length === 0;
   const streakNote = back && st.count > 0 && !st.playedToday ? `<small>${tr('割ると連続{n}日', { n: st.count + 1 })}</small>` : '';
-  // 初めての人（D335）: 大きなロゴのかわりに、カモが走るレースの見本を流す（開いた人の6〜8割が、何のゲームか分からないまま卵を割らずに帰っていた）。背の低い画面（縦 600px）でも卵と「卵を割る」のボタンが入るよう、説明の1行は卵の下に置き、見出しの余白をつめる
+  // 初めての人（D335）: 大きなロゴのかわりに、1羽が卵からかえって G1 を勝つまでの映像を流す（D438。開いた人の6〜8割が、何のゲームか分からないまま卵を割らずに帰っていた）。背の低い画面（縦 600px）でも卵と「卵を割る」のボタンが入るよう、説明の1行は卵の下に置き、見出しの余白をつめる
   // はじめての人には出さない（1戦目までの画面を増やさない。D415）
   const goalToday = back || eggNo > 0 ? dayGoalHtml('today', date) : '';
   const below = fresh ? topStepsHtml() : guide('名前をつけたら、すぐ1戦目。登録はいりません');
-  const demoW = demoWidth();
-  const demo = `<div class="demo-race"><div class="demo-stage"><canvas data-demo-race style="width:${demoW * DEMO_SCALE}px;height:${VIEW_H * DEMO_SCALE}px" aria-label="${tr('カモのレース（見本）')}" role="img"></canvas><div class="demo-goal dot" data-demo-goal hidden></div></div><div class="center demo-what">${topWhat()}</div></div>`;
   mount(`
-    ${back ? '' : demo}
+    ${back ? '' : topDemoHtml(demoWidth())}
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
     <div role="heading" aria-level="1" class="res-head dot${back ? '' : ' first-head'}${fresh ? ' fresh-head' : ''}">${fresh ? topHeadHtml() : eggTitle(date, eggNo)}</div>
     ${(back || eggNo > 0) && parentsOk ? '<div class="egg-child dot" data-egg-child></div>' : ''}
@@ -1768,16 +1712,11 @@ function eggScreen(): void {
     () => eggSprite(hatchEgg),
     () => isSurprise(hatchEgg, date, eggNo),
   );
-  // 初めての人のレースの見本（D335）。画面をかえると、卵といっしょに止まる
-  const demoCanvas = app.querySelector<HTMLCanvasElement>('[data-demo-race]');
-  if (demoCanvas) {
-    const stopHatch = stop;
-    const stopDemo = startDemoRace(demoCanvas, demoW);
-    stop = () => {
-      stopHatch();
-      stopDemo();
-    };
-  }
+  // 初めての人の映像（D438）。画面をかえると、卵といっしょに止まる
+  const stops = [stop, startTopDemo(app)];
+  stop = () => {
+    for (const halt of stops) halt();
+  };
   app.querySelector('[data-read-later]')?.addEventListener('click', () => quizScreen(null, openYesterday().races.at(-1)?.place ?? LAST_PLACE_UNKNOWN));
   app.querySelector('[data-album]')?.addEventListener('click', () => albumScreen());
   void fillTitleBar();

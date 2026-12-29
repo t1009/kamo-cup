@@ -10,13 +10,12 @@ import { sentenceOf, storyOf } from '../../core/lifestory.ts';
 import { renderLifeCard } from '../../pixel/life-card.ts';
 import { drawFilm, FILM_AT, filmOf, LIFE_TITLE, type LifeFilm } from '../../pixel/life-film.ts';
 import { FILM_H_MAX, FILM_H_MIN } from '../../pixel/life-scene.ts';
-import { PALETTE_KEYS, type Raster } from '../../pixel/raster.ts';
 import { missingChars } from '../../pixel/text.ts';
 import { count } from '../duck/count.ts';
 import { loadFontsOnce } from '../duck/fonts.ts';
 import { bgm, musicEnabled, play, soundOn, toggleMusic, toggleSe } from '../duck/sound.ts';
 import { postUrl } from '../duck/post-url.ts';
-import { COLORS } from '../ui.ts';
+import { putRaster } from '../raster-canvas.ts';
 import { cuesOf } from './cues.ts';
 
 /** 名前を入れずに押した人のカモの名前。 */
@@ -28,11 +27,6 @@ const FRAME_MS = 33;
 /** 1コマで進める長さの上限（ミリ秒）。ほかのタブを見ているあいだは、映像を止めておく。 */
 const STEP_MAX_MS = 100;
 const SECOND_MS = 1000;
-/** 色（#rrggbb）を読むときの、16進と、色ごとのずらし（ビット）。 */
-const HEX = 16;
-const BYTE = 0xff;
-const SHIFT = { green: 8, blue: 16 } as const;
-const OPAQUE = 0xff_00_00_00;
 
 /** 目印（data-〇〇）のついた部品を取る。なければ、ページの作りまちがい。 */
 function part<E extends HTMLElement>(name: string, kind: new () => E): E {
@@ -47,25 +41,6 @@ const resultNote = part('result-note', HTMLElement);
 const screen = part('screen', HTMLCanvasElement);
 const card = part('card', HTMLCanvasElement);
 const soundButton = part('sound', HTMLButtonElement);
-
-/** 色の番号ごとの、キャンバスの画素の値（ABGR）。 */
-const INKS = PALETTE_KEYS.map((key) => {
-  const rgb = Number.parseInt(COLORS[key]!.slice(1), HEX);
-  return (OPAQUE | ((rgb & BYTE) << SHIFT.blue) | (rgb & (BYTE << SHIFT.green)) | (rgb >> SHIFT.blue)) >>> 0;
-});
-
-/** 画素の板を、キャンバスに写す。 */
-function put(canvas: HTMLCanvasElement, r: Raster): void {
-  if (canvas.width !== r.w || canvas.height !== r.h) {
-    canvas.width = r.w;
-    canvas.height = r.h;
-  }
-  const context = canvas.getContext('2d')!;
-  const image = context.createImageData(r.w, r.h);
-  const pixels = new Uint32Array(image.data.buffer);
-  for (const [k, ink] of r.data.entries()) pixels[k] = INKS[ink]!;
-  context.putImageData(image, 0, 0);
-}
 
 /** 画面を切りかえる。 */
 function show(view: 'top' | 'film' | 'result'): void {
@@ -87,7 +62,7 @@ const shareUrl = (film: LifeFilm): string => location.origin + lifePath(film.lif
 function showResult(film: LifeFilm): void {
   stopFilm?.();
   bgm(null);
-  put(card, renderLifeCard(film.life, film.story, LIFE_TITLE));
+  putRaster(card, renderLifeCard(film.life, film.story, LIFE_TITLE));
   const sentence = sentenceOf(film.life.name, film.story);
   const heading = part('sentence', HTMLElement);
   heading.textContent = `${sentence}でした`;
@@ -123,11 +98,11 @@ function run(film: LifeFilm): void {
     }
     if (wait >= FRAME_MS) {
       wait %= FRAME_MS;
-      put(screen, drawFilm(film, time, height));
+      putRaster(screen, drawFilm(film, time, height));
     }
     handle = requestAnimationFrame(step);
   };
-  put(screen, drawFilm(film, 0, height));
+  putRaster(screen, drawFilm(film, 0, height));
   handle = requestAnimationFrame(step);
 }
 
@@ -197,7 +172,7 @@ function showShared(seed: LifeSeed): void {
   const life = liveOut(seed.name, seed.round);
   const story = storyOf(life);
   const canvas = part('shared-card', HTMLCanvasElement);
-  put(canvas, renderLifeCard(life, story, LIFE_TITLE));
+  putRaster(canvas, renderLifeCard(life, story, LIFE_TITLE));
   canvas.setAttribute('aria-label', `${sentenceOf(seed.name, story)}。約${String(story.oneIn)}羽に1羽`);
   part('egg', HTMLElement).hidden = true;
   part('shared', HTMLElement).hidden = false;

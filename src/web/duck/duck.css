@@ -601,7 +601,7 @@ table.splits td.best {
   display: none;
 }
 
-/* 初めての人の卵の画面の、レースの見本（D335。ロゴのかわり） */
+/* 初めての人の卵の画面の、1羽の一生の映像（D438。ロゴのかわり） */
 .demo-race {
   display: flex;
   flex-direction: column;
@@ -619,20 +619,20 @@ table.splits td.best {
 .demo-what {
   font-size: 14px;
 }
-.demo-stage {
-  position: relative;
-}
-/* 見本のゴールの札（1着は〇番！）。絵の上のまん中に重ねる */
-.demo-goal {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  translate: -50% -50%;
-  padding: 6px 12px;
-  font-size: 18px;
-  color: var(--yellow);
+/* 映像の字幕（1行。絵 180px と合わせて 224px） */
+.demo-words {
+  height: 44px;
+  margin-top: -2px;
+  font-size: 32px;
+  line-height: 44px;
+  text-align: center;
+  color: var(--cream);
   background: var(--ink);
-  border: 2px solid var(--yellow);
   white-space: nowrap;
+  overflow: hidden;
+}
+.demo-words:is([data-scene='born'], [data-scene='ahead'], [data-scene='win']) {
+  color: var(--yellow);
 }
 .demo-race canvas {
   display: block;

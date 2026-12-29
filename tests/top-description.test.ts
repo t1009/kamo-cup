@@ -12,4 +12,10 @@ describe('トップページの説明（D383）', () => {
     expect(html).not.toMatch(/<meta name="description" content="[^"]*予想/);
     expect(html).not.toMatch(/og:description" content="[^"]*予想/);
   });
+
+  it('リンクの絵は、新しい住所（前の絵を覚えている SNS に、新しい絵を取りにきてもらう。D438）', async () => {
+    const { app } = setup();
+    const pages = await Promise.all(['/', '/c/nashi', '/h/nashi', '/about', '/press'].map(async (path) => (await app.request(path)).text()));
+    for (const html of pages) expect(html).toMatch(/og:image" content="[^"]*\/kamo-cup-og\.png\?v=2"/);
+  });
 });

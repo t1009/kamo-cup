@@ -1,84 +1,85 @@
 /**
- * サイトのカード（1200×630。D173）。トップページ（/）や、挑戦状などが見つからないときの OGP。
- * これまでは小さなタイトルの絵（twitter:card summary）で、URL を貼ってもタイムラインで目立たなかった。
- * 大きなロゴ・ひとこと・カモたちのレースの場面・毎日の予定を1枚にする。ビルドのとき（scripts/build-logo.ts）に静的な PNG にする。
- * 的中カード・引退カード・挑戦状カードと同じ枠・ロゴ・文字・パレットでそろえる。
+ * サイトのカード（1200×630。D173・D438）。トップページ（/）や、挑戦状などが見つからないときの OGP。ビルドのとき（scripts/build-logo.ts）に静的な PNG にする。
+ * 同じ1羽の「卵を割る → きたえる → G1 で1着」を3コマで並べて、カモを育てるゲームだと、開く前に分かるようにする
+ * （D438。前の絵は、大きなロゴと、知らないカモ6羽のレースだった）。「お金を賭けない」は書かない（かえって賭けごとを思わせる）。予想レースも書かない（しまってある。D349）。
  */
-import { Raster } from './raster.ts';
-import { drawText, textWidth } from './text.ts';
+import { SPRITES } from '../generated/art.ts';
+import { drawBird, HERO_LOOK } from './bird.ts';
 import { drawWordmark } from './logo.ts';
-import { duckGrid, type Frame } from '../web/duck/look.ts';
+import { Raster } from './raster.ts';
+import { drawCenter, drawRight } from './text-lay.ts';
 
-export const SITE_CARD_W = 1200;
-export const SITE_CARD_H = 630;
+const SITE_CARD_W = 1200;
+const SITE_CARD_H = 630;
+/** コマの大きさと、上のはし・左のはし。地面の高さは 60。 */
+const PANEL = { y: 160, w: 344, h: 300, ground: 60 };
+const LEFTS = [36, 428, 820] as const;
+/** カモの足の裏と、トロフィー・卵の底の高さ。 */
+const FOOT = PANEL.y + PANEL.h - 30;
+const BIRD = 12;
 
-/** 太字・字の間1ドットのときのロゴの幅（ドット）。 */
-function markWidth(text: string, scale: number): number {
-  return (Array.from(text).reduce((a, ch) => a + textWidth(ch), 0) + (Array.from(text).length - 1) + 1) * scale;
+/** コマの枠と景色（空・地面・地面のふち）。 */
+function drawPanel(r: Raster, x: number, tones: readonly [sky: string, ground: string, edge: string]): void {
+  const { y, w, h, ground } = PANEL;
+  r.rect(x - 6, y - 6, w + 12, h + 12, 'ink');
+  r.rect(x, y, w, h, tones[0]);
+  r.rect(x, y + h - ground, w, ground, tones[1]);
+  r.rect(x, y + h - ground, w, 8, tones[2]);
 }
 
-/** 真ん中そろえで書く。 */
-function drawCenter(r: Raster, s: string, y: number, key: string, scale: number): void {
-  drawText(r, s, Math.round((SITE_CARD_W - textWidth(s) * scale) / 2), y, key, scale);
+/** ドット絵を、左右の真ん中と底の高さで置く。 */
+function drawArt(r: Raster, id: string, at: { x: number; bottom: number }, scale: number): void {
+  const art = SPRITES[id]!;
+  r.sprite(art, Math.round(at.x - (art.rows[0]!.length * scale) / 2), at.bottom - art.rows.length * scale, scale);
+}
+
+/** 1コマ目: 夜の巣の卵。 */
+function drawEgg(r: Raster, x: number): void {
+  drawPanel(r, x, ['dusk', 'bark', 'wood']);
+  for (let k = 0; k < 12; k++) r.rect(x + 20 + ((k * 71) % 300), PANEL.y + 16 + ((k * 43) % 130), 8, 8, k % 3 ? 'stone' : 'cream');
+  drawArt(r, 'tamago', { x: x + PANEL.w / 2, bottom: FOOT - 10 }, 11);
+}
+
+/** 2コマ目: 走りこみ（右上に、伸びの棒）。 */
+function drawTraining(r: Raster, x: number): void {
+  drawPanel(r, x, ['sky', 'wood', 'bark']);
+  drawArt(r, 'kumo', { x: x + 70, bottom: PANEL.y + 66 }, 5);
+  drawBird(r, { look: HERO_LOOK, frame: 'run2' }, x + 70, FOOT - 15 * BIRD, BIRD);
+  for (let k = 0; k < 6; k++) r.rect(x + 24 + (k % 3) * 18, FOOT - 94 + k * 14, 12, 6, 'white');
+  drawArt(r, 'nobi-5', { x: x + PANEL.w - 54, bottom: PANEL.y + 76 }, 4);
+}
+
+/** 3コマ目: 1着のよろこび（紙ふぶきとトロフィー）。 */
+function drawWin(r: Raster, x: number): void {
+  drawPanel(r, x, ['sea', 'moss', 'leaf']);
+  for (let k = 0; k < 26; k++) r.rect(x + 8 + ((k * 61) % 324), PANEL.y + 10 + ((k * 37) % 170), 8, k % 2 ? 8 : 14, ['yellow', 'rose', 'sky', 'cream'][k % 4]!);
+  drawBird(r, { look: HERO_LOOK, frame: 'joy' }, x + 26, FOOT - 15 * BIRD, BIRD);
+  drawArt(r, 'trophy', { x: x + 268, bottom: FOOT - 4 }, 7);
 }
 
 /** サイトのカードを描く。 */
 export function renderSiteCard(): Raster {
-  const W = SITE_CARD_W;
-  const H = SITE_CARD_H;
-  const r = new Raster(W, H, 'night');
-  r.frame(12, 12, W - 24, H - 24, 8, 'yellow');
-  r.frame(28, 28, W - 56, H - 56, 4, 'dusk');
-
-  // 大きなロゴと、ひとこと
-  const ms = 6;
-  drawWordmark(r, 'KAMO CUP', Math.round((W - markWidth('KAMO CUP', ms)) / 2), 52, {
-    scale: ms,
+  const r = new Raster(SITE_CARD_W, SITE_CARD_H, 'night');
+  // 見出し（1ドットずらして重ねて、太くする）
+  for (const shift of [-3, 3]) drawCenter(r, 'カモを育てて、G1 へ！', SITE_CARD_W / 2 + shift, 34, 'yellow', 6);
+  const [egg, training, win] = LEFTS;
+  drawEgg(r, egg);
+  drawTraining(r, training);
+  drawWin(r, win);
+  for (const [k, words] of ['卵を割る', 'きたえる', 'G1 で1着'].entries()) drawCenter(r, words, LEFTS[k]! + PANEL.w / 2, 474, k === 2 ? 'yellow' : 'cream', 3);
+  // コマのあいだの、右向きの三角
+  for (const x of [training, win]) for (let k = 0; k < 7; k++) r.rect(x - 36 + k * 4, PANEL.y + PANEL.h / 2 - 28 + k * 4, 4, 56 - k * 8, 'yellow');
+  drawWordmark(r, 'KAMO CUP', 40, 548, {
+    scale: 3,
     top: 'yellow',
     bottom: 'orange',
     outline: 'ink',
-    outlineWidth: 5,
+    outlineWidth: 3,
     shadow: 'red',
-    shadowOffset: 6,
+    shadowOffset: 3,
     highlight: 'white',
     bold: true,
   });
-  drawCenter(r, 'お金を賭けない、ドット絵のカモレース', 196, 'cream', 3);
-
-  // レースの場面: 夜の観客の明かり・芝のコース・ゴールの白黒の柱・走る6羽
-  const SX = 52;
-  const SY = 268;
-  const SW = W - 104;
-  const SH = 252;
-  r.rect(SX, SY, SW, SH, 'dusk');
-  for (let k = 0; k < SW / 16 - 1; k++) {
-    const x = SX + 8 + k * 16;
-    r.rect(x, SY + 16 + (k % 2) * 6, 8, 8, ['rose', 'sky', 'cream', 'yellow'][k % 4]!);
-    r.rect(x + 8, SY + 40 + (k % 2) * 6, 8, 8, ['sky', 'cream', 'yellow', 'rose'][k % 4]!);
-  }
-  const GY = SY + SH - 64;
-  r.rect(SX, GY, SW, 64, 'moss');
-  r.rect(SX, GY, SW, 8, 'leaf');
-  // ゴール（右の端に白黒の柱）
-  const FX = SX + SW - 72;
-  for (let k = 0; k < (SH - 64) / 16; k++) r.rect(FX, SY + 64 + k * 16, 16, 16, k % 2 ? 'ink' : 'white');
-  r.rect(FX, GY, 16, 64, 'white');
-  // 6羽（枠の色のゼッケン。少しずつずらして、競り合っているように。16×16 を 7倍）
-  const S = 7;
-  const looks = [530, 64, 120, 310, 210, 505];
-  const xs = [880, 740, 620, 490, 360, 220];
-  const frames: Frame[] = ['run1', 'run2', 'run1', 'run2', 'run1', 'run2'];
-  // 奥の列（偶数）を先に、手前の列（奇数）をあとに描く
-  [0, 2, 4, 1, 3, 5].forEach((k) => {
-    const look = looks[k]!;
-    const grid = duckGrid(look, k + 1, frames[k]!);
-    const feet = grid.reduce((last, row, yy) => (row.some((c) => c) ? yy : last), 15);
-    // 奥の列と手前の列を交互に（重なりすぎないように）
-    const dy = GY + (k % 2 ? 44 : 14) - (feet + 1) * S;
-    grid.forEach((row, yy) => row.forEach((c, xx) => c && r.rect(SX + xs[k]! + xx * S, dy + yy * S, S, S, c)));
-  });
-
-  // 毎日の予定（予想レースはしまってあるので書かない。D349・D383）
-  drawCenter(r, '毎日0時に新しい卵　1日3分　登録なし', 548, 'yellow', 2);
+  drawRight(r, '登録なし・無料・1羽10分ほど', SITE_CARD_W - 40, 562, 'cream', 2);
   return r;
 }
