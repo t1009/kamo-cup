@@ -33,6 +33,16 @@ export function keyIndex(key: string): number {
   return i;
 }
 
+/** 画素を s 倍に拡大する（1画素を s×s の同じ色で埋める。整数倍なのでぼやけない）。 */
+export function upscale(source: Uint8Array, w: number, h: number, s: number): Uint8Array {
+  const out = new Uint8Array(w * s * h * s);
+  for (let y = 0; y < h * s; y++) {
+    const sy = Math.floor(y / s) * w;
+    for (let x = 0; x < w * s; x++) out[y * w * s + x] = source[sy + Math.floor(x / s)]!;
+  }
+  return out;
+}
+
 /** 画素の板。1画素 = パレットの番号（0〜15）。 */
 export class Raster {
   readonly data: Uint8Array;
@@ -52,6 +62,13 @@ export class Raster {
     const x1 = Math.min(this.w, x + w);
     const y1 = Math.min(this.h, y + h);
     for (let yy = y0; yy < y1; yy++) this.data.fill(c, yy * this.w + x0, yy * this.w + x1);
+  }
+
+  /** 同じ絵を、1画素を縦横 times 画素に分けた、細かい板にして返す。 */
+  finer(times: number): Raster {
+    const out = new Raster(this.w * times, this.h * times);
+    out.data.set(upscale(this.data, this.w, this.h, times));
+    return out;
   }
 
   /** ドット絵を scale 倍で置く。 */

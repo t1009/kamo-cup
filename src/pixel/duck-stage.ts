@@ -5,8 +5,9 @@
  */
 import type { Food } from '../core/duckfood.ts';
 import { SPRITES } from '../generated/art.ts';
-import type { Frame } from '../web/duck/look.ts';
+import { duckGrid, type Frame } from '../web/duck/look.ts';
 import { drawBird } from './bird.ts';
+import { FINE, laneLayout, lanePlaces, MARK, VERGE } from './duck-lanes.ts';
 import type { Raster } from './raster.ts';
 import { CONFETTI, drawClouds, drawConfetti, drawDust, drawMark, drawWaves, wrap } from './scenery.ts';
 
@@ -33,16 +34,13 @@ export type StageShot =
   | { kind: 'lanes'; lane: number; rivals: readonly StageRival[]; mine: number; walk?: Walk }
   | { kind: 'end'; sky: EndSky };
 
-/** カモの絵の1辺と、相手のカモの1ドットの大きさ。 */
+/** カモの絵の1辺（ドット）。 */
 const BIRD = 16;
-const RIVAL_SCALE = 2;
 /** 主役を大きく（4倍で）描ける、絵の高さ。 */
 const TALL = 76;
 /** 地面の厚みと、足もとから下の余白。 */
 const GROUND = 28;
 const FOOT = 8;
-/** 作戦の絵の、コースの上のはし。 */
-const TRACK = 20;
 /** 食べおわるまでにかじる列の数（全部は食べず、少し残す）。 */
 const BITES = 5;
 /** 雲の高さ: 晴れの日と、曇りの日。 */
@@ -143,24 +141,9 @@ function drawEat(r: Raster, look: number, { mood, food }: { mood: Mood; food: Fo
   for (const [k, at] of [-14, 8, 30].entries()) r.sprite(SPRITES.heart!, left + at, 6 + ((k * 5) % 9) + beat * 2);
 }
 
-/** カモの count 羽を、side の列（0 が後ろ・1 がまんなか・2 が前）に並べる場所。前後2列に分け、絵が高ければ下まで広げる。 */
-export function lanePlaces(count: number, side: number, width: number, height: number): { x: number; y: number }[] {
-  const size = BIRD * RIVAL_SCALE;
-  const [third, room] = [width / 3, height - size - 2];
-  const start = Math.min(TRACK - 8, room);
-  const step = count > 1 ? Math.min(24, (room - start) / (count - 1)) : 0;
-  return Array.from({ length: count }, (_, k) => {
-    const wide = count === 1 ? (third - size) / 2 : (k % 2) * (third - size - 2);
-    return { x: Math.floor(third * side + 1 + wide), y: Math.floor(start + k * step) };
-  });
-}
-
-/** 自分のカモが、となりの列へ動くのにかかる秒と、そのあいだに跳ねる高さ（ドット）。 */
+/** 自分のカモが、となりの列へ動くのにかかる秒と、そのあいだに跳ねる高さ（px）。 */
 const WALK_SEC = 0.5;
-const HOP = 4;
-/** 列 side の、いちばん手前の場所（どの列も、自分の分を1つ空けてある）。 */
-const ownSpot = (r: Raster, rivals: readonly StageRival[], side: number): { x: number; y: number } =>
-  lanePlaces(rivals.filter((rival) => rival.side === side).length + 1, side, r.w, r.h).at(-1)!;
+const HOP = 8;
 /** 自分のいる列を囲む、黄色い枠。 */
 function ownFrame(r: Raster, top: number, side: number): void {
   const [left, width, height] = [Math.round((r.w / 3) * side), Math.round(r.w / 3), r.h - top];
@@ -170,32 +153,42 @@ function ownFrame(r: Raster, top: number, side: number): void {
   r.rect(left + width - 2, top, 2, height, 'yellow');
 }
 
-/** 作戦: みんながどこを走るかを、コースの上に並べて見せる。自分は、選んだ列へ動く（D443）。 */
-function drawLanes(r: Raster, look: number, { lane, rivals, mine, walk }: Extract<StageShot, { kind: 'lanes' }>, seconds: number): void {
-  field(r, TRACK, seconds);
-  fence(r, TRACK);
-  const [top, third] = [TRACK + 4, r.w / 3];
+/** 作戦の絵のコース（track は、上のはしの高さ）と、自分のいる列の枠。 */
+function drawTrack(r: Raster, track: number, mine: number, seconds: number): void {
+  field(r, track, seconds);
+  fence(r, track);
+  const top = track + VERGE;
   r.rect(0, top, r.w, r.h - top, 'wood');
   r.rect(0, top, r.w, 2, 'bark');
   for (let k = 0; k < r.w / 8; k++) r.rect(wrap(k * 37 - seconds * 60, r.w), top + 5 + ((k * 11) % (r.h - top - 6)), 5, 1, 'bark');
-  for (const k of [1, 2]) for (let y = top + 2; y < r.h; y += 6) r.rect(Math.round(third * k), y, 2, 3, 'cream');
+  for (const k of [1, 2]) for (let y = top + 2; y < r.h; y += 6) r.rect(Math.round((r.w / 3) * k), y, 2, 3, 'cream');
   ownFrame(r, top, mine);
+}
+
+/** 作戦: みんながどこを走るかを、コースの上に、重ならないように並べて見せる（D445）。自分は、選んだ列へ動く（D443）。返すのは、`FINE` 倍の細かさの絵。 */
+function drawLanes(coarse: Raster, look: number, { lane, rivals, mine, walk }: Extract<StageShot, { kind: 'lanes' }>, seconds: number): Raster {
+  const columns = [0, 1, 2].map((side) => rivals.filter((rival) => rival.side === side));
+  const area = { width: coarse.w * FINE, height: coarse.h * FINE };
+  // どの列も、自分が来る分を1つ空けておく（列を選び直しても、大きさも相手の場所も変わらない）
+  const layout = laneLayout(Math.max(...columns.map((here) => here.length)) + 1, area);
+  const places = columns.map((here, side) => lanePlaces(here.length + 1, side, area, layout));
+  drawTrack(coarse, layout.track, mine, seconds);
+  const r = coarse.finer(FINE);
   const beat = beatOf(seconds, 8);
-  for (const side of [0, 1, 2]) {
-    const here = rivals.filter((rival) => rival.side === side);
-    const places = lanePlaces(here.length + 1, side, r.w, r.h);
-    for (const [k, { look: other, lane: number }] of here.entries()) {
-      const { x, y } = places[k]!;
-      drawBird(r, { look: other, lane: number, frame: (beat + number) % 2 ? 'run1' : 'run2' }, x, y, RIVAL_SCALE);
+  for (const [side, here] of columns.entries())
+    for (const [k, rival] of here.entries()) {
+      const { x, y } = places[side]![k]!;
+      drawBird(r, { look: rival.look, lane: rival.lane, frame: (beat + rival.lane) % 2 ? 'run1' : 'run2' }, x, y, layout.scale);
     }
-  }
   // 自分は、列のいちばん手前。頭の上に、赤い印
   const done = walk ? Math.min(1, (seconds - walk.start) / WALK_SEC) : 1;
-  const [old, spot] = [ownSpot(r, rivals, walk?.from ?? mine), ownSpot(r, rivals, mine)];
+  const [old, spot] = [places[walk?.from ?? mine]!.at(-1)!, places[mine]!.at(-1)!];
   const x = Math.round(old.x + (spot.x - old.x) * done);
   const y = Math.round(old.y + (spot.y - old.y) * done) - (done < 1 ? beat * HOP : 0);
-  drawBird(r, { look, lane, frame: beat ? 'run1' : 'run2' }, x, y, RIVAL_SCALE);
-  drawMark(r, x + (BIRD * RIVAL_SCALE) / 2, y - 4 + beatOf(seconds, 3), 5);
+  drawBird(r, { look, lane, frame: beat ? 'run1' : 'run2' }, x, y, layout.scale);
+  const head = duckGrid(look, lane, 'run1').findIndex((line) => line.some(Boolean));
+  drawMark(r, x + (BIRD * layout.scale) / 2, y + head * layout.scale - MARK + beatOf(seconds, 3) * 2, MARK);
+  return r;
 }
 
 /** 勝ち: 夜の表彰台と、観客と紙ふぶき。 */
@@ -239,13 +232,14 @@ function drawLost(r: Raster, look: number, sky: Exclude<EndSky, 'won'>, seconds:
   drawBird(r, { look, frame: faces[sky][beatOf(seconds, 1.5) ? 1 : 0] }, 8, heroTop(r), heroScale(r));
 }
 
-/** その場面の、seconds 秒めの絵を描く（look は、自分のカモの見た目）。 */
-export function drawStage(r: Raster, shot: StageShot, look: number, seconds: number): void {
+/** その場面の、seconds 秒めの絵を r に描き、見せる絵を返す（look は、自分のカモの見た目。作戦の絵だけは、細かく描きなおした別の板）。 */
+export function drawStage(r: Raster, shot: StageShot, look: number, seconds: number): Raster {
   if (shot.kind === 'home') drawHome(r, look, shot.heat, seconds);
   if (shot.kind === 'train') drawTrain(r, look, shot, seconds);
   if (shot.kind === 'eat') drawEat(r, look, shot, seconds);
-  if (shot.kind === 'lanes') drawLanes(r, look, shot, seconds);
-  if (shot.kind !== 'end') return;
+  if (shot.kind === 'lanes') return drawLanes(r, look, shot, seconds);
+  if (shot.kind !== 'end') return r;
   if (shot.sky === 'won') drawWon(r, look, seconds);
   else drawLost(r, look, shot.sky, seconds);
+  return r;
 }

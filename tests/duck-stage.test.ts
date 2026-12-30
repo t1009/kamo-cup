@@ -1,11 +1,11 @@
 /**
- * 出走前・作戦・結果の画面の上に出す、自分のカモの絵（D440）のテスト: 負け方で変わる空・相手の並べ方・場面ごとの絵・ふきだし・クラスの道。
+ * 出走前・作戦・結果の画面の上に出す、自分のカモの絵（D440）のテスト: 負け方で変わる空・場面ごとの絵・ふきだし・クラスの道。
  */
 import { describe, expect, it } from 'vitest';
 import { memoOf } from '../src/core/duckplan.ts';
 import { FOOD_LABEL, type Food } from '../src/core/duckfood.ts';
 import { newCareer, type Career } from '../src/core/duckrace.ts';
-import { drawStage, lanePlaces, type StageShot } from '../src/pixel/duck-stage.ts';
+import { drawStage, type StageShot } from '../src/pixel/duck-stage.ts';
 import { Raster } from '../src/pixel/raster.ts';
 import { bubbleText, endSky, roadHtml, sceneHeight } from '../src/web/duck/scene-view.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
@@ -16,14 +16,11 @@ const SIZES = [
   [195, 108],
   [253, 108],
 ] as const;
-/** 相手の絵の1辺（ドット）。 */
-const RIVAL_PX = 32;
 
 /** その場面の絵。 */
 function shot(at: StageShot, [width, height]: readonly [number, number], seconds = 0.3): string {
   const r = new Raster(width, height);
-  drawStage(r, at, 12, seconds);
-  return r.data.join('');
+  return drawStage(r, at, 12, seconds).data.join('');
 }
 
 describe('負け方で変わる空（D440）', () => {
@@ -39,31 +36,6 @@ describe('負け方で変わる空（D440）', () => {
   it('同じ秒の差でも、短いレースほど大きな負け', () => {
     expect(endSky(4, 2, 16)).toBe('rain');
     expect(endSky(4, 2, 60)).toBe('cloud');
-  });
-});
-
-describe('作戦の絵の、相手の並べ方（D440）', () => {
-  it('どの列に何羽いても、絵からはみ出さず、2羽が同じ場所に重ならない', () => {
-    for (const [width, height] of SIZES)
-      for (let side = 0; side < 3; side++)
-        for (let count = 1; count <= 12; count++) {
-          const places = lanePlaces(count, side, width, height);
-          expect(places).toHaveLength(count);
-          for (const { x, y } of places) {
-            expect(x, `${String(width)} ${String(side)} ${String(count)}`).toBeGreaterThanOrEqual(0);
-            expect(x + RIVAL_PX).toBeLessThanOrEqual(width);
-            expect(y).toBeGreaterThanOrEqual(0);
-            expect(y + RIVAL_PX).toBeLessThanOrEqual(height);
-          }
-          expect(new Set(places.map(({ x, y }) => `${String(x)}:${String(y)}`)).size).toBe(count);
-        }
-  });
-});
-
-describe('作戦の絵のカモの並び（D443）', () => {
-  it('絵が高いときは、下まで広がって、かたまらない', () => {
-    const ys = lanePlaces(3, 1, 195, 108).map(({ y }) => y);
-    expect(ys.at(-1)! - ys[0]!).toBeGreaterThanOrEqual(RIVAL_PX);
   });
 });
 

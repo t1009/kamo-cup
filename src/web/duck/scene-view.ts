@@ -118,8 +118,7 @@ export function startStage(root: HTMLElement, look: () => number, first: StageSh
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clock = (): number => (performance.now() - since) / SECOND_MS;
   const draw = (): void => {
-    drawStage(r, shot, look(), still ? STILL_SEC : clock());
-    putRaster(canvas, r);
+    putRaster(canvas, drawStage(r, shot, look(), still ? STILL_SEC : clock()));
   };
   /** 絵の大きさを決める。1ドットは、いつもちょうど SCALE px（はんぱな幅は少し広く描き、はしは枠で切る）。 */
   const size = (height: number): void => {

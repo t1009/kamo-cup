@@ -2,6 +2,7 @@
  * アニメーション GIF を作る（パレットの16色そのまま。ドット絵なので色を落とさない）。
  * レースの様子を短い動画にして、確認やシェアに使う。外部の道具（ffmpeg など）はいらない。
  */
+import { upscale } from './raster.ts';
 
 /** 1コマ（色の番号の並び。幅×高さ）。 */
 export interface GifFrame {
@@ -59,16 +60,6 @@ export function encodeGif(width: number, height: number, palette: readonly strin
   }
   out.push(0x3b);
   return Uint8Array.from(out);
-}
-
-/** 画素を s 倍に拡大する（1画素を s×s の同じ色で埋める。整数倍なのでぼやけない）。 */
-function upscale(src: Uint8Array, w: number, h: number, s: number): Uint8Array {
-  const out = new Uint8Array(w * s * h * s);
-  for (let y = 0; y < h * s; y++) {
-    const sy = Math.floor(y / s) * w;
-    for (let x = 0; x < w * s; x++) out[y * w * s + x] = src[sy + Math.floor(x / s)]!;
-  }
-  return out;
 }
 
 /** GIF の LZW 圧縮（可変長の符号。辞書がいっぱいになったら初めからやり直す）。 */
