@@ -1,8 +1,8 @@
 /**
- * 出走前の3枚の札（決まりの版19。D397。決まりは src/core/duckplan.ts）と、作戦の3つのボタンの見せ方。
+ * 出走前の3枚の札（決まりの版19。D397。決まりは src/core/duckplan.ts）の見せ方。
  * 選ぶ前に、勝ったら何がもらえるか・どの区間が伸びるか・負けたらどうなるかを、札に1行ずつ出す。
  */
-import type { CardGain, PlanCard, TacticChoice } from '../../core/duckplan.ts';
+import type { CardGain, PlanCard } from '../../core/duckplan.ts';
 import type { Plan } from '../../core/duckplanrules.ts';
 import { AIM_RULES } from '../../core/duckrules.ts';
 import type { Practice } from '../../core/duckpractice.ts';
@@ -158,34 +158,7 @@ export function planFeel(plan: Plan | undefined, s: Section, event: Practice | n
 export const staminaNews = (c: Career, plan: Plan | undefined): string =>
   staminaAfter(rulesOf(c), c.ability.stamina, plan) > c.ability.stamina ? `<br><span class="spark dot">＋ ${tr('スタミナもついた')}</span>` : '';
 
-/** 作戦のボタンの名前（相手の数の読み上げも、同じ言葉）。 */
-export const SIDE_NAME: Record<TacticChoice['side'], string> = { front: '前へ', middle: 'まんなか', back: '後ろから' };
-/** 作戦のボタンのひとこと。 */
-const SIDE_NOTE: Record<TacticChoice['side'], string> = { front: '先に行って、逃げ切る', middle: '流れに合わせる', back: '力をためて、最後に抜く' };
-
-/** 版31（D435）の、作戦のボタンのひとこと。どんなときに合うかの決まりだけを言い、今日の答えは言わない。 */
-const SIDE_RULE: Record<TacticChoice['side'], string> = {
-  front: '前が空くほど、残りやすい',
-  middle: '得も損もしない',
-  back: '前が混むほど、届きやすい',
-};
-
-/**
- * 作戦の3つのボタン（押すと出走）。大逃げは、条件がそろったときだけ「チャンス」で足す。相手の並びの絵のすぐ下に、絵と同じ順（左から 後ろ・まんなか・前）で置く（D440）。
- * board は、版31からの相手の数、lean は性格の1行（side-view.ts）。
- */
-export function tacticButtonsHtml(choices: readonly TacticChoice[], board = '', lean = ''): string {
-  const notes = board ? SIDE_RULE : SIDE_NOTE;
-  const button = ({ side, tactic }: TacticChoice): string => {
-    const dash = tactic === 'oonige';
-    const tag = dash ? `<span class="tag yellow dot">${tr('チャンス')}</span>` : '';
-    return `<button type="button" class="chip big tac-btn${dash ? ' dash' : ''}" data-side="${dash ? 'dash' : side}" data-tactic="${tactic}">${tag}<b class="dot">${dash ? tr('大逃げ') : tr(SIDE_NAME[side])}</b><span class="tac-plain">${dash ? tr('いまなら、はじめから飛ばして残せそう') : tr(notes[side])}</span></button>`;
-  };
-  const buttons = choices.toReversed().map((x) => button(x));
-  return `<section class="sides-box" data-sides>${board}<h2 class="dot">${tr('どこを走る？（押すと出走）')}</h2><div class="sides">${buttons.join('')}</div><div class="small center err" role="alert" data-go-err></div>${lean}</section>`;
-}
-
-/** 出走表がそろったら、次に選ぶところを見せる: 作戦のボタンがある画面の上（D440）。前の日までの決まりのカモは、作戦の欄か「出走！」。 */
+/** 出走表がそろったら、次に選ぶところを見せる: 出走表と作戦の板がある画面の上（D440・D443）。前の日までの決まりのカモは、作戦の欄か「出走！」。 */
 export function showChoice(goButton: HTMLElement): void {
   if (document.querySelector('[data-sides]')) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -208,8 +181,8 @@ export function tacticCell(entrant: Pick<Entrant, 'isPlayer' | 'tactic'>, planne
 
 /** 出走前の、クマの案内（日本語の文字。guide() が訳す）。 */
 export function planGuide(cards: number, first: boolean): string {
-  if (cards > 1) return '札を1枚選ぶ → 作戦を1つ選ぶ → 出走！';
-  return first ? '「出走！」で、はじめてのレースへ' : '札をタップ → 作戦を1つ選ぶ → 出走！';
+  if (cards > 1) return '札を1枚選ぶ → どこを走るか選ぶ → 走る！';
+  return first ? '「出走！」で、はじめてのレースへ' : '札をタップ → どこを走るか選ぶ → 走る！';
 }
 
 /** 札を出さないときの、大きなボタン（3枚の札の日の1戦目と、前の日までの「おまかせで出走」）。 */

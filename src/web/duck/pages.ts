@@ -113,7 +113,7 @@ const when = (on: boolean, yes: string, no: string): string => (on ? yes : no);
 export function eggTips(date: string): string {
   if (v19On(date)) {
     const lines = [
-      tr('札を1枚えらび、作戦を1つ押すと出走。札には、勝ったら何がもらえるかが書いてある'),
+      tr('札を1枚えらび、どこを走るかを決めて「走る」。札には、勝ったら何がもらえるかが書いてある'),
       rulesFor(date) >= AIM_RULES
         ? tr('「きたえる」は、陸・水・空から選んだ区間が大きく伸びる。今日の G1 に出る区間なら、G1 でも速くなる')
         : tr('「きたえる」は、苦手な区間が大きく伸びる。「チャンス」の日はもっと伸びる'),

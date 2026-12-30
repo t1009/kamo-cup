@@ -8,6 +8,7 @@ import { placePrize } from '../../core/duckprize.ts';
 import { DERBY_CUP, isDerby, YOUNG_RACES } from '../../core/duckyoung.ts';
 import { esc } from '../ui.ts';
 import { t as tr } from './i18n.ts';
+import { finalLine } from './status.ts';
 
 /** いま出られる最後の1戦が、KAMO DERBY か。 */
 const derbyOf = (c: Career): boolean => isDerby(rulesOf(c), c.races.length);
@@ -58,11 +59,11 @@ export function finalAskHtml(c: Career, only: boolean): string {
   const no = only
     ? `<button class="btn dot" data-cup-retire>${tr('出ずに引退する')}</button>`
     : `<button class="btn dot" data-cup-later>${tr('まだ走る')}</button>`;
-  return `<div class="retire-ask" data-cup-ask><p>${tr('{name}は G1 を勝ったので、{cup} に出られます。出場しますか？', { name: esc(c.name), cup })}</p>
+  return `<div class="retire-ask" data-cup-ask>${finalLine()}<p>${tr('{name}は G1 を勝ったので、{cup} に出られます。出場しますか？', { name: esc(c.name), cup })}</p>
     <p class="small muted">${only ? about : `${about}${laterText(c)}`}</p>
     ${only ? '' : `<p class="small" data-run-note>${tr('「まだ走る」なら、G1 の連勝もねらえます')}</p>${g1RunTag(c)}`}
     ${only ? alone : ''}
-    <div class="btns">${no}<button class="btn yellow dot" data-cup-go>${tr('{cup} に出る', { cup })}</button></div></div>`;
+    <div class="btns">${no}<button class="btn yellow dot" data-cup-go><span>${tr('{cup} に出る', { cup })}<small class="cup-end">${tr('引退レース')}</small></span></button></div></div>`;
 }
 
 /** 今日のカモの画面の、出走権をもっているときの説明。 */

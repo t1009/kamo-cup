@@ -20,12 +20,17 @@ export interface StageRival {
 }
 /** エサへの気もち: 好物・ふつう・きらい。 */
 type Mood = 'love' | 'normal' | 'sulk';
-/** 場面。mate は、いっしょに練習する先輩の見た目。 */
+/** 自分のカモが、どの列（0 が後ろ・1 がまんなか・2 が前）から、何秒めに動きはじめたか。 */
+interface Walk {
+  from: number;
+  start: number;
+}
+/** 場面。mate は、いっしょに練習する先輩の見た目。lanes の mine は、自分のいる列。 */
 export type StageShot =
   | { kind: 'home'; heat: number }
   | { kind: 'train'; section: 'run' | 'swim' | 'fly'; mate?: number }
   | { kind: 'eat'; mood: Mood; food: Food }
-  | { kind: 'lanes'; lane: number; rivals: readonly StageRival[] }
+  | { kind: 'lanes'; lane: number; rivals: readonly StageRival[]; mine: number; walk?: Walk }
   | { kind: 'end'; sky: EndSky };
 
 /** カモの絵の1辺と、相手のカモの1ドットの大きさ。 */
@@ -138,20 +143,35 @@ function drawEat(r: Raster, look: number, { mood, food }: { mood: Mood; food: Fo
   for (const [k, at] of [-14, 8, 30].entries()) r.sprite(SPRITES.heart!, left + at, 6 + ((k * 5) % 9) + beat * 2);
 }
 
-/** 相手の count 羽を、side の列（0 が後ろ・1 がまんなか・2 が前）に並べる場所。前後2列に分け、絵の中におさめる。 */
+/** カモの count 羽を、side の列（0 が後ろ・1 がまんなか・2 が前）に並べる場所。前後2列に分け、絵が高ければ下まで広げる。 */
 export function lanePlaces(count: number, side: number, width: number, height: number): { x: number; y: number }[] {
   const size = BIRD * RIVAL_SCALE;
   const [third, room] = [width / 3, height - size - 2];
-  const start = Math.min(TRACK - 12, room);
-  const step = count > 1 ? Math.min(13, (room - start) / (count - 1)) : 0;
+  const start = Math.min(TRACK - 8, room);
+  const step = count > 1 ? Math.min(24, (room - start) / (count - 1)) : 0;
   return Array.from({ length: count }, (_, k) => {
     const wide = count === 1 ? (third - size) / 2 : (k % 2) * (third - size - 2);
     return { x: Math.floor(third * side + 1 + wide), y: Math.floor(start + k * step) };
   });
 }
 
-/** 作戦: 相手がどこを走るかを、コースの上に並べて見せる。自分は、どこへ入るかを待っている。 */
-function drawLanes(r: Raster, look: number, { lane, rivals }: { lane: number; rivals: readonly StageRival[] }, seconds: number): void {
+/** 自分のカモが、となりの列へ動くのにかかる秒と、そのあいだに跳ねる高さ（ドット）。 */
+const WALK_SEC = 0.5;
+const HOP = 4;
+/** 列 side の、いちばん手前の場所（どの列も、自分の分を1つ空けてある）。 */
+const ownSpot = (r: Raster, rivals: readonly StageRival[], side: number): { x: number; y: number } =>
+  lanePlaces(rivals.filter((rival) => rival.side === side).length + 1, side, r.w, r.h).at(-1)!;
+/** 自分のいる列を囲む、黄色い枠。 */
+function ownFrame(r: Raster, top: number, side: number): void {
+  const [left, width, height] = [Math.round((r.w / 3) * side), Math.round(r.w / 3), r.h - top];
+  r.rect(left, top, width, 2, 'yellow');
+  r.rect(left, r.h - 2, width, 2, 'yellow');
+  r.rect(left, top, 2, height, 'yellow');
+  r.rect(left + width - 2, top, 2, height, 'yellow');
+}
+
+/** 作戦: みんながどこを走るかを、コースの上に並べて見せる。自分は、選んだ列へ動く（D443）。 */
+function drawLanes(r: Raster, look: number, { lane, rivals, mine, walk }: Extract<StageShot, { kind: 'lanes' }>, seconds: number): void {
   field(r, TRACK, seconds);
   fence(r, TRACK);
   const [top, third] = [TRACK + 4, r.w / 3];
@@ -159,20 +179,23 @@ function drawLanes(r: Raster, look: number, { lane, rivals }: { lane: number; ri
   r.rect(0, top, r.w, 2, 'bark');
   for (let k = 0; k < r.w / 8; k++) r.rect(wrap(k * 37 - seconds * 60, r.w), top + 5 + ((k * 11) % (r.h - top - 6)), 5, 1, 'bark');
   for (const k of [1, 2]) for (let y = top + 2; y < r.h; y += 6) r.rect(Math.round(third * k), y, 2, 3, 'cream');
+  ownFrame(r, top, mine);
   const beat = beatOf(seconds, 8);
   for (const side of [0, 1, 2]) {
     const here = rivals.filter((rival) => rival.side === side);
-    const places = lanePlaces(here.length, side, r.w, r.h);
-    for (const [k, { x, y }] of places.entries()) {
-      const { look: other, lane: number } = here[k]!;
+    const places = lanePlaces(here.length + 1, side, r.w, r.h);
+    for (const [k, { look: other, lane: number }] of here.entries()) {
+      const { x, y } = places[k]!;
       drawBird(r, { look: other, lane: number, frame: (beat + number) % 2 ? 'run1' : 'run2' }, x, y, RIVAL_SCALE);
     }
   }
-  // 自分は、いちばん手前。頭の上に、赤い印
-  const scale = r.h >= TALL ? 3 : 2;
-  const [x, y] = [Math.round((r.w - BIRD * scale) / 2), r.h - BIRD * scale - 1];
-  drawBird(r, { look, lane, frame: beat ? 'run1' : 'run2' }, x, y, scale);
-  drawMark(r, x + (BIRD * scale) / 2, y - 4 + beatOf(seconds, 3), 5);
+  // 自分は、列のいちばん手前。頭の上に、赤い印
+  const done = walk ? Math.min(1, (seconds - walk.start) / WALK_SEC) : 1;
+  const [old, spot] = [ownSpot(r, rivals, walk?.from ?? mine), ownSpot(r, rivals, mine)];
+  const x = Math.round(old.x + (spot.x - old.x) * done);
+  const y = Math.round(old.y + (spot.y - old.y) * done) - (done < 1 ? beat * HOP : 0);
+  drawBird(r, { look, lane, frame: beat ? 'run1' : 'run2' }, x, y, RIVAL_SCALE);
+  drawMark(r, x + (BIRD * RIVAL_SCALE) / 2, y - 4 + beatOf(seconds, 3), 5);
 }
 
 /** 勝ち: 夜の表彰台と、観客と紙ふぶき。 */

@@ -7,7 +7,8 @@ import { raceSize } from '../../src/core/duckfield.ts';
 import { finalName } from '../../src/core/duckracename.ts';
 import { CLASS_COURSES_RULES, rulesFor, rulesFrom, SIDE_RULES } from '../../src/core/duckrules.ts';
 import { DERBY_CUP, isDerby } from '../../src/core/duckyoung.ts';
-import { addClock, jstDay, noOverflow, toNextMorning } from './kit.ts';
+import { addClock, jstDay, noOverflow, runFrom, toNextMorning } from './kit.ts';
+import { clearOfNetBar, lanesAbove } from './plan19.ts';
 import { toSec, totalsVisible } from './race-clock.ts';
 
 /** KAMO CUP の通し（kamoCupFlow）を試す日: そこへの進め方と、その日だけの確かめ。 */
@@ -45,15 +46,27 @@ async function cup14Card(page: Page, width: number): Promise<void> {
   const meters = rulesFor(jstDay(await addClock(0))) >= SIDE_RULES && heading.includes('KAMO CUP') ? '320m' : '240m';
   const card = (await page.textContent('[data-plan]')) ?? '';
   assert.match(card, new RegExp(String.raw`SG\s*[陸水空]{3,4}\s*${meters}`), `${heading} の札が、陸・水・空がそろった ${meters} でない: ${card}`);
+  // 走ったら引退になることを、題と、カモのふきだしで言う（D444）
+  assert.match(heading, /引退レース/, '題に「引退レース」がない');
+  assert.match((await page.textContent('[data-bubble]')) ?? '', /勝っても負けても引退/, 'KAMO CUP の出走前に、引退の知らせがない');
   await noOverflow(page, `3コースの KAMO CUP の出走前（${String(width)}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup14-card-${String(width)}.png`, fullPage: true });
 }
 
-/** 札 → 出走表のあとに作戦を1つ押すと、出走する（D397）。 */
+/** 画面の高さ（ブラウザの帯が出ているスマホ。12羽でも「走る」まで1画面に入ることを見る。D443）。 */
+const LOW_SCREEN = 664;
+
+/** 札 → 出走表のあとにどこを走るかを選んで「走る」を押すと、出走する（D397・D443）。 */
 async function startByCard(page: Page): Promise<void> {
   assert.match((await page.textContent('[data-plan]')) ?? '', /勝つと優勝！ 賞金 [\d,]+ pt.*次の卵に/s, 'KAMO CUP の札に、ごほうびが出ていない');
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: LOW_SCREEN });
   await page.click('[data-plan]');
-  await page.click('[data-side="middle"]', { timeout: 30_000 });
+  await page.waitForSelector('[data-sides]', { timeout: 30_000 });
+  await lanesAbove(page);
+  await clearOfNetBar(page);
+  assert.match((await page.textContent('[data-sides] [data-final]')) ?? '', /勝っても負けても引退/, '「走る」の上に、引退の知らせがない');
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup14-sides-${String(page.viewportSize()?.width)}.png` });
+  await runFrom(page, 'middle');
 }
 
 /** 結果: 合計のタイムが「54.6」か「1:05.0」の形で、着順どおりに並び、表が画面からはみ出さない。 */

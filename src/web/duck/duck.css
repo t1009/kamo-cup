@@ -2649,7 +2649,7 @@ body.big #app .form-note {
   box-shadow: inset 0 4px 0 0 var(--stone);
 }
 /* 下に帯（つながらない・新しい版・思わぬエラー）が出ているあいだは、画面の下にとめたボタンを、帯の上へよける（D400） */
-body:has(> .net-bar, > .crash) #app .go-dock {
+body:has(> .net-bar, > .crash) #app :is(.go-dock, .field-board .go) {
   inset-block-end: 76px;
 }
 @media (prefers-reduced-motion: reduce) {

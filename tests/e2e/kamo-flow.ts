@@ -979,7 +979,7 @@ async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void
   await page.waitForSelector('[data-cup-ask]');
   await page.click('[data-cup-go]');
   await page.waitForSelector('[data-start]', { state: 'attached' });
-  assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', new RegExp(`${cup}（最後の1戦）`));
+  assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', new RegExp(`${cup}（引退レース）`));
   assert.equal(await page.locator('[data-o]').count(), 1, 'KAMO CUP に出るのに、ほかの札もある');
   // KAMO CUP は SG（D264）: レースの札の格は「SG」
   assert.equal((await page.textContent('.race-opt .tag.grade'))?.trim(), 'SG', 'KAMO CUP のレースの札が SG でない');
@@ -1004,7 +1004,7 @@ async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void
   await page.waitForSelector('[data-qs]');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
-  say(`${width}px: ${cup} の出走権 → 出るかを聞く（まだ走る → もどって出る。D257）→ ${cup}（最後の1戦）→ 引退（D227）`);
+  say(`${width}px: ${cup} の出走権 → 出るかを聞く（まだ走る → もどって出る。D257）→ ${cup}（引退レース）→ 引退（D227）`);
 }
 
 /**

@@ -1,11 +1,11 @@
 /**
- * 版31（D434・D435）の画面の部品のテスト: チャンスの札・選んだあとの知らせ・ゴールのあとのふりかえり・3枚をくらべた「合いそう」・相手の並びの盤。
+ * 版31（D434・D435）の画面の部品のテスト: チャンスの札・選んだあとの知らせ・ゴールのあとのふりかえり・3枚をくらべた「合いそう」・絵に並べる相手。
  * うれしい裏切りなので、選ぶ前には何も見せない・同じカモに同じ文を続けて出さないことを確かめる。
  */
 import { describe, expect, it } from 'vitest';
 import { planEvent } from '../src/core/duckluck.ts';
 import type { Memo } from '../src/core/duckmemo.ts';
-import type { PlanCard, TacticChoice } from '../src/core/duckplan.ts';
+import type { PlanCard } from '../src/core/duckplan.ts';
 import type { Plan } from '../src/core/duckplanrules.ts';
 import { newCareer, practiceOf, type Career, type RaceRecord } from '../src/core/duckrace.ts';
 import { DERBY_CUP } from '../src/core/duckyoung.ts';
@@ -16,8 +16,8 @@ import { cardFits } from '../src/web/duck/fit-view.ts';
 import { howPlan } from '../src/web/duck/how-plan.ts';
 import { eventPart, hiddenHtml, isTold, luckNews, luckyFeel } from '../src/web/duck/luck-view.ts';
 import { paceHintHtml } from '../src/web/duck/pace-hint.ts';
-import { planCardsHtml, tacticButtonsHtml, type CardParts } from '../src/web/duck/plan-view.ts';
-import { leanLine, sideBoardHtml, stageRivals } from '../src/web/duck/side-view.ts';
+import { planCardsHtml, type CardParts } from '../src/web/duck/plan-view.ts';
+import { leanLine, stageRivals } from '../src/web/duck/side-view.ts';
 
 const DAY = rulesFrom(SIDE_RULES);
 const BEFORE = dayBeforeRules(SIDE_RULES);
@@ -160,25 +160,8 @@ describe('3枚をくらべた「合いそう」', () => {
 });
 
 describe('相手の並びの盤', () => {
-  const CHOICES: readonly TacticChoice[] = [
-    { side: 'front', tactic: 'senko' },
-    { side: 'middle', tactic: 'jizai' },
-    { side: 'back', tactic: 'sashi' },
-  ];
   const RIVALS = ['nige', 'senko', undefined, 'jizai', 'oikomi'] as const;
 
-  it('相手の数を、絵と同じ順（左から 後ろ・まんなか・前）に出す。版30までの卵には出さない', () => {
-    const board = sideBoardHtml(duck(1), RIVALS);
-    expect([...board.matchAll(/data-rivals="(\w+)" data-count="(\d)"/g)].map((x) => [x[1], x[2]])).toEqual([
-      ['back', '1'],
-      ['middle', '2'],
-      ['front', '2'],
-    ]);
-    expect(board).toContain('aria-label="後ろから 1羽"');
-    expect(sideBoardHtml(duck(1, [], BEFORE), RIVALS)).toBe('');
-    const buttons = [...tacticButtonsHtml(CHOICES, board).matchAll(/data-side="(\w+)"/g)].map((x) => x[1]);
-    expect(buttons).toEqual(['back', 'middle', 'front']);
-  });
   it('絵に並べるのは相手だけ。右へ走るので、前のカモは右はしの列（2）', () => {
     const field = [...RIVALS, 'senko' as const].map((tactic, k) => ({ isPlayer: k === RIVALS.length, look: 10 + k, lane: k + 1, tactic }));
     expect(stageRivals(field).map((x) => x.side)).toEqual([2, 2, 1, 1, 0]);
@@ -195,10 +178,7 @@ describe('相手の並びの盤', () => {
     expect(guess).toContain('data-lean="back"');
     expect(guess).toContain('後ろが好きかも');
   });
-  it('ボタンのひとことは決まりだけ。予想ペースと有利な作戦（答え）は言わない', () => {
-    const board = sideBoardHtml(duck(1), RIVALS);
-    expect(tacticButtonsHtml(CHOICES, board)).toContain('前が空くほど、残りやすい');
-    expect(tacticButtonsHtml(CHOICES)).toContain('先に行って、逃げ切る');
+  it('コースのひとことに、予想ペース（答え）は言わない', () => {
     const course = { id: 'x', name: '', note: '', segments: [{ kind: 'run', len: 200 }] } as unknown as Parameters<typeof paceHintHtml>[2];
     expect(paceHintHtml([], SIDE_RULES, course)).not.toContain('予想ペース');
     expect(paceHintHtml([], SIDE_RULES, course)).toContain('長いコースは、後ろが少し届きやすい');

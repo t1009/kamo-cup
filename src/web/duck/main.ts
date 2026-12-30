@@ -27,7 +27,9 @@ import { growthNews } from './practice-view.ts';
 import { mateOf } from './mate.ts';
 import { eventPart, hiddenHtml, isTold, luckyFeel } from './luck-view.ts';
 import { cardFits } from './fit-view.ts';
-import { leanLine, sideBoardHtml, stageRivals } from './side-view.ts';
+import { leanLine, stageRivals } from './side-view.ts';
+import { bindField, columnOf, fieldBoardHtml, lockField } from './field-view.ts';
+import { markIcon } from './mark-icon.ts';
 import { planTurnCond } from '../../core/duckturn.ts';
 import { pendingRuns, setPendingRuns } from './pending-runs.ts';
 import { postRun, type Saved } from './run-post.ts';
@@ -192,13 +194,13 @@ import { trainAdvice, trainTip, type TipContext } from '../../core/duckpreptip.t
 import { tailRun } from '../../core/streak.ts';
 import { refreshTips, trainAdviceHtml } from './preptip.ts';
 import { finalAskHtml, g1RunTag, isFinalName, nextFinal, nextFinalNobr, ticketText, winShout } from './final-view.ts';
-import { moodChangeHtml, moodMark, motivationTag, riskLine, statusStripHtml, trustHearts } from './status.ts';
+import { finalLine, moodChangeHtml, moodMark, motivationTag, riskLine, statusStripHtml, trustHearts } from './status.ts';
 import { bindMore, moreHtml, placeRowsHtml, placeSummaryHtml, reviewHtml, timeHtml } from './reason-view.ts';
 import { placeReason } from '../../core/duckreason.ts';
 import { growthLine, growthNewsHtml } from './growth-view.ts';
 import { growthNote, MARK_CLASS, memoHtml, setMemoOpen, trustNextText, trustUpText } from './memo-view.ts';
 import { favoriteSlot, fieldNews, markTags, ownerText, recShort, recTag, showFavorites } from './favorite-view.ts';
-import { autoBoxHtml, bindPlans, planCardsHtml, planFeel, staminaNews, planGuide, showChoice, splitRisks, tacticButtonsHtml, tacticCell } from './plan-view.ts';
+import { autoBoxHtml, bindPlans, planCardsHtml, planFeel, staminaNews, planGuide, showChoice, splitRisks, tacticCell } from './plan-view.ts';
 import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestGainHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
 import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
 import { polishCond } from '../../core/duckgoal.ts';
@@ -1992,7 +1994,7 @@ function fieldOdds(field: Entrant[], option: RaceOption, rules: number, base: Ab
  */
 function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const c = career!;
-  // 版19（D397）: レース・調教・エサを選ぶかわりに、3枚の札から1枚。そのあと作戦を1つ押すと出走
+  // 版19（D397）: レース・調教・エサを選ぶかわりに、3枚の札から1枚。そのあと、どこを走るかを選んで「走る」（D443）
   const planned = rulesOfCareer(c) >= PLAN_RULES;
   const all = raceOptions(c, KEY);
   // KAMO CUP の出走権（D257）: 出る → KAMO CUP の札だけ。まだ走る → いつもの札だけ（サーバーへ送る番号は all の中の番号）
@@ -2108,7 +2110,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       // まだ読めないうちは出さない（どの札も「まだ分からない」になる）
       fit: ease.memo ? fits.tags[at]! : '',
       favorite: favored && stage === 'kessho' ? favoriteSlot(c.date) : '',
-      risk: cupRace ? '' : riskLine(c, stage),
+      risk: cupRace ? finalLine() : riskLine(c, stage),
     };
   };
   // 選びかたの案内は、はじめての1羽の2戦目まで（D440）
@@ -2178,7 +2180,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     ${planned && !first && ease.goal ? nestStripHtml(c.races) : ''}</div>
      <div class="center"><button class="link" data-home>${tr('今日のカモへ')}</button>${careerV2(c) && c.races.length > 0 ? `<br><button class="link small" data-retire>${tr('このカモを引退させる')}</button>` : ''}</div>`,
     'home',
-    cupRace ? tr('{cup}（最後の1戦）', { cup: nextFinal(c) }) : stageTitle(c),
+    cupRace ? tr('{cup}（引退レース）', { cup: nextFinal(c) }) : stageTitle(c),
   );
   const stage = startStage(app, () => myLook(c.look), { kind: 'home', heat: c.motivation + MOOD_HEAT });
   stage.fit(app.querySelector('[data-plans]'));
@@ -2341,21 +2343,39 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       refresh();
       return;
     }
-    // 作戦（版19から）: 上の絵に相手を並べ、そのすぐ下にボタン。題はレースの名前に、選びおわった札はしまう（D440）
+    // 作戦（版19から）: 上の絵にみんなを並べ、そのすぐ下に、出走表と作戦を1つにした板（D443）。題はレースの名前に、選びおわった札はしまう（D440）
     const rivals = field.filter((rival) => !rival.isPlayer).map((x) => x.tactic);
     const choosing = planned && tournament;
-    app.querySelector('[data-sides-slot]')!.innerHTML = choosing
-      ? tacticButtonsHtml(tacticChoices(rivals, option.course, rulesOfCareer(c)), sideBoardHtml(c, rivals), leanLine(c))
-      : '';
     if (choosing) {
+      app.querySelector('[data-sides-slot]')!.innerHTML = fieldBoardHtml({
+        entries: field.map((x, i) => ({ ...x, mark: oddsShown ? markIcon(marks[i]) : '', odds: oddsShown ? odds[i]! : null })),
+        choices: tacticChoices(rivals, option.course, rulesOfCareer(c)),
+        tactic,
+        rules: rulesOfCareer(c),
+        course: `${courseBar(option.course)}<b class="nobr dot">${String(courseLength(option.course))}m</b>${weatherTag(option.weather)}${goingTag(option.going)}`,
+        lean: leanLine(c),
+        risk: cupRace ? finalLine() : riskLine(c, option.grade ?? c.stage),
+      });
+      app.querySelector('[data-risk-slot]')!.replaceChildren();
+      const lanes = { kind: 'lanes', lane: field.find((x) => x.isPlayer)?.lane ?? 1, rivals: stageRivals(field) } as const;
+      // 列を押しても出走表は作り直さない（自分のカモが動くところを見せる）。「走る」で、選んだ作戦にして出走
+      bindField(app, {
+        pick: (picked, mine) => {
+          tactic = picked;
+          stage.show({ ...lanes, mine });
+        },
+        go: () => {
+          goBtn.click();
+        },
+      });
       setBarTitle(app, optionTitle(c, option));
       for (const el of app.querySelectorAll('[data-goal], [data-plans], [data-plan-guide]')) el.classList.add('simple-hide');
-      stage.show({ kind: 'lanes', lane: field.find((x) => x.isPlayer)?.lane ?? 1, rivals: stageRivals(field) });
+      stage.show({ ...lanes, mine: columnOf(tactic) });
       stage.fit(app.querySelector('[data-sides]'));
     }
     app.querySelector('[data-field]')!.innerHTML = `
-      <section class="frame" data-entries><h2><span class="stepno dot">${PADDOCK_STEP.field}</span>${tr('出走表')}　<span class="nobr">${esc(courseLabel(option.course))}</span> ${weatherTag(option.weather)}</h2>
-        ${planned && tournament ? paceHintHtml(field, rulesOfCareer(c), option.course) : ''}
+      ${choosing ? `<details class="frame" data-entries><summary class="dot">${tr('くわしい出走表')}</summary>` : '<section class="frame" data-entries>'}<h2><span class="stepno dot">${PADDOCK_STEP.field}</span>${tr('出走表')}　<span class="nobr">${esc(courseLabel(option.course))}</span> ${weatherTag(option.weather)}</h2>
+        ${choosing ? paceHintHtml(field, rulesOfCareer(c), option.course) : ''}
         <table class="entries">${field
           .map(
             (e, i) => `<tr class="${e.isPlayer ? 'me' : ''}"><td>${laneChip(e.lane)}</td><td>${lookDuck(e, pdSeed, field.length, 2)}</td>
@@ -2363,7 +2383,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
           ${tournament ? `<td class="tac dot ${isFront(e.tactic) ? 'senko' : ''}">${tacticCell(e, planned)}</td>` : ''}${oddsShown ? `<td class="mark dot">${markIcon(marks[i])}</td><td class="r dot">${odds[i]!.toFixed(1)}${tr('倍')}</td>` : ''}</tr>`,
           )
           .join('')}</table>
-        <details class="paddock"><summary class="small dot">${tr('見かた')}</summary><div class="small muted">${oddsShown ? markLegend() : ''}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${oddsShown ? tr('予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみに、人気のぶれを足したもの（あなたのカモは、隠れた得意を知らないものとして）。印は、予想オッズの低い順。') : tr('印と予想オッズは、未勝利戦を勝ち上がると出ます。')}</div></details></section>
+        <details class="paddock"><summary class="small dot">${tr('見かた')}</summary><div class="small muted">${oddsShown ? markLegend() : ''}${tr('持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。')}${oddsShown ? tr('予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみに、人気のぶれを足したもの（あなたのカモは、隠れた得意を知らないものとして）。印は、予想オッズの低い順。') : tr('印と予想オッズは、未勝利戦を勝ち上がると出ます。')}</div></details>${choosing ? '</details>' : '</section>'}
       ${
         tournament && !planned
           ? `<section class="frame step-box"><h2><span class="stepno dot">5</span>${tr('作戦')}</h2>
@@ -2398,14 +2418,6 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         refresh();
       }),
     );
-    // 作戦のボタン（D397）: 押したら、その作戦で出走
-    for (const b of app.querySelectorAll<HTMLButtonElement>('[data-side]'))
-      b.addEventListener('click', () => {
-        if (goBtn.dataset.done) return;
-        tactic = b.dataset.tactic as Tactic;
-        refresh();
-        goBtn.click();
-      });
     // 選んだ作戦がクマのおすすめとちがうとき、おすすめにするボタン（D260。レビューの「クマの助言と選んだ作戦がちがう」）
     app.querySelector<HTMLButtonElement>('[data-tac-advice]')?.addEventListener('click', (ev) => {
       tactic = (ev.currentTarget as HTMLButtonElement).dataset.tacAdvice as Tactic;
@@ -2624,6 +2636,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   goBtn.addEventListener('click', async () => {
     if (!fieldInfo || !training || !food || goBtn.dataset.done) return;
     goBtn.dataset.done = '1';
+    lockField(app, true);
     const o = fieldInfo.option;
     const choice: TurnChoice = {
       option: all.indexOf(o),
@@ -2638,9 +2651,10 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     // 今日の卵: サーバーが同じ手順で再現して残す（通信できないときは走らない）
     const err = await seasonPost('/api/kamo/season/turn', { week: c.date, name: c.name, turn: choice });
     if (err) {
-      // 作戦のボタンがあるときは、そのすぐ下の欄（先に見つかる）
+      // 作戦の板があるときは、列のすぐ下の欄（先に見つかる）
       app.querySelector('[data-go-err]')!.textContent = err;
       delete goBtn.dataset.done;
+      lockField(app, false);
       return;
     }
     saveAlbum(addDay(loadAlbum(), season?.today ?? date));
@@ -2661,7 +2675,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       feel,
       loveSection,
       motivation: mot,
-      tactic: tournament ? tactic : undefined,
+      tactic: choice.tactic,
       traitSeen,
     });
   });
@@ -2766,11 +2780,6 @@ function formGuide(field: readonly Entrant[]): string {
           : tr('先行は2羽。展開は五分');
   return `<div class="small form-guide">${tr('近走（成績表）は、区間ごとの順位。')}<span class="fk good">${tr('黄色')}</span>${tr('は得意そうな区間。今日のコースの長い区間と天気に合うカモを探そう')}<br>${tr('ペース：')}${pace}（${tr('先行')} ${senko}${tr('羽')}）</div>`;
 }
-
-/** 記者の予想の印のドット絵（D175。フォントの ◎○▲△ はなめらかな線で、ドットの画面で浮くので、9×9 の絵にする）。 */
-const MARK_SPRITE: Record<string, string> = { '◎': 'mark-honmei', '○': 'mark-taiko', '▲': 'mark-tanana', '△': 'mark-renka' };
-/** 印をドット絵で出す（絵のない印は文字のまま）。 */
-const markIcon = (m: string | undefined): string => (m && MARK_SPRITE[m] ? px(MARK_SPRITE[m], 2, { title: m }) : (m ?? ''));
 
 /** 出走表の印の意味（1行）。 */
 function markLegend(): string {

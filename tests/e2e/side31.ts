@@ -12,9 +12,10 @@ import { raceSize } from '../../src/core/duckfield.ts';
 import { FIELD_RULES, rulesFrom, SIDE_RULES } from '../../src/core/duckrules.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { kamoKey } from '../../src/server/kamo.ts';
-import { BASE, addClock, jstDay, launchBrowser, noOverflow, say } from './kit.ts';
+import { addClock, BASE, jstDay, launchBrowser, noOverflow, runFrom, say } from './kit.ts';
 import { planPick } from './picks.ts';
-import { lanesAbove } from './plan19.ts';
+import { crowdedFits } from './crowded.ts';
+import { lanesAbove, movesTo } from './plan19.ts';
 
 /** 何戦走ったところで開くか（読みメモと、性格の向きが読めるころ）。 */
 const RACES = 4;
@@ -103,7 +104,7 @@ async function shot(page: Page, name: string, width: number, fullPage = true): P
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}-${String(width)}.png`, fullPage });
 }
 
-/** 作戦を選ぶところ: 相手の並びの数が出走表とそろい、性格の1行があり、答え（予想ペース）は出さない。 */
+/** 作戦を選ぶところ: 列に並んだ相手の数が、くわしい出走表とそろい、性格の1行があり、答え（予想ペース）は出さない。 */
 async function checkBoard(page: Page, width: number): Promise<void> {
   await page.waitForSelector('[data-side-board]', { timeout: 30_000 });
   const counts = await page.locator('[data-side-board] [data-count]').evaluateAll((columns) => columns.map((x) => Number((x as HTMLElement).dataset.count)));
@@ -138,12 +139,20 @@ async function checkSound(page: Page): Promise<void> {
   }
 }
 
-/** 送れなかったとき: 作戦のボタンのすぐ下に知らせが出て、もう一度押せば出走できる。 */
+/** 送っているあいだは、列も「走る」も押せない。送れなかったときは、列のすぐ下に知らせが出て、列を選び直すと消え、もう一度押せば出走できる。 */
 async function checkOffline(page: Page): Promise<void> {
-  await page.route('**/api/kamo/season/turn', (route) => route.abort());
-  await page.click('[data-side="middle"]');
+  let open = -1;
+  await page.route('**/api/kamo/season/turn', async (route) => {
+    open = await page.locator('[data-sides] button:enabled').count();
+    await route.abort();
+  });
+  await runFrom(page, 'middle');
   await page.waitForFunction("document.querySelector('[data-sides] [data-go-err]').textContent !== ''");
   assert.ok((await page.locator('[data-sides] [data-go-err]').boundingBox())!.y < HEIGHT, '送れなかった知らせが、画面の外に出ている');
+  assert.equal(open, 0, '出走を送っているあいだに、列か「走る」を押せる');
+  await page.click('[data-side="back"]');
+  assert.equal(await page.textContent('[data-go-err]'), '', '列を選び直しても、送れなかった知らせが残る');
+  assert.ok(await page.isVisible('[data-side-note]'), '列を選び直しても、ひとことが出ない');
   await page.unroute('**/api/kamo/season/turn');
 }
 
@@ -165,7 +174,7 @@ async function eventFlow(browser: Browser, day: string, found: Found, { event, w
   await checkBoard(page, width);
   await checkOffline(page);
   await shot(page, `v31-sides-${event}`, width, false);
-  await page.click('[data-side="back"]');
+  await runFrom(page, 'back');
   await page.click('[data-skip]', { timeout: 30_000 });
   await page.waitForSelector('[data-next]', { timeout: 15_000 });
   assert.equal(await page.locator(event === 'bake' ? '[data-bake]' : '[data-lucky]').count(), 1, '結果に、出来事のふりかえりがない');
@@ -195,9 +204,11 @@ async function lastRaceFlow(browser: Browser, day: string, found: Found, width: 
   assert.equal(await page.textContent('[data-bubble]'), warn, '練習のあとに、引退の予告が消えた');
   assert.equal(await page.locator('[data-entries] table.entries tr').count(), raceSize(FIELD_RULES, { grade: 'kessho' }), 'G1 の出走表の羽数がちがう');
   await shot(page, 'v32-last-sides', width, false);
-  await page.click('[data-side="middle"]');
+  await movesTo(page);
+  await runFrom(page, 'middle');
   await page.click('[data-skip]', { timeout: 30_000 });
   await page.waitForSelector('.end-text .badge', { timeout: 15_000 });
+  await crowdedFits(page);
   await noOverflow(page, `10羽の G1 の結果（${String(width)}px）`);
   await shot(page, 'v32-last-result', width);
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);

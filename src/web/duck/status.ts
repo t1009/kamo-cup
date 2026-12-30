@@ -87,14 +87,18 @@ function riskText(risk: NonNullable<ReturnType<typeof retireRisk>>): string {
   return tr('{p}着以下なら、このレースで引退', { p: risk.from });
 }
 
+/** 引退の予告の1行の形（HTML）。札のボタンの中にも入るので、span で書く。 */
+const markLine = (text: string, name: string): string =>
+  `<span class="risk-line dot" data-${name}><span class="risk-mark" aria-hidden="true">！</span><span>${text}</span></span>`;
+
+/** 最後の1戦（KAMO DERBY・KAMO CUP）の1行: 着順にかかわらず引退になる（D444。持ち主の「KAMOCUPに出走＝引退レースとわかるようにして」）。 */
+export const finalLine = (): string => markLine(tr('引退レース：勝っても負けても引退'), 'final');
+
 /**
  * 引退の予告の1行（D238。持ち主の「引退イベントが急だよね」）。次のレースで引退になりうるときだけ、ホームと出走前の画面に出す。
  * 「最後になるかも」と分かって走るので、そのレースが見せ場になる。
  */
 export function riskLine(c: Career, stage: Stage = c.stage): string {
   const risk = retireRisk(c, stage);
-  if (!risk) return '';
-  const text = riskText(risk);
-  // 札のボタンの中にも入るので、span で書く
-  return `<span class="risk-line dot" data-retire-risk><span class="risk-mark" aria-hidden="true">！</span><span>${text}</span></span>`;
+  return risk ? markLine(riskText(risk), 'retire-risk') : '';
 }

@@ -46,7 +46,7 @@ describe('作戦の絵の、相手の並べ方（D440）', () => {
   it('どの列に何羽いても、絵からはみ出さず、2羽が同じ場所に重ならない', () => {
     for (const [width, height] of SIZES)
       for (let side = 0; side < 3; side++)
-        for (let count = 1; count <= 9; count++) {
+        for (let count = 1; count <= 12; count++) {
           const places = lanePlaces(count, side, width, height);
           expect(places).toHaveLength(count);
           for (const { x, y } of places) {
@@ -57,6 +57,13 @@ describe('作戦の絵の、相手の並べ方（D440）', () => {
           }
           expect(new Set(places.map(({ x, y }) => `${String(x)}:${String(y)}`)).size).toBe(count);
         }
+  });
+});
+
+describe('作戦の絵のカモの並び（D443）', () => {
+  it('絵が高いときは、下まで広がって、かたまらない', () => {
+    const ys = lanePlaces(3, 1, 195, 108).map(({ y }) => y);
+    expect(ys.at(-1)! - ys[0]!).toBeGreaterThanOrEqual(RIVAL_PX);
   });
 });
 
@@ -72,7 +79,8 @@ describe('場面の絵（D440）', () => {
     { kind: 'train', section: 'fly', mate: 40 },
     { kind: 'eat', mood: 'love', food: 'pan' },
     { kind: 'eat', mood: 'sulk', food: 'pan' },
-    { kind: 'lanes', lane: 4, rivals },
+    { kind: 'lanes', lane: 4, rivals, mine: 1 },
+    { kind: 'lanes', lane: 4, rivals, mine: 2, walk: { from: 0, start: 0 } },
     { kind: 'end', sky: 'won' },
     { kind: 'end', sky: 'dusk' },
     { kind: 'end', sky: 'cloud' },

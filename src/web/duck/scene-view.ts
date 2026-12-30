@@ -116,8 +116,9 @@ export function startStage(root: HTMLElement, look: () => number, first: StageSh
   let playing: ReturnType<typeof setTimeout> | undefined;
   let skip: (() => void) | undefined;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clock = (): number => (performance.now() - since) / SECOND_MS;
   const draw = (): void => {
-    drawStage(r, shot, look(), still ? STILL_SEC : (performance.now() - since) / SECOND_MS);
+    drawStage(r, shot, look(), still ? STILL_SEC : clock());
     putRaster(canvas, r);
   };
   /** 絵の大きさを決める。1ドットは、いつもちょうど SCALE px（はんぱな幅は少し広く描き、はしは枠で切る）。 */
@@ -133,7 +134,9 @@ export function startStage(root: HTMLElement, look: () => number, first: StageSh
     skip = undefined;
   };
   const show = (next: StageShot): void => {
-    [shot, since] = [next, performance.now()];
+    // 作戦の絵で列をかえたら、景色はそのまま、自分だけが動く（D443。動きを減らす設定の人には、動いたあとの絵）
+    if (next.kind === 'lanes' && shot.kind === 'lanes') shot = still ? next : { ...next, walk: { from: shot.mine, start: clock() } };
+    else [shot, since] = [next, performance.now()];
     box.dataset.shot = next.kind;
     draw();
   };

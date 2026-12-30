@@ -5,7 +5,7 @@ import { AIM_RULES, QUALIFY_RULES, SIDE_RULES, SPRINT_RULES, STAMINA_RULES } fro
 
 /** 札・作戦の選び方。 */
 const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
-        <p>2戦目からは、<b>札を1枚</b>選んで、<b>作戦を1つ</b>押すと出走です。練習とごはんは、札に合わせてカモが自分でします。</p>
+        <p>2戦目からは、<b>札を1枚</b>選んで、<b>どこを走るか</b>を決めたら、「走る」で出走です。練習とごはんは、札に合わせてカモが自分でします。</p>
         <h3>1. 札</h3>
         <ul class="guide">
           <li><b>勝ちにいく</b>: いまのクラスの、いちばん合いそうなコース@WIN@。伸びは少し</li>
@@ -98,19 +98,19 @@ const SIDES_OLD = {
 } as const;
 /** 作戦の説明（版31から。相手の並びと性格の両方を読む。D435）。 */
 const SIDES_NEW = {
-  ja: `<p>ボタンの上に、相手がどこを走るかが並びます。<b>相手の並び</b>と、<b>あなたのカモの性格</b>の両方を見て選びます。</p>
+  ja: `<p>出走表には、相手がどこを走るかが、後ろから・まんなか・前への3列に並びます。列を押すと、あなたのカモがそこへ動きます。<b>相手の並び</b>と、<b>あなたのカモの性格</b>の両方を見て選びます。</p>
         <ul class="guide">
           <li><b>前へ</b>: 前へ行く相手が少ないほど、そのまま残れる</li>
           <li><b>まんなか</b>: 得も損もしない。迷ったら</li>
           <li><b>後ろから</b>: 前へ行く相手が多いほど、つかれた前を最後に抜ける。長いコースは、少し届きやすい</li>
-          <li><b>性格</b>: 前へ行きたがるカモ・後ろが好きなカモ・どちらでも走れるカモがいます。前か後ろを走らせると、結果の「くわしく見る」で合っていたかが分かり、次からはボタンの上に出ます。練習や実況で見えた性格から、「かも」と出ることもあります</li>
+          <li><b>性格</b>: 前へ行きたがるカモ・後ろが好きなカモ・どちらでも走れるカモがいます。前か後ろを走らせると、結果の「くわしく見る」で合っていたかが分かり、次からは「走る」の上に出ます。練習や実況で見えた性格から、「かも」と出ることもあります</li>
         </ul>`,
-  en: `<p>Above the buttons you see where your rivals will run. Weigh up <b>the line-up</b> and <b>your duck's personality</b>.</p>
+  en: `<p>The entries are lined up in three columns: From behind, Middle and Up front. Tap a column and your duck moves there. Weigh up <b>the line-up</b> and <b>your duck's personality</b>.</p>
         <ul class="guide">
           <li><b>Up front</b>: the fewer rivals go to the front, the better it holds on</li>
           <li><b>Middle</b>: nothing gained, nothing lost; when in doubt</li>
           <li><b>From behind</b>: the more rivals go to the front, the more they tire and the easier they are to pass. Long courses help a little</li>
-          <li><b>Personality</b>: some ducks love to lead, some like to come from behind, some do not mind. Run your duck up front or from behind once, and "Details" in the result tells you whether it suited. After that it is shown above the buttons. Traits seen in practice or commentary can also give you a "may"</li>
+          <li><b>Personality</b>: some ducks love to lead, some like to come from behind, some do not mind. Run your duck up front or from behind once, and "Details" in the result tells you whether it suited. After that it is shown above "Run!". Traits seen in practice or commentary can also give you a "may"</li>
         </ul>`,
 } as const;
 

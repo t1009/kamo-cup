@@ -12,7 +12,7 @@ import { favoriteFlow } from './favorite20.ts';
 import { hatch } from './first-visit.ts';
 import { planPick } from './picks.ts';
 import { numbersShown } from './race-clock.ts';
-import { BASE, addClock, jstDay, launchBrowser, noOverflow, say } from './kit.ts';
+import { addClock, BASE, jstDay, launchBrowser, noOverflow, runFrom, say } from './kit.ts';
 
 /** 札の数。 */
 const CARDS = 3;
@@ -56,7 +56,7 @@ async function toCards(page: Page): Promise<void> {
   await page.waitForSelector('[data-plans]');
 }
 
-/** 作戦の画面: 相手の並びの絵 → ボタン → 出走表 の順に、絵とボタンが1画面に入る（D440。前は出走表の下にとめていて、絵がなかった。D400）。 */
+/** 作戦の画面: 並びの絵 → 出走表と作戦の板 → くわしい出走表 の順に、絵と、板の「走る」までが1画面に入る（D440・D443）。 */
 export async function lanesAbove(page: Page): Promise<void> {
   await page.waitForFunction(() => scrollY === 0);
   const [picture, sides, entries] = await Promise.all(
@@ -67,17 +67,31 @@ export async function lanesAbove(page: Page): Promise<void> {
   assert.ok(sides.y + sides.height <= Math.min(entries.y, page.viewportSize()?.height ?? 0), '作戦のボタンが、画面の中に見えていない');
 }
 
-/** つながらないときの帯が出ても、作戦のボタンにかぶらない（D400）。 */
-async function clearOfNetBar(page: Page): Promise<void> {
+/** 列を押すと、自分の行がそこへ動くだけで、出走しない。「走る」の場所も変わらない（D443）。 */
+export async function movesTo(page: Page): Promise<void> {
+  assert.equal(await page.locator('[data-side="middle"] [data-me]').count(), 1, 'はじめに、自分が「まんなか」にいない');
+  const top = (): Promise<number> => page.locator('[data-race-go]').evaluate((x) => (x as HTMLElement).offsetTop);
+  const before = await top();
+  for (const side of ['back', 'front', 'middle']) {
+    await page.click(`[data-side="${side}"]`);
+    assert.equal(await page.locator(`[data-side="${side}"][aria-pressed="true"] [data-me]`).count(), 1, `自分の行が、押した列（${side}）へ動かない`);
+    assert.equal(await page.locator('[data-side-board] [data-me]').count(), 1, '自分の行が、2つの列にある');
+    assert.equal(await top(), before, '列を押すと「走る」が動く');
+  }
+  assert.ok(await page.isVisible('[data-race-go]'), '列を押しただけで、出走した');
+}
+
+/** つながらないときの帯が出ても、「走る」にかぶらない（D400）。 */
+export async function clearOfNetBar(page: Page): Promise<void> {
   await page.context().setOffline(true);
   const bar = (await page.locator('.net-bar.offline').boundingBox())!;
-  const sides = (await page.locator('[data-sides]').boundingBox())!;
-  assert.ok(sides.y + sides.height <= bar.y, `つながらないときの帯が、作戦のボタンにかぶる: ${String(sides.y + sides.height)} > ${String(bar.y)}`);
+  const go = (await page.locator('[data-race-go]').boundingBox())!;
+  assert.ok(go.y + go.height <= bar.y, `つながらないときの帯が、「走る」にかぶる: ${String(go.y + go.height)} > ${String(bar.y)}`);
   await page.context().setOffline(false);
   await page.waitForSelector('.net-bar.offline', { state: 'detached' });
 }
 
-/** 初めての人の1戦目（名前 → 出走！）と、2戦目（札を1枚 → 作戦を1つ）。 */
+/** 初めての人の1戦目（名前 → 出走！）と、2戦目（札を1枚 → どこを走るか → 走る）。 */
 async function planFlow(width: number): Promise<void> {
   await toPlanDay();
   const browser = await launchBrowser();
@@ -153,7 +167,7 @@ async function planFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   assert.match((await page.textContent('[data-feel-train]')) ?? '', /ぐんと伸びた/);
   assert.equal(await page.locator('[data-feel-train] [data-polish-news]').count(), 0, 'まだ見せていない G1 の仕上げの知らせが出ている');
-  // 作戦: 3つのボタン（大逃げは、条件がそろったときだけ足す）。押すまで走らない
+  // 作戦: 3つの列（大逃げは、条件がそろったときだけ足す）。「走る」を押すまで走らない（D443）
   await page.waitForSelector('[data-sides]', { timeout: 30_000 });
   for (const side of ['front', 'middle', 'back']) assert.equal(await page.locator(`[data-side="${side}"]`).count(), 1);
   await noOverflow(page, `作戦の3つのボタン（${String(width)}px）`);
@@ -162,7 +176,8 @@ async function planFlow(width: number): Promise<void> {
   await shot(page, 'plan-sides');
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/plan-sides-view-${String(width)}.png` });
   await clearOfNetBar(page);
-  await page.click('[data-side="front"]');
+  await movesTo(page);
+  await runFrom(page, 'front');
   await toResult(page);
   assert.equal(await page.locator('[data-boost]').count(), 1, '結果に、チャンスで伸びたことが出ない');
   await noOverflow(page, `札で走った結果（${String(width)}px）`);
@@ -170,7 +185,7 @@ async function planFlow(width: number): Promise<void> {
   await laterRaces(page, width);
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
-  say(`${String(width)}px: 1戦目はボタン1つ、2戦目は 札 → 作戦 の2タップで走れて、ごほうびが選ぶ前に見える（D397）`);
+  say(`${String(width)}px: 1戦目はボタン1つ、2戦目は 札 → どこを走るか → 走る で走れて、ごほうびが選ぶ前に見える（D397）`);
 }
 
 /** はじめての1羽の3戦目と4戦目（D417）: 3戦目で読みメモ、4戦目で今日の G1・仕上げ・次の卵が出そろう。 */
@@ -179,7 +194,7 @@ async function laterRaces(page: Page, width: number): Promise<void> {
   assert.equal(await page.locator('[data-memo]').count(), 1, '3戦目の出走前に、読みメモがない');
   await shot(page, 'plan-cards3');
   await page.click('[data-plan="win"]');
-  await page.click('[data-side="middle"]', { timeout: 30_000 });
+  await runFrom(page, 'middle');
   await toResult(page);
   await toCards(page);
   assert.equal(await page.locator('[data-goal] [data-polish]').count(), 1, '4戦目の出走前に、今日の G1 がない');

@@ -54,6 +54,12 @@ export async function menuClick(page: Page, selector: string): Promise<void> {
     await page.keyboard.press('Escape');
 }
 
+/** 作戦の画面で、side の列へ動いて「走る」を押す（D443）。 */
+export async function runFrom(page: Page, side: 'front' | 'middle' | 'back'): Promise<void> {
+  await page.click(`[data-side="${side}"]`, { timeout: 30_000 });
+  await page.click('[data-race-go]');
+}
+
 /** 画面が横にはみ出していないか（スマホで左右に揺れないか）。 */
 export async function noOverflow(page: Page, where: string): Promise<void> {
   const w = await page.evaluate<[number, number]>('[document.documentElement.scrollWidth, window.innerWidth]');

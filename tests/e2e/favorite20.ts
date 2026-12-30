@@ -7,7 +7,7 @@ import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { kamoKey } from '../../src/server/kamo.ts';
 import { planPick } from './picks.ts';
 import { numbersShown } from './race-clock.ts';
-import { BASE, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
+import { addClock, BASE, jstDay, launchBrowser, noOverflow, runFrom, say, toNextMorning } from './kit.ts';
 
 /** カモを探す数の上限。 */
 const SEARCH_MAX = 5000;
@@ -98,6 +98,7 @@ export async function favoriteFlow(width: number): Promise<void> {
   await shot('favorite-card');
   await page.click('[data-plan="up"]');
   await page.waitForSelector('[data-sides]', { timeout: 30_000 });
+  await page.click('[data-entries] > summary');
   const rows = await page.locator('table.entries tr').allTextContents();
   for (const name of names)
     assert.ok(
@@ -118,7 +119,7 @@ export async function favoriteFlow(width: number): Promise<void> {
   if (expected) assert.equal((await tagged.allTextContents())[0], topRow, '一番人気でないカモに「本命」の札がある');
   await noOverflow(page, `今日の強敵の出走表（${String(width)}px）`);
   await shot('favorite-field');
-  await page.click('[data-side="middle"]');
+  await runFrom(page, 'middle');
   await page.click('[data-skip]', { timeout: 30_000 });
   await page.waitForSelector('[data-next]', { timeout: 15_000 });
   assert.match((await page.textContent('.result-hero')) ?? '', /強敵 .+(?:に先着！|には、とどかなかった)/, '結果に、強敵との勝ち負けがない');
