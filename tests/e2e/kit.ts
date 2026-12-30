@@ -41,6 +41,19 @@ export async function toNextMorning(): Promise<void> {
   await addClock(Date.parse(`${new Date(d.getTime() + 86_400e3).toISOString().slice(0, 10)}T10:00:00+09:00`) - now);
 }
 
+/** 上の帯のメニュー（BGM・効果音・言葉・説明・トップへ。D440）の中のボタンを押して、メニューを閉じる。 */
+export async function menuClick(page: Page, selector: string): Promise<void> {
+  await page.click('[data-menu]');
+  await page.click(`#bar-menu ${selector}`);
+  if (
+    await page
+      .locator('#bar-menu')
+      .isVisible()
+      .catch(() => false)
+  )
+    await page.keyboard.press('Escape');
+}
+
 /** 画面が横にはみ出していないか（スマホで左右に揺れないか）。 */
 export async function noOverflow(page: Page, where: string): Promise<void> {
   const w = await page.evaluate<[number, number]>('[document.documentElement.scrollWidth, window.innerWidth]');

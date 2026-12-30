@@ -17,7 +17,7 @@ import { howPlan } from '../src/web/duck/how-plan.ts';
 import { eventPart, hiddenHtml, isTold, luckNews, luckyFeel } from '../src/web/duck/luck-view.ts';
 import { paceHintHtml } from '../src/web/duck/pace-hint.ts';
 import { planCardsHtml, tacticButtonsHtml, type CardParts } from '../src/web/duck/plan-view.ts';
-import { sideBoardHtml } from '../src/web/duck/side-view.ts';
+import { leanLine, sideBoardHtml, stageRivals } from '../src/web/duck/side-view.ts';
 
 const DAY = rulesFrom(SIDE_RULES);
 const BEFORE = dayBeforeRules(SIDE_RULES);
@@ -165,22 +165,33 @@ describe('相手の並びの盤', () => {
     { side: 'middle', tactic: 'jizai' },
     { side: 'back', tactic: 'sashi' },
   ];
-  const RIVALS = (['nige', 'senko', undefined, 'jizai', 'oikomi'] as const).map((tactic) => ({ tactic, duck: '<i>duck</i>' }));
+  const RIVALS = ['nige', 'senko', undefined, 'jizai', 'oikomi'] as const;
 
-  it('相手を、前・まんなか・後ろに並べる。版30までの卵には出さない', () => {
+  it('相手の数を、絵と同じ順（左から 後ろ・まんなか・前）に出す。版30までの卵には出さない', () => {
     const board = sideBoardHtml(duck(1), RIVALS);
-    expect([...board.matchAll(/data-count="(\d)"/g)].map((x) => x[1])).toEqual(['2', '2', '1']);
-    expect(board).toContain('aria-label="前へ 2羽"');
+    expect([...board.matchAll(/data-rivals="(\w+)" data-count="(\d)"/g)].map((x) => [x[1], x[2]])).toEqual([
+      ['back', '1'],
+      ['middle', '2'],
+      ['front', '2'],
+    ]);
+    expect(board).toContain('aria-label="後ろから 1羽"');
     expect(sideBoardHtml(duck(1, [], BEFORE), RIVALS)).toBe('');
+    const buttons = [...tacticButtonsHtml(CHOICES, board).matchAll(/data-side="(\w+)"/g)].map((x) => x[1]);
+    expect(buttons).toEqual(['back', 'middle', 'front']);
+  });
+  it('絵に並べるのは相手だけ。右へ走るので、前のカモは右はしの列（2）', () => {
+    const field = [...RIVALS, 'senko' as const].map((tactic, k) => ({ isPlayer: k === RIVALS.length, look: 10 + k, lane: k + 1, tactic }));
+    expect(stageRivals(field).map((x) => x.side)).toEqual([2, 2, 1, 1, 0]);
   });
   it('性格の向きは、走らせて分かったら言い切り、見えた性格からの見こみなら「かも」をつける', () => {
-    const ran = (suits: 1 | 0 | -1): string => sideBoardHtml(duck(1, [rec({ clues: { ran: { side: 'back', suits } } })]), RIVALS);
-    expect(sideBoardHtml(duck(1), RIVALS)).toContain('data-lean="unknown"');
+    const ran = (suits: 1 | 0 | -1): string => leanLine(duck(1, [rec({ clues: { ran: { side: 'back', suits } } })]));
+    expect(leanLine(duck(1))).toContain('data-lean="unknown"');
+    expect(leanLine(duck(1, [], BEFORE))).toBe('');
     expect(ran(1)).toContain('data-lean="back"');
     expect(ran(-1)).toContain('data-lean="front"');
     expect(ran(0)).toContain('data-lean="either"');
     expect(ran(-1)).not.toContain('かも');
-    const guess = sideBoardHtml(duck(1, [rec({ clues: { traits: ['oikomi'] } })]), RIVALS);
+    const guess = leanLine(duck(1, [rec({ clues: { traits: ['oikomi'] } })]));
     expect(guess).toContain('data-lean="back"');
     expect(guess).toContain('後ろが好きかも');
   });

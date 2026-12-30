@@ -1,0 +1,14 @@
+{
+  "name": "氷のかけら",
+  "note": "ごはんの場面の皿にのるエサ（D440）。",
+  "legend": { ".": null, "k": "ink", "w": "white", "s": "sky", "e": "sea" },
+  "rows": [
+    "..kkk..",
+    ".kwssk.",
+    "kwwsssk",
+    "kwsssek",
+    "ksssesk",
+    ".kseek.",
+    "..kkk.."
+  ]
+}

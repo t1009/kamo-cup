@@ -1,0 +1,15 @@
+{
+  "name": "おかゆ",
+  "note": "ごはんの場面の皿にのるエサ（D440）。",
+  "legend": { ".": null, "w": "white", "k": "ink", "r": "red", "p": "rose" },
+  "rows": [
+    "..w..w..",
+    "...w..w.",
+    ".kkkkkk.",
+    "kwwwwwwk",
+    "krrrrrrk",
+    "krprrrrk",
+    ".krrrrk.",
+    "..kkkk.."
+  ]
+}

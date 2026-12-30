@@ -7,7 +7,7 @@ import { SPRITES } from '../generated/art.ts';
 import type { Frame } from '../web/duck/look.ts';
 import { drawBird, HERO_LOOK } from './bird.ts';
 import type { Raster } from './raster.ts';
-import { wrapAt } from './wrap.ts';
+import { CONFETTI, drawClouds, drawConfetti, drawDust, drawMark, drawWaves, wrap } from './scenery.ts';
 
 /** 絵の高さ（ドット）。横幅は、画面に合わせて変わる。 */
 export const TOP_FILM_H = 90;
@@ -20,10 +20,10 @@ const RIVALS = [
 /** 主役と相手の、絵の1ドットの大きさ。 */
 const HERO_SCALE = 3;
 const RIVAL_SCALE = 2;
-/** 地面の高さと、紙ふぶき・観客の色。 */
+/** 地面の高さと、レースの芝の上のはしと、紙ふぶきがふる高さ。 */
 const FLOOR = 74;
 const FIELD = 54;
-const CONFETTI = ['yellow', 'rose', 'sky', 'cream'] as const;
+const CONFETTI_DEEP = 84;
 
 /** レースの長さ（秒）: 差すまで・差してからゴールまで・合わせて。 */
 const CHASE_SEC = 2.1;
@@ -74,9 +74,6 @@ export function raceAt(part: number, width: number): { mine: number; rivals: num
   };
 }
 
-/** 横に流れるものの場所（反対のはしから出す。ドットにそろえる）。 */
-const wrap = (x: number, width: number): number => Math.round(wrapAt(x, width));
-
 /** 空と、地面。 */
 function drawBack(r: Raster, sky: string, ground: string, edge: string): void {
   r.rect(0, 0, r.w, r.h, sky);
@@ -93,11 +90,6 @@ function drawHero(r: Raster, frame: Frame, x: number, foot: number): void {
 function drawGrowth(r: Raster, part: number): void {
   r.rect(r.w - 34, 6, 28, 16, 'ink');
   r.sprite(SPRITES[`nobi-${Math.min(5, 1 + Math.floor(part * 5))}`]!, r.w - 30, 8);
-}
-
-/** ふってくる紙ふぶき。 */
-function drawConfetti(r: Raster, seconds: number): void {
-  for (let k = 0; k < r.w / 5; k++) r.rect((k * 47) % r.w, (k * 29 + Math.floor(seconds * 40)) % 84, 2, k % 3 ? 2 : 4, CONFETTI[k % 4]!);
 }
 
 /** 夜の巣の卵。ゆれて、ひびが入る。 */
@@ -129,21 +121,21 @@ function drawRun(r: Raster, since: number, beat: number): void {
   const left = trainLeft(r);
   drawBack(r, 'sky', 'wood', 'bark');
   for (let k = 0; k < r.w / 16; k++) r.rect(wrap(k * 37 - since * 130, r.w), FLOOR + 6 + (k % 3) * 4, 8, 1, 'bark');
-  for (let k = 0; k < 6; k++) r.rect(Math.round(left - 6 - ((since * 70 + k * 9) % 34)), FLOOR - 2 - (k % 3) * 3, 2, 2, 'cream');
+  drawDust(r, left, FLOOR, since);
   drawHero(r, beat ? 'run1' : 'run2', left, FLOOR + 4);
 }
 
 /** 水をきたえるところ（泳ぎこみ）。 */
 function drawSwim(r: Raster, since: number, beat: number): void {
   drawBack(r, 'sky', 'sea', 'white');
-  for (let k = 0; k < r.w / 10; k++) r.rect(wrap(k * 31 - since * 90, r.w), FLOOR + 5 + ((k * 7) % 10), 6, 1, 'sky');
+  drawWaves(r, FLOOR + 5, 10, since);
   drawHero(r, beat ? 'swim1' : 'swim2', trainLeft(r), FLOOR + 9 + beat);
 }
 
 /** 空をきたえるところ（飛びこみ）。 */
 function drawFly(r: Raster, since: number, beat: number): void {
   drawBack(r, 'sky', 'moss', 'leaf');
-  for (let k = 0; k < 3; k++) r.sprite(SPRITES.kumo!, wrap(k * 80 - since * 70, r.w + 30) - 20, 6 + k * 16);
+  drawClouds(r, [6, 22, 38], since * 70);
   drawHero(r, beat ? 'fly1' : 'fly2', trainLeft(r), 59 + Math.round(Math.sin(since * 8) * 4));
 }
 
@@ -163,14 +155,13 @@ function drawRace(r: Raster, part: number, beat: number): void {
   }
   const left = Math.round(mine) - 16 * HERO_SCALE;
   drawHero(r, beat ? 'run1' : 'run2', left, FLOOR + 14);
-  // 主役の目印（下向きの三角）
-  for (let k = 0; k < 6; k++) r.rect(left + 18 + k, 32 + k, 12 - k * 2, 1, 'red');
+  drawMark(r, left + 24, 32, 6);
 }
 
 /** 1着。トロフィーと紙ふぶき。 */
 function drawWin(r: Raster, since: number, beat: number): void {
   drawBack(r, 'night', 'moss', 'leaf');
-  drawConfetti(r, since);
+  drawConfetti(r, CONFETTI_DEEP, since);
   drawHero(r, beat ? 'joy' : 'smile', r.w / 2 - 50, FLOOR + 4 - beat * 2);
   const trophy = SPRITES.trophy!;
   r.sprite(trophy, Math.round(r.w / 2) + 8, FLOOR + 4 - trophy.rows.length * 2, 2);

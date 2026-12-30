@@ -1,0 +1,14 @@
+{
+  "name": "はちみつ湯",
+  "note": "ごはんの場面の皿にのるエサ（D440）。",
+  "legend": { ".": null, "w": "white", "k": "ink", "y": "yellow" },
+  "rows": [
+    "..w.w...",
+    ".w.w....",
+    "kkkkkk..",
+    "kyyyykk.",
+    "kwwwwk.k",
+    "kwwwwkk.",
+    ".kkkk..."
+  ]
+}

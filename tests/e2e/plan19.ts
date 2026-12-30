@@ -56,6 +56,17 @@ async function toCards(page: Page): Promise<void> {
   await page.waitForSelector('[data-plans]');
 }
 
+/** 作戦の画面: 相手の並びの絵 → ボタン → 出走表 の順に、絵とボタンが1画面に入る（D440。前は出走表の下にとめていて、絵がなかった。D400）。 */
+export async function lanesAbove(page: Page): Promise<void> {
+  await page.waitForFunction(() => scrollY === 0);
+  const [picture, sides, entries] = await Promise.all(
+    ['[data-stage][data-shot="lanes"] canvas', '[data-sides]', '[data-entries]'].map((x) => page.locator(x).boundingBox()),
+  );
+  assert.ok(picture && sides && entries, '相手の並びの絵か、作戦のボタンか、出走表がない');
+  assert.ok(picture.y >= 0 && picture.y + picture.height <= sides.y, '相手の並びの絵が、作戦のボタンの上にない');
+  assert.ok(sides.y + sides.height <= Math.min(entries.y, page.viewportSize()?.height ?? 0), '作戦のボタンが、画面の中に見えていない');
+}
+
 /** つながらないときの帯が出ても、作戦のボタンにかぶらない（D400）。 */
 async function clearOfNetBar(page: Page): Promise<void> {
   await page.context().setOffline(true);
@@ -94,6 +105,8 @@ async function planFlow(width: number): Promise<void> {
   );
   await shot(page, 'plan-debut-field');
   await toResult(page);
+  // 着順は絵の上に大きく。空は、勝ち負けで変わる（D440）
+  assert.match((await page.textContent('[data-stage][data-shot="end"] .badge')) ?? '', /^\d+着$/, '結果の絵に、着順がない');
   // はじめは、わけの1行だけ。「くわしく見る」を開くと、4つの行（D400・D428）
   assert.ok(await page.isVisible('[data-reason] [data-why-sum]'), '結果の画面に「着順のわけ」がない');
   assert.equal(await page.locator('[data-why]:visible').count(), 0, '開く前から、わけの行が出ている');
@@ -122,6 +135,10 @@ async function planFlow(width: number): Promise<void> {
   assert.equal(await page.locator('[data-plan="drill"] [data-aim]').count(), SECTION_BUTTONS);
   for (const button of await page.locator('[data-aim]').all()) assert.ok((await button.boundingBox())!.height >= TOUCH_MIN, '区間のボタンが小さい');
   await noOverflow(page, `3枚の札（${String(width)}px）`);
+  // 自分のカモの絵と、3枚の札の頭が、送らなくても見える（D440）
+  const last = (await page.locator('[data-plan="up"] .pc-head').boundingBox())!;
+  assert.ok(last.y + last.height <= 740, `3枚目の札が、画面の外にある: ${String(last.y)}`);
+  assert.ok(await page.isVisible('[data-stage][data-shot="home"] [data-bubble]'), '出走前に、カモの絵がない');
   await shot(page, 'plan-cards');
   // きたえるの札そのものは、押しても決まらない。チャンスの付いた区間を押す
   await page.click('[data-plan="drill"] .pc-head');
@@ -130,7 +147,7 @@ async function planFlow(width: number): Promise<void> {
   const chance = (await kotsu.count()) > 0 ? kotsu.first() : page.locator('[data-aim]').first();
   await chance.click();
   await page.waitForFunction(() => {
-    const box = document.querySelector('[data-mini-train]:not(.hide)')?.getBoundingClientRect();
+    const box = document.querySelector('[data-stage][data-shot="train"] canvas')?.getBoundingClientRect();
     return box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight;
   });
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
@@ -140,11 +157,7 @@ async function planFlow(width: number): Promise<void> {
   await page.waitForSelector('[data-sides]', { timeout: 30_000 });
   for (const side of ['front', 'middle', 'back']) assert.equal(await page.locator(`[data-side="${side}"]`).count(), 1);
   await noOverflow(page, `作戦の3つのボタン（${String(width)}px）`);
-  // 相手を見てから押せる: 出走表が、ボタンより上に見えている（D400）
-  await page.waitForFunction(() => (document.querySelector('[data-entries]')?.getBoundingClientRect().top ?? 9999) < 200);
-  const seen = (await page.locator('[data-sides]').boundingBox())!;
-  assert.ok(seen.y >= 0 && seen.y + seen.height <= 740, '作戦のボタンが、画面の中に見えていない');
-  assert.ok((await page.locator('table.entries tr').first().boundingBox())!.y < seen.y, '出走表が、作戦のボタンより下にある');
+  await lanesAbove(page);
   assert.match((await page.textContent('[data-plan="drill"]')) ?? '', /勝つ見こみは半分くらい/, 'チャンスの日の「きたえる」に、疲れることが書いていない');
   await shot(page, 'plan-sides');
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/plan-sides-view-${String(width)}.png` });

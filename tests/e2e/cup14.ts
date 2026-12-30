@@ -38,19 +38,19 @@ async function toCup14Day(): Promise<void> {
   assert.ok(jstDay(await addClock(0)) >= rulesFrom(CLASS_COURSES_RULES));
 }
 
-/** 出走前: レースの札が3コースのどれかで、長さが版とレースの名前に合う（通しでは、時計が版31の日まで進んでいる）。 */
+/** 出走前: レースの札が陸・水・空のそろったコースで、長さが版とレースの名前に合う（通しでは、時計が版31の日まで進んでいる）。 */
 async function cup14Card(page: Page, width: number): Promise<void> {
   const heading = (await page.textContent('[role="heading"][aria-level="1"]')) ?? '';
   const meters = rulesFor(jstDay(await addClock(0))) >= SIDE_RULES && heading.includes('KAMO CUP') ? '320m' : '240m';
   const card = (await page.textContent('[data-plan]')) ?? '';
-  assert.match(card, new RegExp(String.raw`(あかつき|ひなた|ゆうなぎ)コース\s*${meters}`), `${heading} の札が、3コースのどれかの ${meters} でない: ${card}`);
+  assert.match(card, new RegExp(String.raw`SG\s*[陸水空]{3,4}\s*${meters}`), `${heading} の札が、陸・水・空がそろった ${meters} でない: ${card}`);
   await noOverflow(page, `3コースの KAMO CUP の出走前（${String(width)}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup14-card-${String(width)}.png`, fullPage: true });
 }
 
 /** 札 → 出走表のあとに作戦を1つ押すと、出走する（D397）。 */
 async function startByCard(page: Page): Promise<void> {
-  assert.match((await page.textContent('[data-plan] [data-gain]')) ?? '', /勝つと優勝！ 賞金 [\d,]+ pt.*次の卵に/s, 'KAMO CUP の札に、ごほうびが出ていない');
+  assert.match((await page.textContent('[data-plan]')) ?? '', /勝つと優勝！ 賞金 [\d,]+ pt.*次の卵に/s, 'KAMO CUP の札に、ごほうびが出ていない');
   await page.click('[data-plan]');
   await page.click('[data-side="middle"]', { timeout: 30_000 });
 }

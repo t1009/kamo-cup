@@ -25,7 +25,7 @@ export const growLevel = (plan: Plan, chance: boolean, rules: number): number =>
 /** 伸びのメーター（assets/sprites/nobi-〇.json。前は文字の「↑」を並べていた。D417）。 */
 export const growMeter = (level: number, scale: number): string => px(`nobi-${String(level)}`, scale, { title: tr('伸びの大きさ {n}/5', { n: level }) });
 /** 区間のボタンのメーターの倍率。 */
-const AIM_SCALE = 3;
+const AIM_SCALE = 2;
 
 /** 出走前の「今日の G1」に出すもの。 */
 export interface Goal {
@@ -53,11 +53,13 @@ export function goalStripHtml({ course, polish, show }: Goal): string {
   const dots = Array.from({ length: POLISH.max }, (_, k) => `<i${k < polish ? ' class="on"' : ''}></i>`).join('');
   const count = `<span class="gl-polish"><span class="small">${tr('仕上げ')}</span><span class="gl-dots" role="img" aria-label="${String(polish)}/${String(POLISH.max)}" data-polish="${String(polish)}">${dots}</span></span>`;
   const sections = SECTIONS.filter((s) => runsIn(course, s)).map((s) => tr(SECTION_LABEL[s]));
+  // 仕上げを始めたら、説明の1行はしまう（読むものを減らす。D440）
+  if (polish > 0 && polish < POLISH.max) return `<div class="goal-strip goal-now" data-goal>${headHtml(tr('今日の G1'), courseBar(course) + count)}</div>`;
   const note =
     polish < POLISH.max
       ? tr('{s}をきたえるたびに、G1 で速くなる（{n}回まで）', { s: sections.join(tr('か')), n: POLISH.max })
       : tr('仕上げはじゅうぶん。あとは、最後の1戦のために苦手を');
-  return `<div class="goal-strip" data-goal>${headHtml(tr('今日の G1'), count)}${courseBar(course)}<span class="small">${note}</span></div>`;
+  return `<div class="goal-strip goal-now" data-goal>${headHtml(tr('今日の G1'), courseBar(course) + count)}<span class="small">${note}</span></div>`;
 }
 
 /** 区間のボタンの、読みメモの印（言い切れない◎には「かも」。まだ読めない区間には何も出さない。D417）。 */
@@ -76,9 +78,9 @@ export function aimButtonsHtml({ course, polish, memo, show }: Goal, event: Prac
     const tag = event?.kind === 'kotsu' && chance ? `<span class="tag yellow dot" data-chance="kotsu">${tr('チャンス')}</span>` : '';
     const goal = polish < POLISH.max ? `<span class="aim-g1 dot">${tr('G1 仕上げ')}</span>` : `<span class="small">${tr('仕上げずみ')}</span>`;
     const mark = markHtml(memo.sections[s]);
-    return `<button type="button" class="aim" data-aim="${s}"><span class="aim-name"><b class="dot">${tr(SECTION_LABEL[s])}</b>${mark}</span><span data-grow="${String(level)}">${growMeter(level, AIM_SCALE)}</span>${tag}${show && runsIn(course, s) ? goal : ''}</button>`;
+    return `<button type="button" class="aim ${s}" data-aim="${s}"><span class="aim-name"><b class="dot">${tr(SECTION_LABEL[s])}</b>${mark}<span data-grow="${String(level)}">${growMeter(level, AIM_SCALE)}</span></span>${tag}${show && runsIn(course, s) ? goal : ''}</button>`;
   };
-  return `<span class="small">${tr('どこをきたえる？（押すと決まり）')}</span><span class="aims">${SECTIONS.map((s) => button(s)).join('')}</span>`;
+  return `<span class="aims" role="group" aria-label="${tr('どこをきたえる？（押すと決まり）')}">${SECTIONS.map((s) => button(s)).join('')}</span>`;
 }
 /** 練習のあとの「G1 の仕上げ 2/3」（この練習でたまらないか、まだ見せていなければ空）。 */
 export function polishNews(goal: Goal | null, c: Career, plan: Plan | undefined, s: Section): string {

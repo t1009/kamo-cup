@@ -18,7 +18,7 @@ import { kamoKey } from '../../src/server/kamo.ts';
 import { side31Flows } from './side31.ts';
 import { reloadOnceFlow } from './reload-once.ts';
 import { assertPortFree, offlineAndBack, waitServerUp } from './back-online.ts';
-import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
+import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, menuClick, noOverflow, say, toNextMorning } from './kit.ts';
 import { countsFlow } from './counts.ts';
 import { firstRaceMineFlow, firstScreenFlow } from './first-visit.ts';
 import { openManual } from './manual.ts';
@@ -217,13 +217,13 @@ async function play(width: number): Promise<void> {
   // BGM と効果音は、べつべつのボタンで入れたり切ったりする。はじめは両方切ってあり、押すと入り、開き直しても覚えている（D195）
   if ((await page.getAttribute('[data-bgm]', 'aria-pressed')) !== 'false' || (await page.getAttribute('[data-se]', 'aria-pressed')) !== 'false')
     throw new Error('音のボタンが、はじめから入っている');
-  await page.click('[data-se]');
+  await menuClick(page, '[data-se]');
   if ((await page.getAttribute('[data-se]', 'aria-pressed')) !== 'true') throw new Error('効果音のボタンを押しても入らない');
   if ((await page.getAttribute('[data-bgm]', 'aria-pressed')) !== 'false') throw new Error('効果音を押したら BGM まで入った');
   await page.reload();
   await page.waitForSelector('[data-egg]');
   if ((await page.getAttribute('[data-se]', 'aria-pressed')) !== 'true') throw new Error('効果音を入れたことを、開き直すと忘れる');
-  await page.click('[data-se]');
+  await menuClick(page, '[data-se]');
   for (let i = 0; i < 10 && !(await page.$('.intro')); i++) {
     await page.click('[data-egg]').catch(() => undefined);
     await page.waitForTimeout(150);
@@ -1236,7 +1236,7 @@ async function tactics6Flow(width: number): Promise<void> {
   await page.click('[data-f-ok]');
   if (process.env.E2E_SHOTS) {
     await page.waitForTimeout(600);
-    await page.locator('[data-mini-food]').screenshot({ path: `${process.env.E2E_SHOTS}/food4-eat-${width}.png` });
+    await page.locator('[data-stage]').screenshot({ path: `${process.env.E2E_SHOTS}/food4-eat-${width}.png` });
   }
   await page.waitForSelector('[data-start]:not([disabled])', { timeout: 10_000 });
   const labels = await page.$$eval('[data-tac]', (bs) => bs.map((b) => b.getAttribute('data-tac')));
@@ -1268,7 +1268,7 @@ async function tactics6Flow(width: number): Promise<void> {
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');
   // 左上の KAMO CUP を押すと、トップ（今日のカモ）へ戻る（D237）
-  await page.click('[data-logo-home]');
+  await menuClick(page, '[data-logo-home]');
   await page.waitForSelector('[data-run]');
   assert.equal(await page.locator('[data-start]').count(), 0, 'ロゴを押しても出走前の画面のまま');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);

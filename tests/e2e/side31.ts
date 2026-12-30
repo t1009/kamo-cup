@@ -12,6 +12,7 @@ import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { kamoKey } from '../../src/server/kamo.ts';
 import { BASE, addClock, jstDay, launchBrowser, noOverflow, say } from './kit.ts';
 import { planPick } from './picks.ts';
+import { lanesAbove } from './plan19.ts';
 
 /** 何戦走ったところで開くか（読みメモと、性格の向きが読めるころ）。 */
 const RACES = 4;
@@ -19,6 +20,8 @@ const RACES = 4;
 const SEARCH_MAX = 6000;
 /** 「前へ」を走らせる戦目（走らせると、性格に合ったかが分かる）。 */
 const FRONT_RACE = 3;
+/** 帯に音のボタンが出る、いちばん狭い幅（px）。 */
+const SOUND_WIDTH = 360;
 /** 画面の高さ（小さめのスマホ）。 */
 const HEIGHT = 740;
 
@@ -91,10 +94,7 @@ async function checkBoard(page: Page, width: number): Promise<void> {
   );
   assert.notEqual(await page.getAttribute('[data-lean]', 'data-lean'), 'unknown', '前を走ったのに、性格の向きが分からないまま');
   assert.equal(await page.locator('[data-pace], [data-side="dash"]').count(), 0, '予想ペースか大逃げが出ている');
-  await page.waitForFunction(() => (document.querySelector('[data-entries]')?.getBoundingClientRect().top ?? 9999) < 200);
-  const box = (await page.locator('[data-sides]').boundingBox())!;
-  assert.ok(box.y >= 0 && box.y + box.height <= HEIGHT, '作戦の盤とボタンが、画面の中に見えていない');
-  assert.ok((await page.locator('table.entries tr').first().boundingBox())!.y < box.y, '出走表が、盤にかくれている');
+  await lanesAbove(page);
   // 画面を送るのが終わるまで待つ（動いている途中を撮ると、とまっているはずの盤がずれて写る）
   await page.waitForFunction(
     () => {
@@ -108,6 +108,24 @@ async function checkBoard(page: Page, width: number): Promise<void> {
   await noOverflow(page, `作戦の盤（${String(width)}px）`);
 }
 
+/** 帯の音のボタン: BGM と効果音を、いっしょに入れたり切ったりする。 */
+async function checkSound(page: Page): Promise<void> {
+  for (const on of ['true', 'false']) {
+    await page.click('[data-sound]');
+    const pressed = await page.locator('[data-sound], [data-bgm], [data-se]').evaluateAll((buttons) => buttons.map((x) => x.getAttribute('aria-pressed')));
+    assert.deepEqual(pressed, [on, on, on], '帯の音のボタンと、BGM・効果音がそろわない');
+  }
+}
+
+/** 送れなかったとき: 作戦のボタンのすぐ下に知らせが出て、もう一度押せば出走できる。 */
+async function checkOffline(page: Page): Promise<void> {
+  await page.route('**/api/kamo/season/turn', (route) => route.abort());
+  await page.click('[data-side="middle"]');
+  await page.waitForFunction("document.querySelector('[data-sides] [data-go-err]').textContent !== ''");
+  assert.ok((await page.locator('[data-sides] [data-go-err]').boundingBox())!.y < HEIGHT, '送れなかった知らせが、画面の外に出ている');
+  await page.unroute('**/api/kamo/season/turn');
+}
+
 /** 1羽ぶん: 札を選ぶ → 相手の並びを見て走る → 結果のふりかえり。 */
 async function eventFlow(browser: Browser, day: string, found: Found, { event, width }: { event: PlanEvent; width: number }): Promise<void> {
   const { page, errors } = await openCards(browser, day, found, width);
@@ -115,6 +133,7 @@ async function eventFlow(browser: Browser, day: string, found: Found, { event, w
   assert.equal(await page.locator('[data-plan="win"] [data-chance="told"]').count(), event === 'told' ? 1 : 0, '予告の札が、出来事と合わない');
   assert.equal(await page.locator('[data-hidden], [data-bake], [data-lucky]').count(), 0, '選ぶ前に、出来事が見えている');
   await noOverflow(page, `版31の札（${String(width)}px）`);
+  if (width >= SOUND_WIDTH) await checkSound(page);
   await shot(page, `v31-cards-${event}`, width);
   await page.click('[data-plan="win"]');
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
@@ -122,6 +141,7 @@ async function eventFlow(browser: Browser, day: string, found: Found, { event, w
   assert.equal(await page.locator('[data-bake]').count(), 0, 'ゴールの前に、大化けを言っている');
   await shot(page, `v31-feel-${event}`, width);
   await checkBoard(page, width);
+  await checkOffline(page);
   await shot(page, `v31-sides-${event}`, width, false);
   await page.click('[data-side="back"]');
   await page.click('[data-skip]', { timeout: 30_000 });

@@ -1,0 +1,15 @@
+{
+  "name": "どんぐり",
+  "note": "ごはんの場面の皿にのるエサ（D440）。",
+  "legend": { ".": null, "k": "ink", "b": "bark", "d": "wood", "y": "yellow" },
+  "rows": [
+    "...k...",
+    ".kkbkk.",
+    "kbbbbbk",
+    "kkkkkkk",
+    "kdydddk",
+    "kdddddk",
+    ".kdddk.",
+    "..kkk.."
+  ]
+}

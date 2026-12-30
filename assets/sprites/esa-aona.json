@@ -1,0 +1,14 @@
+{
+  "name": "青菜",
+  "note": "ごはんの場面の皿にのるエサ（D440）。",
+  "legend": { ".": null, "k": "ink", "l": "moss", "m": "leaf", "w": "white" },
+  "rows": [
+    "..kk.kk.",
+    ".klkklmk",
+    "kllmklmk",
+    ".klmllk.",
+    "..kwwk..",
+    "..kwwk..",
+    "...kk..."
+  ]
+}

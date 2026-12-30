@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { hatch } from './first-visit.ts';
-import { BASE, launchBrowser, noOverflow, say, toNextMorning } from './kit.ts';
+import { BASE, launchBrowser, menuClick, noOverflow, say, toNextMorning } from './kit.ts';
 
 /** 見本の画像を撮る（置き場所の E2E_SHOTS を渡したときだけ）。 */
 async function shot(page: Page, name: string): Promise<void> {
@@ -92,11 +92,11 @@ export async function quitMorningFlow(width: number): Promise<void> {
 export async function guideToggle(page: Page): Promise<void> {
   assert.equal(await page.getAttribute('[data-guide-toggle]', 'aria-pressed'), 'true', '画面の説明のボタンが ON でない');
   assert.ok(await page.locator('[data-guide]').first().isVisible(), '卵の画面に説明がない');
-  await page.click('[data-guide-toggle]');
+  await menuClick(page, '[data-guide-toggle]');
   assert.equal(await page.locator('[data-guide]:visible').count(), 0, '説明を OFF にしても消えない');
   await page.reload();
   await page.waitForSelector('[data-egg]');
   assert.equal(await page.getAttribute('[data-guide-toggle]', 'aria-pressed'), 'false', '説明の OFF を、開き直すと忘れる');
-  await page.click('[data-guide-toggle]');
+  await menuClick(page, '[data-guide-toggle]');
   assert.ok(await page.locator('[data-guide]').first().isVisible(), '説明を ON に戻しても出ない');
 }

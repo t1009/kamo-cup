@@ -1,0 +1,15 @@
+{
+  "name": "プロテイン",
+  "note": "ごはんの場面の皿にのるエサ（D440）。",
+  "legend": { ".": null, "k": "ink", "u": "dusk", "w": "white", "t": "stone" },
+  "rows": [
+    ".kkkk.",
+    "kuuuuk",
+    ".kkkk.",
+    "kwwwwk",
+    "kwttwk",
+    "kwwwwk",
+    "kwttwk",
+    ".kkkk."
+  ]
+}

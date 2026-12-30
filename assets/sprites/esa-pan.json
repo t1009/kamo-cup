@@ -1,0 +1,14 @@
+{
+  "name": "パン",
+  "note": "ごはんの場面の皿にのるエサ（D440）。",
+  "legend": { ".": null, "k": "ink", "d": "wood", "c": "cream" },
+  "rows": [
+    ".kkkkkk.",
+    "kddddddk",
+    "kdccccdk",
+    "kdccccdk",
+    "kdccccdk",
+    "kddddddk",
+    ".kkkkkk."
+  ]
+}

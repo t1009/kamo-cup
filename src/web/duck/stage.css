@@ -1,0 +1,555 @@
+/* 上の帯・カモの絵・3枚の札・作戦のボタン・結果の絵（D440）。1画面に、絵と選ぶものが入る高さにそろえる */
+
+/* ---- 上の帯（1段・44px） */
+.top.topbar {
+  position: relative;
+  gap: 8px;
+  block-size: 44px;
+  padding: 0 4px 0 12px;
+}
+.topbar .kc-logo {
+  block-size: 42px;
+  inline-size: auto;
+}
+.res-head.bar-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: 0;
+  font-size: 16px;
+  line-height: 18px;
+  text-align: start;
+}
+.bar-title b {
+  display: inline-block;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 24px;
+}
+.bar-title b::first-letter {
+  text-transform: uppercase;
+}
+.bar-right {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.bar-pt {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--yellow);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.bar-btn {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.bar-lines {
+  display: grid;
+  gap: 4px;
+  inline-size: 22px;
+}
+.bar-lines i {
+  block-size: 4px;
+  background: var(--cream);
+}
+.bar-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.bar-item[aria-pressed='true'] {
+  color: var(--yellow);
+}
+/* メニュー: 開いたときだけ出す（popover を知らない古いブラウザでは、出さないまま） */
+.bar-menu {
+  display: none;
+}
+.bar-menu:popover-open {
+  position: fixed;
+  inset: 44px max(0px, calc(50% - 240px)) auto auto;
+  display: grid;
+  justify-items: stretch;
+  min-inline-size: 184px;
+  margin: 0;
+  padding: 4px;
+  border: 4px solid var(--dusk);
+  background: var(--ink);
+}
+.bar-menu .bar-item > :first-child {
+  display: inline-grid;
+  justify-content: center;
+  inline-size: 32px;
+}
+
+/* ---- カモの絵 */
+.stage-box {
+  position: relative;
+  overflow: hidden;
+  background: var(--sky);
+}
+.stage-box canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+.bubble {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-start: 144px;
+  max-inline-size: calc(100% - 152px);
+  padding: 4px 8px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 24px;
+  box-shadow:
+    0 -4px 0 0 var(--ink),
+    0 4px 0 0 var(--ink),
+    -4px 0 0 0 var(--ink),
+    4px 0 0 0 var(--ink);
+}
+.bubble::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-start: -12px;
+  inline-size: 12px;
+  block-size: 8px;
+  background: var(--cream);
+  box-shadow:
+    0 -4px 0 0 var(--ink),
+    0 4px 0 0 var(--ink),
+    -4px 0 0 0 var(--ink);
+  clip-path: inset(-4px 0 -4px -4px);
+}
+[data-stage]:not([data-shot='home']) .bubble {
+  display: none;
+}
+.who-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  padding: 2px 12px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 16px;
+  line-height: 32px;
+}
+.who-line b {
+  color: var(--white);
+  font-size: 24px;
+  font-weight: 400;
+}
+.road {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  line-height: 24px;
+}
+.road span {
+  padding: 0 5px;
+  color: var(--stone);
+}
+.road .done {
+  color: var(--yellow);
+}
+.road .now {
+  background: var(--yellow);
+  color: var(--ink);
+}
+.road i {
+  inline-size: 6px;
+  block-size: 4px;
+  background: var(--dusk);
+}
+
+/* ---- 今日の G1（1行） */
+.goal-now {
+  gap: 2px;
+  margin: 8px 12px 0;
+  padding: 6px 10px;
+}
+.goal-now .gl-head {
+  flex-wrap: nowrap;
+}
+.goal-now .gl-head b {
+  white-space: nowrap;
+}
+.goal-now .secbar {
+  flex: 1;
+  min-inline-size: 48px;
+}
+.goal-now .gl-polish {
+  margin: 0;
+}
+
+/* ---- 3枚の札（D397・D440）。左に色と絵の列。レースの欄（札と同じ中身）と、欄の番号は出さない */
+[data-planned] ~ [data-step='1'],
+[data-planned] ~ * .stepno {
+  display: none;
+}
+.plan-cards {
+  display: grid;
+  gap: 8px;
+  margin: 8px 12px;
+}
+.plan-card {
+  --card: var(--yellow);
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  inline-size: 100%;
+  padding: 0;
+  border: 4px solid var(--card);
+  background: var(--ink);
+  color: var(--white);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+div.plan-card {
+  cursor: default;
+}
+.plan-card.drill {
+  --card: var(--leaf);
+}
+.plan-card.up {
+  --card: var(--red);
+}
+.pc-icon {
+  display: grid;
+  place-items: center;
+  background: var(--card);
+}
+.pc-body {
+  display: grid;
+  gap: 4px;
+  padding: 2px 10px 4px;
+  line-height: 1.3;
+}
+.pc-race .tag {
+  margin: 0;
+}
+.pc-head,
+.pc-race,
+.pc-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.pc-head > b {
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 28px;
+}
+.pc-head .fit {
+  margin-inline-start: auto;
+}
+.pc-race > b {
+  font-size: 16px;
+  font-weight: 400;
+}
+.plan-card .secbar {
+  flex: 1;
+  min-inline-size: 72px;
+  block-size: 18px;
+  margin: 0;
+}
+.plan-card .sec {
+  line-height: 18px;
+}
+.pc-gain {
+  color: var(--yellow);
+  line-height: 22px;
+}
+.pc-fav {
+  color: var(--rose);
+}
+.pc-star,
+.pc-grow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pc-grow b {
+  font-weight: 400;
+}
+.pc-notes:empty {
+  display: none;
+}
+.pc-note {
+  color: var(--cream);
+}
+.plan-card .risk-line {
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ---- 「きたえる」の札の、区間のボタン（D415）。色は、コースの帯と同じ */
+.aims {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.aim {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding: 2px;
+  border: 0;
+  border-block-end: 4px solid var(--bark);
+  background: var(--wood);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.aim.swim {
+  background: var(--sea);
+  color: var(--white);
+}
+.aim.fly {
+  background: var(--sky);
+}
+.aim-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 6px;
+}
+.aim-name b {
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 28px;
+}
+.aim-g1 {
+  padding: 0 4px;
+  background: var(--ink);
+  color: var(--yellow);
+  font-size: 12px;
+  line-height: 16px;
+}
+.aim .tag {
+  margin: 0;
+  background: var(--ink);
+}
+.aim:disabled {
+  color: var(--ink);
+  opacity: 0.35;
+}
+.aim.swim:disabled {
+  color: var(--white);
+}
+.aim[aria-pressed='true'] {
+  opacity: 1;
+  outline: 4px solid var(--yellow);
+}
+
+/* ---- 選んだあとの、練習とごはんのようす。まだ見せていないあいだは、欄ごとしまう */
+[data-planned] ~ .step-box[data-step] {
+  margin: 8px 12px 0;
+  padding: 6px 10px;
+  background: var(--ink);
+  box-shadow: none;
+}
+[data-planned] ~ .step-box[data-step] > h2,
+[data-planned] ~ .step-box[data-step]:has(> .feel:empty) {
+  display: none;
+}
+[data-planned] ~ .step-box .feel {
+  margin: 0;
+}
+
+/* ---- 作戦（D397・D435・D440）: 相手の並びの絵のすぐ下に、相手の数とボタンを、絵と同じ3列で */
+.sides-box h2 {
+  margin: 6px 12px 4px;
+  color: var(--yellow);
+  font-size: 16px;
+  font-weight: 400;
+}
+.side-board,
+.sides {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+}
+.side-board {
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 16px;
+  line-height: 28px;
+}
+.sides {
+  gap: 4px;
+  margin-inline: 4px;
+}
+.sides .tac-btn {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-inline-size: 0;
+  min-block-size: 76px;
+  margin: 0;
+  padding: 6px 2px;
+  border: 0;
+  border-block-end: 6px solid var(--bark);
+  background: var(--red);
+  color: var(--white);
+  box-shadow: none;
+}
+.sides .tac-btn b {
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 28px;
+}
+.sides .tac-plain {
+  color: var(--white);
+  font-size: 12px;
+  line-height: 16px;
+}
+.sides .dash {
+  grid-column: 1 / -1;
+}
+.lean-line {
+  margin: 8px 12px 0;
+}
+.lean-line b {
+  color: var(--yellow);
+  font-weight: 400;
+}
+
+/* ---- 結果（D440）: 絵の右に、着順と1着までの差 */
+.end-text {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 156px 8px;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 4px;
+  color: var(--white);
+}
+.end-text .badge {
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: var(--white);
+  font-size: 64px;
+  line-height: 64px;
+  text-shadow:
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 2px 0 var(--ink),
+    0 -2px 0 var(--ink),
+    4px 4px 0 var(--ink);
+  box-shadow: none;
+}
+.end-text.won .badge {
+  color: var(--yellow);
+}
+.end-text .hero-line,
+.end-text .time-line {
+  padding: 0 8px;
+  background: var(--ink);
+  font-size: 16px;
+  line-height: 24px;
+}
+.end-text .hero-line {
+  color: var(--yellow);
+}
+.end-news {
+  margin: 0 16px;
+}
+.end-news > :first-child {
+  margin-block-start: 10px;
+}
+.end-news > * {
+  margin-block-start: 8px;
+}
+
+@media (max-width: 359px) {
+  .bar-unit,
+  .topbar [data-sound] {
+    display: none;
+  }
+  .who-line {
+    gap: 0 6px;
+    padding-inline: 8px;
+  }
+  .who-line b {
+    font-size: 16px;
+  }
+  .road span {
+    padding: 0 3px;
+  }
+  .plan-cards,
+  .goal-now {
+    margin-inline: 8px;
+  }
+  .plan-card {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+  .pc-body {
+    padding-inline: 8px;
+  }
+  .plan-card .secbar {
+    min-inline-size: 48px;
+  }
+  .pc-race {
+    column-gap: 6px;
+  }
+  .sides .tac-btn b {
+    font-size: 16px;
+  }
+}
+/* 縦が短い画面（アプリの中のブラウザ）では、すきまをつめる */
+@media (max-height: 640px) {
+  .pc-body {
+    gap: 2px;
+    padding-block: 2px 4px;
+  }
+  .plan-cards {
+    gap: 6px;
+    margin-block: 6px;
+  }
+  .end-text .badge {
+    font-size: 48px;
+    line-height: 48px;
+  }
+}

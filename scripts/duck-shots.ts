@@ -54,7 +54,7 @@ try {
   const prepare = async (t: string, f: string, shots = false) => {
     await page.waitForSelector('[data-t]', { state: 'attached' });
     // デビュー戦も2戦目からと同じ（D364）。はじめての人が通る「おまかせで出走」で走る（出走まで進むので、呼んだ側は出走を押さない）
-    if (await page.$('.first-run')) {
+    if (await page.locator('[data-auto]:visible').count()) {
       if (shots) await shot('d03-first-paddock');
       await page.click('[data-auto]');
       return;
@@ -66,7 +66,7 @@ try {
     await page.click('[data-t-ok]');
     if (shots) {
       await page.waitForTimeout(700);
-      await page.locator('[data-mini-train]').scrollIntoViewIfNeeded();
+      await page.locator('[data-stage]').scrollIntoViewIfNeeded();
       await shot('d03b-training-anim');
     }
     await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 8000 });
@@ -75,7 +75,7 @@ try {
     await page.click('[data-f-ok]');
     if (shots) {
       await page.waitForTimeout(1200);
-      await page.locator('[data-mini-food]').scrollIntoViewIfNeeded();
+      await page.locator('[data-stage]').scrollIntoViewIfNeeded();
       await shot('d03d-food-anim');
     }
     await page.waitForSelector('[data-feel-food] .feel-mark', { timeout: 8000 });
@@ -126,8 +126,10 @@ try {
   await page.click('[data-close]');
   // 音をありにして最後まで遊ぶ（鳴らす処理でエラーが出ないことも確かめる）
   // BGM と効果音のボタンを両方入れる（D195。音楽をつけたまま最後まで遊ぶ）
+  await page.click('[data-menu]');
   await page.click('[data-bgm]');
   await page.click('[data-se]');
+  await page.keyboard.press('Escape');
   await page.locator('.top').screenshot({ path: `${OUT}/d01d-sound-on.png` });
   for (let k = 0; k < 3; k++) await page.click('[data-egg]');
   await shot('d01b-egg-crack');

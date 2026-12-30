@@ -21,6 +21,8 @@ const PLAN_NAME: Record<Plan, string> = { win: '勝ちにいく', drill: 'きた
 const planName = ({ plan, race }: PlanCard): string => tr(plan === 'up' && race.grade === 'kessho' ? 'G1 に挑む' : PLAN_NAME[plan]);
 /** 札の絵（assets/sprites/）。 */
 const PLAN_ICON: Record<Plan, string> = { win: 'star', drill: 'tanren', up: 'trophy' };
+/** 札の絵の倍率。 */
+const ICON_SCALE = 3;
 /** 「きたえる」の札の、引きかえのひとこと（疲れて、勝つ見こみがどれだけ下がるか）。 */
 const TIRED_NOTE: Record<CardGain['tired'], string> = {
   little: '疲れて、少し負けやすい',
@@ -40,7 +42,7 @@ export interface CardParts {
   gain: CardGain;
   /** 「勝ちにいく」が、3枚の中でいちばん勝ちやすいか（winsMost。D429）。 */
   best?: boolean;
-  /** 格の札とレース名・コース・天気（HTML）。 */
+  /** 格の札（HTML）と、コースの帯・長さ・天気（HTML）。レースの名前は、札を選んだあとに、上の帯に出す（D440）。 */
   head: string;
   course: string;
   /** 予告のあるチャンスの日か（「勝ちにいく」と「格上に挑む」。版31。D434）。 */
@@ -80,6 +82,9 @@ function growHtml(card: PlanCard, chance: boolean, told: boolean): string {
   return `<span class="pc-grow" data-grow="${String(level)}">${tr('伸びる')} <b class="dot">${tr(SECTION_LABEL[card.training])}</b>${growMeter(level, 2)}</span>`;
 }
 
+/** 「きたえる」の札の、中のボタンを押すことの案内。 */
+const AIM_ASK = (): string => `<span class="pc-ask small">${tr('下から1つ')}</span>`;
+
 /** 札1枚。版25からの「きたえる」（goal があるとき。D415）は、中の区間のボタンを押すので、札そのものは押せない。 */
 function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null, goal: Goal | null): string {
   const { card, gain, head, course, fit, favorite, risk, told = false } = parts;
@@ -95,10 +100,10 @@ function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null, g
   const tag = kind ? `<span class="tag yellow dot" data-chance="${kind}">${tr('チャンス')}</span>` : '';
   const [open, close] = aims ? ['div', 'div'] : ['button type="button"', 'button'];
   return `<${open} class="plan-card ${card.plan}" data-plan="${card.plan}">
-    <span class="pc-head">${px(PLAN_ICON[card.plan], 2)}<b class="dot">${planName(card)}</b>${tag}${fit}</span>
-    <span class="pc-race">${head}</span>${course}
-    <span class="pc-gain dot" data-gain>${gainText(parts)}${star}</span>
-    ${aims}<span class="pc-foot small">${aims ? '' : growHtml(card, chance, told)}${notes.join('')}</span>${favorite}${risk}</${close}>`;
+    <span class="pc-icon">${px(PLAN_ICON[card.plan], ICON_SCALE)}</span><span class="pc-body"><span class="pc-head"><b class="dot">${planName(card)}</b>${tag}${aims ? AIM_ASK() : ''}${fit}</span>
+    <span class="pc-race">${head}${course}</span>${aims}
+    <span class="pc-gain dot" data-gain>${gainText(parts)}</span>
+    <span class="pc-notes small">${aims ? '' : growHtml(card, chance, told)}${star}${notes.join('')}</span>${favorite}${risk}</span></${close}>`;
 }
 
 /** 3枚の札（版25からは、上に「今日の G1」の帯。goal は、版24までの卵と、最後の1戦では null）。 */
@@ -133,8 +138,8 @@ export function planFeel(plan: Plan | undefined, s: Section, event: Practice | n
 export const staminaNews = (c: Career, plan: Plan | undefined): string =>
   staminaAfter(rulesOf(c), c.ability.stamina, plan) > c.ability.stamina ? `<br><span class="spark dot">＋ ${tr('スタミナもついた')}</span>` : '';
 
-/** 作戦のボタンの名前。 */
-const SIDE_NAME: Record<TacticChoice['side'], string> = { front: '前へ', middle: 'まんなか', back: '後ろから' };
+/** 作戦のボタンの名前（相手の数の読み上げも、同じ言葉）。 */
+export const SIDE_NAME: Record<TacticChoice['side'], string> = { front: '前へ', middle: 'まんなか', back: '後ろから' };
 /** 作戦のボタンのひとこと。 */
 const SIDE_NOTE: Record<TacticChoice['side'], string> = { front: '先に行って、逃げ切る', middle: '流れに合わせる', back: '力をためて、最後に抜く' };
 
@@ -145,22 +150,28 @@ const SIDE_RULE: Record<TacticChoice['side'], string> = {
   back: '前が混むほど、届きやすい',
 };
 
-/** 作戦の3つのボタン（押すと出走）。大逃げは、条件がそろったときだけ「チャンス」で足す。出走表の下に置き、画面の下にとめる（D400）。board は、版31からの相手の並び（side-view.ts）。 */
-export function tacticButtonsHtml(choices: readonly TacticChoice[], board = ''): string {
+/**
+ * 作戦の3つのボタン（押すと出走）。大逃げは、条件がそろったときだけ「チャンス」で足す。相手の並びの絵のすぐ下に、絵と同じ順（左から 後ろ・まんなか・前）で置く（D440）。
+ * board は、版31からの相手の数、lean は性格の1行（side-view.ts）。
+ */
+export function tacticButtonsHtml(choices: readonly TacticChoice[], board = '', lean = ''): string {
   const notes = board ? SIDE_RULE : SIDE_NOTE;
   const button = ({ side, tactic }: TacticChoice): string => {
     const dash = tactic === 'oonige';
     const tag = dash ? `<span class="tag yellow dot">${tr('チャンス')}</span>` : '';
     return `<button type="button" class="chip big tac-btn${dash ? ' dash' : ''}" data-side="${dash ? 'dash' : side}" data-tactic="${tactic}">${tag}<b class="dot">${dash ? tr('大逃げ') : tr(SIDE_NAME[side])}</b><span class="tac-plain">${dash ? tr('いまなら、はじめから飛ばして残せそう') : tr(notes[side])}</span></button>`;
   };
-  return `<section class="frame step-box now" data-sides><h2>${tr('どこを走る？（押すと出走）')}</h2>${board}<div class="sides">${choices.map((x) => button(x)).join('')}</div></section>`;
+  const buttons = choices.toReversed().map((x) => button(x));
+  return `<section class="sides-box" data-sides>${board}<h2 class="dot">${tr('どこを走る？（押すと出走）')}</h2><div class="sides">${buttons.join('')}</div><div class="small center err" role="alert" data-go-err></div>${lean}</section>`;
 }
 
-/** 出走表がそろったら、次に選ぶところを見せる。3枚の札の日（planned）は、作戦のボタンが画面の下にとまっているので、出走表の頭（D400）。 */
-export function showChoice(goButton: HTMLElement, planned: boolean): void {
-  const entries = planned ? document.querySelector('[data-entries]') : null;
-  const target = entries ?? document.querySelector('[data-tac]')?.closest('section') ?? goButton;
-  target.scrollIntoView({ block: entries ? 'start' : 'nearest', behavior: 'smooth' });
+/** 出走表がそろったら、次に選ぶところを見せる: 作戦のボタンがある画面の上（D440）。前の日までの決まりのカモは、作戦の欄か「出走！」。 */
+export function showChoice(goButton: HTMLElement): void {
+  if (document.querySelector('[data-sides]')) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  (document.querySelector('[data-tac]')?.closest('section') ?? goButton).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 /** 出走表の、相手の作戦の札（前め・中ほど・後ろめ）。 */

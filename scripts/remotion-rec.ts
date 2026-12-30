@@ -484,9 +484,9 @@ async function s4Debut(s: Session, plan: StoryPlan): Promise<void> {
 async function s4Read(s: Session, plan: StoryPlan): Promise<void> {
   const p = s.page;
   await pickTurn(s, plan.turns[1]!, {
-    // ふれあうのアニメ（夕方の水べでカモが近づき、ハートが上がる）。画面の下のほうで流れて映らなかったので、すぐ上へ動かす（6回目のレビューの「ふれあうが字だけ」）
+    // ふれあう: 上のカモの絵（D440 から、前の決まりの「ふれあう」「ひと休み」には専用の絵がない）。すぐ上へ動かす（6回目のレビューの「ふれあうが字だけ」）
     onMini: async () => {
-      await toTop(p, '[data-mini-train]', true);
+      await toTop(p, '[data-stage]', true);
       s.mark('fureai2');
     },
     // ふれあうで「信頼が上がった」とハートが出たところ（D366）

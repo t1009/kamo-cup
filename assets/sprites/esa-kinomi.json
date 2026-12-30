@@ -1,0 +1,14 @@
+{
+  "name": "木の実",
+  "note": "ごはんの場面の皿にのるエサ（D440）。",
+  "legend": { ".": null, "k": "ink", "b": "bark", "l": "leaf", "r": "red", "p": "rose" },
+  "rows": [
+    "...kkk..",
+    "..kbklk.",
+    ".kbkbkk.",
+    "krrkkrrk",
+    "krprkrpk",
+    "krrrkrrk",
+    ".kkk.kk."
+  ]
+}

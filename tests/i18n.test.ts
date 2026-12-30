@@ -50,6 +50,8 @@ describe('英語の辞書', () => {
       'luck-view.ts',
       'side-view.ts',
       'fit-view.ts',
+      'bar-view.ts',
+      'scene-view.ts',
     ]
       .map((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8'))
       .join('\n');
@@ -60,7 +62,17 @@ describe('英語の辞書', () => {
   });
 
   it('3枚の札と巣の卵の文（D396・D397。表にまとめた言葉も）が、すべて辞書にある', () => {
-    const words = ['plan-view.ts', 'nest-view.ts', 'reason-view.ts', 'wonder-view.ts', 'luck-view.ts', 'side-view.ts', 'fit-view.ts', 'pace-hint.ts']
+    const words = [
+      'plan-view.ts',
+      'nest-view.ts',
+      'reason-view.ts',
+      'wonder-view.ts',
+      'luck-view.ts',
+      'side-view.ts',
+      'fit-view.ts',
+      'pace-hint.ts',
+      'scene-view.ts',
+    ]
       .flatMap((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8').split('\n'))
       .flatMap((line) => [...line.matchAll(/'([^']*)'/g)].map((m) => m[1]!))
       .filter((text) => /[ぁ-んァ-ヶ一-龠]/.test(text));

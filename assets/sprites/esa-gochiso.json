@@ -1,0 +1,14 @@
+{
+  "name": "特上ごちそう",
+  "note": "ごはんの場面の皿にのるエサ（D440）。",
+  "legend": { ".": null, "k": "ink", "o": "orange", "y": "yellow", "d": "wood" },
+  "rows": [
+    "..kkkk..",
+    ".kooook.",
+    "koyooook",
+    "kooooook",
+    "kddddddk",
+    "kyyyyyyk",
+    ".kkkkkk."
+  ]
+}

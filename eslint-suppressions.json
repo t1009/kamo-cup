@@ -1581,10 +1581,10 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 168
+      "count": 161
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 117
+      "count": 116
     },
     "sonarjs/no-redundant-optional": {
       "count": 2
@@ -1660,32 +1660,6 @@
     },
     "unicorn/switch-case-braces": {
       "count": 13
-    }
-  },
-  "src/web/duck/mini.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 6
-    },
-    "unicorn/no-array-for-each": {
-      "count": 4
-    },
-    "unicorn/prefer-includes-over-repeated-comparisons": {
-      "count": 1
-    },
-    "unicorn/prefer-spread": {
-      "count": 2
-    },
-    "unicorn/prefer-switch": {
-      "count": 2
     }
   },
   "src/web/duck/pages.ts": {
