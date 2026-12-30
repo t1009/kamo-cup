@@ -105,8 +105,8 @@ describe('版24の札と画面の文（D410）', () => {
   it('G1 の札は「G1 に挑む」', () => {
     const c = at('kessho');
     const parts = planCards(c, KEY).map((card) => ({ card, gain: cardGain(c, card), head: '', course: '', fit: '', favorite: '', risk: '' }));
-    expect(planCardsHtml(parts, null, null)).toContain('G1 に挑む');
-    expect(planCardsHtml(parts, null, null)).not.toContain('格上に挑む');
+    expect(planCardsHtml(parts, null)).toContain('G1 に挑む');
+    expect(planCardsHtml(parts, null)).not.toContain('格上に挑む');
   });
 
   it('カモの画面は、ためる賞金ではなく、G1 に出られる着順を出す', () => {

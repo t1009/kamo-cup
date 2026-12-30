@@ -93,7 +93,7 @@ export async function favoriteFlow(width: number): Promise<void> {
   await page.click('[data-run]', { timeout: 20_000 });
   const line = page.locator('[data-plan="up"] [data-favorites]');
   await page.waitForFunction((name) => document.querySelector('[data-favorites]')?.textContent.includes(name), names[0]!, { timeout: 20_000 });
-  assert.equal(await line.textContent(), `今日の強敵：${names.join('・')}`);
+  assert.equal(await line.textContent(), `強敵：${names.join('・')}`);
   await noOverflow(page, `今日の強敵の札（${String(width)}px）`);
   await shot('favorite-card');
   await page.click('[data-plan="up"]');

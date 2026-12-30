@@ -43,7 +43,7 @@ export interface Clues {
   liked?: 'love' | 'dislike';
   /** 区間の種類ごとの、そのレースの頭数の中での順位（コースにない区間は 0）。 */
   sectionRanks?: number[];
-  /** そのレースの頭数（重賞は8羽・G1 は10羽。D126。記録になければ6羽）。 */
+  /** そのレースの頭数（duckfield.ts の raceSize。記録になければ6羽）。 */
   size?: number;
   weather?: Weather;
   place?: number;
@@ -216,7 +216,7 @@ export interface Fit {
 }
 
 /** 追い込みをすすめる前に行くカモの数。 */
-export const FAST_PACE_FRONT = 3;
+const FAST_PACE_FRONT = 3;
 /** 最後の区間が陸なら差しをすすめる決まりの版（D375。版11）。 */
 const LAND_ADVICE_RULES = WAZA50_RULES;
 

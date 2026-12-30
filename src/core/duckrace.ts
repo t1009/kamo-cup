@@ -1,5 +1,5 @@
 /**
- * カモのレース。陸・水・空の区間がつながったコースを走る（未勝利戦・L は6羽、重賞（G1 もふくむ）は8羽、毎晩21時の KAMO CUP だけ10羽。D126・D150）。
+ * カモのレース。陸・水・空の区間がつながったコースを走る（羽数はレースの格で決まる。duckfield.ts）。
  * - 結果は「出走メンバー＋コース＋天気＋乱数の種」だけで決まる（サーバーは種と出走表を記録し、走る様子は端末で再生する想定）。
  * - 能力（区間の得意不得意・持久力・くせ・得意な天気）は画面に出さない（レースのあとに、スタミナの順番だけは出す。D428）。実況・区間タイム・新聞の印・調教の手ごたえから読み、
  *   引退のときに答え合わせをする（「実は水が得意でした」）。
@@ -35,7 +35,8 @@ import { reachesG1, setPlannedGrades } from './duckgrades.ts';
 import { paceBurn, spurtCap, sprintHold, type Pace } from './duckpace.ts';
 import { PACE_STAMINA, paceOffset, RACE_LEN, STRETCH, tacticOffset } from './duckposition.ts';
 export { paceOffset, RACE_LEN, STRETCH, tacticOffset } from './duckposition.ts';
-import { CPU_SIDE_WEIGHT, fitOf, keepOf, leanOf, paceBy, payOf, sideOffset, sideOf } from './duckside.ts';
+import { FIELD_SIZE, raceSize } from './duckfield.ts';
+import { CPU_SIDE_WEIGHT, fitOf, keepOf, leanOf, paceBy, paceLine, payOf, sideOffset, sideOf } from './duckside.ts';
 import { eventGrow, eventMarks, LUCK, planEvent } from './duckluck.ts';
 export type { Pace } from './duckpace.ts';
 import { G1_LINE, GRADE_EARN, PLACE_PRIZE, placePrize } from './duckprize.ts';
@@ -1260,7 +1261,7 @@ export function simulateRace(
   const paceOn = tacticShape >= PACE_RULES;
   const paceLuck = rng(seed ^ PACE_SALT)();
   const pressure = (): number => entrants.reduce((s, e) => s + (e.tactic ? PACE.weight[e.tactic] : 0), 0) + lenPush(paceLength(course));
-  const paceFrom = (): Pace => (sided ? paceBy(senkoCount, paceLuck) : paceOf(pressure() + (paceLuck - RAND_CENTER) * PACE.spread));
+  const paceFrom = (): Pace => (sided ? paceBy(senkoCount, paceLuck, paceLine(rules, n)) : paceOf(pressure() + (paceLuck - RAND_CENTER) * PACE.spread));
   const pace: Pace | null = paceOn ? paceFrom() : null;
   // 版31: 走るところと性格で、ゴールでどれだけ前に出るか・下がるか（m）
   const ends = entrants.map((e) => (sided && pace ? payOf({ pace, side: sideOf(e.tactic), lean: leanAt(e), lengthM: raceLen, last: lastKind }) : 0));
@@ -2113,7 +2114,7 @@ function wonSincePromotion(races: readonly Pick<RaceRecord, 'stage' | 'place'>[]
 
 /**
  * KAMO CUP（D227。持ち主の「KAMOCUPはレジェンドCPUとかで埋めて」「出走権を獲得しました→出走→引退という流れ」）。決まりの版3（2026-11-23 の卵）から。
- * G1 を勝つと出走権。KAMO CUP は10羽立て。人のカモ（自動マッチングの相手）が足りない枠はレジェンドのカモ。走ったら引退。
+ * G1 を勝つと出走権。人のカモ（自動マッチングの相手）が足りない枠はレジェンドのカモ（12羽になった版32からは、それでも足りなければ CPU）。走ったら引退。
  * 出るかは出走前に選べる（D257。持ち主の「G1に勝ったらKAMOCUPに出場しますか？というダイアログ」）。出ないなら G1・G2・G3 を走りつづけ、出る前に衰えきると出られずに引退。
  */
 export const KAMO_CUP_RULES = 3;
@@ -2122,8 +2123,6 @@ export const KAMO_CUP_RULES = 3;
  * この日の卵から（前の日の卵は、走った記録を同じに再現するため前のまま）。
  */
 export const LAST_G1_CUP_FROM = '2026-11-23';
-/** KAMO CUP の頭数。 */
-export const KAMO_CUP_FIELD = 10;
 /** レジェンドのカモの名前（KAMO CUP の空いた枠。名物のカモもふくむ）。 */
 export const LEGEND_NAMES: readonly string[] = LEGENDS.map((l) => l.name);
 
@@ -2699,11 +2698,6 @@ export function motivationAfterRace(m: Motivation, place: number, stageUp: boole
  */
 export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.72, yosen: 1.35, junkessho: 1.47, g2: 1.77, kessho: 2.45 };
 
-/**
- * クラスごとの頭数（D126。D150 で持ち主の「重賞は8艇立て。KAMO CUP だけ10艇立て」に）。最後の1戦の10羽は KAMO_CUP_FIELD。
- */
-export const FIELD_SIZE: Record<Exclude<Stage, 'retired'>, number> = { maiden: 6, yosen: 6, junkessho: 8, g2: 8, kessho: 8 };
-
 /** 出走できるレース（コース・天気・種）。 */
 export interface RaceOption {
   course: Course;
@@ -2940,8 +2934,7 @@ export function nextField(
   const opt = option ?? raceOptions(c, playerKey)[0]!;
   const r = rng(opt.seed);
   const grade = opt.grade ?? (c.stage === 'retired' ? 'kessho' : c.stage);
-  // 頭数はクラスごと（D126）。未勝利戦・L の6羽は、乱数の引き方も前と同じ
-  const lanes = size ?? (opt.cup !== undefined ? KAMO_CUP_FIELD : FIELD_SIZE[grade]);
+  const lanes = size ?? raceSize(rulesOf(c), { grade, cup: opt.cup });
   // KAMO CUP（D227）の、人のカモが足りない枠は、レジェンドのカモ（並びは種で混ぜる）。KAMO DERBY（D402）は、G1 の強さの若い CPU のカモ
   const legends = opt.cup !== undefined && opt.cup !== DERBY_CUP ? shuffledLegends(opt.seed) : [];
   const playerLane = 1 + Math.floor(r() * lanes);

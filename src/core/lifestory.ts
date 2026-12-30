@@ -2,12 +2,15 @@
  * 「競走ガモに生まれたら」（D430）の、一生の話: 題名（〇〇した一生）・子どものころ・その後と、約〇羽に1羽の珍しさ。
  * 珍しさは作りものではなく、同じ計算でたくさんの一生を走らせて数えた割合（scripts/life-count.ts）。
  */
-import { FIELD_SIZE, KAMO_CUP_FIELD, raceTitle, SECTIONS, type RaceRecord } from './duckrace.ts';
+import { FIELD_SIZE, raceSize } from './duckfield.ts';
+import { raceTitle, rulesOf, SECTIONS, type Career, type RaceRecord } from './duckrace.ts';
 import { DERBY_CUP } from './duckyoung.ts';
 import type { Life } from './life.ts';
 
 /** 話を決めるのに使う事実。 */
 interface Facts {
+  /** いちばんうしろだった回数。 */
+  lasts: number;
   races: readonly RaceRecord[];
   places: readonly number[];
   wins: number;
@@ -54,13 +57,12 @@ const tripledOf = (places: readonly number[]): number => places.find((x, k) => x
 const firstWinOf = (places: readonly number[]): number => places.indexOf(1) + 1;
 
 /** そのレースの頭数（いちばんうしろの着順）。 */
-function fieldOf(race: RaceRecord): number {
-  if (race.cup !== undefined || race.stage === 'retired') return KAMO_CUP_FIELD;
-  return FIELD_SIZE[race.stage];
+function fieldOf(career: Career, { stage, cup }: RaceRecord): number {
+  return raceSize(rulesOf(career), { grade: stage === 'retired' ? 'kessho' : stage, cup });
 }
 
 /** いちばんうしろだった回数。 */
-const lastsOf = (races: readonly RaceRecord[]): number => races.filter((x) => x.place === fieldOf(x)).length;
+const lastsOf = (career: Career): number => career.races.filter((x) => x.place === fieldOf(career, x)).length;
 
 /** その格のレースを勝ったか。 */
 const wonGrade = (races: readonly RaceRecord[], stage: RaceRecord['stage']): boolean => races.some((x) => x.stage === stage && x.place === 1);
@@ -72,6 +74,7 @@ function factsOf(life: Life): Facts {
   const happened = life.happenings.flat();
   return {
     races,
+    lasts: lastsOf(life.career),
     places,
     wins: timesOf(places, 1),
     times: (kind) => happened.filter((x) => x === kind).length,
@@ -192,8 +195,8 @@ const PLOTS = [
   },
   {
     id: 'tail',
-    when: (f) => lastsOf(f.races) >= TAIL_MIN,
-    title: (f) => [`しんがりを ${String(lastsOf(f.races))}回`, 'つとめた'],
+    when: (f) => f.lasts >= TAIL_MIN,
+    title: (f) => [`しんがりを ${String(f.lasts)}回`, 'つとめた'],
     after: ['みんなの後ろ姿に、', 'くわしい。'],
   },
   { id: 'long', when: (f) => f.places.length >= LONG_RACES, title: () => ['20回走っても', 'まだ走る気だった'], after: ['池を、いまも', '1日20周している。'] },

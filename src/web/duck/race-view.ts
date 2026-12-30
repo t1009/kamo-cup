@@ -19,7 +19,7 @@ import { closeUp, director, type CloseUp, type Shot } from './camera.ts';
 import { AWAKE_SLOW, AWAKE_STOP_MS, drawAura, drawAwakening } from './awake-view.ts';
 import { leaderAhead, overlapNudge } from './race-aid.ts';
 import { SPRITES } from '../../generated/art.ts';
-import { LANE_COLOR, duckCanvas, type Frame } from './look.ts';
+import { LANE_COLOR, duckCanvas, laneInk, type Frame } from './look.ts';
 
 /** 既定の横幅（ドット）。画面が狭いときは width で変える（どのスマホでも2倍以上で映すため）。 */
 export const VIEW_W = 192;
@@ -244,7 +244,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     const s = String(lane);
     const w = s.length * 4 + 1;
     const col = LANE_COLOR[lane - 1] ?? 'stone';
-    const fg = col === 'ink' || col === 'red' || col === 'sea' || col === 'leaf' ? 'white' : 'ink';
+    const fg = laneInk(lane);
     rect(x - 1, y - 1, w + 2, 9, 'ink');
     rect(x, y, w, 7, col);
     Array.from(s).forEach((ch, k) => {

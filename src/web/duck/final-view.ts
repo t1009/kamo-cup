@@ -1,6 +1,7 @@
 /**
  * G1 を勝ったカモの最後の1戦（KAMO DERBY・KAMO CUP）の見せ方。どちらに出られるかは、そこまでに走った数で決まる（版22。D402）。
  */
+import { raceSize } from '../../core/duckfield.ts';
 import { finalName, rulesOf, type Career, type RaceRecord } from '../../core/duckrace.ts';
 import { g1Run, isG1 } from '../../core/duckg1run.ts';
 import { placePrize } from '../../core/duckprize.ts';
@@ -17,8 +18,13 @@ export const nextFinalNobr = (c: Career): string => nextFinal(c).replace(' ', '&
 
 /** いま出られる最後の1戦が、どんなレースか（優勝の賞金も。D426）。 */
 function aboutText(c: Career): string {
-  const prize = placePrize(rulesOf(c), { grade: 'kessho', place: 1, cup: derbyOf(c) ? DERBY_CUP : 0 });
-  return tr('{cup} は最後の1戦（10羽立て）。走ったら引退です（優勝の賞金 {n} pt）。', { cup: nextFinal(c), n: prize.toLocaleString() });
+  const race = { grade: 'kessho', cup: derbyOf(c) ? DERBY_CUP : 0 } as const;
+  const prize = placePrize(rulesOf(c), { ...race, place: 1 });
+  return tr('{cup} は最後の1戦（{size}羽立て）。走ったら引退です（優勝の賞金 {n} pt）。', {
+    cup: nextFinal(c),
+    size: raceSize(rulesOf(c), race),
+    n: prize.toLocaleString(),
+  });
 }
 
 /** 連勝とよぶ、いちばん少ない勝ちの数。 */

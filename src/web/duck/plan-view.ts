@@ -26,14 +26,14 @@ const ICON_SCALE = 3;
 /** 「きたえる」の札の、引きかえのひとこと（疲れて、勝つ見こみがどれだけ下がるか）。 */
 const TIRED_NOTE: Record<CardGain['tired'], string> = {
   little: '疲れて、少し負けやすい',
-  half: '疲れて、勝つ見こみは半分くらい',
-  below: '疲れて、勝つ見こみは半分以下',
+  half: '疲れて、勝つ見こみ半分ほど',
+  below: '疲れて、勝つ見こみ半分以下',
 };
 /** 札の、よいことと引きかえのひとこと。D429）。 */
 function planNote({ card: { plan }, gain: { tired }, best }: CardParts): string {
   if (plan === 'drill') return tr(TIRED_NOTE[tired]);
   if (plan === 'up') return tr('相手が強い');
-  return best ? tr('3枚の中で、いちばん勝ちやすい') : '';
+  return best ? tr('いちばん勝ちやすい') : '';
 }
 
 /** 札1枚に出す、main.ts が作る部品。 */
@@ -51,7 +51,7 @@ export interface CardParts {
   fit: string;
   /** 今日の強敵の1行（HTML。G1 の札だけ。D399）。 */
   favorite: string;
-  /** 「〇着以下なら引退」（HTML。引退にならないなら空）。 */
+  /** 「〇着以下なら引退」（HTML。引退にならないか、どの札も同じで上の絵に出すなら空）。 */
   risk: string;
 }
 
@@ -66,49 +66,69 @@ export function gainText({ card, gain }: Pick<CardParts, 'card' | 'gain'>): stri
   return gain.left === null ? tr('勝つと賞金') : tr('勝つと、G1 まで あと{n}', { n: gain.left });
 }
 
-/** 突発の出来事（コツの日・併せ鴨。D388）の、きたえるの札のひとこと。 */
-function chanceText(event: Practice, s: Section, mate: Mate | null): string {
-  return event.kind === 'kotsu'
-    ? tr('{s}のコツをつかみそう！', { s: tr(SECTION_LABEL[s]) })
-    : tr('先輩の{name}が、いっしょに練習！', { name: esc(mate?.name ?? '') });
+/**
+ * 「〇着以下なら引退」（HTML）を、上の絵に1回だけ出す分（warn）と、札に残す分（own）に分ける（D441）。
+ * どの札にも予告があるとき、半分より多い札で同じ文を上に出し、それとちがう札（20戦目の「G1 に挑む」）にだけ残す。
+ */
+export function splitRisks(risks: readonly string[]): { warn: string; own: string[] } {
+  const usual = risks.find((x) => risks.filter((y) => y === x).length > risks.length / 2);
+  const warn = usual !== undefined && risks.every(Boolean) ? usual : '';
+  return { warn, own: risks.map((x) => (x === warn ? '' : x)) };
+}
+
+/** 突発の出来事（コツの日・併せ鴨。D388）の、きたえるの札のひとこと。コツの区間は、区間のボタン（aims）があれば、その「チャンス」で分かる。 */
+function chanceText(event: Practice, s: Section, aims: boolean): string {
+  if (event.kind === 'awase') return tr('先輩と練習！');
+  return aims ? '' : tr('{s}のコツをつかみそう！', { s: tr(SECTION_LABEL[s]) });
+}
+
+/** 札のひとこと1つ（HTML）。 */
+const noteHtml = (text: string): string => `<span class="pc-note">${text}</span>`;
+/** 札のいちばん下の1行（HTML。D441。1行に入るだけにする）: 伸びる区間のほかは、多くて2つ。強敵のいる G1 の札は、名前だけ（予告のある日に伸びることは、「チャンス」の札とメーターで分かる）。 */
+function noteHtmls(parts: CardParts, event: Practice | null, aims: boolean): string[] {
+  const { card, gain, favorite, told = false } = parts;
+  if (favorite) return [favorite];
+  if (told && card.plan === 'win') return [noteHtml(toldNote('win'))];
+  // チャンスの日も、疲れて負けやすいのは同じ（前はチャンスの文と入れかわって、見えなかった。D400）
+  const stamina = gain.stamina ? tr('スタミナもつく') : '';
+  const chance = event && card.plan === 'drill' ? chanceText(event, card.training, aims) : '';
+  const news = told && card.plan === 'up' ? toldNote('up') : chance;
+  return [news || stamina, planNote(parts)].filter(Boolean).map((x) => noteHtml(x));
 }
 
 /** 予告のあるチャンスの日の、伸びのメーターの段（「きたえる」のチャンスと同じ）。倍率は5倍でも、もう得意な区間は伸びにくいので、実際に伸びる量は「きたえる」のふつうの日（2段）とチャンスの日（4段）のあいだの上のほう。D434）。 */
 const TOLD_LEVEL = 4;
 /** 伸びる区間と、その大きさのメーター。 */
-function growHtml(card: PlanCard, chance: boolean, told: boolean): string {
+function growHtml({ card, told = false, favorite }: CardParts, chance: boolean): string {
   // 「きたえる」がここに来るのは、版24までの卵だけ（版25からは、区間のボタンに出す）
+  // 予告の日は、となりの文が「伸びる」と言うので、言葉を重ねない。強敵の名前のとなりでも、名前が切れないように省く（1行に入れる。D441）
   const level = told ? TOLD_LEVEL : growLevel(card.plan, chance, AIM_RULES - 1);
-  return `<span class="pc-grow" data-grow="${String(level)}">${tr('伸びる')} <b class="dot">${tr(SECTION_LABEL[card.training])}</b>${growMeter(level, 2)}</span>`;
+  return `<span class="pc-grow" data-grow="${String(level)}">${told || favorite ? '' : tr('伸びる')} <b class="dot">${tr(SECTION_LABEL[card.training])}</b>${growMeter(level, 2)}</span>`;
 }
 
 /** 「きたえる」の札の、中のボタンを押すことの案内。 */
 const AIM_ASK = (): string => `<span class="pc-ask small">${tr('下から1つ')}</span>`;
 
 /** 札1枚。版25からの「きたえる」（goal があるとき。D415）は、中の区間のボタンを押すので、札そのものは押せない。 */
-function cardHtml(parts: CardParts, event: Practice | null, mate: Mate | null, goal: Goal | null): string {
-  const { card, gain, head, course, fit, favorite, risk, told = false } = parts;
+function cardHtml(parts: CardParts, event: Practice | null, goal: Goal | null): string {
+  const { card, gain, head, course, fit, risk, told = false } = parts;
   const chance = event !== null && card.plan === 'drill';
-  const star = gain.star === null ? '' : `<span class="nobr pc-star">${tr('次の卵に')}${starsHtml(gain.star)}</span>`;
-  // チャンスの日も、疲れて負けやすいのは同じ（前はチャンスの文と入れかわって、見えなかった。D400）
-  const news = told && card.plan !== 'drill' ? toldNote(card.plan) : '';
-  const notes = [chance ? chanceText(event, card.training, mate) : news, gain.stamina ? tr('スタミナもつく') : '', planNote(parts)].map(
-    (x) => x && `<span class="pc-note">${x}</span>`,
-  );
+  const star =
+    gain.star === null ? '' : `<span class="nobr pc-star">${px('tamago', 1)}<span class="pc-hidden">${tr('次の卵に')}</span>${starsHtml(gain.star)}</span>`;
   const aims = card.plan === 'drill' && goal ? aimButtonsHtml(goal, event) : '';
   const kind = told ? 'told' : chance && (!aims || event.kind === 'awase') && event.kind;
   const tag = kind ? `<span class="tag yellow dot" data-chance="${kind}">${tr('チャンス')}</span>` : '';
   const [open, close] = aims ? ['div', 'div'] : ['button type="button"', 'button'];
   return `<${open} class="plan-card ${card.plan}" data-plan="${card.plan}">
-    <span class="pc-icon">${px(PLAN_ICON[card.plan], ICON_SCALE)}</span><span class="pc-body"><span class="pc-head"><b class="dot">${planName(card)}</b>${tag}${aims ? AIM_ASK() : ''}${fit}</span>
+    <span class="pc-icon">${px(PLAN_ICON[card.plan], ICON_SCALE)}</span><span class="pc-body"><span class="pc-head"><b class="dot">${planName(card)}</b>${tag}${aims && !(tag && fit) ? AIM_ASK() : ''}${fit}</span>
     <span class="pc-race">${head}${course}</span>${aims}
-    <span class="pc-gain dot" data-gain>${gainText(parts)}</span>
-    <span class="pc-notes small">${aims ? '' : growHtml(card, chance, told)}${star}${notes.join('')}</span>${favorite}${risk}</span></${close}>`;
+    <span class="pc-gain"><span class="dot" data-gain>${gainText(parts)}</span>${star}</span>
+    <span class="pc-notes small">${aims ? '' : growHtml(parts, chance)}${noteHtmls(parts, event, aims !== '').join('')}</span>${risk}</span></${close}>`;
 }
 
 /** 3枚の札（版25からは、上に「今日の G1」の帯。goal は、版24までの卵と、最後の1戦では null）。 */
-export const planCardsHtml = (cards: readonly CardParts[], event: Practice | null, mate: Mate | null, goal: Goal | null = null): string =>
-  `${goal ? goalStripHtml(goal) : ''}<div class="plan-cards" data-plans>${cards.map((x) => cardHtml(x, event, mate, goal)).join('')}</div>`;
+export const planCardsHtml = (cards: readonly CardParts[], event: Practice | null, goal: Goal | null = null): string =>
+  `${goal ? goalStripHtml(goal) : ''}<div class="plan-cards" data-plans>${cards.map((x) => cardHtml(x, event, goal)).join('')}</div>`;
 
 /** 札（きたえるは、中の区間）を1つ押したら、ほかの札をしまって choose に渡す。1回だけ。 */
 export function bindPlans(root: HTMLElement, choose: (plan: string, aim?: Section) => void): void {

@@ -841,9 +841,6 @@
     "unicorn/no-array-sort": {
       "count": 7
     },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
     "unicorn/no-new-array": {
       "count": 22
     },
@@ -984,9 +981,6 @@
       "count": 2
     },
     "unicorn/no-array-reduce": {
-      "count": 1
-    },
-    "unicorn/prefer-includes-over-repeated-comparisons": {
       "count": 1
     },
     "unicorn/prefer-native-coercion-functions": {
@@ -1704,9 +1698,6 @@
       "count": 3
     },
     "unicorn/prefer-global-this": {
-      "count": 1
-    },
-    "unicorn/prefer-includes-over-repeated-comparisons": {
       "count": 1
     },
     "unicorn/prefer-spread": {

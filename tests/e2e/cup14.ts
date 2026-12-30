@@ -3,6 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
+import { raceSize } from '../../src/core/duckfield.ts';
 import { finalName } from '../../src/core/duckracename.ts';
 import { CLASS_COURSES_RULES, rulesFor, rulesFrom, SIDE_RULES } from '../../src/core/duckrules.ts';
 import { DERBY_CUP, isDerby } from '../../src/core/duckyoung.ts';
@@ -59,7 +60,8 @@ async function startByCard(page: Page): Promise<void> {
 async function cup14Result(page: Page, width: number): Promise<void> {
   await page.locator('.splits-box').evaluate((element) => element.setAttribute('open', ''));
   const totals = (await page.locator('table.splits tr td.total').allTextContents()).map((text) => text.trim()).filter((text) => /\d/.test(text));
-  assert.equal(totals.length, 10, `合計のタイムが10羽ぶんない: ${totals.join('・')}`);
+  const size = raceSize(rulesFor(jstDay(await addClock(0))), { grade: 'kessho', cup: 0 });
+  assert.equal(totals.length, size, `合計のタイムが${String(size)}羽ぶんない: ${totals.join('・')}`);
   for (const text of totals) assert.match(text, /^(?:1:[0-5]\d|[3-5]\d)\.\d$/, `合計のタイムが「54.6」か「1:05.0」の形でない: ${text}`);
   assert.deepEqual(
     totals,

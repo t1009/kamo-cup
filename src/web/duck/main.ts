@@ -173,7 +173,7 @@ import wordsJson from '../../../content/words.json';
 import { duckSvg, lookName, type Frame } from './look.ts';
 import { VIEW_H, playRace } from './race-view.ts';
 import { barHtml, bindBar, guideOn, setBarTitle } from './bar-view.ts';
-import { bubbleHtml, bubbleText, endSky, MOOD_HEAT, setBubble, stageHtml, startStage, whoHtml } from './scene-view.ts';
+import { bubbleHtml, bubbleText, endSky, MOOD_HEAT, setBubble, stageHtml, startStage, warnBubbleHtml, whoHtml } from './scene-view.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { EGG_SCALE } from './egg-scale.ts';
 import { bgm, play as sfx } from './sound.ts';
@@ -198,14 +198,14 @@ import { placeReason } from '../../core/duckreason.ts';
 import { growthLine, growthNewsHtml } from './growth-view.ts';
 import { growthNote, MARK_CLASS, memoHtml, setMemoOpen, trustNextText, trustUpText } from './memo-view.ts';
 import { favoriteSlot, fieldNews, markTags, ownerText, recShort, recTag, showFavorites } from './favorite-view.ts';
-import { autoBoxHtml, bindPlans, planCardsHtml, planFeel, staminaNews, planGuide, showChoice, tacticButtonsHtml, tacticCell } from './plan-view.ts';
+import { autoBoxHtml, bindPlans, planCardsHtml, planFeel, staminaNews, planGuide, showChoice, splitRisks, tacticButtonsHtml, tacticCell } from './plan-view.ts';
 import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestGainHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
 import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
 import { polishCond } from '../../core/duckgoal.ts';
 import { easeOf, isFirstDuck } from './ease-view.ts';
 import { startTopDemo, TOP_DEMO_SCALE, topDemoHtml } from './top-demo.ts';
 import { topHeadHtml, topStepsHtml } from './top-view.ts';
-import { courseBar, dayGoalHtml, goalOf, polishNews } from './goal-view.ts';
+import { courseBar, dayGoalHtml, goalNoteHtml, goalOf, polishNews } from './goal-view.ts';
 import { FAVORITE_RULES, NEST_RULES, nextDay, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
 import { isDebutRace } from '../../core/duckyoung.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
@@ -2114,15 +2114,18 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   // 選びかたの案内は、はじめての1羽の2戦目まで（D440）
   const planLead = c.races.length <= 1 && isFirstDuck(c, loadAlbum().days) ? `<div data-plan-guide>${guide(planGuide(plans.length, first))}</div>` : '';
   const said = tr('{name}のようす', { name: c.name });
+  const drawn = showCards ? plans.map(cardParts) : [];
+  const { warn, own } = splitRisks(drawn.map((x) => x.risk));
+  const parts = drawn.map((x, at) => ({ ...x, risk: own[at]! }));
   // 上から: カモの絵 → 名前とクラスの道 → 選ぶもの（札・作戦）→ 選んだあとのようす → 記録とメモ（D440）
   mount(
-    `${planned ? '<div data-planned hidden></div>' : ''}${stageHtml(said, bubbleHtml(bubbleText(memo, c.motivation, first)))}
+    `${planned ? '<div data-planned hidden></div>' : ''}${stageHtml(said, warn ? warnBubbleHtml(warn) : bubbleHtml(bubbleText(memo, c.motivation, first)))}
     ${whoHtml(c, c.stage)}
     <div data-sides-slot></div>
     ${planned ? planLead : simple ? guide('「おまかせで出走」で、そのまま走れます。レース・調教・エサを選ぶなら「自分で選ぶ」') : guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
     <div data-risk-slot>${cupRace || showCards ? '' : riskLine(c, option?.grade ?? c.stage)}</div>
     <div data-room-votes></div>
-    ${showCards ? planCardsHtml(plans.map(cardParts), event, mate, goal) : autoBoxHtml(planned, simple)}
+    ${showCards ? planCardsHtml(parts, event, goal) : autoBoxHtml(planned, simple)}
     ${simple && !planned ? `<div class="center manual-row"><button type="button" class="btn dot" data-manual>${tr('自分で選ぶ（レース・調教・エサ）')}</button></div>` : ''}
     <section class="frame step-box adv" data-step="1"><h2><span class="stepno dot">1</span>${opts.length > 1 ? tr('出るレースを選ぶ') : tr('このレースに出ます')}</h2>
       <div class="opts-list">${opts
@@ -2162,7 +2165,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       <div class="feel" data-feel-food></div></section>
     <div data-field></div>
      <div class="go-dock"><button class="go dot" data-start disabled>${waitText}</button></div><div class="small center err" role="alert" data-go-err></div>
-    <div data-notes>
+    <div data-notes>${showCards && goal ? goalNoteHtml(goal) : ''}
     ${
       first
         ? statusStripHtml({ motivation: c.motivation, trust, last: null, foods: [] })

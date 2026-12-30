@@ -4,18 +4,8 @@
  * 決まりの版3から。G1 を勝つと出走権 → KAMO CUP（10羽立て。人のカモが足りない枠はレジェンドのカモ）→ 走ったら引退。出るかは選べる（D257。tests/duckkamocupask.test.ts）。
  */
 import { describe, expect, it } from 'vitest';
-import {
-  KAMO_CUP_FIELD,
-  LEGEND_NAMES,
-  advance,
-  hasKamoCupTicket,
-  newCareer,
-  nextField,
-  raceOptions,
-  type Career,
-  type RaceRecord,
-  type Stage,
-} from '../src/core/duckrace.ts';
+import { LEGEND_NAMES, advance, hasKamoCupTicket, newCareer, nextField, raceOptions, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
+import { KAMO_CUP_FIELD } from '../src/core/duckfield.ts';
 import { sgDay } from '../src/core/duckcup.ts';
 import { careerHead } from '../src/core/duckturn.ts';
 import { missingChars } from '../src/pixel/text.ts';

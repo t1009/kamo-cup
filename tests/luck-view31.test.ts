@@ -51,14 +51,14 @@ const parts = (plan: Plan, more: Partial<CardParts> = {}): CardParts => ({
 
 describe('予告のあるチャンスの札', () => {
   it('チャンスの札と、よいことのひとことと、大きな伸びが出る。いつもの日は出ない', () => {
-    const told = planCardsHtml([parts('win', { told: true })], null, null);
+    const told = planCardsHtml([parts('win', { told: true })], null);
     expect(told).toContain('data-chance="told"');
-    expect(told).toContain('今日は勝ちやすく、ぐんと伸びる');
+    expect(told).toContain('<span class="pc-note">勝ちやすくて、ぐんと伸びる</span>');
     expect(told).toContain('data-grow="4"');
-    const plain = planCardsHtml([parts('win', { told: false })], null, null);
+    const plain = planCardsHtml([parts('win', { told: false })], null);
     expect(plain).not.toContain('data-chance');
     expect(plain).not.toContain('data-grow="4"');
-    expect(planCardsHtml([parts('up', { told: true })], null, null)).toContain('負けても、ぐんと伸びる');
+    expect(planCardsHtml([parts('up', { told: true })], null)).toContain('負けても伸びる');
   });
 });
 

@@ -6,11 +6,11 @@
  * - 1〜(CUP_MIN-1) 人なら、人のカモに前の日までの G1 のカモ（足りなければ名物のカモ・CPU）を足した8羽の G1（メインレース。KAMO CUP の名はつかない）。
  * - 0 人なら、これまでの「みんなのカモ」のレース（dailyFinal）がメインレース。
  */
+import { FIELD_SIZE } from './duckfield.ts';
 import { duckNamesFor } from './ducknames.ts';
 import { STARS, starByName, starEntrant } from './duckstars.ts';
 import {
   COURSES,
-  FIELD_SIZE,
   OPPONENT_LEVEL,
   SECTIONS,
   SECTION_LABEL,

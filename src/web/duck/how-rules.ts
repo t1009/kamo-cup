@@ -1,7 +1,7 @@
 /**
  * 遊び方のページの、クラスの上がり方と引退の説明のうち、版22（D402）で変わったところ。前の決まりの説明（pages.ts）と、その日の卵の版で入れかえる。
  */
-import { LAST_CUP_RULES, QUALIFY_RULES, rulesFor, SIDE_RULES } from '../../core/duckrules.ts';
+import { FIELD_RULES, LAST_CUP_RULES, QUALIFY_RULES, rulesFor, SIDE_RULES } from '../../core/duckrules.ts';
 import { YOUNG_RACES } from '../../core/duckyoung.ts';
 
 /** 最後の1戦を選べる、いちばん遅い KAMO DERBY の戦目。 */
@@ -30,16 +30,38 @@ const LENGTHS = {
   },
 } as const;
 
+/** 羽数の文と、KAMO CUP の空いた枠を埋めるカモ（版31まで・版32から。名物のカモは9羽なので、12羽では CPU も入る）。 */
+const SIZES = {
+  old: {
+    ja: '重賞と G1 は8羽立て、KAMO DERBY と KAMO CUP は10羽立て。',
+    en: 'Graded races and G1s run 8 ducks; the KAMO DERBY and KAMO CUP run 10.',
+    fillJa: '名物のカモ',
+    fillEn: 'house ducks',
+  },
+  now: {
+    ja: 'G3 は8羽立て、G2 と G1 は10羽立て、KAMO DERBY と KAMO CUP は12羽立て。',
+    en: 'G3s run 8 ducks, G2s and G1s 10, and the KAMO DERBY and KAMO CUP 12.',
+    fillJa: '名物のカモ（足りなければ CPU）',
+    fillEn: 'house ducks (then CPU ducks)',
+  },
+} as const;
+
 const LAST_RACE_JA = `<li><b>G1</b>: 勝つと、最後の1戦の出走権。<b>${YOUNG}戦目までに勝てば KAMO DERBY</b>、そのあとは <b>KAMO CUP</b>。どちらも走ったら引退です。出るかはレースの前に選べて、KAMO DERBY に${DERBY_LAST}戦目までに出なければ、KAMO CUP の出走権に変わります（出る前に引退が決まると、出られません）。早熟は KAMO DERBY、晩成は KAMO CUP がねらいやすいです。</li>
-          <li>重賞と G1 は8羽立て、KAMO DERBY と KAMO CUP は10羽立て。人のカモが足りない枠は、KAMO DERBY は若い CPU のカモ（1羽はとても強い）、KAMO CUP は名物のカモが埋めます。</li>
+          <li>@SIZE@人のカモが足りない枠は、KAMO DERBY は若い CPU のカモ（1羽はとても強い）、KAMO CUP は@FILL@が埋めます。</li>
           <li>@LENGTH@陸・水・空のうち2つを走るコースと、<b>1つだけのコース</b>（陸だけ・水だけ・空だけ）があります。@LAST@苦手な区間もためされます。</li>`;
 const LAST_RACE_EN = `<li><b>G1</b>: a win earns a spot in one last race: the <b>KAMO DERBY if you win by race ${YOUNG}</b>, or the <b>KAMO CUP</b> after that. Your duck retires after either one. You choose before each race whether to enter; a KAMO DERBY spot not used by race ${DERBY_LAST} turns into a KAMO CUP spot (if it has to retire first, it misses both). The Derby suits early bloomers, the Cup late bloomers.</li>
-          <li>Graded races and G1s run 8 ducks; the KAMO DERBY and KAMO CUP run 10. Empty seats are filled by young CPU ducks in the Derby (one is very strong) and by house ducks in the Cup.</li>
+          <li>@SIZE@ Empty seats are filled by young CPU ducks in the Derby (one is very strong) and by @FILL@ in the Cup.</li>
           <li>@LENGTH@ Courses use two of land, water and sky, or <b>just one</b>. @LAST@ so its weak section is tested too.</li>`;
 /** G1 と、そのあとの最後の1戦・頭数・距離の行（HTML）。 */
 export function howLastRace(en: boolean, rules: number): string {
-  const { length, last } = (rules >= SIDE_RULES ? LENGTHS.now : LENGTHS.old)[en ? 'en' : 'ja'];
-  return (en ? LAST_RACE_EN : LAST_RACE_JA).replace('@LENGTH@', length).replace('@LAST@', last);
+  const lang = en ? 'en' : 'ja';
+  const { length, last } = (rules >= SIDE_RULES ? LENGTHS.now : LENGTHS.old)[lang];
+  const sizes = rules >= FIELD_RULES ? SIZES.now : SIZES.old;
+  return (en ? LAST_RACE_EN : LAST_RACE_JA)
+    .replace('@SIZE@', sizes[lang])
+    .replace('@FILL@', en ? sizes.fillEn : sizes.fillJa)
+    .replace('@LENGTH@', length)
+    .replace('@LAST@', last);
 }
 
 const RETIRE_JA = `<li>未勝利戦で勝てないまま、7〜9戦走った（早熟7・ふつう8・晩成9）</li>

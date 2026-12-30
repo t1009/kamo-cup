@@ -5,7 +5,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  KAMO_CUP_FIELD,
   SECTIONS,
   courseById,
   courseLength,
@@ -25,6 +24,7 @@ import {
 import { paceLength } from '../src/core/duckcourse.ts';
 import { weekEvent } from '../src/core/duckevent.ts';
 import { recommendedTraining } from '../src/core/duckmemo.ts';
+import { KAMO_CUP_FIELD } from '../src/core/duckfield.ts';
 import { dayBeforeRules, rulesFor, rulesFrom } from '../src/core/duckrules.ts';
 import { YOUNG_RACES } from '../src/core/duckyoung.ts';
 import { pageHtml } from '../src/web/duck/pages.ts';

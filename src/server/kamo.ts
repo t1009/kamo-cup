@@ -38,7 +38,8 @@ import { seatRivals } from '../core/duckfavorite.ts';
 import { NEST_RULES } from '../core/duckrules.ts';
 import { isDebutRace } from '../core/duckyoung.ts';
 import { nestLineage } from './kamonest.ts';
-import { ALL_EGGS_FROM, FIELD_SIZE, bornLook, dressedLook, raceCapOn, raceGapOn, raceTacticOn, rulesFor } from '../core/duckrace.ts';
+import { raceSize } from '../core/duckfield.ts';
+import { ALL_EGGS_FROM, bornLook, dressedLook, raceCapOn, raceGapOn, raceTacticOn, rulesFor } from '../core/duckrace.ts';
 import { careerTitle } from '../core/ducktitle.ts';
 import { wazaCardOf } from '../core/duckwaza.ts';
 import { careerHead, dayCond, playTurn, validChoice, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
@@ -917,8 +918,8 @@ export async function redeemTransfer(ctx: GameCtx, raw: unknown): Promise<string
 
 // ---------------------------------------------------------------- 自動マッチング（D078）
 
-/** 1レースの相手の数（自分のほかの枠。重賞は8羽、G1 は10羽。D126）。 */
-const rivalsFor = (stage: Stage): number => FIELD_SIZE[stage === 'retired' ? 'kessho' : stage] - 1;
+/** 1レースの相手の数（自分のほかの枠。その日の決まりの羽数から）。 */
+const rivalsFor = (date: string, stage: Stage): number => raceSize(rulesFor(date), { grade: stage === 'retired' ? 'kessho' : stage }) - 1;
 /** 同じカモかを見分ける鍵（持ち主と名前）。 */
 const rivalKey = (x: Rival): string => `${x.owner}\u0000${x.name}`;
 const STAGES_FOR_MATCH: Stage[] = ['maiden', 'yosen', 'junkessho', 'g2', 'kessho'];
@@ -928,7 +929,7 @@ const GHOST_RUN_GAP = 3;
 const STRONG_RIVAL_CHANCE = 0.2;
 
 /**
- * 1レースの相手を決める。同じ段を走ったほかの人のカモを、今日の分から優先して最大5羽。足りない枠は画面とサーバーの両方で CPU が埋める。
+ * 1レースの相手を決める。同じ段を走ったほかの人のカモを、今日の分から優先して、その日の羽数まで。足りない枠は画面とサーバーの両方で CPU が埋める。
  * 同じプレイヤー・同じ卵・同じレースには、一度決めた相手をそのまま返す（引き直して弱い相手を探せないように）。
  */
 export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise<{ id: number; rivals: Rival[] }> {
@@ -963,7 +964,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
   );
   // 同じクラスのカモが足りなければ、1つ下のクラスのカモ（代わりのカモ）と、先週の同じクラスのカモも候補に（D116。G1 は人が少ないので）
   const primary = new Set(pool.map((g) => g.id));
-  if (new Set(pool.map((g) => g.owner_player_id)).size < rivalsFor(stage as Stage)) {
+  if (new Set(pool.map((g) => g.owner_player_id)).size < rivalsFor(date, stage as Stage)) {
     const lower = ({ yosen: 'maiden', junkessho: 'yosen', kessho: 'junkessho' } as Partial<Record<Stage, Stage>>)[stage as Stage];
     const older = jstDate(Date.parse(date + 'T12:00:00+09:00') - GHOST_OLDER_DAYS * DAY_MS);
     pool.push(
@@ -1022,11 +1023,11 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     date,
     eggNo,
   );
-  const faced = new Set(facedRows.flatMap((r) => facedRivals(r.rivals, rivalsFor('kessho')).map((x) => rivalKey(x))));
+  const faced = new Set(facedRows.flatMap((r) => facedRivals(r.rivals, rivalsFor(date, 'kessho')).map((x) => rivalKey(x))));
   // 同じカモは1日に MAX_SAME_RIVAL_PER_DAY 回まで（D291。その日のどの卵の出走表でも数える）。こえたカモは入れない
   const dayRows = await ctx.db.all<{ rivals: string }>('SELECT rivals FROM kamo_match WHERE player_id = ? AND date = ?', who.playerId, date);
   const times = new Map<string, number>();
-  for (const r of dayRows) for (const x of facedRivals(r.rivals, rivalsFor('kessho'))) times.set(rivalKey(x), (times.get(rivalKey(x)) ?? 0) + 1);
+  for (const r of dayRows) for (const x of facedRivals(r.rivals, rivalsFor(date, 'kessho'))) times.set(rivalKey(x), (times.get(rivalKey(x)) ?? 0) + 1);
   const tooMany = (g: { rival: string }) => (times.get(rivalKey(JSON.parse(g.rival) as Rival)) ?? 0) >= MAX_SAME_RIVAL_PER_DAY;
   const fresh = (g: { rival: string }) => !faced.has(rivalKey(JSON.parse(g.rival) as Rival));
   distinct.splice(0, distinct.length, ...distinct.filter((g) => !tooMany(g)));
@@ -1051,7 +1052,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     if (at >= 0) distinct.splice(at, 1);
     distinct.unshift(g);
   }
-  const rivals = distinct.slice(0, rivalsFor(stage as Stage)).map((g) => ({
+  const rivals = distinct.slice(0, rivalsFor(date, stage as Stage)).map((g) => ({
     ...(JSON.parse(g.rival) as Rival),
     gid: g.id,
     ...(role.get(g.owner_player_id) === 'listener' ? { listener: true } : {}),

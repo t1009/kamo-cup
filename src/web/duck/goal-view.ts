@@ -47,19 +47,23 @@ export const chanceAt = (event: Practice | null, s: Section): boolean => event !
 const headHtml = (label: string, more: string): string =>
   `<div class="gl-head"><span class="tag grade kessho">G1</span><b class="dot">${label}</b>${more}</div>`;
 
-/** 出走前の「今日の G1」の帯。 */
+/** 出走前の「今日の G1」の帯（1行）。 */
 export function goalStripHtml({ course, polish, show }: Goal): string {
   if (!show) return '';
   const dots = Array.from({ length: POLISH.max }, (_, k) => `<i${k < polish ? ' class="on"' : ''}></i>`).join('');
   const count = `<span class="gl-polish"><span class="small">${tr('仕上げ')}</span><span class="gl-dots" role="img" aria-label="${String(polish)}/${String(POLISH.max)}" data-polish="${String(polish)}">${dots}</span></span>`;
+  return `<div class="goal-strip goal-now" data-goal>${headHtml(tr('今日の G1'), courseBar(course) + count)}</div>`;
+}
+
+/** 仕上げの説明の1行。札が画面に収まるように、札の下に出す（D441）。仕上げを始めたら、しまう（D440）。 */
+export function goalNoteHtml({ course, polish, show }: Goal): string {
+  if (!show || (polish > 0 && polish < POLISH.max)) return '';
   const sections = SECTIONS.filter((s) => runsIn(course, s)).map((s) => tr(SECTION_LABEL[s]));
-  // 仕上げを始めたら、説明の1行はしまう（読むものを減らす。D440）
-  if (polish > 0 && polish < POLISH.max) return `<div class="goal-strip goal-now" data-goal>${headHtml(tr('今日の G1'), courseBar(course) + count)}</div>`;
   const note =
     polish < POLISH.max
       ? tr('{s}をきたえるたびに、G1 で速くなる（{n}回まで）', { s: sections.join(tr('か')), n: POLISH.max })
       : tr('仕上げはじゅうぶん。あとは、最後の1戦のために苦手を');
-  return `<div class="goal-strip goal-now" data-goal>${headHtml(tr('今日の G1'), courseBar(course) + count)}<span class="small">${note}</span></div>`;
+  return `<p class="small goal-note" data-goal-note>${note}</p>`;
 }
 
 /** 区間のボタンの、読みメモの印（言い切れない◎には「かも」。まだ読めない区間には何も出さない。D417）。 */
@@ -76,9 +80,10 @@ export function aimButtonsHtml({ course, polish, memo, show }: Goal, event: Prac
     const level = growLevel('drill', chance, AIM_RULES);
     // 先輩と練習の日は3つとも同じなので、札の頭に1つだけ出す（plan-view.ts。D417）
     const tag = event?.kind === 'kotsu' && chance ? `<span class="tag yellow dot" data-chance="kotsu">${tr('チャンス')}</span>` : '';
-    const goal = polish < POLISH.max ? `<span class="aim-g1 dot">${tr('G1 仕上げ')}</span>` : `<span class="small">${tr('仕上げずみ')}</span>`;
+    // 3つたまったら、上の帯の印で分かるので、ボタンには何も書かない
+    const goal = show && polish < POLISH.max && runsIn(course, s) ? `<span class="aim-g1 dot">${tr('＋仕上げ')}</span>` : '';
     const mark = markHtml(memo.sections[s]);
-    return `<button type="button" class="aim ${s}" data-aim="${s}"><span class="aim-name"><b class="dot">${tr(SECTION_LABEL[s])}</b>${mark}<span data-grow="${String(level)}">${growMeter(level, AIM_SCALE)}</span></span>${tag}${show && runsIn(course, s) ? goal : ''}</button>`;
+    return `<button type="button" class="aim ${s}" data-aim="${s}"><span class="aim-name"><b class="dot">${tr(SECTION_LABEL[s])}</b>${mark}<span data-grow="${String(level)}">${growMeter(level, AIM_SCALE)}</span>${tag}${goal}</span></button>`;
   };
   return `<span class="aims" role="group" aria-label="${tr('どこをきたえる？（押すと決まり）')}">${SECTIONS.map((s) => button(s)).join('')}</span>`;
 }

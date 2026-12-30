@@ -33,7 +33,7 @@ let known: { date: string; names: string[] } = { date: '', names: [] };
 
 /** 札に出す文（名前がまだ分からない・G1 を勝ったカモがまだいない日は、名前なし）。 */
 const favoriteText = (date: string): string =>
-  known.date === date && known.names.length > 0 ? tr('今日の強敵：{names}', { names: known.names.join('・') }) : tr('今日の強敵が出る');
+  known.date === date && known.names.length > 0 ? tr('強敵：{names}', { names: known.names.join('・') }) : tr('今日の強敵が出る');
 
 /** 札に出す「今日の強敵」の1行（G1 の札だけ）。 */
 export const favoriteSlot = (date: string): string => `<span class="pc-fav" data-favorites>${esc(favoriteText(date))}</span>`;

@@ -122,7 +122,6 @@ const cardsHtml = (c: Career): string =>
   planCardsHtml(
     planCards(c, KEY).map((card) => ({ card, gain: cardGain(c, card), head: '', course: '', fit: '', favorite: '', risk: '' })),
     null,
-    null,
   );
 /** 札 plan の中の文。 */
 const cardText = (html: string, plan: Plan): string => html.split('data-plan="').find((x) => x.startsWith(plan)) ?? '';

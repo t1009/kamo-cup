@@ -6,6 +6,7 @@
  */
 import type { Section } from './duckcourse.ts';
 import type { Pace } from './duckpace.ts';
+import { FIELD_RULES } from './duckrules.ts';
 import { FINAL_ADJ, PACE_STAMINA, RACE_LEN, STRETCH, TACTIC_SHAPE } from './duckposition.ts';
 import type { Quirk } from './duckquirk.ts';
 import { isCloser, isFront, type Tactic } from './ducktactic.ts';
@@ -41,19 +42,31 @@ export function fitOf(lean: number, side: Side): number {
 /** CPU の作戦の選ばれやすさ（版31）。前へ行くカモが、版4より少し多い（前が 0〜1羽・2羽・3羽からのレースが、どれもよく出るように）。 */
 export const CPU_SIDE_WEIGHT: Record<Tactic, number> = { oonige: 1, nige: 2.5, senko: 2.5, jizai: 6, sashi: 5.5, oikomi: 4.5 };
 
-/** ペース: 前にいるカモ（自分もふくむ）が slowMax 羽までならスロー、highMin 羽からハイ。luck の割合で、1段ずれる（半分は遅いほう、半分は速いほう）。 */
-const SIDE_PACE = { slowMax: 1, highMin: 3, luck: 0.15 } as const;
+/** ペースの境目: 前にいるカモ（自分もふくむ）が slowMax 羽までならスロー、highMin 羽からハイ。 */
+interface PaceLine {
+  slowMax: number;
+  highMin: number;
+}
+const USUAL_LINE: PaceLine = { slowMax: 1, highMin: 3 };
+/** 羽数の多いレースの境目（版32。同じ境目のままだと、10羽ではハイばかりになる）。 */
+const WIDE_LINE: PaceLine = { slowMax: 2, highMin: 4 };
+/** 羽数が多いとみる、いちばん少ない羽数。 */
+const WIDE_FROM = 10;
+/** そのレースの、ペースの境目。 */
+export const paceLine = (rules: number, runners: number): PaceLine => (rules >= FIELD_RULES && runners >= WIDE_FROM ? WIDE_LINE : USUAL_LINE);
+/** ペースが境目から1段ずれる割合（半分は遅いほう、半分は速いほう）。 */
+const PACE_SLIP = 0.15;
 /** ペースの、遅い順。 */
 const PACES: readonly Pace[] = ['slow', 'mid', 'high'];
 /** 前にいるカモの数からの、運を入れないペース。 */
-function paceOfFronts(fronts: number): Pace {
-  if (fronts <= SIDE_PACE.slowMax) return 'slow';
-  return fronts >= SIDE_PACE.highMin ? 'high' : 'mid';
+function paceOfFronts(fronts: number, line: PaceLine): Pace {
+  if (fronts <= line.slowMax) return 'slow';
+  return fronts >= line.highMin ? 'high' : 'mid';
 }
 /** レースのペース。luck は 0 以上 1 未満の運。 */
-export function paceBy(fronts: number, luck: number): Pace {
-  const usual = PACES.indexOf(paceOfFronts(fronts));
-  const half = SIDE_PACE.luck / 2;
+export function paceBy(fronts: number, luck: number, line: PaceLine): Pace {
+  const usual = PACES.indexOf(paceOfFronts(fronts, line));
+  const half = PACE_SLIP / 2;
   const shift = Number(luck > 1 - half) - Number(luck < half);
   return PACES[Math.min(PACES.length - 1, Math.max(0, usual + shift))]!;
 }

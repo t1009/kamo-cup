@@ -158,7 +158,7 @@ async function planFlow(width: number): Promise<void> {
   for (const side of ['front', 'middle', 'back']) assert.equal(await page.locator(`[data-side="${side}"]`).count(), 1);
   await noOverflow(page, `作戦の3つのボタン（${String(width)}px）`);
   await lanesAbove(page);
-  assert.match((await page.textContent('[data-plan="drill"]')) ?? '', /勝つ見こみは半分くらい/, 'チャンスの日の「きたえる」に、疲れることが書いていない');
+  assert.match((await page.textContent('[data-plan="drill"]')) ?? '', /勝つ見こみ半分ほど/, 'チャンスの日の「きたえる」に、疲れることが書いていない');
   await shot(page, 'plan-sides');
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/plan-sides-view-${String(width)}.png` });
   await clearOfNetBar(page);

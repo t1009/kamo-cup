@@ -7,7 +7,7 @@ import type { Quirk } from '../src/core/duckquirk.ts';
 import type { Pace } from '../src/core/duckpace.ts';
 import { courseLength, coursesFor, cpuTactic, simulateRace, type Course, type Entrant, type Section, type Tactic } from '../src/core/duckrace.ts';
 import { rulesFrom, SIDE_RULES } from '../src/core/duckrules.ts';
-import { fitOf, keepOf, leanOf, paceBy, payOf, sideOffset, sideOf, type Side } from '../src/core/duckside.ts';
+import { fitOf, keepOf, leanOf, paceBy, paceLine, payOf, sideOffset, sideOf, type Side } from '../src/core/duckside.ts';
 import { ALL_TACTICS } from '../src/core/ducktactic.ts';
 
 const DAY = rulesFrom(SIDE_RULES);
@@ -61,8 +61,16 @@ describe('走るところと性格（版31）', () => {
 
 describe('ペースと、ゴールでの差（版31）', () => {
   it('前にいるカモが1羽までならスロー、2羽なら平均、3羽からハイ。運で1段ずれることがある', () => {
-    expect([0, 1, 2, 3, 5].map((n) => paceBy(n, 0.5))).toEqual(['slow', 'slow', 'mid', 'high', 'high']);
-    expect([paceBy(2, 0.01), paceBy(2, 0.99), paceBy(1, 0.01), paceBy(3, 0.99)]).toEqual(['slow', 'high', 'slow', 'high']);
+    const line = paceLine(SIDE_RULES, 6);
+    expect([0, 1, 2, 3, 5].map((n) => paceBy(n, 0.5, line))).toEqual(['slow', 'slow', 'mid', 'high', 'high']);
+    expect(
+      [
+        [2, 0.01],
+        [2, 0.99],
+        [1, 0.01],
+        [3, 0.99],
+      ].map(([n, luck]) => paceBy(n!, luck!, line)),
+    ).toEqual(['slow', 'high', 'slow', 'high']);
   });
   it('スローなら前、ハイなら後ろが得', () => {
     expect(plainPay('slow', 'front')).toBeGreaterThan(plainPay('slow', 'middle'));

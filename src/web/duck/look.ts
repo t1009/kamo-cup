@@ -38,8 +38,12 @@ const FACES = facesJson as unknown as Record<FaceFrame, { base: Exclude<Frame, F
 /** 顔だけ変える絵（にっこり・しょんぼり）か。元の絵に目や口のドットを重ねて作る。 */
 const isFace = (f: Frame): f is FaceFrame => f === 'smile' || f === 'droopy';
 
-/** 枠の色（1〜6は競艇と同じ 1白・2黒・3赤・4青・5黄・6緑。毎晩21時の KAMO CUP の10羽のために 7橙・8桃・9水色・10灰。D125）。 */
-export const LANE_COLOR = ['white', 'ink', 'red', 'sea', 'yellow', 'leaf', 'orange', 'rose', 'sky', 'stone'] as const;
+/** 枠の色（1〜6は競艇と同じ 1白・2黒・3赤・4青・5黄・6緑。毎晩21時の KAMO CUP の10羽のために 7橙・8桃・9水色・10灰。D125。12羽の KAMO CUP のために 11茶・12深緑。パレットの残りで、ほかの10色といちばん離れた2色。D442）。 */
+export const LANE_COLOR = ['white', 'ink', 'red', 'sea', 'yellow', 'leaf', 'orange', 'rose', 'sky', 'stone', 'bark', 'moss'] as const;
+/** 番号を白で書く、暗い枠の色。 */
+const DARK_LANES: ReadonlySet<string> = new Set(['ink', 'red', 'sea', 'bark', 'moss']);
+/** その枠の番号の色。 */
+export const laneInk = (lane: number): 'white' | 'ink' => (DARK_LANES.has(LANE_COLOR[lane - 1] ?? '') ? 'white' : 'ink');
 
 /** 見た目の名前（「クリーム・青首・水玉・王冠」）。 */
 export function lookName(look: number): string {

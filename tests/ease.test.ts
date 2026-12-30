@@ -89,7 +89,7 @@ describe('はじめての1羽の出走前は、少しずつ出す（D417）', ()
       risk: '',
     }));
     /** 札の画面の「チャンス」の数。 */
-    const chances = (event: Parameters<typeof planCardsHtml>[1]): number => planCardsHtml(cards, event, null, goal).match(/data-chance=/g)?.length ?? 0;
+    const chances = (event: Parameters<typeof planCardsHtml>[1]): number => planCardsHtml(cards, event, goal).match(/data-chance=/g)?.length ?? 0;
     expect(chances({ kind: 'awase', pick: 0 })).toBe(1);
     expect(chances({ kind: 'kotsu', section: 'swim' })).toBe(1);
   });

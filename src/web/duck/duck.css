@@ -79,6 +79,15 @@
   background: var(--stone);
   color: var(--ink);
 }
+/* 11・12枠（12羽の KAMO DERBY・KAMO CUP。D442） */
+.lane.l11 {
+  background: var(--bark);
+  color: var(--white);
+}
+.lane.l12 {
+  background: var(--moss);
+  color: var(--white);
+}
 
 .train {
   display: flex;

@@ -86,9 +86,12 @@ export const stageHtml = (label: string, over: string): string =>
 /** カモのふきだし。 */
 export const bubbleHtml = (text: string): string => `<div class="bubble dot" data-bubble>${tr(text)}</div>`;
 
+/** 引退の予告のふきだし（warn は、予告の HTML）。やる気が変わっても、言葉をかえない（D441）。 */
+export const warnBubbleHtml = (warn: string): string => `<div class="bubble dot" data-bubble data-warn>${warn}</div>`;
+
 /** カモのふきだしの言葉をかえる（練習やごはんで、やる気が変わったとき）。 */
 export function setBubble(root: HTMLElement, text: string): void {
-  const bubble = root.querySelector('[data-bubble]');
+  const bubble = root.querySelector('[data-bubble]:not([data-warn])');
   if (bubble) bubble.textContent = tr(text);
 }
 

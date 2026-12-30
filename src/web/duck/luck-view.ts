@@ -16,8 +16,8 @@ import { bakeBox } from './wonder-view.ts';
 
 /** 予告のある日の、札のひとこと。 */
 const TOLD_NOTE: Record<'win' | 'up', string> = {
-  win: '体が軽い！ 今日は勝ちやすく、ぐんと伸びる',
-  up: '強い相手から学べそう！ 負けても、ぐんと伸びる',
+  win: '勝ちやすくて、ぐんと伸びる',
+  up: '負けても伸びる',
 };
 /** 予告のある日の、札のひとこと。 */
 export const toldNote = (plan: 'win' | 'up'): string => tr(TOLD_NOTE[plan]);

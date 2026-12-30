@@ -3,12 +3,12 @@
  * レース・調教・エサを別々に選ぶのをやめて、「勝ちにいく・きたえる・格上に挑む」から1枚を選ぶ。札の中身（どのレース・調教・エサか）はここで決める。
  * 画面とサーバーが同じ計算をするので、画面は選んだ札の手順（TurnChoice）をそのまま送り、サーバーは同じ中身かを確かめる。
  */
-import type { Side } from './duckside.ts';
+import { paceLine, type Side } from './duckside.ts';
 import { autoFood, autoOption, foodKnowledge, FOOD_STREAK_MAX } from './duckauto.ts';
 import { starsOf, weakest, type Stars } from './ducknest.ts';
 import { DERBY_CUP, isDerby } from './duckyoung.ts';
 import { oonigeChecks } from './duckoonige.ts';
-import { FAST_PACE_FRONT, optionFit, readMemo, trustOf, type Memo } from './duckmemo.ts';
+import { optionFit, readMemo, trustOf, type Memo } from './duckmemo.ts';
 import {
   BASE_FOODS,
   FOOD_SECTION,
@@ -170,6 +170,7 @@ export interface CardGain {
 export type Tired = 'little' | 'half' | 'below';
 /**
  * クラスごとの、きたえる日の勝つ見こみ（D429）。「勝ちにいく」と「きたえる」を同じ場面で走らせた勝率から（docs/sample/d429/gap.mts。相手の強さや疲れを変えたら、測り直す）。
+ * 版32: 重賞 25% → 10%・G1 のクラス 17% → 16%（言葉は同じでよい）。
  * 版31: 未勝利 45% → 26%・L 29% → 15%・重賞 27% → 11%・G1 のクラス 21% → 16%（言葉は版29と同じでよい）。版29: 未勝利 45% → 24%・L 35% → 16%・重賞 35% → 14%・G1 のクラス 30% → 22%。版24: 41% → 20%・38% → 11%・29% → 9%・26% → 14%。
  */
 const TIRED: Partial<Record<Stage, Tired>> = { maiden: 'half', yosen: 'half', junkessho: 'below', kessho: 'little' };
@@ -231,6 +232,6 @@ export function tacticChoices(rivals: readonly (Tactic | undefined)[], course: C
     ...(dash ? [{ side: 'front', tactic: 'oonige' } as const] : []),
     { side: 'front', tactic: fronts === 0 ? 'nige' : 'senko' },
     { side: 'middle', tactic: 'jizai' },
-    { side: 'back', tactic: fronts >= FAST_PACE_FRONT ? 'oikomi' : 'sashi' },
+    { side: 'back', tactic: fronts >= paceLine(rules, rivals.length + 1).highMin ? 'oikomi' : 'sashi' },
   ];
 }

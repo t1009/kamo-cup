@@ -49,6 +49,8 @@ export const STAMINA_RULES = 29;
 export const LAST_CUP_RULES = 30;
 /** 作戦の読み合い（前にいる相手の数と、カモの性格）・40m きざみの距離・予告のないチャンスが入る決まりの版（D434・D435）。 */
 export const SIDE_RULES = 31;
+/** G2・G1 が10羽、KAMO DERBY・KAMO CUP が12羽になる決まりの版（D442）。 */
+export const FIELD_RULES = 32;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -119,6 +121,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: LAST_CUP_RULES, from: '2026-12-30' },
   // 版31（D434・D435）: 作戦の読み合い（相手が走るところと、カモの性格で、どこを走るとよいかが変わる）。距離は 40m きざみ。予告を減らして、選んだあとに分かるチャンスと大化けをどの札にも
   { version: SIDE_RULES, from: '2026-12-31' },
+  // 版32（D442）: G2・G1 を10羽、KAMO DERBY・KAMO CUP を12羽に。10羽からは、前にいるカモがもう1羽多いところでペースが変わる。版31と同じ日から始めたので、版31だけの日はない
+  { version: FIELD_RULES, from: '2026-12-31' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

@@ -7,7 +7,7 @@
 import { Raster } from './raster.ts';
 import { drawText, textWidth } from './text.ts';
 import { drawWordmark } from './logo.ts';
-import { LANE_COLOR, duckGrid } from '../web/duck/look.ts';
+import { LANE_COLOR, duckGrid, laneInk } from '../web/duck/look.ts';
 
 export const HIT_CARD_W = 1200;
 export const HIT_CARD_H = 630;
@@ -120,8 +120,7 @@ export function renderHitCard(d: HitCardData): Raster {
     const y = SY + SH - 96 + 20;
     r.rect(x, y, 56, 56, 'ink');
     r.rect(x + 4, y + 4, 48, 48, col);
-    const dark = col === 'ink' || col === 'red' || col === 'sea' || col === 'leaf';
-    drawText(r, num, x + 28 - Math.round((textWidth(num) * 3) / 2), y + 4, dark ? 'white' : 'ink', 3);
+    drawText(r, num, x + 28 - Math.round((textWidth(num) * 3) / 2), y + 4, laneInk(lane), 3);
     if (place) drawText(r, place, x + 64, y + 12, 'white', 2);
   };
   if (d.second) {

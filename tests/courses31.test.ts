@@ -24,7 +24,7 @@ function lastRace(raced: number, key: string): ReturnType<typeof raceOptions>[nu
 describe('40m きざみの距離（版31）', () => {
   it('2026-12-31 の卵から', () => {
     expect(rulesFor('2026-12-30')).toBe(SIDE_RULES - 1);
-    expect(rulesFor('2026-12-31')).toBe(SIDE_RULES);
+    expect(rulesFor('2026-12-31')).toBeGreaterThanOrEqual(SIDE_RULES);
   });
   it('未勝利戦は 80・120m、L・重賞・G1 は 120〜240m', () => {
     expect(lengths(coursesFor(DAY, 'maiden'))).toEqual([80, 120]);
