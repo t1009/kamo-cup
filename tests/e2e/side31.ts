@@ -14,7 +14,7 @@ import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { kamoKey } from '../../src/server/kamo.ts';
 import { addClock, BASE, jstDay, launchBrowser, noOverflow, runFrom, say } from './kit.ts';
 import { planPick } from './picks.ts';
-import { crowdedFits } from './crowded.ts';
+import { crowdedFits, namesFit } from './crowded.ts';
 import { lanesAbove, movesTo } from './plan19.ts';
 
 /** 何戦走ったところで開くか（読みメモと、性格の向きが読めるころ）。 */
@@ -209,6 +209,7 @@ async function lastRaceFlow(browser: Browser, day: string, found: Found, width: 
   await page.click('[data-skip]', { timeout: 30_000 });
   await page.waitForSelector('.end-text .badge', { timeout: 15_000 });
   await crowdedFits(page);
+  await namesFit(page);
   await noOverflow(page, `10羽の G1 の結果（${String(width)}px）`);
   await shot(page, 'v32-last-result', width);
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);

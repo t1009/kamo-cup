@@ -99,3 +99,18 @@ describe('作戦の絵の細かさ（D445）', () => {
     expect([home.w, home.h]).toEqual([195, 91]);
   });
 });
+
+describe('相手が1羽だけの列（D446）', () => {
+  it('列のはしに寄らず、横のまんなかあたりにいる。自分が来ても、重ならない', () => {
+    for (const { width, height } of SIZES)
+      for (const most of [4, 6, 8]) {
+        const layout = laneLayout(most, { width, height });
+        const size = BIRD * layout.scale;
+        const [rival, mine] = lanePlaces(2, 1, { width, height }, layout);
+        const middle = rival!.x + size / 2 - width / 2;
+        expect(Math.abs(middle), `${String(width)}x${String(height)} ${String(most)}`).toBeLessThanOrEqual(width / 3 / 5);
+        expect(touching(rival!, mine!, size)).toBe(false);
+        expect(mine!.y).toBeGreaterThan(rival!.y);
+      }
+  });
+});

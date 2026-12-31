@@ -13,6 +13,7 @@ import { hatch } from './first-visit.ts';
 import { planPick } from './picks.ts';
 import { numbersShown } from './race-clock.ts';
 import { addClock, BASE, jstDay, launchBrowser, noOverflow, runFrom, say } from './kit.ts';
+import { raceFits } from './race-fit.ts';
 
 /** 札の数。 */
 const CARDS = 3;
@@ -56,15 +57,27 @@ async function toCards(page: Page): Promise<void> {
   await page.waitForSelector('[data-plans]');
 }
 
+/** 作戦の画面が落ち着くまで待つ、いちばん長い時間（ミリ秒）。 */
+const SETTLE_MS = 5000;
+/** 並びの絵・作戦の板・出走表の場所（ブラウザの中で、同じ瞬間に読む。別々に読むと、落ち着く途中のかみ合わない値になる）。上から順に1画面に入っていれば ok。 */
+function stacked(): { ok: boolean; at: number[] } {
+  const [picture, sides, entries] = ['[data-stage][data-shot="lanes"] canvas', '[data-sides]', '[data-entries]'].map((x) =>
+    document.querySelector(x)?.getBoundingClientRect(),
+  );
+  if (!picture || !sides || !entries) return { ok: false, at: [] };
+  const screen = Math.min(entries.top, innerHeight);
+  return {
+    ok: scrollY === 0 && picture.top >= 0 && picture.bottom <= sides.top && sides.bottom <= screen,
+    at: [picture.top, picture.bottom, sides.top, sides.bottom, screen],
+  };
+}
+
 /** 作戦の画面: 並びの絵 → 出走表と作戦の板 → くわしい出走表 の順に、絵と、板の「走る」までが1画面に入る（D440・D443）。 */
 export async function lanesAbove(page: Page): Promise<void> {
-  await page.waitForFunction(() => scrollY === 0);
-  const [picture, sides, entries] = await Promise.all(
-    ['[data-stage][data-shot="lanes"] canvas', '[data-sides]', '[data-entries]'].map((x) => page.locator(x).boundingBox()),
-  );
-  assert.ok(picture && sides && entries, '相手の並びの絵か、作戦のボタンか、出走表がない');
-  assert.ok(picture.y >= 0 && picture.y + picture.height <= sides.y, '相手の並びの絵が、作戦のボタンの上にない');
-  assert.ok(sides.y + sides.height <= Math.min(entries.y, page.viewportSize()?.height ?? 0), '作戦のボタンが、画面の中に見えていない');
+  await page.waitForFunction(`(${stacked.toString()})().ok`, undefined, { timeout: SETTLE_MS }).catch(async () => {
+    const { at } = await page.evaluate(stacked);
+    assert.fail(`並びの絵・作戦の板・出走表が、上から順に1画面に入っていない（絵の上・下、板の上・下、画面の下）: ${at.join(', ')}`);
+  });
 }
 
 /** 列を押すと、自分の行がそこへ動くだけで、出走しない。「走る」の場所も変わらない（D443）。 */
@@ -178,6 +191,7 @@ async function planFlow(width: number): Promise<void> {
   await clearOfNetBar(page);
   await movesTo(page);
   await runFrom(page, 'front');
+  await raceFits(page, false);
   await toResult(page);
   assert.equal(await page.locator('[data-boost]').count(), 1, '結果に、チャンスで伸びたことが出ない');
   await noOverflow(page, `札で走った結果（${String(width)}px）`);

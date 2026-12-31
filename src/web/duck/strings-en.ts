@@ -1244,6 +1244,7 @@ export const EN: Record<string, string> = {
   今日: 'Today',
   引退カードを見る: 'See the retirement card',
   読み当てと引退カードへ: 'Reads and retirement card',
+  引退式へ: 'Farewell',
   '{n}戦目を走る': 'Run race {n}',
   '今日の1戦は走りました。また明日': "Today's race is done. See you tomorrow",
   休んだ日の1戦を取り戻す: 'Make up a missed race',

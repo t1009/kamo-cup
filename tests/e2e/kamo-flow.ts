@@ -989,7 +989,7 @@ async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void
   await page.click('[data-skip]');
   await page.waitForSelector('[data-next]');
   await day.result?.(page, width);
-  assert.match((await page.textContent('[data-next]')) ?? '', /読み当てと引退カードへ/, 'KAMO CUP のあとに引退にならない');
+  assert.match((await page.textContent('[data-next]')) ?? '', /引退式へ/, 'KAMO CUP のあとに引退にならない');
   assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', new RegExp(`^${cup} 結果`), 'KAMO CUP の結果の見出しに格がついている');
   await noOverflow(page, `KAMO CUP の結果（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/kamocup-result-${width}.png`, fullPage: true });

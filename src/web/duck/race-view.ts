@@ -1,5 +1,5 @@
 /**
- * カモのレースを canvas で再生する（中継の絵）。192×112 ドットに描き、表示は整数倍に拡大する。
+ * カモのレースを canvas で再生する（中継の絵）。横 192 ドットほど・縦 112 ドットから上（画面の空きで決まる。race-screen.ts）に描き、表示は整数倍に拡大する。
  * - コースの区間（陸・水・空）の並びと長さに合わせて景色を変える。境目には岸・水しぶき・羽。
  * - 天気: 晴れは太陽、雨は雨粒と暗い空、風は飛ぶ木の葉。
  * - 先頭を追うカメラ、画面の外のカモの矢印、自分のカモの▼、くせと天気のハプニングの絵、ゴール前のスロー、写真判定、紙吹雪。
@@ -24,6 +24,9 @@ import { LANE_COLOR, duckCanvas, laneInk, type Frame } from './look.ts';
 /** 既定の横幅（ドット）。画面が狭いときは width で変える（どのスマホでも2倍以上で映すため）。 */
 export const VIEW_W = 192;
 export const VIEW_H = 112;
+/** 高さ VIEW_H の絵での、雨粒と木の葉の数（高い絵では、同じ濃さになるまで増やす）。 */
+const RAIN = 70;
+const LEAVES = 14;
 /** ゴール前の寄りで、争っているカモを囲む枠（絵の半分の広さ。実際に映る広さより狭くして、固まっているときだけ寄る）のはしに残すすきま（カモの絵の幅と高さのぶん。ドット）と、カメラの追いかけの速さ（1コマで差の何割）。D219 */
 const ZOOM_MARGIN_X = 28;
 const ZOOM_MARGIN_Y = 24;
@@ -32,10 +35,23 @@ const ZOOM_EASE = 0.3;
 const AWAKE_ZOOM = 2;
 /** カモの絵（16ドット）の左上から、体のまんなかまで（ドット）と、走る位置の印から体のまんなかまで。 */
 const BODY = { half: 8, back: 6, down: 7 } as const;
-const LANE_TOP = 16;
+export const LANE_TOP = 16;
 /** 6羽までのレーンの高さ（6羽をこえたら細くする）。 */
 const LANE_H_BASE = 16;
+/** 絵が高いときの、いちばん広いレーンの高さ。 */
+export const LANE_H_MAX = 24;
+/** 羽数が少なくても、レーンはこの数があるものとして分ける。 */
+export const LANES_MIN = 6;
+/** いちばん外のレーンのカモの高さ（16ドットと、水の区間で下がる分）。 */
+const LAST_LANE = 17;
 const START_X = 40;
+
+/** 絵の高さと、レーンの数から決まる、レーン1つの高さ。いちばん外のカモが、下で切れない高さにする（8羽で足が切れていた。D136）。 */
+export function laneHeight(height: number, lanes: number): number {
+  const room = height - LANE_TOP;
+  const fits = Math.min(Math.floor(room / lanes), Math.floor((room - LAST_LANE) / (lanes - 1)));
+  return Math.min(LANE_H_MAX, lanes <= LANES_MIN ? Math.max(LANE_H_BASE, fits) : fits);
+}
 
 /** 区間の境目（岸）の線の、まんなかから端までの幅（ドット）。 */
 const BANK_DOTS = 2;
@@ -62,6 +78,8 @@ export interface PlayOptions {
   colors: Record<string, string>;
   /** 絵の横幅（ドット）。省略すると VIEW_W。 */
   width?: number;
+  /** 絵の高さ（ドット。偶数）。省略すると VIEW_H。高いほど、カモの縦の間が広がる（D446）。 */
+  height?: number;
   /** 1ドットを何画素で見せるか（整数。寄るときは、これより1画素大きくする。D424）。省略すると 2。 */
   scale?: number;
   /** 再生の速さ（1 = 実時間）。 */
@@ -100,14 +118,15 @@ function hash2(x: number, y: number): number {
 export function playRace(o: PlayOptions): { stop: () => void } {
   const out = o.canvas.getContext('2d')!;
   const W = o.width ?? VIEW_W;
+  const H = o.height ?? VIEW_H;
   const dot = o.scale ?? 2;
   o.canvas.width = W * dot;
-  o.canvas.height = VIEW_H * dot;
+  o.canvas.height = H * dot;
   out.imageSmoothingEnabled = false;
   // 絵はいったん裏の画用紙に描き、カメラの大きさに合わせて映す
   const buf = document.createElement('canvas');
   buf.width = W;
-  buf.height = VIEW_H;
+  buf.height = H;
   const ctx = buf.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
   const C = o.colors;
@@ -122,10 +141,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const step = 1 / playRate(course);
   const FINISH_X = Math.round(START_X + RACE_LEN * PX);
   const n = o.field.length;
-  // 6羽をこえるとき（毎晩21時の KAMO CUP は10羽まで。D125）は、レーンを細くして同じ高さに収める（少し重なって、団子で走る絵になる）
-  const laneCount = Math.max(6, ...o.field.map((e) => e.lane));
-  // いちばん外のレーンのカモ（16ドット。水の区間では2ドット下がる）が、下で切れない高さにする（8羽で足が切れていた。D136）
-  const LANE_H = laneCount <= 6 ? LANE_H_BASE : Math.min(Math.floor((VIEW_H - LANE_TOP) / laneCount), Math.floor((VIEW_H - LANE_TOP - 17) / (laneCount - 1)));
+  // レーンの幅は、絵の高さと羽数（12羽まで）から決める。低い絵に多く並ぶときは、少し重なる
+  const laneCount = Math.max(LANES_MIN, ...o.field.map((e) => e.lane));
+  const LANE_H = laneHeight(H, laneCount);
   const lastTick = track.length - 1;
   // フリーレーン（D156）: 毎 tick の横の位置（0 がラチ沿い＝いちばん上のレーン）。なければ枠のレーン
   const latTrack = o.result.lat ?? [];
@@ -340,20 +358,20 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       }
       if (wx % 8 === 0) rect(sx, LANE_TOP - 4, 1, 4, 'bark');
       put(sx, LANE_TOP - 3, 'bark');
-      rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, rain ? 'bark' : 'wood');
-      for (let y = LANE_TOP + 1; y < VIEW_H; y += 3) if (hash2(wx, y) > 0.93) put(sx, y, rain ? 'sea' : 'bark');
+      rect(sx, LANE_TOP, 1, H - LANE_TOP, rain ? 'bark' : 'wood');
+      for (let y = LANE_TOP + 1; y < H; y += 3) if (hash2(wx, y) > 0.93) put(sx, y, rain ? 'sea' : 'bark');
       // コースの状態（D161）: ぬかるんだ陸に水たまり（重は多く、やや重は少し）
       if (o.going && o.going !== 'ryo') {
         const th = o.going === 'omo' ? 0.82 : 0.92;
-        for (let y = LANE_TOP + 2; y < VIEW_H - 1; y += 5) if (hash2(Math.floor(wx / 4), y) > th) put(sx, y, (wx + y) % 3 ? 'sea' : 'sky');
+        for (let y = LANE_TOP + 2; y < H - 1; y += 5) if (hash2(Math.floor(wx / 4), y) > th) put(sx, y, (wx + y) % 3 ? 'sea' : 'sky');
       }
     } else if (kind === 'swim') {
       // 水: 空・葦・池・コースロープの浮き・蓮の葉
       rect(sx, 0, 1, 16, skyBody);
       const reed = hash2(Math.floor(cam * 0.6 + sx), 2);
       if (reed > 0.55) rect(sx, 16 - Math.floor(3 + reed * 8), 1, Math.floor(3 + reed * 8), reed > 0.8 ? 'leaf' : 'moss');
-      rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'sea');
-      for (let y = LANE_TOP + 2; y < VIEW_H; y += 2) if ((wx + y * 5 + Math.floor(t * 3)) % (rain ? 9 : 23) === 0) put(sx, y, rain ? 'white' : 'sky');
+      rect(sx, LANE_TOP, 1, H - LANE_TOP, 'sea');
+      for (let y = LANE_TOP + 2; y < H; y += 2) if ((wx + y * 5 + Math.floor(t * 3)) % (rain ? 9 : 23) === 0) put(sx, y, rain ? 'white' : 'sky');
       // 草の飾りは、レーンがふつうの高さのときだけ（細いと下のレーンにはみ出す）
       for (let k = 0; k < (LANE_H >= LANE_H_BASE ? laneCount : 0); k++) {
         if (hash2(Math.floor(wx / 9), 20 + k) > 0.9) {
@@ -364,7 +382,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       }
     } else {
       // 空: 上は濃い空（レーンの区切りの線は引かない。D194）
-      rect(sx, 0, 1, VIEW_H, skyBody);
+      rect(sx, 0, 1, H, skyBody);
       rect(sx, 0, 1, 6, skyTop);
     }
   };
@@ -377,13 +395,13 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       column(sx, wx, kind, t);
       // 区間の境目（岸・水面）
       for (const b of bounds.slice(0, -1)) {
-        if (Math.abs(p - b) * PX < BANK_DOTS) for (let y = LANE_TOP; y < VIEW_H; y += 1) put(sx, y, (y >> 1) % 2 ? 'cream' : 'white');
+        if (Math.abs(p - b) * PX < BANK_DOTS) for (let y = LANE_TOP; y < H; y += 1) put(sx, y, (y >> 1) % 2 ? 'cream' : 'white');
       }
-      if (Math.abs(wx - START_X) < 1) rect(sx, LANE_TOP, 1, VIEW_H - LANE_TOP, 'white');
+      if (Math.abs(wx - START_X) < 1) rect(sx, LANE_TOP, 1, H - LANE_TOP, 'white');
       // ゴール（市松模様）
       if (wx >= FINISH_X && wx < FINISH_X + 3) {
-        for (let y = LANE_TOP; y < VIEW_H; y += 2) put(sx, y + ((wx - FINISH_X) % 2 ? 1 : 0), 'ink');
-        for (let y = LANE_TOP; y < VIEW_H; y += 2) put(sx, y + ((wx - FINISH_X) % 2 ? 0 : 1), 'white');
+        for (let y = LANE_TOP; y < H; y += 2) put(sx, y + ((wx - FINISH_X) % 2 ? 1 : 0), 'ink');
+        for (let y = LANE_TOP; y < H; y += 2) put(sx, y + ((wx - FINISH_X) % 2 ? 0 : 1), 'white');
       }
       if (wx === FINISH_X + 1) rect(sx, 0, 1, LANE_TOP, 'ink');
     }
@@ -396,7 +414,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         if (sx < -20 || sx > W) continue;
         const under = (Math.round(cam) + sx + 8 - START_X) / PX;
         if (under < 0 || under > RACE_LEN || kindAt(course, under) !== 'fly') continue;
-        drawSprite(kumo, sx, LANE_TOP + Math.floor(hash2(c, 3) * (VIEW_H - LANE_TOP - 8)));
+        drawSprite(kumo, sx, LANE_TOP + Math.floor(hash2(c, 3) * (H - LANE_TOP - 8)));
       }
     }
     // 晴れの太陽
@@ -412,9 +430,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   /** 雨粒・風の木の葉（画面の前に重ねる）。 */
   const drawWeather = (t: number) => {
     if (rain) {
-      for (let k = 0; k < 70; k++) {
+      for (let k = 0; k < Math.round((RAIN * H) / VIEW_H); k++) {
         const x = Math.floor(hash2(k, 40) * W + t * 5 - cam * 0.2) % W;
-        const y = Math.floor(hash2(k, 41) * VIEW_H + t * 14) % VIEW_H;
+        const y = Math.floor(hash2(k, 41) * H + t * 14) % H;
         const xx = (x + W) % W;
         // 雨は斜めの3ドットの筋（白い点だと雪に見えた。D260。レビューの「雨が雪に見える」）
         put(xx, y, 'sky');
@@ -423,9 +441,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       }
     }
     if (wind) {
-      for (let k = 0; k < 14; k++) {
+      for (let k = 0; k < Math.round((LEAVES * H) / VIEW_H); k++) {
         const x = ((Math.floor(hash2(k, 50) * W * 2 - t * 6) % W) + W) % W;
-        const y = Math.floor(hash2(k, 51) * VIEW_H + Math.sin(t / 3 + k) * 3);
+        const y = Math.floor(hash2(k, 51) * H + Math.sin(t / 3 + k) * 3);
         put(x, y, k % 2 ? 'leaf' : 'orange');
         put(x + 1, y, k % 2 ? 'moss' : 'yellow');
       }
@@ -438,7 +456,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     const span = W + STREAK.len * 2;
     for (let k = 0; k < Math.round(STREAK.few + (STREAK.many - STREAK.few) * near * near); k++) {
       const x = ((Math.floor(hash2(k, 60) * span * 3 - cam * STREAK.flow) % span) + span) % span;
-      const y = LANE_TOP + 3 + Math.floor(hash2(k, Math.floor((hash2(k, 60) * span * 3 - cam * STREAK.flow) / span)) * (VIEW_H - LANE_TOP - 4));
+      const y = LANE_TOP + 3 + Math.floor(hash2(k, Math.floor((hash2(k, 60) * span * 3 - cam * STREAK.flow) / span)) * (H - LANE_TOP - 4));
       const dots = Math.round(STREAK.len * (0.4 + 0.6 * near) * (0.6 + 0.4 * hash2(k, 62)));
       const sx = x - STREAK.len;
       const under = kindAt(course, Math.max(0, Math.min(RACE_LEN - 0.01, (Math.round(cam) + sx - START_X) / PX)));
@@ -623,7 +641,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       o.onShot?.(tag);
     }
     const focus = shot ? at(shot.i) : goalZoom;
-    return focus && closeUp(focus, W, VIEW_H, dot);
+    return focus && closeUp(focus, W, H, dot);
   };
 
   const frame = (now: number) => {
@@ -676,7 +694,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       // 入らない（内と外に分かれた）・争う相手がいない・自分のカモが争いの外のときは、寄らない（引きの絵のまま、全員が見える）
       const main = meIdx >= 0 ? meIdx : byPos[0]!;
       const pts = ps.map((_, i) => ({ x: sx(i), y: sy(i) }));
-      const box = zoomOff ? null : goalZoomBox(pts, byPos, main, W / 2 - ZOOM_MARGIN_X, VIEW_H / 2 - ZOOM_MARGIN_Y);
+      const box = zoomOff ? null : goalZoomBox(pts, byPos, main, W / 2 - ZOOM_MARGIN_X, H / 2 - ZOOM_MARGIN_Y);
       // 一度寄ってから離れたら、そのレースはもう寄らない（枠のふちで、寄ったり離れたりをくり返さないように）
       if (!box && zoom) zoomOff = true;
       if (box) {
@@ -709,14 +727,14 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     // 覚醒で時間が止まっているあいだは、自分のカモに寄った絵（2倍で切り取るので、左上の4分の1に描く）
     if (awakeSince !== null && now < awakeSince + AWAKE_STOP_MS) {
       const { look, lane } = o.field[meIdx]!;
-      const close = { x: Math.floor(W / 4) - 11, y: 13 };
-      drawAwakening(ctx, C, [W, VIEW_H], { look, lane, frame: 'run1', ...close }, (now - awakeSince) / AWAKE_STOP_MS, still);
+      const close = { x: Math.floor(W / 4) - 11, y: Math.floor(H / 4) - 15 };
+      drawAwakening(ctx, C, [W, H], { look, lane, frame: 'run1', ...close }, (now - awakeSince) / AWAKE_STOP_MS, still);
       view = { dot: dot * AWAKE_ZOOM, left: 0, top: 0 };
       lastMine = close;
     }
     // カメラの大きさで映す（1ドットは、いつも整数の画素）
     const { dot: size, left, top } = view ?? { dot, left: 0, top: 0 };
-    out.drawImage(buf, left, top, W * size, VIEW_H * size);
+    out.drawImage(buf, left, top, W * size, H * size);
     // 自分のカモが映っている場所（引きの絵のドットで数えたもの）を canvas に書く（D341。ロング動画の道具が、自分のカモを追って切り出す。変わったときだけ書く）
     const seen = lastMine && { x: (lastMine.x * size + left) / dot, y: (lastMine.y * size + top) / dot };
     const mineAt = seen ? `${Math.round(seen.x)},${Math.round(seen.y)}` : '';

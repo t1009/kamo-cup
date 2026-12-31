@@ -40,10 +40,18 @@ interface FieldBoard {
 /** 絵の、左から何番目の列を走るか。 */
 export const columnOf = (tactic: Tactic | undefined): number => LEFT_TO_RIGHT.indexOf(sideOf(tactic));
 
+/** 英字の幅（全角を1とした割合）。 */
+const HALF_WIDTH = 0.6;
+/** 名前の長さ（全角で数えた字数。英字は半分ほど）。列に入るいちばん大きい字を、CSS で決めるため（D446）。 */
+function nameLength(name: string): number {
+  const wide = name.replaceAll(/[ -ÿ]/g, '').length;
+  return Math.ceil(wide + (name.length - wide) * HALF_WIDTH);
+}
+
 /** 1羽の行。 */
 function rowHtml({ name, lane, isPlayer, mark, odds }: FieldEntry): string {
   const numbers = odds === null ? '' : `<span class="fb-mark">${mark}</span><span class="fb-odds dot">${odds.toFixed(1)}${tr('倍')}</span>`;
-  return `<span class="fb-row${isPlayer ? ' me' : ''}" data-lane="${String(lane)}"${isPlayer ? ' data-me' : ''}>${laneChip(lane)}<span class="fb-name">${esc(name)}</span>${numbers}</span>`;
+  return `<span class="fb-row${isPlayer ? ' me' : ''}" data-lane="${String(lane)}"${isPlayer ? ' data-me' : ''}>${laneChip(lane)}<span class="fb-name" style="--len:${String(nameLength(name))}">${esc(name)}</span>${numbers}</span>`;
 }
 
 /** 板（HTML）。大逃げは、条件がそろった日だけ、列の下に「チャンス」で足す。 */
@@ -66,8 +74,8 @@ export function fieldBoardHtml({ entries, choices, tactic, rules, course, lean, 
   const kind = `${rows >= TIGHT_ROWS ? ' tight' : ''}${entries.some((x) => x.odds !== null) ? '' : ' plain'}`;
   return `<section class="field-board${kind}" data-sides style="--rows:${String(rows)}"><div class="fb-course">${course}</div>
     <div class="fb-cols" data-side-board role="group" aria-label="${tr('どこを走る？')}">${LEFT_TO_RIGHT.map((side, k) => column(side, k)).join('')}</div>${dash}
-    <div class="small center err" role="alert" data-go-err></div><p class="fb-note"><b class="dot" data-side-name>${tr('どこを走る？')}</b> <span data-side-note aria-live="polite">${tr('押すと、そこへ動く')}</span></p>${lean}${risk}
-    <button type="button" class="go dot" data-race-go>${tr('走る')}</button></section>`;
+    <div class="small center err" role="alert" data-go-err></div><p class="fb-note"><b class="dot" data-side-name>${tr('どこを走る？')}</b> <span data-side-note aria-live="polite">${tr('押すと、そこへ動く')}</span></p>${lean}
+    <div class="fb-dock">${risk}<button type="button" class="go dot" data-race-go>${tr('走る')}</button></div></section>`;
 }
 
 /** 出走を送っているあいだは、板のボタンを押せなくする（送ったあとに列をかえると、走る作戦と絵がくいちがう）。 */

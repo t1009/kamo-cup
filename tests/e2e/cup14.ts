@@ -10,6 +10,7 @@ import { DERBY_CUP, isDerby } from '../../src/core/duckyoung.ts';
 import { addClock, jstDay, noOverflow, runFrom, toNextMorning } from './kit.ts';
 import { clearOfNetBar, lanesAbove } from './plan19.ts';
 import { toSec, totalsVisible } from './race-clock.ts';
+import { raceFits, SMALL_SCREEN, warnShown } from './race-fit.ts';
 
 /** KAMO CUP の通し（kamoCupFlow）を試す日: そこへの進め方と、その日だけの確かめ。 */
 export interface CupDay {
@@ -55,6 +56,8 @@ async function cup14Card(page: Page, width: number): Promise<void> {
 
 /** 画面の高さ（ブラウザの帯が出ているスマホ。12羽でも「走る」まで1画面に入ることを見る。D443）。 */
 const LOW_SCREEN = 664;
+/** 小さいスマホの幅。 */
+const SMALL_WIDTH = 320;
 
 /** 札 → 出走表のあとにどこを走るかを選んで「走る」を押すと、出走する（D397・D443）。 */
 async function startByCard(page: Page): Promise<void> {
@@ -66,7 +69,11 @@ async function startByCard(page: Page): Promise<void> {
   await clearOfNetBar(page);
   assert.match((await page.textContent('[data-sides] [data-final]')) ?? '', /勝っても負けても引退/, '「走る」の上に、引退の知らせがない');
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/cup14-sides-${String(page.viewportSize()?.width)}.png` });
+  // 小さいスマホ（320×568）でも、引退の予告と「走る」が見え、レースは「結果へ」まで画面に入る（D446）
+  if (page.viewportSize()!.width === SMALL_WIDTH) await page.setViewportSize({ width: SMALL_WIDTH, height: SMALL_SCREEN });
+  await warnShown(page);
   await runFrom(page, 'middle');
+  await raceFits(page, true);
 }
 
 /** 結果: 合計のタイムが「54.6」か「1:05.0」の形で、着順どおりに並び、表が画面からはみ出さない。 */

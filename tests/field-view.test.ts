@@ -68,3 +68,14 @@ describe('出走表と「どこを走る？」の板（D443）', () => {
     for (const text of ['走る', 'くわしい出走表', '押すと、そこへ動く']) expect(toEnglish(text), text).not.toMatch(/[ぁ-ん一-龠]/);
   });
 });
+
+describe('相手の名前の大きさ（D446）', () => {
+  it('名前の長さ（全角で数えた字数）を渡して、列に入るいちばん大きい字にする。英字は、半分ほどに数える', () => {
+    const names = board({ entries: ENTRIES.map((x, k) => ({ ...x, name: k === 0 ? 'カシューナッツ' : 'Thunder' })) });
+    expect(column(names, 2)).toContain('style="--len:7"');
+    expect(column(names, 1)).toContain('style="--len:5"');
+  });
+  it('引退の予告は、「走る」といっしょに画面の下にとまる', () => {
+    expect(board({ risk: '<div data-risk></div>' })).toMatch(/<div class="fb-dock"><div data-risk><\/div>\s*<button[^>]*data-race-go/);
+  });
+});

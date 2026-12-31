@@ -18,6 +18,8 @@ const STEP_IN = 8;
 const FOOT = 4;
 /** 並びごとの、左右へのずらし方（あいた幅に対する割合。左寄りと右寄りを、かわるがわる）。 */
 const LEANS = [1 / 5, 4 / 5];
+/** 相手が1羽だけの列で、その相手がいる深さ（いちばん奥が 0、手前が 1）。 */
+const FAR = 0.45;
 /** 自分の頭の上の、赤い印の高さ。 */
 export const MARK = 8;
 
@@ -63,10 +65,23 @@ function rowsOf(count: number, across: number, maxRows: number): number[] {
 /** 横の並びのあいだの長さ（left は、並びを除いた残り）。入りきらないとき（残りが負）は、負の長さで均等に重ね、奥と手前のはしは守る。 */
 const betweenOf = (left: number, rows: number): number => (left < 0 ? left / Math.max(1, rows - 1) : left / rows);
 
+/** 相手1羽と自分の場所。並べると列のはしに寄るので、相手は列のまんなかあたり、自分はそのすぐ手前に、少しだけ横へずらす（D446）。 */
+function pairPlaces(left: number, { size, inner, start, depth }: { size: number; inner: number; start: number; depth: number }): { x: number; y: number }[] {
+  const lean = Math.min((inner - size) / 2, size / 4);
+  const middle = left + (inner - size) / 2;
+  const near = start + depth - size;
+  const far = Math.min(start + (depth - size) * FAR, near - size - MARK);
+  return [
+    { x: Math.floor(middle - lean), y: Math.floor(far) },
+    { x: Math.floor(middle + lean), y: near },
+  ];
+}
+
 /** カモの count 羽を、side の列（0 が後ろ・1 がまんなか・2 が前）に、奥から手前へ並べる場所。最後の1羽が、いちばん手前。 */
 export function lanePlaces(count: number, side: number, area: Size, layout: LaneLayout): { x: number; y: number }[] {
   const { size, inner, start, depth, across, rows: maxRows } = roomOf(area, layout);
   const left = Math.floor((area.width / 3) * side) + 1;
+  if (count === 2 && maxRows > 1) return pairPlaces(left, { size, inner, start, depth });
   const rows = rowsOf(count, across, maxRows);
   const free = depth - rows.length * size;
   // いちばん手前の並びの上には、自分の赤い印の分を空ける。残りは、並びのあいだに同じだけ分ける

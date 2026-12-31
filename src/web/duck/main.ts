@@ -40,7 +40,7 @@ import { bakeHtml, surpriseHtml } from './wonder-view.ts';
 import { showAwakeCut, showCut } from './cut-in.ts';
 import { isSurprise } from '../../core/duckwonder.ts';
 import { eventSfx } from './talkqueue.ts';
-import { captionHtml, runCaption, showShot } from './caption.ts';
+import { runCaption, showShot } from './caption.ts';
 import { laneChip } from './lane-chip.ts';
 import {
   GOING_LABEL,
@@ -173,8 +173,9 @@ import { addDay, addRaised, addSeen, emptyAlbum, mergeAlbum, parseAlbum, streak,
 import { LOOK_KINDS, lookNo } from '../../core/ducklooks.ts';
 import wordsJson from '../../../content/words.json';
 import { duckSvg, lookName, type Frame } from './look.ts';
-import { VIEW_H, playRace } from './race-view.ts';
-import { barHtml, bindBar, guideOn, setBarTitle } from './bar-view.ts';
+import { playRace } from './race-view.ts';
+import { courseLabel, fitRace, raceHtml, speedLabel } from './race-screen.ts';
+import { barHtml, bindBar, guide, guideOn, setBarTitle } from './bar-view.ts';
 import { bubbleHtml, bubbleText, endSky, MOOD_HEAT, setBubble, stageHtml, startStage, warnBubbleHtml, whoHtml } from './scene-view.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { EGG_SCALE } from './egg-scale.ts';
@@ -1281,12 +1282,6 @@ interface Wallet {
   recent: { kind: string; ref: string; amount: number; note: string | null; at: string }[];
 }
 let wallet: Wallet | null = null;
-
-/**
- * 画面の説明の1行（D230。持ち主の「画面の説明をはっきりわかるように」「画面説明のON/OFFはあるといい」）。
- * いつも描き、OFF のときは body の印（no-guide）で隠す（切りかえても画面を描き直さない）。ja は日本語の文（英語は辞書から）。
- */
-const guide = (ja: string): string => `<div class="guide-line" data-guide>${px('kuma', 1)}<span>${tr(ja)}</span></div>`;
 
 /** 出走表の近走（D253。最近の3戦の着順。新しい順。1着は黄色の字）。 */
 function recentHtml(recent: readonly number[]): string {
@@ -2881,20 +2876,9 @@ interface RaceCtx {
 /** レースの画面。決まった結果をアニメで見せ、実況を添える。 */
 function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const { scale, width } = raceView();
-  mount(
-    `
-    <div class="hud">
-      <div class="hud-title dot">${esc(rc.title)}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}<div class="shot-tag dot hide" data-shot aria-hidden="true"></div></div>
-      ${courseBar(rc.course, true)}
-      <div class="order" data-order></div>
-    </div>
-    <div class="race-wrap"><canvas data-canvas style="width:${width * scale}px;height:${VIEW_H * scale}px"></canvas>
-      <div class="photo dot hide" data-photo>${tr('写真判定')}</div><div class="cut-in dot hide" data-cut></div><div class="ahead dot hide" data-ahead aria-live="off"></div></div>
-    ${captionHtml()}
-    ${guide('レースを見よう。「結果へ」でとばせます')}
-    <div class="btns"><button class="btn dot" data-speed>${fast ? tr('ふつうの速さ') : tr('2倍で見る')}</button><button class="btn dot" data-skip>${tr('結果へ')}</button></div>`,
-    'race',
-  );
+  const races = rc.outcome?.career.races.length ?? 0;
+  mount(raceHtml({ course: rc.course, weather: weatherTag(rc.weather), width, scale, races, fast }), 'race', rc.title);
+  const { canvas, height } = fitRace(app, field.length, scale);
   const shotTag = app.querySelector<HTMLElement>('[data-shot]')!;
   const orderEl = app.querySelector<HTMLElement>('[data-order]')!;
   const marker = app.querySelector<HTMLElement>('[data-marker]')!;
@@ -2911,7 +2895,8 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     else resultScreen(field, result, rc);
   };
   const play = playRace({
-    canvas: app.querySelector('[data-canvas]')!,
+    canvas,
+    height,
     // 絵だけ、自分のカモを着せ替える（D214。結果の計算は field のまま）
     field: field.map((e) => (e.isPlayer ? { ...e, look: myLook(e.look) } : e)),
     result,
@@ -2979,7 +2964,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   sfx('start');
   app.querySelector('[data-speed]')!.addEventListener('click', (ev) => {
     fast = !fast;
-    (ev.target as HTMLElement).textContent = fast ? tr('ふつうの速さ') : tr('2倍で見る');
+    (ev.target as HTMLElement).textContent = speedLabel(fast);
   });
   app.querySelector('[data-skip]')!.addEventListener('click', done);
 }
@@ -3162,7 +3147,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>
     ${demo ? '' : moreHtml(moreLines.join(''))}${demo ? '' : betText}
     ${rc.outcome && !retiredNow ? tomorrowLine(rc.outcome.career) : ''}
-    <div class="go-dock"><button class="go dot" data-next>${demo ? tr('卵にもどる') : retiredNow ? tr('読み当てと引退カードへ') : tr('次へ')}</button></div>`,
+    <div class="go-dock"><button class="go dot" data-next>${demo ? tr('卵にもどる') : retiredNow ? tr('引退式へ') : tr('次へ')}</button></div>`,
     'home',
     `${rc.title} ${tr('結果')}`,
   );
@@ -3867,8 +3852,6 @@ async function request<T>(path: string, body: unknown): Promise<T> {
 
 /** コースを名前から引く（知らない名前なら最初のコース）。 */
 const courseOf = (id: string): Course => courseById(id) ?? ALL_COURSES[0]!;
-/** コースの名前と全長（D293。「公園の池コース 360m」）。 */
-const courseLabel = (c: Course): string => `${tr(c.name)} ${courseLength(c)}m`;
 
 /** コースの状態の札（D161。良なら出さない）。 */
 function goingTag(g: Going | undefined): string {

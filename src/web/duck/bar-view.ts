@@ -30,6 +30,9 @@ export function guideOn(): boolean {
   }
 }
 
+/** 画面の説明の1行（クマのひとこと。メニューの「説明」で消せる。D230）。いつも描き、OFF のときは body の印（no-guide）で隠す（切りかえても画面を描き直さない）。ja は日本語の文（英語は辞書から）。 */
+export const guide = (ja: string): string => `<div class="guide-line" data-guide>${px('kuma', 1)}<span>${tr(ja)}</span></div>`;
+
 /** BGM のボタンの中身（音符のドット絵。切っているときは灰色。D195）。 */
 const musicIcon = (): string => `${px('icon-ongaku', 2, { gray: !musicEnabled() })}<span>BGM ${musicEnabled() ? 'ON' : 'OFF'}</span>`;
 /** 効果音のボタンの中身（スピーカーのドット絵。切っているときは、音の波のないスピーカー。D195）。 */
@@ -67,13 +70,15 @@ export function barHtml({ title, pt, fresh, trial }: BarState): string {
 
 /** 上の帯のボタンを、動くようにする。 */
 export function bindBar(root: HTMLElement, act: { home: () => void; shop: () => void }): void {
-  const [music, effects, both, guide] = ['[data-bgm]', '[data-se]', '[data-sound]', '[data-guide-toggle]'].map((x) => root.querySelector<HTMLButtonElement>(x));
+  const [music, effects, both, guideButton] = ['[data-bgm]', '[data-se]', '[data-sound]', '[data-guide-toggle]'].map((x) =>
+    root.querySelector<HTMLButtonElement>(x),
+  );
   const refresh = (): void => {
     for (const [button, on, body] of [
       [music, musicEnabled(), musicIcon()],
       [effects, soundOn(), seIcon()],
       [both, anySound(), speaker()],
-      [guide, guideOn(), guideIcon()],
+      [guideButton, guideOn(), guideIcon()],
     ] as const) {
       if (!button) continue;
       button.setAttribute('aria-pressed', String(on));
@@ -99,7 +104,7 @@ export function bindBar(root: HTMLElement, act: { home: () => void; shop: () => 
     refresh();
   });
   // 画面の説明の ON/OFF（D230）
-  guide?.addEventListener('click', () => {
+  guideButton?.addEventListener('click', () => {
     guideOff = guideOn();
     remember('kamo_guide', guideOff ? '0' : '1');
     document.body.classList.toggle('no-guide', !guideOn());
