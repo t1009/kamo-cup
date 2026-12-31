@@ -8,8 +8,11 @@ import { arrowHtml } from './arrow.ts';
 import { t as tr } from './i18n.ts';
 import { TRUST_MAX } from '../../core/duckmemo.ts';
 import {
+  DAY_OUT_PLACE,
   FOOD_LABEL,
   MOTIVATION_LABEL,
+  outStreakNeed,
+  outStreakOf,
   retireRisk,
   sulkOdds,
   TRAINING_LABEL,
@@ -98,6 +101,14 @@ export function nextRiskText(risk: ReturnType<typeof retireRisk>): string {
   if (!risk) return '';
   if (risk.kind === 'last') return tr('次が、最後のレース');
   return risk.from === 2 ? tr('次に勝てなければ、引退') : tr('次も{p}着以下なら、引退', { p: risk.from });
+}
+
+/** 4着以下を数えはじめたこと（D454。レビューの「4着で数え始めたと言わず、次で急に『次も4着以下なら、引退』」）。数えるのは、いちばん強い時期を過ぎてから。次も4着以下なら引退の日は、別の1行（nextRiskText）が言うので空。6着以下の予告の日は、ならべて言う。 */
+export function outCountText(c: Career, risk: ReturnType<typeof retireRisk>): string {
+  const need = outStreakNeed(c);
+  const told = risk !== null && (risk.kind === 'last' || risk.from <= DAY_OUT_PLACE);
+  if (told || need === 0 || outStreakOf(c) !== 1) return '';
+  return tr('{p}着以下が、あと{n}回続くと引退', { p: DAY_OUT_PLACE, n: need - 1 });
 }
 
 /** 引退の予告の1行の形（HTML）。札のボタンの中にも入るので、span で書く。 */

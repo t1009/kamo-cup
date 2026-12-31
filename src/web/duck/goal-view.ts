@@ -54,14 +54,11 @@ export function goalStripHtml({ course, polish, show }: Goal): string {
   return `<div class="goal-strip goal-now" data-goal>${headHtml(tr('今日の G1'), courseBar(course) + count)}</div>`;
 }
 
-/** 仕上げの説明の1行。札が画面に収まるように、札の下に出す（D441）。仕上げを始めたら、しまう（D440）。 */
+/** 仕上げの説明の1行。札が画面に収まるように、札の下に出す（D441）。仕上げを始めたら、しまう（D440）。そろったあとも出さない（D454）。 */
 export function goalNoteHtml({ course, polish, show }: Goal): string {
-  if (!show || (polish > 0 && polish < POLISH.max)) return '';
+  if (!show || polish > 0) return '';
   const sections = SECTIONS.filter((s) => runsIn(course, s)).map((s) => tr(SECTION_LABEL[s]));
-  const note =
-    polish < POLISH.max
-      ? tr('{s}をきたえるたびに、G1 で速くなる（{n}回まで）', { s: sections.join(tr('か')), n: POLISH.max })
-      : tr('仕上げはじゅうぶん。あとは、苦手をきたえよう');
+  const note = tr('{s}をきたえるたびに、G1 で速くなる（{n}回まで）', { s: sections.join(tr('か')), n: POLISH.max });
   return `<p class="small goal-note" data-goal-note>${note}</p>`;
 }
 

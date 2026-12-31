@@ -67,7 +67,8 @@ export async function titleStats(ctx: GameCtx, playerId: string): Promise<TitleS
   for (const r of runs) {
     const strip = JSON.parse(r.strip) as { stage: string; place: number }[];
     s.wins += strip.filter((x) => x.place === 1).length;
-    if (strip.some((x) => x.stage !== 'maiden') || r.end_reason === 'kanso') s.reachedL++;
+    // 未勝利を抜けるのは、1勝したとき。格上挑戦で L を走っただけでは数えない（D454）
+    if (strip.some((x) => x.place === 1) || r.end_reason === 'kanso') s.reachedL++;
     s.gradedWins += strip.filter((x) => (x.stage === 'junkessho' || x.stage === 'g2') && x.place === 1).length;
     if (strip.some((x) => x.stage === 'kessho')) s.g1Runs++;
     s.g1Wins += strip.filter((x) => x.stage === 'kessho' && x.place === 1).length;

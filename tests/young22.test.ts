@@ -119,6 +119,8 @@ describe('引退の決まり（D402）', () => {
     const twice = advance(once, race('yosen', 6), false);
     expect(twice.stage).toBe('retired');
     expect(retireNote(twice)).toBe('6着以下が2回続いたので、このレースで引退です');
+    // 4着以下の3回目でもあるなら、予告（「4着以下なら、引退」）と同じわけを言う（D454）
+    expect(retireNote({ ...twice, outRun: 3 })).toBe('4着以下が3回続いたので、このレースで引退です');
   });
   it('未勝利のうちは、6着が続いても引退しない', () => {
     expect(runAll(duckOf('bansei'), times(4, 'maiden', 6)).stage).toBe('maiden');

@@ -78,11 +78,11 @@ export interface Nest {
   chosen: boolean;
 }
 
-/** 選んだ卵の1行（卵の上に出す）。得意な区間が今日の G1 のコース g1 に出ないなら、そのことも言う（D453）。 */
+/** 選んだ卵の1行（卵の上に出す）。だれが残した卵かも言う（D454。昨日のカモと、今日の卵がつながって見える）。得意な区間が今日の G1 のコース g1 に出ないなら、そのことも言う（D453）。 */
 export function eggLine(egg: NestEgg | null, g1: Course): string {
   if (!egg) return tr('ふつうの卵：何が得意かは、走ってのおたのしみ');
   const s = tr(SECTION_LABEL[egg.section]);
-  const best = tr('{egg}：{s}がいちばん得意', { egg: eggName(egg), s });
+  const best = tr('{name}が残した{egg}：{s}がいちばん得意', { name: egg.name, egg: eggName(egg), s });
   return runsIn(g1, egg.section) ? best : `${best}${tr('。でも、今日の G1 に、{s}はない', { s })}`;
 }
 

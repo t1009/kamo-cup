@@ -6,11 +6,12 @@ import { courseLength, type Course } from '../../core/duckcourse.ts';
 import { guide } from './bar-view.ts';
 import { captionHtml } from './caption.ts';
 import { courseBar } from './goal-view.ts';
-import { t as tr } from './i18n.ts';
+import { lang, t as tr } from './i18n.ts';
+import { ordinal } from './trx.ts';
 import { LANE_H_MAX, LANE_TOP, LANES_MIN, VIEW_H } from './race-view.ts';
 
-/** 「レースを見よう」の案内を出す、はじめの戦数（1羽ごとに数える。見物は 0 戦なので、いつも出る）。 */
-const GUIDE_RACES = 3;
+/** 「レースを見よう」の案内を出す、はじめの戦数（1羽ごとに数える。見物は 0 戦なので、いつも出る。ボタンと同じ話なので、1戦目だけ。D454）。 */
+const GUIDE_RACES = 1;
 /** ボタンの下に残すすきま（px。ボタンの影の分もふくむ）。 */
 const UNDER = 14;
 
@@ -26,6 +27,15 @@ interface RaceScreen {
 
 /** コースの名前と長さ。 */
 export const courseLabel = (course: Course): string => `${tr(course.name)} ${String(courseLength(course))}m`;
+
+/** 順位の帯の、自分の番号の下の言葉: 1戦目は「あなた」、2戦目からは、数えなくても分かるように何番手か（at は 0 が先頭。D454）。 */
+export function meLabel(at: number, races: number): string {
+  if (races <= GUIDE_RACES) return tr('あなた');
+  return at === 0 ? tr('先頭') : tr('{n}番手', { n: lang === 'en' ? ordinal(at + 1) : at + 1 });
+}
+
+/** その言葉の札（HTML）。 */
+export const meTag = (at: number, races: number): string => `<span class="you dot nobr">${meLabel(at, races)}</span>`;
 
 /** 速さのボタンの言葉（いま2倍で見ていれば、ふつうに戻す）。 */
 export const speedLabel = (fast: boolean): string => (fast ? tr('ふつうの速さ') : tr('2倍で見る'));

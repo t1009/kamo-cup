@@ -66,10 +66,12 @@ export function splitRisks(risks: readonly string[]): { warn: string; own: strin
 
 /** 予告のあるチャンスの日の、伸びのメーターの段（「きたえる」のチャンスと同じ。倍率は5倍でも、もう得意な区間は伸びにくいので、実際に伸びる量は「きたえる」のふつうの日（2段）とチャンスの日（4段）のあいだの上のほう。D434）。 */
 const TOLD_LEVEL = 4;
-/** 伸びる区間と、その大きさのメーター（「＋陸」とメーター）。 */
+/** 伸びる区間。「勝ちにいく」と「格上に挑む」は、いつも同じ伸びなので、棒を出さずに文で言う（勝ちやすさの目盛りとまぎれた。D454）。 */
 function growHtml({ card, told = false }: CardParts, chance: boolean): string {
   // 「きたえる」がここに来るのは、版24までの卵だけ（版25からは、区間のボタンに出す）
   const level = told ? TOLD_LEVEL : growLevel(card.plan, chance, AIM_RULES - 1);
+  const text = tr(told ? '{s}が大きく伸びる' : '{s}が伸びる', { s: tr(SECTION_LABEL[card.training]) });
+  if (card.plan !== 'drill') return `<span class="pc-grow" data-grow="${String(level)}">${text}</span>`;
   return `<span class="pc-grow" data-grow="${String(level)}"><b class="dot">＋${tr(SECTION_LABEL[card.training])}</b>${growMeter(level, 2)}</span>`;
 }
 
@@ -92,12 +94,12 @@ function cardHtml(parts: CardParts, event: Practice | null, goal: Goal | null): 
   const rest = tiredNote(card.plan, fatigue);
   const restHtml = rest ? `<span class="pc-note">${tr(rest)}</span>` : '';
   // 強敵のいる G1 の札は、疲れのかわりに名前（1行に入れる。D441）
-  const notes = (aims ? '' : growHtml(parts, chance)) + (favorite || restHtml);
+  const notes = aims ? favorite : growHtml(parts, chance) + (favorite || restHtml);
   const [open, close] = aims ? ['div', 'div'] : ['button type="button"', 'button'];
   return `<${open} class="plan-card ${card.plan}" data-plan="${card.plan}">
     <span class="pc-icon">${px(PLAN_ICON[card.plan], ICON_SCALE)}</span><span class="pc-body"><span class="pc-head"><b class="dot">${planName(card)}</b>${tag}${bars ? barsHtml(bars) : ''}</span>
     <span class="pc-race">${head}${course}</span>${aims}
-    <span class="pc-gain"><span class="dot" data-gain>${gainText(parts)}</span>${star}</span>
+    <span class="pc-gain"><span class="dot" data-gain>${gainText(parts)}</span>${star}${aims ? restHtml : ''}</span>
     <span class="pc-notes small">${notes}</span>${risk}</span></${close}>`;
 }
 

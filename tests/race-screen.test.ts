@@ -1,9 +1,9 @@
 /**
- * レースの画面の並び（D446）のテスト: 絵を空いている分だけ高くする・カモの間が広がる・題はレースの名前・案内ははじめの3戦だけ。
+ * レースの画面の並び（D446）のテスト: 絵を空いている分だけ高くする・カモの間が広がる・題はレースの名前・案内は1戦目だけ。
  */
 import { describe, expect, it } from 'vitest';
 import { COURSES } from '../src/core/duckcourse.ts';
-import { raceHeight, raceHtml } from '../src/web/duck/race-screen.ts';
+import { meLabel, raceHeight, raceHtml } from '../src/web/duck/race-screen.ts';
 import { laneHeight, VIEW_H } from '../src/web/duck/race-view.ts';
 
 /** カモの絵の1辺（ドット）。 */
@@ -36,8 +36,14 @@ describe('レースの絵の高さ（D446）', () => {
 });
 
 describe('レースの画面の並び（D446）', () => {
-  it('「レースを見よう」の案内は、そのカモのはじめの3戦だけ', () => {
-    expect([1, 3, 4, 20].map((races) => html(races).includes('data-guide'))).toEqual([true, true, false, false]);
+  it('「レースを見よう」の案内は、そのカモの1戦目だけ（D454）', () => {
+    expect([1, 2, 3, 20].map((races) => html(races).includes('data-guide'))).toEqual([true, false, false, false]);
+  });
+
+  it('順位の帯の自分の番号の下に、1戦目は「あなた」、2戦目からは何番手かを出す（D454）', () => {
+    expect(meLabel(4, 1)).toBe('あなた');
+    expect(meLabel(4, 2)).toBe('5番手');
+    expect(meLabel(0, 9)).toBe('先頭');
   });
 
   it('コースの名前と長さ・天気・2つのボタンがある', () => {

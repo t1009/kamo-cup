@@ -109,11 +109,11 @@ describe('札の見せ方', () => {
     expect(html).toContain('aria-label="勝ちやすさ 4/5"');
     expect(html).not.toMatch(GONE);
   });
-  it('疲れが抜けることは、札に書く（「きたえる」には、何も書かない）', () => {
+  it('疲れが抜けることは、札に書く（「きたえる」には、もっと疲れること。D454）', () => {
     const c = duck('yosen', ['drill']);
     const html = (plan: Plan): string => planCardsHtml([parts(c, plan, { fatigue: 2 })], null);
     expect([html('win'), html('up')].map((x) => /疲れが(?:全部|少し)抜ける/.exec(x)?.[0])).toEqual(['疲れが全部抜ける', '疲れが少し抜ける']);
-    expect(html('drill')).not.toContain('疲れ');
+    expect(html('drill')).toContain('もっと疲れる');
   });
   it('遊び方に、目盛りの読み方がある。英語もある', () => {
     expect(howPlan(false, SIDE_RULES)).toContain('「勝ちやすさ」');

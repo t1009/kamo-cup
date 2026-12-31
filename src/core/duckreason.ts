@@ -31,7 +31,7 @@ import { CAUSE, FACT, OUTCLASSED, PACE_MISS, SLOWED_BY, STORY, STRONG_HEAD, TIP,
 import { sprintHold } from './duckpace.ts';
 import { SIDE_RULES, STAMINA_RULES } from './duckrules.ts';
 import { sideLevel, type Suit } from './ducklean.ts';
-import { paceLine } from './duckside.ts';
+import { paceLine, sideOf } from './duckside.ts';
 import { isCloser, isFront } from './ducktactic.ts';
 
 /** 出走したカモの中で、よかった・ふつう・悪かった。 */
@@ -74,6 +74,10 @@ export interface PlaceReason {
   pace: Pace;
   /** 走るところと性格の読み合いの決まりか（版31から）。 */
   sided: boolean;
+  /** 選んだ作戦を忘れて、ちがうところを走ったか（D454）。 */
+  forgot?: boolean;
+  /** 走るところを選ばない1戦目か（D454）。 */
+  debut?: boolean;
   /** 短い距離のハイペースで、前が残った割合（0〜1。D425）。 */
   hold: number;
   /** スタミナのふりかえり（なければ空）。 */
@@ -120,6 +124,10 @@ export interface ReasonMore {
   good?: readonly Section[];
   /** 成長の型が読めていて、いちばん強い1戦だったか（D453）。 */
   peak?: boolean;
+  /** 1戦目だったか（D454）。走るところをまだ選んでいないので、その採点はせず、遅かった区間を言う。 */
+  debut?: boolean;
+  /** 何戦も走ったカモか（D454）。「これは運」を、もうくり返さない。 */
+  seasoned?: boolean;
 }
 /** 次も G1 のクラスで走るときの、カモのようす。 */
 interface G1Next {
@@ -220,7 +228,7 @@ function findCause(lost: Lost): CauseKey | undefined {
   const {
     result,
     me,
-    base: { tactic, stamina, suits },
+    base: { tactic, stamina, suits, forgot },
   } = lost;
   const mine = result.effects.filter((x) => x.i === me);
   if (mine.some((x) => x.kind === 'trip')) return 'trip';
@@ -228,8 +236,8 @@ function findCause(lost: Lost): CauseKey | undefined {
   const late = result.events.some((x) => x.i === me && x.text.includes(LATE_TALK));
   if (late && sectionLevel(lost, 0) !== 'good') return 'late';
   if (tactic === 'bad') {
-    if (suits === -1) return ranInstead(result, me) ? 'forgotSuit' : 'unsuited';
-    return ranInstead(result, me) ? 'forgot' : 'tactic';
+    if (suits === -1) return forgot ? 'forgotSuit' : 'unsuited';
+    return forgot ? 'forgot' : 'tactic';
   }
   if ((result.spentAt?.[me] ?? -1) >= 0) return 'faded';
   if (!stamina.includes(UNSPENT_TALK)) return undefined;
@@ -275,11 +283,12 @@ function slowestStep({ result, me, course, training, more }: Lost, story?: Story
   if (more.risk === 'lose') return { text: TIP.risky };
   if (more.risk === 'last' || !result.splits) return undefined;
   const ranks = sectionRanks({ splits: result.splits }, me, course);
-  const told = more.g1 ? gapSection(story) : undefined;
+  const told = more.g1 || more.debut ? gapSection(story) : undefined;
   const section = told ?? worstSection(ranks);
   const rank = section ? (ranks[SECTIONS.indexOf(section)] ?? 0) : 0;
   if (!section || rank <= 1) return undefined;
   if (more.g1) return g1Step(more.g1, more, { section, rank }, told !== undefined);
+  if (more.debut) return { text: told ? TIP.drillOnly : TIP.drill, section, rank };
   if (more.good?.includes(section)) return undefined;
   return { text: training && trainedSection(training) === section ? TIP.avoid : TIP.train, section, rank };
 }
@@ -360,16 +369,16 @@ const headOf = (power: ReasonRank): string => (power.level === 'good' ? STRONG_H
 
 /** 力も調子も悪くないのに負けたときの、レースの中のわけ（転んだ・作戦・最後の直線）。なければ undefined。 */
 function causeReason(lost: Lost): Found | undefined {
-  const { result, me, base } = lost;
+  const { result, me, base, more } = lost;
   const { power, form, pace, seed } = base;
   if (power.level === 'bad' || form.level === 'bad') return undefined;
   const cause = findCause(lost);
   if (!cause) return undefined;
   const key = causeTip(cause, base);
-  const train = key === 'keep' && power.level !== 'good' ? slowestStep(lost) : undefined;
+  const train = key === 'keep' && (more.debut || power.level !== 'good') ? slowestStep(lost) : undefined;
   return {
     fact: headOf(power) + pick([CAUSE[cause], ...causeDetail(cause, result, me, pace)], seed),
-    tip: train ?? { text: TIP[key] },
+    tip: train ?? (key === 'accident' && more.seasoned ? undefined : { text: TIP[key] }),
   };
 }
 
@@ -409,23 +418,34 @@ function peakStory(lost: Lost): Story {
   return story ? { ...story, text: PEAK_STORY[story.text]! } : { text: FACT.peakLost, words: {} };
 }
 
+/** レースで起きたことから1つ選ぶ。力の話をする日は undefined。1戦目は、見たままのこと（どこで離されたか）が言えるなら、力の話より先に言う（D454）。 */
+function seenStory(lost: Lost, short: Story | undefined): Story | undefined {
+  const all = [short, ...storiesOf(lost)];
+  const known = lost.more.debut ? all.filter((x) => x !== undefined) : [];
+  return pick(known.length > 0 ? known : all, lost.base.seed);
+}
+
+/** 運の悪さで負けたわけ。1戦目は、運だけだと次に何をすればいいか分からないので、伸ばせる区間を言う（D454）。 */
+function luckReason(lost: Lost, key: FactKey, peak: Story | undefined): Found {
+  const said = peak ? { fact: peak.text, words: peak.words } : { fact: FACT[key] };
+  return { ...said, tip: (lost.more.debut ? slowestStep(lost) : undefined) ?? { text: TIP.luck } };
+}
+
 /** 力と調子からのわけ。調子のせいでなければ、レースで起きたことからも選ぶ（D400）。 */
 function stateReason(lost: Lost): Found {
   const { result, me, base, more } = lost;
-  const { power, form, seed } = base;
+  const { power, form } = base;
   const place = levelOf(result.order.indexOf(me) + 1, base.size);
   const plain = (power.level === 'bad' ? undefined : formFact(lost)) ?? loseFact(power.level, form.level, place);
   const key = plain === 'upForm' && byPolish(lost) ? 'upPolish' : luckFact(plain, base);
   const direct = LUCK_FACTS.has(key) ? 'luck' : DIRECT_TIP[key];
   const peak = more.peak ? peakStory(lost) : undefined;
-  if (direct) {
-    // きたえた疲れ・やる気の低さは、いちばん強い日でも、そのことを言う
-    const said = direct === 'luck' && peak ? { fact: peak.text, words: peak.words } : { fact: FACT[key] };
-    return { ...said, tip: { text: TIP[direct === 'rest' ? restTip(more) : direct] } };
-  }
+  if (direct === 'luck') return luckReason(lost, key, peak);
+  // きたえた疲れ・やる気の低さは、いちばん強い日でも、そのことを言う
+  if (direct) return { fact: FACT[key], tip: { text: TIP[direct === 'rest' ? restTip(more) : direct] } };
   const short = staminaStory(lost);
-  const story = peak ?? pick([short, ...storiesOf(lost)], seed);
-  const tip = (TRAIN_FACTS.has(key) ? slowestStep(lost, story) : undefined) ?? { text: TIP.keep };
+  const story = peak ?? seenStory(lost, short);
+  const tip = (more.debut || TRAIN_FACTS.has(key) ? slowestStep(lost, story) : undefined) ?? { text: TIP.keep };
   const next = story && story === short && base.staminaGrows ? { text: TIP.stamina } : tip;
   return story ? { fact: story.text, words: story.words, tip: next } : { fact: FACT[key], tip };
 }
@@ -473,7 +493,7 @@ function wonReason(result: ReasonResult, polished: boolean, key: FactKey): strin
 
 /** 次の一手を、選び方の採点にする（走るところと性格の読み合いがある、3枚の札の日だけ。D450）。 */
 function graded(found: Found, { field, result, me, course, more, base }: Lost): Found {
-  if (!more.plan || !base.sided || !found.tip) return found;
+  if (!more.plan || more.debut || !base.sided || !found.tip) return found;
   const { ran, pace, power } = base;
   const text = choiceTip(found.tip.text, {
     plan: more.plan,
@@ -484,7 +504,7 @@ function graded(found: Found, { field, result, me, course, more, base }: Lost): 
     lengthM: courseLength(course),
     fronts: field.filter((duck, i) => isFront(ranInstead(result, i) ?? duck.tactic)).length,
     line: paceLine(more.rules ?? 0, field.length),
-    forgot: ranInstead(result, me) !== undefined,
+    forgot: base.forgot ?? false,
     // 前か後ろを走ったレースでは、合ったかどうかが「くわしく」で分かる
     leanKnown: (more.leanKnown ?? false) || base.suits !== undefined,
     walled: (result.walled?.[me] ?? 0) > 0,
@@ -499,6 +519,12 @@ function graded(found: Found, { field, result, me, course, more, base }: Lost): 
   // 次がかならず最後のレースなら、「この調子で」「力をつけるだけ」とは言わない
   if (more.risk === 'last' && NO_ADVICE.has(text ?? found.tip.text)) return { ...found, tip: undefined };
   return text === undefined ? found : { ...found, tip: { text } };
+}
+
+/** 選んだ作戦を忘れて、ちがうところを走ったか。走るところを選ぶ日（sided）は、選んだ作戦と同じところなら、忘れたうちに入れない（「後ろから」の2つの作戦が入れかわっただけ。D454）。 */
+function ranElsewhere(field: readonly Entrant[], result: ReasonResult, me: number, sided: boolean): boolean {
+  const ran = ranInstead(result, me);
+  return ran !== undefined && !(sided && sideOf(ran) === sideOf(field[me]?.tactic));
 }
 
 /** 自分（出走表の me 番目）の着順のわけ。training は、このレースの前の調教。 */
@@ -537,6 +563,8 @@ export function placeReason(
     ...tacticRow(result, me, { place, ran, level: run.level }),
     ...('suits' in run ? { suits: run.suits } : {}),
     sided,
+    forgot: ranElsewhere(field, result, me, sided),
+    debut: more.debut ?? false,
     ran,
     pace,
     hold,

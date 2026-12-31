@@ -12,12 +12,12 @@ const STEP_NAME = ['', '疲れぎみ', 'くたくた'];
 const STEP_SAY = ['', 'ちょっと、疲れたな', 'もう、くたくた…'];
 /** 疲れていても、やる気があるときのひとこと（となりの火が大きいのに、疲れたとだけ言うと食いちがって見えた。D449）。 */
 const STEP_EAGER = ['', '疲れたけど、走る！', 'くたくたでも、走る！'];
-/** 疲れている日の、札のひとこと（「きたえる」では抜けないので、空）。 */
-const RESTS: Record<Plan, string> = { win: '疲れが全部抜ける', up: '疲れが少し抜ける', drill: '' };
+/** 疲れている日の、札のひとこと（「きたえる」にも、もっと疲れることを言う。D454）。 */
+const RESTS: Record<Plan, string> = { win: '疲れが全部抜ける', up: '疲れが少し抜ける', drill: 'もっと疲れる' };
 
 /** 疲れているときの、カモのひとこと（日本語。元気なら空）。mood は、いまのやる気。 */
 export const tiredSay = (level: number, mood: Motivation = 0): string => (mood > 0 ? STEP_EAGER : STEP_SAY)[tiredStep(level)] ?? '';
-/** 札のひとこと（日本語。元気な日と「きたえる」は空）。 */
+/** 札のひとこと（日本語。元気な日は空）。 */
 export const tiredNote = (plan: Plan, level: number): string => (level > 0 ? RESTS[plan] : '');
 
 /** 札で「抜ける」と言う疲れの数。走ったら引退する1戦（KAMO CUP・KAMO DERBY・20戦目）では、抜けても次がないので 0。 */

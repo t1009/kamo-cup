@@ -197,7 +197,7 @@ describe('画面（版25）', () => {
     expect(strip(0)).not.toContain('G1 で速くなる');
     expect(note(0)).toContain('G1 で速くなる');
     expect(note(1)).toBe('');
-    expect(note(3)).toMatch(/仕上げはじゅうぶん/);
+    expect(note(3)).toBe('');
   });
 
   it('前の決まりの卵には、帯もボタンも出さない。今日・明日の G1 も、版25の日だけ', () => {

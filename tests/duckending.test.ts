@@ -87,6 +87,41 @@ describe('思い出の行を、そのカモだけの場面に（D286。持ち主
     expect(m.at(-1)).toMatchObject({ key: 'races', n: 4, wins: 3 });
   });
 
+  it('G1 を勝てなかったカモは、いちばん惜しかった G1 を、最後のほうで言う（D454）', () => {
+    const races = [
+      rec('maiden', 1, { margin: 0.9 }),
+      rec('yosen', 1, { margin: 0.05 }),
+      rec('kessho', 3, { margin: 0.2, title: 1 }),
+      rec('kessho', 5, { margin: 0.1, title: 2 }),
+      rec('g2', 6, { margin: 0.5 }),
+    ];
+    const m = careerMemories({ ...newCareer('2026-11-23', 'mem8'), races });
+    expect(m.at(-2)).toMatchObject({ key: 'g1close', n: 4, place: 5, title: 2, margin: 0.1 });
+    // 行の数は増やさない（見せ場は1つに減らす）
+    expect(m.filter((x) => ['bigWin', 'photoWin', 'streak'].includes(x.key))).toHaveLength(1);
+    expect(keys([rec('maiden', 1), rec('kessho', 1, { margin: 0.1 }), rec('kessho', 5, { margin: 0.1 })])).not.toContain('g1close');
+    expect(keys([rec('maiden', 1), rec('kessho', 5)])).not.toContain('g1close');
+  });
+
+  it('惜しかった G1 を、クチバシ差の2着の行と、2回言わない（D454）', () => {
+    const said = keys([rec('maiden', 1), rec('kessho', 2, { margin: 0.02 }), rec('kessho', 4, { margin: 0.3 })]);
+    expect(said).toContain('photoLoss');
+    expect(said).not.toContain('g1close');
+    // 見せ場が多くて、クチバシ差の行が選ばれない日も、惜しかった G1 は残る
+    const busy = [rec('maiden', 1), rec('yosen', 1, { margin: 2 }), rec('junkessho', 1, { margin: 2, firstRank: 9 }), rec('kessho', 2, { margin: 0.02 })];
+    expect(keys(busy).filter((k) => k === 'photoLoss' || k === 'g1close')).toHaveLength(1);
+  });
+
+  it('大きく離された G1 は、惜しかったとは言わず、見せ場を減らさない（D454）', () => {
+    const won = [rec('maiden', 1), rec('yosen', 1, { margin: 2 }), rec('junkessho', 1, { margin: 0.01 })];
+    expect(keys([...won, rec('kessho', 8, { margin: 1.2 })])).not.toContain('g1close');
+    expect(keys([...won, rec('kessho', 4, { margin: 0.2 })])).toContain('g1close');
+  });
+  it('クチバシ差の2着が2回あっても、1行だけ言う（D454）', () => {
+    const said = keys([rec('maiden', 1), rec('kessho', 2, { margin: 0.03 }), rec('kessho', 2, { margin: 0.01 })]);
+    expect(said.filter((k) => k === 'photoLoss')).toHaveLength(1);
+  });
+
   it('見せ場には、何戦目か（とレース名の番号）を持たせる', () => {
     const m = careerMemories({ ...newCareer('2026-11-23', 'mem7'), races: [rec('maiden', 3), rec('yosen', 1, { margin: 1.2, title: 7 })] });
     expect(m.find((x) => x.key === 'bigWin')).toMatchObject({ n: 2, stage: 'yosen', title: 7, margin: 1.2 });

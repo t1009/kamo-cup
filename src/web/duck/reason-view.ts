@@ -5,7 +5,8 @@ import { clockText, clockTotal } from '../../core/duckclock.ts';
 import { paceReview } from '../../core/duckpace.ts';
 import { MOTIVATION_LABEL, SECTION_LABEL, sectionOrder, TACTIC_LABEL, TRAINING_LABEL, type Course } from '../../core/duckrace.ts';
 import type { FormPart, NextStep, PlaceReason, ReasonLevel, ReasonRank } from '../../core/duckreason.ts';
-import { LESSONS, PLAN_TIPS, STRONG_HEAD, vary } from '../../core/duckreasonwords.ts';
+import { CAUSE, CHOICE, LESSONS, PLAN_TIPS, STRONG_HEAD, TIP, vary } from '../../core/duckreasonwords.ts';
+import { sideOf } from '../../core/duckside.ts';
 import { esc, px } from '../ui.ts';
 import { lang, t as tr } from './i18n.ts';
 import { recall, remember } from './store.ts';
@@ -44,7 +45,20 @@ interface ReasonView {
   planned?: boolean;
   /** 次で引退になりうるときの1行（なければ空）。 */
   risk?: string;
+  /** G1 の1着に近づいたときの1行（なければ空。D454）。 */
+  closer?: string;
 }
+
+/** どこを走ったかの言葉（出走前の「どこを走る？」の3つ）。 */
+function ranText({ ran, forgot, fact }: PlaceReason): string {
+  const place = { front: '前へ行った', back: '後ろから行った', middle: 'まんなかを走った' }[sideOf(ran)];
+  // わけの1行で、もう忘れたことを言った日は、くり返さない
+  return forgot && !FORGOT.some((x) => fact.includes(x)) ? tr('作戦を忘れて、{x}', { x: tr(place) }) : tr(place);
+}
+/** 作戦を忘れたことを言う、わけの1行。 */
+const FORGOT = [CAUSE.forgot, CAUSE.forgotSuit];
+/** 何も変えなくてよいときの一手（G1 の1着に近づいた日は、そのことだけを言う）。 */
+const CALM: ReadonlySet<string> = new Set([TIP.accident, TIP.luck, TIP.keep, CHOICE.right, CHOICE.rightLuck, CHOICE.rightWeak]);
 
 /**
  * 自分のタイムの1行（HTML。D414）。勝ったら2着との差、負けて上がったら1着との差も（ふつうの負けは、見出しに「1着まで あと」が出る）。
@@ -69,10 +83,13 @@ export function timeHtml(table: readonly (readonly number[])[], order: readonly 
 
 /** はじめに見せる枠（HTML）: わけの1行と、次の一手だけ（D400）。 */
 export function placeSummaryHtml(r: PlaceReason, view: ReasonView): string {
-  const tip =
-    r.tip && (!view.retired || LESSONS.has(r.tip.text)) ? `<div class="why-tip" data-why-tip>${stepText(r.tip, view.planned ?? false, r.seed)}</div>` : '';
+  const { closer = '' } = view;
+  const said = r.tip && (!view.retired || LESSONS.has(r.tip.text)) && !(closer && CALM.has(r.tip.text));
+  const tip = r.tip && said ? `<div class="why-tip" data-why-tip>${stepText(r.tip, view.planned ?? false, r.seed)}</div>` : '';
   const risk = view.risk ? `<div class="why-risk" data-next-risk>${view.risk}</div>` : '';
-  return `<section class="frame why" data-reason><h2>${tr('{p}のわけ', { p: view.place })}</h2><div data-why-sum>${factText(r)}${tip}${risk}</div></section>`;
+  const near = closer ? `<div class="why-tip" data-closer>${closer}</div>` : '';
+  const ran = r.sided && !r.debut ? `<span class="small muted why-ran" data-ran>${ranText(r)}</span>` : '';
+  return `<section class="frame why" data-reason><h2>${tr('{p}のわけ', { p: view.place })}${ran}</h2><div data-why-sum>${factText(r)}${near}${tip}${risk}</div></section>`;
 }
 
 /** 今日の出来のもとの名前（やる気は、段の名前も入れる）。 */

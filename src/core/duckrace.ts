@@ -202,8 +202,15 @@ export const KUSE_NOTE: Record<Kuse, string> = {
   kiokure: 'ほかのカモに並ばれると縮こまる',
   yosomi: 'ときどきよそ見をして遅れる',
 };
+/** 3枚の札の日（版19から）のくせの説明（D454）。エサも調教も自分で選ばないので、直し方の手がかりは、勝てば直る出遅れぐせだけ。 */
+const KUSE_BRIEF: Partial<Record<Kuse, string>> = {
+  deokure: '出だしが遅い。はじめて勝つと直る',
+  amegirai: '雨の日に遅い',
+  kiokure: 'ほかのカモに並ばれると遅い',
+};
 /** くせの効き目の説明（版3の出遅れぐせは、直り方も。D236）。 */
 export function kuseNote(k: Kuse, rules: number): string {
+  if (rules >= PLAN_RULES) return KUSE_BRIEF[k] ?? KUSE_NOTE[k];
   if (k === 'deokure' && rules >= DEOKURE_FIX_RULES) return '出だしが遅い（はじめて勝つか、ふれあう調教で直る）';
   // 版5（D277）: 直り方の手がかり（答えそのものは書かない）
   return rules >= FOOD_LIKE_RULES ? `${KUSE_NOTE[k]}（${KUSE_CURE_HINT[k]}）` : KUSE_NOTE[k];
@@ -2735,10 +2742,13 @@ export function careerRecord(c: { races: readonly RecordRace[] }): DuckRecord {
 /** 戦績に使う1戦（着順の帯のように、格・着順・レース名の番号だけでもよい）。 */
 type RecordRace = Pick<RaceRecord, 'stage' | 'place' | 'title'>;
 
+/** 英語の、数と名詞（1のときだけ単数。D454）。 */
+export const countOf = (n: number, noun: string): string => `${String(n)} ${noun}${n === 1 ? '' : 's'}`;
+
 /** 戦績を「何戦何勝」と「主な勝ち 〇〇」に分ける（D241。カードでは2行で書く。勝ちがなければ main は null）。en は英語。 */
 export function recordParts(c: { races: readonly RecordRace[] }, en = false): { head: string; main: string | null } {
   const { runs, wins, main } = careerRecord(c);
-  const head = en ? `${runs} starts, ${wins} wins` : `${runs}戦${wins}勝`;
+  const head = en ? `${countOf(runs, 'start')}, ${countOf(wins, 'win')}` : `${runs}戦${wins}勝`;
   if (!main) return { head, main: null };
   const name = raceTitle(main.stage, main.title, en) ?? (en && main.stage === 'maiden' ? 'Maiden race' : CLASS_LABEL[main.stage]);
   return { head, main: en ? `Best win: ${name}` : `主な勝ち ${name}` };
@@ -3355,8 +3365,9 @@ export function retireNote(c: Career): string {
     // 版30（D432）: 20戦目で G1 を勝って、KAMO CUP に出ずに引退した（自分で決めた引退）
     if (rulesOf(c) >= LAST_CUP_RULES && last.stage === 'kessho' && last.place === 1) return '';
     if (races.length >= DAY_RACES_MAX_V2) return `今日走れる${DAY_RACES_MAX_V2}戦に届いたので${tail}`;
-    if (gradedOutRun(races) >= GRADED_OUT_STREAK) return `${GRADED_WINNER_OUT_PLACE}着以下が${GRADED_OUT_STREAK}回続いたので${tail}`;
-    return (c.outRun ?? 0) >= OUT_RUN_NOTE ? `${DAY_OUT_PLACE}着以下が${OUT_RUN_NOTE}回続いたので${tail}` : '';
+    // 両方にあてはまる日は、予告（retireRisk。広いほうの「4着以下なら」）と同じわけを言う（D454）
+    if ((c.outRun ?? 0) >= OUT_RUN_NOTE) return `${DAY_OUT_PLACE}着以下が${OUT_RUN_NOTE}回続いたので${tail}`;
+    return gradedOutRun(races) >= GRADED_OUT_STREAK ? `${GRADED_WINNER_OUT_PLACE}着以下が${GRADED_OUT_STREAK}回続いたので${tail}` : '';
   }
   if (retireByResults(c)) {
     const need = gradedOutNeed(c.date);

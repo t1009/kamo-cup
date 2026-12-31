@@ -376,7 +376,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const reed = hash2(Math.floor(cam * 0.6 + sx), 2);
       if (reed > 0.55) rect(sx, 16 - Math.floor(3 + reed * 8), 1, Math.floor(3 + reed * 8), reed > 0.8 ? 'leaf' : 'moss');
       rect(sx, LANE_TOP, 1, H - LANE_TOP, 'sea');
-      for (let y = LANE_TOP + 2; y < H; y += 2) if ((wx + y * 5 + Math.floor(t * 3)) % (rain ? 9 : 23) === 0) put(sx, y, rain ? 'white' : 'sky');
+      for (let y = LANE_TOP + 2; y < H; y += 2) if ((wx + y * 5 + Math.floor(t * 3)) % (rain ? 17 : 23) === 0) put(sx, y, 'sky');
       // 草の飾りは、レーンがふつうの高さのときだけ（細いと下のレーンにはみ出す）
       for (let k = 0; k < (LANE_H >= LANE_H_BASE ? laneCount : 0); k++) {
         if (hash2(Math.floor(wx / 9), 20 + k) > 0.9) {

@@ -603,7 +603,8 @@ div.plan-card {
 .fb-name {
   /* 名前が欠けずに列に入る、いちばん大きい字（列の幅 100cqi から、番号とすきまの 25px（つめた板は 23px）を引き、文字の数で割る） */
   font-size: clamp(9px, (100cqi - 25.5px) / var(--len), 16px);
-  overflow: hidden;
+  /* 横だけ切る（縦も切ると、つめた行で英字の p や g の下が欠ける） */
+  overflow: clip visible;
   text-overflow: ellipsis;
 }
 .fb-mark {

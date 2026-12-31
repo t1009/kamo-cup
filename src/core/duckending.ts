@@ -18,7 +18,7 @@ export type ShineKey = 'comeback' | 'bigWin' | 'photoWin' | 'streak' | 'photoLos
 
 /** 思い出の1行（key で文を決める。n は何戦目・何着・何戦、label はクラスの名前。見せ場は、そのレースの格・名前の番号・着差など）。 */
 export interface Memory {
-  key: 'debut' | 'debutWin' | 'firstWin' | 'reach' | 'climb' | 'g1win' | 'races' | ShineKey;
+  key: 'debut' | 'debutWin' | 'firstWin' | 'reach' | 'climb' | 'g1close' | 'g1win' | 'races' | ShineKey;
   n?: number;
   label?: string;
   /** 初勝利の前に負けた数。 */
@@ -30,6 +30,8 @@ export interface Memory {
   title?: number;
   /** 着差（計算の秒。画面には duckclock.ts の clockSec を通して出す）。 */
   margin?: number;
+  /** 着順（勝てなかった G1）。 */
+  place?: number;
   /** 連勝の数。 */
   wins?: number;
   waza?: Waza;
@@ -56,7 +58,7 @@ function shineOf(key: ShineKey, i: number, r: RaceRecord, more: Partial<Memory> 
   return { n: i + 1, stage: r.stage, ...(r.title !== undefined ? { title: r.title } : {}), ...more, key };
 }
 
-/** 一生の見せ場の候補（種類ごとに1つ。上のクラスのレース・大きい差を選ぶ）。 */
+/** 一生の見せ場の候補（種類ごとに1つ。上のクラスのレース・大きい差を選ぶ）。*/
 function shines(races: readonly RaceRecord[]): Memory[] {
   const pick = new Map<ShineKey, { m: Memory; w: number }>();
   const offer = (m: Memory & { key: ShineKey }, w: number) => {
@@ -88,9 +90,23 @@ function shines(races: readonly RaceRecord[]): Memory[] {
   });
 }
 
+/** 惜しかった G1 とする、1着との差の上限（計算の秒。画面の時計で、およそ2秒）。 */
+const G1_NEAR_SEC = 0.35;
+/** 勝てなかったカモの、いちばん惜しかった G1（着差のいちばん小さいもの。勝ったか、出ていないか、大きく離されていればなし。D454）。 */
+function closeG1(races: readonly RaceRecord[]): Memory[] {
+  if (races.some((r) => r.stage === 'kessho' && r.place === 1)) return [];
+  const runs = races.flatMap((r, i) => (r.stage === 'kessho' && r.margin !== undefined ? [{ r, i, margin: r.margin }] : []));
+  const best = runs.toSorted((a, b) => a.margin - b.margin)[0];
+  if (!best || best.margin > G1_NEAR_SEC) return [];
+  const { r, i, margin } = best;
+  // クチバシ差の2着は、見せ場と同じ言い方にする（くやしい2着を、2行で言わない）
+  if (r.place === 2 && margin < PHOTO_SEC) return [shineOf('photoLoss', i, r, { margin })];
+  return [{ key: 'g1close', n: i + 1, stage: r.stage, place: r.place, margin, ...(r.title === undefined ? {} : { title: r.title }) }];
+}
+
 /**
  * 一生の思い出の行（上から順に、ふりかえる順）。D286: デビュー → 初勝利（連敗のあとなら、その数）→ 昇級（2つ以上はまとめて1行）→
- * 見せ場（差し切り・大差・クチバシ差・連勝・わざ・くせが直った から2つまで）→ G1 の勝ち → 走った数と勝った数。
+ * 見せ場（差し切り・大差・クチバシ差・連勝・わざ・くせが直った から2つまで）→ 勝てなかった G1 のうち、いちばん惜しかったもの（あれば、見せ場を1つ減らして、いつもここ。D454）→ G1 の勝ち → 走った数と勝った数。
  */
 export function careerMemories(c: Career): Memory[] {
   const out: Memory[] = [];
@@ -107,10 +123,14 @@ export function careerMemories(c: Career): Memory[] {
   }
   if (reach.length === 1) out.push({ key: 'reach', n: reach[0]!.n, label: reach[0]!.label });
   if (reach.length > 1) out.push({ key: 'climb', n: reach.at(-1)!.n, labels: reach.map((x) => x.label) });
+  // 惜しかった G1 を言うカモは、見せ場を1つ減らして、行の数をそろえる（D454。レビューの「お別れが前半の話で終わる」）
+  const near = closeG1(c.races);
   out.push(
     ...shines(c.races)
-      .slice(0, SHINE_MAX)
+      .filter((x) => x.key !== near[0]?.key)
+      .slice(0, SHINE_MAX - near.length)
       .sort((x, y) => (x.n ?? 0) - (y.n ?? 0)),
+    ...near,
   );
   if (c.races.some((r) => r.stage === 'kessho' && r.place === 1)) out.push({ key: 'g1win' });
   out.push({ key: 'races', n: c.races.length, wins: c.races.filter((r) => r.place === 1).length });

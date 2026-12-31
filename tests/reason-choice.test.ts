@@ -100,6 +100,17 @@ describe('走るところの採点', () => {
     expect(why({ quirk: FRONT, tactic: 'senko', fronts: 0, over }).tip).toEqual({ text: TIP.forgot });
     expect(why({ quirk: EITHER, tactic: 'senko', over: { ...over, ...WALLED } }).tip).toEqual({ text: TIP.forgot });
   });
+  it('忘れても、走るところが同じなら（後ろから → 後ろから）、忘れたとは言わない（D454）', () => {
+    const over = { forgot: [0], forgotAs: ['oikomi' as const] };
+    const same = why({ quirk: FRONT, tactic: 'sashi', over });
+    expect(same.forgot).toBe(false);
+    expect(same.tip).not.toEqual({ text: TIP.forgot });
+    expect(`${same.fact}${placeSummaryHtml(same, { place: '4着', retired: false, planned: true })}`).not.toContain('忘れ');
+    expect(why({ quirk: FRONT, tactic: 'senko', over }).forgot).toBe(true);
+  });
+  it('大差で負けた日に「届いたかも」と言わない。その日の並びでの、選び方だけを言う（D454）', () => {
+    for (const text of [CHOICE.slowFront, CHOICE.highBack]) expect(text).not.toMatch(/かも$/);
+  });
   it('性格がどちらでもなければ、前へ行くカモの数から言う', () => {
     expect(why({ quirk: EITHER, tactic: 'jizai', fronts: 0 }).tip).toEqual({ text: CHOICE.slowFront });
     expect(why({ quirk: EITHER, tactic: 'jizai', fronts: 3 }).tip).toEqual({ text: CHOICE.highBack });

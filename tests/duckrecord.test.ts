@@ -43,6 +43,6 @@ describe('カードの戦績（D241）', () => {
   it('戦績を「何戦何勝」と「主な勝ち」の2つに分ける（カードでは2行で書く）。着順の帯（レース名の番号つき）からも作れる', () => {
     expect(recordParts({ races: [{ stage: 'maiden', place: 1 }] })).toEqual({ head: '1戦1勝', main: '主な勝ち 未勝利戦' });
     expect(recordParts({ races: [{ stage: 'maiden', place: 2 }] })).toEqual({ head: '1戦0勝', main: null });
-    expect(recordParts({ races: [{ stage: 'maiden', place: 1 }] }, true)).toEqual({ head: '1 starts, 1 wins', main: 'Best win: Maiden race' });
+    expect(recordParts({ races: [{ stage: 'maiden', place: 1 }] }, true)).toEqual({ head: '1 start, 1 win', main: 'Best win: Maiden race' });
   });
 });

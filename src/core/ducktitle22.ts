@@ -157,7 +157,7 @@ const WORDS = {
     ['会心のカモ', 'Breakthrough Duck'],
   ],
   waza: [
-    ['わざのデパート', 'Skill Store'],
+    ['わざのデパート', 'Trick Collector'],
     ['わざ師', 'Trickster'],
   ],
   rivals: [

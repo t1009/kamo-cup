@@ -854,7 +854,7 @@ table.splits td.best {
 .ochip .you {
   font-size: 12px;
   color: var(--yellow);
-  margin-top: 2px;
+  margin-top: 5px;
 }
 .feel {
   grid-template-columns: auto 1fr;
@@ -990,7 +990,11 @@ details.tips[open] summary {
 }
 .egg-child {
   min-height: 24px;
+  padding-inline: 8px;
   text-align: center;
+  /* 2行になる幅では、言葉の切れ目で、同じくらいの長さに折る */
+  text-wrap: balance;
+  word-break: auto-phrase;
   color: var(--yellow);
 }
 /* 図鑑 */
@@ -1992,6 +1996,14 @@ a.go {
 .kuse-box .tag.kuse {
   margin-left: 0;
 }
+.kuse-good {
+  color: var(--yellow);
+  margin-top: 4px;
+}
+.why-ran {
+  margin-left: 12px;
+  font-weight: 400;
+}
 /* レース名（D116） */
 .race-name {
   display: block;
@@ -2876,8 +2888,8 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, .fb-dock, .race-btns) {
   display: inline-flex;
   flex-direction: column;
   gap: 4px;
-  margin: 16px 0 8px;
-  padding: 10px 18px;
+  margin: 12px 0 0;
+  padding: 6px 18px;
   border: 4px solid var(--red);
   color: var(--white);
   animation: end-stamp 0.4s steps(3) both;

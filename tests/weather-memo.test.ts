@@ -20,13 +20,17 @@ describe('天気の読み', () => {
   it('よい着順が続いた天気が2つあっても、「得意かも」は1つだけ。「得意」と言い切らない', () => {
     const said = text([...days('hare', [1, 1]), ...days('ame', [2, 2])]);
     expect(said).toContain('晴れ 得意かも');
-    expect(said).toContain('雨 ふつう');
+    expect(said).not.toContain('雨 ふつう');
+    // 1つに決まったら、ほかの天気を「まだ分からない（走るほど見えてきます）」に残さない
+    expect(said).not.toMatch(/まだ分からない：[^ ]*[雨風]/);
     expect(said).not.toMatch(/(晴れ|雨|風) 得意(?!かも)/);
   });
   it('同じくらいなら、まだ決めない', () => {
     expect(text([...days('hare', [2, 2]), ...days('ame', [2, 2])])).not.toContain('得意かも');
   });
-  it('負けが続いた天気も、苦手とは言わない', () => {
-    expect(text(days('kaze', [6, 6]))).toContain('風 ふつう');
+  it('負けが続いた天気も、苦手とも「ふつう」とも言わず、まだ分からないと言う（「ふつう」の32%が、本当は得意だった。D454）', () => {
+    const said = text(days('kaze', [6, 6]));
+    expect(said).not.toMatch(/風 (ふつう|苦手)/);
+    expect(said).toMatch(/まだ分からない：[^ ]*風/);
   });
 });

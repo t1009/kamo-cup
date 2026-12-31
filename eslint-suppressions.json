@@ -1634,9 +1634,6 @@
     "unicorn/prefer-query-selector": {
       "count": 1
     },
-    "unicorn/prefer-single-call": {
-      "count": 1
-    },
     "unicorn/prefer-spread": {
       "count": 1
     },

@@ -13,7 +13,7 @@ const who = (no: string, name: string): string => `#${no} ${name}`;
 /** 英語の序数の語尾（1〜3着。ほかは th）。 */
 const ORDINAL_SUFFIX: Partial<Record<number, string>> = { 1: 'st', 2: 'nd', 3: 'rd' };
 /** 着順を英語の序数に（1st・2nd・3rd・4th）。 */
-const ordinal = (n: number): string => `${n}${ORDINAL_SUFFIX[n] ?? 'th'}`;
+export const ordinal = (n: number): string => `${n}${ORDINAL_SUFFIX[n] ?? 'th'}`;
 
 /** 文の型と、英語の組み立て方。上から順に試す。 */
 const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
