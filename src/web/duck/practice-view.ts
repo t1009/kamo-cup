@@ -9,14 +9,15 @@ import { t as tr } from './i18n.ts';
 import { luckNews } from './luck-view.ts';
 import { wonderNews } from './wonder-view.ts';
 
-/** 結果のひとこと: 会心の調教（D294）・大化け・覚醒（D418）・コツの日・併せ鴨。どれでもなければ空。retired は、このレースで引退したか。 */
+/** 結果のひとこと: 会心の調教（D294）・大化け・覚醒（D418）・コツの日・併せ鴨。どれでもなければ空。retired は、このレースで引退したか、grown は、この1戦で区間ごとに上がった分。 */
 export function growthNews(
   last: Pick<RaceRecord, 'awake' | 'bake' | 'lucky' | 'training' | 'boost' | 'practice' | 'place' | 'firstRank'> | undefined,
   retired: boolean,
   rules: number,
+  grown: Record<Section, number>,
 ): string {
   if (!last) return '';
-  const wonder = rules >= SIDE_RULES ? wonderNews({ ...last, bake: undefined }, retired) + luckNews(last, retired) : wonderNews(last, retired);
+  const wonder = rules >= SIDE_RULES ? wonderNews({ ...last, bake: undefined }, retired, grown) + luckNews(last, retired) : wonderNews(last, retired, grown);
   if (!last.boost && !last.practice) return wonder;
   const t = tr(TRAINING_LABEL[last.training]);
   const s = last.training in SECTION_LABEL ? tr(SECTION_LABEL[last.training as Section]) : '';

@@ -9,7 +9,7 @@
 import { SECTIONS, type Section } from './duckcourse.ts';
 import type { NestEgg } from './ducknest.ts';
 import { hashSeed, rng } from './duckrng.ts';
-import { rulesFor, rulesOf, SIDE_RULES, WONDER_RULES } from './duckrules.ts';
+import { rulesFor, rulesOf, SIDE_RULES, TIRED_RULES, WONDER_RULES } from './duckrules.ts';
 
 /**
  * 覚醒: 起きるのは afterRaces 戦を走ったあとから。見込みは base ＋ 4着以下が続いた数×perLoss（max まで）。
@@ -54,6 +54,9 @@ export function awakens(c: Duck): boolean {
   if (rulesOf(c) < WONDER_RULES || c.races.length < AWAKE.afterRaces || c.races.some((r) => r.awake)) return false;
   return roll('awake', c) < Math.min(AWAKE.max, AWAKE.base + AWAKE.perLoss * losses(c.races));
 }
+
+/** 覚醒した1戦で、衰えないか（版33から。版32までは、衰えはじめたカモでは、覚醒の伸びが衰えで消えていた。D448）。 */
+export const staysYoung = (c: { date: string }, race: WonderMarks): boolean => race.awake === true && rulesOf(c) >= TIRED_RULES;
 
 /** その1戦の「きたえる」で、大化けするか（c は走る前のカモ。区間をきたえた日だけ。1戦目と、走ったら引退する KAMO CUP では起きない。版31からは duckluck.ts の planEvent）。 */
 export function bakesIn(c: Duck & { ability: Record<Section, number> }, race: { plan?: string; cup?: number; training: string }): boolean {

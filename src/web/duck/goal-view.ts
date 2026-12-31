@@ -7,7 +7,7 @@ import { g1CourseOf, POLISH, polishOf, runsIn } from '../../core/duckgoal.ts';
 import type { Memo } from '../../core/duckmemo.ts';
 import { planGrow, type Plan } from '../../core/duckplanrules.ts';
 import type { Practice } from '../../core/duckpractice.ts';
-import { SECTION_LABEL, type Career } from '../../core/duckrace.ts';
+import { GROW_PER_TRAINING, SECTION_LABEL, type Career } from '../../core/duckrace.ts';
 import { AIM_RULES, nextDay, rulesFor, rulesOf } from '../../core/duckrules.ts';
 import { esc, px } from '../ui.ts';
 import { t as tr } from './i18n.ts';
@@ -22,6 +22,8 @@ export function courseBar(c: Course, marker = false): string {
 const GROW_BARS = 5;
 /** 札の伸びの大きさ（メーターの段）。実際の倍率を丸める（前は、版25で小さくなった「きたえる」も3段のままで、実際より差が大きく見えた。D429）。 */
 export const growLevel = (plan: Plan, chance: boolean, rules: number): number => Math.min(GROW_BARS, Math.round(planGrow(plan, chance, rules)));
+/** 能力が amount だけ伸びたときの、メーターの段（ふつうの練習の1回ぶんが1段。伸びていなければ 0）。 */
+export const levelOfGrowth = (amount: number): number => Math.max(0, Math.min(GROW_BARS, Math.round(amount / GROW_PER_TRAINING)));
 /** 伸びのメーター（assets/sprites/nobi-〇.json。前は文字の「↑」を並べていた。D417）。 */
 export const growMeter = (level: number, scale: number): string => px(`nobi-${String(level)}`, scale, { title: tr('伸びの大きさ {n}/5', { n: level }) });
 /** 区間のボタンのメーターの倍率。 */

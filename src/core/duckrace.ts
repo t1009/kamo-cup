@@ -29,7 +29,7 @@ import {
 } from './duckrules.ts';
 import { staminaAfter } from './duckstamina.ts';
 import { withStars } from './duckstar.ts';
-import { AWAKE, awakening, BAKE, bakesIn, BOOST, boostAt, bornEgg, type WonderMarks } from './duckwonder.ts';
+import { AWAKE, awakening, BAKE, bakesIn, BOOST, boostAt, bornEgg, staysYoung, type WonderMarks } from './duckwonder.ts';
 import { DERBY_CUP, DERBY_TITLE, isDebutRace, isDerby } from './duckyoung.ts';
 import { reachesG1, setPlannedGrades } from './duckgrades.ts';
 import { paceBurn, spurtCap, sprintHold, type Pace } from './duckpace.ts';
@@ -3308,8 +3308,8 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
   const v2 = careerV2(c);
   const { ability: grown, marks } = trainGrowth(c, rec);
   let ability = grown;
-  // 版2: 成長の型の peak 戦を過ぎると、1戦ごとに衰える
-  if (v2 && pastPeak(c, races.length)) ability = shiftSections(ability, -growthSpecOf(c).decline);
+  // 版2: 成長の型の peak 戦を過ぎると、1戦ごとに衰える（版33からは、覚醒した1戦だけ衰えない。D448）
+  if (v2 && pastPeak(c, races.length) && !staysYoung(c, rec)) ability = shiftSections(ability, -growthSpecOf(c).decline);
   // 版15までの L への降格でも true（やる気と能力が上がる。古い卵の再現のため、わざとそのまま。D394）
   const stageUp = stage !== c.stage && stage !== 'retired';
   if (stageUp) {

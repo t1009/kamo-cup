@@ -31,8 +31,11 @@ const duck = (power: number, cond: number, swing: number, me = false): Entrant =
   tactic: 'jizai',
   ...(me ? { isPlayer: true } : {}),
 });
+/** 覚醒した1戦で、区間ごとに上がった分。 */
+const GREW = { run: 0.4, swim: 0.4, fly: 0.4 };
 /** 結果のひとこと（版26の卵。陸を練習して3着）。 */
-const news = (marks: { awake?: true; bake?: true }, retired = false): string => growthNews({ training: 'run', place: 3, ...marks }, retired, WONDER_RULES);
+const news = (marks: { awake?: true; bake?: true }, retired = false, grown = GREW): string =>
+  growthNews({ training: 'run', place: 3, ...marks }, retired, WONDER_RULES, grown);
 /** 自分（力 power・調子 cond・運 swing）が、同じくらいのカモ5羽と走って place 着だったわけ。 */
 function why(mine: { power?: number; cond: number; swing: number }, place: number, more: ReasonMore = {}, effects: RaceResult['effects'] = []): PlaceReason {
   const field = [duck(mine.power ?? 5, mine.cond, mine.swing, true), ...[4, 4.5, 5, 5.5, 6].map((power) => duck(power, 0, 0))];
@@ -141,9 +144,22 @@ describe('裏切りの知らせ（D418）', () => {
   });
 
   it('結果の画面でも、覚醒と大化けをふりかえる', () => {
-    expect(news({ awake: true })).toContain('この力は、引退まで残る');
+    // 練習や昇級の分もふくむので、「この1戦で」と言う。衰えはじめたカモは次の1戦からまた衰えるので、「引退まで残る」とは言わない（D448）
+    expect(news({ awake: true })).toContain('この1戦で、これだけ伸びた');
+    expect(news({ awake: true })).not.toContain('引退まで残る');
     expect(news({ bake: true })).toContain('陸が、ふつうの何倍も伸びた');
     expect(news({})).toBe('');
+  });
+
+  it('覚醒で伸びた区間を、メーターで見せる。伸びていない区間には出さない（D448）', () => {
+    const shown = (grown: typeof GREW): string[] => [...news({ awake: true }, false, grown).matchAll(/data-awake-grow="(\w+)"/g)].map((x) => x[1]!);
+    expect(shown(GREW)).toEqual(['run', 'swim', 'fly']);
+    expect(shown({ ...GREW, swim: 0 })).toEqual(['run', 'fly']);
+    // どこも伸びなかったら、伸びたとは言わない
+    expect(news({ awake: true }, false, { run: 0, swim: -0.4, fly: 0 })).not.toMatch(/伸びた|data-awake-grow/);
+    // メーターは5段まで
+    expect(news({ awake: true }, false, { ...GREW, run: 9 })).toContain('5/5');
+    expect(news({ awake: true }, true)).not.toContain('data-awake-grow');
   });
 
   it('引退が決まったレースの覚醒では、これからの話をしない', () => {

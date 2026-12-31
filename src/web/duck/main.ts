@@ -38,7 +38,7 @@ import { postRun, type Saved } from './run-post.ts';
 import { initBackGuard } from './back.ts';
 import { loadFontsOnce } from './fonts.ts';
 import { talkItem } from './talk-line.ts';
-import { bakeHtml, surpriseHtml } from './wonder-view.ts';
+import { bakeHtml, sectionGrowth, surpriseHtml } from './wonder-view.ts';
 import { showAwakeCut, showCut } from './cut-in.ts';
 import { isSurprise } from '../../core/duckwonder.ts';
 import { eventSfx } from './talkqueue.ts';
@@ -3066,7 +3066,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     ? `<div class="waza-new" data-cured><span class="dot">${tr('くせが直った！')}</span>${cured.map((k) => `<div class="small"><b>${esc(tr(KUSE_NAME[k]))}</b>　${tr(CURED_TEXT[k])}</div>`).join('')}</div>`
     : '';
   // 会心の調教（D294）・大化け・覚醒（D418）・コツの日・併せ鴨（D388）: このレースの調教で、大きく伸びた
-  const boostLine = growthNews(rc.outcome?.career.races.at(-1), retiredNow, c ? rulesOfCareer(c) : 0);
+  const boostLine = c ? growthNews(rc.outcome?.career.races.at(-1), retiredNow, rulesOfCareer(c), sectionGrowth(c, rc.outcome?.career ?? c)) : '';
   if (boostLine) sfx('levelup');
   const learnedLine = learned.length
     ? `<div class="waza-new"><span class="dot">${tr('わざを覚えた！')}</span>${learned.map((w) => `<div class="small"><b>${esc(tr(WAZA_NAME[w]))}</b>${wazaRankTag(w)}　${esc(wazaEffect(w))}</div>`).join('')}</div>`

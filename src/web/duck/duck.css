@@ -1518,6 +1518,17 @@ dialog.sheet::backdrop {
 .waza-new.wonder > .dot {
   color: var(--ink);
 }
+/* 覚醒した1戦で伸びた区間のメーター（D448）。大きな伸びのメーターは黄色なので、黄色い枠の上でも見えるように、暗い地に置く */
+.awake-grown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 2px 0 4px;
+  padding: 4px 8px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 16px;
+}
 /* 生まれた画面の、びっくり卵の知らせ（ほかの枠と同じ幅） */
 .waza-new[data-wonder='egg'] {
   margin: 0 16px 8px;
