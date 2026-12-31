@@ -78,12 +78,12 @@ export interface Nest {
   chosen: boolean;
 }
 
-/** 選んだ卵の1行（卵の上に出す）。だれが残した卵かも言う（D454。昨日のカモと、今日の卵がつながって見える）。得意な区間が今日の G1 のコース g1 に出ないなら、そのことも言う（D453）。 */
+/** 選んだ卵の1行（卵の上に出す）。だれが残した卵かも言う（D454。昨日のカモと、今日の卵がつながって見える）。得意な区間が、この卵の最初の G1 のコース g1 に出ないなら、そのことも言う（D453）。 */
 export function eggLine(egg: NestEgg | null, g1: Course): string {
   if (!egg) return tr('ふつうの卵：何が得意かは、走ってのおたのしみ');
   const s = tr(SECTION_LABEL[egg.section]);
   const best = tr('{name}が残した{egg}：{s}がいちばん得意', { name: egg.name, egg: eggName(egg), s });
-  return runsIn(g1, egg.section) ? best : `${best}${tr('。でも、今日の G1 に、{s}はない', { s })}`;
+  return runsIn(g1, egg.section) ? best : `${best}${tr('。でも、最初の G1 に、{s}はない', { s })}`;
 }
 
 /** 「割る卵を選ぶ」が、main.ts に頼むこと。 */
@@ -100,7 +100,7 @@ export interface NestHooks {
  * 卵の画面の「割る卵を選ぶ」。はじめは、まだ選んでいなければ、星のいちばん多い卵。残せなかったら、理由を出して、最後に残せた卵の表示に戻す。
  * @param box 欄を入れるところ
  * @param line 選んだ卵の1行を入れるところ
- * @param nest 巣の卵と、今日の G1 のコース
+ * @param nest 巣の卵と、これから割る卵の最初の G1 のコース
  */
 export function showNest(box: HTMLElement, line: HTMLElement | null, nest: Nest & { g1: Course }, hooks: NestHooks): void {
   if (nest.eggs.length === 0) {

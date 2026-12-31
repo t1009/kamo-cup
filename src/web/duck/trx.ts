@@ -23,6 +23,8 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [
     /^重賞を勝ったカモが6着以下を(\d+)回続けたので、このレースで引退です$/,
     (m) => `A graded-race winner finishing 6th or worse ${m[1]!} times in a row retires. This was the last race.`,
   ],
+  // G1 に挑める回数（版34。D455）
+  [/^G1 に(\d)回挑んで勝てなかったので、このレースで引退です$/, (m) => `No win in ${m[1]!} G1 tries, so this was the last race. Retiring.`],
   // だれでも同じ引退の決まり（版22。D402）
   [
     /^(\d)着以下が(\d)回続いたので、このレースで引退です$/,

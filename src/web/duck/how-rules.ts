@@ -1,7 +1,7 @@
 /**
  * 遊び方のページの、クラスの上がり方と引退の説明のうち、版22（D402）で変わったところ。前の決まりの説明（pages.ts）と、その日の卵の版で入れかえる。
  */
-import { FIELD_RULES, LAST_CUP_RULES, QUALIFY_RULES, rulesFor, SIDE_RULES } from '../../core/duckrules.ts';
+import { FIELD_RULES, LAST_CUP_RULES, QUALIFY_RULES, rulesFor, SIDE_RULES, TRIES_RULES } from '../../core/duckrules.ts';
 import { YOUNG_RACES } from '../../core/duckyoung.ts';
 
 /** 最後の1戦を選べる、いちばん遅い KAMO DERBY の戦目。 */
@@ -66,21 +66,31 @@ export function howLastRace(en: boolean, rules: number): string {
 
 const RETIRE_JA = `<li>未勝利戦で勝てないまま、7〜9戦走った（早熟7・ふつう8・晩成9）</li>
           <li><b>6着以下が2回続いた</b>（未勝利を抜けたあと。どのカモも同じ）</li>
-          <li><b>4着以下が3回続いた</b>（いちばん強い時期を過ぎてから。早熟は7戦目、ふつうは11戦目、晩成は15戦目から数えます。上のクラスに上がると数え直し）</li>
+          <li><b>4着以下が3回続いた</b>（いちばん強い時期を過ぎてから。早熟は7戦目、ふつうは11戦目、晩成は15戦目から数えます。上のクラスに上がると数え直し@STREAK@）</li>@TRIES@
           <li>1日に20戦走った@LAST@</li>
           <li>KAMO DERBY か KAMO CUP を走った</li>`;
 const RETIRE_EN = `<li>No win in 7 to 9 maiden races (early 7, normal 8, late 9)</li>
           <li><b>6th or worse 2 times in a row</b> (once out of maiden class; the same for every duck)</li>
-          <li><b>4th or worse 3 times in a row</b>, once past its best (counted from race 7 for early bloomers, 11 for normal ducks, 15 for late bloomers; the count resets when it moves up)</li>
+          <li><b>4th or worse 3 times in a row</b>, once past its best (counted from race 7 for early bloomers, 11 for normal ducks, 15 for late bloomers; the count resets when it moves up@STREAK@)</li>@TRIES@
           <li>It ran 20 races in a day@LAST@</li>
           <li>It ran the KAMO DERBY or KAMO CUP</li>`;
 /** 20戦目で G1 を勝ったときの、1戦の足し前（版30から。D432）。 */
 const LAST_CUP_JA = '（20戦目で G1 を勝ったら、もう1戦、KAMO CUP だけ走れます）';
 const LAST_CUP_EN = ' (winning a G1 in race 20 earns one more race: the KAMO CUP)';
+/** G1 に挑める回数の決まり（版34から。D455）。 */
+const TRIES = {
+  ja: { streak: '。G1 のクラスでは数えない', line: '<li><b>G1 に3回挑んで、一度も勝てなかった</b></li>' },
+  en: { streak: '; not counted in G1 class', line: '<li><b>It ran 3 G1s without a win</b> (3 tries per duck)</li>' },
+} as const;
 /** その日の決まりの、引退するときの一覧（HTML）。 */
 export function howRetire(en: boolean, rules: number): string {
   const last = en ? LAST_CUP_EN : LAST_CUP_JA;
-  return (en ? RETIRE_EN : RETIRE_JA).replace('@LAST@', rules >= LAST_CUP_RULES ? last : '');
+  const lang = en ? 'en' : 'ja';
+  const tries = rules >= TRIES_RULES ? TRIES[lang] : { streak: '', line: '' };
+  return (en ? RETIRE_EN : RETIRE_JA)
+    .replace('@LAST@', rules >= LAST_CUP_RULES ? last : '')
+    .replace('@STREAK@', tries.streak)
+    .replace('@TRIES@', tries.line);
 }
 
 /** 重賞の行（版23までは賞金をためる。版24からは着順。D410）。 */
@@ -99,13 +109,19 @@ const G1_RUN = {
   ja: '<li><b>G1 の連勝</b>: G1 を勝ったあとも、最後の1戦に出るか引退が決まるまで、続けて走れます。2連勝・3連勝をねらうか、強いうちに最後の1戦へ行くかを選べます。</li>',
   en: '<li><b>G1 win streaks</b>: after a G1 win your duck can keep racing until it enters its last race or has to retire. Go for two or three G1s in a row, or take the last race while it is still strong.</li>',
 } as const;
+/** 版34から（D455）の、G1 に挑める回数とコースの行。 */
+const G1_TRIES_LINE = {
+  ja: '<li><b>G1 に挑めるのは、1羽で3回まで</b>: コースは挑むたびに変わり、次のコースは挑むまで変わりません。いつ挑むかは自分で決めます。勝ったあとも、残りの回数で連勝をねらうか、強いうちに最後の1戦へ行くかを選べます。3回挑み終えたら、勝ったカモには最後の1戦だけが残ります。</li>',
+  en: '<li><b>Each duck gets 3 G1 tries</b>: the course changes after each try, and your next one stays the same until you run it, so you decide when to go. After a win, use the tries left to go for a streak, or take the last race while your duck is still strong. When the tries are used up, a G1 winner has only its last race left.</li>',
+} as const;
 /**
  * 重賞の行と、G1 の連勝の行（HTML）。
  * @param rules その日の卵の決まりの版
  */
 export function howGraded(en: boolean, rules: number): string {
   const lang = en ? 'en' : 'ja';
-  return rules >= QUALIFY_RULES ? `${GRADED.now[lang]}${G1_RUN[lang]}` : GRADED.old[lang];
+  const run = rules >= TRIES_RULES ? G1_TRIES_LINE : G1_RUN;
+  return rules >= QUALIFY_RULES ? `${GRADED.now[lang]}${run[lang]}` : GRADED.old[lang];
 }
 
 /** 卵の画面の「遊び方とコツ」の、はじめの文（日本語。画面が tr で訳す。版23までと、版24から）。 */

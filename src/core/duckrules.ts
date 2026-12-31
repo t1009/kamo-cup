@@ -53,6 +53,8 @@ export const SIDE_RULES = 31;
 export const FIELD_RULES = 32;
 /** 疲れがたまり、走って抜ける決まりの版。重賞を勝ったあとの札は、勝ちにいくが G3・きたえるが G2（D447）。 */
 export const TIRED_RULES = 33;
+/** G1 に挑めるのは1羽で3回まで・挑むたびに次の G1 のコースが変わる決まりの版（D455）。 */
+export const TRIES_RULES = 34;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -127,6 +129,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: FIELD_RULES, from: '2026-12-31' },
   // 版33（D447）: きたえると疲れがたまり、勝ちにいくと全部、格上に挑むと少し抜ける。重賞を勝ったあとの札は、いつも 勝ちにいく G3・きたえる G2・G1 に挑む。覚醒した1戦では衰えない（D448）
   { version: TIRED_RULES, from: '2027-01-01' },
+  // 版34（D455）: G1 に挑めるのは1羽で3回まで（G1 のクラスでは、4着以下の続きでは引退しない）。G1 のコースは、卵ごと・挑むたびに変わる
+  { version: TRIES_RULES, from: '2027-01-02' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

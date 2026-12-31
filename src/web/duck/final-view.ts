@@ -2,7 +2,7 @@
  * G1 を勝ったカモの最後の1戦（KAMO DERBY・KAMO CUP）の見せ方。どちらに出られるかは、そこまでに走った数で決まる（版22。D402）。
  */
 import { raceSize } from '../../core/duckfield.ts';
-import { finalName, rulesOf, type Career, type RaceRecord } from '../../core/duckrace.ts';
+import { finalName, g1Chances, rulesOf, type Career, type RaceRecord } from '../../core/duckrace.ts';
 import { g1Run, isG1 } from '../../core/duckg1run.ts';
 import { placePrize } from '../../core/duckprize.ts';
 import { DERBY_CUP, isDerby, YOUNG_RACES } from '../../core/duckyoung.ts';
@@ -55,13 +55,15 @@ const laterText = (c: Career): string =>
 export function finalAskHtml(c: Career, only: boolean): string {
   const cup = nextFinal(c);
   const about = aboutText(c);
-  const alone = `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${tr('走れるのは、あと1戦です。KAMO CUP だけが残っています')}</span></div>`;
+  const alone = `<div class="risk-line dot" role="note"><span class="risk-mark" aria-hidden="true">！</span><span>${tr('走れるのは、あと1戦です。{cup} だけが残っています', { cup })}</span></div>`;
+  const tries = g1Chances(c);
+  const run = tries === null ? tr('「まだ走る」なら、G1 の連勝もねらえます') : tr('「まだ走る」なら、G1 にあと{n}回挑めます（連勝もねらえる）', { n: tries });
   const no = only
     ? `<button class="btn dot" data-cup-retire>${tr('出ずに引退する')}</button>`
     : `<button class="btn dot" data-cup-later>${tr('まだ走る')}</button>`;
   return `<div class="retire-ask" data-cup-ask>${finalLine()}<p>${tr('{name}は G1 を勝ったので、{cup} に出られます。出場しますか？', { name: esc(c.name), cup })}</p>
     <p class="small muted">${only ? about : `${about}${laterText(c)}`}</p>
-    ${only ? '' : `<p class="small" data-run-note>${tr('「まだ走る」なら、G1 の連勝もねらえます')}</p>${g1RunTag(c)}`}
+    ${only ? '' : `<p class="small" data-run-note>${run}</p>${g1RunTag(c)}`}
     ${only ? alone : ''}
     <div class="btns">${no}<button class="btn yellow dot" data-cup-go><span>${tr('{cup} に出る', { cup })}<small class="cup-end">${tr('引退レース')}</small></span></button></div></div>`;
 }

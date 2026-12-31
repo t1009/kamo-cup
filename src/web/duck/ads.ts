@@ -52,7 +52,7 @@ export const QUALIFY_TIPS: readonly string[] = [
 
 /** 版25の卵から足すコツ（D415）。 */
 export const AIM_TIPS: readonly string[] = [
-  '今日の G1 に出る区間をきたえると、G1 で速くなる（3回まで）',
+  '次の G1 に出る区間をきたえると、G1 で速くなる（仕上げは3つまで）',
   'KAMO DERBY と KAMO CUP は、陸・水・空のぜんぶを走る。苦手を残すと苦しい',
 ];
 

@@ -1,7 +1,7 @@
 /**
  * 遊び方のページの、3枚の札（版19。D397）と巣の卵（版18。D396）の説明。前の決まりの説明（pages.ts）と、その日の卵の版で入れかえる。
  */
-import { AIM_RULES, QUALIFY_RULES, SIDE_RULES, SPRINT_RULES, STAMINA_RULES, TIRED_RULES } from '../../core/duckrules.ts';
+import { AIM_RULES, QUALIFY_RULES, SIDE_RULES, SPRINT_RULES, STAMINA_RULES, TIRED_RULES, TRIES_RULES } from '../../core/duckrules.ts';
 
 /** 札・作戦の選び方。 */
 const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
@@ -166,6 +166,19 @@ const DRILL_NEW = {
   tipEn:
     "Every one of today's G1s uses the same course. Train its sections to be strong in G1s, or fix the weak section to be strong in the last race, which uses all three. Once your duck is strong, go for the win.",
 } as const;
+/** 版34（D455）から: G1 のコースは、挑むたびに変わる。 */
+const DRILL_TRIES = {
+  ja: '陸・水・空から選んだ区間が大きく伸びる。<b>次の G1</b> に出る区間をきたえると「仕上げ」がたまり、G1 でだけ速くなる（3つまで）',
+  en: 'the section you pick (land, water or sky) grows a lot, but it is tired and harder to win that day. Training hard on a section used in <b>your next G1</b> also adds G1 prep: faster in G1s only, up to 3.',
+  tipJa: '次の G1 のコースは、挑むまで変わらない。出る区間をきたえて仕上げてから挑む。挑むとコースが変わり、仕上げは、次のコースに出る区間の分だけ残る',
+  tipEn:
+    'The course of your next G1 stays the same until you run it. Train its sections first, then take it on. After that the course changes, and only prep on sections used in the new course counts.',
+} as const;
+/** その決まりの「きたえる」の説明。 */
+function drillWords(rules: number): Record<'ja' | 'en' | 'tipJa' | 'tipEn', string> {
+  if (rules >= TRIES_RULES) return DRILL_TRIES;
+  return rules >= AIM_RULES ? DRILL_NEW : DRILL_OLD;
+}
 
 /**
  * 札・作戦の説明（HTML）。
@@ -175,7 +188,7 @@ export function howPlan(en: boolean, rules: number): string {
   const lang = en ? 'en' : 'ja';
   /** 版 from からは now、前の版は old の文。 */
   const since = (from: number, now: Words, old: Words = NONE): string => (rules >= from ? now : old)[lang];
-  const drill = rules >= AIM_RULES ? DRILL_NEW : DRILL_OLD;
+  const drill = drillWords(rules);
   const up = rules >= QUALIFY_RULES ? UP_NEW : UP_OLD;
   const win = rules >= TIRED_RULES ? WIN_NEW : up;
   return (en ? TIPS_EN : TIPS_JA)

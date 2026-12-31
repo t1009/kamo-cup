@@ -27,6 +27,7 @@ import {
   STAR_RULES,
   YOUNG_RULES,
 } from './duckrules.ts';
+import { countsTries, G1_TRIES, g1TriesLeft } from './ducktries.ts';
 import { staminaAfter } from './duckstamina.ts';
 import { withStars } from './duckstar.ts';
 import { AWAKE, awakening, BAKE, bakesIn, BOOST, boostAt, bornEgg, staysYoung, type WonderMarks } from './duckwonder.ts';
@@ -2024,8 +2025,9 @@ export function retireByResults(c: Pick<Career, 'date'>): boolean {
   return rulesFor(c.date) >= RESULT_RETIRE_RULES;
 }
 
-/** 4着以下が続いたら引退する回数（そのクラス。0 なら続いても引退しない）。版5は3回（D299）。 */
+/** 4着以下が続いたら引退する回数（そのクラス。0 なら続いても引退しない）。版5は3回（D299）。版34の G1 のクラスは、挑める回数で決まるので 0（D455）。 */
 export function outStreakNeed(c: Pick<Career, 'date' | 'stage'>): number {
+  if (countsTries(c)) return 0;
   return (retireByResults(c) ? OUT_STREAK_V5[c.stage] : DAY_OUT_STREAK[c.stage]) ?? 0;
 }
 
@@ -2143,9 +2145,18 @@ export function hasKamoCupTicket(c: Career): boolean {
   return kamoCupRules(c) && c.stage !== 'retired' && c.races.some((r) => r.stage === 'kessho' && r.place === 1) && !c.races.some((r) => r.cup !== undefined);
 }
 
-/** 衰えきる戦数に届いていて、KAMO CUP だけが残っているか（D265。最後の1戦で G1 を勝ったカモ）。 */
+/** 最後の1戦だけが残っているか（衰えきる戦数に届いた最後の1戦で G1 を勝ったカモ。D265。版34からは、G1 に3回挑み終えたカモも。D455）。 */
 export function kamoCupOnly(c: Career): boolean {
-  return hasKamoCupTicket(c) && c.date >= LAST_G1_CUP_FROM && c.races.length >= growthSpecOf(c).life;
+  return hasKamoCupTicket(c) && c.date >= LAST_G1_CUP_FROM && (c.races.length >= growthSpecOf(c).life || g1TriesLeft(c) === 0);
+}
+
+/**
+ * G1 に挑めるのは、あと何回か（画面に出す数。D455）。走れる残りの戦数のほうが少なければ、そちら（出走権があれば、最後の1戦の分を残す）。回数の決まりがなければ null。
+ */
+export function g1Chances(c: Career): number | null {
+  const left = g1TriesLeft(c);
+  const last = hasKamoCupTicket(c) ? growthSpecOf(c).life : DAY_RACES_MAX_V2;
+  return left === null ? null : Math.max(0, Math.min(left, last - c.races.length));
 }
 
 /** KAMO CUP の札（コース・天気は、そのカモの種で決める。D227。版14からは80m×3区間の3コース。D390）。若いうちは KAMO DERBY（D402）。 */
@@ -2777,7 +2788,7 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
   const no = c.races.length;
   // KAMO CUP の出走権（D227・D257）: 1つ目が KAMO CUP、そのあとにいつもの札（出るかは選べる。前に記録した「0番＝KAMO CUP」の手順も、同じに再現できる）
   const cup = hasKamoCupTicket(c) ? [kamoCupOption(c, playerKey)] : [];
-  // 衰えきる戦数に届いたカモ（最後の1戦で G1 を勝った。D265）は、KAMO CUP だけ
+  // 衰えきる戦数に届いたカモ（最後の1戦で G1 を勝った。D265）と、G1 に3回挑み終えたカモ（D455）は、最後の1戦だけ
   if (cup.length && kamoCupOnly(c)) return cup;
   // 最初のレースは、まだ何も読めないので選ばせない（1つだけ。初めての人が迷わず走らせられる）
   // 2戦目からは、決勝のほかは3つから選べる（得意なコースと天気をねらう）。決勝は1つに決まっている
@@ -2813,7 +2824,7 @@ export function raceOptions(c: Career, playerKey: string): RaceOption[] {
     // レースの種（展開と CPU の相手）は人ごと。コース・天気・レース名・G2 の位置だけ全員おなじにして、上位の人の手順をそっくりまねても同じ結果にならないようにする（D117）
     out.push({ course, weather, seed: hashSeed(`race:${playerKey}:${card}:${k}`), going: goingOf(c.date) });
   }
-  if (planned) setPlannedGrades(c.stage, out, c.date, no);
+  if (planned) setPlannedGrades(c, out);
   // 重賞: 3つのうち1つが G2（相手が強く、勝てば G1 にすぐ届く）、ほかは G3（D112）
   else if (c.stage === 'junkessho') {
     const g2 = Math.floor(rng(hashSeed(`grade:${card}`))() * out.length);
@@ -3159,8 +3170,12 @@ const RISK_PLACE_MAX = 10;
  * 引退の予告（D238。持ち主の「引退イベントが急だよね」）。次のレースで引退になるかを、着順ごとに前もって試す（advance と同じ計算なので、予告と実際がずれない）。
  * last は勝っても負けても最後のレース、lose は from 着以下なら引退（2 なら「勝てなければ」）。引退の心配がなければ null。
  * graded は重賞を勝ったカモの引退の決まり（D299・D379）によるもの（画面に理由を出す。D334）。
+ * @param stage 走るレースの格。決まっていなければ、いまのクラス。ただし、G1 に挑めるのがあと1回のカモは G3 とみる（G3・G2 なら負けても引退しないので、「最後の G1」の予告は G1 の札でだけ言う。D455）
  */
-export function retireRisk(c: Career, stage: Stage = c.stage): { kind: 'last' } | { kind: 'lose'; from: number; graded?: true } | null {
+export function retireRisk(
+  c: Career,
+  stage: Stage = countsTries(c) && g1TriesLeft(c) === 1 ? 'junkessho' : c.stage,
+): { kind: 'last' } | { kind: 'lose'; from: number; graded?: true } | null {
   if (c.stage === 'retired') return null;
   // KAMO CUP だけが残っているカモ（D265）は、次の1戦（KAMO CUP）で必ず引退
   if (kamoCupOnly(c)) return { kind: 'last' };
@@ -3242,7 +3257,7 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     peak = Math.max(peak, classIndex(stage));
     // 引退: 4着以下が続く（L・重賞）／未勝利のまま7戦／成長の型の戦数で衰えきる。G1 を勝っていれば優勝の引退
     const resultRetire = rulesOf(c) >= RESULT_RETIRE_RULES;
-    const streakNeed = resultRetire ? OUT_STREAK_V5[c.stage] : DAY_OUT_STREAK[c.stage];
+    const streakNeed = outStreakNeed(c);
     const life = growthSpecOf(c).life;
     // 早く重賞に上がったカモ（D224）は、3〜5戦目は試しの戦: 4着以下が続いても引退せず、勝てなければ5戦目のあとに L へ下がる
     const trial = stakesTrial(c, races);
@@ -3251,9 +3266,10 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     const runRules = rulesOf(c) >= OUT_RUN_RULES;
     // 版22（D402）: 4着以下の続きは、いちばん強い戦目を過ぎてから数える。6着以下の続きは、未勝利を抜けた全員に
     const sameForAll = rulesOf(c) >= YOUNG_RULES;
-    outRun = rec.place >= DAY_OUT_PLACE && (!sameForAll || pastPeak(c, c.races.length)) ? (c.outRun ?? 0) + 1 : 0;
+    const counted = !sameForAll || (pastPeak(c, c.races.length) && !countsTries(c));
+    outRun = rec.place >= DAY_OUT_PLACE && counted ? (c.outRun ?? 0) + 1 : 0;
     const streak = runRules ? outRun : outStreak(races, c.stage);
-    const streakOut = !trial && stage === c.stage && !!streakNeed && streak >= streakNeed;
+    const streakOut = !trial && stage === c.stage && streakNeed > 0 && streak >= streakNeed;
     const bigLosses = sameForAll ? c.stage !== 'maiden' : resultRetire && wonGraded(c.races);
     const out = bigLosses ? gradedOutRun(races) >= gradedOutNeed(c.date) || (gradedStreakRule(c.date) && streakOut) : streakOut;
     if (trial && stage === 'junkessho' && races.length === STAKES_TRIAL_LAST && !wonSincePromotion(races)) {
@@ -3265,10 +3281,12 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
       c.date >= LAST_G1_CUP_FROM && kamoCupRules(c) && !out && rec.stage === 'kessho' && rec.place === 1 && !races.some((r) => r.cup !== undefined);
     const cupLeft = lastG1 && (!resultRetire || rulesOf(c) >= LAST_CUP_RULES);
     const raceLimit = resultRetire ? DAY_RACES_MAX_V2 : life;
+    // 版34（D455）: G1 に3回挑んで、一度も勝てなければ引退
+    const triesOut = g1TriesLeft({ date: c.date, races }) === 0 && !wonG1(races);
     if (stage === 'maiden' && races.length >= maidenLimit(c)) {
       stage = 'retired';
       endReason = 'mishori';
-    } else if (out || (races.length >= raceLimit && !cupLeft)) {
+    } else if (out || triesOut || (races.length >= raceLimit && !cupLeft)) {
       endReason = wonG1(races) ? 'kanso' : stage === 'maiden' ? 'mishori' : 'haitai';
       stage = 'retired';
     }
@@ -3365,6 +3383,7 @@ export function retireNote(c: Career): string {
     // 版30（D432）: 20戦目で G1 を勝って、KAMO CUP に出ずに引退した（自分で決めた引退）
     if (rulesOf(c) >= LAST_CUP_RULES && last.stage === 'kessho' && last.place === 1) return '';
     if (races.length >= DAY_RACES_MAX_V2) return `今日走れる${DAY_RACES_MAX_V2}戦に届いたので${tail}`;
+    if (g1TriesLeft(c) === 0 && !wonG1(races)) return `G1 に${G1_TRIES}回挑んで勝てなかったので${tail}`;
     // 両方にあてはまる日は、予告（retireRisk。広いほうの「4着以下なら」）と同じわけを言う（D454）
     if ((c.outRun ?? 0) >= OUT_RUN_NOTE) return `${DAY_OUT_PLACE}着以下が${OUT_RUN_NOTE}回続いたので${tail}`;
     return gradedOutRun(races) >= GRADED_OUT_STREAK ? `${GRADED_WINNER_OUT_PLACE}着以下が${GRADED_OUT_STREAK}回続いたので${tail}` : '';

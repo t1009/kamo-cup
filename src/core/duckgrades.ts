@@ -3,10 +3,10 @@
  * duckrace.ts から読むので、ここからは読み込まない。
  */
 import type { Course } from './duckcourse.ts';
-import { g1CourseOf } from './duckgoal.ts';
+import { nextG1Course } from './duckgoal.ts';
 import type { Plan } from './duckplanrules.ts';
 import { G1_LINE } from './duckprize.ts';
-import { AIM_RULES, QUALIFY_RULES, rulesFor, TIRED_RULES, YOUNG_RULES } from './duckrules.ts';
+import { AIM_RULES, QUALIFY_RULES, rulesOf, TIRED_RULES, YOUNG_RULES } from './duckrules.ts';
 import { YOUNG_RACES } from './duckyoung.ts';
 
 /** 札のレースの格。 */
@@ -17,6 +17,9 @@ interface Graded {
   grade?: Grade;
   up?: true;
 }
+
+/** 札を引くカモ（Career）。 */
+type Starter = Parameters<typeof nextG1Course>[0] & { stage: string };
 
 /** G1 に出られるカモの3枚の札（版33。D447）: 「勝ちにいく」が、いちばん相手の弱い G3・「きたえる」が G2・「G1 に挑む」が G1。 */
 const TRIO: readonly (readonly [Plan, Grade])[] = [
@@ -52,26 +55,25 @@ export function reachesG1(rules: number, earn: number, grade: string, place: num
   return earn >= G1_LINE || (grade === 'kessho' && place === 1);
 }
 
-/** 今日の G1 のコースにする（版25。D415）。ほかの札が同じコースなら、もとの G1 のコースと入れかえる。 */
-function setTodaysG1(out: Graded[], date: string): void {
+/** 次の G1 のコースにする（版25。D415）。ほかの札が同じコースなら、もとの G1 のコースと入れかえる。 */
+function setNextG1(out: Graded[], c: Starter): void {
   const g1 = out.find((o) => o.grade === 'kessho');
   if (!g1) return;
-  const today = g1CourseOf(date);
-  const same = out.find((o) => o !== g1 && o.course.id === today.id);
+  const next = nextG1Course(c);
+  const same = out.find((o) => o !== g1 && o.course.id === next.id);
   if (same) same.course = g1.course;
-  g1.course = today;
+  g1.course = next;
 }
 
 /**
  * 3枚の札のレースの格を決める。2つがいまのクラス、3つ目が格上（版23までの G1 のクラスは上がないので、ひとつ下の G3）。
- * @param date 卵の日
- * @param raced そこまでに走った数
  */
-export function setPlannedGrades(stage: string, out: Graded[], date: string, raced: number): void {
-  const rules = rulesFor(date);
+export function setPlannedGrades(c: Starter, out: Graded[]): void {
+  const { stage } = c;
+  const rules = rulesOf(c);
   if (hasTrio(rules, stage)) {
     for (const [k, [, grade]] of trioGrades(rules).entries()) out[k]!.grade = grade;
-    if (rules >= AIM_RULES) setTodaysG1(out, date);
+    if (rules >= AIM_RULES) setNextG1(out, c);
     return;
   }
   if (stage === 'junkessho' || stage === 'kessho') for (const o of out) o.grade = stage;
@@ -79,6 +81,6 @@ export function setPlannedGrades(stage: string, out: Graded[], date: string, rac
   if (stage === 'kessho') last.grade = 'junkessho';
   else {
     last.up = true;
-    last.grade = UP_GRADE[stage] ?? gradedUp(rules, raced);
+    last.grade = UP_GRADE[stage] ?? gradedUp(rules, c.races.length);
   }
 }

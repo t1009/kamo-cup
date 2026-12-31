@@ -222,7 +222,9 @@ async function laterRaces(page: Page, width: number): Promise<void> {
   await runFrom(page, 'middle');
   await toResult(page);
   await toCards(page);
-  assert.equal(await page.locator('[data-goal] [data-polish]').count(), 1, '4戦目の出走前に、今日の G1 がない');
+  // たまに、3戦目で6着以下になって、次で引退になりうるカモがいる（その日は、仕上げの話をしない。D454）
+  const risky = (await page.locator('[data-retire-risk]').count()) > 0;
+  assert.equal(await page.locator('[data-goal] [data-polish]').count(), risky ? 0 : 1, '4戦目の出走前に、最初の G1 がない（引退がかかった日は、出さない）');
   // 100羽に1羽ほどは、3戦目までに重賞を勝って、もう星がある（次の星のとり方が変わる。D418）
   const plain = (await page.getAttribute('[data-nest-strip]', 'data-nest-strip')) === '0';
   assert.match((await page.textContent('[data-nest-strip]')) ?? '', plain ? /次の卵.*重賞を勝つ/s : /次の卵.*次の星/s, '次の卵の帯がない');

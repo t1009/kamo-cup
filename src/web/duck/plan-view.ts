@@ -18,8 +18,11 @@ import { t as tr } from './i18n.ts';
 
 /** 札の名前。 */
 const PLAN_NAME: Record<Plan, string> = { win: '勝ちにいく', drill: 'きたえる', up: '格上に挑む' };
-/** 札の名前。G1 の札は、格上でも、もう出られるカモでも「G1 に挑む」（D410）。 */
-const planName = ({ plan, race }: PlanCard): string => tr(plan === 'up' && race.grade === 'kessho' ? 'G1 に挑む' : PLAN_NAME[plan]);
+/** 札の名前。G1 の札は、格上でも、もう出られるカモでも「G1 に挑む」（D410）。挑めるのがあと1回なら「最後の G1」（D455）。 */
+function planName({ plan, race }: PlanCard, tries: number | null): string {
+  if (plan !== 'up' || race.grade !== 'kessho') return tr(PLAN_NAME[plan]);
+  return tries === 1 ? tr('最後の G1') : tr('G1 に挑む');
+}
 /** 札の絵（assets/sprites/）。 */
 const PLAN_ICON: Record<Plan, string> = { win: 'star', drill: 'tanren', up: 'trophy' };
 /** 札の絵の倍率。 */
@@ -97,7 +100,7 @@ function cardHtml(parts: CardParts, event: Practice | null, goal: Goal | null): 
   const notes = aims ? favorite : growHtml(parts, chance) + (favorite || restHtml);
   const [open, close] = aims ? ['div', 'div'] : ['button type="button"', 'button'];
   return `<${open} class="plan-card ${card.plan}" data-plan="${card.plan}">
-    <span class="pc-icon">${px(PLAN_ICON[card.plan], ICON_SCALE)}</span><span class="pc-body"><span class="pc-head"><b class="dot">${planName(card)}</b>${tag}${bars ? barsHtml(bars) : ''}</span>
+    <span class="pc-icon">${px(PLAN_ICON[card.plan], ICON_SCALE)}</span><span class="pc-body"><span class="pc-head"><b class="dot">${planName(card, goal?.tries ?? null)}</b>${tag}${bars ? barsHtml(bars) : ''}</span>
     <span class="pc-race">${head}${course}</span>${aims}
     <span class="pc-gain"><span class="dot" data-gain>${gainText(parts)}</span>${star}${aims ? restHtml : ''}</span>
     <span class="pc-notes small">${notes}</span>${risk}</span></${close}>`;

@@ -116,7 +116,7 @@ export interface ReasonMore {
   higher?: boolean;
   /** 決まりの版（短い距離のハイペースで、前が残るか。D425）。なければ、残らない。 */
   rules?: number;
-  /** 次も G1 のクラスで走るとき（今日の G1 はどれも同じコースなので、「得意なコースへ」とは言わない。D453）。 */
+  /** 次も G1 のクラスで走るとき（次の G1 のコースは決まっていて選べないので、「得意なコースへ」とは言わない。D453）。 */
   g1?: G1Next;
   /** 次のレースの引退の予告（lose は着順しだい、last はかならず。D453）。引退が近いときは、遅くなる「きたえる」をすすめない。 */
   risk?: 'lose' | 'last' | null;
@@ -269,7 +269,7 @@ const gapSection = (story: Story | undefined): Section | undefined =>
 /** 遅かった区間と、その順位。 */
 type Slow = Required<Pick<NextStep, 'section' | 'rank'>>;
 /**
- * 次も G1 のクラスのときの一手（D453）: 遅かった区間 slow が今日の G1 に出るなら、「きたえる」と言う（仕上げにもなる）。
+ * 次も G1 のクラスのときの一手（D453）: 遅かった区間 slow が次の G1 に出るなら、「きたえる」と言う（仕上げにもなる）。
  * 仕上げがそろったあとは、遅くなる「きたえる」をすすめない。told は、わけの1行で、もうその区間のことを言ったか。
  */
 function g1Step({ polish }: G1Next, { good = [], plan }: ReasonMore, slow: Slow, told: boolean): NextStep | undefined {

@@ -63,12 +63,12 @@ describe('次の日の卵の1行', () => {
   });
 });
 
-describe('今日の G1 に合わない卵', () => {
+describe('最初の G1 に合わない卵', () => {
   const pool = coursesFor(rulesFrom(TIRED_RULES), 'kessho');
   /** 陸のない G1 のコース。 */
   const noRun = pool.find((x) => x.segments.every((g) => g.kind !== 'run'))!;
-  it('卵の得意な区間が、今日の G1 に出なければ、そう言う', () => {
-    expect(said('run', noRun)).toMatch(/が残した陸の卵：陸がいちばん得意.*今日の G1 に、陸はない/s);
+  it('卵の得意な区間が、最初の G1 に出なければ、そう言う', () => {
+    expect(said('run', noRun)).toMatch(/が残した陸の卵：陸がいちばん得意.*最初の G1 に、陸はない/s);
   });
   it('出る区間の卵と、ふつうの卵には言わない', () => {
     for (const s of SECTIONS.filter((x) => noRun.segments.some((g) => g.kind === x))) expect(said(s, noRun)).not.toMatch(/G1/);

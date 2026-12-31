@@ -3476,6 +3476,10 @@ details.how-more[open] {
   margin-block-start: 4px;
   color: var(--yellow);
 }
+/* G1 を走ったあとの、残りの回数と次のコース（D455） */
+.tries-news {
+  color: var(--yellow);
+}
 /* 次で引退になりうるとき（D450） */
 .why-risk {
   margin-block-start: 4px;
@@ -3588,6 +3592,14 @@ details.how-more[open] {
   align-items: center;
   gap: 6px;
   margin-inline-start: auto;
+}
+/* G1 に挑めるのは、あと何回か（D455） */
+.gl-tries {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--yellow);
+  white-space: nowrap;
 }
 .gl-dots {
   display: inline-flex;

@@ -6,7 +6,7 @@ import type { Browser, Page } from 'playwright';
 import { luckOf } from '../../src/core/duckluck.ts';
 import { aimed, planCards } from '../../src/core/duckplan.ts';
 import type { Plan } from '../../src/core/duckplanrules.ts';
-import { practiceOf, type Career } from '../../src/core/duckrace.ts';
+import { practiceOf, type Career, type Tactic } from '../../src/core/duckrace.ts';
 import { TIRED_RULES } from '../../src/core/duckrules.ts';
 import { TIRED_MAX, tiredNow } from '../../src/core/ducktired.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
@@ -25,19 +25,19 @@ const DRILLS_LAST = 2;
 /** いちばん長い、引退の予告（英語）。 */
 const LONGEST_WARN = 'This is the last race (retires after it)';
 
-/** その札で、まんなかを走る手順（「きたえる」は陸）。 */
-function turnOf(c: Career, key: string, plan: Plan): TurnChoice {
+/** その札で、作戦 tactic で走る手順（「きたえる」は陸）。 */
+function turnOf(c: Career, key: string, plan: Plan, tactic: Tactic): TurnChoice {
   const card = planCards(c, key).find((x) => x.plan === plan)!;
   const { option, training, food } = plan === 'drill' ? aimed(c, card, 'run') : card;
-  return { plan, option, training, food, tactic: 'jizai' };
+  return { plan, option, training, food, tactic };
 }
 
-/** plans の順に走ったカモと手順（途中で引退したら null）。 */
-function play(start: Career, key: string, plans: readonly Plan[]): { career: Career; turns: TurnChoice[] } | null {
+/** plans の順に走ったカモと手順（途中で引退したら null。tactic は、書かなければまんなか）。 */
+export function play(start: Career, key: string, plans: readonly Plan[], tactic: Tactic = 'jizai'): { career: Career; turns: TurnChoice[] } | null {
   const turns: TurnChoice[] = [];
   let career = start;
   for (const plan of plans) {
-    const turn = turnOf(career, key, plan);
+    const turn = turnOf(career, key, plan, tactic);
     turns.push(turn);
     career = playTurn(career, key, turn).career;
     if (career.stage === 'retired') return null;

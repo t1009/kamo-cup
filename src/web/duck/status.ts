@@ -121,8 +121,9 @@ export const finalLine = (): string => markLine(tr('引退レース：勝って�
 /**
  * 引退の予告の1行（D238。持ち主の「引退イベントが急だよね」）。次のレースで引退になりうるときだけ、ホームと出走前の画面に出す。
  * 「最後になるかも」と分かって走るので、そのレースが見せ場になる。
+ * @param stage 走るレースの格（決まっていなければ、書かない）
  */
-export function riskLine(c: Career, stage: Stage = c.stage): string {
+export function riskLine(c: Career, stage?: Stage): string {
   const risk = retireRisk(c, stage);
   return risk ? markLine(riskText(risk), 'retire-risk') : '';
 }

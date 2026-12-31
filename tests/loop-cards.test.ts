@@ -10,7 +10,7 @@ import { planCardsHtml, type CardParts } from '../src/web/duck/plan-view.ts';
 import { tiredNote } from '../src/web/duck/tired-view.ts';
 
 /** 今日の G1（仕上げ n）。 */
-const goal = (polish: number): Goal => ({ course: g1CourseOf('2027-01-02'), polish, show: true });
+const goal = (polish: number): Goal => ({ course: g1CourseOf('2027-01-02'), polish, show: true, daily: true, tries: null });
 /** 札1枚に出す部品。 */
 const parts = (plan: Plan, more: Partial<CardParts> = {}): CardParts => ({
   card: { plan, race: { grade: 'yosen' }, training: 'swim' } as unknown as PlanCard,

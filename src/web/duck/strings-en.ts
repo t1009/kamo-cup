@@ -440,7 +440,7 @@ export const EN: Record<string, string> = {
   が得意: ' lover',
   '予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみから（あなたのカモは、隠れた得意を知らないものとして）。記者の印とは別です。':
     'Odds come from the computer running this race many times (treating your duck as if its hidden strengths were unknown). They are separate from the reporter marks.',
-  '走れるのは、あと1戦です。KAMO CUP だけが残っています': 'One race left, and only the KAMO CUP remains',
+  '走れるのは、あと1戦です。{cup} だけが残っています': 'One race left, and only the {cup} remains',
   出ずに引退する: 'Retire without entering',
   '区間の得意・苦手は、調教の「ふれあう」で信頼を上げると読めます':
     'Bond with your duck in training to raise trust, and its strong and weak sections show up here',
@@ -2277,11 +2277,11 @@ export const EN: Record<string, string> = {
   '明日の G1': "Tomorrow's G1",
   仕上げ: 'Prep',
   か: ' or ',
-  '{s}をきたえるたびに、G1 で速くなる（{n}回まで）': 'Each "Train hard" on {s} makes it faster in G1s (up to {n})',
+  '{s}をきたえるたびに、G1 で速くなる（仕上げは{n}つまで）': 'Each "Train hard" on {s} makes it faster in G1s (prep goes up to {n})',
   'どこをきたえる？（押すと決まり）': 'Train which section? (tap to choose)',
   'G1 の仕上げ {n}': 'G1 prep {n}',
   'G1 の仕上げ': 'G1 prep',
-  '今日の G1 に出る区間をきたえると、G1 で速くなる（3回まで）': "Train hard on a section used in today's G1 to get faster in G1s (up to 3 times)",
+  '次の G1 に出る区間をきたえると、G1 で速くなる（仕上げは3つまで）': 'Train hard on a section used in your next G1 to get faster in G1s (prep goes up to 3)',
   'KAMO DERBY と KAMO CUP は、陸・水・空のぜんぶを走る。苦手を残すと苦しい': 'The KAMO DERBY and KAMO CUP use land, water and sky, so a weak section hurts',
   疲れぎみ: 'Tired',
   '疲れたけど、走る！': 'Tired, but ready!',
@@ -2373,8 +2373,8 @@ export const EN: Record<string, string> = {
   '札を1枚えらび、どこを走るかを決めて「走る」。札には、勝ったら何がもらえるかが書いてある':
     'Pick a card, choose where to run, then tap "Run!". Each card shows what a win earns',
   '「きたえる」は、苦手な区間が大きく伸びる。「チャンス」の日はもっと伸びる': '"Train hard" makes the weak section grow a lot, even more on "Chance" days',
-  '「きたえる」は、陸・水・空から選んだ区間が大きく伸びる。今日の G1 に出る区間なら、G1 でも速くなる':
-    '"Train hard" makes the section you pick (land, water or sky) grow a lot. If today\'s G1 uses it, your duck also gets faster in G1s',
+  '「きたえる」は、陸・水・空から選んだ区間が大きく伸びる。次の G1 に出る区間なら、G1 でも速くなる':
+    '"Train hard" makes the section you pick (land, water or sky) grow a lot. If your next G1 uses it, your duck also gets faster in G1s',
   '「格上に挑む」は、相手が強いかわりに、勝てば近道': '"Aim higher": tough rivals, but a win is a shortcut',
   '前に行くカモが多いレースは「後ろから」、いなければ「前へ」': 'Many ducks going to the front? "From behind". None? "Up front"',
   '引退すると、得意が決まった卵が巣に残る。重賞・G1 を勝つと星がつく': 'A retired duck leaves an egg with a known strength. Graded and G1 wins add stars',
@@ -2577,8 +2577,20 @@ export const EN: Record<string, string> = {
   'G1 の1着に、前より {n}秒 近づいた': '{n}s closer to a G1 win than before',
   '{p}着以下が、あと{n}回続くと引退': 'Retires after {n} more finishes of {p}th or worse in a row',
   '{r}（G1）は{p}着。1着と、同じタイムだった': '{r} (G1): finished {p}, with the same time as the winner',
-  '。でも、今日の G1 に、{s}はない': ". But today's G1 has no {s}",
+  '。でも、最初の G1 に、{s}はない': '. But its first G1 has no {s}',
   '{n}倍で {r} 優勝': 'Won {r} at {n}x',
   '大金星！': 'Huge upset!',
   '{n}倍の人気薄で {r} を勝った！': 'Won {r} as a {n}x long shot!',
+  // G1 に挑めるのは3回まで（D455）
+  '最初の G1': 'First G1',
+  '明日の最初の G1': "Tomorrow's first G1",
+  '最後の G1': 'Last G1',
+  'G1 の挑戦': 'G1 tries',
+  挑戦: 'Tries',
+  'あと{n}回': '{n} left',
+  '次のコースは {s}': 'Next course: {s}',
+  '次が最後の G1（{s}）': 'Next is the last G1 ({s})',
+  '「まだ走る」なら、G1 にあと{n}回挑めます（連勝もねらえる）': '"Keep racing" to go for another G1 win (G1 tries left: {n})',
+  'G1 に挑めるのは、あと{t}回（一度も勝てずに使いきると引退）。6着以下が{n}回続いても引退（いま{m}回）。いつでも自分で引退させられます。':
+    'G1 tries left: {t} (it retires if none of them is a win). It also retires after {n} finishes of 6th or worse in a row ({m} now). You can retire it any time.',
 };

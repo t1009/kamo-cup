@@ -200,6 +200,7 @@ import { autoFood as pickAutoFood, autoOption, foodKnowledge } from '../../core/
 import { trainAdvice, trainTip, type TipContext } from '../../core/duckpreptip.ts';
 import { tailRun } from '../../core/streak.ts';
 import { refreshTips, trainAdviceHtml } from './preptip.ts';
+import { triesNews } from './tries-view.ts';
 import { finalAskHtml, g1RunTag, isFinalName, nextFinal, nextFinalNobr, ticketText, winShout } from './final-view.ts';
 import {
   behindText,
@@ -221,7 +222,7 @@ import { favoriteSlot, fieldNews, markTags, ownerText, recShort, recTag, showFav
 import { autoBoxHtml, bindPlans, planCardsHtml, planFeel, staminaNews, planGuide, showChoice, splitRisks, tacticCell } from './plan-view.ts';
 import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestGainHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
 import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
-import { g1CourseOf, polishCond } from '../../core/duckgoal.ts';
+import { firstG1Course, polishCond } from '../../core/duckgoal.ts';
 import { afterRace } from './reason-more.ts';
 import { g1Closer } from './closer-view.ts';
 import { noteUpset, upsetPlaque, upsetSaid } from './upset-view.ts';
@@ -786,7 +787,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
           )
       : tr('今日のカモは引退しました。明日の0時に、新しい卵。')
     : ticket && kamoCupOnly(c)
-      ? tr('走れるのは、あと1戦です。KAMO CUP だけが残っています')
+      ? tr('走れるのは、あと1戦です。{cup} だけが残っています', { cup: nextFinal(c) })
       : ticket
         ? ticketText(c)
         : c.stage === 'maiden'
@@ -1583,7 +1584,7 @@ function eggScreen(): void {
   const streakNote = back && st.count > 0 && !st.playedToday ? `<small>${tr('割ると連続{n}日', { n: st.count + 1 })}</small>` : '';
   // 初めての人（D335）: 大きなロゴのかわりに、1羽が卵からかえって G1 を勝つまでの映像を流す（D438。開いた人の6〜8割が、何のゲームか分からないまま卵を割らずに帰っていた）。背の低い画面（縦 600px）でも卵と「卵を割る」のボタンが入るよう、説明の1行は卵の下に置き、見出しの余白をつめる
   // はじめての人には出さない（1戦目までの画面を増やさない。D415）
-  const goalToday = back || eggNo > 0 ? dayGoalHtml('today', date) : '';
+  const goalToday = back || eggNo > 0 ? dayGoalHtml('today', date, eggNo) : '';
   // 同じ日の2羽目からは、もう遊び方を知っているので、映像も「登録はいりません」も出さない（D454）
   const again = back || eggNo > 0;
   const below = fresh ? topStepsHtml() : guide('名前をつけたら、すぐ1戦目。登録はいりません');
@@ -1706,7 +1707,7 @@ async function fillNest(eggNo: number): Promise<void> {
   showNest(
     box,
     app.querySelector('[data-egg-child]'),
-    { ...nest, g1: g1CourseOf(week) },
+    { ...nest, g1: firstG1Course(week, eggNo) },
     {
       locked: () => parentsLocked,
       show: (egg) => {
@@ -2074,7 +2075,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const memo = memoOf(c);
   /** 何をいつから出すか（はじめての1羽は、少しずつ。D417）。 */
   const ease = easeOf(c, planned && isFirstDuck(c, loadAlbum().days));
-  const goal = cupRace ? null : goalOf(c, ease.goal && retireRisk(c)?.kind !== 'lose'); // 引退がかかった日は、仕上げの話をしない（D454）
+  const goal = cupRace ? null : goalOf(c, ease.goal && !retireRisk(c)); // 引退がかかった日と最後の1戦は、仕上げの話をしない（D454）
   let feel: Clues['feel'] = null;
   let loveSection: Clues['loveSection'] = null;
   let traitSeen: Quirk | null = null;
@@ -3174,7 +3175,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   /** 引退の回数を数えはじめたこと・G1 の1着に近づいたこと（3枚の札の日。D454）。 */
   const ran = planned ? rc.outcome?.career : undefined;
   const outCount = ran ? outCountText(ran, nextRisk) : '';
-  const closer = ran ? g1Closer(ran.races) : '';
+  const closer = ran ? g1Closer(ran) : '';
   const shout = heroLine(place, gap, rc.outcome?.career, { champ, ticket: ticketNow, up });
   // 自分のカモがいないレース（予想のレースを見るとき）には、着順もタイムもない
   const endText = demo
@@ -3192,7 +3193,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     }
     ${demo || first ? (retiredNow ? guide('着順と、走りの手がかり（ふりかえり）。このカモは、このレースで引退です') : guide('着順と、走りの手がかり（ふりかえり）。「次へ」で次のレースへ')) : ''}
     ${demo ? betText : ''}
-    ${reason ? placeSummaryHtml(reason, { place: placeStr(place), retired: retiredNow, planned, risk: [nextRiskText(nextRisk), outCount].filter(Boolean).join('<br>'), closer }) : ''}
+    ${reason ? placeSummaryHtml(reason, { place: placeStr(place), retired: retiredNow, planned, risk: [nextRiskText(nextRisk), outCount, ran && c ? triesNews(c, ran) : ''].filter(Boolean).join('<br>'), closer }) : ''}
     <details class="frame splits-box" open><summary class="dot">${tr('着順と区間タイム')}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}</summary>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}<td class="r dot total">${tr('合計')}</td></tr>${rows.join('')}</table>
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>

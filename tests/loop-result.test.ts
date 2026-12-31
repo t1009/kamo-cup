@@ -40,15 +40,15 @@ const duck = (races: RaceRecord[], more: Partial<Career> = {}): Career => ({ ...
 
 describe('G1 の1着に近づいた', () => {
   it('前のいちばん惜しかった G1 より差がちぢんだら、その秒を言う', () => {
-    expect(g1Closer([run('kessho', 6, 0.3), run('g2', 3, 0.01), run('kessho', 4, 0.1)])).toMatch(/^G1 の1着に、前より \d\.\d秒 近づいた$/);
+    expect(g1Closer(duck([run('kessho', 6, 0.3), run('g2', 3, 0.01), run('kessho', 4, 0.1)]))).toMatch(/^G1 の1着に、前より \d\.\d秒 近づいた$/);
   });
   it('はじめての G1・ちぢんでいない・勝った・G1 でない・記録がないときは、言わない', () => {
-    expect(g1Closer([run('kessho', 4, 0.1)])).toBe('');
-    expect(g1Closer([run('kessho', 4, 0.1), run('kessho', 5, 0.3)])).toBe('');
-    expect(g1Closer([run('kessho', 1, 0.1), run('kessho', 5, 0.3)])).toBe('');
-    expect(g1Closer([run('kessho', 4, 0.3), run('kessho', 1, 0.1)])).toBe('');
-    expect(g1Closer([run('kessho', 4, 0.3), run('g2', 2, 0.1)])).toBe('');
-    expect(g1Closer([{ ...run('kessho', 4), margin: undefined }, run('kessho', 4, 0.1)])).toBe('');
+    expect(g1Closer(duck([run('kessho', 4, 0.1)]))).toBe('');
+    expect(g1Closer(duck([run('kessho', 4, 0.1), run('kessho', 5, 0.3)]))).toBe('');
+    expect(g1Closer(duck([run('kessho', 1, 0.1), run('kessho', 5, 0.3)]))).toBe('');
+    expect(g1Closer(duck([run('kessho', 4, 0.3), run('kessho', 1, 0.1)]))).toBe('');
+    expect(g1Closer(duck([run('kessho', 4, 0.3), run('g2', 2, 0.1)]))).toBe('');
+    expect(g1Closer(duck([{ ...run('kessho', 4), margin: undefined }, run('kessho', 4, 0.1)]))).toBe('');
   });
   it('近づいた日は、運の話のかわりに言う。ほかの一手なら、ならべて言う', () => {
     const closer = 'G1 の1着に、前より 0.4秒 近づいた';
@@ -61,19 +61,25 @@ describe('G1 の1着に近づいた', () => {
   });
 });
 
+/** 重賞のクラスのカモ（G1 のクラスは、挑める回数で決まるので数えない。D455）。 */
+const graded = (races: RaceRecord[], more: Partial<Career> = {}): Career => duck(races, { stage: 'junkessho', ...more });
+
 describe('引退の線を、数えはじめから見せる', () => {
   it('4着以下の1回目に、あと何回で引退かを言う（数えるのは強い時期を過ぎてからなので、「1回」と言うと着順の並びと食いちがう）', () => {
-    expect(outCountText(duck([run('g2', 4)], { outRun: 1 }), null)).toBe('4着以下が、あと2回続くと引退');
+    expect(outCountText(graded([run('g2', 4)], { outRun: 1 }), null)).toBe('4着以下が、あと2回続くと引退');
+  });
+  it('G1 のクラスでは、4着以下を数えない（D455）', () => {
+    expect(outCountText(duck([run('g2', 4)], { outRun: 1 }), null)).toBe('');
   });
   it('6着以下の予告が出る日にも、4着以下を数えはじめたことを言う（次で急に「次も4着以下なら」と言わない）', () => {
-    expect(outCountText(duck([run('g2', 6)], { outRun: 1 }), { kind: 'lose', from: 6 })).toBe('4着以下が、あと2回続くと引退');
-    expect(outCountText(duck([run('g2', 6)], { outRun: 1 }), { kind: 'last' })).toBe('');
+    expect(outCountText(graded([run('g2', 6)], { outRun: 1 }), { kind: 'lose', from: 6 })).toBe('4着以下が、あと2回続くと引退');
+    expect(outCountText(graded([run('g2', 6)], { outRun: 1 }), { kind: 'last' })).toBe('');
   });
   it('次で引退になりうる日（別の1行が出る）・数えていない日・引退した日は、言わない', () => {
-    expect(outCountText(duck([run('g2', 4)], { outRun: 2 }), { kind: 'lose', from: 4 })).toBe('');
-    expect(outCountText(duck([run('g2', 4)], { outRun: 0 }), null)).toBe('');
-    expect(outCountText(duck([run('g2', 4)], { outRun: 1, stage: 'retired' }), null)).toBe('');
+    expect(outCountText(graded([run('g2', 4)], { outRun: 2 }), { kind: 'lose', from: 4 })).toBe('');
+    expect(outCountText(graded([run('g2', 4)], { outRun: 0 }), null)).toBe('');
+    expect(outCountText(graded([run('g2', 4)], { outRun: 1, stage: 'retired' }), null)).toBe('');
     // 続いても引退しないクラス
-    expect(outCountText(duck([run('maiden', 4)], { outRun: 1, stage: 'maiden' }), null)).toBe('');
+    expect(outCountText(graded([run('maiden', 4)], { outRun: 1, stage: 'maiden' }), null)).toBe('');
   });
 });

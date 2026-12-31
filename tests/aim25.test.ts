@@ -234,8 +234,8 @@ describe('画面（版25）', () => {
       expect(page(DAY)).not.toMatch(/@[A-Z]+@/);
       expect(page(OLD_DAY)).not.toMatch(/@[A-Z]+@/);
     }
-    expect(tipsFor(DAY).join('')).toContain('今日の G1');
-    expect(tipsFor(OLD_DAY).join('')).not.toContain('今日の G1');
+    expect(tipsFor(DAY).join('')).toContain('次の G1');
+    expect(tipsFor(OLD_DAY).join('')).not.toContain('次の G1');
     expect(eggTips(DAY)).toContain('陸・水・空から選んだ区間');
     expect(eggTips(DAY)).not.toContain('苦手な区間が大きく伸びる');
     expect(eggTips(OLD_DAY)).toContain('苦手な区間が大きく伸びる');
