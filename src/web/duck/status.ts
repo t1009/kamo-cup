@@ -93,7 +93,7 @@ function riskText(risk: NonNullable<ReturnType<typeof retireRisk>>): string {
 /** 結果の絵に重ねる、1着までの差（秒）。画面の 0.1秒の時計で同じなら、「あと 0.0秒」と言わない（D450）。 */
 export function behindText(gap: number): string {
   const seconds = gap.toFixed(1);
-  return seconds === '0.0' ? tr('1着と同じタイム') : `${tr('1着まで あと')} ${seconds}${tr('秒')}`;
+  return seconds === '0.0' ? tr('1着と同じタイム') : tr('1着まで あと{n}秒', { n: seconds });
 }
 
 /** 結果の画面で先に言う、次で引退になりうること（心配がなければ空。D450。レビューの「7着でほめて、次の8着で強制引退」）。 */

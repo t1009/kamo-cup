@@ -24,7 +24,7 @@ import {
   type Weather,
 } from './duckrace.ts';
 import { choiceTip, NO_ADVICE } from './duckchoice.ts';
-import { tableGap } from './duckclock.ts';
+import { ALMOST_SEC, tableGap } from './duckclock.ts';
 import type { Plan } from './duckplanrules.ts';
 import { raceStories, type Story } from './duckracestory.ts';
 import { CAUSE, FACT, OUTCLASSED, PACE_MISS, SLOWED_BY, STORY, STRONG_HEAD, TIP, type CauseKey, type FactKey, type TipKey } from './duckreasonwords.ts';
@@ -143,7 +143,7 @@ const LUCK_FACTS: ReadonlySet<FactKey> = new Set(['lackForm', 'badForm', 'unluck
 /** わけがそのまま次の一手につながるもの（きたえた疲れ・やる気）。 */
 const DIRECT_TIP: Partial<Record<FactKey, TipKey>> = { tired: 'rest', gloomy: 'cheer' };
 /** 力が足りないとまとめたとき（調教か、コースの話をする）。 */
-const TRAIN_FACTS: ReadonlySet<FactKey> = new Set(['upForm', 'upPolish', 'upFlow', 'lackBoth', 'lackPower', 'middle', 'formOnly']);
+const TRAIN_FACTS: ReadonlySet<FactKey> = new Set(['upForm', 'upPolish', 'upFlow', 'lackBoth', 'lackPower', 'lackFar', 'middle', 'formOnly']);
 
 /** 途中で足が止まる出来事（パンくず・迷子・スリップ・突風）。追い風の突風と、ただの汗は入らない（slowedByEffect）。 */
 const SLOWED: ReadonlySet<EffectKind> = new Set(['pan', 'maigo', 'slip', 'gust']);
@@ -345,6 +345,15 @@ function formFact({ more, forms, me }: Pick<Lost, 'more' | 'forms' | 'me'>): Fac
   return (more.motivation ?? 0) < 0 ? 'gloomy' : undefined;
 }
 
+/** 1着から、「あと少し」とは言えないほど離されたか。区間のタイムがないレースでは false。 */
+function isFar({ table, order }: Pick<ReasonResult, 'table' | 'order'>, me: number): boolean {
+  const [mine, first] = [table?.[me], table?.[order[0]!]];
+  return mine !== undefined && first !== undefined && tableGap(mine, first) > ALMOST_SEC;
+}
+
+/** 力は上のほうだったのに、大きく離されて負けた日は、「あと一歩」と言わない（D457）。区間のタイムがないレースは、そのまま。 */
+const farFact = (key: FactKey, { result, me }: Lost): FactKey => (key === 'lackLuck' && isFar(result, me) ? 'lackFar' : key);
+
 /** 出来が悪かったのが、運のせいか、まわりがよかったせいか（D418。運が悪くないのに、運のせいにしない）。 */
 function luckFact(key: FactKey, { parts, motivation }: Lost['base']): FactKey {
   if (key !== 'lackForm' && key !== 'badForm') return key;
@@ -469,7 +478,7 @@ function stateReason(lost: Lost): Found {
   const { power, form } = base;
   const place = levelOf(result.order.indexOf(me) + 1, base.size);
   const plain = (power.level === 'bad' ? undefined : formFact(lost)) ?? loseFact(power.level, form.level, place);
-  const key = plain === 'upForm' && byPolish(lost) ? 'upPolish' : luckFact(plain, base);
+  const key = plain === 'upForm' && byPolish(lost) ? 'upPolish' : farFact(luckFact(plain, base), lost);
   const direct = LUCK_FACTS.has(key) ? 'luck' : DIRECT_TIP[key];
   const peak = more.peak ? peakStory(lost) : undefined;
   if (direct === 'luck') return luckReason(lost, key, peak);
@@ -502,10 +511,10 @@ function tacticRow(
 
 /** 覚醒したと言って「あと少し届かなかった」と言う、いちばん下の着順。 */
 const CLOSE_PLACE = 3;
-/** 覚醒したレースのわけ（D418）。 */
-function awakeReason(place: number): Found {
+/** 覚醒したレースのわけ（D418）。far は、1着から大きく離されたか（D457）。 */
+function awakeReason(place: number, far: boolean): Found {
   if (place === 1) return { fact: FACT.winAwake };
-  return { fact: place <= CLOSE_PLACE ? FACT.upAwake : FACT.farAwake, tip: { text: TIP.keep } };
+  return { fact: place <= CLOSE_PLACE && !far ? FACT.upAwake : FACT.farAwake, tip: { text: TIP.keep } };
 }
 
 /** 勝ったけれど、力の差とは言わない、2着との差（レースの時計の 0.1秒が単位）。 */
@@ -552,6 +561,11 @@ function graded(found: Found, { field, result, me, course, more, base }: Lost): 
   if (more.risk === 'last' && NO_ADVICE.has(text ?? found.tip.text)) return { ...found, tip: undefined };
   return text === undefined ? found : { ...found, tip: { text } };
 }
+
+/** 1着から遠かったと言う、まとめ。 */
+const FAR_FACTS: ReadonlySet<string> = new Set([FACT.lackFar, FACT.farAwake]);
+/** 「大きく離された」「前が遠すぎた」と言った日は、「この調子で」「次は勝てるかも」と続けない（D457）。 */
+const unpraised = (found: Found): Found => (FAR_FACTS.has(found.fact) && found.tip && NO_ADVICE.has(found.tip.text) ? { ...found, tip: undefined } : found);
 
 /** 選んだ作戦を忘れて、ちがうところを走ったか。走るところを選ぶ日（sided）は、選んだ作戦と同じところなら、忘れたうちに入れない（「後ろから」の2つの作戦が入れかわっただけ。D454）。 */
 function ranElsewhere(field: readonly Entrant[], result: ReasonResult, me: number, sided: boolean): boolean {
@@ -604,8 +618,8 @@ export function placeReason(
     seed: more.seed ?? 0,
   };
   // 覚醒したレースは、いつもそのことを言う（D418）
-  if (result.effects.some((x) => x.i === me && x.kind === 'awake')) return { ...base, stamina: '', ...awakeReason(place) };
+  if (result.effects.some((x) => x.i === me && x.kind === 'awake')) return { ...base, stamina: '', ...unpraised(awakeReason(place, isFar(result, me))) };
   if (place === 1) return { ...base, fact: wonReason(result, byPolish({ more, forms, me }), winFact(power.level, form.level, base)) };
   const lost: Lost = { field, result, me, course, training, more, powers, forms, base };
-  return { ...base, ...graded(causeReason(lost) ?? stateReason(lost), lost) };
+  return { ...base, ...unpraised(graded(causeReason(lost) ?? stateReason(lost), lost)) };
 }

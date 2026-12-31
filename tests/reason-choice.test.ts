@@ -128,6 +128,38 @@ describe('走るところの採点', () => {
     expect(other.fact).not.toContain(CAUSE.walled);
     expect(other.tip).toEqual({ text: CHOICE.wallSeen });
   });
+  it('わけで言っていないのに、「前がふさがったのは、運」と言わない（D457）', () => {
+    const untold = why({ quirk: EITHER, tactic: 'sashi', fronts: 3, over: { walled: WALLED.walled } });
+    expect(untold.fact).not.toContain(CAUSE.walled);
+    expect(untold.tip).toEqual({ text: CHOICE.right });
+  });
+});
+
+/** 1着から gap 秒おくれて負けたわけ。 */
+function behind(gap: number, more: ReasonMore = {}, over: Partial<RaceResult> = {}): PlaceReason {
+  const table = [[10, 10 + gap, 0], ...RIVALS.map(() => [10, 10, 0])];
+  return why({ quirk: EITHER, tactic: 'jizai', place: 3, over: { table, splits: table, ...over }, more });
+}
+describe('力は上のほうだった負け（D457）', () => {
+  it('1.5秒より離されたら、「あと一歩」と言わない', () => {
+    expect(FACT.lackLuck).toContain('あと一歩');
+    expect(behind(1.5).fact).toBe(FACT.lackLuck);
+    expect(behind(1.6).fact).toBe(FACT.lackFar);
+    expect(behind(1.6).tip?.text).toBe(TIP.train);
+  });
+  it('大きく離された日に、名ざしする区間がなくても、「この調子で」「次は勝てるかも」と言わない', () => {
+    // 読みメモに「得意」とある区間は、遅かったと言わない
+    expect(behind(1.6, { good: ['swim'] }).fact).toBe(FACT.lackFar);
+    expect(behind(1.6, { good: ['swim'] }).tip).toBeUndefined();
+    expect(behind(1.6, { good: ['swim'], plan: undefined }).tip).toBeUndefined();
+    expect(behind(1.5, { good: ['swim'] }).tip).toBeDefined();
+  });
+  it('覚醒しても、1.5秒より離されたら「あと少し」と言わない', () => {
+    const awake: Partial<RaceResult> = { effects: [{ i: 0, kind: 'awake', from: 50, to: 2000 }] };
+    expect(behind(1.5, {}, awake).fact).toBe(FACT.upAwake);
+    expect(behind(1.6, {}, awake).fact).toBe(FACT.farAwake);
+    expect(behind(1.6, {}, awake).tip).toBeUndefined();
+  });
 });
 
 describe('札の採点', () => {
@@ -164,7 +196,7 @@ describe('結果の画面', () => {
   const wallLost = why({ quirk: EITHER, tactic: 'jizai', fronts: 1, over: WALLED });
   it('1着と同じタイムの負けを、「あと 0.0秒」と言わない', () => {
     expect(behindText(0.04)).toBe('1着と同じタイム');
-    expect(behindText(0.3)).toBe('1着まで あと 0.3秒');
+    expect(behindText(0.3)).toBe('1着まで あと0.3秒');
   });
   it('次で引退になりうるときは、わけの下で先に言う', () => {
     expect(nextRiskText({ kind: 'lose', from: 6 })).toBe('次も6着以下なら、引退');

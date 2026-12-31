@@ -713,9 +713,6 @@
     }
   },
   "src/core/duckending.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
     "unicorn/no-array-for-each": {
       "count": 1
     },

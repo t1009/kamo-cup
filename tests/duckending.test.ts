@@ -125,6 +125,20 @@ describe('思い出の行を、そのカモだけの場面に（D286。持ち主
     expect(said.filter((k) => k === 'photoLoss')).toHaveLength(1);
   });
 
+  it('覚醒したレースを、見せ場のいちばん先に選ぶ。同じ勝ちを「差し切った」と2回言わない（D457）', () => {
+    const awake = rec('g2', 1, { margin: 0.6, firstRank: 6, title: 3, awake: true });
+    const races = [rec('maiden', 1), rec('yosen', 1, { margin: 2 }), awake, rec('kessho', 5, { margin: 0.1 })];
+    const said = careerMemories({ ...newCareer('2026-11-23', 'mem9'), races });
+    expect(said.find((x) => x.key === 'awake')).toMatchObject({ n: 3, stage: 'g2', title: 3, place: 1 });
+    expect(said.map((x) => x.key)).toContain('g1close');
+    expect(keys(races.slice(0, 3))).not.toContain('comeback');
+    // 覚醒したレースが大差の勝ちでも、別のレースの大差は残る
+    expect(careerMemories({ ...newCareer('2026-11-23', 'mem9'), races: races.slice(0, 3) }).find((x) => x.key === 'bigWin')).toMatchObject({ n: 2 });
+    // 覚醒しても勝てなかった日は、着順も持たせる（言い方を変える）
+    expect(careerMemories({ ...newCareer('2026-11-23', 'mem9'), races: [rec('maiden', 1), rec('yosen', 3, { awake: true })] })).toContainEqual(
+      expect.objectContaining({ key: 'awake', place: 3 }),
+    );
+  });
   it('見せ場には、何戦目か（とレース名の番号）を持たせる', () => {
     const m = careerMemories({ ...newCareer('2026-11-23', 'mem7'), races: [rec('maiden', 3), rec('yosen', 1, { margin: 1.2, title: 7 })] });
     expect(m.find((x) => x.key === 'bigWin')).toMatchObject({ n: 2, stage: 'yosen', title: 7, margin: 1.2 });

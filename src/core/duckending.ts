@@ -14,7 +14,7 @@ export function quizMarks(c: Career, q: QuizAnswer): { section: boolean; weather
 }
 
 /** 見せ場の種類（D286）。 */
-export type ShineKey = 'comeback' | 'bigWin' | 'photoWin' | 'streak' | 'photoLoss' | 'waza' | 'cured';
+export type ShineKey = 'awake' | 'comeback' | 'bigWin' | 'photoWin' | 'streak' | 'photoLoss' | 'waza' | 'cured';
 
 /** 思い出の1行（key で文を決める。n は何戦目・何着・何戦、label はクラスの名前。見せ場は、そのレースの格・名前の番号・着差など）。 */
 export interface Memory {
@@ -32,7 +32,7 @@ export interface Memory {
   margin?: number;
   /** 勝てなかった G1 の、結果の画面で見せた1着との差（レースの時計の秒）。 */
   gap?: number;
-  /** 着順（勝てなかった G1）。 */
+  /** 着順（勝てなかった G1・覚醒したレース）。 */
   place?: number;
   /** 連勝の数。 */
   wins?: number;
@@ -53,11 +53,26 @@ const CLASS_WEIGHT = 10;
 /** 見せ場の行の数の上限。 */
 const SHINE_MAX = 2;
 /** 見せ場を選ぶ順（前ほど先に選ぶ）。 */
-const SHINE_ORDER: readonly ShineKey[] = ['comeback', 'bigWin', 'photoWin', 'streak', 'photoLoss', 'waza', 'cured'];
+const SHINE_ORDER: readonly ShineKey[] = ['awake', 'comeback', 'bigWin', 'photoWin', 'streak', 'photoLoss', 'waza', 'cured'];
 
 /** レースの見せ場の行（そのレースの格・名前の番号つき）。 */
 function shineOf(key: ShineKey, i: number, r: RaceRecord, more: Partial<Memory> = {}): Memory & { key: ShineKey } {
   return { n: i + 1, stage: r.stage, ...(r.title !== undefined ? { title: r.title } : {}), ...more, key };
+}
+
+/** そのレースの、勝ち方か負け方の見せ場と、選ぶ重み。覚醒したレースは、そのことだけを言う（D457）。 */
+function raceShines(r: RaceRecord, i: number): [Memory & { key: ShineKey }, number][] {
+  const level = classIndex(r.stage);
+  if (r.awake) return [[shineOf('awake', i, r, { place: r.place }), level]];
+  const { margin = 0, firstRank = 0 } = r;
+  const photo = r.margin !== undefined && margin < PHOTO_SEC;
+  if (r.place === 2 && photo) return [[shineOf('photoLoss', i, r, { margin }), level]];
+  const found: [Memory & { key: ShineKey }, number][] = [];
+  if (r.place !== 1) return found;
+  if (firstRank >= COMEBACK_FIRST_RANK) found.push([shineOf('comeback', i, r, { margin }), level * CLASS_WEIGHT + firstRank]);
+  if (margin >= BIG_WIN_SEC) found.push([shineOf('bigWin', i, r, { margin }), level * CLASS_WEIGHT + margin]);
+  if (photo) found.push([shineOf('photoWin', i, r, { margin }), level]);
+  return found;
 }
 
 /** 勝ち方の見せ場。 */
@@ -71,18 +86,9 @@ function shines(races: readonly RaceRecord[]): Memory[] {
   };
   let run = 0;
   races.forEach((r, i) => {
-    const lvl = classIndex(r.stage);
-    const margin = r.margin ?? 0;
-    if (r.place === 1) {
-      run++;
-      if (run >= STREAK_MIN) offer({ key: 'streak', n: i + 1, wins: run, stage: r.stage }, run);
-      if ((r.firstRank ?? 0) >= COMEBACK_FIRST_RANK) offer(shineOf('comeback', i, r, { margin }), lvl * CLASS_WEIGHT + (r.firstRank ?? 0));
-      if (margin >= BIG_WIN_SEC) offer(shineOf('bigWin', i, r, { margin }), lvl * CLASS_WEIGHT + margin);
-      if (r.margin !== undefined && margin < PHOTO_SEC) offer(shineOf('photoWin', i, r, { margin }), lvl);
-    } else {
-      run = 0;
-      if (r.place === 2 && r.margin !== undefined && margin < PHOTO_SEC) offer(shineOf('photoLoss', i, r, { margin }), lvl);
-    }
+    for (const [memory, weight] of raceShines(r, i)) offer(memory, weight);
+    run = r.place === 1 ? run + 1 : 0;
+    if (run >= STREAK_MIN) offer({ key: 'streak', n: i + 1, wins: run, stage: r.stage }, run);
     const w = r.learned?.[0];
     if (w && !pick.has('waza')) offer(shineOf('waza', i, r, { waza: w }), 0);
     const k = r.cured?.[0];
@@ -125,7 +131,7 @@ function climbs(c: Career): { n: number; label: string }[] {
 
 /**
  * 一生の思い出の行（上から順に、ふりかえる順）。D286: デビュー → 初勝利（連敗のあとなら、その数）→ 昇級（2つ以上はまとめて1行）→
- * 見せ場（差し切り・大差・クチバシ差・連勝・わざ・くせが直った から2つまで）→ 勝てなかった G1 のうち、いちばん惜しかったもの（あれば、見せ場を1つ減らして、いつもここ。D454）→ G1 の勝ち → 走った数と勝った数。
+ * 見せ場（覚醒・差し切り・大差・クチバシ差・連勝・わざ・くせが直った から2つまで）→ 勝てなかった G1 のうち、いちばん惜しかったもの（あれば、見せ場を1つ減らして、いつもここ。D454）→ G1 の勝ち → 走った数と勝った数。
  */
 export function careerMemories(c: Career): Memory[] {
   const out: Memory[] = [];

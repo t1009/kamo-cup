@@ -3410,6 +3410,9 @@ function runEnding(c: Career, quiz: QuizAnswer | null, done: () => void): () => 
         return tr('{n}戦目から{c}へ', { n, c: tr(m.label ?? '') });
       case 'climb':
         return tr('{c}と、{n}戦目までにかけ上がった', { n, c: (m.labels ?? []).map((x) => tr(x)).join(lang === 'en' ? ', ' : '・') });
+      case 'awake': {
+        return tr(m.place === 1 ? '{r}で覚醒して、まとめて抜き去った' : '{r}で覚醒した。すごい力を見せた', { r: race });
+      }
       case 'comeback':
         return tr('{r}は、出だしでおくれながら差し切った', { r: race });
       case 'bigWin':

@@ -2,7 +2,7 @@
  * 出走前の、カモのひとこと（D456）。前のレースの結果で変わる。前は、やる気だけで決まり、4戦目からの8割で「いまなら、勝てる！」のままだった。
  * 隠れている答えや、勝てるかどうかは言わない。
  */
-import { clockGap } from '../../core/duckclock.ts';
+import { ALMOST_SEC, clockGap } from '../../core/duckclock.ts';
 import type { Memo } from '../../core/duckmemo.ts';
 import { reachesG1 } from '../../core/duckgrades.ts';
 import { rulesOf, SECTIONS, type Career, type Section } from '../../core/duckrace.ts';
@@ -28,8 +28,6 @@ const BEST_SURE: Record<Section, string> = { run: '陸なら、まかせて！',
 
 /** 「大きく負けた」と言う、いちばん上の着順。 */
 const BEATEN_FROM = 6;
-/** 2着でも、これより大きく離されていたら「あと少し」とは言わない（1着との差。レースの時計の秒）。 */
-const CLOSE_SEC = 1.5;
 /** 「勝てない日が続いている」と言う、続けて負けた数。 */
 const DRY_RACES = 4;
 
@@ -47,7 +45,7 @@ function kindOf(c: Career): keyof typeof LINES {
   if (hasRisen(c)) return 'up';
   if (last.place === 1) return 'won';
   if (tailRunBy(races, (r) => r.place > 1) >= DRY_RACES) return 'dry';
-  if (last.place === 2) return (clockGap(last) ?? 0) <= CLOSE_SEC ? 'close' : 'usual';
+  if (last.place === 2) return (clockGap(last) ?? 0) <= ALMOST_SEC ? 'close' : 'usual';
   return last.place >= BEATEN_FROM ? 'beaten' : 'usual';
 }
 

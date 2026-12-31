@@ -73,10 +73,10 @@ function sideTip(run: ChoiceRun, { side, suits, gain, slipLoss }: SideChoice): s
   return usual === 'high' ? CHOICE.highBack : undefined;
 }
 
-/** 前が壁になったときの一手: 前へ行くと損な日は、前をすすめない。 */
+/** 前が壁になったときの一手: 前へ行くと損な日は、前をすすめない。そのとき「運」と言うのは、わけで壁のことを言った日だけ（D457）。 */
 function wallTip({ walled, wallTold }: ChoiceRun, { frontGain }: SideChoice): string | undefined {
   if (!walled) return undefined;
-  if (frontGain < 0) return CHOICE.wallLuck;
+  if (frontGain < 0) return wallTold ? CHOICE.wallLuck : undefined;
   return wallTold ? CHOICE.wall : CHOICE.wallSeen;
 }
 

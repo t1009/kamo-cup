@@ -34,8 +34,12 @@ export async function numbersShown(page: Page): Promise<void> {
 
 /** 「1着まで あと〇秒」（1着でないとき）が、表の自分の合計と1着の合計の差と同じ。 */
 export async function gapMatchesTable(page: Page): Promise<void> {
-  const behind = /あと ([\d.]+)秒/.exec((await page.textContent('.result-hero .hero-line')) ?? '')?.[1];
-  if (behind === undefined) return;
+  const line = (await page.textContent('.result-hero .hero-line')) ?? '';
+  const behind = /あと([\d.]+)秒/.exec(line)?.[1];
+  if (behind === undefined) {
+    assert.ok(!line.includes('あと'), `1着との差の秒が読めない: ${line}`);
+    return;
+  }
   const first = toSec((await page.locator('table.splits tr:nth-child(2) td.total').textContent()) ?? '');
   const mine = toSec((await page.locator('table.splits tr.me td.total').textContent()) ?? '');
   assert.ok(
