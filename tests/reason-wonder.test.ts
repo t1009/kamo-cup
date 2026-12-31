@@ -50,17 +50,17 @@ const formRow = (r: PlaceReason): string =>
     .find((x) => x.startsWith('form'))!;
 
 describe('やる気と運を分けて言う（D418）', () => {
-  it('絶好調でも運が悪くて負けたら、やる気は十分で、運が悪かったと言う', () => {
+  it('やる気満々でも運が悪くて負けたら、やる気は十分で、運が悪かったと言う', () => {
     const r = why({ cond: 0.07, swing: -0.25 }, 6, { motivation: 2 });
     expect(r.form.rank).toBe(6);
     expect(r.fact).toBe('やる気は十分だった。今日は運が悪かった');
-    expect(formRow(r)).toContain('よかった：やる気（絶好調）');
+    expect(formRow(r)).toContain('よかった：やる気（満々）');
     expect(formRow(r)).toContain('悪かった：運');
   });
 
   it('きたえた日は、練習の疲れも悪かったほうに入る', () => {
     const row = formRow(why({ cond: -0.03, swing: 0.2 }, 3, { motivation: 1, tired: -0.1 }));
-    expect(row).toContain('よかった：やる気（好調）・運');
+    expect(row).toContain('よかった：やる気（あり）・運');
     expect(row).toContain('悪かった：練習の疲れ');
   });
 
@@ -78,7 +78,7 @@ describe('やる気と運を分けて言う（D418）', () => {
     expect(formRow(why({ cond: 0, swing: 0 }, 3, { motivation: 0 }))).toContain('とくに変わったことはなし');
   });
 
-  it('わけと次の一手に「調子」と書かない（やる気の「絶好調」とまぎれるので。「この調子で」は別）', () => {
+  it('わけと次の一手に「調子」と書かない（体の調子とまぎれるので。「この調子で」は別）', () => {
     for (const x of REASON_WORDS) expect(x.replace('この調子で', '')).not.toContain('調子');
     expect(placeRowsHtml(why({ cond: 0, swing: 0 }, 3), COURSE)).not.toContain('調子');
   });

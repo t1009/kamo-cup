@@ -25,7 +25,7 @@ describe('出走前に出すエサ（D388）', () => {
     expect(special(['koori', 'kinomi'], { ...base, option: { ...option, weather: 'hare' } })).toEqual(['koori']);
   });
 
-  it('お祝いケーキは、やる気が絶好調でも出す（調子が上がるので。版11までは出さない）', () => {
+  it('お祝いケーキは、やる気が満々でも出す（調子が上がるので。版11までは出さない）', () => {
     expect(special(['cake'], { ...base, motivation: 2 })).toEqual(['cake']);
     expect(special(['cake'], { ...base, rules: 11, motivation: 2 })).toEqual([]);
   });

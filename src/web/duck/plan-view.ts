@@ -54,6 +54,8 @@ export interface CardParts {
   told?: boolean;
   /** 合いそうの札（HTML。1戦目は空）。 */
   fit: string;
+  /** 札に「合わなそう」と出すか（D449）。 */
+  poor?: boolean;
   /** 今日の強敵の1行（HTML。G1 の札だけ。D399）。 */
   favorite: string;
   /** 「〇着以下なら引退」（HTML。引退にならないか、どの札も同じで上の絵に出すなら空）。 */
@@ -93,7 +95,7 @@ const noteHtml = (text: string): string => `<span class="pc-note">${text}</span>
 function noteHtmls(parts: CardParts, event: Practice | null, aims: boolean): string[] {
   const { card, gain, favorite, told = false, fatigue = 0 } = parts;
   if (favorite) return [favorite];
-  if (told && card.plan === 'win') return [noteHtml(toldNote('win'))];
+  if (told && card.plan === 'win') return [noteHtml(toldNote('win', parts.poor))];
   // チャンスの日も、疲れて負けやすいのは同じ（前はチャンスの文と入れかわって、見えなかった。D400）
   // 疲れている日の「格上に挑む」は、疲れが抜けることだけを言う（スタミナも言うと、360px の画面で2行になる。D447）
   const stamina = gain.stamina && !(card.plan === 'up' && fatigue > 0) ? tr('スタミナもつく') : '';

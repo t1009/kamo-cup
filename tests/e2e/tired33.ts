@@ -12,7 +12,7 @@ import { TIRED_MAX, tiredNow } from '../../src/core/ducktired.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { noOverflow, runFrom, say } from './kit.ts';
 import { cardsFit, find, openCards, shot, toRules, type Found } from './open-cards.ts';
-import { lanesAbove } from './plan19.ts';
+import { lanesAbove, toCards } from './plan19.ts';
 
 /** 何戦走ったところで開くか（読みメモなど、あとから出すものが出そろうころ）。 */
 const RACES = 4;
@@ -60,10 +60,7 @@ async function nextCards(page: Page, name: string, width: number): Promise<void>
   await page.waitForSelector('[data-next]', { timeout: 15_000 });
   await noOverflow(page, `疲れた日の結果（${String(width)}px）`);
   await shot(page, name, width);
-  await page.click('[data-next]');
-  await page.waitForSelector('[data-plans], [data-go]:visible', { timeout: 20_000 });
-  if (await page.isVisible('[data-go]')) await page.click('[data-go]');
-  await page.waitForSelector('[data-plans]');
+  await toCards(page);
 }
 
 /** 絵の上の疲れの札の、疲れの数（元気なら、札がないので 0）。 */

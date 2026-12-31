@@ -36,6 +36,18 @@ describe('疲れの見せ方（D447）', () => {
     for (const text of [...notes, tiredSay(1), tiredSay(TIRED_MAX)]) if (text) expect(EN[text], text).toBeTruthy();
   });
 
+  it('疲れていても、やる気があれば、やる気のことも言う（疲れた言葉と大きな火が食いちがわない。D449）', () => {
+    expect(([-2, 0, 1, 2] as const).map((mood) => tiredSay(2, mood))).toEqual([
+      'ちょっと、疲れたな',
+      'ちょっと、疲れたな',
+      '疲れたけど、走る！',
+      '疲れたけど、走る！',
+    ]);
+    expect(tiredSay(TIRED_MAX, 2)).toBe('くたくたでも、走る！');
+    expect(tiredSay(0, 2)).toBe('');
+    for (const text of [tiredSay(1, 1), tiredSay(TIRED_MAX, 1)]) expect(EN[text], text).toBeTruthy();
+  });
+
   it('走ったら引退する1戦では、疲れが抜けるとは言わない', () => {
     const race: RaceRecord = { stage: 'yosen', place: 1, training: 'run', splits: [], plan: 'drill' };
     /** L のクラスで、races 戦きたえたカモ。 */

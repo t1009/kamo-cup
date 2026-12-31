@@ -9,6 +9,7 @@ import { Raster } from '../../pixel/raster.ts';
 import { putRaster } from '../raster-canvas.ts';
 import { esc } from '../ui.ts';
 import { t as tr } from './i18n.ts';
+import { PREP_PLAY_MS } from './timing.ts';
 
 /** 絵の1ドットの大きさ（px）。 */
 const SCALE = 2;
@@ -19,9 +20,8 @@ const HIGH = 108;
 const END_LOW = 76;
 /** 絵の横幅の、いちばん狭い（ドット。まだ幅が分からないとき）。 */
 const NARROW = 160;
-/** 1コマの長さ（ミリ秒。10コマ／秒）と、きたえる・食べるようすを見せる長さ。 */
+/** 1コマの長さ（ミリ秒。10コマ／秒）。 */
 const FRAME_MS = 100;
-const PLAY_MS = 1500;
 const SECOND_MS = 1000;
 /** 動きを減らす設定の人に見せる、止まった絵の時刻（秒）。 */
 const STILL_SEC = 0.3;
@@ -45,7 +45,7 @@ export const sceneHeight = (screen: number, rest: number, scale: number, kind: S
 /** いちばん得意な区間が読めたときの、カモのひとこと。 */
 const BEST_SURE: Record<Section, string> = { run: '陸なら、まかせて！', swim: '水なら、まかせて！', fly: '空なら、まかせて！' };
 const BEST_MAYBE: Record<Section, string> = { run: '陸、得意かも！', swim: '水、得意かも！', fly: '空、得意かも！' };
-/** やる気ごとの、カモのひとこと（絶不調から順に）。 */
+/** やる気ごとの、カモのひとこと（低いほうから順に）。 */
 const MOOD_SAY = ['きょうは、ねむい…', 'ちょっと、だるいな', 'いつでも、いけるよ', '走りたいな！', 'いまなら、勝てる！'];
 /** いちばん低いやる気（-2）を、0番目にする足し算。 */
 const MOOD_FIRST = 2;
@@ -99,8 +99,10 @@ export function setBubble(root: HTMLElement, text: string): void {
 export interface StagePlayer {
   /** 場面をかえる。 */
   show(shot: StageShot): void;
-  /** 場面を少しのあいだ見せてから done（絵をタップしたら、すぐ）。 */
-  play(shot: StageShot, done: () => void): void;
+  /** 場面を少しのあいだ（time ミリ秒）見せてから done（絵をタップしたら、すぐ）。 */
+  play(shot: StageShot, done: () => void, time?: number): void;
+  /** 場面はそのままで time（ミリ秒）待ってから、done を呼ぶ（タップすると、すぐ進む）。 */
+  wait(done: () => void, time: number): void;
   /** 高さを決める（last まで画面に入るように。under は、画面の下にとまるボタンなどの高さ。px）。 */
   fit(last: Element | null, under?: number): void;
   stop(): void;
@@ -146,17 +148,21 @@ export function startStage(root: HTMLElement, look: () => number, first: StageSh
   size(HIGH);
   watch.observe(box);
   show(first);
+  const wait = (done: () => void, time: number): void => {
+    quit();
+    skip = (): void => {
+      quit();
+      done();
+    };
+    playing = globalThis.setTimeout(skip, time);
+    canvas.addEventListener('click', skip);
+  };
   return {
     show,
-    play(next, done) {
-      quit();
+    wait,
+    play(next, done, time = PREP_PLAY_MS) {
       show(next);
-      skip = (): void => {
-        quit();
-        done();
-      };
-      playing = globalThis.setTimeout(skip, PLAY_MS);
-      canvas.addEventListener('click', skip);
+      wait(done, time);
     },
     fit(last, under = 0) {
       if (!last) return;

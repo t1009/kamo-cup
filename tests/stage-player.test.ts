@@ -55,11 +55,35 @@ describe('カモの絵を動かす係（D440）', () => {
     return { ...stage, player };
   };
 
+  it('場面をかえずに待つ間も、タップで進み、止めたら知らせない（D449）', () => {
+    const { player: first, canvas, box } = start();
+    first.play(TRAIN, vi.fn());
+    vi.advanceTimersByTime(LONG_MS);
+    const done = vi.fn();
+    first.wait(done, LONG_MS);
+    expect((box as unknown as { dataset: { shot: string } }).dataset.shot).toBe('train');
+    expect(done).not.toHaveBeenCalled();
+    canvas.dispatchEvent(new Event('click'));
+    expect(done).toHaveBeenCalledTimes(1);
+    first.wait(done, LONG_MS);
+    first.stop();
+    vi.advanceTimersByTime(LONG_MS * 2);
+    expect(done).toHaveBeenCalledTimes(1);
+  });
   it('見せおわったら、1回だけ知らせる', () => {
     const done = vi.fn();
     start().player.play(TRAIN, done);
     expect(done).not.toHaveBeenCalled();
     vi.advanceTimersByTime(LONG_MS);
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('見せる長さを、短くできる（3枚の札の日は、毎回の待ち時間を短く。D449）', () => {
+    const done = vi.fn();
+    start().player.play(TRAIN, done, 800);
+    vi.advanceTimersByTime(799);
+    expect(done).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
     expect(done).toHaveBeenCalledTimes(1);
   });
 

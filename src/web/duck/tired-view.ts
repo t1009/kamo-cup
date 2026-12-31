@@ -3,18 +3,20 @@
  * 元気なうちは何も出さない（はじめての人に、覚えることを増やさない）。
  */
 import type { Plan } from '../../core/duckplanrules.ts';
-import { retireRisk, type Career, type RaceOption } from '../../core/duckrace.ts';
+import { retireRisk, type Career, type Motivation, type RaceOption } from '../../core/duckrace.ts';
 import { TIRED_MAX, tiredNow, tiredStep } from '../../core/ducktired.ts';
 import { t as tr } from './i18n.ts';
 
 /** 疲れの段（元気・疲れぎみ・くたくた）の名前と、カモのひとこと。 */
 const STEP_NAME = ['', '疲れぎみ', 'くたくた'];
 const STEP_SAY = ['', 'ちょっと、疲れたな', 'もう、くたくた…'];
+/** 疲れていても、やる気があるときのひとこと（となりの火が大きいのに、疲れたとだけ言うと食いちがって見えた。D449）。 */
+const STEP_EAGER = ['', '疲れたけど、走る！', 'くたくたでも、走る！'];
 /** 疲れている日の、札のひとこと。「きたえる」は、勝つ見こみのひとことのまま。 */
 const RESTS: Record<Plan, string> = { win: '疲れが全部抜ける', up: '疲れが少し抜ける', drill: '' };
 
-/** 疲れているときの、カモのひとこと（日本語。元気なら空）。 */
-export const tiredSay = (level: number): string => STEP_SAY[tiredStep(level)] ?? '';
+/** 疲れているときの、カモのひとこと（日本語。元気なら空）。mood は、いまのやる気。 */
+export const tiredSay = (level: number, mood: Motivation = 0): string => (mood > 0 ? STEP_EAGER : STEP_SAY)[tiredStep(level)] ?? '';
 /** 札のひとこと（日本語。元気な日と「きたえる」は空）。 */
 export const tiredNote = (plan: Plan, level: number): string => (level > 0 ? RESTS[plan] : '');
 

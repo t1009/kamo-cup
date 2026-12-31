@@ -185,7 +185,7 @@ async function play(width: number): Promise<void> {
       for (const m of ms)
         for (const n of m.addedNodes)
           if (n instanceof HTMLElement && n.matches('[data-ad-break]'))
-            w.kamoAdSeen?.(document.querySelector('[role="heading"][aria-level="1"]')?.textContent ?? '');
+            w.kamoAdSeen?.((document.querySelector('.hero-line') ?? document.querySelector('[role="heading"][aria-level="1"]'))?.textContent ?? '');
     }).observe(document, { childList: true, subtree: true });
   });
   const errors: string[] = [];
@@ -1422,7 +1422,7 @@ try {
     if (achSheets === 0) say('（この回は実績が解除されず、実績解除の知らせのシートは確かめられなかった）');
     // 区切りの広告は、未勝利を脱出したあとの「次のレースへ」でだけ出る（1羽に1回まで）。出るかはカモの成績しだいなので、通しで1回は見る
     if (adBreaks.length === 0) say('（この回は2羽とも未勝利を脱出せず、区切りの広告は確かめられなかった）');
-    for (const h of adBreaks) assert.match(h, /勝ち上がり|デビュー勝ち/, `勝ち上がりのあと以外で広告が出た: ${h}`);
+    for (const h of adBreaks) assert.match(h, /勝ち上がり|デビュー勝ち|昇級/, `勝ち上がりのあと以外で広告が出た: ${h}`);
     say(`区切りの広告: ${adBreaks.length} 回（${[...new Set(adBreaks)].join('・')}のあと）`);
     await versus(390);
     await versus(320);

@@ -43,7 +43,7 @@ describe('エサの使いどき（D360）', () => {
     expect(foodTip('aona', { ...base, disliked: new Set(['aona']) })).toMatchObject({ warn: true, why: 'dislike' });
   });
 
-  it('好物は使いどき。ただ、やる気がもう絶好調なら上がらないので使いどきにしない', () => {
+  it('好物は使いどき。ただ、やる気がもう満々なら上がらないので使いどきにしない', () => {
     const ctx = { ...base, loved: new Set(['sakana'] as const) };
     expect(foodTip('sakana', ctx)).toMatchObject({ use: true, why: 'love' });
     expect(foodTip('sakana', { ...ctx, motivation: 2 }).use).toBe(false);
@@ -53,7 +53,7 @@ describe('エサの使いどき（D360）', () => {
     expect(foodTip('okayu', { ...base, motivation: -1 })).toMatchObject({ use: true, why: 'okayu' });
   });
 
-  it('お祝いケーキは使いどき（体が重くなる損より、やる気と調子の得が大きい）。やる気が絶好調なら使いどきにしない', () => {
+  it('お祝いケーキは使いどき（体が重くなる損より、やる気と調子の得が大きい）。やる気が満々なら使いどきにしない', () => {
     expect(foodTip('cake', base)).toMatchObject({ use: true, why: 'cake' });
     expect(foodTip('cake', { ...base, option: option(course(200, 100, 100), { going: 'omo' }) })).toMatchObject({ use: true, why: 'cake' });
     expect(foodTip('cake', { ...base, motivation: 2 }).use).toBe(false);
@@ -69,7 +69,7 @@ describe('エサの使いどき（D360）', () => {
     expect(foodTip('cider', { ...base, motivation: 1 }).use).toBe(false);
   });
 
-  it('木の実は、やる気が絶好調（上げても変わらない）なら、伸ばす使いどき。ばてぐせのカモが走りこむときも', () => {
+  it('木の実は、やる気が満々（上げても変わらない）なら、伸ばす使いどき。ばてぐせのカモが走りこむときも', () => {
     expect(foodTip('kinomi', { ...base, motivation: 2, training: 'swim' })).toMatchObject({ use: true, why: 'growNow' });
     expect(foodTip('kinomi', { ...base, training: 'swim' }).use).toBe(false);
     // ひと休み・ふれあう・まだ調教を決めていないときは、何も伸びないので使いどきにしない
@@ -128,7 +128,7 @@ describe('調教のおすすめ（D362。選ぶ前に、何を選ぶとよいか
     expect(trainAdvice(o, 'swim', 0)).toEqual({ pick: 'run', why: 'long' });
   });
 
-  it('いちばん長い区間が前と同じ調教のとき、やる気がふつう以下ならひと休み、好調以上なら続ける', () => {
+  it('いちばん長い区間が前と同じ調教のとき、やる気がふつう以下ならひと休み、ありか満々なら続ける', () => {
     expect(trainAdvice(o, 'run', 0)).toEqual({ pick: 'rest', why: 'repeatRest' });
     expect(trainAdvice(o, 'run', 1)).toEqual({ pick: 'run', why: 'repeatKeep' });
   });

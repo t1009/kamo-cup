@@ -21,7 +21,7 @@ import {
 } from '../../core/duckrace.ts';
 import { tailRun } from '../../core/streak.ts';
 
-/** やる気の印の倍率と、絶不調（-2）を1番にする足し算（assets/sprites/yaruki-1〜5.json）。 */
+/** やる気の印の倍率と、いちばん低い -2 を1番にする足し算（assets/sprites/yaruki-1〜5.json）。 */
 const MOT_SCALE = 2;
 const MOT_FIRST = 3;
 

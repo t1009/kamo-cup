@@ -18,14 +18,20 @@ const FIT_TAG: Record<CardFit, readonly [name: string, mark: keyof typeof MARK_C
 /** 札1つ（HTML）。 */
 const tagHtml = (name: string, mark: keyof typeof MARK_CLASS): string => `<span class="fit f${String(MARK_CLASS[mark])} dot">${tr(name)}</span>`;
 
-/** 札ごとの「合いそう」（HTML。まだ読めなければ空）と、「勝ちにいく」が3枚の中でいちばん勝ちやすいと言えるか。 */
-export function cardFits(c: { date: string }, cards: readonly PlanCard[], memo: Memo): { tags: string[]; best: boolean } {
+/** 3枚をくらべた結果: 札ごとの「合いそう」（HTML。まだ読めなければ空）と、合わなそうか（版30までは、いつも false）、「勝ちにいく」が3枚の中でいちばん勝ちやすいと言えるか。 */
+interface CardFits {
+  tags: string[];
+  poor: boolean[];
+  best: boolean;
+}
+/** 3枚の札の「合いそう」をくらべる。 */
+export function cardFits(c: { date: string }, cards: readonly PlanCard[], memo: Memo): CardFits {
   if (rulesOf(c) < SIDE_RULES) {
     const tags = cards.map(({ race }) => {
       const { mark, label } = optionFit(memo, race);
       return mark === '？' ? '' : tagHtml(label, mark);
     });
-    return { tags, best: winsMost(cards, memo) };
+    return { tags, poor: cards.map(() => false), best: winsMost(cards, memo) };
   }
   const fits = compareFits(
     cards.map((card) => card.race),
@@ -33,5 +39,6 @@ export function cardFits(c: { date: string }, cards: readonly PlanCard[], memo: 
   );
   // 「勝ちにいく」の勝率は、いちばん合う 34%・ふつう 24%・合わなそう 19%。合わなそうな日だけ、いちばん勝ちやすいとは言わない（D434）
   const win = cards.findIndex((card) => card.plan === 'win');
-  return { tags: fits.map((fit) => (fit ? tagHtml(...FIT_TAG[fit]) : '')), best: cards.length > 1 && win !== -1 && fits[win] !== 'poor' };
+  const poor = fits.map((fit) => fit === 'poor');
+  return { tags: fits.map((fit) => (fit ? tagHtml(...FIT_TAG[fit]) : '')), poor, best: cards.length > 1 && win !== -1 && !poor[win] };
 }

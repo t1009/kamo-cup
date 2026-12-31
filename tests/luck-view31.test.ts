@@ -62,6 +62,15 @@ describe('予告のあるチャンスの札', () => {
   });
 });
 
+describe('チャンスと合いそうが、同じ札で食いちがわない（D449）', () => {
+  it('コースが合わない日のチャンスは「勝ちやすい」と言わない', () => {
+    const told = planCardsHtml([parts('win', { told: true, poor: true })], null);
+    expect(told).toContain('<span class="pc-note">合わなくても、ぐんと伸びる</span>');
+    expect(told).not.toContain('勝ちやすくて');
+    expect(EN['合わなくても、ぐんと伸びる']).toBeTruthy();
+  });
+});
+
 describe('起きないことは、画面でも言わない', () => {
   it('最後の1戦（KAMO DERBY・KAMO CUP）の札には、チャンスも知らせも出さない', () => {
     expect(isTold(find('told', 'win'), chosen('win'))).toBe(true);
@@ -136,6 +145,8 @@ describe('3枚をくらべた「合いそう」', () => {
     const good = cardFits({ date: DAY }, [card('win', 'run'), card('drill', 'swim'), card('up', 'fly')], memo(1));
     expect(good.tags.map((x) => words(x))).toEqual(['いちばん合う', 'ふつう', '合わなそう']);
     expect(good.best).toBe(true);
+    // チャンスの札のひとことを、合わない日の言葉にかえるため（D449）
+    expect(good.poor).toEqual([false, false, true]);
     expect(cardFits({ date: DAY }, [card('win', 'fly'), card('drill', 'swim'), card('up', 'run')], memo(1)).best).toBe(false);
   });
   it('区間の順がちがうだけのコースには、同じ言葉を出す（小数の誤差で変えない）', () => {

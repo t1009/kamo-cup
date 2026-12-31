@@ -209,7 +209,7 @@ import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type Pla
 import { polishCond } from '../../core/duckgoal.ts';
 import { easeOf, isFirstDuck } from './ease-view.ts';
 import { startTopDemo, TOP_DEMO_SCALE, topDemoHtml } from './top-demo.ts';
-import { topHeadHtml, topStepsHtml } from './top-view.ts';
+import { duckTitle, eggTitle, topHeadHtml, topStepsHtml } from './top-view.ts';
 import { courseBar, dayGoalHtml, goalNoteHtml, goalOf, polishNews } from './goal-view.ts';
 import { FAVORITE_RULES, NEST_RULES, nextDay, PLAN_RULES, rulesFor, TIRED_RULES } from '../../core/duckrules.ts';
 import { isDebutRace } from '../../core/duckyoung.ts';
@@ -253,7 +253,7 @@ import {
   PAINT_WAIT_MS,
   RACE_END_PAUSE_MS,
   SECOND_MS,
-  AUTO_FOOD_DELAY_MS,
+  prepWait,
   AUTO_GO_DELAY_MS,
   ENDING_MS,
   PT_POP_MS,
@@ -704,12 +704,6 @@ function eggSuffix(eggNo: number): string {
   return lang === 'en' ? ` · Duck #${eggNo + 1}` : `・${eggNo + 1}羽目`;
 }
 
-/** 今日のカモの画面の見出し（2羽目からは「今日の2羽目」。D213）。 */
-function seasonTitle(week: string, eggNo: number): string {
-  if (lang === 'en') return eggNo ? `Today's duck #${eggNo + 1} · ${jpDay(week)}` : `Today's duck · ${jpDay(week)}`;
-  return eggNo ? `${jpDay(week)}の今日の${eggNo + 1}羽目` : `${jpDay(week)}の今日のカモ`;
-}
-
 /** 次の卵を割る（D213: 今日のカモが引退したら、何羽でも）。サーバーで今日の行を次の卵にしてから、卵の画面へ。 */
 async function hatchNextEgg(): Promise<void> {
   const err = await seasonPost('/api/kamo/season/next-egg', {});
@@ -800,7 +794,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
                   : tr('4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。', { n: outN, m: streakNow })
                 : tr('4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。', { n: outN, m: streakNow });
   mount(`
-    <div role="heading" aria-level="1" class="res-head dot">${seasonTitle(v.week, v.eggNo)}</div>
+    <div role="heading" aria-level="1" class="res-head dot">${duckTitle(jpDay(v.week), v.eggNo, lang === 'en')}</div>
     ${guide('今日のカモの画面。大きなボタンで次のレースへ')}
     ${msg ? `<div class="frame small center err">${esc(msg)}</div>` : ''}
     ${done ? '' : todayBar(v.week)}
@@ -1553,12 +1547,6 @@ function demoWidth(): number {
   return raceViewWidth(Math.min(window.innerWidth, RACE_MAX_W), TOP_DEMO_SCALE);
 }
 
-/** 卵の画面の見出し（2羽目からは「今日の2羽目の卵」。D213）。 */
-function eggTitle(day: string, eggNo: number): string {
-  if (lang === 'en') return eggNo ? `Today's egg #${eggNo + 1} · ${jpDay(day)}` : `Today's egg · ${jpDay(day)}`;
-  return eggNo ? `${jpDay(day)}の今日の${eggNo + 1}羽目の卵` : `${jpDay(day)}の今日の卵`;
-}
-
 /** 今日の卵の画面（タップして割る・親を選ぶ・遊び方）。巣の卵は、どの卵でも選べる（D408）。 */
 function eggScreen(): void {
   // ベータの席（D184）: 席がなく満席なら、今日の卵は割れない
@@ -1585,7 +1573,7 @@ function eggScreen(): void {
   mount(`
     ${back ? '' : topDemoHtml(demoWidth())}
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
-    <div role="heading" aria-level="1" class="res-head dot${back ? '' : ' first-head'}${fresh ? ' fresh-head' : ''}">${fresh ? topHeadHtml() : eggTitle(date, eggNo)}</div>
+    <div role="heading" aria-level="1" class="res-head dot${back ? '' : ' first-head'}${fresh ? ' fresh-head' : ''}">${fresh ? topHeadHtml() : eggTitle(jpDay(date), eggNo, lang === 'en')}</div>
     ${(back || eggNo > 0) && parentsOk ? '<div class="egg-child dot" data-egg-child></div>' : ''}
     ${back ? guide('今日の新しい卵。タップして割り、名前をつけたら1戦目') : ''}
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
@@ -2096,8 +2084,10 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   /** いまの疲れ（D447）と、選んだ札で走る日に絵に出す疲れ。 */
   const fatigue = tiredNow(c);
   const fatigueToday = (): number => (plan && training ? tiredBy(c, plan, training) : fatigue);
+  /** 調教とエサのようすを見せているあいだの、出走のボタンの文字（3枚の札の日は、札で両方決まっている。D449）。 */
+  const watching = planned ? tr('準備しています…') : tr('調教とエサのようすを見ています…');
   /** カモのひとこと（疲れている日は、疲れのこと）。 */
-  const saying = (mood: Motivation): string => (fatigue > 0 ? tiredSay(fatigue) : bubbleText(memo, mood, first));
+  const saying = (mood: Motivation): string => (fatigue > 0 ? tiredSay(fatigue, mood) : bubbleText(memo, mood, first));
   /** 札に出すもの（D397）。 */
   const cardParts = (card: PlanCard, at: number) => {
     const o = card.race;
@@ -2106,6 +2096,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       card,
       gain: cardGain(c, card),
       best: fits.best,
+      poor: ease.memo && fits.poor[at] === true,
       fatigue: restNeed(c, o),
       told: isTold(c, card),
       head: `<span class="tag grade ${stage}">${cupRace ? 'SG' : tr(STAGE_LABEL[stage])}</span>`,
@@ -2292,10 +2283,10 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     const missing = [!option ? tr('レース') : '', !training ? tr('調教') : '', !food ? tr('エサ') : ''].filter(Boolean);
     goBtn.textContent = ready
       ? tr('出走！')
-      : missing.length
+      : missing.length && !autoMode
         ? tr('{x}を選ぶと出走', { x: missing.join(lang === 'en' ? ' & ' : '・') })
         : !trained || !fed
-          ? tr('調教とエサのようすを見ています…')
+          ? watching
           : tr('マッチング中');
     // 次に選ぶところを光らせる（D194。いま何を選ぶかが分かるように）。全部決まったら「出走！」を光らせる
     const nowSel = !option ? '[data-o]' : !training ? '[data-t]' : !food ? '[data-f]' : null;
@@ -2536,12 +2527,13 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         feel = sec ? { section: sec, mark: f.mark } : null;
         // 手ごたえの星は、文字の星の記号（スマホで絵文字になることがある）ではなく、ドット絵の星を3つ（光らない星は灰色。D177）
         const lit = FEEL_STARS[f.mark];
+        const happy = `${bakeHtml(c, plan?.plan, sec)}${hiddenHtml(c, plan, sec)}`;
         const stars = [0, 1, 2].map((k) => px('star', 2, { gray: k >= lit })).join('');
         // ときどき、練習のようすに性格がのぞく（読みメモの性格の手がかり）
         const th = traitHint(c.ability, hashFor(c, 'trait'));
         traitSeen = th?.trait ?? null;
         feelEl.innerHTML = enPunct(
-          `${bakeHtml(c, plan?.plan, sec)}${hiddenHtml(c, plan, sec)}<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${luckyFeel(c, plan, sec, planFeel(plan?.plan, sec, event, mate))}</span>${staminaNews(c, plan?.plan)}${polishNews(goal, c, plan?.plan, sec)}${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
+          `${happy}<span class="feel-mark stars dot m${MARK_CLASS[f.mark]}">${t === 'rest' ? 'zzz' : t === 'fureai' ? px('heart', 2) : stars}</span><span>${esc(trx(f.text))}${sec ? `<br><span class="spark dot">＋ ${luckyFeel(c, plan, sec, planFeel(plan?.plan, sec, event, mate))}</span>${staminaNews(c, plan?.plan)}${polishNews(goal, c, plan?.plan, sec)}${weakHint(c, f.mark)}` : t === 'fureai' ? `<br>${trustUpText(trust)}` : ''}${th ? `<br><span class="peek">${tr('性格のかけら：')}${esc(trx(th.text))}</span>` : ''}</span>`,
         );
         // 調教のコツ（2つそろうと、わざを覚える）
         const ks = trainKotsu(c, KEY, t, f.mark);
@@ -2567,9 +2559,11 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         if (autoFood) {
           const next = autoFood;
           autoFood = null;
-          window.setTimeout(() => app.querySelector<HTMLButtonElement>(`[data-f="${next}"]`)?.click(), AUTO_FOOD_DELAY_MS);
+          const { news } = prepWait(planned, happy !== '' || Boolean(ks.learnedNow));
+          stage.wait(() => app.querySelector<HTMLButtonElement>(`[data-f="${next}"]`)?.click(), news);
         }
       },
+      prepWait(planned).train,
     );
     refresh();
   }
@@ -2586,18 +2580,22 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     mood = r.mood;
     loveSection = r.hint;
     const feelEl = app.querySelector<HTMLElement>('[data-feel-food]')!;
-    stage.play({ kind: 'eat', mood: r.mood, food: f }, () => {
-      const mark = r.mood === 'love' ? px('heart', HEART_SCALE) : r.mood === 'sulk' ? '×' : '○';
-      const effect = r.mood === 'love' ? tr('＋ やる気が上がった') : r.mood === 'sulk' ? tr('－ やる気が下がった') : tr('おなかいっぱい');
-      feelEl.innerHTML = enPunct(
-        `<span class="feel-mark dot m${MOOD_CLASS[r.mood]}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span>${foodGrowLine(c.date, f, training)}</span>`,
-      );
-      fed = true;
-      sfx(r.mood === 'sulk' ? 'sulk' : 'eat');
-      showMot();
-      stage.show({ kind: 'home', heat: mot + MOOD_HEAT, tired: fatigueToday() });
-      refresh();
-    });
+    stage.play(
+      { kind: 'eat', mood: r.mood, food: f },
+      () => {
+        const mark = r.mood === 'love' ? px('heart', HEART_SCALE) : r.mood === 'sulk' ? '×' : '○';
+        const effect = r.mood === 'love' ? tr('＋ やる気が上がった') : r.mood === 'sulk' ? tr('－ やる気が下がった') : tr('おなかいっぱい');
+        feelEl.innerHTML = enPunct(
+          `<span class="feel-mark dot m${MOOD_CLASS[r.mood]}">${mark}</span><span>${esc(trx(r.text))}<br><span class="spark dot ${r.mood === 'sulk' ? 'down' : ''}">${effect}</span>${foodGrowLine(c.date, f, training)}</span>`,
+        );
+        fed = true;
+        sfx(r.mood === 'sulk' ? 'sulk' : 'eat');
+        showMot();
+        stage.show({ kind: 'home', heat: mot + MOOD_HEAT, tired: fatigueToday() });
+        refresh();
+      },
+      prepWait(planned).meal,
+    );
     refresh();
   }
   // おすすめで決める（D137）: ヒントの札のとおりに、レース（合いそうがいちばん高い）→ 調教（効く）→ エサ（好物。分からなければ、いちばん長い区間に合うエサ。すねるものはさける）→ 作戦（目安）を選ぶ
@@ -2691,6 +2689,13 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   async function revealMatch(o: RaceOption, tr0: Training): Promise<void> {
     revealing = true;
     const box = app.querySelector<HTMLElement>('[data-field]')!;
+    // 3枚の札の日は、相手を1羽ずつ見せる演出をはさまない（D449。すぐあとの作戦の絵に、みんなが並ぶ）
+    if (planned) {
+      box.innerHTML = `<p class="small center muted" role="status">${tr('マッチング中')}</p>`;
+      match = await matchP;
+      showField();
+      return;
+    }
     // 枠の並び（自分の枠は相手によらず決まる）
     const base = nextField(prepCareer(), KEY, tr0, o, mot * MOTIVATION_SPEED + extraCond(), tactic).field;
     box.innerHTML =
@@ -2745,11 +2750,14 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       );
     sfx('reward');
     await new Promise((r) => setTimeout(r, MATCH_DONE_PAUSE_MS));
+    showField();
+  }
+  /** 相手がそろった: 出走表と、次に選ぶところを見せる。 */
+  function showField(): void {
     matched = true;
-    if (app.contains(goBtn)) {
-      refresh();
-      showChoice(goBtn);
-    }
+    if (!app.contains(goBtn)) return;
+    refresh();
+    showChoice(goBtn);
   }
 }
 
@@ -3183,12 +3191,22 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     career = rc.outcome.career;
     // 引退したら、読み当ての前に引退の場面（D238。いきなり読み当てにしない）
     if (career.stage === 'retired') farewellScreen(() => quizScreen(rc.crowd && me >= 0 ? rc.crowd[me]! : null, place));
-    else if (career.stage !== c.stage) stageScreen(c.stage, place, rc.motivation ?? c.motivation);
-    else void nextRace();
+    else if (career.stage === c.stage) void nextRace();
+    // 3枚の札の日は、昇級を結果の画面で祝ってあるので、同じ知らせの画面をはさまない（D449）
+    else if (planned) restThenNext(c.stage);
+    else stageScreen(c.stage, place, rc.motivation ?? c.motivation);
   });
 }
 
-/** 勝ち上がり・負けの合間の画面。 */
+/** 次の出走前へ。未勝利（previous）を脱出したところなら、その前に区切りの広告（D223。1羽に1回まで）。 */
+function restThenNext(previous: string): void {
+  const c = career!;
+  if (isMaidenEscape(previous, c.stage))
+    adBreak(adsMode, c.date, () => void nextRace(), `${myDuck(c.look, DUCK_SCALE_INTRO, 'smile')}${px('zzz', AD_ZZZ_SCALE)}`);
+  else void nextRace();
+}
+
+/** 勝ち上がり・負けの合間の画面（3枚の札の日より前の卵だけ。D449）。 */
 function stageScreen(prev: string, place: number, before: Motivation): void {
   const c = career!;
   // 早く重賞に上がったカモが、試しの戦で勝てずに L へ下がった（D224）
@@ -3232,9 +3250,7 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
     (ev) => {
       // 次の出走前が出るまで（広告の枠・サーバーを読むあいだ）、もう押せないことを見せる（二度押しで、入れかわる途中の画面を押さないように）
       (ev.currentTarget as HTMLButtonElement).disabled = true;
-      if (isMaidenEscape(prev, c.stage))
-        adBreak(adsMode, c.date, () => void nextRace(), `${myDuck(c.look, DUCK_SCALE_INTRO, 'smile')}${px('zzz', AD_ZZZ_SCALE)}`);
-      else void nextRace();
+      restThenNext(prev);
     },
     { once: true },
   );

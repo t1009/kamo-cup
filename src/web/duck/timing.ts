@@ -67,7 +67,23 @@ export const ACH_TOAST_REMOVE_MS = 2700;
 /** 実績解除の知らせを続けて出すときの間隔（ミリ秒）。 */
 export const ACH_TOAST_GAP_MS = 2900;
 /** 「おすすめで決める」で、調教のようすを見せ終わってから、エサを選ぶまでの間（ミリ秒。D194）。 */
-export const AUTO_FOOD_DELAY_MS = 500;
+const AUTO_FOOD_DELAY_MS = 500;
+/** きたえる・食べるようすを見せる長さ（ミリ秒）。 */
+export const PREP_PLAY_MS = 1500;
+/** 札を選んでから作戦の画面までに見せるものの長さ（ミリ秒）: 練習・ごはん・練習のあとの知らせ。 */
+interface PrepWait {
+  train: number;
+  meal: number;
+  news: number;
+}
+/** 3枚の札の日の長さ（D449。前は、相手を探す演出と合わせて毎回7秒ほど待たせていた）と、うれしい知らせのある日にのばす分。 */
+const PLAN_PREP: PrepWait = { train: 1000, meal: 800, news: 0 };
+const PLAN_NEWS_MS = 1500;
+/** 札を選んだあとの、見せる長さ。planned は3枚の札の日か、happy はうれしい知らせ（チャンス・大化け・わざ）があるか。 */
+export function prepWait(planned: boolean, happy = false): PrepWait {
+  if (!planned) return { train: PREP_PLAY_MS, meal: PREP_PLAY_MS, news: AUTO_FOOD_DELAY_MS };
+  return { ...PLAN_PREP, news: happy ? PLAN_NEWS_MS : 0 };
+}
 /** 「おまかせで出走」で、選び終わってから出走するまでの間（ミリ秒。選んだ札と、調教・エサのようすを一目見せる。D208）。 */
 export const AUTO_GO_DELAY_MS = 900;
 /** pt が増えたときの「+〇」を見せる長さ（ミリ秒。D210）。 */

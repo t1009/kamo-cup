@@ -49,12 +49,24 @@ async function toResult(page: Page): Promise<void> {
   await numbersShown(page);
 }
 
-/** 結果の「次へ」から、次のレースの札まで（勝ち上がりの画面があれば進む）。 */
-async function toCards(page: Page): Promise<void> {
+/** 結果の「次へ」から、次のレースの札まで。昇級しても、同じ知らせの画面をはさまない（D449。区切りの「ひとやすみ」は、出たら進む）。 */
+export async function toCards(page: Page): Promise<void> {
   await page.click('[data-next]');
-  await page.waitForSelector('[data-plans], [data-go]:visible', { timeout: 20_000 });
-  if (await page.isVisible('[data-go]')) await page.click('[data-go]');
+  await page.waitForSelector('[data-plans], [data-go]:visible, [data-ad-skip]', { timeout: 20_000 });
+  assert.equal(await page.isVisible('[data-go]'), false, '結果のあとに、勝ち上がりの画面がはさまる');
+  if (await page.isVisible('[data-ad-skip]')) await page.click('[data-ad-skip]');
   await page.waitForSelector('[data-plans]');
+}
+
+/** 札を選んでから作戦の画面までの、いちばん長い時間（ミリ秒。ふつうの日は約2秒・うれしい知らせのある日は約3.5秒。前は7秒ほど。D449）。 */
+const BOARD_WAIT_MS = 5500;
+/** 札を押して、作戦の画面が出るまで。待たせすぎない。 */
+async function chooseFast(page: Page, selector: string): Promise<void> {
+  await page.click(selector);
+  const from = Date.now();
+  await page.waitForSelector('[data-race-go]', { timeout: 30_000 });
+  const waited = Date.now() - from;
+  assert.ok(waited < BOARD_WAIT_MS, `札を選んでから作戦の画面まで ${String(waited)} ミリ秒かかった`);
 }
 
 /** 作戦の画面が落ち着くまで待つ、いちばん長い時間（ミリ秒）。 */
@@ -122,9 +134,9 @@ async function planFlow(width: number): Promise<void> {
   assert.equal(await page.locator('[data-plan], [data-nest-strip], [data-manual]').count(), 0, '1戦目に、札か次の卵が出ている');
   await shot(page, 'plan-first');
   await page.click('[data-auto]');
-  // 相手が1羽ずつ見つかる場面で、戦績が見える
-  await page.waitForFunction((rivals) => document.querySelectorAll('.entries .found').length === rivals, RIVALS, { timeout: 30_000 });
-  const starts = await page.locator('.entries .found [data-rec]').allTextContents();
+  // 出走の前に、出走表で相手の戦績が見える
+  await page.waitForFunction((rivals) => document.querySelectorAll('.entries tr:not(.me) [data-rec]').length === rivals, RIVALS, { timeout: 30_000 });
+  const starts = await page.locator('.entries tr:not(.me) [data-rec]').allTextContents();
   assert.deepEqual(
     starts,
     Array.from({ length: RIVALS }, () => '初出走'),
@@ -207,7 +219,7 @@ async function laterRaces(page: Page, width: number): Promise<void> {
   await toCards(page);
   assert.equal(await page.locator('[data-memo]').count(), 1, '3戦目の出走前に、読みメモがない');
   await shot(page, 'plan-cards3');
-  await page.click('[data-plan="win"]');
+  await chooseFast(page, '[data-plan="win"]');
   await runFrom(page, 'middle');
   await toResult(page);
   await toCards(page);

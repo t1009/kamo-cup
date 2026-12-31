@@ -1611,7 +1611,7 @@
       "count": 1
     },
     "unicorn/no-negated-condition": {
-      "count": 29
+      "count": 28
     },
     "unicorn/no-unreadable-iife": {
       "count": 1
@@ -1626,7 +1626,7 @@
       "count": 8
     },
     "unicorn/prefer-global-this": {
-      "count": 18
+      "count": 17
     },
     "unicorn/prefer-modern-dom-apis": {
       "count": 1

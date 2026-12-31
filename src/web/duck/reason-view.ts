@@ -85,7 +85,7 @@ const PART_NAME: Record<FormPart, string> = {
   bake: '大化け',
 };
 
-/** 今日の出来の中身（「よかった：やる気（絶好調）　悪かった：運」。D418）。 */
+/** 今日の出来の中身（「よかった：やる気（満々）　悪かった：運」。D418）。 */
 function partsText({ parts, motivation }: Pick<PlaceReason, 'parts' | 'motivation'>): string {
   const join = (list: readonly FormPart[]): string =>
     list.map((x) => tr(PART_NAME[x], { m: tr(MOTIVATION_LABEL[motivation]) })).join(lang === 'en' ? ', ' : '・');

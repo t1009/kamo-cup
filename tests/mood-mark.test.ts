@@ -8,7 +8,7 @@ import { SPRITES } from '../src/generated/art.ts';
 import { fxHtml } from '../src/web/duck/food-chips.ts';
 import { moodChangeHtml, motivationTag } from '../src/web/duck/status.ts';
 
-/** やる気の5段（絶不調〜絶好調）。 */
+/** やる気の5段（ゼロ〜満々。前の「絶好調」は体の調子に読めて、疲れた日と食いちがった。D449）。 */
 const STEPS: Motivation[] = [-2, -1, 0, 1, 2];
 /** 文字の矢印。 */
 const ARROWS = /[↑↓→]/;
@@ -28,10 +28,17 @@ describe('やる気の印', () => {
       expect(tag).toContain('<svg');
     }
     expect(new Set(tags.map((tag) => tag.replaceAll(/<\/svg>.*/gs, ''))).size).toBe(STEPS.length);
-    expect(tags.at(-1)).toContain('絶好調');
+    expect(
+      tags.map((tag) =>
+        tag
+          .replace(/<\/span>$/, '')
+          .split('>')
+          .at(-1),
+      ),
+    ).toEqual(['ゼロ', 'いまいち', 'ふつう', 'あり', '満々']);
   });
 
-  it('やる気があるほど、火が大きい。絶不調は消えている', () => {
+  it('やる気があるほど、火が大きい。ゼロは消えている', () => {
     const sizes = STEPS.map((step) => flames(`yaruki-${String(step + 3)}`));
     expect(sizes).toEqual(sizes.toSorted((a, b) => a - b));
     expect(new Set(sizes).size).toBe(STEPS.length);

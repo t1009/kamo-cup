@@ -21,7 +21,7 @@ export interface Demeanor {
 /** 枠ごとに見かけのぶれの種を散らす掛け数と、前のパドックの気配のぶれと別の乱数にするために混ぜる値（変えると見かけが変わるので、そのまま）。 */
 const FACE_LANE_MIX = 0x85ebca6b;
 const FACE_SALT = 0x27d4eb2f;
-/** 性格・気質が顔に出る見こみ（0〜1）と、ほかのカモが顔に出る見こみ（show）・好調のときキラッとする見こみ（kira）。 */
+/** 性格・気質が顔に出る見こみ（0〜1）と、ほかのカモが顔に出る見こみ（show）・やる気のあるときキラッとする見こみ（kira）。 */
 const FACE_CHANCE = { ochoshi: 0.85, temper: 0.6, nebosuke: 0.5, sabishigari: 0.7, show: 0.5, kira: 0.5 } as const;
 /** さびしがりがしょんぼりする頭数（これ以下。羽）。 */
 const SABISHIGARI_SIZE = 6;

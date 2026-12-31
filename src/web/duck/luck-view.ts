@@ -21,8 +21,10 @@ const TOLD_NOTE: Record<'win' | 'up', string> = {
   win: '勝ちやすくて、ぐんと伸びる',
   up: '負けても伸びる',
 };
-/** 予告のある日の、札のひとこと。 */
-export const toldNote = (plan: 'win' | 'up'): string => tr(TOLD_NOTE[plan]);
+/** 予告のある日でも、コースが合わなそうな「勝ちにいく」のひとこと（となりの「合わなそう」と「勝ちやすくて」が食いちがった。D449）。 */
+const TOLD_POOR = '合わなくても、ぐんと伸びる';
+/** 予告のある日の、札のひとこと。poor は、コースが合わなそうか。 */
+export const toldNote = (plan: 'win' | 'up', poor = false): string => tr(poor && plan === 'win' ? TOLD_POOR : TOLD_NOTE[plan]);
 
 /** 見出しと、その下の文。{s} は練習した区間、{name} は先輩のカモ。 */
 type News = readonly [title: string, text: string];
