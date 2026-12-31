@@ -5,7 +5,7 @@ import { clockText, clockTotal } from '../../core/duckclock.ts';
 import { paceReview } from '../../core/duckpace.ts';
 import { MOTIVATION_LABEL, SECTION_LABEL, sectionOrder, TACTIC_LABEL, TRAINING_LABEL, type Course } from '../../core/duckrace.ts';
 import type { FormPart, NextStep, PlaceReason, ReasonLevel, ReasonRank } from '../../core/duckreason.ts';
-import { PLAN_TIPS, STRONG_HEAD, vary } from '../../core/duckreasonwords.ts';
+import { LESSONS, PLAN_TIPS, STRONG_HEAD, vary } from '../../core/duckreasonwords.ts';
 import { esc, px } from '../ui.ts';
 import { lang, t as tr } from './i18n.ts';
 import { recall, remember } from './store.ts';
@@ -38,10 +38,12 @@ function factText(r: Pick<PlaceReason, 'fact' | 'words' | 'seed'>): string {
 /** 結果の画面の見せ方。place は「4着」。 */
 interface ReasonView {
   place: string;
-  /** 引退したカモには、次の一手を出さない。 */
+  /** 引退したカモには、次の一手を出さない（次の卵でも使えること（LESSONS）は出す。D450）。 */
   retired: boolean;
   /** 3枚の札の日か（D397）。 */
   planned?: boolean;
+  /** 次で引退になりうるときの1行（なければ空）。 */
+  risk?: string;
 }
 
 /**
@@ -67,8 +69,10 @@ export function timeHtml(table: readonly (readonly number[])[], order: readonly 
 
 /** はじめに見せる枠（HTML）: わけの1行と、次の一手だけ（D400）。 */
 export function placeSummaryHtml(r: PlaceReason, view: ReasonView): string {
-  const tip = r.tip && !view.retired ? `<div class="why-tip" data-why-tip>${stepText(r.tip, view.planned ?? false, r.seed)}</div>` : '';
-  return `<section class="frame why" data-reason><h2>${tr('{p}のわけ', { p: view.place })}</h2><div data-why-sum>${factText(r)}${tip}</div></section>`;
+  const tip =
+    r.tip && (!view.retired || LESSONS.has(r.tip.text)) ? `<div class="why-tip" data-why-tip>${stepText(r.tip, view.planned ?? false, r.seed)}</div>` : '';
+  const risk = view.risk ? `<div class="why-risk" data-next-risk>${view.risk}</div>` : '';
+  return `<section class="frame why" data-reason><h2>${tr('{p}のわけ', { p: view.place })}</h2><div data-why-sum>${factText(r)}${tip}${risk}</div></section>`;
 }
 
 /** 今日の出来のもとの名前（やる気は、段の名前も入れる）。 */

@@ -3447,11 +3447,16 @@ details.how-more[open] {
   margin-block-start: 4px;
   color: var(--yellow);
 }
+/* 次で引退になりうるとき（D450） */
+.why-risk {
+  margin-block-start: 4px;
+  color: var(--orange);
+}
 .result-more .why,
 .result-more .review {
   margin-block-end: 12px;
 }
-/* 成長の型（D400）。出走前では、ようすの1行のすぐ下 */
+/* 成長の型（D400）。出走前では、札のすぐ下（D452） */
 .growth-line b {
   color: var(--yellow);
   font-weight: 400;

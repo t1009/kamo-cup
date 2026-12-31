@@ -93,8 +93,8 @@ const v22On = (date: string | undefined): boolean => date === undefined || rules
 const growthLine = (date: string | undefined, en: boolean): string => {
   if (date !== undefined && rulesFor(date) < GROWTH_PEAK_RULES) return '';
   return en
-    ? '\n          <li><b>Growth types</b> (hidden; you can read it at full trust): early bloomers are born strong and strongest around race 6, normal ducks around race 10, late bloomers around race 14. After that they decline, early bloomers fastest.</li>'
-    : '\n          <li><b>成長の型</b>（隠れていて、信頼をいちばん上げると読めます）: いちばん強いのは、早熟は6戦目、ふつうは10戦目、晩成は14戦目のころ。早熟は生まれつき強く、山を過ぎると早く衰えます。</li>';
+    ? '\n          <li><b>Growth types</b> (hidden; you can read it after 3 races): early bloomers are born strong and strongest around race 6, normal ducks around race 10, late bloomers around race 14. After that they decline, early bloomers fastest.</li>'
+    : '\n          <li><b>成長の型</b>（はじめは隠れていて、3戦走ると分かります）: いちばん強いのは、早熟は6戦目、ふつうは10戦目、晩成は14戦目のころ。早熟は生まれつき強く、山を過ぎると早く衰えます。</li>';
 };
 /** とび級と降格の文（英語。版16からはない）。 */
 const skipEn = (v16: boolean): string => (v16 ? '' : ' Win race 1 or 2 to skip L and jump to graded races (then no graded win by race 5 sends you back to L).');

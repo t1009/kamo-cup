@@ -16,8 +16,15 @@ export const EASE_RACES = 3;
  */
 const EASE_COND = 0.17;
 
-/** はじめの数戦で、CPU の調子から引く分（当たらないレースは 0）。 */
-export function beginnerEase(c: { date: string; eggNo: number; stage: string; races: readonly unknown[] }, grade: string): number {
-  const on = rulesFor(c.date) >= EASE_RULES && c.eggNo === 0 && c.stage === 'maiden' && grade === 'maiden' && c.races.length < EASE_RACES;
-  return on ? EASE_COND : 0;
+/** 相手が弱いかを決めるもの。 */
+interface Beginner {
+  date: string;
+  eggNo: number;
+  stage: string;
+  races: readonly unknown[];
 }
+/** 次の未勝利戦の相手（CPU）が、弱いか。 */
+export const isEased = (c: Beginner): boolean => rulesFor(c.date) >= EASE_RULES && c.eggNo === 0 && c.stage === 'maiden' && c.races.length < EASE_RACES;
+
+/** はじめの数戦で、CPU の調子から引く分（当たらないレースは 0）。 */
+export const beginnerEase = (c: Beginner, grade: string): number => (isEased(c) && grade === 'maiden' ? EASE_COND : 0);

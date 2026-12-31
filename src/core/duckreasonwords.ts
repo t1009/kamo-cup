@@ -14,6 +14,7 @@ export const FACT = {
   winTactic: '作戦がペースに合って勝てた',
   winSuited: '性格に合う走りで勝てた',
   winLuck: '運も味方して勝った',
+  winClose: 'ゴール前のきわどい勝負を、ものにした',
   upForm: '力は足りなくても、今日の出来のよさで上位に入った',
   upPolish: '力は足りなくても、G1 の仕上げが効いて上位に入った',
   upFlow: '力は足りなくても、上位に入った',
@@ -98,11 +99,34 @@ export const TIP = {
   stamina: 'スタミナは、「きたえる」か、格上や G1 に挑むとつく',
 } as const;
 export type TipKey = keyof typeof TIP;
+/** 選び方の採点（3枚の札の日。D450。決めるのは src/core/duckchoice.ts）。札とボタンの名前で言う。 */
+export const CHOICE = {
+  suitFront: '「前へ」のほうが、性格に合いそう',
+  suitBack: '「後ろから」のほうが、性格に合いそう',
+  probe: '「前へ」か「後ろから」を走らせると、性格に合うところが分かる',
+  slowFront: '前へ行くカモが少なかった。「前へ」なら、前に残れたかも',
+  highBack: '前へ行くカモが多かった。「後ろから」なら、届いたかも',
+  slip: '前へ行くカモの数のわりに、流れが変わった日。これは運',
+  wall: '「前へ」なら、前がふさがりにくい',
+  wallSeen: '前がふさがる場面もあった。「前へ」なら、ふさがりにくい',
+  wallLuck: '前がふさがったのは、運。気にせず、次へ',
+  drill: 'きたえた疲れの分、遅かった。勝ちたい日は「勝ちにいく」',
+  up: '格上の相手だった。勝ちたい日は「勝ちにいく」',
+  g1: 'G1 は強い相手ばかり。「きたえる」で仕上げてから挑もう',
+  right: '走るところは、これでいい。この調子で、次へ',
+  rightLuck: '走るところは、これでいい。今日は運が足りなかった',
+  rightWeak: '走るところは、これでいい。あとは、力をつけるだけ',
+} as const;
+/** 引退したレースでも言う採点（次の卵でも使えること。性格の話は、そのカモだけのものなので言わない）。 */
+export const LESSONS: ReadonlySet<string> = new Set([CHOICE.slowFront, CHOICE.highBack, CHOICE.wall, CHOICE.wallSeen, CHOICE.drill, CHOICE.up]);
 /** 3枚の札の日（版19。D397）の言いかえ（調教と6つの作戦は選ばないので、札とボタンの名前で言う）。 */
 export const PLAN_TIPS: Readonly<Record<string, string>> = {
   [TIP.train]: '遅かったのは{s}（{n}位）。力をつけるなら「きたえる」',
   [TIP.avoid]: '遅かったのは{s}（{n}位）。もう一度「きたえる」か、得意なコースへ',
   [TIP.keep]: 'いい走りはできている。この調子で、次のレースへ',
+  [TIP.accident]: 'これは運。選び方のせいではない',
+  [TIP.suitFront]: CHOICE.suitFront,
+  [TIP.suitBack]: CHOICE.suitBack,
   [TIP.forgot]: '「まんなか」なら、作戦を忘れることがない',
   [TIP.back]: '前で飛ばすと、ばてやすい。次は「後ろから」も',
   [TIP.front]: '後ろから行くと、届かないことがある。次は「前へ」も',
@@ -113,6 +137,7 @@ const VARIANTS: Readonly<Record<string, readonly string[]>> = {
   [FACT.winBoth]: ['力も今日の出来もそろった、文句なしの勝ち'],
   [FACT.winPower]: ['力の差を見せて勝った'],
   [FACT.winForm]: ['今日の勢いに乗って勝てた'],
+  [FACT.winClose]: ['わずかの差の接戦を、勝ちきった'],
   [FACT.winLuck]: ['いろいろかみ合って勝った'],
   [FACT.upForm]: ['今日の出来のよさで、力の差をうめた'],
   [FACT.upFlow]: ['力の差があっても、よくねばった'],
@@ -140,6 +165,11 @@ const VARIANTS: Readonly<Record<string, readonly string[]>> = {
   [TIP.accident]: ['運が悪かっただけ。気にせず、次へ'],
   [TIP.rest]: ['きたえた分は残っている。次は「勝ちにいく」'],
   [PLAN_TIPS[TIP.train]!]: ['{s}が足を引っぱった（{n}位）。「きたえる」で力をつけよう'],
+  [PLAN_TIPS[TIP.accident]!]: ['どのカモにも起きる不運。選び方は変えなくていい'],
+  [CHOICE.right]: ['走るところは合っていた。次は勝てるかも'],
+  [CHOICE.rightLuck]: ['走るところは合っていた。あとは運'],
+  [CHOICE.rightWeak]: ['走るところは合っていた。もっと力をつければ、届く'],
+  [CHOICE.wall]: ['まんなかや後ろは、前がふさがりやすい。次は「前へ」も'],
   [PLAN_TIPS[TIP.keep]!]: ['育て方は合っている。次は勝てるかも'],
 };
 
@@ -152,7 +182,7 @@ export function vary(text: string, seed: number): string {
 
 /** わけと次の一手の、すべての文（英語があるかを確かめるため）。 */
 export const REASON_WORDS: readonly string[] = [
-  ...[FACT, CAUSE, SLOWED_BY, PACE_MISS, STORY, TIP, PLAN_TIPS].flatMap((x) => Object.values(x)),
+  ...[FACT, CAUSE, SLOWED_BY, PACE_MISS, STORY, TIP, CHOICE, PLAN_TIPS].flatMap((x) => Object.values(x)),
   OUTCLASSED,
   ...Object.values(VARIANTS).flat(),
 ];

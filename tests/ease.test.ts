@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readMemo, SURE_RACES, TRUST_MAX, type Clues } from '../src/core/duckmemo.ts';
-import { memoOf, planCards } from '../src/core/duckplan.ts';
+import { planCards } from '../src/core/duckplan.ts';
 import { newCareer, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
 import { AIM_RULES, dayBeforeRules, nextDay, rulesFrom } from '../src/core/duckrules.ts';
 import { easeOf, isFirstDuck } from '../src/web/duck/ease-view.ts';
@@ -57,34 +57,24 @@ describe('はじめての1羽の出走前は、少しずつ出す（D417）', ()
     expect(isFirstDuck(c, [dayBeforeRules(AIM_RULES), DAY])).toBe(false);
   });
 
-  it('コツの日に1つだけ苦手と分かっても、ほかの区間に「？」を並べない', () => {
-    const c = after(1);
-    const html = aimButtonsHtml(goalOf(c, readMemo([{}], 0, 'swim'), false)!, { kind: 'kotsu', section: 'swim' });
-    expect(html).toContain('△');
-    expect(html).not.toContain('？</span>');
-  });
-
   it('今日の G1 を出すまでは、帯・G1 仕上げの印・たまった知らせを出さない。区間のボタンは出す', () => {
     const c = after(1);
-    const [quiet, full] = [goalOf(c, memoOf(c), false)!, goalOf(c, memoOf(c))!];
+    const [quiet, full] = [goalOf(c, false)!, goalOf(c)!];
     expect(goalStripHtml(quiet)).toBe('');
-    expect(aimButtonsHtml(quiet, null)).not.toContain('仕上げ');
-    expect(aimButtonsHtml(quiet, null).match(/data-aim=/g)).toHaveLength(3);
+    expect(aimButtonsHtml(null).match(/data-aim=/g)).toHaveLength(3);
     const s = full.course.segments[0]!.kind;
     expect(polishNews(quiet, c, 'drill', s)).toBe('');
     expect(polishNews(full, c, 'drill', s)).toContain('1/3');
   });
 
-  it('区間がまだ1つも読めないうちは「？」を並べない。先輩と練習の日は、3つとも同じ「チャンス」を並べず、札に1つだけ', () => {
+  it('先輩と練習の日は、3つとも同じ「チャンス」を並べず、札に1つだけ', () => {
     const c = after(1);
-    const goal = goalOf(c, memoOf(c))!;
-    expect(aimButtonsHtml(goal, null)).not.toContain('？</span>');
+    const goal = goalOf(c)!;
     const cards = planCards(c, KEY).map((card) => ({
       card,
-      gain: { to: null, within: 1, left: null, ticket: null, run: null, star: null, prize: null, stamina: false, tired: 'half' as const },
+      gain: { to: null, within: 1, left: null, ticket: null, run: null, star: null, prize: null },
       head: '',
       course: '',
-      fit: '',
       favorite: '',
       risk: '',
     }));
@@ -102,8 +92,7 @@ describe('伸びの大きさ（D417。持ち主の「矢印がチープすぎる
     );
     for (const html of [usual, drill, chance]) expect(html).toContain('<svg');
     expect(new Set([usual, drill, chance]).size).toBe(3);
-    const c = after(1);
-    expect(aimButtonsHtml(goalOf(c, memoOf(c))!, null)).not.toContain('↑');
+    expect(aimButtonsHtml(null)).not.toContain('↑');
   });
 });
 
@@ -112,24 +101,6 @@ describe('読みメモは、確かになるまで言い切らない（D417）', 
     expect(memoText(SURE_RACES - 1)).toContain('陸 得意かも');
     expect(memoText(SURE_RACES)).toContain('陸 得意');
     expect(memoText(SURE_RACES)).not.toContain('陸 得意かも');
-  });
-
-  it('きたえる区間のボタンの◎にも「かも」を付ける', () => {
-    const c = after(3);
-    /** 陸が速かった手がかりが n 戦分のときの、区間のボタン。 */
-    const buttons = (n: number): string =>
-      aimButtonsHtml(
-        goalOf(
-          c,
-          readMemo(
-            Array.from({ length: n }, () => fast),
-            TRUST_MAX,
-          ),
-        )!,
-        null,
-      );
-    expect(buttons(SURE_RACES - 1)).toContain('かも');
-    expect(buttons(SURE_RACES)).not.toContain('かも');
   });
 });
 

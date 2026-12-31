@@ -28,8 +28,9 @@ import { mateOf } from './mate.ts';
 import { eventPart, hiddenHtml, isTold, luckyFeel, tiredBy } from './luck-view.ts';
 import { tiredCause, tiredEnd, tiredNow, tiredRan } from '../../core/ducktired.ts';
 import { restNeed, tiredSay, tiredTagHtml } from './tired-view.ts';
-import { cardFits } from './fit-view.ts';
+import { cardBars } from './win-bars.ts';
 import { leanLine, stageRivals } from './side-view.ts';
+import { leanSeen } from '../../core/ducklean.ts';
 import { bindField, columnOf, fieldBoardHtml, lockField } from './field-view.ts';
 import { markIcon } from './mark-icon.ts';
 import { planTurnCond } from '../../core/duckturn.ts';
@@ -116,6 +117,7 @@ import {
   STAKES_TRIAL_LAST,
   countsForRank,
   retireNote,
+  retireRisk,
   classIndex,
   FOOD_LIKE_RULES,
   CLASS_LABEL,
@@ -197,10 +199,10 @@ import { trainAdvice, trainTip, type TipContext } from '../../core/duckpreptip.t
 import { tailRun } from '../../core/streak.ts';
 import { refreshTips, trainAdviceHtml } from './preptip.ts';
 import { finalAskHtml, g1RunTag, isFinalName, nextFinal, nextFinalNobr, ticketText, winShout } from './final-view.ts';
-import { finalLine, moodChangeHtml, moodMark, motivationTag, riskLine, statusStripHtml, trustHearts } from './status.ts';
+import { behindText, finalLine, moodChangeHtml, moodMark, motivationTag, nextRiskText, riskLine, statusStripHtml, trustHearts } from './status.ts';
 import { bindMore, moreHtml, placeRowsHtml, placeSummaryHtml, reviewHtml, timeHtml } from './reason-view.ts';
 import { placeReason } from '../../core/duckreason.ts';
-import { growthLine, growthNewsHtml } from './growth-view.ts';
+import { growthLine, growthNewsHtml, growthSay, maidenRule } from './growth-view.ts';
 import { growthNote, MARK_CLASS, memoHtml, setMemoOpen, trustNextText, trustUpText } from './memo-view.ts';
 import { favoriteSlot, fieldNews, markTags, ownerText, recShort, recTag, showFavorites } from './favorite-view.ts';
 import { autoBoxHtml, bindPlans, planCardsHtml, planFeel, staminaNews, planGuide, showChoice, splitRisks, tacticCell } from './plan-view.ts';
@@ -772,10 +774,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
       : ticket
         ? ticketText(c)
         : c.stage === 'maiden'
-          ? careerV2(c)
-            ? // 未勝利戦の戦数（早熟7・ふつう8・晩成9）を出すと、1戦目から成長の型が分かってしまう（D269。持ち主の「成長型がすぐわかる」）。最後の1戦の前は、引退の予告が知らせる
-              tr('未勝利戦は1着で L へ。7〜9戦（成長の型で変わる）で勝てなければ引退。')
-            : tr('未勝利戦は1着で L へ。{m}戦で勝てなければ引退（あと{n}戦）。', { m: maidenLimit(c), n: Math.max(0, maidenLimit(c) - c.races.length) })
+          ? maidenRule(c)
           : c.stage === 'kessho'
             ? careerV2(c)
               ? v.g1Wait
@@ -2047,7 +2046,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const memo = memoOf(c);
   /** 何をいつから出すか（はじめての1羽は、少しずつ。D417）。 */
   const ease = easeOf(c, planned && isFirstDuck(c, loadAlbum().days));
-  const goal = cupRace ? null : goalOf(c, memo, ease.goal);
+  const goal = cupRace ? null : goalOf(c, ease.goal);
   let feel: Clues['feel'] = null;
   let loveSection: Clues['loveSection'] = null;
   let traitSeen: Quirk | null = null;
@@ -2080,14 +2079,14 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const foodStreak = (f: Food) => tailRun(foodHistory, f);
   // 1戦目（札は1枚だけ）は、「出走！」のボタンだけ
   const showCards = plans.length > 0 && !first;
-  const fits = cardFits(c, plans, memo);
+  const bars = cardBars(c, plans, ease.memo ? memo : null);
   /** いまの疲れ（D447）と、選んだ札で走る日に絵に出す疲れ。 */
   const fatigue = tiredNow(c);
   const fatigueToday = (): number => (plan && training ? tiredBy(c, plan, training) : fatigue);
   /** 調教とエサのようすを見せているあいだの、出走のボタンの文字（3枚の札の日は、札で両方決まっている。D449）。 */
   const watching = planned ? tr('準備しています…') : tr('調教とエサのようすを見ています…');
-  /** カモのひとこと（疲れている日は、疲れのこと）。 */
-  const saying = (mood: Motivation): string => (fatigue > 0 ? tiredSay(fatigue, mood) : bubbleText(memo, mood, first));
+  /** カモのひとこと（疲れている日は、疲れのこと。いちばん強い1戦の前は、そのこと）。 */
+  const saying = (mood: Motivation): string => (fatigue > 0 ? tiredSay(fatigue, mood) : growthSay(c) || bubbleText(memo, mood, first));
   /** 札に出すもの（D397）。 */
   const cardParts = (card: PlanCard, at: number) => {
     const o = card.race;
@@ -2095,14 +2094,11 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     return {
       card,
       gain: cardGain(c, card),
-      best: fits.best,
-      poor: ease.memo && fits.poor[at] === true,
+      bars: bars[at],
       fatigue: restNeed(c, o),
       told: isTold(c, card),
       head: `<span class="tag grade ${stage}">${cupRace ? 'SG' : tr(STAGE_LABEL[stage])}</span>`,
       course: `${courseBar(o.course)}<b class="nobr dot">${String(courseLength(o.course))}m</b>${weatherTag(o.weather)}${ease.memo ? goingTag(o.going) : ''}`,
-      // まだ読めないうちは出さない（どの札も「まだ分からない」になる）
-      fit: ease.memo ? fits.tags[at]! : '',
       favorite: favored && stage === 'kessho' ? favoriteSlot(c.date) : '',
       risk: cupRace ? finalLine() : riskLine(c, stage),
     };
@@ -2162,7 +2158,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       <div class="feel" data-feel-food></div></section>
     <div data-field></div>
      <div class="go-dock"><button class="go dot" data-start disabled>${waitText}</button></div><div class="small center err" role="alert" data-go-err></div>
-    <div data-notes>${showCards && goal ? goalNoteHtml(goal) : ''}
+    <div data-notes>${first ? '' : growthLine(c)}${showCards && goal ? goalNoteHtml(goal) : ''}
     ${
       first
         ? statusStripHtml({ motivation: c.motivation, trust, last: null, foods: [] })
@@ -2170,7 +2166,6 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       <div class="waza-row" data-waza-row>${wazaRow(c)}</div>
       <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1} · Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `${lang === 'en' ? ' · ' : '　'}${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join(lang === 'en' ? ', ' : '・')}` : ''}${lastTraining ? `${lang === 'en' ? ' · ' : '　'}${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></details>`
     }
-    ${first ? '' : growthLine(c)}
     ${first || !ease.memo ? '' : memoHtml(memo, trust, growthNote(c), planned)}
     ${planned && !first && ease.goal ? nestStripHtml(c.races) : ''}</div>
      <div class="center"><button class="link" data-home>${tr('今日のカモへ')}</button>${careerV2(c) && c.races.length > 0 ? `<br><button class="link small" data-retire>${tr('このカモを引退させる')}</button>` : ''}</div>`,
@@ -2991,7 +2986,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
 
 /** 結果の絵に重ねる、着順の下の1行（after は走ったあとのカモ）: 優勝・出走権・昇級・勝ちのひとことか、1着までの差。 */
 function heroLine(place: number, gap: number, after: Career | undefined, now: { champ: boolean; ticket: boolean; up: boolean }): string {
-  if (place !== 1 && !now.up) return `${tr('1着まで あと')} ${gap.toFixed(1)}${tr('秒')}`;
+  if (place !== 1 && !now.up) return behindText(gap);
   if (!after) return winShout([]);
   if (now.champ) return `${trx(careerHead(after))}${lang === 'en' ? '!' : '！'}`;
   if (now.ticket) return tr('{cup} の出走権を獲得！', { cup: nextFinal(after) });
@@ -3107,8 +3102,11 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
           foodCond: lastRec?.food ? foodRaceEffect(c.ability, lastRec.food, rulesOfCareer(c)).cond : 0,
           polish: rc.outcome ? polishCond(c, rc.outcome.prep.option) : 0,
           rules: rulesOfCareer(c),
+          ...(lastRec?.plan ? { plan: lastRec.plan, higher: classIndex(lastRec.stage) > classIndex(c.stage) } : {}),
+          leanKnown: leanSeen(c.races.map((r) => r.clues ?? {})) !== null,
           event: lastRec ? eventPart(lastRec) : undefined,
         });
+  const nextRisk = rc.outcome && planned ? nextRiskText(retireRisk(rc.outcome.career)) : '';
   // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
   const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length, place);
   const keyHtml = keyLine
@@ -3160,7 +3158,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     }
     ${demo || first ? (retiredNow ? guide('着順と、走りの手がかり（ふりかえり）。このカモは、このレースで引退です') : guide('着順と、走りの手がかり（ふりかえり）。「次へ」で次のレースへ')) : ''}
     ${demo ? betText : ''}
-    ${reason ? placeSummaryHtml(reason, { place: placeStr(place), retired: retiredNow, planned }) : ''}
+    ${reason ? placeSummaryHtml(reason, { place: placeStr(place), retired: retiredNow, planned, risk: nextRisk }) : ''}
     <details class="frame splits-box" open><summary class="dot">${tr('着順と区間タイム')}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}</summary>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}<td class="r dot total">${tr('合計')}</td></tr>${rows.join('')}</table>
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>

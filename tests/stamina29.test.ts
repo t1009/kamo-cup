@@ -5,7 +5,6 @@
 import { describe, expect, it } from 'vitest';
 import { cpuSumsFor } from '../src/core/duckcpusum.ts';
 import { favoriteForm, favoriteSum } from '../src/core/duckfavorite.ts';
-import { cardGain, planCards } from '../src/core/duckplan.ts';
 import { simOdds } from '../src/core/duckodds.ts';
 import type { Plan } from '../src/core/duckplanrules.ts';
 import { advance, coursesFor, newCareer, nextField, raceOptions, type Career, type Entrant, type RaceRecord, type RaceResult } from '../src/core/duckrace.ts';
@@ -13,7 +12,7 @@ import { placeReason } from '../src/core/duckreason.ts';
 import { dayBeforeRules, rulesFor, rulesFrom, STAMINA_RULES } from '../src/core/duckrules.ts';
 import { staminaAfter } from '../src/core/duckstamina.ts';
 import { howPlan } from '../src/web/duck/how-plan.ts';
-import { planCardsHtml, staminaNews } from '../src/web/duck/plan-view.ts';
+import { staminaNews } from '../src/web/duck/plan-view.ts';
 import { placeRowsHtml } from '../src/web/duck/reason-view.ts';
 import { toEnglish } from '../src/web/duck/trx.ts';
 
@@ -117,23 +116,7 @@ describe('相手の強さが、出走表にも入る（版29）', () => {
   });
 });
 
-/** 札3枚の HTML。 */
-const cardsHtml = (c: Career): string =>
-  planCardsHtml(
-    planCards(c, KEY).map((card) => ({ card, gain: cardGain(c, card), head: '', course: '', fit: '', favorite: '', risk: '' })),
-    null,
-  );
-/** 札 plan の中の文。 */
-const cardText = (html: string, plan: Plan): string => html.split('data-plan="').find((x) => x.startsWith(plan)) ?? '';
-
 describe('スタミナの見せ方（版29）', () => {
-  it('つく札に「スタミナもつく」。つかない札と、前の決まりの札には出さない', () => {
-    const html = cardsHtml(duck());
-    expect(cardText(html, 'drill')).toContain('スタミナもつく');
-    expect(cardText(html, 'up')).toContain('スタミナもつく');
-    expect(cardText(html, 'win')).not.toContain('スタミナ');
-    expect(cardsHtml(duck(OLD_DAY))).not.toContain('スタミナ');
-  });
   it('練習のあとにも「スタミナもついた」', () => {
     expect(staminaNews(duck(), 'drill')).toContain('スタミナもついた');
     expect(staminaNews(duck(), 'win')).toBe('');
@@ -167,7 +150,6 @@ describe('スタミナの見せ方（版29）', () => {
   });
   it('英語もある', () => {
     for (const text of [
-      'スタミナもつく',
       'スタミナもついた',
       'スタミナは、「きたえる」か、格上や G1 に挑むとつく',
       '終わりまで速さを保つ力',

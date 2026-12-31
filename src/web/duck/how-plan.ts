@@ -130,9 +130,11 @@ const LUCK = {
 } as const;
 /** チャンスの日のすすめ（版30まで）。 */
 const BEST_OLD = { ja: '。チャンスの日は、きたえるのがお得', en: ' Chance days are the best days to train' } as const;
-/** 札の「合いそう」の説明（版31からは、3枚をくらべる）。 */
-const FIT_OLD = { ja: '「合いそう」の札が目安です', en: 'Look for "Good fit"' } as const;
-const FIT_NEW = { ja: '3枚をくらべた「いちばん合う」が目安です', en: 'Look for "Best fit" among the three cards' } as const;
+/** 札の「勝ちやすさ」の説明（D451）。 */
+const WIN_CHANCE = {
+  ja: '札の右上の「勝ちやすさ」は、レースの格と、カモのいまの調子と、読みメモから出した目安です',
+  en: 'The "Win" bars on each card are a guide, from the grade, how your duck is today and your notes',
+} as const;
 
 /** 疲れの説明（版33から。D447）。 */
 const TIRED = {
@@ -182,7 +184,7 @@ export function howPlan(en: boolean, rules: number): string {
     .replace('@BEST@', since(SIDE_RULES, NONE, BEST_OLD))
     .replace('@TIRED@', since(TIRED_RULES, TIRED))
     .replace('@LUCK@', since(SIDE_RULES, LUCK))
-    .replace('@FIT@', since(SIDE_RULES, FIT_NEW, FIT_OLD))
+    .replace('@FIT@', WIN_CHANCE[lang])
     .replace('@STAMINA@', since(STAMINA_RULES, STAMINA))
     .replace('@SHORT@', since(SPRINT_RULES, SHORT))
     .replace('@DRILL@', drill[lang])

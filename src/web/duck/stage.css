@@ -332,7 +332,7 @@ div.plan-card {
   font-weight: 400;
   line-height: 28px;
 }
-/* 「チャンス」の札と「いちばん合う」が並ぶ日も、1行に収める（D441） */
+/* 「チャンス」の札と「勝ちやすさ」が並ぶ日も、1行に収める（D441・D451） */
 .pc-head {
   column-gap: 4px;
 }
@@ -340,9 +340,24 @@ div.plan-card {
   margin: 0;
   padding-inline: 4px;
 }
-.pc-head .fit {
+.pc-win {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-inline-start: auto;
-  padding-inline: 0;
+  color: var(--stone);
+}
+.pc-bars {
+  display: inline-flex;
+  gap: 3px;
+}
+.pc-bars i {
+  inline-size: 8px;
+  block-size: 12px;
+  background: var(--dusk);
+}
+.pc-bars .on {
+  background: var(--yellow);
 }
 /* 次の卵の星は、ごほうびの右に。言葉は読み上げだけ（絵は、札の下の「次の卵」の帯と同じ） */
 .pc-star {
@@ -449,13 +464,6 @@ div.plan-card {
   font-size: 24px;
   font-weight: 400;
   line-height: 28px;
-}
-.aim-g1 {
-  padding: 0 2px;
-  background: var(--ink);
-  color: var(--yellow);
-  font-size: 12px;
-  line-height: 16px;
 }
 .aim .tag {
   margin: 0;
@@ -793,6 +801,13 @@ div.plan-card {
   margin-block-start: 8px;
 }
 
+/* 430px より狭い画面: 「チャンス」の札と並ぶ日は、目盛りだけにして1行に収める（言葉は、ほかの2枚にある） */
+@media (max-width: 429px) {
+  .pc-head .tag + .pc-win .small {
+    display: none;
+  }
+}
+
 /* 390px より狭い画面: 札の絵の列と、左右の余白を細くして、字の幅を残す */
 @media (max-width: 389px) {
   .plan-card {
@@ -808,15 +823,12 @@ div.plan-card {
   .plan-card .secbar {
     min-inline-size: 48px;
   }
-  /* メーターと「＋仕上げ」が、1行に並ぶように */
+  /* メーターと「チャンス」が、1行に並ぶように */
   .aim {
     padding: 0;
   }
   .aim-name {
     gap: 0 2px;
-  }
-  .aim-g1 {
-    padding: 0;
   }
 }
 @media (max-width: 359px) {

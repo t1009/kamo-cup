@@ -37,8 +37,7 @@ import type { Plan } from './duckplanrules.ts';
 import { tailRun } from './streak.ts';
 import { hasTrio, trioGrades } from './duckgrades.ts';
 import { g1Run, isG1 } from './duckg1run.ts';
-import { AIM_RULES, PLAN_RULES, QUALIFY_RULES, SIDE_RULES, TIRED_RULES } from './duckrules.ts';
-import { tiredNow, tiredStep } from './ducktired.ts';
+import { AIM_RULES, PLAN_RULES, QUALIFY_RULES, SIDE_RULES } from './duckrules.ts';
 
 /** 出走前の札の1枚。 */
 export interface PlanCard {
@@ -145,7 +144,7 @@ export function isPlanned(c: Career, key: string, x: { plan?: unknown; option?: 
   return planChoices(c, cards).some((d) => d.plan === x.plan && d.option === x.option && d.training === x.training && d.food === x.food);
 }
 
-/** 札の損得: 勝ったときのごほうびと、「きたえる」の疲れ（画面の札に出す）。 */
+/** 勝ったときのごほうび（画面の札に出す）。 */
 export interface CardGain {
   /** 上がるクラス（上がらなければ null）。 */
   to: Stage | null;
@@ -161,43 +160,6 @@ export interface CardGain {
   star: Stars | null;
   /** 最後の1戦の、優勝の賞金（pt。ほかのレースは null。D426）。 */
   prize: number | null;
-  /** 走ると、スタミナもつくか（着順にはよらない。D428）。 */
-  stamina: boolean;
-  /** 「きたえる」の疲れで、勝つ見こみがどれだけ下がるか。D429）。 */
-  tired: Tired;
-}
-
-/** 「きたえる」の疲れで、勝つ見こみがどれだけ下がるか: 少し・半分くらい・半分以下。 */
-export type Tired = 'little' | 'half' | 'below';
-/**
- * クラスごとの、きたえる日の勝つ見こみ（D429）。「勝ちにいく」と「きたえる」を同じ場面で走らせた勝率から（docs/sample/d429/gap.mts。相手の強さや疲れを変えたら、測り直す）。
- * 版32: 重賞 25% → 10%・G1 のクラス 17% → 16%（言葉は同じでよい）。
- * 版31: 未勝利 45% → 26%・L 29% → 15%・重賞 27% → 11%・G1 のクラス 21% → 16%（言葉は版29と同じでよい）。版29: 未勝利 45% → 24%・L 35% → 16%・重賞 35% → 14%・G1 のクラス 30% → 22%。版24: 41% → 20%・38% → 11%・29% → 9%・26% → 14%。
- */
-const TIRED: Partial<Record<Stage, Tired>> = { maiden: 'half', yosen: 'half', junkessho: 'below', kessho: 'little' };
-const TIRED_V24: Partial<Record<Stage, Tired>> = { maiden: 'half', yosen: 'below', junkessho: 'below', kessho: 'half' };
-/**
- * 版33から（D447）: いまの疲れ（なし・疲れぎみ・くたくた）ごと。同じ場面で「勝ちにいく」と「きたえる」を走らせた勝率から:
- * 未勝利 44→31・33→18・26→9%、L 24→16・22→13・20→13%、重賞 20→11・21→9・17→7%、G1 のクラス 30→8・31→6・28→6%（G3 と G2 の差もふくむ）。
- */
-const TIRED_V33: Partial<Record<Stage, readonly Tired[]>> = {
-  maiden: ['little', 'half', 'below'],
-  yosen: ['half', 'half', 'half'],
-  junkessho: ['half', 'below', 'below'],
-  kessho: ['below', 'below', 'below'],
-};
-/** そのカモが、きたえる日の勝つ見こみ。 */
-function tiredOf(c: Career): Tired {
-  if (rulesOf(c) >= TIRED_RULES) return TIRED_V33[c.stage]?.[tiredStep(tiredNow(c))] ?? 'half';
-  return (rulesOf(c) >= AIM_RULES ? TIRED : TIRED_V24)[c.stage] ?? 'half';
-}
-
-/** 合いそう度の印の、よい順。 */
-const FIT_ORDER = ['◎', '○', '△'];
-/** 「勝ちにいく」が3枚の中でいちばん勝ちやすいと言えるか。コースの合い方が、ほかの札より悪いとき（測ると、勝率に差がない）は言わない（D429）。 */
-export function winsMost(cards: readonly PlanCard[], memo: Memo): boolean {
-  const [win, ...others] = cards.map((card) => FIT_ORDER.indexOf(optionFit(memo, card.race).mark));
-  return win !== undefined && others.length === 2 && others.every((mark) => mark === -1 || win <= mark);
 }
 
 /** 札のレースに勝ったら何がもらえるか（レースのあとの決まりと同じ計算で確かめるので、画面とずれない）。 */
@@ -224,8 +186,6 @@ export function cardGain(c: Career, card: PlanCard): CardGain {
     ticket: won ? finalName(cup) : null,
     star: star > starsOf(c.races) ? star : null,
     prize: race.cup === undefined ? null : after.prize - c.prize,
-    stamina: after.ability.stamina > c.ability.stamina,
-    tired: tiredOf(c),
   };
 }
 

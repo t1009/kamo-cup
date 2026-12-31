@@ -2,7 +2,7 @@
  * 疲れ（決まりの版33。D447）のテスト: きたえるとたまり、勝ちにいくと全部、格上に挑むと少し抜ける。疲れているほど遅い。重賞を勝ったあとの3枚の札は、G3・G2・G1。
  */
 import { describe, expect, it } from 'vitest';
-import { cardGain, planCards, type PlanCard } from '../src/core/duckplan.ts';
+import { planCards, type PlanCard } from '../src/core/duckplan.ts';
 import { PLAN_EFFECT, type Plan } from '../src/core/duckplanrules.ts';
 import { advance, newCareer, raceOptions, type Career, type RaceRecord } from '../src/core/duckrace.ts';
 import { dayBeforeRules, rulesFrom, TIRED_RULES } from '../src/core/duckrules.ts';
@@ -115,20 +115,7 @@ describe('重賞を勝ったあとの3枚の札（D447）', () => {
   });
 });
 
-/** きたえるの札の、負けやすさ。 */
-const said = (c: Career): string =>
-  cardGain(
-    c,
-    planCards(c, KEY).find((x) => x.plan === 'drill')!,
-  ).tired;
-/** 未勝利で、plans の順に走ったあとの、負けやすさ。 */
-const maiden = (plans: readonly Plan[]): string => said(after(plans, DAY, 'maiden'));
-
-describe('「きたえる」の札の、勝つ見こみのひとこと（D447）', () => {
-  it('疲れているほど、負けやすいと言う', () => {
-    expect([maiden([]), maiden(['drill']), maiden(['drill', 'drill'])]).toEqual(['little', 'half', 'below']);
-  });
-
+describe('走ったあとの記録（D447）', () => {
   it('本当に走ったあとの記録から、疲れがたまる。練習がうまくいった日だけ、たまらない', () => {
     const seen = { tires: 0, lucky: 0 };
     for (let k = 0; k < DUCKS; k++) {

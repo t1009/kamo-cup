@@ -161,15 +161,15 @@ async function planFlow(width: number): Promise<void> {
     Number(await page.locator('[data-plan="drill"] [data-grow]').first().getAttribute('data-grow')) >
       Number(await page.getAttribute('[data-plan="win"] [data-grow]', 'data-grow')),
   );
+  // 「勝ちやすさ」の目盛りが、どの札にも1本。「勝ちにいく」がいちばん多い（D451）
+  const bars: number[] = [];
+  for (const plan of ['win', 'drill', 'up']) bars.push(Number(await page.getAttribute(`[data-plan="${plan}"] [data-win-bars]`, 'data-win-bars')));
+  assert.ok(bars[0]! > Math.max(bars[1]!, bars[2]!), `勝ちやすさの目盛り: ${bars.join('・')}`);
   // 2戦目は、突発の出来事（コツの日か併せ鴨。D388）が必ず起きる
   const chances = await page.locator('[data-plan="drill"] [data-chance]').count();
   assert.equal(chances, 1, `「チャンス」の札は1つ（コツの区間か、先輩と練習の日の札の頭）のはず: ${String(chances)}`);
   // はじめての1羽の2戦目は軽くする（D417）: 今日の G1・仕上げ・次の卵・読みメモ・コースの状態の札は、まだ出さない
-  assert.equal(
-    await page.locator('[data-goal], .aim-g1, [data-nest-strip], [data-memo], .plan-card .going').count(),
-    0,
-    '2戦目の出走前に、あとから出すものが出ている',
-  );
+  assert.equal(await page.locator('[data-goal], [data-nest-strip], [data-memo], .plan-card .going').count(), 0, '2戦目の出走前に、あとから出すものが出ている');
   // きたえる区間のボタン（D415）
   assert.equal(await page.locator('[data-plan="drill"] [data-aim]').count(), SECTION_BUTTONS);
   for (const button of await page.locator('[data-aim]').all()) assert.ok((await button.boundingBox())!.height >= TOUCH_MIN, '区間のボタンが小さい');
@@ -197,7 +197,6 @@ async function planFlow(width: number): Promise<void> {
   for (const side of ['front', 'middle', 'back']) assert.equal(await page.locator(`[data-side="${side}"]`).count(), 1);
   await noOverflow(page, `作戦の3つのボタン（${String(width)}px）`);
   await lanesAbove(page);
-  assert.match((await page.textContent('[data-plan="drill"]')) ?? '', /勝つ見こみ半分ほど/, 'チャンスの日の「きたえる」に、疲れることが書いていない');
   await shot(page, 'plan-sides');
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/plan-sides-view-${String(width)}.png` });
   await clearOfNetBar(page);

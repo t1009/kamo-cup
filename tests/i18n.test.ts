@@ -49,7 +49,6 @@ describe('英語の辞書', () => {
       'pages.ts',
       'luck-view.ts',
       'side-view.ts',
-      'fit-view.ts',
       'bar-view.ts',
       'scene-view.ts',
     ]
@@ -69,9 +68,9 @@ describe('英語の辞書', () => {
       'wonder-view.ts',
       'luck-view.ts',
       'side-view.ts',
-      'fit-view.ts',
       'pace-hint.ts',
       'scene-view.ts',
+      'growth-view.ts',
     ]
       .flatMap((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8').split('\n'))
       .flatMap((line) => [...line.matchAll(/'([^']*)'/g)].map((m) => m[1]!))

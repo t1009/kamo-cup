@@ -11,8 +11,9 @@ import { practiceOf, type Career } from '../../src/core/duckrace.ts';
 import { raceSize } from '../../src/core/duckfield.ts';
 import { FIELD_RULES, SIDE_RULES } from '../../src/core/duckrules.ts';
 import { launchBrowser, noOverflow, runFrom, say } from './kit.ts';
-import { cardsFit, find, HEIGHT, openCards, shot, toRules, type Found } from './open-cards.ts';
+import { cardsFit, find, headsFit, HEIGHT, openCards, shot, toRules, type Found } from './open-cards.ts';
 import { crowdedFits, namesFit } from './crowded.ts';
+import { growthFlow } from './growth452.ts';
 import { lanesAbove, movesTo } from './plan19.ts';
 import { tiredFlow } from './tired33.ts';
 
@@ -93,8 +94,9 @@ async function eventFlow(browser: Browser, day: string, found: Found, { event, w
   assert.equal(await page.locator('[data-hidden], [data-bake], [data-lucky]').count(), 0, '選ぶ前に、出来事が見えている');
   await noOverflow(page, `版31の札（${String(width)}px）`);
   if (width >= SOUND_WIDTH) await checkSound(page);
-  await cardsFit(page, width);
   await shot(page, `v31-cards-${event}`, width);
+  await cardsFit(page, width);
+  await headsFit(page, width);
   await page.click('[data-plan="win"]');
   await page.waitForSelector('[data-feel-train] .feel-mark', { timeout: 10_000 });
   assert.equal(await page.locator('[data-hidden]').count(), event === 'hidden' ? 1 : 0, '選んだあとの知らせが、出来事と合わない');
@@ -108,7 +110,8 @@ async function eventFlow(browser: Browser, day: string, found: Found, { event, w
   await page.waitForSelector('[data-next]', { timeout: 15_000 });
   assert.equal(await page.locator(event === 'bake' ? '[data-bake]' : '[data-lucky]').count(), 1, '結果に、出来事のふりかえりがない');
   await page.click('[data-more] > summary');
-  assert.match((await page.textContent('[data-why="tactic"]')) ?? '', /性格に合|前でも後ろでも/, '性格に合ったかが、結果にない');
+  const tactic = (await page.textContent('[data-why="tactic"]')) ?? '';
+  assert.match(tactic, /性格に合|前でも後ろでも/, `性格に合ったかが、結果にない: ${tactic}`);
   await noOverflow(page, `版31の結果（${String(width)}px）`);
   await shot(page, `v31-result-${event}`, width);
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
@@ -118,9 +121,9 @@ async function eventFlow(browser: Browser, day: string, found: Found, { event, w
 /** 20戦目の G1 クラス: いちばん混み合う札も収まり、引退の予告は上に1回だけ（ちがう文の「G1 に挑む」には残る）。G1 は10羽。 */
 async function lastRaceFlow(browser: Browser, day: string, found: Found, width: number): Promise<void> {
   const { page, errors } = await openCards(browser, day, found, width);
-  await cardsFit(page, width);
   await noOverflow(page, `20戦目の札（${String(width)}px）`);
   await shot(page, 'v32-last-cards', width);
+  await cardsFit(page, width);
   const warn = await page.textContent('[data-bubble][data-warn]');
   assert.match(warn ?? '', /このレースが最後/, '引退の予告が、カモのふきだしに出ていない');
   assert.deepEqual(
@@ -158,6 +161,7 @@ export async function side31Flows(): Promise<void> {
   const newDay = await toRules(FIELD_RULES);
   for (const width of [390, 360, 320])
     await lastRaceFlow(browser, newDay, await find(newDay, 0x4_42_00_00 + width * 0x1_00_00_00, BEFORE_LAST, isWinless), width);
+  for (const width of [390, 320]) await growthFlow(browser, newDay, width);
   await tiredFlow(browser);
   await browser.close();
   say(

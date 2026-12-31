@@ -43,7 +43,7 @@ export function fitOf(lean: number, side: Side): number {
 export const CPU_SIDE_WEIGHT: Record<Tactic, number> = { oonige: 1, nige: 2.5, senko: 2.5, jizai: 6, sashi: 5.5, oikomi: 4.5 };
 
 /** ペースの境目: 前にいるカモ（自分もふくむ）が slowMax 羽までならスロー、highMin 羽からハイ。 */
-interface PaceLine {
+export interface PaceLine {
   slowMax: number;
   highMin: number;
 }
@@ -59,7 +59,7 @@ const PACE_SLIP = 0.15;
 /** ペースの、遅い順。 */
 const PACES: readonly Pace[] = ['slow', 'mid', 'high'];
 /** 前にいるカモの数からの、運を入れないペース。 */
-function paceOfFronts(fronts: number, line: PaceLine): Pace {
+export function paceOfFronts(fronts: number, line: PaceLine): Pace {
   if (fronts <= line.slowMax) return 'slow';
   return fronts >= line.highMin ? 'high' : 'mid';
 }

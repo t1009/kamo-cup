@@ -3,6 +3,7 @@
  * うれしい裏切りなので、選ぶ前には何も見せない・同じカモに同じ文を続けて出さないことを確かめる。
  */
 import { describe, expect, it } from 'vitest';
+import { compareFits, type CardFit } from '../src/core/duckfit.ts';
 import { planEvent } from '../src/core/duckluck.ts';
 import type { Memo } from '../src/core/duckmemo.ts';
 import type { PlanCard } from '../src/core/duckplan.ts';
@@ -12,7 +13,6 @@ import { DERBY_CUP } from '../src/core/duckyoung.ts';
 import { dayBeforeRules, rulesFrom, SIDE_RULES } from '../src/core/duckrules.ts';
 import { tipsFor } from '../src/web/duck/ads.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
-import { cardFits } from '../src/web/duck/fit-view.ts';
 import { howPlan } from '../src/web/duck/how-plan.ts';
 import { eventPart, hiddenHtml, isTold, luckNews, luckyFeel } from '../src/web/duck/luck-view.ts';
 import { paceHintHtml } from '../src/web/duck/pace-hint.ts';
@@ -40,34 +40,22 @@ const chosen = (plan: Plan, cup?: number): PlanCard =>
 /** 札1枚に出す部品。 */
 const parts = (plan: Plan, more: Partial<CardParts> = {}): CardParts => ({
   card: { plan, race: { grade: 'yosen' }, training: 'run' } as unknown as PlanCard,
-  gain: { to: null, left: null, within: null, run: null, ticket: null, star: null, prize: null, stamina: false, tired: 'half' },
+  gain: { to: null, left: null, within: null, run: null, ticket: null, star: null, prize: null },
   head: '',
   course: '',
-  fit: '',
   favorite: '',
   risk: '',
   ...more,
 });
 
 describe('予告のあるチャンスの札', () => {
-  it('チャンスの札と、よいことのひとことと、大きな伸びが出る。いつもの日は出ない', () => {
+  it('チャンスの札と、大きな伸びが出る。いつもの日は出ない', () => {
     const told = planCardsHtml([parts('win', { told: true })], null);
     expect(told).toContain('data-chance="told"');
-    expect(told).toContain('<span class="pc-note">勝ちやすくて、ぐんと伸びる</span>');
     expect(told).toContain('data-grow="4"');
     const plain = planCardsHtml([parts('win', { told: false })], null);
     expect(plain).not.toContain('data-chance');
     expect(plain).not.toContain('data-grow="4"');
-    expect(planCardsHtml([parts('up', { told: true })], null)).toContain('負けても伸びる');
-  });
-});
-
-describe('チャンスと合いそうが、同じ札で食いちがわない（D449）', () => {
-  it('コースが合わない日のチャンスは「勝ちやすい」と言わない', () => {
-    const told = planCardsHtml([parts('win', { told: true, poor: true })], null);
-    expect(told).toContain('<span class="pc-note">合わなくても、ぐんと伸びる</span>');
-    expect(told).not.toContain('勝ちやすくて');
-    expect(EN['合わなくても、ぐんと伸びる']).toBeTruthy();
   });
 });
 
@@ -136,18 +124,20 @@ describe('ゴールのあとのふりかえり', () => {
 const card = (plan: Plan, kind: string): PlanCard => ({ plan, race: { weather: 'hare', course: { segments: [{ kind, len: 120 }] } } }) as unknown as PlanCard;
 /** 陸 land・水 0・空 -1 と読めたメモ。 */
 const memo = (land: number): Memo =>
-  ({ sections: { run: { average: land }, swim: { average: 0 }, fly: { average: -1 } }, weather: { hare: { grade: '？' } } }) as unknown as Memo;
-/** 札（HTML）の字だけ。 */
-const words = (tag: string): string => tag.slice(tag.indexOf('>') + 1, tag.lastIndexOf('<'));
+  ({
+    sections: { run: { average: land }, swim: { average: 0 }, fly: { average: -1 } },
+    weather: { hare: { grade: '？' } },
+  }) as unknown as Memo;
+/** 3枚の札の、コースの合い方。 */
+const fitsOf = (cards: readonly PlanCard[], seen: Memo): (CardFit | null)[] =>
+  compareFits(
+    cards.map((x) => x.race),
+    seen,
+  );
 
 describe('3枚をくらべた「合いそう」', () => {
-  it('1枚だけ「いちばん合う」。「勝ちにいく」が合わなそうな日は、いちばん勝ちやすいと言わない', () => {
-    const good = cardFits({ date: DAY }, [card('win', 'run'), card('drill', 'swim'), card('up', 'fly')], memo(1));
-    expect(good.tags.map((x) => words(x))).toEqual(['いちばん合う', 'ふつう', '合わなそう']);
-    expect(good.best).toBe(true);
-    // チャンスの札のひとことを、合わない日の言葉にかえるため（D449）
-    expect(good.poor).toEqual([false, false, true]);
-    expect(cardFits({ date: DAY }, [card('win', 'fly'), card('drill', 'swim'), card('up', 'run')], memo(1)).best).toBe(false);
+  it('いちばん合う・ふつう・合わなそう', () => {
+    expect(fitsOf([card('win', 'run'), card('drill', 'swim'), card('up', 'fly')], memo(1))).toEqual(['best', 'mid', 'poor']);
   });
   it('区間の順がちがうだけのコースには、同じ言葉を出す（小数の誤差で変えない）', () => {
     const parts = [
@@ -161,12 +151,10 @@ describe('3枚をくらべた「合いそう」', () => {
       weather: { hare: { grade: '？' } },
     } as unknown as Memo;
     const cards = [course(parts, 'win'), course(parts.toReversed(), 'drill'), course([{ kind: 'fly', len: 240 }], 'up')];
-    const [forward, back] = cardFits({ date: DAY }, cards, uneven).tags;
-    expect(forward).toBe(back);
-    expect(forward).toContain('合わなそう');
+    expect(fitsOf(cards, uneven)).toEqual(['poor', 'poor', 'best']);
   });
-  it('どれも同じなら、札は出さない', () => {
-    expect(cardFits({ date: DAY }, [card('win', 'run'), card('drill', 'run'), card('up', 'run')], memo(1)).tags).toEqual(['', '', '']);
+  it('どれも同じなら、くらべない', () => {
+    expect(fitsOf([card('win', 'run'), card('drill', 'run'), card('up', 'run')], memo(1))).toEqual([null, null, null]);
   });
 });
 

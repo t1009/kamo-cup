@@ -30,7 +30,7 @@ describe('疲れの見せ方（D447）', () => {
     ]);
   });
 
-  it('疲れている日は、どの札で抜けるかを、札に書く。「きたえる」は、勝つ見こみのひとことのまま', () => {
+  it('疲れている日は、どの札で抜けるかを、札に書く。「きたえる」では抜けないので、何も書かない', () => {
     const notes = (['win', 'up', 'drill'] as Plan[]).map((plan) => tiredNote(plan, 2));
     expect(notes).toEqual(['疲れが全部抜ける', '疲れが少し抜ける', '']);
     for (const text of [...notes, tiredSay(1), tiredSay(TIRED_MAX)]) if (text) expect(EN[text], text).toBeTruthy();

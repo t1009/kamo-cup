@@ -4,7 +4,6 @@
  */
 import { SECTIONS, type Course, type Section } from '../../core/duckcourse.ts';
 import { g1CourseOf, POLISH, polishOf, runsIn } from '../../core/duckgoal.ts';
-import type { Memo } from '../../core/duckmemo.ts';
 import { planGrow, type Plan } from '../../core/duckplanrules.ts';
 import type { Practice } from '../../core/duckpractice.ts';
 import { GROW_PER_TRAINING, SECTION_LABEL, type Career } from '../../core/duckrace.ts';
@@ -34,13 +33,11 @@ export interface Goal {
   course: Course;
   /** 仕上げの数。 */
   polish: number;
-  memo: Memo;
   /** 帯と仕上げを見せるか（はじめての1羽は、4戦目から。D417）。 */
   show: boolean;
 }
 /** そのカモの「今日の G1」（版24までの卵は null）。 */
-export const goalOf = (c: Career, memo: Memo, show = true): Goal | null =>
-  rulesOf(c) < AIM_RULES ? null : { course: g1CourseOf(c.date), polish: polishOf(c), memo, show };
+export const goalOf = (c: Career, show = true): Goal | null => (rulesOf(c) < AIM_RULES ? null : { course: g1CourseOf(c.date), polish: polishOf(c), show });
 
 /** 突発の出来事（コツの日・併せ鴨）が、その区間の「きたえる」に効くか。 */
 export const chanceAt = (event: Practice | null, s: Section): boolean => event !== null && (event.kind === 'awase' || event.section === s);
@@ -64,28 +61,18 @@ export function goalNoteHtml({ course, polish, show }: Goal): string {
   const note =
     polish < POLISH.max
       ? tr('{s}をきたえるたびに、G1 で速くなる（{n}回まで）', { s: sections.join(tr('か')), n: POLISH.max })
-      : tr('仕上げはじゅうぶん。あとは、最後の1戦のために苦手を');
+      : tr('仕上げはじゅうぶん。あとは、苦手をきたえよう');
   return `<p class="small goal-note" data-goal-note>${note}</p>`;
 }
 
-/** 区間のボタンの、読みメモの印（言い切れない◎には「かも」。まだ読めない区間には何も出さない。D417）。 */
-function markHtml({ grade, sure }: Memo['sections']['run']): string {
-  if (grade === '？') return '';
-  const maybe = grade === '◎' && !sure ? `<span class="small">${tr('かも')}</span>` : '';
-  return `<span class="dot">${grade}${maybe}</span>`;
-}
-
-/** 「きたえる」の札の、陸・水・空のボタン（押すと決まり）。読みメモの印・伸びの大きさ・チャンス・G1 の仕上げになるか。 */
-export function aimButtonsHtml({ course, polish, memo, show }: Goal, event: Practice | null): string {
+/** 「きたえる」の札の、陸・水・空のボタン（押すと決まり）。伸びの大きさとチャンスだけ（得意・苦手は読みメモ、仕上げになる区間は「今日の G1」の帯で分かる。D451）。 */
+export function aimButtonsHtml(event: Practice | null): string {
   const button = (s: Section): string => {
     const chance = chanceAt(event, s);
     const level = growLevel('drill', chance, AIM_RULES);
     // 先輩と練習の日は3つとも同じなので、札の頭に1つだけ出す（plan-view.ts。D417）
     const tag = event?.kind === 'kotsu' && chance ? `<span class="tag yellow dot" data-chance="kotsu">${tr('チャンス')}</span>` : '';
-    // 3つたまったら、上の帯の印で分かるので、ボタンには何も書かない
-    const goal = show && polish < POLISH.max && runsIn(course, s) ? `<span class="aim-g1 dot">${tr('＋仕上げ')}</span>` : '';
-    const mark = markHtml(memo.sections[s]);
-    return `<button type="button" class="aim ${s}" data-aim="${s}"><span class="aim-name"><b class="dot">${tr(SECTION_LABEL[s])}</b>${mark}<span data-grow="${String(level)}">${growMeter(level, AIM_SCALE)}</span>${tag}${goal}</span></button>`;
+    return `<button type="button" class="aim ${s}" data-aim="${s}"><span class="aim-name"><b class="dot">${tr(SECTION_LABEL[s])}</b><span data-grow="${String(level)}">${growMeter(level, AIM_SCALE)}</span>${tag}</span></button>`;
   };
   return `<span class="aims" role="group" aria-label="${tr('どこをきたえる？（押すと決まり）')}">${SECTIONS.map((s) => button(s)).join('')}</span>`;
 }

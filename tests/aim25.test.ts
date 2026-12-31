@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { SECTIONS, type Section } from '../src/core/duckcourse.ts';
 import { g1CourseOf, polishCond, polishOf, POLISH } from '../src/core/duckgoal.ts';
-import { memoOf, planCards, planChoices, type PlanCard } from '../src/core/duckplan.ts';
+import { planCards, planChoices, type PlanCard } from '../src/core/duckplan.ts';
 import { advance, FOOD_LABEL, newCareer, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
 import { planGrow } from '../src/core/duckplanrules.ts';
 import { AIM_RULES, dayBeforeRules, nextDay, rulesFrom } from '../src/core/duckrules.ts';
@@ -53,7 +53,7 @@ const button = (html: string, s: Section): string => html.split('<button').find(
 /** 今日の G1 に出る区間を n 回きたえたカモの「今日の G1」。 */
 function polished(n: number): Goal {
   const c = at('yosen', drilled(goals(DAY).on[0]!, n));
-  return goalOf(c, memoOf(c))!;
+  return goalOf(c)!;
 }
 /** 「今日の G1」の帯（HTML）。 */
 const strip = (n: number): string => goalStripHtml(polished(n));
@@ -182,15 +182,11 @@ describe('G1 の仕上げ（版25）', () => {
 
 describe('画面（版25）', () => {
   const { on, off } = goals(DAY);
-  it('区間のボタンに、チャンスと「＋仕上げ」が正しく付く', () => {
-    const c = at('yosen');
-    const goal = goalOf(c, memoOf(c))!;
-    const plain = aimButtonsHtml(goal, null);
-    for (const s of on) expect(button(plain, s)).toContain('＋仕上げ');
-    for (const s of off) expect(button(plain, s)).not.toContain('仕上げ');
-    const kotsu = aimButtonsHtml(goal, { kind: 'kotsu', section: 'swim' });
+  it('区間のボタンに、チャンスが正しく付く', () => {
+    expect(aimButtonsHtml(null)).not.toContain('data-chance');
+    const kotsu = aimButtonsHtml({ kind: 'kotsu', section: 'swim' });
     expect(SECTIONS.filter((s) => button(kotsu, s).includes('data-chance'))).toEqual(['swim']);
-    const awase = aimButtonsHtml(goal, { kind: 'awase', pick: 0 });
+    const awase = aimButtonsHtml({ kind: 'awase', pick: 0 });
     // 3つとも同じチャンスの日は、ボタンではなく札に1つ（D417）。伸びのメーターは3つとも4段
     expect(SECTIONS.filter((s) => button(awase, s).includes('data-chance'))).toEqual([]);
     for (const s of SECTIONS) expect(button(awase, s)).toContain('data-grow="4"');
@@ -206,7 +202,7 @@ describe('画面（版25）', () => {
 
   it('前の決まりの卵には、帯もボタンも出さない。今日・明日の G1 も、版25の日だけ', () => {
     const old = at('yosen', undefined, OLD_DAY);
-    expect(goalOf(old, memoOf(old))).toBeNull();
+    expect(goalOf(old)).toBeNull();
     expect(dayGoalHtml('today', OLD_DAY)).toBe('');
     expect(dayGoalHtml('tomorrow', OLD_DAY)).toContain(g1CourseOf(DAY).name);
     expect(dayGoalHtml('today', DAY)).toContain(g1CourseOf(DAY).name);
@@ -222,11 +218,11 @@ describe('画面（版25）', () => {
     const c = at('yosen', drilled(on[0]!, 1));
     const full = at('yosen', drilled(on[0]!, 3));
     const old = at('yosen', [], OLD_DAY);
-    expect(polishNews(goalOf(c, memoOf(c)), c, 'drill', on[0]!)).toContain('2/3');
-    expect(polishNews(goalOf(c, memoOf(c)), c, 'drill', off[0]!)).toBe('');
-    expect(polishNews(goalOf(c, memoOf(c)), c, 'win', on[0]!)).toBe('');
-    expect(polishNews(goalOf(full, memoOf(full)), full, 'drill', on[0]!)).toBe('');
-    expect(polishNews(goalOf(old, memoOf(old)), old, 'drill', on[0]!)).toBe('');
+    expect(polishNews(goalOf(c), c, 'drill', on[0]!)).toContain('2/3');
+    expect(polishNews(goalOf(c), c, 'drill', off[0]!)).toBe('');
+    expect(polishNews(goalOf(c), c, 'win', on[0]!)).toBe('');
+    expect(polishNews(goalOf(full), full, 'drill', on[0]!)).toBe('');
+    expect(polishNews(goalOf(old), old, 'drill', on[0]!)).toBe('');
   });
 
   it('遊び方とコツは、卵の日の決まりに合う', () => {

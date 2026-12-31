@@ -89,7 +89,7 @@ describe('着順のわけ（版28）', () => {
 const last = (cup: number, prize: number): string =>
   gainText({
     card: { race: { cup } } as PlanCard,
-    gain: { to: null, left: null, within: null, run: null, ticket: null, star: null, prize, stamina: false, tired: 'half' },
+    gain: { to: null, left: null, within: null, run: null, ticket: null, star: null, prize },
   });
 
 describe('賞金の見せ方（版28）', () => {

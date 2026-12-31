@@ -61,6 +61,8 @@ export interface Memo {
   /** average は、手がかりの点の平均（印より細かい。札どうしをくらべるのに使う。D434）。sure は、手がかりがたまって、◎を言い切ってよいか（△は見ない。D417）。 */
   sections: Record<Section, { grade: Grade; notes: string[]; sure: boolean; average?: number }>;
   weather: Record<Weather, { grade: Grade; places: number[] }>;
+  /** 得意かもしれない天気（よい着順の天気のうち、いちばんよい1つ。当たるのは半分ほど。D450）。 */
+  likelyWeather?: Weather;
   /** 見えた性格と、見えた回数（多い順）。 */
   traits: { trait: Quirk; count: number }[];
   /** 気質の手がかりの合計（マイナスは左の端寄り、プラスは右の端寄り、0 は分からない）。 */
@@ -121,6 +123,12 @@ export function trustOf(races: readonly { training: Training; plan?: Plan }[]): 
 
 /** 読めた区間だけに、点の平均をつける。 */
 const averagePart = (mark: Grade, average: number | null): { average?: number } => (mark === '？' || average === null ? {} : { average });
+/** 得意かもしれない天気: 平均の着順 averages がいちばんよい1つ（同じよさで並んだら、まだ決めない）。 */
+function likelyOf(averages: ReadonlyMap<Weather, number>): Pick<Memo, 'likelyWeather'> {
+  const top = Math.min(...averages.values());
+  const [first, second] = WEATHERS.filter((w) => averages.get(w) === top);
+  return first && !second ? { likelyWeather: first } : {};
+}
 
 /**
  * これまでの手がかりから、読みメモを作る。trust（信頼）が低いうちは、印や性格をまだ出さない（手がかりの文は出す。D196）。
@@ -176,6 +184,7 @@ export function readMemo(history: readonly Clues[], trust: number, weakNow?: Sec
     return avg >= SECTION_GRADE.good ? '◎' : avg >= SECTION_GRADE.ok ? '○' : '△';
   };
   const weather = {} as Memo['weather'];
+  const averages = new Map<Weather, number>();
   for (const w of WEATHERS) {
     // 印は、着順を6羽のレースの物差しにそろえて決める（8羽・10羽のレースの5着は、6羽の5着ほど悪くない。D136）。見せる着順はそのまま
     const runs = history.filter((h) => h.weather === w && h.place);
@@ -187,6 +196,7 @@ export function readMemo(history: readonly Clues[], trust: number, weakNow?: Sec
       grade: places.length < 2 || trust < TRUST_FOR.weather ? '？' : avg <= WEATHER_GRADE.good ? '◎' : avg <= WEATHER_GRADE.ok ? '○' : '△',
       places,
     };
+    if (weather[w].grade === '◎') averages.set(w, avg);
   }
   const sections = {} as Memo['sections'];
   for (const s of SECTIONS) {
@@ -206,7 +216,14 @@ export function readMemo(history: readonly Clues[], trust: number, weakNow?: Sec
     .sort((a, b) => b.count - a.count);
   const stats = Object.fromEntries(STATS.map((s) => [s, 0])) as Record<Stat, number>;
   if (deep) for (const h of history) for (const x of h.stats ?? []) stats[x.stat] += x.dir;
-  return { sections, weather, traits, stats, ...(trust < TRUST_FOR.sections ? { sectionsLocked: true as const } : {}) };
+  return {
+    sections,
+    weather,
+    ...likelyOf(averages),
+    traits,
+    stats,
+    ...(trust < TRUST_FOR.sections ? { sectionsLocked: true as const } : {}),
+  };
 }
 
 export interface Fit {

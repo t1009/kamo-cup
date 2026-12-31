@@ -23,11 +23,15 @@ import {
   type Training,
   type Weather,
 } from './duckrace.ts';
+import { choiceTip } from './duckchoice.ts';
+import { clockTotal } from './duckclock.ts';
+import type { Plan } from './duckplanrules.ts';
 import { raceStories, type Story } from './duckracestory.ts';
 import { CAUSE, FACT, OUTCLASSED, PACE_MISS, SLOWED_BY, STORY, STRONG_HEAD, TIP, type CauseKey, type FactKey, type TipKey } from './duckreasonwords.ts';
 import { sprintHold } from './duckpace.ts';
 import { SIDE_RULES, STAMINA_RULES } from './duckrules.ts';
 import { sideLevel, type Suit } from './ducklean.ts';
+import { paceLine } from './duckside.ts';
 import { isCloser, isFront } from './ducktactic.ts';
 
 /** 出走したカモの中で、よかった・ふつう・悪かった。 */
@@ -74,7 +78,7 @@ export interface PlaceReason {
   hold: number;
   /** スタミナのふりかえり（なければ空）。 */
   stamina: string;
-  /** まとめの1行（力があったのに負けたときは、STRONG_HEAD ではじまる）。言いかえは vary で選ぶ。 */
+  /** まとめの1行（力があったのに、転んだ・壁になったなどで負けたときは、STRONG_HEAD ではじまる）。言いかえは vary で選ぶ。 */
   fact: string;
   /** まとめの { } に入れる言葉。 */
   words: Story['words'];
@@ -100,6 +104,12 @@ export interface ReasonMore {
   polish?: number;
   /** 今日の出来をよくした出来事（版31。D434）。 */
   event?: EventPart;
+  /** 選んだ札（3枚の札の日だけ。D450）。次の一手を、選び方の採点にする。 */
+  plan?: Plan;
+  /** 性格の向きが、手がかりから分かっているか（ducklean.ts の leanSeen）。 */
+  leanKnown?: boolean;
+  /** 自分のクラスより上のレースか。 */
+  higher?: boolean;
   /** 決まりの版（短い距離のハイペースで、前が残るか。D425）。なければ、残らない。 */
   rules?: number;
 }
@@ -371,7 +381,7 @@ function stateReason(lost: Lost): Found {
   const short = staminaStory(lost);
   const story = pick([short, ...storiesOf(lost)], seed);
   const next = story && story === short && base.staminaGrows ? { text: TIP.stamina } : tip;
-  return story ? { fact: headOf(power) + story.text, words: story.words, tip: next } : { fact: FACT[key], tip };
+  return story ? { fact: story.text, words: story.words, tip: next } : { fact: FACT[key], tip };
 }
 
 /**
@@ -398,6 +408,48 @@ const CLOSE_PLACE = 3;
 function awakeReason(place: number): Found {
   if (place === 1) return { fact: FACT.winAwake };
   return { fact: place <= CLOSE_PLACE ? FACT.upAwake : FACT.farAwake, tip: { text: TIP.keep } };
+}
+
+/** 勝ったけれど、力の差とは言わない、2着との差（レースの時計の 0.1秒が単位）。 */
+const CLOSE_WIN_TENTHS = 3;
+/** 0.1秒の単位に丸める（小数の誤差で、同じ差がちがって見えないように）。 */
+const TENTHS_PER_SEC = 10;
+/** 2着と、わずかの差で勝ったか（区間のタイムがない古いレースでは false）。 */
+function wonClose({ table, order }: ReasonResult): boolean {
+  const [first, second] = order.map((i) => table?.[i]);
+  return first !== undefined && second !== undefined && Math.round((clockTotal(second) - clockTotal(first)) * TENTHS_PER_SEC) <= CLOSE_WIN_TENTHS;
+}
+/** 勝ったわけ: わずかの差なら、「力の差」「文句なし」とは言わない（D450）。 */
+function wonReason(result: ReasonResult, polished: boolean, key: FactKey): string {
+  if (polished) return FACT.winPolish;
+  return (key === 'winBoth' || key === 'winPower') && wonClose(result) ? FACT.winClose : FACT[key];
+}
+
+/** 次の一手を、選び方の採点にする（走るところと性格の読み合いがある、3枚の札の日だけ。D450）。 */
+function graded(found: Found, { field, result, me, course, more, base }: Lost): Found {
+  if (!more.plan || !base.sided || !found.tip) return found;
+  const { ran, pace, power } = base;
+  const text = choiceTip(found.tip.text, {
+    plan: more.plan,
+    ran,
+    pace,
+    ability: field[me]!.ability,
+    course,
+    lengthM: courseLength(course),
+    fronts: field.filter((duck, i) => isFront(ranInstead(result, i) ?? duck.tactic)).length,
+    line: paceLine(more.rules ?? 0, field.length),
+    forgot: ranInstead(result, me) !== undefined,
+    // 前か後ろを走ったレースでは、合ったかどうかが「くわしく」で分かる
+    leanKnown: (more.leanKnown ?? false) || base.suits !== undefined,
+    walled: (result.walled?.[me] ?? 0) > 0,
+    wallTold: found.fact.includes(CAUSE.walled),
+    tired: more.event ? 0 : (more.tired ?? 0),
+    power: power.level,
+    unlucky: base.parts.bad.includes('luck'),
+    higher: more.higher ?? false,
+    polished: (more.polish ?? 0) > 0,
+  });
+  return text === undefined ? found : { ...found, tip: { text } };
 }
 
 /** 自分（出走表の me 番目）の着順のわけ。training は、このレースの前の調教。 */
@@ -444,7 +496,7 @@ export function placeReason(
   };
   // 覚醒したレースは、いつもそのことを言う（D418）
   if (result.effects.some((x) => x.i === me && x.kind === 'awake')) return { ...base, stamina: '', ...awakeReason(place) };
-  if (place === 1) return { ...base, fact: FACT[byPolish({ more, forms, me }) ? 'winPolish' : winFact(power.level, form.level, base)] };
+  if (place === 1) return { ...base, fact: wonReason(result, byPolish({ more, forms, me }), winFact(power.level, form.level, base)) };
   const lost: Lost = { field, result, me, course, training, more, powers, forms, base };
-  return { ...base, ...(causeReason(lost) ?? stateReason(lost)) };
+  return { ...base, ...graded(causeReason(lost) ?? stateReason(lost), lost) };
 }

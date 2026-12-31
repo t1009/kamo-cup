@@ -32,6 +32,14 @@ const word = (g: Grade): string => (g === '？' ? g : tr(GRADE_WORD[g]));
 /** 区間の印の言葉。得意は、手がかりがたまるまで「得意かも」（D417）。 */
 const sectionWord = ({ grade, sure }: Memo['sections']['run']): string => (grade === '◎' && !sure ? tr('得意かも') : word(grade));
 
+/** 天気の印。着順だけから読むので、いちばんよい1つを「得意かも」と言うだけにする。生まれつき苦手な天気はないので、苦手とも言わない（D450）。 */
+const weatherMark = (memo: Memo, w: Weather): Grade => {
+  if (memo.weather[w].grade === '？') return '？';
+  return memo.likelyWeather === w ? '◎' : '○';
+};
+/** 天気の印の言葉。 */
+const weatherWord = (memo: Memo, w: Weather): string => (memo.likelyWeather === w ? tr('得意かも') : word(weatherMark(memo, w)));
+
 /** 名前と印のマス1つ。 */
 const cell = (name: string, body: string): string => `<span class="memo-cell"><span class="dot">${name}</span>${body}</span>`;
 /** 名前と、読みメモの判定の札のマス。 */
@@ -97,13 +105,13 @@ export function memoHtml(memo: Memo, trust: number, growth: string, planned: boo
   const between = lang === 'en' ? ', ' : '・';
   const mini = [
     ...SECTIONS.map((s) => `${tr(SECTION_LABEL[s])} ${sectionWord(memo.sections[s])}`),
-    ...knownW.map((w) => `${tr(WEATHER_LABEL[w])} ${word(memo.weather[w].grade)}`),
+    ...knownW.map((w) => `${tr(WEATHER_LABEL[w])} ${weatherWord(memo, w)}`),
   ].join(between);
   const trustHint = planned ? tr('いっしょに走るほど信頼が上がり、得意・苦手が読めます') : tr('区間の得意・苦手は、調教の「ふれあう」で信頼を上げると読めます');
   const unknownHint = planned ? tr('（走るほど見えてきます）') : tr('（走って、ふれあうと見えてきます）');
   const cells = [
     ...SECTIONS.map((s) => gradeCell(tr(SECTION_LABEL[s]), memo.sections[s].grade, sectionWord(memo.sections[s]))),
-    ...knownW.map((w) => gradeCell(tr(WEATHER_LABEL[w]), memo.weather[w].grade)),
+    ...knownW.map((w) => gradeCell(tr(WEATHER_LABEL[w]), weatherMark(memo, w), weatherWord(memo, w))),
   ].join('');
   const noteItems = notes.map((n) => `<li>${esc(n)}</li>`).join('');
   const hint = trust < TRUST_FOR.sections ? `<div class="small memo-hint">${trustHint}</div>` : '';

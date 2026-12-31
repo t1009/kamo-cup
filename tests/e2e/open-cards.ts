@@ -50,6 +50,21 @@ export async function cardsFit(page: Page, width: number): Promise<void> {
     assert.ok(Math.floor(cards.y + cards.height) <= HEIGHT, `3枚の札が、画面に収まらない（${String(width)}px）: ${String(cards.y + cards.height)}`);
 }
 
+/** 見出しが1行かを確かめる、ほかの幅（px。言葉を省く境目の 430 と、よくあるスマホの 412）。 */
+const HEAD_WIDTHS = [430, 412];
+
+/** 札の見出し（名前・チャンス・勝ちやすさ）が、どの札でも1行に収まる（D452）。カモを増やすと相手の組が変わるので、同じ画面の幅だけ変える。 */
+export async function headsFit(page: Page, width: number): Promise<void> {
+  for (const wide of [...HEAD_WIDTHS, width]) {
+    await page.setViewportSize({ width: wide, height: HEIGHT });
+    const rows = await page.locator('.pc-head').evaluateAll((heads) => heads.map((x) => x.clientHeight / x.firstElementChild!.clientHeight));
+    assert.ok(
+      rows.every((row) => row < 2),
+      `札の見出しが、2行に折れている（${String(wide)}px）: ${rows.join('・')}`,
+    );
+  }
+}
+
 /** そこまでの手順をサーバーに送って、出走前の3枚の札を開く。 */
 export async function openCards(browser: Browser, day: string, { pid, turns }: Found, width: number): Promise<{ page: Page; errors: string[] }> {
   for (const turn of turns)

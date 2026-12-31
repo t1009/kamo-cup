@@ -87,6 +87,19 @@ function riskText(risk: NonNullable<ReturnType<typeof retireRisk>>): string {
   return tr('{p}着以下なら、このレースで引退', { p: risk.from });
 }
 
+/** 結果の絵に重ねる、1着までの差（秒）。画面の 0.1秒の時計で同じなら、「あと 0.0秒」と言わない（D450）。 */
+export function behindText(gap: number): string {
+  const seconds = gap.toFixed(1);
+  return seconds === '0.0' ? tr('1着と同じタイム') : `${tr('1着まで あと')} ${seconds}${tr('秒')}`;
+}
+
+/** 結果の画面で先に言う、次で引退になりうること（心配がなければ空。D450。レビューの「7着でほめて、次の8着で強制引退」）。 */
+export function nextRiskText(risk: ReturnType<typeof retireRisk>): string {
+  if (!risk) return '';
+  if (risk.kind === 'last') return tr('次が、最後のレース');
+  return risk.from === 2 ? tr('次に勝てなければ、引退') : tr('次も{p}着以下なら、引退', { p: risk.from });
+}
+
 /** 引退の予告の1行の形（HTML）。札のボタンの中にも入るので、span で書く。 */
 const markLine = (text: string, name: string): string =>
   `<span class="risk-line dot" data-${name}><span class="risk-mark" aria-hidden="true">！</span><span>${text}</span></span>`;
