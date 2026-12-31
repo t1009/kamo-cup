@@ -3,7 +3,7 @@
  * 読み当ての問題ごとの〇×と、一生の思い出の行（デビュー・初勝利・昇級・見せ場・G1・走った数。D286）。画面の演出は src/web/duck/main.ts。
  */
 import { PHOTO_FINISH_TICKS, TICKS_PER_SEC } from './duckclock.ts';
-import { CLASS_LABEL, CLASS_ORDER, SECTIONS, classIndex, type Career, type Kuse, type RaceRecord, type Stage, type Waza } from './duckrace.ts';
+import { advance, CLASS_LABEL, CLASS_ORDER, SECTIONS, classIndex, type Career, type Kuse, type RaceRecord, type Stage, type Waza } from './duckrace.ts';
 import type { QuizAnswer } from './duckturn.ts';
 
 /** 読み当ての問題ごとの当たり外れ（quizHits と同じ決まり。いちばん得意な区間が同点なら、どれでも当たり）。 */
@@ -30,6 +30,8 @@ export interface Memory {
   title?: number;
   /** 着差（計算の秒。画面には duckclock.ts の clockSec を通して出す）。 */
   margin?: number;
+  /** 勝てなかった G1 の、結果の画面で見せた1着との差（レースの時計の秒）。 */
+  gap?: number;
   /** 着順（勝てなかった G1）。 */
   place?: number;
   /** 連勝の数。 */
@@ -58,6 +60,8 @@ function shineOf(key: ShineKey, i: number, r: RaceRecord, more: Partial<Memory> 
   return { n: i + 1, stage: r.stage, ...(r.title !== undefined ? { title: r.title } : {}), ...more, key };
 }
 
+/** 勝ち方の見せ場。 */
+const WIN_SHINES: ReadonlySet<Memory['key']> = new Set(['comeback', 'bigWin', 'photoWin']);
 /** 一生の見せ場の候補（種類ごとに1つ。上のクラスのレース・大きい差を選ぶ）。*/
 function shines(races: readonly RaceRecord[]): Memory[] {
   const pick = new Map<ShineKey, { m: Memory; w: number }>();
@@ -84,10 +88,9 @@ function shines(races: readonly RaceRecord[]): Memory[] {
     const k = r.cured?.[0];
     if (k && !pick.has('cured')) offer(shineOf('cured', i, r, { kuse: k }), 0);
   });
-  return SHINE_ORDER.flatMap((k) => {
-    const v = pick.get(k);
-    return v ? [v.m] : [];
-  });
+  const found = SHINE_ORDER.flatMap((k) => pick.get(k)?.m ?? []);
+  // 同じレースの勝ち方を、2行で言わない（D456）
+  return found.filter((x, i) => !WIN_SHINES.has(x.key) || !found.slice(0, i).some((y) => WIN_SHINES.has(y.key) && y.n === x.n));
 }
 
 /** 惜しかった G1 とする、1着との差の上限（計算の秒。画面の時計で、およそ2秒）。 */
@@ -99,9 +102,25 @@ function closeG1(races: readonly RaceRecord[]): Memory[] {
   const best = runs.toSorted((a, b) => a.margin - b.margin)[0];
   if (!best || best.margin > G1_NEAR_SEC) return [];
   const { r, i, margin } = best;
+  const { title, gap } = r;
   // クチバシ差の2着は、見せ場と同じ言い方にする（くやしい2着を、2行で言わない）
   if (r.place === 2 && margin < PHOTO_SEC) return [shineOf('photoLoss', i, r, { margin })];
-  return [{ key: 'g1close', n: i + 1, stage: r.stage, place: r.place, margin, ...(r.title === undefined ? {} : { title: r.title }) }];
+  return [
+    { key: 'g1close', n: i + 1, stage: r.stage, place: r.place, margin, ...(gap === undefined ? {} : { gap }), ...(title === undefined ? {} : { title }) },
+  ];
+}
+
+/** 上がったクラスと、そのクラスになった戦目（下から順）。格上に挑んだだけのクラスは入れない（D456。L のまま引退したのに「重賞までかけ上がった」と出ていた）。 */
+function climbs(c: Career): { n: number; label: string }[] {
+  const out: { n: number; label: string }[] = [];
+  let now: Career = { ...c, stage: 'maiden', races: [], earn: 0, outRun: 0, peak: 0, endReason: null };
+  for (const race of c.races) {
+    now = advance(now, race, false);
+    // 上がったクラスで走るのは、次のレースから
+    const n = Math.min(now.races.length + 1, c.races.length);
+    for (let level = out.length + 1; level <= (now.peak ?? 0); level++) out.push({ n, label: CLASS_LABEL[CLASS_ORDER[level]!] });
+  }
+  return out;
 }
 
 /**
@@ -115,12 +134,8 @@ export function careerMemories(c: Career): Memory[] {
   out.push(first.place === 1 ? { key: 'debutWin' } : { key: 'debut', n: first.place });
   const firstWin = c.races.findIndex((r) => r.place === 1);
   if (firstWin > 0) out.push({ key: 'firstWin', n: firstWin + 1, losses: firstWin });
-  // 上のクラスで走りはじめた戦目（L・重賞・G1）。2つ以上なら、まとめて1行
-  const reach: { n: number; label: string }[] = [];
-  for (let level = 1; level < CLASS_ORDER.length; level++) {
-    const k = c.races.findIndex((r) => classIndex(r.stage) >= level);
-    if (k > 0) reach.push({ n: k + 1, label: CLASS_LABEL[CLASS_ORDER[level]!] });
-  }
+  // 上がったクラス（L・重賞・G1）。2つ以上なら、まとめて1行
+  const reach = climbs(c);
   if (reach.length === 1) out.push({ key: 'reach', n: reach[0]!.n, label: reach[0]!.label });
   if (reach.length > 1) out.push({ key: 'climb', n: reach.at(-1)!.n, labels: reach.map((x) => x.label) });
   // 惜しかった G1 を言うカモは、見せ場を1つ減らして、行の数をそろえる（D454。レビューの「お別れが前半の話で終わる」）

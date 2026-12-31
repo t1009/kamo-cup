@@ -41,6 +41,7 @@ export const HCAP_LABEL = ['未勝利', 'L', '重賞', 'G1', 'G1 優勝'] as con
 
 /**
  * ハンデの段（未勝利 0・L 1・重賞 2・G1 3・G1 優勝 4）。いちばん上まで行ったクラスで決める（隠れた能力は使わない。ハンデから得意がばれないように）。
+ * 格上に挑んだだけのクラスも数える（強い相手と走ったカモのほうが育っているため。引退カードの見出しは、版22から挑んだだけでは数えない。D456）。
  */
 export function handicapStep(c: Career): number {
   const top = Math.max(c.peak ?? 0, classIndex(c.stage), ...c.races.map((r) => classIndex(r.stage)), 0);

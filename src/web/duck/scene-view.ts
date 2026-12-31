@@ -2,8 +2,7 @@
  * 出走前・作戦・結果の画面の上に出す、自分のカモの絵（D440。絵は src/pixel/duck-stage.ts）を画面に置き、動かす。
  * 絵の下には、名前・戦績・クラスの道（未 → L → 重賞 → G1）の1行。負けたときの空は、負け方で変える。
  */
-import type { Memo } from '../../core/duckmemo.ts';
-import { classIndex, SECTIONS, type Career, type Motivation, type Section, type Stage } from '../../core/duckrace.ts';
+import { classIndex, type Career, type Stage } from '../../core/duckrace.ts';
 import { drawStage, type EndSky, type StageShot } from '../../pixel/duck-stage.ts';
 import { Raster } from '../../pixel/raster.ts';
 import { putRaster } from '../raster-canvas.ts';
@@ -42,24 +41,8 @@ export function endSky(place: number, gap: number, winner: number): EndSky {
 export const sceneHeight = (screen: number, rest: number, scale: number, kind: StageShot['kind'] = 'home'): number =>
   Math.max(kind === 'end' ? END_LOW : LOW, Math.min(HIGH, Math.floor((screen - rest) / scale)));
 
-/** いちばん得意な区間が読めたときの、カモのひとこと。 */
-const BEST_SURE: Record<Section, string> = { run: '陸なら、まかせて！', swim: '水なら、まかせて！', fly: '空なら、まかせて！' };
-/** やる気ごとの、カモのひとこと（低いほうから順に）。 */
-const MOOD_SAY = ['きょうは、ねむい…', 'ちょっと、だるいな', 'いつでも、いけるよ', '走りたいな！', 'いまなら、勝てる！'];
-/** いちばん低いやる気（-2）を、0番目にする足し算。 */
-const MOOD_FIRST = 2;
-
 /** やる気（-2〜+2）を、焚き火の大きさ（1〜5）にする足し算。 */
 export const MOOD_HEAT = 3;
-
-/** 出走前の、カモのひとこと（日本語。走りから読めたことか、やる気。隠れている答えは言わない）。 */
-export function bubbleText(memo: Memo, motivation: Motivation, first: boolean): string {
-  if (first) return 'はじめてのレース！';
-  // 手がかりが少ないうちの◎は、当たらないので言わない（D453）
-  const best = SECTIONS.find((s) => memo.sections[s].grade === '◎' && memo.sections[s].sure);
-  if (best) return BEST_SURE[best];
-  return MOOD_SAY[motivation + MOOD_FIRST]!;
-}
 
 /** クラスの道の、4つの名前。 */
 const ROAD = ['未', 'L', '重賞', 'G1'];

@@ -9,7 +9,7 @@ import type { Plan } from '../src/core/duckplanrules.ts';
 import { readMemo, type Memo } from '../src/core/duckmemo.ts';
 import { newCareer, type Career, type RaceRecord } from '../src/core/duckrace.ts';
 import { FIELD_RULES, rulesFrom, SIDE_RULES, TIRED_RULES } from '../src/core/duckrules.ts';
-import { WIN_BARS, winBars } from '../src/core/duckwinrate.ts';
+import { EASY_POWER, USUAL_POWER, WIN_BARS, winBars } from '../src/core/duckwinrate.ts';
 import { howPlan } from '../src/web/duck/how-plan.ts';
 import { planCardsHtml, type CardParts } from '../src/web/duck/plan-view.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
@@ -22,9 +22,11 @@ const CLASSES = ['maiden', 'yosen', 'junkessho', 'kessho'] as const;
 /** まだ読めていない、ふつうの日。 */
 const PLAIN = { fit: null, told: false } as const;
 
-/** plans の順に走ってきた、そのクラスのカモ。 */
-const duck = (stage: Career['stage'], plans: readonly Plan[] = [], day = DAY): Career => ({
-  ...newCareer(day, KEY),
+/** 陸・水・空の力が、どれも power のカモにする。 */
+const strong = (c: Career, power: number): Career => ({ ...c, ability: { ...c.ability, run: power, swim: power, fly: power } });
+/** plans の順に走ってきた、そのクラスのカモ（力は、そのクラスのふつう）。 */
+const duck = (stage: (typeof CLASSES)[number], plans: readonly Plan[] = [], day = DAY): Career => ({
+  ...strong(newCareer(day, KEY), USUAL_POWER[stage]),
   stage,
   races: plans.map((plan): RaceRecord => ({ stage, place: 5, training: g1CourseOf(day).segments[0]!.kind, splits: [], plan })),
 });
@@ -34,16 +36,16 @@ const barsOf = (c: Career): number[] => PLANS.map((plan) => winBars(c, { plan },
 describe('勝ちやすさの目盛り', () => {
   it('どのクラスでも1〜5で、「勝ちにいく」がいちばん多い', () => {
     for (const stage of CLASSES) {
-      const [win, ...others] = barsOf(duck(stage));
+      const [win, ...others] = barsOf(duck(stage, ['win', 'win', 'win']));
       expect(Math.max(...others)).toBeLessThan(win!);
       expect(Math.min(...others)).toBeGreaterThanOrEqual(1);
       expect(win).toBeLessThanOrEqual(WIN_BARS);
     }
   });
   it('未勝利は、相手が弱いうち（1羽目の卵の3戦目まで）だけ多い', () => {
-    const first = duck('maiden', ['win']);
+    const first = strong(duck('maiden', ['win']), EASY_POWER);
     expect(barsOf(first)).toEqual([WIN_BARS, 4, 1]);
-    for (const c of [duck('maiden', ['win', 'win', 'win']), { ...first, eggNo: 1 }]) expect(barsOf(c)).toEqual([4, 3, 2]);
+    for (const c of [duck('maiden', ['win', 'win', 'win']), { ...first, eggNo: 1 }]) expect(barsOf(strong(c, USUAL_POWER.maiden))).toEqual([4, 3, 2]);
   });
   it('疲れているほど、「きたえる」が減る', () => {
     const [fresh, worn] = [duck('yosen'), duck('yosen', ['drill', 'drill'])].map((c) => winBars(c, { plan: 'drill' }, PLAIN));
@@ -56,6 +58,25 @@ describe('勝ちやすさの目盛り', () => {
     const graded = duck('junkessho');
     expect(winBars(graded, { plan: 'win' }, { fit: null, told: true })).toBeGreaterThan(winBars(graded, { plan: 'win' }, PLAIN));
     expect(winBars(graded, { plan: 'up' }, { fit: null, told: true })).toBe(winBars(graded, { plan: 'up' }, PLAIN));
+  });
+  it('そのクラスのふつうのカモより強ければ多く、弱ければ少ない（D456。オッズがいちばん人気なしの日に、4つ点いていた）', () => {
+    for (const stage of CLASSES) {
+      const usual = duck(stage);
+      const at = (more: number): number => winBars(strong(usual, USUAL_POWER[stage] + more), { plan: 'win' }, PLAIN);
+      expect(at(-2)).toBeLessThan(at(0));
+      expect(at(2.5)).toBeGreaterThan(at(0) - Number(at(0) === WIN_BARS));
+    }
+    // 区間のどれが強いかは、目盛りから読めない（合計が同じなら同じ）
+    const flat = duck('yosen');
+    const uneven = { ...flat, ability: { ...flat.ability, run: flat.ability.run + 2, swim: flat.ability.swim - 2 } };
+    expect(barsOf(uneven)).toEqual(barsOf(flat));
+  });
+  it('勝率がはっきりちがう札は、強いカモでも弱いカモでも、同じ数にならない（D456）', () => {
+    for (const power of [5, 5.8, 6.2, 6.6, 7, 7.6]) {
+      const c = strong(duck('maiden', ['win']), power);
+      const [win, drill] = cardBars(c, planCards(c, KEY), null);
+      expect(win, String(power)).toBeGreaterThan(drill!);
+    }
   });
   it('G1 の仕上げがたまると、「G1 に挑む」が増える', () => {
     const full = Array.from({ length: POLISH.max }, (): Plan => 'drill');

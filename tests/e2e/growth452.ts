@@ -11,6 +11,9 @@ import { toCards } from './plan19.ts';
 /** 3戦目の前まで。 */
 const RACES = 2;
 
+/** 札の下の端から、成長の型の1行までの、いちばん広いすきま（px）。 */
+const NEAR = 40;
+
 /** 2戦走ったカモ（次の1戦では引退しない）で、3戦目を走る → 結果の知らせ → 4戦目の札の下の1行。 */
 export async function growthFlow(browser: Browser, day: string, width: number): Promise<void> {
   const { page, errors } = await openCards(browser, day, await find(day, 0x4_52_00_00 + width, RACES, (career) => retireRisk(career) === null), width);
@@ -26,8 +29,7 @@ export async function growthFlow(browser: Browser, day: string, width: number): 
   await toCards(page);
   const cards = (await page.locator('[data-plans]').boundingBox())!;
   const line = (await page.locator('[data-growth]').boundingBox())!;
-  const status = (await page.locator('[data-notes] .status-strip').first().boundingBox())!;
-  assert.ok(line.y >= cards.y + cards.height && line.y < status.y, '成長の型が、札のすぐ下にない');
+  assert.ok(line.y >= cards.y + cards.height && line.y - cards.y - cards.height < NEAR, '成長の型が、札のすぐ下にない');
   await noOverflow(page, `成長の型の1行（${String(width)}px）`);
   await shot(page, 'growth-cards', width);
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);

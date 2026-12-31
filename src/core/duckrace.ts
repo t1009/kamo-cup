@@ -2299,6 +2299,8 @@ export interface RaceRecord extends WonderMarks {
   honmei?: number;
   /** 1着なら2着との差、そうでなければ1着との差（計算の秒。画面には clockSec を通す）。わざの覚え方に使う。 */
   margin?: number;
+  /** 負けた G1 の、結果の画面で見せた1着との差（レースの時計の秒。D456）。 */
+  gap?: number;
   /** 最初・最後の区間のタイムがいちばん速かったか。 */
   firstBest?: boolean;
   lastBest?: boolean;

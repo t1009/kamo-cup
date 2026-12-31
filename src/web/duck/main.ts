@@ -181,13 +181,14 @@ import { duckSvg, lookName, type Frame } from './look.ts';
 import { playRace } from './race-view.ts';
 import { courseLabel, fitRace, meTag, raceHtml, speedLabel } from './race-screen.ts';
 import { barHtml, bindBar, guide, guideOn, setBarTitle } from './bar-view.ts';
-import { bubbleHtml, bubbleText, endSky, MOOD_HEAT, setBubble, stageHtml, startStage, warnBubbleHtml, whoHtml } from './scene-view.ts';
+import { sayText } from './say-view.ts';
+import { bubbleHtml, endSky, MOOD_HEAT, setBubble, stageHtml, startStage, warnBubbleHtml, whoHtml } from './scene-view.ts';
 import { HATCH_H, HATCH_W, startHatch } from './hatch.ts';
 import { EGG_SCALE } from './egg-scale.ts';
 import { bgm, play as sfx } from './sound.ts';
 import { PAGE_PATH, PAGE_TITLE, eggIntro, eggTips, pageHtml, type PageKind } from './pages.ts';
 import { oddsMarks, simOdds } from '../../core/duckodds.ts';
-import { clockSec, clockText, clockTotal } from '../../core/duckclock.ts';
+import { clockGap, clockSec, clockText, clockTotal, tableGap } from '../../core/duckclock.ts';
 import { sourceOf, viaOf } from '../../core/duckcount.ts';
 import { postUrl } from './post-url.ts';
 import { count, sendCount } from './count.ts';
@@ -2115,7 +2116,11 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   /** 調教とエサのようすを見せているあいだの、出走のボタンの文字（3枚の札の日は、札で両方決まっている。D449）。 */
   const watching = planned ? tr('準備しています…') : tr('調教とエサのようすを見ています…');
   /** カモのひとこと（疲れている日は、疲れのこと。いちばん強い1戦の前は、そのこと）。 */
-  const saying = (mood: Motivation): string => (fatigue > 0 ? tiredSay(fatigue, mood) : growthSay(c) || bubbleText(memo, mood, first));
+  const saying = (mood: Motivation): string => (fatigue > 0 ? tiredSay(fatigue, mood) : growthSay(c) || sayText(c, memo));
+  /** やる気・信頼・エサの1行。3枚の札の日は、どれも自分で選べず、ほとんど変わらないので、「これまで」の中に入れる（4戦目からの8割が「満々」・信頼は走った数で決まる。D456）。 */
+  const statusOf = (last: Training | null, foods: readonly Food[]): string => statusStripHtml({ motivation: c.motivation, trust, last, foods });
+  const aboveFold = planned ? '' : statusOf(lastTraining, foodHistory);
+  const inFold = planned ? statusOf(null, foodHistory) : '';
   /** 札に出すもの（D397）。 */
   const cardParts = (card: PlanCard, at: number) => {
     const o = card.race;
@@ -2190,8 +2195,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     <div data-notes>${first ? '' : growthLine(c)}${showCards && goal ? goalNoteHtml(goal) : ''}
     ${
       first
-        ? statusStripHtml({ motivation: c.motivation, trust, last: null, foods: [] })
-        : `${statusStripHtml({ motivation: c.motivation, trust, last: lastTraining, foods: foodHistory })}<details class="frame history-fold"><summary><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('のこれまで')}<span class="fold-mark dot" aria-hidden="true"></span></h2>${c.races.length ? `<div class="small rec-line">${esc(recordLine(c, lang === 'en'))}</div>` : ''}${stripHtml(c)}</summary>
+        ? aboveFold
+        : `${aboveFold}<details class="frame history-fold"><summary><h2>${myDuck(c.look, 2)}${esc(c.name)}${tr('のこれまで')}<span class="fold-mark dot" aria-hidden="true"></span></h2>${c.races.length ? `<div class="small rec-line">${esc(recordLine(c, lang === 'en'))}</div>` : ''}${stripHtml(c)}</summary>${inFold}
       <div class="waza-row" data-waza-row>${wazaRow(c)}</div>
       <div class="small muted">${lang === 'en' ? `Race ${c.races.length + 1} · Prize` : `${c.races.length + 1}レース目　賞金`} ${c.prize} pt${foodHistory.length ? `${lang === 'en' ? ' · ' : '　'}${tr('エサ：')}${foodHistory.map((f) => tr(FOOD_LABEL[f])).join(lang === 'en' ? ', ' : '・')}` : ''}${lastTraining ? `${lang === 'en' ? ' · ' : '　'}${tr('前の調教：')}${tr(TRAINING_LABEL[lastTraining])}` : ''}</div></details>`
     }
@@ -2262,8 +2267,11 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const showMot = () => {
     const r = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null, fed ? food : null, c.ability, rulesOfCareer(c));
     mot = r.m;
-    app.querySelector('[data-mot]')!.innerHTML = motivationTag(mot) + moodMark(c.motivation, mot);
     setBubble(app, saying(mot));
+    // 3枚の札の日は、やる気の欄がない（D456）
+    const tag = app.querySelector('[data-mot]');
+    if (!tag) return;
+    tag.innerHTML = motivationTag(mot) + moodMark(c.motivation, mot);
     if (r.notes.length) app.querySelector('[data-mot-note]')!.textContent = r.notes.map(trx).join(lang === 'en' ? '. ' : '。');
   };
   const refresh = () => {
@@ -3061,7 +3069,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     !demo && rc.outcome && c.stage !== 'kessho' && !up
       ? ptsHtml(rc.outcome.career, c.stage === 'junkessho' ? (GRADE_EARN[lastRec?.stage === 'g2' ? 'g2' : 'junkessho'][place - 1] ?? 0) : null)
       : '';
-  const gap = me >= 0 && place > 1 ? clockTotal(result.table[me]!) - clockTotal(result.table[result.order[0]!]!) : 0; // 表の合計の差と、いつも合う
+  const gap = me >= 0 && place > 1 ? tableGap(result.table[me]!, result.table[result.order[0]!]!) : 0; // 表の合計の差と、いつも合う
   const before = rc.motivation ?? c?.motivation ?? 0;
   const after = motivationAfterRace(before, place, up, field.length, c && lastRec ? { ability: c.ability, rec: lastRec } : undefined);
   const happy = place === 1 || up;
@@ -3417,7 +3425,7 @@ function runEnding(c: Career, quiz: QuizAnswer | null, done: () => void): () => 
       case 'cured':
         return tr('{r}で、{k}が直った', { r: race, k: m.kuse ? tr(KUSE_NAME[m.kuse]) : '' });
       case 'g1close': {
-        const behind = clockSec(m.margin ?? 0);
+        const behind = clockGap(m) ?? 0;
         const said = { r: race, p: m.place ?? 0, m: behind.toFixed(1) };
         return behind > 0 ? tr('{r}（G1）は{p}着。1着まで、あと{m}秒だった', said) : tr('{r}（G1）は{p}着。1着と、同じタイムだった', said);
       }

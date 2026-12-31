@@ -1075,7 +1075,7 @@ async function roomFlow(width: number): Promise<void> {
 }
 
 /**
- * 引退の予告（D238）: 未勝利戦の最後の1戦の前に、ホームと出走前の画面に「勝てなければ、このレースで引退」が出る。
+ * 引退の予告（D238）: 未勝利戦の最後の1戦の前に、ホームと出走前の画面に「勝てなければ、引退」が出る。
  */
 async function retireRiskFlow(width: number): Promise<void> {
   while (!nightless(jstDay(await addClock(0)))) await toNextMorning();
@@ -1110,15 +1110,15 @@ async function retireRiskFlow(width: number): Promise<void> {
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('.season-box');
-  assert.match((await page.textContent('[data-retire-risk]')) ?? '', /勝てなければ、このレースで引退/, 'ホームに引退の予告がない');
+  assert.match((await page.textContent('[data-retire-risk]')) ?? '', /勝てなければ、引退/, 'ホームに引退の予告がない');
   await page.click('[data-run]');
   await page.waitForSelector('[data-start]', { state: 'attached' });
-  assert.match((await page.textContent('[data-retire-risk]')) ?? '', /勝てなければ、このレースで引退/, '出走前の画面に引退の予告がない');
+  assert.match((await page.textContent('[data-retire-risk]')) ?? '', /勝てなければ、引退/, '出走前の画面に引退の予告がない');
   await noOverflow(page, `引退の予告（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/retire-risk-${width}.png` });
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
-  say(`${width}px: 未勝利戦の最後の1戦の前に「勝てなければ、このレースで引退」（D238）`);
+  say(`${width}px: 未勝利戦の最後の1戦の前に「勝てなければ、引退」（D238）`);
 }
 
 /**

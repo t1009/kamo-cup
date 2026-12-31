@@ -615,6 +615,10 @@ div.plan-card {
   color: var(--yellow);
   font-size: 16px;
 }
+/* 自分の行は黄色なので、黄色の印は見えない（D456。いちばん人気の日に、自分の◎だけ見えなかった） */
+.fb-row.me .fb-mark rect {
+  fill: var(--ink);
+}
 .fb-row.me .fb-odds {
   color: var(--ink);
   font-weight: 400;

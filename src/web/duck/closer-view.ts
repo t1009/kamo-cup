@@ -1,7 +1,7 @@
 /**
  * G1 の1着に、前より近づいたこと（D454。レビューの「差は縮んだのに、画面は言わない」）。G1 のクラスで勝てない日が続いても、進んでいることが見える。
  */
-import { clockSec } from '../../core/duckclock.ts';
+import { clockGap } from '../../core/duckclock.ts';
 import { courseLength, coursesFor } from '../../core/duckcourse.ts';
 import type { Career, RaceRecord } from '../../core/duckrace.ts';
 import { t as tr } from './i18n.ts';
@@ -21,12 +21,14 @@ function metersOf(date: string, race: RaceRecord): number | undefined {
 export function g1Closer({ date, races }: Pick<Career, 'date' | 'races'>): string {
   const finals = races.filter((r) => r.stage === 'kessho' && r.cup === undefined);
   const last = finals.at(-1);
-  if (!last || last !== races.at(-1) || last.place === 1 || last.margin === undefined) return '';
+  if (!last || last !== races.at(-1) || last.place === 1) return '';
+  const now = clockGap(last);
+  if (now === undefined) return '';
   const past = finals.slice(0, -1);
   if (past.some((r) => r.place === 1)) return '';
   // コースは挑むたびに変わる（版34。D455）ので、長さのちがう G1 の秒の差とは、くらべない
   const meters = metersOf(date, last);
-  const gaps = past.flatMap((r) => (r.margin === undefined || metersOf(date, r) !== meters ? [] : [clockSec(r.margin)]));
-  const closer = Math.round((Math.min(...gaps) - clockSec(last.margin)) * TENTHS_PER_SEC) / TENTHS_PER_SEC;
+  const gaps = past.flatMap((r) => (metersOf(date, r) === meters ? (clockGap(r) ?? []) : []));
+  const closer = Math.round((Math.min(...gaps) - now) * TENTHS_PER_SEC) / TENTHS_PER_SEC;
   return Number.isFinite(closer) && closer >= LEAST_SEC ? tr('G1 の1着に、前より {n}秒 近づいた', { n: closer.toFixed(1) }) : '';
 }

@@ -3,6 +3,7 @@
  * 画面とサーバーは同じこの関数を使う。画面は選んだ手順（TurnChoice）だけをサーバーに送り、
  * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
  */
+import { tableGap } from './duckclock.ts';
 import {
   advance,
   practiceOf,
@@ -299,6 +300,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
       ...(favorites ? { honmei } : {}),
       ...(result.effects.some((x) => x.kind === 'awake') ? { awake: true as const } : {}),
       margin,
+      ...(place > 1 && (option.grade ?? c.stage) === 'kessho' ? { gap: tableGap(result.table[me]!, result.table[winner]!) } : {}),
       firstBest: rankOfKind(segs[0]!.kind) === 1,
       lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
       firstRank: rankOfKind(segs[0]!.kind),
@@ -437,6 +439,7 @@ export function careerHead(c: Career): string {
   const triedOnly = rulesOf(c) >= YOUNG_RULES && (c.peak ?? 0) < classIndex('kessho') && won !== null;
   if (finals.length && !triedOnly) return honorHead(`G1 ${Math.min(...finals)}着`, c.races);
   if (won !== null) return won;
-  const top = Math.max(c.peak ?? 0, ...c.races.map((r) => classIndex(r.stage)));
+  // 版22からは、格上に挑んだだけのクラスは入れない（D456。L のカモのカードに「重賞まで」と出ていた）
+  const top = Math.max(c.peak ?? 0, ...(rulesOf(c) >= YOUNG_RULES ? [] : c.races.map((r) => classIndex(r.stage))));
   return `${CLASS_LABEL[CLASS_ORDER[top] ?? 'maiden']}まで`;
 }

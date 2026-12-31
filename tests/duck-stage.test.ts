@@ -2,13 +2,10 @@
  * 出走前・作戦・結果の画面の上に出す、自分のカモの絵（D440）のテスト: 負け方で変わる空・場面ごとの絵・ふきだし・クラスの道。
  */
 import { describe, expect, it } from 'vitest';
-import { memoOf } from '../src/core/duckplan.ts';
 import { FOOD_LABEL, type Food } from '../src/core/duckfood.ts';
-import { newCareer, type Career } from '../src/core/duckrace.ts';
 import { drawStage, type StageShot } from '../src/pixel/duck-stage.ts';
 import { Raster } from '../src/pixel/raster.ts';
-import { bubbleText, endSky, roadHtml, sceneHeight } from '../src/web/duck/scene-view.ts';
-import { EN } from '../src/web/duck/strings-en.ts';
+import { endSky, roadHtml, sceneHeight } from '../src/web/duck/scene-view.ts';
 
 /** 絵の大きさ（ドット）: 320px・390px・パソコンの幅と、いちばん低い・いちばん高い絵。 */
 const SIZES = [
@@ -93,24 +90,6 @@ describe('場面の絵（D440）', () => {
 });
 
 describe('カモのふきだしと、クラスの道（D440）', () => {
-  const career: Career = { ...newCareer('2027-01-02', 'stage'), name: 'ソラマメ' };
-
-  it('1戦目ははじめてのレース。まだ何も読めていなければ、やる気を言う。英語の文もある', () => {
-    const memo = memoOf(career);
-    expect(bubbleText(memo, 0, true)).toBe('はじめてのレース！');
-    const moods = ([-2, -1, 0, 1, 2] as const).map((m) => bubbleText(memo, m, false));
-    expect(new Set(moods).size).toBe(moods.length);
-    for (const text of moods) expect(EN[text], text).toBeTruthy();
-  });
-
-  it('いちばん得意な区間が読めたら、それを言う。まだ確かでなければ、やる気を言う（D453）', () => {
-    const memo = memoOf(career);
-    const read = (sure: boolean): string =>
-      bubbleText({ ...memo, sections: { ...memo.sections, swim: { ...memo.sections.swim, grade: '◎', sure } } }, 0, false);
-    expect(read(true)).toBe('水なら、まかせて！');
-    expect(read(false)).toBe(bubbleText(memo, 0, false));
-  });
-
   it('いまのクラスに印がつき、通ってきたクラスは済みになる', () => {
     expect(roadHtml('maiden')).toMatch(/class="now"[^>]*>未</);
     expect(roadHtml('junkessho')).toMatch(/class="done">未<.*class="done">L<.*class="now"[^>]*>重賞<.*>G1</s);

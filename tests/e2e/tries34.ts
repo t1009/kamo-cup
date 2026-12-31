@@ -63,7 +63,7 @@ async function lastTry(browser: Browser, day: string, found: Found, { width, sid
   const { page, errors } = await openCards(browser, day, found, width);
   const card = (await page.textContent('[data-plan="up"]')) ?? '';
   assert.match(card, /最後の G1/);
-  assert.match(card, /勝てなければ、このレースで引退/);
+  assert.match(card, /勝てなければ、引退/);
   assert.doesNotMatch((await page.textContent('[data-plan="win"]')) ?? '', /引退/, 'G3 の札に、引退と書いてある');
   await cardsFit(page, width);
   await noOverflow(page, `最後の G1 の札（${String(width)}px）`);

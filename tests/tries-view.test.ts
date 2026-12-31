@@ -7,7 +7,7 @@ import { firstG1Course, nextG1Course } from '../src/core/duckgoal.ts';
 import { cardGain, planCards } from '../src/core/duckplan.ts';
 import { advance, kamoCupOnly, newCareer, retireRisk, SECTION_LABEL, type Career, type RaceRecord } from '../src/core/duckrace.ts';
 import { dayBeforeRules, nextDay, rulesFrom, rulesOf, TRIES_RULES } from '../src/core/duckrules.ts';
-import { winBars } from '../src/core/duckwinrate.ts';
+import { USUAL_POWER, winBars } from '../src/core/duckwinrate.ts';
 import { g1Closer } from '../src/web/duck/closer-view.ts';
 import { finalAskHtml } from '../src/web/duck/final-view.ts';
 import { dayGoalHtml, goalOf, goalStripHtml } from '../src/web/duck/goal-view.ts';
@@ -50,8 +50,13 @@ const cards = (c: Career): string =>
     goalOf(c),
   );
 
-/** 「G1 に挑む」の札の、勝ちやすさ。 */
-const bars = (c: Career): number => winBars(c, { plan: 'up' }, { fit: null, told: false });
+/** 「G1 に挑む」の札の、勝ちやすさ（力は、G1 のクラスのふつう）。 */
+const bars = (c: Career): number =>
+  winBars(
+    { ...c, ability: { ...c.ability, run: USUAL_POWER.kessho, swim: USUAL_POWER.kessho, fly: USUAL_POWER.kessho } },
+    { plan: 'up' },
+    { fit: null, told: false },
+  );
 
 describe('出走前の帯と札（D455）', () => {
   it('G1 のクラスでは、挑めるのがあと何回かを出す。引退がかかった日も出す', () => {

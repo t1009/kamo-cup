@@ -53,11 +53,14 @@ describe('思い出の行を、そのカモだけの場面に（D286。持ち主
   });
 
   it('上のクラスへ2つ以上上がったら、1行にまとめる（いちばん上のクラスと、その戦目）', () => {
-    const m = careerMemories({ ...newCareer('2026-11-23', 'mem5'), races: [rec('maiden', 1), rec('yosen', 1), rec('junkessho', 2), rec('kessho', 5)] });
+    const m = careerMemories({
+      ...newCareer('2026-11-23', 'mem5'),
+      races: [rec('maiden', 5), rec('maiden', 5), rec('maiden', 1), rec('yosen', 1), rec('junkessho', 1), rec('junkessho', 1), rec('kessho', 5)],
+    });
     expect(m.filter((x) => x.key === 'reach' || x.key === 'climb').length).toBe(1);
-    expect(m.find((x) => x.key === 'climb')).toMatchObject({ n: 4, labels: ['L', '重賞', 'G1'] });
+    expect(m.find((x) => x.key === 'climb')).toMatchObject({ n: 7, labels: ['L', '重賞', 'G1'] });
     // 1つだけなら、前のとおり
-    expect(keys([rec('maiden', 1), rec('yosen', 4)])).toContain('reach');
+    expect(keys([rec('maiden', 5), rec('maiden', 5), rec('maiden', 1), rec('yosen', 4)])).toContain('reach');
   });
 
   it('見せ場: 大差の勝ち・クチバシ差の勝ち・出だしでおくれての差し切り・クチバシ差の2着・連勝・わざ・くせが直った', () => {

@@ -161,10 +161,10 @@ async function planFlow(width: number): Promise<void> {
     Number(await page.locator('[data-plan="drill"] [data-grow]').first().getAttribute('data-grow')) >
       Number(await page.getAttribute('[data-plan="win"] [data-grow]', 'data-grow')),
   );
-  // 「勝ちやすさ」の目盛りが、どの札にも1本。「勝ちにいく」がいちばん多い（D451）
+  // 「勝ちやすさ」の目盛りが、どの札にも1本。「勝ちにいく」より多い札はない（D451。力のあるカモでは、同じ数になることもある。D456）
   const bars: number[] = [];
   for (const plan of ['win', 'drill', 'up']) bars.push(Number(await page.getAttribute(`[data-plan="${plan}"] [data-win-bars]`, 'data-win-bars')));
-  assert.ok(bars[0]! > Math.max(bars[1]!, bars[2]!), `勝ちやすさの目盛り: ${bars.join('・')}`);
+  assert.ok(bars[0]! >= Math.max(bars[1]!, bars[2]!), `勝ちやすさの目盛り: ${bars.join('・')}`);
   // 2戦目は、突発の出来事（コツの日か併せ鴨。D388）が必ず起きる
   const chances = await page.locator('[data-plan="drill"] [data-chance]').count();
   assert.equal(chances, 1, `「チャンス」の札は1つ（コツの区間か、先輩と練習の日の札の頭）のはず: ${String(chances)}`);

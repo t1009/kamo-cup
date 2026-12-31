@@ -132,8 +132,8 @@ const LUCK = {
 const BEST_OLD = { ja: '。チャンスの日は、きたえるのがお得', en: ' Chance days are the best days to train' } as const;
 /** 札の「勝ちやすさ」の説明（D451）。 */
 const WIN_CHANCE = {
-  ja: '札の右上の「勝ちやすさ」は、レースの格と、カモのいまの調子と、読みメモから出した目安です',
-  en: 'The "Win" bars on each card are a guide, from the grade, how your duck is today and your notes',
+  ja: '札の右上の「勝ちやすさ」は、レースの格と、カモの力と調子と、読みメモから出した目安です。力がつくと、増えます',
+  en: 'The "Win" bars on each card are a guide, from the grade, how strong and fresh your duck is, and your notes. They grow as your duck gets stronger',
 } as const;
 
 /** 疲れの説明（版33から。D447）。 */

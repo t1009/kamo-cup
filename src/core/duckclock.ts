@@ -36,8 +36,15 @@ export function clockText(sec: number): string {
   return min ? `${String(min)}:${rest.padStart(SEC_CHARS, '0')}` : rest;
 }
 
+/** 1着との差（レースの時計の秒）: 結果の画面で見せた差（gap）が記録にあれば、それを使う。前の記録は、計算の秒から出す（丸め方がちがうので、0.1秒ずれることがある）。 */
+export const clockGap = ({ gap, margin }: { gap?: number; margin?: number }): number | undefined =>
+  gap ?? (margin === undefined ? undefined : clockSec(margin));
+
 /** 1羽の合計のタイム（clockTable の3つの和。レースの時計の秒）。 */
 export const clockTotal = (row: readonly number[]): number => tenths(row.reduce((sum, sec) => sum + sec, 0)) / TENTH;
+
+/** 区間タイムの表の a と b の、合計の差（レースの時計の秒。a がおそいほど大きい）。 */
+export const tableGap = (a: readonly number[], b: readonly number[]): number => tenths(clockTotal(a) - clockTotal(b)) / TENTH;
 
 /**
  * 1羽の区間タイム（レースの時計の秒。[陸, 水, 空]。D276）。境目を通った時刻を 0.1 秒で四捨五入してから差をとるので、

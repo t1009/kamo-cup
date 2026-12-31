@@ -1,5 +1,5 @@
 /**
- * 出走前のいちばん上に、いつも見える1行（D363）: やる気・信頼・前の調教・続いているエサ。
+ * 出走前の、カモのようすの1行（D363）: やる気・信頼・前の調教・続いているエサ。3枚の札の日は、「これまで」の中にたたむ（D456）。
  * 持ち主の「やる気とかある程度ステータスは見えたほうがいい」。調教のおすすめ（D362）の理由に出てくるものを、たたまずに見せる。
  * 能力（得意の強さ）と調子は、走りから読み当てるものなので出さない。
  */
@@ -71,7 +71,7 @@ export interface StatusState {
   foods: readonly Food[];
 }
 
-/** いつも見えるようすの1行（HTML）。やる気の札は [data-mot]、やる気の動きの説明は [data-mot-note] に入れなおせる。 */
+/** カモのようすの1行（HTML）。やる気の札は [data-mot]、やる気の動きの説明は [data-mot-note] に入れなおせる。 */
 export function statusStripHtml(s: StatusState): string {
   const items = [
     `<span class="st">${tr('やる気')} <span data-mot>${motivationTag(s.motivation)}</span></span>`,
@@ -85,9 +85,9 @@ export function statusStripHtml(s: StatusState): string {
 /** 引退の予告の文。 */
 function riskText(risk: NonNullable<ReturnType<typeof retireRisk>>): string {
   if (risk.kind === 'last') return tr('このレースが最後（走ったら引退）');
-  if (risk.from === 2) return tr('勝てなければ、このレースで引退');
+  if (risk.from === 2) return tr('勝てなければ、引退');
   if (risk.graded) return tr('重賞を勝ったカモは、{p}着以下なら、このレースで引退', { p: risk.from });
-  return tr('{p}着以下なら、このレースで引退', { p: risk.from });
+  return tr('{p}着以下なら、引退', { p: risk.from });
 }
 
 /** 結果の絵に重ねる、1着までの差（秒）。画面の 0.1秒の時計で同じなら、「あと 0.0秒」と言わない（D450）。 */

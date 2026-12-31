@@ -24,7 +24,7 @@ import {
   type Weather,
 } from './duckrace.ts';
 import { choiceTip, NO_ADVICE } from './duckchoice.ts';
-import { clockTotal } from './duckclock.ts';
+import { tableGap } from './duckclock.ts';
 import type { Plan } from './duckplanrules.ts';
 import { raceStories, type Story } from './duckracestory.ts';
 import { CAUSE, FACT, OUTCLASSED, PACE_MISS, SLOWED_BY, STORY, STRONG_HEAD, TIP, type CauseKey, type FactKey, type TipKey } from './duckreasonwords.ts';
@@ -223,7 +223,31 @@ function sectionLevel({ result: { table }, me, course }: Lost, at: number): Reas
   ).level;
 }
 
-/** レースの中のわけを、画面で見えた順（転んだ・足が止まった・出遅れた → 作戦 → 最後の直線）に探す。なければ undefined。出遅れても、はじめの区間が速かったら、出遅れのせいにはしない（D427）。 */
+/** 1着との差のうち、出遅れたはじめの区間でついた分が、これより小さければ、出遅れのせいにしない（割合）。 */
+const LATE_SHARE = 0.5;
+/** 出遅れが響いたか: はじめの区間がおそく（D427）、1着との差の半分より多くが、そこでついた（D456）。区間のタイムから分からないレースは、響いたと見る。 */
+function lateHurt(lost: Lost): boolean {
+  const {
+    result: { table, order },
+    me,
+    course,
+  } = lost;
+  const level = sectionLevel(lost, 0);
+  const [mine, first] = [table?.[me], table?.[order[0]!]];
+  if (level === undefined || !mine || !first) return true;
+  const column = SECTIONS.indexOf(course.segments[0]!.kind);
+  return level !== 'good' && mine[column]! - first[column]! >= tableGap(mine, first) * LATE_SHARE;
+}
+
+/** スタートのわけ: 寝ぼけた・出遅れた。なければ undefined。 */
+function startCause(lost: Lost): CauseKey | undefined {
+  const { result, me } = lost;
+  const late = result.events.some((x) => x.i === me && x.text.includes(LATE_TALK));
+  if (!late || !lateHurt(lost)) return undefined;
+  return result.effects.some((x) => x.i === me && x.kind === 'zzz') ? 'slept' : 'late';
+}
+
+/** レースの中のわけを、画面で見えた順（転んだ・足が止まった・出遅れた → 作戦 → 最後の直線）に探す。なければ undefined。出遅れても、そこで差がついていなければ、出遅れのせいにはしない（lateHurt）。 */
 function findCause(lost: Lost): CauseKey | undefined {
   const {
     result,
@@ -233,8 +257,8 @@ function findCause(lost: Lost): CauseKey | undefined {
   const mine = result.effects.filter((x) => x.i === me);
   if (mine.some((x) => x.kind === 'trip')) return 'trip';
   if (mine.some((x) => slowedByEffect(x))) return 'slowed';
-  const late = result.events.some((x) => x.i === me && x.text.includes(LATE_TALK));
-  if (late && sectionLevel(lost, 0) !== 'good') return 'late';
+  const start = startCause(lost);
+  if (start) return start;
   if (tactic === 'bad') {
     if (suits === -1) return forgot ? 'forgotSuit' : 'unsuited';
     return forgot ? 'forgot' : 'tactic';
@@ -250,8 +274,16 @@ type ReasonResult = Pick<RaceResult, 'order' | 'pace' | 'effects' | 'events' | '
 
 /** 最後の直線のわけ。 */
 const END_CAUSES: ReadonlySet<CauseKey> = new Set(['faded', 'walled', 'unspent']);
+/** ハプニングのあとの、次の一手: 性格に合わないところを走った日は、「選び方のせいではない」と言わない（D456）。 */
+function accidentTip(cause: CauseKey, { ran, suits, sided, forgot }: Pick<PlaceReason, 'ran' | 'suits' | 'sided' | 'forgot'>): TipKey {
+  // 選んだところを忘れて走った日に、自分で選んだところをすすめ直さない
+  if (sided && suits === -1 && forgot) return 'forgot';
+  if (sided && suits === -1) return isFront(ran) ? 'suitBack' : 'suitFront';
+  return cause === 'slept' ? 'slept' : 'accident';
+}
+
 /** レースの中のわけごとの、次の一手（最後の直線のわけは、走った作戦の逆のほうをすすめる）。 */
-function causeTip(cause: CauseKey, { ran, suits, sided }: Pick<PlaceReason, 'ran' | 'suits' | 'sided'>): TipKey {
+function causeTip(cause: CauseKey, { ran, suits, sided, forgot }: Pick<PlaceReason, 'ran' | 'suits' | 'sided' | 'forgot'>): TipKey {
   if (cause === 'forgot' || cause === 'forgotSuit') return 'forgot';
   if (cause === 'unsuited') return isFront(ran) ? 'suitBack' : 'suitFront';
   if (cause === 'tactic') return sided ? 'crowd' : 'pace';
@@ -259,7 +291,7 @@ function causeTip(cause: CauseKey, { ran, suits, sided }: Pick<PlaceReason, 'ran
   if (suits === 1 && END_CAUSES.has(cause)) return 'keep';
   if (cause === 'faded') return isFront(ran) ? 'back' : 'keep';
   if (cause === 'walled' || cause === 'unspent') return isCloser(ran) ? 'front' : 'keep';
-  return 'accident';
+  return accidentTip(cause, { ran, suits, sided, forgot });
 }
 
 /** わけの1行で「{s}の区間で離された」と言った区間（言っていなければ undefined）。 */
@@ -483,7 +515,7 @@ const TENTHS_PER_SEC = 10;
 /** 2着と、わずかの差で勝ったか（区間のタイムがない古いレースでは false）。 */
 function wonClose({ table, order }: ReasonResult): boolean {
   const [first, second] = order.map((i) => table?.[i]);
-  return first !== undefined && second !== undefined && Math.round((clockTotal(second) - clockTotal(first)) * TENTHS_PER_SEC) <= CLOSE_WIN_TENTHS;
+  return first !== undefined && second !== undefined && Math.round(tableGap(second, first) * TENTHS_PER_SEC) <= CLOSE_WIN_TENTHS;
 }
 /** 勝ったわけ: わずかの差なら、「力の差」「文句なし」とは言わない（D450）。 */
 function wonReason(result: ReasonResult, polished: boolean, key: FactKey): string {
