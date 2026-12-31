@@ -56,7 +56,7 @@ describe('やる気と運を分けて言う（D418）', () => {
   });
 
   it('きたえた日は、練習の疲れも悪かったほうに入る', () => {
-    const row = formRow(why({ cond: -0.03, swing: 0.2 }, 3, { motivation: 1, drilled: true }));
+    const row = formRow(why({ cond: -0.03, swing: 0.2 }, 3, { motivation: 1, tired: -0.1 }));
     expect(row).toContain('よかった：やる気（好調）・運');
     expect(row).toContain('悪かった：練習の疲れ');
   });

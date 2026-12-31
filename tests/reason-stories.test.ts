@@ -46,14 +46,7 @@ function races(
       races: [{ stage: 'maiden' as const, place: 1, training: 'run' as const, splits: [] }],
     };
     const option = raceOptions(c, key)[0]!;
-    const { field } = nextField(
-      c,
-      key,
-      'run',
-      option,
-      more(k).drilled ? PLAN_EFFECT.drill.cond : 0,
-      (['nige', 'oikomi', 'jizai', 'senko', 'sashi'] as const)[k % 5],
-    );
+    const { field } = nextField(c, key, 'run', option, more(k).tired ?? 0, (['nige', 'oikomi', 'jizai', 'senko', 'sashi'] as const)[k % 5]);
     const raced = simulateRace(field, option.seed, option.course, option.weather, false, option.going ?? 'ryo', 19);
     const me = field.findIndex((x) => x.isPlayer);
     return {
@@ -119,7 +112,9 @@ describe('わけの種類（D400）', () => {
   });
 
   it('きたえた日に調子が悪くて負けたら、疲れのせいだと言い、次の一手は「勝ちにいく」', () => {
-    const lost = races(400, (k) => ({ seed: k, drilled: true })).filter((x) => x.place > 1 && x.reason.form.level === 'bad' && x.reason.power.level !== 'bad');
+    const lost = races(400, (k) => ({ seed: k, tired: PLAN_EFFECT.drill.cond })).filter(
+      (x) => x.place > 1 && x.reason.form.level === 'bad' && x.reason.power.level !== 'bad',
+    );
     // 疲れた分をもどしても調子が悪いままなら、疲れのせいではない
     const rested = (x: (typeof lost)[number]) =>
       placeReason(

@@ -7,55 +7,21 @@ import assert from 'node:assert/strict';
 import type { Browser, Page } from 'playwright';
 import { luckOf, planEvent, type PlanEvent } from '../../src/core/duckluck.ts';
 import { planCards } from '../../src/core/duckplan.ts';
-import { newCareer, practiceOf, type Career } from '../../src/core/duckrace.ts';
+import { practiceOf, type Career } from '../../src/core/duckrace.ts';
 import { raceSize } from '../../src/core/duckfield.ts';
-import { FIELD_RULES, rulesFrom, SIDE_RULES } from '../../src/core/duckrules.ts';
-import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
-import { kamoKey } from '../../src/server/kamo.ts';
-import { addClock, BASE, jstDay, launchBrowser, noOverflow, runFrom, say } from './kit.ts';
-import { planPick } from './picks.ts';
+import { FIELD_RULES, SIDE_RULES } from '../../src/core/duckrules.ts';
+import { launchBrowser, noOverflow, runFrom, say } from './kit.ts';
+import { cardsFit, find, HEIGHT, openCards, shot, toRules, type Found } from './open-cards.ts';
 import { crowdedFits, namesFit } from './crowded.ts';
 import { lanesAbove, movesTo } from './plan19.ts';
+import { tiredFlow } from './tired33.ts';
 
 /** 何戦走ったところで開くか（読みメモと、性格の向きが読めるころ）。 */
 const RACES = 4;
 /** 最後の1戦（20戦目）の前まで。 */
 const BEFORE_LAST = 19;
-/** カモを探す数の上限。 */
-const SEARCH_MAX = 6000;
-/** 「前へ」を走らせる戦目（走らせると、性格に合ったかが分かる）。 */
-const FRONT_RACE = 3;
 /** 帯に音のボタンが出る、いちばん狭い幅（px）。 */
 const SOUND_WIDTH = 360;
-/** 画面の高さ（390px のスマホで、ブラウザの帯が出ているとき）。 */
-const HEIGHT = 664;
-/** 3枚の札が、送らずに全部見える、いちばん狭い幅（px。D441）。 */
-const CARDS_WIDTH = 360;
-
-/** 探したカモ: 遊ぶ人の番号と、そこまでの手順。 */
-interface Found {
-  pid: string;
-  turns: TurnChoice[];
-}
-
-/** races 戦を走って、ok に合うカモ。 */
-async function find(day: string, from: number, races: number, ok: (career: Career, key: string) => boolean): Promise<Found> {
-  for (let k = 0; k < SEARCH_MAX; k++) {
-    const pid = (from + k).toString(16).padStart(32, '0');
-    const key = await kamoKey('e2e', pid);
-    let career: Career = { ...newCareer(day, key), name: 'モナカ' };
-    const turns: TurnChoice[] = [];
-    while (career.stage !== 'retired' && career.races.length < races) {
-      const pick = planPick(career, key);
-      const turn: TurnChoice = career.races.length === FRONT_RACE ? { ...pick, tactic: 'senko' } : pick;
-      turns.push(turn);
-      career = playTurn(career, key, turn).career;
-    }
-    if (career.stage !== 'retired' && ok(career, key)) return { pid, turns };
-  }
-  throw new Error(`${String(races)}戦のあとの、探しているカモが見つからない`);
-}
-
 /** 出来事 event が「勝ちにいく」で起きる日のカモか。 */
 function happens(career: Career, key: string, event: PlanEvent): boolean {
   if (career.stage === 'kessho') return false;
@@ -66,43 +32,6 @@ function happens(career: Career, key: string, event: PlanEvent): boolean {
 
 /** G1 クラスで、G1 をまだ勝っていないカモか（勝っていると、札の前に KAMO CUP に出るかを聞かれる）。 */
 const isWinless = (career: Career): boolean => career.stage === 'kessho' && career.races.every((x) => x.stage !== 'kessho' || x.place !== 1);
-
-/** 3枚の札が、送らずに全部見える（CARDS_WIDTH より広い画面）。 */
-async function cardsFit(page: Page, width: number): Promise<void> {
-  const cards = (await page.locator('[data-plans]').boundingBox())!;
-  if (width >= CARDS_WIDTH)
-    assert.ok(Math.floor(cards.y + cards.height) <= HEIGHT, `3枚の札が、画面に収まらない（${String(width)}px）: ${String(cards.y + cards.height)}`);
-}
-
-/** そこまでの手順をサーバーに送って、出走前の3枚の札を開く。 */
-async function openCards(browser: Browser, day: string, { pid, turns }: Found, width: number): Promise<{ page: Page; errors: string[] }> {
-  for (const turn of turns)
-    for (const [path, body] of [
-      ['slot', { kind: 'free' }],
-      ['turn', { week: day, name: 'モナカ', turn }],
-    ] as const) {
-      const sent = await fetch(`${BASE}/api/kamo/season/${path}`, {
-        method: 'POST',
-        headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      assert.equal(sent.status, 200, `手順を、サーバーが受け付けない: ${await sent.text()}`);
-    }
-  const context = await browser.newContext({ viewport: { width, height: HEIGHT }, locale: 'ja-JP' });
-  await context.addCookies([{ name: 'kc_pid', value: pid, url: BASE }]);
-  const page = await context.newPage();
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
-  await page.goto(`${BASE}/duck.html`);
-  await page.click('.go:visible', { timeout: 20_000 });
-  await page.waitForSelector('[data-plans]');
-  return { page, errors };
-}
-
-/** 見本の画像を撮る（置き場所の E2E_SHOTS を渡したときだけ）。 */
-async function shot(page: Page, name: string, width: number, fullPage = true): Promise<void> {
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}-${String(width)}.png`, fullPage });
-}
 
 /** 作戦を選ぶところ: 列に並んだ相手の数が、くわしい出走表とそろい、性格の1行があり、答え（予想ペース）は出さない。 */
 async function checkBoard(page: Page, width: number): Promise<void> {
@@ -216,12 +145,6 @@ async function lastRaceFlow(browser: Browser, day: string, found: Found, width: 
   await page.context().close();
 }
 
-/** 版 rules の日の朝10時まで時計を進めて、その日を返す（前へは戻さない）。 */
-async function toRules(rules: number): Promise<string> {
-  const wait = Date.parse(`${rulesFrom(rules)}T10:00:00+09:00`) - (await addClock(0));
-  return jstDay(await addClock(Math.max(0, wait)));
-}
-
 /** 版31の日の通し（予告のあるチャンス・予告のないチャンス・大化け）。 */
 export async function side31Flows(): Promise<void> {
   const day = await toRules(SIDE_RULES);
@@ -235,6 +158,7 @@ export async function side31Flows(): Promise<void> {
   const newDay = await toRules(FIELD_RULES);
   for (const width of [390, 360, 320])
     await lastRaceFlow(browser, newDay, await find(newDay, 0x4_42_00_00 + width * 0x1_00_00_00, BEFORE_LAST, isWinless), width);
+  await tiredFlow(browser);
   await browser.close();
   say(
     '版31: チャンスは札に、隠れたチャンスは選んだあとに、大化けはゴールのあとに出て、相手の並びを見て作戦を選べる（D434・D435）。版32: 20戦目の札も収まり、G1 は10羽（D441・D442）',

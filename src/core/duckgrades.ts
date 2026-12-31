@@ -6,7 +6,7 @@ import type { Course } from './duckcourse.ts';
 import { g1CourseOf } from './duckgoal.ts';
 import type { Plan } from './duckplanrules.ts';
 import { G1_LINE } from './duckprize.ts';
-import { AIM_RULES, QUALIFY_RULES, rulesFor, YOUNG_RULES } from './duckrules.ts';
+import { AIM_RULES, QUALIFY_RULES, rulesFor, TIRED_RULES, YOUNG_RULES } from './duckrules.ts';
 import { YOUNG_RACES } from './duckyoung.ts';
 
 /** 札のレースの格。 */
@@ -18,12 +18,20 @@ interface Graded {
   up?: true;
 }
 
-/** G1 に出られるカモの3枚の札（版24）: 「勝ちにいく」が G2・「きたえる」が G3・「G1 に挑む」が G1。 */
-export const TRIO_GRADES: readonly (readonly [Plan, Grade])[] = [
+/** G1 に出られるカモの3枚の札（版33。D447）: 「勝ちにいく」が、いちばん相手の弱い G3・「きたえる」が G2・「G1 に挑む」が G1。 */
+const TRIO: readonly (readonly [Plan, Grade])[] = [
+  ['win', 'junkessho'],
+  ['drill', 'g2'],
+  ['up', 'kessho'],
+];
+/** 版24から版32まで: 「勝ちにいく」が G2・「きたえる」が G3。 */
+const TRIO_V24: readonly (readonly [Plan, Grade])[] = [
   ['win', 'g2'],
   ['drill', 'junkessho'],
   ['up', 'kessho'],
 ];
+/** G1 に出られるカモの3枚の札と、レースの格。 */
+export const trioGrades = (rules: number): typeof TRIO => (rules >= TIRED_RULES ? TRIO : TRIO_V24);
 /** G1 に出られるようになる、いちばん下の着順（版24。G3 は1着・G2 は2着まで）。 */
 const QUALIFY_PLACE: Partial<Record<string, number>> = { junkessho: 1, g2: 2, kessho: 1 };
 /** 未勝利戦と L の、格上のレースの格。 */
@@ -62,7 +70,7 @@ function setTodaysG1(out: Graded[], date: string): void {
 export function setPlannedGrades(stage: string, out: Graded[], date: string, raced: number): void {
   const rules = rulesFor(date);
   if (hasTrio(rules, stage)) {
-    for (const [k, [, grade]] of TRIO_GRADES.entries()) out[k]!.grade = grade;
+    for (const [k, [, grade]] of trioGrades(rules).entries()) out[k]!.grade = grade;
     if (rules >= AIM_RULES) setTodaysG1(out, date);
     return;
   }

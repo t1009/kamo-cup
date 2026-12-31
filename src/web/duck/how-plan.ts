@@ -1,7 +1,7 @@
 /**
  * 遊び方のページの、3枚の札（版19。D397）と巣の卵（版18。D396）の説明。前の決まりの説明（pages.ts）と、その日の卵の版で入れかえる。
  */
-import { AIM_RULES, QUALIFY_RULES, SIDE_RULES, SPRINT_RULES, STAMINA_RULES } from '../../core/duckrules.ts';
+import { AIM_RULES, QUALIFY_RULES, SIDE_RULES, SPRINT_RULES, STAMINA_RULES, TIRED_RULES } from '../../core/duckrules.ts';
 
 /** 札・作戦の選び方。 */
 const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
@@ -11,7 +11,7 @@ const TIPS_JA = `<h2>選ぶのは2つだけ</h2>
           <li><b>勝ちにいく</b>: いまのクラスの、いちばん合いそうなコース@WIN@。伸びは少し</li>
           <li><b>きたえる</b>: @DRILL@。練習で疲れて、その日は負けやすい。@CHANCE@</li>
           <li><b>格上に挑む</b>: ひとつ上のクラスのレース。相手は強いけれど、勝てば近道。未勝利から L に勝つと重賞へ。@UP@@STAMINA@</li>
-        </ul>@LUCK@
+        </ul>@TIRED@@LUCK@
         <p>G1 には、毎日1羽か2羽の<b>「今日の強敵」</b>が出ます。前に G1 を勝った、みんなのカモが務めます（足りない日は CPU のカモ）。とても強いので、先着できたらじまんできます。</p>
         <p>札には、<b>勝ったら何がもらえるか</b>・どこが伸びるか・負けたら引退かが書いてあります。</p>
         <h3>2. 作戦</h3>
@@ -29,7 +29,7 @@ const TIPS_EN = `<h2>Just two choices</h2>
           <li><b>Go for the win</b>: the best-fitting course in your class@WIN@. It grows a little</li>
           <li><b>Train hard</b>: @DRILL@ @CHANCE@</li>
           <li><b>Aim higher</b>: a race one class up. The rivals are strong, but a win is a shortcut: win an L from maiden to reach graded races. @UP@@STAMINA@</li>
-        </ul>@LUCK@
+        </ul>@TIRED@@LUCK@
         <p>Every G1 has one or two <b>champions</b>: players' ducks that won a G1 before (or CPU ducks, when there are not enough). They are very strong, so beating one is something to brag about.</p>
         <p>Each card shows <b>what a win earns</b>, what grows, and whether a loss could end its career.</p>
         <h3>2. Where to run</h3>
@@ -134,6 +134,16 @@ const BEST_OLD = { ja: '。チャンスの日は、きたえるのがお得', en
 const FIT_OLD = { ja: '「合いそう」の札が目安です', en: 'Look for "Good fit"' } as const;
 const FIT_NEW = { ja: '3枚をくらべた「いちばん合う」が目安です', en: 'Look for "Best fit" among the three cards' } as const;
 
+/** 疲れの説明（版33から。D447）。 */
+const TIRED = {
+  ja: '<p><b>疲れ</b>: 「きたえる」と、たまります。疲れているほど、どのレースでも遅くなります。<b>「勝ちにいく」と全部抜け</b>、「格上に挑む」と少し抜けます。きたえて力をつけ、足を休めてから大きなレースへ。</p>',
+  en: '<p><b>Tiredness</b>: training hard makes your duck tired, and the more tired it is, the slower it runs in any race. <b>"Go for the win" wears off all of it</b>, and "Aim higher" a little. Train to get strong, then rest its legs before a big race.</p>',
+} as const;
+/** 重賞を勝ったあとの「勝ちにいく」（版33から。D447）。 */
+const WIN_NEW = {
+  winJa: '（G1 に出られるようになったら、G3。「きたえる」が G2）',
+  winEn: ' (a G3 once it can run in G1s, and "Train hard" becomes a G2)',
+} as const;
 /** スタミナの足し書き（版29から。D428）。 */
 const STAMINA = {
   ja: '。「きたえる」か、格上や G1 に挑むと、負けても<b>スタミナもつく</b>。スタミナは、最後の区間で効きます',
@@ -165,10 +175,12 @@ export function howPlan(en: boolean, rules: number): string {
   const since = (from: number, now: Words, old: Words = NONE): string => (rules >= from ? now : old)[lang];
   const drill = rules >= AIM_RULES ? DRILL_NEW : DRILL_OLD;
   const up = rules >= QUALIFY_RULES ? UP_NEW : UP_OLD;
+  const win = rules >= TIRED_RULES ? WIN_NEW : up;
   return (en ? TIPS_EN : TIPS_JA)
     .replace('@SIDES@', since(SIDE_RULES, SIDES_NEW, SIDES_OLD))
     .replace('@CHANCE@', since(SIDE_RULES, CHANCE_NEW, CHANCE_OLD))
     .replace('@BEST@', since(SIDE_RULES, NONE, BEST_OLD))
+    .replace('@TIRED@', since(TIRED_RULES, TIRED))
     .replace('@LUCK@', since(SIDE_RULES, LUCK))
     .replace('@FIT@', since(SIDE_RULES, FIT_NEW, FIT_OLD))
     .replace('@STAMINA@', since(STAMINA_RULES, STAMINA))
@@ -176,7 +188,7 @@ export function howPlan(en: boolean, rules: number): string {
     .replace('@DRILL@', drill[lang])
     .replace('@TIP@', en ? drill.tipEn : drill.tipJa)
     .replace('@UP@', up[lang])
-    .replace('@WIN@', en ? up.winEn : up.winJa);
+    .replace('@WIN@', en ? win.winEn : win.winJa);
 }
 /** 巣の卵の説明（HTML）。 */
 export const howNest = (en: boolean): string => (en ? NEST_EN : NEST_JA);

@@ -68,6 +68,24 @@ describe('場面の絵（D440）', () => {
     expect(new Set(foods.map((food) => shot({ kind: 'eat', mood: 'normal', food }, SIZES[1]))).size).toBe(foods.length);
   });
 
+  it('疲れていると、牧場・作戦・負けた結果で、汗や息が出る（D447）。元気な日は、前と同じ絵', () => {
+    const scenes = [
+      { kind: 'home', heat: 3 },
+      { kind: 'lanes', lane: 4, rivals, mine: 1 },
+      { kind: 'end', sky: 'cloud' },
+    ] as const satisfies StageShot[];
+    for (const scene of scenes)
+      for (const size of SIZES) {
+        const [fresh, sweaty, worn] = [0, 1, 4].map((tired) => shot({ ...scene, tired }, size));
+        expect(fresh).toBe(shot(scene, size));
+        expect(new Set([fresh, sweaty, worn]).size, scene.kind).toBe(3);
+      }
+  });
+
+  it('勝ったら、疲れていても、いつもどおり喜ぶ', () => {
+    expect(shot({ kind: 'end', sky: 'won', tired: 4 }, SIZES[1])).toBe(shot({ kind: 'end', sky: 'won' }, SIZES[1]));
+  });
+
   it('やる気があるほど、焚き火が大きい', () => {
     const fires = [1, 2, 3, 4, 5].map((heat) => shot({ kind: 'home', heat }, SIZES[1]));
     expect(new Set(fires).size).toBe(fires.length);

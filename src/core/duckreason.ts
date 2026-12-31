@@ -23,7 +23,6 @@ import {
   type Training,
   type Weather,
 } from './duckrace.ts';
-import { PLAN_EFFECT } from './duckplanrules.ts';
 import { raceStories, type Story } from './duckracestory.ts';
 import { CAUSE, FACT, OUTCLASSED, PACE_MISS, SLOWED_BY, STORY, STRONG_HEAD, TIP, type CauseKey, type FactKey, type TipKey } from './duckreasonwords.ts';
 import { sprintHold } from './duckpace.ts';
@@ -89,8 +88,10 @@ export interface PlaceReason {
 export interface ReasonMore {
   /** わけと言いかえを選ぶ種（戦数を足すと、続けて負けても同じ文ばかりにならない）。なければ、いつも基本の文。 */
   seed?: number;
-  /** 「きたえる」の札で走ったか（疲れて、その日だけ遅い）。 */
-  drilled?: boolean;
+  /** 調子のうち、疲れの分（速さの割合。0 か、マイナス）。 */
+  tired?: number;
+  /** 走ったあとも疲れが残っているか（版33から。D447）。前の決まりの疲れはその日だけなので、なし。 */
+  stillTired?: boolean;
   /** 走る前のやる気（-2〜2）。 */
   motivation?: Motivation;
   /** 今日の出来のうち、エサの分（お祝いケーキは、やる気3段ぶんほど効く）。 */
@@ -255,8 +256,8 @@ function causeDetail(cause: CauseKey, result: ReasonResult, me: number, pace: Pa
 /** 調子が悪かったわけが分かっているとき（きたえた疲れ・やる気の低さ）。疲れた分をもどしても悪いままなら、疲れのせいにはしない。 */
 function formFact({ more, forms, me }: Pick<Lost, 'more' | 'forms' | 'me'>): FactKey | undefined {
   if (rankOf(forms, me).level !== 'bad') return undefined;
-  const rested = forms.with(me, (forms[me] ?? 0) - PLAN_EFFECT.drill.cond);
-  if (more.drilled && rankOf(rested, me).level !== 'bad') return 'tired';
+  const rested = forms.with(me, (forms[me] ?? 0) - (more.tired ?? 0));
+  if (more.tired && rankOf(rested, me).level !== 'bad') return 'tired';
   return (more.motivation ?? 0) < 0 ? 'gloomy' : undefined;
 }
 
@@ -279,7 +280,7 @@ function formParts(field: readonly Entrant[], me: number, weather: Weather, more
     ['mood', mood > 0, mood < 0],
     ['food', food > 0, food < 0],
     // いい練習や大化けの日は、疲れよりずっと速くなっている（D434）
-    ['tired', false, more.drilled === true && !more.event],
+    ['tired', false, (more.tired ?? 0) < 0 && !more.event],
     ['weather', likesWeather(mine.ability, weather), false],
     ['polish', (more.polish ?? 0) > 0, false],
     ['luck', luck > LUCK_SHOWN, luck < -LUCK_SHOWN],
@@ -351,6 +352,12 @@ function staminaStory(lost: Lost): Story | undefined {
   return { text: STORY.stamina, words: { s: SECTION_LABEL[last.kind] } };
 }
 
+/** 疲れのせいで負けたときの、次の一手: 前の決まりは、その日だけ。版33からは、まだ残っているか、もう抜けたか。 */
+function restTip({ stillTired }: ReasonMore): TipKey {
+  if (stillTired === undefined) return 'rest';
+  return stillTired ? 'recover' : 'rested';
+}
+
 /** 力と調子からのわけ。調子のせいでなければ、レースで起きたことからも選ぶ（D400）。 */
 function stateReason(lost: Lost): Found {
   const { result, me, course, training, base } = lost;
@@ -359,7 +366,7 @@ function stateReason(lost: Lost): Found {
   const plain = (power.level === 'bad' ? undefined : formFact(lost)) ?? loseFact(power.level, form.level, place);
   const key = plain === 'upForm' && byPolish(lost) ? 'upPolish' : luckFact(plain, base);
   const direct = LUCK_FACTS.has(key) ? 'luck' : DIRECT_TIP[key];
-  if (direct) return { fact: FACT[key], tip: { text: TIP[direct] } };
+  if (direct) return { fact: FACT[key], tip: { text: TIP[direct === 'rest' ? restTip(lost.more) : direct] } };
   const tip = (TRAIN_FACTS.has(key) ? slowestStep(result, me, course, training) : undefined) ?? { text: TIP.keep };
   const short = staminaStory(lost);
   const story = pick([short, ...storiesOf(lost)], seed);

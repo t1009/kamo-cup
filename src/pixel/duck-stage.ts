@@ -9,6 +9,8 @@ import { duckGrid, type Frame } from '../web/duck/look.ts';
 import { drawBird } from './bird.ts';
 import { FINE, laneLayout, lanePlaces, MARK, VERGE } from './duck-lanes.ts';
 import type { Raster } from './raster.ts';
+import { isWorn } from '../core/ducktired.ts';
+import { drawTired } from './tired.ts';
 import { CONFETTI, drawClouds, drawConfetti, drawDust, drawMark, drawWaves, wrap } from './scenery.ts';
 
 /** 結果の空: 勝ち・惜しい負け・ふつうの負け・大きく離された負け。 */
@@ -26,13 +28,13 @@ interface Walk {
   from: number;
   start: number;
 }
-/** 場面。mate は、いっしょに練習する先輩の見た目。lanes の mine は、自分のいる列。 */
+/** 場面。mate は、いっしょに練習する先輩の見た目。lanes の mine は、自分のいる列。tired は、疲れの数（0〜4。なければ元気。D447）。 */
 export type StageShot =
-  | { kind: 'home'; heat: number }
+  | { kind: 'home'; heat: number; tired?: number }
   | { kind: 'train'; section: 'run' | 'swim' | 'fly'; mate?: number }
   | { kind: 'eat'; mood: Mood; food: Food }
-  | { kind: 'lanes'; lane: number; rivals: readonly StageRival[]; mine: number; walk?: Walk }
-  | { kind: 'end'; sky: EndSky };
+  | { kind: 'lanes'; lane: number; rivals: readonly StageRival[]; mine: number; walk?: Walk; tired?: number }
+  | { kind: 'end'; sky: EndSky; tired?: number };
 
 /** カモの絵の1辺（ドット）。 */
 const BIRD = 16;
@@ -81,8 +83,21 @@ function field(r: Raster, floor: number, seconds: number): void {
   meadow(r, floor, 'leaf');
 }
 
+/** 頭のうしろとくちばしの先の場所（カモの絵の左上から。カモの絵のドット）。 */
+const BACK = [9, 4] as const;
+const BEAK = [16, 7] as const;
+/** 疲れた自分のカモ（左上が x・y、1ドットが scale）に、汗と息を足す。粒は、カモの絵のドットの半分の大きさ。 */
+function tiredMarks(r: Raster, [x, y, scale]: readonly [number, number, number], tired: number, seconds: number): void {
+  const unit = Math.max(1, Math.round(scale / 2));
+  const at = ([a, b]: readonly [number, number]): [number, number] => [(a * scale) / unit, (b * scale) / unit];
+  const put = (a: number, b: number, color: string): void => {
+    r.rect(x + a * unit, y + b * unit, unit, unit, color);
+  };
+  drawTired(put, { back: at(BACK), beak: at(BEAK) }, tired, seconds);
+}
+
 /** 出走前: 牧場で待つカモと、焚き火（やる気があるほど大きい。heat は 1〜5）。 */
-function drawHome(r: Raster, look: number, heat: number, seconds: number): void {
+function drawHome(r: Raster, look: number, { heat, tired = 0 }: { heat: number; tired?: number }, seconds: number): void {
   const floor = r.h - GROUND;
   field(r, floor, seconds);
   fence(r, floor);
@@ -90,9 +105,11 @@ function drawHome(r: Raster, look: number, heat: number, seconds: number): void 
   const [x, foot] = [8 + BIRD * heroScale(r) + 2, r.h - 6];
   r.sprite(fire, x, foot - fire.rows.length * 2, 2);
   if (heat > 1) r.rect(x + 6 + beatOf(seconds, 5) * 6, foot - fire.rows.length * 2 - 4 - beatOf(seconds, 3) * 2, 2, 2, 'orange');
-  // やる気がないときは、しょんぼりして待つ
-  const calm: Frame = heat <= 2 ? 'droopy' : 'run1';
-  drawBird(r, { look, frame: beatOf(seconds, 1.5) && heat > 2 ? 'smile' : calm }, 8, heroTop(r), heroScale(r));
+  // やる気がないときと、くたくたのときは、しょんぼりして待つ
+  const down = heat <= 2 || isWorn(tired);
+  const calm: Frame = down ? 'droopy' : 'run1';
+  drawBird(r, { look, frame: beatOf(seconds, 1.5) && !down ? 'smile' : calm }, 8, heroTop(r), heroScale(r));
+  tiredMarks(r, [8, heroTop(r), heroScale(r)], tired, seconds);
 }
 
 /** きたえるときの、2つのコマ。 */
@@ -166,7 +183,7 @@ function drawTrack(r: Raster, track: number, mine: number, seconds: number): voi
 }
 
 /** 作戦: みんながどこを走るかを、コースの上に、重ならないように並べて見せる（D445）。自分は、選んだ列へ動く（D443）。返すのは、`FINE` 倍の細かさの絵。 */
-function drawLanes(coarse: Raster, look: number, { lane, rivals, mine, walk }: Extract<StageShot, { kind: 'lanes' }>, seconds: number): Raster {
+function drawLanes(coarse: Raster, look: number, { lane, rivals, mine, walk, tired = 0 }: Extract<StageShot, { kind: 'lanes' }>, seconds: number): Raster {
   const columns = [0, 1, 2].map((side) => rivals.filter((rival) => rival.side === side));
   const area = { width: coarse.w * FINE, height: coarse.h * FINE };
   // どの列も、自分が来る分を1つ空けておく（列を選び直しても、大きさも相手の場所も変わらない）
@@ -185,7 +202,10 @@ function drawLanes(coarse: Raster, look: number, { lane, rivals, mine, walk }: E
   const [old, spot] = [places[walk?.from ?? mine]!.at(-1)!, places[mine]!.at(-1)!];
   const x = Math.round(old.x + (spot.x - old.x) * done);
   const y = Math.round(old.y + (spot.y - old.y) * done) - (done < 1 ? beat * HOP : 0);
-  drawBird(r, { look, lane, frame: beat ? 'run1' : 'run2' }, x, y, layout.scale);
+  // くたくたのときは、足どりが重い
+  const step = isWorn(tired) ? beatOf(seconds, 4) : beat;
+  drawBird(r, { look, lane, frame: step ? 'run1' : 'run2' }, x, y, layout.scale);
+  tiredMarks(r, [x, y, layout.scale], tired, seconds);
   const head = duckGrid(look, lane, 'run1').findIndex((line) => line.some(Boolean));
   drawMark(r, x + (BIRD * layout.scale) / 2, y + head * layout.scale - MARK + beatOf(seconds, 3) * 2, MARK);
   return r;
@@ -211,7 +231,7 @@ function drawWon(r: Raster, look: number, seconds: number): void {
 }
 
 /** 負け: 夕焼け（惜しい）・曇り（ふつう）・雨（大きく離された）の牧場。 */
-function drawLost(r: Raster, look: number, sky: Exclude<EndSky, 'won'>, seconds: number): void {
+function drawLost(r: Raster, look: number, { sky, tired }: { sky: Exclude<EndSky, 'won'>; tired: number }, seconds: number): void {
   const floor = r.h - GROUND;
   r.rect(0, 0, r.w, r.h, SKIES[sky]);
   if (sky === 'dusk') {
@@ -230,16 +250,17 @@ function drawLost(r: Raster, look: number, sky: Exclude<EndSky, 'won'>, seconds:
   if (sky === 'rain') for (let k = 0; k < r.w / 4; k++) r.rect((k * 47) % r.w, (k * 29 + Math.floor(seconds * 90)) % r.h, 1, 4, 'sky');
   const faces: Record<typeof sky, readonly [Frame, Frame]> = { dusk: ['run1', 'smile'], cloud: ['run1', 'droopy'], rain: ['sad', 'droopy'] };
   drawBird(r, { look, frame: faces[sky][beatOf(seconds, 1.5) ? 1 : 0] }, 8, heroTop(r), heroScale(r));
+  tiredMarks(r, [8, heroTop(r), heroScale(r)], tired, seconds);
 }
 
 /** その場面の、seconds 秒めの絵を r に描き、見せる絵を返す（look は、自分のカモの見た目。作戦の絵だけは、細かく描きなおした別の板）。 */
 export function drawStage(r: Raster, shot: StageShot, look: number, seconds: number): Raster {
-  if (shot.kind === 'home') drawHome(r, look, shot.heat, seconds);
+  if (shot.kind === 'home') drawHome(r, look, shot, seconds);
   if (shot.kind === 'train') drawTrain(r, look, shot, seconds);
   if (shot.kind === 'eat') drawEat(r, look, shot, seconds);
   if (shot.kind === 'lanes') return drawLanes(r, look, shot, seconds);
   if (shot.kind !== 'end') return r;
   if (shot.sky === 'won') drawWon(r, look, seconds);
-  else drawLost(r, look, shot.sky, seconds);
+  else drawLost(r, look, { sky: shot.sky, tired: shot.tired ?? 0 }, seconds);
   return r;
 }

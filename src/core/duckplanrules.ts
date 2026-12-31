@@ -4,7 +4,7 @@ import { AIM_RULES } from './duckrules.ts';
 /** 出走前の札: 勝ちにいく・きたえる・格上に挑む。 */
 export type Plan = 'win' | 'drill' | 'up';
 
-/** 札ごとの、調教の伸びの倍率と、そのレースの調子（速さの割合。きたえた日は疲れて少し遅い）。シミュレーションで決めた。 */
+/** 札ごとの、調教の伸びの倍率と、そのレースの調子（速さの割合。きたえた日は疲れて少し遅い。cond は版32まで。版33からは ducktired.ts）。シミュレーションで決めた。 */
 export const PLAN_EFFECT: Record<Plan, { grow: number; cond: number }> = {
   win: { grow: 1, cond: 0 },
   drill: { grow: 2.5, cond: -0.1 },

@@ -51,6 +51,8 @@ export const LAST_CUP_RULES = 30;
 export const SIDE_RULES = 31;
 /** G2・G1 が10羽、KAMO DERBY・KAMO CUP が12羽になる決まりの版（D442）。 */
 export const FIELD_RULES = 32;
+/** 疲れがたまり、走って抜ける決まりの版。重賞を勝ったあとの札は、勝ちにいくが G3・きたえるが G2（D447）。 */
+export const TIRED_RULES = 33;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -123,6 +125,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: SIDE_RULES, from: '2026-12-31' },
   // 版32（D442）: G2・G1 を10羽、KAMO DERBY・KAMO CUP を12羽に。10羽からは、前にいるカモがもう1羽多いところでペースが変わる。版31と同じ日から始めたので、版31だけの日はない
   { version: FIELD_RULES, from: '2026-12-31' },
+  // 版33（D447）: きたえると疲れがたまり、勝ちにいくと全部、格上に挑むと少し抜ける。重賞を勝ったあとの札は、いつも 勝ちにいく G3・きたえる G2・G1 に挑む
+  { version: TIRED_RULES, from: '2027-01-01' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

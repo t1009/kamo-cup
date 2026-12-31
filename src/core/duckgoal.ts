@@ -19,7 +19,7 @@ export function g1CourseOf(date: string): Course {
 /** そのコースに出る区間か。 */
 export const runsIn = (course: Course, section: string): boolean => course.segments.some((g) => g.kind === section);
 
-/** 仕上げの数の上限と、1つごとに G1 で足す調子（速さの割合。きたえた疲れは -0.1）。シミュレーションで決めた。 */
+/** 仕上げの数の上限と、1つごとに G1 で足す調子（速さの割合。きたえた疲れは -0.1。版33からは、疲れの数で -0.04〜-0.16）。シミュレーションで決めた。 */
 export const POLISH = { max: 3, cond: 0.055 } as const;
 
 /** 仕上げを数えるのに見るもの（Career）。 */

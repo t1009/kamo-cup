@@ -25,7 +25,9 @@ import { TACTIC_PLAIN } from './tactic-words.ts';
 import { motivationChangeText, ptsHtml } from './stage-view.ts';
 import { growthNews } from './practice-view.ts';
 import { mateOf } from './mate.ts';
-import { eventPart, hiddenHtml, isTold, luckyFeel } from './luck-view.ts';
+import { eventPart, hiddenHtml, isTold, luckyFeel, tiredBy } from './luck-view.ts';
+import { tiredCause, tiredEnd, tiredNow, tiredRan } from '../../core/ducktired.ts';
+import { restNeed, tiredSay, tiredTagHtml } from './tired-view.ts';
 import { cardFits } from './fit-view.ts';
 import { leanLine, stageRivals } from './side-view.ts';
 import { bindField, columnOf, fieldBoardHtml, lockField } from './field-view.ts';
@@ -209,7 +211,7 @@ import { easeOf, isFirstDuck } from './ease-view.ts';
 import { startTopDemo, TOP_DEMO_SCALE, topDemoHtml } from './top-demo.ts';
 import { topHeadHtml, topStepsHtml } from './top-view.ts';
 import { courseBar, dayGoalHtml, goalNoteHtml, goalOf, polishNews } from './goal-view.ts';
-import { FAVORITE_RULES, NEST_RULES, nextDay, PLAN_RULES, rulesFor } from '../../core/duckrules.ts';
+import { FAVORITE_RULES, NEST_RULES, nextDay, PLAN_RULES, rulesFor, TIRED_RULES } from '../../core/duckrules.ts';
 import { isDebutRace } from '../../core/duckyoung.ts';
 import { TICKET_LABEL, type TicketKind } from '../../core/ducktickets.ts';
 import { INVITE_PT, DECOS, FRAME_COLORS, HAT_DECOS, STAGE_STYLES, hatOfDeco } from '../../core/duckshop.ts';
@@ -2091,6 +2093,11 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   // 1戦目（札は1枚だけ）は、「出走！」のボタンだけ
   const showCards = plans.length > 0 && !first;
   const fits = cardFits(c, plans, memo);
+  /** いまの疲れ（D447）と、選んだ札で走る日に絵に出す疲れ。 */
+  const fatigue = tiredNow(c);
+  const fatigueToday = (): number => (plan && training ? tiredBy(c, plan, training) : fatigue);
+  /** カモのひとこと（疲れている日は、疲れのこと）。 */
+  const saying = (mood: Motivation): string => (fatigue > 0 ? tiredSay(fatigue) : bubbleText(memo, mood, first));
   /** 札に出すもの（D397）。 */
   const cardParts = (card: PlanCard, at: number) => {
     const o = card.race;
@@ -2099,6 +2106,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       card,
       gain: cardGain(c, card),
       best: fits.best,
+      fatigue: restNeed(c, o),
       told: isTold(c, card),
       head: `<span class="tag grade ${stage}">${cupRace ? 'SG' : tr(STAGE_LABEL[stage])}</span>`,
       course: `${courseBar(o.course)}<b class="nobr dot">${String(courseLength(o.course))}m</b>${weatherTag(o.weather)}${ease.memo ? goingTag(o.going) : ''}`,
@@ -2114,9 +2122,10 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
   const drawn = showCards ? plans.map(cardParts) : [];
   const { warn, own } = splitRisks(drawn.map((x) => x.risk));
   const parts = drawn.map((x, at) => ({ ...x, risk: own[at]! }));
+  const overStage = (warn ? warnBubbleHtml(warn) : bubbleHtml(saying(c.motivation))) + tiredTagHtml(fatigue);
   // 上から: カモの絵 → 名前とクラスの道 → 選ぶもの（札・作戦）→ 選んだあとのようす → 記録とメモ（D440）
   mount(
-    `${planned ? '<div data-planned hidden></div>' : ''}${stageHtml(said, warn ? warnBubbleHtml(warn) : bubbleHtml(bubbleText(memo, c.motivation, first)))}
+    `${planned ? '<div data-planned hidden></div>' : ''}${stageHtml(said, overStage)}
     ${whoHtml(c, c.stage)}
     <div data-sides-slot></div>
     ${planned ? planLead : simple ? guide('「おまかせで出走」で、そのまま走れます。レース・調教・エサを選ぶなら「自分で選ぶ」') : guide('上から順に、レース・調教・エサを選んで「出走！」。迷ったら「おまかせで出走」')}
@@ -2177,7 +2186,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     'home',
     cupRace ? tr('{cup}（引退レース）', { cup: nextFinal(c) }) : stageTitle(c),
   );
-  const stage = startStage(app, () => myLook(c.look), { kind: 'home', heat: c.motivation + MOOD_HEAT });
+  const stage = startStage(app, () => myLook(c.look), { kind: 'home', heat: c.motivation + MOOD_HEAT, tired: fatigue });
   stage.fit(app.querySelector('[data-plans]'));
   stop = () => stage.stop();
   app.querySelector('[data-home]')?.addEventListener('click', () => void seasonHome(), { once: true });
@@ -2239,7 +2248,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     const r = motivationPrep(c.motivation, trained ? training : null, lastTraining, fed ? mood : null, fed ? food : null, c.ability, rulesOfCareer(c));
     mot = r.m;
     app.querySelector('[data-mot]')!.innerHTML = motivationTag(mot) + moodMark(c.motivation, mot);
-    setBubble(app, bubbleText(memo, mot, first));
+    setBubble(app, saying(mot));
     if (r.notes.length) app.querySelector('[data-mot-note]')!.textContent = r.notes.map(trx).join(lang === 'en' ? '. ' : '。');
   };
   const refresh = () => {
@@ -2352,7 +2361,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
         risk: cupRace ? finalLine() : riskLine(c, option.grade ?? c.stage),
       });
       app.querySelector('[data-risk-slot]')!.replaceChildren();
-      const lanes = { kind: 'lanes', lane: field.find((x) => x.isPlayer)?.lane ?? 1, rivals: stageRivals(field) } as const;
+      const lanes = { kind: 'lanes', lane: field.find((x) => x.isPlayer)?.lane ?? 1, rivals: stageRivals(field), tired: fatigueToday() } as const;
       // 列を押しても出走表は作り直さない（自分のカモが動くところを見せる）。「走る」で、選んだ作戦にして出走
       bindField(app, {
         pick: (picked, mine) => {
@@ -2586,7 +2595,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       fed = true;
       sfx(r.mood === 'sulk' ? 'sulk' : 'eat');
       showMot();
-      stage.show({ kind: 'home', heat: mot + MOOD_HEAT });
+      stage.show({ kind: 'home', heat: mot + MOOD_HEAT, tired: fatigueToday() });
       refresh();
     });
     refresh();
@@ -2903,6 +2912,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     course: rc.course,
     weather: rc.weather,
     ...(rc.going ? { going: rc.going } : {}),
+    tired: rc.outcome && career ? tiredRan(career, rc.outcome.career.races.at(-1)) : 0,
     colors: COLORS,
     width,
     scale,
@@ -3083,7 +3093,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       ? null
       : placeReason(field, result, me, rc.course, rc.weather, rc.training, {
           seed: hashSeed(`why:${c.date}:${String(c.eggNo)}:${c.name}`) + c.races.length,
-          drilled: lastRec?.plan === 'drill',
+          tired: tiredCause(c, lastRec),
+          ...(rc.outcome && rulesOfCareer(c) >= TIRED_RULES ? { stillTired: tiredNow(rc.outcome.career) > 0 } : {}),
           motivation: before,
           foodCond: lastRec?.food ? foodRaceEffect(c.ability, lastRec.food, rulesOfCareer(c)).cond : 0,
           polish: rc.outcome ? polishCond(c, rc.outcome.prep.option) : 0,
@@ -3153,7 +3164,11 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   );
   if (!demo) {
     // 空は、負け方で変わる（惜しい負けは夕焼け・ふつうは曇り・大きく離されたときだけ雨。D440）
-    const stage = startStage(app, () => myLook(c.look), { kind: 'end', sky: endSky(happy ? 1 : place, gap, clockTotal(result.table[result.order[0]!]!)) });
+    const stage = startStage(app, () => myLook(c.look), {
+      kind: 'end',
+      sky: endSky(happy ? 1 : place, gap, clockTotal(result.table[result.order[0]!]!)),
+      tired: tiredEnd(c, lastRec),
+    });
     stage.fit(app.querySelector('[data-reason]'), GO_DOCK_H);
     stop = () => stage.stop();
   }

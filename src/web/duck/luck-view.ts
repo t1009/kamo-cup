@@ -5,6 +5,8 @@
 import type { Section } from '../../core/duckcourse.ts';
 import { planEvent, type PlanEvent } from '../../core/duckluck.ts';
 import type { PlanCard } from '../../core/duckplan.ts';
+import { practiceGrow } from '../../core/duckpractice.ts';
+import { tiredToday } from '../../core/ducktired.ts';
 import type { Plan } from '../../core/duckplanrules.ts';
 import { practiceOf, SECTION_LABEL, type Career, type RaceRecord } from '../../core/duckrace.ts';
 import type { EventPart } from '../../core/duckreason.ts';
@@ -52,6 +54,9 @@ function pickNews<T>(list: readonly T[], c: Career, before: number): T {
 /** この札で、区間 training を練習して走ると起きる出来事（計算と同じ関数で決めるので、画面だけが言うことはない）。 */
 const eventOf = (c: Career, { plan, race }: PlanCard, training: string): PlanEvent | null =>
   planEvent(c, practiceOf(c), { plan, training, ...(race.cup === undefined ? {} : { cup: race.cup }) });
+/** その札で区間 training を練習した日に、絵に出す疲れ（練習がうまくいったと分かっている日は、たまらない。D447）。 */
+export const tiredBy = (c: Career, card: PlanCard, training: string): number =>
+  tiredToday(c, card.plan, eventOf(c, card, training) === 'hidden' || practiceGrow(practiceOf(c), training) > 1);
 /** 予告のあるチャンスの札か。 */
 export const isTold = (c: Career, card: PlanCard): boolean => eventOf(c, card, card.training) === 'told';
 

@@ -35,9 +35,10 @@ import {
 } from './duckrace.ts';
 import type { Plan } from './duckplanrules.ts';
 import { tailRun } from './streak.ts';
-import { hasTrio, TRIO_GRADES } from './duckgrades.ts';
+import { hasTrio, trioGrades } from './duckgrades.ts';
 import { g1Run, isG1 } from './duckg1run.ts';
-import { AIM_RULES, PLAN_RULES, QUALIFY_RULES, SIDE_RULES } from './duckrules.ts';
+import { AIM_RULES, PLAN_RULES, QUALIFY_RULES, SIDE_RULES, TIRED_RULES } from './duckrules.ts';
+import { tiredNow, tiredStep } from './ducktired.ts';
 
 /** 出走前の札の1枚。 */
 export interface PlanCard {
@@ -108,8 +109,8 @@ export function planCards(c: Career, key: string, cup = false): PlanCard[] {
   const races = hasKamoCupTicket(c) && (cup || all.length === cups.length) ? cups : all.filter((x) => x.race.cup === undefined);
   const one = races[0]!;
   if (races.length === 1) return [cardOf(c, 'win', one.option, one.race, memo)];
-  // 版24（D410）: G1 に出られるカモは、いつも G2・G3・G1 の3枚
-  if (hasTrio(rulesOf(c), c.stage)) return TRIO_GRADES.map(([plan], k) => cardOf(c, plan, races[k]!.option, races[k]!.race, memo));
+  // 版24（D410）: G1 に出られるカモは、いつも G2・G3・G1 の3枚（版33からは G3・G2・G1 の順。D447）
+  if (hasTrio(rulesOf(c), c.stage)) return trioGrades(rulesOf(c)).map(([plan], k) => cardOf(c, plan, races[k]!.option, races[k]!.race, memo));
   const rank = (x: { race: RaceOption }): number => classIndex(x.race.grade ?? c.stage);
   const up = races.find((x) => x.race.up);
   const level = races.filter((x) => !x.race.up);
@@ -175,8 +176,21 @@ export type Tired = 'little' | 'half' | 'below';
  */
 const TIRED: Partial<Record<Stage, Tired>> = { maiden: 'half', yosen: 'half', junkessho: 'below', kessho: 'little' };
 const TIRED_V24: Partial<Record<Stage, Tired>> = { maiden: 'half', yosen: 'below', junkessho: 'below', kessho: 'half' };
+/**
+ * 版33から（D447）: いまの疲れ（なし・疲れぎみ・くたくた）ごと。同じ場面で「勝ちにいく」と「きたえる」を走らせた勝率から:
+ * 未勝利 44→31・33→18・26→9%、L 24→16・22→13・20→13%、重賞 20→11・21→9・17→7%、G1 のクラス 30→8・31→6・28→6%（G3 と G2 の差もふくむ）。
+ */
+const TIRED_V33: Partial<Record<Stage, readonly Tired[]>> = {
+  maiden: ['little', 'half', 'below'],
+  yosen: ['half', 'half', 'half'],
+  junkessho: ['half', 'below', 'below'],
+  kessho: ['below', 'below', 'below'],
+};
 /** そのカモが、きたえる日の勝つ見こみ。 */
-const tiredOf = (c: Career): Tired => (rulesOf(c) >= AIM_RULES ? TIRED : TIRED_V24)[c.stage] ?? 'half';
+function tiredOf(c: Career): Tired {
+  if (rulesOf(c) >= TIRED_RULES) return TIRED_V33[c.stage]?.[tiredStep(tiredNow(c))] ?? 'half';
+  return (rulesOf(c) >= AIM_RULES ? TIRED : TIRED_V24)[c.stage] ?? 'half';
+}
 
 /** 合いそう度の印の、よい順。 */
 const FIT_ORDER = ['◎', '○', '△'];

@@ -26,7 +26,7 @@ const GROW: Record<PlanEvent, Record<Plan, number>> = {
   hidden: { win: 5, drill: 5, up: 5 },
   bake: { win: 7, drill: 4, up: 7 },
 };
-/** 出来事と札ごとの、その日の調子（速さの割合。きたえた疲れは -0.1）。 */
+/** 出来事と札ごとの、その日の調子（速さの割合。きたえた疲れは -0.1。版33からは、疲れの数で -0.04〜-0.16）。 */
 const COND: Record<PlanEvent, Record<Plan, number>> = {
   told: { win: 0.12, drill: 0, up: 0 },
   hidden: { win: 0.12, drill: 0.18, up: 0.18 },

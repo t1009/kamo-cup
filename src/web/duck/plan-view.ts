@@ -13,6 +13,7 @@ import { aimButtonsHtml, chanceAt, goalStripHtml, growLevel, growMeter, type Goa
 import { starsHtml } from './nest-view.ts';
 import { toldNote } from './luck-view.ts';
 import type { Mate } from './mate.ts';
+import { tiredNote } from './tired-view.ts';
 import { t as tr } from './i18n.ts';
 
 /** 札の名前。 */
@@ -30,8 +31,10 @@ const TIRED_NOTE: Record<CardGain['tired'], string> = {
   below: '疲れて、勝つ見こみ半分以下',
 };
 /** 札の、よいことと引きかえのひとこと。D429）。 */
-function planNote({ card: { plan }, gain: { tired }, best }: CardParts): string {
+function planNote({ card: { plan }, gain: { tired }, best, fatigue = 0 }: CardParts): string {
   if (plan === 'drill') return tr(TIRED_NOTE[tired]);
+  // 疲れている日は、どの札で抜けるかを、いつものひとことより先に言う（D447）
+  if (fatigue > 0) return tr(tiredNote(plan, fatigue));
   if (plan === 'up') return tr('相手が強い');
   return best ? tr('いちばん勝ちやすい') : '';
 }
@@ -42,6 +45,8 @@ export interface CardParts {
   gain: CardGain;
   /** 「勝ちにいく」が、3枚の中でいちばん勝ちやすいか（winsMost。D429）。 */
   best?: boolean;
+  /** この札で抜けると言う、いまの疲れの数（0〜4。走ったら引退する1戦では 0。D447）。 */
+  fatigue?: number;
   /** 格の札（HTML）と、コースの帯・長さ・天気（HTML）。レースの名前は、札を選んだあとに、上の帯に出す（D440）。 */
   head: string;
   course: string;
@@ -86,11 +91,12 @@ function chanceText(event: Practice, s: Section, aims: boolean): string {
 const noteHtml = (text: string): string => `<span class="pc-note">${text}</span>`;
 /** 札のいちばん下の1行（HTML。D441。1行に入るだけにする）: 伸びる区間のほかは、多くて2つ。強敵のいる G1 の札は、名前だけ（予告のある日に伸びることは、「チャンス」の札とメーターで分かる）。 */
 function noteHtmls(parts: CardParts, event: Practice | null, aims: boolean): string[] {
-  const { card, gain, favorite, told = false } = parts;
+  const { card, gain, favorite, told = false, fatigue = 0 } = parts;
   if (favorite) return [favorite];
   if (told && card.plan === 'win') return [noteHtml(toldNote('win'))];
   // チャンスの日も、疲れて負けやすいのは同じ（前はチャンスの文と入れかわって、見えなかった。D400）
-  const stamina = gain.stamina ? tr('スタミナもつく') : '';
+  // 疲れている日の「格上に挑む」は、疲れが抜けることだけを言う（スタミナも言うと、360px の画面で2行になる。D447）
+  const stamina = gain.stamina && !(card.plan === 'up' && fatigue > 0) ? tr('スタミナもつく') : '';
   const chance = event && card.plan === 'drill' ? chanceText(event, card.training, aims) : '';
   const news = told && card.plan === 'up' ? toldNote('up') : chance;
   return [news || stamina, planNote(parts)].filter(Boolean).map((x) => noteHtml(x));

@@ -168,7 +168,44 @@
   background: var(--ink);
   color: var(--yellow);
 }
-[data-stage]:not([data-shot='home']) .bubble {
+/* 疲れの札も出る日の、引退の予告: 3行（320px の英語）になっても、札とかぶらない大きさに */
+.bubble[data-warn]:has(+ .tired-tag) {
+  inset-block-start: 8px;
+}
+.bubble[data-warn]:has(+ .tired-tag) .risk-line {
+  font-size: 14px;
+  line-height: 20px;
+}
+/* いまの疲れ（D447）: 名前と4つの目盛り。元気なうちは出ない */
+.tired-tag {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-end: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 16px;
+  line-height: 24px;
+}
+.tired-tag b {
+  font-weight: 400;
+}
+.tired-pips {
+  display: flex;
+  gap: 2px;
+}
+.tired-pips i {
+  inline-size: 8px;
+  block-size: 12px;
+  background: var(--dusk);
+}
+.tired-pips .on {
+  background: var(--orange);
+}
+[data-stage]:not([data-shot='home']) :is(.bubble, .tired-tag) {
   display: none;
 }
 .who-line {

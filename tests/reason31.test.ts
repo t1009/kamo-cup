@@ -30,6 +30,7 @@ function why(run: { quirk: Quirk; tactic: Tactic; place: number; over?: Partial<
   const field = [duck(8, run.quirk, run.tactic, true), ...[3, 4, 5, 6, 7].map((power) => duck(power, EITHER, 'jizai'))];
   const order = [1, 2, 3, 4, 5];
   order.splice(run.place - 1, 0, 0);
+  field[0]!.cond = run.more?.tired ?? 0;
   const result = { order, pace: 'mid' as const, effects: [], events: [], ...run.over };
   return placeReason(field, result, 0, COURSE, 'hare', null, { rules: SIDE_RULES, ...run.more });
 }
@@ -68,13 +69,22 @@ describe('相手の並び', () => {
   });
 });
 
+/** 疲れて、調子が悪くて負けたわけ。 */
+const tired = (more: ReasonMore): PlaceReason => why({ quirk: EITHER, tactic: 'jizai', place: 4, more: { tired: -0.16, ...more } });
+
 describe('今日の出来', () => {
   it('出来事があった日は、よかったものに入る。いい練習や大化けの日は、疲れを悪かったものに入れない', () => {
     for (const event of ['practice', 'bake'] as const) {
-      const { parts } = why({ quirk: EITHER, tactic: 'jizai', place: 2, more: { drilled: true, event } });
+      const { parts } = why({ quirk: EITHER, tactic: 'jizai', place: 2, more: { tired: -0.1, event } });
       expect(parts.good).toContain(event);
       expect(parts.bad).not.toContain('tired');
     }
-    expect(why({ quirk: EITHER, tactic: 'jizai', place: 2, more: { drilled: true } }).parts.bad).toContain('tired');
+    expect(why({ quirk: EITHER, tactic: 'jizai', place: 2, more: { tired: -0.1 } }).parts.bad).toContain('tired');
+  });
+  it('疲れのせいで負けたら、まだ残っているかで、次の一手がちがう（版33。D447）', () => {
+    expect(tired({}).fact).toBe(FACT.tired);
+    expect(tired({}).tip).toEqual({ text: TIP.rest });
+    expect(tired({ stillTired: true }).tip).toEqual({ text: TIP.recover });
+    expect(tired({ stillTired: false }).tip).toEqual({ text: TIP.rested });
   });
 });

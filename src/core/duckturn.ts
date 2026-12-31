@@ -57,9 +57,10 @@ import { sideClue } from './ducklean.ts';
 import { cupWinHead } from './duckcup.ts';
 import { bestWinHead, honorHead, MAIDEN_HEAD } from './duckhead.ts';
 import { isPlanned } from './duckplan.ts';
-import { planCond, type Plan } from './duckplanrules.ts';
+import type { Plan } from './duckplanrules.ts';
 import { PLAN_RULES, SIDE_RULES, YOUNG_RULES } from './duckrules.ts';
 import { polishCond } from './duckgoal.ts';
+import { tiredCond } from './ducktired.ts';
 import { reachesG1 } from './duckgrades.ts';
 import { eventCond, planEvent } from './duckluck.ts';
 import { awakens } from './duckwonder.ts';
@@ -152,9 +153,9 @@ export function trainKotsu(c: Career, key: string, t: Training, mark: '◎' | '�
   return { kotsu: { waza: kw, count }, learnedNow: null, ready: { ...c, kotsu: { ...(c.kotsu ?? {}), [kw]: count } } };
 }
 
-/** 札・G1 の仕上げ・今日の出来事（版31。D434）で、その1戦だけ変わる調子（画面の出走表の下見と、サーバーで同じ）。 */
+/** 札と疲れ（版33。D447）・G1 の仕上げ・今日の出来事（版31。D434）で、その1戦だけ変わる調子（画面の出走表の下見と、サーバーで同じ）。 */
 export function planTurnCond(c: Career, option: RaceOption, choice: Pick<TurnChoice, 'plan' | 'training'>): number {
-  return planCond(choice.plan) + dayCond(c, option, choice);
+  return tiredCond(c, choice.plan) + dayCond(c, option, choice);
 }
 
 /** そのうち、その日だけの強み（G1 の仕上げと、今日の出来事）。人の相手として残す記録からは引く（サーバー）。 */

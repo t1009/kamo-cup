@@ -16,6 +16,7 @@ import { boundaries, courseLength, kindAt, type Going } from '../../core/duckrac
 import { withoutWorry } from '../../core/duckwonder.ts';
 import { goalZoomBox } from './zoom.ts';
 import { closeUp, director, type CloseUp, type Shot } from './camera.ts';
+import { drawTired } from '../../pixel/tired.ts';
 import { AWAKE_SLOW, AWAKE_STOP_MS, drawAura, drawAwakening } from './awake-view.ts';
 import { leaderAhead, overlapNudge } from './race-aid.ts';
 import { SPRITES } from '../../generated/art.ts';
@@ -76,6 +77,8 @@ export interface PlayOptions {
   course: Course;
   weather: Weather;
   colors: Record<string, string>;
+  /** 自分のカモの、疲れの数（0〜4。汗と息が出る。D447）。省略すると元気。 */
+  tired?: number;
   /** 絵の横幅（ドット）。省略すると VIEW_W。 */
   width?: number;
   /** 絵の高さ（ドット。偶数）。省略すると VIEW_H。高いほど、カモの縦の間が広がる（D446）。 */
@@ -104,6 +107,8 @@ export interface PlayOptions {
   onAwake?: () => void;
 }
 
+/** 疲れの汗と息が出る場所（カモの絵の左上から。番号の札に隠れない、うしろのほうと、くちばしの先。D447）。 */
+const TIRED_AT = { back: [2, 2], beak: [16, 6] } as const;
 /** 自分のカモにおきたら、少しスローにするハプニング（D198）。 */
 const HAP_SLOW: ReadonlySet<EffectKind> = new Set<EffectKind>(['trip', 'pan', 'maigo', 'slip', 'gust']);
 
@@ -507,6 +512,15 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         ctx.drawImage(duckCanvas(e.look, e.lane, tripEf ? 'sad' : frame, C), dx, y);
       }
       if (!down) lanePlate(e.lane, dx + 1, y + 2);
+      if (i === meIdx && !down && p < RACE_LEN)
+        drawTired(
+          (a, b, color) => {
+            put(dx + a, y + b, color);
+          },
+          TIRED_AT,
+          o.tired ?? 0,
+          t / TICKS_PER_SEC,
+        );
       if (tripEf) {
         // 頭の上をまわる星
         for (let k = 0; k < 3; k++) {
