@@ -67,8 +67,11 @@ export function maidenRule(c: Career): string {
   return tr('未勝利戦は1着で L へ。{m}戦で勝てなければ引退（あと{n}戦）。', { m, n: Math.max(0, m - c.races.length) });
 }
 
+/** 次の1戦が、いちばん強い1戦か（型が読めているときだけ）。 */
+export const atPeak = (c: Career): boolean => known(c) && racesToPeak(c) === 1;
+
 /** 出走前の、カモのひとこと（いちばん強い1戦の前だけ。ほかの日は空）。 */
-export const growthSay = (c: Career): string => (known(c) && racesToPeak(c) === 1 ? 'いま、最高に強い！' : '');
+export const growthSay = (c: Career): string => (atPeak(c) ? 'いま、最高に強い！' : '');
 
 /** 戦い方のひとこと（仕上げの数で変わる）。 */
 function adviceOf(c: Career): string {

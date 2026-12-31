@@ -86,7 +86,7 @@ function cardHtml(parts: CardParts, event: Practice | null, goal: Goal | null): 
   const chance = event !== null && card.plan === 'drill';
   const star =
     gain.star === null ? '' : `<span class="nobr pc-star">${px('tamago', 1)}<span class="pc-hidden">${tr('次の卵に')}</span>${starsHtml(gain.star)}</span>`;
-  const aims = card.plan === 'drill' && goal ? aimButtonsHtml(event) : '';
+  const aims = card.plan === 'drill' && goal ? aimButtonsHtml(event, goal) : '';
   const kind = told ? 'told' : chance && (!aims || event.kind === 'awase') && event.kind;
   const tag = kind ? `<span class="tag yellow dot" data-chance="${kind}">${tr('チャンス')}</span>` : '';
   const rest = tiredNote(card.plan, fatigue);

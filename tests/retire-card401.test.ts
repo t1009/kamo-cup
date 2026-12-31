@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderKamoCard, renderKamoCardTall, KAMO_CARD_H, KAMO_CARD_W, type KamoCardData } from '../src/pixel/kamo-card.ts';
 import type { Raster } from '../src/pixel/raster.ts';
+import { textWidth } from '../src/pixel/text.ts';
+import { EN } from '../src/web/duck/strings-en.ts';
 import { recordParts } from '../src/core/duckrace.ts';
 import { WAZA_NAME } from '../src/core/duckwaza.ts';
 import { toEnglish } from '../src/web/duck/trx.ts';
@@ -38,6 +40,16 @@ const side = (r: Raster): string => area(r, KAMO_CARD_W - 54, 130, 20, 440);
 const margins = (r: Raster): string[] => [side(r), area(r, RIGHT, 576, KAMO_CARD_W - 56 - RIGHT, 20)];
 
 describe('引退カード（D401）', () => {
+  it('いちばん長いレースの名前でも、英語でも、倍率つきの成績の札の字が、札からはみ出さない（D453）', () => {
+    for (const plaque of [EN['{n}倍で {r} 優勝']!, '{n}倍で {r} 優勝'].map((x) => x.replace('{n}', '19.2').replace('{r}', 'KAMO DERBY')))
+      expect(textWidth(plaque) * 2, plaque).toBeLessThanOrEqual(384);
+  });
+  it('人気薄で勝った倍率を成績の札に書いても、右の列とまわりは変わらない（D453）', () => {
+    const [usual, upset] = [renderKamoCard({ ...CARD, head: 'G1 優勝' }), renderKamoCard({ ...CARD, head: 'G1 優勝', plaque: '16.0倍で G1 優勝' })];
+    expect(area(upset, 52, 492, 400, 80)).not.toBe(area(usual, 52, 492, 400, 80));
+    expect(area(upset, 452, 120, KAMO_CARD_W - 452, 480)).toBe(area(usual, 452, 120, KAMO_CARD_W - 452, 480));
+    expect(area(upset, 32, 120, 20, 480)).toBe(area(usual, 32, 120, 20, 480));
+  });
   it('成長の型が、横にも縦にも載る', () => {
     const other = { ...CARD, answer: { ...CARD.answer!, growth: '早熟' } };
     expect(area(renderKamoCard(other), RIGHT, 470, 656, 110)).not.toBe(area(renderKamoCard(CARD), RIGHT, 470, 656, 110));

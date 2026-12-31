@@ -29,12 +29,31 @@ export interface ChoiceRun extends SidePick {
   higher: boolean;
   /** G1 の仕上げが効いていたか。 */
   polished: boolean;
+  /** 次のレースで引退になりうるか。 */
+  risky: boolean;
 }
 
 /** 選び方の話ではない次の一手と、作戦だけの話（採点ができれば、置きかえる）。 */
-const VAGUE: ReadonlySet<string> = new Set([TIP.keep, TIP.luck, TIP.train, TIP.avoid, TIP.crowd, TIP.pace, TIP.front, TIP.back]);
+const VAGUE: ReadonlySet<string> = new Set([
+  TIP.keep,
+  TIP.luck,
+  TIP.train,
+  TIP.avoid,
+  TIP.crowd,
+  TIP.pace,
+  TIP.front,
+  TIP.back,
+  // G1 のクラスの一手（D453）
+  TIP.drill,
+  TIP.drillOnly,
+  TIP.ready,
+  TIP.risky,
+  TIP.polish,
+]);
 /** 変えることを何も言っていない次の一手（採点で名ざしするものがなければ、「これでいい」と言う）。 */
 const NOTHING_TO_CHANGE: ReadonlySet<string> = new Set([TIP.keep, TIP.luck]);
+/** 次のレースがかならず最後のときは言わない一手（続けて走ること・育てることの話）。 */
+export const NO_ADVICE: ReadonlySet<string> = new Set([TIP.keep, TIP.luck, TIP.risky, CHOICE.right, CHOICE.rightLuck, CHOICE.rightWeak]);
 /** 「あちらを走れば、もっと前だった」と言う、ゴールでの差の下限（m）。 */
 const BETTER_M = 2;
 /** 走るところより先に言う、練習の疲れの大きさ（速さの割合。160m で、およそ 2.5m おくれる）。 */
@@ -65,18 +84,19 @@ function wallTip({ walled, wallTold }: ChoiceRun, { frontGain }: SideChoice): st
 const drillTip = ({ plan, tired, power }: ChoiceRun, least: number): string | undefined =>
   plan === 'drill' && tired < -least && power !== 'bad' ? CHOICE.drill : undefined;
 
-/** 強い相手に挑んだときの一手: 格上なら「勝ちにいく」、G1 のクラスのカモの G1 なら仕上げ。 */
-function upTip({ plan, power, higher, polished }: ChoiceRun): string | undefined {
+/** 強い相手に挑んだときの一手: 格上なら「勝ちにいく」、G1 のクラスのカモの G1 なら仕上げ（引退が近ければ、遅くなるのですすめない）。 */
+function upTip({ plan, power, higher, polished, risky }: ChoiceRun): string | undefined {
   if (plan !== 'up' || power === 'good') return undefined;
   if (higher) return CHOICE.up;
-  return polished ? undefined : CHOICE.g1;
+  return polished || risky ? undefined : CHOICE.g1;
 }
 
 /** 選び方がよかったときの一手: 走るところが、あとから見てもよかったときだけ。運のせいにするのは、運が悪かった日だけ。 */
-function rightTip({ power, unlucky }: ChoiceRun, { gain, slipLoss }: SideChoice): string | undefined {
+function rightTip({ power, unlucky, risky }: ChoiceRun, { gain, slipLoss }: SideChoice): string | undefined {
   if (Math.max(gain, slipLoss) > GAP.good) return undefined;
   if (unlucky) return CHOICE.rightLuck;
-  return power === 'good' ? CHOICE.right : CHOICE.rightWeak;
+  if (power === 'good') return CHOICE.right;
+  return risky ? TIP.risky : CHOICE.rightWeak;
 }
 
 /** 次の一手 tip を、選び方の採点に置きかえる（置きかえるものがなければ undefined）。 */

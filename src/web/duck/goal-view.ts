@@ -65,14 +65,16 @@ export function goalNoteHtml({ course, polish, show }: Goal): string {
   return `<p class="small goal-note" data-goal-note>${note}</p>`;
 }
 
-/** 「きたえる」の札の、陸・水・空のボタン（押すと決まり）。伸びの大きさとチャンスだけ（得意・苦手は読みメモ、仕上げになる区間は「今日の G1」の帯で分かる。D451）。 */
-export function aimButtonsHtml(event: Practice | null): string {
+/** 「きたえる」の札の、陸・水・空のボタン（押すと決まり）。伸びの大きさとチャンスと、G1 の仕上げになる区間の「＋仕上げ」（伸びは3つとも同じなので、これがないと、どれも同じに見えた。D453）。得意・苦手は読みメモで分かる（D451）。 */
+export function aimButtonsHtml(event: Practice | null, goal: Goal | null): string {
+  const polishes = (s: Section): boolean => goal !== null && goal.show && goal.polish < POLISH.max && runsIn(goal.course, s);
+  const polish = (s: Section): string => (polishes(s) ? `<span class="aim-polish" data-polish-aim="${s}">${tr('＋仕上げ')}</span>` : '');
   const button = (s: Section): string => {
     const chance = chanceAt(event, s);
     const level = growLevel('drill', chance, AIM_RULES);
     // 先輩と練習の日は3つとも同じなので、札の頭に1つだけ出す（plan-view.ts。D417）
     const tag = event?.kind === 'kotsu' && chance ? `<span class="tag yellow dot" data-chance="kotsu">${tr('チャンス')}</span>` : '';
-    return `<button type="button" class="aim ${s}" data-aim="${s}"><span class="aim-name"><b class="dot">${tr(SECTION_LABEL[s])}</b><span data-grow="${String(level)}">${growMeter(level, AIM_SCALE)}</span>${tag}</span></button>`;
+    return `<button type="button" class="aim ${s}" data-aim="${s}"><span class="aim-name"><b class="dot">${tr(SECTION_LABEL[s])}</b><span data-grow="${String(level)}">${growMeter(level, AIM_SCALE)}</span>${tag}</span>${polish(s)}</button>`;
   };
   return `<span class="aims" role="group" aria-label="${tr('どこをきたえる？（押すと決まり）')}">${SECTIONS.map((s) => button(s)).join('')}</span>`;
 }

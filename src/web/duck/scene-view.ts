@@ -44,7 +44,6 @@ export const sceneHeight = (screen: number, rest: number, scale: number, kind: S
 
 /** いちばん得意な区間が読めたときの、カモのひとこと。 */
 const BEST_SURE: Record<Section, string> = { run: '陸なら、まかせて！', swim: '水なら、まかせて！', fly: '空なら、まかせて！' };
-const BEST_MAYBE: Record<Section, string> = { run: '陸、得意かも！', swim: '水、得意かも！', fly: '空、得意かも！' };
 /** やる気ごとの、カモのひとこと（低いほうから順に）。 */
 const MOOD_SAY = ['きょうは、ねむい…', 'ちょっと、だるいな', 'いつでも、いけるよ', '走りたいな！', 'いまなら、勝てる！'];
 /** いちばん低いやる気（-2）を、0番目にする足し算。 */
@@ -56,8 +55,9 @@ export const MOOD_HEAT = 3;
 /** 出走前の、カモのひとこと（日本語。走りから読めたことか、やる気。隠れている答えは言わない）。 */
 export function bubbleText(memo: Memo, motivation: Motivation, first: boolean): string {
   if (first) return 'はじめてのレース！';
-  const best = SECTIONS.find((s) => memo.sections[s].grade === '◎');
-  if (best) return (memo.sections[best].sure ? BEST_SURE : BEST_MAYBE)[best];
+  // 手がかりが少ないうちの◎は、当たらないので言わない（D453）
+  const best = SECTIONS.find((s) => memo.sections[s].grade === '◎' && memo.sections[s].sure);
+  if (best) return BEST_SURE[best];
   return MOOD_SAY[motivation + MOOD_FIRST]!;
 }
 

@@ -380,6 +380,7 @@ async function play(width: number): Promise<void> {
   // 出たときに確かめて数え、通しの終わりで少なくとも1回は確かめたことを見る
   const toast = await page.waitForSelector('[data-ach-toast]', { timeout: 15_000 }).catch(() => null);
   if (toast) {
+    assert.equal(await page.locator('[data-ach-slot] [data-ach-toast]').count(), 1, '実績解除の知らせが、カードの下に出ていない');
     await toast.click();
     await page.waitForSelector('dialog.sheet [data-ach-detail]');
     await noOverflow(page, `実績のシート（${width}px）`);

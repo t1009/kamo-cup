@@ -652,7 +652,8 @@ table.splits td.best {
 /* 読みメモ・合いそう度・おすすめの調教・ふりかえり */
 .memo-row {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  /* 陸・水・空と、天気で1行ずつ（順位が折れないように。D453） */
+  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   margin-bottom: 6px;
 }
@@ -1655,8 +1656,15 @@ div.kotsu.learned {
 .history-fold[open] .fold-mark::after {
   content: '▲';
 }
+/* ひとつずつの途中で折らない（順位の「・」とまぎれないように、あいだもあける） */
 .memo-fold .memo-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
   color: var(--cream);
+}
+.memo-mini span {
+  white-space: nowrap;
 }
 .memo-fold[open] .memo-mini {
   display: none;
@@ -2530,6 +2538,15 @@ body.big #app .form-note {
 }
 .ach-toast.out {
   visibility: hidden;
+}
+/* 引退カードの画面では、カードに重ねず、ボタンの下に置いたままにする（D453） */
+[data-ach-slot] {
+  margin-inline: 16px;
+}
+[data-ach-slot] .ach-toast {
+  inline-size: 100%;
+  max-inline-size: none;
+  margin-block: 8px;
 }
 /* 上から段をつけて降りてくる（半透明にしない。パレットにない色が出るので） */
 @keyframes ach-in {

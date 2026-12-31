@@ -3,7 +3,8 @@
  * 引退したあとの「巣に入りました」の欄・卵の画面の「割る卵を選ぶ」。
  */
 import { nestEggOf, starsOf, type NestEgg, type Stars } from '../../core/ducknest.ts';
-import { SECTION_LABEL, type Career, type RaceRecord, type Section } from '../../core/duckrace.ts';
+import { runsIn } from '../../core/duckgoal.ts';
+import { SECTION_LABEL, type Career, type Course, type RaceRecord, type Section } from '../../core/duckrace.ts';
 import { esc, px } from '../ui.ts';
 import { dayGoalHtml } from './goal-view.ts';
 import { t as tr } from './i18n.ts';
@@ -77,9 +78,13 @@ export interface Nest {
   chosen: boolean;
 }
 
-/** 選んだ卵の1行（卵の上に出す）。 */
-const pickedLine = (egg: NestEgg | null): string =>
-  egg ? tr('{egg}：{s}がいちばん得意', { egg: eggName(egg), s: tr(SECTION_LABEL[egg.section]) }) : tr('ふつうの卵：何が得意かは、走ってのおたのしみ');
+/** 選んだ卵の1行（卵の上に出す）。得意な区間が今日の G1 のコース g1 に出ないなら、そのことも言う（D453）。 */
+export function eggLine(egg: NestEgg | null, g1: Course): string {
+  if (!egg) return tr('ふつうの卵：何が得意かは、走ってのおたのしみ');
+  const s = tr(SECTION_LABEL[egg.section]);
+  const best = tr('{egg}：{s}がいちばん得意', { egg: eggName(egg), s });
+  return runsIn(g1, egg.section) ? best : `${best}${tr('。でも、今日の G1 に、{s}はない', { s })}`;
+}
 
 /** 「割る卵を選ぶ」が、main.ts に頼むこと。 */
 export interface NestHooks {
@@ -95,8 +100,9 @@ export interface NestHooks {
  * 卵の画面の「割る卵を選ぶ」。はじめは、まだ選んでいなければ、星のいちばん多い卵。残せなかったら、理由を出して、最後に残せた卵の表示に戻す。
  * @param box 欄を入れるところ
  * @param line 選んだ卵の1行を入れるところ
+ * @param nest 巣の卵と、今日の G1 のコース
  */
-export function showNest(box: HTMLElement, line: HTMLElement | null, nest: Nest, hooks: NestHooks): void {
+export function showNest(box: HTMLElement, line: HTMLElement | null, nest: Nest & { g1: Course }, hooks: NestHooks): void {
   if (nest.eggs.length === 0) {
     if (line) line.textContent = tr('カモが引退すると、得意が決まった卵が巣に残ります');
     return;
@@ -113,7 +119,7 @@ export function showNest(box: HTMLElement, line: HTMLElement | null, nest: Nest,
   const show = (k: number): void => {
     const egg = choices[k] ?? null;
     for (const [n, b] of buttons.entries()) b.setAttribute('aria-pressed', String(n === k));
-    if (line) line.textContent = pickedLine(egg);
+    if (line) line.textContent = eggLine(egg, nest.g1);
     hooks.show(egg);
   };
   // サーバーに残っている卵（まだ選んでいなければ、ふつうの卵と同じ）と、いちばん新しく押したもの

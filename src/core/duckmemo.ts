@@ -58,8 +58,8 @@ export interface Clues {
 }
 
 export interface Memo {
-  /** average は、手がかりの点の平均（印より細かい。札どうしをくらべるのに使う。D434）。sure は、手がかりがたまって、◎を言い切ってよいか（△は見ない。D417）。 */
-  sections: Record<Section, { grade: Grade; notes: string[]; sure: boolean; average?: number }>;
+  /** average は、手がかりの点の平均（印より細かい。札どうしをくらべるのに使う。D434）。sure は、手がかりがたまって、◎を言い切ってよいか（△は見ない。D417）。ranks は、最近の区間の順位（古い順。D453）。 */
+  sections: Record<Section, { grade: Grade; notes: string[]; ranks: number[]; sure: boolean; average?: number }>;
   weather: Record<Weather, { grade: Grade; places: number[] }>;
   /** 得意かもしれない天気（よい着順の天気のうち、いちばんよい1つ。当たるのは半分ほど。D450）。 */
   likelyWeather?: Weather;
@@ -98,6 +98,8 @@ const SECTION_MIN_RACES = 2;
 export const SURE_RACES = 8;
 /** 区間ごとに見せる手がかりの数（新しいほうから）。 */
 const NOTES_MAX = 3;
+/** 区間ごとに見せる順位の数（新しいほうから。D453）。 */
+export const RANKS_SHOWN = 3;
 /** 合いそう度で、天気のメモにかける重み。 */
 const WEATHER_WEIGHT = 0.4;
 /** 合いそう度で、手がかりのある区間の長さがこれより短く天気も分からなければ「まだ分からない」（m）。 */
@@ -121,6 +123,12 @@ export function trustOf(races: readonly { training: Training; plan?: Plan }[]): 
   return Math.min(TRUST_MAX, races.filter((r) => r.training === 'fureai').length);
 }
 
+/** その区間の、最近の順位（古い順。走らなかったレースは入れない）。 */
+const ranksOf = (history: readonly Clues[], s: Section): number[] =>
+  history
+    .map((h) => h.sectionRanks?.[SECTIONS.indexOf(s)] ?? 0)
+    .filter((rank) => rank > 0)
+    .slice(-RANKS_SHOWN);
 /** 読めた区間だけに、点の平均をつける。 */
 const averagePart = (mark: Grade, average: number | null): { average?: number } => (mark === '？' || average === null ? {} : { average });
 /** 得意かもしれない天気: 平均の着順 averages がいちばんよい1つ（同じよさで並んだら、まだ決めない）。 */
@@ -204,6 +212,7 @@ export function readMemo(history: readonly Clues[], trust: number, weakNow?: Sec
     sections[s] = {
       grade: mark,
       notes: notes[s].slice(-NOTES_MAX),
+      ranks: ranksOf(history, s),
       sure: races[s].size >= SURE_RACES,
       ...averagePart(mark, average),
     };

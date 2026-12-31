@@ -183,10 +183,10 @@ describe('G1 の仕上げ（版25）', () => {
 describe('画面（版25）', () => {
   const { on, off } = goals(DAY);
   it('区間のボタンに、チャンスが正しく付く', () => {
-    expect(aimButtonsHtml(null)).not.toContain('data-chance');
-    const kotsu = aimButtonsHtml({ kind: 'kotsu', section: 'swim' });
+    expect(aimButtonsHtml(null, null)).not.toContain('data-chance');
+    const kotsu = aimButtonsHtml({ kind: 'kotsu', section: 'swim' }, null);
     expect(SECTIONS.filter((s) => button(kotsu, s).includes('data-chance'))).toEqual(['swim']);
-    const awase = aimButtonsHtml({ kind: 'awase', pick: 0 });
+    const awase = aimButtonsHtml({ kind: 'awase', pick: 0 }, null);
     // 3つとも同じチャンスの日は、ボタンではなく札に1つ（D417）。伸びのメーターは3つとも4段
     expect(SECTIONS.filter((s) => button(awase, s).includes('data-chance'))).toEqual([]);
     for (const s of SECTIONS) expect(button(awase, s)).toContain('data-grow="4"');

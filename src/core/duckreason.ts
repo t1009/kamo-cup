@@ -23,7 +23,7 @@ import {
   type Training,
   type Weather,
 } from './duckrace.ts';
-import { choiceTip } from './duckchoice.ts';
+import { choiceTip, NO_ADVICE } from './duckchoice.ts';
 import { clockTotal } from './duckclock.ts';
 import type { Plan } from './duckplanrules.ts';
 import { raceStories, type Story } from './duckracestory.ts';
@@ -112,6 +112,19 @@ export interface ReasonMore {
   higher?: boolean;
   /** 決まりの版（短い距離のハイペースで、前が残るか。D425）。なければ、残らない。 */
   rules?: number;
+  /** 次も G1 のクラスで走るとき（今日の G1 はどれも同じコースなので、「得意なコースへ」とは言わない。D453）。 */
+  g1?: G1Next;
+  /** 次のレースの引退の予告（lose は着順しだい、last はかならず。D453）。引退が近いときは、遅くなる「きたえる」をすすめない。 */
+  risk?: 'lose' | 'last' | null;
+  /** 読みメモに「得意」と書いてある区間（次の一手で、遅かった・きたえようとは言わない。D453）。 */
+  good?: readonly Section[];
+  /** 成長の型が読めていて、いちばん強い1戦だったか（D453）。 */
+  peak?: boolean;
+}
+/** 次も G1 のクラスで走るときの、カモのようす。 */
+interface G1Next {
+  /** 「きたえる」と G1 の仕上げになる区間（仕上げがそろったあとは空）。 */
+  polish: readonly Section[];
 }
 
 /** よかった・ふつう・悪かったの3つに分ける（6羽なら2羽ずつ、8羽・10羽なら上と下が3羽ずつ）。 */
@@ -241,13 +254,33 @@ function causeTip(cause: CauseKey, { ran, suits, sided }: Pick<PlaceReason, 'ran
   return 'accident';
 }
 
-/** いちばん遅かった区間を伸ばす調教。いま鍛えたばかりの区間なら、続けるとあきるので、その区間が短いコースをすすめる。区間のタイムがなければ undefined。 */
-function slowestStep(result: ReasonResult, me: number, course: Course, training: Training | null): NextStep | undefined {
-  if (!result.splits) return undefined;
+/** わけの1行で「{s}の区間で離された」と言った区間（言っていなければ undefined）。 */
+const gapSection = (story: Story | undefined): Section | undefined =>
+  story && (story.text === STORY.gap || story.text === FACT.peakGap) ? SECTIONS.find((s) => SECTION_LABEL[s] === story.words.s) : undefined;
+
+/** 遅かった区間と、その順位。 */
+type Slow = Required<Pick<NextStep, 'section' | 'rank'>>;
+/**
+ * 次も G1 のクラスのときの一手（D453）: 遅かった区間 slow が今日の G1 に出るなら、「きたえる」と言う（仕上げにもなる）。
+ * 仕上げがそろったあとは、遅くなる「きたえる」をすすめない。told は、わけの1行で、もうその区間のことを言ったか。
+ */
+function g1Step({ polish }: G1Next, { good = [], plan }: ReasonMore, slow: Slow, told: boolean): NextStep | undefined {
+  if (polish.length === 0) return plan === 'drill' ? { text: TIP.ready } : undefined;
+  if (good.includes(slow.section) || !polish.includes(slow.section)) return { text: TIP.polish };
+  return { text: told ? TIP.drillOnly : TIP.drill, ...slow };
+}
+
+/** いちばん遅かった区間を伸ばす調教。いま鍛えたばかりの区間なら、続けるとあきるので、その区間が短いコースをすすめる。区間のタイムがなければ undefined。story は、わけの1行に使うこと。 */
+function slowestStep({ result, me, course, training, more }: Lost, story?: Story): NextStep | undefined {
+  if (more.risk === 'lose') return { text: TIP.risky };
+  if (more.risk === 'last' || !result.splits) return undefined;
   const ranks = sectionRanks({ splits: result.splits }, me, course);
-  const section = worstSection(ranks);
+  const told = more.g1 ? gapSection(story) : undefined;
+  const section = told ?? worstSection(ranks);
   const rank = section ? (ranks[SECTIONS.indexOf(section)] ?? 0) : 0;
   if (!section || rank <= 1) return undefined;
+  if (more.g1) return g1Step(more.g1, more, { section, rank }, told !== undefined);
+  if (more.good?.includes(section)) return undefined;
   return { text: training && trainedSection(training) === section ? TIP.avoid : TIP.train, section, rank };
 }
 
@@ -327,13 +360,13 @@ const headOf = (power: ReasonRank): string => (power.level === 'good' ? STRONG_H
 
 /** 力も調子も悪くないのに負けたときの、レースの中のわけ（転んだ・作戦・最後の直線）。なければ undefined。 */
 function causeReason(lost: Lost): Found | undefined {
-  const { result, me, course, training, base } = lost;
+  const { result, me, base } = lost;
   const { power, form, pace, seed } = base;
   if (power.level === 'bad' || form.level === 'bad') return undefined;
   const cause = findCause(lost);
   if (!cause) return undefined;
   const key = causeTip(cause, base);
-  const train = key === 'keep' && power.level !== 'good' ? slowestStep(result, me, course, training) : undefined;
+  const train = key === 'keep' && power.level !== 'good' ? slowestStep(lost) : undefined;
   return {
     fact: headOf(power) + pick([CAUSE[cause], ...causeDetail(cause, result, me, pace)], seed),
     tip: train ?? { text: TIP[key] },
@@ -368,18 +401,31 @@ function restTip({ stillTired }: ReasonMore): TipKey {
   return stillTired ? 'recover' : 'rested';
 }
 
+/** いちばん強い日の負けの、レースで起きたことごとの言い方（D453）。 */
+const PEAK_STORY: Readonly<Record<string, string>> = { [STORY.gap]: FACT.peakGap, [STORY.close]: FACT.peakClose };
+/** いちばん強い日に負けたわけ: まんなかくらいだった・運が悪かったとは言わず、あと何秒だったか・どこで離されたかを言う（D453）。 */
+function peakStory(lost: Lost): Story {
+  const story = storiesOf(lost).find((x) => PEAK_STORY[x.text]);
+  return story ? { ...story, text: PEAK_STORY[story.text]! } : { text: FACT.peakLost, words: {} };
+}
+
 /** 力と調子からのわけ。調子のせいでなければ、レースで起きたことからも選ぶ（D400）。 */
 function stateReason(lost: Lost): Found {
-  const { result, me, course, training, base } = lost;
+  const { result, me, base, more } = lost;
   const { power, form, seed } = base;
   const place = levelOf(result.order.indexOf(me) + 1, base.size);
   const plain = (power.level === 'bad' ? undefined : formFact(lost)) ?? loseFact(power.level, form.level, place);
   const key = plain === 'upForm' && byPolish(lost) ? 'upPolish' : luckFact(plain, base);
   const direct = LUCK_FACTS.has(key) ? 'luck' : DIRECT_TIP[key];
-  if (direct) return { fact: FACT[key], tip: { text: TIP[direct === 'rest' ? restTip(lost.more) : direct] } };
-  const tip = (TRAIN_FACTS.has(key) ? slowestStep(result, me, course, training) : undefined) ?? { text: TIP.keep };
+  const peak = more.peak ? peakStory(lost) : undefined;
+  if (direct) {
+    // きたえた疲れ・やる気の低さは、いちばん強い日でも、そのことを言う
+    const said = direct === 'luck' && peak ? { fact: peak.text, words: peak.words } : { fact: FACT[key] };
+    return { ...said, tip: { text: TIP[direct === 'rest' ? restTip(more) : direct] } };
+  }
   const short = staminaStory(lost);
-  const story = pick([short, ...storiesOf(lost)], seed);
+  const story = peak ?? pick([short, ...storiesOf(lost)], seed);
+  const tip = (TRAIN_FACTS.has(key) ? slowestStep(lost, story) : undefined) ?? { text: TIP.keep };
   const next = story && story === short && base.staminaGrows ? { text: TIP.stamina } : tip;
   return story ? { fact: story.text, words: story.words, tip: next } : { fact: FACT[key], tip };
 }
@@ -448,7 +494,10 @@ function graded(found: Found, { field, result, me, course, more, base }: Lost): 
     unlucky: base.parts.bad.includes('luck'),
     higher: more.higher ?? false,
     polished: (more.polish ?? 0) > 0,
+    risky: Boolean(more.risk),
   });
+  // 次がかならず最後のレースなら、「この調子で」「力をつけるだけ」とは言わない
+  if (more.risk === 'last' && NO_ADVICE.has(text ?? found.tip.text)) return { ...found, tip: undefined };
   return text === undefined ? found : { ...found, tip: { text } };
 }
 

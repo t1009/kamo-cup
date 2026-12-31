@@ -208,7 +208,9 @@ import { favoriteSlot, fieldNews, markTags, ownerText, recShort, recTag, showFav
 import { autoBoxHtml, bindPlans, planCardsHtml, planFeel, staminaNews, planGuide, showChoice, splitRisks, tacticCell } from './plan-view.ts';
 import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestGainHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
 import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
-import { polishCond } from '../../core/duckgoal.ts';
+import { g1CourseOf, polishCond } from '../../core/duckgoal.ts';
+import { afterRace } from './reason-more.ts';
+import { noteUpset, upsetPlaque, upsetSaid } from './upset-view.ts';
 import { easeOf, isFirstDuck } from './ease-view.ts';
 import { startTopDemo, TOP_DEMO_SCALE, topDemoHtml } from './top-demo.ts';
 import { duckTitle, eggTitle, topHeadHtml, topStepsHtml } from './top-view.ts';
@@ -1685,19 +1687,24 @@ async function fillNest(eggNo: number): Promise<void> {
   const week = date;
   const nest = await api<Nest>(`/api/kamo/nest?week=${week}`).catch(() => null);
   if (!box || !nest || !app.contains(box)) return;
-  showNest(box, app.querySelector('[data-egg-child]'), nest, {
-    locked: () => parentsLocked,
-    show: (egg) => {
-      hatchEgg = egg;
+  showNest(
+    box,
+    app.querySelector('[data-egg-child]'),
+    { ...nest, g1: g1CourseOf(week) },
+    {
+      locked: () => parentsLocked,
+      show: (egg) => {
+        hatchEgg = egg;
+      },
+      save: async (egg) => {
+        // 続けて押しても、送った順にサーバーに届くように、前の保存のあとに送る。卵が割れるときは、失敗しても待つだけ
+        const sent = parentsSaving.then(() => api<{ lineage: Lineage | null }>('/api/kamo/season/nest', { egg: egg?.id ?? null, week, eggNo }));
+        parentsSaving = Promise.allSettled([sent]);
+        // 割ったあとの読みなおしに失敗しても、残せた卵で作る（画面とサーバーで同じカモにする）
+        pendingLineage = (await sent).lineage;
+      },
     },
-    save: async (egg) => {
-      // 続けて押しても、送った順にサーバーに届くように、前の保存のあとに送る。卵が割れるときは、失敗しても待つだけ
-      const sent = parentsSaving.then(() => api<{ lineage: Lineage | null }>('/api/kamo/season/nest', { egg: egg?.id ?? null, week, eggNo }));
-      parentsSaving = Promise.allSettled([sent]);
-      // 割ったあとの読みなおしに失敗しても、残せた卵で作る（画面とサーバーで同じカモにする）
-      pendingLineage = (await sent).lineage;
-    },
-  });
+  );
 }
 
 /** 血統表に載せる父母（それぞれの父母は名前だけ）。 */
@@ -3081,6 +3088,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   // 今日の強敵（D399）がいたレースなら、勝ち負けを大きく出す
   const rivalNews = fieldNews(field, result.order, me);
   if (rivalNews.won) sfx('levelup');
+  // 人気薄で G1 を勝った（D453）。引退の画面でも言えるように覚えておく
+  const upsetNews = demo ? '' : noteUpset(c, lastRec, rc.odds?.[me], rc.title);
   // このレースで見えた性格（実況で触れられたもの＋調教のようす）
   const seenTraits = rc.outcome
     ? rc.outcome.seenTraits
@@ -3091,6 +3100,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const paceNow = result.pace;
   // 着順のわけ（D392）: 作戦とペース・スタミナのふりかえりも、この枠に出す（版7までのペースのないレースは、前の1行のまま）
   const planned = c !== null && rulesOfCareer(c) >= PLAN_RULES;
+  const nextRisk = rc.outcome && planned ? retireRisk(rc.outcome.career) : null;
   const reason =
     demo || !paceNow
       ? null
@@ -3105,8 +3115,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
           ...(lastRec?.plan ? { plan: lastRec.plan, higher: classIndex(lastRec.stage) > classIndex(c.stage) } : {}),
           leanKnown: leanSeen(c.races.map((r) => r.clues ?? {})) !== null,
           event: lastRec ? eventPart(lastRec) : undefined,
+          ...(rc.outcome && planned ? afterRace(c, rc.outcome.career, nextRisk) : {}),
         });
-  const nextRisk = rc.outcome && planned ? nextRiskText(retireRisk(rc.outcome.career)) : '';
   // 決め手の1行（D315。辛口レビューの「選んだことが効いたのか、負けた理由が見えない」）。着順のすぐ下に出す
   const keyLine = demo ? '' : raceKeyLine(result, me, rc.course, rc.training, field.length, place);
   const keyHtml = keyLine
@@ -3154,11 +3164,11 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         ? ''
         : `<div class="result-hero">${stageHtml(tr('{name}のようす', { name: c.name }), endText)}
       ${whoHtml(rc.outcome?.career ?? c, rc.outcome && !retiredNow ? rc.outcome.career.stage : c.stage)}
-      <div class="end-news">${retNote ? `<div class="retire-note" data-retire-note>${trx(retNote)}</div>` : ''}${ptsLine}${rivalNews.html}${boostLine}${starLine}${growthLineNews}${learnedLine}${curedLine}</div></div>`
+      <div class="end-news">${retNote ? `<div class="retire-note" data-retire-note>${trx(retNote)}</div>` : ''}${upsetNews}${ptsLine}${rivalNews.html}${boostLine}${starLine}${growthLineNews}${learnedLine}${curedLine}</div></div>`
     }
     ${demo || first ? (retiredNow ? guide('着順と、走りの手がかり（ふりかえり）。このカモは、このレースで引退です') : guide('着順と、走りの手がかり（ふりかえり）。「次へ」で次のレースへ')) : ''}
     ${demo ? betText : ''}
-    ${reason ? placeSummaryHtml(reason, { place: placeStr(place), retired: retiredNow, planned, risk: nextRisk }) : ''}
+    ${reason ? placeSummaryHtml(reason, { place: placeStr(place), retired: retiredNow, planned, risk: nextRiskText(nextRisk) }) : ''}
     <details class="frame splits-box" open><summary class="dot">${tr('着順と区間タイム')}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}</summary>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}<td class="r dot total">${tr('合計')}</td></tr>${rows.join('')}</table>
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>
@@ -3380,7 +3390,7 @@ function runEnding(c: Career, quiz: QuizAnswer | null, done: () => void): () => 
       case 'cured':
         return tr('{r}で、{k}が直った', { r: race, k: m.kuse ? tr(KUSE_NAME[m.kuse]) : '' });
       case 'g1win':
-        return tr('G1 で1着！ 頂点に立った');
+        return upsetSaid(c, 'G1') ?? tr('G1 で1着！ 頂点に立った');
       case 'races': {
         const w = m.wins ?? 0;
         return w === 0
@@ -3557,7 +3567,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const head = careerHead(c);
     // ひとこと（D109。弱くても貼りたくなるように）
     const tagJa = careerTag(c.races, c.endReason, rulesOfCareer(c));
-    const tag = tagJa ? trx(tagJa) : null;
+    // 人気薄で G1 を勝ったカモは、そのことを言う（D453。この端末で描くカードだけ。倍率は記録に残らない）
+    const tag = upsetSaid(c) ?? (tagJa ? trx(tagJa) : null);
     const bars = (['run', 'swim', 'fly', 'stamina'] as const)
       .map((key) => {
         const v = Math.round(c.ability[key]);
@@ -3600,7 +3611,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         day: dayName,
         name: c.name,
         head,
-        tag: tagJa,
+        tag,
         win: bestWin ? titleWithGrade(bestWin.stage, bestWin.title) : null,
         races: c.races.length,
         wins: c.races.filter((x) => x.place === 1).length,
@@ -3628,6 +3639,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像（ストーリー用）')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
+      <div data-ach-slot role="status"></div>
       ${rec ? tomorrowBox(c) : ''}
       ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= GUARD_NUDGE_RAISED) || guardLine() : ''}
       ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${myDuck(c.look, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('KAMO CUP であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
@@ -3672,6 +3684,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
         en: lang === 'en',
         dayLabel: dayName,
         head: trx(head),
+        ...upsetPlaque(c, head),
         tone: headTone(head),
         races: c.races.map((x) => ({ stage: x.stage, place: x.place, ...(x.cup === undefined ? {} : { cup: x.cup }) })),
         ...(({ head, main }) => ({ record: head, mainWin: main }))(recordParts(c, lang === 'en')), // 戦績（D241）
@@ -5879,7 +5892,7 @@ function renderTitleBar(v: TitlesView): void {
 const announced = new Set<string>();
 
 /**
- * 新しく解除した実績を知らせる（Steam の実績解除のように。D166・D175）。画面の下（大きなボタンの上）に出し、上のボタンにかぶらない。
+ * 新しく解除した実績を知らせる（Steam の実績解除のように。D166・D175）。画面の下（大きなボタンの上）に出し、上のボタンにかぶらない。引退カードの画面では、ボタンの下に置いたままにする（D453）。
  * いくつも同時に解除したときは、1つの知らせにまとめる（D248。レビューの「知らせが上に出たままで、ボタンを隠す」）。
  */
 function announceUnlocks(v: TitlesView): void {
@@ -5887,15 +5900,16 @@ function announceUnlocks(v: TitlesView): void {
   if (!fresh.length) return;
   for (const t of fresh) announced.add(t.id);
   void api('/api/kamo/titles/seen', {}).catch(() => undefined);
-  let layer = document.querySelector<HTMLElement>('.ach-layer');
+  const slot = app.querySelector<HTMLElement>('[data-ach-slot]');
+  let layer = slot ?? document.querySelector<HTMLElement>('.ach-layer');
   if (!layer) {
     layer = document.createElement('div');
     layer.className = 'ach-layer';
     layer.setAttribute('role', 'status');
     document.body.appendChild(layer);
   }
-  // 明日の卵の知らせがある画面（引退カード・今日のカモ）では、それを隠さないように上に出す（D393）
-  layer.classList.toggle('at-top', document.querySelector('[data-tomorrow]') !== null);
+  // 明日の卵の知らせがある画面（今日のカモ）では、それを隠さないように上に出す（D393）
+  if (!slot) layer.classList.toggle('at-top', document.querySelector('[data-tomorrow]') !== null);
   // まとめて1つ（いちばん珍しい実績を見出しに）
   const head = [...fresh].sort((a, b) => (a.rate || Infinity) - (b.rate || Infinity))[0]!;
   [head].forEach((t, k) =>
@@ -5914,6 +5928,7 @@ function announceUnlocks(v: TitlesView): void {
       );
       layer.appendChild(el);
       sfx('levelup');
+      if (slot) return;
       setTimeout(() => el.classList.add('out'), ACH_TOAST_OUT_MS);
       setTimeout(() => el.remove(), ACH_TOAST_REMOVE_MS);
     }, k * ACH_TOAST_GAP_MS),

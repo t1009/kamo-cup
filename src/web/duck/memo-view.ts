@@ -1,7 +1,7 @@
 /**
  * 読みメモ（分かったものだけをマスで見せる）と、信頼のひとこと（main.ts から分けた。D397）。
  */
-import { TRUST_FOR, TRUST_MAX, type Grade, type Memo } from '../../core/duckmemo.ts';
+import { RANKS_SHOWN, SURE_RACES, TRUST_FOR, TRUST_MAX, type Grade, type Memo } from '../../core/duckmemo.ts';
 import {
   careerV2,
   pastPeak,
@@ -29,8 +29,16 @@ const GRADE_WORD: Record<Grade, string> = { '◎': '得意', '○': 'ふつう',
 /** 印の言葉（画面の言葉で）。 */
 const word = (g: Grade): string => (g === '？' ? g : tr(GRADE_WORD[g]));
 
-/** 区間の印の言葉。得意は、手がかりがたまるまで「得意かも」（D417）。 */
-const sectionWord = ({ grade, sure }: Memo['sections']['run']): string => (grade === '◎' && !sure ? tr('得意かも') : word(grade));
+/**
+ * 区間の印。「得意」「ふつう」は、手がかりがたまるまで言わない（D453）: はじめの7戦の「得意かも」が本当にいちばん得意なのは34%で、
+ * 3つの区間からでたらめに選ぶのと同じだった。「苦手」は少ない手がかりでも8〜9割当たるので、すぐに言う。
+ */
+const sectionMark = ({ grade, sure }: Memo['sections']['run']): Grade => (sure || grade === '△' ? grade : '？');
+/** 区間の印の言葉。まだ言えない区間は、最近の順位（「5・4・5位」）をそのまま見せる（D453）。 */
+function sectionWord(x: Memo['sections']['run']): string {
+  const said = sectionMark(x);
+  return said === '？' && x.grade !== '？' && x.ranks.length > 0 ? tr('{r}位', { r: x.ranks.join(lang === 'en' ? '-' : '・') }) : word(said);
+}
 
 /** 天気の印。着順だけから読むので、いちばんよい1つを「得意かも」と言うだけにする。生まれつき苦手な天気はないので、苦手とも言わない（D450）。 */
 const weatherMark = (memo: Memo, w: Weather): Grade => {
@@ -106,19 +114,21 @@ export function memoHtml(memo: Memo, trust: number, growth: string, planned: boo
   const mini = [
     ...SECTIONS.map((s) => `${tr(SECTION_LABEL[s])} ${sectionWord(memo.sections[s])}`),
     ...knownW.map((w) => `${tr(WEATHER_LABEL[w])} ${weatherWord(memo, w)}`),
-  ].join(between);
+  ]
+    .map((x) => `<span>${esc(x)}</span>`)
+    .join('');
   const trustHint = planned ? tr('いっしょに走るほど信頼が上がり、得意・苦手が読めます') : tr('区間の得意・苦手は、調教の「ふれあう」で信頼を上げると読めます');
   const unknownHint = planned ? tr('（走るほど見えてきます）') : tr('（走って、ふれあうと見えてきます）');
   const cells = [
-    ...SECTIONS.map((s) => gradeCell(tr(SECTION_LABEL[s]), memo.sections[s].grade, sectionWord(memo.sections[s]))),
+    ...SECTIONS.map((s) => gradeCell(tr(SECTION_LABEL[s]), sectionMark(memo.sections[s]), sectionWord(memo.sections[s]))),
     ...knownW.map((w) => gradeCell(tr(WEATHER_LABEL[w]), weatherMark(memo, w), weatherWord(memo, w))),
   ].join('');
   const noteItems = notes.map((n) => `<li>${esc(n)}</li>`).join('');
   const hint = trust < TRUST_FOR.sections ? `<div class="small memo-hint">${trustHint}</div>` : '';
   const rest = `<div class="small memo-unknown">${tr('まだ分からない：')}${unknown.join(between)}${unknownHint}</div>`;
   const more = `<details class="memo-more"><summary class="small">${tr('手がかりをくわしく見る')}</summary><ul class="memo-notes">${noteItems}</ul></details>`;
-  return `<details class="frame memo memo-fold" data-memo ${memoOpen() ? 'open' : ''}><summary><h2>${tr('読みメモ')}<span class="fold-mark dot" aria-hidden="true"></span></h2><div class="small memo-mini">${esc(mini)}</div>${hint}</summary>
-    <div class="small muted memo-lead">${tr('見えた手がかりから自動で書きます。「かも」は、まだ外れることがあります')}</div>
+  return `<details class="frame memo memo-fold" data-memo ${memoOpen() ? 'open' : ''}><summary><h2>${tr('読みメモ')}<span class="fold-mark dot" aria-hidden="true"></span></h2><div class="small memo-mini">${mini}</div>${hint}</summary>
+    <div class="small muted memo-lead">${tr('数字は、最近{k}戦の区間の順位。{n}戦分たまると、得意かどうかを書きます', { k: RANKS_SHOWN, n: SURE_RACES })}</div>
     ${growth}
     <div class="memo-row">${cells}</div>
     ${statsRow}${traitsRow}

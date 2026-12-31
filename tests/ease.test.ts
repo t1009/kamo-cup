@@ -20,11 +20,11 @@ const run: RaceRecord = { stage: 'maiden', place: 3, training: 'run', splits: []
 const after = (n: number, stage: Stage = 'maiden'): Career => ({ ...newCareer(DAY, KEY), stage, races: Array.from({ length: n }, () => run) });
 /** 陸でいちばん速かった1戦の手がかり。 */
 const fast: Clues = { sectionRanks: [1, 3, 0] };
-/** 陸が速かった手がかりが n 戦分の、読みメモの画面。 */
-const memoText = (n: number): string =>
+/** 同じ手がかり clue が n 戦分の、読みメモの画面。 */
+const memoText = (n: number, clue = fast): string =>
   memoHtml(
     readMemo(
-      Array.from({ length: n }, () => fast),
+      Array.from({ length: n }, () => clue),
       TRUST_MAX,
     ),
     TRUST_MAX,
@@ -61,10 +61,22 @@ describe('はじめての1羽の出走前は、少しずつ出す（D417）', ()
     const c = after(1);
     const [quiet, full] = [goalOf(c, false)!, goalOf(c)!];
     expect(goalStripHtml(quiet)).toBe('');
-    expect(aimButtonsHtml(null).match(/data-aim=/g)).toHaveLength(3);
+    expect(aimButtonsHtml(null, quiet).match(/data-aim=/g)).toHaveLength(3);
+    expect(aimButtonsHtml(null, quiet)).not.toContain('data-polish-aim');
     const s = full.course.segments[0]!.kind;
     expect(polishNews(quiet, c, 'drill', s)).toBe('');
     expect(polishNews(full, c, 'drill', s)).toContain('1/3');
+  });
+
+  it('「きたえる」のボタンのうち、今日の G1 に出る区間だけに「＋仕上げ」。仕上げがそろったら、つけない（D453）', () => {
+    const c = after(1);
+    const goal = goalOf(c)!;
+    const kinds = new Set(goal.course.segments.map((g) => g.kind));
+    /** 「＋仕上げ」のついた区間。 */
+    const marked = (polish: number): string[] => [...aimButtonsHtml(null, { ...goal, polish }).matchAll(/data-polish-aim="(\w+)"/g)].map((x) => x[1]!);
+    expect(marked(0)).toHaveLength(kinds.size);
+    expect(new Set(marked(2))).toEqual(kinds);
+    expect(marked(3)).toEqual([]);
   });
 
   it('先輩と練習の日は、3つとも同じ「チャンス」を並べず、札に1つだけ', () => {
@@ -92,15 +104,21 @@ describe('伸びの大きさ（D417。持ち主の「矢印がチープすぎる
     );
     for (const html of [usual, drill, chance]) expect(html).toContain('<svg');
     expect(new Set([usual, drill, chance]).size).toBe(3);
-    expect(aimButtonsHtml(null)).not.toContain('↑');
+    expect(aimButtonsHtml(null, null)).not.toContain('↑');
   });
 });
 
 describe('読みメモは、確かになるまで言い切らない（D417）', () => {
-  it('手がかりが少ないうちの得意は「得意かも」。たまったら「得意」', () => {
-    expect(memoText(SURE_RACES - 1)).toContain('陸 得意かも');
+  it('手がかりが少ないうちは、判定のかわりに、最近の区間の順位を見せる。たまったら「得意」（D453）', () => {
+    // 「得意かも」が本当にいちばん得意なのは34%（3つの区間から、でたらめに選ぶのと同じ）だった
+    const early = memoText(SURE_RACES - 1);
+    expect(early).toContain('陸 1・1・1位');
+    expect(early).toContain('水 3・3・3位');
+    expect(early).not.toContain('陸 得意');
     expect(memoText(SURE_RACES)).toContain('陸 得意');
-    expect(memoText(SURE_RACES)).not.toContain('陸 得意かも');
+  });
+  it('よく当たる「苦手」は、手がかりが少なくても言う', () => {
+    expect(memoText(3, { sectionRanks: [6, 3, 0] })).toContain('陸 苦手');
   });
 });
 

@@ -34,7 +34,7 @@ describe('伸びの棒は、実際の倍率から（D429）', () => {
     const html = cardsHtml(duck('maiden'));
     expect(bars(cardHtml(html, 'win'))).toEqual([1]);
     expect(bars(cardHtml(html, 'drill'))).toEqual([2, 2, 2]);
-    expect(bars(aimButtonsHtml({ kind: 'kotsu', section: 'run' }))).toEqual([4, 2, 2]);
+    expect(bars(aimButtonsHtml({ kind: 'kotsu', section: 'run' }, null))).toEqual([4, 2, 2]);
   });
   it('版24まで: きたえるは 2.5倍なので3本、チャンスは5本のまま', () => {
     expect(bars(cardHtml(cardsHtml(duck('maiden', OLD_DAY)), 'drill'))).toEqual([3]);

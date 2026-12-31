@@ -94,6 +94,8 @@ export interface KamoCardData {
   dayLabel: string;
   /** 見出し（「G1 2着」「未勝利のまま引退」）。 */
   head: string;
+  /** 横のカードの成績の札に、見出しのかわりに書く字（「16.0倍で G1 優勝」。D453）。 */
+  plaque?: string;
   /** ひとこと（「シルバーコレクター」「最終戦で初勝利」。D109）。あれば、見た目の名前のかわりに出す。 */
   tag?: string | null;
   tone: 'win' | 'good' | 'bad';
@@ -273,8 +275,9 @@ function drawPlaque(r: Raster, d: KamoCardData, box: { x: number; y: number; wid
   const ground = d.tone === 'win' ? 'yellow' : d.tone === 'good' ? 'orange' : 'stone';
   r.rect(box.x, box.y, box.width, box.height, 'ink');
   r.rect(box.x, box.y + 8, box.width, box.height - 8, ground);
-  const scale = fitScale(d.head, box.width - 16, [4, 3, 2]);
-  drawCenter(r, d.head, box.x + box.width / 2, box.y + 8 + Math.round((box.height - 8 - 16 * scale) / 2), 'ink', scale);
+  const text = d.plaque ?? d.head;
+  const scale = fitScale(text, box.width - 16, [4, 3, 2]);
+  drawCenter(r, text, box.x + box.width / 2, box.y + 8 + Math.round((box.height - 8 - 16 * scale) / 2), 'ink', scale);
 }
 
 /** 小さな見出しの札（「得意」「わざ」）。書いた幅を返す。 */

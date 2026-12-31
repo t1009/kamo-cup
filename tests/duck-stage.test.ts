@@ -103,12 +103,12 @@ describe('カモのふきだしと、クラスの道（D440）', () => {
     for (const text of moods) expect(EN[text], text).toBeTruthy();
   });
 
-  it('いちばん得意な区間が読めたら、それを言う。まだ確かでなければ「かも」', () => {
+  it('いちばん得意な区間が読めたら、それを言う。まだ確かでなければ、やる気を言う（D453）', () => {
     const memo = memoOf(career);
     const read = (sure: boolean): string =>
       bubbleText({ ...memo, sections: { ...memo.sections, swim: { ...memo.sections.swim, grade: '◎', sure } } }, 0, false);
     expect(read(true)).toBe('水なら、まかせて！');
-    expect(read(false)).toBe('水、得意かも！');
+    expect(read(false)).toBe(bubbleText(memo, 0, false));
   });
 
   it('いまのクラスに印がつき、通ってきたクラスは済みになる', () => {

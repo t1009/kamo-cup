@@ -469,6 +469,11 @@ div.plan-card {
   margin: 0;
   background: var(--ink);
 }
+/* G1 の仕上げになる区間（D453） */
+.aim-polish {
+  font-size: 12px;
+  line-height: 14px;
+}
 .aim:disabled {
   color: var(--ink);
   opacity: 0.35;
