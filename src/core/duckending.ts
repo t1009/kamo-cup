@@ -1,24 +1,43 @@
 /**
  * 引退のエンディング（D212）の中身。持ち主の「エンディングがあっさりすぎる。もうちょっと演出を」。
- * 読み当ての問題ごとの〇×と、一生の思い出の行（デビュー・初勝利・昇級・見せ場・G1・走った数。D286）。画面の演出は src/web/duck/main.ts。
+ * 読み当ての問題ごとの〇×と、一生の思い出の行（デビュー・初勝利・昇級・見せ場・G1・走った数。D286）。画面の演出は src/web/duck/ending-view.ts（お別れ）と answer-view.ts（答え合わせ）。
  */
+import { bestSections } from './duckanswer.ts';
+import { crownHead, MAIDEN_HEAD } from './duckhead.ts';
 import { PHOTO_FINISH_TICKS, TICKS_PER_SEC } from './duckclock.ts';
-import { advance, CLASS_LABEL, CLASS_ORDER, SECTIONS, classIndex, type Career, type Kuse, type RaceRecord, type Stage, type Waza } from './duckrace.ts';
-import type { QuizAnswer } from './duckturn.ts';
+import {
+  advance,
+  CLASS_LABEL,
+  CLASS_ORDER,
+  classIndex,
+  growthOf,
+  pastPeak,
+  rulesOf,
+  type Career,
+  type Kuse,
+  type RaceRecord,
+  type Stage,
+  type Waza,
+} from './duckrace.ts';
+import { DAY_RACES_MAX_V2 } from './duckgrowth.ts';
+import { GROWTH_PEAK_RULES } from './duckrules.ts';
+import { careerHead, type QuizAnswer } from './duckturn.ts';
 
 /** 読み当ての問題ごとの当たり外れ（quizHits と同じ決まり。いちばん得意な区間が同点なら、どれでも当たり）。 */
 export function quizMarks(c: Career, q: QuizAnswer): { section: boolean; weather: boolean; trait: boolean } {
   const a = c.ability;
-  const top = Math.max(...SECTIONS.map((x) => a[x]));
-  return { section: a[q.section] === top, weather: q.weather === a.weather, trait: q.trait === a.quirk || q.trait === a.quirk2 };
+  return { section: bestSections(a).includes(q.section), weather: q.weather === a.weather, trait: q.trait === a.quirk || q.trait === a.quirk2 };
 }
 
 /** 見せ場の種類（D286）。 */
 export type ShineKey = 'awake' | 'comeback' | 'bigWin' | 'photoWin' | 'streak' | 'photoLoss' | 'waza' | 'cured';
 
+/** 勝ち方の見せ場。 */
+export type WinShine = Extract<ShineKey, 'awake' | 'comeback' | 'bigWin' | 'photoWin'>;
+
 /** 思い出の1行（key で文を決める。n は何戦目・何着・何戦、label はクラスの名前。見せ場は、そのレースの格・名前の番号・着差など）。 */
 export interface Memory {
-  key: 'debut' | 'debutWin' | 'firstWin' | 'reach' | 'climb' | 'g1close' | 'g1win' | 'races' | ShineKey;
+  key: 'debut' | 'debutWin' | 'firstWin' | 'reach' | 'climb' | 'g1close' | 'g1tries' | 'g1win' | 'final' | 'bestWin' | 'notYet' | 'races' | ShineKey;
   n?: number;
   label?: string;
   /** 初勝利の前に負けた数。 */
@@ -32,24 +51,38 @@ export interface Memory {
   margin?: number;
   /** 勝てなかった G1 の、結果の画面で見せた1着との差（レースの時計の秒）。 */
   gap?: number;
-  /** 着順（勝てなかった G1・覚醒したレース）。 */
+  /** 着順（勝てなかった G1・覚醒したレース・最後の大舞台）。 */
   place?: number;
+  /** 勝てなかった G1 の、着順のならび。 */
+  places?: number[];
+  /** 最後の大舞台の番号（finalName で名前にする。なければ、ふつうのレースで終わったカモの、最後の1戦）。 */
+  cup?: number;
+  /** G1・最後の大舞台の勝ち方（ふつうの勝ちなら、なし）。 */
+  how?: WinShine;
   /** 連勝の数。 */
   wins?: number;
   waza?: Waza;
   kuse?: Kuse;
+  /** 結びの行（races）の言い方。なければ、ふつうの言い方。 */
+  closing?: Closing;
 }
+/** 結びの言い方（D459）: 1度も負けなかった・最後の大舞台で優勝した・G1 を勝った・G1 で2〜3着・重賞を勝った・1日の上限まで走った。 */
+export type Closing = 'perfect' | 'crown' | 'top' | 'near' | 'graded' | 'all';
 
 /** 大差の勝ちとする着差（計算の秒）。 */
 const BIG_WIN_SEC = 0.5;
-/** クチバシ差とする着差（計算の秒。写真判定の札と同じ境目）。 */
+/** くちばし差とする着差（計算の秒。写真判定の札と同じ境目）。 */
 const PHOTO_SEC = PHOTO_FINISH_TICKS / TICKS_PER_SEC;
 /** 出だしでおくれたとする、最初の区間の速さの順位（これより下）。 */
 const COMEBACK_FIRST_RANK = 4;
-/** 連勝として出す数（これ以上）。 */
-const STREAK_MIN = 2;
+/** 連勝として出す数（これ以上。2連勝は、付け足しに見えたので言わない。D459）。 */
+const STREAK_MIN = 3;
+/** 「一度も負けなかった」と言う、いちばん少ない戦数。 */
+const PERFECT_RACES = 3;
 /** 見せ場を選ぶとき、上のクラスのレースを先にするための重み（着差や区間の順位より大きい数）。 */
 const CLASS_WEIGHT = 10;
+/** 重賞のクラスの番号（結びの言い方に使う）。 */
+const GRADED_CLASS = 2;
 /** 見せ場の行の数の上限。 */
 const SHINE_MAX = 2;
 /** 見せ場を選ぶ順（前ほど先に選ぶ）。 */
@@ -76,7 +109,19 @@ function raceShines(r: RaceRecord, i: number): [Memory & { key: ShineKey }, numb
 }
 
 /** 勝ち方の見せ場。 */
-const WIN_SHINES: ReadonlySet<Memory['key']> = new Set(['comeback', 'bigWin', 'photoWin']);
+const WIN_SHINES: ReadonlySet<Memory['key']> = new Set<WinShine>(['comeback', 'bigWin', 'photoWin']);
+/** 勝ち方か（覚醒して勝ったのもふくむ）。 */
+const isHow = (key: ShineKey): key is WinShine => key === 'awake' || WIN_SHINES.has(key);
+/** そのレースの勝ち方（ふつうの勝ち・負けなら空）。 */
+function howOf(r: RaceRecord, i: number): Pick<Memory, 'how'> {
+  if (r.place !== 1) return {};
+  const how = raceShines(r, i)
+    .map(([memory]) => memory.key)
+    .find((key) => isHow(key));
+  return how ? { how } : {};
+}
+/** いつも残す見せ場か（覚醒したレースと、勝ち方）。 */
+const strong = (m: Memory): boolean => m.key === 'awake' || WIN_SHINES.has(m.key);
 /** 一生の見せ場の候補（種類ごとに1つ。上のクラスのレース・大きい差を選ぶ）。*/
 function shines(races: readonly RaceRecord[]): Memory[] {
   const pick = new Map<ShineKey, { m: Memory; w: number }>();
@@ -99,61 +144,202 @@ function shines(races: readonly RaceRecord[]): Memory[] {
   return found.filter((x, i) => !WIN_SHINES.has(x.key) || !found.slice(0, i).some((y) => WIN_SHINES.has(y.key) && y.n === x.n));
 }
 
+/** 見せ場を言わないレースにする（着順だけ残す）。 */
+const plain = ({ stage, place, training, splits }: RaceRecord): RaceRecord => ({ stage, place, training, splits });
+
+/** G1（最後の大舞台もふくむ）の勝ちか。 */
+const isG1Win = (r: RaceRecord): boolean => r.stage === 'kessho' && r.place === 1;
+
 /** 惜しかった G1 とする、1着との差の上限（計算の秒。画面の時計で、およそ2秒）。 */
 const G1_NEAR_SEC = 0.35;
-/** 勝てなかったカモの、いちばん惜しかった G1（着差のいちばん小さいもの。勝ったか、出ていないか、大きく離されていればなし。D454）。 */
+/** 着順を先に見る、G1 の着（これ以内なら、着差が大きくても思い出にする。D459）。 */
+const G1_MEDAL = 3;
+/** G1 の思い出を選ぶ順（3着以内は着順で、ほかは着差で）。 */
+const medalOf = (r: RaceRecord): number => Math.min(r.place, G1_MEDAL + 1);
+/** 勝てなかったカモの、いちばんよかった G1（3着以内ならいちばん上の着順、なければ着差のいちばん小さいもの。勝ったか、出ていないか、大きく離されていればなし。D454・D459）。 */
 function closeG1(races: readonly RaceRecord[]): Memory[] {
-  if (races.some((r) => r.stage === 'kessho' && r.place === 1)) return [];
+  if (races.some((r) => isG1Win(r))) return [];
   const runs = races.flatMap((r, i) => (r.stage === 'kessho' && r.margin !== undefined ? [{ r, i, margin: r.margin }] : []));
-  const best = runs.toSorted((a, b) => a.margin - b.margin)[0];
-  if (!best || best.margin > G1_NEAR_SEC) return [];
+  const best = runs.toSorted((a, b) => medalOf(a.r) - medalOf(b.r) || a.margin - b.margin)[0];
+  if (!best || (best.r.place > G1_MEDAL && best.margin > G1_NEAR_SEC)) return [];
   const { r, i, margin } = best;
   const { title, gap } = r;
-  // クチバシ差の2着は、見せ場と同じ言い方にする（くやしい2着を、2行で言わない）
+  // くちばし差の2着は、見せ場と同じ言い方にする（くやしい2着を、2行で言わない）
   if (r.place === 2 && margin < PHOTO_SEC) return [shineOf('photoLoss', i, r, { margin })];
   return [
     { key: 'g1close', n: i + 1, stage: r.stage, place: r.place, margin, ...(gap === undefined ? {} : { gap }), ...(title === undefined ? {} : { title }) },
   ];
 }
 
-/** 上がったクラスと、そのクラスになった戦目（下から順）。格上に挑んだだけのクラスは入れない（D456。L のまま引退したのに「重賞までかけ上がった」と出ていた）。 */
-function climbs(c: Career): { n: number; label: string }[] {
-  const out: { n: number; label: string }[] = [];
+/** 惜しくもなかった G1 の挑戦（挑んだ数と着順。D459。「G1 に3回挑んだ話が、1行もない」）。勝ったか、惜しかった G1 を言うカモは、なし。 */
+function triedG1(races: readonly RaceRecord[], told: readonly Memory[]): Memory[] {
+  const runs = races.flatMap((r, i) => (r.stage === 'kessho' ? [{ place: r.place, n: i + 1 }] : []));
+  if (runs.length === 0 || told.length > 0 || races.some((r) => isG1Win(r))) return [];
+  return [{ key: 'g1tries', n: runs.at(-1)!.n, places: runs.map(({ place }) => place) }];
+}
+
+/** 勝ちの大きさ（L・G3・G2・G1 の順）。 */
+const winLevel = (r: RaceRecord): number => classIndex(r.stage) * 2 + (r.stage === 'g2' ? 1 : 0);
+
+/** いちばん上のクラスの勝ち（L より上。G1 を勝ったカモは、その行があるので言わない。D459。辛口レビューの「いちばんの勝ちを忘れる引退式があるか」）。 */
+function bestWin(races: readonly RaceRecord[], firstWin: number): Memory[] {
+  const wins = races.flatMap((r, i) => (r.place === 1 && i !== firstWin && classIndex(r.stage) > 0 ? [{ r, i }] : []));
+  const best = wins.toSorted((a, b) => winLevel(b.r) - winLevel(a.r))[0];
+  if (!best || races.some((r) => isG1Win(r))) return [];
+  const { r, i } = best;
+  return [
+    { key: 'bestWin', n: i + 1, stage: r.stage, ...(r.title === undefined ? {} : { title: r.title }), ...(r.margin === undefined ? {} : { margin: r.margin }) },
+  ];
+}
+
+/** いちばん強い時期の前に引退した、G1 を勝っていない晩成のカモか（D459。「いちばん悔しい事実を、表の1行にするな」）。 */
+const beforePeak = (c: Career): boolean =>
+  !c.races.some((r) => isG1Win(r)) && rulesOf(c) >= GROWTH_PEAK_RULES && growthOf(c) === 'bansei' && !pastPeak(c, c.races.length);
+
+/** 結びの言い方（当てはまらなければ、ふつう）。 */
+function closingOf(races: readonly RaceRecord[]): Closing | undefined {
+  const last = races.at(-1);
+  if (races.length >= PERFECT_RACES && races.every((r) => r.place === 1)) return 'perfect';
+  if (last?.cup !== undefined && last.place === 1) return 'crown';
+  const g1 = Math.min(...races.filter((r) => r.stage === 'kessho').map((r) => r.place));
+  if (g1 === 1) return 'top';
+  if (g1 <= G1_MEDAL) return 'near';
+  if (races.some((r) => r.place === 1 && classIndex(r.stage) >= GRADED_CLASS)) return 'graded';
+  return races.length >= DAY_RACES_MAX_V2 ? 'all' : undefined;
+}
+
+/** 上がったクラスと、そのクラスではじめて走った戦目 n・上がった日の戦目 at（下から順）。格上に挑んだだけのクラスは入れない（D456。L のまま引退したのに「重賞までかけ上がった」と出ていた）。クラスだけ上がって、走っていない G1 も入れない（D459。2着までで上がる G2 のあと、G1 に出ないまま引退したとき）。 */
+function climbs(c: Career): { n: number; at: number; label: string }[] {
+  const out: { n: number; at: number; label: string }[] = [];
   let now: Career = { ...c, stage: 'maiden', races: [], earn: 0, outRun: 0, peak: 0, endReason: null };
   for (const race of c.races) {
     now = advance(now, race, false);
     // 上がったクラスで走るのは、次のレースから
     const n = Math.min(now.races.length + 1, c.races.length);
-    for (let level = out.length + 1; level <= (now.peak ?? 0); level++) out.push({ n, label: CLASS_LABEL[CLASS_ORDER[level]!] });
+    for (let level = out.length + 1; level <= (now.peak ?? 0); level++) out.push({ n, at: now.races.length, label: CLASS_LABEL[CLASS_ORDER[level]!] });
   }
-  return out;
+  const ranG1 = c.races.some((r) => r.stage === 'kessho');
+  return out.filter(({ label }) => ranG1 || label !== CLASS_LABEL.kessho);
+}
+
+/** 最後の大舞台（KAMO CUP・KAMO DERBY）の行。走っていなければ、なし（D459。「最後の一戦を語らない引退式があるか」）。 */
+function finalRace(races: readonly RaceRecord[]): Memory[] {
+  const i = races.findIndex((r) => r.cup !== undefined);
+  const r = races[i];
+  if (r?.cup === undefined) return [];
+  const { cup, place, margin, gap } = r;
+  return [{ key: 'final', n: i + 1, cup, place, ...howOf(r, i), ...(margin === undefined ? {} : { margin }), ...(gap === undefined ? {} : { gap }) }];
+}
+
+/** ふつうのレースで終わったカモの、惜しかった最後の1戦（2着か3着。told は、もうほかの行で言った戦目。D459。「0.3秒差の2着だったのに、ひとことも無い」）。 */
+function lastRace(races: readonly RaceRecord[], told: ReadonlySet<number | undefined>): Memory[] {
+  const r = races.at(-1)!;
+  const { stage, title, place, margin, gap } = r;
+  if (r.cup !== undefined || place === 1 || place > G1_MEDAL || margin === undefined || told.has(races.length)) return [];
+  return [{ key: 'final', n: races.length, stage, place, margin, ...(title === undefined ? {} : { title }), ...(gap === undefined ? {} : { gap }) }];
+}
+
+/** はじめて G1 を勝った日の行。 */
+function firstG1(races: readonly RaceRecord[]): Memory[] {
+  const i = races.findIndex((r) => r.cup === undefined && isG1Win(r));
+  const r = races[i];
+  if (!r) return [];
+  return [
+    {
+      key: 'g1win',
+      n: i + 1,
+      stage: r.stage,
+      ...(r.title === undefined ? {} : { title: r.title }),
+      ...(r.margin === undefined ? {} : { margin: r.margin }),
+      ...howOf(r, i),
+    },
+  ];
+}
+
+/** デビューと結びのあいだの行が、これより多ければ、付け足しの行を言わない。 */
+const BUSY_LINES = 3;
+/** 付け足しの行（昇級・わざ・くせ）。 */
+const FILLERS: ReadonlySet<Memory['key']> = new Set<Memory['key']>(['reach', 'climb', 'waza', 'cured']);
+/** 話すことが多いカモは、付け足しの行を言わない（D459。山場の勝ちと、昇級の知らせが、同じ重さで並んでいた）。 */
+function trim(lines: readonly Memory[]): Memory[] {
+  const main = lines.filter((m) => !FILLERS.has(m.key));
+  return main.length >= BUSY_LINES ? main : [...main, ...lines.filter((m) => FILLERS.has(m.key)).slice(0, BUSY_LINES + 1 - main.length)];
 }
 
 /**
  * 一生の思い出の行（上から順に、ふりかえる順）。D286: デビュー → 初勝利（連敗のあとなら、その数）→ 昇級（2つ以上はまとめて1行）→
- * 見せ場（覚醒・差し切り・大差・クチバシ差・連勝・わざ・くせが直った から2つまで）→ 勝てなかった G1 のうち、いちばん惜しかったもの（あれば、見せ場を1つ減らして、いつもここ。D454）→ G1 の勝ち → 走った数と勝った数。
+ * 見せ場（覚醒・差し切り・大差・くちばし差・連勝・わざ・くせが直った から2つまで）→ 勝てなかった G1 のうち、いちばん惜しかったもの（あれば、見せ場を1つ減らして、いつもここ。D454）→ G1 の勝ち → 最後の大舞台 → 走った数と勝った数。
+ * G1 の勝ち・最後の大舞台は、勝ち方までその行で言うので、見せ場には入れない（同じ勝ちを2行で言わない。D459）。
  */
 export function careerMemories(c: Career): Memory[] {
   const out: Memory[] = [];
   const first = c.races[0];
   if (!first) return out;
-  out.push(first.place === 1 ? { key: 'debutWin' } : { key: 'debut', n: first.place });
+  out.push(
+    first.place === 1
+      ? { key: 'debutWin', ...howOf(first, 0), ...(first.margin === undefined ? {} : { margin: first.margin }) }
+      : { key: 'debut', n: first.place },
+  );
   const firstWin = c.races.findIndex((r) => r.place === 1);
-  if (firstWin > 0) out.push({ key: 'firstWin', n: firstWin + 1, losses: firstWin });
+  if (firstWin > 0) {
+    const won = c.races[firstWin]!;
+    out.push({ key: 'firstWin', n: firstWin + 1, losses: firstWin, ...howOf(won, firstWin), ...(won.margin === undefined ? {} : { margin: won.margin }) });
+  }
   // 上がったクラス（L・重賞・G1）。2つ以上なら、まとめて1行
   const reach = climbs(c);
   if (reach.length === 1) out.push({ key: 'reach', n: reach[0]!.n, label: reach[0]!.label });
-  if (reach.length > 1) out.push({ key: 'climb', n: reach.at(-1)!.n, labels: reach.map((x) => x.label) });
+  if (reach.length > 1) out.push({ key: 'climb', n: reach.at(-1)!.at, labels: reach.map((x) => x.label) });
+  // はじめての勝ちは、勝ち方までその行で言うので、見せ場に入れない（同じ日の話を2行でしていた。D459）
   // 惜しかった G1 を言うカモは、見せ場を1つ減らして、行の数をそろえる（D454。レビューの「お別れが前半の話で終わる」）
   const near = closeG1(c.races);
-  out.push(
-    ...shines(c.races)
-      .filter((x) => x.key !== near[0]?.key)
-      .slice(0, SHINE_MAX - near.length)
-      .sort((x, y) => (x.n ?? 0) - (y.n ?? 0)),
-    ...near,
-  );
-  if (c.races.some((r) => r.stage === 'kessho' && r.place === 1)) out.push({ key: 'g1win' });
-  out.push({ key: 'races', n: c.races.length, wins: c.races.filter((r) => r.place === 1).length });
-  return out;
+  const g1 = firstG1(c.races);
+  const final = finalRace(c.races);
+  const closing = closingOf(c.races);
+  const told = new Set([...g1, ...final].map((x) => x.n));
+  if (firstWin !== -1) told.add(firstWin + 1);
+  const shown = shines(c.races.map((r, i) => (told.has(i + 1) ? plain(r) : r)))
+    .filter((x) => x.key !== near[0]?.key && !(x.key === 'streak' && closing === 'perfect'))
+    .slice(0, SHINE_MAX - Math.max(near.length, g1.length));
+  // いちばんの勝ちが、見せ場の行にまだなければ、見せ場を1つゆずる（覚醒したレースは残す）
+  const top = bestWin(c.races, firstWin).filter((x) => !shown.some((y) => y.n === x.n && strong(y)));
+  const kept = [...shown.filter((x) => strong(x)), ...shown.filter((x) => !strong(x))];
+  out.push(...kept.slice(0, Math.max(1, SHINE_MAX - near.length - g1.length - top.length)), ...top, ...near, ...g1, ...final);
+  const [debut, ...lines] = [...out, ...triedG1(c.races, near)];
+  const rest = [...lines, ...lastRace(c.races, new Set(lines.filter((x) => !FILLERS.has(x.key)).map((x) => x.n)))];
+  return [
+    debut!,
+    ...trim(rest).toSorted((x, y) => (x.n ?? 0) - (y.n ?? 0)),
+    ...(beforePeak(c) ? [{ key: 'notYet' } as const] : []),
+    { key: 'races', n: c.races.length, wins: c.races.filter((r) => r.place === 1).length, ...(closing ? { closing } : {}) },
+  ];
+}
+
+/** そのレースの勝ちを言う行。 */
+const WON_KEYS: ReadonlySet<Memory['key']> = new Set<Memory['key']>([...WIN_SHINES, 'debutWin', 'firstWin', 'bestWin', 'g1win']);
+/** お別れで、いちばん光らせる行（勝ちを言う行のうち、いちばん大きな勝ち。最後の大舞台がいちばん上。同じ大きさなら、あとのもの）。勝てなかったカモは、なし（D459。「一生に一度の勝ちが、事務連絡の5行目だ」）。 */
+export function brightest(c: Career): Memory | undefined {
+  const won = careerMemories(c)
+    .map((m) => (m.key === 'debutWin' ? { ...m, n: 1 } : m))
+    .filter((m) => WON_KEYS.has(m.key) || ((m.key === 'awake' || m.key === 'final') && m.place === 1));
+  const size = (m: Memory): number => winLevel(c.races[m.n! - 1]!) + (m.cup === undefined ? 0 : 1);
+  return won.toReversed().toSorted((a, b) => size(b) - size(a))[0];
+}
+
+/** お別れの絵の空（D459）: G1 か最後のレースを勝ったカモは表彰台、ほかは夕焼け。 */
+export const farewellSky = (c: Pick<Career, 'races'>): 'won' | 'dusk' => (c.races.at(-1)?.place === 1 || c.races.some((r) => isG1Win(r)) ? 'won' : 'dusk');
+
+/**
+ * 引退カードの成績の札に出す見出し（D459）。careerHead のとおり。ただし G1 を勝ったカモは、最後の大舞台で負けても「G1 優勝」。
+ * お別れの絵の見出し（farewellHead）も、ここから作る（「G2 勝ち」と送られて、次のカードが「G1 2着」だった）。
+ */
+export function shownHead(c: Career): string {
+  return crownHead(careerHead(c), c.races);
+}
+
+/** 誇れる成績でない見出し（「L まで」「G1 出走」）。 */
+const PLAIN_HEAD = /(?:まで| 出走)$/;
+/** お別れの絵に出す成績（「KAMO DERBY 優勝」「G1 優勝」「G1 2着」「G2 勝ち」）。重賞の勝ちも、G1 の3着以内もなければ null（D459）。 */
+export function farewellHead(c: Career): string | null {
+  const head = shownHead(c);
+  return head === MAIDEN_HEAD || PLAIN_HEAD.test(head) ? null : head;
 }

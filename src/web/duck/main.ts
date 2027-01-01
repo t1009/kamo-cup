@@ -38,7 +38,7 @@ import { pendingRuns, setPendingRuns } from './pending-runs.ts';
 import { postRun, type Saved } from './run-post.ts';
 import { initBackGuard } from './back.ts';
 import { loadFontsOnce } from './fonts.ts';
-import { talkItem } from './talk-line.ts';
+import { photoItem, talkItem } from './talk-line.ts';
 import { bakeHtml, sectionGrowth, surpriseHtml } from './wonder-view.ts';
 import { showAwakeCut, showCut } from './cut-in.ts';
 import { isSurprise } from '../../core/duckwonder.ts';
@@ -116,7 +116,6 @@ import {
   nextIsStakesTrial,
   STAKES_TRIAL_LAST,
   countsForRank,
-  retireNote,
   retireRisk,
   classIndex,
   FOOD_LIKE_RULES,
@@ -179,7 +178,12 @@ import { LOOK_KINDS, lookNo } from '../../core/ducklooks.ts';
 import wordsJson from '../../../content/words.json';
 import { duckSvg, lookName, type Frame } from './look.ts';
 import { playRace } from './race-view.ts';
-import { courseLabel, fitRace, meTag, raceHtml, speedLabel } from './race-screen.ts';
+import { courseLabel, fitRace, mineIsHigh, orderHtml, photoHtml, raceHtml, speedLabel } from './race-screen.ts';
+import { castEvents } from '../../core/duckcast.ts';
+import { shownHead } from '../../core/duckending.ts';
+import { crownedNow, retireReasons } from '../../core/duckfarewell.ts';
+import { proudest } from '../../core/ducktitles.ts';
+import { storyOf } from '../../core/duckstory.ts';
 import { barHtml, bindBar, guide, guideOn, setBarTitle } from './bar-view.ts';
 import { sayText } from './say-view.ts';
 import { bubbleHtml, endSky, MOOD_HEAT, setBubble, stageHtml, startStage, warnBubbleHtml, whoHtml } from './scene-view.ts';
@@ -188,7 +192,7 @@ import { EGG_SCALE } from './egg-scale.ts';
 import { bgm, play as sfx } from './sound.ts';
 import { PAGE_PATH, PAGE_TITLE, eggIntro, eggTips, pageHtml, type PageKind } from './pages.ts';
 import { oddsMarks, simOdds } from '../../core/duckodds.ts';
-import { clockGap, clockSec, clockText, clockTotal, tableGap } from '../../core/duckclock.ts';
+import { clockText, clockTotal, tableGap } from '../../core/duckclock.ts';
 import { sourceOf, viaOf } from '../../core/duckcount.ts';
 import { postUrl } from './post-url.ts';
 import { count, sendCount } from './count.ts';
@@ -215,7 +219,7 @@ import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type Pla
 import { firstG1Course, polishCond } from '../../core/duckgoal.ts';
 import { afterRace } from './reason-more.ts';
 import { g1Closer } from './closer-view.ts';
-import { noteUpset, upsetPlaque, upsetSaid } from './upset-view.ts';
+import { noteUpset, recalled, upsetPlaque, upsetSaid } from './upset-view.ts';
 import { easeOf, isFirstDuck } from './ease-view.ts';
 import { startTopDemo, TOP_DEMO_SCALE, topDemoHtml } from './top-demo.ts';
 import { duckTitle, eggTitle, topHeadHtml, topStepsHtml } from './top-view.ts';
@@ -243,7 +247,8 @@ import { DEFAULT_PREP, HANDICAP_BACK, HCAP_LABEL, handicapStep, type VersusPrep 
 import type { KamoCardData } from '../../pixel/kamo-card.ts';
 import { optionFit, raceKeyLine, raceReview, recommendedTraining, tacticAdvice, trustOf, TRUST_FOR, TRUST_MAX, type Clues } from '../../core/duckmemo.ts';
 import { careerTitle } from '../../core/ducktitle.ts';
-import { careerMemories, quizMarks, type Memory } from '../../core/duckending.ts';
+import { answersHtml, playAnswers } from './answer-view.ts';
+import { endingHtml, playEnding } from './ending-view.ts';
 import {
   ACH_TOAST_GAP_MS,
   ACH_TOAST_OUT_MS,
@@ -264,7 +269,6 @@ import {
   SECOND_MS,
   prepWait,
   AUTO_GO_DELAY_MS,
-  ENDING_MS,
   PT_POP_MS,
   HOUR_MS,
   RACE_START_DELAY_MS,
@@ -701,10 +705,10 @@ function lastSeasonScreen(): void {
     <div role="heading" aria-level="1" class="res-head dot">${tr('昨日のカモが引退します')}</div>
     <div class="intro">${myDuck(c.look, DUCK_SCALE_INTRO)}</div>
     <section class="frame small center"><b>${esc(c.name)}</b> ${c.races.length}${tr('戦')}　${stripHtml(c)}<br>${tr('日が変わったので、走った分で引退です。読み当てをして、引退カードにしましょう。そのあと今日の卵へ。')}</section>
-    <div class="go-dock"><button class="go dot" data-go>${tr('読み当てへ')}</button></div>
+    <div class="go-dock"><button class="go dot" data-go>${tr('引退式へ')}</button></div>
     <div class="center"><button class="link small" data-egg-now>${tr('今日の卵へ')}</button></div>`);
   app.querySelector('[data-egg-now]')!.addEventListener('click', () => eggScreen(), { once: true });
-  app.querySelector('[data-go]')!.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? LAST_PLACE_UNKNOWN), { once: true });
+  app.querySelector('[data-go]')!.addEventListener('click', () => retireFlow(c), { once: true });
 }
 
 /** 日付のあとにつける、その日の何羽目か（1羽目は何もつけない。引退カードの日付の欄。D213）。 */
@@ -755,7 +759,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
         ? canNextEgg
           ? `<button class="go dot" data-next-egg>${tr('次の卵を割る')}</button>`
           : `<a class="go dot" href="/k/${v.runId}">${tr('引退カードを見る')}</a>`
-        : `<button class="go dot" data-quiz>${tr('読み当てと引退カードへ')}</button>`
+        : `<button class="go dot" data-quiz>${tr('引退式へ')}</button>`
       : v.todayFree
         ? `<button class="go dot" data-run>${ticket ? tr('次のレースへ（{cup} に出られます）', { cup: nextFinalNobr(c) }) : c.stage === 'kessho' && !careerV2(c) ? tr('G1 を走る（CPU）') : tr('{n}戦目を走る', { n: nextNo })}</button>`
         : `<div class="go dot off">${careerV2(c) ? tr('KAMO CUP（SG）の発走を待っています') : tr('今夜のレースを待っています')}</div>`;
@@ -830,7 +834,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   app.querySelector('[data-cup-watch]')?.addEventListener('click', () => watchCup(v), { once: true });
   if (cupMode && !unseenCup) void fillCup();
   fillInstall();
-  app.querySelector('[data-quiz]')?.addEventListener('click', () => quizScreen(null, c.races[c.races.length - 1]?.place ?? LAST_PLACE_UNKNOWN), { once: true });
+  app.querySelector('[data-quiz]')?.addEventListener('click', () => retireFlow(c), { once: true });
   app.querySelector('[data-week]')!.addEventListener('click', () => void weekScreen());
   app.querySelector('[data-shop]')!.addEventListener('click', () => void shopScreen());
   app.querySelector('[data-album]')!.addEventListener('click', () => albumScreen());
@@ -1653,7 +1657,7 @@ function eggScreen(): void {
   stop = () => {
     for (const halt of stops) halt();
   };
-  app.querySelector('[data-read-later]')?.addEventListener('click', () => quizScreen(null, openYesterday().races.at(-1)?.place ?? LAST_PLACE_UNKNOWN));
+  app.querySelector('[data-read-later]')?.addEventListener('click', () => retireFlow(openYesterday()));
   app.querySelector('[data-album]')?.addEventListener('click', () => albumScreen());
   void fillTitleBar();
   if (parentsOk) {
@@ -2920,9 +2924,18 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const shotTag = app.querySelector<HTMLElement>('[data-shot]')!;
   const orderEl = app.querySelector<HTMLElement>('[data-order]')!;
   const marker = app.querySelector<HTMLElement>('[data-marker]')!;
-  const caption = runCaption(app.querySelector('[data-caption]')!, (quiet) => {
-    if (!quiet) sfx('talk');
-  });
+  /** 順位の帯に出しているもの（実況も、いまの先頭をここで見る。D459）。 */
+  const seen: { order: readonly number[]; done: boolean; photo: readonly number[] | null } = { order: [], done: false, photo: null };
+  const showOrder = () => {
+    orderEl.innerHTML = orderHtml(seen.order, field, { races, ...seen });
+  };
+  const caption = runCaption(
+    app.querySelector('[data-caption]')!,
+    (quiet) => {
+      if (!quiet) sfx('talk');
+    },
+    () => seen.order[0],
+  );
   const goalTick = Math.ceil(Math.min(...result.finish));
   let left = false;
   const done = () => {
@@ -2937,7 +2950,8 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     height,
     // 絵だけ、自分のカモを着せ替える（D214。結果の計算は field のまま）
     field: field.map((e) => (e.isPlayer ? { ...e, look: myLook(e.look) } : e)),
-    result,
+    // 実況は、争いと関係のない行を除き、直線の順位を見て足す（D459）
+    result: { ...result, events: castEvents(result, field, courseLength(rc.course), goalTick, rc.outcome && storyOf(rc.outcome.career.races, rc.title)) },
     course: rc.course,
     weather: rc.weather,
     ...(rc.going ? { going: rc.going } : {}),
@@ -2950,12 +2964,9 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     onShot: (shot) => {
       showShot(shotTag, shot, field);
     },
-    onOrder: (order) => {
-      orderEl.innerHTML = order
-        .map(
-          (i, at) => `<span class="ochip ${field[i]!.isPlayer ? 'mine' : ''}">${laneChip(field[i]!.lane)}${field[i]!.isPlayer ? meTag(at, races) : ''}</span>`,
-        )
-        .join('');
+    onOrder: (order, _leader, done) => {
+      Object.assign(seen, { order, done });
+      showOrder();
     },
     onLeader: (leaderPos) => {
       marker.style.left = `${Math.min(100, (leaderPos / courseLength(rc.course)) * 100)}%`;
@@ -2974,7 +2985,17 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       if (se) sfx(se);
       caption.push(talkItem(e, { mine, quiet: se !== null, goal: e.tick === goalTick && e.who === 'kuma' && e.i === undefined }));
     },
-    onPhoto: (on) => app.querySelector('[data-photo]')?.classList.toggle('hide', !on),
+    onPhoto: (pair) => {
+      seen.photo = pair;
+      showOrder();
+      const box = app.querySelector<HTMLElement>('[data-photo]');
+      if (!box) return;
+      box.classList.toggle('hide', !pair);
+      if (!pair) return;
+      const lanes = pair.map((i) => field[i]!.lane);
+      box.innerHTML = photoHtml(lanes);
+      caption.push(photoItem(lanes));
+    },
     // 見せ場のカットイン（D229。大逆転・KAMO CUP 優勝。配信で切り抜きたくなる瞬間）
     onGoal: () => {
       const hl = raceHighlight(
@@ -2984,6 +3005,7 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
       );
       const cut = app.querySelector<HTMLElement>('[data-cut]');
       if (!hl || !cut) return;
+      cut.classList.toggle('low', mineIsHigh(canvas.dataset.mine, height));
       showCut(cut, hl, hl === 'kamocup' ? tr('{cup} 優勝！', { cup: rc.title }) : tr('大逆転！'));
     },
     onAwake: () => {
@@ -2991,8 +3013,9 @@ function raceScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     },
     onEnd: () => {
       const meIdx = field.findIndex((x) => x.isPlayer);
-      sfx(meIdx >= 0 && result.order[0] === meIdx ? 'win' : 'finish');
-      setTimeout(done, RACE_END_PAUSE_MS);
+      const won = meIdx >= 0 && result.order[0] === meIdx;
+      sfx(won ? 'win' : 'finish');
+      setTimeout(done, RACE_END_PAUSE_MS[won ? 'won' : 'lost']);
     },
   });
   stop = () => {
@@ -3063,12 +3086,13 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   const after = motivationAfterRace(before, place, up, field.length, c && lastRec ? { ability: c.ability, rec: lastRec } : undefined);
   const happy = place === 1 || up;
   // G1 で1着（シーズンの優勝）。いちばんの見せ場なので、見出しをそのまま出す（D139）
-  const champ = !demo && rc.outcome?.career.endReason === 'kanso';
+  const champ = !demo && !!rc.outcome && crownedNow(rc.outcome.career);
   // このレース（G1 の勝ち）で KAMO CUP の出走権を獲得した（D227）
   const ticketNow = !demo && !!rc.outcome && hasKamoCupTicket(rc.outcome.career) && !hasKamoCupTicket(c);
   // このレースで引退が決まった（D218。開き直して初めて分かる、とならないように、結果の画面で理由といっしょに知らせる）
   const retiredNow = !demo && rc.outcome?.career.stage === 'retired';
-  const retNote = retiredNow && !champ ? retireNote(rc.outcome!.career) : '';
+  const reasons = retiredNow && !champ ? retireReasons(rc.outcome!.career).map((line) => trx(line)) : [];
+  const reasonsHtml = reasons.length > 0 ? `<div class="retire-note" data-retire-note>${reasons.join('<br>')}</div>` : '';
   if (up) sfx('levelup');
   // 的中カード（D167）: 当てたら作ってシェア
   if (rc.hitOf) {
@@ -3086,10 +3110,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     saveAlbum(album);
     if (fresh.length) albumLine = `<div class="small album-new">${tr('カモ図鑑 +')}${fresh.length}${tr('（ぜんぶで{n}羽）', { n: album.seen.length })}</div>`;
   }
-  // このレースで覚えたわざ
-  const learned = rc.outcome?.career.races[rc.outcome.career.races.length - 1]?.learned ?? [];
-  // このレースで直ったくせ（D236）
-  const cured = rc.outcome?.career.races[rc.outcome.career.races.length - 1]?.cured ?? [];
+  // このレースで覚えたわざと、直ったくせ（D236）。引退の日は知らせない（もう走らない。伸びのお知らせも同じ。D459）
+  const { learned = [], cured = [] } = (retiredNow ? undefined : rc.outcome?.career.races.at(-1)) ?? {};
   const curedLine = cured.length
     ? `<div class="waza-new" data-cured><span class="dot">${tr('くせが直った！')}</span>${cured.map((k) => `<div class="small"><b>${esc(tr(KUSE_NAME[k]))}</b>　${tr(CURED_TEXT[k])}</div>`).join('')}</div>`
     : '';
@@ -3157,7 +3179,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         ? [tr('性格のかけらが見えた（信頼が上がると、名前が分かる）')]
         : []),
   ];
-  const growthLineNews = demo || !rc.outcome ? '' : growthNewsHtml(c, rc.outcome.career);
+  const growthLineNews = demo || retiredNow || !rc.outcome ? '' : growthNewsHtml(c, rc.outcome.career);
   if (growthLineNews) sfx('levelup');
   // 「くわしく」にしまうもの（D400）: 着順のわけの3行・決め手・勝った人のカモの数・図鑑・やる気・ふりかえり
   const review = demo ? [] : [...raceReview(field, result, me, rc.course, rc.weather, rc.training), ...extraReview];
@@ -3186,7 +3208,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
         ? ''
         : `<div class="result-hero">${stageHtml(tr('{name}のようす', { name: c.name }), endText)}
       ${whoHtml(rc.outcome?.career ?? c, rc.outcome && !retiredNow ? rc.outcome.career.stage : c.stage)}
-      <div class="end-news">${retNote ? `<div class="retire-note" data-retire-note>${trx(retNote)}</div>` : ''}${upsetNews}${ptsLine}${rivalNews.html}${boostLine}${starLine}${growthLineNews}${learnedLine}${curedLine}</div></div>`
+      <div class="end-news">${reasonsHtml}${upsetNews}${ptsLine}${rivalNews.html}${boostLine}${starLine}${growthLineNews}${learnedLine}${curedLine}</div></div>`
     }
     ${demo || first ? (retiredNow ? guide('着順と、走りの手がかり（ふりかえり）。このカモは、このレースで引退です') : guide('着順と、走りの手がかり（ふりかえり）。「次へ」で次のレースへ')) : ''}
     ${demo ? betText : ''}
@@ -3219,8 +3241,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     btn.dataset.done = '1';
     if (demo || !rc.outcome) return void goHome();
     career = rc.outcome.career;
-    // 引退したら、読み当ての前に引退の場面（D238。いきなり読み当てにしない）
-    if (career.stage === 'retired') farewellScreen(() => quizScreen(rc.crowd && me >= 0 ? rc.crowd[me]! : null, place));
+    // 引退したら、読み当ての前にお別れの場面（D238。いきなり読み当てにしない）
+    if (career.stage === 'retired') retireFlow(career, rc.crowd && me >= 0 ? rc.crowd[me]! : null);
     else if (career.stage === c.stage) void nextRace();
     // 3枚の札の日は、昇級を結果の画面で祝ってあるので、同じ知らせの画面をはさまない（D449）
     else if (planned) restThenNext(c.stage);
@@ -3289,28 +3311,19 @@ function stageScreen(prev: string, place: number, before: Motivation): void {
 
 // ---------------------------------------------------------------- 引退カード
 
-/**
- * 引退の場面（D238。持ち主の「引退イベントが急だよね」）。最後のレースの結果のあと、読み当ての前に1画面。
- * カモの絵と、戦績（何戦何勝・主な勝ち。D239）・引退のわけ・着順の帯。ボタンで読み当てへ。
- */
-function farewellScreen(next: () => void): void {
-  const c = career!;
-  const note = retireNote(c);
-  mount(`
-    <div role="heading" aria-level="1" class="res-head dot" data-farewell>${esc(c.name)} ${tr('引退')}</div>
-    <div class="intro farewell-duck">${myDuck(c.look, DUCK_SCALE_INTRO, 'joy')}</div>
-    <section class="frame center">
-      <div class="dot farewell-record">${esc(recordLine(c, lang === 'en'))}</div>
-      ${note ? `<div class="small">${trx(note)}</div>` : ''}
-      ${stripHtml(c)}
-      <div class="small train-hint">${px('kuma', 1)}${tr('おつかれさま！ よく走りました')}</div>
-    </section>
-    <div class="go-dock"><button class="go dot" data-farewell-go>${tr('読み当てと引退カードへ')}</button></div>`);
-  sfx('reward');
-  app.querySelector('[data-farewell-go]')!.addEventListener('click', next, { once: true });
+/** カードのすぐ下で大きく言う、珍しさ（上位何%まで。D459。いちばん自慢できる数が、ページの底の灰色の字だった）。 */
+const RARE_TOP = 20;
+
+/** お別れの場面（ending-view.ts）から、読み当て・答え合わせ・引退カードへ（D459。「引退式へ」で、すぐお別れが始まる）。backers は、自分のカモを選んだ見物人の数。 */
+function retireFlow(c: Career, backers: number | null = null): void {
+  const parts = { c, look: () => myLook(c.look), upset: recalled(c), sound: sfx };
+  mount(endingHtml(parts));
+  stop = playEnding(app, parts, () => {
+    quizScreen(backers, c.races.at(-1)?.place ?? LAST_PLACE_UNKNOWN);
+  });
 }
 
-/** 引退の前の「読み当て」。得意な区間・得意な天気・性格を予想する（答えは、引退カードに載る。D355）。 */
+/** お別れのあとの「読み当て」。得意な区間・得意な天気・性格を予想する（答えは、引退カードに載る。D355）。 */
 function quizScreen(backers: number | null, lastPlace: number): void {
   const c = career!;
   let sec: Section | null = null;
@@ -3318,13 +3331,13 @@ function quizScreen(backers: number | null, lastPlace: number): void {
   let trait: Quirk | null = null;
   const choices = traitChoices(c.ability, hashFor(c, 'quiz'));
   mount(`
-    <div role="heading" aria-level="1" class="res-head dot">${c.date === date ? tr('引退の前に、読み当て') : tr('昨日のカモの、読み当て')}</div>
-    ${guide('このカモの得意な区間・天気・性格を当てよう。答えは引退カードに載ります')}
+    <div role="heading" aria-level="1" class="res-head dot">${esc(c.name)}${tr('のこと、読めた？')}</div>
+    ${guide('得意な区間・天気・性格を当てると、答え合わせのあと、引退カードができます')}
     <div class="intro">${myDuck(c.look, DUCK_SCALE_INTRO)}</div>
-    <section class="frame"><h2>${esc(c.name)}${tr('が得意だったのは？')}</h2>
-      <div class="train">${SECTIONS.map((x) => `<button class="chip big" data-qs="${x}" aria-pressed="false">${tr(SECTION_LABEL[x])}</button>`).join('')}</div></section>
+    <section class="frame"><h2>${tr('得意だったのは？')}</h2>
+      <div class="train three">${SECTIONS.map((x) => `<button class="chip big" data-qs="${x}" aria-pressed="false">${tr(SECTION_LABEL[x])}</button>`).join('')}</div></section>
     <section class="frame"><h2>${tr('得意な天気は？')}</h2>
-      <div class="train">${WEATHERS.map((x) => `<button class="chip big" data-qw="${x}" aria-pressed="false">${tr(WEATHER_LABEL[x])}</button>`).join('')}</div></section>
+      <div class="train three">${WEATHERS.map((x) => `<button class="chip big" data-qw="${x}" aria-pressed="false">${tr(WEATHER_LABEL[x])}</button>`).join('')}</div></section>
     <section class="frame"><h2>${tr('性格は？（1つ選ぶ。性格が2つあるカモは、どちらでも当たり）')}</h2>
       <div class="train two">${choices.map((x) => `<button class="chip big" data-qt="${x}" aria-pressed="false">${tr(QUIRK_NAME[x])}</button>`).join('')}</div></section>
     <div class="go-dock"><button class="go dot" data-answer disabled>${tr('3つ選ぶと答え合わせ')}</button></div>`);
@@ -3359,184 +3372,23 @@ function quizScreen(backers: number | null, lastPlace: number): void {
     () => {
       if (!sec || !wea || !trait) return;
       quizLog = { section: sec, weather: wea, trait };
-      const hits = quizHits(c, quizLog);
-      retireScreen(backers, lastPlace, hits);
+      retireScreen(quizLog, { backers, lastPlace });
     },
     { once: true },
   );
 }
 
-/** エンディングの思い出の行（D286）: まずまずの出だしとするデビュー戦の着（これ以内）。 */
-const GOOD_DEBUT_PLACE = 3;
-/** 初勝利の行を「〇戦勝てずに、ついに」にする、負けた数（これ以上）。 */
-const LONG_WAIT_LOSSES = 3;
-
-/** 「止まらない勢い」と言う、連勝の数（D454。2連勝で言うと、大げさに見えた）。 */
-const HOT_STREAK = 3;
-/**
- * 引退のエンディング（D212。持ち主の「エンディングがあっさりすぎる」）。スポットライトのカモ →「おつかれさま」→ 戦績のマスが1つずつ →
- * そのカモだけの肩書きのハンコ → 思い出の行 → 答え合わせ（読み当ての〇×）→ 引退カードへ。「とばす」で、いつでも最後まで。
- * @returns 止める関数（画面を離れたとき）
- */
-function runEnding(c: Career, quiz: QuizAnswer | null, done: () => void): () => void {
-  const marks = quiz ? quizMarks(c, quiz) : null;
-  const ct = careerTitle(c);
-  const hidden = careerAnswer(c); // 答え（得意な区間と天気・性格。引退カードと同じ求め方。D355）
-  const best = hidden.sections.map((w) => tr(w));
-  const traits = hidden.nature.map((w) => tr(w));
-  const memText = (m: Memory): string => {
-    const n = m.n ?? 0;
-    // 見せ場のレースの呼び名（名前があれば名前、なければ「〇戦目」）
-    const race = (m.stage ? titleOf(m.stage, m.title) : null) ?? tr('{n}戦目', { n });
-    switch (m.key) {
-      case 'debutWin':
-        return tr('デビュー戦で、いきなり1着！');
-      case 'debut':
-        return n <= GOOD_DEBUT_PLACE ? tr('デビュー戦は{n}着。まずまずの出だし', { n }) : tr('デビュー戦は{n}着。ほろにがいスタート', { n });
-      case 'firstWin':
-        return (m.losses ?? 0) >= LONG_WAIT_LOSSES ? tr('{l}戦勝てずに、{n}戦目でついに1着', { l: m.losses ?? 0, n }) : tr('{n}戦目で、はじめての1着', { n });
-      case 'reach':
-        return tr('{n}戦目から{c}へ', { n, c: tr(m.label ?? '') });
-      case 'climb':
-        return tr('{c}と、{n}戦目までにかけ上がった', { n, c: (m.labels ?? []).map((x) => tr(x)).join(lang === 'en' ? ', ' : '・') });
-      case 'awake': {
-        return tr(m.place === 1 ? '{r}で覚醒して、まとめて抜き去った' : '{r}で覚醒した。すごい力を見せた', { r: race });
-      }
-      case 'comeback':
-        return tr('{r}は、出だしでおくれながら差し切った', { r: race });
-      case 'bigWin':
-        return tr('{r}で、{m}秒ちぎって圧勝', { r: race, m: clockSec(m.margin ?? 0).toFixed(1) });
-      case 'photoWin':
-        return tr('{r}は、クチバシ差で勝ちきった', { r: race });
-      case 'streak':
-        return tr((m.wins ?? 0) >= HOT_STREAK ? '{w}連勝。止まらない勢いだった' : '{w}連勝もした', { w: m.wins ?? 0 });
-      case 'photoLoss':
-        return tr('{r}は、クチバシ差の2着。くやしい', { r: race });
-      case 'waza':
-        return tr('{r}で、わざ「{w}」を覚えた', { r: race, w: m.waza ? tr(WAZA_NAME[m.waza]) : '' });
-      case 'cured':
-        return tr('{r}で、{k}が直った', { r: race, k: m.kuse ? tr(KUSE_NAME[m.kuse]) : '' });
-      case 'g1close': {
-        const behind = clockGap(m) ?? 0;
-        const said = { r: race, p: m.place ?? 0, m: behind.toFixed(1) };
-        return behind > 0 ? tr('{r}（G1）は{p}着。1着まで、あと{m}秒だった', said) : tr('{r}（G1）は{p}着。1着と、同じタイムだった', said);
-      }
-      case 'g1win':
-        return upsetSaid(c, 'G1') ?? tr('G1 で1着！ 頂点に立った');
-      case 'races': {
-        const w = m.wins ?? 0;
-        return w === 0
-          ? tr('ぜんぶで{n}戦。勝てなかったけれど、最後まで走った', { n })
-          : w === 1
-            ? tr('ぜんぶで{n}戦1勝。その1勝が宝もの', { n })
-            : tr('{n}戦{w}勝。よく走りきった', { n, w });
-      }
-    }
-  };
-  mount(`<section class="ending" data-ending>
-      <div class="end-stage"><svg class="end-light" viewBox="0 0 32 6" shape-rendering="crispEdges" aria-hidden="true"><rect x="10" y="0" width="12" height="1"/><rect x="5" y="1" width="22" height="1"/><rect x="2" y="2" width="28" height="2"/><rect x="5" y="4" width="22" height="1"/><rect x="10" y="5" width="12" height="1"/></svg><div class="end-duck">${myDuck(c.look, DUCK_SCALE_INTRO, 'run1')}</div></div>
-      <div role="heading" aria-level="1" class="end-thanks dot" data-e-thanks hidden>${tr('{name}、おつかれさま', { name: esc(c.name) })}</div>
-      <div class="strip end-strip" data-e-strip></div>
-      <div class="end-stamp" data-e-stamp hidden><span class="small dot">${tr('肩書き')}</span><b class="dot">${esc(lang === 'en' ? ct.en : ct.ja)}</b></div>
-      <ul class="end-mem" data-e-mem></ul>
-      <div class="end-ans" data-e-ans></div>
-    </section>
-    <div class="go-dock"><button class="go dot" data-end-next hidden>${tr('引退カードへ')}</button></div>
-    <div class="center"><button class="link small" data-end-skip>${tr('とばす')}</button></div>`);
-  const q = (sel: string) => app.querySelector<HTMLElement>(sel)!;
-  let quiet = false;
-  const sound = (n: Parameters<typeof sfx>[0]) => {
-    if (!quiet) sfx(n);
-  };
-  /** 待ち時間（ミリ秒）と、そのあとに出すもの。 */
-  const steps: [number, () => void][] = [];
-  steps.push([
-    ENDING_MS.thanks,
-    () => {
-      q('[data-e-thanks]').hidden = false;
-      sound('hatch');
-    },
-  ]);
-  c.races.forEach((r, k) =>
-    steps.push([
-      k === 0 ? ENDING_MS.firstCell : ENDING_MS.cell,
-      () => {
-        q('[data-e-strip]').insertAdjacentHTML('beforeend', `<span class="cell p${Math.min(r.place, STRIP_PLACE_CLASSES)} dot pop">${r.place}</span>`);
-        sound(r.place === 1 ? 'reward' : 'tap');
-      },
-    ]),
-  );
-  // 肩書きは、いちばん見せたいので、下の大きなボタンに隠れない上のほうで先に（D454）
-  steps.push([
-    ENDING_MS.stamp,
-    () => {
-      q('[data-e-stamp]').hidden = false;
-      sound('card');
-    },
-  ]);
-  for (const m of careerMemories(c))
-    steps.push([ENDING_MS.memory, () => q('[data-e-mem]').insertAdjacentHTML('beforeend', `<li class="pop">${esc(memText(m))}</li>`)]);
-  const row = (label: string, value: string, hit: boolean | null) =>
-    `<div class="end-row pop"><span class="dot">${label}</span><b class="dot">${esc(value)}</b>${hit === null ? '' : `<span class="end-mark dot ${hit ? 'ok' : 'ng'}">${hit ? '〇' : '×'}</span>`}</div>`;
-  const ans = [
-    row(tr('得意な区間'), best.join(lang === 'en' ? ', ' : '・'), marks?.section ?? null),
-    row(tr('得意な天気'), tr(hidden.weather), marks?.weather ?? null),
-    row(tr('性格'), traits.join(lang === 'en' ? ', ' : '・'), marks?.trait ?? null),
-    ...(hidden.growth ? [row(tr('成長'), tr(hidden.growth), null)] : []),
-  ];
-  steps.push([ENDING_MS.memory, () => q('[data-e-ans]').insertAdjacentHTML('beforeend', `<h2>${tr('答え合わせ')}</h2>`)]);
-  const hitList = marks ? [marks.section, marks.weather, marks.trait] : [];
-  ans.forEach((h, k) =>
-    steps.push([
-      ENDING_MS.answer,
-      () => {
-        q('[data-e-ans]').insertAdjacentHTML('beforeend', h);
-        const hit = hitList[k];
-        if (hit !== undefined) sound(hit ? 'reward' : 'sulk');
-      },
-    ]),
-  );
-  if (marks)
-    steps.push([
-      ENDING_MS.memory,
-      () => q('[data-e-ans]').insertAdjacentHTML('beforeend', `<div class="end-hits dot pop">${tr('読み当て')} ${hitList.filter(Boolean).length}/3</div>`),
-    ]);
-  steps.push([
-    ENDING_MS.memory,
-    () => {
-      q('[data-end-next]').hidden = false;
-      app.querySelector('[data-end-skip]')?.remove();
-    },
-  ]);
-  let i = 0;
-  let timer = 0;
-  const next = () => {
-    const st = steps[i];
-    if (!st) return;
-    timer = window.setTimeout(() => {
-      st[1]();
-      i++;
-      next();
-    }, st[0]);
-  };
-  next();
-  q('[data-end-skip]').addEventListener('click', () => {
-    window.clearTimeout(timer);
-    quiet = true;
-    for (; i < steps.length; i++) steps[i]![1]();
-  });
-  q('[data-end-next]').addEventListener('click', done, { once: true });
-  return () => window.clearTimeout(timer);
-}
-
-/** 引退の画面。エンディング（D212）のあと、引退カード。順位はサーバーが決める（つながらなければ、手元でゴーストと比べる。D284）。 */
-function retireScreen(backers: number | null, lastPlace: number, readHits: number): void {
+/** 引退の画面。答え合わせのあと、引退カード。順位はサーバーが決める（つながらなければ、手元でゴーストと比べる。D284）。 */
+function retireScreen(quiz: QuizAnswer, { backers, lastPlace }: { backers: number | null; lastPlace: number }): void {
   const c = career!;
+  const readHits = quizHits(c, quiz);
   const saved = submitRun(c);
-  // エンディング（D212）を見せているあいだに、記録を送り、手元でも比べておく（つながらないときの順位）
+  // 答え合わせを見せているあいだに、記録を送り、手元でも比べておく（つながらないときの順位）
   let endDone = false;
   let pending: [number, number, boolean, Saved | null] | null = null;
-  const endStop = runEnding(c, quizLog, () => {
+  const parts = { c, quiz, duck: myDuck(c.look, DUCK_SCALE_INTRO, readHits > 1 ? 'joy' : 'run1'), sound: sfx };
+  mount(answersHtml(parts));
+  const endStop = playAnswers(app, parts, () => {
     endDone = true;
     if (pending) show(...pending);
     else {
@@ -3561,7 +3413,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
   let shown = false;
   const show = (top: number, trials: number, real: boolean, rec: Saved | null) => {
     if (shown || !alive) return;
-    // エンディングが終わるまでは取っておく（サーバーの返事があれば、それを優先）
+    // 答え合わせが終わるまでは取っておく（サーバーの返事があれば、それを優先）
     if (!endDone) {
       if (!pending || rec) pending = [top, trials, real, rec];
       return;
@@ -3596,8 +3448,8 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
     const pt = rarityPoints(topPercent);
     // 本物のプレイヤーと比べた順位の言葉（D342。カード・シェアの文・下の1行で同じ）
     const rank = rankWords({ real, topPercent, trials, place: rec?.place ?? null }, lang === 'en');
-    // 見出しは、サーバーと同じ日本語の文（careerHead）を元にして、見せるときに訳す
-    const head = careerHead(c);
+    // 見出しは、サーバーと同じ日本語の文（shownHead）を元にして、見せるときに訳す
+    const head = shownHead(c);
     // ひとこと（D109。弱くても貼りたくなるように）
     const tagJa = careerTag(c.races, c.endReason, rulesOfCareer(c));
     // 人気薄で G1 を勝ったカモは、そのことを言う（D453。この端末で描くカードだけ。倍率は記録に残らない）
@@ -3668,19 +3520,20 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       .join('<br>');
     mount(`
       <div role="heading" aria-level="1" class="res-head dot">${tr('引退カード')}</div>
-      ${guide('引退カードをシェアしよう（隠れていた得意と性格も載ります）。「次の卵を割る」で、もう1羽')}
+      ${guide('引退カードは、シェアや保存ができます')}
       <section class="retire card-img"><div data-prev class="boot">${tr('カードを描いています…')}</div></section>
+      ${topPercent <= RARE_TOP ? `<div class="rare-line dot">${tr('上位{n}%の珍しさ！', { n: topPercent })}</div>` : ''}
       <div class="btns"><button class="btn yellow dot" data-share>${tr('シェアする')}</button><button class="btn dot" data-save>${tr('画像を保存')}</button><button class="btn dot" data-copy>${tr('文をコピー')}</button><button class="btn dot" data-tall>${tr('縦の画像を保存')}</button></div>
       <div class="small muted center saved-line" data-saved></div>
       ${rec ? tomorrowBox(c) : ''}
       <div data-ach-slot role="status"></div>
       ${rec ? guardNudge(c.races.some((x) => x.stage === 'kessho') || album.raised.length >= GUARD_NUDGE_RAISED) || guardLine() : ''}
       ${beatAll > 0 || (losers !== null && losers > 0) ? `<section class="frame small center">${myDuck(c.look, 2)}${beatAll > 0 ? `${esc(c.name)}${tr('は、ほかの人のカモに')} <b class="hit">${beatAll}${tr('羽')}</b> ${tr('勝ちました')}` : ''}${losers !== null && losers > 0 ? `${beatAll > 0 ? tr('。') : ''}${tr('KAMO CUP であなたのカモを選んだ見物人')} ${losers}${tr('人が、泣きました')}` : ''}</section>` : ''}
-      <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}${tr('<span class="muted">（得意と性格は引退カードにも載ります）</span>')}</h2>${bars}
-        <div class="small">${tr('得意な天気：')}<b>${tr(WEATHER_LABEL[c.ability.weather])}</b>　${tr('性格：')}<b>${traitNames}</b></div>${growthLine(c)}${(c.waza ?? []).length ? `<div class="waza-row"><span class="dot">${tr('わざ')}</span>${wazaChips(c.waza ?? [], rulesOfCareer(c))}</div>` : ''}${(c.kuse ?? []).length ? `<div class="waza-row"><span class="dot">${tr('くせ')}</span>${kuseChips(c.kuse ?? [])}</div>` : ''}
+      <section class="frame"><h2>${tr('答え合わせ（隠れていた能力）')}　<span class="nobr">${tr('読み当て')} ${String(readHits)}/3</span></h2>${bars}
+        <div class="small">${tr('得意な天気：')}<b>${tr(WEATHER_LABEL[c.ability.weather])}</b>　<span class="one-line">${tr('性格：')}<b>${traitNames}</b></span></div>${growthLine(c)}${(c.waza ?? []).length ? `<div class="waza-row"><span class="dot">${tr('わざ')}</span>${wazaChips(c.waza ?? [], rulesOfCareer(c))}</div>` : ''}${(c.kuse ?? []).length ? `<div class="waza-row"><span class="dot">${tr('くせ')}</span>${kuseChips(c.kuse ?? [])}</div>` : ''}
         <details class="tips ans-more"><summary class="dot">${tr('くわしく（性格と気質）')}</summary><div class="small traits-ans">${traitsHtml}</div>
         <div class="stat-ans"><div class="small muted">${tr('気質（生まれつき。両はしに得と損がある）')}</div>${STATS.map((s) => `<div class="sbar"><span class="dot">${tr(STAT_NAME[s])}</span><span class="small end">${tr(STAT_ENDS[s][0])}</span><span class="strack">${[-STAT_MAX, -1, 0, 1, STAT_MAX].map((x) => `<i class="${x === statOf(c.ability, s) ? 'on' : ''}"></i>`).join('')}</span><span class="small end">${tr(STAT_ENDS[s][1])}</span></div>`).join('')}</div></details></section>
-      <section class="frame small">${tr('賞金')} ${c.prize} pt${tr('（1戦ごとに入っています）')} ${tr('＋ 珍しさ')} ${pt} pt${rank ? `<div class="muted">${esc(rank.note)}</div>` : ''}</section>
+      <section class="frame small">${tr('賞金')} ${c.prize} pt${tr('（1戦ごとに入っています）')} ${tr('＋ 珍しさ')} ${pt} pt<div class="muted">${rank ? esc(rank.note) : tr('珍しさは、同じ卵を自動で何度も育てて、くらべた順位（上位{n}%）', { n: topPercent })}</div></section>
       ${
         nextOk
           ? `<div class="go-dock"><button class="go dot" data-next-egg>${tr('次の卵を割る')}</button></div>
@@ -3695,7 +3548,7 @@ function retireScreen(backers: number | null, lastPlace: number, readHits: numbe
       const el = app.querySelector('[data-saved]');
       if (el)
         el.textContent = rec
-          ? `${tr('記録しました（No.')}${rec.id}）`
+          ? `${tr('記録しました（カードの番号')} ${rec.id}${lang === 'en' ? ')' : '）'}`
           : online
             ? tr('記録できませんでした（カードとシェアはそのまま使えます）')
             : tr('オフラインのため、この端末だけの記録です');
@@ -5446,7 +5299,7 @@ function confirmRetire(c: Career, onCancel?: () => void): void {
       sheet.close();
       career = closeSeason(c);
       retiredByPlayer = true;
-      quizScreen(null, c.races[c.races.length - 1]?.place ?? LAST_PLACE_UNKNOWN);
+      retireFlow(c);
     },
     { once: true },
   );
@@ -5948,9 +5801,8 @@ function announceUnlocks(v: TitlesView): void {
   }
   // 明日の卵の知らせがある画面（今日のカモ）では、それを隠さないように上に出す（D393）
   if (!slot) layer.classList.toggle('at-top', document.querySelector('[data-tomorrow]') !== null);
-  // まとめて1つ（いちばん珍しい実績を見出しに）
-  const head = [...fresh].sort((a, b) => (a.rate || Infinity) - (b.rate || Infinity))[0]!;
-  [head].forEach((t, k) =>
+  // まとめて1つ（いちばん誇れる実績を見出しに。D459）
+  [proudest(fresh)].forEach((t, k) =>
     setTimeout(() => {
       // 押せる知らせ（D219。持ち主の「実績解除しましたって出ると、押したくなる」）: 押すと、その実績のくわしいシート
       const el = document.createElement('button');

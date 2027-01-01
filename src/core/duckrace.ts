@@ -72,6 +72,7 @@ export * from './duckfood.ts';
 export { hashSeed, rng } from './duckrng.ts';
 export { bornLook, dressedLook, lookFor, lookParts, SEX_LABEL, sexOf, type Sex } from './ducklooks.ts';
 import {
+  PACE_TALK,
   pickTalk,
   TALK_AWAKE,
   TALK_BOXED,
@@ -81,10 +82,12 @@ import {
   TALK_FADE,
   TALK_GAIN,
   TALK_GOAL,
+  TALK_KOUI,
   TALK_LEAD,
   TALK_PACE,
   TALK_RAIL,
   TALK_SASHI,
+  TALK_SPURT,
   TALK_START,
   TALK_HOP,
   TALK_TRIP,
@@ -809,13 +812,8 @@ const APT_WEIGHT_V11 = 0.43;
 const APT_BANK_CAP = 0.09;
 /** 区間の得意をどこでも同じ重みにする決まりの版（わざ50種類・コースの偏りの直しと同じ版11。D374）。 */
 const EVEN_APT_RULES = WAZA50_RULES;
-/** ペースの実況を出すところ（先頭が進んだ距離の割合）と、ことば（D327）。 */
+/** ペースの実況を出すところ（先頭が進んだ距離の割合。ことばは ducktalk.ts。D327）。 */
 const PACE_TALK_AT = 0.35;
-const PACE_TALK: Record<Pace, string> = {
-  slow: 'ゆったりしたペース。前のカモは楽な展開',
-  mid: 'ペースは平均的。勝負は直線へ',
-  high: 'ペースが速い！ 前のカモは最後まで持つか',
-};
 
 /** ペースの名前（画面に出す）。 */
 export const PACE_LABEL: Record<Pace, string> = { slow: 'スロー', mid: '平均', high: 'ハイ' };
@@ -1511,7 +1509,7 @@ export function simulateRace(
         td = tacticDrive(e.tactic, prog, rivals, a.stamina, kouiAt(i, prog), styleFit(a, e.tactic));
       if (rules >= SIX_TACTICS_RULES && e.isPlayer && kouiAt(i, prog) && !talked.has(`${i}:koui`)) {
         talked.add(`${i}:koui`);
-        say(t, 'kuma', `${name(i)}、好位から抜け出しにかかる！`, i);
+        say(t, 'kuma', TALK_KOUI[0]!(name(i)), i);
       }
       // 版5は作戦の速さの差を小さく（D278。直線で 50m 差を差し切るような、ありえない速さの差にしない）
       if (rules >= REAL_TACTIC_RULES) td *= sided ? 0 : TACTIC_SCALE_V5;
@@ -1543,7 +1541,7 @@ export function simulateRace(
         if (near <= DUEL_GAP) {
           v += STAT_SPEED.duelGrit * G + STAT_SPEED.duelWeight * W; // 競り合い: がまん強いと粘る。おもいと押し負けない
           if (G >= 1) sayStat(t, 'kuma', i, 'grit', 1, '競り合いで粘る！');
-          if (G <= -1) sayStat(t, 'kitsune', i, 'grit', -1, '競り合いで、力尽きた……');
+          if (G <= -1) sayStat(t, 'kitsune', i, 'grit', -1, '競り合いで、ひるんでしまった……');
         }
       }
       // わざ（場面ごとに少し速い）
@@ -1670,7 +1668,7 @@ export function simulateRace(
           spurtFrom[i] = prog;
           spurtPlan[i] = Math.min(spurtCap(pace, hold), Math.max(0, gauge[i]! - (1 - prog) * burn[i]! - SPURT.reserve));
           // 前の2羽にいるカモは脚をためていないので言わない（D330。先頭のカモに「ためた脚」はうそになる）
-          if (e.isPlayer && spurtPlan[i]! >= SPURT.talk && rankNow[i]! >= SPURT_TALK_RANK) say(t, 'kuma', `${name(i)}、ためた脚で末脚を伸ばす！`, i);
+          if (e.isPlayer && spurtPlan[i]! >= SPURT.talk && rankNow[i]! >= SPURT_TALK_RANK) say(t, 'kuma', TALK_SPURT[0]!(name(i)), i);
         }
         // 前が壁: 末脚が止まり（壁のあいだの進みは、末脚に数えない）、少し遅くなる
         if (walledNow[i] && spurtFrom[i]! >= 0) {
@@ -3388,6 +3386,8 @@ export function retireNote(c: Career): string {
   const tail = '、このレースで引退です';
   if (last.stage === 'maiden' && races.length >= maidenLimit(c) && races.every((r) => r.stage === 'maiden'))
     return `未勝利戦を${maidenLimit(c)}戦で勝てなかったので${tail}`;
+  // 格上の L も走ったカモ（D459。この行がなく、わけが出ないまま「引退式へ」になっていた）
+  if (c.endReason === 'mishori' && rulesOf(c) >= YOUNG_RULES && races.length >= maidenLimit(c)) return `${maidenLimit(c)}戦で1勝もできなかったので${tail}`;
   // 版5（D299）からは、衰えきる戦数では引退しない。重賞を勝ったカモは6着以下で引退（12/17 の卵からは2回続いたら。D379）
   if (rulesOf(c) >= YOUNG_RULES) {
     // 版22（D402）: だれでも同じ決まり。最後の1戦（KAMO CUP・KAMO DERBY）は、負けたから引退するのではない

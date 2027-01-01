@@ -3,6 +3,7 @@
  * 言いまわしは、レースの種と場面の鍵から決める。レースのでたらめの数（rng）は使わないので、着順やタイムは変わらない。
  * 英語の画面の訳は src/web/duck/trx.ts と strings-en.ts（tests/i18n.test.ts が、出うる文を一通り確かめる）。
  */
+import type { Pace } from './duckpace.ts';
 import type { Section } from './duckrace.ts';
 
 /** 文字列のハッシュ（FNV-1a 32ビット）の初めの値。 */
@@ -88,6 +89,25 @@ export const TALK_PACE: readonly string[] = [
   '先行勢がばててきた！ 最後の直線、うしろの組にチャンス！',
 ];
 
+/** ペース（D327。画面では、先頭のカモの名前を入れた TALK_FLOW に言いかえる）。 */
+export const PACE_TALK: Record<Pace, string> = {
+  slow: 'ゆったりしたペース。前のカモは楽な展開',
+  mid: 'ペースは平均的。勝負は直線へ',
+  high: 'ペースが速い！ 前のカモは最後まで持つか',
+};
+/** ペースの言いかえ（先頭のカモの名前。D459。「4回目にはもう読まない」）。 */
+export const TALK_FLOW: Record<Pace, readonly ((lead: string) => string)[]> = {
+  slow: [
+    (x) => `先頭は${x}。ペースはゆっくりで、まだ元気`,
+    (x) => `${x}が引っぱって、ゆったりした流れ`,
+    (x) => `${x}が先頭で、のんびり進む。うしろは、とどくか`,
+  ],
+  mid: [(x) => `先頭は${x}。速くもおそくもない流れ`, (x) => `${x}が先頭。みんな、まだ力をためている`],
+  high: [(x) => `${x}がとばす！ 最後までもつか`, (x) => `先頭は${x}。ペースが速い！ うしろにもチャンス`],
+};
+/** ためた力で伸びる（直線。自分のカモだけ。D327）。 */
+export const TALK_SPURT: readonly ((name: string) => string)[] = [(x) => `${x}、ためた力で、ぐんと伸びる！`];
+
 /** 前がふさがって外へ。 */
 export const TALK_BOXED: readonly ((name: string) => string)[] = [
   (x) => `${x}、前がふさがって、外へ持ち出した！`,
@@ -115,3 +135,55 @@ export const TALK_GOAL: Record<'close' | 'normal' | 'big', readonly ((name: stri
   normal: [(x) => `${x}、1着でゴール！`, (x) => `${x}、そのまま1着でゴール！`, (x) => `${x}、先頭でゴールイン！`],
   big: [(x) => `${x}、ぶっちぎりの1着！`, (x) => `${x}、独走で1着ゴール！`],
 };
+
+/** 好位から前へ（自分のカモが、作戦どおりに好位から動くとき）。 */
+export const TALK_KOUI: readonly ((name: string) => string)[] = [(x) => `${x}、好位から抜け出しにかかる！`];
+
+// ここから下は、直線で、そのときの順位を見て言う行（D459。duckcast.ts）
+
+/** まとめてかわした（名前・抜いた数・いまの着順）。 */
+export const TALK_SURGE: readonly ((name: string, n: number, place: number) => string)[] = [
+  (x, n, p) => (p === 1 ? `${x}、${n}羽まとめてかわして先頭！` : `${x}、${n}羽まとめてかわして${p}番手！`),
+  (x, n, p) => (p === 1 ? `${x}、${n}羽ごぼう抜きで先頭！` : `${x}、${n}羽ごぼう抜き！ いま${p}番手！`),
+];
+/** うしろから一気に先頭へ。 */
+export const TALK_LEAP: readonly ((name: string) => string)[] = [(x) => `${x}、うしろから一気に先頭へ！`, (x) => `${x}が来た！ 一気に先頭！`];
+/** ほかのカモが、うしろから上がってきた。 */
+export const TALK_RISE: readonly ((name: string) => string)[] = [(x) => `${x}、うしろからぐんぐん来た！`, (x) => `うしろから${x}！ すごい勢い！`];
+/** 自分のカモが下がった（自分のカモ・かわしたカモ）。着順の数は言わない（出るまでのあいだに順位が変わると、順位の帯と食いちがう）。 */
+export const TALK_DROP: readonly ((name: string, rival: string) => string)[] = [
+  (x, a) => `${x}、${a}にかわされた……`,
+  (x, a) => `${a}が来た！ ${x}は下がっていく……`,
+];
+/** 先頭にいた自分のカモが、かわされた（自分のカモ・かわしたカモ）。 */
+export const TALK_PASSED: readonly ((name: string, lead: string) => string)[] = [
+  (x, a) => `${x}、${a}にかわされた！ 食い下がれ！`,
+  (x, a) => `${x}、${a}にかわされた！ まだ終わらない！`,
+];
+/** 2番手が差をつめて、並んだ（先頭・2番手）。 */
+export const TALK_DUEL: readonly ((lead: string, second: string) => string)[] = [(a, b) => `${b}が、${a}に並んだ！`];
+/** 先頭の2羽が、並んだまま競り合う。 */
+export const TALK_SIDE: readonly ((lead: string, second: string) => string)[] = [(a, b) => `${a}と${b}、びっしり競り合う！`];
+/** 2番手が差をつめている（2番手・先頭）。 */
+export const TALK_CLOSE_IN: readonly ((second: string, lead: string) => string)[] = [
+  (b, a) => `${b}、先頭の${a}に迫る！`,
+  (b, a) => `先頭は${a}！ ${b}が差をつめる！`,
+];
+/** 自分のカモが先頭のまま。 */
+export const TALK_HOLD: readonly ((name: string) => string)[] = [(x) => `${x}、先頭のまま直線！`, (x) => `${x}、まだ先頭！ ゆずらない！`];
+/** 自分のカモが前を追う（順位の数は言わない。字が残るうちに順位が変わり、「いま3番手！」のまま5番手になっていた）。 */
+export const TALK_PUSH: readonly ((name: string) => string)[] = [(x) => `${x}、前を追う！`, (x) => `${x}、ここから伸びるか！`];
+/** 先頭が離れている。 */
+export const TALK_FRONT: readonly ((name: string) => string)[] = [(x) => `先頭は${x}！ このまま行くか！`, (x) => `先頭は${x}！ 前に出て、とばす！`];
+/** 自分のカモの着順を「！」で言う、いちばん下の着順。 */
+const PROUD_PLACE = 3;
+/** 自分のカモが1着でなく、ゴールの線を越えた（名前・着順）。 */
+export const TALK_OWN_GOAL = (name: string, place: number): string => `${name}、${String(place)}着でゴール${place <= PROUD_PLACE ? '！' : ''}`;
+/** 自分のカモが勝った（goal は、1着のゴールの行）。 */
+export const TALK_MY_WIN = (goal: string): string => `やった！ ${goal}`;
+/** 写真判定を待つあいだ（争っている2羽の番号）。番号の順に言い、どちらが勝ったかは、まだ言わない。 */
+export const TALK_PHOTO = (lanes: readonly number[]): string =>
+  `${lanes
+    .toSorted((a, b) => a - b)
+    .map((lane) => `${String(lane)}番か`)
+    .join('、')}……！`;

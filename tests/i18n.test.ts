@@ -29,6 +29,8 @@ describe('英語の辞書', () => {
     // 出走前の使いどきの文（D360）は src/web/duck/preptip.ts、出走前のようすの1行（D363）は status.ts、引退の決まりの文（D377）は retire-view.ts、明日の卵の欄（D387）は tomorrow-view.ts に分けた
     const src = [
       'main.ts',
+      'ending-view.ts',
+      'race-screen.ts',
       'preptip.ts',
       'status.ts',
       'retire-view.ts',
@@ -62,6 +64,7 @@ describe('英語の辞書', () => {
 
   it('3枚の札と巣の卵の文（D396・D397。表にまとめた言葉も）が、すべて辞書にある', () => {
     const words = [
+      'ending-view.ts',
       'plan-view.ts',
       'nest-view.ts',
       'reason-view.ts',

@@ -7,7 +7,8 @@ import { guide } from './bar-view.ts';
 import { captionHtml } from './caption.ts';
 import { courseBar } from './goal-view.ts';
 import { lang, t as tr } from './i18n.ts';
-import { ordinal } from './trx.ts';
+import { laneChip } from './lane-chip.ts';
+import { ordinal } from './trx-words.ts';
 import { LANE_H_MAX, LANE_TOP, LANES_MIN, VIEW_H } from './race-view.ts';
 
 /** 「レースを見よう」の案内を出す、はじめの戦数（1羽ごとに数える。見物は 0 戦なので、いつも出る。ボタンと同じ話なので、1戦目だけ。D454）。 */
@@ -34,8 +35,43 @@ export function meLabel(at: number, races: number): string {
   return at === 0 ? tr('先頭') : tr('{n}番手', { n: lang === 'en' ? ordinal(at + 1) : at + 1 });
 }
 
-/** その言葉の札（HTML）。 */
-export const meTag = (at: number, races: number): string => `<span class="you dot nobr">${meLabel(at, races)}</span>`;
+/** その言葉の札（HTML）。ゴールしたら、着順に変える（D459。辛口レビューの「負けた瞬間が分からない」）。 */
+export function meTag(at: number, races: number, done = false): string {
+  const words = done ? tr('{n}着', { n: lang === 'en' ? ordinal(at + 1) : at + 1 }) : meLabel(at, races);
+  return `<span class="you dot nobr${done ? ' done' : ''}">${words}</span>`;
+}
+
+/** 写真判定の札の中身（争っている2羽の番号つき。D459）。番号の順に並べ、どちらが勝ったかは、まだ言わない。 */
+export const photoHtml = (lanes: readonly number[]): string =>
+  `${tr('写真判定')}${lanes
+    .toSorted((a, b) => a - b)
+    .map((lane) => laneChip(lane))
+    .join('')}`;
+
+/** 順位の帯に並べる1羽。 */
+interface Chip {
+  lane: number;
+  isPlayer?: boolean;
+}
+/** 順位の帯（HTML）。order は前から順の添字。photo（写真判定で争っている2羽）があれば、その2羽を番号の順に置き、「先頭」などの言葉を消す（答えを見せて「どっちだ」と聞いていた。D459）。 */
+export function orderHtml(order: readonly number[], field: readonly Chip[], state: { races: number; done: boolean; photo: readonly number[] | null }): string {
+  const { races, done, photo } = state;
+  const even = photo?.toSorted((a, b) => field[a]!.lane - field[b]!.lane) ?? [];
+  const row = [...even, ...order.filter((i) => !even.includes(i))];
+  const word = (at: number): string => (photo ? `<span class="you dot nobr">${tr('判定中')}</span>` : meTag(at, races, done));
+  return row
+    .map((i, at) => {
+      const { lane, isPlayer = false } = field[i]!;
+      return `<span class="ochip ${isPlayer ? 'mine' : ''}">${laneChip(lane)}${isPlayer ? word(at) : ''}</span>`;
+    })
+    .join('');
+}
+
+/** 自分のカモが、絵の上半分にいるか（mine は絵が canvas に書いた「x,y」、height は絵の高さ。どちらもドット）。大きな字を、反対側に出すため。 */
+export function mineIsHigh(mine: string | undefined, height: number): boolean {
+  const y = Number(mine?.split(',', 2)[1]);
+  return y < height / 2;
+}
 
 /** 速さのボタンの言葉（いま2倍で見ていれば、ふつうに戻す）。 */
 export const speedLabel = (fast: boolean): string => (fast ? tr('ふつうの速さ') : tr('2倍で見る'));

@@ -56,6 +56,7 @@ import {
 import { ranInstead, sectionRanks, type Clues } from './duckmemo.ts';
 import { sideClue } from './ducklean.ts';
 import { cupWinHead } from './duckcup.ts';
+import { bestSections } from './duckanswer.ts';
 import { bestWinHead, honorHead, MAIDEN_HEAD } from './duckhead.ts';
 import { isPlanned } from './duckplan.ts';
 import type { Plan } from './duckplanrules.ts';
@@ -338,9 +339,8 @@ export function validQuiz(x: unknown): x is QuizAnswer {
 /** 読み当ての当たった数（0〜3）。 */
 export function quizHits(c: Career, q: QuizAnswer): number {
   const a = c.ability;
-  // いちばん得意な区間が同点で並んでいたら、どれを答えても当たり（同点を陸に寄せない）
-  const top = Math.max(...SECTIONS.map((x) => a[x]));
-  return (a[q.section] === top ? 1 : 0) + (q.weather === a.weather ? 1 : 0) + (q.trait === a.quirk || q.trait === a.quirk2 ? 1 : 0);
+  // いちばん得意な区間が並んでいたら、どれを答えても当たり
+  return (bestSections(a).includes(q.section) ? 1 : 0) + (q.weather === a.weather ? 1 : 0) + (q.trait === a.quirk || q.trait === a.quirk2 ? 1 : 0);
 }
 
 /** 引退カードのひとことを決める線（戦数・着順・回数）。 */

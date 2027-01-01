@@ -175,6 +175,19 @@ export function earnedTitles(s: TitleStats): string[] {
   return TITLES.filter((t) => meetsTitle(t, s)).map((t) => t.id);
 }
 
+/** 誇れる順の実績（大きな勝ちから）。解除した人の割合が同じとき、知らせの見出しはこの順で選ぶ（D459）。 */
+const PRIDE: readonly string[] = ['bothcups', 'cup1', 'derby1', 'g1run3', 'g1run2', 'upg1', 'g1win', 'honmei1', 'graded1', 'streak4', 'up1'];
+
+/** 誇れる順の番号（小さいほど誇れる。大きな勝ちでなければ、表であとのものから）。 */
+const prideOf = (id: string): number => (PRIDE.includes(id) ? PRIDE.indexOf(id) : PRIDE.length + TITLES.length - TITLES.findIndex((t) => t.id === id));
+
+/** いくつも解除したときの見出しにする、いちばん誇れる実績: 解除した人の割合が少ないもの。同じなら大きな勝ち、それもなければ、表であとのもの。 */
+export function proudest<T extends { id: string; rate: number }>(fresh: readonly T[]): T {
+  // 割合 0 は、まだだれの数も入っていない（珍しいのではない）
+  const rate = (title: T): number => title.rate || Infinity;
+  return fresh.toSorted((a, b) => (rate(a) === rate(b) ? prideOf(a.id) - prideOf(b.id) : rate(a) - rate(b)))[0]!;
+}
+
 /** id から称号（なければ undefined）。 */
 export const titleById = (id: string): TitleDef | undefined => TITLES.find((t) => t.id === id);
 

@@ -20,6 +20,8 @@ const WIDTHS = [
   { width: 390, from: 0x4_58_00_00_00 },
   { width: 320, from: 0x4_59_00_00_00 },
 ] as const;
+/** どの幅でも大敗しなかったときに、ほかのカモで試す番号（人のカモが相手に入ると、着順が変わる）。 */
+const MORE = [0x4_5a_00_00_00, 0x4_5b_00_00_00, 0x4_5c_00_00_00, 0x4_5d_00_00_00, 0x4_5e_00_00_00, 0x4_5f_00_00_00];
 
 /** G1 にまだ何度か挑める、G1 のクラスのカモか。 */
 const canDare = (c: Career): boolean => c.stage === 'kessho' && (g1TriesLeft(c) ?? 0) > 1;
@@ -50,7 +52,7 @@ async function riskyCards(browser: Browser, day: string, { width, from }: (typeo
 }
 
 /** G1 に挑んだあと: 大敗なら、続きに数えないと言う（大敗だったかを返す。人のカモが相手に入ると、前もって計算した着順から変わることがある）。 */
-async function daredLoss(browser: Browser, day: string, { width, from }: (typeof WIDTHS)[number]): Promise<boolean> {
+async function daredLoss(browser: Browser, day: string, { width, from }: { width: number; from: number }): Promise<boolean> {
   const duck = await find(day, from, RACES, (c, key) => {
     const after = canDare(c) && retireRisk(c) === null ? play(c, key, ['up'], 'jizai') : null;
     return after !== null && (after.career.races.at(-1)?.place ?? 0) >= GRADED_WINNER_OUT_PLACE && retireRisk(after.career) === null;
@@ -77,11 +79,15 @@ async function daredLoss(browser: Browser, day: string, { width, from }: (typeof
 /** 版35の日の通し。 */
 export async function dareFlow(browser: Browser): Promise<void> {
   const day = await toRules(DARE_RULES);
-  const bad: boolean[] = [];
+  let lost = false;
   for (const way of WIDTHS) {
     await riskyCards(browser, day, way);
-    bad.push(await daredLoss(browser, day, way));
+    if (await daredLoss(browser, day, way)) lost = true;
   }
-  assert.ok(bad.includes(true), 'どの幅でも大敗しなかったので、数えないと言うところを確かめていない');
+  for (const from of MORE) {
+    if (lost) break;
+    lost = await daredLoss(browser, day, { width: WIDTHS[0].width, from });
+  }
+  assert.ok(lost, 'どのカモも大敗しなかったので、数えないと言うところを確かめていない');
   say('版35: 格上と G1 に挑んだ負けは、負けの続きに数えない（D458）');
 }

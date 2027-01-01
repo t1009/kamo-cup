@@ -34,7 +34,7 @@ export type StageShot =
   | { kind: 'train'; section: 'run' | 'swim' | 'fly'; mate?: number }
   | { kind: 'eat'; mood: Mood; food: Food }
   | { kind: 'lanes'; lane: number; rivals: readonly StageRival[]; mine: number; walk?: Walk; tired?: number }
-  | { kind: 'end'; sky: EndSky; tired?: number };
+  | { kind: 'end'; sky: EndSky; tired?: number; joy?: boolean };
 
 /** カモの絵の1辺（ドット）。 */
 const BIRD = 16;
@@ -47,7 +47,7 @@ const FOOT = 8;
 const BITES = 5;
 /** 雲の高さ: 晴れの日と、曇りの日。 */
 const FEW_CLOUDS = [3, 20, 14];
-const MANY_CLOUDS = [3, 20, 14, 8, 2];
+const MANY_CLOUDS = [3, 0, 2, 1, 3];
 /** 負けたときの空の色。 */
 const SKIES = { dusk: 'orange', cloud: 'stone', rain: 'dusk' } as const;
 
@@ -231,25 +231,29 @@ function drawWon(r: Raster, look: number, seconds: number): void {
 }
 
 /** 負け: 夕焼け（惜しい）・曇り（ふつう）・雨（大きく離された）の牧場。 */
-function drawLost(r: Raster, look: number, { sky, tired }: { sky: Exclude<EndSky, 'won'>; tired: number }, seconds: number): void {
+function drawLost(r: Raster, look: number, { sky, tired, joy }: { sky: Exclude<EndSky, 'won'>; tired: number; joy: boolean }, seconds: number): void {
   const floor = r.h - GROUND;
   r.rect(0, 0, r.w, r.h, SKIES[sky]);
   if (sky === 'dusk') {
-    // 沈む夕日と、横にのびる雲
-    r.rect(0, 0, r.w, Math.round(floor * 0.35), 'rose');
+    // 上から、暮れはじめ・だいだい・もも色。くちばし（だいだい）のうしろは、もも色（同じ色の空に溶けて、くちばしが消えていた。D459）。沈む夕日と、横にのびる雲
+    r.rect(0, 0, r.w, Math.round(floor * 0.2), 'dusk');
+    r.rect(0, Math.round(floor * 0.45), r.w, r.h, 'rose');
     const [x, y] = [r.w - 34, floor - 22];
     for (let k = 0; k < 18; k++) {
       const half = Math.round(Math.sqrt(81 - (k - 8.5) ** 2));
       r.rect(x - half, y + k, half * 2, 1, 'yellow');
     }
-    for (let k = 0; k < 4; k++) r.rect(wrap(k * 67 - seconds * 2, r.w), 8 + k * 7, 26 - k * 4, 2, 'cream');
+    for (let k = 0; k < 4; k++) r.rect(wrap(k * 67 - seconds * 2, r.w), 8 + k * 7, 26 - k * 4, 2, 'rose');
   }
   if (sky === 'cloud') drawClouds(r, MANY_CLOUDS, seconds * 3 - 24);
   meadow(r, floor, 'moss');
   fence(r, floor);
   if (sky === 'rain') for (let k = 0; k < r.w / 4; k++) r.rect((k * 47) % r.w, (k * 29 + Math.floor(seconds * 90)) % r.h, 1, 4, 'sky');
   const faces: Record<typeof sky, readonly [Frame, Frame]> = { dusk: ['run1', 'smile'], cloud: ['run1', 'droopy'], rain: ['sad', 'droopy'] };
-  drawBird(r, { look, frame: faces[sky][beatOf(seconds, 1.5) ? 1 : 0] }, 8, heroTop(r), heroScale(r));
+  // お別れで、いちばんの勝ちを思い出すあいだは、跳ねる（D459）
+  const beat = beatOf(seconds, joy ? 5 : 1.5) as 0 | 1;
+  const poses = joy ? (['smile', 'joy'] as const) : faces[sky];
+  drawBird(r, { look, frame: poses[beat] }, 8, heroTop(r) - (joy ? beat * 3 : 0), heroScale(r));
   tiredMarks(r, [8, heroTop(r), heroScale(r)], tired, seconds);
 }
 
@@ -261,6 +265,6 @@ export function drawStage(r: Raster, shot: StageShot, look: number, seconds: num
   if (shot.kind === 'lanes') return drawLanes(r, look, shot, seconds);
   if (shot.kind !== 'end') return r;
   if (shot.sky === 'won') drawWon(r, look, seconds);
-  else drawLost(r, look, { sky: shot.sky, tired: shot.tired ?? 0 }, seconds);
+  else drawLost(r, look, { sky: shot.sky, tired: shot.tired ?? 0, joy: shot.joy ?? false }, seconds);
   return r;
 }

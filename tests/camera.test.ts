@@ -3,7 +3,7 @@
  * いつ・だれに寄るかの決まりと、寄り方（見ているカモの場所を動かさずに、その場で1段だけ大きくする）。
  */
 import { describe, expect, it } from 'vitest';
-import { closeUp, director, GOAL_HOLD_MS, SHOT_MS } from '../src/web/duck/camera.ts';
+import { closeUp, director, SHOT_MS } from '../src/web/duck/camera.ts';
 
 /** 自分のカモの添字と、勝ったカモの添字。 */
 const MINE = 2;
@@ -32,49 +32,38 @@ describe('中継のカメラ（いつ寄るか）', () => {
     expect(camera.look(9000)).toBeNull();
   });
 
-  it('1着がゴールしても、自分のカモが走っているあいだは引きの絵。ゴールして少ししたら、勝ったカモに1回だけ寄る', () => {
+  it('よその子が勝ったら、ゴールのあとも寄らない（D459。止まったカモが全員見える引きの絵のまま。寄ると、自分のカモが絵の外に切れた）', () => {
     const camera = director(MINE);
-    camera.goal(WINNER, 9000, false, true);
-    expect(camera.look(9000)).toBeNull();
-    camera.goal(WINNER, 9500, true, true);
-    expect(camera.look(9500), '自分のゴールの瞬間は、まだ引きの絵').toBeNull();
-    const cut = 9500 + GOAL_HOLD_MS;
-    camera.goal(WINNER, cut, true, true);
-    expect(camera.look(cut)).toEqual({ i: WINNER, kind: 'winner' });
-    camera.goal(WINNER, cut + SHOT_MS.winner, true, true);
-    expect(camera.look(cut + SHOT_MS.winner)).toBeNull();
+    for (const now of [9000, 9500, 12_000]) {
+      camera.goal(WINNER, now, true);
+      expect(camera.look(now)).toBeNull();
+    }
   });
 
-  it('自分のゴールを待つあいだに、勝ったカモが絵の外へ出たら寄らない（そのあとも寄らない）', () => {
-    const camera = director(MINE);
-    camera.goal(WINNER, 9000, true, true);
-    const cut = 9000 + GOAL_HOLD_MS;
-    camera.goal(WINNER, cut, true, false);
-    expect(camera.look(cut)).toBeNull();
-    camera.goal(WINNER, cut + 100, true, true);
-    expect(camera.look(cut + 100)).toBeNull();
-  });
-
-  it('ゴール前にもう寄っていたら、ゴールのあとは寄らない', () => {
-    const camera = director(MINE);
-    camera.closeFinish();
-    camera.goal(WINNER, 9000, true, true);
-    camera.goal(WINNER, 9000 + GOAL_HOLD_MS, true, true);
-    expect(camera.look(9000 + GOAL_HOLD_MS)).toBeNull();
+  it('勝ったカモがもう絵の外なら寄らない。ゴール前にもう寄っていても寄らない', () => {
+    const away = director(WINNER);
+    away.goal(WINNER, 9000, false);
+    away.goal(WINNER, 9100, true);
+    expect(away.look(9100)).toBeNull();
+    const close = director(WINNER);
+    close.closeFinish();
+    close.goal(WINNER, 9000, true);
+    expect(close.look(9000)).toBeNull();
   });
 
   it('自分が1着か、見物のレースなら、すぐに勝ったカモに寄る', () => {
     for (const mine of [WINNER, -1]) {
       const camera = director(mine);
-      camera.goal(WINNER, 9000, true, true);
+      camera.goal(WINNER, 9000, true);
       expect(camera.look(9000)).toEqual({ i: WINNER, kind: 'winner' });
+      expect(camera.look(9000 + SHOT_MS.winner)).toBeNull();
     }
   });
 
   it('1着がゴールしたら、残っていた寄りをやめる', () => {
     const camera = director(MINE);
     camera.mishap(8000, 0.79);
-    camera.goal(WINNER, 8100, false, true);
+    camera.goal(WINNER, 8100, true);
     expect(camera.look(8100)).toBeNull();
     camera.mishap(8200, 0.5);
     expect(camera.look(8200)).toBeNull();

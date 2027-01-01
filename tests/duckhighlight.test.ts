@@ -37,7 +37,13 @@ describe('レースの見せ場（D229）', () => {
   it('自分のカモが KAMO CUP を勝つと「KAMO CUP 優勝」（大逆転より先）', () => {
     const r = race([COMEBACK_AT, 0.65, 0.6, 0.55, 0.5, 0.45], [4, 0, 1, 2, 3, 5]);
     expect(raceHighlight(r, 4, true)).toBe('kamocup');
-    expect(raceHighlight(r, 1, true)).toBe('comeback');
+  });
+
+  it('自分のカモが出ているレースでは、よその子の大逆転は出さない（D459。辛口レビューの「うちの子かと思ったら、知らない6番。ぬか喜び」）', () => {
+    const r = race([COMEBACK_AT, 0.65, 0.6, 0.55, 0.5, 0.45], [4, 0, 1, 2, 3, 5]);
+    expect(raceHighlight(r, 1, true)).toBeNull();
+    expect(raceHighlight(r, 1, false)).toBeNull();
+    expect(raceHighlight(r, 4, false)).toBe('comeback');
   });
 
   it('位置の記録がないレースは、見せ場なし（KAMO CUP 優勝はある）', () => {

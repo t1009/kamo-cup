@@ -153,7 +153,7 @@ const VARIANTS: Readonly<Record<string, readonly string[]>> = {
   [FACT.upForm]: ['今日の出来のよさで、力の差をうめた'],
   [FACT.upFlow]: ['力の差があっても、よくねばった'],
   [FACT.lackBoth]: ['力も今日の出来も、まわりに届かなかった'],
-  [FACT.lackPower]: ['まわりのカモのほうが、力が上だった', 'このクラスで勝つには、もうひと伸びほしい'],
+  [FACT.lackPower]: ['まわりのカモのほうが、力が上だった', '力の差を、うめきれなかった'],
   [FACT.lackForm]: ['力はあるのに、今日は運が向かなかった', '実力を出しきれない日だった'],
   [FACT.badForm]: ['今日は運が向かなかった', '今日は、かみ合わない日だった'],
   [FACT.lackLuck]: ['勝っていてもおかしくない力だった', '力は負けていない。次こそ'],

@@ -177,11 +177,12 @@ try {
       await next.click();
       await page.waitForTimeout(300);
     }
-    // 引退の場面（D238。読み当ての前に1画面）。撮って、読み当てへ
-    if (await page.$('[data-farewell-go]')) {
+    // お別れの場面（D459。読み当ての前）。撮って、読み当てへ
+    if (await page.$('[data-ending]')) {
+      await page.click('[data-end-skip]');
       await page.waitForTimeout(300);
       await shot('d12c-farewell');
-      await page.click('[data-farewell-go]');
+      await page.click('[data-end-next]');
       await page.waitForTimeout(300);
     }
     // 引退の前の読み当て

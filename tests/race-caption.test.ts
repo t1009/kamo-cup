@@ -22,7 +22,10 @@ describe('1行の実況', () => {
   });
 
   it('ほかのカモのハプニングと、自分のカモのふつうの行は、順番を待つ', () => {
-    expect(talkItem({ ...event, hap: 'trip' }, { mine: false, quiet: false, goal: false }).first).toBe(false);
+    const other = talkItem({ ...event, hap: 'trip' }, { mine: false, quiet: false, goal: false });
+    expect(other.first).toBe(false);
+    // ほかのカモのハプニングは、遅れたら出さない（D459。2秒前のパンくずの話をしていて、目の前の転倒を言えなかった）
+    expect(other.key).toBe(false);
     expect(talkItem(event, { mine: true, quiet: false, goal: false }).first).toBe(false);
   });
 

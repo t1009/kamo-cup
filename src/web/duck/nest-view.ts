@@ -55,7 +55,12 @@ const STAR_POWER: Record<Stars, string> = {
 /** 引退したあとの「水の卵が巣に入りました」の欄（D408。次の卵ですぐ使える）。 */
 export function nestGainHtml(c: Career, nextStreak: number, duckPicture: string): string {
   const egg = nestEggOf(0, c);
-  const text = `${starsHtml(egg.stars)} ${tr('{s}がいちばん得意なカモが、かならず生まれます。{power}', { s: tr(SECTION_LABEL[egg.section]), power: tr(STAR_POWER[egg.stars]) })}`;
+  const sure = tr('{s}がいちばん得意なカモが、かならず生まれます。{power}', {
+    s: tr(SECTION_LABEL[egg.section]),
+    power: egg.stars === 0 ? '' : tr(STAR_POWER[egg.stars]),
+  });
+  // 星のない卵では、灰色の星と「重賞を勝つと」を見せない（もらった形見に、足りないものを説明していた。D459）
+  const text = egg.stars === 0 ? sure.trim() : `${starsHtml(egg.stars)} ${sure}`;
   return `<section class="frame tomorrow-egg" data-tomorrow data-nest-gain="${egg.section}"><div class="tomorrow-pic">${duckPicture}${px(eggSprite(egg), EGG_SCALE)}</div><div>
     <b class="dot">${tr('{egg}が巣に入りました', { egg: eggName(egg) })}</b>
     <div class="small hit">${tr('次の卵を割るとき、すぐ使えます')}</div>

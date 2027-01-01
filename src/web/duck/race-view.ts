@@ -15,10 +15,12 @@ import { PHOTO_FINISH_TICKS, TICKS_PER_SEC } from '../../core/duckclock.ts';
 import { boundaries, courseLength, kindAt, type Going } from '../../core/duckrace.ts';
 import { withoutWorry } from '../../core/duckwonder.ts';
 import { goalZoomBox } from './zoom.ts';
-import { closeUp, director, type CloseUp, type Shot } from './camera.ts';
+import { closeUp, director, ZOOM_DUCKS, type CloseUp, type Shot } from './camera.ts';
 import { drawTired } from '../../pixel/tired.ts';
 import { AWAKE_SLOW, AWAKE_STOP_MS, drawAura, drawAwakening } from './awake-view.ts';
 import { leaderAhead, overlapNudge } from './race-aid.ts';
+import { afterGoal, endTick, gladHop, photoPause, runOut, STROLL_BEAT } from './race-goal.ts';
+import { drawMark } from './race-mark.ts';
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, laneInk, type Frame } from './look.ts';
 
@@ -46,6 +48,8 @@ export const LANES_MIN = 6;
 /** いちばん外のレーンのカモの高さ（16ドットと、水の区間で下がる分）。 */
 const LAST_LANE = 17;
 const START_X = 40;
+/** 足（つばさ・水かき）を動かす速さ（1 tick に何コマ）。 */
+const BEAT: Record<Section, number> = { run: 3, swim: 1.5, fly: 4 };
 
 /** 絵の高さと、レーンの数から決まる、レーン1つの高さ。いちばん外のカモが、下で切れない高さにする（8羽で足が切れていた。D136）。 */
 export function laneHeight(height: number, lanes: number): number {
@@ -87,13 +91,15 @@ export interface PlayOptions {
   scale?: number;
   /** 再生の速さ（1 = 実時間）。 */
   speed?: () => number;
-  onOrder?: (order: number[], leaderPos: number) => void;
+  /** 順位が変わった・自分のカモがゴールした（mineDone）。 */
+  onOrder?: (order: number[], leaderPos: number, mineDone: boolean) => void;
   /** 先頭の位置（毎フレーム。進み具合の目印用）。 */
   onLeader?: (leaderPos: number) => void;
   /** コースの状態（D161。やや重・重なら、陸に水たまり）。 */
   going?: Going;
   onEvent?: (e: RaceEvent) => void;
-  onPhoto?: (on: boolean) => void;
+  /** 写真判定を始めた（争っている2羽の添字）・終えた（null）。 */
+  onPhoto?: (pair: readonly number[] | null) => void;
   /** 先頭がゴールした（1回だけ。写真判定のあと。見せ場のカットインを出す。D229）。 */
   onGoal?: () => void;
   /** 先頭が画面の右に外れたとき、先頭の添字と自分のカモから何m 先か（外れていなければ null。変わったときだけ。D237）。 */
@@ -178,7 +184,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   /** ゴール前の寄りの、見ている点（争っているカモのまんなか。null は引きの絵）。 */
   let zoom: { x: number; y: number } | null = null;
   /** ゴール前に一度寄ってから離れた（もう寄らない。D232）。 */
-  let zoomOff = false;
+  let zoomOff = n > ZOOM_DUCKS;
   /** いちばん新しいコマで、自分のカモを描いた場所（裏の絵の画素。D341）。 */
   let lastMine: { x: number; y: number } | null = null;
   const meIdx = o.field.findIndex((e) => e.isPlayer);
@@ -187,7 +193,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   cam = camMin;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 中継のカメラ（D419）。動きを減らす設定では切りかえない
-  const camera = o.onShot && !still ? director(meIdx) : null;
+  const camera = o.onShot && !still ? director(meIdx, n) : null;
   let cameraMs = 0;
   let lastTag = '';
   /** 勝ったカモに寄りはじめたときの、横の場所（ドット。寄っているあいだは、カメラがそこに置いたまま追う。寄っていなければ null）。 */
@@ -198,6 +204,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   let raf = 0;
   let pausedUntil = 0;
   let photoShown = false;
+  const pair = o.result.order.slice(0, 2);
+  const pause = photo ? photoPause(pair, meIdx) : 0;
   /** 自分のカモが覚醒する tick（しなければ Infinity）と、時間を止めはじめた時刻（まだなら null）。D418 */
   const awakeFrom = effects.find((ef) => ef.kind === 'awake' && ef.i === meIdx)?.from ?? Infinity;
   let awakeSince: number | null = null;
@@ -209,10 +217,13 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   let lastOrder = '';
   let lastAhead = '';
 
-  /** その時点の位置（ゴールしたあとも少し進ませる）。 */
+  /** ゴールの線を越えたあとの、足をゆるめて止まるまでの動き（D459）。 */
+  const overTick = endTick(finish, meIdx);
+  const rest = (i: number, t: number) => runOut(t - finish[i]!, o.result.order.indexOf(i), n, PX);
+  /** その時点の位置（ゴールしたあとは、線の先で着順に並んで止まる）。 */
   const posAt = (i: number, t: number): number => {
     const f = finish[i]!;
-    if (t > f) return RACE_LEN + (t - f) * 1.1;
+    if (t > f) return RACE_LEN + rest(i, t).metres;
     // 最初のコマの時刻が、用意した時刻より少し前になることがある（t が負になる）。0 より前は 0 として読む（まれに画面が止まっていた原因）
     const t0 = Math.max(0, Math.min(lastTick, Math.floor(t)));
     const t1 = Math.min(lastTick, t0 + 1);
@@ -486,8 +497,11 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const x = Math.round(START_X + p * PX - cam) - 14;
       let y = latY(ls[i]!) - 1 + nudge[i]!;
       const sec = kindAt(course, Math.min(RACE_LEN - 0.01, p));
-      const beat = Math.floor(t * step * (sec === 'fly' ? 4 : sec === 'run' ? 3 : 1.5) + i) % 2;
-      const frame = `${sec}${beat + 1}` as Frame;
+      const halted = t > finish[i]! && sec !== 'fly' && rest(i, t).halted;
+      const beat = Math.floor(t * step * (halted ? STROLL_BEAT : BEAT[sec]) + i) % 2;
+      const glad = i === champion && t > finish[i]! && (meIdx === -1 || i === meIdx); // 勝ったら跳ねて喜ぶ（D459）
+      const frame = (glad && halted && sec === 'run' ? 'joy' : `${sec}${beat + 1}`) as Frame;
+      if (glad) y -= gladHop(t - finish[i]!);
       if (sec === 'swim') y += 2;
       if (sec === 'fly') y += beat ? -1 : 0;
       // 突風・スリップは少し揺らす
@@ -594,28 +608,17 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         if (ef.kind === 'note') note(x + 12, y - 5, t);
       }
     }
-    // 自分のカモの目印（上下に揺れる黄色い▼。ふちを黒で囲み、どの背景でも見える大きさ）
     const me = mine;
     lastMine = me;
-    if (me) {
-      const ay = me.y - 7 + (Math.floor(t * 3) % 2);
-      const ax = me.x + 9;
-      rect(ax - 5, ay - 1, 11, 1, 'ink');
-      for (let k = 0; k < 5; k++) {
-        rect(ax - 4 + k, ay + k, 9 - k * 2, 1, 'yellow');
-        put(ax - 5 + k, ay + k, 'ink');
-        put(ax + 5 - k, ay + k, 'ink');
-      }
-      put(ax, ay + 5, 'ink');
-    }
+    if (me) drawMark(rect, me, t, n);
     // 画面の左に外れたカモは、枠の色の矢印で知らせる（自分のカモは点滅）
     for (let i = 0; i < n; i++) {
       const x = Math.round(START_X + ps[i]! * PX - cam) - 14;
       if (x > -12) continue;
       const e = o.field[i]!;
       const y = latY(ls[i]!) + 4;
-      const col = LANE_COLOR[e.lane - 1]!;
-      for (let k = 0; k < 4; k++) rect(1 + k, y + 3 - k, 1, k * 2 + 1, col);
+      for (let k = 0; k < 4; k++) rect(1 + k, y + 3 - k, 1, k * 2 + 1, LANE_COLOR[e.lane - 1]!);
+      lanePlate(e.lane, 8, y);
       rect(0, y - 1, 6, 1, 'ink');
       rect(0, y + 7, 6, 1, 'ink');
       if (e.isPlayer && Math.floor(t * 2) % 2 === 0) rect(6, y + 1, 1, 5, 'yellow');
@@ -643,8 +646,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     const at = (i: number) => ({ x: START_X + ps[i]! * PX - cam - BODY.back, y: latY(latAt(i, tick)) + BODY.down });
     // 勝ったカモに寄るのは、まだ絵の中にいるときだけ（先に行ってしまっていたら、引きの絵のまま。急に別の場所を映さない）
     const inView = at(champion).x + BODY.half <= W;
-    if (goalShown) camera?.goal(champion, cameraMs, meIdx === -1 || tick >= finish[meIdx]!, inView);
-    if (goalZoom) camera?.closeFinish();
+    if (goalShown) camera?.goal(champion, cameraMs, inView);
+    if (goalZoom || photo) camera?.closeFinish();
     const shot = camera?.look(cameraMs) ?? null;
     winnerX = shot?.kind === 'winner' ? (winnerX ?? at(champion).x) : null;
     // 1着がゴールしたら、引きの絵のあいだも「1着」の札を出しておく
@@ -667,7 +670,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       // ゴール前はスロー
       const slow = leaderP > RACE_LEN - goalSlowM(RACE_LEN) && tick < firstFinish + 0.5 ? 0.45 : 1;
       // 自分のカモにハプニングがおきたら、はじめの少しのあいだスロー（見のがさないように。D198）
-      const hapSlow = meIdx >= 0 && effects.some((ef) => ef.i === meIdx && HAP_SLOW.has(ef.kind) && tick >= ef.from && tick < ef.from + 8) ? 0.5 : 1;
+      const hapSlow = meIdx !== -1 && effects.some((ef) => ef.i === meIdx && HAP_SLOW.has(ef.kind) && tick >= ef.from && tick < ef.from + 8) ? 0.5 : 1;
       tick += dt * TICKS_PER_SEC * (o.speed?.() ?? 1) * slow * hapSlow * (tick >= awakeFrom && tick < awakeFrom + AWAKE_SLOW.ticks ? AWAKE_SLOW.rate : 1);
       if (awakeSince === null && tick >= awakeFrom) {
         awakeSince = now;
@@ -675,12 +678,12 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         pausedUntil = now + AWAKE_STOP_MS;
         o.onAwake?.();
       }
-      if (photo && !photoShown && tick >= firstFinish) {
+      if (pause > 0 && !photoShown && tick >= firstFinish) {
         photoShown = true;
         tick = firstFinish;
-        pausedUntil = now + 1600;
-        o.onPhoto?.(true);
-        photoTimer = window.setTimeout(() => o.onPhoto?.(false), 1600);
+        pausedUntil = now + pause;
+        o.onPhoto?.(pair);
+        photoTimer = window.setTimeout(() => o.onPhoto?.(null), pause);
       }
       if (!goalShown && tick >= firstFinish && now >= pausedUntil) {
         goalShown = true;
@@ -691,22 +694,22 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     const leaderP = Math.max(...ps);
     // ふだんは先頭を右寄りに映す。自分のカモが後ろで見えなくなりそうなら、自分のカモが左はしに残るまで下がる（差しで控えているときも見える。D100）
     let want = START_X + leaderP * PX - Math.round(W * 0.66);
-    if (meIdx >= 0) want = Math.min(want, START_X + ps[meIdx]! * PX - Math.round(W * 0.24));
-    const target = Math.max(camMin, Math.min(FINISH_X + 60 - W, want));
+    if (meIdx !== -1) want = Math.min(want, START_X + ps[meIdx]! * PX - Math.round(W * 0.24));
+    const target = Math.max(camMin, Math.min(FINISH_X + (tick > firstFinish ? afterGoal(W) : 60) - W, want));
     // 勝ったカモに寄っているあいだは、画面の同じ場所に置いたまま追う（だれもいない走路を映さない。D419）
     if (winnerX === null) cam += (target - cam) * 0.2;
     else cam = START_X + ps[champion]! * PX - BODY.back - winnerX;
     // ゴール前に寄る。ゴールのあと少しして引きの絵に戻す。
     // 自分のカモが3着以内で競っているときだけ寄る。後ろにいるときは引きのまま（自分のカモが見えるように）。見物のレースは先頭に寄る
     const byPos = [...ps.keys()].sort((a, b) => ps[b]! - ps[a]!);
-    const myRank = meIdx >= 0 ? byPos.indexOf(meIdx) : -1;
-    const stretch = leaderP > RACE_LEN * 0.92 && tick < firstFinish + 5 && (meIdx < 0 || myRank <= 2);
+    const myRank = byPos.indexOf(meIdx);
+    const stretch = leaderP > RACE_LEN * 0.92 && tick < firstFinish + 5 && (meIdx === -1 || myRank <= 2);
     if (stretch) {
       const sx = (i: number) => START_X + Math.min(ps[i]!, RACE_LEN + 4) * PX - cam - BODY.back;
       const sy = (i: number) => latY(latAt(i, tick)) + BODY.down;
       // 先頭と横に近いカモ（ゴールを争っているカモ）の全員が枠に入るときだけ寄る（D232。持ち主の「内と外で大きく分かれたときが、わかりにくい」）。
       // 入らない（内と外に分かれた）・争う相手がいない・自分のカモが争いの外のときは、寄らない（引きの絵のまま、全員が見える）
-      const main = meIdx >= 0 ? meIdx : byPos[0]!;
+      const main = meIdx === -1 ? byPos[0]! : meIdx;
       const pts = ps.map((_, i) => ({ x: sx(i), y: sy(i) }));
       const box = zoomOff ? null : goalZoomBox(pts, byPos, main, W / 2 - ZOOM_MARGIN_X, H / 2 - ZOOM_MARGIN_Y);
       // 一度寄ってから離れたら、そのレースはもう寄らない（枠のふちで、寄ったり離れたりをくり返さないように）
@@ -723,12 +726,12 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     drawObstacles(tick);
     if (tick > 0 && tick < firstFinish) drawStreaks(leaderP);
     drawDucks(tick);
-    if (!confetti && tick >= firstFinish) {
+    if (!confetti && goalShown) {
       confetti = true;
       for (let k = 0; k < 40; k++) {
         particles.push({
           x: FINISH_X + (hash2(k, 30) - 0.5) * 30,
-          y: 2 + hash2(k, 31) * 10,
+          y: latY(latAt(champion, tick)) + hash2(k, 31) * 10,
           vx: (hash2(k, 32) - 0.5) * 1.4,
           vy: -0.4 - hash2(k, 33),
           life: 40 + k,
@@ -760,10 +763,11 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       return ps[b]! - ps[a]!;
     });
     // 順位の欄は、順位が変わったときだけ書き直す（毎フレーム作り直すとスマホで重い）
-    const key = order.join(',');
+    const mineDone = goalShown && meIdx !== -1 && finish[meIdx]! <= tick;
+    const key = `${order.join(',')}${mineDone ? '!' : ''}`;
     if (key !== lastOrder) {
       lastOrder = key;
-      o.onOrder?.(order, leaderP);
+      o.onOrder?.(order, leaderP, mineDone);
     }
     o.onLeader?.(leaderP);
     // 先頭が画面の右に外れたら知らせる（D237。持ち主の「大差がついているときって、先頭が見えない」。カメラは自分のカモを映すまま）
@@ -780,7 +784,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       if (ev.i === meIdx && ev.tick > 0 && ev.hap !== undefined) camera?.mishap(cameraMs, leaderP / RACE_LEN);
       o.onEvent?.(ev);
     }
-    if (!ended && tick >= Math.max(...finish) + 6) {
+    if (!ended && tick >= overTick) {
       ended = true;
       o.onEnd?.();
     }

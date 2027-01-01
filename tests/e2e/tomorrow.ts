@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
+import { answerQuiz, sayGoodbye } from './farewell.ts';
 import { hatch } from './first-visit.ts';
 import { BASE, launchBrowser, menuClick, noOverflow, say, toNextMorning } from './kit.ts';
 
@@ -73,12 +74,8 @@ export async function quitMorningFlow(width: number): Promise<void> {
   // 開き直しても、読み当てはまだできる
   await page.reload();
   await page.click('[data-read-later]', { timeout: 30_000 });
-  await page.click('[data-qs="run"]');
-  await page.click('[data-qw="hare"]');
-  await page.locator('[data-qt]').first().click();
-  await page.click('[data-answer]');
-  await page.click('[data-end-skip]', { timeout: 10_000 }).catch(() => null);
-  await page.click('[data-end-next]', { timeout: 30_000 });
+  await sayGoodbye(page, width);
+  await answerQuiz(page, width);
   await page.click('[data-home]', { timeout: 30_000 });
   // 答えたら、今日の卵へ。もう昨日のカモの1行は出ない
   await page.waitForSelector('[data-egg]');

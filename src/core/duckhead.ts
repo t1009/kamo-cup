@@ -35,6 +35,9 @@ export function honorHead(head: string, races: readonly HeadRace[]): string {
   return bestWinHead(races) ?? `${placed[1]!} 出走`;
 }
 
+/** 引退カードとお別れの見出し（D459）: G1 を勝ったカモは、最後の大舞台で負けても（2着・3着でも）「G1 優勝」。端末のカードと、シェア先の絵で、同じものを使う。 */
+export const crownHead = (head: string, races: readonly HeadRace[]): string => (bestWinHead(races) === 'G1 優勝' && !head.endsWith('優勝') ? 'G1 優勝' : head);
+
 /** サーバーに残っている記録（見出しと、着順の帯の JSON）から、見せる見出しを作る。 */
 export const storedHead = (run: { head: string; strip: string }): string => honorHead(run.head, JSON.parse(run.strip) as HeadRace[]);
 

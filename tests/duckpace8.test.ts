@@ -21,9 +21,12 @@ import {
   type Section,
   type Tactic,
 } from '../src/core/duckrace.ts';
+import { TALK_SPURT } from '../src/core/ducktalk.ts';
 
 const FRONT: readonly Tactic[] = ['oonige', 'nige', 'senko'];
 const BACK: readonly Tactic[] = ['sashi', 'oikomi'];
+/** ためた脚で伸びるときの実況（名前のあと。D459 で、やさしい言葉に変えた）。 */
+const SPURT = TALK_SPURT[0]!('');
 
 /** ふつうの出走表（8羽・CPU と同じ作戦の配り方）で n レース走らせて、ペースごとの勝ちと、ゴールの差を数える。 */
 function paceStatsRaw(rules: number, n: number) {
@@ -321,7 +324,7 @@ function closerStatsRaw(n: number) {
       w.place += place;
       w.left += l;
     });
-    if (res.events.some((ev) => ev.i === 0 && ev.text.includes('末脚'))) spurtTalk++;
+    if (res.events.some((ev) => ev.i === 0 && ev.text.endsWith(SPURT))) spurtTalk++;
     if ((res.walled?.[0] ?? 0) > 0) {
       playerWalled++;
       if (res.events.some((ev) => ev.i === 0 && ev.text.includes('前が壁'))) wallTalk++;
@@ -392,7 +395,7 @@ describe('実況のうそを消す（D330。辛口レビュー第5回の「先�
         isPlayer: i === 0,
       }));
       const res = simulateRace(field, 5000 + k, VARIED_COURSES[k % VARIED_COURSES.length]!, 'hare', true, 'ryo', 8);
-      for (const ev of res.events.filter((e) => e.i === 0 && e.text.includes('末脚'))) {
+      for (const ev of res.events.filter((e) => e.i === 0 && e.text.endsWith(SPURT))) {
         const row = res.track[Math.min(ev.tick, res.track.length - 1)]!;
         const rank = [...row.keys()].sort((a, b) => row[b]! - row[a]!).indexOf(0);
         expect(rank, `レース ${k}`).toBeGreaterThanOrEqual(2);

@@ -54,8 +54,8 @@ export const MATCH_MIN_MS = 1200;
 export const MATCH_ROW_STEP_MS = 260;
 /** 相手がそろってから、次の欄へ進むまでの間（ミリ秒）。 */
 export const MATCH_DONE_PAUSE_MS = 700;
-/** レースがゴールしてから、結果の画面へ進むまでの間（ミリ秒）。 */
-export const RACE_END_PAUSE_MS = 1200;
+/** レースが終わってから、結果の画面へ進むまでの間（ミリ秒）: 勝ったときと、負けたとき（負けたあとの待ち時間は、長く感じる。D459）。 */
+export const RACE_END_PAUSE_MS = { won: 1200, lost: 700 } as const;
 /** 止まった引退カードを見せてから、動くカードを作り始めるまでの間（ミリ秒）。 */
 export const CARD_GIF_DELAY_MS = 50;
 /** ボタンの文字を「作っています…」に描きかえてから、重い処理を始めるまでの間（ミリ秒）。 */
@@ -88,8 +88,11 @@ export function prepWait(planned: boolean, happy = false): PrepWait {
 export const AUTO_GO_DELAY_MS = 900;
 /** pt が増えたときの「+〇」を見せる長さ（ミリ秒。D210）。 */
 export const PT_POP_MS = 1600;
-/** 引退のエンディングの間（ミリ秒。D212）: おつかれさま・戦績の最初のマス・次のマス・思い出の行・答え合わせの1行・肩書きのハンコ。 */
-export const ENDING_MS = { thanks: 1300, firstCell: 700, cell: 240, memory: 700, answer: 850, stamp: 1000 } as const;
+/**
+ * 引退のエンディングの間（ミリ秒。D212・D459）: 答え合わせの1行・おつかれさま・戦績の最初のマス・次のマス（全部で cells まで。20戦走ったカモで待たせない）・
+ * 肩書きのハンコ・思い出の行（1行ずつ読める長さ）・いちばんの勝ちの前後。
+ */
+export const ENDING_MS = { answer: 650, thanks: 1300, firstCell: 900, cell: 240, cells: 2600, stamp: 800, memory: 1000, peak: 1600 } as const;
 /** ひとやすみ（区切りの広告の場所。D223・D254）を見せる長さ（ミリ秒）。コツを読めるように6秒。「次のレースへ」ですぐ進める。 */
 export const AD_PLACEHOLDER_MS = 6000;
 /** 区切りの広告の残り秒を数えなおす間隔（ミリ秒）。 */

@@ -13,6 +13,7 @@ import type { CardAnswer } from '../core/duckanswer.ts';
 import { drawStrip, fitStrip, type StripRace } from './race-strip.ts';
 import { rankWords, type RankWords } from '../core/duckrank.ts';
 import { SPRITES } from '../generated/art.ts';
+import { drawGradeSky, drawStand, drawTallTitle, drawTitle, GRADE_LOOK, gradeOf } from './card-grade.ts';
 import { drawCenter, drawRight, drawShadowed, fitScale, scaleFor } from './text-lay.ts';
 
 /**
@@ -30,10 +31,10 @@ function frameColors(d: KamoCardData): { outer: string; inner: string } {
   return (d.frame ? FRAME_COLORS[d.frame] : undefined) ?? { outer: 'cream', inner: 'dusk' };
 }
 
-/** 舞台の背景（空の色・観客席の点の色）と、雪・星の点をまくか。 */
-function stageStyle(d: KamoCardData): { sky: string; dots: readonly string[]; sprinkle: string | null } {
+/** 舞台の背景（空の色・観客席の点の色）と、雪・星の点をまくか。買った背景がなければ、空の色は勝ちの大きさで決める（sky は null。D459）。 */
+function stageStyle(d: KamoCardData): { sky: string | null; dots: readonly string[]; sprinkle: string | null } {
   const st = d.stage ? STAGE_STYLES[d.stage] : undefined;
-  if (!st) return { sky: 'dusk', dots: ['rose', 'sky', 'cream', 'leaf'], sprinkle: null };
+  if (!st) return { sky: null, dots: GRADE_LOOK[gradeOf(d.races)].dots, sprinkle: null };
   return {
     sky: st.sky,
     dots: st.dots,
@@ -216,7 +217,8 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   const SW = 400;
   const SH = 432;
   const ss = stageStyle(d);
-  r.rect(SX, SY, SW, SH, ss.sky);
+  if (ss.sky === null) drawGradeSky(r, gradeOf(d.races), { x: SX, y: SY, width: SW, height: SH });
+  else r.rect(SX, SY, SW, SH, ss.sky);
   if (ss.sprinkle) sprinkle(r, SX + 8, SY + 80, SW - 16, 160, ss.sprinkle, 8, f, d.stage === 'stage-hoshi' ? 'twinkle' : 'fall');
   // 遠くの観客席（2段の点）
   for (let k = 0; k < (SW - 16) / 16; k++) {
@@ -228,13 +230,11 @@ export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   r.rect(SX, SY + SH - 96, SW, 96, 'moss');
   r.rect(SX, SY + SH - 96, SW, 8, 'leaf');
   for (let k = 0; k < SW / 40; k++) r.rect(SX + 12 + k * 40, SY + SH - 64 + (k % 2) * 20, 8, 8, 'leaf');
-  // 表彰台（木の台。上の縁の色で、優勝は金・勝ち上がりは赤・未勝利は木のまま）
+  // 表彰台（G1 の優勝は金・重賞の勝ちは銀・1勝は銅の縁・勝ちなしは木のまま。D459）
   const PX = SX + 40;
   const PW = SW - 80;
   const PY = SY + SH - 128;
-  r.rect(PX, PY, PW, 48, 'wood');
-  r.rect(PX, PY, PW, 8, d.tone === 'win' ? 'yellow' : d.tone === 'good' ? 'red' : 'bark');
-  r.rect(PX, PY + 40, PW, 8, 'bark');
+  drawStand(r, gradeOf(d.races), { x: PX, y: PY, width: PW, height: 48 }, 8);
   // 勝ったときは紙ふぶき（カモの後ろに。体の上に散ると汚れて見える。D174）
   if (d.tone !== 'bad') {
     const cols = ['yellow', 'rose', 'sky', 'leaf', 'white'];
@@ -272,7 +272,7 @@ function drawChecker(r: Raster, x: number, y: number, width: number, dot: number
 
 /** 表彰台の下の札に、成績（「G1 2着」）を大きく書く。 */
 function drawPlaque(r: Raster, d: KamoCardData, box: { x: number; y: number; width: number; height: number }): void {
-  const ground = d.tone === 'win' ? 'yellow' : d.tone === 'good' ? 'orange' : 'stone';
+  const ground = GRADE_LOOK[gradeOf(d.races)].plaque;
   r.rect(box.x, box.y, box.width, box.height, 'ink');
   r.rect(box.x, box.y + 8, box.width, box.height - 8, ground);
   const text = d.plaque ?? d.head;
@@ -299,11 +299,11 @@ function drawWideFacts(r: Raster, d: KamoCardData, x: number, width: number): vo
   if (races.length > 0) drawStrip(r, races, { x, y: 276, width, height: 110 }, fitStrip(races, width, WIDE_STRIP));
   // 本物のプレイヤーと比べた順位（3人から）があれば、それを大きく。肩書きは、となりに入るときだけ。なければ肩書きを大きく（D211・D316・D342）
   const rank = rankBig(d);
-  const big = rank?.short ?? d.title;
-  const scale = fitScale(big, width - 8, [4, 3, 2]);
-  drawShadowed(r, big, x, 396 + (4 - scale) * 8, ['yellow', 'bark'], scale);
-  const rest = width - textWidth(big) * scale - 24;
-  if (rank && textWidth(d.title) * 2 <= rest) drawRight(r, d.title, x + width, 412, 'cream', 2);
+  if (rank) {
+    const scale = fitScale(rank.short, width - 8, [4, 3, 2]);
+    drawShadowed(r, rank.short, x, 396 + (4 - scale) * 8, ['yellow', 'bark'], scale);
+    if (textWidth(d.title) * 2 <= width - textWidth(rank.short) * scale - 24) drawRight(r, d.title, x + width, 412, 'cream', 2);
+  } else drawTitle(r, d.title, { x, y: 396, width: width - 8 }, gradeOf(d.races));
   if (d.answer) drawAnswer(r, d.answer, d.en ?? false, x, width);
   else drawText(r, footText(d), x, 476, 'white', fitScale(footText(d), width, [3, 2]));
 }
@@ -392,7 +392,8 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   const SW = W - 168;
   const SH = 600;
   const ss = stageStyle(d);
-  r.rect(SX, SY, SW, SH, ss.sky);
+  if (ss.sky === null) drawGradeSky(r, gradeOf(d.races), { x: SX, y: SY, width: SW, height: SH });
+  else r.rect(SX, SY, SW, SH, ss.sky);
   if (ss.sprinkle) sprinkle(r, SX + 12, SY + 110, SW - 24, 240, ss.sprinkle, 12, f, d.stage === 'stage-hoshi' ? 'twinkle' : 'fall');
   for (let k = 0; k < (SW - 36) / 24; k++) {
     const x = SX + 12 + k * 24;
@@ -405,9 +406,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   const PX = SX + 120;
   const PW = SW - 240;
   const PY = SY + SH - 200;
-  r.rect(PX, PY, PW, 72, 'wood');
-  r.rect(PX, PY, PW, 12, d.tone === 'win' ? 'yellow' : d.tone === 'good' ? 'red' : 'bark');
-  r.rect(PX, PY + 60, PW, 12, 'bark');
+  drawStand(r, gradeOf(d.races), { x: PX, y: PY, width: PW, height: 72 }, 12);
   if (d.tone !== 'bad') {
     const cols = ['yellow', 'rose', 'sky', 'leaf', 'white'];
     for (let k = 0; k < 20; k++) {
@@ -443,7 +442,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
     drawCenter(r, lab, CX, y + 4, 'ink', 3);
   }
   y += 72;
-  const badge = d.tone === 'win' ? 'yellow' : d.tone === 'good' ? 'orange' : 'stone';
+  const badge = GRADE_LOOK[gradeOf(d.races)].plaque;
   const hw = textWidth(d.head) * 4 + 56;
   r.rect(CX - hw / 2, y + 6, hw, 96, 'ink');
   r.rect(CX - hw / 2 + 6, y, hw - 12, 96, badge);
@@ -471,9 +470,7 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
     drawCenter(r, rank.big, CX, y + 56, 'yellow', fitScale(rank.big, STORY_TITLE_W, [7, 6, 5, 4]));
     drawCenter(r, d.title, CX, y + 180, 'cream', fitScale(d.title, STORY_TITLE_W, [3, 2]));
   } else {
-    drawCenter(r, d.en ? 'Title' : '肩書き', CX, y, 'cream', 3);
-    const ts = fitScale(d.title, STORY_TITLE_W, [7, 6, 5, 4, 3]);
-    drawShadowed(r, d.title, CX - Math.round((textWidth(d.title) * ts) / 2), y + 100, ['yellow', 'bark'], ts);
+    drawTallTitle(r, d, { x: CX, y, width: STORY_TITLE_W });
   }
   y += 220;
 

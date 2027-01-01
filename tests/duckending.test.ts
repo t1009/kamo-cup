@@ -55,23 +55,24 @@ describe('思い出の行を、そのカモだけの場面に（D286。持ち主
   it('上のクラスへ2つ以上上がったら、1行にまとめる（いちばん上のクラスと、その戦目）', () => {
     const m = careerMemories({
       ...newCareer('2026-11-23', 'mem5'),
-      races: [rec('maiden', 5), rec('maiden', 5), rec('maiden', 1), rec('yosen', 1), rec('junkessho', 1), rec('junkessho', 1), rec('kessho', 5)],
+      races: [rec('maiden', 1), rec('yosen', 3), rec('yosen', 1), rec('junkessho', 1), rec('junkessho', 3), rec('junkessho', 1), rec('kessho', 5)],
     });
     expect(m.filter((x) => x.key === 'reach' || x.key === 'climb').length).toBe(1);
-    expect(m.find((x) => x.key === 'climb')).toMatchObject({ n: 7, labels: ['L', '重賞', 'G1'] });
+    expect(m.find((x) => x.key === 'climb')).toMatchObject({ n: 6, labels: ['L', '重賞', 'G1'] });
     // 1つだけなら、前のとおり
     expect(keys([rec('maiden', 5), rec('maiden', 5), rec('maiden', 1), rec('yosen', 4)])).toContain('reach');
   });
 
-  it('見せ場: 大差の勝ち・クチバシ差の勝ち・出だしでおくれての差し切り・クチバシ差の2着・連勝・わざ・くせが直った', () => {
-    expect(keys([rec('maiden', 1, { margin: 0.8 })])).toContain('bigWin');
-    expect(keys([rec('maiden', 1, { margin: 0.03 })])).toContain('photoWin');
-    expect(keys([rec('maiden', 1, { margin: 0.3, firstRank: 5 })])).toContain('comeback');
+  it('見せ場: 大差の勝ち・くちばし差の勝ち・出だしでおくれての差し切り・くちばし差の2着・連勝・わざ・くせが直った', () => {
+    // はじめての勝ちは、勝ち方までその行で言うので、2つめの勝ちで見る（D459）
+    expect(keys([rec('maiden', 1), rec('maiden', 1, { margin: 0.8 })])).toContain('bigWin');
+    expect(keys([rec('maiden', 1), rec('maiden', 1, { margin: 0.03 })])).toContain('photoWin');
+    expect(keys([rec('maiden', 1), rec('maiden', 1, { margin: 0.3, firstRank: 5 })])).toContain('comeback');
     expect(keys([rec('maiden', 2, { margin: 0.03 })])).toContain('photoLoss');
-    // 写真判定（0.6 tick）より開いていれば、クチバシ差とは言わない（画面の時計で 0.4秒ほど。D389）
-    expect(keys([rec('maiden', 1, { margin: 0.06 })])).not.toContain('photoWin');
+    // 写真判定（0.6 tick）より開いていれば、くちばし差とは言わない（画面の時計で 0.4秒ほど。D389）
+    expect(keys([rec('maiden', 1), rec('maiden', 1, { margin: 0.06 })])).not.toContain('photoWin');
     expect(keys([rec('maiden', 2, { margin: 0.06 })])).not.toContain('photoLoss');
-    expect(keys([rec('maiden', 1, { margin: 0.3 }), rec('yosen', 1, { margin: 0.3 }), rec('yosen', 1, { margin: 0.3 })])).toContain('streak');
+    expect(keys([rec('maiden', 5), rec('maiden', 1, { margin: 0.3 }), rec('yosen', 1, { margin: 0.3 }), rec('yosen', 1, { margin: 0.3 })])).toContain('streak');
     expect(keys([rec('maiden', 3, { learned: ['dash'] })])).toContain('waza');
     expect(keys([rec('maiden', 3, { cured: ['deokure'] })])).toContain('cured');
   });
@@ -85,16 +86,17 @@ describe('思い出の行を、そのカモだけの場面に（D286。持ち主
     ];
     const m = careerMemories({ ...newCareer('2026-11-23', 'mem6'), races });
     const shine = ['bigWin', 'photoWin', 'comeback', 'photoLoss', 'streak', 'waza', 'cured'];
-    expect(m.filter((x) => shine.includes(x.key)).length).toBe(2);
+    // G1 の勝ちは、勝ち方までその行で言うので、見せ場は、ほかの勝ちから1つだけ（D459）
+    expect(m.filter((x) => shine.includes(x.key)).length).toBe(1);
     expect(m.map((x) => x.key)).toContain('g1win');
     expect(m.at(-1)).toMatchObject({ key: 'races', n: 4, wins: 3 });
   });
 
   it('G1 を勝てなかったカモは、いちばん惜しかった G1 を、最後のほうで言う（D454）', () => {
     const races = [
-      rec('maiden', 1, { margin: 0.9 }),
-      rec('yosen', 1, { margin: 0.05 }),
-      rec('kessho', 3, { margin: 0.2, title: 1 }),
+      rec('maiden', 1, { margin: 0.05 }),
+      rec('yosen', 1, { margin: 0.9 }),
+      rec('kessho', 7, { margin: 0.2, title: 1 }),
       rec('kessho', 5, { margin: 0.1, title: 2 }),
       rec('g2', 6, { margin: 0.5 }),
     ];
@@ -106,11 +108,11 @@ describe('思い出の行を、そのカモだけの場面に（D286。持ち主
     expect(keys([rec('maiden', 1), rec('kessho', 5)])).not.toContain('g1close');
   });
 
-  it('惜しかった G1 を、クチバシ差の2着の行と、2回言わない（D454）', () => {
+  it('惜しかった G1 を、くちばし差の2着の行と、2回言わない（D454）', () => {
     const said = keys([rec('maiden', 1), rec('kessho', 2, { margin: 0.02 }), rec('kessho', 4, { margin: 0.3 })]);
     expect(said).toContain('photoLoss');
     expect(said).not.toContain('g1close');
-    // 見せ場が多くて、クチバシ差の行が選ばれない日も、惜しかった G1 は残る
+    // 見せ場が多くて、くちばし差の行が選ばれない日も、惜しかった G1 は残る
     const busy = [rec('maiden', 1), rec('yosen', 1, { margin: 2 }), rec('junkessho', 1, { margin: 2, firstRank: 9 }), rec('kessho', 2, { margin: 0.02 })];
     expect(keys(busy).filter((k) => k === 'photoLoss' || k === 'g1close')).toHaveLength(1);
   });
@@ -120,7 +122,7 @@ describe('思い出の行を、そのカモだけの場面に（D286。持ち主
     expect(keys([...won, rec('kessho', 8, { margin: 1.2 })])).not.toContain('g1close');
     expect(keys([...won, rec('kessho', 4, { margin: 0.2 })])).toContain('g1close');
   });
-  it('クチバシ差の2着が2回あっても、1行だけ言う（D454）', () => {
+  it('くちばし差の2着が2回あっても、1行だけ言う（D454）', () => {
     const said = keys([rec('maiden', 1), rec('kessho', 2, { margin: 0.03 }), rec('kessho', 2, { margin: 0.01 })]);
     expect(said.filter((k) => k === 'photoLoss')).toHaveLength(1);
   });
@@ -140,7 +142,7 @@ describe('思い出の行を、そのカモだけの場面に（D286。持ち主
     );
   });
   it('見せ場には、何戦目か（とレース名の番号）を持たせる', () => {
-    const m = careerMemories({ ...newCareer('2026-11-23', 'mem7'), races: [rec('maiden', 3), rec('yosen', 1, { margin: 1.2, title: 7 })] });
+    const m = careerMemories({ ...newCareer('2026-11-23', 'mem7'), races: [rec('maiden', 1), rec('yosen', 1, { margin: 1.2, title: 7 })] });
     expect(m.find((x) => x.key === 'bigWin')).toMatchObject({ n: 2, stage: 'yosen', title: 7, margin: 1.2 });
   });
 });

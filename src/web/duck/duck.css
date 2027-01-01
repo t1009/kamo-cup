@@ -183,8 +183,9 @@ table.splits td.best {
 .cut-in {
   position: absolute;
   left: 50%;
-  top: 30%;
-  transform: translate(-50%, -50%);
+  /* 自分のカモのいないほうのはしに出す（勝ったカモの真上にかぶり、いちばん見たい顔が見えなかった。D459） */
+  top: 4px;
+  transform: translateX(-50%);
   z-index: 2;
   padding: 10px 24px;
   font-size: 32px;
@@ -198,8 +199,13 @@ table.splits td.best {
     4px 0 0 0 var(--ink);
   animation: cut-in 0.4s steps(4);
 }
+.cut-in.low {
+  top: auto;
+  bottom: 4px;
+}
 .cut-in[data-cut='awake'] {
-  top: 82%;
+  top: auto;
+  bottom: 4px;
   background: var(--yellow);
   color: var(--ink);
 }
@@ -219,12 +225,17 @@ table.splits td.best {
 }
 .photo {
   position: absolute;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  /* 空のところに出す（カモの上に重ねると、判定のあいだ2羽が見えない。D459） */
   left: 50%;
-  top: 40%;
-  transform: translate(-50%, -50%);
+  top: 4px;
+  transform: translateX(-50%);
   z-index: 1;
-  padding: 8px 18px;
-  font-size: 24px;
+  padding: 2px 10px;
+  font-size: 16px;
+  white-space: nowrap;
   background: var(--yellow);
   color: var(--ink);
   box-shadow:
@@ -262,6 +273,7 @@ table.splits td.best {
   font-family: 'DotGothic16', monospace;
   font-size: 20px;
   line-height: 1.25;
+  word-break: auto-phrase;
 }
 /* ハプニングの札は赤い「！」だけ（行を短く。色だけに頼らない）。「ハプニング」の字は、読み上げのために残す。覚醒は金の札 */
 .caption .hap-tag {
@@ -360,7 +372,7 @@ table.splits td.best {
   color: var(--ink);
 }
 .strip .cell.p3 {
-  background: var(--stone);
+  background: var(--wood);
   color: var(--ink);
 }
 .strip .cell.p4 {
@@ -852,9 +864,15 @@ table.splits td.best {
   box-shadow: 0 0 0 3px var(--yellow);
 }
 .ochip .you {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--yellow);
   margin-top: 5px;
+}
+/* ゴールして決まった着順（D459） */
+.ochip .you.done {
+  padding: 1px 4px;
+  background: var(--yellow);
+  color: var(--ink);
 }
 .feel {
   grid-template-columns: auto 1fr;
@@ -893,7 +911,12 @@ table.splits td.best {
   font-size: 12px;
   color: var(--yellow);
 }
-/* 読み当ての性格は2列 */
+/* 3つから選ぶ札（読み当て）は、幅いっぱいに（指より細く、押しにくかった。D459） */
+.train.three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
 .train.two {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2804,50 +2827,67 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, .fb-dock, .race-btns) {
 
 /* 引退のエンディング（D212）: 暗い舞台・スポットライト（ドットの楕円）・歩いてくるカモ・1つずつ出る戦績と思い出・答え合わせ・肩書きのハンコ。動きはコマ送り（steps） */
 .ending {
-  margin: 0 16px;
-  padding: 16px 12px 8px;
-  background: var(--ink);
-  border: 4px solid var(--night);
+  /* 下のボタン（とばす・引退カードへ）を、はじめから画面の下に置く（行が増えるたびに、押すところが逃げていた。D459） */
+  min-block-size: calc(100dvh - 132px);
+  box-sizing: border-box;
+  padding: 0 16px 8px;
   text-align: center;
 }
-.end-stage {
-  position: relative;
-  height: 128px;
-  overflow: hidden;
+/* お別れの絵は、画面の幅いっぱいに（D459） */
+.ending .stage-box {
+  margin: 0 -16px;
 }
-.end-light {
-  position: absolute;
-  left: 50%;
-  bottom: 4px;
-  width: 192px;
-  transform: translateX(-50%);
-  image-rendering: pixelated;
+.end-bye {
+  text-align: start;
 }
-.end-light rect {
-  fill: var(--dusk);
+/* 夕焼けの絵では、柵と夕日に字が重ならないように、上の空に置く */
+.end-bye.dusk {
+  align-content: start;
+  inset-block-start: 8px;
 }
-.end-duck {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  animation: end-walk 1.2s steps(6) both;
+/* 「とばす」と同じ場所に出るので、出てすぐの押しまちがいを受けない（D459） */
+.go-dock [data-end-next]:not([hidden]) {
+  animation: dock-guard 0.4s steps(1) both;
 }
-@keyframes end-walk {
+@keyframes dock-guard {
   from {
-    transform: translateX(-260%);
+    pointer-events: none;
   }
-  to {
-    transform: translateX(-50%);
-  }
+}
+/* カードのすぐ下の、珍しさ（上位〇%） */
+.rare-line {
+  margin: 10px 0 2px;
+  text-align: center;
+  color: var(--yellow);
+  font-size: 24px;
+}
+/* お別れの最中は、下の案内（利用規約など）を出さない（D459） */
+main:has([data-ending]) ~ .kc-foot {
+  display: none;
 }
 .end-thanks {
-  margin: 8px 0 12px;
   font-size: 24px;
+  line-height: 32px;
+  color: var(--white);
+  text-shadow:
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 2px 0 var(--ink),
+    0 -2px 0 var(--ink);
+}
+.end-bye.won .end-thanks {
   color: var(--yellow);
+}
+.end-thanks span {
+  display: inline-block;
+}
+.end-skip {
+  display: block;
+  margin-inline: auto;
 }
 .end-strip {
   justify-content: center;
+  margin-top: 12px;
   min-height: 40px;
 }
 .end-mem {
@@ -2859,6 +2899,40 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, .fb-dock, .race-btns) {
 }
 .end-mem li {
   padding: 4px 0;
+  /* 下のボタンの上まで送る */
+  scroll-margin-block-end: 96px;
+  text-wrap: balance;
+  /* 語の途中で折らない（「く／ちばし差」と折れていた） */
+  word-break: auto-phrase;
+}
+.end-mem .end-last {
+  margin-top: 6px;
+  color: var(--white);
+  font-size: 16px;
+}
+/* いちばんの勝ちの行（D459）。ほかの行より大きく、金で */
+.end-mem .end-peak {
+  padding-block: 8px;
+  color: var(--yellow);
+  font-size: 19px;
+  font-weight: 700;
+}
+/* その勝ちの日の、戦績のマス */
+.end-strip .cell.lit {
+  outline: 4px solid var(--white);
+  animation: end-lit 0.3s steps(1) 4;
+}
+@keyframes end-lit {
+  50% {
+    outline-color: var(--red);
+  }
+}
+.end-pick {
+  display: block;
+  color: var(--stone);
+}
+.end-grow {
+  margin: 8px 0;
 }
 .end-ans h2 {
   margin: 12px 0 6px;
@@ -2870,8 +2944,11 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, .fb-dock, .race-btns) {
   gap: 8px;
   align-items: center;
   padding: 6px 4px;
-  border-bottom: 2px solid var(--night);
+  border-bottom: 2px solid var(--dusk);
   text-align: left;
+}
+.end-row .end-mark {
+  font-size: 24px;
 }
 .end-row .end-mark.ok {
   color: var(--yellow);
@@ -2900,7 +2977,8 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, .fb-dock, .race-btns) {
 }
 @keyframes end-stamp {
   from {
-    transform: scale(2);
+    /* 2倍からだと、長い肩書きの両はしが画面の外へ切れ、着順のマスにも重なった（D459） */
+    transform: scale(1.15);
   }
   to {
     transform: scale(1);
@@ -2920,8 +2998,8 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, .fb-dock, .race-btns) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .end-duck,
   .end-stamp,
+  .end-strip .cell.lit,
   .ending .pop {
     animation: none;
   }
@@ -3165,26 +3243,6 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, .fb-dock, .race-btns) {
   text-align: center;
   color: var(--ink);
   background: var(--yellow);
-}
-
-/* 引退の場面（D238）: 戦績は大きく。カモは手を振るようにゆっくり跳ねる（動きを減らす設定では止める） */
-.farewell-record {
-  margin: 4px 0 8px;
-  font-size: 20px;
-  color: var(--yellow);
-}
-.farewell-duck {
-  animation: farewell-wave 1.2s steps(2) infinite;
-}
-@keyframes farewell-wave {
-  50% {
-    translate: 0 -4px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .farewell-duck {
-    animation: none;
-  }
 }
 
 /* 出走表の戦績（D240）。持ち主の行のあとに小さく */
@@ -3673,4 +3731,9 @@ details.how-more[open] {
     animation: none;
     visibility: visible;
   }
+}
+
+/* 行の途中で切らない、ひとまとまりの語（「性格：」と中身が、行の終わりで分かれていた。D459） */
+.one-line {
+  display: inline-block;
 }

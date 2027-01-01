@@ -74,7 +74,7 @@ export function noteUpset(duck: DuckId, rec: RaceRecord | null | undefined, odds
 }
 
 /** そのカモの、この端末に覚えている人気薄での勝ち（なければ null）。 */
-const recalled = (duck: DuckId): Upset | null => parseUpset(recall(UPSET_KEY), duck);
+export const recalled = (duck: DuckId): Upset | null => parseUpset(recall(UPSET_KEY), duck);
 
 /** そのカモが人気薄で勝っていれば、その文（この端末で走らせたときだけ。race があれば、そのレースの勝ちだけ。なければ null）。 */
 export const upsetSaid = (duck: DuckId, race?: string): string | null => upsetWhen(recalled(duck), race);

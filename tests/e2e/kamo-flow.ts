@@ -20,6 +20,7 @@ import { reloadOnceFlow } from './reload-once.ts';
 import { assertPortFree, offlineAndBack, waitServerUp } from './back-online.ts';
 import { BASE, PORT, TOKEN, addClock, jstDay, launchBrowser, menuClick, noOverflow, say, toNextMorning } from './kit.ts';
 import { countsFlow } from './counts.ts';
+import { answerQuiz, sayGoodbye } from './farewell.ts';
 import { firstRaceMineFlow, firstScreenFlow } from './first-visit.ts';
 import { openManual } from './manual.ts';
 import { CUP14, cupNameOf, DERBY14, ticketShown, USUAL_DAY, type CupDay } from './cup14.ts';
@@ -280,11 +281,9 @@ async function play(width: number): Promise<void> {
       continue;
     }
     if (await page.$('[data-qs]')) break;
-    // 引退の場面（D238）: 戦績が出て、読み当てへ
-    if (await page.$('[data-farewell-go]')) {
-      assert.match((await page.textContent('.farewell-record')) ?? '', /^\d+戦\d+勝/, '引退の場面に戦績（〇戦〇勝）がない');
-      if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/farewell-${width}.png` });
-      await page.click('[data-farewell-go]');
+    // お別れの場面（D459）。戦績・肩書き・思い出が出て、読み当てへ
+    if (await page.$('[data-ending]')) {
+      await sayGoodbye(page, width);
       continue;
     }
     if (await page.$('[data-quiz]')) {
@@ -356,24 +355,11 @@ async function play(width: number): Promise<void> {
   // 版2（D204）は1日の上限がなく、成長の型の戦数（15戦まで）で衰えきって引退する
   assert.ok(races <= 16, `1日に${races}戦も走れてしまう`);
   say(`${width}px: その日のうちに ${races} 戦＋21時の G1 ${cups} 回`);
-  await page.waitForSelector('[data-qs]');
-  await noOverflow(page, `読み当て（${width}px）`);
-  await page.click('[data-qs="swim"]');
-  await page.click('[data-qw="ame"]');
-  await page.click('[data-qt]');
-  await page.click('[data-answer]');
-  // 引退のエンディング（D212）: スポットライトのカモと「おつかれさま」。とばすと、答え合わせと肩書きまで一気に出て「引退カードへ」
-  await page.waitForSelector('[data-ending]');
-  await noOverflow(page, `エンディング（${width}px）`);
-  await page.click('[data-end-skip]');
-  assert.match((await page.textContent('[data-e-thanks]')) ?? '', /おつかれさま/, 'エンディングに「おつかれさま」がない');
-  assert.ok((await page.textContent('[data-e-stamp]'))?.includes('肩書き'), 'エンディングに肩書きのハンコがない');
-  await page.click('[data-end-next]');
-  await page.waitForSelector('.card-png', { timeout: 60_000 });
+  await answerQuiz(page, width);
   await noOverflow(page, `引退カード（${width}px）`);
   await tomorrowNotice(page, '引退カード');
   const saved = (await page.textContent('[data-saved]')) ?? '';
-  const no = /No\.(\d+)/.exec(saved)?.[1];
+  const no = /カードの番号 (\d+)/.exec(saved)?.[1];
   assert.ok(no, `サーバーに記録されていない: ${saved}`);
   say(`${width}px: 引退してサーバーに記録（No.${no}）`);
   // 実績解除の知らせは押せる。押すと、その実績のくわしいシート（D219）。解除されるかはカモの成績しだい（勝てずに引退すると出ない）なので、
@@ -534,16 +520,9 @@ async function play(width: number): Promise<void> {
     // 2羽目も自分で引退させる（次の日に、前の日のカモが残らないように）
     await page.click('[data-retire]');
     await page.click('[data-yes]');
-    await page.waitForSelector('[data-qs]');
-    await page.click('[data-qs="run"]');
-    await page.click('[data-qw="hare"]');
-    await page.click('[data-qt]');
-    await page.click('[data-answer]');
-    await page.waitForSelector('[data-ending]');
-    await page.click('[data-end-skip]');
-    await page.click('[data-end-next]');
-    await page.waitForSelector('.card-png', { timeout: 60_000 });
-    assert.match((await page.textContent('[data-saved]')) ?? '', /No\.\d+/, '2羽目の引退がサーバーに記録されていない');
+    await sayGoodbye(page, width);
+    await answerQuiz(page, width);
+    assert.match((await page.textContent('[data-saved]')) ?? '', /カードの番号 \d+/, '2羽目の引退がサーバーに記録されていない');
     assert.equal(await page.locator('[data-next-egg]').count(), 1, '2羽目の引退カードに「次の卵を割る」がない');
   }
 
@@ -994,14 +973,12 @@ async function kamoCupFlow(width: number, day: CupDay = USUAL_DAY): Promise<void
   assert.match((await page.textContent('[role="heading"][aria-level="1"]')) ?? '', new RegExp(`^${cup} 結果`), 'KAMO CUP の結果の見出しに格がついている');
   await noOverflow(page, `KAMO CUP の結果（${width}px）`);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/kamocup-result-${width}.png`, fullPage: true });
+  // 引退のわけは、結果で言う（優勝した日は、見出しが祝うので出さない。D459）。お別れの場面では、くり返さない
+  const why = page.locator('[data-retire-note]');
+  if ((await why.count()) > 0) assert.match((await why.textContent()) ?? '', new RegExp(`^${cup} を走ったので、これで引退です`), '結果に、引退のわけがない');
+  else assert.match((await page.textContent('body')) ?? '', /優勝/, '優勝していないのに、引退のわけがない');
   await page.click('[data-next]');
-  // 引退の場面（D238）: 名前と「引退」、戦績（〇戦〇勝・主な勝ち）。そのあと読み当て
-  await page.waitForSelector('[data-farewell]');
-  assert.match((await page.textContent('[data-farewell]')) ?? '', /カップ丸 引退/);
-  assert.match((await page.textContent('.farewell-record')) ?? '', /^\d+戦\d+勝・主な勝ち /, '引退の場面に主な勝ちがない');
-  await noOverflow(page, `引退の場面（${width}px）`);
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/kamocup-farewell-${width}.png` });
-  await page.click('[data-farewell-go]');
+  await sayGoodbye(page, width);
   await page.waitForSelector('[data-qs]');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();

@@ -15,11 +15,15 @@ const TALK_TICK_MS = 100;
 /** 実況の帯（HTML）。 */
 export const captionHtml = (): string => `<div class="caption" data-caption role="log" aria-label="${tr('実況')}"></div>`;
 
-/** 実況を1行ずつ、間をあけて帯に出す（D330）。onLine は行を出したとき。 */
-export function runCaption(band: HTMLElement, onLine: (quiet: boolean) => void): { push: (item: TalkItem) => void; stop: () => void } {
+/** 実況を1行ずつ、間をあけて帯に出す（D330）。onLine は行を出したとき、front は、いま先頭のカモ（まだ分からなければ undefined。D459）。 */
+export function runCaption(
+  band: HTMLElement,
+  onLine: (quiet: boolean) => void,
+  front: () => number | undefined,
+): { push: (item: TalkItem) => void; stop: () => void } {
   let queue: TalkQueue = { wait: [], lastAt: -Infinity };
   const timer = globalThis.setInterval(() => {
-    const next = nextTalk(queue, performance.now());
+    const next = nextTalk(queue, performance.now(), front());
     queue = next.q;
     if (!next.show) return;
     band.innerHTML = next.show.html;

@@ -109,9 +109,10 @@ describe('かけ上がったクラス', () => {
     expect(climbed(ran('maiden', 1), ran('yosen', 4), ran('junkessho', 2), ran('yosen', 5))).toEqual([{ key: 'reach', n: 2, label: 'L' }]);
     expect(climbed(ran('maiden', 3), ran('yosen', 2))).toEqual([]);
   });
-  it('勝って上がったクラスは、そのクラスで走る前に引退しても入れる', () => {
+  it('勝って上がったクラスは、そのクラスで走る前に引退しても入れる。走っていない G1 だけは入れない（D459）', () => {
     const top = climbed(ran('maiden', 1), ran('yosen', 1), ran('junkessho', 1));
-    expect(top).toEqual([{ key: 'climb', n: 3, labels: ['L', '重賞', 'G1'] }]);
+    expect(top).toEqual([{ key: 'climb', n: 2, labels: ['L', '重賞'] }]);
+    expect(climbed(ran('maiden', 1), ran('yosen', 1))).toEqual(top);
   });
 });
 

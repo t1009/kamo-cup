@@ -1,6 +1,7 @@
 /**
  * レースの中継のカメラ（D419 → D424）: いつ・だれに寄るかと、寄り方。
  * D419 は平均3.5回、映像の4割を2倍に寄せていて、持ち主の「ズームが多すぎて目が痛い」。D424 から、寄るのは自分のカモのハプニングに1回と、ゴールに1回まで。
+ * D459 から、ゴールのあとに寄るのは、自分のカモが勝ったときだけ（よその子に寄ると、自分のカモが絵の外に切れた。走り終えたカモは線の先で止まるので、引きの絵で全員が見える）。
  * 寄り方は、見ているカモの場所を動かさずに、その場で1段（1ドットを1画素）だけ大きくする。ゴール前の寄り（zoom.ts）も、同じ寄り方。
  */
 
@@ -14,8 +15,6 @@ export interface Shot {
 
 /** 寄っている長さ（ミリ秒）。 */
 export const SHOT_MS: Record<ShotKind, number> = { mine: 1800, winner: 4500 };
-/** 自分のカモがゴールしてから、勝ったカモに切りかえるまで（ミリ秒。自分のゴールの瞬間を見せる）。 */
-export const GOAL_HOLD_MS = 500;
 /** ハプニングに寄るのをやめる進み（全長に対する割合）。ゴールの寄りと続けて2回にならないように。 */
 const LAST_AT = 0.8;
 /** 絵のはしから、カモの体の半分とすこし（ドット）。これより外は切れないように、はしに合わせて寄る。 */
@@ -42,18 +41,21 @@ export interface Director {
   mishap: (now: number, prog: number) => void;
   /** ゴール前に寄った（zoom.ts）。ゴールのあとは、もう寄らない。 */
   closeFinish: () => void;
-  /** 1着がゴールしたあと、毎コマ呼ぶ。mineDone（自分のカモがゴールした。見物なら true）になって少ししたら、勝ったカモ i に1回だけ寄る。それまでは引きの絵で、自分のゴールを映す。そのとき勝ったカモがもう絵の外（inView が false）なら、寄らない。 */
-  goal: (i: number, now: number, mineDone: boolean, inView: boolean) => void;
+  /** 1着 i がゴールしたあと、毎コマ呼ぶ。自分のカモが勝ったか、見物のレースなら、1回だけ寄る。勝ったカモがもう絵の外（inView が false）なら寄らない。 */
+  goal: (i: number, now: number, inView: boolean) => void;
   /** いまの寄り（引きの絵なら null）。 */
   look: (now: number) => Shot | null;
 }
 
-/** カメラ係を作る。mine は自分のカモ（見物のレースは -1）。 */
-export function director(mine: number): Director {
+/** 寄ってよい、いちばん多い羽数。これより多いレースは、寄ると先頭が絵の外に出るので、はじめから終わりまで引きの絵（D459）。 */
+export const ZOOM_DUCKS = 8;
+
+/** カメラ係を作る。mine は自分のカモ（見物のレースは -1）、ducks は羽数。 */
+export function director(mine: number, ducks = ZOOM_DUCKS): Director {
   let shot: (Shot & { to: number }) | null = null;
-  let mishapDone = false;
-  /** 1着がゴールしたか・自分のカモがゴールした時刻・ゴールの寄りがすんだか。 */
-  const goal = { over: false, mineAt: Infinity, done: false };
+  let mishapDone = ducks > ZOOM_DUCKS;
+  /** 1着がゴールしたか・ゴールの寄りがすんだか。 */
+  const goal = { over: false, done: ducks > ZOOM_DUCKS };
   const cut = (i: number, kind: ShotKind, now: number): void => {
     shot = { i, kind, to: now + SHOT_MS[kind] };
   };
@@ -66,14 +68,12 @@ export function director(mine: number): Director {
     closeFinish: () => {
       goal.done = true;
     },
-    goal: (i, now, mineDone, inView) => {
+    goal: (i, now, inView) => {
       if (!goal.over) shot = null;
       goal.over = true;
-      if (mineDone) goal.mineAt = Math.min(goal.mineAt, now);
-      const hold = mine === -1 || mine === i ? 0 : GOAL_HOLD_MS;
-      if (goal.done || now < goal.mineAt + hold) return;
+      if (goal.done) return;
       goal.done = true;
-      if (inView) cut(i, 'winner', now);
+      if (inView && (mine === -1 || mine === i)) cut(i, 'winner', now);
     },
     look: (now) => {
       if (shot && now >= shot.to) shot = null;

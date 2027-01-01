@@ -9,7 +9,7 @@ import { SECTIONS, type Course } from './duckcourse.ts';
 /** 1秒あたりの tick 数（レースの計算と再生）。 */
 export const TICKS_PER_SEC = 16;
 /**
- * 1着と2着のゴールの差がこれより小さい（tick）と、写真判定の札を出す（D365）。引退のふりかえりの「クチバシ差」も同じ境目
+ * 1着と2着のゴールの差がこれより小さい（tick）と、写真判定の札を出す（D365）。引退のふりかえりの「くちばし差」も同じ境目
  * （前は 0.1 秒＝1.6 tick で、画面の時計では 0.6秒もあいて見えた。D389）。
  */
 export const PHOTO_FINISH_TICKS = 0.6;

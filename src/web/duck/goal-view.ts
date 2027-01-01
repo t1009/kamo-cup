@@ -99,8 +99,8 @@ export function polishNews(goal: Goal | null, c: Career, plan: Plan | undefined,
 
 /** 卵の画面と引退のあとの、帯の見出し（版33までは、その日の G1 がどれも同じコース）。 */
 const DAY_GOAL = {
-  today: { daily: '今日の G1', first: '最初の G1' },
-  tomorrow: { daily: '明日の G1', first: '明日の最初の G1' },
+  today: { daily: '今日の G1', first: 'この卵の、最初の G1' },
+  tomorrow: { daily: '明日の G1', first: '明日の卵の、最初の G1' },
 } as const;
 /** 卵の画面の「今日の G1」と、引退のあとの「明日の G1」（today は、いまの卵の日。その日の卵が版24までなら空）。版34からは、その卵（today は eggNo 番目・tomorrow は1羽目）の最初の G1（D455）。 */
 export function dayGoalHtml(which: 'today' | 'tomorrow', today: string, eggNo = 0): string {

@@ -43,7 +43,7 @@ import { ALL_EGGS_FROM, bornLook, dressedLook, raceCapOn, raceGapOn, raceTacticO
 import { careerTitle } from '../core/ducktitle.ts';
 import { wazaCardOf } from '../core/duckwaza.ts';
 import { careerHead, dayCond, playTurn, validChoice, type TurnChoice, careerTag, type FixedRace } from '../core/duckturn.ts';
-import { headTone, storedHead } from '../core/duckhead.ts';
+import { crownHead, headTone, storedHead, type HeadRace } from '../core/duckhead.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { decoOf } from '../core/duckshop.ts';
 import { credit, dressFor, equipOf, prizeCredited } from './kamowallet.ts';
@@ -755,7 +755,7 @@ const HIDDEN_RUN_KEYS: ReadonlySet<string> = new Set(['player_id', 'network_key'
 /** 記録の行から、外に出さない項目（プレイヤーの番号・回線の符号・手順・生まれつきの得意など）を外す。 */
 export function publicRun(row: RunRow): PublicRun {
   // 生まれつきの能力の数（行の best・weather・duck）は出さない。答えの言葉（得意と性格）は、引退カードに載せるので出す（D355。前は D128 で伏せていた）
-  const shown: [string, unknown][] = Object.entries({ ...row, head: storedHead(row) });
+  const shown: [string, unknown][] = Object.entries({ ...row, head: crownHead(storedHead(row), JSON.parse(row.strip) as HeadRace[]) });
   const pub = Object.fromEntries(shown.filter(([k]) => !HIDDEN_RUN_KEYS.has(k))) as PublicRun;
   if (!row.duck) return pub;
   const duck = JSON.parse(row.duck) as Career;

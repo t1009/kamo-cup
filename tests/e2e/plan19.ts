@@ -9,6 +9,7 @@ import { AIM_RULES, rulesFrom } from '../../src/core/duckrules.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { kamoKey } from '../../src/server/kamo.ts';
 import { favoriteFlow } from './favorite20.ts';
+import { answerQuiz, sayGoodbye } from './farewell.ts';
 import { hatch } from './first-visit.ts';
 import { planPick } from './picks.ts';
 import { numbersShown } from './race-clock.ts';
@@ -271,12 +272,8 @@ async function nestFlow(width: number): Promise<void> {
   page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
   await page.goto(`${BASE}/duck.html`);
   await page.click('[data-quiz]', { timeout: 20_000 });
-  await page.click('[data-qs="run"]');
-  await page.click('[data-qw="hare"]');
-  await page.locator('[data-qt]').first().click();
-  await page.click('[data-answer]');
-  await page.click('[data-end-skip]', { timeout: 10_000 }).catch(() => null);
-  await page.click('[data-end-next]', { timeout: 30_000 });
+  await sayGoodbye(page, width);
+  await answerQuiz(page, width);
   // 引退カードの下: もらえる卵の絵・星・強さ
   await page.waitForSelector('[data-nest-gain]', { timeout: 30_000 });
   assert.equal(await page.getAttribute('[data-nest-gain]', 'data-nest-gain'), egg.section);

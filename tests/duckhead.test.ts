@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { cardImagePath } from '../src/core/cardimage.ts';
-import { bestWinHead, headTone, honorHead, reachWords } from '../src/core/duckhead.ts';
+import { bestWinHead, crownHead, headTone, honorHead, reachWords } from '../src/core/duckhead.ts';
 import { toEnglish } from '../src/web/duck/trx.ts';
 import { missingChars } from '../src/pixel/text.ts';
 
@@ -26,6 +26,10 @@ describe('引退の見出し', () => {
     expect(honorHead('G1 5着', [maidenWin, g3Win])).toBe('G3 勝ち');
     expect(honorHead('G1 5着', [g2Win, g3Win])).toBe('G2 勝ち');
     expect(honorHead('KAMO CUP 7着', [g3Win, g1Win, cupLoss])).toBe('G1 優勝');
+    // 引退カードは、G1 を勝ったカモなら、最後の大舞台の2着より G1 の優勝（D459。端末のカードと、シェア先の絵で、言葉がちがっていた）
+    expect(crownHead('KAMO CUP 2着', [g1Win, cupLoss])).toBe('G1 優勝');
+    expect(crownHead('KAMO CUP 優勝', [g1Win])).toBe('KAMO CUP 優勝');
+    expect(crownHead('G1 2着', [g3Win])).toBe('G1 2着');
   });
   it('ほかの見出しは変えない', () => {
     for (const head of ['未勝利のまま引退', '重賞まで', 'G2 勝ち', 'G1 優勝', 'KAMO CUP 優勝']) expect(honorHead(head, [g3Win])).toBe(head);

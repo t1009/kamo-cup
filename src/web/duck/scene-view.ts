@@ -120,6 +120,8 @@ export function startStage(root: HTMLElement, look: () => number, first: StageSh
   const show = (next: StageShot): void => {
     // 作戦の絵で列をかえたら、景色はそのまま、自分だけが動く（D443。動きを減らす設定の人には、動いたあとの絵）
     if (next.kind === 'lanes' && shot.kind === 'lanes') shot = still ? next : { ...next, walk: { from: shot.mine, start: clock() } };
+    // お別れの絵で、カモが跳ねたり落ちついたりするときも、空はそのまま（D459）
+    else if (next.kind === 'end' && shot.kind === 'end') shot = next;
     else [shot, since] = [next, performance.now()];
     box.dataset.shot = next.kind;
     draw();

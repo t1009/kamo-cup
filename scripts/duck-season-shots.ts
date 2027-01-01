@@ -164,6 +164,11 @@ try {
   for (let k = 0, guard = 0; guard < 80; guard++) {
     await p.waitForTimeout(200);
     if (await p.$('[data-qs]')) break;
+    if (await p.$('[data-ending]')) {
+      await p.click('[data-end-skip]');
+      await p.click('[data-end-next]');
+      continue;
+    }
     if (await p.$('[data-t]')) {
       await race(p, found.steps[k++]!, shot, taken);
       continue;

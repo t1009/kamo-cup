@@ -716,9 +716,6 @@
     "unicorn/no-array-for-each": {
       "count": 1
     },
-    "unicorn/no-array-sort": {
-      "count": 1
-    },
     "unicorn/no-negated-condition": {
       "count": 1
     }
@@ -995,7 +992,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 8
+      "count": 4
     },
     "unicorn/no-array-for-each": {
       "count": 3
@@ -1557,25 +1554,25 @@
   },
   "src/web/duck/main.ts": {
     "complexity": {
-      "count": 11
+      "count": 10
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 6
+      "count": 5
     },
     "sonarjs/cognitive-complexity": {
-      "count": 19
+      "count": 18
     },
     "sonarjs/no-all-duplicated-branches": {
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 160
+      "count": 157
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 116
+      "count": 114
     },
     "sonarjs/no-redundant-optional": {
       "count": 2
@@ -1587,7 +1584,7 @@
       "count": 9
     },
     "unicorn/consistent-function-scoping": {
-      "count": 13
+      "count": 12
     },
     "unicorn/dom-node-dataset": {
       "count": 1
@@ -1599,12 +1596,9 @@
       "count": 6
     },
     "unicorn/no-array-for-each": {
-      "count": 59
+      "count": 57
     },
     "unicorn/no-array-sort": {
-      "count": 2
-    },
-    "unicorn/no-immediate-mutation": {
       "count": 1
     },
     "unicorn/no-negated-condition": {
@@ -1617,13 +1611,13 @@
       "count": 15
     },
     "unicorn/prefer-at": {
-      "count": 10
+      "count": 5
     },
     "unicorn/prefer-dom-node-append": {
       "count": 8
     },
     "unicorn/prefer-global-this": {
-      "count": 17
+      "count": 14
     },
     "unicorn/prefer-modern-dom-apis": {
       "count": 1
@@ -1641,13 +1635,10 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 166
+      "count": 165
     },
     "unicorn/require-css-escape": {
       "count": 8
-    },
-    "unicorn/switch-case-braces": {
-      "count": 13
     }
   },
   "src/web/duck/pages.ts": {
@@ -1680,7 +1671,7 @@
       "count": 4
     },
     "sonarjs/no-nested-conditional": {
-      "count": 4
+      "count": 3
     },
     "unicorn/explicit-length-check": {
       "count": 1

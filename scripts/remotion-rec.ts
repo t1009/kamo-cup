@@ -276,6 +276,7 @@ async function shootS1(browser: Browser): Promise<void> {
     await p.waitForSelector('[data-retire]');
     await tap(p, '[data-retire]');
     await tap(p, '[data-yes]');
+    await passFarewell(p);
     await p.waitForSelector('[data-qs]');
     await toTop(p, 'section:has([data-qs])');
     s.mark('quiz');
@@ -548,6 +549,13 @@ async function s4Cup(s: Session, plan: StoryPlan): Promise<void> {
   if (!(await photo)) throw new Error('KAMO CUP が写真判定になりませんでした（探したときの手順とちがいます）');
 }
 
+/** お別れの場面（D459）をとばして、読み当てへ。 */
+async function passFarewell(p: Page): Promise<void> {
+  await p.waitForSelector('[data-ending]');
+  await tap(p, '[data-end-skip]');
+  await tap(p, '[data-end-next]');
+}
+
 /** s4 の勝ち上がり: 4戦目から G1 の優勝まで → KAMO CUP → 読み当ての画面まで。 */
 async function s4Climb(s: Session, plan: StoryPlan): Promise<void> {
   const p = s.page;
@@ -558,7 +566,7 @@ async function s4Climb(s: Session, plan: StoryPlan): Promise<void> {
     if (await p.$('[data-cup-ask]')) {
       await s4Cup(s, plan);
       cupDone = true;
-    } else if (await p.$('[data-farewell-go]')) await tap(p, '[data-farewell-go]');
+    } else if (await p.$('[data-ending]')) await passFarewell(p);
     else if (await p.$('[data-start]')) await climbTurn(s, plan, k++);
     else if (await p.$('[data-next]')) await tap(p, '[data-next]');
     else if (await p.$('[data-go]:not([disabled])')) await tap(p, '[data-go]');

@@ -886,12 +886,13 @@ try {
       await tap(p, '[data-next]', 300, 200);
       continue;
     }
-    // 引退の場面（D238）
-    if (await p.$('[data-farewell-go]')) {
+    // お別れの場面（D459）
+    if (await p.$('[data-ending]')) {
       mark('farewell');
       await cap(p, 'KAMO CUP を走ったら引退');
       await wait(p, 2600);
-      await tap(p, '[data-farewell-go]', 300, 200);
+      await tap(p, '[data-end-skip]', 300, 200);
+      await tap(p, '[data-end-next]', 300, 200);
       continue;
     }
     if (await p.$('[data-start]')) {
@@ -926,11 +927,8 @@ try {
       await cap(p, CLIMB);
       continue;
     }
-    if (await p.$('[data-quiz]')) {
-      await tap(p, '[data-quiz]');
-      continue;
-    }
-    if (await p.$('[data-run]')) {
+    if (await p.$('[data-quiz]')) await tap(p, '[data-quiz]');
+    else if (await p.$('[data-run]')) {
       await wait(p, 700);
       await tap(p, '[data-run]', 300, 200);
     }
