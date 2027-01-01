@@ -3145,6 +3145,10 @@ main:has([data-ending]) ~ .kc-foot {
 .quiz-row.off {
   opacity: 0.45;
 }
+/* 手がかりから「ちがう」と分かっている天気（押すことはできる。D462） */
+.quiz-row.out:enabled {
+  opacity: 0.6;
+}
 /* 答えの言葉の場所は、はじめからあけておく（次の問いに変わったとき、押した指の下に、下のリンクが来ないように） */
 .quiz-answer {
   min-height: 64px;

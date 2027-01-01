@@ -55,6 +55,7 @@ import {
 } from './duckrace.ts';
 import { ranInstead, sectionRanks, shownRanks, type Clues } from './duckmemo.ts';
 import { sideClue } from './ducklean.ts';
+import { owesGlad } from './duckglad.ts';
 import { isHappyLine } from './ducktalk.ts';
 import { cupWinHead } from './duckcup.ts';
 import { bestSections } from './duckanswer.ts';
@@ -253,8 +254,9 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
     : prep0;
   const { option, field } = prep;
   // 決まった組のレース（夜の KAMO CUP など）はサーバーが版1で走らせているので、ここも版1。育成レースはカモの日付の版（D198）
-  // 覚醒する1戦の印は、走らせるときだけつける（走る前の出走表につけると、オッズに出てしまう。D418）
-  const racers = !fixed && awakens(c) ? field.map((entrant) => (entrant.isPlayer ? { ...entrant, awake: true } : entrant)) : field;
+  // 覚醒する1戦（D418）と、必ず天気を楽しそうにする1戦（D462）の印は、走らせるときだけつける（走る前の出走表につけると、覚醒がオッズに出てしまう）
+  const marks = fixed ? {} : { ...(awakens(c) && { awake: true }), ...(owesGlad(c, option.weather) && { glad: true }) };
+  const racers = field.map((entrant) => (entrant.isPlayer ? { ...entrant, ...marks } : entrant));
   const result = simulateRace(racers, option.seed, option.course, option.weather, record, fixed ? 'ryo' : (option.going ?? 'ryo'), fixed ? 1 : rulesOf(c));
   const me = field.findIndex((e) => e.isPlayer);
   const place = result.order.indexOf(me) + 1;

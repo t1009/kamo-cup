@@ -5,6 +5,7 @@
  */
 import { bestSections, careerAnswer } from '../../core/duckanswer.ts';
 import { lifeClues, type LifeClues } from '../../core/duckclues.ts';
+import { notFavorites } from '../../core/duckglad.ts';
 import { QUIRK_SCENE } from '../../core/duckquirk.ts';
 import { QUIRK_LABEL, QUIRK_NAME, SECTIONS, SECTION_LABEL, WEATHER_LABEL, WEATHERS, type Career, type Quirk } from '../../core/duckrace.ts';
 import type { QuizAnswer } from '../../core/duckturn.ts';
@@ -33,6 +34,8 @@ interface Row {
   name: string;
   marks: string;
   count: string;
+  /** 手がかりから「ちがう」と分かっている（うすく出す。押すことはできる）。 */
+  out?: boolean;
 }
 /** 1つの問い。 */
 export interface Question {
@@ -87,6 +90,12 @@ function marksHtml(icon: string, lit: number, dim = 0): string {
 const weatherCount = ({ runs, happy }: LifeClues['weather']['ame']): string =>
   runs > 0 ? tr('{n}戦で{k}回', { n: runs, k: happy }) : tr('{n}戦', { n: runs });
 
+/** 天気の問いの、手がかりの見方。楽しそうな日がなく、ちがう天気が分かっていれば、そのわけ（D462）。 */
+function weatherLead(isHappy: boolean, isNarrowed: boolean): string {
+  if (isHappy) return `${px('icon-ongaku', 1)}<span>${tr('は、走りながら楽しそうだった日')}</span>`;
+  return isNarrowed ? tr('好きな天気の3戦めまでに、必ず楽しそうにする') : tr('楽しそうな日は、見られなかった');
+}
+
 /** 見えた場面の1行（性格の名前は、答えのあとで入れかえる）。 */
 const sceneHtml = ({ trait, count }: LifeClues['traits'][number]): string =>
   `<li><span>${tr(QUIRK_SCENE[trait])}</span><b class="dot" data-scene="${trait}">${tr('{n}回', { n: count })}</b></li>`;
@@ -98,6 +107,8 @@ export function quizQuestions(c: Career, choices: readonly Quirk[]): Question[] 
   const answer = careerAnswer(c);
   const best = bestSections(c.ability);
   const isHappy = WEATHERS.some((w) => clues.weather[w].happy > 0);
+  // 楽しそうな日があれば、音符を見れば分かるので、「ちがう」は言わない
+  const wrong = isHappy ? [] : notFavorites(c);
   const hasScenes = clues.traits.length > 0;
   return [
     {
@@ -120,13 +131,14 @@ export function quizQuestions(c: Career, choices: readonly Quirk[]): Question[] 
       key: 'weather',
       slot: tr('天気'),
       ask: tr('好きだった天気は？'),
-      lead: isHappy ? `${px('icon-ongaku', 1)}<span>${tr('は、走りながら楽しそうだった日')}</span>` : tr('楽しそうな日は、見られなかった'),
+      lead: weatherLead(isHappy, wrong.length > 0),
       rows: WEATHERS.map((w) => ({
         id: w,
         hit: w === c.ability.weather,
         name: weatherTag(w),
         marks: marksHtml('icon-ongaku', clues.weather[w].happy, clues.weather[w].runs - clues.weather[w].happy),
-        count: weatherCount(clues.weather[w]),
+        count: wrong.includes(w) ? tr('{n}戦で0回 → ちがう', { n: clues.weather[w].runs }) : weatherCount(clues.weather[w]),
+        out: wrong.includes(w),
       })),
       extra: '',
       answer: [tr(answer.weather)],
@@ -185,9 +197,9 @@ const ROW_MARK = { section: 'qs', weather: 'qw', trait: 'qt' } as const;
 /** 1つの問いの画面（HTML）。 */
 function questionHtml(question: Question, duck: string, slots: string): string {
   const { key, ask, lead, extra, rows } = question;
-  const buttons = rows.map(({ id, name, marks, count }) => {
+  const buttons = rows.map(({ id, name, marks, count, out }) => {
     const body = key === 'trait' ? '' : `${marks}<span class="small">${count}</span>`;
-    return `<button class="quiz-row" data-row="${id}" data-${ROW_MARK[key]}="${id}"><span class="dot">${name}</span>${body}</button>`;
+    return `<button class="quiz-row${out ? ' out' : ''}" data-row="${id}" data-${ROW_MARK[key]}="${id}"><span class="dot">${name}</span>${body}</button>`;
   });
   return `<div class="quiz-duck" data-e-duck>${duck}</div>${slots}
     <h2 class="quiz-ask dot" tabindex="-1">${ask}</h2><div class="quiz-lead small">${lead}</div>${extra}

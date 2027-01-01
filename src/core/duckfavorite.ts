@@ -21,6 +21,8 @@ export interface FieldMarks {
   star?: boolean;
   /** このレースで、後ろのほうにいたら覚醒する（D418。src/core/duckwonder.ts）。走る前の出走表にはつけない。 */
   awake?: boolean;
+  /** このレースで、必ず天気を楽しそうにする（D462。実況の言葉だけ）。 */
+  glad?: boolean;
 }
 
 /** 印だけを取り出す（ついているものだけ）。 */

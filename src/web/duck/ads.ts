@@ -5,7 +5,7 @@
  * いまは広告の会社と契約していないので、広告ではない「ひとやすみ」（ゲームのコツを1つ。D254。持ち主の「まだ本物の広告になっていないから、広告の枠って書かないで、違う枠に」）。
  * 「次のレースへ」ですぐ進める（何もしなくても数秒で進む）。本物の広告が通ったら、同じ場所を広告に切りかえる。サーバーの KAMO_ADS が off なら出さない。
  */
-import { AIM_RULES, DARE_RULES, QUALIFY_RULES, rulesFor, SIDE_RULES, YOUNG_RULES } from '../../core/duckrules.ts';
+import { AIM_RULES, DARE_RULES, GLAD_RULES, QUALIFY_RULES, rulesFor, SIDE_RULES, YOUNG_RULES } from '../../core/duckrules.ts';
 import { t as tr } from './i18n.ts';
 import { AD_PLACEHOLDER_MS, AD_TICK_MS } from './timing.ts';
 
@@ -64,12 +64,21 @@ export const SIDE_TIPS: readonly string[] = [
 
 /** 版35の卵から足すコツ（D458）。 */
 const DARE_TIPS: readonly string[] = ['格上と G1 に挑んだ負けは、6着以下の続きに数えない'];
+/** 版36（D462）の日から足すコツ。 */
+const GLAD_TIPS: readonly string[] = ['好きな天気で走ると、3戦めまでに1度は楽しそうにする'];
 
 /** その日の卵に見せるコツ。 */
 export function tipsFor(date: string): readonly string[] {
   const rules = rulesFor(date);
   if (rules >= SIDE_RULES)
-    return [...REST_TIPS.filter((x) => x !== DRAFT_TIP), ...QUALIFY_TIPS, ...AIM_TIPS, ...SIDE_TIPS, ...(rules >= DARE_RULES ? DARE_TIPS : [])];
+    return [
+      ...REST_TIPS.filter((x) => x !== DRAFT_TIP),
+      ...QUALIFY_TIPS,
+      ...AIM_TIPS,
+      ...SIDE_TIPS,
+      ...(rules >= DARE_RULES ? DARE_TIPS : []),
+      ...(rules >= GLAD_RULES ? GLAD_TIPS : []),
+    ];
   if (rules >= AIM_RULES) return [...REST_TIPS, ...QUALIFY_TIPS, ...AIM_TIPS];
   if (rules >= QUALIFY_RULES) return [...REST_TIPS, ...QUALIFY_TIPS];
   return rules >= YOUNG_RULES ? [...REST_TIPS, ...YOUNG_TIPS] : REST_TIPS;

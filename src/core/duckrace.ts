@@ -1373,7 +1373,10 @@ export function simulateRace(
     }
   });
   // 得意な天気のカモは、ときどき実況がそれとなく触れる（読む手がかり）
-  const fan = entrants.findIndex((e, i) => e.ability.weather === weather && r() < COIN_FLIP && i >= 0);
+  const chance = entrants.findIndex((e, i) => e.ability.weather === weather && r() < COIN_FLIP && i >= 0);
+  // 必ず楽しそうにする日（D462）。乱数は、前と同じだけ引いてから
+  const sure = entrants.findIndex(({ glad }) => glad);
+  const fan = sure < 0 ? chance : sure;
   if (fan >= 0) say(TALK_TICK.weatherFan, 'kuma', TALK_HAPPY[weather](name(fan)));
 
   let leader = -1;
