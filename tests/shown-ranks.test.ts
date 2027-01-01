@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { readMemo, shownRanks, TRUST_MAX, type Clues } from '../src/core/duckmemo.ts';
 import { newCareer, raceOptions, type Career } from '../src/core/duckrace.ts';
 import { playTurn } from '../src/core/duckturn.ts';
-import { memoHtml, quizClues } from '../src/web/duck/memo-view.ts';
+import { memoHtml } from '../src/web/duck/memo-view.ts';
 
 /** 走るところだけの、短いコース（空と水）。 */
 const COURSE = { segments: [{ kind: 'fly' as const }, { kind: 'swim' as const }] } as never;
@@ -62,11 +62,5 @@ describe('天気のメモは、見えたことだけを言う', () => {
     const said = plain(memoHtml(readMemo([...days('hare', [1, 1]), ...days('ame', [5, 6])], TRUST_MAX), TRUST_MAX, '', true));
     expect(said).toContain('晴れ 着順がいい');
     expect(said).not.toContain('得意かも');
-  });
-  it('読み当ての手がかりは、全部のレースの平均の着順と、走った数', () => {
-    const { weather } = quizClues(readMemo([...days('hare', [1, 2, 3, 4, 5, 6, 7]), ...days('ame', [2])], TRUST_MAX));
-    expect(plain(weather)).toContain('晴れ 4.0着（7戦）');
-    expect(plain(weather)).toContain('雨 2.0着（1戦）');
-    expect(plain(weather)).toContain('風 まだ');
   });
 });

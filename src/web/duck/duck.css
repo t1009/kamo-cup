@@ -1723,21 +1723,6 @@ div.kotsu.learned {
 .history-fold[open] .fold-mark::after {
   content: '▲';
 }
-/* 読み当ての問いの横の、集めた手がかり（D460） */
-.quiz-clue {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 12px;
-  margin-bottom: 8px;
-  color: var(--cream);
-}
-.quiz-clue b {
-  color: var(--sky);
-  font-weight: normal;
-}
-.quiz-clue span {
-  white-space: nowrap;
-}
 /* ひとつずつの途中で折らない（順位の「・」とまぎれないように、あいだもあける） */
 .memo-fold .memo-mini {
   display: flex;
@@ -2880,7 +2865,7 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, .fb-dock, .race-btns) {
   display: none;
 }
 
-/* 引退のエンディング（D212）: 暗い舞台・スポットライト（ドットの楕円）・歩いてくるカモ・1つずつ出る戦績と思い出・答え合わせ・肩書きのハンコ。動きはコマ送り（steps） */
+/* 引退のエンディング（D212）: 暗い舞台・スポットライト（ドットの楕円）・歩いてくるカモ・1つずつ出る戦績と思い出・肩書きのハンコ。動きはコマ送り（steps） */
 .ending {
   /* 下のボタン（とばす・引退カードへ）を、はじめから画面の下に置く（行が増えるたびに、押すところが逃げていた。D459） */
   min-block-size: calc(100dvh - 132px);
@@ -3009,55 +2994,189 @@ main:has([data-ending]) ~ .kc-foot {
     outline-color: var(--red);
   }
 }
-.end-pick {
-  display: block;
-  color: var(--stone);
-}
 .end-grow {
   margin: 8px 0;
-}
-.end-ans h2 {
-  margin: 12px 0 6px;
-  color: var(--sky);
-}
-.end-row {
-  display: grid;
-  grid-template-columns: 2.5em 1fr 2.2em;
-  gap: 6px;
-  align-items: center;
-  padding: 4px;
-  border-bottom: 2px solid var(--dusk);
-  text-align: left;
-}
-/* 英語の問いの名前（Personality）は、折らずに1行で */
-:lang(en) .end-row {
-  grid-template-columns: 6.2em 1fr 2.2em;
-}
-/* 答え合わせのカモは、絵の上の空きを見出しに重ねる（320px の画面で、3問目がボタンの下に隠れていた。D460） */
-.res-head + [data-e-duck] {
-  margin: -24px 0 0;
-}
-.end-row .end-mark {
-  font-size: 32px;
-}
-.end-fact {
-  display: block;
-  color: var(--cream);
-  font-weight: 400;
 }
 .end-say {
   color: var(--white);
   text-wrap: balance;
 }
-.end-row .end-mark.ok {
+/* 読み当て（D461。quiz-view.ts）: カモ・答えの欄・問い・手がかりの行。1問ずつ、320×640 の画面に収める */
+.quiz {
+  padding: 0 12px;
+}
+.quiz-duck {
+  display: grid;
+  place-items: end center;
+  height: 112px;
+}
+.quiz-duck.hop {
+  animation: quiz-hop 0.45s steps(4) 2;
+}
+@keyframes quiz-hop {
+  50% {
+    transform: translateY(-16px);
+  }
+}
+/* 下のボタンは、ほかの画面と同じ幅で */
+.quiz .go-dock {
+  margin-inline: -12px;
+}
+/* 性格の欄は、6字の名前（負けずぎらい）が枠にふれないように広く */
+.quiz-slots {
+  display: grid;
+  grid-template-columns: 5fr 5fr 7fr;
+  gap: 4px;
+  margin: 8px 0;
+}
+.quiz-slot {
+  display: grid;
+  align-content: start;
+  min-height: 72px;
+  padding: 4px;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--dusk);
+  text-align: center;
+}
+.quiz-slot .small {
+  color: var(--sky);
+}
+.quiz-slot b {
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.quiz-slot b span {
+  display: block;
+}
+.quiz-slot.now {
+  box-shadow: inset 0 0 0 2px var(--yellow);
+}
+.quiz-slot.ok b {
   color: var(--yellow);
 }
-.end-row .end-mark.ng {
+.quiz-ask {
+  margin: 12px 0 4px;
+  color: var(--white);
+  font-size: 24px;
+  font-weight: 400;
+}
+.quiz-ask:focus {
+  outline: none;
+}
+.quiz-lead {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 24px;
+  color: var(--cream);
+}
+.quiz-scenes {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 8px;
+  background: var(--dusk);
+  list-style: none;
+}
+.quiz-scenes li {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.quiz-scenes b {
+  color: var(--yellow);
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.quiz-rows {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.quiz-rows.two {
+  grid-template-columns: 1fr 1fr;
+}
+.quiz-row {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 0;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--stone);
+  color: var(--white);
+  text-align: left;
+}
+.quiz-row:disabled {
+  color: var(--white);
+}
+.quiz-row > .dot {
+  font-size: 16px;
+}
+.two .quiz-row {
+  grid-template-columns: 1fr;
+  text-align: center;
+}
+.quiz-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.quiz-marks .faint {
+  display: contents;
+}
+.quiz-marks .faint .px {
+  opacity: 0.35;
+}
+.quiz-row .small {
+  color: var(--cream);
+}
+.quiz-row.ok {
+  box-shadow: inset 0 0 0 4px var(--yellow);
+}
+.quiz-row.ng {
+  box-shadow: inset 0 0 0 4px var(--stone);
+}
+.quiz-row.off {
+  opacity: 0.45;
+}
+/* 答えの言葉の場所は、はじめからあけておく（次の問いに変わったとき、押した指の下に、下のリンクが来ないように） */
+.quiz-answer {
+  min-height: 64px;
+  margin-top: 8px;
+}
+.quiz-say {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--white);
+  text-align: center;
+}
+.quiz-say b {
+  display: block;
+  color: var(--yellow);
+  font-size: 16px;
+  font-weight: 400;
+}
+.quiz-say i {
   color: var(--stone);
+  font-size: 16px;
+  font-style: normal;
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-duck.hop {
+    animation: none;
+  }
 }
 .end-hits {
-  /* 答えが出そろうまで、場所だけとっておく */
-  min-height: 36px;
   color: var(--yellow);
   font-size: 24px;
 }

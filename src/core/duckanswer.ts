@@ -1,6 +1,6 @@
 /**
  * 引退カードに載せる答え（D355。持ち主の「答えも載せる」）: 隠れていた得意な区間・得意な天気・性格の言葉。
- * 答え合わせの画面（src/web/duck/answer-view.ts）と、引退カード（画面とサーバーの OGP）で、同じ求め方を使う。
+ * 読み当ての画面（src/web/duck/quiz-view.ts）と、引退カード（画面とサーバーの OGP）で、同じ求め方を使う。
  * 前は「全員おなじ卵」だったので答えを伏せていたが、D123 から卵は一羽ずつちがい、自分の答えはほかの人のネタばれにならない。
  */
 import { careerV2, GROWTH_LABEL, growthOf, QUIRK_NAME, SECTIONS, SECTION_LABEL, WEATHER_LABEL, type Ability, type Career, type Section } from './duckrace.ts';

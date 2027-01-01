@@ -18,7 +18,6 @@ import {
 import { esc } from '../ui.ts';
 import { lang, t as tr } from './i18n.ts';
 import { trustHearts } from './status.ts';
-import { singular } from './trx-words.ts';
 import { remember } from './store.ts';
 import { trx } from './trx.ts';
 
@@ -133,31 +132,6 @@ export function memoHtml(memo: Memo, trust: number, growth: string, planned: boo
 
 /** 見えた回数（1回のときは書かない）。 */
 const times = (count: number): string => (count > 1 ? ` ×${String(count)}` : '');
-/** 平均の着順（小数1けた）。 */
-const averagePlace = (places: readonly number[]): string => (places.reduce((sum, place) => sum + place, 0) / places.length).toFixed(1);
-/** 数をならべて書く（「4・6着」。英語は「4-6」）。 */
-const rowOf = (numbers: readonly number[], unit: string): string => tr(unit, { r: numbers.join(lang === 'en' ? '-' : '・') });
-/** 読み当ての問いの横の、手がかりの1行（HTML）。 */
-function clueLine(title: string, words: readonly string[]): string {
-  const spans = words.map((x) => `<span>${esc(x)}</span>`).join('');
-  return `<div class="quiz-clue small" data-clue><b>${title}</b>${spans}</div>`;
-}
-/** 読み当ての3つの問いの横に出す、集めた手がかり（HTML。D460）: 区間の順位・天気ごとの着順・見えた性格。答え（「得意」）ではなく、手がかりを見せて、自分で読んでもらう（「問いの横に、答えが書いてある」）。 */
-export function quizClues(memo: Memo): { section: string; weather: string; trait: string } {
-  const sections = SECTIONS.map((s) => `${tr(SECTION_LABEL[s])} ${memo.sections[s].ranks.length > 0 ? rowOf(memo.sections[s].ranks, '{r}位') : '？'}`);
-  const weather = WEATHERS.map((w) => {
-    const { places } = memo.weather[w];
-    const said = places.length > 0 ? singular(tr('{p}着（{n}戦）', { p: averagePlace(places), n: places.length })) : tr('まだ');
-    return `${tr(WEATHER_LABEL[w])} ${said}`;
-  });
-  const happy = WEATHERS.filter((w) => memo.happy[w] > 0).map((w) => tr(WEATHER_LABEL[w]) + times(memo.happy[w]));
-  const traits = memo.traits.map(({ trait, count }) => tr(QUIRK_NAME[trait]) + times(count));
-  return {
-    section: clueLine(tr('最近{k}戦の、区間の順位', { k: RANKS_SHOWN }), sections),
-    weather: clueLine(tr('平均の着順'), weather) + (happy.length > 0 ? clueLine(tr('楽しそうだった日'), happy) : ''),
-    trait: clueLine(tr('見えた性格'), traits.length > 0 ? traits : [tr('まだ見ていない')]),
-  };
-}
 
 /** 読みメモをひらいておくか（一度ひらいた人は、次からもひらいたまま。はじめはたたむ。D138）。 */
 function memoOpen(): boolean {

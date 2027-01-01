@@ -1,5 +1,5 @@
 /**
- * 1つずつ出していく場面（お別れ・答え合わせ）の進め方（D459。ending-view.ts から分けた）。
+ * 1つずつ出していく場面（お別れ）の進め方（D459。ending-view.ts から分けた）。
  * 下の「とばす」で、いつでも最後まで。最後まで出たら、同じ場所のボタンが、次の画面へのボタンになる。
  */
 import { t as tr } from './i18n.ts';
@@ -23,12 +23,12 @@ interface Play {
   quiet: () => void;
   /** ここをタップすると、待たずに次を出す（なくてもよい。D460）。 */
   taps?: readonly HTMLElement[];
-  /** 最後の場面のあと、次へのボタンを出すまで（ミリ秒。なければ、答え合わせの1行と同じ）。 */
+  /** 最後の場面のあと、次へのボタンを出すまで（ミリ秒。なければ ENDING_MS.button）。 */
   last?: number;
 }
 
 /** 場面を始める。返すのは、止める関数（画面を離れたとき）。 */
-export function playSteps(root: HTMLElement, { steps, done, quiet, taps = [], last = ENDING_MS.answer }: Play): () => void {
+export function playSteps(root: HTMLElement, { steps, done, quiet, taps = [], last = ENDING_MS.button }: Play): () => void {
   const find: Find = (selector) => root.querySelector<HTMLElement>(selector)!;
   const skip = find('[data-end-skip]');
   const all: Step[] = [

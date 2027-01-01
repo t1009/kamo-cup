@@ -940,10 +940,12 @@ try {
   await cap(p, '引退したら、隠れた得意を読み当て');
   await wait(p, 1800);
   await tap(p, `[data-qs="${plan.quiz.section}"]`, 500, 300);
+  // 答えは、ひとりでに次の問いへ進む（D461）
+  await p.waitForSelector('[data-qw]');
   await tap(p, `[data-qw="${plan.quiz.weather}"]`, 500, 300);
-  if (await p.$('[data-qt]')) await tap(p, '[data-qt]', 500, 300);
-  await tap(p, '[data-answer]', 600, 0);
-  await tap(p, '[data-end-skip]', 600, 0);
+  await p.waitForSelector('[data-qt]');
+  await tap(p, '[data-qt]', 500, 300);
+  await p.waitForSelector('[data-end-next]');
   await tap(p, '[data-end-next]', 600, 0);
   // 6. 引退カード
   await p.waitForSelector('.card-png', { timeout: 60_000 });

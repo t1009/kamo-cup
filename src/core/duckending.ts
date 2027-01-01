@@ -1,8 +1,7 @@
 /**
  * 引退のエンディング（D212）の中身。持ち主の「エンディングがあっさりすぎる。もうちょっと演出を」。
- * 読み当ての問題ごとの〇×と、一生の思い出の行（デビュー・初勝利・昇級・見せ場・G1・走った数。D286）。画面の演出は src/web/duck/ending-view.ts（お別れ）と answer-view.ts（答え合わせ）。
+ * 一生の思い出の行（デビュー・初勝利・昇級・見せ場・G1・走った数。D286）。画面の演出は src/web/duck/ending-view.ts（お別れ）。
  */
-import { bestSections } from './duckanswer.ts';
 import { crownHead, MAIDEN_HEAD } from './duckhead.ts';
 import { PHOTO_FINISH_TICKS, TICKS_PER_SEC } from './duckclock.ts';
 import {
@@ -23,13 +22,7 @@ import {
 } from './duckrace.ts';
 import { DAY_RACES_MAX_V2 } from './duckgrowth.ts';
 import { GROWTH_PEAK_RULES } from './duckrules.ts';
-import { careerHead, type QuizAnswer } from './duckturn.ts';
-
-/** 読み当ての問題ごとの当たり外れ（quizHits と同じ決まり。いちばん得意な区間が同点なら、どれでも当たり）。 */
-export function quizMarks(c: Career, q: QuizAnswer): { section: boolean; weather: boolean; trait: boolean } {
-  const a = c.ability;
-  return { section: bestSections(a).includes(q.section), weather: q.weather === a.weather, trait: q.trait === a.quirk || q.trait === a.quirk2 };
-}
+import { careerHead } from './duckturn.ts';
 
 /** 見せ場の種類（D286）。 */
 export type ShineKey = 'awake' | 'comeback' | 'bigWin' | 'photoWin' | 'streak' | 'photoLoss' | 'waza' | 'cured';

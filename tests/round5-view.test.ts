@@ -4,14 +4,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { careerMemories } from '../src/core/duckending.ts';
-import { readMemo, TRUST_MAX, type Clues } from '../src/core/duckmemo.ts';
-import { newCareer, type Career, type RaceRecord, type Stage, type Weather } from '../src/core/duckrace.ts';
+import { newCareer, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
 import { playTurn } from '../src/core/duckturn.ts';
-import { answerFacts } from '../src/web/duck/answer-view.ts';
 import { memoryText, readMs } from '../src/web/duck/ending-view.ts';
 import { stillAt } from '../src/web/duck/scene-view.ts';
 import { singular } from '../src/web/duck/trx-words.ts';
-import { quizClues } from '../src/web/duck/memo-view.ts';
 import { moveOf, orderHtml } from '../src/web/duck/race-screen.ts';
 
 /** その格の1戦。 */
@@ -47,21 +44,7 @@ describe('順番の帯の、自分のカモ', () => {
   });
 });
 
-/** 天気 weather の日の手がかり。happy は、実況が「気持ちよさそう」と言ったか。 */
-const day = (weather: Weather, place: number, happy?: true): Clues => ({ size: 6, weather, place, ...(happy && { happy }) });
-
 describe('得意な天気の、手がかり', () => {
-  it('実況に「気持ちよさそう」と言われた天気を、読み当ての問いの横に出す', () => {
-    const { weather } = quizClues(readMemo([day('hare', 1), day('ame', 5, true), day('ame', 6, true)], TRUST_MAX));
-    expect(weather).toContain('楽しそうだった日');
-    expect(weather).toContain('雨 ×2');
-    expect(quizClues(readMemo([day('hare', 1)], TRUST_MAX)).weather).not.toContain('楽しそうだった日');
-  });
-  it('答え合わせでも、そのことを言う（着順だけでは読みにくかった、と言わない）', () => {
-    const races = [rec('maiden', 7, { weather: 'ame', clues: day('ame', 7, true) }), rec('maiden', 1, { weather: 'hare', clues: day('hare', 1) })];
-    const c = retired(races);
-    expect(answerFacts({ ...c, ability: { ...c.ability, weather: 'ame' } }).weather).toBe('雨の日は、1戦0勝だった。走りながら、楽しそうだった');
-  });
   it('レースを走ると、実況が自分のカモのことを言ったときだけ、手がかりに残る。残った天気は、いつも得意な天気', () => {
     let seen = 0;
     for (let k = 0; k < 60; k++) {

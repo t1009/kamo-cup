@@ -245,11 +245,8 @@ try {
     }
   }
   await p.waitForSelector('[data-qs]');
-  await p.click('[data-qs="swim"]');
-  await p.click('[data-qw="ame"]');
-  await p.click('[data-qt]');
-  await p.click('[data-answer]');
-  await p.click('[data-end-skip]');
+  // 答えを見せてから、ひとりでに次の問いへ進む（D461）
+  for (const row of ['[data-qs="swim"]', '[data-qw="ame"]', '[data-qt]']) await p.click(row);
   await p.click('[data-end-next]');
   await p.waitForSelector('.card-png', { timeout: 60_000 });
   await p.waitForTimeout(1500);

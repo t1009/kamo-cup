@@ -54,12 +54,9 @@ async function playOneAndRetire(page: Page, name: string): Promise<void> {
   await page.click('[data-end-skip]');
   await page.click('[data-end-next]');
   await page.waitForSelector('[data-qs]');
-  await page.click('[data-qs="run"]');
-  await page.click('[data-qw="hare"]');
-  await page.click('[data-qt]');
-  await page.click('[data-answer]');
+  // 答えを見せてから、ひとりでに次の問いへ進む（D461）
+  for (const row of ['[data-qs="run"]', '[data-qw="hare"]', '[data-qt]']) await page.click(row);
   await page.waitForSelector('[data-answers]');
-  await page.click('[data-end-skip]');
   await page.click('[data-end-next]');
   await page.waitForSelector('.card-png', { timeout: 60_000 });
 }

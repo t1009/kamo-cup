@@ -187,12 +187,9 @@ try {
     }
     // 引退の前の読み当て
     if (await page.$('[data-qs]')) {
-      await page.click('[data-qs="swim"]');
-      await page.click('[data-qw="ame"]');
-      await page.click('[data-qt]');
       await shot('d12a-quiz');
-      await page.click('[data-answer]');
-      await page.click('[data-end-skip]');
+      // 答えを見せてから、ひとりでに次の問いへ進む（D461）
+      for (const row of ['[data-qs="swim"]', '[data-qw="ame"]', '[data-qt]']) await page.click(row);
       await page.click('[data-end-next]');
       break;
     }

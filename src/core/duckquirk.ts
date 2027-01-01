@@ -34,6 +34,22 @@ export const QUIRK_NAME: Record<Quirk, string> = {
   nonbiri: 'のんびり屋',
   kimagure: '気まぐれ',
 };
+/** 見えた場面の言葉（D461。読み当てで、性格の名前を出さずに手がかりを見せる。レースの実況と、練習のようすの、どちらで見えても合う言い方）。 */
+export const QUIRK_SCENE: Record<Quirk, string> = {
+  kuishinbo: 'すきあらば、何か食べていた',
+  nebosuke: 'はじめは、まだ眠そうだった',
+  oikomi: '終わりほど、元気になった',
+  maigo: 'くるくる回って、迷っていた',
+  majime: 'いつもどおり、きっちり走った',
+  makezugirai: '競り合うと、目の色が変わった',
+  ochoshi: '調子がいいと、ノリノリだった',
+  sabishigari: 'ひとりだと、元気がなかった',
+  medachi: '見物人に、張り切っていた',
+  kowagari: 'びくびく、足がすくんでいた',
+  nonbiri: '出だしは、いつもマイペース',
+  kimagure: '日によって、気分がちがった',
+};
+/** 性格の説明（名前のうしろのかっこに、中身）。 */
 export const QUIRK_LABEL: Record<Quirk, string> = {
   kuishinbo: 'くいしんぼう（水でパンくずに寄り道する。エサは何でも喜ぶ）',
   nebosuke: 'ねぼすけ（スタートで出遅れる。晴れの日は特に）',

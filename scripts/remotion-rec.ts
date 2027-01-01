@@ -278,16 +278,10 @@ async function shootS1(browser: Browser): Promise<void> {
     await tap(p, '[data-yes]');
     await passFarewell(p);
     await p.waitForSelector('[data-qs]');
-    await toTop(p, 'section:has([data-qs])');
+    await toTop(p, '[data-quiz-play]');
     s.mark('quiz');
     await p.waitForTimeout(LOOK_MS);
-    await tap(p, `[data-qs="${me.section}"]`);
-    await tap(p, `[data-qw="${me.weather}"]`);
-    await tap(p, `[data-qt="${me.trait}"]`);
-    await tap(p, '[data-answer]', BEAT_MS, 0);
-    s.mark('answer');
-    await p.waitForSelector('.end-hits', { timeout: 30_000 });
-    await toTop(p, '[data-e-ans]');
+    await answerAll(p, me);
     s.mark('hits');
     await p.waitForTimeout(LOOK_MS * 2);
     // 引退カード（隠れていた得意と性格も載る。D355）
@@ -576,15 +570,19 @@ async function s4Climb(s: Session, plan: StoryPlan): Promise<void> {
   if (!cupDone) throw new Error('KAMO CUP を走れませんでした');
 }
 
+/** 読み当てに、答えどおりに答える（1問ずつ。答えを見せてから、ひとりでに次の問いへ進む。D461）。まとめが出るまで待つ。 */
+async function answerAll(page: Page, quiz: { section: string; weather: string; trait: string }): Promise<void> {
+  for (const row of [`[data-qs="${quiz.section}"]`, `[data-qw="${quiz.weather}"]`, `[data-qt="${quiz.trait}"]`]) {
+    await page.waitForSelector(row);
+    await tap(page, row);
+  }
+  await page.waitForSelector('.end-hits', { timeout: 30_000 });
+}
+
 /** s4 の終わり: 読み当て（答えどおりに）→ 引退カード。 */
 async function s4End(s: Session, plan: StoryPlan): Promise<void> {
   const p = s.page;
-  await tap(p, `[data-qs="${plan.quiz.section}"]`);
-  await tap(p, `[data-qw="${plan.quiz.weather}"]`);
-  if (await p.$(`[data-qt="${plan.quiz.trait}"]`)) await tap(p, `[data-qt="${plan.quiz.trait}"]`);
-  await tap(p, '[data-answer]', BEAT_MS, 0);
-  if (await p.waitForSelector('[data-end-skip]', { timeout: 10_000 }).catch(() => null)) await tap(p, '[data-end-skip]', BEAT_MS, 0);
-  await p.waitForSelector('[data-end-next]:not([hidden])', { timeout: 30_000 });
+  await answerAll(p, plan.quiz);
   await tap(p, '[data-end-next]');
   await p.waitForSelector('.card-png', { timeout: 60_000 });
   await toTop(p, '.card-png');

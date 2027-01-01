@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { answerWords, bestSections } from '../src/core/duckanswer.ts';
-import { careerMemories, quizMarks, type Memory } from '../src/core/duckending.ts';
+import { careerMemories, type Memory } from '../src/core/duckending.ts';
 import { advance, growthOf, maidenLimit, newCareer, retireNote, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
 import { quizHits } from '../src/core/duckturn.ts';
 
@@ -93,7 +93,6 @@ describe('読み当ての答え', () => {
     expect(bestSections(ability)).toEqual(['run', 'swim']);
     expect(answerWords(ability).sections).toEqual(['陸', '水']);
     const quiz = { section: 'run', weather: ability.weather, trait: ability.quirk } as const;
-    expect(quizMarks({ ...c, ability }, quiz).section).toBe(true);
     expect(quizHits({ ...c, ability }, quiz)).toBe(3);
   });
 });

@@ -749,9 +749,6 @@
     "unicorn/no-array-for-each": {
       "count": 2
     },
-    "unicorn/no-array-sort": {
-      "count": 1
-    },
     "unicorn/prevent-abbreviations": {
       "count": 3
     }
@@ -1593,7 +1590,7 @@
       "count": 6
     },
     "unicorn/no-array-for-each": {
-      "count": 57
+      "count": 51
     },
     "unicorn/no-array-sort": {
       "count": 1
@@ -1854,10 +1851,7 @@
   },
   "tests/duckending.test.ts": {
     "sonarjs/prefer-specific-assertions": {
-      "count": 3
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
+      "count": 2
     },
     "unicorn/prefer-at": {
       "count": 1

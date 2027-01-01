@@ -969,7 +969,7 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     const older = jstDate(Date.parse(date + 'T12:00:00+09:00') - GHOST_OLDER_DAYS * DAY_MS);
     pool.push(
       ...(await ctx.db.all<{ id: number; owner_player_id: string; rival: string }>(
-        'SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? AND date < ? ORDER BY id DESC LIMIT 30',
+        `SELECT id, owner_player_id, rival FROM kamo_ghost WHERE stage = ? AND owner_player_id != ? AND date >= ? AND date < ? ${debut} ORDER BY id DESC LIMIT 30`,
         stage as string,
         who.playerId,
         older,

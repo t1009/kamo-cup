@@ -25,8 +25,8 @@ function setup(day = DAY) {
     getIp: () => '203.0.113.5',
     rateLimitPerMin: 10_000,
   });
-  /** owner のカモの、runs 戦走ったときの未勝利戦のゴースト（能力は戦数ぶん育てたことにする）。 */
-  const ghost = (owner: string, runs: number) => {
+  /** owner のカモの、runs 戦走ったときの未勝利戦のゴースト（能力は戦数ぶん育てたことにする）。on は、走った日。 */
+  const ghost = (owner: string, runs: number, on = day) => {
     const a = makeAbility(rng(runs + 1), 0);
     const rival: Omit<Rival, 'owner'> & { owner: string } = {
       name: `ゴースト${'アイウエオカキクケコ'[runs]!}`,
@@ -39,7 +39,7 @@ function setup(day = DAY) {
     };
     return ctx.db.run(
       'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
-      day,
+      on,
       'maiden',
       owner,
       JSON.stringify(rival),
@@ -90,6 +90,16 @@ describe('相手のゴーストは、同じくらいの戦数のとき（D250）
     for (let k = 0; k < 30; k++) expect((await rivalsAt(app, 0, `d${String(k)}`, 'maiden', day)).map((x) => x.record?.runs)).toEqual([0]);
     // 2戦目は前のまま
     expect((await rivalsAt(app, 1, 'e1', 'maiden', day)).length).toBeGreaterThan(1);
+  });
+
+  it('数日前のカモで枠を埋めるときも、デビュー戦の相手は、1戦目のときのゴーストだけ（D405・D461）', async () => {
+    const day = rulesFrom(YOUNG_RULES);
+    const { app, ghost } = setup(day);
+    const tenDaysAgo = new Date(Date.parse(day) - 10 * 86_400_000).toISOString().slice(0, 10);
+    await ghost('owner-a', 0, tenDaysAgo);
+    await ghost('owner-b', 1, tenDaysAgo);
+    await ghost('owner-c', 7, tenDaysAgo);
+    for (let k = 0; k < 30; k++) expect((await rivalsAt(app, 0, `f${String(k)}`, 'maiden', day)).map((x) => x.record?.runs)).toEqual([0]);
   });
 
   it('デビュー戦では、リスナー参戦（D243）の仲間のカモも、1戦目のときのものだけ。新しい順に並んだ2戦目からのゴーストに押し出されない（D405）', async () => {

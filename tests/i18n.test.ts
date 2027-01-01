@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { EN } from '../src/web/duck/strings-en.ts';
 import { coursesFor, kamoCupCoursesFor } from '../src/core/duckcourse.ts';
+import { QUIRK_SCENE } from '../src/core/duckquirk.ts';
 import { REASON_WORDS } from '../src/core/duckreasonwords.ts';
 import { dayBeforeRules, rulesFrom, SIDE_RULES, YOUNG_RULES } from '../src/core/duckrules.ts';
 import partsJson from '../assets/kamo/parts.json';
@@ -53,6 +54,7 @@ describe('英語の辞書', () => {
       'side-view.ts',
       'bar-view.ts',
       'scene-view.ts',
+      'quiz-view.ts',
     ]
       .map((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8'))
       .join('\n');
@@ -73,6 +75,7 @@ describe('英語の辞書', () => {
       'side-view.ts',
       'pace-hint.ts',
       'scene-view.ts',
+      'quiz-view.ts',
       'growth-view.ts',
     ]
       .flatMap((f) => readFileSync(new URL(`../src/web/duck/${f}`, import.meta.url), 'utf8').split('\n'))
@@ -119,6 +122,7 @@ describe('英語の辞書', () => {
       ...Object.values(TACTIC_NOTE),
       ...Object.values(QUIRK_NAME),
       ...Object.values(QUIRK_LABEL),
+      ...Object.values(QUIRK_SCENE),
       ...Object.values(MOTIVATION_LABEL),
       ...[
         ...COURSES,

@@ -144,6 +144,15 @@ function likelyOf(averages: ReadonlyMap<Weather, number>): Pick<Memo, 'likelyWea
   return first && !second ? { likelyWeather: first } : {};
 }
 
+/** その天気で、走りながら楽しそうだった日の数（読みメモと、読み当ての手がかり duckclues.ts で使う）。 */
+export const happyDays = (days: readonly Clues[], weather: Weather): number => days.filter((day) => day.happy && day.weather === weather).length;
+
+/** 見えた性格と、見えた日の数（よく見えた順。読みメモと、読み当ての手がかりで使う）。 */
+export const traitCounts = (days: readonly Clues[]): { trait: Quirk; count: number }[] =>
+  QUIRKS.map((trait) => ({ trait, count: days.filter(({ traits }) => traits?.includes(trait)).length }))
+    .filter(({ count }) => count > 0)
+    .toSorted((a, b) => b.count - a.count);
+
 /**
  * これまでの手がかりから、読みメモを作る。trust（信頼）が低いうちは、印や性格をまだ出さない（手がかりの文は出す。D196）。
  * コツの日に「苦手」と教わった区間（weakNow は、いまから走るレースの前に教わった分）は、信頼がなくても「苦手」と書く（D393。画面で言い切ったことが、メモで「？」のままだった）。
@@ -223,19 +232,15 @@ export function readMemo(history: readonly Clues[], trust: number, weakNow?: Sec
       ...averagePart(mark, average),
     };
   }
-  const counts = new Map<Quirk, number>();
   const deep = trust >= TRUST_FOR.traits;
-  if (deep) for (const h of history) for (const q of h.traits ?? []) counts.set(q, (counts.get(q) ?? 0) + 1);
-  const traits = QUIRKS.filter((q) => counts.has(q))
-    .map((q) => ({ trait: q, count: counts.get(q)! }))
-    .sort((a, b) => b.count - a.count);
+  const traits = deep ? traitCounts(history) : [];
   const stats = Object.fromEntries(STATS.map((s) => [s, 0])) as Record<Stat, number>;
   if (deep) for (const h of history) for (const x of h.stats ?? []) stats[x.stat] += x.dir;
   return {
     sections,
     weather,
     ...likelyOf(averages),
-    happy: Object.fromEntries(WEATHERS.map((w) => [w, history.filter((h) => h.happy && h.weather === w).length])) as Memo['happy'],
+    happy: Object.fromEntries(WEATHERS.map((w) => [w, happyDays(history, w)])) as Memo['happy'],
     traits,
     stats,
     ...(trust < TRUST_FOR.sections ? { sectionsLocked: true as const } : {}),

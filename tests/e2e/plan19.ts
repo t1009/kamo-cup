@@ -14,6 +14,7 @@ import { hatch } from './first-visit.ts';
 import { planPick } from './picks.ts';
 import { numbersShown } from './race-clock.ts';
 import { addClock, BASE, jstDay, launchBrowser, noOverflow, runFrom, say } from './kit.ts';
+import { leaveQuizFlow } from './quiz-leave.ts';
 import { raceFits } from './race-fit.ts';
 
 /** 札の数。 */
@@ -318,9 +319,10 @@ async function nestFlow(width: number): Promise<void> {
   say(`${String(width)}px: 重賞を勝って引退すると${name}が残り、その日の次の卵として選んで割れる（D396・D408）`);
 }
 
-/** 札と巣の卵（D396・D397）と、今日の強敵（D399）の通し。 */
+/** 札と巣の卵（D396・D397）と、今日の強敵（D399）と、読み当ての途中（D461）の通し。 */
 export async function plan19Flows(): Promise<void> {
   for (const width of [390, 320]) await planFlow(width);
   for (const width of [390, 320]) await nestFlow(width);
   for (const width of [390, 320]) await favoriteFlow(width);
+  await leaveQuizFlow(320);
 }

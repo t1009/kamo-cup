@@ -1,11 +1,10 @@
 /**
  * 引退のエンディング（D212）のテスト。持ち主の「エンディングがあっさりすぎる。もうちょっと演出を」。
- * 読み当ての問題ごとの〇×と、一生の思い出の行（デビュー・初勝利・昇級・G1・走った数）を確かめる。
+ * 一生の思い出の行（デビュー・初勝利・昇級・G1・走った数）を確かめる。
  */
 import { describe, expect, it } from 'vitest';
-import { careerMemories, quizMarks } from '../src/core/duckending.ts';
-import { newCareer, SECTIONS, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
-import { quizHits } from '../src/core/duckturn.ts';
+import { careerMemories } from '../src/core/duckending.ts';
+import { newCareer, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
 
 /** その格の1戦（着差・出だしの区間の順位・名前の番号・覚えたわざ・直ったくせは、渡したときだけ）。 */
 const rec = (stage: Stage, place: number, more: Partial<RaceRecord> = {}): RaceRecord => ({ stage, place, training: 'run', splits: [1, 1, 1], ...more });
@@ -13,16 +12,6 @@ const rec = (stage: Stage, place: number, more: Partial<RaceRecord> = {}): RaceR
 const keys = (races: RaceRecord[]) => careerMemories({ ...newCareer('2026-11-23', 'mem3'), races }).map((m) => m.key);
 
 describe('エンディング', () => {
-  it('読み当ての〇×は、当たった数（quizHits）と合う', () => {
-    const c = newCareer('2026-11-23', 'end');
-    const a = c.ability;
-    const best = SECTIONS.reduce((x, s) => (a[s] > a[x] ? s : x), SECTIONS[0]!);
-    const q = { section: best, weather: a.weather === 'ame' ? ('hare' as const) : ('ame' as const), trait: a.quirk };
-    const m = quizMarks(c, q);
-    expect(m).toEqual({ section: true, weather: false, trait: true });
-    expect([m.section, m.weather, m.trait].filter(Boolean).length).toBe(quizHits(c, q));
-  });
-
   it('思い出の行: デビュー・初勝利・昇級・G1・走った数', () => {
     const c: Career = {
       ...newCareer('2026-11-23', 'mem'),
