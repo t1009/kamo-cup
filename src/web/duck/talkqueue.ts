@@ -9,13 +9,13 @@
 import type { Happening } from '../../core/duckrace.ts';
 
 /** 1行出したあと、次の行まであける時間（ミリ秒）。 */
-export const TALK_GAP_MS = 1300;
+export const TALK_GAP_MS = 1100;
 /** 1行出したあと、順位を見て言う行・自分のカモのゴールの行が出るまでにあける時間（ミリ秒。先頭に立った1秒あとに「先頭へ！」と言っていた。D459）。 */
 export const TALK_TURN_GAP_MS = 700;
-/** 大事でない行を、待たせてよい時間（ミリ秒。これより古いと絵とずれるので捨てる）。 */
-export const TALK_STALE_MS = 1500;
-/** 大事な行を、待たせてよい時間（ミリ秒。自分のカモの行でも、これより遅れると絵と食いちがう。D459）。 */
-export const TALK_KEY_STALE_MS = 2600;
+/** 大事でない行を、待たせてよい時間（ミリ秒。これより古いと絵とずれるので捨てる。行はコアで間をあけて置いてあるので、待つのは2倍で見るときくらい。D460）。 */
+export const TALK_STALE_MS = 600;
+/** 大事な行を、待たせてよい時間（ミリ秒。自分のカモの行でも、これより遅れると絵と食いちがう。D459・D460）。 */
+export const TALK_KEY_STALE_MS = 1200;
 /** 待たせておく行の数の上限。 */
 export const TALK_WAIT_MAX = 2;
 

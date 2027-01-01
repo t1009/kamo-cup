@@ -122,7 +122,7 @@ const TABLE: Record<Waza, { name: string; note: string; rank: WazaRank }> = {
   makuri: { name: '追い上げ上手', note: '最初の区間で後ろの半分にいて1着 → 後ろにいると、中ほどで速い', rank: 'uncommon' },
   makenki: { name: '負けん気', note: '前のレースより着順を3つ以上上げて3着以内 → 並ばれると速い', rank: 'uncommon' },
   oomakuri: { name: '大逆転', note: '最初の区間で最下位から1着 → 最後の区間で後ろにいると、大きく速い', rank: 'rare' },
-  kuchibashi: { name: 'くちばし一閃', note: 'くちばしの差で1着 → ゴール前の競り合いで速い', rank: 'rare' },
+  kuchibashi: { name: 'くちばし一閃', note: 'わずかな差で1着 → ゴール前の競り合いで速い', rank: 'rare' },
   sanbyoshi: { name: '三拍子', note: '陸・水・空の区間がすべて1位で1着 → どの区間でも少し速い', rank: 'rare' },
   arashi: { name: '嵐の申し子', note: '風のレースで、空の区間が1位で1着 → 風の日の空で速く、突風を味方にする', rank: 'rare' },
   niji: { name: '虹の羽', note: '晴れ・雨・風のレースで、それぞれ1着 → 得意でない天気の日に速い', rank: 'rare' },
@@ -142,7 +142,7 @@ const TABLE: Record<Waza, { name: string; note: string; rank: WazaRank }> = {
   meikyo: { name: '明鏡止水', note: 'とてもかしこいカモが G1 で1着 → 後半で速い', rank: 'legend' },
   inazuma: { name: 'いなずま', note: '最初の区間がいちばん速く、12秒以上の差で1着 → 出だしとゴール前で速い', rank: 'legend' },
   nagareboshi: { name: 'ながれ星', note: 'ひらめきでだけ覚える → ゴール前で速い', rank: 'legend' },
-  kinkuchi: { name: '金のくちばし', note: 'KAMO CUP をくちばしの差で1着 → 引退カードに残る記念のわざ', rank: 'legend' },
+  kinkuchi: { name: '金のくちばし', note: 'KAMO CUP をわずかな差で1着 → 引退カードに残る記念のわざ', rank: 'legend' },
 };
 /** わざの名前。 */
 export const WAZA_NAME = Object.fromEntries(WAZA.map((w) => [w, TABLE[w].name])) as Record<Waza, string>;
@@ -234,7 +234,7 @@ export interface WazaFacts {
   size: number;
   /** 1着なら2着との差、そうでなければ1着との差（計算の秒）。 */
   margin: number | undefined;
-  /** くちばしの差の1着か（実況の「くちばしの差」と同じ）。 */
+  /** わずかな差の1着か（GOAL_MARGIN.close。実況と写真判定の「くちばしの差」は、もっと小さい差だけ。わざの覚え方は決まりなので、変えない。D460）。 */
   photo: boolean;
   weather: Wx | undefined;
   going: Going;

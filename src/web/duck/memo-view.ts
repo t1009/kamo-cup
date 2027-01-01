@@ -12,12 +12,13 @@ import {
   STAT_ENDS,
   STAT_NAME,
   WEATHER_LABEL,
+  WEATHERS,
   type Career,
-  type Weather,
 } from '../../core/duckrace.ts';
 import { esc } from '../ui.ts';
 import { lang, t as tr } from './i18n.ts';
 import { trustHearts } from './status.ts';
+import { singular } from './trx-words.ts';
 import { remember } from './store.ts';
 import { trx } from './trx.ts';
 
@@ -81,7 +82,6 @@ export const growthNote = (c: Career): string =>
  * trust（信頼）で、印や性格が見えるようになる（D196）。信頼は、ふれあった数で上がる。3枚の札（版19。planned）からは、走った数で上がる。
  */
 export function memoHtml(memo: Memo, trust: number, growth: string, planned: boolean): string {
-  const ws = ['hare', 'ame', 'kaze'] as Weather[];
   const traits = memo.traits.map((t) => `<span class="tag yellow">${tr(QUIRK_NAME[t.trait])}${t.count > 1 ? ' ×' + String(t.count) : ''}</span>`).join('');
   const traitsRow = traits && `<div class="memo-traits"><span class="dot">${tr('性格')}</span>${traits}</div>`;
   // 気質は、手がかりが2つそろってからマスに出す（1つだけのものは、くわしく見るの中に）
@@ -91,14 +91,15 @@ export function memoHtml(memo: Memo, trust: number, growth: string, planned: boo
   const statsRow = statCells && `<div class="memo-stats">${statCells}</div>`;
   const notes = [
     ...SECTIONS.flatMap((s) => memo.sections[s].notes.map((n) => trx(n))),
-    ...ws.filter((w) => memo.weather[w].places.length > 0).map((w) => `${tr(WEATHER_LABEL[w])}${tr('の日の着順：')}${memo.weather[w].places.join('・')}`),
+    ...WEATHERS.filter((w) => memo.weather[w].places.length > 0).map((w) => `${tr(WEATHER_LABEL[w])}${tr('の日の着順：')}${memo.weather[w].places.join('・')}`),
+    ...WEATHERS.filter((w) => memo.happy[w] > 0).map((w) => `${tr('楽しそうだった日')}${tr('：')}${tr(WEATHER_LABEL[w])}${times(memo.happy[w])}`),
     ...faintStats.map((s) => `${tr(STAT_NAME[s])}${tr('：')}${statEnd(memo, s)}${tr('の手がかりが1つ（もう1つで確か）')}`),
   ];
-  // 天気は着順だけから読むので、いちばんよい1つを「得意かも」と言うだけにする（D450）。ほかの天気を「ふつう」とは言わない:
-  // 「得意かも」がまだない日の「ふつう」は、32%が本当の得意で、3つからでたらめに選ぶのと同じだった（D454）
-  const knownW = ws.filter((w) => memo.weather[w].grade !== '？' && memo.likelyWeather === w);
+  // 天気は着順だけから読むので、いちばんよい1つを「着順がいい」と、見えたことだけ言う（D450 は「得意かも」。半分は外れるので、読みはプレイヤーにまかせる。D460）。ほかの天気を「ふつう」とは言わない:
+  // 1つに決まらない日の「ふつう」は、32%が本当の得意で、3つからでたらめに選ぶのと同じだった（D454）
+  const knownW = WEATHERS.filter((w) => memo.weather[w].grade !== '？' && memo.likelyWeather === w);
   const unknown = [
-    ...(knownW.length > 0 ? [] : ws.map((w) => tr(WEATHER_LABEL[w]))),
+    ...(knownW.length > 0 ? [] : WEATHERS.map((w) => tr(WEATHER_LABEL[w]))),
     ...STATS.filter((s) => !knownStats.includes(s)).map((s) => tr(STAT_NAME[s])),
     ...(traits ? [] : [tr('性格')]),
   ];
@@ -107,7 +108,7 @@ export function memoHtml(memo: Memo, trust: number, growth: string, planned: boo
   const between = lang === 'en' ? ', ' : '・';
   const mini = [
     ...SECTIONS.map((s) => `${tr(SECTION_LABEL[s])} ${sectionWord(memo.sections[s])}`),
-    ...knownW.map((w) => `${tr(WEATHER_LABEL[w])} ${tr('得意かも')}`),
+    ...knownW.map((w) => `${tr(WEATHER_LABEL[w])} ${tr('着順がいい')}`),
   ]
     .map((x) => `<span>${esc(x)}</span>`)
     .join('');
@@ -115,7 +116,7 @@ export function memoHtml(memo: Memo, trust: number, growth: string, planned: boo
   const unknownHint = planned ? tr('（走るほど見えてきます）') : tr('（走って、ふれあうと見えてきます）');
   const cells = [
     ...SECTIONS.map((s) => gradeCell(tr(SECTION_LABEL[s]), sectionMark(memo.sections[s]), sectionWord(memo.sections[s]))),
-    ...knownW.map((w) => gradeCell(tr(WEATHER_LABEL[w]), '◎', tr('得意かも'))),
+    ...knownW.map((w) => gradeCell(tr(WEATHER_LABEL[w]), '○', tr('着順がいい'))),
   ].join('');
   const noteItems = notes.map((n) => `<li>${esc(n)}</li>`).join('');
   const hint = trust < TRUST_FOR.sections ? `<div class="small memo-hint">${trustHint}</div>` : '';
@@ -128,6 +129,34 @@ export function memoHtml(memo: Memo, trust: number, growth: string, planned: boo
     ${statsRow}${traitsRow}
     ${unknown.length > 0 ? rest : ''}
     ${notes.length > 0 ? more : ''}</details>`;
+}
+
+/** 見えた回数（1回のときは書かない）。 */
+const times = (count: number): string => (count > 1 ? ` ×${String(count)}` : '');
+/** 平均の着順（小数1けた）。 */
+const averagePlace = (places: readonly number[]): string => (places.reduce((sum, place) => sum + place, 0) / places.length).toFixed(1);
+/** 数をならべて書く（「4・6着」。英語は「4-6」）。 */
+const rowOf = (numbers: readonly number[], unit: string): string => tr(unit, { r: numbers.join(lang === 'en' ? '-' : '・') });
+/** 読み当ての問いの横の、手がかりの1行（HTML）。 */
+function clueLine(title: string, words: readonly string[]): string {
+  const spans = words.map((x) => `<span>${esc(x)}</span>`).join('');
+  return `<div class="quiz-clue small" data-clue><b>${title}</b>${spans}</div>`;
+}
+/** 読み当ての3つの問いの横に出す、集めた手がかり（HTML。D460）: 区間の順位・天気ごとの着順・見えた性格。答え（「得意」）ではなく、手がかりを見せて、自分で読んでもらう（「問いの横に、答えが書いてある」）。 */
+export function quizClues(memo: Memo): { section: string; weather: string; trait: string } {
+  const sections = SECTIONS.map((s) => `${tr(SECTION_LABEL[s])} ${memo.sections[s].ranks.length > 0 ? rowOf(memo.sections[s].ranks, '{r}位') : '？'}`);
+  const weather = WEATHERS.map((w) => {
+    const { places } = memo.weather[w];
+    const said = places.length > 0 ? singular(tr('{p}着（{n}戦）', { p: averagePlace(places), n: places.length })) : tr('まだ');
+    return `${tr(WEATHER_LABEL[w])} ${said}`;
+  });
+  const happy = WEATHERS.filter((w) => memo.happy[w] > 0).map((w) => tr(WEATHER_LABEL[w]) + times(memo.happy[w]));
+  const traits = memo.traits.map(({ trait, count }) => tr(QUIRK_NAME[trait]) + times(count));
+  return {
+    section: clueLine(tr('最近{k}戦の、区間の順位', { k: RANKS_SHOWN }), sections),
+    weather: clueLine(tr('平均の着順'), weather) + (happy.length > 0 ? clueLine(tr('楽しそうだった日'), happy) : ''),
+    trait: clueLine(tr('見えた性格'), traits.length > 0 ? traits : [tr('まだ見ていない')]),
+  };
 }
 
 /** 読みメモをひらいておくか（一度ひらいた人は、次からもひらいたまま。はじめはたたむ。D138）。 */

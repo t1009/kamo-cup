@@ -30,6 +30,12 @@ describe('負け方で変わる空（D440）', () => {
     expect(endSky(4, 1.6, 20)).toBe('rain');
   });
 
+  it('最後の大舞台（KAMO CUP・KAMO DERBY）の負けは、ふつうの負けの空にしない（D460）', () => {
+    expect(endSky(6, 3, 20, true)).toBe('cup');
+    expect(endSky(2, 0.1, 20, true)).toBe('cup');
+    expect(endSky(1, 0, 20, true)).toBe('won');
+  });
+
   it('同じ秒の差でも、短いレースほど大きな負け', () => {
     expect(endSky(4, 2, 16)).toBe('rain');
     expect(endSky(4, 2, 60)).toBe('cloud');
@@ -54,6 +60,7 @@ describe('場面の絵（D440）', () => {
     { kind: 'end', sky: 'dusk' },
     { kind: 'end', sky: 'cloud' },
     { kind: 'end', sky: 'rain' },
+    { kind: 'end', sky: 'cup' },
   ];
 
   it('どの大きさでも、場面ごとに絵がちがう', () => {

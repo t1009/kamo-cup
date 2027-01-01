@@ -4,7 +4,7 @@
  * 選び直した実況（duckcast.ts）から呼ぶ。レースの計算と着順には関わらない。
  */
 import type { EffectKind } from './duckrace.ts';
-import { TALK_OWN_GOAL } from './ducktalk.ts';
+import { TALK_LATE_PASS, TALK_LED_GOAL, TALK_OWN_GOAL } from './ducktalk.ts';
 
 /** 自分のカモの事情。run は何戦目か、wins はこのレースの前までの勝ちの数。 */
 export interface RunStory {
@@ -55,21 +55,25 @@ export function openingLine(name: string, story: RunStory): string | null {
   return winless(story) ? `${name}、${run}戦目。はじめての1勝をめざして、スタート！` : null;
 }
 
-/** ゴールの一言を作るのに見るもの。tie は、1着と同じタイムか。 */
+/** ゴールの一言を作るのに見るもの。tie は、1着と同じタイムか。late は、線の手前でかわして順位を上げたか。led は、線の手前まで先頭だったか。 */
 interface Goal {
   name: string;
   place: number;
   story?: RunStory;
   hap?: Mishap;
   tie?: boolean;
+  late?: boolean;
+  led?: boolean;
 }
 
 /** 勝てなかった自分のカモの、ゴールの一言。 */
-export function ownGoal({ name, place, story, hap, tie = false }: Goal): string {
+export function ownGoal({ name, place, story, hap, tie = false, late = false, led = false }: Goal): string {
   const at = String(place);
   if (story?.last !== undefined) return `${name}、${story.last} は${at}着。最後まで走りきった！`;
   if (tie) return `${name}、1着と同じタイムの${at}着！`;
   const near = place <= NEAR_PLACE;
+  if (led && near) return TALK_LED_GOAL(name, place);
+  if (late && near && (story === undefined || !winless(story))) return TALK_LATE_PASS(name, place);
   if (hap !== undefined && near) return `${name}、${DESPITE[hap]}${at}着！`;
   if (story === undefined || !winless(story)) return TALK_OWN_GOAL(name, place);
   return near ? `${name}、${at}着！ はじめての1勝まで、あと少し！` : `${name}、${at}着。はじめての1勝に、とどかなかった`;

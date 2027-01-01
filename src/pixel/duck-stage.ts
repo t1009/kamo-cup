@@ -7,6 +7,8 @@ import type { Food } from '../core/duckfood.ts';
 import { SPRITES } from '../generated/art.ts';
 import { duckGrid, type Frame } from '../web/duck/look.ts';
 import { drawBird } from './bird.ts';
+import { drawBye, type ByeShot } from './bye-stage.ts';
+import { beatOf, crowd, drawRain, fence, meadow, sunset } from './pasture.ts';
 import { FINE, laneLayout, lanePlaces, MARK, VERGE } from './duck-lanes.ts';
 import type { Raster } from './raster.ts';
 import { isWorn } from '../core/ducktired.ts';
@@ -14,7 +16,7 @@ import { drawTired } from './tired.ts';
 import { CONFETTI, drawClouds, drawConfetti, drawDust, drawMark, drawWaves, wrap } from './scenery.ts';
 
 /** 結果の空: 勝ち・惜しい負け・ふつうの負け・大きく離された負け。 */
-export type EndSky = 'won' | 'dusk' | 'cloud' | 'rain';
+export type EndSky = 'won' | 'cup' | 'dusk' | 'cloud' | 'rain';
 /** 相手の1羽（side は、0 が後ろ・1 がまんなか・2 が前）。 */
 export interface StageRival {
   look: number;
@@ -34,7 +36,8 @@ export type StageShot =
   | { kind: 'train'; section: 'run' | 'swim' | 'fly'; mate?: number }
   | { kind: 'eat'; mood: Mood; food: Food }
   | { kind: 'lanes'; lane: number; rivals: readonly StageRival[]; mine: number; walk?: Walk; tired?: number }
-  | { kind: 'end'; sky: EndSky; tired?: number; joy?: boolean };
+  | { kind: 'end'; sky: EndSky; tired?: number }
+  | ({ kind: 'bye' } & ByeShot);
 
 /** カモの絵の1辺（ドット）。 */
 const BIRD = 16;
@@ -51,30 +54,10 @@ const MANY_CLOUDS = [3, 0, 2, 1, 3];
 /** 負けたときの空の色。 */
 const SKIES = { dusk: 'orange', cloud: 'stone', rain: 'dusk' } as const;
 
-/** 1秒に speed 回、0 と 1 を行き来する。 */
-const beatOf = (seconds: number, speed: number): number => Math.floor(seconds * speed) % 2;
 /** 主役の、絵の1ドットの大きさ。 */
 const heroScale = (r: Raster): number => (r.h >= TALL ? 4 : 3);
 /** 主役の頭の高さ（足が地面につくところ）。 */
 const heroTop = (r: Raster): number => r.h - FOOT - (BIRD - 1) * heroScale(r);
-
-/** 遠くの丘と、草の地面。 */
-function meadow(r: Raster, floor: number, ground: string): void {
-  for (let x = 0; x < r.w; x++) {
-    const high = 7 + Math.round(4 * Math.sin(x / 17) + 3 * Math.sin(x / 7.3));
-    r.rect(x, floor - high, 1, high, ground === 'moss' ? 'ink' : 'moss');
-  }
-  r.rect(0, floor, r.w, r.h - floor, ground);
-  const deep = Math.max(4, r.h - floor - 6);
-  for (let k = 0; k < r.w / 7; k++) r.rect((k * 41) % r.w, floor + 4 + ((k * 13) % deep), 3, 1, ground === 'moss' ? 'leaf' : 'moss');
-}
-
-/** 牧場の柵。 */
-function fence(r: Raster, floor: number): void {
-  r.rect(0, floor - 9, r.w, 2, 'cream');
-  r.rect(0, floor - 4, r.w, 2, 'cream');
-  for (let x = 6; x < r.w; x += 18) r.rect(x, floor - 11, 3, 13, 'white');
-}
 
 /** 晴れた牧場。 */
 function field(r: Raster, floor: number, seconds: number): void {
@@ -230,30 +213,35 @@ function drawWon(r: Raster, look: number, seconds: number): void {
   drawBird(r, { look, frame: hop ? 'joy' : 'smile' }, middle - (BIRD * scale) / 2, heroTop(r) - 5 - hop * 3, scale);
 }
 
+/** 最後の大舞台の負け: 夜のスタンドの前で、観客にこたえる（D460。「最後の大舞台の6着も、ふつうの6着と同じ空」と言われた）。疲れの汗は、涙に見えるので出さない。 */
+function drawFinale(r: Raster, look: number, seconds: number): void {
+  const floor = r.h - GROUND;
+  r.rect(0, 0, r.w, r.h, 'night');
+  // 上から集まる2本の光
+  for (let y = 0; y < floor; y++) for (const x of [0.15, 0.85]) r.rect(Math.round(r.w * x + (r.w * (0.25 - x * 0.28) * y) / floor) - 8, y, 16, 1, 'dusk');
+  crowd(r, Math.round(floor * 0.55), floor, seconds, 6);
+  r.rect(0, floor, r.w, GROUND, 'leaf');
+  r.rect(0, floor, r.w, 2, 'moss');
+  fence(r, floor);
+  drawConfetti(r, floor, seconds * 0.6);
+  const [scale, top] = [heroScale(r), heroTop(r)];
+  const wave = seconds % 3 < 1 && beatOf(seconds, 5) === 1;
+  drawBird(r, { look, frame: wave ? 'joy' : 'smile' }, 8, top - (wave ? 2 : 0), scale);
+}
+
 /** 負け: 夕焼け（惜しい）・曇り（ふつう）・雨（大きく離された）の牧場。 */
-function drawLost(r: Raster, look: number, { sky, tired, joy }: { sky: Exclude<EndSky, 'won'>; tired: number; joy: boolean }, seconds: number): void {
+function drawLost(r: Raster, look: number, { sky, tired }: { sky: Exclude<EndSky, 'won' | 'cup'>; tired: number }, seconds: number): void {
   const floor = r.h - GROUND;
   r.rect(0, 0, r.w, r.h, SKIES[sky]);
   if (sky === 'dusk') {
-    // 上から、暮れはじめ・だいだい・もも色。くちばし（だいだい）のうしろは、もも色（同じ色の空に溶けて、くちばしが消えていた。D459）。沈む夕日と、横にのびる雲
-    r.rect(0, 0, r.w, Math.round(floor * 0.2), 'dusk');
-    r.rect(0, Math.round(floor * 0.45), r.w, r.h, 'rose');
-    const [x, y] = [r.w - 34, floor - 22];
-    for (let k = 0; k < 18; k++) {
-      const half = Math.round(Math.sqrt(81 - (k - 8.5) ** 2));
-      r.rect(x - half, y + k, half * 2, 1, 'yellow');
-    }
-    for (let k = 0; k < 4; k++) r.rect(wrap(k * 67 - seconds * 2, r.w), 8 + k * 7, 26 - k * 4, 2, 'rose');
+    sunset(r, floor, seconds, [r.w - 34, floor - 22, 18]);
   }
   if (sky === 'cloud') drawClouds(r, MANY_CLOUDS, seconds * 3 - 24);
   meadow(r, floor, 'moss');
   fence(r, floor);
-  if (sky === 'rain') for (let k = 0; k < r.w / 4; k++) r.rect((k * 47) % r.w, (k * 29 + Math.floor(seconds * 90)) % r.h, 1, 4, 'sky');
+  if (sky === 'rain') drawRain(r, seconds);
   const faces: Record<typeof sky, readonly [Frame, Frame]> = { dusk: ['run1', 'smile'], cloud: ['run1', 'droopy'], rain: ['sad', 'droopy'] };
-  // お別れで、いちばんの勝ちを思い出すあいだは、跳ねる（D459）
-  const beat = beatOf(seconds, joy ? 5 : 1.5) as 0 | 1;
-  const poses = joy ? (['smile', 'joy'] as const) : faces[sky];
-  drawBird(r, { look, frame: poses[beat] }, 8, heroTop(r) - (joy ? beat * 3 : 0), heroScale(r));
+  drawBird(r, { look, frame: faces[sky][beatOf(seconds, 1.5) as 0 | 1] }, 8, heroTop(r), heroScale(r));
   tiredMarks(r, [8, heroTop(r), heroScale(r)], tired, seconds);
 }
 
@@ -263,8 +251,10 @@ export function drawStage(r: Raster, shot: StageShot, look: number, seconds: num
   if (shot.kind === 'train') drawTrain(r, look, shot, seconds);
   if (shot.kind === 'eat') drawEat(r, look, shot, seconds);
   if (shot.kind === 'lanes') return drawLanes(r, look, shot, seconds);
+  if (shot.kind === 'bye') drawBye(r, shot, look, seconds);
   if (shot.kind !== 'end') return r;
   if (shot.sky === 'won') drawWon(r, look, seconds);
-  else drawLost(r, look, { sky: shot.sky, tired: shot.tired ?? 0, joy: shot.joy ?? false }, seconds);
+  else if (shot.sky === 'cup') drawFinale(r, look, seconds);
+  else drawLost(r, look, { sky: shot.sky, tired: shot.tired ?? 0 }, seconds);
   return r;
 }

@@ -40,7 +40,7 @@ interface GradeLook {
 const PARTY = ['rose', 'sky', 'cream', 'leaf'] as const;
 /** 勝ちの大きさごとの色。 */
 export const GRADE_LOOK: Record<CardGrade, GradeLook> = {
-  top: { sky: 'red', low: 'orange', dots: ['yellow', 'white', 'orange', 'yellow'], stand: 'yellow', edge: 'cream', foot: 'bark', plaque: 'yellow' },
+  top: { sky: 'dusk', low: 'rose', dots: ['yellow', 'white', 'orange', 'yellow'], stand: 'yellow', edge: 'cream', foot: 'bark', plaque: 'yellow' },
   graded: { sky: 'sea', low: 'sky', dots: ['white', 'cream', 'yellow', 'white'], stand: 'stone', edge: 'white', foot: 'dusk', plaque: 'cream' },
   won: { sky: 'dusk', low: 'dusk', dots: PARTY, stand: 'wood', edge: 'orange', foot: 'bark', plaque: 'orange' },
   none: { sky: 'night', low: 'dusk', dots: ['stone', 'dusk', 'stone', 'dusk'], stand: 'wood', edge: 'bark', foot: 'bark', plaque: 'stone' },

@@ -70,7 +70,9 @@ export const PACE_MISS = { high: '前の争いに加わって、力を使いす�
 /** レースで起きたこと（src/core/duckracestory.ts）。{s} は区間、{name} は勝ったカモ、{n} は秒。 */
 export const STORY = {
   led: '{s}の手前までは先頭だった。最後に抜かれた',
-  chased: '最後の{s}で追い上げたが、届かなかった',
+  lostBest: '{s}は、どのカモより速かった。ほかの区間で差をつけられた',
+  wonBest: '{s}を、どのカモより速くぬけて勝った',
+  chased: '最後の{s}で順位を上げたが、1着には足りなかった',
   dropped: '最後の{s}で、順位を落とした',
   close: '{name}まで、あと{n}秒だった',
   tie: '{name}とほとんど同時。くちばしの差だった',
@@ -171,8 +173,10 @@ const VARIANTS: Readonly<Record<string, readonly string[]>> = {
   [CAUSE.walled]: ['前がふさがって、力を出しきれなかった'],
   [CAUSE.unspent]: ['まだ走れるうちに、ゴールが来た'],
   [OUTCLASSED]: ['{name}が強かった'],
+  [STORY.lostBest]: ['{s}では、いちばん速かった。ほかで、とどかなかった'],
+  [STORY.wonBest]: ['{s}の速さで、ほかのカモをつきはなした'],
   [STORY.gap]: ['{s}で{name}についていけず、{n}秒差がついた'],
-  [STORY.chased]: ['最後の{s}で前にせまったが、ゴールが先だった'],
+  [STORY.chased]: ['最後の{s}で前のカモをかわしたが、もう1歩だった'],
   [TIP.luck]: ['こういう日もある。運は、レースごとに変わる'],
   [TIP.accident]: ['運が悪かっただけ。育て方は合っている'],
   [TIP.slept]: ['晴れの日ほど、寝ぼけて出遅れやすい性格かも'],
@@ -181,6 +185,8 @@ const VARIANTS: Readonly<Record<string, readonly string[]>> = {
   [TIP.rest]: ['きたえた分は残っている。次は「勝ちにいく」'],
   [PLAN_TIPS[TIP.train]!]: ['{s}が足を引っぱった（{n}位）。「きたえる」で力をつけよう'],
   [PLAN_TIPS[TIP.accident]!]: ['どのカモにも起きる不運。選び方は変えなくていい'],
+  [CHOICE.suitFront]: ['この性格なら、次は「前へ」', '次は「前へ」で、のびのび走らせたい'],
+  [CHOICE.suitBack]: ['この性格なら、次は「後ろから」', '次は「後ろから」で、のびのび走らせたい'],
   [CHOICE.right]: ['走るところは合っていた。次は勝てるかも'],
   [CHOICE.rightLuck]: ['走るところは合っていた。あとは運'],
   [CHOICE.rightWeak]: ['走るところは合っていた。もっと力をつければ、届く'],
@@ -195,8 +201,22 @@ export function vary(text: string, seed: number): string {
   return all[seed ? hashSeed(`vary:${String(seed)}`) % all.length : 0]!;
 }
 
+/** 引退する日の言い方（D460。次のレースがあるような「まだ」「もう少しほしい」「次こそ」を言わない）。 */
+const LAST_DAY: Readonly<Record<string, string>> = {
+  [FACT.lackPower]: '相手のほうが、力が上だった',
+  [FACT.lackBoth]: '相手のほうが、力も今日の出来も上だった',
+  [FACT.lackLuck]: '勝っていてもおかしくない力だった',
+  [FACT.formOnly]: '今日の出来はよかった。相手が、その上をいった',
+  [FACT.upForm]: '強い相手の中で、今日の出来のよさで上位に入った',
+  [FACT.upPolish]: '強い相手の中で、G1 の仕上げが効いて上位に入った',
+  [FACT.upFlow]: '強い相手の中で、上位に入った',
+};
+/** 引退する日の言い方を選ぶ（決まった文がなければ、いつもの言いかえ）。 */
+export const varyLast = (text: string, seed: number): string => LAST_DAY[text] ?? vary(text, seed);
+
 /** わけと次の一手の、すべての文（英語があるかを確かめるため）。 */
 export const REASON_WORDS: readonly string[] = [
+  ...Object.values(LAST_DAY),
   ...[FACT, CAUSE, SLOWED_BY, PACE_MISS, STORY, TIP, CHOICE, PLAN_TIPS].flatMap((x) => Object.values(x)),
   OUTCLASSED,
   ...Object.values(VARIANTS).flat(),

@@ -2,7 +2,7 @@
  * 勝って引退するカモのお別れ（D459。辛口レビュー4周目）のテスト。10人中9人が「全勝で優勝したカモと、8着で終わったカモの式が同じ」。
  */
 import { describe, expect, it } from 'vitest';
-import { careerMemories, farewellHead, farewellSky, shownHead, type Memory } from '../src/core/duckending.ts';
+import { careerMemories, farewellHead, shownHead, type Memory } from '../src/core/duckending.ts';
 import { classIndex, growthOf, newCareer, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
 import { DERBY_CUP } from '../src/core/duckyoung.ts';
 import { memoryText } from '../src/web/duck/ending-view.ts';
@@ -68,7 +68,7 @@ describe('G1 の勝ち', () => {
   });
 });
 
-describe('結びと、式の場所', () => {
+describe('結び', () => {
   it('優勝して終わったカモ・負けなしのカモは、G1 を勝って最後に負けたカモと、結びを変える', () => {
     expect(closing([...RISE, G1_WIN, CUP_SECOND])).toBe('top');
     expect(closing([rec('maiden', 3), ...RISE, G1_WIN, DERBY_WIN])).toBe('crown');
@@ -77,12 +77,6 @@ describe('結びと、式の場所', () => {
 
   it('2連勝は、わざわざ言わない（「付け足しにしか見えない」）', () => {
     expect(keys([rec('maiden', 3), rec('maiden', 1), rec('yosen', 1), rec('junkessho', 5)])).not.toContain('streak');
-  });
-
-  it('G1 を勝ったカモは表彰台で、ほかのカモは夕焼けで送る', () => {
-    expect(farewellSky(duck([...RISE, G1_WIN, CUP_SECOND]))).toBe('won');
-    expect(farewellSky(duck([rec('maiden', 4), rec('maiden', 1)]))).toBe('won');
-    expect(farewellSky(duck([...RISE, rec('kessho', 2)]))).toBe('dusk');
   });
 
   it('いちばん大きな勝ちを、絵の上に出す（優勝・G1・重賞。なければ出さない）', () => {

@@ -2,7 +2,7 @@
  * カモのレースを canvas で再生する（中継の絵）。横 192 ドットほど・縦 112 ドットから上（画面の空きで決まる。race-screen.ts）に描き、表示は整数倍に拡大する。
  * - コースの区間（陸・水・空）の並びと長さに合わせて景色を変える。境目には岸・水しぶき・羽。
  * - 天気: 晴れは太陽、雨は雨粒と暗い空、風は飛ぶ木の葉。
- * - 先頭を追うカメラ、画面の外のカモの矢印、自分のカモの▼、くせと天気のハプニングの絵、ゴール前のスロー、写真判定、紙吹雪。
+ * - 先頭を追うカメラ、画面の外のカモの矢印、自分のカモの▶、くせと天気のハプニングの絵、ゴール前のスロー、写真判定、紙吹雪。
  * - ハプニングは、カモの頭の上に吹き出し（何がおきたかの絵）を出し、自分のカモなら少しスローにする（D198）。
  * - 障害物（陸の石・水の流木。D198）: 飛びこえると跳ね、転ぶと横だおしになって星がまわる。
  * - コースは全部まっすぐ（D194）。レーンも曲がらない。
@@ -16,11 +16,13 @@ import { boundaries, courseLength, kindAt, type Going } from '../../core/duckrac
 import { withoutWorry } from '../../core/duckwonder.ts';
 import { goalZoomBox } from './zoom.ts';
 import { closeUp, director, ZOOM_DUCKS, type CloseUp, type Shot } from './camera.ts';
+import { goalConfetti, hash2, type Particle } from './confetti.ts';
 import { drawTired } from '../../pixel/tired.ts';
 import { AWAKE_SLOW, AWAKE_STOP_MS, drawAura, drawAwakening } from './awake-view.ts';
 import { leaderAhead, overlapNudge } from './race-aid.ts';
 import { afterGoal, endTick, gladHop, photoPause, runOut, STROLL_BEAT } from './race-goal.ts';
 import { drawMark } from './race-mark.ts';
+import { drawMood, hopOf, isPanting, moodAt, passMoments, poseOf } from './race-pass.ts';
 import { SPRITES } from '../../generated/art.ts';
 import { LANE_COLOR, duckCanvas, laneInk, type Frame } from './look.ts';
 
@@ -63,15 +65,8 @@ const BANK_DOTS = 2;
 /** 速さの線: はじめとゴール前の本数・いちばん長い線（ドット）・景色の何倍の速さで流れるか。 */
 const STREAK = { few: 4, many: 16, len: 22, flow: 1.7 } as const;
 
-/** 粒（水しぶき・羽・土ぼこり・紙吹雪）。x は世界の座標。 */
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  color: string;
-}
+/** 1着と2着の差がこれより小さければ（tick）、勝ったカモだけに寄らない。 */
+const TIGHT_TICKS = 3;
 
 export interface PlayOptions {
   canvas: HTMLCanvasElement;
@@ -117,13 +112,6 @@ export interface PlayOptions {
 const TIRED_AT = { back: [2, 2], beak: [16, 6] } as const;
 /** 自分のカモにおきたら、少しスローにするハプニング（D198）。 */
 const HAP_SLOW: ReadonlySet<EffectKind> = new Set<EffectKind>(['trip', 'pan', 'maigo', 'slip', 'gust']);
-
-/** 決まった並びで散らす（毎回同じ景色にする）。 */
-function hash2(x: number, y: number): number {
-  let h = (x * 374_761_393 + y * 668_265_263) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1_274_126_177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4_294_967_296;
-}
 
 /** 再生を始める。止めるには返り値の stop()。 */
 export function playRace(o: PlayOptions): { stop: () => void } {
@@ -172,8 +160,17 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const firstFinish = Math.min(...finish);
   const sorted = finish.toSorted((a, b) => a - b);
   const photo = sorted[1]! - sorted[0]! < PHOTO_FINISH_TICKS;
+  /** 1着と2着が近い（勝ったカモだけに寄ると、すぐ後ろの2着が絵から切れる。D460）。 */
+  const tight = sorted[1]! - sorted[0]! < TIGHT_TICKS;
   const particles: Particle[] = [];
   const crossed = o.field.map(() => bounds.map(() => false));
+  /** 自分のカモが抜いた・抜かれた・わざを出したところ（D460 の5周目）。 */
+  const moments = passMoments(
+    track,
+    o.field.findIndex(({ isPlayer }) => isPlayer),
+    Math.floor(firstFinish),
+    events,
+  );
   const rain = o.weather === 'ame';
   const wind = o.weather === 'kaze';
   // 雨の日は空を暗く（色の入れ替えだけ。新しい色は使わない）
@@ -213,7 +210,6 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   let ended = false;
   let clock = 0;
   let confetti = false;
-  let photoTimer = 0;
   let lastOrder = '';
   let lastAhead = '';
 
@@ -274,16 +270,18 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   /**
    * 枠の番号の札（D175）: カモの背中に、枠の色の小さな札と番号。団子になっても、色だけに頼らず番号で見分けられる（赤緑の色覚でも 3赤と6緑を取りちがえない）。
    */
-  const lanePlate = (lane: number, x: number, y: number) => {
+  const lanePlate = (lane: number, at: number, y: number, isMine = false) => {
     const s = String(lane);
     const w = s.length * 4 + 1;
+    // 自分のカモの札は、しっぽの後ろに（背中に置くと、いちばん見たいカモの体が隠れた。D460）
+    const x = isMine ? at - w - 1 : at;
     const col = LANE_COLOR[lane - 1] ?? 'stone';
-    const fg = laneInk(lane);
+    if (isMine) rect(x - 2, y - 2, w + 4, 11, 'yellow'); // 自分のカモの札は、順位の帯と同じ黄色の枠（D460）
     rect(x - 1, y - 1, w + 2, 9, 'ink');
     rect(x, y, w, 7, col);
     Array.from(s).forEach((ch, k) => {
       const d = DIGITS[Number(ch)]!;
-      for (let b = 0; b < 15; b++) if (d[b] === '1') put(x + 1 + k * 4 + (b % 3), y + 1 + Math.floor(b / 3), fg);
+      for (let b = 0; b < 15; b++) if (d[b] === '1') put(x + 1 + k * 4 + (b % 3), y + 1 + Math.floor(b / 3), laneInk(lane));
     });
   };
   /** 小さな絵を「1」の画素だけ置く。 */
@@ -483,7 +481,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   const drawDucks = (t: number) => {
     const ps = o.field.map((_, i) => posAt(i, t));
     const ls = o.field.map((_, i) => latAt(i, t));
-    /** 自分のカモの▼は、ほかのカモに隠れないよう、全部のカモを描いたあとに描く（D175）。 */
+    /** 自分のカモの▶は、ほかのカモに隠れないよう、全部のカモを描いたあとに描く（D175）。 */
     let mine: { x: number; y: number } | null = null;
     const drawOrder = [...ls.keys()].sort((a, b) => ls[a]! - ls[b]!);
     // 同じところにいるカモは、あとから描くほうを少し下へずらす（D237。絵だけ。結果は変えない）
@@ -500,8 +498,10 @@ export function playRace(o: PlayOptions): { stop: () => void } {
       const halted = t > finish[i]! && sec !== 'fly' && rest(i, t).halted;
       const beat = Math.floor(t * step * (halted ? STROLL_BEAT : BEAT[sec]) + i) % 2;
       const glad = i === champion && t > finish[i]! && (meIdx === -1 || i === meIdx); // 勝ったら跳ねて喜ぶ（D459）
-      const frame = (glad && halted && sec === 'run' ? 'joy' : `${sec}${beat + 1}`) as Frame;
+      const mood = moodAt(moments, i, { me: meIdx, tick: t });
+      const frame = (glad && halted && sec === 'run' ? 'joy' : (poseOf(mood) ?? `${sec}${beat + 1}`)) as Frame;
       if (glad) y -= gladHop(t - finish[i]!);
+      y -= hopOf(mood);
       if (sec === 'swim') y += 2;
       if (sec === 'fly') y += beat ? -1 : 0;
       // 突風・スリップは少し揺らす
@@ -525,8 +525,9 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         if (i === meIdx && t >= awakeFrom) drawAura(ctx, C, { look: e.look, lane: e.lane, frame, x: dx, y }, t, true);
         ctx.drawImage(duckCanvas(e.look, e.lane, tripEf ? 'sad' : frame, C), dx, y);
       }
-      if (!down) lanePlate(e.lane, dx + 1, y + 2);
-      if (i === meIdx && !down && p < RACE_LEN)
+      if (!down && mood) drawMood(rect, { x: dx, y }, mood);
+      if (!down) lanePlate(e.lane, dx + 1, y + 2, e.isPlayer === true);
+      if (i === meIdx && !down && isPanting(mood, p / RACE_LEN))
         drawTired(
           (a, b, color) => {
             put(dx + a, y + b, color);
@@ -610,7 +611,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     }
     const me = mine;
     lastMine = me;
-    if (me) drawMark(rect, me, t, n);
+    if (me) drawMark(rect, me, t);
     // 画面の左に外れたカモは、枠の色の矢印で知らせる（自分のカモは点滅）
     for (let i = 0; i < n; i++) {
       const x = Math.round(START_X + ps[i]! * PX - cam) - 14;
@@ -646,8 +647,8 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     const at = (i: number) => ({ x: START_X + ps[i]! * PX - cam - BODY.back, y: latY(latAt(i, tick)) + BODY.down });
     // 勝ったカモに寄るのは、まだ絵の中にいるときだけ（先に行ってしまっていたら、引きの絵のまま。急に別の場所を映さない）
     const inView = at(champion).x + BODY.half <= W;
+    if (goalZoom || tight) camera?.closeFinish();
     if (goalShown) camera?.goal(champion, cameraMs, inView);
-    if (goalZoom || photo) camera?.closeFinish();
     const shot = camera?.look(cameraMs) ?? null;
     winnerX = shot?.kind === 'winner' ? (winnerX ?? at(champion).x) : null;
     // 1着がゴールしたら、引きの絵のあいだも「1着」の札を出しておく
@@ -683,10 +684,11 @@ export function playRace(o: PlayOptions): { stop: () => void } {
         tick = firstFinish;
         pausedUntil = now + pause;
         o.onPhoto?.(pair);
-        photoTimer = window.setTimeout(() => o.onPhoto?.(null), pause);
       }
       if (!goalShown && tick >= firstFinish && now >= pausedUntil) {
         goalShown = true;
+        // 写真の札は、着順が出るのと同じコマで消す（札が残ったまま、帯に「1着」と出ていた。D460）
+        if (photoShown) o.onPhoto?.(null);
         o.onGoal?.();
       }
     }
@@ -728,16 +730,7 @@ export function playRace(o: PlayOptions): { stop: () => void } {
     drawDucks(tick);
     if (!confetti && goalShown) {
       confetti = true;
-      for (let k = 0; k < 40; k++) {
-        particles.push({
-          x: FINISH_X + (hash2(k, 30) - 0.5) * 30,
-          y: latY(latAt(champion, tick)) + hash2(k, 31) * 10,
-          vx: (hash2(k, 32) - 0.5) * 1.4,
-          vy: -0.4 - hash2(k, 33),
-          life: 40 + k,
-          color: ['red', 'yellow', 'white', 'rose', 'sky'][k % 5]!,
-        });
-      }
+      particles.push(...goalConfetti(champion === meIdx ? { left: cam, width: W, height: H } : { x: FINISH_X, y: latY(latAt(champion, tick)) }));
     }
     drawParticles();
     drawWeather(tick);
@@ -794,7 +787,6 @@ export function playRace(o: PlayOptions): { stop: () => void } {
   return {
     stop: () => {
       cancelAnimationFrame(raf);
-      clearTimeout(photoTimer);
     },
   };
 }

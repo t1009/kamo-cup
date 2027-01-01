@@ -24,6 +24,8 @@ describe('戦績（D239）', () => {
 
   it('同じ格の勝ちが2つなら、新しいほう', () => {
     expect(careerRecord({ races: [r('yosen', 1, 2), r('yosen', 1, 9)] }).main).toEqual({ stage: 'yosen', title: 9 });
+    // G2 を勝ったあとに G3 を勝っても、主な勝ちは G2（D460。「G2 勝ち」の下に「主な勝ち 風車賞(G3)」と出ていた）
+    expect(careerRecord({ races: [r('g2', 1, 3), r('junkessho', 1, 2)] }).main).toEqual({ stage: 'g2', title: 3 });
   });
 
   it('勝っていなければ、主な勝ちはない', () => {

@@ -812,7 +812,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 36
+      "count": 35
     },
     "unicorn/consistent-existence-index-check": {
       "count": 4
@@ -992,18 +992,15 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 4
+      "count": 3
     },
     "unicorn/no-array-for-each": {
-      "count": 3
+      "count": 2
     },
     "unicorn/no-array-reduce": {
       "count": 1
     },
     "unicorn/prefer-native-coercion-functions": {
-      "count": 2
-    },
-    "unicorn/prevent-abbreviations": {
       "count": 2
     }
   },
@@ -1681,9 +1678,6 @@
     },
     "unicorn/no-array-sort": {
       "count": 3
-    },
-    "unicorn/prefer-global-this": {
-      "count": 1
     },
     "unicorn/prefer-spread": {
       "count": 5

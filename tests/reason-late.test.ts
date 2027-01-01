@@ -71,7 +71,7 @@ describe('出遅れて負けたわけ', () => {
 });
 
 describe('1着との差', () => {
-  it('走ったレースの記録には、負けた G1 だけ、結果の画面の差が残る', () => {
+  it('走ったレースの記録には、結果の画面で見せた差が残る（勝ちなら、2着との差。D460）', () => {
     const seen = new Set<string>();
     for (let k = 0; k < 12; k++) {
       const key = `gap${String(k)}`;
@@ -81,11 +81,12 @@ describe('1着との差', () => {
         const card = cards[c.stage === 'kessho' ? cards.length - 1 : 0]!;
         const out = playTurn(c, key, { plan: card.plan, option: card.option, training: card.training, food: card.food });
         c = out.career;
-        const { stage, place, gap } = c.races.at(-1)!;
-        const lost = stage === 'kessho' && place > 1;
-        seen.add(String(lost));
-        if (lost) expect(gap).toBeCloseTo(clockTotal(out.result.table[out.me]!) - clockTotal(out.result.table[out.result.order[0]!]!));
-        else expect(gap).toBeUndefined();
+        const { place, gap } = c.races.at(-1)!;
+        const isWon = place === 1;
+        seen.add(String(isWon));
+        const [first, second] = out.result.order.map((i) => clockTotal(out.result.table[i]!));
+        const mine = clockTotal(out.result.table[out.me]!);
+        expect(gap).toBeCloseTo(isWon ? second! - first! : mine - first!);
       }
     }
     expect(seen.size).toBe(2);

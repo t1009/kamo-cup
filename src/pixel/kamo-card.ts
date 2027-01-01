@@ -11,7 +11,7 @@ import { rng, type Stage, type WazaRank } from '../core/duckrace.ts';
 import { FRAME_COLORS, STAGE_STYLES } from '../core/duckshop.ts';
 import type { CardAnswer } from '../core/duckanswer.ts';
 import { drawStrip, fitStrip, type StripRace } from './race-strip.ts';
-import { rankWords, type RankWords } from '../core/duckrank.ts';
+import { RARE_TOP, rankWords, type RankWords } from '../core/duckrank.ts';
 import { SPRITES } from '../generated/art.ts';
 import { drawGradeSky, drawStand, drawTallTitle, drawTitle, GRADE_LOOK, gradeOf } from './card-grade.ts';
 import { drawCenter, drawRight, drawShadowed, fitScale, scaleFor } from './text-lay.ts';
@@ -146,44 +146,6 @@ export function stageLabel(rc: { stage: Stage; place: number; cup?: number }, en
 /** わざの段ごとの字の色（ふつうはクリーム、めったに出ないわざは黄、まぼろしのわざは橙。めったに出ないわざとまぼろしのわざは画面の札と同じ色。D372）。 */
 const WAZA_INK: Record<WazaRank, string> = { common: 'cream', uncommon: 'cream', rare: 'yellow', legend: 'orange' };
 
-/** わざの名前ごとの字の色（段がなければ、ふつうのクリーム）。 */
-const wazaTones = (d: KamoCardData): string[] => (d.waza ?? []).map((_, k) => WAZA_INK[d.wazaRank?.[k] ?? 'common']);
-
-/** 1行の字のかけら（字と色）。 */
-type Tinted = [string, string][];
-
-/**
- * 見出しと名前の並びを、幅 maxW（画素。字は scale 倍）に入るだけ1行に詰め、はみ出す分は次の行（字下げ）へ。
- * 名前ごとに色を変えられる（tones。なければ base）。見出しと区切りは base。
- */
-function wrapTinted(head: string, items: readonly string[], sep: string, maxW: number, scale: number, base: string, tones: readonly string[] = []): Tinted[] {
-  const lines: Tinted[] = [];
-  let cur: Tinted = [[head, base]];
-  let text = head;
-  for (const [k, w] of items.entries()) {
-    const fresh = cur.length === 1;
-    if (!fresh && textWidth(text + sep + w) * scale > maxW) {
-      lines.push(cur);
-      cur = [['　', base]];
-      text = '　';
-    }
-    if (cur.length > 1) cur.push([sep, base]);
-    cur.push([w, tones[k] ?? base]);
-    text += (cur.length > 2 ? sep : '') + w;
-  }
-  lines.push(cur);
-  return lines;
-}
-
-/** 字のかけらを左から順に書く。 */
-function drawTinted(r: Raster, line: Tinted, x: number, y: number, scale: number): void {
-  let at = x;
-  for (const [s, key] of line) {
-    drawText(r, s, at, y, key, scale);
-    at += textWidth(s) * scale;
-  }
-}
-
 /** 引退カードを描く。 */
 export function renderKamoCard(d: KamoCardData, f = 0): Raster {
   const W = KAMO_CARD_W;
@@ -308,11 +270,23 @@ function drawWideFacts(r: Raster, d: KamoCardData, x: number, width: number): vo
   else drawText(r, footText(d), x, 476, 'white', fitScale(footText(d), width, [3, 2]));
 }
 
-/** 戦績（「20戦4勝」）と、いちばんめずらしいわざ1つ。1行に入らなければ、わざの字を小さくし、それでも入らなければ「わざ」の札を省く（英語の長い名前）。 */
+/** 珍しいカモか（本物の順位は、もっと大きく出すので、ここでは言わない）。 */
+const isRare = (d: KamoCardData): boolean => d.topPercent <= RARE_TOP && !rankBig(d);
+/** 縦のカードの、珍しさの行。 */
+const rarityLine = (d: KamoCardData): string => (d.en ? `Top ${String(d.topPercent)}% rarity!` : `上位${String(d.topPercent)}%の珍しさ！`);
+/** 戦績のとなりに載せる1つ（見出しの札と中身）: 珍しいカモは「上位〇%」（D460。画面にだけ出て、送る絵になかった）。ほかは、いちばんめずらしいわざ。本物の順位は、下に大きく出るので載せない。 */
+function recordNote(d: KamoCardData): { tag: string; name: string; ink: string } | undefined {
+  if (isRare(d))
+    return d.en ? { tag: 'Rare', name: `Top ${String(d.topPercent)}%`, ink: 'yellow' } : { tag: '珍しさ', name: `上位${String(d.topPercent)}%`, ink: 'yellow' };
+  const waza = bestWaza(d);
+  return waza && { tag: d.en ? 'Skill' : 'わざ', ...waza };
+}
+
+/** 戦績（「20戦4勝」）と、珍しさかわざを1つ。1行に入らなければ、わざの字を小さくし、それでも入らなければ「わざ」の札を省く（英語の長い名前）。 */
 function drawRecord(r: Raster, d: KamoCardData, x: number, y: number, width: number): void {
   const record = d.record ?? '';
-  const waza = bestWaza(d);
-  const tag = d.en ? 'Skill' : 'わざ';
+  const waza = recordNote(d);
+  const tag = waza?.tag ?? '';
   const tagRoom = waza ? textWidth(tag) * 2 + 16 + 12 + 28 : 0;
   const rs = fitScale(record, width - tagRoom - (waza ? textWidth(waza.name) * 2 : 0), [3, 2]);
   drawText(r, record, x, y + (3 - rs) * 8, 'white', rs);
@@ -360,8 +334,9 @@ export function lookLine(lookName: string, en: boolean): string {
 }
 
 /**
- * 縦長の引退カード（1080×1920。インスタのストーリーや TikTok 用）。横のカードに載せるもののほかに、見た目の名前・ひとこと・主な勝ち・すべてのわざ・読み当ての数も載せる（D401）。
- * 上から: ロゴと日付 → 舞台とカモ → わざ → 名前・見出し → 戦績 → 上位%と二つ名 → 読み当て・見物人 → 「お金を賭けないカモレース」（D132。卵は一羽ずつになったので「全員おなじ」はやめた）。
+ * 縦長の引退カード（1080×1920。インスタのストーリーや TikTok 用。スマホの画面に出すのもこれ）。
+ * カモと肩書きを主役にし、わざのならび・主な勝ちの名前は載せない（D460。「送りたいのは夕日の絵で、もらえるのは字だらけのカード」。画面の下の枠で読める）。
+ * 上から: ロゴと日付 → 舞台とカモ → 名前・肩書き（本物の順位） → 成績の札と戦績 → 着順の帯 → 答え → 珍しさ → 「お金を賭けないカモレース」（D132。卵は一羽ずつになったので「全員おなじ」はやめた）。
  */
 export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   const W = KAMO_TALL_W;
@@ -388,9 +363,9 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
 
   // 舞台とカモ（16×16 を 24倍）
   const SX = 84;
-  const SY = 220;
+  const SY = 196;
   const SW = W - 168;
-  const SH = 600;
+  const SH = 700;
   const ss = stageStyle(d);
   if (ss.sky === null) drawGradeSky(r, gradeOf(d.races), { x: SX, y: SY, width: SW, height: SH });
   else r.rect(SX, SY, SW, SH, ss.sky);
@@ -416,54 +391,15 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
     }
   }
   // カモは紙ふぶきの手前に（体の上に散ると汚れて見える。横のカードと同じ）
-  const S = 24;
+  const S = 32;
   drawDuck(r, d, f, SX + Math.round(SW / 2), PY, S, SY + 12);
   drawBadge(r, d, SX + 20, SY + 20, 7);
-  drawReadBadge(r, d, SX + SW - 20, SY + 20, 3);
-  // わざ（舞台の下の草の上に。3倍で、はみ出す分は次の行へ）
-  if (d.waza?.length) {
-    const lines = wrapTinted(d.en ? 'Skills: ' : 'わざ ', d.waza, d.en ? ', ' : '・', SW - 36, 3, 'cream', wazaTones(d));
-    const h = lines.length * 52 + 10;
-    r.rect(SX, SY + SH - 12 - h, SW, h, 'ink');
-    lines.forEach((l, k) => drawTinted(r, l, SX + 18, SY + SH - 12 - h + 6 + k * 52, 3));
-  }
-
-  // 名前・見た目・見出し
-  let y = SY + SH + 40;
+  drawReadBadge(r, d, SX + SW - 20, SY + SH - 84, 3);
+  // 名前と、そのカモだけの肩書き（いちばん大きく。D211）。「だれで、どんなカモか」が先に読めるように、成績より上に置く（D460。「友だちに送っても『なにこれ』で終わる」）
+  let y = SY + SH + 36;
   drawShadowed(r, d.name, CX - textWidth(d.name) * 3, y, ['white', 'sea'], 6);
-  y += 110;
-  if (d.tag) drawCenter(r, d.tag, CX, y, 'yellow', 3);
-  else drawCenter(r, lookLine(d.lookName, d.en === true), CX, y, 'cream', LOOK_SCALE);
-  if (d.nohint) {
-    y += 64;
-    const lab = d.en ? 'NO HINTS' : '自力読み';
-    const bw = textWidth(lab) * 3 + 32;
-    r.rect(CX - bw / 2, y, bw, 56, 'yellow');
-    drawCenter(r, lab, CX, y + 4, 'ink', 3);
-  }
-  y += 72;
-  const badge = GRADE_LOOK[gradeOf(d.races)].plaque;
-  const hw = textWidth(d.head) * 4 + 56;
-  r.rect(CX - hw / 2, y + 6, hw, 96, 'ink');
-  r.rect(CX - hw / 2 + 6, y, hw - 12, 96, badge);
-  drawCenter(r, d.head, CX, y + 16, 'ink', 4);
-
-  // 戦績（D241）: 「12戦3勝・主な勝ち 〇〇」を札の下に1行（入らなければ小さく）
-  if (d.record) {
-    const line = d.mainWin ? `${d.record}${d.en ? ' · ' : '・'}${d.mainWin}` : d.record;
-    drawCenter(r, line, CX, y + 120, 'white', fitScale(line, STORY_TITLE_W, [3, 2]));
-    y += 60;
-  }
-
-  // 着順の帯
-  y += 130;
-  const races = stripRaces(d);
-  if (races.length > 0)
-    drawStrip(r, races, { x: CX - STORY_TITLE_W / 2, y, width: STORY_TITLE_W, height: STORY_STRIP_H }, fitStrip(races, STORY_TITLE_W, TALL_STRIP), true);
-
-  // そのカモだけの肩書き（いちばん大きく。D211）と、本物の順位（あるときだけ）
-  y += STORY_STRIP_H + 28;
-  // 本物の順位があるときは「上位〇%」か「〇人中 △位」をいちばん大きく（D316・D342）。ないときは肩書きをいちばん大きく（D211）
+  y += 116;
+  // 本物の順位があるときは「上位〇%」か「〇人中 △位」をいちばん大きく（D316・D342）
   const rank = rankBig(d);
   if (rank) {
     drawCenter(r, rank.of, CX, y, 'cream', 3);
@@ -472,7 +408,15 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   } else {
     drawTallTitle(r, d, { x: CX, y, width: STORY_TITLE_W });
   }
-  y += 220;
+  y += 236;
+
+  // 成績: 札（「G2 勝ち」）と戦績を1行に、その下に着順の帯
+  drawTallRecord(r, d, { x: CX, y, width: STORY_TITLE_W });
+  y += 124;
+  const races = stripRaces(d);
+  if (races.length > 0)
+    drawStrip(r, races, { x: CX - STORY_TITLE_W / 2, y, width: STORY_TITLE_W, height: STORY_STRIP_H }, fitStrip(races, STORY_TITLE_W, TALL_STRIP), true);
+  y += STORY_STRIP_H + 8;
 
   // 隠れていた答え（D355。2行で）と、読み当て・見物人
   if (d.answer) {
@@ -482,6 +426,9 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
     y += 70;
   }
   const foot = d.answer ? '' : footText(d);
+  // ひとこと（なければ、珍しさ）は、答えの下に1行
+  const note = d.tag ?? (isRare(d) ? rarityLine(d) : '');
+  if (d.answer && note) drawCenter(r, note, CX, y + 84, 'yellow', LOOK_SCALE);
   if (foot) drawCenter(r, foot, CX, y + 84, 'white', 3);
 
   // いちばん下: 誘いのひとこと
@@ -490,7 +437,19 @@ export function renderKamoCardTall(d: KamoCardData, f = 0): Raster {
   return r;
 }
 
-/** 縦のカードの、舞台の右上の「読み当て 3/3」の札（答えがあり、2つ以上当てたときだけ。right は札の右はし）。 */
+/** 縦のカードの、成績の札と戦績（「G2 勝ち　14戦5勝」）。x はまんなか。自力読みの札の日は、そのことも。入らなければ、戦績を小さく。 */
+function drawTallRecord(r: Raster, d: KamoCardData, { x, y, width }: { x: number; y: number; width: number }): void {
+  const plaque = textWidth(d.head) * 4 + 56;
+  const words = [d.record, d.nohint && (d.en ? 'NO HINTS' : '自力読み')].filter(Boolean).join(d.en ? ' · ' : '・');
+  const scale = fitScale(words, width - plaque - 32, [4, 3, 2]);
+  const left = x - Math.round((plaque + (words ? 32 + textWidth(words) * scale : 0)) / 2);
+  r.rect(left, y + 6, plaque, 88, 'ink');
+  r.rect(left + 6, y, plaque - 12, 88, GRADE_LOOK[gradeOf(d.races)].plaque);
+  drawText(r, d.head, left + 28, y + 12, 'ink', 4);
+  drawText(r, words, left + plaque + 32, y + 12 + (4 - scale) * 8, 'white', scale);
+}
+
+/** 縦のカードの、舞台の右下の「読み当て 3/3」の札（答えがあり、2つ以上当てたときだけ。right は札の右はし）。 */
 function drawReadBadge(r: Raster, d: KamoCardData, right: number, top: number, scale: number): void {
   if (!d.answer || d.readHits < 2) return;
   const lab = d.en ? `Guesses ${d.readHits}/${d.readOf}` : `読み当て ${d.readHits}/${d.readOf}`;
@@ -552,9 +511,12 @@ function drawPairsCenter(r: Raster, pairs: readonly Pair[], cx: number, y: numbe
 function drawAnswer(r: Raster, a: CardAnswer, en: boolean, x: number, width: number): void {
   const { strong, growth, nature } = answerPairs(a, en);
   const short: Pair = [nature[0], a.nature.split(en ? ', ' : '・')[0] ?? a.nature];
+  // 札をはずせば3倍で入る性格は、大きく書くほうをとる（2倍は、スマホの画面で読めなかった。D460）
+  const isLarge = taggedWidth([nature], 3) > width && textWidth(nature[1]) * 3 <= width;
   const second = taggedWidth([nature], 2) <= width ? nature : short;
   drawTagged(r, growth ? [strong, growth] : [strong], x, 474, width);
-  drawTagged(r, [second], x, 526, width);
+  if (isLarge) drawText(r, nature[1], x, 526, 'white', 3);
+  else drawTagged(r, [second], x, 526, width);
 }
 
 /** 見出しの札と中身のあいだ・組と組のあいだ（画素）。 */

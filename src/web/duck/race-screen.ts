@@ -6,9 +6,9 @@ import { courseLength, type Course } from '../../core/duckcourse.ts';
 import { guide } from './bar-view.ts';
 import { captionHtml } from './caption.ts';
 import { courseBar } from './goal-view.ts';
-import { lang, t as tr } from './i18n.ts';
+import { t as tr } from './i18n.ts';
 import { laneChip } from './lane-chip.ts';
-import { ordinal } from './trx-words.ts';
+import { placed } from './trx-words.ts';
 import { LANE_H_MAX, LANE_TOP, LANES_MIN, VIEW_H } from './race-view.ts';
 
 /** 「レースを見よう」の案内を出す、はじめの戦数（1羽ごとに数える。見物は 0 戦なので、いつも出る。ボタンと同じ話なので、1戦目だけ。D454）。 */
@@ -32,12 +32,13 @@ export const courseLabel = (course: Course): string => `${tr(course.name)} ${Str
 /** 順位の帯の、自分の番号の下の言葉: 1戦目は「あなた」、2戦目からは、数えなくても分かるように何番手か（at は 0 が先頭。D454）。 */
 export function meLabel(at: number, races: number): string {
   if (races <= GUIDE_RACES) return tr('あなた');
-  return at === 0 ? tr('先頭') : tr('{n}番手', { n: lang === 'en' ? ordinal(at + 1) : at + 1 });
+  return at === 0 ? tr('先頭') : tr('{n}番手', { n: placed(at + 1) });
 }
 
-/** その言葉の札（HTML）。ゴールしたら、着順に変える（D459。辛口レビューの「負けた瞬間が分からない」）。 */
-export function meTag(at: number, races: number, done = false): string {
-  const words = done ? tr('{n}着', { n: lang === 'en' ? ordinal(at + 1) : at + 1 }) : meLabel(at, races);
+/** その言葉の札（HTML）。ゴールしたら、着順に変える（D459。辛口レビューの「負けた瞬間が分からない」）。off は走り出したか（並んでいるだけのあいだは、何番手とも言わない。D460）。 */
+export function meTag(at: number, races: number, { done = false, off = true }: { done?: boolean; off?: boolean } = {}): string {
+  if (!off && races > GUIDE_RACES) return '';
+  const words = done ? tr('{n}着', { n: placed(at + 1) }) : meLabel(at, races);
   return `<span class="you dot nobr${done ? ' done' : ''}">${words}</span>`;
 }
 
@@ -48,21 +49,41 @@ export const photoHtml = (lanes: readonly number[]): string =>
     .map((lane) => laneChip(lane))
     .join('')}`;
 
+/** 自分のカモの順位が、前の並び before から、いまの並び after で上がったか、下がったか（変わらなければ undefined）。 */
+export function moveOf(before: readonly number[], after: readonly number[], me: number): 'up' | 'down' | null {
+  const [was, now] = [before.indexOf(me), after.indexOf(me)];
+  if (was === -1 || was === now) return null;
+  return now < was ? 'up' : 'down';
+}
+
 /** 順位の帯に並べる1羽。 */
 interface Chip {
   lane: number;
   isPlayer?: boolean;
 }
+/** 順位の帯に出しているもの: 前から順の添字・全員がゴールしたか・走り出したか・写真判定で争っている2羽・自分のカモが、いま上がったか下がったか。 */
+export interface OrderSeen {
+  order: readonly number[];
+  done: boolean;
+  off: boolean;
+  photo: readonly number[] | null;
+  moved: 'up' | 'down' | null;
+}
 /** 順位の帯（HTML）。order は前から順の添字。photo（写真判定で争っている2羽）があれば、その2羽を番号の順に置き、「先頭」などの言葉を消す（答えを見せて「どっちだ」と聞いていた。D459）。 */
-export function orderHtml(order: readonly number[], field: readonly Chip[], state: { races: number; done: boolean; photo: readonly number[] | null }): string {
-  const { races, done, photo } = state;
+export function orderHtml(
+  order: readonly number[],
+  field: readonly Chip[],
+  state: Pick<OrderSeen, 'done' | 'photo'> & Partial<Pick<OrderSeen, 'off' | 'moved'>> & { races: number },
+): string {
+  const { races, done, off = true, photo, moved } = state;
+  const mine = ['mine', moved].filter(Boolean).join(' ');
   const even = photo?.toSorted((a, b) => field[a]!.lane - field[b]!.lane) ?? [];
   const row = [...even, ...order.filter((i) => !even.includes(i))];
-  const word = (at: number): string => (photo ? `<span class="you dot nobr">${tr('判定中')}</span>` : meTag(at, races, done));
+  const word = (at: number): string => (photo ? `<span class="you dot nobr">${tr('判定中')}</span>` : meTag(at, races, { done, off }));
   return row
     .map((i, at) => {
       const { lane, isPlayer = false } = field[i]!;
-      return `<span class="ochip ${isPlayer ? 'mine' : ''}">${laneChip(lane)}${isPlayer ? word(at) : ''}</span>`;
+      return `<span class="ochip ${isPlayer ? mine : ''}">${laneChip(lane)}${isPlayer ? word(at) : ''}</span>`;
     })
     .join('');
 }

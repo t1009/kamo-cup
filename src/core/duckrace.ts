@@ -82,6 +82,7 @@ import {
   TALK_FADE,
   TALK_GAIN,
   TALK_GOAL,
+  TALK_HAPPY,
   TALK_KOUI,
   TALK_LEAD,
   TALK_PACE,
@@ -1373,12 +1374,7 @@ export function simulateRace(
   });
   // 得意な天気のカモは、ときどき実況がそれとなく触れる（読む手がかり）
   const fan = entrants.findIndex((e, i) => e.ability.weather === weather && r() < COIN_FLIP && i >= 0);
-  if (fan >= 0)
-    say(
-      TALK_TICK.weatherFan,
-      'kuma',
-      `${name(fan)}、${weather === 'ame' ? '雨なのに気持ちよさそう' : weather === 'kaze' ? '風を楽しんでいるみたい' : 'お日さまの下で生き生きしてる'}！`,
-    );
+  if (fan >= 0) say(TALK_TICK.weatherFan, 'kuma', TALK_HAPPY[weather](name(fan)));
 
   let leader = -1;
   let lastLeaderTalk = -99;
@@ -2299,7 +2295,7 @@ export interface RaceRecord extends WonderMarks {
   honmei?: number;
   /** 1着なら2着との差、そうでなければ1着との差（計算の秒。画面には clockSec を通す）。わざの覚え方に使う。 */
   margin?: number;
-  /** 負けた G1 の、結果の画面で見せた1着との差（レースの時計の秒。D456）。 */
+  /** 結果の画面で見せた着差（レースの時計の秒。勝ちなら2着との差。D460 より前は、負けた G1 だけ）。 */
   gap?: number;
   /** 最初・最後の区間のタイムがいちばん速かったか。 */
   firstBest?: boolean;
@@ -2740,7 +2736,7 @@ export interface RaceOption {
  */
 export function careerRecord(c: { races: readonly RecordRace[] }): DuckRecord {
   let main: RecordRace | null = null;
-  for (const r of c.races) if (r.place === 1 && (!main || classIndex(r.stage) >= classIndex(main.stage))) main = r;
+  for (const r of c.races) if (r.place === 1 && (!main || winLevel(r.stage) >= winLevel(main.stage))) main = r;
   return {
     runs: c.races.length,
     wins: c.races.filter((r) => r.place === 1).length,
@@ -2751,6 +2747,9 @@ export function careerRecord(c: { races: readonly RecordRace[] }): DuckRecord {
       .reverse(),
   };
 }
+
+/** 勝ちの大きさ（L・G3・G2・G1 の順。G2 は、G3 と同じ重賞のクラスで、その上）。 */
+export const winLevel = (stage: Stage): number => classIndex(stage) * 2 + (stage === 'g2' ? 1 : 0);
 
 /** 戦績に使う1戦（着順の帯のように、格・着順・レース名の番号だけでもよい）。 */
 type RecordRace = Pick<RaceRecord, 'stage' | 'place' | 'title'>;

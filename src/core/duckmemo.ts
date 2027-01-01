@@ -43,10 +43,14 @@ export interface Clues {
   liked?: 'love' | 'dislike';
   /** 区間の種類ごとの、そのレースの頭数の中での順位（コースにない区間は 0）。 */
   sectionRanks?: number[];
+  /** 結果の表のタイムでつけた、区間ごとの順位（画面に出すほう。D460。見立てとわざの覚え方は、前から sectionRanks で決めているので、そのまま）。前の記録にはない。 */
+  tableRanks?: number[];
   /** そのレースの頭数（duckfield.ts の raceSize。記録になければ6羽）。 */
   size?: number;
   weather?: Weather;
   place?: number;
+  /** 実況が、天気を楽しんでいると言った（その日の天気が得意。D460）。 */
+  happy?: true;
   /** このレースの前に、コツの日で「苦手」と教わった区間（D393）。 */
   weak?: Section;
   /** 前か後ろを走ってみて、性格に合ったか（版31。D435）。 */
@@ -63,6 +67,8 @@ export interface Memo {
   weather: Record<Weather, { grade: Grade; places: number[] }>;
   /** 得意かもしれない天気（よい着順の天気のうち、いちばんよい1つ。当たるのは半分ほど。D450）。 */
   likelyWeather?: Weather;
+  /** 天気を楽しんでいると実況に言われた日の、天気ごとの数（D460。得意な天気のときだけ言われる）。 */
+  happy: Record<Weather, number>;
   /** 見えた性格と、見えた回数（多い順）。 */
   traits: { trait: Quirk; count: number }[];
   /** 気質の手がかりの合計（マイナスは左の端寄り、プラスは右の端寄り、0 は分からない）。 */
@@ -126,7 +132,7 @@ export function trustOf(races: readonly { training: Training; plan?: Plan }[]): 
 /** その区間の、最近の順位（古い順。走らなかったレースは入れない）。 */
 const ranksOf = (history: readonly Clues[], s: Section): number[] =>
   history
-    .map((h) => h.sectionRanks?.[SECTIONS.indexOf(s)] ?? 0)
+    .map((h) => (h.tableRanks ?? h.sectionRanks)?.[SECTIONS.indexOf(s)] ?? 0)
     .filter((rank) => rank > 0)
     .slice(-RANKS_SHOWN);
 /** 読めた区間だけに、点の平均をつける。 */
@@ -178,7 +184,7 @@ export function readMemo(history: readonly Clues[], trust: number, weakNow?: Sec
       const v = rankGood(rank, n) ? RANK_SCORE : rankBad(rank, n) ? -RANK_SCORE : 0;
       score[s].push(trained ? v * TRAINED_WEIGHT : v);
       races[s].add(k);
-      notes[s].push(`${no}、${SECTION_LABEL[s]}の区間は${n}羽中${rank}番目${trained ? '（調教した区間）' : ''}`);
+      notes[s].push(`${no}、${SECTION_LABEL[s]}の区間は${n}羽中${h.tableRanks?.[i] ?? rank}番目${trained ? '（調教した区間）' : ''}`);
     });
   });
   /** 区間の点の平均（手がかりがなければ null）。 */
@@ -229,6 +235,7 @@ export function readMemo(history: readonly Clues[], trust: number, weakNow?: Sec
     sections,
     weather,
     ...likelyOf(averages),
+    happy: Object.fromEntries(WEATHERS.map((w) => [w, history.filter((h) => h.happy && h.weather === w).length])) as Memo['happy'],
     traits,
     stats,
     ...(trust < TRUST_FOR.sections ? { sectionsLocked: true as const } : {}),
@@ -337,6 +344,11 @@ export function sectionRanks(result: Pick<RaceResult, 'splits'>, me: number, cou
   });
 }
 
+/** 画面に出す、区間ごとの順位: 結果の表のタイムでつける（表がない古いレースは、丸めたタイムで。D460。「メモの順位が、表と合わない」）。 */
+export function shownRanks({ splits, table }: Partial<Pick<RaceResult, 'splits' | 'table'>>, me: number, course: Pick<Course, 'segments'>): number[] {
+  return sectionRanks({ splits: table?.[me] ? table : splits! }, me, course);
+}
+
 /** 決め手とみなす区間の順位（この順位まで）。 */
 export const KEY_GOOD_RANK = 3;
 
@@ -368,14 +380,14 @@ export function worstSection(ranks: readonly number[]): Section | undefined {
  * @param place 着順（1着が 1）。1着でなければ「決め手」と言わず「よかったのは」（D330。負けたのに「決め手」は、うそに聞こえる）
  */
 export function raceKeyLine(
-  result: Pick<RaceResult, 'splits'>,
+  result: Pick<RaceResult, 'splits'> & Partial<Pick<RaceResult, 'table'>>,
   me: number,
   course: Pick<Course, 'segments'>,
   training: Training | null,
   size: number,
   place?: number,
 ): string {
-  const ranks = sectionRanks(result, me, course);
+  const ranks = shownRanks(result, me, course);
   const worst = worstSection(ranks);
   if (!worst) return '';
   const key = keySection(ranks);
@@ -409,7 +421,7 @@ export function ranInstead(result: Pick<RaceResult, 'forgot' | 'forgotAs'>, me: 
  */
 export function raceReview(field: readonly Entrant[], result: RaceResult, me: number, course: Course, _weather: Weather, training: Training | null): string[] {
   const trained = training ? trainedSection(training) : null;
-  const ranks = sectionRanks(result, me, course);
+  const ranks = shownRanks(result, me, course);
   const lines: string[] = [];
   const parts = ranksText(ranks);
   if (parts) lines.push(`区間の順位：${parts}（${field.length}羽中）`);

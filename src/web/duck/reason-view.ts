@@ -5,7 +5,7 @@ import { clockText, clockTotal } from '../../core/duckclock.ts';
 import { paceReview } from '../../core/duckpace.ts';
 import { MOTIVATION_LABEL, SECTION_LABEL, sectionOrder, TACTIC_LABEL, TRAINING_LABEL, type Course } from '../../core/duckrace.ts';
 import type { FormPart, NextStep, PlaceReason, ReasonLevel, ReasonRank } from '../../core/duckreason.ts';
-import { CAUSE, CHOICE, LESSONS, PLAN_TIPS, STRONG_HEAD, TIP, vary } from '../../core/duckreasonwords.ts';
+import { CAUSE, CHOICE, LESSONS, PLAN_TIPS, STRONG_HEAD, TIP, vary, varyLast } from '../../core/duckreasonwords.ts';
 import { sideOf } from '../../core/duckside.ts';
 import { esc, px } from '../ui.ts';
 import { lang, t as tr } from './i18n.ts';
@@ -28,10 +28,11 @@ const stepText = (x: NextStep, planned: boolean, seed: number): string => {
   return x.section ? tr(text, { s: tr(SECTION_LABEL[x.section]), t: tr(TRAINING_LABEL[x.section]), n: x.rank ?? '' }) : tr(text);
 };
 
-/** まとめの1行の文（言いかえを選び、区間・相手の名前・秒を入れる）。 */
-function factText(r: Pick<PlaceReason, 'fact' | 'words' | 'seed'>): string {
+/** まとめの1行の文（言いかえを選び、区間・相手の名前・秒を入れる）。retired は、引退する日か（D460）。 */
+function factText(r: Pick<PlaceReason, 'fact' | 'words' | 'seed'>, retired: boolean): string {
   const strong = r.fact.startsWith(STRONG_HEAD);
-  const text = vary(strong ? r.fact.slice(STRONG_HEAD.length) : r.fact, r.seed);
+  const said = strong ? r.fact.slice(STRONG_HEAD.length) : r.fact;
+  const text = retired ? varyLast(said, r.seed) : vary(said, r.seed);
   const { s, name = '', n = '' } = r.words;
   return `${strong ? tr(STRONG_HEAD) : ''}${tr(text, { s: s === undefined ? '' : tr(s), name: esc(name), n })}`;
 }
@@ -77,7 +78,8 @@ export function timeHtml(table: readonly (readonly number[])[], order: readonly 
   const behind = won ? tr('2着に {n}秒差', { n: gap }) : tr('1着と {n}秒差', { n: gap });
   const same = won ? tr('2着と同じタイム') : tr('1着と同じタイム');
   const diff = Number(gap) === 0 ? same : behind;
-  const more = won || up ? `　${diff}` : '';
+  const dot = lang === 'en' ? ' · ' : '　';
+  const more = won || up ? `${dot}${diff}` : '';
   return `<div class="small time-line" data-time>${text}${more}</div>`;
 }
 
@@ -89,7 +91,7 @@ export function placeSummaryHtml(r: PlaceReason, view: ReasonView): string {
   const risk = view.risk ? `<div class="why-risk" data-next-risk>${view.risk}</div>` : '';
   const near = closer ? `<div class="why-tip" data-closer>${closer}</div>` : '';
   const ran = r.sided && !r.debut ? `<span class="small muted why-ran" data-ran>${ranText(r)}</span>` : '';
-  return `<section class="frame why" data-reason><h2>${tr('{p}のわけ', { p: view.place })}${ran}</h2><div data-why-sum>${factText(r)}${near}${tip}${risk}</div></section>`;
+  return `<section class="frame why" data-reason><h2>${tr('{p}のわけ', { p: view.place })}${ran}</h2><div data-why-sum>${factText(r, view.retired)}${near}${tip}${risk}</div></section>`;
 }
 
 /** 今日の出来のもとの名前（やる気は、段の名前も入れる）。 */

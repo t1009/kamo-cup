@@ -273,7 +273,10 @@ table.splits td.best {
   font-family: 'DotGothic16', monospace;
   font-size: 20px;
   line-height: 1.25;
+  /* 語の途中で折らない。文節で折れるブラウザーでは、文節で（「制して1／着！」と折れていた。D460） */
+  word-break: keep-all;
   word-break: auto-phrase;
+  overflow-wrap: anywhere;
 }
 /* ハプニングの札は赤い「！」だけ（行を短く。色だけに頼らない）。「ハプニング」の字は、読み上げのために残す。覚醒は金の札 */
 .caption .hap-tag {
@@ -868,6 +871,29 @@ table.splits td.best {
   color: var(--yellow);
   margin-top: 5px;
 }
+/* 自分の順位が動いたら、番号が跳ねる・沈む（D460） */
+.ochip.up {
+  animation: chip-up 0.45s steps(4);
+}
+.ochip.down {
+  animation: chip-down 0.45s steps(4);
+}
+@keyframes chip-up {
+  40% {
+    transform: translateY(-8px);
+  }
+}
+@keyframes chip-down {
+  40% {
+    transform: translateY(5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ochip.up,
+  .ochip.down {
+    animation: none;
+  }
+}
 /* ゴールして決まった着順（D459） */
 .ochip .you.done {
   padding: 1px 4px;
@@ -926,11 +952,25 @@ table.splits td.best {
 .retire.card-img {
   padding: 6px;
 }
+/* 狭い画面では、カードを左右いっぱいに（字をできるだけ大きく見せる。D460） */
+@media (width <= 480px) {
+  .retire.card-img:has(.tall) {
+    margin-inline: 0;
+    padding: 0;
+    background: none;
+  }
+}
 .card-png {
   display: block;
   width: 100%;
   height: auto;
   image-rendering: auto;
+}
+/* 縦のカード */
+.card-png.tall {
+  /* 360px は、絵（1080px）のちょうど3分の1。はんぱな縮み方だと、ドットがにじむ（D460） */
+  width: min(100%, 360px);
+  margin-inline: auto;
 }
 .traits-ans {
   margin-top: 6px;
@@ -1682,6 +1722,21 @@ div.kotsu.learned {
 .memo-fold[open] .fold-mark::after,
 .history-fold[open] .fold-mark::after {
   content: '▲';
+}
+/* 読み当ての問いの横の、集めた手がかり（D460） */
+.quiz-clue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-bottom: 8px;
+  color: var(--cream);
+}
+.quiz-clue b {
+  color: var(--sky);
+  font-weight: normal;
+}
+.quiz-clue span {
+  white-space: nowrap;
 }
 /* ひとつずつの途中で折らない（順位の「・」とまぎれないように、あいだもあける） */
 .memo-fold .memo-mini {
@@ -2837,13 +2892,23 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, .fb-dock, .race-btns) {
 .ending .stage-box {
   margin: 0 -16px;
 }
+/* お別れの字は、絵の上のほうの空に置く */
 .end-bye {
-  text-align: start;
+  position: absolute;
+  inset: 10px 8px auto;
+  text-align: center;
 }
-/* 夕焼けの絵では、柵と夕日に字が重ならないように、上の空に置く */
-.end-bye.dusk {
-  align-content: start;
-  inset-block-start: 8px;
+/* 絵をタップするのと同じはたらき（キーボードと読み上げの人のため） */
+.tap-hint {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font-size: inherit;
+  cursor: pointer;
+}
+.tap-hint[hidden] {
+  display: none;
 }
 /* 「とばす」と同じ場所に出るので、出てすぐの押しまちがいを受けない（D459） */
 .go-dock [data-end-next]:not([hidden]) {
@@ -2854,7 +2919,7 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, .fb-dock, .race-btns) {
     pointer-events: none;
   }
 }
-/* カードのすぐ下の、珍しさ（上位〇%） */
+/* カードのすぐ上の、珍しさ（上位〇%） */
 .rare-line {
   margin: 10px 0 2px;
   text-align: center;
@@ -2875,9 +2940,6 @@ main:has([data-ending]) ~ .kc-foot {
     0 2px 0 var(--ink),
     0 -2px 0 var(--ink);
 }
-.end-bye.won .end-thanks {
-  color: var(--yellow);
-}
 .end-thanks span {
   display: inline-block;
 }
@@ -2885,41 +2947,61 @@ main:has([data-ending]) ~ .kc-foot {
   display: block;
   margin-inline: auto;
 }
+.end-strip-name {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 16px 0;
+}
 .end-strip {
   justify-content: center;
-  margin-top: 12px;
-  min-height: 40px;
+  max-width: calc(var(--cols) * 32px);
+  margin: 4px auto 0;
 }
-.end-mem {
-  list-style: none;
-  margin: 12px 0;
-  padding: 0;
-  color: var(--cream);
-  font-size: 15px;
+/* まだ話に出ていない戦（場所だけとっておく） */
+.end-strip .cell.wait {
+  visibility: hidden;
 }
-.end-mem li {
-  padding: 4px 0;
-  /* 下のボタンの上まで送る */
-  scroll-margin-block-end: 96px;
-  text-wrap: balance;
-  /* 語の途中で折らない（「く／ちばし差」と折れていた） */
-  word-break: auto-phrase;
+/* いま話している日 */
+.end-strip .cell.now {
+  outline: 4px solid var(--white);
 }
-.end-mem .end-last {
-  margin-top: 6px;
+/* 思い出の言葉は1つずつ。行の数が変わっても、絵とボタンは動かない */
+.end-line {
+  display: grid;
+  align-content: center;
+  /* 4行（小さな見出しと、大きな字の3行）でも、上の着順のマスにくっつかない */
+  min-height: 120px;
+  padding-top: 6px;
+  text-align: center;
+}
+.end-line p {
+  margin: 0;
   color: var(--white);
-  font-size: 16px;
+  font-size: 19px;
+  line-height: 1.5;
+  text-wrap: balance;
+  /* 語の途中で折らない（「く／ちばし差」と折れていた。折るのは「、」「。」と空白だけ） */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.end-link {
+  display: block;
+  color: var(--cream);
+  font-size: 18px;
+  font-weight: 400;
+}
+.end-when {
+  display: block;
+  color: var(--stone);
 }
 /* いちばんの勝ちの行（D459）。ほかの行より大きく、金で */
-.end-mem .end-peak {
-  padding-block: 8px;
+.end-line .end-peak {
   color: var(--yellow);
-  font-size: 19px;
+  font-size: 22px;
   font-weight: 700;
 }
 /* その勝ちの日の、戦績のマス */
 .end-strip .cell.lit {
-  outline: 4px solid var(--white);
   animation: end-lit 0.3s steps(1) 4;
 }
 @keyframes end-lit {
@@ -2940,15 +3022,32 @@ main:has([data-ending]) ~ .kc-foot {
 }
 .end-row {
   display: grid;
-  grid-template-columns: 7em 1fr 2em;
-  gap: 8px;
+  grid-template-columns: 2.5em 1fr 2.2em;
+  gap: 6px;
   align-items: center;
-  padding: 6px 4px;
+  padding: 4px;
   border-bottom: 2px solid var(--dusk);
   text-align: left;
 }
+/* 英語の問いの名前（Personality）は、折らずに1行で */
+:lang(en) .end-row {
+  grid-template-columns: 6.2em 1fr 2.2em;
+}
+/* 答え合わせのカモは、絵の上の空きを見出しに重ねる（320px の画面で、3問目がボタンの下に隠れていた。D460） */
+.res-head + [data-e-duck] {
+  margin: -24px 0 0;
+}
 .end-row .end-mark {
-  font-size: 24px;
+  font-size: 32px;
+}
+.end-fact {
+  display: block;
+  color: var(--cream);
+  font-weight: 400;
+}
+.end-say {
+  color: var(--white);
+  text-wrap: balance;
 }
 .end-row .end-mark.ok {
   color: var(--yellow);
@@ -2957,23 +3056,38 @@ main:has([data-ending]) ~ .kc-foot {
   color: var(--stone);
 }
 .end-hits {
-  margin-top: 8px;
+  /* 答えが出そろうまで、場所だけとっておく */
+  min-height: 36px;
   color: var(--yellow);
-  font-size: 18px;
+  font-size: 24px;
 }
 .end-stamp {
   display: inline-flex;
   flex-direction: column;
   gap: 4px;
-  margin: 12px 0 0;
+  margin: 10px 0 0;
   padding: 6px 18px;
   border: 4px solid var(--red);
+  background: var(--night);
   color: var(--white);
   animation: end-stamp 0.4s steps(3) both;
 }
 .end-stamp b {
   font-size: 22px;
   color: var(--yellow);
+}
+/* 長い肩書きが2行になると、カモの頭が隠れた（D460） */
+:lang(en) .end-stamp b {
+  font-size: 16px;
+}
+@media (width <= 360px) {
+  .end-stamp {
+    margin-top: 4px;
+    padding: 2px 10px;
+  }
+  .end-stamp b {
+    font-size: 16px;
+  }
 }
 @keyframes end-stamp {
   from {
@@ -3164,7 +3278,7 @@ main:has([data-ending]) ~ .kc-foot {
 
 /* 着順と区間タイムの合計（D233。持ち主の「着順に関しても、合計がほしい」） */
 .splits .total {
-  color: var(--yellow);
+  color: var(--cream);
   padding-left: 8px;
 }
 

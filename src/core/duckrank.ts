@@ -26,6 +26,8 @@ export interface RankWords {
   note: string;
 }
 
+/** これより上（%）のカモは「上位〇%の珍しさ」と言う（カードのすぐ上と、カードの絵の中。D459・D460）。 */
+export const RARE_TOP = 20;
 /** 人数を3けたごとの区切りつきで書く（日本語も英語も 1,200）。 */
 const withCommas = (n: number): string => n.toLocaleString('en-US');
 

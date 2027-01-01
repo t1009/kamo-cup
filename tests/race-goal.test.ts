@@ -67,7 +67,9 @@ describe('写真判定', () => {
 describe('順位の帯の、自分の番号の下の言葉', () => {
   it('ゴールしたら、着順に変わる（1戦目の「あなた」も）', () => {
     expect(meTag(3, 1)).toContain('あなた');
-    expect(meTag(3, 1, true)).toContain('4着');
-    expect(meTag(0, 9, true)).toContain('1着');
+    // 走り出す前に「2番手」と言わない（D460）
+    expect(meTag(1, 9, { off: false })).not.toContain('番手');
+    expect(meTag(3, 1, { done: true })).toContain('4着');
+    expect(meTag(0, 9, { done: true })).toContain('1着');
   });
 });

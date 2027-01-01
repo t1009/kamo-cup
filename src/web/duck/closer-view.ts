@@ -8,6 +8,8 @@ import { t as tr } from './i18n.ts';
 
 /** 言う、いちばん小さいちぢみ（秒。画面の時計の1目盛り）。 */
 const LEAST_SEC = 0.1;
+/** 近づいたと言う、いちばん大きい1着との差（秒）。これより離されていれば、ほめ言葉にならない（D460）。 */
+const NEAR_SEC = 3;
 /** 秒の差を、画面の時計の1目盛りに丸める。 */
 const TENTHS_PER_SEC = 10;
 
@@ -23,7 +25,7 @@ export function g1Closer({ date, races }: Pick<Career, 'date' | 'races'>): strin
   const last = finals.at(-1);
   if (!last || last !== races.at(-1) || last.place === 1) return '';
   const now = clockGap(last);
-  if (now === undefined) return '';
+  if (now === undefined || now > NEAR_SEC) return '';
   const past = finals.slice(0, -1);
   if (past.some((r) => r.place === 1)) return '';
   // コースは挑むたびに変わる（版34。D455）ので、長さのちがう G1 の秒の差とは、くらべない

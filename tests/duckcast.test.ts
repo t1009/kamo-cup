@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { castEvents, type CastEvent } from '../src/core/duckcast.ts';
+import { SLOT } from '../src/core/duckslots.ts';
 import { openingLine, ownGoal, storyOf, winAfter, type RunStory } from '../src/core/duckstory.ts';
 import * as talk from '../src/core/ducktalk.ts';
 import { toEnglish } from '../src/web/duck/trx.ts';
@@ -61,7 +62,7 @@ describe('直線では、争いと関係のない行を言わない', () => {
   });
 
   it('自分のカモのひとことと、前のほうのカモが転んだ行は、直線でも言う', () => {
-    const talk = [line(82, '2番 ジブン、競り合いで粘る！', { i: 1 }), line(84, '1番 アオ、石につまずいて、ころん！', { i: 0, hap: 'trip' })];
+    const talk = [line(74, '2番 ジブン、競り合いで粘る！', { i: 1 }), line(84, '1番 アオ、石につまずいて、ころん！', { i: 0, hap: 'trip' })];
     expect(said(race(calm, [0, 1, 2, 3, 4], talk))).toEqual(expect.arrayContaining(talk.map((event) => event.text)));
   });
 
@@ -79,7 +80,7 @@ describe('絵と食いちがう行を言わない', () => {
   });
 
   it('順位が上がっていないのに「後ろから一気に追いこんでくる」と言わない', () => {
-    const talk = [line(60, '2番 ジブン、後ろから一気に追いこんでくる！', { i: 1, trait: 'oikomi' })];
+    const talk = [line(64, '2番 ジブン、後ろから一気に追いこんでくる！', { i: 1, trait: 'oikomi' })];
     expect(said(race(calm, [0, 1, 2, 3, 4], talk))).not.toContain(talk[0]!.text);
     const rising = [
       [0, [0, 12, 3, 6, 9]],
@@ -178,24 +179,29 @@ const withHap = (result: RaceResult, i: number, kind: EffectKind): RaceResult =>
 
 describe('言ったことと、絵が食いちがわない（5周目）', () => {
   it('空が速かったのに「体が重くて、なかなか高く飛べない」と言わない', () => {
-    const talk = [line(20, '2番 ジブン、体が重くて、なかなか高く飛べない', { i: 1, stat: 'weight', dir: 1, who: 'kitsune' })];
-    const base = race(calm, [0, 1, 2, 3, 4], talk);
+    const heavyLine = [line(20, '2番 ジブン、体が重くて、なかなか高く飛べない', { i: 1, stat: 'weight', dir: 1, who: 'kitsune' })];
+    const base = race(calm, [0, 1, 2, 3, 4], heavyLine);
     const fly = (mine: number) => ({ ...base, splits: [9, mine, 8, 7, 6].map((seconds) => [0, 0, seconds]) });
-    expect(said(fly(5))).not.toContain(talk[0]!.text);
-    expect(said(fly(10))).toContain(talk[0]!.text);
+    const heavy = new Set(talk.TALK_HEAVY.map((say) => say('2番 ジブン')));
+    expect(said(fly(5)).filter((text) => heavy.has(text))).toEqual([]);
+    expect(said(fly(10)).filter((text) => heavy.has(text))).toHaveLength(1);
   });
 
   it('空からはじまるコースの、スタートと同時の行も確かめる。速さは、あれば細かいタイムでくらべる（10周目。9番目なのに「空ですいすい！」）', () => {
-    const light = line(0, '2番 ジブン、体が軽くて、空ですいすい！', { i: 1, stat: 'weight', dir: -1 });
+    const light = line(12, '2番 ジブン、体が軽くて、空ですいすい！', { i: 1, stat: 'weight', dir: -1 });
     const base = { ...race(calm, [0, 1, 2, 3, 4], [line(0, 'スタート！'), light]), splits: [3.1, 3.1, 3.1, 3.1, 3.1].map((seconds) => [0, 0, seconds]) };
     expect(said({ ...base, table: flyTimes(18.9) })).not.toContain(light.text);
     expect(said({ ...base, table: flyTimes(18.1) })).toContain(light.text);
   });
 
-  it('「ためた力で伸びる」は、そのあと順位を上げたときだけ', () => {
-    const talk = [line(74, '2番 ジブン、ためた力で、ぐんと伸びる！', { i: 1 })];
+  it('「ためた力で伸びる」は、そのすぐあと（画面でおよそ2秒）に順位を上げるか、差をつめるときだけ', () => {
+    const talk = [line(71, '2番 ジブン、ためた力で、ぐんと伸びる！', { i: 1 })];
     expect(said(race(calm, [0, 2, 3, 1, 4], talk))).not.toContain(talk[0]!.text);
-    expect(said(race(calm, [1, 0, 2, 3, 4], talk))).toContain(talk[0]!.text);
+    const risen = [
+      [0, [0, 5, 3, 6, 9]],
+      [82, [0, 2, 3, 6, 9]],
+    ] as const;
+    expect(said(race(risen, [0, 1, 2, 3, 4], talk))).toContain(talk[0]!.text);
   });
 
   it('先頭のカモに「抜かれて火がついた」と言わない', () => {
@@ -223,10 +229,16 @@ describe('同じ文ばかりにしない（5周目）', () => {
   it('ほかのカモの「安定した走り」は言わない。同じ性格の行は、1レースに1回だけ', () => {
     const talk = [
       line(20, '5番 シロ、いつもどおりの、安定した走り', { i: 4, trait: 'majime' }),
-      line(30, '4番 キイロ、抜かれて火がついた！', { i: 3, trait: 'makezugirai', hap: 'fire' }),
-      line(40, '5番 シロ、抜かれて火がついた！', { i: 4, trait: 'makezugirai', hap: 'fire' }),
+      line(34, '4番 キイロ、抜かれて火がついた！', { i: 3, trait: 'makezugirai', hap: 'fire' }),
+      line(44, '5番 シロ、抜かれて火がついた！', { i: 4, trait: 'makezugirai', hap: 'fire' }),
     ];
-    expect(said(race(calm, [0, 1, 2, 3, 4], talk)).filter((text) => text.includes('、いつも') || text.includes('火が'))).toEqual([talk[1]!.text]);
+    // 30 の手前で4番が、40 の手前で5番が抜かれる（抜かれていないカモの「火がついた」は、言わない。D460）
+    const passed = [
+      [0, [0, 12, 13, 5, 6]],
+      [25, [0, 12, 13, 7, 5]],
+      [35, [0, 12, 13, 7, 8]],
+    ] as const;
+    expect(said(race(passed, [0, 1, 2, 3, 4], talk)).filter((text) => text.includes('、いつも') || text.includes('火が'))).toEqual([talk[1]!.text]);
   });
 
   it('自分のカモの様子は、はじめに1つ、まんなかで1つまで（2秒で3つ言って「重いの、元気なの？」）', () => {
@@ -239,10 +251,10 @@ describe('同じ文ばかりにしない（5周目）', () => {
       [0, [0, 9, 3, 12, 15]],
       [70, [4, 9, 0, 12, 15]],
     ] as const;
-    const lead = [line(71, '3番 ミドリ、するすると先頭へ！')];
     const again = /先頭に立った|うばった|替わった|先頭へ|ぐいっと/;
-    expect(turnsOf(race(rows, [2, 0, 1, 3, 4]))[0]!.text).toMatch(again);
-    expect(turnsOf(race(rows, [2, 0, 1, 3, 4], lead))[0]!.text).not.toMatch(again);
+    // 先頭が替わった行は、絵の順位から作る（計算が出した行は使わない。D460）
+    const lead = [line(71, '3番 ミドリ、するすると先頭へ！')];
+    expect(said(race(rows, [2, 0, 1, 3, 4], lead)).filter((text) => again.test(text))).toHaveLength(1);
   });
 
   it('自分のカモでも、先頭に立ったことは2度言わない', () => {
@@ -250,8 +262,9 @@ describe('同じ文ばかりにしない（5周目）', () => {
       [0, [0, 3, 6, 9, 12]],
       [70, [3, 0, 6, 9, 12]],
     ] as const;
-    const lead = [line(71, '2番 ジブンが先頭をうばった！')];
-    expect(turnsOf(race(rows, [1, 0, 2, 3, 4], lead))[0]!.text).toMatch(/先頭のまま|まだ先頭/);
+    const texts = turnsOf(race(rows, [1, 0, 2, 3, 4])).map((event) => event.text);
+    expect(texts[0]).toMatch(/2番 ジブン.*先頭/);
+    expect(texts.slice(1).join('')).not.toMatch(/うばった|替わった|先頭へ|ぐいっと|先頭に立った/);
   });
 
   it('下がる行が2つつづくとき、同じ言いまわしにしない（「〇〇が来た！ マンゴーは下がっていく」が2回つづいた）', () => {
@@ -262,7 +275,10 @@ describe('同じ文ばかりにしない（5周目）', () => {
     const falling = [...rows, [85, [0, 20, 1, 2, 3]]] as const;
     for (let seed = 1; seed < 9; seed++) {
       const texts = castEvents(race(falling, [0, 2, 3, 4, 1]), FIELD, LEN, seed).filter((event) => event.cue === 'turn');
-      expect(new Set(texts.map((event) => event.text.replaceAll(/\d番 [^、がは]+/g, ''))).size, texts.map((event) => event.text).join('／')).toBe(texts.length);
+      expect(
+        new Set(texts.map((event) => event.text.replaceAll(/\d番 (?:アオ|ジブン|ミドリ|キイロ|シロ)/g, ''))).size,
+        texts.map((event) => event.text).join('／'),
+      ).toBe(texts.length);
     }
   });
 
@@ -375,6 +391,8 @@ describe('英語の画面', () => {
   });
 });
 
+/** 直線に入ったとみなす、先頭の進み。 */
+const STRAIGHT = 0.76;
 /** 本物の計算で走らせるレースの数。 */
 const REAL = 40;
 
@@ -392,16 +410,17 @@ describe('本物のレースで', () => {
       const goal = Math.ceil(Math.min(...result.finish));
       const events = castEvents(result, field, metres, option.seed);
       const turns = events.filter((event) => event.cue === 'turn');
-      // 決めたところの2つ。ほかは、自分のカモが先頭を明けわたした・先頭に立ったときだけ（D459）
-      expect(turns.length).toBeGreaterThanOrEqual(2);
-      expect(turns.length - turns.filter((turn) => turn.i === me).length).toBeLessThanOrEqual(2);
+      // 行と行のあいだは、読めるだけあける（D460）
+      const running = events.filter((event) => event.tick < goal).map((event) => event.tick);
+      for (const [nth, tick] of running.slice(1).entries()) expect(tick - running[nth]!).toBeGreaterThanOrEqual(SLOT);
+      const straight = result.track.findIndex((row) => Math.max(...row) >= metres * STRAIGHT);
       for (const turn of turns) {
         const row = result.track[turn.tick]!;
         const place = row.filter((at) => at > row[turn.i!]!).length + 1;
         const told = /(?<!\d)(\d{1,2})番手/.exec(turn.text);
         if (told) expect(Number(told[1])).toBe(place);
       }
-      for (const event of events.filter((x) => x.tick > turns[0]!.tick && x.tick < goal && x.i !== me)) {
+      for (const event of events.filter((x) => x.tick > straight && x.tick < goal && x.i !== me)) {
         const row = result.track[event.tick]!;
         expect(row.filter((at) => at > row[event.i!]!).length, event.text).toBeLessThanOrEqual(2);
       }

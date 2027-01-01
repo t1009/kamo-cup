@@ -343,9 +343,17 @@ export function storiesOf(c: Career): Story22[] {
   return notable.length > 0 ? notable : [plainStory(c)];
 }
 
+/** 得意な天気に聞こえる出来事。 */
+const TELLING: ReadonlySet<Story22> = new Set<Story22>(['rain', 'mud', 'wind', 'sun']);
+
+/** 得意な天気に聞こえる出来事を外したもの（D460。「得意な天気は晴れなのに、肩書きは風の日の主役」。合うときだけ残すと、読み当ての前に答えを見せる）。 */
+export function fittedStories(c: Career): Story22[] {
+  const fitted = storiesOf(c).filter((story) => !TELLING.has(story));
+  return fitted.length > 0 ? fitted : [plainStory(c)];
+}
+
 /** そのカモの後半の候補（出来事を1つ選んでから、その言葉。seed はそのカモの種）。 */
-export function nounOf22(c: Career, seed: number): Noun22 {
-  const stories = storiesOf(c);
+export function nounOf22(stories: readonly Story22[], seed: number): Noun22 {
   const story = stories[seed % stories.length]!;
   const words = NOUNS_22.filter((n) => n.story === story);
   return words[Math.floor(seed / stories.length) % words.length]!;

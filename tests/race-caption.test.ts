@@ -11,8 +11,8 @@ import { nextTalk, pushTalk, TALK_GAP_MS, type TalkQueue } from '../src/web/duck
 const event = { tick: 40, who: 'kitsune' as const, text: '石につまずいて、ころん！', i: 2 };
 
 describe('1行の実況', () => {
-  it('1行を1.3秒以上は出しておく', () => {
-    expect(TALK_GAP_MS).toBeGreaterThanOrEqual(1300);
+  it('1行を1.1秒以上は出しておく', () => {
+    expect(TALK_GAP_MS).toBeGreaterThanOrEqual(1100);
   });
 
   it('自分のカモのハプニングは、待っている行を捨てて、すぐ出す（絵と合わせる）', () => {
@@ -46,7 +46,7 @@ describe('1行の実況', () => {
     expect(captionHtml()).toMatch(/data-caption[^>]*role="log"/);
   });
 
-  it('札が出るのは、勝ったカモだけ。自分のカモに寄ったときは出さない（▼で分かる）', () => {
+  it('札が出るのは、勝ったカモだけ。自分のカモに寄ったときは出さない（▶で分かる）', () => {
     const duck = { lane: 3, name: 'モナカ' };
     expect(shotHtml({ i: 0, kind: 'winner' }, duck)).toMatch(/1着.*モナカ/s);
     expect(shotHtml({ i: 0, kind: 'mine' }, duck)).toBe('');

@@ -71,8 +71,8 @@ describe('全員が L を通る（版16。D394）', () => {
   });
 
   it('未勝利戦の「上がるには」は、1戦目から L へ', () => {
-    expect(ptsHtml(newCareer(V16, 'ladder'), null)).toContain('1着で L へ');
-    expect(ptsHtml(newCareer(BEFORE, 'ladder'), null)).toContain('1着で 重賞 へ');
+    expect(ptsHtml(newCareer(V16, 'ladder'), null)).toContain('1着で、ひとつ上の「L」へ');
+    expect(ptsHtml(newCareer(BEFORE, 'ladder'), null)).toContain('1着で、ひとつ上の「重賞」へ');
   });
 
   it('遊び方に、とび級と降格の話を書かない', () => {

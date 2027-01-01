@@ -32,7 +32,7 @@ describe('今日の強敵との勝ち負け（D399）', () => {
   it('どの強敵にもとどかなければ、そう伝える', () => {
     const news = fieldNews(FIELD, [1, 2, 0], 0);
     expect(news.won).toBe(false);
-    expect(news.html).toContain('強敵 アオ介・ターボ には、とどかなかった');
+    expect(news.html).toContain('強敵 アオ介（1着）・ターボ（2着） には、とどかなかった');
   });
 
   it('のちの G1 級（D406）は、走ったあとに明かす。先着したら大きく出す', () => {

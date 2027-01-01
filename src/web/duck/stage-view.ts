@@ -20,7 +20,7 @@ export function ptsHtml(c: Career, gained: number | null): string {
   // 決まりの版3から版15まで、1・2戦目の未勝利戦は勝てば L をとばして重賞へ（D224）。そのときは「1着で重賞へ」（D275）
   const next = stage === 'maiden' && earlyStakesRules(c) && c.races.length < EARLY_STAKES_RACES ? 'junkessho' : CLASS_ORDER[classIndex(stage) + 1]!;
   if (stage === 'maiden' || stage === 'yosen')
-    return `<div class="small pts-row"><span class="dot">${tr('上がるには')}</span><span>${tr('1着で {cls} へ', { cls: next === 'junkessho' && stage === 'maiden' ? tr('重賞') : tr(CLASS_LABEL[next]) })}</span></div>`;
+    return `<div class="small pts-row"><span class="dot">${tr('上がるには')}</span><span>${tr('1着で、ひとつ上の「{cls}」へ', { cls: next === 'junkessho' && stage === 'maiden' ? tr('重賞') : tr(CLASS_LABEL[next]) })}</span></div>`;
   if (stage !== 'junkessho') return '';
   // 版24（D410）: 賞金はためず、着順で G1 に出られる
   if (rulesOf(c) >= QUALIFY_RULES) return `<div class="small pts-row"><span>${tr('G3 で1着か、G2 で2着までに入ると G1 へ')}</span></div>`;

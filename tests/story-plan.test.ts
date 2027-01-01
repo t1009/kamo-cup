@@ -55,8 +55,8 @@ describe('画面のおまかせと同じ選び方（D365）', () => {
     expect(clearClue([5, 5, 6])).toBe(false);
   });
 
-  it('写真判定になるのは、1着と2着の差がレースの絵で0.6コマより小さいとき', () => {
-    expect(isPhoto(0.02)).toBe(true);
+  it('写真判定になるのは、1着と2着の差がレースの絵で0.3コマより小さいとき', () => {
+    expect(isPhoto(0.01)).toBe(true);
     expect(isPhoto(0.1)).toBe(false);
   });
 });

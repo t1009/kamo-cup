@@ -89,10 +89,20 @@ export const AUTO_GO_DELAY_MS = 900;
 /** pt が増えたときの「+〇」を見せる長さ（ミリ秒。D210）。 */
 export const PT_POP_MS = 1600;
 /**
- * 引退のエンディングの間（ミリ秒。D212・D459）: 答え合わせの1行・おつかれさま・戦績の最初のマス・次のマス（全部で cells まで。20戦走ったカモで待たせない）・
- * 肩書きのハンコ・思い出の行（1行ずつ読める長さ）・いちばんの勝ちの前後。
+ * 引退のエンディングの間（ミリ秒。D212・D460）: 答え合わせの1行・はじめの思い出が出るまで・思い出の字を読むもと（1字ごとの時間を足す）・いちばん短い場面・いちばん長い場面・いちばんの勝ちの場面に足す時間・おつかれさま・肩書きのハンコ・歩いて去るのを見送る。
  */
-export const ENDING_MS = { answer: 650, thanks: 1300, firstCell: 900, cell: 240, cells: 2600, stamp: 800, memory: 1000, peak: 1600 } as const;
+export const ENDING_MS = {
+  answer: 650,
+  first: 300,
+  read: 700,
+  letter: 75,
+  shortest: 2000,
+  longest: 4000,
+  peak: 600,
+  thanks: 2000,
+  stamp: 1200,
+  leave: 1600,
+} as const;
 /** ひとやすみ（区切りの広告の場所。D223・D254）を見せる長さ（ミリ秒）。コツを読めるように6秒。「次のレースへ」ですぐ進める。 */
 export const AD_PLACEHOLDER_MS = 6000;
 /** 区切りの広告の残り秒を数えなおす間隔（ミリ秒）。 */

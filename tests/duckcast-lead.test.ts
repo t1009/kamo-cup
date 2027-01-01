@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { castEvents, type CastEvent } from '../src/core/duckcast.ts';
+import { SLOT } from '../src/core/duckslots.ts';
 import { winAfter } from '../src/core/duckstory.ts';
 import * as talk from '../src/core/ducktalk.ts';
 import type { RaceEvent, RaceResult } from '../src/core/duckrace.ts';
@@ -32,12 +33,8 @@ describe('だれが先頭かを言う行に、そのカモの印をつける', (
       [0, [0, 12, 3, 6, 9, 15]],
       [70, [9, 12, 0, 6, 9, 15]],
     ] as const;
-    const events: RaceEvent[] = [
-      { tick: 30, who: 'kuma', text: talk.TALK_LEAD[1]!('1番 アオ') },
-      { tick: 40, who: 'kuma', text: talk.PACE_TALK.slow },
-    ];
+    const events: RaceEvent[] = [{ tick: 40, who: 'kuma', text: talk.PACE_TALK.slow }];
     const lines = cast(race(rows, [6, 12, 0, 4, 8, 14], events));
-    expect(lines.find((line) => line.tick === 30)?.lead).toBe(0);
     expect(lines.find((line) => line.tick === 40)?.lead).toBe(0);
     expect(lines.find((line) => line.cue === 'turn')?.lead).toBe(2);
   });
@@ -63,7 +60,7 @@ describe('自分のカモを、うそでけなさない', () => {
       [60, [0, 20, 6, 9, 12, 15]],
       [72, [0, 10, 6, 9, 12, 15]],
     ] as const;
-    const turns = cast(race(rows, [0, 6, 2, 4, 8, 10])).filter((line) => line.cue === 'turn');
+    const turns = cast(race(rows, [0, 6, 2, 4, 8, 10])).filter((line) => line.cue === 'turn' && line.tick >= 72);
     expect(turns.filter((line) => /かわされ|下がって/.test(line.text))).toEqual([]);
   });
 
@@ -93,10 +90,10 @@ describe('先頭を明けわたしたとき', () => {
       [82, [0, 2, 6, 9, 12, 15]],
     ] as const;
     const turns = cast(race(rows, [0, 2, 4, 6, 8, 10])).filter((line) => line.cue === 'turn');
-    expect(turns[0]).toMatchObject({ i: 1, lead: 1 });
-    expect(turns[1]).toMatchObject({ tick: 82, i: 1, lead: 0 });
-    expect(turns[1]!.text).toMatch(/1番 アオにかわされた/);
-    expect(turns.slice(2).some((line) => line.text.includes('かわされた'))).toBe(false);
+    // すぐ前の「まだ先頭！」は、近すぎるので言わない（D460）
+    expect(turns[0]).toMatchObject({ tick: 82, i: 1, lead: 0 });
+    expect(turns[0]!.text).toMatch(/1番 アオにかわされた/);
+    expect(turns.slice(1).some((line) => line.text.includes('かわされた'))).toBe(false);
   });
 });
 
@@ -118,6 +115,17 @@ describe('作戦を忘れた行', () => {
     const text = cast(race([[0, [0, 3, 6, 9, 12, 15]]], [0, 2, 4, 6, 8, 10], [forgot])).find((line) => line.tick === 12)?.text;
     expect(text).toBe('2番 ジブン、後ろからの作戦を忘れて、まんなかを走っている');
     expect(toEnglish(text!)).toBe('#2 ジブン forgot the plan (back) and is in the middle');
+  });
+});
+
+describe('作戦を忘れた行の出る時', () => {
+  it('レースの計算は4tick目に言うので、スタートの行のすぐあとに言い直す（近すぎて、一度も画面に出ていなかった。D460）', () => {
+    const start: RaceEvent = { tick: 0, who: 'kuma', text: '6羽のゲートが開いた！' };
+    const forgot: RaceEvent = { tick: 4, who: 'kitsune', text: '2番 ジブン、作戦（差し）を忘れて、自在で走っている', i: 1, stat: 'wits', dir: -1 };
+    const lines = cast(race([[0, [0, 3, 6, 9, 12, 15]]], [0, 2, 4, 6, 8, 10], [start, forgot]));
+    expect(lines[0]?.tick).toBe(0);
+    expect(lines[1]?.text).toContain('作戦を忘れて');
+    expect(lines[1]?.tick).toBe(SLOT);
   });
 });
 

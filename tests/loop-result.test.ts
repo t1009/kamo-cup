@@ -44,6 +44,8 @@ describe('G1 の1着に近づいた', () => {
   });
   it('はじめての G1・ちぢんでいない・勝った・G1 でない・記録がないときは、言わない', () => {
     expect(g1Closer(duck([run('kessho', 4, 0.1)]))).toBe('');
+    // 大きく離された日は、前より近くても、近づいたとは言わない（D460。「3.9秒も離されて『近づいた』」）
+    expect(g1Closer(duck([run('kessho', 8, 0.9), run('kessho', 7, 0.65)]))).toBe('');
     expect(g1Closer(duck([run('kessho', 4, 0.1), run('kessho', 5, 0.3)]))).toBe('');
     expect(g1Closer(duck([run('kessho', 1, 0.1), run('kessho', 5, 0.3)]))).toBe('');
     expect(g1Closer(duck([run('kessho', 4, 0.3), run('kessho', 1, 0.1)]))).toBe('');

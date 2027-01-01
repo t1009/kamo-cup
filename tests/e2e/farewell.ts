@@ -10,6 +10,11 @@ import { noOverflow } from './kit.ts';
 export async function sayGoodbye(page: Page, width: number): Promise<void> {
   await page.waitForSelector('[data-ending]', { timeout: 30_000 });
   await noOverflow(page, `お別れ（${String(width)}px）`);
+  // 絵をタップすると、待たずに次の思い出へ（D460）
+  await page.waitForSelector('[data-e-line] p');
+  const first = (await page.textContent('[data-e-line]')) ?? '';
+  await page.click('[data-stage]');
+  assert.notEqual(await page.textContent('[data-e-line]'), first, 'お別れの絵をタップしても、次の思い出へ進まない');
   await page.click('[data-end-skip]');
   assert.match((await page.textContent('[data-e-thanks]')) ?? '', /おつかれさま/, 'お別れに「おつかれさま」がない');
   assert.ok((await page.textContent('[data-e-stamp]'))?.includes('肩書き'), 'お別れに肩書きのハンコがない');

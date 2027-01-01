@@ -4,7 +4,7 @@
  * 着順にいちばん効いている「その日の調子」が画面のどこにも出ていなくて、力のあるカモがわけもなく負けたように見えていた。
  */
 import { courseLength } from './duckcourse.ts';
-import { ranInstead, sectionRanks, worstSection } from './duckmemo.ts';
+import { ranInstead, shownRanks, worstSection } from './duckmemo.ts';
 import {
   likesWeather,
   SECTION_LABEL,
@@ -314,14 +314,17 @@ function g1Step({ polish }: G1Next, { good = [], plan }: ReasonMore, slow: Slow,
 function slowestStep({ result, me, course, training, more }: Lost, story?: Story): NextStep | undefined {
   if (more.risk === 'lose') return { text: TIP.risky };
   if (more.risk === 'last' || !result.splits) return undefined;
-  const ranks = sectionRanks({ splits: result.splits }, me, course);
+  const ranks = shownRanks(result, me, course);
   const told = more.g1 || more.debut ? gapSection(story) : undefined;
   const section = told ?? worstSection(ranks);
   const rank = section ? (ranks[SECTIONS.indexOf(section)] ?? 0) : 0;
   if (!section || rank <= 1) return undefined;
-  if (more.g1) return g1Step(more.g1, more, { section, rank }, told !== undefined);
-  if (more.debut) return { text: told ? TIP.drillOnly : TIP.drill, section, rank };
-  if (more.good?.includes(section)) return undefined;
+  // 上のほうの順位だった区間を「遅かった」と言わない（D460。「遅かったのは水（2位）」）
+  const isFast = levelOf(rank, result.order.length) === 'good';
+  const quiet = told !== undefined || isFast;
+  if (more.g1) return g1Step(more.g1, more, { section, rank }, quiet);
+  if (more.debut) return { text: quiet ? TIP.drillOnly : TIP.drill, section, rank };
+  if (isFast || more.good?.includes(section)) return undefined;
   return { text: training && trainedSection(training) === section ? TIP.avoid : TIP.train, section, rank };
 }
 
@@ -459,6 +462,25 @@ function peakStory(lost: Lost): Story {
   return story ? { ...story, text: PEAK_STORY[story.text]! } : { text: FACT.peakLost, words: {} };
 }
 
+/** 区間のタイムがいちばん速かった区間の言葉（{s}）。区間が1つだけのコース・同じ速さのカモがいる・タイムの表がないなら undefined（D460）。 */
+function fastest({ table }: ReasonResult, me: number, course: Course): Story['words'] | undefined {
+  const kinds = [...new Set(course.segments.map(({ kind }) => kind))];
+  const mine = table?.[me];
+  if (!mine || kinds.length < 2) return undefined;
+  const best = kinds.find((kind) => {
+    const column = SECTIONS.indexOf(kind);
+    return table.every((row, i) => i === me || row[column]! > mine[column]!);
+  });
+  return best ? { s: SECTION_LABEL[best] } : undefined;
+}
+/** いちばん速かった区間の話を、先に言うまとめ（力・出来・運だけの、どのレースにも言える文）。 */
+const BEST_FIRST: ReadonlySet<FactKey> = new Set(['upForm', 'upFlow', 'lackPower', 'lackFar', 'middle', 'formOnly']);
+/** いちばん速かった区間があるのに負けた日の、その話。なければ undefined。 */
+function bestStory({ result, me, course }: Lost, key: FactKey): Story | undefined {
+  const words = BEST_FIRST.has(key) ? fastest(result, me, course) : undefined;
+  return words && { text: STORY.lostBest, words };
+}
+
 /** レースで起きたことから1つ選ぶ。力の話をする日は undefined。1戦目は、見たままのこと（どこで離されたか）が言えるなら、力の話より先に言う（D454）。 */
 function seenStory(lost: Lost, short: Story | undefined): Story | undefined {
   const all = [short, ...storiesOf(lost)];
@@ -485,7 +507,8 @@ function stateReason(lost: Lost): Found {
   // きたえた疲れ・やる気の低さは、いちばん強い日でも、そのことを言う
   if (direct) return { fact: FACT[key], tip: { text: TIP[direct === 'rest' ? restTip(more) : direct] } };
   const short = staminaStory(lost);
-  const story = peak ?? seenStory(lost, short);
+  const best = short ? undefined : bestStory(lost, key);
+  const story = peak ?? best ?? seenStory(lost, short);
   const tip = (more.debut || TRAIN_FACTS.has(key) ? slowestStep(lost, story) : undefined) ?? { text: TIP.keep };
   const next = story && story === short && base.staminaGrows ? { text: TIP.stamina } : tip;
   return story ? { fact: story.text, words: story.words, tip: next } : { fact: FACT[key], tip };
@@ -530,6 +553,12 @@ function wonClose({ table, order }: ReasonResult): boolean {
 function wonReason(result: ReasonResult, polished: boolean, key: FactKey): string {
   if (polished) return FACT.winPolish;
   return (key === 'winBoth' || key === 'winPower') && wonClose(result) ? FACT.winClose : FACT[key];
+}
+
+/** 出来や運だけの勝ちに、決め手の区間があれば、そのことを言う（D460）。 */
+function wonStory(fact: string, result: ReasonResult, me: number, course: Course): Pick<PlaceReason, 'fact'> & Partial<Pick<PlaceReason, 'words'>> {
+  const words = fact === FACT.winForm || fact === FACT.winLuck ? fastest(result, me, course) : undefined;
+  return words ? { fact: STORY.wonBest, words } : { fact };
 }
 
 /** 次の一手を、選び方の採点にする（走るところと性格の読み合いがある、3枚の札の日だけ。D450）。 */
@@ -619,7 +648,8 @@ export function placeReason(
   };
   // 覚醒したレースは、いつもそのことを言う（D418）
   if (result.effects.some((x) => x.i === me && x.kind === 'awake')) return { ...base, stamina: '', ...unpraised(awakeReason(place, isFar(result, me))) };
-  if (place === 1) return { ...base, fact: wonReason(result, byPolish({ more, forms, me }), winFact(power.level, form.level, base)) };
+  if (place === 1)
+    return { ...base, ...wonStory(wonReason(result, byPolish({ more, forms, me }), winFact(power.level, form.level, base)), result, me, course) };
   const lost: Lost = { field, result, me, course, training, more, powers, forms, base };
   return { ...base, ...unpraised(graded(causeReason(lost) ?? stateReason(lost), lost)) };
 }

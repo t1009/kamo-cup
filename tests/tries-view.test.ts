@@ -137,7 +137,7 @@ describe('決まりの文（D455）', () => {
   it('卵の画面と引退のあとは、その卵の最初の G1 のコース', () => {
     expect(dayGoalHtml('today', DAY, 1)).toMatch(/この卵の、最初の G1/);
     expect(dayGoalHtml('today', DAY, 1)).toContain(firstG1Course(DAY, 1).name);
-    expect(dayGoalHtml('tomorrow', DAY)).toMatch(/明日の卵の、最初の G1/);
+    expect(dayGoalHtml('tomorrow', DAY)).toMatch(/明日の0時の卵の、最初の G1/);
     expect(dayGoalHtml('tomorrow', DAY)).toContain(firstG1Course(nextDay(DAY), 0).name);
     expect(dayGoalHtml('today', OLD_DAY)).toContain('今日の G1');
   });

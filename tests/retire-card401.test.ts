@@ -101,6 +101,14 @@ describe('引退カード（D401）', () => {
     expect(over).toEqual([]);
   });
 
+  it('珍しいカモ（上位20%まで）は、戦績のとなりに、わざのかわりに「上位〇%」を載せる（D460）', () => {
+    const top = (topPercent: number, waza = CARD.waza): string => area(renderKamoCard({ ...CARD, topPercent, ...(waza && { waza }) }), RIGHT, 210, 656, 60);
+    expect(top(4)).not.toBe(top(40));
+    expect(top(4)).not.toBe(top(5));
+    expect(top(4, ['風よみ'])).toBe(top(4));
+    expect(side(renderKamoCard({ ...CARD, en: true, topPercent: 4, record: '20 starts, 10 wins' }))).toBe(side(renderKamoCard({ ...CARD, en: true })));
+  });
+
   it('同じめずらしさのわざなら、あとから覚えたほう（KAMO CUP で覚える「金のくちばし」がカードに残る）', () => {
     const two = renderKamoCard({ ...CARD, waza: ['ながれ星', '金のくちばし'], wazaRank: ['legend', 'legend'] });
     expect(two.data).toEqual(renderKamoCard({ ...CARD, waza: ['金のくちばし'], wazaRank: ['legend'] }).data);

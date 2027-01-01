@@ -7,7 +7,7 @@ import { bestG1Run, g1Run } from '../src/core/duckg1run.ts';
 import { cardGain, isPlanned, planCards } from '../src/core/duckplan.ts';
 import { advance, hasKamoCupTicket, newCareer, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
 import { dayBeforeRules, QUALIFY_RULES, rulesFrom } from '../src/core/duckrules.ts';
-import { nounOf22 } from '../src/core/ducktitle22.ts';
+import { nounOf22, storiesOf } from '../src/core/ducktitle22.ts';
 import { careerStats } from '../src/core/ducktitlestats.ts';
 import { careerTag, playTurn } from '../src/core/duckturn.ts';
 import { tipsFor } from '../src/web/duck/ads.ts';
@@ -47,7 +47,7 @@ const career = (day: string, races: RaceRecord[]): Career => ({ ...at('kessho', 
 /** その並びで引退したカモの、肩書きの出来事のぜんぶ。 */
 function stories(races: RaceRecord[]): Set<string> {
   const c: Career = { ...at('kessho', 0), stage: 'retired', races };
-  return new Set(Array.from({ length: 20 }, (_, k) => nounOf22(c, k).story));
+  return new Set(Array.from({ length: 20 }, (_, k) => nounOf22(storiesOf(c), k).story));
 }
 
 describe('重賞の札と、G1 に出られる決まり（版24。D410）', () => {

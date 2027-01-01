@@ -5,6 +5,8 @@ import type { FieldMarks } from '../../core/duckfavorite.ts';
 import type { DuckRecord, Entrant } from '../../core/duckrace.ts';
 import { esc } from '../ui.ts';
 import { lang, t as tr } from './i18n.ts';
+import { shownName } from './name-en.ts';
+import { placed } from './trx-words.ts';
 
 /** 名前の横の札1つ（on でなければ空）。 */
 const tag = (on: boolean | undefined, color: string, data: string, label: string): string => (on ? `<span class="tag ${color}" ${data}>${label}</span>` : '');
@@ -33,7 +35,9 @@ let known: { date: string; names: string[] } = { date: '', names: [] };
 
 /** 札に出す文（名前がまだ分からない・G1 を勝ったカモがまだいない日は、名前なし）。 */
 const favoriteText = (date: string): string =>
-  known.date === date && known.names.length > 0 ? tr('強敵：{names}', { names: known.names.join('・') }) : tr('今日の強敵が出る');
+  known.date === date && known.names.length > 0
+    ? tr('強敵：{names}', { names: known.names.map((name) => shownName(name)).join('・') })
+    : tr('今日の強敵が出る');
 
 /** 札に出す「今日の強敵」の1行（G1 の札だけ）。 */
 export const favoriteSlot = (date: string): string => `<span class="pc-fav" data-favorites>${esc(favoriteText(date))}</span>`;
@@ -65,7 +69,11 @@ export function fieldNews(field: readonly Entrant[], order: readonly number[], m
   const beaten = favorites.filter((x) => behind.has(x));
   let html = '';
   if (beaten.length > 0) html += newsLine(tr('強敵 {names} に先着！', { names: nameList(beaten) }));
-  else if (favorites.length > 0) html += `<div class="small">${tr('強敵 {names} には、とどかなかった', { names: nameList(favorites) })}</div>`;
+  else if (favorites.length > 0) {
+    // 強敵が1着でない日もあるので、着順もいっしょに言う（D460）
+    const told = favorites.map((x) => tr('{name}（{n}着）', { name: x.name, n: placed(order.indexOf(field.indexOf(x)) + 1) }));
+    html += `<div class="small">${tr('強敵 {names} には、とどかなかった', { names: esc(told.join('・')) })}</div>`;
+  }
   const stars = field.filter((x) => x.star);
   html += starNews(stars, behind);
   return { html, won: [...favorites, ...stars].some((x) => behind.has(x)) };

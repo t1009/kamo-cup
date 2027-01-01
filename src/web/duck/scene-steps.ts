@@ -14,47 +14,51 @@ export type Find = (selector: string) => HTMLElement;
 export const stepsDock = (label: string): string =>
   `<div class="go-dock"><button class="btn dot end-skip" data-end-skip>${tr('とばす')}</button><button class="go dot" data-end-next hidden>${label}</button></div>`;
 
-/** 場面の進め方。 */
+/** 場面の進め方（taps を渡すと、そこをタップして自分の速さで進められる）。 */
 interface Play {
   steps: readonly Step[];
-  /** 最後まで出たとき（なくてもよい）。 */
-  end?: () => void;
   /** 次へのボタンを押したとき。 */
   done: () => void;
   /** とばすを押したとき（残りを出す前に呼ぶ）。 */
   quiet: () => void;
+  /** ここをタップすると、待たずに次を出す（なくてもよい。D460）。 */
+  taps?: readonly HTMLElement[];
+  /** 最後の場面のあと、次へのボタンを出すまで（ミリ秒。なければ、答え合わせの1行と同じ）。 */
+  last?: number;
 }
 
 /** 場面を始める。返すのは、止める関数（画面を離れたとき）。 */
-export function playSteps(root: HTMLElement, { steps, end, done, quiet }: Play): () => void {
+export function playSteps(root: HTMLElement, { steps, done, quiet, taps = [], last = ENDING_MS.answer }: Play): () => void {
   const find: Find = (selector) => root.querySelector<HTMLElement>(selector)!;
   const skip = find('[data-end-skip]');
   const all: Step[] = [
     ...steps,
     [
-      ENDING_MS.answer,
+      last,
       () => {
         const next = find('[data-end-next]');
         next.hidden = false;
         // キーボードで「とばす」を押した人が、つづけて次へ進めるように
         if (document.activeElement === skip) next.focus();
         skip.remove();
-        end?.();
       },
     ],
   ];
   let at = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const next = (): void => {
-    const step = all[at];
-    if (!step) return;
-    timer = setTimeout(() => {
-      step[1]();
-      at++;
-      next();
-    }, step[0]);
+  /** 次を1つ出して、その次を待つ。 */
+  const run = (): void => {
+    clearTimeout(timer);
+    all[at]?.[1]();
+    at++;
+    wait();
   };
-  next();
+  const wait = (): void => {
+    const step = all[at];
+    if (step) timer = setTimeout(run, step[0]);
+  };
+  wait();
+  for (const tap of taps) tap.addEventListener('click', run);
   skip.addEventListener('click', () => {
     clearTimeout(timer);
     quiet();

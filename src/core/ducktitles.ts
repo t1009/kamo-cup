@@ -126,7 +126,7 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'solo3', name: 'ひとすじの道', group: 'ikusei', note: '陸だけ・水だけ・空だけのコースで3回勝つ', need: { soloWins: 3 } },
   { id: 'front5', name: '逃げの美学', group: 'ikusei', note: '「大逃げ」「逃げ」で5回勝つ', need: { frontWins: 5 } },
   { id: 'closer5', name: '追い込みの美学', group: 'ikusei', note: '「差し」「追い込み」で5回勝つ', need: { closerWins: 5 } },
-  { id: 'photo1', name: 'くちばし差', group: 'ikusei', note: 'くちばしの差で勝つ', secret: true, need: { photoWins: 1 } },
+  { id: 'photo1', name: 'くちばし差', group: 'ikusei', note: 'わずかな差で勝つ', secret: true, need: { photoWins: 1 } },
   { id: 'big1', name: 'ひとり旅', group: 'ikusei', note: '大差で勝つ', secret: true, need: { bigWins: 1 } },
   { id: 'streak4', name: '4連勝', group: 'ikusei', note: '1羽で4回続けて勝つ', need: { winStreak: 4 } },
   { id: 'wins50', name: '50勝', group: 'ikusei', note: '育てたカモが合わせて50勝', need: { wins: 50 } },

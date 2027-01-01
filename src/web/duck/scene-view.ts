@@ -4,6 +4,7 @@
  */
 import { classIndex, type Career, type Stage } from '../../core/duckrace.ts';
 import { drawStage, type EndSky, type StageShot } from '../../pixel/duck-stage.ts';
+import { STAND_SEC } from '../../pixel/bye-stage.ts';
 import { Raster } from '../../pixel/raster.ts';
 import { putRaster } from '../raster-canvas.ts';
 import { esc } from '../ui.ts';
@@ -17,29 +18,37 @@ const LOW = 56;
 const HIGH = 108;
 /** 結果の絵の、いちばん低い高さ（ドット。着順・2行のひとこと・タイムが重なって入る）。 */
 const END_LOW = 76;
+/** お別れの絵の、いちばん低い・いちばん高い高さ（ドット。画面の上のほとんどを使う。D460）。 */
+const BYE = { low: 120, high: 240 } as const;
 /** 絵の横幅の、いちばん狭い（ドット。まだ幅が分からないとき）。 */
 const NARROW = 160;
 /** 1コマの長さ（ミリ秒。10コマ／秒）。 */
 const FRAME_MS = 100;
 const SECOND_MS = 1000;
-/** 動きを減らす設定の人に見せる、止まった絵の時刻（秒）。 */
+/** 動きを減らす設定の人に見せる、止まった絵の時刻（秒。ふつうの場面）。 */
 const STILL_SEC = 0.3;
+/** その場面の、止まった絵の時刻（秒）。お別れの結びは、歩いてきて、ふり返ったところ（はじめのほうは、まだ画面の外）。 */
+export const stillAt = (shot: StageShot): number => (shot.kind === 'bye' && shot.view === 'leave' ? STAND_SEC : STILL_SEC);
 
 /** 惜しい負けにする、1着との差（1着のタイムに対する割合。負けの3回に1回ほど）。 */
 const CLOSE_GAP = 0.02;
 /** 大きく離された負けにする差（負けの5回に1回ほど）。 */
 const ROUT_GAP = 0.08;
 
-/** 結果の空（gap は1着との秒の差、winner は1着のタイム）: 惜しい負けは夕焼け、ふつうの負けは曇り、大きく離されたときだけ雨。 */
-export function endSky(place: number, gap: number, winner: number): EndSky {
+/** 結果の空（gap は1着との秒の差、winner は1着のタイム、isFinal は KAMO CUP・KAMO DERBY か）: 最後の大舞台の負けは、夜のスタンド（D460）。ほかは、惜しい負けは夕焼け、ふつうの負けは曇り、大きく離されたときだけ雨。 */
+export function endSky(place: number, gap: number, winner: number, isFinal = false): EndSky {
   if (place === 1) return 'won';
+  if (isFinal) return 'cup';
   if (place === 2 || gap <= winner * CLOSE_GAP) return 'dusk';
   return gap >= winner * ROUT_GAP ? 'rain' : 'cloud';
 }
 
 /** 絵の高さ（ドット）: 画面の高さから、下に続くもの（rest。px）を引いた残り。 */
-export const sceneHeight = (screen: number, rest: number, scale: number, kind: StageShot['kind'] = 'home'): number =>
-  Math.max(kind === 'end' ? END_LOW : LOW, Math.min(HIGH, Math.floor((screen - rest) / scale)));
+export function sceneHeight(screen: number, rest: number, scale: number, kind: StageShot['kind'] = 'home'): number {
+  const room = Math.floor((screen - rest) / scale);
+  if (kind === 'bye') return Math.max(BYE.low, Math.min(BYE.high, room));
+  return Math.max(kind === 'end' ? END_LOW : LOW, Math.min(HIGH, room));
+}
 
 /** やる気（-2〜+2）を、焚き火の大きさ（1〜5）にする足し算。 */
 export const MOOD_HEAT = 3;
@@ -103,7 +112,7 @@ export function startStage(root: HTMLElement, look: () => number, first: StageSh
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clock = (): number => (performance.now() - since) / SECOND_MS;
   const draw = (): void => {
-    putRaster(canvas, drawStage(r, shot, look(), still ? STILL_SEC : clock()));
+    putRaster(canvas, drawStage(r, shot, look(), still ? stillAt(shot) : clock()));
   };
   /** 絵の大きさを決める。1ドットは、いつもちょうど SCALE px（はんぱな幅は少し広く描き、はしは枠で切る）。 */
   const size = (height: number): void => {
@@ -120,8 +129,6 @@ export function startStage(root: HTMLElement, look: () => number, first: StageSh
   const show = (next: StageShot): void => {
     // 作戦の絵で列をかえたら、景色はそのまま、自分だけが動く（D443。動きを減らす設定の人には、動いたあとの絵）
     if (next.kind === 'lanes' && shot.kind === 'lanes') shot = still ? next : { ...next, walk: { from: shot.mine, start: clock() } };
-    // お別れの絵で、カモが跳ねたり落ちついたりするときも、空はそのまま（D459）
-    else if (next.kind === 'end' && shot.kind === 'end') shot = next;
     else [shot, since] = [next, performance.now()];
     box.dataset.shot = next.kind;
     draw();

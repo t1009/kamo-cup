@@ -147,6 +147,10 @@ describe('力は上のほうだった負け（D457）', () => {
     expect(behind(1.6).fact).toBe(FACT.lackFar);
     expect(behind(1.6).tip?.text).toBe(TIP.train);
   });
+  it('いちばん遅かった区間でも、上のほうの順位なら「遅かった」と言わない（「遅かったのは水（2位）」。D460）', () => {
+    const table = [[10, 11.6, 0], [10, 10, 0], ...RIVALS.slice(1).map(() => [11, 12, 0])];
+    expect(behind(1.6, {}, { table, splits: table }).tip?.text).not.toBe(TIP.train);
+  });
   it('大きく離された日に、名ざしする区間がなくても、「この調子で」「次は勝てるかも」と言わない', () => {
     // 読みメモに「得意」とある区間は、遅かったと言わない
     expect(behind(1.6, { good: ['swim'] }).fact).toBe(FACT.lackFar);

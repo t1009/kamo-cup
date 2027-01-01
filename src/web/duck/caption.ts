@@ -12,6 +12,9 @@ import { nextTalk, pushTalk, type TalkItem, type TalkQueue } from './talkqueue.t
 /** 実況の待ちを見に行く間（ミリ秒。D330）。 */
 const TALK_TICK_MS = 100;
 
+/** 「2番 フワ介」の、番号と名前のあいだで行を折らない（D460）。 */
+const keepName = (html: string): string => html.replaceAll(/(?<lane>\d番) /g, '$<lane>\u{A0}');
+
 /** 実況の帯（HTML）。 */
 export const captionHtml = (): string => `<div class="caption" data-caption role="log" aria-label="${tr('実況')}"></div>`;
 
@@ -22,16 +25,19 @@ export function runCaption(
   front: () => number | undefined,
 ): { push: (item: TalkItem) => void; stop: () => void } {
   let queue: TalkQueue = { wait: [], lastAt: -Infinity };
-  const timer = globalThis.setInterval(() => {
+  const step = (): void => {
     const next = nextTalk(queue, performance.now(), front());
     queue = next.q;
     if (!next.show) return;
-    band.innerHTML = next.show.html;
+    band.innerHTML = keepName(next.show.html);
     onLine(next.show.quiet === true);
-  }, TALK_TICK_MS);
+  };
+  const timer = globalThis.setInterval(step, TALK_TICK_MS);
   return {
     push: (item) => {
       queue = pushTalk(queue, item, performance.now());
+      // 絵と同じコマで出せる行は、すぐ出す（はじまりの1コマだけ、欄が空だった。D460）
+      step();
     },
     stop: () => {
       clearInterval(timer);

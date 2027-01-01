@@ -7,17 +7,7 @@
  * - 待ちは TALK_WAIT_MAX 行まで（あふれたら、大事でない古い行から捨てる）
  */
 import { describe, expect, it } from 'vitest';
-import {
-  TALK_TURN_GAP_MS,
-  TALK_GAP_MS,
-  TALK_KEY_STALE_MS,
-  TALK_STALE_MS,
-  TALK_WAIT_MAX,
-  eventSfx,
-  nextTalk,
-  pushTalk,
-  type TalkQueue,
-} from '../src/web/duck/talkqueue.ts';
+import { TALK_TURN_GAP_MS, TALK_GAP_MS, TALK_KEY_STALE_MS, TALK_WAIT_MAX, eventSfx, nextTalk, pushTalk, type TalkQueue } from '../src/web/duck/talkqueue.ts';
 
 /** 空の待ち。 */
 const empty = (): TalkQueue => ({ wait: [], lastAt: -Infinity });
@@ -41,7 +31,7 @@ describe('実況の出し方（D330）', () => {
     q = nextTalk(q, 0).q;
     q = pushTalk(q, { html: 'old-chat', key: false }, 10);
     q = pushTalk(q, { html: 'mine', key: true }, 20);
-    const s = nextTalk(q, 10 + TALK_STALE_MS + 1);
+    const s = nextTalk(q, TALK_GAP_MS);
     expect(s.show?.html).toBe('mine');
     expect(s.q.wait).toHaveLength(0);
   });

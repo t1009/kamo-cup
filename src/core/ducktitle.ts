@@ -4,9 +4,10 @@
  * 前半は、かぶりもの・わざ・成長の型・気質・くせから、カモごとに1つ（種で決める）。読み当ての答え（性格・得意な天気・得意な区間）は使わない（シェアに答えが載らないように）。
  * 後半は、戦績から一生の型を決め、型ごとの言いかえの中から1つ（版22の卵からは、起きた出来事から決める。ducktitle22.ts。D402）。同じカモはいつも同じ肩書き（画面・カード・シェアで同じ）。
  */
+import type { Quirk } from './duckquirk.ts';
 import { careerV2, classIndex, growthOf, hashSeed, lookParts, rulesOf, statOf, STATS, type Career, type Kuse, type Stat, type Waza } from './duckrace.ts';
 import { YOUNG_RULES } from './duckrules.ts';
-import { nounOf22 } from './ducktitle22.ts';
+import { fittedStories, nounOf22, storiesOf } from './ducktitle22.ts';
 
 /** 肩書きの前半（どんなカモか）。 */
 export interface TitlePrefix {
@@ -50,9 +51,9 @@ const WAZA_PREFIX: Record<Waza, TitlePrefix> = {
   suashi: { ja: 'ラストスパートの', en: 'Late-kicking' },
   dash: { ja: 'スタートダッシュの', en: 'Fast-starting' },
   serikachi: { ja: '競り勝ちの', en: 'Duel-winning' },
-  idaten: { ja: '走り名人の', en: 'Running-master' },
-  mizukaki: { ja: '水かき名人の', en: 'Paddle-master' },
-  tsubasa: { ja: '翼名人の', en: 'Wing-master' },
+  idaten: { ja: '走り名人の', en: 'Swift-footed' },
+  mizukaki: { ja: '水かき名人の', en: 'Strong-paddling' },
+  tsubasa: { ja: '翼名人の', en: 'Strong-winged' },
   oobutai: { ja: '大舞台に強い', en: 'Big-stage' },
   okiagari: { ja: 'おきあがりの', en: 'Bounce-back' },
   // 版11で足したわざ（D372）
@@ -259,14 +260,37 @@ export function titleStory(c: Career): TitleStory {
   return 'free';
 }
 
+/** 肩書きを、性格と逆に読めず、得意の答えも見せないものだけにした卵の日（D460。「『おっとりした』と送られて、性格は負けずぎらい」）。前の日の卵は、前のまま。 */
+export const TITLE_FIT_FROM = '2027-01-03';
+/** 前半の言葉と、逆に読める性格。 */
+const MISFIT: ReadonlyMap<string, readonly Quirk[]> = new Map([
+  [STAT_PREFIX.temper[0].ja, ['makezugirai', 'ochoshi', 'medachi']],
+  [STAT_PREFIX.temper[1].ja, ['kowagari', 'nonbiri', 'sabishigari']],
+  [STAT_PREFIX.grit[0].ja, ['nonbiri', 'nebosuke']],
+  [STAT_PREFIX.wits[1].ja, ['maigo']],
+  [STAT_PREFIX.wits[0].ja, ['kimagure']],
+  [KUSE_PREFIX.kiokure.ja, ['makezugirai', 'ochoshi', 'medachi']],
+]);
+/**
+ * 得意な区間か天気に聞こえるわざ。肩書きにしない（肩書きは、お別れで読み当ての前に出て、シェアのページにも載る。得意と合えば答えを見せ、合わなければうそになる）。
+ */
+const TELLING_WAZA: ReadonlySet<Waza> = new Set<Waza>([
+  ...(['idaten', 'kyakuryoku', 'mizukaki', 'moguri', 'tsubasa', 'kakku'] as const),
+  ...(['amekosha', 'doshaburi', 'dorokko', 'kazeyomi', 'hidamari'] as const),
+]);
+/** その言葉が、そのカモの性格と食いちがわないか。 */
+const natureFits = ({ ability: { quirk, quirk2 } }: Career, { ja }: TitlePrefix): boolean =>
+  !(MISFIT.get(ja) ?? []).some((trait) => trait === quirk || trait === quirk2);
+
 /** そのカモに当てはまる、肩書きの前半の候補。 */
 function prefixCandidates(c: Career): TitlePrefix[] {
   const a = c.ability;
-  // 読み当ての答え（性格・得意な天気・得意な区間）は使わない（シェアに答えが載らないように）。かぶりものは見た目で分かる
+  // 読み当ての答え（性格・得意な天気・得意な区間）は使わない（シェアに答えが載らないように）。性格と逆に読める言葉を外すのにだけ、性格を見る。かぶりものは見た目で分かる
   const { hat, pattern } = lookParts(c.look);
   const mark = PATTERN_PREFIX[pattern];
   const out: TitlePrefix[] = [HAT_PREFIX[hat] ?? HAT_PREFIX[0]!, ...(mark ? [mark] : [])];
-  for (const w of c.waza ?? []) out.push(WAZA_PREFIX[w]);
+  const fitted = c.date >= TITLE_FIT_FROM;
+  for (const w of c.waza ?? []) if (!fitted || !TELLING_WAZA.has(w)) out.push(WAZA_PREFIX[w]);
   if (careerV2(c)) {
     const g = growthOf(c);
     if (g !== 'futsu') out.push(GROWTH_PREFIX[g]);
@@ -277,7 +301,7 @@ function prefixCandidates(c: Career): TitlePrefix[] {
     if (v >= 1) out.push(STAT_PREFIX[s][1]);
   }
   for (const k of c.kuse ?? []) out.push(KUSE_PREFIX[k]);
-  return out;
+  return fitted ? out.filter((prefix) => natureFits(c, prefix)) : out;
 }
 
 /** 肩書きの長さの上限（日本語の字数。前半と後半のあいだの空白も数える。カードに収まる長さ）。 */
@@ -295,7 +319,8 @@ export function careerTitle(c: Career): { ja: string; en: string; prefix: string
   const seed = hashSeed(`title:${c.date}:${c.eggNo}:${c.look}:${c.name}`);
   const cands = prefixCandidates(c);
   const prefix0 = cands[seed % cands.length]!;
-  const noun = rulesOf(c) >= YOUNG_RULES ? nounOf22(c, Math.floor(seed / cands.length)) : oldNoun(c, Math.floor(seed / cands.length));
+  const stories = c.date >= TITLE_FIT_FROM ? fittedStories(c) : storiesOf(c);
+  const noun = rulesOf(c) >= YOUNG_RULES ? nounOf22(stories, Math.floor(seed / cands.length)) : oldNoun(c, Math.floor(seed / cands.length));
   // 長すぎる組み合わせ（カードに収まらない）は、収まる前半のうち、選んだものの次から探す（D220。名前の表を増やしたら、長い組み合わせが当たるカモが出た）
   const fits = (p: { ja: string }) => p.ja.length + 1 + noun.ja.length <= TITLE_MAX_LEN;
   const prefix = fits(prefix0)

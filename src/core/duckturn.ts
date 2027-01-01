@@ -53,8 +53,9 @@ import {
   type Training,
   type Weather,
 } from './duckrace.ts';
-import { ranInstead, sectionRanks, type Clues } from './duckmemo.ts';
+import { ranInstead, sectionRanks, shownRanks, type Clues } from './duckmemo.ts';
 import { sideClue } from './ducklean.ts';
+import { isHappyLine } from './ducktalk.ts';
 import { cupWinHead } from './duckcup.ts';
 import { bestSections } from './duckanswer.ts';
 import { bestWinHead, honorHead, MAIDEN_HEAD } from './duckhead.ts';
@@ -234,6 +235,12 @@ export interface FixedRace {
   title?: number;
 }
 
+/** 結果の表で見せた、自分と相手（1着、勝ったなら2着）の差（D460。お別れの画面で、同じ数を言う）。1羽だけのレースと、表のない古いレースでは、なし。 */
+function gapOf({ table }: RaceResult, me: number, rival: number | undefined): { gap?: number } {
+  const [mine, other] = [table[me], rival === undefined ? undefined : table[rival]];
+  return mine && other ? { gap: Math.abs(tableGap(mine, other)) } : {};
+}
+
 /** 1レースを走らせて、記録を足したカモを返す。record はレースの絵のための位置の記録。fixed はサーバーが走らせた組（D125）。 */
 export function playTurn(c: Career, key: string, choice: TurnChoice, record = false, rivals: readonly Rival[] = [], fixed?: FixedRace): TurnOutcome {
   const prep0 = prepareTurn(c, key, choice, rivals);
@@ -268,9 +275,11 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
     loveSection: prep.loveSection,
     ...(prep.foodLike ? { liked: prep.foodLike } : {}),
     sectionRanks: sectionRanks(result, me, option.course),
+    ...(result.table[me] ? { tableRanks: shownRanks(result, me, option.course) } : {}),
     size: field.length,
     weather: option.weather,
     place,
+    ...(result.events.some(({ text }) => isHappyLine(text, `${String(field[me]!.lane)}番 ${field[me]!.name}`)) && { happy: true as const }),
     traits: seenTraits,
     stats: seenStats,
   };
@@ -301,7 +310,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
       ...(favorites ? { honmei } : {}),
       ...(result.effects.some((x) => x.kind === 'awake') ? { awake: true as const } : {}),
       margin,
-      ...(place > 1 && (option.grade ?? c.stage) === 'kessho' ? { gap: tableGap(result.table[me]!, result.table[winner]!) } : {}),
+      ...gapOf(result, me, place === 1 ? result.order[1] : winner),
       firstBest: rankOfKind(segs[0]!.kind) === 1,
       lastBest: rankOfKind(segs[segs.length - 1]!.kind) === 1,
       firstRank: rankOfKind(segs[0]!.kind),
