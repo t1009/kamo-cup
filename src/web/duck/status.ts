@@ -22,6 +22,8 @@ import {
   type Stage,
   type Training,
 } from '../../core/duckrace.ts';
+import { isForgiven } from '../../core/duckdare.ts';
+import { GRADED_WINNER_OUT_PLACE } from '../../core/duckretire.ts';
 import { tailRun } from '../../core/streak.ts';
 
 /** やる気の印の倍率と、いちばん低い -2 を1番にする足し算（assets/sprites/yaruki-1〜5.json）。 */
@@ -109,6 +111,22 @@ export function outCountText(c: Career, risk: ReturnType<typeof retireRisk>): st
   const told = risk !== null && (risk.kind === 'last' || risk.from <= DAY_OUT_PLACE);
   if (told || need === 0 || outStreakOf(c) !== 1) return '';
   return tr('{p}着以下が、あと{n}回続くと引退', { p: DAY_OUT_PLACE, n: need - 1 });
+}
+
+/** 挑んで大敗したあとの1行（D458）: 6着以下の続きに数えていないこと（引退した・未勝利・挑んでいない・前の決まりの日は空）。G1 に挑める回数は減るので、「引退に関係ない」とは言わない。 */
+export function daredText(before: Career, after: Career): string {
+  const last = after.races.at(-1);
+  const counts = before.stage !== 'maiden' && after.stage !== 'retired';
+  return last && counts && isForgiven(after, last, GRADED_WINNER_OUT_PLACE) ? tr('挑んだ負けは、6着以下の続きに数えない') : '';
+}
+
+/** 結果の画面で言う、引退の数のこと: 挑んだ負けは数えていないこと（D458）・次で引退になりうること・4着以下を数えはじめたこと（空の行もある）。 */
+export function outLines(before: Career, after: Career, risk: ReturnType<typeof retireRisk>): string[] {
+  const last = after.races.at(-1);
+  if (!last || !isForgiven(after, last, DAY_OUT_PLACE)) return [nextRiskText(risk), outCountText(after, risk)];
+  // 数えていない負けのあとは、「次も」と言わない。数えはじめたことも、くり返さない
+  const next = risk?.kind === 'lose' && risk.from > 2 ? tr('次に{p}着以下なら、引退', { p: risk.from }) : nextRiskText(risk);
+  return [daredText(before, after), next];
 }
 
 /** 引退の予告の1行の形（HTML）。札のボタンの中にも入るので、span で書く。 */

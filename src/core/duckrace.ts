@@ -13,6 +13,7 @@ import { cpuSumsFor, FIELD_BALANCE_RULES, legendLift, type CpuSums } from './duc
 import { bestAt, starShift, type NestEgg, weakest } from './ducknest.ts';
 import { planGrow, type Plan } from './duckplanrules.ts';
 import {
+  DARE_RULES,
   FAVORITE_RULES,
   LADDER_RULES,
   LAST_CUP_RULES,
@@ -47,6 +48,7 @@ import { LOOK_COUNT, patternedLook, lookFor } from './ducklooks.ts';
 import { hashSeed, rng } from './duckrng.ts';
 import { beginnerEase } from './duckease.ts';
 import { DAY_RACES_MAX_V2, growthSpec, type GrowthSpec, type GrowthType } from './duckgrowth.ts';
+import { bigLossRun, darePlan, isForgiven } from './duckdare.ts';
 import { GRADED_OUT_STREAK, GRADED_WINNER_OUT_PLACE, gradedOutNeed, gradedOutRun, gradedStreakRule, wonGraded } from './duckretire.ts';
 import { WAZA50_RULES, WAZA_NAME, hasNewWaza, isRareWaza, kotsuPick, pickWaza, wazaCondV11, wazaScene, wazaSpeedV11 } from './duckwaza.ts';
 import type { Waza, WazaFacts, WazaTick } from './duckwaza.ts';
@@ -3169,20 +3171,27 @@ export const KIOKURE_CURE_PLACE = 3;
 const RISK_PLACE_MAX = 10;
 
 /**
+ * 走るレースの格が決まっていないときに、引退の予告を見る格。いまのクラス。ただし G1 のクラスでは G3 とみる:
+ * 「最後の G1」の予告は G1 の札でだけ言う（D455）・版35からは G1 の負けを続きに数えないので、G1 で見ると G3・G2 で引退しうることを言えない（D458）。
+ * 20戦目の前だけは、G1 で見る（勝てば、最後の1戦がある）。
+ */
+function usualStage(c: Career): Stage {
+  if (!countsTries(c) || c.races.length >= DAY_RACES_MAX_V2 - 1) return c.stage;
+  return rulesOf(c) >= DARE_RULES || g1TriesLeft(c) === 1 ? 'junkessho' : c.stage;
+}
+
+/**
  * 引退の予告（D238。持ち主の「引退イベントが急だよね」）。次のレースで引退になるかを、着順ごとに前もって試す（advance と同じ計算なので、予告と実際がずれない）。
  * last は勝っても負けても最後のレース、lose は from 着以下なら引退（2 なら「勝てなければ」）。引退の心配がなければ null。
  * graded は重賞を勝ったカモの引退の決まり（D299・D379）によるもの（画面に理由を出す。D334）。
- * @param stage 走るレースの格。決まっていなければ、いまのクラス。ただし、G1 に挑めるのがあと1回のカモは G3 とみる（G3・G2 なら負けても引退しないので、「最後の G1」の予告は G1 の札でだけ言う。D455）
+ * @param stage 走るレースの格。決まっていなければ usualStage
  */
-export function retireRisk(
-  c: Career,
-  stage: Stage = countsTries(c) && g1TriesLeft(c) === 1 ? 'junkessho' : c.stage,
-): { kind: 'last' } | { kind: 'lose'; from: number; graded?: true } | null {
+export function retireRisk(c: Career, stage: Stage = usualStage(c)): { kind: 'last' } | { kind: 'lose'; from: number; graded?: true } | null {
   if (c.stage === 'retired') return null;
   // KAMO CUP だけが残っているカモ（D265）は、次の1戦（KAMO CUP）で必ず引退
   if (kamoCupOnly(c)) return { kind: 'last' };
   // stage は走るレースの格（選んだレースの格。格上のレースは、4着以下の続きに数えない。D245）
-  const out = (place: number) => advance(c, { stage, place, training: 'rest', splits: [] }, false).stage === 'retired';
+  const out = (place: number) => advance(c, { stage, place, training: 'rest', splits: [], ...darePlan(c, stage) }, false).stage === 'retired';
   if (out(1)) return { kind: 'last' };
   const graded = retireByResults(c) && rulesOf(c) < YOUNG_RULES && wonGraded(c.races);
   for (let p = 2; p <= RISK_PLACE_MAX; p++) if (out(p)) return { kind: 'lose', from: p, ...(graded ? { graded: true as const } : {}) };
@@ -3269,11 +3278,12 @@ export function advance(c: Career, rec: RaceRecord, canLearn = true): Career {
     // 版22（D402）: 4着以下の続きは、いちばん強い戦目を過ぎてから数える。6着以下の続きは、未勝利を抜けた全員に
     const sameForAll = rulesOf(c) >= YOUNG_RULES;
     const counted = !sameForAll || (pastPeak(c, c.races.length) && !countsTries(c));
-    outRun = rec.place >= DAY_OUT_PLACE && counted ? (c.outRun ?? 0) + 1 : 0;
+    // 版35（D458）: 挑んだ負けは、足さないし、続きも切らない
+    if (!isForgiven(c, rec, DAY_OUT_PLACE)) outRun = rec.place >= DAY_OUT_PLACE && counted ? outRun + 1 : 0;
     const streak = runRules ? outRun : outStreak(races, c.stage);
     const streakOut = !trial && stage === c.stage && streakNeed > 0 && streak >= streakNeed;
     const bigLosses = sameForAll ? c.stage !== 'maiden' : resultRetire && wonGraded(c.races);
-    const out = bigLosses ? gradedOutRun(races) >= gradedOutNeed(c.date) || (gradedStreakRule(c.date) && streakOut) : streakOut;
+    const out = bigLosses ? bigLossRun({ date: c.date, races }) >= gradedOutNeed(c.date) || (gradedStreakRule(c.date) && streakOut) : streakOut;
     if (trial && stage === 'junkessho' && races.length === STAKES_TRIAL_LAST && !wonSincePromotion(races)) {
       stage = 'yosen';
       earn = 0;
@@ -3388,7 +3398,7 @@ export function retireNote(c: Career): string {
     if (g1TriesLeft(c) === 0 && !wonG1(races)) return `G1 に${G1_TRIES}回挑んで勝てなかったので${tail}`;
     // 両方にあてはまる日は、予告（retireRisk。広いほうの「4着以下なら」）と同じわけを言う（D454）
     if ((c.outRun ?? 0) >= OUT_RUN_NOTE) return `${DAY_OUT_PLACE}着以下が${OUT_RUN_NOTE}回続いたので${tail}`;
-    return gradedOutRun(races) >= GRADED_OUT_STREAK ? `${GRADED_WINNER_OUT_PLACE}着以下が${GRADED_OUT_STREAK}回続いたので${tail}` : '';
+    return bigLossRun(c) >= GRADED_OUT_STREAK ? `${GRADED_WINNER_OUT_PLACE}着以下が${GRADED_OUT_STREAK}回続いたので${tail}` : '';
   }
   if (retireByResults(c)) {
     const need = gradedOutNeed(c.date);

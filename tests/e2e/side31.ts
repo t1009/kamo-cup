@@ -17,6 +17,7 @@ import { growthFlow } from './growth452.ts';
 import { lanesAbove, movesTo } from './plan19.ts';
 import { tiredFlow } from './tired33.ts';
 import { triesFlow } from './tries34.ts';
+import { dareFlow } from './dare35.ts';
 
 /** 何戦走ったところで開くか（読みメモと、性格の向きが読めるころ）。 */
 const RACES = 4;
@@ -165,6 +166,7 @@ export async function side31Flows(): Promise<void> {
   for (const width of [390, 320]) await growthFlow(browser, newDay, width);
   await tiredFlow(browser);
   await triesFlow(browser);
+  await dareFlow(browser);
   await browser.close();
   say(
     '版31: チャンスは札に、隠れたチャンスは選んだあとに、大化けはゴールのあとに出て、相手の並びを見て作戦を選べる（D434・D435）。版32: 20戦目の札も収まり、G1 は10羽（D441・D442）',

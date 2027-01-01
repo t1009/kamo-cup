@@ -55,6 +55,8 @@ export const FIELD_RULES = 32;
 export const TIRED_RULES = 33;
 /** G1 に挑めるのは1羽で3回まで・挑むたびに次の G1 のコースが変わる決まりの版（D455）。 */
 export const TRIES_RULES = 34;
+/** 格上と G1 に挑んだ負けを、引退の数に入れない決まりの版（D458）。 */
+export const DARE_RULES = 35;
 
 export const RULES: readonly { version: number; from: string }[] = [
   { version: 1, from: '2026-01-05' },
@@ -131,6 +133,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: TIRED_RULES, from: '2027-01-01' },
   // 版34（D455）: G1 に挑めるのは1羽で3回まで（G1 のクラスでは、4着以下の続きでは引退しない）。G1 のコースは、卵ごと・挑むたびに変わる
   { version: TRIES_RULES, from: '2027-01-02' },
+  // 版35（D458）: 格上と G1 に挑んだ負けは、「6着以下の2回続き」「4着以下の3回続き」に数えない。版34と同じ日から始めたので、版34だけの日はない
+  { version: DARE_RULES, from: '2027-01-02' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

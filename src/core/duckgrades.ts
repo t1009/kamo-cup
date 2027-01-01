@@ -40,6 +40,9 @@ const QUALIFY_PLACE: Partial<Record<string, number>> = { junkessho: 1, g2: 2, ke
 /** 未勝利戦と L の、格上のレースの格。 */
 const UP_GRADE: Partial<Record<string, Grade>> = { maiden: 'yosen', yosen: 'junkessho' };
 
+/** そのクラスのカモにとって、挑む札（「格上に挑む」「G1 に挑む」）のレースの格か（版24から）。 */
+export const isUpGrade = (stage: string, grade: string): boolean => grade === (stage === 'kessho' ? 'kessho' : (UP_GRADE[stage] ?? 'g2'));
+
 /** 札が、いつも G2・G3・G1 の3枚になるカモか（版24の、G1 のクラスのカモ）。 */
 export const hasTrio = (rules: number, stage: string): boolean => rules >= QUALIFY_RULES && stage === 'kessho';
 

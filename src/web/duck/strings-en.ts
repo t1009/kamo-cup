@@ -2597,6 +2597,11 @@ export const EN: Record<string, string> = {
   '{n}倍で {r} 優勝': 'Won {r} at {n}x',
   '大金星！': 'Huge upset!',
   '{n}倍の人気薄で {r} を勝った！': 'Won {r} as a {n}x long shot!',
+  // 挑んだ負けは、負けの続きに数えない（D458）
+  '挑んだ負けは、6着以下の続きに数えない': 'You aimed high, so this loss does not add to the 6th-or-worse run',
+  '次に{p}着以下なら、引退': 'Finish {p}th or worse next time and it retires',
+  '格上と G1 に挑んだ負けは、6着以下の続きに数えない': 'Losses in "Aim higher" races and G1s do not add to the run of 6th-or-worse finishes',
+  '格上と G1 に挑んだ負けは、負けの続きに数えません。': ' Losses in "Aim higher" races and G1s do not add to these runs.',
   // G1 に挑めるのは3回まで（D455）
   '最初の G1': 'First G1',
   '明日の最初の G1': "Tomorrow's first G1",

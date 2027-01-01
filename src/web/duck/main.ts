@@ -203,18 +203,7 @@ import { tailRun } from '../../core/streak.ts';
 import { refreshTips, trainAdviceHtml } from './preptip.ts';
 import { triesNews } from './tries-view.ts';
 import { finalAskHtml, g1RunTag, isFinalName, nextFinal, nextFinalNobr, ticketText, winShout } from './final-view.ts';
-import {
-  behindText,
-  finalLine,
-  outCountText,
-  moodChangeHtml,
-  moodMark,
-  motivationTag,
-  nextRiskText,
-  riskLine,
-  statusStripHtml,
-  trustHearts,
-} from './status.ts';
+import { behindText, finalLine, outLines, moodChangeHtml, moodMark, motivationTag, riskLine, statusStripHtml, trustHearts } from './status.ts';
 import { bindMore, moreHtml, placeRowsHtml, placeSummaryHtml, reviewHtml, timeHtml } from './reason-view.ts';
 import { placeReason } from '../../core/duckreason.ts';
 import { growthLine, growthNewsHtml, growthSay, maidenRule } from './growth-view.ts';
@@ -3182,7 +3171,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   ];
   /** 引退の回数を数えはじめたこと・G1 の1着に近づいたこと（3枚の札の日。D454）。 */
   const ran = planned ? rc.outcome?.career : undefined;
-  const outCount = ran ? outCountText(ran, nextRisk) : '';
+  const outNews = ran && c ? [...outLines(c, ran, nextRisk), triesNews(c, ran)] : [];
   const closer = ran ? g1Closer(ran) : '';
   const shout = heroLine(place, gap, rc.outcome?.career, { champ, ticket: ticketNow, up });
   // 自分のカモがいないレース（予想のレースを見るとき）には、着順もタイムもない
@@ -3201,7 +3190,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     }
     ${demo || first ? (retiredNow ? guide('着順と、走りの手がかり（ふりかえり）。このカモは、このレースで引退です') : guide('着順と、走りの手がかり（ふりかえり）。「次へ」で次のレースへ')) : ''}
     ${demo ? betText : ''}
-    ${reason ? placeSummaryHtml(reason, { place: placeStr(place), retired: retiredNow, planned, risk: [nextRiskText(nextRisk), outCount, ran && c ? triesNews(c, ran) : ''].filter(Boolean).join('<br>'), closer }) : ''}
+    ${reason ? placeSummaryHtml(reason, { place: placeStr(place), retired: retiredNow, planned, risk: outNews.filter(Boolean).join('<br>'), closer }) : ''}
     <details class="frame splits-box" open><summary class="dot">${tr('着順と区間タイム')}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}</summary>
       <table class="final splits"><tr><td></td><td></td><td></td>${kinds.map((s) => `<td class="r dot">${tr(SECTION_LABEL[s])}</td>`).join('')}<td class="r dot total">${tr('合計')}</td></tr>${rows.join('')}</table>
       <div class="small muted">${tr('黄色は区間でいちばん速かったカモ')}</div></details>
