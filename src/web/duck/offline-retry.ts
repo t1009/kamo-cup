@@ -55,14 +55,19 @@ function pause(ms: number): Promise<void> {
   });
 }
 
-/** サーバーが「あなた」を返したか（boot と同じく、鍵の形まで確かめる。中継の機械の返す別の中身では戻らない）。 */
+/**
+ * サーバーが「あなた」を返したか（boot と同じく、鍵の形まで確かめる。中継の機械の返す別の中身では戻らない）。
+ * 今日のカモも読めるかを見る（D463。「あなた」だけ読めて今日のカモが読めないとき、開き直しては「つながっていません」に戻るのをくり返さないように）。
+ */
 async function serverBack(): Promise<boolean> {
   try {
     const response = await fetch('/api/kamo/me', { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), credentials: 'same-origin', cache: 'no-store' });
     if (!response.ok) return false;
     const me: unknown = await response.json();
     const key = typeof me === 'object' && me !== null && 'key' in me ? me.key : null;
-    return typeof key === 'string' && ME_KEY_RE.test(key);
+    if (typeof key !== 'string' || !ME_KEY_RE.test(key)) return false;
+    const today = await fetch('/api/kamo/season', { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), credentials: 'same-origin', cache: 'no-store' });
+    return today.ok;
   } catch {
     return false;
   }

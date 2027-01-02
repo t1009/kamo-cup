@@ -2348,6 +2348,7 @@ export const EN: Record<string, string> = {
   '星のない卵なのに、星{n}つぶん強い': 'From an egg with no stars, yet as strong as a {n}-star one',
   '会心の調教・大化け・覚醒が、合わせて5回': '5 breakthroughs, huge leaps or awakenings in all',
   // 巣の卵と、出走前の3枚の札（D396・D397）
+  '準備中…': 'Getting ready…',
   '今日の卵をはこんでいます…': "Bringing today's egg…",
   練習: 'Training',
   ごはん: 'Meal',

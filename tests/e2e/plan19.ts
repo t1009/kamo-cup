@@ -15,6 +15,7 @@ import { planPick } from './picks.ts';
 import { numbersShown } from './race-clock.ts';
 import { addClock, BASE, jstDay, launchBrowser, noOverflow, runFrom, say } from './kit.ts';
 import { leaveQuizFlow } from './quiz-leave.ts';
+import { slowLineFlow } from './slow-line.ts';
 import { raceFits } from './race-fit.ts';
 
 /** 札の数。 */
@@ -325,4 +326,5 @@ export async function plan19Flows(): Promise<void> {
   for (const width of [390, 320]) await nestFlow(width);
   for (const width of [390, 320]) await favoriteFlow(width);
   await leaveQuizFlow(320);
+  await slowLineFlow(390);
 }

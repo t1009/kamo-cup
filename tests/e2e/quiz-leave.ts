@@ -42,17 +42,20 @@ export async function leaveQuizFlow(width: number): Promise<void> {
   await answerOne(page, '[data-qw="ame"]', width);
   await page.reload();
   await backTo(page, '[data-qt]');
-  // 3問目: ロゴを押して、ホームを待っているあいだに答える。記録も送れない → ホームで走れず、「引退式へ」で、まとめから送りなおす
+  // 3問目: ロゴを押して、ホームを待っているあいだは答えられない（D463）
   const held: Route[] = [];
   await page.route('**/api/kamo/season', (route) => {
     held.push(route);
   });
-  await page.route('**/api/kamo/run', (route) => route.abort());
   await page.click('[data-logo-home]');
-  await answerOne(page, '[data-qt]', width);
-  assert.ok(held.length > 0, 'ロゴを押しても、ホームを読みにいかない');
-  await page.unroute('**/api/kamo/season');
+  await page.waitForSelector('#app[inert] [data-qt]');
   for (const route of held) await route.continue();
+  await page.unroute('**/api/kamo/season');
+  await backTo(page, '[data-qt]');
+  // 答えても記録を送れない → ホームで走れず、「引退式へ」で、まとめから送りなおす
+  await page.route('**/api/kamo/run', (route) => route.abort());
+  await answerOne(page, '[data-qt]', width);
+  await page.click('[data-logo-home]');
   await page.waitForSelector('.season-box', { timeout: 30_000 });
   await page.unroute('**/api/kamo/run');
   assert.equal(await page.locator('[data-run], [data-retire]').count(), 0, '記録を送れなかったら、引退を取り消して走れる');

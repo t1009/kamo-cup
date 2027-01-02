@@ -3974,3 +3974,13 @@ details.how-more[open] {
 .one-line {
   display: inline-block;
 }
+
+/* 読み上げだけの字（画面には見えない。次の画面を待つあいだの「準備中…」。D463） */
+.read-only {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

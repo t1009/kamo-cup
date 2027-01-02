@@ -9,6 +9,7 @@ import './duck.css';
 import './stage.css';
 import { COLORS, esc, px } from '../ui.ts';
 import { enPunct, lang, t as tr } from './i18n.ts';
+import { screenHold } from './hold.ts';
 import { adBreak, isMaidenEscape, parseAds, type AdsMode } from './ads.ts';
 import { raceHighlight } from '../../core/duckhighlight.ts';
 import { chooseLater, initPwa, installWay, isIos, promptInstall, pushOff, pushOn, pushState, whenInstallable, type PushState } from './pwa.ts';
@@ -389,6 +390,8 @@ const FEEL_STARS = { '◎': 3, '○': 2, '△': 1 } as const;
 const MOOD_CLASS: Record<FoodMood, number> = { love: 1, normal: 2, sulk: 3 };
 
 const app = document.getElementById('app')!;
+/** 次の画面を待つあいだの、押し止め（D463）。 */
+const hold = screenHold(app, tr('準備中…'));
 // ボタンを押したときの小さな音（音のボタンそのものは除く。消音なら鳴らない）
 app.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
@@ -537,7 +540,7 @@ let parentsLocked = false;
 async function fetchSeason(): Promise<SeasonView | null> {
   if (!online) return null;
   try {
-    const res = await fetch('/api/kamo/season', { credentials: 'same-origin' });
+    const res = await fetch('/api/kamo/season', { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), credentials: 'same-origin' });
     return res.ok ? ((await res.json()) as SeasonView) : null;
   } catch {
     return null;
@@ -547,7 +550,14 @@ async function fetchSeason(): Promise<SeasonView | null> {
 /** サーバーに POST して、シーズンのようすを受け取る（うまくいかなければ、画面に出せる文を返す）。 */
 async function seasonPost(path: string, body: unknown): Promise<string | null> {
   try {
-    const res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+    const res = await fetch(path, {
+      method: 'POST',
+      signal,
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
     const r = (await res.json()) as SeasonView & { error?: unknown };
     if (!res.ok) return typeof r.error === 'string' ? trx(r.error) : tr('うまくいきませんでした');
     season = r;
@@ -556,6 +566,14 @@ async function seasonPost(path: string, body: unknown): Promise<string | null> {
   } catch {
     return tr('通信できませんでした');
   }
+}
+
+/** 出走の知らせが、返事が届かなかっただけで、サーバーには残っているか（残っていれば、もう一度送らずにレースを見せる。D463）。c は走る前のカモ。 */
+async function turnArrived(c: Career): Promise<boolean> {
+  const v = await fetchSeason();
+  if (v?.week !== c.date || v.eggNo !== c.eggNo || v.turns.length !== c.races.length + 1) return false;
+  season = v;
+  return true;
 }
 
 /** サーバーに残った手順から、シーズンのカモを作りなおす（別の端末でも続きから）。 */
@@ -581,21 +599,34 @@ function todayCareer(v: SeasonView): Career {
   return retiredByPlayer ? closeSeason(c) : c;
 }
 
+/** いまの画面を離れて、次の画面を待つ（D463）。押せなくし、動いている絵や、ひとりでに進む時計も止める（待つあいだに、前の画面の続きが割りこまないように）。このあと、かならず次の画面を出す。 */
+function leaveScreen(): void {
+  hold.begin();
+  stop?.();
+  stop = null;
+}
+
 /** はじめの画面へ: 昨日のカモが残っていれば先に終え、今日のカモがあれば今日のカモの画面、なければ今日の卵。つながっていなければ、その知らせ（D207）。 */
 async function goHome(ahead?: Promise<SeasonView | null>): Promise<void> {
+  leaveScreen();
   career = null;
   if (!online) {
     offlineScreen();
     return;
   }
   season = await (ahead ?? fetchSeason());
+  // 読めなければ、今日のカモがいるかが分からない。卵を出さずに知らせる（D463）
+  if (!season) {
+    offlineScreen();
+    return;
+  }
   const morning = await closeYesterday();
   if (morning === 'left') return;
   if (morning === 'failed') {
     lastSeasonScreen();
     return;
   }
-  if (season?.name && season.turns.length) {
+  if (season.name && season.turns.length) {
     career = todayCareer(season);
     turnLog = [...season.turns];
     rivalLog = { ...season.matches };
@@ -617,6 +648,7 @@ function offlineScreen(): void {
 
 /** 次の1戦を始める（D147: 走れる状態なら続けて走る）。走れなければ今日のカモの画面。 */
 async function startSeasonRace(): Promise<void> {
+  hold.begin();
   season ??= await fetchSeason();
   // 今日の卵（D147）: 1日の枠はなく、走れる状態なら続けて走る
   if (season?.todayFree) {
@@ -637,6 +669,7 @@ async function startSeasonRace(): Promise<void> {
  * 出る → KAMO CUP の出走前。まだ走る → いつもの札の出走前（出走権は残る）。どちらも選ばずに閉じたら、今日のカモの画面へ。
  */
 function askKamoCup(c: Career): void {
+  hold.end(); // 画面はそのままで、シートで聞く
   // 走れるのがあと1戦のカモ（D265・D395）は、KAMO CUP に出るか、出ずに引退するか
   const only = kamoCupOnly(c);
   const sheet = openSheet(tr('{cup} の出走権', { cup: nextFinal(c) }), finalAskHtml(c, only));
@@ -667,6 +700,7 @@ function askKamoCup(c: Career): void {
  * 走れないとき（夜の KAMO CUP を待つ・引退した など）や、G1 で今夜の KAMO CUP を待つあいだは、今日のカモの画面へ。
  */
 async function nextRace(): Promise<void> {
+  hold.begin();
   season = (await fetchSeason()) ?? season;
   if (season?.todayFree && !season.g1Wait) return startSeasonRace();
   return seasonHome(false);
@@ -731,6 +765,7 @@ function eggSuffix(eggNo: number): string {
 
 /** 次の卵を割る（D213: 今日のカモが引退したら、何羽でも）。サーバーで今日の行を次の卵にしてから、卵の画面へ。 */
 async function hatchNextEgg(): Promise<void> {
+  hold.begin();
   const err = await seasonPost('/api/kamo/season/next-egg', {});
   if (err) return seasonHome(true, err);
   career = null;
@@ -747,7 +782,10 @@ async function hatchNextEgg(): Promise<void> {
  * @param msg 上に出す知らせ（枠が取れなかったときなど）
  */
 async function seasonHome(fresh = true, msg = ''): Promise<void> {
-  if (fresh) season = (await fetchSeason()) ?? season;
+  if (fresh) {
+    leaveScreen();
+    season = (await fetchSeason()) ?? season;
+  }
   const v = season;
   const c = career;
   if (!v || !c) return goHome();
@@ -1535,6 +1573,7 @@ function mount(html: string, music: 'home' | 'race' = 'home', title?: string): v
   bgm(music);
   app.innerHTML = `${barHtml({ pt: wallet?.pt ?? null, fresh: loadAlbum().days.length === 0, trial: !!dateParam, ...(title ? { title } : {}) })}<main>${enPunct(html)}</main>
     ${music === 'race' ? '' : `<footer class="kc-foot">${(Object.keys(PAGE_TITLE) as PageKind[]).map((k) => `<a class="link" href="${PAGE_PATH[k]}" data-page="${k}">${tr(PAGE_TITLE[k])}</a>`).join('')}<button class="link" data-feedback>${tr('ひとことを送る')}</button><a class="link" href="/press">${tr('プレスキット')}</a><a class="link" href="/about">${tr('運営者情報')}</a><button class="link" data-bigtext aria-pressed="${bigTextOn()}">${bigTextOn() ? tr('字をもとに戻す') : tr('字を大きく')}</button><div class="credit">${tr('音楽：魔王魂　効果音：こんとどぅふぇ・イワシロ音楽素材')}</div></footer>`}`;
+  hold.end();
   // 左上の KAMO CUP を押すと、トップ（今日のカモ）へ（D237）。pt を押すと、お店へ。財布をまだ読んでいなければ読む（1画面に1回まで）
   bindBar(app, { home: () => void goHome(), shop: () => void shopSheet() });
   if (!wallet && online) void refreshWallet();
@@ -1844,6 +1883,24 @@ function lineageNames(c: Career): string[] {
 const nameIdea = (shown: ReadonlySet<string>): string =>
   lang === 'en' ? englishName(Math.floor(Math.random() * ENGLISH_NAMES.length), shown) : suggestName(Math.random, shown).name;
 
+/** ms だけたったら、時間切れで失敗する。 */
+const timeUp = (ms: number): Promise<never> =>
+  new Promise((_, fail) => {
+    setTimeout(() => {
+      fail(new Error('時間切れ'));
+    }, ms);
+  });
+
+/** 名前を確かめる。字の形のファイルが読めなければ、その知らせを返す（押し止めたままにしない。D463）。 */
+async function checkName(name: string): Promise<ReturnType<typeof checkDuckName>> {
+  try {
+    const { missingChars } = await Promise.race([import('../../pixel/text.ts'), timeUp(FETCH_TIMEOUT_MS)]);
+    return checkDuckName(name, (wordsJson as { ng: string[] }).ng, missingChars);
+  } catch {
+    return { ok: false, reason: '通信できませんでした' };
+  }
+}
+
 /** 卵がかえった画面。カモに名前をつける（親がいれば、はじめは親の名前を受け継ぐ）。 */
 function introScreen(): void {
   const c0 = career!;
@@ -1867,6 +1924,7 @@ function introScreen(): void {
     ${(c.kuse ?? []).length ? `<section class="frame small kuse-box"><h2>${tr('生まれつきのくせ')}</h2>${(c.kuse ?? []).map((k) => `<div>${kuseChips([k], rulesOfCareer(c))}　${esc(tr(kuseNote(k, rulesOfCareer(c))))}</div>`).join('')}<div class="kuse-good">${tr('そのぶん、得意な区間が速い')}</div></section>` : ''}
     <button type="submit" class="go dot" data-go>${tr('1戦目へ')}</button>
     </form>`);
+  void import('../../pixel/text.ts').catch(() => null); // 名前を確かめる字の形のファイル（大きい）を、名前を考えているあいだに読んでおく（D463）
   const input = app.querySelector<HTMLInputElement>('[data-name]')!;
   // ほかの案: 親の名前を受け継いだ案を先に、そのあとは作り方（1語・頭＋しっぽ・短い言葉＋しっぽ・重ねことば）からランダムに組み立てる（D384。表を順にたどると規則正しく見えた）
   const shownNames = new Set([c.name]);
@@ -1880,11 +1938,13 @@ function introScreen(): void {
   // 名前を決める（「1戦目へ」と、名前の欄の Enter の両方。<form> の送信で受けるので、IME の変換を決める Enter では送られない）
   app.querySelector<HTMLFormElement>('[data-name-form]')!.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const { missingChars } = await import('../../pixel/text.ts');
-    const res = checkDuckName(input.value, (wordsJson as { ng: string[] }).ng, missingChars);
+    hold.begin();
+    const res = await checkName(input.value);
     if (!res.ok) {
+      hold.end();
       app.querySelector('[data-err]')!.textContent = trx(res.reason);
       input.setAttribute('aria-invalid', 'true');
+      input.focus();
       return;
     }
     input.removeAttribute('aria-invalid');
@@ -1902,6 +1962,7 @@ function introScreen(): void {
           betaFullScreen();
           return;
         }
+        hold.end();
         app.querySelector('[data-err]')!.textContent = (e as Error).message;
         return;
       }
@@ -2677,9 +2738,12 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     goAuto();
   });
   goBtn.addEventListener('click', async () => {
+    // ほかの画面へ移るところなら、ひとりでに走りださない（D463。走りだすまでに「今日のカモへ」を押すと、1戦を使っていた）
+    if (!app.contains(goBtn) || hold.waiting()) return;
     if (!fieldInfo || !training || !food || goBtn.dataset.done) return;
     goBtn.dataset.done = '1';
     lockField(app, true);
+    hold.begin();
     const o = fieldInfo.option;
     const choice: TurnChoice = {
       option: all.indexOf(o),
@@ -2693,7 +2757,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     if (c.races.length === 1) count('race2');
     // 今日の卵: サーバーが同じ手順で再現して残す（通信できないときは走らない）
     const err = await seasonPost('/api/kamo/season/turn', { week: c.date, name: c.name, turn: choice });
-    if (err) {
+    if (err && !(await turnArrived(c))) {
+      hold.end();
       // 作戦の板があるときは、列のすぐ下の欄（先に見つかる）
       app.querySelector('[data-go-err]')!.textContent = err;
       delete goBtn.dataset.done;
@@ -3049,6 +3114,7 @@ function raceScreen(runners: Entrant[], run: RaceResult, rc: RaceCtx): void {
     },
   });
   stop = () => {
+    left = true; // ゴールのあとの間に離れたら、結果を出さない（D463）
     caption.stop();
     play.stop();
   };
@@ -5373,7 +5439,9 @@ async function boot(): Promise<void> {
   );
   watchNetwork();
   watchDayChange();
-  initBackGuard(() => void goHome()); // スマホの「戻る」でゲームの外に出ない（D345）
+  initBackGuard(() => {
+    if (!hold.waiting()) void goHome();
+  }); // スマホの「戻る」でゲームの外に出ない（D345）
   let ahead: Promise<SeasonView | null> | undefined; // 図鑑といっしょに読む今日のカモ（D386。送り直す記録があれば、送ってから読む）
   // 配信モード（D227 で外した）を前に入れた端末の印は消す
   forget('kamo_stream');

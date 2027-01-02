@@ -10,6 +10,12 @@ workers_dev = true
 routes = [{ pattern = "kamocup.app", custom_domain = true }]
 preview_urls = false
 
+# サーバーの処理を、データベース（D1）のある東京で動かす（D463）。D1 には1回の返事で何度も聞くので、来た人の近くで動かすと、海外では往復が重なって1〜4秒かかっていた。
+# 絵や JavaScript は、いままでどおり来た人の近くから出る。最初の HTML（/ と /duck.html）と OGP の絵は東京を通るので、海外では1往復だけ遅くなる。
+# うまくいっているかは、返事の cf-placement で見る
+[placement]
+region = "aws:ap-northeast-1"
+
 [vars]
 # 公開する URL（OGP の絶対 URL に使う。D191: Worker の名前 play ＋ サブドメイン kamocup）。独自ドメインにしたら置き換える
 # 正式なアドレス（D249。2026-11-22 に kamocup.app を買った。AdSense に出すには自分のドメインが要る）。古い play.kamocup.workers.dev のページは、ここへ案内する
