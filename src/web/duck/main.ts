@@ -37,7 +37,8 @@ import { markIcon } from './mark-icon.ts';
 import { planTurnCond } from '../../core/duckturn.ts';
 import { pendingRuns, setPendingRuns } from './pending-runs.ts';
 import { postRun, type Saved } from './run-post.ts';
-import { initBackGuard } from './back.ts';
+import { enterGame, initBackGuard, startPlaying } from './back.ts';
+import { jstToday, staleDay, watchNewDay } from './new-day.ts';
 import { loadFontsOnce } from './fonts.ts';
 import { photoItem, talkItem } from './talk-line.ts';
 import { bakeHtml, sectionGrowth, surpriseHtml } from './wonder-view.ts';
@@ -568,13 +569,26 @@ async function seasonPost(path: string, body: unknown): Promise<string | null> {
   }
 }
 
-/** 出走の知らせが、返事が届かなかっただけで、サーバーには残っているか（残っていれば、もう一度送らずにレースを見せる。D463）。c は走る前のカモ。 */
+/** 出走の知らせが、返事が届かなかっただけで、サーバーには残っているか（残っていれば、もう一度送らずにレースを見せる。D463）。c は走る前のカモ。season も読み直す。 */
 async function turnArrived(c: Career): Promise<boolean> {
   const v = await fetchSeason();
-  if (v?.week !== c.date || v.eggNo !== c.eggNo || v.turns.length !== c.races.length + 1) return false;
-  season = v;
-  return true;
+  season = v ?? season;
+  return v?.week === c.date && v.eggNo === c.eggNo && v.turns.length === c.races.length + 1;
 }
+
+/** サーバーが、もうそのカモの次の日の卵になっているか（D464。?date= で日付を決めたときは見ない）。 */
+const nextDayCame = (c: Career): boolean => !dateParam && season !== null && season.week !== c.date;
+
+/** そのカモの日が終わって、もう走れないか（D464。0時から10分は、前の日のカモでも走れる）。 */
+const dayOver = (c: Career): boolean => nextDayCame(c) && staleDay(c.date, 'duck');
+
+/** 日が変わったので、今日の卵に替える（D464。前の日のカモは、goHome が引退の記録にする）。卵の画面で、替わったわけを1回だけ出す。 */
+function toNewDay(): Promise<void> {
+  dayTurnedNote = `<div class="small center" role="status" data-day-turned>${tr('日が変わったので、今日の新しい卵です')}</div>`;
+  return goHome();
+}
+/** 日が変わって画面を替えたときの1行（卵の画面に1回だけ出す。なければ空）。 */
+let dayTurnedNote = '';
 
 /** サーバーに残った手順から、シーズンのカモを作りなおす（別の端末でも続きから）。 */
 function seasonCareer(v: {
@@ -620,6 +634,10 @@ async function goHome(ahead?: Promise<SeasonView | null>): Promise<void> {
     offlineScreen();
     return;
   }
+  enterGame();
+  // 開いたまま0時をまたいでも、サーバーの今日の卵にする（D464）
+  if (!dateParam) date = season.week;
+  loadedDay = jstToday();
   const morning = await closeYesterday();
   if (morning === 'left') return;
   if (morning === 'failed') {
@@ -654,6 +672,7 @@ async function startSeasonRace(): Promise<void> {
   if (season?.todayFree) {
     const err = await seasonPost('/api/kamo/season/slot', { kind: 'free' });
     if (!err) {
+      if (career && dayOver(career)) return toNewDay();
       // KAMO CUP の出走権があれば、出るかを先に聞く（D257）
       if (career && hasKamoCupTicket(career)) askKamoCup(career);
       else paddock();
@@ -789,6 +808,7 @@ async function seasonHome(fresh = true, msg = ''): Promise<void> {
   const v = season;
   const c = career;
   if (!v || !c) return goHome();
+  if (nextDayCame(c)) return toNewDay();
   const done = c.stage === 'retired' || v.finished;
   const nextNo = c.races.length + 1;
   // 夜の G1 の結果で、まだ見ていないもの（見るまでは、いつもの1戦と同じ流れで見せる。D125）
@@ -1419,13 +1439,13 @@ const myDuck = (look: number, scale: number, frame: Frame = 'run1') =>
   `<span class="px" data-my-duck="${look}:${scale}:${frame}">${duckSvg(myLook(look), 0, frame, COLORS, scale)}</span>`;
 /** 引退したカモが残した卵の欄（D387・D408）。今日の卵のカモだけ（前の日のカモの子は、もう今日の卵で生まれる）。 */
 function tomorrowBox(c: Career): string {
-  const v = tomorrowOf(c, { date, days: loadAlbum().days, dayTurned: jstToday() !== LOADED_DAY });
+  const v = tomorrowOf(c, { date, days: loadAlbum().days, dayTurned: jstToday() !== loadedDay });
   if (v && rulesOfCareer(c) >= NEST_RULES) return nestGainHtml(c, v.nextStreak, myDuck(c.look, 2));
   return v ? tomorrowHtml(v, { duckSvg: myDuck(c.look, 2), eggSvg: px('tamago', 2) }) : '';
 }
 /** 走っている途中のカモの「やめても、明日の卵が届く」の1行（D387。2戦目から。1戦目は、はじめての人の画面を増やさない）。 */
 function tomorrowLine(c: Career): string {
-  const v = c.races.length >= 2 ? tomorrowOf(c, { date, days: [], dayTurned: jstToday() !== LOADED_DAY }) : null;
+  const v = c.races.length >= 2 ? tomorrowOf(c, { date, days: [], dayTurned: jstToday() !== loadedDay }) : null;
   if (!v) return '';
   return rulesOfCareer(c) >= NEST_RULES ? nestLineHtml(c) : tomorrowLineHtml(v.name);
 }
@@ -1609,6 +1629,11 @@ function demoWidth(): number {
 
 /** 今日の卵の画面（タップして割る・親を選ぶ・遊び方）。巣の卵は、どの卵でも選べる（D408）。 */
 function eggScreen(): void {
+  // 挑戦状を受けるために割るときは、着地の画面のアドレスを残す（開き直しても、挑戦状にもどれる）
+  if (pendingDuel) startPlaying();
+  else enterGame();
+  const dayTurned = dayTurnedNote;
+  dayTurnedNote = '';
   // ベータの席（D184）: 席がなく満席なら、今日の卵は割れない
   if (beta?.mine === null && beta.taken >= beta.seats) {
     betaFullScreen();
@@ -1636,7 +1661,7 @@ function eggScreen(): void {
     ${again ? '' : topDemoHtml(demoWidth())}
     ${beta ? `<div class="beta-bar dot">${beta.mine !== null ? tr('ベータの席 No.{n}', { n: beta.mine }) : tr('ベータの席 あと{n}羽', { n: beta.seats - beta.taken })}</div>` : ''}
     <div role="heading" aria-level="1" class="res-head dot${again ? '' : ' first-head'}${fresh ? ' fresh-head' : ''}">${fresh ? topHeadHtml() : eggTitle(jpDay(date), eggNo, lang === 'en')}</div>
-    ${(back || eggNo > 0) && parentsOk ? '<div class="egg-child dot" data-egg-child></div>' : ''}
+    ${dayTurned}${(back || eggNo > 0) && parentsOk ? '<div class="egg-child dot" data-egg-child></div>' : ''}
     ${back ? guide('今日の新しい卵。タップして割り、名前をつけたら1戦目') : ''}
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
     <button class="go dot crack${fresh ? ' now' : ''}" data-crack><span data-hint>${tr('卵を割る')}</span>${streakNote}</button>
@@ -2758,6 +2783,8 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
     // 今日の卵: サーバーが同じ手順で再現して残す（通信できないときは走らない）
     const err = await seasonPost('/api/kamo/season/turn', { week: c.date, name: c.name, turn: choice });
     if (err && !(await turnArrived(c))) {
+      // 出走前のまま日が変わっていたら、今日の卵へ（D464。前は「今日の卵ではありません」で止まっていた）
+      if (dayOver(c)) return void toNewDay();
       hold.end();
       // 作戦の板があるときは、列のすぐ下の欄（先に見つかる）
       app.querySelector('[data-go-err]')!.textContent = err;
@@ -2907,24 +2934,30 @@ function markLegend(): string {
 
 /** 「開いた」を送った日（日本時間）。開いたまま日をまたいで戻ってきたら、その日の「開いた」も送る（D275）。 */
 let openedOn = '';
-/** この端末の時計での、いまの日本の日付（YYYY-MM-DD）。 */
-function jstToday(): string {
-  return new Date(Date.now() + JST_OFFSET_MS).toISOString().slice(0, ISO_DATE_LEN);
-}
-/** 画面を読み込んだ日（開いたまま0時をまたいだかを見る。D387）。 */
-const LOADED_DAY = jstToday();
+/** はじめの画面を読んだ日（開いたまま0時をまたいだかを見る。D387）。 */
+let loadedDay = jstToday();
 
-/** 開いたまま日をまたいで画面に戻ってきたら、その日の「開いた」を送る（次の日も来た を取りこぼさないように。D275）。 */
+/** いまの画面の日付が前の日のままで、今日の卵に替えてよいか（D464。シートを開いているとき・次の画面を待っているとき・出走前やレースの途中は替えない）。 */
+function homeIsStale(): boolean {
+  if (dateParam || !online || hold.waiting() || document.querySelector('dialog[open]')) return false;
+  if (app.querySelector('.season-box')) return staleDay(date, 'duck');
+  return app.querySelector('.egg-box') !== null && staleDay(date, 'egg');
+}
+
+/** 開いたまま日をまたいで画面に戻ってきたら（または、さわったら）、その日の「開いた」を送る（次の日も来た を取りこぼさないように。D275）。開きっぱなしでだれもさわらない画面は、数えない（D464）。 */
+function openedAgain(): void {
+  if (document.visibilityState !== 'visible' || !openedOn) return;
+  const today = jstToday();
+  if (today === openedOn) return;
+  openedOn = today;
+  void afterTouch(firstTouch(globalThis), [sendCount('open')], () => count('touch'));
+}
+
+/** 開いたまま日が変わったかを見張る: 「開いた」を数えなおし（D275）、卵か今日のカモの画面は、今日の卵に替える（D464）。 */
 function watchDayChange(): void {
-  const again = () => {
-    if (document.visibilityState !== 'visible' || !openedOn) return;
-    const today = jstToday();
-    if (today === openedOn) return;
-    openedOn = today;
-    void afterTouch(firstTouch(globalThis), [sendCount('open')], () => count('touch'));
-  };
-  document.addEventListener('visibilitychange', again);
-  window.addEventListener('pageshow', again);
+  for (const kind of ['visibilitychange', 'pointerdown', 'keydown']) document.addEventListener(kind, openedAgain);
+  window.addEventListener('pageshow', openedAgain);
+  watchNewDay(homeIsStale, () => void toNewDay());
 }
 
 /** 前に図鑑を見たときの、出会ったカモの数（端末に覚える。D262）。 */
@@ -4008,6 +4041,7 @@ function myHcap(): number {
 
 /** 対戦のレースを見せて、結果の画面へ。 */
 function vsRace(r: VersusRace, title: string, after: (r: VersusRace) => void): void {
+  enterGame();
   const course = courseOf(r.course);
   const result = simulateRace(r.field, r.seed, course, r.weather, true);
   raceScreen(r.field, result, {
@@ -4695,7 +4729,7 @@ async function hitLanding(code: string): Promise<void> {
     'click',
     () => {
       count('land_play');
-      history.replaceState(history.state, '', '/duck.html');
+      enterGame();
       void predictScreen(); // 毎時の予想レース（D348。前は版3でなくなった21時の予想の画面を開いていた）
     },
     { once: true },
@@ -4703,7 +4737,7 @@ async function hitLanding(code: string): Promise<void> {
   app.querySelector('[data-egg]')!.addEventListener(
     'click',
     () => {
-      history.replaceState(history.state, '', '/duck.html');
+      enterGame();
       void goHome();
     },
     { once: true },
@@ -5376,7 +5410,7 @@ function confirmRetire(c: Career, onCancel?: () => void): void {
       sheet.close();
       career = closeSeason(c);
       retiredByPlayer = true;
-      retireFlow(c);
+      retireFlow(career); // 引退にしたあとのカモを渡す（D464。前のカモのままだと、カードの見出しと肩書きがサーバーの記録とちがった）
     },
     { once: true },
   );
@@ -6121,14 +6155,14 @@ async function landingScreen(id: number): Promise<void> {
     <div class="go-dock"><button class="go dot" data-play>${tr('今日の卵で遊ぶ')}</button></div>`);
   // 自分のカモのカードなら、ほかの引退カードへ（D297）
   app.querySelector('[data-my-cards]')?.addEventListener('click', () => {
-    history.replaceState(history.state, '', '/duck.html');
+    enterGame();
     void myCardsScreen();
   });
   app.querySelector('[data-play]')!.addEventListener(
     'click',
     () => {
       count('land_play');
-      history.replaceState(history.state, '', '/duck.html');
+      enterGame();
       void goHome();
     },
     { once: true },

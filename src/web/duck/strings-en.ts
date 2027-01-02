@@ -91,6 +91,7 @@ export const EN: Record<string, string> = {
   'おかわりの卵（': 'extra egg (#',
   卵を割る: 'Crack the egg',
   '割ると連続{n}日': 'Keeps your streak: {n} days',
+  '日が変わったので、今日の新しい卵です': "It's a new day, so here is today's new egg",
   '今日の新しい卵。タップして割り、名前をつけたら1戦目': "Today's new egg. Tap to crack it, name your duck, and run race 1",
   連続: 'Streak',
   日: ' days',

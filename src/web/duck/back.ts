@@ -12,6 +12,9 @@ const GUARD = { kamoBack: true } as const;
 /** シェアのリンクから来た着地の画面のアドレス（引退カード /k/・的中カード /h/・挑戦状 /c/。ゲームに入ると /duck.html に書きかえる）。 */
 const LANDING = /^\/[chk]\//;
 
+/** 着地の画面から、もうゲームに入ったか。 */
+let entered = false;
+
 /** 「戻る」で、どうするか。 */
 type BackMove = 'sheet' | 'race' | 'home' | 'leave';
 
@@ -24,8 +27,22 @@ function isGuard(state: unknown): boolean {
 function backMove(): BackMove {
   if (document.querySelector('dialog.sheet[open]')) return 'sheet';
   if (document.querySelector('[data-skip]')) return 'race';
-  if (document.querySelector('.season-box, [data-egg]') || LANDING.test(location.pathname)) return 'leave';
+  if (document.querySelector('.season-box, [data-egg]') || (!entered && LANDING.test(location.pathname))) return 'leave';
   return 'home';
+}
+
+/** 着地の画面のアドレスのまま、遊びはじめた（挑戦状を受けるために卵を割るとき。開き直すと、挑戦状にもどれる。D464）。 */
+export function startPlaying(): void {
+  entered = true;
+}
+
+/**
+ * シェアのリンクの着地の画面から、ゲームに入った（D464）。アドレスを /duck.html に書きかえる。
+ * 「戻る」を押した先の履歴には、着地の画面のアドレスが残っている（受け皿を足すまえの分）。アドレスだけで見分けると、遊んでいる途中でもゲームの外に出ていたので、入ったことを覚えておく。
+ */
+export function enterGame(): void {
+  startPlaying();
+  if (LANDING.test(location.pathname)) history.replaceState(history.state, '', '/duck.html');
 }
 
 /** 受け皿を足す（もう受け皿の上にいれば足さない）。 */
@@ -44,6 +61,8 @@ export function initBackGuard(goHome: () => void): void {
   globalThis.addEventListener('popstate', (event) => {
     // 「進む」で受け皿にもどったときは、何もしない
     if (isGuard(event.state)) return;
+    // 受け皿を足すまえの履歴に残っている、着地の画面のアドレスも書きかえる
+    if (entered) enterGame();
     const move = backMove();
     if (move === 'leave') {
       history.back();

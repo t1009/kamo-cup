@@ -25,19 +25,21 @@ const DRILLS_LAST = 2;
 /** いちばん長い、引退の予告（英語）。 */
 const LONGEST_WARN = 'This is the last race (retires after it)';
 
-/** その札で、作戦 tactic で走る手順（「きたえる」は陸）。 */
-function turnOf(c: Career, key: string, plan: Plan, tactic: Tactic): TurnChoice {
-  const card = planCards(c, key).find((x) => x.plan === plan)!;
+/** その札で、作戦 tactic で走る手順（「きたえる」は陸）。その札が出ない（KAMO CUP だけが残った）なら null。 */
+function turnOf(c: Career, key: string, plan: Plan, tactic: Tactic): TurnChoice | null {
+  const card = planCards(c, key).find((x) => x.plan === plan);
+  if (!card) return null;
   const { option, training, food } = plan === 'drill' ? aimed(c, card, 'run') : card;
   return { plan, option, training, food, tactic };
 }
 
-/** plans の順に走ったカモと手順（途中で引退したら null。tactic は、書かなければまんなか）。 */
+/** plans の順に走ったカモと手順（途中で引退するか、その札が出なければ null。tactic は、書かなければまんなか）。 */
 export function play(start: Career, key: string, plans: readonly Plan[], tactic: Tactic = 'jizai'): { career: Career; turns: TurnChoice[] } | null {
   const turns: TurnChoice[] = [];
   let career = start;
   for (const plan of plans) {
     const turn = turnOf(career, key, plan, tactic);
+    if (!turn) return null;
     turns.push(turn);
     career = playTurn(career, key, turn).career;
     if (career.stage === 'retired') return null;
@@ -45,13 +47,20 @@ export function play(start: Career, key: string, plans: readonly Plan[], tactic:
   return { career, turns };
 }
 
+/** 上位（この着まで）。サーバーでは、前の流れが残したほかの人のカモが相手に入って、着順が変わる。力のあるカモを選んで、そこで続けて大敗して引退しないようにする。 */
+const SAFE_PLACE = 2;
+/** 直前の1戦が上位か。 */
+const wellPlaced = (c: Career): boolean => (c.races.at(-1)?.place ?? Infinity) <= SAFE_PLACE;
+
 /** きたえると疲れがたまり（練習が大当たりしない）、次に勝ちにいっても、まだ引退しない、重賞の前のカモか。 */
 function tires(c: Career, key: string): boolean {
-  if (tiredNow(c) > 0 || c.stage === 'kessho') return false;
+  if (tiredNow(c) > 0 || c.stage === 'kessho' || !wellPlaced(c)) return false;
   const once = play(c, key, ['drill']);
   // 予告のあるチャンスの日は、札のひとことがチャンスの文になるので、えらばない
   if (once === null || luckOf(once.career, practiceOf(once.career)) !== null) return false;
-  return once.career.stage !== 'kessho' && tiredNow(once.career) === ONE_DRILL && play(once.career, key, ['win']) !== null;
+  if (once.career.stage === 'kessho' || tiredNow(once.career) !== ONE_DRILL || !wellPlaced(once.career)) return false;
+  const twice = play(once.career, key, ['win']);
+  return twice !== null && wellPlaced(twice.career);
 }
 
 /** レースをとばして結果へ進み、「次へ」で次の3枚の札へ。 */

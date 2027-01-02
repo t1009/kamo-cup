@@ -107,6 +107,10 @@ export const ENDING_MS = {
 export const QUIZ_MS = { hit: 2000, miss: 3200, guard: 400 } as const;
 /** 次の画面を待つとき、押したボタンを「準備中…」にするまで（ミリ秒。D463）。返事がすぐ来るとき（日本では0.2秒以内がほとんど）は、字がちらつかないよう変えない。 */
 export const HOLD_LABEL_MS = 200;
+/** 開いたまま日付が変わったかを見る間隔（ミリ秒。D464）。 */
+export const NEW_DAY_CHECK_MS = 60_000;
+/** 0時からこれだけたったら、画面を今日の卵に替える（ミリ秒。D464）。卵の画面は1分（端末の時計が少し進んでいてもよいように）。カモがいるときは、サーバーが前の日の1戦を受け付ける10分（kamoseason.ts の WEEK_GRACE_MINUTES。D117）。 */
+export const STALE_AFTER_MS = { egg: 60_000, duck: 600_000 } as const;
 /** ひとやすみ（区切りの広告の場所。D223・D254）を見せる長さ（ミリ秒）。コツを読めるように6秒。「次のレースへ」ですぐ進める。 */
 export const AD_PLACEHOLDER_MS = 6000;
 /** 区切りの広告の残り秒を数えなおす間隔（ミリ秒）。 */

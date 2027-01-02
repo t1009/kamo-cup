@@ -14,6 +14,7 @@ import { hatch } from './first-visit.ts';
 import { planPick } from './picks.ts';
 import { numbersShown } from './race-clock.ts';
 import { addClock, BASE, jstDay, launchBrowser, noOverflow, runFrom, say } from './kit.ts';
+import { inviteBackFlow, midnightFlow, retireHeadFlow } from './midnight.ts';
 import { leaveQuizFlow } from './quiz-leave.ts';
 import { slowLineFlow } from './slow-line.ts';
 import { raceFits } from './race-fit.ts';
@@ -327,4 +328,7 @@ export async function plan19Flows(): Promise<void> {
   for (const width of [390, 320]) await favoriteFlow(width);
   await leaveQuizFlow(320);
   await slowLineFlow(390);
+  await midnightFlow(390);
+  await retireHeadFlow(320);
+  await inviteBackFlow(390);
 }
