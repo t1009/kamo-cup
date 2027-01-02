@@ -3,18 +3,7 @@
  * 持ち主の声（2026-11-25）:「戦略によって動きが全く見えなくなった」。版6は、どの作戦もみんなの平均から ±2m ほどを走っていた。
  */
 import { describe, expect, it } from 'vitest';
-import {
-  ALL_TACTICS,
-  VARIED_COURSES,
-  courseLength,
-  makeAbility,
-  raceTacticAt,
-  raceTacticOn,
-  rng,
-  simulateRace,
-  type Entrant,
-  type Tactic,
-} from '../src/core/duckrace.ts';
+import { ALL_TACTICS, VARIED_COURSES, courseLength, makeAbility, rng, simulateRace, type Entrant, type Tactic } from '../src/core/duckrace.ts';
 
 /** ふつうの出走表で走らせ、先頭が3割まで来たときの、作戦ごとの平均の位置（みんなの平均からの m）と、作戦ごとの勝ち（公平な取り分を1とした割合）。 */
 function shapeStats(rules: number, n = 1200): { at30: Record<Tactic, number>; win: Record<Tactic, number> } {
@@ -69,9 +58,5 @@ describe('作戦の位置どり（D319）', () => {
   it('版6（11/25 の卵）と、11/25 までの予想レースなどは前のまま（走ったレースを同じに再現する）', () => {
     const { at30 } = shapeStats(6, 300);
     expect(at30.oonige - at30.oikomi).toBeLessThan(5);
-    expect(raceTacticAt(Date.parse('2026-11-25T23:00:00+09:00'))).toBe(0);
-    expect(raceTacticAt(Date.parse('2026-11-26T00:00:00+09:00'))).toBe(7);
-    expect(raceTacticOn('2026-11-25')).toBe(0);
-    expect(raceTacticOn('2026-11-26')).toBe(7);
   }, 120_000);
 });

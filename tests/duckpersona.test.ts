@@ -189,7 +189,6 @@ describe('引退カード', () => {
       title: rarityTitle(4),
       readHits: 2,
       readOf: 3,
-      losers: 37,
     });
     expect([r.w, r.h]).toEqual([KAMO_CARD_W, KAMO_CARD_H]);
     const words = [
@@ -232,7 +231,6 @@ describe('引退カード', () => {
       title: rarityTitle(100),
       readHits: 3,
       readOf: 3,
-      losers: 999,
       nohint: true,
       waza: ['雨巧者', '風よみ', 'スタートダッシュ', '競り勝ち'],
     };
@@ -263,7 +261,6 @@ describe('引退カード', () => {
       title: rarityTitle(1),
       readHits: 3,
       readOf: 3,
-      losers: null,
       stage: 'stage-yuki',
     };
     const g = kamoCardGif(d, PALETTES.jikkyo!.colors);
@@ -273,18 +270,6 @@ describe('引退カード', () => {
     const a0 = renderKamoCard(d, 0).data;
     const a1 = renderKamoCard(d, 1).data;
     expect(a0.some((v, i) => v !== a1[i])).toBe(true);
-  });
-});
-
-describe('今日の決勝（みんなのカモ）', () => {
-  it('日付だけで決まり、6羽すべてがほかの人のカモ', async () => {
-    const { dailyFinal } = await import('../src/core/duckrace.ts');
-    const a = dailyFinal('2026-11-12');
-    const b = dailyFinal('2026-11-12');
-    expect(b).toEqual(a);
-    expect(a.field).toHaveLength(6);
-    expect(a.field.every((e) => !e.isPlayer && !!e.owner)).toBe(true);
-    expect(dailyFinal('2026-11-13').field.map((e) => e.name)).not.toEqual(a.field.map((e) => e.name));
   });
 });
 
@@ -308,7 +293,6 @@ describe('引退カードの隠れていた答え（D355）', () => {
       title: rarityTitle(4),
       readHits: 3,
       readOf: 3,
-      losers: null,
     };
     const answer = { strong: '水・雨', nature: 'のんびり屋・まいご' };
     expect(renderKamoCard({ ...d, answer }).data).not.toEqual(renderKamoCard(d).data);
@@ -330,9 +314,8 @@ describe('引退カードの隠れていた答え（D355）', () => {
       readOf: 3,
       answer: { strong: '陸・水・空・晴れ', nature: '目立ちたがり・負けずぎらい' },
     };
-    // いちばん下の帯（下から 136〜32）は、読み当てと見物人の行があってもなくても同じ
-    const tall = (readHits: number, losers: number | null) =>
-      area(renderKamoCardTall({ ...d, readHits, losers }), 32, KAMO_TALL_H - 136, KAMO_TALL_W - 64, 104);
-    expect(tall(3, 12)).toEqual(tall(0, null));
+    // いちばん下の帯（下から 136〜32）は、読み当ての行があってもなくても同じ
+    const tall = (readHits: number) => area(renderKamoCardTall({ ...d, readHits }), 32, KAMO_TALL_H - 136, KAMO_TALL_W - 64, 104);
+    expect(tall(3)).toEqual(tall(0));
   });
 });

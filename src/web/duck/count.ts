@@ -17,7 +17,6 @@ type CountName =
   | 'race2'
   | 'retire'
   | 'share'
-  | 'final_pick'
   | 'duel_run'
   | 'egg_view'
   | 'child_egg'

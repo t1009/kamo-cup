@@ -13,8 +13,7 @@
     "isolatedModules": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "types": ["node"],
-    "jsx": "react-jsx"
+    "types": ["node"]
   },
-  "include": ["src", "tests", "sim", "scripts", "video"]
+  "include": ["src", "tests", "scripts"]
 }

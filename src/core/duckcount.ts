@@ -27,7 +27,7 @@ const SEARCH_APPS = /^(com\.google\.android\.googlequicksearchbox|jp\.co\.yahoo\
 export const LIFE_KINDS = ['life_open', 'life_play', 'life_end', 'life_share'] as const;
 export type LifeKind = (typeof LIFE_KINDS)[number];
 
-/** シェアの着地ページ（引退カード・的中カード・挑戦状・毎日の予告）。 */
+/** シェアの着地ページ（引退カード・挑戦状・毎日の予告）。 */
 const SHARE_PATH = /^\/(k|h|c|d)\//;
 /** このサイトの名前（自分のサイトの中から来たときは直接）。 */
 const SELF_HOST = 'kamocup.app';
@@ -63,7 +63,7 @@ export function sourceOf(referrer: string, path: string, self = SELF_HOST): Sour
 
 /**
  * 来た元のしるし（D320。批評の施策3）。投稿サイト・記事・宣伝に貼るリンクに ?via=itch のようにつけ、どこから来て卵を割ったかを分ける。
- * 決まったしるしだけを読む（好きな文字を入れても数えない。人や場所の細かいことは残さない）。?from= は通知から開いたとき（D275）に使っているので、別の名前にした。
+ * 決まったしるしだけを読む（好きな文字を入れても数えない。人や場所の細かいことは残さない）。?from= は、前に通知から開いたとき（D275。D465 で外した）に使っていたので、別の名前にした。
  */
 export const VIA_TAGS = [
   'mugen', // フリーゲーム夢現

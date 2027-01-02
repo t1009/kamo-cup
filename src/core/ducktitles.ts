@@ -8,24 +8,6 @@ import type { CareerStats } from './ducktitlestats.ts';
 
 /** 称号を決めるための数（サーバーが記録から数える）。 */
 export interface TitleStats extends CareerStats {
-  // 予想（入口をしまっているので、もう取れない印にする。また出すときは、2連単・ワイドのほかの retired を外す。D400）
-  /** 単勝（今夜のメインレース）の的中の数。 */
-  hits: number;
-  /** 10倍以上・30倍以上で当てた数、3倍未満（人気）で当てた数。 */
-  longHits: number;
-  hugeHits: number;
-  favHits: number;
-  /** 当てたのが自分だけだった数。 */
-  soloHits: number;
-  /** 2連単・ワイドの的中の数。 */
-  exactaHits: number;
-  wideHits: number;
-  /** 予想した夜が続いたいちばん長い日数と、当てた夜が続いたいちばん長い日数。 */
-  betStreak: number;
-  hitStreak: number;
-  /** 予想の数（単勝・2連単・ワイド）と回収率（%。払い戻し ÷ 100pt × 予想の数）。 */
-  bets: number;
-  recovery: number;
   // 育成
   raised: number;
   wins: number;
@@ -40,7 +22,6 @@ export interface TitleStats extends CareerStats {
   read3: number;
   /** 未勝利のまま引退したカモ。 */
   mishori: number;
-  maxGen: number;
   /** 遊んだ日が続いたいちばん長い日数。 */
   dayStreak: number;
   // 対戦
@@ -50,8 +31,6 @@ export interface TitleStats extends CareerStats {
   // みんな
   invites: number;
   seen: number;
-  /** ベータの席を持っている（1 か 0。D184）。 */
-  beta: number;
 }
 
 export type TitleGroup = 'yoso' | 'ikusei' | 'taisen' | 'minna';
@@ -65,29 +44,29 @@ export interface TitleDef {
   note: string;
   /** 取るまで名前と取り方を伏せる。 */
   secret?: boolean;
-  /** もう取れない（その遊びを外した。D227）。取った人にだけ見せ、全部の数にも入れない。 */
+  /** もう取れない（その遊びを外した。D227）。条件（need）はなく、前に取って記録（kamo_achievement）に残っている人にだけ見せ、全部の数にも入れない（D465）。 */
   retired?: boolean;
   /** 取れる条件（書いた数のどれもが、この値以上なら取れる。note の数とそろえる）。 */
-  need: Readonly<Partial<Record<keyof TitleStats, number>>>;
+  need?: Readonly<Partial<Record<keyof TitleStats, number>>>;
 }
 
 export const TITLES: readonly TitleDef[] = [
   // 予想
-  { id: 'hit1', name: 'はじめての的中', group: 'yoso', note: '予想レースを1回当てる', retired: true, need: { hits: 1 } },
-  { id: 'hit10', name: '予想好き', group: 'yoso', note: '10回当てる', retired: true, need: { hits: 10 } },
-  { id: 'hit50', name: '予想の鬼', group: 'yoso', note: '50回当てる', retired: true, need: { hits: 50 } },
-  { id: 'hit100', name: '名予想家', group: 'yoso', note: '100回当てる', retired: true, need: { hits: 100 } },
-  { id: 'long1', name: '大穴師', group: 'yoso', note: '10倍以上を当てる', retired: true, need: { longHits: 1 } },
-  { id: 'long5', name: '大穴コレクター', group: 'yoso', note: '10倍以上を5回当てる', retired: true, need: { longHits: 5 } },
-  { id: 'huge1', name: '超大穴師', group: 'yoso', note: '30倍以上を当てる', secret: true, retired: true, need: { hugeHits: 1 } },
-  { id: 'fav10', name: '本命党', group: 'yoso', note: '3倍未満の人気のカモで10回当てる', retired: true, need: { favHits: 10 } },
-  { id: 'solo1', name: 'ひとり占め', group: 'yoso', note: '当てたのが自分だけ', secret: true, retired: true, need: { soloHits: 1 } },
-  { id: 'exacta1', name: '2連単の目', group: 'yoso', note: '2連単を当てる', retired: true, need: { exactaHits: 1 } },
-  { id: 'exacta5', name: '順番まで見える', group: 'yoso', note: '2連単を5回当てる', retired: true, need: { exactaHits: 5 } },
-  { id: 'wide5', name: 'ワイドの達人', group: 'yoso', note: 'ワイドを5回当てる', retired: true, need: { wideHits: 5 } },
-  { id: 'betstreak7', name: '毎晩の予想屋', group: 'yoso', note: '7日つづけて予想する', retired: true, need: { betStreak: 7 } },
-  { id: 'hitstreak3', name: '3日連続的中', group: 'yoso', note: '3日つづけて当てる', retired: true, need: { hitStreak: 3 } },
-  { id: 'recovery', name: '回収の鬼', group: 'yoso', note: '20回以上予想して、回収率150%以上', retired: true, need: { bets: 20, recovery: 150 } },
+  { id: 'hit1', name: 'はじめての的中', group: 'yoso', note: '予想レースを1回当てる', retired: true },
+  { id: 'hit10', name: '予想好き', group: 'yoso', note: '10回当てる', retired: true },
+  { id: 'hit50', name: '予想の鬼', group: 'yoso', note: '50回当てる', retired: true },
+  { id: 'hit100', name: '名予想家', group: 'yoso', note: '100回当てる', retired: true },
+  { id: 'long1', name: '大穴師', group: 'yoso', note: '10倍以上を当てる', retired: true },
+  { id: 'long5', name: '大穴コレクター', group: 'yoso', note: '10倍以上を5回当てる', retired: true },
+  { id: 'huge1', name: '超大穴師', group: 'yoso', note: '30倍以上を当てる', secret: true, retired: true },
+  { id: 'fav10', name: '本命党', group: 'yoso', note: '3倍未満の人気のカモで10回当てる', retired: true },
+  { id: 'solo1', name: 'ひとり占め', group: 'yoso', note: '当てたのが自分だけ', secret: true, retired: true },
+  { id: 'exacta1', name: '2連単の目', group: 'yoso', note: '2連単を当てる', retired: true },
+  { id: 'exacta5', name: '順番まで見える', group: 'yoso', note: '2連単を5回当てる', retired: true },
+  { id: 'wide5', name: 'ワイドの達人', group: 'yoso', note: 'ワイドを5回当てる', retired: true },
+  { id: 'betstreak7', name: '毎晩の予想屋', group: 'yoso', note: '7日つづけて予想する', retired: true },
+  { id: 'hitstreak3', name: '3日連続的中', group: 'yoso', note: '3日つづけて当てる', retired: true },
+  { id: 'recovery', name: '回収の鬼', group: 'yoso', note: '20回以上予想して、回収率150%以上', retired: true },
   // 育成
   { id: 'win1', name: 'はじめての勝利', group: 'ikusei', note: 'カモをレースで1着にする', need: { wins: 1 } },
   { id: 'reachL', name: '未勝利脱出', group: 'ikusei', note: 'L に上がる', need: { reachedL: 1 } },
@@ -116,8 +95,8 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'raised50', name: 'カモ牧場', group: 'ikusei', note: '50羽育てる', need: { raised: 50 } },
   { id: 'raised100', name: 'カモの親代わり', group: 'ikusei', note: '100羽育てる', need: { raised: 100 } },
   // 血統をやめたので（D396）、3代目・5代目はもう取れない
-  { id: 'gen3', name: '三代目', group: 'ikusei', note: '3代目のカモを育てる', retired: true, need: { maxGen: 3 } },
-  { id: 'gen5', name: '血統書つき', group: 'ikusei', note: '5代目のカモを育てる', retired: true, need: { maxGen: 5 } },
+  { id: 'gen3', name: '三代目', group: 'ikusei', note: '3代目のカモを育てる', retired: true },
+  { id: 'gen5', name: '血統書つき', group: 'ikusei', note: '5代目のカモを育てる', retired: true },
   { id: 'rain3', name: '雨カモ使い', group: 'ikusei', note: '雨のレースで3回勝つ', need: { rainWins: 3 } },
   { id: 'heavy1', name: 'どろんこ名人', group: 'ikusei', note: '重のコースで勝つ', secret: true, need: { heavyWins: 1 } },
   { id: 'rain15', name: '雨の日が待ちどおしい', group: 'ikusei', note: '雨のレースで15回勝つ', need: { rainWins: 15 } },
@@ -157,7 +136,7 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'defend5', name: '門番', group: 'taisen', note: '自分の挑戦状で5回返りうち', need: { duelDefends: 5 } },
   { id: 'versus20', name: '勝負師', group: 'taisen', note: '人のカモに20回勝つ', need: { versusWins: 20 } },
   // みんな
-  { id: 'beta', name: 'はじまりのカモ使い', group: 'minna', note: 'ベータの席で遊ぶ（公開のはじめの先着の人だけ）', need: { beta: 1 } },
+  { id: 'beta', name: 'はじまりのカモ使い', group: 'minna', note: 'ベータの席で遊ぶ（公開のはじめの先着の人だけ）', retired: true },
   { id: 'invite1', name: '呼び込み上手', group: 'minna', note: 'シェアから1人が遊びに来る', need: { invites: 1 } },
   { id: 'invite10', name: '客寄せ名人', group: 'minna', note: 'シェアから10人が遊びに来る', need: { invites: 10 } },
   { id: 'seen100', name: '図鑑の虫', group: 'minna', note: 'カモ図鑑に100羽', need: { seen: 100 } },
@@ -165,9 +144,10 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'seen1000', name: 'カモ大博士', group: 'minna', note: 'カモ図鑑に1000羽', need: { seen: 1000 } },
 ];
 
-/** その称号の条件を満たしているか（need のどの数も、その値以上）。 */
+/** その称号の条件を満たしているか（need のどの数も、その値以上。もう取れない称号は、いつも false）。 */
 export function meetsTitle(t: TitleDef, s: TitleStats): boolean {
-  return (Object.keys(t.need) as (keyof TitleStats)[]).every((k) => s[k] >= (t.need[k] ?? 0));
+  const { need } = t;
+  return need !== undefined && (Object.keys(need) as (keyof TitleStats)[]).every((k) => s[k] >= (need[k] ?? 0));
 }
 
 /** 取った称号の id（並びは TITLES の順）。 */

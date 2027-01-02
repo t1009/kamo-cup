@@ -1,5 +1,5 @@
 /**
- * 読み当てを、あとからする（D387）のテスト: 日が変わったカモは、読み当てをしなくても引退の記録になり、今日の卵の親になる。読み当ては、そのあとで1回だけ答えられる。
+ * 読み当てを、あとからする（D387）のテスト: 日が変わったカモは、読み当てをしなくても引退の記録になる。読み当ては、そのあとで1回だけ答えられる。
  */
 import { describe, expect, it, vi } from 'vitest';
 import { quizHits } from '../src/core/duckturn.ts';
@@ -37,15 +37,13 @@ describe('読み当てを、あとからする（D387）', () => {
     expect((await g.run(null, { retire: true })).status).toBe(400);
   });
 
-  it('日が変わったカモは、読み当てなしで引退の記録になり、今日の卵の親になる', async () => {
+  it('日が変わったカモは、読み当てなしで引退の記録になる', async () => {
     const g = await nextMorning();
     g.tomorrow();
     expect((await g.last())?.runId).toBeNull();
     const response = await g.run(null);
     expect(response.status).toBe(200);
     const { id } = (await response.json()) as { id: number };
-    const parents = (await (await g.b('/api/kamo/parents')).json()) as { candidates: { id: number }[] };
-    expect(parents.candidates.map((x) => x.id)).toEqual([id]);
     // 読み当てがまだなので、昨日のカモはまだ見える（記録の番号つき）
     expect((await g.last())?.runId).toBe(id);
   });

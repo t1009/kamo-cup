@@ -3,21 +3,24 @@
  */
 import { describe, expect, it } from 'vitest';
 import { COURSES, goingOf, newCareer, nightWeather, raceOptions, simulateRace } from '../src/core/duckrace.ts';
-import { cupOption } from '../src/core/duckcup.ts';
 import { DEFAULT_PREP, versusEntrant } from '../src/core/duckversus.ts';
 
 /** 2026-01-01 から k 日目の日付。 */
 const day = (k: number) => new Date(Date.parse('2026-01-01T00:00:00Z') + k * 86_400e3).toISOString().slice(0, 10);
 
 describe('コースの状態（D161）', () => {
-  it('前の晩の KAMO CUP の天気で決まる（晴れなら良、雨なら重かやや重）', () => {
+  it('前の晩の天気で決まる（晴れなら良、雨なら重かやや重）', () => {
     for (let k = 1; k < 120; k++) {
-      expect(nightWeather(day(k))).toBe(cupOption(day(k)).weather);
       const g = goingOf(day(k));
       const prev = nightWeather(day(k - 1));
       if (prev === 'hare') expect(g).toBe('ryo');
       if (prev === 'ame') expect(g).not.toBe('ryo');
     }
+  });
+
+  it('決まった日の状態は、これからも変わらない（過去のレースの再生に使うので、引き方を変えない）', () => {
+    expect(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23'].map((date) => nightWeather(date))).toEqual(['hare', 'ame', 'hare', 'kaze']);
+    expect(['2026-12-22', '2026-12-28', '2026-12-30', '2026-12-31'].map((date) => goingOf(date))).toEqual(['yayaomo', 'yayaomo', 'ryo', 'omo']);
   });
 
   it('その日のレースは、だれのどのレースも同じ状態', () => {

@@ -398,34 +398,6 @@ table.splits td.best {
     4px 0 0 0 var(--ink),
     inset 0 0 0 4px var(--night);
 }
-.rc-top {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--yellow);
-}
-.rc-main {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 12px;
-  align-items: center;
-  margin: 8px 0;
-}
-.small-badge {
-  font-size: 16px;
-  padding: 4px 10px;
-  margin-top: 6px;
-}
-.rc-rare {
-  font-size: 16px;
-  color: var(--white);
-  margin-top: 6px;
-}
-.rc-rare b {
-  color: var(--yellow);
-  font-weight: 400;
-  font-size: 20px;
-}
 .abar {
   display: grid;
   grid-template-columns: 4.6em 1fr 20px;
@@ -579,11 +551,6 @@ table.splits td.best {
   font-size: 12px;
   line-height: 1;
 }
-.rc-reveal {
-  margin-top: 4px;
-  font-size: 15px;
-  color: var(--yellow);
-}
 
 /* 卵を割る */
 .egg-box canvas {
@@ -651,15 +618,6 @@ table.splits td.best {
 
 /* KAMO CUP のロゴ（ドット絵の画像。拡大しない） */
 .kc-logo {
-  display: block;
-  image-rendering: pixelated;
-}
-.kc-title {
-  display: flex;
-  justify-content: center;
-  margin: 14px 0 0;
-}
-.kc-title img {
   display: block;
   image-rendering: pixelated;
 }
@@ -1131,41 +1089,6 @@ table.album-list td {
 }
 .chip[data-tag] {
   position: relative;
-}
-/* 今日の決勝の出走表（1行がボタン） */
-.bet-row {
-  display: grid;
-  grid-template-columns: auto 1fr 26px 60px;
-  align-items: center;
-  gap: 6px;
-  text-align: left;
-}
-.bet-row .br-duck {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.bet-row .owner {
-  display: block;
-  font-size: 12px;
-  color: var(--stone);
-}
-.bet-row .mark {
-  font-size: 16px;
-  color: var(--yellow);
-  text-align: center;
-}
-.bet-row .odds {
-  text-align: right;
-  color: var(--cream);
-}
-/* 予想する（D217）: 発走のあとのレースの1着 */
-.pk-win {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin-block: 4px;
 }
 /* 結果の区間タイムの表は、はじめから開いておき、行をつめて数字を多く見せる（D414。前はたたんでいて、数字が見えなかった） */
 table.splits td {
@@ -1670,23 +1593,12 @@ div.kotsu.learned {
   background: var(--night);
   color: var(--stone);
 }
-/* 読みメモの信頼の行（ハートと、次に読めるもの。D196） */
-.memo-trust {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin: 6px 0;
-}
+/* 信頼が上がった知らせのハート（D196） */
 .trust-up .hearts {
   display: inline-flex;
   gap: 2px;
   margin-left: 6px;
   vertical-align: middle;
-}
-.memo-trust .hearts {
-  display: inline-flex;
-  gap: 2px;
 }
 /* 読みメモ（分かったものだけ） */
 .memo-unknown {
@@ -1751,9 +1663,6 @@ div.kotsu.learned {
 .memo-notes li {
   margin: 2px 0;
 }
-.rank-note {
-  margin: 4px 16px 0;
-}
 /* 大逃げが残る条件の○×（D390） */
 /* 作戦のボタンの、ふつうの言葉（D094） */
 .tac-btn {
@@ -1798,55 +1707,6 @@ div.kotsu.learned {
 .form {
   display: block;
   margin-top: 4px;
-}
-.form .fl {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 6px;
-  font-size: 12px;
-  color: var(--cream);
-  line-height: 1.5;
-}
-.form .fc {
-  color: var(--stone);
-  min-width: 5.5em;
-}
-.form .fp {
-  font-weight: 400;
-  color: var(--white);
-  min-width: 2.2em;
-}
-.fk {
-  padding: 0 3px;
-}
-.fk.good {
-  color: var(--ink);
-  background: var(--yellow);
-}
-.fk.bad {
-  color: var(--stone);
-}
-.form .fw {
-  color: var(--orange);
-}
-.form-guide {
-  margin: 6px 0 2px;
-}
-.final-forms {
-  margin: 6px 0 8px;
-}
-.final-forms .ff {
-  padding: 4px 0;
-  border-bottom: 2px solid var(--dusk);
-}
-.bet-row .form {
-  grid-column: 1 / -1;
-  margin-top: 0;
-  padding-left: 4px;
-}
-.bet-row .owner {
-  font-size: 12px;
 }
 /* お店（D103） */
 .shop-pt {
@@ -1925,10 +1785,7 @@ a.go {
   white-space: normal;
 }
 
-/* 人と人の対戦（D107） */
-.vs-box h2 {
-  margin-bottom: 4px;
-}
+/* 挑戦状の2羽（D107） */
 .vs-duck {
   display: flex;
   gap: 10px;
@@ -1964,9 +1821,6 @@ a.go {
   color: var(--yellow);
   word-break: break-all;
   box-shadow: inset 0 0 0 2px var(--ink);
-}
-.vs-box [data-duels] {
-  margin-top: 10px;
 }
 /* 昇級ポイント（D109） */
 .pts-row {
@@ -2039,13 +1893,6 @@ a.go {
   background: var(--red);
   margin-left: 6px;
 }
-.kuse-new {
-  margin-top: 4px;
-  color: var(--rose);
-}
-.kuse-new .dot {
-  color: var(--red);
-}
 /* 音の素材のクレジット（D114。魔王魂は表記が必要） */
 .kc-foot .credit {
   flex-basis: 100%;
@@ -2086,9 +1933,6 @@ a.go {
   color: var(--white);
 }
 /* 今週の画面を軽く（D118） */
-.vs-box .vs-open {
-  width: 100%;
-}
 .vs-menu .btn {
   width: 100%;
   margin-top: 10px;
@@ -2102,9 +1946,6 @@ a.go {
 .nav-small .btn {
   font-size: 14px;
   padding: 8px 4px;
-}
-.rest-box h2 {
-  margin-bottom: 4px;
 }
 /* 図鑑から、引退カードをひらく（D119） */
 .album-list .card-link {
@@ -2125,44 +1966,7 @@ a.go {
 .guard-nudge .btns {
   margin: 12px 0 8px;
 }
-/* 親を選ぶ（血統。D128） */
-.parents-box .par-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 6px 0 10px;
-}
-.parents-box .chip.par {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  text-align: left;
-}
-.parents-box .chip.par .owner {
-  display: block;
-}
-/* 選んでいる親の1行と、一覧を開く「親を変える」（D308） */
-.parents-box .par-now {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
-  margin: 6px 0 8px;
-}
-/* 選んでいる親1羽の、絵と名前 */
-.parents-box .par-now-one {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.parents-box .par-more > summary {
-  list-style: none;
-  display: inline-block;
-  margin-bottom: 8px;
-}
-.parents-box .par-more > summary::-webkit-details-marker {
-  display: none;
-}
+/* 受けついだ家系の1行 */
 .season-duck .lineage {
   color: var(--cream);
 }
@@ -2207,97 +2011,7 @@ body.big #app .muted {
   color: var(--cream);
 }
 
-/* 出走表の短評（D141） */
-.form-note {
-  display: block;
-  font-size: 12px;
-  color: var(--yellow);
-}
-body.big #app .form-note {
-  font-size: 15px;
-}
-
-/* 今夜の番組（D141） */
-.tonight .tn-row {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  margin: 2px 0;
-}
-.tonight .tn-row b {
-  color: var(--yellow);
-  min-width: 3.2em;
-}
-.tonight .btns {
-  margin-top: 8px;
-}
-
-/* 血統表（D142） */
-.pedigree {
-  margin-top: 4px;
-}
-.pedigree summary {
-  cursor: pointer;
-  color: var(--sky);
-}
-.pd-grid {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px;
-  align-items: center;
-  margin-top: 4px;
-  font-size: 13px;
-}
-.pd {
-  background: var(--ink);
-  padding: 3px 6px;
-  border: 1px solid var(--dusk);
-}
-.pd.self {
-  color: var(--yellow);
-  writing-mode: horizontal-tb;
-}
-.pd-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  margin-bottom: 4px;
-}
-.pd.p1 {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.pd-l {
-  color: var(--stone);
-  font-size: 12px;
-  margin-left: auto;
-}
-.pd-g {
-  display: grid;
-  gap: 2px;
-}
-.pd.g {
-  font-size: 12px;
-  color: var(--cream);
-}
-.stud-tag {
-  margin-left: 4px;
-  font-size: 12px;
-}
-
-/* 一緒に見る部屋（D143） */
-.watch-new {
-  margin-top: 4px;
-}
-.watch-count {
-  font-size: 32px;
-  color: var(--yellow);
-  padding: 12px 0;
-}
-
-/* PWA（D148）: ホーム画面に置く欄と、通知の行 */
+/* PWA（D148）: ホーム画面に置く欄 */
 .install-box .install-head {
   display: flex;
   gap: 8px;
@@ -2312,16 +2026,6 @@ body.big #app .form-note {
   background: var(--night);
   color: var(--cream);
   box-shadow: inset 0 0 0 2px var(--ink);
-}
-.tonight .push-on {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-top: 8px;
-  color: var(--yellow);
-}
-.tonight [data-push-row] .btns {
-  margin-top: 6px;
 }
 
 /* 走るカモ（今日のカモとカモ小屋の引退したカモ。D154） */
@@ -2379,14 +2083,6 @@ body.big #app .form-note {
 .paddock[open] summary::before {
   content: '－ ';
 }
-/* 血統表の行（D157 のパドックの欄の行と同じ形が上書きしていたので、見た目を変えないよう残す） */
-.pd-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: 4px;
-}
 
 /* とくべつなエサ（D158） */
 .chip.special {
@@ -2431,41 +2127,6 @@ body.big #app .form-note {
   background: var(--sea);
   color: var(--white);
 }
-.going-bar {
-  margin-top: 6px;
-}
-
-/* pt で買う予想（D162） */
-.tickets .tk-part {
-  margin-top: 10px;
-  padding-top: 6px;
-  border-top: 2px solid var(--night);
-}
-/* 2連単・ワイドの番号のボタンは 44px 角・間 8px（指で押し間違えない大きさ。D175） */
-.tickets .tk-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
-  gap: 6px;
-}
-.tickets .chip.tk {
-  padding: 4px;
-  min-width: 0;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.tickets .chip.tk .lane {
-  width: 28px;
-  height: 28px;
-}
-.tickets .tk-buy {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: 6px;
-}
 
 /* 効き目の印と見通し（速・伸・気。D163） */
 .chip .fx {
@@ -2481,24 +2142,14 @@ body.big #app .form-note {
   font-style: normal;
   margin: 0 2px;
 }
-.chip .fx i.up,
-.outlook b.up {
+.chip .fx i.up {
   color: var(--leaf);
 }
-.chip .fx i.down,
-.outlook b.down {
+.chip .fx i.down {
   color: var(--rose);
 }
 .chip[aria-pressed='true'] .fx i {
   color: var(--ink);
-}
-.outlook {
-  margin: 8px 16px 0;
-  padding: 6px 10px;
-  border: 2px solid var(--stone);
-}
-.outlook:empty {
-  display: none;
 }
 /* 下の札の「効く」「読める」（上にはみ出す）が、この行の字にかぶらないように、下をあける（D259） */
 .fx-legend {
@@ -2664,37 +2315,10 @@ body.big #app .form-note {
 .entries .tac,
 .event-bar .ev-tag,
 .tag-legend .lg,
-.pd.g,
 .nav a {
   font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
   font-weight: 700;
   letter-spacing: 0;
-}
-/* 近走のマス（D175） */
-.pcells {
-  display: inline-flex;
-  gap: 2px;
-  margin-left: 6px;
-  vertical-align: middle;
-}
-.pcells .pc {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  font-style: normal;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  background: var(--stone);
-  color: var(--ink);
-}
-.pcells .pc.p1 {
-  background: var(--yellow);
-}
-.pcells .pc.p2 {
-  background: var(--cream);
 }
 /* 壊れにくさ（R9）: 通信中の印（右上）と、オフライン・新しい版の帯（画面の下） */
 .net-busy {
@@ -2764,19 +2388,7 @@ body:has(> .net-bar, > .crash) #app :is(.go-dock, .fb-dock, .race-btns) {
 .auto-pick ~ [data-field] details.paddock {
   display: none;
 }
-/* ベータの席（D184）と、ひとことの欄（D185） */
-.beta-bar {
-  margin: 8px 16px 0;
-  padding: 8px 12px;
-  text-align: center;
-  font-size: 16px;
-  background: var(--ink);
-  color: var(--yellow);
-  box-shadow: inset 0 0 0 2px var(--yellow);
-}
-.beta-full p {
-  margin: 8px 0;
-}
+/* 下の大きなボタン（リンクのとき） */
 .go-dock a.go {
   text-align: center;
   text-decoration: none;
@@ -3359,10 +2971,6 @@ main:has([data-ending]) ~ .kc-foot {
   gap: 4px;
   padding: 8px 0;
 }
-.ad-msg {
-  font-size: 18px;
-  color: var(--yellow);
-}
 
 /* 「ふれあう」の札の信頼のハート（D226。信頼は、ふれあうの効き目の1つとして見せる） */
 .chip-trust {
@@ -3627,31 +3235,6 @@ details.how-more[open] {
   overflow-wrap: anywhere;
 }
 
-/* 予想したレースの発走の知らせ（D261。ほかの画面にいるとき。画面の下の大きなボタンの上） */
-.race-start-toast {
-  position: fixed;
-  left: 50%;
-  translate: -50% 0;
-  bottom: calc(96px + env(safe-area-inset-bottom));
-  z-index: 70;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 220px;
-  padding: 8px 16px;
-  font: inherit;
-  font-size: 18px;
-  color: var(--ink);
-  background: var(--yellow);
-  border: 2px solid var(--ink);
-  cursor: pointer;
-  animation: ach-in 0.3s steps(3);
-}
-.push-box .btns {
-  margin-top: 0;
-}
-
 /* 図鑑の、前に見たときより後に出会ったカモ（D262） */
 .album-cell.new {
   position: relative;
@@ -3675,22 +3258,6 @@ details.how-more[open] {
 /* はしごの KAMO CUP（黄色の札）の小さな字「SG」は、墨色で読めるように（D264） */
 .how-ladder li.cup small {
   color: var(--ink);
-}
-
-/* 予想の画面のカモ柱（D267）: 戦績・近走・作戦と、コンピューターの見立て */
-.kamo-form {
-  display: block;
-  color: var(--cream);
-}
-.kamo-form .kf-head,
-.kamo-form .kf-fit {
-  display: block;
-}
-.kamo-form .kf-fit {
-  color: var(--sky);
-}
-.kamo-form .rp.win {
-  color: var(--yellow);
 }
 
 /* 自分の引退カードの一覧（D297） */
@@ -3719,26 +3286,6 @@ details.how-more[open] {
   margin: 4px 0;
   font-size: 14px;
   color: var(--cream);
-}
-
-/* 自分の予想の結果（D329）: 卵の画面の知らせと、予想の画面の「あなたの予想」 */
-.pick-news {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  inline-size: 100%;
-  text-align: start;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.pick-news-head {
-  font-weight: bold;
-}
-.my-picks-head {
-  margin: 12px 0 6px;
-  padding-inline: 8px;
-  font-size: 1.1em;
 }
 
 /* 結果の画面の「着順のわけ」（D392） */

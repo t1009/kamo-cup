@@ -2,14 +2,11 @@
  * カモのレース（src/core/duckrace.ts）のテスト。同じ種なら同じ結果になること、現役生活の進み方、やる気、決勝の賭け、見た目の部品などを確かめる。
  */
 import { describe, expect, it } from 'vitest';
-import { STARS, starAbility } from '../src/core/duckstars.ts';
 import partsJson from '../assets/kamo/parts.json';
 import framesJson from '../assets/kamo/frames.json';
 import { PALETTES } from '../src/generated/art.ts';
 import {
   badPlace,
-  genOf,
-  sexOf,
   SEASON_RACES,
   classIndex,
   RULES,
@@ -17,14 +14,11 @@ import {
   rulesFor,
   advance,
   careerScore,
-  crowdBets,
   feed,
   lookFor,
   lookParts,
   newCareer,
-  newspaperMarks,
   nextField,
-  parimutuelOdds,
   raceOptions,
   rarityAmong,
   revealLines,
@@ -350,24 +344,6 @@ describe('やる気', () => {
   });
 });
 
-describe('決勝の賭け', () => {
-  it('印の重いカモほど人気になり、倍率はパリミュチュエルで1倍以上', () => {
-    const marks = ['◎', '○', '▲', '△', '', ''];
-    const { stakes, counts } = crowdBets(marks, 7);
-    expect(counts.reduce((a, b) => a + b, 0)).toBe(300);
-    expect(stakes[0]!).toBeGreaterThan(stakes[5]!);
-    const odds = parimutuelOdds(stakes);
-    expect(odds.every((o) => o >= 1)).toBe(true);
-    expect(odds[5]!).toBeGreaterThan(odds[0]!);
-  });
-
-  it('新聞の印は4つだけ', () => {
-    const c = newCareer('2026-11-12', 'a');
-    const { field, option } = nextField(c, 'a', 'run');
-    expect(newspaperMarks(field, 3, option.course).filter(Boolean).sort()).toEqual(['△', '○', '◎', '▲'].sort());
-  });
-});
-
 describe('見た目の部品（1000種類）', () => {
   it('体の色10 × 頭の模様10 × かぶりもの10。どの組み合わせも作れる', () => {
     // かぶりものの10番からは、お店だけの着せ替え（D222）。生まれつきの見た目に出るのは先頭の10
@@ -423,31 +399,5 @@ describe('オス・メス（D127）', () => {
     expect([6, 7].map((p) => badPlace(p, 10))).toEqual([false, true]);
     expect(motivationAfterRace(0, 5, false, 10).m).toBe(0);
     expect(motivationAfterRace(0, 5, false, 6).m).toBe(-1);
-  });
-
-  it('記者の印: 自分のカモの印は、隠れた得意（区間の配分・持久力）によらない（D140）', () => {
-    const c = newCareer('2026-11-16', 'mark-key');
-    const base = nextField(c, 'mark-key', 'rest').field;
-    const me = base.findIndex((e) => e.isPlayer);
-    const sum = c.ability.run + c.ability.swim + c.ability.fly;
-    const skew = base.map((e, i) => (i === me ? { ...e, ability: { ...e.ability, run: sum - 2, swim: 1, fly: 1, stamina: 10 } } : e));
-    for (const course of COURSES) expect(newspaperMarks(skew, 77, course)).toEqual(newspaperMarks(base, 77, course));
-  });
-
-  it('名物のカモ（D144）: オスで、区間の得意は平ら・気質なし。種カモにしても何も受け継がない（親なしと同じ卵）', () => {
-    for (const st of STARS) {
-      expect(sexOf(st.look)).toBe('m');
-      const a = starAbility(st);
-      expect(a.run).toBe(a.swim);
-      expect(a.swim).toBe(a.fly);
-      expect([a.weight, a.temper, a.wits, a.grit]).toEqual([0, 0, 0, 0]);
-    }
-    const sire = { id: STARS[0]!.id, name: STARS[0]!.name, look: STARS[0]!.look, gen: 1 };
-    for (const key of ['s1', 's2', 's3']) {
-      const plain = newCareer('2026-11-16', key);
-      const child = newCareer('2026-11-16', key, 0, { sire });
-      expect(child.ability).toEqual(plain.ability);
-      expect(genOf({ sire })).toBe(2);
-    }
   });
 });

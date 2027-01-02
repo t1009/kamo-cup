@@ -3,18 +3,7 @@
  * 決まりの版3（2026-11-23 の卵）から。版2までの出走表と印は前のまま（前の予想の払い戻しを変えない）。
  */
 import { describe, expect, it } from 'vitest';
-import {
-  careerRecord,
-  makeAbility,
-  newCareer,
-  newspaperMarks,
-  nextField,
-  rng,
-  type Career,
-  type Entrant,
-  type RaceRecord,
-  type Rival,
-} from '../src/core/duckrace.ts';
+import { careerRecord, makeAbility, newCareer, nextField, rng, type Career, type RaceRecord, type Rival } from '../src/core/duckrace.ts';
 
 /** L に上がったカモ（未勝利を3戦目で勝った）。 */
 function inL(date: string, key: string): Career {
@@ -57,35 +46,6 @@ describe('出走表の戦績（D240）', () => {
     const ghosts = field.filter((e) => e.owner === 'となりのたぬき');
     expect(ghosts[0]!.record).toEqual(rec);
     expect(ghosts[1]!.record!.wins).toBeGreaterThanOrEqual(1);
-  });
-});
-
-describe('戦績に合ったオッズ（D240）', () => {
-  it('同じ能力なら、戦績のよいカモのほうが、よい印（◎）をもらいやすい', () => {
-    const a = makeAbility(rng(7), 0);
-    const duck = (lane: number, runs: number, wins: number): Entrant => ({
-      name: `k${lane}`,
-      lane,
-      ability: a,
-      cond: 0,
-      look: lane,
-      record: { runs, wins, main: null },
-    });
-    let good = 0;
-    let bad = 0;
-    for (let s = 1; s <= 300; s++) {
-      const marks = newspaperMarks([duck(1, 8, 5), duck(2, 8, 0), duck(3, 4, 1), duck(4, 4, 1)], s);
-      if (marks[0] === '◎') good++;
-      if (marks[1] === '◎') bad++;
-    }
-    expect(good).toBeGreaterThan(bad * 2);
-  });
-
-  it('戦績のない出走表（版2まで）の印は、前と同じ', () => {
-    const a = makeAbility(rng(7), 0);
-    const plain: Entrant[] = [1, 2, 3, 4].map((lane) => ({ name: `k${lane}`, lane, ability: a, cond: 0, look: lane }));
-    // 戦績なしなら、戦績の分の乱数も引かない（同じ種で同じ印）
-    expect(newspaperMarks(plain, 5)).toEqual(newspaperMarks(plain, 5));
   });
 });
 

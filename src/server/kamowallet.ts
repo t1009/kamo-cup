@@ -1,7 +1,6 @@
 /**
  * KAMO CUP の pt の出し入れ（D103）。pt は帳面（kamo_pt_log）の合計で、同じ種類・同じ番号の記帳は1回だけ（二重に足さない）。
- * 入るもの: 引退（賞金＋今日の卵は珍しさ pt）、今夜の予想レースの的中（100pt × 締切のときの倍率）、シェアのリンクから来た人が遊んだお礼（kamoinvite.ts）、
- * 毎時の予想レース（20pt × 倍率）と昼の KAMO CUP（SG）（100pt × 倍率）の的中（D217。kamopick.ts）。
+ * 入るもの: 引退（賞金＋今日の卵は珍しさ pt）、シェアのリンクから来た人が遊んだお礼（kamoinvite.ts）、「みんなで予想」の的中（kamoroom.ts）。
  * 出るもの: pt 専用の飾り（カードの枠・舞台の背景）と、着せ替えのかぶりもの（D214。絵が変わるだけ）。
  * pt は売らない・換金しない・ほかの人に渡せない。予想そのものは無料（外れても減らない）。
  */
@@ -9,11 +8,6 @@ import type { GameCtx } from './ctx.ts';
 import { GameError } from './ctx.ts';
 import { DECOS, hatOfDeco, type DecoSlot } from '../core/duckshop.ts';
 import { dressedLook } from '../core/duckrace.ts';
-import { CUP_PICK_PT } from '../core/duckcup.ts';
-import { DAY_MS, ISO_DATE_LEN } from './time.ts';
-
-/** 決勝の的中を見に行く日数（それより前の予想は、もう足さない）。 */
-const SETTLE_DAYS = 14;
 
 export interface WalletView {
   pt: number;
@@ -88,34 +82,6 @@ export async function equipOf(ctx: GameCtx, playerId: string): Promise<Partial<R
  */
 export async function dressFor(ctx: GameCtx, playerId: string, look: number): Promise<number> {
   return dressedLook(look, hatOfDeco((await equipOf(ctx, playerId)).hat));
-}
-
-/**
- * 締切の過ぎた今夜の予想レースの予想のうち、まだ足していない的中を足す。
- * 予想の帳面は kamo_bet、pt の記帳の種類は final。
- * @param resultOf その日の1着の枠と倍率（枠番の順）を返す（kamocup.ts の getMain から）
- */
-export async function settleFinals(
-  ctx: GameCtx,
-  playerId: string,
-  today: string,
-  resultOf: (date: string) => Promise<{ closed: boolean; winnerLane: number | null; odds: number[] }>,
-): Promise<void> {
-  const from = new Date(Date.parse(`${today}T00:00:00Z`) - SETTLE_DAYS * DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
-  const bets = await ctx.db.all<{ date: string; lane: number }>(
-    `SELECT b.date, b.lane FROM kamo_bet b WHERE b.player_id = ? AND b.date >= ?
-     AND NOT EXISTS (SELECT 1 FROM kamo_pt_log l WHERE l.player_id = b.player_id AND l.kind = 'final' AND l.ref = b.date)`,
-    playerId,
-    from,
-  );
-  for (const b of bets) {
-    const res = await resultOf(b.date);
-    if (!res.closed || res.winnerLane === null) continue;
-    // 外れも0で記帳して、次から見に行かない
-    const won = b.lane === res.winnerLane;
-    // 倍率は枠番の順（みんなのカモの夜も、人のカモの夜も、1枠から。D125）
-    await credit(ctx, playerId, 'final', b.date, won ? Math.floor(CUP_PICK_PT * (res.odds[b.lane - 1] ?? 1)) : 0, won ? `${b.lane}` : null);
-  }
 }
 
 /** 財布（pt・持っている飾り・つけている飾り・最近の出し入れ）。 */

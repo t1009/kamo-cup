@@ -1,12 +1,13 @@
 /**
- * 次の日も来る理由の e2e（D387）: 引退したあとに「明日、このカモの子の卵が届く」と伝え、次の日の卵の画面のいちばん上に、だれの子かを出す。
+ * 次の日も来る理由の e2e（D387）: 途中でやめる人に「明日、このカモの卵が巣に入る」と伝え、次の日の卵の画面のいちばん上に、だれが残した卵かを出す。
  * 画面の説明の ON/OFF（D230）も、戻ってきた人の卵の画面で確かめる（kamo-flow.ts から分けた）。
  */
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { answerQuiz, sayGoodbye } from './farewell.ts';
 import { hatch } from './first-visit.ts';
-import { BASE, launchBrowser, menuClick, noOverflow, say, toNextMorning } from './kit.ts';
+import { BASE, launchBrowser, menuClick, noOverflow, runFrom, say, toNextMorning } from './kit.ts';
+import { toCards } from './plan19.ts';
 
 /** 見本の画像を撮る（置き場所の E2E_SHOTS を渡したときだけ）。 */
 async function shot(page: Page, name: string): Promise<void> {
@@ -14,21 +15,11 @@ async function shot(page: Page, name: string): Promise<void> {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}-${width}.png`, fullPage: true });
 }
 
-/** 引退したあとの画面（引退カード・今日のカモ）に、明日の卵の欄がある。 */
-export async function tomorrowNotice(page: Page, where: string): Promise<void> {
-  const text = (await page.textContent('[data-tomorrow]')) ?? '';
-  assert.match(text, /明日の0時、.+の子の卵が届きます/, `${where}: 明日の卵の知らせがない`);
-  assert.match(text, /明日も走ると、連続2日/, `${where}: 明日も走ると連続何日かがない`);
-  await shot(page, `tomorrow-${where}`);
-}
-
-/** 次の日の卵の画面: 見出しのすぐ下・卵の上に、だれの子が生まれるかを出す。 */
-export async function childEgg(page: Page): Promise<void> {
-  await page.waitForFunction(() => (document.querySelector('[data-egg-child]')?.textContent ?? '').includes('の子が生まれます'));
-  const child = (await page.locator('[data-egg-child]').boundingBox())!;
-  const button = (await page.locator('[data-crack]').boundingBox())!;
-  assert.ok(child.y < button.y, 'だれの子かが、「卵を割る」のボタンより下にある');
-  await shot(page, 'child-egg');
+/** レースをとばして結果の画面へ。「明日の卵」の1行が lines 個あるか確かめる。 */
+async function toLine(page: Page, lines: number): Promise<void> {
+  await page.click('[data-skip]', { timeout: 30_000 });
+  await page.waitForSelector('[data-next]', { timeout: 15_000 });
+  assert.equal(await page.locator('[data-tomorrow-line]').count(), lines, '結果の「明日の卵」の1行の数がちがう');
 }
 
 /** 1戦だけ走って、2戦目の結果まで（ここでやめる人のまね）。 */
@@ -38,25 +29,19 @@ async function quitAfterTwo(page: Page): Promise<void> {
   await hatch(page);
   await page.fill('[data-name]', 'オヤガモ');
   await page.click('[data-go]');
-  for (let race = 1; race <= 2; race++) {
-    await page.click('[data-auto]', { timeout: 20_000 });
-    await page.click('[data-skip]', { timeout: 30_000 });
-    await page.waitForSelector('[data-next]', { timeout: 15_000 });
-    // 1戦目の結果には足さない（はじめての人の画面を増やさない）。2戦目の結果から、やめても明日の卵が届くことを伝える
-    assert.equal(await page.locator('[data-tomorrow-line]').count(), race === 1 ? 0 : 1, `${race}戦目の結果の「明日の卵」の1行がちがう`);
-    if (race === 1) {
-      await page.click('[data-next]');
-      // デビュー勝ちのときだけ、「勝ち上がり」の画面が間に入る
-      await page.waitForSelector('[data-auto]:visible, [data-go]:visible', { timeout: 20_000 });
-      if (await page.isVisible('[data-go]')) await page.click('[data-go]');
-    }
-  }
-  assert.match((await page.textContent('[data-tomorrow-line]')) ?? '', /オヤガモの子の卵が届きます/);
+  await page.click('[data-auto]', { timeout: 20_000 });
+  await toLine(page, 0);
+  await toCards(page);
+  await page.click('[data-plan="win"]');
+  await runFrom(page, 'middle');
+  // 1戦目の結果には足さない（はじめての人の画面を増やさない）。2戦目の結果から、やめても明日の卵が届くことを伝える
+  await toLine(page, 1);
+  assert.match((await page.textContent('[data-tomorrow-line]')) ?? '', /明日の0時にオヤガモの卵が巣に入ります/);
   await shot(page, 'quit-result');
 }
 
 /**
- * 途中でやめた人の、次の朝（D387）: 引退と読み当てではなく、子の卵から始まる。昨日のカモは1行で、読み当てはしたい人だけがそこから。
+ * 途中でやめた人の、次の朝（D387）: 引退と読み当てではなく、やめたカモが残した卵から始まる。時計が巣の卵の日（版25から）まで進んだあとに流す。昨日のカモは1行で、読み当てはしたい人だけがそこから。
  */
 export async function quitMorningFlow(width: number): Promise<void> {
   const browser = await launchBrowser();
@@ -67,10 +52,14 @@ export async function quitMorningFlow(width: number): Promise<void> {
   await toNextMorning();
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('[data-egg]', { timeout: 30_000 });
-  await childEgg(page);
-  assert.match((await page.textContent('[data-egg-child]')) ?? '', /オヤガモの子/);
+  // だれが残した卵かを、「卵を割る」のボタンより上に出す
+  await page.waitForFunction(() => (document.querySelector('[data-egg-child]')?.textContent ?? '').includes('オヤガモが残した'));
+  const child = (await page.locator('[data-egg-child]').boundingBox())!;
+  const button = (await page.locator('[data-crack]').boundingBox())!;
+  assert.ok(child.y < button.y, 'だれが残した卵かが、「卵を割る」のボタンより下にある');
+  await shot(page, 'child-egg');
   assert.match((await page.textContent('[data-yesterday]')) ?? '', /昨日のオヤガモは2戦で引退/, '昨日のカモの引退が、1行で出ない');
-  await noOverflow(page, `子の卵の朝（${width}px）`);
+  await noOverflow(page, `残した卵の朝（${width}px）`);
   // 開き直しても、読み当てはまだできる
   await page.reload();
   await page.click('[data-read-later]', { timeout: 30_000 });
@@ -82,7 +71,7 @@ export async function quitMorningFlow(width: number): Promise<void> {
   assert.equal(await page.locator('[data-yesterday]').count(), 0, '読み当てをしたのに、昨日のカモの1行が残っている');
   assert.deepEqual(errors, [], `画面のエラー: ${errors.join(' / ')}`);
   await browser.close();
-  say(`${width}px: 途中でやめた人の次の朝は、子の卵から始まる。読み当ては、あとからできる（D387）`);
+  say(`${width}px: 途中でやめた人の次の朝は、そのカモが残した卵から始まる。読み当ては、あとからできる（D387）`);
 }
 
 /** 画面の説明（D230）: はじめは ON で、画面ごとに「ここで何をするか」を1行。上の帯のボタンで OFF にでき、開き直しても覚えている。 */

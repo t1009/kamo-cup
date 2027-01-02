@@ -97,7 +97,7 @@ import type { Clues } from './duckmemo.ts';
 
 import { weekEvent } from './duckevent.ts';
 import { TICKS_PER_SEC, clockTable } from './duckclock.ts';
-import { COURSES, SECTIONS, boundaries, courseById, courseLength, coursesFor, eventCourse, kamoCupCoursesFor, kindAt, paceLength } from './duckcourse.ts';
+import { SECTIONS, boundaries, courseById, courseLength, coursesFor, eventCourse, kamoCupCoursesFor, kindAt, paceLength } from './duckcourse.ts';
 import type { Course, Section } from './duckcourse.ts';
 import { QUIRKS, QUIRK_NAME, type Quirk } from './duckquirk.ts';
 import {
@@ -164,13 +164,13 @@ export function cpuTactic(rules: number, x: number): Tactic {
 }
 
 /**
- * 版3の作戦を、前の3つの作戦に読みかえる（D245）。版1の計算で走らせるレース（毎時の予想レースなど）と、版2までのレースに入ったときに使う。
+ * 版3の作戦を、前の3つの作戦に読みかえる（D245）。版2までのレースに入ったときに使う。
  * 大逃げ・逃げは先行、追い込みは差し。
  */
 export function legacyTactic(t: Tactic): Tactic {
   return t === 'oonige' || t === 'nige' ? 'senko' : t === 'oikomi' ? 'sashi' : t;
 }
-/** 版1の計算で走らせるレース（毎時の予想レース・昼と夜の KAMO CUP の組・前の夜の決勝）の決まりの版（作戦は前の3つ）。 */
+/** 作戦が前の3つのころのレースを走らせるときの、決まりの版。 */
 export const LEGACY_SIM_RULES = 1;
 
 /** 区間の適性の上限（適性は 1〜10。調教や勝ち上がりで伸びても、ここで止まる）。 */
@@ -393,7 +393,7 @@ export type Going = 'ryo' | 'yayaomo' | 'omo';
 export const GOING_LABEL: Record<Going, string> = { ryo: '良', yayaomo: 'やや重', omo: '重' };
 export const GOING_NOTE: Record<Going, string> = { ryo: 'ふつうのコース', yayaomo: '陸が少しぬかるみ、水は少し増水', omo: '陸がぬかるみ、水は増水' };
 
-/** その晩の KAMO CUP の天気（src/core/duckcup.ts の cupOption と同じ引き方）。 */
+/** その晩の天気（次の日のコースの状態を決める）。種の文字と、1回めの乱数を捨てるのは、前にあった毎晩21時の KAMO CUP の天気と同じ引き方（D161）。 */
 export function nightWeather(date: string): Weather {
   const r = rng(hashSeed(`cup:${date}`));
   r();
@@ -485,7 +485,6 @@ const SEED_SALT = {
   traitHint: 0x27d4eb2d,
   fieldName: 0x5bd1e995,
   fieldExtra: 0x2545f491,
-  finalOwner: 0x1b873593,
   traitChoices: 0x6c8e9cf5,
   obstacle: 0x7f4a7c15,
   tacticWits: 0x2f6b1d93,
@@ -613,7 +612,7 @@ function pickFav(r: () => number, apt: number[]): BaseFood {
 
 /**
  * 卵の区間の重みの下限（D122）。卵が一羽ずつになったので、とがった卵（例 9・3・3）が苦手な区間で大きく遅れて損をしないように 0.2 → 0.6。
- * 区間の差が6以上の卵は 28% → 1%、平らな卵ととがった卵の G1 の差は 12 ポイント → 4 ポイントほど（scripts/duck-skill.ts）。CPU の相手は 0.2 のまま。
+ * 区間の差が6以上の卵は 28% → 1%、平らな卵ととがった卵の G1 の差は 12 ポイント → 4 ポイントほど。CPU の相手は 0.2 のまま。
  */
 export const EGG_FLOOR = 0.6;
 
@@ -722,26 +721,23 @@ const TACTIC_SCALE_V5 = 0.3;
 /**
  * 作戦の位置どりを見せる決まりの版（D319。持ち主の「戦略によって動きが全く見えなくなった」）。版5・版6は、作戦の速さの差まで 0.3 倍に縮めて頭打ちにしていたので、
  * 大逃げも追い込みも同じところ（±2m）を走っていた。版7は、前半で作戦どおりの位置（大逃げは前・追い込みは後ろ）へ動き、直線でもとにもどる足し引きを、差を縮めたあとに足す。
- * 足し引きの合計はゼロなので、勝ち負けのつり合いは版6のまま。予想レースなどは 11/26 0時から。
+ * 足し引きの合計はゼロなので、勝ち負けのつり合いは版6のまま。
  */
 const TACTIC_SHAPE_RULES = 7;
-const TACTIC_SHAPE_FROM_MS = Date.parse('2026-11-26T00:00:00+09:00');
 /**
  * レースのペースの版（D327。持ち主の「レースの展開のアヤ。ペースによって勝ち負けが影響したり。逆もしかり。ペース配分的なところも」）。
  * 版7は、作戦の位置どりをゴールで 0 にもどしていたので、85% が写真判定で、前に行くカモの数で勝つ作戦が変わらなかった（docs/reviews/race-2026-11-26）。
- * 版8は、1レースに1つペース（スロー・平均・ハイ）を決め、直線で作戦の位置がどれだけ残るかをペースで変える。予想レースなどは 11/27 0時から。
+ * 版8は、1レースに1つペース（スロー・平均・ハイ）を決め、直線で作戦の位置がどれだけ残るかをペースで変える。
  */
 export const PACE_RULES = 8;
-const PACE_FROM_MS = Date.parse('2026-11-27T00:00:00+09:00');
 /**
  * 苦手を鍛える意味（版9。D331。持ち主の「得意じゃないものに関しても調教する重要性みたいなのがこのゲームであるといい」）。
  * 適性が below より低い区間では、1 低いごとに 1 tick に per m 余計に遅れる（cap 低い分まで。速さの差を縮める計算のあとに引くので、見える）。
  * 苦手な区間ほど、調教で残る伸びが大きい（1 低いごとに growPer 倍ずつ足す）。
  */
 export const WEAK = { below: 4, per: 0.03, cap: 2, growPer: 0.25, talk: 2 } as const;
-/** 苦手を鍛える意味が入る決まりの版と、予想レースなどで入る時刻（D331）。 */
+/** 苦手を鍛える意味が入る決まりの版（D331）。 */
 export const WEAK_RULES = 9;
-const WEAK_FROM_MS = Date.parse('2026-11-28T00:00:00+09:00');
 /**
  * ペースの決め方（D327）: 前に行く作戦の重み（weight）の合計に、コースの長さ（lenCenter m より lenStep m 短いごとに ＋lenPer。短いコースは全員が最初から飛ばすので速く、長いコースは落ち着く）と、
  * 運（± spread ÷ 2）を足し、slow 未満ならスロー、high 以上ならハイ。予想ペース（出走前に見せる）は運を足さない。
@@ -848,18 +844,6 @@ function paceOf(pressure: number): Pace {
 }
 
 /**
- * その時刻に走るレース（版1で走る予想レース・KAMO CUP・夜のレース）の、作戦の位置どりの版（D319・D327）。
- * 0 は位置どりなし（11/25 まで）、7 は版7の位置どり（11/26）、8 はペースつき（11/27）、9 は苦手の遅れつき（11/28 から。D331）。
- */
-export function raceTacticAt(ms: number): number {
-  return ms >= WEAK_FROM_MS ? WEAK_RULES : ms >= PACE_FROM_MS ? PACE_RULES : ms >= TACTIC_SHAPE_FROM_MS ? TACTIC_SHAPE_RULES : 0;
-}
-
-/** その日（YYYY-MM-DD）の KAMO CUP・夜のレースの、作戦の位置どりの版（D319・D327。その日の0時で決める）。 */
-export function raceTacticOn(date: string): number {
-  return raceTacticAt(Date.parse(`${date}T00:00:00+09:00`));
-}
-/**
  * カモどうしの速さの差そのものを縮める決まりの版（D287。持ち主の「m が長すぎる。競馬でも50m差はそうそう起こらない」）。
  * 300m のレースで、走っている途中の先頭から最後方までが中央 75m（版5の D278 のあと）〜110m（版3）開いていた。
  */
@@ -872,31 +856,9 @@ const GAP_SCALE_V5 = 0.3;
  * 小さい差はほぼそのまま、大きく離れた能力ほど差が伸びない。1 tick あたり cap m より大きくは離れない。
  */
 const SPEED_GAP_CAP = 0.06;
-/** 頭打ちが入る決まりの版（D306。11/25 の卵から）と、予想レース・KAMO CUP・夜のレースで入る時刻（日本時間 11/25 0時）。 */
+/** 頭打ちが入る決まりの版（D306。11/25 の卵から）。 */
 const SPEED_CAP_RULES = 6;
-const SPEED_CAP_FROM_MS = Date.parse('2026-11-25T00:00:00+09:00');
 
-/** その時刻に走るレース（版1で走る予想レース・KAMO CUP・夜のレース）で、速さの差を頭打ちにするか（D306）。 */
-export function raceCapAt(ms: number): boolean {
-  return ms >= SPEED_CAP_FROM_MS;
-}
-
-/** その日（YYYY-MM-DD）の KAMO CUP・夜のレースで、速さの差を頭打ちにするか（D306。その日の0時で決める）。 */
-export function raceCapOn(date: string): boolean {
-  return raceCapAt(Date.parse(`${date}T00:00:00+09:00`));
-}
-/** 予想レース（毎時・SG）・KAMO CUP・夜のレースの開きを縮めはじめる時刻（D289。日本時間 2026-11-24 0時。それより前のレースは前のまま再現する）。 */
-const REAL_GAP_FROM_MS = Date.parse('2026-11-24T00:00:00+09:00');
-
-/** その時刻に走るレース（版1で走る予想レース・KAMO CUP・夜のレース）の、開きを縮める倍率（D289）。サーバーと画面で同じものを使う。 */
-export function raceGapAt(ms: number): number {
-  return ms >= REAL_GAP_FROM_MS ? GAP_SCALE_V5 : 1;
-}
-
-/** その日（YYYY-MM-DD）の KAMO CUP・夜のレースの、開きを縮める倍率（D289。その日の0時で決める）。 */
-export function raceGapOn(date: string): number {
-  return raceGapAt(Date.parse(`${date}T00:00:00+09:00`));
-}
 /** 脚質の向き（D234）1あたり、直線での速さの足し引き（向きは -2〜+2）。 */
 export const STYLE_FIT_PER = 0.06;
 /** 追いこみの性格が、追い込み・差しの向きに足す分。 */
@@ -1914,71 +1876,10 @@ export function simulateRace(
   };
 }
 
-// ---------------------------------------------------------------- 新聞の印と、決勝の賭け
+// ---------------------------------------------------------------- みんなの予想（部屋）の倍率
 
-/** 新聞の見積もり: 持久力1あたりの点（stamina）、記者の読み違いの幅（noise）、自分のカモを見るときの持久力（卵の平均 playerStamina）。 */
-const PAPER = { stamina: 0.4, noise: 6, playerStamina: 5.5 } as const;
-/** 印の点に足す戦績の重み（D240。勝ちの割合（(勝ち+1)/(戦数+2)）にかける）。 */
-const PAPER_RECORD = 8;
-
-/**
- * 新聞の印（◎○▲△）。コースに合わせた能力の見積もりに、記者の読み違い（乱れ）を足して順位を付ける。くせと得意な天気は知らない。
- */
-export function newspaperMarks(entrants: readonly Entrant[], seed: number, course: Course = COURSES[0]!): string[] {
-  const r = rng(seed);
-  // 自分のカモ（isPlayer）は、隠れた得意を印から読めないように、区間の合計を3つに等しく分けた平らな能力で見る（持久力も卵の平均。D140）
-  const view = (e: Entrant): Pick<Ability, 'run' | 'swim' | 'fly' | 'stamina'> => {
-    if (!e.isPlayer) return e.ability;
-    const avg = (e.ability.run + e.ability.swim + e.ability.fly) / SECTIONS.length;
-    return { run: avg, swim: avg, fly: avg, stamina: PAPER.playerStamina };
-  };
-  const score = entrants.map((e) => {
-    const a = view(e);
-    // 戦績のある出走表（版3。D240）は、勝ちの割合のよいカモほど点が高い（見物人も戦績を見て賭ける）
-    const form = e.record ? (PAPER_RECORD * (e.record.wins + 1)) / (e.record.runs + 2) : 0;
-    return course.segments.reduce((s, g) => s + a[g.kind] * (g.len / 100), 0) + a.stamina * PAPER.stamina + form + (r() - RAND_CENTER) * PAPER.noise;
-  });
-  const idx = [...score.keys()].sort((a, b) => score[b]! - score[a]!);
-  const marks = new Array<string>(entrants.length).fill('');
-  ['◎', '○', '▲', '△'].forEach((m, k) => (marks[idx[k]!] = m));
-  return marks;
-}
-
-/** 呼び水（運営が各カモに置く pt）。 */
-export const FINAL_SEED = 100;
-
-/**
- * 見物人の賭け方: 印ごとの人気の重み（markWeight）と印なしの重み（noMark）、
- * ひとりずつの気分のぶれ（重みに whimBase ＋ 0〜1 をかける）、賭ける pt（stakeUnit の 1〜stakeSteps 倍）。
- */
-const CROWD: { markWeight: Partial<Record<string, number>>; noMark: number; whimBase: number; stakeUnit: number; stakeSteps: number } = {
-  markWeight: { '◎': 40, '○': 24, '▲': 14, '△': 9 },
-  noMark: 4,
-  whimBase: 0.5,
-  stakeUnit: 10,
-  stakeSteps: 10,
-};
-
-/**
- * 見物人の賭け（試作では仮の300人。本番は実際の参加者）。印の重いカモほど人気になる。
- * @returns カモごとの賭けた pt と人数
- */
-export function crowdBets(marks: readonly string[], seed: number, people = 300): { stakes: number[]; counts: number[] } {
-  const r = rng(seed);
-  const weight = marks.map((m) => CROWD.markWeight[m] ?? CROWD.noMark);
-  const stakes = new Array<number>(marks.length).fill(0);
-  const counts = new Array<number>(marks.length).fill(0);
-  for (let p = 0; p < people; p++) {
-    const w = weight.map((x) => x * (CROWD.whimBase + r()));
-    const total = w.reduce((a, b) => a + b, 0);
-    let x = r() * total;
-    let pick = 0;
-    while (x > w[pick]! && pick < w.length - 1) x -= w[pick++]!;
-    stakes[pick]! += CROWD.stakeUnit * (1 + Math.floor(r() * CROWD.stakeSteps));
-    counts[pick]! += 1;
-  }
-  return { stakes, counts };
-}
+/** 呼び水（どの選択肢にも、はじめから置いておく pt）。 */
+const FINAL_SEED = 100;
 
 /** 倍率を 0.1 倍で丸めるための数。 */
 const ODDS_ROUND = 10;
@@ -2712,7 +2613,7 @@ export function motivationAfterRace(m: Motivation, place: number, stageUp: boole
 /**
  * 段階ごとの相手の強さ（makeAbility の level）。
  * D124: 未勝利のまま引退を減らす（持ち主の「未勝利のまま引退はもっと減ったほうがいい」）。未勝利戦 0.95 → 0.72 で、でたらめでも未勝利脱出 55% → 77%。
- * 上がる人が増えた分、L から上を少し強くして、G1 と優勝の珍しさはそのまま（読みきった人の優勝 10% ほど、でたらめ 1% ほど。scripts/duck-skill.ts）。
+ * 上がる人が増えた分、L から上を少し強くして、G1 と優勝の珍しさはそのまま（読みきった人の優勝 10% ほど、でたらめ 1% ほど）。
  * D126: 重賞を8羽・G1 を10羽にした分、重賞と G1 の相手を少し弱くして、G1 と優勝の割合を戻した（G3 1.55 → 1.47、G2 1.85 → 1.77、G1 2.65 → 2.45）。
  */
 export const OPPONENT_LEVEL: Record<Exclude<Stage, 'retired'>, number> = { maiden: 0.72, yosen: 1.35, junkessho: 1.47, g2: 1.77, kessho: 2.45 };
@@ -3061,31 +2962,6 @@ export function nextField(
     for (const e of field) e.swing = (sw() + sw() + sw() - SWING_CENTER) * 2 * DAY_SWING;
   }
   return { field, option: opt };
-}
-
-/** みんなのカモの予想レースの頭数（予想の枠は1〜6）。 */
-const FINAL_FIELD = 6;
-
-/**
- * 今夜の予想レース（みんなのカモ）。日付だけで決まり、その日の全員が同じレースを予想して見られる。
- * 未勝利で終わった人も、いちばんの見せ場（決勝と賭け）に参加できるようにするため。本番では、その日の勝ち上がりのカモで組む。
- */
-export function dailyFinal(date: string): { field: Entrant[]; option: RaceOption } {
-  const key = `final:${date}`;
-  const c: Career = { ...newCareer(date, key), stage: 'kessho' };
-  const option = raceOptions(c, key)[0]!;
-  // みんなのカモの予想レースは6羽のまま（予想の枠は1〜6）
-  const { field } = nextField(c, key, 'rest', option, 0, 'jizai', [], FINAL_FIELD);
-  const r = rng(option.seed ^ SEED_SALT.finalOwner);
-  const owner = () => OWNER_PREFIX[Math.floor(r() * OWNER_PREFIX.length)]! + OWNER_CORE[Math.floor(r() * OWNER_CORE.length)]!;
-  return {
-    option,
-    field: field.map((e) => {
-      // 自分の席だった1羽も、決勝の強さのほかの人のカモにする
-      if (!e.isPlayer) return e.owner ? e : { ...e, owner: owner() };
-      return { ...e, isPlayer: false, ability: makeAbility(r, OPPONENT_LEVEL.kessho), owner: owner(), tactic: legacyTactic(cpuTactic(rulesOf(c), r())) };
-    }),
-  };
 }
 
 /** 出走表を作って1回だけ走らせ、出走表・結果・自分の枠・着順を返す（テスト・試算用。記録は進めない）。 */

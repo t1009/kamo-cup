@@ -81,7 +81,7 @@ export default tseslint.config(
     rules: { 'max-lines': 'off' },
   },
   {
-    // 録画の道具（scripts）は、決まった秒数を撮るために、わざと決まった時間だけ待つ（テストの「待ち」とはちがう）
+    // 画面を撮る道具（scripts）は、動きの途中を撮るために、わざと決まった時間だけ待つ（テストの「待ち」とはちがう）
     files: ['scripts/**/*.ts'],
     rules: { 'sonarjs/no-fixed-wait-in-tests': 'off' },
   },

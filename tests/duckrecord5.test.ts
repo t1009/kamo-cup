@@ -4,8 +4,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import { cpuRecord, makeAbility, rng, type Stage } from '../src/core/duckrace.ts';
-import { fillMain } from '../src/server/kamocup.ts';
-import { makeCtx } from './helpers.ts';
 
 /** その格の CPU の戦績を、能力を変えて n 羽ぶん。 */
 const records = (stage: Stage, rules: number, n = 300) =>
@@ -27,35 +25,5 @@ describe('CPU のライバルの戦績（D292・版5）', () => {
 
   it('版4までは前のまま', () => {
     expect(records('yosen', 4).some((r) => r.wins > 2)).toBe(true);
-  });
-});
-
-describe('KAMO CUP の人が足りない枠（D292・版5）', () => {
-  it('ほかの人のカモは、G1 を勝ったカモだけ（版4の日は前のまま、G1・G2 を走ったカモ）', async () => {
-    const { ctx } = makeCtx('2026-11-25T10:00:00+09:00');
-    const add = (owner: string, name: string, main: Stage | null) =>
-      ctx.db.run(
-        'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
-        '2026-11-22',
-        'kessho',
-        owner,
-        JSON.stringify({
-          name,
-          look: 1,
-          ability: makeAbility(rng(1), 2),
-          cond: 0,
-          tactic: 'jizai',
-          owner: 'たぬき',
-          record: { runs: 6, wins: 3, main: main ? { stage: main } : null },
-        }),
-        '2026-11-22T03:00:00.000Z',
-      );
-    await add('a', 'ジーワン', 'kessho');
-    await add('b', 'ジュウショウ', 'junkessho');
-    const v5 = (await fillMain(ctx, '2026-11-25', [], 4, 1)).map((e) => e.name);
-    expect(v5).toContain('ジーワン');
-    expect(v5).not.toContain('ジュウショウ');
-    const v4 = (await fillMain(ctx, '2026-11-23', [], 4, 1)).map((e) => e.name);
-    expect(v4).toContain('ジュウショウ');
   });
 });

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import wordsJson from '../content/words.json';
 import { checkDuckName } from '../src/core/duckname.ts';
 import { DUCK_NAMES, DUCK_NAMES_V1, MORE_NAMES_FROM, OWNER_CORE, OWNER_PREFIX, duckNamesFor } from '../src/core/ducknames.ts';
-import { STARS } from '../src/core/duckstars.ts';
+import { STARS } from '../src/core/ducknames.ts';
 import { newCareer, nextField, ownerNickname } from '../src/core/duckrace.ts';
 import { missingChars } from '../src/pixel/text.ts';
 

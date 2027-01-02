@@ -8,9 +8,9 @@ import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { makeCtx } from './helpers.ts';
 import type { TurnChoice } from '../src/core/duckturn.ts';
-import { careerScore, lookParts, newCareer, type Rival } from '../src/core/duckrace.ts';
+import { careerScore, dressedLook, lookParts, makeAbility, newCareer, rng, type Rival } from '../src/core/duckrace.ts';
 import { credit } from '../src/server/kamowallet.ts';
-import { cardDataOf, replayRun, type PublicRun } from '../src/server/kamo.ts';
+import { cardDataOf, recordRaces, replayRun, type PublicRun } from '../src/server/kamo.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -123,5 +123,18 @@ describe('着せ替え（かぶりもの）', () => {
     expect(d.answer?.strong).toMatch(/^[陸水空](・[陸水空])*・(晴れ|雨|風)$/);
     expect(d.answer?.nature.length).toBeGreaterThan(0);
     expect((await b(`/og/k/${run.id}.png`)).status).toBe(200);
+  });
+
+  it('ほかの人の相手として残る姿（ゴースト）は、かぶりものをかぶった見た目（D217）', async () => {
+    const s = setup();
+    const b = browser(s.app);
+    await b('/api/kamo/me');
+    const playerId = await pidOf(s, b);
+    await credit(s.ctx, playerId, 'test', '1', 1000);
+    await b('/api/kamo/shop/buy', { id: 'hat5' });
+    const rival: Rival = { name: 'ガー子', look: 12, ability: makeAbility(rng(1), 0), cond: 0, tactic: 'jizai', owner: 'たぬき' };
+    await recordRaces(s.ctx, { playerId, deviceId: 'd', networkKey: 'n' }, '2026-11-23', [{ stage: 'kessho', rival }], [], [], '2026-11-23T01:00:00.000Z');
+    const ghost = await s.ctx.db.get<{ rival: string }>('SELECT rival FROM kamo_ghost WHERE owner_player_id = ?', playerId);
+    expect((JSON.parse(ghost!.rival) as Rival).look).toBe(dressedLook(12, 5));
   });
 });

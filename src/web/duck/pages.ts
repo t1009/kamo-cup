@@ -369,14 +369,14 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <h2>3. 禁止すること</h2>
         <ul class="guide">
           <li>プログラムなどで自動で遊ぶこと、通信を書き換えること、不具合を利用すること</li>
-          <li>たくさんの端末や回線を使って、順位や予想の人数を動かすこと</li>
+          <li>たくさんの端末や回線を使って、順位や「みんなの予想」の人数を動かすこと</li>
           <li>人を傷つける名前、実在の人や会社の名前、宣伝の名前をカモにつけること</li>
           <li>本サービスや、ほかの人の遊びをじゃますること</li>
           <li>法律や公序良俗に反すること</li>
         </ul>
         <p>これらにあたると運営が判断したときは、記録の取り消しや、利用の制限をすることがあります。</p>
         <h2>4. 公開される情報</h2>
-        <p>カモの名前・見た目・戦績・順位は、ほかの人の出走表や毎時の予想レース、シェアのページに表示されることがあります。</p>
+        <p>カモの名前・見た目・戦績・順位は、ほかの人の出走表や、シェアのページに表示されることがあります。</p>
         <h2>5. 広告</h2>
         <p>本サービスには、広告が表示されることがあります。広告の中身や、その先のサービスについて、運営は責任を負いません。</p>
         <h2>6. 変更・停止</h2>
@@ -395,12 +395,11 @@ export function pageHtml(kind: PageKind, operator: string, contact: string, en =
         <ul class="guide">
           <li>端末を見分ける番号（クッキー）。ランダムに作った番号で、あなたが誰かは分かりません</li>
           <li>回線のまとまりから作った符号（IP アドレスの一部・ブラウザの種類などをまとめて、元に戻せない形にしたもの）。不正対策だけに使います</li>
-          <li>遊んだ記録（カモの名前・見た目・選んだ手順・戦績・順位・毎時の予想レースの予想）</li>
+          <li>遊んだ記録（カモの名前・見た目・選んだ手順・戦績・順位・「みんなで予想」の予想）</li>
           <li>シェアのリンクから来たとき: どのリンク（引退カード・挑戦状）から来たか。来た人とシェアした人の両方にお礼の pt を入れるためと、同じ人のずるを防ぐためだけに使います</li>
           <li>どこまで遊んだかの人数（画面にさわった・マウスやキーを動かした・卵を割った・2戦目に出た・シェアを押した、など決まった出来事だけを日ごとの人数で数えます。前の日にも来たか、どこから来たか（X・そのほかの SNS・検索・リンク・直接の5つの分け方だけ。来たページのアドレスは残しません）も、日ごとの人数だけを数えます。1人1日1回を見分けるための端末の番号は3日で消します）</li>
           <li>アクセスの記録: ページやデータを取りに来た時刻・アドレス・ブラウザの種類・国、IP アドレスなど。サーバーを置いている Cloudflare の仕組みに7日間だけ残り、不具合の調べと、来た人の数の把握だけに使います</li>
           <li>端末の中だけに保存するもの（音の設定・図鑑の写し）。サーバーには送りません</li>
-          <li>発走の通知を受け取ると決めたとき（任意）: ブラウザの会社が発行する通知の送り先（URL）と、表示の言葉。予想したレースの発走を知らせるためだけに使い、「通知をやめる」で消します。届かなくなった送り先も消します</li>
           <li>Google・LINE・X とつないだとき（任意）: そのアカウントの番号（提供元が決めた、あなたを見分ける番号）だけを残します。名前・メールアドレス・写真は残しません（X は、番号を受け取る窓口が名前とユーザー名もいっしょに返しますが、残しません。投稿の権限は求めません）。ほかの端末で同じ記録をよびだすためだけに使います</li>
         </ul>
         <h2>2. 使う目的</h2>
@@ -568,7 +567,6 @@ function pageHtmlEn(kind: PageKind, operator: string, contact: string, date: str
         <p><b>We do not collect names, email addresses, phone numbers or other personal details.</b></p>
         <h2>What we handle</h2>
         <ul class="guide"><li>A random device ID (cookie)</li><li>A one-way code made from part of your IP address and browser, used only against abuse</li><li>Your game records (duck name, look, choices, results, ranks, picks)</li><li>If you came from a shared link: which link (retirement card or challenge) you came from. Used only to give the welcome pt to you and the person who shared, and to stop abuse</li><li>Daily counts of how far people play (fixed events such as touching the screen or using the mouse or keyboard, hatching an egg, reaching race 2 or pressing share; only the number of people per day is kept; whether you came back from the day before and where you came from are also counted only as daily numbers, in five broad groups: X, other social media, search, links, direct. We do not keep the address of the page you came from. The device ID used to count each person once is deleted after 3 days)</li><li>Settings kept only on your device (sound, a copy of your duck book)</li><li>If you link Google, LINE or X (optional): we keep only that account's ID number. We do not keep your name, email or photo (X returns your name and username together with the ID, but we do not keep them, and we never ask for permission to post). It is used only to load your records on other devices</li></ul>
-        <p>If you choose to get race-start notifications (optional), we keep the push address issued by your browser vendor and your display language, only to tell you when a race you picked starts. "Stop notifications" deletes it.</p>
         <p>Access logs (time, page address, browser type, country, IP address and similar) are kept by our hosting provider Cloudflare for 7 days, and used only to fix problems and to see how many people visit.</p>
         <h2>Use and sharing</h2>
         <p>To decide and save results, show ranks and pick counts, prevent abuse, and improve the service with anonymous totals. We do not share data except as required by law.</p>

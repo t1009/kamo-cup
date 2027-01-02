@@ -38,7 +38,7 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 /** 札で区間を選べる版25（D415）の日の朝10時より前なら、そこへ時計を進める。 */
-async function toPlanDay(): Promise<void> {
+export async function toPlanDay(): Promise<void> {
   const from = Date.parse(`${rulesFrom(AIM_RULES)}T10:00:00+09:00`);
   await addClock(from - (await addClock(0)));
 }
@@ -291,6 +291,14 @@ async function nestFlow(width: number): Promise<void> {
   await page.click('[data-next-egg]');
   await page.waitForSelector('[data-nest]', { timeout: 30_000 });
   assert.equal(await page.locator('[data-goal-day="today"]').count(), 1, '次の卵を選ぶ画面に、今日の G1 がない');
+  assert.ok(
+    await page.evaluate(() => {
+      const bar = document.querySelector('.today-bar');
+      const nest = document.querySelector('[data-nest]');
+      return !bar || (nest !== null && (bar.compareDocumentPosition(nest) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+    }),
+    '今日のお知らせが、卵を選ぶ欄より下にある',
+  );
   // はじめは、星のいちばん多い巣の卵。ふつうの卵にも変えられる
   const picked = page.locator('[data-nest-egg][aria-pressed="true"]');
   assert.match((await picked.textContent()) ?? '', new RegExp(`${name}.*タマゴ丸が残した卵`, 's'));

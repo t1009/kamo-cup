@@ -10,8 +10,6 @@ export const MINUTE_SECONDS = 60;
 export const HOUR_MINUTES = 60;
 /** 1分のミリ秒 */
 export const MINUTE_MS = 60_000;
-/** 1時間の秒数 */
-export const HOUR_SECONDS = 3600;
 /** 1時間のミリ秒 */
 export const HOUR_MS = 3600e3;
 /** 1日の時間数 */

@@ -7,21 +7,8 @@ import { createApp } from '../src/server/app.ts';
 import { makeCtx, type Reply } from './helpers.ts';
 import { TITLES, earnedTitles, longestStreak, type TitleStats } from '../src/core/ducktitles.ts';
 import { careerStats } from '../src/core/ducktitlestats.ts';
-import { dailyFinal, simulateRace } from '../src/core/duckrace.ts';
-import { finalSeed } from '../src/server/kamo.ts';
 
 const zero: TitleStats = {
-  hits: 0,
-  longHits: 0,
-  hugeHits: 0,
-  favHits: 0,
-  soloHits: 0,
-  exactaHits: 0,
-  wideHits: 0,
-  betStreak: 0,
-  hitStreak: 0,
-  bets: 0,
-  recovery: 0,
   raised: 0,
   wins: 0,
   reachedL: 0,
@@ -31,23 +18,19 @@ const zero: TitleStats = {
   top1: 0,
   read3: 0,
   mishori: 0,
-  maxGen: 1,
   dayStreak: 0,
   duelWins: 0,
   duelDefends: 0,
   versusWins: 0,
   invites: 0,
   seen: 0,
-  beta: 0,
   ...careerStats([]),
 };
 
 describe('称号の条件（D165）', () => {
   it('はじめは何もない。数がそろうと取れる。名前と id はかぶらず、「馬」の字を使わない', () => {
     expect(earnedTitles(zero)).toEqual([]);
-    expect(earnedTitles({ ...zero, hits: 1, longHits: 1 })).toEqual(['hit1', 'long1']);
-    expect(earnedTitles({ ...zero, bets: 20, recovery: 150 })).toContain('recovery');
-    expect(earnedTitles({ ...zero, bets: 19, recovery: 300 })).not.toContain('recovery');
+    expect(earnedTitles({ ...zero, wins: 1, mishori: 1 })).toEqual(['win1']);
     expect(new Set(TITLES.map((t) => t.id)).size).toBe(TITLES.length);
     expect(new Set(TITLES.map((t) => t.name)).size).toBe(TITLES.length);
     // D207 で、もう取れない6つ（ファイナルレース・いっせいレース・いっしょに走る調教・pt のエサ・ヒントなし）を外して47
@@ -55,8 +38,12 @@ describe('称号の条件（D165）', () => {
     expect(TITLES.every((t) => !t.name.includes('馬') && !t.note.includes('馬'))).toBe(true);
   });
 
-  it('予想の実績は、予想をしまっているあいだは、取った人にだけ見せる（D400）', () => {
-    expect(TITLES.filter((t) => t.group === 'yoso' && !t.retired).map((t) => t.id)).toEqual([]);
+  it('もう取れない実績（予想・血統・ベータの席）には条件がなく、数がそろっても取れない（D400・D465）', () => {
+    const retired = TITLES.filter((t) => t.retired);
+    expect(retired.map((t) => t.id)).toEqual(expect.arrayContaining(['hit1', 'recovery', 'gen3', 'gen5', 'beta']));
+    expect(retired.every((t) => t.need === undefined)).toBe(true);
+    expect(TITLES.filter((t) => !t.retired && t.need === undefined)).toEqual([]);
+    expect(earnedTitles({ ...zero, raised: 100, wins: 200 }).some((id) => retired.some((t) => t.id === id))).toBe(false);
   });
 
   it('続いた日数は、いちばん長い連続', () => {
@@ -66,7 +53,7 @@ describe('称号の条件（D165）', () => {
 });
 
 describe('称号をサーバーで数えて選ぶ（D165）', () => {
-  it('今夜の予想を当てると「はじめての的中」。選ぶと今日の上位に出て、知らせたら新しい称号から消える', async () => {
+  it('もう取れない称号も、前に取った人には残る（D465）。選ぶと今日の上位に出て、知らせたら新しい称号から消える', async () => {
     const { ctx, clock } = makeCtx('2026-11-13T20:35:00+09:00');
     const app = createApp({
       ctx,
@@ -96,24 +83,24 @@ describe('称号をサーバーで数えて選ぶ（D165）', () => {
       fresh: string[];
     }
     await b('/api/kamo/me');
-    const date = '2026-11-13';
-    const { field, option } = dailyFinal(date);
-    const res = simulateRace(field, await finalSeed('salt', date), option.course, option.weather);
-    const winner = field[res.order[0]!]!.lane;
-    expect((await b('/api/kamo/final/bet', { date, lane: winner })).status).toBe(200);
+    await ctx.db.run("INSERT INTO kamo_achievement (player_id, id, unlocked_at) VALUES ('someone', 'solo1', '2026-11-01T00:00:00.000Z')");
     let v = await b<TV>('/api/kamo/titles');
     expect(v.json.earned).toBe(0);
     // 伏せた称号は、取るまで名前を出さない
     expect(v.json.titles.find((t) => t.id === 'heavy1')!.name).toBe('？？？');
     expect(v.json.titles.find((t) => t.id === 'heavy1')!.note).toBe('解除するまでひみつ');
+    // もう取れない称号は、取っていない人には見せない
+    expect(v.json.titles.map((t) => t.id)).not.toEqual(expect.arrayContaining(['hit1']));
     expect((await b('/api/kamo/titles/pick', { id: 'hit1' })).status).toBe(400);
-    clock.set('2026-11-13T21:05:00+09:00');
-    await b('/api/kamo/wallet');
+    // 前に取って、記録に残っている人
+    await ctx.db.run(
+      "INSERT INTO kamo_achievement (player_id, id, unlocked_at) VALUES (?, 'hit1', '2026-11-13T12:05:00.000Z')",
+      /=([0-9a-f]{32})/.exec(cookie)![1]!,
+    );
     v = await b<TV>('/api/kamo/titles');
     expect(v.json.titles.find((t) => t.id === 'hit1')!.earned).toBe(true);
-    // ひとりしか予想していないので、ひとり占めも
-    expect(v.json.titles.find((t) => t.id === 'solo1')).toMatchObject({ name: 'ひとり占め', earned: true });
-    expect(v.json.fresh).toEqual(expect.arrayContaining(['hit1', 'solo1']));
+    expect(v.json.titles.map((t) => t.id)).not.toContain('solo1');
+    expect(v.json.fresh).toEqual(['hit1']);
     expect((await b<TV>('/api/kamo/titles/pick', { id: 'hit1' })).json.pick).toBe('hit1');
     await b('/api/kamo/titles/seen', {});
     expect((await b<TV>('/api/kamo/titles')).json.fresh).toEqual([]);
@@ -124,11 +111,11 @@ describe('称号をサーバーで数えて選ぶ（D165）', () => {
     expect((await b('/api/kamo/season/turn', { week: me.today, name: 'ガー子', turn: { option: 0, training: 'run', food: 'pan' } })).status).toBe(200);
     const week = await b<{ rows: { me: boolean; title?: string }[] }>('/api/kamo/week');
     expect(week.json.rows.find((r) => r.me)!.title).toBe('はじめての的中');
-    // 実績（D166）: 解除した日と、全体の解除率（遊んだ人1人のうち1人）
+    // 実績（D166）: 解除した日と、全体の解除率（遊んだ人2人のうち1人）
     const after = await b<{ titles: { id: string; unlockedAt: string | null; rate: number }[] }>('/api/kamo/titles');
     const hit1 = after.json.titles.find((t) => t.id === 'hit1')!;
     expect(hit1.unlockedAt!.slice(0, 10)).toBe('2026-11-13');
-    expect(hit1.rate).toBe(100);
+    expect(hit1.rate).toBe(50);
     expect(after.json.titles.find((t) => t.id === 'graded1')!).toMatchObject({ unlockedAt: null, rate: 0 });
   });
 });

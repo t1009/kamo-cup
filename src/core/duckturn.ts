@@ -68,7 +68,6 @@ import { tiredCond } from './ducktired.ts';
 import { reachesG1 } from './duckgrades.ts';
 import { eventCond, planEvent } from './duckluck.ts';
 import { awakens } from './duckwonder.ts';
-import type { Course } from './duckrace.ts';
 
 export const TRAININGS: readonly Training[] = ['run', 'swim', 'fly', 'rest', 'fureai'];
 export const FOODS: readonly Food[] = Object.keys(FOOD_LABEL) as Food[];
@@ -83,8 +82,6 @@ export interface TurnChoice {
   plan?: Plan;
   /** 自動マッチングの番号（サーバーが選んだ相手で走ったとき）。 */
   match?: number;
-  /** 毎晩21時の G1 の組の番号（サーバーが走らせた組。D125）。 */
-  cup?: number;
 }
 
 /** 種の文字列ハッシュの掛け数。 */
@@ -111,7 +108,6 @@ export function validChoice(c: Career, key: string, x: unknown): x is TurnChoice
     foodAvailable(c, o.food as Food, raceOptions(c, key)[o.option as number]?.weather) &&
     (o.tactic === undefined || tacticsFor(rulesOf(c)).includes(o.tactic as Tactic)) &&
     (o.match === undefined || (Number.isInteger(o.match) && (o.match as number) > 0)) &&
-    (o.cup === undefined || (Number.isInteger(o.cup) && (o.cup as number) > 0)) &&
     (rulesOf(c) < PLAN_RULES ? o.plan === undefined : isPlanned(c, key, o))
   );
 }
@@ -220,44 +216,21 @@ export interface TurnOutcome {
   career: Career;
 }
 
-/**
- * サーバーが走らせた組（毎晩21時の G1。D125）。出走表・種・コース・天気が決まっていて、自分は me 番目。
- * 画面とサーバーは、これで同じレースを再現する（自分の分の調教・エサ・やる気・コツは、いつもどおり手順から計算する）。
- */
-export interface FixedRace {
-  field: Entrant[];
-  me: number;
-  seed: number;
-  course: Course;
-  weather: Weather;
-  /** KAMO CUP の組の番号（0 が本戦）。メインレース（人が足りない夜の G1）なら undefined。 */
-  cup?: number;
-  /** レース名の番号（メインレースは MAIN_TITLE）。 */
-  title?: number;
-}
-
 /** 結果の表で見せた、自分と相手（1着、勝ったなら2着）の差（D460。お別れの画面で、同じ数を言う）。1羽だけのレースと、表のない古いレースでは、なし。 */
 function gapOf({ table }: RaceResult, me: number, rival: number | undefined): { gap?: number } {
   const [mine, other] = [table[me], rival === undefined ? undefined : table[rival]];
   return mine && other ? { gap: Math.abs(tableGap(mine, other)) } : {};
 }
 
-/** 1レースを走らせて、記録を足したカモを返す。record はレースの絵のための位置の記録。fixed はサーバーが走らせた組（D125）。 */
-export function playTurn(c: Career, key: string, choice: TurnChoice, record = false, rivals: readonly Rival[] = [], fixed?: FixedRace): TurnOutcome {
-  const prep0 = prepareTurn(c, key, choice, rivals);
-  const prep: Prep = fixed
-    ? {
-        ...prep0,
-        option: { ...prep0.option, course: fixed.course, weather: fixed.weather, seed: fixed.seed },
-        field: fixed.field.map((e, i) => ({ ...e, isPlayer: i === fixed.me })),
-      }
-    : prep0;
+/** 1レースを走らせて、記録を足したカモを返す。record はレースの絵のための位置の記録。 */
+export function playTurn(c: Career, key: string, choice: TurnChoice, record = false, rivals: readonly Rival[] = []): TurnOutcome {
+  const prep = prepareTurn(c, key, choice, rivals);
   const { option, field } = prep;
-  // 決まった組のレース（夜の KAMO CUP など）はサーバーが版1で走らせているので、ここも版1。育成レースはカモの日付の版（D198）
+  // カモの日付の版の計算で走る（D198）
   // 覚醒する1戦（D418）と、必ず天気を楽しそうにする1戦（D462）の印は、走らせるときだけつける（走る前の出走表につけると、覚醒がオッズに出てしまう）
-  const marks = fixed ? {} : { ...(awakens(c) && { awake: true }), ...(owesGlad(c, option.weather) && { glad: true }) };
+  const marks = { ...(awakens(c) && { awake: true }), ...(owesGlad(c, option.weather) && { glad: true }) };
   const racers = field.map((entrant) => (entrant.isPlayer ? { ...entrant, ...marks } : entrant));
-  const result = simulateRace(racers, option.seed, option.course, option.weather, record, fixed ? 'ryo' : (option.going ?? 'ryo'), fixed ? 1 : rulesOf(c));
+  const result = simulateRace(racers, option.seed, option.course, option.weather, record, option.going ?? 'ryo', rulesOf(c));
   const me = field.findIndex((e) => e.isPlayer);
   const place = result.order.indexOf(me) + 1;
   const seenTraits = [
@@ -295,8 +268,8 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
     prep.ready,
     {
       stage: option.grade ?? c.stage,
-      ...(fixed ? (fixed.title !== undefined ? { title: fixed.title } : {}) : option.title !== undefined ? { title: option.title } : {}),
-      ...(fixed?.cup !== undefined ? { cup: fixed.cup } : option.cup !== undefined ? { cup: option.cup } : {}),
+      ...(option.title !== undefined ? { title: option.title } : {}),
+      ...(option.cup !== undefined ? { cup: option.cup } : {}),
       place,
       training: choice.training,
       ...(choice.plan ? { plan: choice.plan } : {}),
@@ -305,7 +278,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
       weather: option.weather,
       food: choice.food,
       clues,
-      ...(!fixed && option.going && option.going !== 'ryo' ? { going: option.going } : {}),
+      ...(option.going && option.going !== 'ryo' ? { going: option.going } : {}),
       motivation: prep.motivation,
       tactic: canPickTactic(c) ? (choice.tactic ?? 'jizai') : undefined,
       beat,

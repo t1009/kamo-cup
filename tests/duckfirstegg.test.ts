@@ -4,14 +4,7 @@
  * 2026-11-22 の卵から。それより前の日は、前のまま（その日いちばんよいカモで順位・賞金はそのまま pt）。
  */
 import { describe, expect, it } from 'vitest';
-import { ANY_EGG_RANK_FROM, FIRST_EGG_RANK_FROM, countsForRank, newCareer, prizePt, type Career } from '../src/core/duckrace.ts';
-import { sgQualified } from '../src/core/duckcup.ts';
-
-/** G1 を勝ったカモ（KAMO CUP（SG）に出られるかを見る）。 */
-function g1Winner(date: string, eggNo: number): Career {
-  const c = newCareer(date, 'fe', eggNo);
-  return { ...c, stage: 'kessho', races: [{ stage: 'kessho', place: 1, training: 'run', splits: [1, 1, 1] }] };
-}
+import { ANY_EGG_RANK_FROM, FIRST_EGG_RANK_FROM, countsForRank, prizePt } from '../src/core/duckrace.ts';
 
 describe('順位は1羽目で（D221）', () => {
   it(`${FIRST_EGG_RANK_FROM} からは、順位に入るのは1羽目だけ。前の日は何羽目でも`, () => {
@@ -19,12 +12,6 @@ describe('順位は1羽目で（D221）', () => {
     expect(countsForRank(FIRST_EGG_RANK_FROM, 1)).toBe(false);
     expect(countsForRank('2026-11-21', 0)).toBe(true);
     expect(countsForRank('2026-11-21', 2)).toBe(true);
-  });
-
-  it('KAMO CUP（SG）に出られるのも、1羽目の G1 を勝ったカモだけ（前の日は何羽目でも）', () => {
-    expect(sgQualified(g1Winner('2026-11-23', 0))).toBe(true);
-    expect(sgQualified(g1Winner('2026-11-23', 1))).toBe(false);
-    expect(sgQualified(g1Winner('2026-11-21', 1))).toBe(true);
   });
 });
 

@@ -34,15 +34,6 @@ export const OFFLINE_RETRY_MS = 3000;
 export const OFFLINE_RETRY_MAX_MS = 60_000;
 /** 引退の記録を送るときの時間切れ（ミリ秒）。サーバーがゴーストと比べる数秒を待つ。 */
 export const RUN_POST_TIMEOUT_MS = 10_000;
-/** 予定表のファイルを保存させたあと、一時的な URL を片づけるまでの時間（ミリ秒）。 */
-export const ICS_REVOKE_DELAY_MS = 1000;
-
-// ---------------------------------------------------------------- 読み直しの間隔
-
-/** 一緒に見る部屋: スタートしたあと、サーバーを読み直す間隔（ミリ秒）。 */
-export const WATCH_POLL_STARTED_MS = 500;
-/** 一緒に見る部屋: スタートを待つあいだ、サーバーを読み直す間隔（ミリ秒）。 */
-export const WATCH_POLL_WAIT_MS = 3000;
 
 // ---------------------------------------------------------------- 演出の間
 
@@ -121,7 +112,3 @@ export const CUT_IN_MS = 2200;
 export const AWAKE_CUT_DELAY_MS = 620;
 /** 覚醒のカットインを見せる長さ（ミリ秒。レースの続きにかぶらないよう短く）。 */
 export const AWAKE_CUT_MS = 1700;
-/** 発走の知らせ（D261）を、発走の時刻からこれだけ遅らせて出す（ミリ秒。サーバーが発走を決めるのを待つ）。 */
-export const RACE_START_DELAY_MS = 3000;
-/** 発走の知らせを出しておく時間（ミリ秒）。 */
-export const RACE_START_TOAST_MS = 30_000;

@@ -1,6 +1,5 @@
 /**
  * 「おまかせで出走」のレースとエサの選び方（D137）。画面（src/web/duck/main.ts の autoPick）と、
- * 動画のカモを探す道具（scripts/story-plan.ts。D365）が同じものを使う（前は道具に書き写していて、画面を直すと道具だけ古くなった）。
  * 調教は duckpreptip.ts の trainAdvice（D362・D363）。
  */
 import type { Fit } from './duckmemo.ts';

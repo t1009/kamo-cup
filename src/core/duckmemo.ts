@@ -359,7 +359,7 @@ export const KEY_GOOD_RANK = 3;
 
 /**
  * 決め手の区間: 区間の順位（陸・水・空の順。コースにない区間は 0）で、いちばんよかった区間（同じ順位なら前の区間）。KEY_GOOD_RANK 位より下ならなし。
- * 結果の画面の行（raceKeyLine）と、動画のカモを探す道具（scripts/story-plan.ts の1戦目の手がかり）が同じものを使う（前は道具に書き写していた。6回目のレビュー）。
+ * 結果の画面の行（raceKeyLine）が使う。
  */
 export function keySection(ranks: readonly number[]): Section | undefined {
   let best: Section | undefined;

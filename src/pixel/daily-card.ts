@@ -1,7 +1,7 @@
 /**
  * 毎日の予告カード（1200×630。P2・D180）。公式アカウントの毎朝の投稿に貼る絵。
- * 朝の空の舞台に今日の卵（tamago を20倍）と、今週のイベント・今日のコースの状態・毎時の予想レース・昨夜の「当てたのは〇人」。
- * ほかのカード（引退・的中・挑戦状・サイト）と同じ枠・ロゴ・文字・パレットでそろえる。
+ * 朝の空の舞台に今日の卵（tamago を20倍）と、今週のイベント・今日のコースの状態・前の日に出たまぼろしのカモの数。
+ * ほかのカード（引退・挑戦状・サイト）と同じ枠・ロゴ・文字・パレットでそろえる。
  */
 import { Raster } from './raster.ts';
 import { drawText, textWidth } from './text.ts';
@@ -74,7 +74,7 @@ export function renderDailyCard(d: Omit<DailyPostData, 'url'>): Raster {
     r.sprite(kira, ex + 12 * S + 8, ey + 80, 4);
   }
 
-  // 右: 今日の卵・今週のイベント・コース・今夜・昨夜
+  // 右: 今日の卵・今週のイベント・コース・手軽さ・前の日
   const RX = 488;
   const RW = W - 56 - RX;
   drawText(r, '今日の卵が届きました', RX, 136, 'yellow', fit('今日の卵が届きました', RW, 4, 3));
@@ -88,21 +88,15 @@ export function renderDailyCard(d: Omit<DailyPostData, 'url'>): Raster {
   const going = `コース ${GOING_LABEL[d.going]}`;
   r.rect(RX, 316, textWidth(going) * 2 + 24, 44, d.going === 'ryo' ? 'leaf' : d.going === 'yayaomo' ? 'orange' : 'red');
   drawText(r, going, RX + 12, 322, d.going === 'ryo' ? 'ink' : 'white', 2);
-  // 今夜
+  // 手軽さの帯
   r.rect(RX, 380, RW, 88, 'ink');
-  const tonight = '毎時0分 予想レース';
-  const ts = fit(tonight, RW - 32, 4, 2);
-  drawText(r, tonight, RX + 16, 380 + Math.floor((88 - 16 * ts) / 2), 'yellow', ts);
-  // 昨夜の「当てたのは〇人」
-  const race = d.yesterday?.race;
-  if (race && race.bets > 0) {
-    // カードでは短く（投稿の文のほうは「予想した〇人のうち…」と長く書く）
-    const line =
-      race.hits === 0
-        ? `昨夜は ${race.bets}人が予想、的中なし`
-        : race.hits >= race.bets
-          ? `昨夜は ${race.bets}人みんな的中`
-          : `昨夜は ${race.bets}人中 ${race.hits}人が的中`;
+  const easy = '1羽10分・登録なし';
+  const es = fit(easy, RW - 32, 4, 2);
+  drawText(r, easy, RX + 16, 380 + Math.floor((88 - 16 * es) / 2), 'yellow', es);
+  // 前の日に出た、上位1%のカモ
+  const mabo = d.yesterday?.mabo ?? 0;
+  if (mabo > 0) {
+    const line = `昨日のまぼろしのカモ ${mabo}羽`;
     drawText(r, line, RX, 488, 'cream', fit(line, RW, 3, 2));
   }
   drawRight(r, 'お金を賭けないカモレース', W - 56, 556, 'cream', 2);

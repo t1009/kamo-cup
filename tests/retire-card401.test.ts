@@ -23,7 +23,6 @@ const CARD: KamoCardData = {
   title: '方向音痴の 挑戦者',
   readHits: 3,
   readOf: 3,
-  losers: null,
   waza: ['スタートダッシュ', 'くちばし一閃', '風よみ'],
   wazaRank: ['common', 'rare', 'common'],
   record: '12戦3勝',
@@ -79,7 +78,7 @@ describe('引退カード（D401）', () => {
       },
       { ...CARD, rankReal: true, topPercent: 1, trials: 1200 },
       { ...CARD, place: { n: 2, of: 7 } },
-      { ...CARD, answer: null, losers: 12 },
+      { ...CARD, answer: null },
     ];
     // 本当に出る見出しと戦績（日本語・英語）の、すべての組
     const heads = ['未勝利のまま引退', '重賞まで', 'Lまで', 'G2 勝ち', 'G1 優勝', 'G1 3着', 'G1 出走', 'KAMO CUP 優勝', 'KAMO CUP 出走', 'KAMO DERBY 出走'];

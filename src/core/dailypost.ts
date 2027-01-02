@@ -1,6 +1,6 @@
 /**
  * 毎日の投稿の下書き（P2・D180）。公式アカウントが毎朝1本貼る文を、サーバーの数字から作る（自動では投稿しない。運営は見て貼るだけ）。
- * 載せるのは、だれにでも同じこと（今週のイベント・今日のコースの状態・毎時の予想レース）と、前の日の数字（遊んだ人・まぼろしのカモ・予想レースで当てた人）。
+ * 載せるのは、だれにでも同じこと（今週のイベント・今日のコースの状態）と、前の日の数字（まぼろしのカモ）。
  * 卵の予告は人ごとにちがう（D122）ので載せない。今夜の天気も画面で前もって見せていないので載せない（ネタばれと、ずるの元になる）。
  */
 import { GOING_LABEL, type Going } from './duckrace.ts';
@@ -12,8 +12,6 @@ export interface DailyYesterday {
   players: number;
   /** まぼろしのカモ（上位1%）になった数。 */
   mabo: number;
-  /** その夜の予想レースの名前（「KAMO CUP 本戦」など）と、予想した人・当てた人の数、1着のカモの名前。走っていなければ null。 */
-  race: { name: string; bets: number; hits: number; winner: string | null } | null;
 }
 
 /** 下書きの元になる数字。 */
@@ -31,21 +29,6 @@ export interface DailyPostData {
 export function mdLabel(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`;
-}
-
-/** この人数より少ないと「だけ」と言わない（人）。 */
-const ONLY_MIN_BETS = 5;
-
-/**
- * 当てた人の言い方（的中カードと同じ考え方。D169）。人が少ないときは「だけ」と言わない。
- * @returns 予想した人がいなければ null
- */
-export function hitsLine(bets: number, hits: number): string | null {
-  if (bets <= 0) return null;
-  if (hits === 0) return `予想した${bets}人、だれも当てられず`;
-  if (hits >= bets) return `予想した${bets}人がみんな的中`;
-  if (bets < ONLY_MIN_BETS) return `予想した${bets}人のうち、当てたのは${hits}人`;
-  return `予想した${bets}人のうち、当てたのは${hits}人だけ`;
 }
 
 /** X の1投稿の上限（重みの合計）。 */
@@ -84,24 +67,16 @@ export function xWeight(s: string): number {
 
 /**
  * 投稿の文（X に1本で貼れる長さ。xWeight で 280 以内）。上から、日付・今日のこと・前の日の数字・呼びかけ・タグ・URL。
- * 長すぎたら、前の日の数字の細かいところから削る（まぼろしのカモ → 昨夜の1着 → 当てた人の順）。
+ * 長すぎたら、前の日の数字を削る。
  */
 export function dailyPostText(d: DailyPostData): string {
   const head = `【KAMO CUP ${mdLabel(d.date)}】`;
-  const today = `今日の卵が届きました。今週は「${d.event.name}」、コースは${GOING_LABEL[d.going]}。毎時0分は予想レース。`;
+  const today = `今日の卵が届きました。今週は「${d.event.name}」、コースは${GOING_LABEL[d.going]}。`;
   const y = d.yesterday;
-  const race = y?.race;
-  const winner = race?.winner ? `昨夜の${race.name}は ${race.winner} が1着。` : '';
-  const hl = race ? hitsLine(race.bets, race.hits) : null;
-  const hits = hl ? `${hl}。` : '';
   const mabo = y && y.mabo > 0 ? `まぼろしのカモ（上位1%）は${y.mabo}羽。` : '';
   const ask = 'あなたのカモは何%？';
-  /** 前の日の行を、渡したものだけで組み立てた文。 */
-  const build = (ys: string[]) => [head, today, ys.filter(Boolean).join(''), ask, '#KAMOCUP', d.url].filter(Boolean).join('\n');
-  const tries = [[winner, hits, mabo], [winner, hits], [hits], []];
-  for (const t of tries) {
-    const s = build(t);
-    if (xWeight(s) <= X_LIMIT) return s;
-  }
-  return build([]);
+  /** 前の日の行をつけた文（なければ、その行ごと出さない）。 */
+  const build = (yesterday: string) => [head, today, yesterday, ask, '#KAMOCUP', d.url].filter(Boolean).join('\n');
+  const full = build(mabo);
+  return xWeight(full) <= X_LIMIT ? full : build('');
 }

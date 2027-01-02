@@ -24,7 +24,6 @@ const card = (races: KamoCardData['races'], more: Partial<KamoCardData> = {}): K
   title: '気の強い 会心のカモ',
   readHits: 0,
   readOf: 3,
-  losers: null,
   ...more,
 });
 /** 板の、ある四角の中の画素。 */

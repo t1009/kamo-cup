@@ -36,7 +36,7 @@ import {
   type WazaTick,
 } from '../src/core/duckwaza.ts';
 import { playTurn } from '../src/core/duckturn.ts';
-import { screenPick } from '../scripts/story-plan.ts';
+import { screenPick } from './screen-pick.ts';
 import { EN } from '../src/web/duck/strings-en.ts';
 import { pageHtml } from '../src/web/duck/pages.ts';
 import { missingChars } from '../src/pixel/text.ts';

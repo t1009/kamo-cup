@@ -135,7 +135,7 @@ describe('強敵に先着した記録', () => {
 describe('実績', () => {
   it('いま取れるものが60ほど。はじめから取れているものはない', () => {
     expect(TITLES.filter((t) => !t.retired).length).toBeGreaterThanOrEqual(60);
-    expect(TITLES.filter((t) => Object.keys(t.need).length === 0)).toEqual([]);
+    expect(TITLES.filter((t) => !t.retired && Object.keys(t.need ?? {}).length === 0)).toEqual([]);
   });
 
   it('1羽の記録から、KAMO DERBY・格上・強敵・天気・作戦・くちばし差・会心・巣の卵などを数える', () => {

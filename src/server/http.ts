@@ -18,8 +18,6 @@ export const HTTP = {
   notFound: 404,
   /** 今の状態とぶつかる（満席など） */
   conflict: 409,
-  /** もう無い（通知の送り先が消えた） */
-  gone: 410,
   /** 送られた中身が大きすぎる */
   payloadTooLarge: 413,
   /** 回数が多すぎる */

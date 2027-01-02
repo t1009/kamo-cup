@@ -1,8 +1,7 @@
 /**
- * PWA（D148）: Service Worker の登録・ホーム画面に置く案内・毎時の予想レースの発走の通知（D261）。
+ * PWA（D148）: Service Worker の登録・ホーム画面に置く案内。
  * 画面の文と置き場所は main.ts。ここは仕組みだけ（どのブラウザでも、使えなければ静かに何もしない）。
  */
-import { decodeBase64urlIgnorePadding } from '@oslojs/encoding';
 import { remember } from './store.ts';
 
 /** Chrome・Edge（Android・パソコン）が出す「ホーム画面に置ける」の合図。標準の型にないので、使う分だけ書く。 */
@@ -14,14 +13,12 @@ interface InstallPromptEvent extends Event {
 let deferred: InstallPromptEvent | null = null;
 let onInstallable: (() => void) | null = null;
 const LATER_KEY = 'kamo_install_later';
-/** Service Worker の準備を待つ時間（ミリ秒）。過ぎたら通知は使えないものとする。 */
-const SW_READY_WAIT_MS = 3000;
 
 /**
- * 起動のときに1回: 合図を受け取る用意と、Service Worker の登録。言葉は通知の文に使う。
+ * 起動のときに1回: 合図を受け取る用意と、Service Worker の登録。
  * @param onUpdate 開いたままのあいだに新しい版に替わったときに呼ぶ（画面が古いことを知らせる。R9）
  */
-export function initPwa(lang: 'ja' | 'en', onUpdate?: () => void): void {
+export function initPwa(onUpdate?: () => void): void {
   window.addEventListener('beforeinstallprompt', (e) => {
     // ブラウザの小さな案内は出さず、引退のあとの欄で案内する
     e.preventDefault();
@@ -46,9 +43,7 @@ export function initPwa(lang: 'ja' | 'en', onUpdate?: () => void): void {
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') reg.update().catch(() => undefined);
       });
-      return navigator.serviceWorker.ready;
     })
-    .then((r) => r.active?.postMessage({ type: 'lang', lang }))
     .catch(() => undefined);
 }
 
@@ -94,89 +89,6 @@ export function chooseLater(): void {
 function laterChosen(): boolean {
   try {
     return localStorage.getItem(LATER_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * 通知の状態。unsupported: 使えない（鍵がない・ブラウザが対応していない）／need-install: iPhone でホーム画面に置けば使える／
- * denied: ブラウザの設定で止められている／off: 受け取っていない／on: 受け取っている。
- */
-export type PushState = 'unsupported' | 'need-install' | 'denied' | 'off' | 'on';
-
-let keyCache: Promise<string | null> | null = null;
-/** サーバーの公開鍵（通知を使わない設定なら null）。 */
-function serverKey(): Promise<string | null> {
-  keyCache ??= fetch('/api/kamo/push', { credentials: 'same-origin' })
-    .then(async (r) => {
-      const k = r.ok ? ((await r.json()) as { key?: unknown }).key : null;
-      return typeof k === 'string' && k ? k : null;
-    })
-    .catch(() => {
-      // 通信の失敗は覚えない（D275。前は一度つながらないと、開き直すまで「使えない」のままだった）
-      keyCache = null;
-      return null;
-    });
-  return keyCache;
-}
-
-/** 登録済みの Service Worker（3秒待っても準備ができなければ null）。 */
-async function registration(): Promise<ServiceWorkerRegistration | null> {
-  if (!('serviceWorker' in navigator)) return null;
-  return Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => setTimeout(() => r(null), SW_READY_WAIT_MS))]);
-}
-
-let synced = false;
-/** 通知のいまの状態を返す。受け取っているなら、開いたときに1回だけ送り先をサーバーに送り直す。 */
-export async function pushState(lang: 'ja' | 'en'): Promise<PushState> {
-  if (!(await serverKey())) return 'unsupported';
-  if (!('PushManager' in window) || typeof Notification === 'undefined') return isIos() && !isStandalone() ? 'need-install' : 'unsupported';
-  if (Notification.permission === 'denied') return 'denied';
-  const reg = await registration();
-  if (!reg) return 'unsupported';
-  const sub = await reg.pushManager.getSubscription();
-  if (!sub) return 'off';
-  // 受け取っているなら、開いたときに1回、送り先と言葉をサーバーに送り直す（消えていたら戻る）
-  if (!synced) {
-    synced = true;
-    void postSub('/api/kamo/push/subscribe', { endpoint: sub.endpoint, lang });
-  }
-  return 'on';
-}
-
-/** 通知を受け取る（ブラウザの許可を聞く）。終わったあとの状態を返す。 */
-export async function pushOn(lang: 'ja' | 'en'): Promise<PushState> {
-  const key = await serverKey();
-  const reg = await registration();
-  if (!key || !reg) return 'unsupported';
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
-  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: new Uint8Array(decodeBase64urlIgnorePadding(key)) });
-  if (!(await postSub('/api/kamo/push/subscribe', { endpoint: sub.endpoint, lang }))) {
-    await sub.unsubscribe().catch(() => undefined);
-    throw new Error('subscribe');
-  }
-  synced = true;
-  return 'on';
-}
-
-/** 通知をやめる。 */
-export async function pushOff(): Promise<PushState> {
-  const reg = await registration();
-  const sub = await reg?.pushManager.getSubscription();
-  if (sub) {
-    await postSub('/api/kamo/push/unsubscribe', { endpoint: sub.endpoint });
-    await sub.unsubscribe().catch(() => undefined);
-  }
-  return 'off';
-}
-
-/** 通知の送り先をサーバーに送る。届かなければ false。 */
-async function postSub(path: string, body: unknown): Promise<boolean> {
-  try {
-    const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    return r.ok;
   } catch {
     return false;
   }

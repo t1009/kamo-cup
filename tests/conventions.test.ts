@@ -12,16 +12,16 @@ import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..');
-/** 調べるフォルダ（作り出したファイル src/generated と、動画の材料 video/public（D346）は除く）。 */
-const DIRS = ['src', 'scripts', 'tests', 'video'];
-const SKIP = new Set(['node_modules', 'generated', 'dist', 'video/public']);
+/** 調べるフォルダ（作り出したファイル src/generated は除く）。 */
+const DIRS = ['src', 'scripts', 'tests'];
+const SKIP = new Set(['node_modules', 'generated', 'dist']);
 
 /** フォルダの中のファイルを全部たどる（リポジトリからの相対パス、区切りは /）。 */
 function walk(dir: string): string[] {
   const out: string[] = [];
   for (const name of readdirSync(join(ROOT, dir))) {
     const rel = `${dir}/${name}`;
-    if (SKIP.has(name) || SKIP.has(rel)) continue;
+    if (SKIP.has(name)) continue;
     if (statSync(join(ROOT, rel)).isDirectory()) out.push(...walk(rel));
     else out.push(rel);
   }
@@ -135,13 +135,10 @@ describe('コーディング規約（D177）', () => {
     // ESLint の max-lines（800行）を超えていたファイルと、2026-11-28 の行数（空行・コメントも数えた行数）。
     // 新しく足すものは、別のファイル（画面ごと・流れごと）に分けて書く
     const CEILING: Record<string, number> = {
-      'scripts/duck-video.ts': 1117,
-      'src/core/duckrace.ts': 3638,
-      'src/server/kamo.ts': 1162,
-      'src/server/kamocup.ts': 967,
-      'src/web/duck/main.ts': 6251,
-      'tests/e2e/kamo-flow.ts': 1487,
-      'tests/kamo-api.test.ts': 832,
+      'src/core/duckrace.ts': 3498,
+      'src/server/kamo.ts': 856,
+      'src/web/duck/main.ts': 4684,
+      'tests/e2e/kamo-flow.ts': 1143,
     };
     const over = Object.entries(CEILING)
       // 行数は改行の数（wc -l と同じ数え方）

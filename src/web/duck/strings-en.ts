@@ -88,7 +88,6 @@ export const EN: Record<string, string> = {
   卵: 'egg',
   おかわり: 'extra',
   ' おかわり': ' extra',
-  'おかわりの卵（': 'extra egg (#',
   卵を割る: 'Crack the egg',
   '割ると連続{n}日': 'Keeps your streak: {n} days',
   '日が変わったので、今日の新しい卵です': "It's a new day, so here is today's new egg",
@@ -97,8 +96,6 @@ export const EN: Record<string, string> = {
   日: ' days',
   '（今日で続く）': ' (play today to keep it)',
   カモ図鑑: 'Duckdex',
-  今夜の予想レース: "Tonight's prediction race",
-  今夜の予想レースへ: "To tonight's prediction race",
   '<button class="btn dot" data-next-day>別の日の卵</button>': '<button class="btn dot" data-next-day>Another day</button>',
   遊び方とコツ: 'How to play & tips',
   得意な区間があるコース: 'a course that has its best section',
@@ -136,7 +133,6 @@ export const EN: Record<string, string> = {
   苦手: 'Weak',
   'レース・調教・エサを選ぶと出走': 'Pick a race, training and food to start',
   調教とエサを選ぶと出走: 'Pick training and food to start',
-  '、はじめての出走': "'s first race",
   やる気: 'Motivation',
   '出走！': 'Race!',
   のこれまで: "'s record",
@@ -144,16 +140,10 @@ export const EN: Record<string, string> = {
   'レース目　賞金': ' race　Prize',
   'エサ：': 'Food: ',
   '前の調教：': 'Last training: ',
-  '読みメモ（見えた手がかりから自動で書きます）': 'Notes (written from what you have seen)',
-  ヒントあり: 'Hints on',
-  'ヒントなし（自分で読む）': 'Hints off (read it yourself)',
-  '押すと、おすすめを消して自分で読む': 'Tap to hide the tips and read on your own',
-  '引退カードに「自力読み」の印がつく': 'Your card gets a "No hints" badge',
   'の日の着順：': ' days, places: ',
   'まだ分からない：': 'Not known yet: ',
   '（走って、ふれあうと見えてきます）': ' (they show up as you race and bond)',
   信頼: 'Trust',
-  '調教「ふれあう」で上がる。次は「': 'Rises with the Bond drill. Next: ',
   '」が読める': '',
   メモが全部読める: 'The whole memo is readable',
   信頼が上がった: 'Trust went up',
@@ -169,10 +159,8 @@ export const EN: Record<string, string> = {
   お店: 'Shop',
   'お店をひらいています…': 'Opening the shop…',
   '引退の賞金・珍しさ pt': 'Retirement prize + rarity pt',
-  今夜の予想レースの的中: 'Prediction race: hit',
   を買った: ' bought',
   を使った: ' used',
-  道具を使った: 'Used an item',
   'つながっていません。つながると今日の卵で遊べます': "You're offline. Connect to play today's egg.",
   再読み込み: 'Reload',
   'カードの飾り（pt 専用）': 'Card decorations (pt only)',
@@ -190,9 +178,6 @@ export const EN: Record<string, string> = {
   持っている: 'Owned',
   生まれつきにもどす: 'Back to natural look',
   あなたのカモがかぶる: 'Worn by your duck',
-  おかわりの卵の道具: 'Items for extra eggs',
-  'おかわりの卵を割る前に、卵の画面で1つ使えます（今週の卵には使えません。順位は全員おなじ条件のまま）':
-    "Use one on the egg screen before cracking an extra egg (not on today's egg, so ranks stay fair)",
   最近の出し入れ: 'Recent pt',
   できませんでした: 'Could not do it',
   金の枠: 'Gold frame',
@@ -213,14 +198,7 @@ export const EN: Record<string, string> = {
   まだ持っていません: "You don't have it yet",
   その飾りはありません: 'No such decoration',
   飾りの場所が読めません: 'Unknown decoration slot',
-  '先行が多い。前がばてて、差しが届きそう': 'Many front-runners. They will tire, so closers can get there',
-  '先行は1羽だけ。逃げ切りに注意': 'Only one front-runner. Watch for it to run away with it',
-  '先行がいない。差しは届きにくい': 'No front-runners. Closers will struggle to catch up',
-  '先行は2羽。展開は五分': 'Two front-runners. An even race',
-  '近走（成績表）は、区間ごとの順位。': 'Recent form shows the rank in each section. ',
   黄色: 'Yellow',
-  'は得意そうな区間。今日のコースの長い区間と天気に合うカモを探そう':
-    " marks a likely strong section. Look for a duck that suits today's longest section and weather",
   'ペース：': 'Pace: ',
   用水路: 'Paddy',
   川下り: 'River',
@@ -246,9 +224,6 @@ export const EN: Record<string, string> = {
   'かせいだ賞金の多い順（引退したカモ）。押すと引退カードが見られます': 'Retired ducks by prize money won. Tap one to see its card',
   まだ賞金をかせいだカモがいません: 'No duck has won prize money yet',
   'みんなの引退カード（新しい順）。押すと大きく見られます': "Everyone's retirement cards (newest first). Tap to see one up close",
-  '押すと、結果のレースを見られます': 'Tap to watch the race',
-  'ほか{n}件': '+{n} more',
-  '上位{p}%': 'Top {p}%',
   '前が壁！ 抜け出せない': 'is boxed in! No way through',
   'スタミナが切れて、最後にばてた': 'Ran out of stamina and faded at the end',
   '前が壁になって、力が残ってしまった': 'Got boxed in and finished with energy to spare',
@@ -277,7 +252,6 @@ export const EN: Record<string, string> = {
   前の方で粘る: 'stay up front',
   後ろから追いこむ: 'charge from behind',
   おまかせ: 'let it decide',
-  '記者の予想の印：': "Reporter's marks: ",
   いちばん強そう: 'strongest',
   '2番手': '2nd',
   '3番手': '3rd',
@@ -307,7 +281,6 @@ export const EN: Record<string, string> = {
   '{n}着': '{n}',
   あなたのカモ: 'Your duck',
   さんのカモ: "'s duck",
-  'さんのカモ・': "'s duck · ",
   'CPU のカモ': 'CPU duck',
   倍: 'x',
   '持ち主のいるカモは、ほかの人が同じ段で走らせたカモ（自動マッチング）。持ち主のないカモは CPU。':
@@ -319,10 +292,6 @@ export const EN: Record<string, string> = {
   'ほかの人のカモが {n}羽。足りない枠は CPU': "{n} players' ducks found. CPU fills the rest",
   'ほかの人のカモが {n}羽。全員そろいました': "{n} players' ducks found. Full field!",
   'いまは、ほかの人のカモがいません。CPU と走ります': 'No other players right now. Racing the CPU',
-  '倍率は見物人300人（試作の仮の人たち）の賭けから。': 'Odds come from 300 spectators (placeholder crowd).',
-  'KAMO CUP（G1）を予想する': 'Pick the KAMO CUP (G1) winner',
-  '当てた人が少ないほど、もらえる pt が多い（1日1回、100pt 分の予想。外れても減らない）。':
-    'The fewer people who pick the winner, the more pt you get (one pick a day, worth 100pt; you lose nothing if wrong).',
   が少し身についた: ' improved a little',
   '性格のかけら：': 'Personality hint: ',
   '＋ やる気が上がった': '＋ Motivation up',
@@ -394,9 +363,6 @@ export const EN: Record<string, string> = {
   '{t}（前と同じだが、やる気があるので、あきても続けてよい）': '{t} (same as last time, but it is motivated, so it is fine to keep going)',
   'ひと休み（やる気が下がっている。休ませて、調子とやる気を上げる）': 'Rest (motivation is low. Rest raises condition and motivation)',
   // 攻略のヒント（D361）
-  '前と同じ調教は、あきてやる気が下がる。やる気がふつう以下なら「ひと休み」':
-    'The same training as last time bores it and lowers motivation. If motivation is Normal or lower, Rest',
-  'やる気は走り全体に効く。とくべつなエサは、札に「使いどき」が出たときに': 'Motivation affects the whole race. Use special food when its tag says "Good now"',
   'が効きやすい。前と同じ調教は、あきてやる気が下がる': ' of the course. The same training as last time bores it and lowers motivation',
   'でやる気が上がる。同じエサが続くとすねる。とくべつなエサは札の「使いどき」に':
     ' food raises motivation. The same food in a row can make it sulk. Use special food when it says "Good now"',
@@ -410,20 +376,8 @@ export const EN: Record<string, string> = {
   ふつうの速さ: 'Normal speed',
   '2倍で見る': '2x speed',
   結果へ: 'Skip to result',
-  予想の結果: 'Your pick',
-  '予想はしませんでした。': 'You did not pick.',
-  '的中！': 'Hit!',
-  '番に100pt →': ': 100pt →',
-  'はずれ（': 'Miss (#',
-  '番）。': ').',
   見物人: 'Spectators: ',
-  予想した: 'Picked: ',
-  '人のうち、当てたのは': ' — winners: ',
   '人。': '. ',
-  '人は外れました。': ' missed.',
-  あなたのカモを選んだ: 'Fans who picked your duck: ',
-  '人は、泣きました。': ' (they cried).',
-  '人が当てました。': ' won.',
   'カモ図鑑 +': 'Duck book +',
   '作戦は「': 'Tactic: "',
   '」。このレースの先行は': '". Front-runners in this race: ',
@@ -435,28 +389,15 @@ export const EN: Record<string, string> = {
   '予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみに、人気のぶれを足したもの（あなたのカモは、隠れた得意を知らないものとして）。印は、予想オッズの低い順。':
     'Odds come from the computer running this race many times, softened like a crowd would (treating your duck as if its hidden strengths were unknown). Marks follow the odds.',
   '予想の印：': 'Pick marks: ',
-  'SG 予想レース（G1 を勝ったカモ）': 'SG pick race (G1 winners)',
   '未勝利戦は1着で L へ。7〜9戦（成長の型で変わる）で勝てなければ引退。':
     'Maiden races: a win moves you up to L. No win in 7 to 9 races (depends on growth type) means retirement.',
-  '名物のカモ（G1 並み）': 'House duck (G1 level)',
   どの区間も同じ: 'Even on every section',
   が得意: ' lover',
-  '予想オッズは、コンピューターがこのレースを何度も走らせた勝つ見こみから（あなたのカモは、隠れた得意を知らないものとして）。記者の印とは別です。':
-    'Odds come from the computer running this race many times (treating your duck as if its hidden strengths were unknown). They are separate from the reporter marks.',
   '走れるのは、あと1戦です。{cup} だけが残っています': 'One race left, and only the {cup} remains',
   出ずに引退する: 'Retire without entering',
   '区間の得意・苦手は、調教の「ふれあう」で信頼を上げると読めます':
     'Bond with your duck in training to raise trust, and its strong and weak sections show up here',
-  発走したら通知で知らせる: 'Notify me when it starts',
-  '予想したレースが発走したとき、この端末に通知します（画面を閉じていても）':
-    'We will notify this device when the race you picked starts (even if the page is closed)',
-  '予想したレースが発走したら、この端末に通知します': 'This device gets a notification when the race you picked starts',
-  'ホーム画面に置くと、発走の通知も受け取れます（共有ボタン →「ホーム画面に追加」）':
-    'Add this to your Home Screen to get race-start notifications (Share → "Add to Home Screen")',
-  予想したレースを見る: 'Watch the race you picked',
   '「{t}」にする': 'Use {t}',
-  '・当てた人が少ないほど、もらえる pt が多い': ' · Fewer winners means more pt',
-  'まだだれも予想していません。最初の予想で、もらえる pt が出ます。': 'No picks yet. The pt you could win show up after the first pick.',
   '着順と、走りの手がかり（ふりかえり）。このカモは、このレースで引退です': 'Finishing order and clues from the race. This was its final race.',
   自分で選んで出走します: 'You are choosing yourself',
   'かぶりものは、これから育てるカモにもかぶせます。いつでも替えたり、生まれつきにもどしたりできます。':
@@ -474,8 +415,6 @@ export const EN: Record<string, string> = {
     'With many front-runners (Runaway, Leader, Front), closers and late chargers get there',
   '前に行くカモがいないレースは、逃げが残りやすい': 'With no front-runners, a leader tends to hold on',
   '得意な区間があるコースを選ぶと、勝ちやすい': 'Pick courses that have its best section',
-  '同じエサが続くと、すねることがある。好物はやる気が上がる': 'The same food too often can make it sulk. Its favorite lifts motivation',
-  '「ふれあう」で信頼が上がると、読みメモの手がかりが増える': 'Bonding raises trust, and your notes get more clues',
   'はちみつ湯は雨のレース、氷のかけらは晴れのレースだけ出せる': 'Honey drink is for rain races only; ice chips for sunny races only',
   '先行のカモは、直線で先頭のすぐ後ろにいれば抜け出せる': 'A Front duck just behind the leader can break out in the straight',
   '引退がかかるレースの前には、黄色の枠で知らせが出る': 'A yellow notice warns you before a race that could end its career',
@@ -528,7 +467,6 @@ export const EN: Record<string, string> = {
   'はちみつ湯で、体がぽかぽか。ちょっとおなかが重そう': 'Warm honey drink. Cozy, but a bit heavy',
   '氷のかけらをかじって、頭がすっきり。少し寒そう': 'Crunched some ice. Clear-headed, a bit chilly',
   '木の実をこつこつ。体がしっかりしそう': 'Nibbled berries. Getting sturdier',
-  'おつかれさま！ よく走りました': 'Well done! What a run',
   トップへ: 'Home',
   先頭: 'Leader',
   先: 'ahead',
@@ -592,7 +530,6 @@ export const EN: Record<string, string> = {
   '「次のレースへ」で、続けて走ります': '"Next race" keeps your duck racing',
   '挑戦状のリンクを友だちに送ると、1対1で勝負できます': 'Send a challenge link to a friend and race 1 on 1',
   '続けて遊んだ日・実績・出会ったカモ（図鑑）の記録': 'Your streak, achievements and the ducks you met (Duckdex)',
-  '1羽を選んで予想（無料）。当てた人が少ないほど、もらえる pt が多い': 'Pick one duck (free). Fewer correct picks means more pt',
   'レースの賞金でたまった pt で、見た目の品を買えます（強さは変わりません）': 'Spend pt from race prizes on looks (they do not change strength)',
   '今日いちばんよいカモで決まる、今日の順位': "Today's standings, decided by your best duck of the day",
   '今日の1羽目のカモで決まる、今日の順位': "Today's standings, decided by your first duck of the day",
@@ -624,8 +561,6 @@ export const EN: Record<string, string> = {
   'あと {n} 秒で次のレースへ': 'Next race in {n} s',
   '今日のカモは引退しました。次の卵を割って、おかわりで何羽でも育てられます（今日の順位は1羽目で決まり。2羽目からは順位に入らず、賞金の pt は3分の1）。':
     "Today's duck has retired. Crack another egg and raise as many as you like (only your first duck counts for today's standings; extra ducks earn 1/3 of the prize as pt).",
-  'KAMO CUP（SG）に出られるのは、その日の1羽目のカモだけです（2羽目からはおかわり）':
-    "Only the day's first duck can enter the KAMO CUP (SG). Extra ducks are just for fun.",
   'おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）':
     "Extra egg: it won't count for today's standings, and it earns 1/3 of the prize as pt.",
   'いちばん乗り！ まだだれも解除していなかった': 'First ever! Nobody had unlocked this yet',
@@ -637,7 +572,6 @@ export const EN: Record<string, string> = {
   '買う（{p}）': 'Buy ({p})',
   '「{x}」で決める': 'Go with {x}',
   レースを変える: 'Change race',
-  '予想オッズは、見物人300人（仮の人たち）の予想から。': 'Odds come from the picks of 300 onlookers (made-up crowd).',
   '力を出しきって衰えたので、このレースで引退です': 'Gave it everything and is worn out. This was the last race.',
   '重賞を勝ったカモが6着以下だったので、このレースで引退です': 'A graded-race winner finishing 6th or worse retires. This was the last race.',
   '今日走れる20戦に届いたので、このレースで引退です': 'Reached the 20-race limit for today. This was the last race.',
@@ -765,16 +699,12 @@ export const EN: Record<string, string> = {
   '珍しさは、同じ卵を自動で何度も育てて、くらべた順位（上位{n}%）': 'Rarity: how you rank against the same egg raised many times by computer (top {n}%)',
   このカモの賞金: "This duck's prize",
   このカモを引退させる: 'Retire this duck',
-  今夜21時のレースを予想する: "Predict tonight's 21:00 race",
   'おすすめのレース・調教・エサで、そのまま走ります。自分で選ぶときは下から':
     'Picks the suggested race, training and food, and runs. To choose yourself, use the options below',
   次のレースへ: 'Next race',
   '調教とエサのようすを見ています…': 'Watching the training and feeding…',
-  'まだ{n}人なので、同じ卵をでたらめに育てた{t}羽と比べた順位': 'Only {n} players so far, so ranked against {t} random raisings of the same egg',
   '4着以下が{n}回続くと引退（いま{m}回）。衰えきったら引退。いつでも自分で引退させられます。':
     'Retires after {n} finishes of 4th or worse in a row (now {m}). Also retires when worn out. You can retire it any time.',
-  'KAMO CUP（SG）に申し込みました。発走までは、ほかのレースを走れません。衰えきるか、自分で引退させるまで走れます。':
-    'Entered in the KAMO CUP (SG). It cannot run other races until the start. It keeps racing until worn out or retired.',
   'G1・G2・G3 から選んで走れます。衰えきるか、自分で引退させるまで走れます。': 'Pick from G1, G2 and G3 races. It keeps racing until worn out or retired.',
   引退させる: 'Retire',
   まだ走る: 'Keep racing',
@@ -862,11 +792,8 @@ export const EN: Record<string, string> = {
   '。出だしでおくれて、差し切った': ', coming from behind',
   '。{m}秒もちぎった': ', by {m}s',
   '。くちばし差だった': ', by a beak',
-  同じ卵から生まれた: 'Comparing with ',
-  '羽と比べています…': ' ducks from the same egg…',
   未勝利のまま引退: 'Retired without a win',
   で敗退: ' — out',
-  今週の上位: 'Top ',
   戦績: 'Record',
   引退カード: 'Retirement card',
   カードを描いています: 'Drawing the card…',
@@ -874,28 +801,16 @@ export const EN: Record<string, string> = {
   シェアする: 'Share',
   画像を保存: 'Save image',
   文をコピー: 'Copy text',
-  '明日の0時、{name}の子の卵が届きます': 'At midnight (JST), an egg from {name} arrives',
-  '生まれつきの得意「{s}」を受け継ぎやすい卵です。今日分かったことが、明日の読みのヒントになります':
-    'It often inherits the section your duck was born best at: {s}. What you learned today is a hint for tomorrow',
   '明日も走ると、連続{n}日': 'Race again tomorrow for a {n}-day streak',
   'カモを育てて、G1 へ！': 'Raise a duck for the G1!',
   '昨日の{name}は{n}戦で引退しました': 'Yesterday, {name} retired after {n} races',
   '読み当てをして、引退カードを見る': 'Guess its strengths and see its card',
-  'ここでやめても、明日の0時に{name}の子の卵が届きます': 'Stop here if you like: an egg from {name} arrives at midnight (JST)',
   'は、ほかの人のカモに': " beat other players' ducks: ",
   勝ちました: '',
-  'KAMO CUP であなたのカモを選んだ見物人': 'Spectators who picked your duck in the KAMO CUP: ',
-  '人が、泣きました': ' cried',
   '。': '. ',
   '答え合わせ（隠れていた能力）': 'Answers (hidden abilities)',
   賞金: 'Prize ',
-  'pt ＋ 珍しさ': 'pt + rarity ',
-  'pt（上位': 'pt (top ',
-  '。おかわりの卵は順位と pt には入りません': '. Extra eggs are not ranked and earn no pt',
   人のカモ: ' players who raised this egg today',
-  '人のカモ。': ' players who raised this egg today.',
-  '人なので、あなたの卵をでたらめに育てた': ' players so far, so you are compared with ',
-  '羽と比べています（30人を超えると、本物の順位になります）。': ' randomly raised copies of your egg (real ranking from 30 players).',
   '記録しました（カードの番号': 'Saved (card no.',
   '記録できませんでした（カードとシェアはそのまま使えます）': 'Could not save (the card and sharing still work)',
   'オフラインのため、この端末だけの記録です': 'Offline: saved on this device only',
@@ -922,27 +837,7 @@ export const EN: Record<string, string> = {
   引き継げませんでした: 'Could not transfer',
 
   // ---- 今日の決勝
-  '<div class="boot">今夜の予想レースをひらいています…</div>': '<div class="boot">Opening tonight\'s prediction race…</div>',
-  の予想レース: ' prediction race',
-  '予想は締め切りました（': 'Picks are closed (',
-  '人が予想）。全員で同じレースを見ます': ' picks). Everyone watches the same race',
-  'みんなのカモが走る予想レース。1羽を選んで予想します（1人1つ、100pt 分。締切までは変えられ、外れても減りません）。':
-    "A race of everyone's ducks. Pick one duck (one pick each, worth 100pt; change it until closing; you lose nothing if wrong).",
-  締切: 'Closes',
-  '。結果は締切のあと、全員で同じレースを見ます': '. After closing, everyone watches the same race',
-  '・予想': ' · picks ',
   人: '',
-  '倍率は予想した人の数から（当てた人が少ないほど高い）。': 'Multipliers come from the picks (the fewer who pick the winner, the higher). ',
-  '<div class="go-dock"><button class="go dot" data-see>結果のレースを見る</button></div>':
-    '<div class="go-dock"><button class="go dot" data-see>Watch the result</button></div>',
-  '番を予想中。卵にもどる': ' picked. Back to the egg',
-  '1羽選ぶと予想できます': 'Pick a duck',
-  'その日の、みんなのカモが走る予想レース。1羽を選んで予想します（100pt 分。外れても減りません）。':
-    "A race of everyone's ducks. Pick one duck (worth 100pt; you lose nothing if wrong).",
-  当てた人が少ないほど高配当: 'Fewer winners pay more',
-  'サーバーにつながらないので、練習です（倍率は仮の見物人300人から）。': 'Offline practice (odds from a placeholder crowd of 300).',
-  '1羽選ぶとスタート': 'Pick a duck to start',
-  番に賭けてスタート: ': pick and start',
 
   // ---- 着地・案内・その他
   '<div class="boot">引退カードをひらいています…</div>': '<div class="boot">Opening the card…</div>',
@@ -1097,8 +992,6 @@ export const EN: Record<string, string> = {
   ヘッドホン: 'Headphones',
 
   // ---- 今週のイベント・明日の予告
-  今週のイベント: "This week's event",
-  '来週のイベント：': "Next week's event: ",
   雨の週: 'Rain Week',
   '雨のレースが多い週。雨が得意なカモの出番': 'More rainy races. Time for rain-loving ducks',
   空まつり: 'Sky Festival',
@@ -1115,22 +1008,8 @@ export const EN: Record<string, string> = {
   陸じまんウィーク: 'Land Week',
   坂の町ウィーク: 'Hill Town Week',
   '坂の町コースが多い週。陸が得意なカモの出番': 'More Hill Town races. Time for land ducks',
-  '卵の中から、もぐもぐ音がする': 'Munching sounds from inside',
-  '卵の中から、いびきが聞こえる': 'Snoring from inside',
-  'あとになるほど、卵がよく揺れる': 'It wobbles more as time goes on',
-  '卵が、ときどき逆向きに転がる': 'It sometimes rolls the wrong way',
-  '卵が、毎朝同じ時間に動く': 'It moves at the same time every morning',
-  となりの卵に負けじと揺れる: 'It wobbles to outdo the egg next to it',
-  'ほめると、卵が跳ねる': 'It hops when praised',
-  'ひとりにすると、卵が静かになる': 'It goes quiet when left alone',
-  '人が見ていると、卵がつやつやする': 'It shines when people watch',
-  '高い棚に置くと、卵がふるえる': 'It trembles on a high shelf',
-  '卵が、ゆっくりゆっくり温まる': 'It warms up very slowly',
-  '卵の機嫌が、日によってちがう': 'Its mood changes day to day',
 
   // ---- 留守のあいだの成績
-  留守のあいだに: 'While you were away',
-  'あなたのカモは、ほかの人のレースで {n}回走り、1着 {w}回': 'Your ducks ran {n} races for other players and won {w}',
   さんのレースで: "'s race:",
   さん: '',
   勝: 'W ',
@@ -1147,18 +1026,9 @@ export const EN: Record<string, string> = {
   // ---- 週間カップ
 
   // ---- 仲間内リーグ
-  仲間: 'Friends',
-  '仲間と今週のシーズンの順位を比べます。仲間のカモは、あなたのレースに入りやすくなります':
-    "Compare today's egg with friends. Friends' ducks join your races more often",
-  リーグの名前: 'League name',
   作る: 'Create',
   作れませんでした: 'Could not create',
-  'KAMO CUP の仲間のリーグに入って、今週の卵で勝負しよう': "Join my KAMO CUP league and race today's egg!",
-  リンクをコピーしました: 'Link copied',
-  '入ると、仲間と今週のシーズンの順位を比べられます。仲間のカモは、あなたのレースに入りやすくなります':
-    "Join to compare today's egg with friends. Friends' ducks join your races more often",
   入る: 'Join',
-  'このリーグは満員です（30人まで）': 'This league is full (30 max)',
 
   // ---- 気質（体重・気性・賢さ・我慢強さ）
   '競り合いで粘る！': 'holds on in the close battle!',
@@ -1213,9 +1083,6 @@ export const EN: Record<string, string> = {
   '風のレースで3着以内 → 風の日に速く、突風を味方にする': 'Top 3 in a windy race → faster in wind; gusts always help',
   '最後の区間がいちばん速かった → 最後の区間で伸びる': 'Fastest last section → surges at the end',
   '最初の区間がいちばん速かった → 出だしが速い': 'Fastest first section → quick start',
-  '0.6秒差以内で1着 → ゴール前の競り合いで粘る': 'Won by 0.6s or less → holds on in close finishes',
-  '1.8秒以上の差で1着 → 先頭で後ろを大きく離すと、さらに速い': 'Won by 1.8s or more → even faster when leading by a lot',
-  '最初の区間がいちばん速く、3秒以上の差で1着 → 出だしとゴール前で速い': 'Won by 3s or more with the fastest first section → faster at the start and finish',
   '2.4秒差以内で1着 → ゴール前の競り合いで粘る': 'Won by 2.4s or less → holds on in close finishes',
   '走りこみのコツ → 陸で少し速い': 'Run-drill knack → a bit faster on land',
   '泳ぎこみのコツ → 水で少し速い': 'Swim-drill knack → a bit faster in water',
@@ -1268,8 +1135,6 @@ export const EN: Record<string, string> = {
   '差し・追い込みで3着以内 → すぐ前にカモがいると速い': 'Top 3 as a closer → faster right behind another duck',
   'どの区間も3位以内で3着以内 → レースの中ほどで速い': 'Top 3 with every section in the top 3 → faster mid-race',
   '前に行く作戦で3着以内 → 内側を走ると速い': 'Top 3 with a front-running plan → faster on the inside',
-  '最初の区間より最後の区間の順位が上で、3着以内 → 区間が変わったすぐあとで速い':
-    'Top 3 with a better rank in the last section than the first → faster right after a section change',
   '区間が4つ以上のコースで3着以内 → 区間が変わったすぐあとで速い': 'Top 3 on a course with 4+ sections → faster right after a section change',
   '2着 → 2番手のとき、ゴール前で速い': 'Finished 2nd → faster near the finish when in 2nd',
   '最初の区間で後ろの半分にいて3着以内 → 後ろにいると、後半に速い': 'Top 3 from the back half of the first section → faster late when behind',
@@ -1290,8 +1155,6 @@ export const EN: Record<string, string> = {
   '前のレースより着順を3つ以上上げて3着以内 → 並ばれると速い': 'Top 3, up 3+ places from last race → faster when another duck draws level',
   '最初の区間で最下位から1着 → 最後の区間で後ろにいると、大きく速い': 'Won from last in the first section → much faster in the last section when behind',
   'わずかな差で1着 → ゴール前の競り合いで速い': 'Won by a whisker → faster in close finishes',
-  '陸・水・空の区間1位を、これまでにぜんぶとって、重賞で1着 → どの区間でも少し速い':
-    'Won a graded race after having had the best land, water and sky → a bit faster everywhere',
   '陸・水・空の区間がすべて1位で1着 → どの区間でも少し速い': 'Won with the best land, water and sky → a bit faster everywhere',
   '風のレースで、空の区間が1位で1着 → 風の日の空で速く、突風を味方にする':
     'Won a windy race with the best sky → faster in the sky on windy days; gusts always help',
@@ -1300,14 +1163,10 @@ export const EN: Record<string, string> = {
   '格上のレースで1着 → 格上のレースで調子が上がる': 'Won a higher-class race → in better form in higher-class races',
   '3連勝 → 後半に先頭だと速い': '3 wins in a row → faster when leading late',
   '4着以下が2回続いたあとに1着 → 4着以下が2回続くと調子が上がる': 'Won after two 4th-or-worse finishes → in better form after two such finishes',
-  '水と空の境目があるコースで、水と空の区間がどちらも1位、1.8秒以上の差で1着 → 水と空の境目のあとの区間で大きく速い':
-    'Won by 1.8s or more with the best water and sky on a course where water meets sky → much faster in the section after water meets sky',
   '水と空の境目があるコースで、水と空の区間がどちらも1位、6秒以上の差で1着 → 水と空の境目のあとの区間で大きく速い':
     'Won by 6s or more with the best water and sky on a course where water meets sky → much faster in the section after water meets sky',
   '負けなしで重賞へ → 重賞と G1 で調子が上がる': 'Reached the graded races unbeaten → in better form in graded races and the G1',
   '陸と水の区間がどちらも1位で1着 → 陸と水で少し速い': 'Won with the best land and water → a bit faster on land and water',
-  'G1 を1.8秒以上の差で1着 → 重賞で調子が上がり、G1 と KAMO CUP ではもっと上がる':
-    'Won the G1 by 1.8s or more → in better form in graded races, even more in the G1 and KAMO CUP',
   'G1 を6秒以上の差で1着 → 重賞で調子が上がり、G1 と KAMO CUP ではもっと上がる':
     'Won the G1 by 6s or more → in better form in graded races, even more in the G1 and KAMO CUP',
   '未勝利戦を5戦以上かかって抜けて、重賞で1着 → 後半に後ろにいると、大きく速い': 'Took 5+ maiden races, then won a graded race → much faster late when behind',
@@ -1323,76 +1182,33 @@ export const EN: Record<string, string> = {
   'まだない（調教のコツやレースの出来事で覚えます）': 'None yet (learned from drill knacks and race moments)',
   'コツをつかんだ！': 'Got a knack!',
   コツ: 'Knack',
-  同じコツをもう1つつかむと覚える: 'One more of the same knack and it is learned',
   '（このレースから効く）': ' (works from this race)',
   'わざを覚えた！': 'New skill!',
   // 1週間7戦のシーズン（D106）
   'デビュー勝ち！': 'Debut win!',
   '残り {n} 戦を、このクラスから走れます': 'Your other {n} races start from this class',
   うまくいきませんでした: 'That did not work',
-  明日の1戦を今日: "Tomorrow's race today",
-  '広告を見ると、休んだ日の1戦を走れます（1回の広告で1戦）。': 'Watch an ad to run a race from a day you missed (one ad, one race).',
-  '広告を見ると、明日の1戦を今日走れます。今週の7戦は増えません。': "Watch an ad to run tomorrow's race today. The week still has 7 races.",
-  '1戦を走る': 'Run the race',
-  先週のシーズンが終わりました: "Last week's season is over",
   戦: ' races',
-  '読み当てをして、引退カードにしましょう。そのあと今週の卵へ。': "Make your reads and get the retirement card. Then on to this week's egg.",
   読み当てへ: 'Guess its secrets',
   取: 'Ad',
   前: 'Ad',
   休: 'Off',
   今日: 'Today',
   引退カードを見る: 'See the retirement card',
-  読み当てと引退カードへ: 'Guess & see the card',
   引退式へ: 'Farewell',
   '{n}戦目を走る': 'Run race {n}',
-  '今日の1戦は走りました。また明日': "Today's race is done. See you tomorrow",
-  休んだ日の1戦を取り戻す: 'Make up a missed race',
-  '（広告）': ' (ad)',
-  明日の1戦を今日走る: "Run tomorrow's race today",
-  の週のシーズン: ' week season',
   優勝: 'Champion',
-  '今週のシーズンは終わりました。来週の月曜に、新しい卵。': "This week's season is over. A new egg on Monday.",
-  来週の予告: 'Next week',
-  '来週の卵：': "Next week's egg: ",
-  今週の順位: "This week's standings",
-  の週の卵: ' week egg',
-  '今週の卵は一羽ずつちがう。1日1戦、7戦でどこまで行けるか': 'Every egg is different this week. One race a day: how far can you go in 7?',
-  今週のシーズンへ: "To this week's season",
-  '順位に入るのは今週の卵だけ。休んだ日の1戦は、広告を見ると取り戻せる。おかわり（練習）の卵は広告を見て遊べる。':
-    "Only this week's egg is ranked. Watch an ad to make up a missed day. Extra (practice) eggs are played after an ad.",
-  今日の1戦へ: "To today's race",
-  今週の: 'This week: race ',
   戦目: '',
   '着。': ' place. ',
   'のまま。あと': ' again. Races left:',
-  今週のようすへ: "To this week's season",
   の週: ' week',
-  '比べる相手は、今週の卵を育てた': 'Compared with the ',
-  今週の卵を育てた人がまだ: "Players raising this week's egg so far: ",
-  '今週の順位をひらいています…': "Opening this week's standings...",
-  今週走っている人: 'Racing this week:',
-  '今週は、まだだれも走っていません': 'Nobody has raced this week yet',
   もどる: 'Back',
-  先週の殿堂: "Last week's hall of fame",
   '1戦1分ほど、登録なし。': 'About a minute a race, no sign-up.',
-  今週の卵で遊ぶ: "Play this week's egg",
-  枠の種類が読めません: 'Unknown race slot',
-  今週のシーズンは終わりました: "This week's season is over",
-  まだ走っていない1戦があります: 'You still have a race to run',
-  '今日の1戦は、もう走りました。また明日': "Today's race is done. See you tomorrow",
-  取り戻せる1戦はありません: 'No missed race to make up',
-  明日の1戦は前倒しできません: "Tomorrow's race cannot be run early",
-  '今週のシーズンではありません。開き直してください': "This is not this week's season. Please reload",
   // 人と人の対戦（D107）
   '対戦（人のカモと）': "Versus (other players' ducks)",
-  'いっせいレース: 開いている人どうしで、同時に走ります': 'Live race: race at the same time with whoever is online',
-  いっせいレース: 'Live race',
   挑戦状を作る: 'Make a challenge',
   調教: 'Training',
   エサ: 'Food',
-  '対戦はシーズンの戦績と順位には入りません。今週のカモのまま、何度でも':
-    "Versus races do not count for your season or ranking. Race this week's duck as often as you like",
   あなたの挑戦状: 'Your challenges',
   挑んだ人: 'Challengers',
   まだだれも挑んでいません: 'No one has taken it on yet',
@@ -1409,11 +1225,8 @@ export const EN: Record<string, string> = {
   あなたの負け: 'You lost',
   コピーしました: 'Copied',
   '挑戦状をひらいています…': 'Opening the challenge...',
-  今週の卵へ: "To this week's egg",
   この挑戦状は期限が切れました: 'This challenge has expired',
   自分も挑戦状を作る: 'Make your own challenge',
-  '受けて立つには、あなたのカモが要ります。今週の卵を割って、名前をつけましょう（10秒）':
-    "You need a duck to accept. Crack this week's egg and name it (10 seconds)",
   卵を割って受けて立つ: 'Crack an egg and accept',
   '勝負！': 'Race!',
   '挑戦状に勝った！': 'Challenge won!',
@@ -1421,7 +1234,6 @@ export const EN: Record<string, string> = {
   やめる: 'Leave',
   決めた: 'Ready',
   もう一度: 'Again',
-  決めました: 'Locked in',
   挑戦状が見つかりません: 'Challenge not found',
   自分の挑戦状ではありません: 'This is not your challenge',
   'この挑戦状の手順は、もう決まっています': 'This challenge is already set',
@@ -1430,16 +1242,12 @@ export const EN: Record<string, string> = {
   挑戦状は1日10通までです: 'Up to 10 challenges a day',
   // 疑似ユーザーの声 第2回で直した言葉（D108）
   '「{duck}」からの挑戦状': 'A challenge from "{duck}"',
-  'リンクを開いた人は、自分の今週のカモで挑めます（負けたら手順を変えて3回まで・7日まで）。何人でも':
-    'Anyone with the link can race it with their duck this week (if they lose, up to 3 tries with a new plan; for 7 days). Any number of people',
   前の勝負: 'Last race',
   '手順を変えて、もう一度（あと{n}回）': 'Change your plan and try again ({n} left)',
   もう一度挑む: 'Try again',
   で: ' into ',
   'この挑戦状には、もう勝ちました': 'You already beat this challenge',
   'この挑戦状には、もう3回挑みました': 'You already tried this challenge 3 times',
-  '引退カードの「上位〇%」は、今週の卵を引退まで育てた人が30人に届くまでは、あなたの卵をでたらめに育てた500羽と比べた順位です':
-    'Until 30 players finish this week\'s egg, the "Top %" on retirement cards compares you with 500 randomly raised copies of your egg',
   // クラス L・G3・G2・G1 と昇級ポイント、ひとこと（D109）
   最終戦で初勝利: 'First win in the last race',
   最下位から大逆転: 'Last to first',
@@ -1455,35 +1263,17 @@ export const EN: Record<string, string> = {
   G1: 'G1',
   'へ昇級！': ' - promoted!',
   上がるには: 'To move up:',
-  最終戦を走る: 'Run the last race',
   'L からは出走表の': "From L on, check the race card's ",
-  '今週の卵は一羽ずつちがう。1日1戦、7戦で未勝利から G1 をめざす。':
-    'Every egg is different this week. One race a day; climb from rookie races to the G1 in 7.',
-  // 参加する前の日は広告なし（D110）
-  '参加する前の日の1戦（広告なし。あと{n}戦）': 'A race from before you joined (no ad; {n} left)',
-  '参加する前の日の1戦は、広告なしで走れます': 'Races from days before you joined need no ad',
   // 招待レース（D111）
-  招待レースを作る: 'Make an invite race',
-  招待レース: 'Invite race',
   合言葉: 'Code',
   主: 'Host',
-  '{n}組': 'heat {n}',
-  この部屋は30人でいっぱいです: 'This room is full (30)',
   // 未勝利戦・L は1着、重賞は収得賞金で G1（D112）
   重賞: 'Graded',
-  '1日1戦。未勝利戦・L は1着で上のクラスへ。重賞（G3・G2）で賞金をためると G1 へ。G1 で1着なら優勝。7戦で終わり。':
-    'One race a day. Rookie races and L: win to move up. In graded races (G3, G2), build earnings to reach the G1. Win the G1 to be champion. 7 races in all.',
-  '1週間で7戦（1日1戦）。未勝利戦 → L は1着で上がる。重賞（G3・G2）で賞金をためると G1。G1 で1着なら優勝。7戦のあと、読み当てと引退カード。':
-    '7 races a week (one a day). Rookie races -> L: win to move up. Graded races (G3, G2): build earnings to reach the G1. Win the G1 to be champion. After 7 races: reads and the retirement card.',
   '1着で、ひとつ上の「{cls}」へ': 'Win to move up a class, to {cls}',
   '{name}（{n}着）': '{name} ({n})',
   '1戦ごとの着順': 'Finishes, race by race',
   'G1 まで': 'To G1',
   'あと{n}（G3 1着 2・G2 1着 3・2着 1）': '{n} more (G3 win 2, G2 win 3, 2nd 1)',
-  '順位は、上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ → 平均の着順、の順で、今週の卵を育てた全員と比べます':
-    "Rank: class reached, then G1 place, then graded earnings, then how fast you moved up, then average place, against everyone who raised this week's egg",
-  '上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ の順。1戦ごとに入れかわり、月曜にリセット':
-    'Ranked by class reached, then G1 place, then graded earnings, then how fast you moved up. Changes after every race; resets on Monday',
   // 悪いくせ（D113）
   くせ: 'Habits',
   出遅れぐせ: 'Slow starter',
@@ -1521,27 +1311,16 @@ export const EN: Record<string, string> = {
   'パンは飛びこみ・小魚は泳ぎこみ・青菜は走りこみといっしょだと、調教の伸びが大きい。好物ならやる気が上がり、きらいなエサや、同じエサが続くとすねる':
     'Bread with fly training, small fish with swim training and greens with run training grow more. A favorite lifts motivation; a disliked food or the same food too often makes it sulk',
   // レース名（D116）
-  勝ったレース: 'Won:',
   // 決まりの版（D117）
   新しい版があります: 'A new version is out',
   'ゲームの決まりが新しくなりました。開き直すと、続きから遊べます': 'The game rules were updated. Reload to continue where you left off',
   開き直す: 'Reload',
-  // 今夜の予想レース（D118）
-  今夜の予想レースにだけ予想できます: "You can only pick in tonight's prediction race",
-  今夜の予想レースは締め切りました: "Tonight's prediction race is closed",
   // 今週の画面を軽く・残りの日（D118）
-  '優勝おめでとう！ 残りの日は': 'Congratulations, champion! For the rest of the week',
-  残りの日は: 'For the rest of the week',
-  '{name}のまま、人のカモと対戦できます（シーズンの順位には入りません）': "You can race {name} against other players' ducks (does not count for the season)",
-  '対戦する（人のカモと）': "Versus (other players' ducks)",
-  '今週のカモで、人と勝負します。シーズンの順位には入りません': "Race this week's duck against people. Does not count for the season ranking",
   'リンクを送って、1対1で勝負（相手の都合のよいときに）': 'Send a link for a one-on-one race (they race when it suits them)',
   // 図鑑から引退カード（D119）
   カードを見る: 'View card',
   // Google・LINE でログイン（D120）
   記録を守る: 'Keep your records',
-  '{0} とつなぐと、端末を替えても、ブラウザのデータが消えても、同じ記録で続けられます。受け取るのはアカウントの番号だけです（名前・メールは受け取りません）。':
-    'Link {0} to keep your records even if you change devices or clear browser data. We only receive an account ID number (no name or email).',
   ' か ': ' or ',
   '{0} とつないであります': 'Linked with {0}',
   '{0} とつなぐ': 'Link {0}',
@@ -1555,99 +1334,26 @@ export const EN: Record<string, string> = {
   あとで: 'Later',
   'このカードは、図鑑からいつでもひらけます。あとでつなぐときも図鑑から': 'You can open this card from the duck book anytime, and link from there later',
   // 毎晩21時の KAMO CUP（D125）
-  'KAMO CUP の結果を見る': 'See the KAMO CUP result',
-  'G1 メインレースの結果を見る': 'See the G1 Main Race result',
-  'G1 は毎晩21時の KAMO CUP。人のカモだけで走ります。1着なら優勝、負けたら次の夜にまた出ます（7戦まで）。':
-    "G1 is the KAMO CUP every night at 21:00, with players' ducks only. Win and you are the champion; lose and you race again the next night (up to 7 races).",
-  本戦: 'Main',
-  'G1 メインレース': 'G1 Main Race',
-  'G1 に上がりました！ 明日の夜21時から、毎晩の KAMO CUP に出ます（その日の1戦が KAMO CUP）。':
-    'You reached G1! From tomorrow night at 21:00 you race in the nightly KAMO CUP (it is your race of the day).',
-  今夜の結果が出ました: "Tonight's result is in",
-  今夜21時: 'Tonight 21:00',
-  '人のカモだけの G1。{n}羽で走ります（今夜は{h}組。いちばん上の組が本戦）。':
-    "A G1 with players' ducks only. {n} ducks race (tonight: {h} groups; the top group is the Main).",
-  '今夜の G1 は、人のカモと、前の夜までの G1 のカモ（足りなければ CPU）で走るメインレース。人のカモが5羽そろう夜は KAMO CUP になります。':
-    "Tonight's G1 is a Main Race with players' ducks plus G1 ducks from earlier nights (CPU if short). With 5 players' ducks it becomes the KAMO CUP.",
-  おまかせで出走します: 'Entering on auto',
-  '締め切りました。21時に発走します': 'Entries closed. The race starts at 21:00',
-  '決めました。{t}まで変えられます': 'Set. You can change it until {t}',
-  '{t}までに決めます。決めなければ、おまかせ（コースのいちばん長い区間を調教）で出走します':
-    "Decide by {t}. If you don't, you enter on auto (training the longest section of the course)",
-  決めなおす: 'Change',
-  これで出走する: 'Enter with this',
-  のメインレース: ' Main Race',
-  '人のカモだけの G1。今夜は{h}組で、いちばん上の組（本戦）を予想します。':
-    "A G1 with players' ducks only. Tonight has {h} groups; pick the winner of the top group (the Main).",
-  '今夜の G1。前の日までの G1 のカモも走ります。': "Tonight's G1. Ducks from earlier G1 nights also run.",
-  '1羽を選んで予想します（1人1つ、100pt 分。外れても減りません）。締切': 'Pick one duck (one per person, worth 100pt; you lose nothing if wrong). Closes at',
-  '能力と作戦は、発走まで秘密です。': 'Abilities and tactics stay secret until the start.',
-  '発走のしたくをしています。少しあとで開いてください': 'Getting ready for the start. Please open again in a moment',
-  'G1 は毎晩21時の KAMO CUP で走ります': 'G1 races are the nightly KAMO CUP at 21:00',
-  '今夜の KAMO CUP の締切を過ぎました': "Tonight's KAMO CUP entries are closed",
-  今夜は出走しません: 'You are not racing tonight',
-  '調教・エサ・作戦が読めません': 'Could not read the training, food and tactic',
-  'G1 の組の記録が見つかりません': 'Could not find the G1 group record',
   'KAMO CUP 優勝': 'KAMO CUP champion',
-  '人のカモだけの G1。今夜は本戦だけです。': "A G1 with players' ducks only. Tonight there is just the Main.",
-  '人のカモだけの G1。{n}羽で走ります（今夜は本戦だけ）。': "A G1 with players' ducks only. {n} ducks race (tonight: just the Main).",
   // オス・メス（D127）
   オス: 'Male',
   メス: 'Female',
   // 血統（D128）
-  '{n}代目': 'Gen {n}',
   父: 'Sire',
   母: 'Dam',
-  '父（オス）': 'Sire (male)',
-  親を変える: 'Change parents',
-  '母（メス）': 'Dam (female)',
   なし: 'None',
-  オスのカモをまだ育てていません: 'No male ducks raised yet',
-  メスのカモをまだ育てていません: 'No female ducks raised yet',
-  '親を選ぶ（血統）': 'Choose parents (bloodline)',
-  '{names}の子が生まれます': 'This egg is the child of {names}',
-  '育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。親の得意を知っているほど、読みやすい。':
-    'Make a duck you raised a parent and the egg tends to inherit its best section and weather (total ability is the same for everyone). Knowing the parents helps you read.',
-  '1戦目を走ったあとは、親を変えられません': 'You cannot change parents after the first race',
-  '親にできるのは、自分が育てた今週の卵のカモだけです': 'Only ducks you raised from weekly eggs can be parents',
-  父はオスのカモから選びます: 'The sire must be a male duck',
-  母はメスのカモから選びます: 'The dam must be a female duck',
-  // カーブの実況（D129）。コースは全部まっすぐになった（D194）が、前に保存したレースの再生のために残す
-  カーブで外にふくらんだ: 'swings wide on the curve',
-  'カーブを小回りで抜けた！': 'cuts the curve tight!',
-  'カーブに入った！': 'Into the curve!',
-  '1つ目のカーブ！': 'First curve!',
-  '2つ目のカーブ！': 'Second curve!',
   // ファイナルレース（D130）
   終: 'Fin',
   ファイナルレース: 'Final Race',
-  '出ると、今日の1戦がファイナルレースになります（ほかの1戦は走れません。{t}まではやめられます）。':
-    "Entering makes this today's race (no other race today; you can withdraw until {t}).",
-  '出ると、今日の1戦がファイナルレースになります（{t}まではやめられます）': "Entering makes this today's race (you can withdraw until {t})",
   ファイナルで一発逆転: 'Final Race comeback',
-  今週の卵で1戦走ってから出られます: "Run one race with this week's egg first",
-  '今日の1戦は、もう走りました': "Today's race is already done",
-  // ファイナルレースの予想（D131）
-  '21:00 メイン': '21:00 Main',
-  ファイナルレースの予想の的中: 'Final Race pick hit',
   // 主な利用者に合わせた言葉（D132）
-  'お金を賭けない、ドット絵のカモレース。今週の卵を育てて、1日1戦で未勝利から G1 へ。':
-    "Pixel-art duck racing, no money involved. Raise this week's egg and climb from maiden to G1, one race a day.",
   'G1 を勝つと、最後の大一番へ。': 'Win a G1 to earn one last big race.',
   'お金を賭けない、ドット絵のカモレース': 'Pixel-art duck racing, no money involved',
-  '1日1戦、7戦で未勝利から G1 へ': 'One race a day, 7 races from rookie races to G1',
   'G1 を勝つと、最後の大一番へ': 'Win a G1 to earn one last big race',
-  // セルフレビュー4（D136）
-  'G1 に上がりました！ 今週は今日で終わりなので、KAMO CUP には出られません。G1 まで上がった記録は、引退カードに残ります。':
-    'Promoted to G1! The week ends today, so there is no KAMO CUP for this duck. Reaching G1 stays on the retirement card.',
   // 操作を分かりやすく（D137）
-  ヒント: 'Hints',
-  おすすめで決める: 'Use suggestions',
-  'ヒントのとおりに選びます。あとは「出走！」を押すだけ': 'Picks everything the hints suggest. Then just press "Race!"',
   レース: 'race',
   '{x}を選ぶと出走': 'Choose {x} to start',
   'ようすを見ています…': 'Watching your duck…',
-  '途中から参加した分。今週中ならいつでも、あと{n}戦走れます': 'For the days before you joined: {n} more race(s), any time this week',
   // 読みメモをたたむ（D138）
   読みメモ: 'Scouting notes',
   '数字は、最近{k}戦の区間の順位。{n}戦分たまると、得意かどうかを書きます':
@@ -1658,69 +1364,12 @@ export const EN: Record<string, string> = {
   '得意・苦手がはっきり分かる（次のレース選びに）': 'shows clearly if it is strong or weak (helps pick the next race)',
   字を大きく: 'Larger text',
   字をもとに戻す: 'Normal text',
-  // 出走表の短評（D141）
-  'まだだれも予想していません。最初の予想で倍率が出ます。': 'No picks yet. Multipliers appear with the first pick. ',
-  '短評は前走の着順と、いちばん速かった区間。': 'Notes show the last race place and its fastest section.',
-  'ほかの人のカモ（前の夜まで）': "Another player's duck (earlier nights)",
-  // 今夜の番組（D141）
-  今夜の番組: "Tonight's races",
-  'KAMO CUP（人のカモ {n}羽・{h}組）': "KAMO CUP ({n} players' ducks, {h} group(s))",
   // ---- KAMO CUP（SG）（D215）
-  'KAMO CUP（SG）・人のカモ {n}羽': "KAMO CUP (SG) · {n} players' ducks",
-  'KAMO CUP（SG）の発走を待っています': 'Waiting for the KAMO CUP (SG) start',
-  'G1 を勝つと、KAMO CUP（SG）に出られます': 'Win a G1 to enter the KAMO CUP (SG)',
-  '申し込み {n}羽／{size}羽そろうと{m}分後に発走。今夜21時には必ず開催':
-    'Entries: {n}/{size}. It starts {m} minutes after {size} ducks enter. There is always one at 21:00 tonight.',
-  '申し込み {n}羽／{size}羽そろうと{m}分後に発走（今夜21時の組は決まりました。0時までにそろわなければ取りやめ）':
-    "Entries: {n}/{size}. It starts {m} minutes after {size} ducks enter (tonight's 21:00 field is set; called off if not full by midnight).",
-  '今夜21時の KAMO CUP（SG）。足りない枠は、名物のカモなどで埋めて10羽立て。':
-    "Tonight's 21:00 KAMO CUP (SG). Empty seats go to house ducks and others, for 10 ducks.",
-  '10羽そろいました。{t}に発走します。': '10 ducks are in. It starts at {t}. ',
-  '発走のあと、開き直すと結果を見られます。': 'Reopen after the start to see the result.',
-  申し込みを取り消す: 'Cancel entry',
-  '今日の KAMO CUP（SG）の申し込みは締め切りました。また明日': "Today's KAMO CUP (SG) entries are closed. See you tomorrow",
-  'KAMO CUP（SG）に申し込む': 'Enter the KAMO CUP (SG)',
-  '申し込むと、発走まではほかのレースを走れません（組が決まる前なら取り消せます）。':
-    'Once entered, your duck cannot run other races until the start (you can cancel until the field is set).',
-  申し込む: 'Enter',
-  'KAMO CUP（SG）に出られるのは、G1 を勝ったカモだけです': 'Only ducks that have won a G1 can enter the KAMO CUP (SG)',
-  'KAMO CUP（SG）に申し込めるカモがいません': 'No duck can enter the KAMO CUP (SG) now',
-  '組が決まったので、もう変えられません': 'The field is set, so it can no longer be changed',
-  '組が決まったので、もう取り消せません': 'The field is set, so it can no longer be cancelled',
-  'KAMO CUP（SG）に申し込んでいません': 'Not entered in the KAMO CUP (SG)',
-  'KAMO CUP（SG）の発走を待っています（組が決まる前なら、申し込みを取り消すと走れます）':
-    'Waiting for the KAMO CUP (SG) start (cancel the entry before the field is set to race again)',
-  'KAMO CUP（SG）は、申し込みの欄から決めます': 'Set this in the KAMO CUP (SG) entry box',
-  'この日は、KAMO CUP（SG）の申し込みはありません': 'There is no KAMO CUP (SG) entry on this day',
-  'G1 メインレース（人のカモ {n}羽）': "G1 Main Race ({n} players' duck(s))",
-  みんなのカモのレース: "Everyone's ducks race",
   予想する: 'Pick',
-  カレンダーへ: 'Add to calendar',
   // 血統を深く（D142）
   種カモ: 'Champion sire',
-  '血統表（3代）': 'Pedigree (3 generations)',
-  '父にできるのは、自分が育てたオスか、種カモ（優勝したオス）だけです': 'The sire must be a male you raised, or a champion sire (a male champion)',
-  '母にできるのは、自分が育てたメスのカモだけです': 'The dam must be a female you raised',
-  '育てたカモを親にすると、親の得意な区間と天気を受け継ぎやすくなります（強さの合計は全員おなじ）。父には、ほかの人が育てた優勝したオス（種カモ）も選べます。名物のカモは何も受け継がず、名前と代だけ。親の得意を知っているほど、読みやすい。':
-    'Choosing ducks you raised as parents makes the egg likely to inherit their best section and weather (total strength is the same for everyone). For the sire you can also choose a male champion raised by someone else (a champion sire). House ducks pass on nothing but the name and generation. The better you know the parents, the easier it is to read.',
   // 一緒に見る部屋（D143）
-  配信で一緒に見る部屋を作る: 'Make a watch-together room (for streams)',
-  一緒に見る部屋: 'Watch together',
-  '21:00 メインレース': '21:00 JST Main Race',
-  'あと {n} 秒で発走': 'Starting in {n}s',
-  '発走！': "They're off!",
-  'この部屋のリンク（コメント欄に貼る）': 'Room link (paste it in your chat)',
-  '配信の遅れに合わせて、見る人の画面を遅らせる': "Delay viewers' screens to match your stream delay",
   '{n}秒': '{n}s',
-  遅らせない: 'No delay',
-  'スタート（全員で見る）': 'Start (everyone watches)',
-  '締切のあと、レースが走ってから押せます': 'You can start after the race has run (after the deadline)',
-  '配信者がスタートを押すと、全員で同時にレースを見られます。この部屋では、スタートまで結果は出ません。':
-    'When the streamer presses start, everyone watches the race at the same time. No results are shown in this room until then.',
-  '配信に合わせて {n} 秒遅れて始まります': 'Starts {n}s later to match the stream',
-  'スタートを待っています…': 'Waiting for the start…',
-  ほかの画面で結果を先に見ないでね: "Please don't peek at the result on other screens",
-  その部屋は見つかりません: 'Room not found',
   // 名物のカモ（D144）
   どの区間も同じように速い: 'Equally fast on every section',
   崩れない正統派: 'Steady and orthodox',
@@ -1728,25 +1377,10 @@ export const EN: Record<string, string> = {
   'G1 の常連': 'A G1 regular',
   だれにでも同じ走り: 'Runs the same against anyone',
   いちばんの古株: 'The oldest hand',
-  '今夜の KAMO CUP は終わりました。明日の夜21時にまた出ます': "Tonight's KAMO CUP is over. Your duck runs again tomorrow at 21:00 JST",
   名物のカモ: 'House duck',
   // おかわりの組（D145）
-  '今夜21時の G1（おかわりの組）に申し込んでいます': "You are entered in tonight's 21:00 JST G1 (extra-egg group)",
-  'おかわりのカモも、今夜21時の G1（おかわりの組）に出られます。人のカモと走ります（今週の卵の KAMO CUP とは別の組。順位には入りません）。申し込みは{t}まで。':
-    "Extra-egg ducks can run in tonight's 21:00 JST G1 (extra-egg group) against other players' ducks (separate from the weekly KAMO CUP; not ranked). Entries close at {t}.",
-  はじめの画面へ: 'Back to start',
-  結果を見る: 'See the result',
   // 今日の卵（D147）の言い方
-  'おかわりのカモも、今夜21時の G1（おかわりの組）に出られます。人のカモと走ります（今日の卵の KAMO CUP とは別の組。順位には入りません）。申し込みは{t}まで。':
-    "Extra-egg ducks can run in tonight's 21:00 JST G1 (extra-egg group) against other players' ducks (separate from the weekly KAMO CUP; not ranked). Entries close at {t}.",
   今日のカモへ: "To today's duck",
-  '順位は、上がったクラス → G1 の着順 → 重賞の賞金 → 上がった早さ → 平均の着順、の順で、今日の卵を育てた全員と比べます':
-    "Rank: class reached, then G1 place, then graded earnings, then how fast you moved up, then average place, against everyone who raised today's egg",
-  '比べる相手は、今日の卵を育てた': 'Compared with the ',
-  今日の卵を育てた人がまだ: "Players raising today's egg so far: ",
-  '対戦は今日の戦績と順位には入りません。今日のカモのまま、何度でも':
-    "Versus races do not count for your season or ranking. Race today's duck as often as you like",
-  '今日のカモで、人と勝負します。今日の順位には入りません': "Race today's duck against people. Does not count for the season ranking",
   'リンクを開いた人は、自分の今日のカモで挑めます（負けたら手順を変えて3回まで・7日まで）。何人でも':
     'Anyone with the link can race it with their duck today (if they lose, up to 3 tries with a new plan; for 7 days). Any number of people',
   今日の卵へ: "To today's egg",
@@ -1767,67 +1401,35 @@ export const EN: Record<string, string> = {
   '日が変わったので、走った分で引退です。読み当てをして、引退カードにしましょう。そのあと今日の卵へ。':
     "A new day has started, so it retires with the races it ran. Do the reading quiz and get its retirement card, then on to today's egg.",
   'G1 を走る（CPU）': 'Run the G1 (CPU)',
-  今夜のレースを待っています: "Waiting for tonight's race",
   '今日のカモは引退しました。明日の0時に、新しい卵。': "Today's duck has retired. A new egg at midnight (JST).",
   '今日のカモは引退しました。次の卵を割って、もう1羽育てられます（今日の順位は、いちばんよいカモで）。':
     "Today's duck has retired. Crack the next egg and raise another (today's ranking uses your best duck).",
   次の卵を割る: 'Crack the next egg',
-  'G1 は今夜21時の KAMO CUP。人のカモと走ります。1着なら優勝、これが最後の1戦。':
-    "The G1 is tonight's 21:00 JST KAMO CUP against players' ducks. Win to be champion; it is the last race either way.",
-  '今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。1着なら優勝、これが最後の1戦。':
-    "It reached G1 after tonight's field was set, so it can run the CPU G1 now. Win to be champion; it is the last race either way.",
-  '優勝おめでとう！ 今日はこのあと': 'Congratulations, champion! For the rest of today',
-  今日はこのあと: 'For the rest of today',
-  明日の予告: "Tomorrow's preview",
-  '明日の卵：': "Tomorrow's egg: ",
-  '今夜の出走表のあとに G1 に上がったので、CPU の G1 をすぐ走れます。': "It reached G1 after tonight's field was set, so it can run the CPU G1 now.",
   '毎日の卵を育てて、その日のうちに未勝利から G1 へ': 'Raise a new egg every day, from maiden to G1 the same day',
   '毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ。重賞（G3・G2）で賞金をためると G1。G1 を勝つと最後の大一番（KAMO DERBY か KAMO CUP）へ。未勝利は7〜9戦（成長の型で変わる）で勝てないと引退。そのあとは、大きな負けが続くと引退。引退のあと、読み当てと引退カード。':
     'A new egg every day; race it as many times as you like that day. Win a maiden race to move up. Build earnings in graded races (G3, G2) to reach G1. Win a G1 to earn one last big race (KAMO DERBY or KAMO CUP). A duck retires if it has no win in 7 to 9 maiden races (depends on growth type), and later if big losses pile up. Then the reading quiz and retirement card.',
   '毎日新しい卵。その日のうちに続けて走る。未勝利戦で勝つと上のクラスへ。G3 で1着か、G2 で2着までに入ると G1 へ。G1 を勝つと最後の大一番（KAMO DERBY か KAMO CUP）へ。未勝利は7〜9戦（成長の型で変わる）で勝てないと引退。そのあとは、大きな負けが続くと引退。引退のあと、読み当てと引退カード。':
     'A new egg every day; race it as many times as you like that day. Win a maiden race to move up. Win a G3, or finish 1st or 2nd in a G2, to reach G1. Win a G1 to earn one last big race (KAMO DERBY or KAMO CUP). A duck retires if it has no win in 7 to 9 maiden races (depends on growth type), and later if big losses pile up. Then the reading quiz and retirement card.',
   今日の: "Today's ",
-  '今週のイベント：': "This week's event: ",
   '未勝利戦は1着で L へ。{m}戦で勝てなければ引退（あと{n}戦）。': 'A rookie race win moves up to L. No win in {m} races means retirement ({n} left).',
   'このレースが最後（走ったら引退）': 'This is the last race (retires after it)',
   '勝てなければ、引退': 'Retires unless it wins',
   '{p}着以下なら、引退': 'Retires if it finishes {p}th or worse',
   '重賞を勝ったカモは、{p}着以下なら、このレースで引退': 'Graded-race winners retire after this race if they finish {p}th or lower',
   '4着以下が{n}回続くと引退（いま{m}回）。1日10戦まで。': 'Retires after {n} finishes of 4th or worse in a row (now {m}). Up to 10 races a day.',
-  '{name}を親にすると、得意を受け継ぎやすくなります': 'Choose {name} as a parent and the egg tends to inherit its strengths',
-  '今夜の出走表は{t}に決まります（今のところ G1 のカモ {n}羽。5羽そろえば KAMO CUP、少なければ G1 メインレース）。':
-    "Tonight's field is set at {t} ({n} G1 duck(s) so far; 5 or more makes it the KAMO CUP, fewer a G1 Main Race).",
-  '今夜の出走表は{t}に決まります。その日に G1 まで上がった人のカモが走ります（いなければ、みんなのカモのレース）。予想はそこから21時まで。':
-    "Tonight's field is set at {t}: players' ducks that reached G1 today run (or everyone's ducks if none). Picks are open from then until 21:00 JST.",
   引退したカモたちの活躍: 'Your retired ducks',
   'あなたが育てたカモたちが、ゴーストとしてほかの人のレースで {n}回走り、1着 {w}回':
     "Ducks you raised ran {n} time(s) as ghosts in other players' races and won {w}",
   // PWA（D148）
-  通知をやめる: 'Stop notifications',
-  '通知はブラウザの設定で止められています。受け取るときは、ブラウザの設定でこのサイトの通知を許可してください':
-    'Notifications are blocked in your browser settings. To get notifications, allow them for this site there.',
   ホーム画面に置く: 'Add to Home Screen',
-  'ホーム画面から、アプリのように1回で開けます。予想したレースの発走の通知も受け取れます（iPhone はホーム画面に置いたときだけ）。':
-    'Open it from your Home Screen in one tap, like an app. You can also get a notice when a race you picked starts (on iPhone, only after adding it to the Home Screen).',
   '画面の上の共有ボタン → 「ホーム画面に追加」': 'Share button at the top, then "Add to Home Screen"',
   '画面の下の共有ボタン → 「ホーム画面に追加」': 'Share button at the bottom, then "Add to Home Screen"',
   置く: 'Add',
   // 今日の卵（D147）の言い方の残り
-  '出ると、21時15分の結果が出るまで、次の1戦は走れません（{t}まではやめられます）。':
-    "Once entered, your duck can't run another race until the 21:15 JST result (you can withdraw until {t}).",
   '1戦目へ': 'To race 1',
   今日の上位: "Today's top ",
   今日走っている人: 'Racing today:',
   '今日は、まだだれも走っていません': 'Nobody has raced today yet',
-  // 頭数（D150）
-  '10羽立ての KAMO CUP。人のカモが足りない枠は、前の夜までの G1 のカモと名物のカモで埋めます（今夜は本戦だけ）。':
-    "A 10-duck KAMO CUP. Seats players' ducks don't fill go to G1 ducks from earlier nights and house ducks (tonight: just the Main).",
-  '10羽立ての KAMO CUP。人のカモが足りない枠は、前の夜までの G1 のカモと名物のカモで埋めます（今夜は{h}組。いちばん上の組が本戦）。':
-    "A 10-duck KAMO CUP. Seats players' ducks don't fill go to G1 ducks from earlier nights and house ducks (tonight: {h} groups; the top group is the Main).",
-  '今夜の G1 は8羽立てのメインレース。人のカモに、前の夜までの G1 のカモと名物のカモ（足りなければ CPU）が加わります。人のカモが5羽そろう夜は、10羽立ての KAMO CUP になります。':
-    "Tonight's G1 is an 8-duck Main Race: players' ducks plus G1 ducks from earlier nights and house ducks (CPU if short). With 5 players' ducks it becomes the 10-duck KAMO CUP.",
-  'G1 は今夜21時の一発勝負（人のカモが5羽そろえば10羽立ての KAMO CUP、少なければ8羽立ての G1 メインレース）。1着なら優勝、これが最後の1戦。':
-    "The G1 is tonight's 21:00 JST one-shot race (the 10-duck KAMO CUP with 5 or more players' ducks, otherwise an 8-duck G1 Main Race). Win to be champion; it is the last race either way.",
   // シェアのリンクから来た人のお礼（D152）
   'はじめてのお祝い：1戦走ると {pt}pt': 'Welcome gift: run one race and get {pt}pt',
   はじめてのお祝い: 'Welcome gift',
@@ -1838,15 +1440,11 @@ export const EN: Record<string, string> = {
   '得意な天気：': 'Best weather: ',
   '性格：': 'Personality: ',
   'くわしく（性格と気質）': 'More (personality and temperament)',
-  '今日の卵を育てた{t}人と比べた順位': "Rank among the {t} players who raised today's egg",
-  'まだ{n}人なので、でたらめに育てた{t}羽と比べた順位': 'Only {n} players so far, so ranked against {t} randomly raised ducks',
   // カモ小屋のカモで対戦・ハンデ戦（D154）
   走るカモ: 'Your runner',
   今日のカモ: "Today's duck",
   カモ小屋: 'Stable',
   'ハンデ戦：強いカモほど後ろからスタート（いちばん下のカモとの差）。': 'Handicap race: stronger ducks start farther back (compared with the lowest duck). ',
-  '今日のカモか、カモ小屋の引退したカモで、人と勝負します。今日の順位には入りません':
-    "Race other players with today's duck or a retired duck from your stable. It doesn't count toward today's ranking",
   'ハンデなし（同じ段）': 'No handicap (same class)',
   'ハンデ：あなた {a}m・相手 {b}m 後ろからスタート': 'Handicap: you start {a}m back, they start {b}m back',
   '{m}m 後ろから': 'starts {m}m back',
@@ -1855,7 +1453,6 @@ export const EN: Record<string, string> = {
   カモ小屋のカモが見つかりません: "That stable duck wasn't found",
   '対戦は戦績と順位には入りません。何度でも': "Matches don't count toward records or rankings. Race as often as you like",
   // パドック（D157）
-  好気配: 'Looks sharp',
   入れ込み: 'Worked up',
   毛づやがいい: 'glossy feathers',
   入れ込んでいる: 'worked up',
@@ -1911,8 +1508,6 @@ export const EN: Record<string, string> = {
   ほかのエサも見る: 'Show other food',
   'お祝いケーキに大喜び！ 元気いっぱいの顔': 'Thrilled with the cake! Full of energy',
   'はちみつ湯で、体がぽかぽか。雨もへっちゃらの顔': 'Warm honey drink. Cozy, and ready for the rain',
-  'コツをつかんだ！ {s}の伸び {x}': 'Got the knack! {s} growth {x}',
-  '{name}と競り合って、{s}の伸び {x}': 'Pushed by {name}: {s} growth {x}',
   '苦手が一気に上達！': 'Big leap in a weak section!',
   'コツをつかんで、{s}がぐんと伸びた': 'It got the knack, and {s} grew a lot',
   '併せ鴨の成果！': 'The partner training paid off!',
@@ -1921,8 +1516,6 @@ export const EN: Record<string, string> = {
   '勝ったあとだけ。やる気と調子が上がる。そのかわり、このレースは体が重い':
     'Only after a win. Lifts motivation and condition, but the duck runs heavy this race',
   '調子がとても上がる。そのかわり、このレースは気が強くなって入れ込みやすい': 'Boosts condition a lot, but makes the duck fiery and easily worked up this race',
-  '調教の伸びが2倍。そのかわり、味がいまひとつで、やる気が下がる（くいしんぼうは平気）':
-    "Doubles training growth, but tastes bad and lowers motivation (gluttons don't mind)",
   'サイダーをごくごく。しゅわっと気分が上がった': 'Gulped the soda. Fizzy and cheerful',
   'おかゆで、ほっとひと息': 'The porridge was comforting',
   'お祝いケーキに大喜び！ ちょっと食べすぎたかも': 'Thrilled with the cake! Maybe ate a bit too much',
@@ -1934,12 +1527,8 @@ export const EN: Record<string, string> = {
   'サイダーで、やる気が上がった': 'Soda lifted its motivation',
   'おかゆで、やる気を取りもどした': 'Porridge brought its motivation back',
   'お祝いケーキで、やる気が上がった': 'The cake lifted its motivation',
-  '1日1つ': 'once a day',
   とくべつなエサ: 'Special food',
-  'いまの pt': 'pt now',
   をあげた: ' (fed)',
-  // いっしょに走る調教（D160）
-  '格上：調教の伸び1.5倍。ついていくのに疲れる': 'Higher class: training grows 1.5x, but keeping up is tiring',
   // コースの状態（D161）
   良: 'Good',
   やや重: 'Soft',
@@ -1952,28 +1541,11 @@ export const EN: Record<string, string> = {
   // pt で買う予想（D162）
   '2連単': 'Exacta',
   ワイド: 'Wide',
-  '1着と2着を、順番どおりに当てる': 'Pick 1st and 2nd in order',
-  '選んだ2羽が、どちらも3着以内': 'Both ducks finish in the top 3',
   '1着': '1st',
   '2着': '2nd',
   '1羽目': 'Duck 1',
   '2羽目': 'Duck 2',
-  あなたの予想: 'Your pick',
-  '当たり！': 'Hit!',
-  外れ: 'Miss',
-  買っていません: 'Not bought',
-  ちがう2羽を選ぶ: 'Pick two different ducks',
-  買いました: 'Bought',
-  これに変える: 'Change to this',
   買う: 'Buy',
-  'pt で買う予想': 'pt bets',
-  '1枚 {p}pt（レースごとに種類ごと1枚。締切の前なら、組み合わせを変えても追加の pt はかかりません）。当てた人が少ないほど高配当':
-    '{p}pt per ticket (one of each kind per race; changing your pick before the close costs nothing). Fewer winners, bigger payout',
-  '1〜3着': 'Top 3',
-  'pt で買う予想の的中': 'pt bet hit',
-  予想の種類が読めません: 'Unknown bet type',
-  '枠の番号が読めません（ちがう2羽を選んでください）': 'Lane numbers are invalid (pick two different ducks)',
-  この予想は締め切りました: 'This bet has closed',
   // 効き目の印（D163）
   速: 'Spd',
   伸: 'Grow',
@@ -1981,7 +1553,6 @@ export const EN: Record<string, string> = {
   信: 'Trust',
   '速＝今日のレースの速さ　伸＝能力の伸び　気＝やる気　信＝信頼（読みメモが増える）':
     "Spd = speed in today's race · Grow = ability growth · Mood = motivation · Trust = fills in the memo",
-  見通し: 'Outlook',
   今日の速さ: "Today's speed",
   伸び: 'Growth',
   見かた: 'How to read',
@@ -1999,16 +1570,9 @@ export const EN: Record<string, string> = {
   対戦: 'Versus',
   みんな: 'Community',
   称号: 'Title',
-  新しい称号: 'New titles',
-  '称号をひらいています…': 'Opening titles…',
-  '取った称号から1つ選ぶと、順位表・仲間内リーグ・シェアの文に出ます': 'Pick one of your titles to show it in rankings, leagues and your share text',
-  選んでいる: 'Selected',
   選ぶ: 'Select',
-  称号をはずす: 'Remove title',
   '？？？': '???',
-  取るまでひみつ: 'Secret until you earn it',
   はじめての的中: 'First Hit',
-  今夜の予想レースを1回当てる: "Hit tonight's race pick once",
   予想好き: 'Pick Lover',
   '10回当てる': 'Hit 10 times',
   予想の鬼: 'Pick Demon',
@@ -2032,9 +1596,6 @@ export const EN: Record<string, string> = {
   ワイドの達人: 'Wide Expert',
   ワイドを5回当てる: 'Hit 5 wides',
   毎晩の予想屋: 'Nightly Tipster',
-  '7夜つづけて予想する': 'Pick 7 nights in a row',
-  '3夜連続的中': 'Three-Night Streak',
-  '3夜つづけて当てる': 'Hit 3 nights in a row',
   回収の鬼: 'Payout Demon',
   '20回以上予想して、回収率150%以上': '20+ picks with 150%+ return',
   はじめての勝利: 'First Win',
@@ -2116,23 +1677,9 @@ export const EN: Record<string, string> = {
   解除するまでひみつ: 'Secret until unlocked',
   まだだれも解除していない: 'Nobody has unlocked this yet',
   // 的中カード（D167）
-  的中カードをシェア: 'Share hit card',
-  的中カード: 'Hit card',
-  '的中カードを作っています…': 'Making your hit card…',
-  '{t}人中 ひとりだけ': 'Only 1 of {t} hit it',
-  '{t}人中 {w}人だけ': 'Only {w} of {t} hit it',
-  '外れた人の予想や、レースの中身は載りません': "Other people's picks and race details aren't shown",
-  '毎時0分の予想レースを、だれでも無料で予想できます。当てた人が少ないほど、もらえる pt が多い。':
-    'Anyone can pick the hourly race for free. Fewer winners means more pt.',
-  予想レースに参加する: 'Join the prediction race',
   カードが見つかりませんでした: 'Card not found',
-  'この夜のカードは、もう作れません': "You can't make a card for that night anymore",
-  当てた予想が見つかりません: 'No winning pick found',
   カードが見つかりません: 'Card not found',
   番: '',
-  '{t}人みんな的中': 'All {t} hit it',
-  '{t}人中 {w}人が的中': '{w} of {t} hit it',
-  ひとりで予想して的中: 'The only pick, and a hit',
   近走: 'Recent form',
   通信中: 'Loading',
   '通信に時間がかかっています。電波のよいところで、もう一度試してください': 'The connection is taking too long. Please try again where the signal is better',
@@ -2142,12 +1689,6 @@ export const EN: Record<string, string> = {
   プレスキット: 'Press kit',
   はじまりのカモ使い: 'Founding Duck Keeper',
   'ベータの席で遊ぶ（公開のはじめの先着の人だけ）': 'Play in a beta seat (first players only)',
-  'ベータの席 No.{n}': 'Beta seat No.{n}',
-  'ベータの席 あと{n}羽': 'Beta seats left: {n}',
-  ベータの席は満席です: 'All beta seats are taken',
-  'ベータの{n}羽の席は、すべて埋まりました。次の募集は、公式の SNS で知らせます。':
-    'All {n} beta seats are taken. We will announce the next round on our social account.',
-  次の募集を見る: 'See the next round',
   ひとことを送る: 'Send feedback',
   '遊んでみての感想・分かりにくかったところ・ほしいものを、運営に送れます（500字まで）。名前や連絡先は書かないでください。':
     'Tell us what you think, what was confusing, or what you want (up to 500 characters). Please do not include your name or contact details.',
@@ -2161,31 +1702,11 @@ export const EN: Record<string, string> = {
   文とリンクをコピー: 'Copy text and link',
   '画像をつけて投稿するときは、保存した画像を投稿にそえてください': 'To post with the picture, attach the saved image to your post',
   // ---- 予想する（毎時の予想レース・昼の KAMO CUP・21時。D217）
-  番に: ' for ',
-  毎時の予想レース: 'Hourly race',
   'KAMO CUP（SG）': 'KAMO CUP (SG)',
-  発走まで: 'Starts in',
-  '{n}番を予想中（発走までは変えられます）': 'Your pick: No.{n} (you can change it until the start)',
-  '{n}番を予想（集計中）': 'Your pick: No.{n} (counting)',
   '{n}番': 'No.{n}',
-  'はずれ（{n}番）': 'Missed (No.{n})',
   の結果: ' result',
-  結果のレースを見る: 'Watch the race',
-  '予想は締め切りました。': 'Picks are closed.',
-  '出走表が決まりました。締切は21:00': 'The field is set. Picks close at 21:00',
-  '出走表は{t}に決まります。予想はそこから21時まで': 'The field is set at {t}. Picks are open from then until 21:00',
-  '21:00 KAMO CUP': '21:00 KAMO CUP',
-  '当たりは {b}pt × 倍率': 'A hit pays {b}pt × odds',
-  '21時のレースの結果': "Tonight's 21:00 result",
-  '21時のレースを予想する': 'Pick the 21:00 race',
-  '<div class="boot">予想のレースをひらいています…</div>': '<div class="boot">Opening the races…</div>',
-  '1羽を選んで予想します（1レースに1つ。無料で、外れても減りません）。当てた人が少ないほど、もらえる pt が多い。':
-    'Pick one duck (one per race; free, and you lose nothing if wrong). Fewer winners means more pt.',
   予想の的中: 'Pick hit',
-  'pt は、レースの賞金（1戦ごと）・引退の珍しさ pt と、予想の的中でたまります。予想は無料で、外れても減りません。pt は売り買いできず、ほかの人にも渡せません':
-    'You earn pt from race prize money (each race), rarity pt at retirement, and prediction hits. Picks are free, and a miss costs nothing. pt cannot be bought, sold or given to others.',
   'うまくいきませんでした。時間をおいてもう一度どうぞ': 'Something went wrong. Please try again later',
-  'ほかの人のカモ（最近の G1・G2）': "Another player's duck (recent G1/G2)",
   // 着順のわけ（D392）
   '{p}のわけ': 'Why {p}',
   '{n}羽の中で': 'among {n} ducks',
@@ -2605,7 +2126,6 @@ export const EN: Record<string, string> = {
   '{s}がぐんと伸びた！': '{s} shot up!',
   '伸びた分は、次のレースからも残る': 'The growth stays for the next races',
   'チャンスをつかんだ！': 'It took its chance!',
-  相手が走るところ: 'Where your rivals run',
   '前が空くほど、残りやすい': 'Best when few rivals lead',
   得も損もしない: 'Nothing gained, nothing lost',
   '前が混むほど、届きやすい': 'Best when many rivals lead',
@@ -2726,4 +2246,23 @@ export const EN: Record<string, string> = {
   '「まだ走る」なら、G1 にあと{n}回挑めます（連勝もねらえる）': '"Keep racing" to go for another G1 win (G1 tries left: {n})',
   'G1 に挑めるのは、あと{t}回（一度も勝てずに使いきると引退）。6着以下が{n}回続いても引退（いま{m}回）。いつでも自分で引退させられます。':
     'G1 tries left: {t} (it retires if none of them is a win). It also retires after {n} finishes of 6th or worse in a row ({m} now). You can retire it any time.',
+  // わざの覚え方（版14。距離を縮めた日から、秒数だけちがう。D390）
+  '0.6秒差以内で1着 → ゴール前の競り合いで粘る': 'Won by 0.6s or less → holds on in close finishes',
+  '1.8秒以上の差で1着 → 先頭で後ろを大きく離すと、さらに速い': 'Won by 1.8s or more → even faster when leading by a lot',
+  '最初の区間がいちばん速く、3秒以上の差で1着 → 出だしとゴール前で速い': 'Won by 3s or more with the fastest first section → faster at the start and finish',
+  '最初の区間より最後の区間の順位が上で、3着以内 → 区間が変わったすぐあとで速い':
+    'Top 3 with a better rank in the last section than the first → faster right after a section change',
+  '陸・水・空の区間1位を、これまでにぜんぶとって、重賞で1着 → どの区間でも少し速い':
+    'Won a graded race after having had the best land, water and sky → a bit faster everywhere',
+  '水と空の境目があるコースで、水と空の区間がどちらも1位、1.8秒以上の差で1着 → 水と空の境目のあとの区間で大きく速い':
+    'Won by 1.8s or more with the best water and sky on a course where water meets sky → much faster in the section after water meets sky',
+  'G1 を1.8秒以上の差で1着 → 重賞で調子が上がり、G1 と KAMO CUP ではもっと上がる':
+    'Won the G1 by 1.8s or more → in better form in graded races, even more in the G1 and KAMO CUP',
+  // 予想・通知・毎晩の回を外したあとの文（D465）
+  予想の券: 'Pick ticket',
+  道具を使った: 'Used an item',
+  'ホーム画面から、アプリのように1回で開けます。': 'Open it from your Home Screen in one tap, like an app.',
+  'pt は、レースの賞金（1戦ごと）と、引退の珍しさ pt でたまります。pt は売り買いできず、ほかの人にも渡せません':
+    'You earn pt from race prize money (each race) and rarity pt at retirement. pt cannot be bought, sold or given to others.',
+  '1着なら優勝、これが最後の1戦。': 'Win to be champion; it is the last race either way.',
 };

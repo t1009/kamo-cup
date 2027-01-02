@@ -18,9 +18,8 @@ import {
   type RaceRecord,
   type Stage,
 } from '../src/core/duckrace.ts';
-import { OLD_RACE_PREFIX } from '../src/core/duckracename.ts';
-import { sgQualified } from '../src/core/duckcup.ts';
-import { careerHead } from '../src/core/duckturn.ts';
+import { LAST_RACE_TITLE, OLD_RACE_PREFIX } from '../src/core/duckracename.ts';
+import { careerHead, careerTag } from '../src/core/duckturn.ts';
 
 const V2 = '2026-11-23';
 const V1 = '2026-11-15';
@@ -166,16 +165,7 @@ describe('1日に何羽でも（D213）', () => {
   });
 });
 
-describe('KAMO CUP（SG）（D215）', () => {
-  it('出られるのは G1 を勝ったカモだけ（CPU の G1 の札の1着か、KAMO CUP の1着）。G1 クラスの G2・G3 を勝っても出られない', () => {
-    const base = [rec('maiden', 1), rec('yosen', 1), rec('g2', 1)];
-    expect(sgQualified({ races: base })).toBe(false);
-    expect(sgQualified({ races: [...base, rec('kessho', 2)] })).toBe(false);
-    expect(sgQualified({ races: [...base, rec('junkessho', 1), rec('g2', 1)] })).toBe(false);
-    expect(sgQualified({ races: [...base, rec('kessho', 1, { title: 3 })] })).toBe(true);
-    expect(sgQualified({ races: [...base, rec('kessho', 1, { cup: 0 })] })).toBe(true);
-  });
-
+describe('KAMO CUP を勝ったカモの見出し（D215）', () => {
   it('KAMO CUP を勝ったカモは、そのあと衰えて引退しても「KAMO CUP 優勝」', () => {
     const won = advance({ ...duckOf('futsu'), stage: 'kessho', races: [rec('maiden', 1), rec('yosen', 1)] }, rec('kessho', 1, { cup: 0 }));
     const later = closeSeason(advance(won, rec('g2', 3)));
@@ -191,5 +181,16 @@ describe('KAMO CUP（SG）（D215）', () => {
     expect(raceTitle('kessho', 3, true)).toBe(`${OLD_RACE_PREFIX[3]![1]} Grand Prix`);
     expect(raceTitle('kessho', undefined)).toBe('KAMO CUP');
     expect(raceTitle('kessho', -1)).toBe('メインレース');
+  });
+});
+
+describe('ファイナルレース（D130。D207 で外した）の古い記録', () => {
+  it('1着なら L をとばして重賞へ。名前とひとことも読める', () => {
+    const egg = newCareer('2026-11-10', 'k-last');
+    const won = advance(egg, rec('maiden', 1, { title: LAST_RACE_TITLE }));
+    expect(won.stage).toBe('junkessho');
+    expect(raceTitle(won.races[0]!.stage, won.races[0]!.title)).toBe('ファイナルレース');
+    expect(careerTag(won.races, won.endReason, 1)).toBe('ファイナルで一発逆転');
+    expect(advance(egg, rec('maiden', 1)).stage).toBe('yosen');
   });
 });

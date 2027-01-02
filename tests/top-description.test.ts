@@ -1,6 +1,6 @@
 /**
  * トップページの説明（検索や SNS に出る description・og:description）のテスト（D383）。
- * 予想レースはしまってある（D349）ので、説明に書かない。
+ * 予想レースは外した（D465）ので、説明に書かない。
  */
 import { describe, expect, it } from 'vitest';
 import { setup } from './kamo-kit.ts';
@@ -15,7 +15,13 @@ describe('トップページの説明（D383）', () => {
 
   it('リンクの絵は、新しい住所（前の絵を覚えている SNS に、新しい絵を取りにきてもらう。D438）', async () => {
     const { app } = setup();
-    const pages = await Promise.all(['/', '/c/nashi', '/h/nashi', '/about', '/press'].map(async (path) => (await app.request(path)).text()));
+    const pages = await Promise.all(['/', '/c/nashi', '/about', '/press'].map(async (path) => (await app.request(path)).text()));
     for (const html of pages) expect(html).toMatch(/og:image" content="[^"]*\/kamo-cup-og\.png\?v=2"/);
+  });
+
+  it('前の的中カードのリンク（/h/）は、行き止まりにせず、はじめの画面へ送る（D465）', async () => {
+    const response = await setup().app.request('/h/nashi');
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/');
   });
 });

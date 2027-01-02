@@ -15,12 +15,11 @@ playwright-report/
 .DS_Store
 data/
 .claude/ralph-loop.local.md
-docs/sample/video/raw/
 
 # 毎日の投稿の下書き（npm run daily-post の書き出し。D180）
 daily-post/
 
-# Remotion の材料（scripts/remotion-frames.ts が作る。D346）
+# 前の動画の道具の材料（D346。道具は D465 で外した。手元にだけ残っている）
 video/public/
 
 # 公開リポジトリに入れないもの（D378。ポートフォリオとして公開するため）

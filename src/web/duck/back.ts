@@ -9,8 +9,8 @@
 /** 受け皿の履歴につける印。 */
 const GUARD = { kamoBack: true } as const;
 
-/** シェアのリンクから来た着地の画面のアドレス（引退カード /k/・的中カード /h/・挑戦状 /c/。ゲームに入ると /duck.html に書きかえる）。 */
-const LANDING = /^\/[chk]\//;
+/** シェアのリンクから来た着地の画面のアドレス（引退カード /k/・挑戦状 /c/。ゲームに入ると /duck.html に書きかえる）。 */
+const LANDING = /^\/[ck]\//;
 
 /** 着地の画面から、もうゲームに入ったか。 */
 let entered = false;

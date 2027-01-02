@@ -49,7 +49,6 @@ const retire: KamoCardData = {
   title: rarityTitle(1),
   readHits: 3,
   readOf: 3,
-  losers: 12,
   waza: ['スタートダッシュ', '風よみ'],
   record: '7戦5勝',
   answer: { strong: '水・雨', nature: 'のんびり屋・まいご', growth: '早熟' },
@@ -82,7 +81,7 @@ const sources: Record<string, string | (() => Promise<Uint8Array>)> = {
         date: '2026-11-20',
         event: EVENTS[5]!,
         going: 'omo',
-        yesterday: { date: '2026-11-19', players: 312, mabo: 3, race: { name: 'KAMO CUP 本戦', bets: 83, hits: 4, winner: 'アオバ' } },
+        yesterday: { date: '2026-11-19', players: 312, mabo: 3 },
       }),
     ),
   'screen-egg.png': 'docs/sample/duck/d01-egg.png',
@@ -106,7 +105,7 @@ for (const f of PRESS_FILES) {
   let data: Uint8Array;
   if (typeof src === 'string') {
     if (!hasSamples && src.startsWith(`${SAMPLE_DIR}/`)) continue;
-    if (!existsSync(src)) throw new Error(`素材の元がない: ${src}（npm run build・npm run video・scripts/duck-shots.ts で作る）`);
+    if (!existsSync(src)) throw new Error(`素材の元がない: ${src}（npm run build で作るもの以外は、docs/sample に手元で置く）`);
     copyFileSync(src, join(out, f.file));
     data = new Uint8Array(readFileSync(src));
   } else {

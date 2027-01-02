@@ -112,8 +112,6 @@ export interface KamoCardData {
   place?: { n: number; of: number } | null;
   readHits: number;
   readOf: number;
-  /** 決勝であなたのカモに賭けて外れた見物人の数（決勝に出ていなければ null）。 */
-  losers: number | null;
   /** 英語で描く（カードの決まり文句。名前・見出し・日付・二つ名は、呼ぶ側が訳して渡す）。 */
   en?: boolean;
   /** 覚えていたわざの名前（呼ぶ側が訳して渡す）。 */
@@ -460,14 +458,10 @@ function drawReadBadge(r: Raster, d: KamoCardData, right: number, top: number, s
   drawText(r, lab, right - bw + pad, top - 2 * scale + Math.round(pad / 2), 'ink', scale);
 }
 
-/** 読み当て・応援して外れた見物人の行（2つ以上当てたときだけ。外したのを見せたくない人が多い）。 */
+/** 読み当ての行（2つ以上当てたときだけ。外したのを見せたくない人が多い）。 */
 function footText(d: KamoCardData): string {
-  return d.en
-    ? [...(d.readHits >= 2 ? [`Guesses ${d.readHits}/${d.readOf}`] : []), ...(d.losers !== null && d.losers > 0 ? [`${d.losers} fans cried`] : [])].join('  ')
-    : [
-        ...(d.readHits >= 2 ? [`読み当て ${d.readHits}/${d.readOf}`] : []),
-        ...(d.losers !== null && d.losers > 0 ? [`応援した見物人${d.losers}人が泣いた`] : []),
-      ].join('　');
+  if (d.readHits < 2) return '';
+  return d.en ? `Guesses ${d.readHits}/${d.readOf}` : `読み当て ${d.readHits}/${d.readOf}`;
 }
 
 /** 見出しと中身の組（見出しは空色、中身は白）。 */

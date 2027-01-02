@@ -118,17 +118,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/server/kamohitcard.ts",
-    "to": "src/web/duck/strings-en.ts",
-    "unresolvedTo": "../web/duck/strings-en.ts",
-    "dependencyTypes": ["local", "import"],
-    "rule": {
-      "severity": "error",
-      "name": "server-not-web"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/server/sitepages.ts",
     "to": "src/web/duck/pages.ts",
     "unresolvedTo": "../web/duck/pages.ts",

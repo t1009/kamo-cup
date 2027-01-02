@@ -20,31 +20,24 @@ import { secureHeaders } from 'hono/secure-headers';
 import { GameError, type GameCtx, type Who } from './ctx.ts';
 import { addLifePage } from './lifepage.ts';
 import { log } from './log.ts';
-import { NEST_RULES, rulesFor } from '../core/duckrules.ts';
 import { dayFavorites } from './kamofavorite.ts';
-import { nestView, pickNest } from './kamonest.ts';
+import { nestLineage, nestView, pickNest } from './kamonest.ts';
 import { readOpen } from './kamoread.ts';
 import { addStaff, countEvent, countReport, listStaff, removeStaff } from './kamocount.ts';
 import { fillGhostsFor, getSeason, lateContext, nextEgg, postTurn, seasonStandings, takeSlot } from './kamoseason.ts';
-import { cancelSg, cupMine, cupTick, enterSg, getMain, placeMainBet, setCupPrep } from './kamocup.ts';
 import { createDuel, getDuel, myDuels, myStable, runDuel, setDuel } from './kamoduel.ts';
 import { ALL_COURSES, RULES_LATEST, WEATHER_LABEL, courseById } from '../core/duckrace.ts';
-import { buyDeco, equipDeco, settleFinals, walletView } from './kamowallet.ts';
-import { myPickResults, placePick, predictHub, settlePicks } from './kamopick.ts';
+import { buyDeco, equipDeco, walletView } from './kamowallet.ts';
 import { prizeRanking } from './kamoprize.ts';
 import { recentRuns } from './kamorecent.ts';
 import { inviteStats, landInvite, playedInvite, touchNet } from './kamoinvite.ts';
-import { settleTickets } from './kamoticket.ts';
 import { pickTitle, seeTitles, titlesView } from './kamotitles.ts';
-import { createHitCard, getHitCard } from './kamohitcard.ts';
-import { hitRareText, renderHitCard } from '../pixel/hit-card.ts';
 import { renderDuelCard } from '../pixel/duel-card.ts';
 import { renderDailyCard } from '../pixel/daily-card.ts';
 import { dailyPostText } from '../core/dailypost.ts';
 import { dailyDateOk, dailyPostData } from './kamodaily.ts';
 import { pressHtml } from './presskit.ts';
 import { SITE_CARD_PATH, SITE_PATH, sitePageHtml, sitemapXml, type SitePage } from './sitepages.ts';
-import { betaView, claimSeat } from './kamobeta.ts';
 import { listFeedback, postFeedback } from './kamofeedback.ts';
 import {
   cardDataOf,
@@ -60,16 +53,11 @@ import {
   rankOf,
   redeemTransfer,
   submitRun,
-  parentCandidates,
-  setLineage,
-  studCandidates,
-  lineageOf,
 } from './kamo.ts';
 import { cardImagePath } from '../core/cardimage.ts';
 import { renderKamoCard } from '../pixel/kamo-card.ts';
 import { rankWords } from '../core/duckrank.ts';
 import { joinRoom, openRoom, placeRoomPick, roomPredictView, roomState } from './kamoroom.ts';
-import { subscribePush, unsubscribePush, type Vapid } from './kamopush.ts';
 import { lookName } from '../web/duck/look.ts';
 import { sha256Hex } from '../core/commit.ts';
 import { HTTP } from './http.ts';
@@ -104,10 +92,6 @@ export interface AppDeps {
   /** 運営者の名前と問い合わせ先（規約・プライバシーのページに出す。環境変数 KAMO_OPERATOR・KAMO_CONTACT）。 */
   kamoOperator?: string;
   kamoContact?: string;
-  /** ベータの席の数（環境変数 KAMO_BETA_SEATS。0 か未設定なら席はなく、だれでも遊べる。D184）。 */
-  betaSeats?: number;
-  /** 公式の SNS の URL（満席のときの「次の募集はこちら」。環境変数 KAMO_SNS_URL）。 */
-  snsUrl?: string;
   /** 区切りの広告の出し方（D223。環境変数 KAMO_ADS を parseAdsMode で読む。なければ仮の枠）。 */
   adsMode?: AdsMode;
   /** 接続元の IP。 */
@@ -122,10 +106,8 @@ export interface AppDeps {
   rateLimitPerMin?: number;
   /** Google・LINE でログインのキー（環境変数から。ないものはボタンを出さない。D120）。 */
   oauth?: Partial<Record<Provider, OAuthKeys>>;
-  /** テスト用: 外への通信（ログインのトークン窓口・通知）を差しかえる。 */
+  /** テスト用: 外への通信（ログインのトークン窓口）を差しかえる。 */
   fetchFn?: typeof fetch;
-  /** 発走の通知の鍵（環境変数 VAPID_*。ないあいだは通知のボタンを出さない。D261）。 */
-  vapid?: Vapid;
 }
 
 const COOKIE = 'kc_pid';
@@ -301,7 +283,7 @@ export function createApp(deps: AppDeps) {
     const today = jstDate(ctx.now());
     const date = c.req.query('date') ?? today;
     if (!dailyDateOk(date, today)) throw new GameError('日付は今日の前後1日まで（YYYY-MM-DD）', HTTP.badRequest);
-    const d = await dailyPostData(ctx, deps.salt, date, `${deps.publicOrigin}/`);
+    const d = await dailyPostData(ctx, date, `${deps.publicOrigin}/`);
     return c.json({ date, text: dailyPostText(d), image: `${deps.publicOrigin}/og/d/${date}.png`, data: d });
   });
   /** 開発用: 時計を進める（ALLOW_CLOCK=1 のときだけ）。 */
@@ -317,8 +299,6 @@ export function createApp(deps: AppDeps) {
   /** あなたの鍵と、サーバーの今日の日付（日本時間）。 */
   app.get('/api/kamo/me', async (c) => {
     const pid = playerId(c, true)!;
-    // 毎晩21時の KAMO CUP: 今日の出走表を決め、前の日と今日の組を、まだなら走らせる（D125）
-    await cupTick(ctx, deps.salt);
     return c.json({
       key: await kamoKey(deps.salt, pid),
       today: jstDate(ctx.now()),
@@ -326,16 +306,8 @@ export function createApp(deps: AppDeps) {
       contact: deps.kamoContact ?? '',
       rules: RULES_LATEST,
       login: { providers: PROVIDERS.filter((p) => deps.oauth?.[p]), linked: await linkedProviders(ctx, pid) },
-      beta: deps.betaSeats ? await betaView(ctx, deps.betaSeats, pid) : null,
-      sns: deps.snsUrl ?? '',
       ads: deps.adsMode ?? 'placeholder',
     });
-  });
-  /** ベータの席をとる（名前を決めたとき。D184）。 */
-  app.post('/api/kamo/beta/claim', async (c) => {
-    limit(c);
-    if (!deps.betaSeats) return c.json(null);
-    return c.json(await claimSeat(ctx, deps.betaSeats, playerId(c, true)!, await netOf(c)));
   });
   /** ひとことを送る（D185）。 */
   app.post('/api/kamo/feedback', async (c) => {
@@ -354,8 +326,6 @@ export function createApp(deps: AppDeps) {
       throw new GameError('送られた中身が読めません');
     }
     const w = await who(c);
-    // 日曜の夜のレースが、まだシーズンに足されていなければ先に足す（引退の記録から抜けないように。D135）
-    await cupTick(ctx, deps.salt);
     const row = await submitRun(ctx, w, await kamoKey(deps.salt, w.playerId), body);
     await touchNet(ctx, w.playerId, await netOf(c));
     return c.json({ ...publicRun(row), rank: await rankOf(ctx, row) });
@@ -377,16 +347,6 @@ export function createApp(deps: AppDeps) {
     if (!pid) return c.json({ lastId: since, races: 0, wins: 0, podium: 0, recent: [], invite: { total: 0, paid: 0, welcomedBy: null } });
     return c.json({ ...(await getNews(ctx, pid, since)), invite: await inviteStats(ctx, pid) });
   });
-  /** 的中カード（D167）: 作る（当てた人だけ）・読む（だれでも）。 */
-  app.post('/api/kamo/hitcard', async (c) => {
-    limit(c);
-    return c.json(await createHitCard(ctx, deps.salt, playerId(c, true)!, await c.req.json().catch(() => null)));
-  });
-  app.get('/api/kamo/hitcard/:code', async (c) => {
-    const h = await getHitCard(ctx, deps.salt, c.req.param('code'));
-    if (!h) throw new GameError('カードが見つかりません', HTTP.notFound);
-    return c.json({ code: h.code, card: h.card });
-  });
   /** 称号（D165）: 自分の称号・選ぶ・新しく取った称号を知らせた。 */
   app.get('/api/kamo/titles', async (c) => c.json(await titlesView(ctx, playerId(c, true)!)));
   app.post('/api/kamo/titles/pick', async (c) => {
@@ -394,16 +354,10 @@ export function createApp(deps: AppDeps) {
     return c.json(await pickTitle(ctx, playerId(c, true)!, await c.req.json().catch(() => null)));
   });
   app.post('/api/kamo/titles/seen', async (c) => c.json(await seeTitles(ctx, playerId(c, true)!)));
-  /** pt の財布（決勝の的中もここで足す）・pt 専用の飾りを買う／つける（D103）。 */
+  /** pt の財布・pt 専用の飾りを買う／つける（D103）。 */
   app.get('/api/kamo/wallet', async (c) => {
     const pid = playerId(c, false);
     if (!pid) return c.json({ pt: 0, owned: [], equip: {}, recent: [] });
-    const today = jstDate(ctx.now());
-    await settleFinals(ctx, pid, today, (d) => getMain(ctx, deps.salt, pid, d));
-    await settleTickets(ctx, deps.salt, pid, today);
-    // 毎時の予想レース・昼の KAMO CUP（SG）の的中（D217。昼の組は見回りで走らせてから）
-    await cupTick(ctx, deps.salt);
-    await settlePicks(ctx, deps.salt, pid);
     return c.json(await walletView(ctx, pid));
   });
   app.post('/api/kamo/shop/buy', async (c) => {
@@ -427,57 +381,13 @@ export function createApp(deps: AppDeps) {
   });
   /** 今日の卵（D106・D147）: ようす・1戦を始める・1戦を残す・今日の順位。 */
   app.get('/api/kamo/season', async (c) => {
-    const pid = playerId(c, true)!;
-    await cupTick(ctx, deps.salt);
-    return c.json(await getSeason(ctx, pid));
+    return c.json(await getSeason(ctx, playerId(c, true)!));
   });
-  /** 今夜の自分の KAMO CUP（出るか・組・締切・出走表・結果）と、調教・エサ・作戦を決める（D125）。 */
-  app.get('/api/kamo/cup', async (c) => {
-    const pid = playerId(c, true)!;
-    await cupTick(ctx, deps.salt);
-    return c.json(await cupMine(ctx, deps.salt, pid));
-  });
-  app.post('/api/kamo/cup/prep', async (c) => {
-    limit(c);
-    const pid = playerId(c, true)!;
-    await setCupPrep(ctx, pid, await c.req.json().catch(() => null));
-    return c.json(await cupMine(ctx, deps.salt, pid));
-  });
-  /** KAMO CUP（SG）（D215）: 申し込む（調教・エサ・作戦といっしょに）・取り消す（組待ちのあいだだけ）。 */
-  app.post('/api/kamo/cup/enter', async (c) => {
-    limit(c);
-    const pid = playerId(c, true)!;
-    // 前の組が走る・夜の組が決まる、を先に済ませてから申し込む
-    await cupTick(ctx, deps.salt);
-    await enterSg(ctx, deps.salt, pid, await c.req.json().catch(() => null));
-    return c.json(await cupMine(ctx, deps.salt, pid));
-  });
-  app.post('/api/kamo/cup/cancel', async (c) => {
-    limit(c);
-    const pid = playerId(c, true)!;
-    await cupTick(ctx, deps.salt);
-    await cancelSg(ctx, pid);
-    return c.json(await cupMine(ctx, deps.salt, pid));
-  });
-  /** 血統（D128）: 親にできるカモ（自分が育てた今週の卵）と、今週の卵の親を決める（1戦目を走るまで）。 */
+  /** いまのカモの卵（割った巣の卵なら、その中身。D396）。week と egg は、画面が割った卵（0時をまたいで割っても、画面とサーバーで同じカモになるように）。 */
   app.get('/api/kamo/parents', async (c) => {
     const pid = playerId(c, true)!;
-    const week = jstDate(ctx.now());
-    // 巣の卵の日（版18。D396）は親を選ばないので、候補は調べない（卵を割ったあとに、今日のカモの卵を読むだけ）
-    const old = rulesFor(week) < NEST_RULES;
-    // 画面が割った卵（日と番号）。0時をまたいで割っても、画面とサーバーで同じカモになるように
     const asked = c.req.query('week');
-    return c.json({
-      candidates: old ? await parentCandidates(ctx, pid, week) : [],
-      studs: old ? await studCandidates(ctx, pid, week) : [],
-      lineage: asked === undefined ? (await getSeason(ctx, pid)).lineage : ((await lineageOf(ctx, pid, asked, Number(c.req.query('egg') ?? 0))) ?? null),
-      chosen: !!(await ctx.db.get('SELECT 1 FROM kamo_lineage WHERE player_id = ? AND week = ?', pid, week)),
-    });
-  });
-  app.post('/api/kamo/season/parents', async (c) => {
-    limit(c);
-    const pid = playerId(c, true)!;
-    const lineage = await setLineage(ctx, pid, jstDate(ctx.now()), await c.req.json().catch(() => null));
+    const lineage = asked === undefined ? (await getSeason(ctx, pid)).lineage : await nestLineage(ctx, pid, asked, Number(c.req.query('egg') ?? 0));
     return c.json({ lineage: lineage ?? null });
   });
   /** 巣の卵（D396）: いま巣にある卵と、いまの卵に使う巣の卵を決める（1戦目を走るまで）。 */
@@ -499,8 +409,6 @@ export function createApp(deps: AppDeps) {
   app.post('/api/kamo/season/turn', async (c) => {
     limit(c);
     const w = await who(c);
-    // ベータの席（D184）: 席がなければ、とれるならとり、満席なら走らせない
-    if (deps.betaSeats) await claimSeat(ctx, deps.betaSeats, w.playerId, await netOf(c));
     const key = await kamoKey(deps.salt, w.playerId);
     const view = await postTurn(ctx, w, key, await c.req.json().catch(() => null));
     // 引退の順位のためのゴーストを、返事のあとで少しずつためる（D285）
@@ -604,53 +512,6 @@ export function createApp(deps: AppDeps) {
     setCookie(c, COOKIE, pid, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: COOKIE_MAX_AGE_SEC, secure: deps.publicOrigin.startsWith('https') });
     return c.json({ ok: true, key: await kamoKey(deps.salt, pid) });
   });
-  /** 今夜の予想レース（締切の前は人数と倍率、締切のあとはレースの種と結果）。 */
-  /** 今夜のメインレース（KAMO CUP の本戦・人が足りない夜の G1・みんなのカモ）の予想（D125）。 */
-  app.get('/api/kamo/final', async (c) => {
-    await cupTick(ctx, deps.salt);
-    return c.json(await getMain(ctx, deps.salt, playerId(c, false), jstDate(ctx.now())));
-  });
-  app.post('/api/kamo/final/bet', async (c) => {
-    limit(c);
-    const w = await who(c);
-    await placeMainBet(ctx, w, await c.req.json().catch(() => null));
-    return c.json(await getMain(ctx, deps.salt, w.playerId, jstDate(ctx.now())));
-  });
-  /** 予想する（D217）: 次の毎時の予想レース・ひとつ前の毎時のレース・今日の昼の KAMO CUP（SG。版2まで）・今夜21時のまとめ（21時の回がある日だけ）と、予想（1レースに1羽）。 */
-  app.get('/api/kamo/predict', async (c) => {
-    const pid = playerId(c, false);
-    await cupTick(ctx, deps.salt);
-    if (pid) await settlePicks(ctx, deps.salt, pid);
-    return c.json(await predictHub(ctx, deps.salt, pid));
-  });
-  /** 自分の予想の結果（D329。卵の画面の「まだ見ていない結果」用の軽い入口。ここ24時間に予想して発走したレース）。 */
-  app.get('/api/kamo/predict/results', async (c) => {
-    const pid = playerId(c, false);
-    if (!pid) return c.json({ results: [] });
-    await settlePicks(ctx, deps.salt, pid);
-    return c.json({ results: await myPickResults(ctx, deps.salt, pid) });
-  });
-  app.post('/api/kamo/predict/pick', async (c) => {
-    limit(c);
-    const w = await who(c);
-    await cupTick(ctx, deps.salt);
-    await placePick(ctx, w, await c.req.json().catch(() => null));
-    return c.json(await predictHub(ctx, deps.salt, w.playerId));
-  });
-  /** 発走の通知（D261）: 公開鍵・送り先を受け取る・やめる。鍵がなければ受け付けない。 */
-  app.get('/api/kamo/push', (c) => c.json({ key: deps.vapid?.publicKey ?? null }));
-  app.post('/api/kamo/push/subscribe', async (c) => {
-    limit(c);
-    if (!deps.vapid) throw new GameError('通知はまだ使えません', HTTP.notFound);
-    await subscribePush(ctx, (await who(c)).playerId, await c.req.json().catch(() => null));
-    return c.json({ ok: true });
-  });
-  app.post('/api/kamo/push/unsubscribe', async (c) => {
-    limit(c);
-    const pid = playerId(c, false);
-    if (pid) await unsubscribePush(ctx, pid, await c.req.json().catch(() => null));
-    return c.json({ ok: true });
-  });
   app.all('/api/*', (c) => c.json({ error: '見つかりません' }, HTTP.notFound));
 
   // ---------- 絵とページ
@@ -667,7 +528,7 @@ export function createApp(deps: AppDeps) {
     const run = id === null ? null : await getRun(ctx, id);
     // 検索結果で、同じ名前のほかの大会と見分けられるように、何のゲームかを書く（D310）
     let title = 'KAMO CUP カモカップ｜ドット絵のカモを育てて走らせるブラウザゲーム';
-    // 予想レースはしまってあるので書かない（D349・D383）。最初の一言は「カモを育てて、レースに出す・1羽10分ほど・登録なし」（D310。sns-strategy.md。「お金を賭けない」は、かえって賭けごとを思わせるので先に出さない）
+    // 最初の一言は「カモを育てて、レースに出す・1羽10分ほど・登録なし」（D310。sns-strategy.md。「お金を賭けない」は、かえって賭けごとを思わせるので先に出さない）
     let desc =
       'ドット絵のカモを育てて、レースに出すブラウザゲーム。毎日0時に新しい卵。名前をつけたら出走、1羽10分ほど・登録なし。隠れた得意と性格を走りから読み当て、G1 を勝ったカモは、最後の大一番へ。';
     // 引退カードがないときは、サイトのカード（D173。1200×630）
@@ -699,38 +560,6 @@ export function createApp(deps: AppDeps) {
   };
   /** シェアの着地ページ（画面に、引退カードの OGP を差し込む）。 */
   app.get('/k/:id', async (c) => kamoPage(c, Number(c.req.param('id'))));
-  /** 的中カードの絵（D167。夜のレースの結果は変わらないので、長くしまってよい）。 */
-  app.get('/og/h/:file', async (c) => {
-    const h = await getHitCard(ctx, deps.salt, c.req.param('file'));
-    if (!h) throw new GameError('画像が見つかりません', HTTP.notFound);
-    const png = await encodePng(renderHitCard(h.card), PALETTES[THEME]!.colors, deps.deflate);
-    return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
-  });
-  /** 的中カードの着地ページ（D167。OGP に「〇人中△人だけ」）。 */
-  app.get('/h/:code', async (c) => {
-    const h = await getHitCard(ctx, deps.salt, c.req.param('code'));
-    const d = h?.card;
-    const title = d ? (d.en ? `HIT! ${d.raceName} | KAMO CUP` : `的中！ ${d.raceName}｜KAMO CUP`) : 'KAMO CUP カモカップ';
-    const desc = d
-      ? d.en
-        ? `${hitRareText(d).main}: ${d.name} (${d.odds.toFixed(1)}x). Duck racing in pixel art, no money involved.`
-        : `${hitRareText(d).main}。${d.name}（倍率 ${d.odds.toFixed(1)}倍）。ドット絵のカモを育てて走らせるゲーム。予想は無料。`
-      : 'ドット絵のカモを育てて、レースに出すブラウザゲーム。1羽10分ほど・登録なし。';
-    const img = h ? `${deps.publicOrigin}/og/h/${h.code}.png` : `${deps.publicOrigin}${SITE_CARD_PATH}`;
-    const meta = [
-      `<meta property="og:title" content="${escapeHtml(title)}">`,
-      `<meta property="og:description" content="${escapeHtml(desc)}">`,
-      `<meta property="og:image" content="${escapeHtml(img)}">`,
-      '<meta property="og:image:width" content="1200">',
-      '<meta property="og:image:height" content="630">',
-      '<meta property="og:type" content="website">',
-      `<meta property="og:url" content="${escapeHtml(`${deps.publicOrigin}/h/${h?.code ?? ''}`)}">`,
-      '<meta name="twitter:card" content="summary_large_image">',
-      `<meta name="description" content="${escapeHtml(desc)}">`,
-    ].join('\n    ');
-    const html = (await deps.duckHtml()).replace('<!--OGP-->', () => meta).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
-    return c.html(html);
-  });
   // ---------- Google・LINE でログイン（D120）
   const OAUTH_COOKIE = 'kc_oauth';
   const secure = deps.publicOrigin.startsWith('https');
@@ -767,7 +596,7 @@ export function createApp(deps: AppDeps) {
   app.get('/og/d/:file', async (c) => {
     const date = c.req.param('file').replace(/.png$/, '');
     if (!dailyDateOk(date, jstDate(ctx.now()))) throw new GameError('画像が見つかりません', HTTP.notFound);
-    const d = await dailyPostData(ctx, deps.salt, date, '');
+    const d = await dailyPostData(ctx, date, '');
     const png = await encodePng(renderDailyCard(d), PALETTES[THEME]!.colors, deps.deflate);
     return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
   });
@@ -792,6 +621,9 @@ export function createApp(deps: AppDeps) {
     );
     return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
   });
+  // 前の的中カードのリンク（予想レースは D465 で外した）。来た人を行き止まりにしないように、はじめの画面へ送る
+  app.get('/h/:code', (c) => c.redirect('/'));
+
   /** 挑戦状の着地ページ（D107。OGP の文に、だれのどのカモからの挑戦状かを出す。絵は挑戦状カード D172）。 */
   app.get('/c/:code', async (c) => {
     const d = await getDuel(ctx, null, c.req.param('code')).catch(() => null);

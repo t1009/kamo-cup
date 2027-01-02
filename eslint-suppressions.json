@@ -29,14 +29,6 @@
       "count": 1
     }
   },
-  "scripts/build-sns-icons.ts": {
-    "unicorn/no-array-for-each": {
-      "count": 11
-    },
-    "unicorn/prefer-spread": {
-      "count": 1
-    }
-  },
   "scripts/build-sprites.ts": {
     "sonarjs/no-alphabetical-sort": {
       "count": 1
@@ -74,11 +66,6 @@
       "count": 1
     }
   },
-  "scripts/card-samples.ts": {
-    "unicorn/import-style": {
-      "count": 1
-    }
-  },
   "scripts/daily-post.ts": {
     "sonarjs/no-nested-template-literals": {
       "count": 1
@@ -91,51 +78,6 @@
     },
     "unicorn/prevent-abbreviations": {
       "count": 1
-    }
-  },
-  "scripts/duck-card.ts": {
-    "sonarjs/no-nested-template-literals": {
-      "count": 1
-    }
-  },
-  "scripts/duck-final-read.ts": {
-    "sonarjs/no-nested-conditional": {
-      "count": 2
-    },
-    "unicorn/consistent-function-scoping": {
-      "count": 1
-    },
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 5
-    }
-  },
-  "scripts/duck-food.ts": {
-    "sonarjs/no-nested-assignment": {
-      "count": 1
-    },
-    "sonarjs/reduce-initial-value": {
-      "count": 2
-    },
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/no-array-reduce": {
-      "count": 3
-    },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
-    "unicorn/prefer-at": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
     }
   },
   "scripts/duck-handicap.ts": {
@@ -171,410 +113,6 @@
     },
     "unicorn/prevent-abbreviations": {
       "count": 4
-    }
-  },
-  "scripts/duck-race-feel.ts": {
-    "sonarjs/misplaced-loop-counter": {
-      "count": 1
-    },
-    "sonarjs/reduce-initial-value": {
-      "count": 2
-    },
-    "unicorn/consistent-function-scoping": {
-      "count": 2
-    },
-    "unicorn/no-array-reduce": {
-      "count": 2
-    },
-    "unicorn/no-array-sort": {
-      "count": 1
-    },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
-    "unicorn/prefer-at": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 3
-    }
-  },
-  "scripts/duck-race-review.ts": {
-    "sonarjs/no-alphabetical-sort": {
-      "count": 1
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 2
-    },
-    "sonarjs/no-nested-template-literals": {
-      "count": 1
-    },
-    "unicorn/consistent-existence-index-check": {
-      "count": 1
-    },
-    "unicorn/consistent-function-scoping": {
-      "count": 3
-    },
-    "unicorn/import-style": {
-      "count": 1
-    },
-    "unicorn/no-array-callback-reference": {
-      "count": 1
-    },
-    "unicorn/no-array-for-each": {
-      "count": 1
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
-    },
-    "unicorn/no-array-sort": {
-      "count": 4
-    },
-    "unicorn/no-immediate-mutation": {
-      "count": 1
-    },
-    "unicorn/no-new-array": {
-      "count": 1
-    },
-    "unicorn/prefer-at": {
-      "count": 2
-    },
-    "unicorn/prefer-set-has": {
-      "count": 2
-    },
-    "unicorn/prefer-single-call": {
-      "count": 9
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 9
-    }
-  },
-  "scripts/duck-sashi.ts": {
-    "unicorn/consistent-function-scoping": {
-      "count": 1
-    },
-    "unicorn/no-array-for-each": {
-      "count": 2
-    },
-    "unicorn/no-array-sort": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 3
-    }
-  },
-  "scripts/duck-season-shots.ts": {
-    "sonarjs/misplaced-loop-counter": {
-      "count": 1
-    },
-    "sonarjs/pseudo-random": {
-      "count": 3
-    },
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
-    "unicorn/no-process-exit": {
-      "count": 1
-    },
-    "unicorn/no-useless-undefined": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
-  "scripts/duck-shorts4.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/import-style": {
-      "count": 1
-    },
-    "unicorn/no-array-for-each": {
-      "count": 8
-    },
-    "unicorn/prefer-query-selector": {
-      "count": 6
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 4
-    }
-  },
-  "scripts/duck-shorts5.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    },
-    "sonarjs/no-identical-functions": {
-      "count": 2
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 1
-    },
-    "sonarjs/no-nested-template-literals": {
-      "count": 1
-    },
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/import-style": {
-      "count": 1
-    },
-    "unicorn/no-array-for-each": {
-      "count": 12
-    },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
-    "unicorn/prefer-query-selector": {
-      "count": 9
-    },
-    "unicorn/prefer-spread": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
-  "scripts/duck-shorts6.ts": {
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 3
-    },
-    "sonarjs/no-nested-functions": {
-      "count": 1
-    },
-    "sonarjs/no-nested-template-literals": {
-      "count": 1
-    },
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/import-style": {
-      "count": 1
-    },
-    "unicorn/no-array-for-each": {
-      "count": 9
-    },
-    "unicorn/prefer-at": {
-      "count": 1
-    },
-    "unicorn/prefer-query-selector": {
-      "count": 6
-    },
-    "unicorn/prefer-spread": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
-  "scripts/duck-shorts7.ts": {
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "sonarjs/no-identical-functions": {
-      "count": 1
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 1
-    },
-    "sonarjs/no-nested-template-literals": {
-      "count": 1
-    },
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
-    "unicorn/consistent-function-scoping": {
-      "count": 2
-    },
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/import-style": {
-      "count": 1
-    },
-    "unicorn/no-array-for-each": {
-      "count": 9
-    },
-    "unicorn/no-array-sort": {
-      "count": 2
-    },
-    "unicorn/prefer-query-selector": {
-      "count": 6
-    },
-    "unicorn/prefer-spread": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
-  "scripts/duck-shots.ts": {
-    "sonarjs/no-nested-conditional": {
-      "count": 2
-    },
-    "sonarjs/no-nested-template-literals": {
-      "count": 1
-    },
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
-    "unicorn/explicit-length-check": {
-      "count": 2
-    },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
-    "unicorn/no-process-exit": {
-      "count": 1
-    },
-    "unicorn/no-useless-undefined": {
-      "count": 2
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 3
-    }
-  },
-  "scripts/duck-skill.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "sonarjs/no-nested-assignment": {
-      "count": 1
-    },
-    "sonarjs/reduce-initial-value": {
-      "count": 2
-    },
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/no-array-reduce": {
-      "count": 3
-    },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
-    "unicorn/prefer-at": {
-      "count": 2
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
-  "scripts/duck-video.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 2
-    },
-    "sonarjs/no-nested-template-literals": {
-      "count": 2
-    },
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
-    "unicorn/consistent-function-scoping": {
-      "count": 4
-    },
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/import-style": {
-      "count": 1
-    },
-    "unicorn/no-array-for-each": {
-      "count": 3
-    },
-    "unicorn/no-array-reduce": {
-      "count": 2
-    },
-    "unicorn/no-negated-condition": {
-      "count": 2
-    },
-    "unicorn/no-process-exit": {
-      "count": 1
-    },
-    "unicorn/no-useless-undefined": {
-      "count": 1
-    },
-    "unicorn/prefer-array-find": {
-      "count": 1
-    },
-    "unicorn/prefer-query-selector": {
-      "count": 1
-    },
-    "unicorn/prefer-string-replace-all": {
-      "count": 6
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 11
-    }
-  },
-  "scripts/duck-vs-shots.ts": {
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/no-process-exit": {
-      "count": 1
-    },
-    "unicorn/no-useless-undefined": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
-  "scripts/egg-review-shots.ts": {
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
-    "unicorn/import-style": {
-      "count": 1
-    },
-    "unicorn/no-useless-undefined": {
-      "count": 4
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 1
     }
   },
   "scripts/itch-kit.ts": {
@@ -638,32 +176,6 @@
       "count": 1
     }
   },
-  "scripts/shorts-kit.ts": {
-    "sonarjs/misplaced-loop-counter": {
-      "count": 1
-    },
-    "sonarjs/no-nested-template-literals": {
-      "count": 1
-    },
-    "unicorn/consistent-function-scoping": {
-      "count": 1
-    },
-    "unicorn/import-style": {
-      "count": 1
-    },
-    "unicorn/no-useless-undefined": {
-      "count": 2
-    },
-    "unicorn/prefer-spread": {
-      "count": 1
-    },
-    "unicorn/prefer-string-replace-all": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
   "src/core/duckalbum.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -701,34 +213,12 @@
       "count": 1
     }
   },
-  "src/core/duckcup.ts": {
-    "unicorn/no-array-for-each": {
-      "count": 1
-    },
-    "unicorn/prefer-at": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
   "src/core/duckending.ts": {
     "unicorn/no-array-for-each": {
       "count": 1
     },
     "unicorn/no-negated-condition": {
       "count": 1
-    }
-  },
-  "src/core/duckform.ts": {
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/no-array-for-each": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
     }
   },
   "src/core/duckhighlight.ts": {
@@ -809,7 +299,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 35
+      "count": 33
     },
     "unicorn/consistent-existence-index-check": {
       "count": 4
@@ -821,7 +311,7 @@
       "count": 9
     },
     "unicorn/no-array-for-each": {
-      "count": 13
+      "count": 12
     },
     "unicorn/no-array-reduce": {
       "count": 6
@@ -830,10 +320,10 @@
       "count": 1
     },
     "unicorn/no-array-sort": {
-      "count": 7
+      "count": 6
     },
     "unicorn/no-new-array": {
-      "count": 22
+      "count": 19
     },
     "unicorn/prefer-at": {
       "count": 7
@@ -845,7 +335,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 38
+      "count": 34
     }
   },
   "src/core/duckrng.ts": {
@@ -893,13 +383,13 @@
       "count": 2
     },
     "sonarjs/no-nested-conditional": {
-      "count": 5
+      "count": 2
     },
     "unicorn/explicit-length-check": {
       "count": 2
     },
     "unicorn/no-negated-condition": {
-      "count": 4
+      "count": 2
     },
     "unicorn/no-useless-fallback-in-spread": {
       "count": 1
@@ -911,7 +401,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 6
+      "count": 5
     }
   },
   "src/core/duckversus.ts": {
@@ -924,7 +414,7 @@
   },
   "src/pixel/daily-card.ts": {
     "sonarjs/no-nested-conditional": {
-      "count": 2
+      "count": 1
     },
     "unicorn/prefer-split-limit": {
       "count": 1
@@ -956,29 +446,6 @@
     },
     "unicorn/prevent-abbreviations": {
       "count": 2
-    }
-  },
-  "src/pixel/hit-card.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 7
-    },
-    "unicorn/no-array-for-each": {
-      "count": 2
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
-    },
-    "unicorn/prefer-native-coercion-functions": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 1
     }
   },
   "src/pixel/kamo-card.ts": {
@@ -1068,10 +535,10 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 3
+      "count": 1
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 6
+      "count": 5
     },
     "unicorn/catch-error-name": {
       "count": 2
@@ -1140,9 +607,6 @@
     "complexity": {
       "count": 3
     },
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -1153,7 +617,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 7
+      "count": 6
     },
     "sonarjs/no-nested-template-literals": {
       "count": 4
@@ -1162,7 +626,7 @@
       "count": 1
     },
     "unicorn/consistent-existence-index-check": {
-      "count": 2
+      "count": 1
     },
     "unicorn/explicit-length-check": {
       "count": 4
@@ -1176,9 +640,6 @@
     "unicorn/no-array-sort": {
       "count": 3
     },
-    "unicorn/prefer-number-properties": {
-      "count": 1
-    },
     "unicorn/prefer-set-has": {
       "count": 1
     },
@@ -1186,12 +647,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 7
-    }
-  },
-  "src/server/kamobeta.ts": {
-    "unicorn/prevent-abbreviations": {
-      "count": 1
+      "count": 4
     }
   },
   "src/server/kamocount.ts": {
@@ -1206,47 +662,6 @@
     },
     "unicorn/prevent-abbreviations": {
       "count": 7
-    }
-  },
-  "src/server/kamocup.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 4
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 3
-    },
-    "sonarjs/reduce-initial-value": {
-      "count": 1
-    },
-    "unicorn/catch-error-name": {
-      "count": 4
-    },
-    "unicorn/consistent-existence-index-check": {
-      "count": 5
-    },
-    "unicorn/explicit-length-check": {
-      "count": 2
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
-    },
-    "unicorn/prefer-at": {
-      "count": 1
-    },
-    "unicorn/prefer-number-properties": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 12
     }
   },
   "src/server/kamodaily.ts": {
@@ -1293,54 +708,9 @@
       "count": 1
     }
   },
-  "src/server/kamohitcard.ts": {
-    "sonarjs/no-nested-conditional": {
-      "count": 7
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 4
-    }
-  },
   "src/server/kamoinvite.ts": {
-    "sonarjs/no-nested-conditional": {
-      "count": 2
-    },
     "unicorn/prevent-abbreviations": {
       "count": 2
-    }
-  },
-  "src/server/kamopick.ts": {
-    "sonarjs/no-misleading-array-reverse": {
-      "count": 1
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 1
-    },
-    "unicorn/no-array-sort": {
-      "count": 1
-    },
-    "unicorn/prefer-number-properties": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 11
-    }
-  },
-  "src/server/kamopush.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
-    "unicorn/explicit-length-check": {
-      "count": 2
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 5
     }
   },
   "src/server/kamorecent.ts": {
@@ -1382,46 +752,9 @@
       "count": 3
     }
   },
-  "src/server/kamosg.ts": {
-    "sonarjs/no-nested-conditional": {
-      "count": 2
-    },
-    "unicorn/explicit-length-check": {
-      "count": 1
-    },
-    "unicorn/no-array-callback-reference": {
-      "count": 3
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
-  "src/server/kamoticket.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "unicorn/prefer-set-has": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
   "src/server/kamotitles.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
     "unicorn/explicit-length-check": {
       "count": 1
-    },
-    "unicorn/prefer-split-limit": {
-      "count": 2
     },
     "unicorn/prevent-abbreviations": {
       "count": 1
@@ -1432,7 +765,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 4
+      "count": 3
     }
   },
   "src/server/log.ts": {
@@ -1450,9 +783,6 @@
     "sonarjs/super-linear-regex": {
       "count": 1
     },
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
     "unicorn/import-style": {
       "count": 1
     },
@@ -1460,7 +790,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 6
+      "count": 5
     }
   },
   "src/server/presskit.ts": {
@@ -1486,11 +816,8 @@
     }
   },
   "src/server/worker.ts": {
-    "unicorn/catch-error-name": {
-      "count": 1
-    },
     "unicorn/prevent-abbreviations": {
-      "count": 12
+      "count": 9
     }
   },
   "src/web/duck/ads.ts": {
@@ -1548,7 +875,7 @@
   },
   "src/web/duck/main.ts": {
     "complexity": {
-      "count": 10
+      "count": 8
     },
     "max-lines": {
       "count": 1
@@ -1557,25 +884,25 @@
       "count": 5
     },
     "sonarjs/cognitive-complexity": {
-      "count": 18
+      "count": 13
     },
     "sonarjs/no-all-duplicated-branches": {
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 157
+      "count": 91
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 114
+      "count": 83
     },
     "sonarjs/no-redundant-optional": {
       "count": 2
     },
     "unicorn/catch-error-name": {
-      "count": 12
+      "count": 8
     },
     "unicorn/consistent-existence-index-check": {
-      "count": 9
+      "count": 3
     },
     "unicorn/consistent-function-scoping": {
       "count": 11
@@ -1584,42 +911,39 @@
       "count": 1
     },
     "unicorn/explicit-length-check": {
-      "count": 51
+      "count": 38
     },
     "unicorn/no-array-callback-reference": {
-      "count": 6
+      "count": 2
     },
     "unicorn/no-array-for-each": {
-      "count": 51
+      "count": 35
     },
     "unicorn/no-array-sort": {
       "count": 1
     },
     "unicorn/no-negated-condition": {
-      "count": 28
+      "count": 23
     },
     "unicorn/no-unreadable-iife": {
       "count": 1
     },
     "unicorn/no-useless-undefined": {
-      "count": 15
+      "count": 14
     },
     "unicorn/prefer-at": {
-      "count": 5
+      "count": 3
     },
     "unicorn/prefer-dom-node-append": {
-      "count": 8
+      "count": 7
     },
     "unicorn/prefer-global-this": {
-      "count": 14
+      "count": 9
     },
     "unicorn/prefer-modern-dom-apis": {
       "count": 1
     },
     "unicorn/prefer-query-selector": {
-      "count": 1
-    },
-    "unicorn/prefer-spread": {
       "count": 1
     },
     "unicorn/prefer-string-replace-all": {
@@ -1629,10 +953,10 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 165
+      "count": 118
     },
     "unicorn/require-css-escape": {
-      "count": 8
+      "count": 6
     }
   },
   "src/web/duck/pages.ts": {
@@ -1645,10 +969,10 @@
   },
   "src/web/duck/pwa.ts": {
     "unicorn/no-useless-undefined": {
-      "count": 4
+      "count": 2
     },
     "unicorn/prefer-global-this": {
-      "count": 3
+      "count": 2
     },
     "unicorn/prevent-abbreviations": {
       "count": 2
@@ -1721,7 +1045,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 21
+      "count": 13
     }
   },
   "src/web/ui.ts": {
@@ -1900,25 +1224,6 @@
       "count": 1
     }
   },
-  "tests/duckform.test.ts": {
-    "sonarjs/reduce-initial-value": {
-      "count": 1
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
-  "tests/duckgap-pick.test.ts": {
-    "unicorn/no-array-sort": {
-      "count": 2
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 1
-    }
-  },
   "tests/duckgap5.test.ts": {
     "unicorn/no-array-sort": {
       "count": 1
@@ -1938,11 +1243,6 @@
   "tests/duckgoing.test.ts": {
     "unicorn/prevent-abbreviations": {
       "count": 3
-    }
-  },
-  "tests/duckhourly.test.ts": {
-    "unicorn/prevent-abbreviations": {
-      "count": 7
     }
   },
   "tests/duckkamocup.test.ts": {
@@ -2047,7 +1347,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 15
+      "count": 12
     }
   },
   "tests/duckrace.test.ts": {
@@ -2058,7 +1358,7 @@
       "count": 1
     },
     "sonarjs/no-alphabetical-sort": {
-      "count": 3
+      "count": 1
     },
     "sonarjs/no-identical-functions": {
       "count": 1
@@ -2079,18 +1379,13 @@
       "count": 1
     },
     "unicorn/no-array-sort": {
-      "count": 3
+      "count": 1
     },
     "unicorn/prefer-at": {
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 14
-    }
-  },
-  "tests/duckrecord5.test.ts": {
-    "unicorn/prevent-abbreviations": {
-      "count": 3
+      "count": 12
     }
   },
   "tests/duckretire-note.test.ts": {
@@ -2108,7 +1403,7 @@
   },
   "tests/duckreviewfix.test.ts": {
     "unicorn/prevent-abbreviations": {
-      "count": 2
+      "count": 1
     }
   },
   "tests/duckshape7.test.ts": {
@@ -2179,14 +1474,6 @@
       "count": 5
     }
   },
-  "tests/ducktickets.test.ts": {
-    "unicorn/prefer-split-limit": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 3
-    }
-  },
   "tests/ducktitle-name.test.ts": {
     "unicorn/prevent-abbreviations": {
       "count": 1
@@ -2197,7 +1484,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 3
+      "count": 2
     }
   },
   "tests/duckturn.test.ts": {
@@ -2260,31 +1547,28 @@
   },
   "tests/e2e/kamo-flow.ts": {
     "complexity": {
-      "count": 4
+      "count": 3
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 4
+      "count": 3
     },
     "sonarjs/no-fixed-wait-in-tests": {
-      "count": 9
+      "count": 8
     },
     "sonarjs/no-identical-functions": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/single-character-alternation": {
       "count": 1
     },
-    "sonarjs/super-linear-regex": {
-      "count": 1
-    },
     "unicorn/catch-error-name": {
-      "count": 2
+      "count": 1
     },
     "unicorn/dom-node-dataset": {
       "count": 1
@@ -2308,7 +1592,7 @@
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
-      "count": 18
+      "count": 15
     }
   },
   "tests/foodgrow.test.ts": {
@@ -2423,17 +1707,6 @@
       "count": 3
     }
   },
-  "tests/kamo-beta.test.ts": {
-    "sonarjs/prefer-specific-assertions": {
-      "count": 1
-    },
-    "unicorn/prefer-split-limit": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 3
-    }
-  },
   "tests/kamo-career2.test.ts": {
     "unicorn/prefer-split-limit": {
       "count": 1
@@ -2450,26 +1723,6 @@
   "tests/kamo-countmore.test.ts": {
     "unicorn/prevent-abbreviations": {
       "count": 1
-    }
-  },
-  "tests/kamo-cup.test.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/reduce-initial-value": {
-      "count": 1
-    },
-    "unicorn/consistent-function-scoping": {
-      "count": 1
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
-    },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 6
     }
   },
   "tests/kamo-daily.test.ts": {
@@ -2538,34 +1791,12 @@
       "count": 3
     }
   },
-  "tests/kamo-hourly.test.ts": {
-    "sonarjs/reduce-initial-value": {
-      "count": 1
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
-    },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 6
-    }
-  },
-  "tests/kamo-hourlyform.test.ts": {
-    "unicorn/prevent-abbreviations": {
-      "count": 4
-    }
-  },
   "tests/kamo-lineage.test.ts": {
     "unicorn/consistent-function-scoping": {
       "count": 1
     },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
     "unicorn/prevent-abbreviations": {
-      "count": 3
+      "count": 1
     }
   },
   "tests/kamo-matchrank.test.ts": {
@@ -2584,21 +1815,6 @@
       "count": 2
     }
   },
-  "tests/kamo-mypicks.test.ts": {
-    "unicorn/prevent-abbreviations": {
-      "count": 1
-    }
-  },
-  "tests/kamo-nightless.test.ts": {
-    "unicorn/prevent-abbreviations": {
-      "count": 1
-    }
-  },
-  "tests/kamo-pickcard.test.ts": {
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
   "tests/kamo-press.test.ts": {
     "unicorn/prevent-abbreviations": {
       "count": 2
@@ -2606,23 +1822,6 @@
   },
   "tests/kamo-prize.test.ts": {
     "unicorn/prefer-split-limit": {
-      "count": 1
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 2
-    }
-  },
-  "tests/kamo-racepush.test.ts": {
-    "sonarjs/no-clear-text-protocols": {
-      "count": 1
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 1
-    },
-    "sonarjs/prefer-specific-assertions": {
-      "count": 3
-    },
-    "unicorn/prefer-https": {
       "count": 1
     },
     "unicorn/prevent-abbreviations": {
@@ -2647,28 +1846,6 @@
   "tests/kamo-roompick.test.ts": {
     "unicorn/prevent-abbreviations": {
       "count": 2
-    }
-  },
-  "tests/kamo-sg.test.ts": {
-    "sonarjs/reduce-initial-value": {
-      "count": 1
-    },
-    "unicorn/no-array-reduce": {
-      "count": 1
-    },
-    "unicorn/no-negated-condition": {
-      "count": 1
-    },
-    "unicorn/prefer-at": {
-      "count": 2
-    },
-    "unicorn/prevent-abbreviations": {
-      "count": 5
-    }
-  },
-  "tests/kamo-sgpick.test.ts": {
-    "unicorn/prevent-abbreviations": {
-      "count": 3
     }
   },
   "tests/kamo-sitepages.test.ts": {

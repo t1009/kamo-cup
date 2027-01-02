@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { makeCtx } from './helpers.ts';
-import { X_LIMIT, dailyPostText, hitsLine, xWeight, type DailyPostData } from '../src/core/dailypost.ts';
+import { X_LIMIT, dailyPostText, xWeight, type DailyPostData } from '../src/core/dailypost.ts';
 
 /** テスト用のサーバー。 */
 function setup() {
@@ -22,23 +22,23 @@ function setup() {
   return { app, ctx };
 }
 
-/** よくある日の数字（前の夜に83人が予想し、4人が当てた）。 */
+/** よくある日の数字（前の日に312人が遊び、まぼろしのカモが3羽）。 */
 const busy: DailyPostData = {
   date: '2026-11-20',
   event: { name: '坂の町ウィーク', note: '坂の町コースが多い週。陸が得意なカモの出番' },
   going: 'omo',
   url: 'https://kamo.example/',
-  yesterday: { date: '2026-11-19', players: 312, mabo: 3, race: { name: 'KAMO CUP 本戦', bets: 83, hits: 4, winner: 'アオバ' } },
+  yesterday: { date: '2026-11-19', players: 312, mabo: 3 },
 };
 
 describe('毎日の投稿の下書き（D180）', () => {
-  it('文: 日付・今週のイベント・コース・昨夜の1着と当てた人・呼びかけ・タグ・URL（X の1投稿に収まる）', () => {
+  it('文: 日付・今週のイベント・コース・呼びかけ・タグ・URL（X の1投稿に収まる）', () => {
     const t = dailyPostText(busy);
     expect(t).toContain('【KAMO CUP 11月20日】');
     expect(t).toContain('「坂の町ウィーク」');
     expect(t).toContain('コースは重');
-    expect(t).toContain('アオバ が1着');
-    expect(t).toContain('予想した83人のうち、当てたのは4人だけ');
+    // 予想レースはしまってあるので、書かない（D349・D400・D465）
+    expect(t).not.toContain('予想');
     expect(t).toContain('#KAMOCUP');
     expect(t.endsWith('https://kamo.example/')).toBe(true);
     // X に1本で貼れる長さ（日本語は1字2、URL は23で数えて280まで）
@@ -46,9 +46,8 @@ describe('毎日の投稿の下書き（D180）', () => {
     expect(t).not.toContain('馬');
   });
 
-  it('文: 長すぎるときは細かいところから削る。短い日はまぼろしのカモも載る', () => {
-    // 1着の名前がない夜（みんなのカモのレースで名前が引けないなど）は、まぼろしのカモまで入る
-    const t = dailyPostText({ ...busy, yesterday: { ...busy.yesterday!, race: { ...busy.yesterday!.race!, winner: null } } });
+  it('文: まぼろしのカモが出た日は、その数も載る。長いイベント名でも1投稿に収まる', () => {
+    const t = dailyPostText(busy);
     expect(t).toContain('まぼろしのカモ（上位1%）は3羽');
     expect(xWeight(t)).toBeLessThanOrEqual(X_LIMIT);
     // 長いイベント名でも 280 を超えない
@@ -62,19 +61,10 @@ describe('毎日の投稿の下書き（D180）', () => {
     expect(xWeight('https://kamo.example/very/long/path')).toBe(23);
   });
 
-  it('文: 前の日にだれも遊んでいない日も作れる（昨夜の行は出さない）', () => {
+  it('文: 前の日にだれも遊んでいない日も作れる（前の日の行は出さない）', () => {
     const t = dailyPostText({ ...busy, yesterday: null });
     expect(t).toContain('今日の卵が届きました');
-    expect(t).not.toContain('昨夜');
-    expect(t).not.toContain('当てた');
-  });
-
-  it('当てた人の言い方: 少ない・全員・だれも当てない・予想なし', () => {
-    expect(hitsLine(83, 4)).toBe('予想した83人のうち、当てたのは4人だけ');
-    expect(hitsLine(3, 1)).toBe('予想した3人のうち、当てたのは1人');
-    expect(hitsLine(6, 6)).toBe('予想した6人がみんな的中');
-    expect(hitsLine(10, 0)).toBe('予想した10人、だれも当てられず');
-    expect(hitsLine(0, 0)).toBeNull();
+    expect(t).not.toContain('まぼろし');
   });
 
   it('管理の API: トークンがないとだめ。あれば文と予告カードの URL。日付は今日の前後1日まで', async () => {

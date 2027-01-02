@@ -11,8 +11,6 @@ import {
   cpuTactic,
   makeAbility,
   predictPace,
-  raceTacticAt,
-  raceTacticOn,
   rng,
   simulateRace,
   staminaReview,
@@ -193,10 +191,6 @@ describe('レースのペース（D327）', () => {
 
   it('版7（11/26 の卵）と、11/26 までの予想レースなどは前のまま（ペースなし）', () => {
     expect(paceStats(7, 50).paces).toBe(0);
-    expect(raceTacticAt(Date.parse('2026-11-26T23:59:00+09:00'))).toBe(7);
-    expect(raceTacticAt(Date.parse('2026-11-27T00:00:00+09:00'))).toBe(8);
-    expect(raceTacticAt(Date.parse('2026-11-25T23:00:00+09:00'))).toBe(0);
-    expect(raceTacticOn('2026-11-27')).toBe(8);
   });
 });
 

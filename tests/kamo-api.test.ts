@@ -9,7 +9,7 @@ import { GHOST_TRIALS_MAX, GHOST_TRIALS_MIN, careerScore, newCareer, type Career
 import { HANDICAP_BACK, HCAP_LABEL, handicapStep } from '../src/core/duckversus.ts';
 import { credit } from '../src/server/kamowallet.ts';
 import { cardImagePath } from '../src/core/cardimage.ts';
-import { careerHead, playTurn, quizHits, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
+import { careerHead, playTurn, quizHits, type TurnChoice } from '../src/core/duckturn.ts';
 import { QUIZ, browser, dayOf, playLocally, replaySeason, season, setup } from './kamo-kit.ts';
 
 describe('KAMO CUP のサーバー', () => {
@@ -239,73 +239,6 @@ describe('シェアの着地ページと OGP 画像（R4）', () => {
     expect(html).toContain('kamo-cup-og.png');
     expect(html).toContain('summary_large_image');
     expect((await b('/og/k/999.png')).status).toBe(404);
-  });
-});
-
-describe('今日の決勝（R5）', () => {
-  interface Final {
-    closed: boolean;
-    counts: number[];
-    odds: number[];
-    mine: number | null;
-    seed: number | null;
-    winnerLane: number | null;
-    closeAt: string;
-  }
-
-  it('締切（21時）までは種を隠し、予想は1人1つ（出し直すと置きかわる）', async () => {
-    const s = setup();
-    // 予想は、今夜の出走表が決まる20時30分から（D147）
-    s.clock.set('2026-11-13T20:35:00+09:00');
-    const a = browser(s.app, '203.0.113.5');
-    const b = browser(s.app, '198.51.100.7');
-    const f0 = (await (await a('/api/kamo/final')).json()) as Final;
-    expect(f0.closed).toBe(false);
-    expect(f0.seed).toBeNull();
-    expect(f0.winnerLane).toBeNull();
-    expect(f0.closeAt).toBe('2026-11-13T12:00:00.000Z');
-    let f = (await (await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 2 })).json()) as Final;
-    expect(f.mine).toBe(2);
-    f = (await (await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 5 })).json()) as Final;
-    expect(f.mine).toBe(5);
-    f = (await (await b('/api/kamo/final/bet', { date: '2026-11-13', lane: 5 })).json()) as Final;
-    expect(f.counts).toEqual([0, 0, 0, 0, 2, 0]);
-    // 同じ回線から何人予想しても、数えるのは3人まで
-    for (let i = 0; i < 6; i++)
-      await s.ctx.db.run(
-        "INSERT INTO kamo_bet (player_id, date, lane, network_key, created_at) VALUES (?, '2026-11-13', 1, 'one-net', '2026-11-13T01:00:00Z')",
-        `x${i}`,
-      );
-    f = (await (await b('/api/kamo/final')).json()) as Final;
-    expect(f.counts[0]).toBe(3);
-    // 予想の多い枠ほど倍率が低い（1番3人・5番2人）
-    expect(f.odds[0]).toBeLessThan(f.odds[4]!);
-  });
-
-  it('締切のあとは予想できず、種と1着が公開される（だれが見ても同じ）', async () => {
-    const s = setup();
-    s.clock.set('2026-11-13T20:35:00+09:00');
-    const a = browser(s.app);
-    await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 3 });
-    s.clock.set('2026-11-13T21:00:00+09:00');
-    expect((await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 1 })).status).toBe(400);
-    const f = (await (await a('/api/kamo/final')).json()) as Final;
-    expect(f.closed).toBe(true);
-    expect(typeof f.seed).toBe('number');
-    expect(f.winnerLane).toBeGreaterThanOrEqual(1);
-    expect(f.mine).toBe(3);
-    const g = (await (await browser(s.app, '192.0.2.9')('/api/kamo/final')).json()) as Final;
-    expect(g.seed).toBe(f.seed);
-    expect(g.mine).toBeNull();
-  });
-
-  it('おかしな予想ははねる（ほかの日・枠の番号）', async () => {
-    const s = setup();
-    s.clock.set('2026-11-13T20:35:00+09:00');
-    const a = browser(s.app);
-    expect((await a('/api/kamo/final/bet', { date: '2026-11-12', lane: 1 })).status).toBe(400);
-    expect((await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 7 })).status).toBe(400);
-    expect((await a('/api/kamo/final/bet', { date: '2026-11-13', lane: 'x' })).status).toBe(400);
   });
 });
 
@@ -658,16 +591,30 @@ describe('カモ小屋の引退したカモで対戦（D154）', () => {
   }, 60_000);
 });
 
-describe('外した要素（D207）', () => {
-  it('ファイナルレース・おかわりの組・いっせいレース・招待レース・リーグ・道具の API はもうない', async () => {
+describe('外した要素（D207・D465）', () => {
+  it('ファイナルレース・おかわりの組・いっせいレース・招待レース・リーグ・道具・予想レース・夜の KAMO CUP・親えらび・ベータの席の API はもうない', async () => {
     const s = setup();
     const b = browser(s.app);
     await b('/api/kamo/me');
-    for (const path of ['/api/kamo/last', '/api/kamo/last/race', '/api/kamo/extra', '/api/kamo/league', '/api/kamo/live/waiting'])
+    for (const path of [
+      '/api/kamo/last',
+      '/api/kamo/last/race',
+      '/api/kamo/final',
+      '/api/kamo/predict',
+      '/api/kamo/push/key',
+      '/api/kamo/extra',
+      '/api/kamo/league',
+      '/api/kamo/live/waiting',
+    ])
       expect((await b(path)).status, path).toBe(404);
     for (const path of [
       '/api/kamo/last/entry',
       '/api/kamo/last/bet',
+      '/api/kamo/final/bet',
+      '/api/kamo/predict/bet',
+      '/api/kamo/cup/enter',
+      '/api/kamo/season/parents',
+      '/api/kamo/beta/claim',
       '/api/kamo/extra/entry',
       '/api/kamo/live/join',
       '/api/kamo/live/room',
@@ -685,7 +632,7 @@ describe('外した要素（D207）', () => {
     await a('/api/kamo/season/slot', { kind: 'free' });
     const ok = await a('/api/kamo/season/turn', { week: today, name: 'ガーニ', turn: { ...plain, partner: { id: 1, step: 4 } } });
     expect(ok.status, await ok.clone().text()).toBe(200);
-    const v = (await (await a('/api/kamo/season')).json()) as { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> };
+    const v = (await (await a('/api/kamo/season')).json()) as { turns: TurnChoice[]; matches: Record<string, Rival[]> };
     const c = replaySeason(key, today, 'ガーニ', v);
     expect(c.races[0]!.place).toBe(playTurn({ ...newCareer(today, key), name: 'ガーニ' }, key, plain).place);
   });
@@ -801,21 +748,4 @@ describe('pt の使い道（D103）', () => {
     // もう遊んだ人は、あとからリンクを開いても来た人にならない
     expect(((await (await v('/api/kamo/invite/land', { from: `k:${rec.id}` })).json()) as { invited: boolean }).invited).toBe(false);
   }, 60_000);
-
-  it('今日の決勝を当てると、締切のあとに 100pt × 倍率 が入る（外れは0。予想は無料）', async () => {
-    const s = setup();
-    s.clock.set('2026-11-13T20:35:00+09:00');
-    const ips = ['203.0.113.5', '198.51.100.7', '192.0.2.9', '203.0.113.77', '198.51.100.88', '192.0.2.99'];
-    const bs = ips.map((ip) => browser(s.app, ip));
-    for (const [i, b] of bs.entries()) await b('/api/kamo/final/bet', { date: '2026-11-13', lane: i + 1 });
-    s.clock.set('2026-11-13T21:00:00+09:00');
-    const f = (await (await bs[0]!('/api/kamo/final')).json()) as { winnerLane: number };
-    const pts = [];
-    for (const b of bs) pts.push(((await (await b('/api/kamo/wallet')).json()) as W).pt);
-    // 1羽に1人ずつ: 倍率は (600 + 600) ÷ (100 + 100) = 6.0倍 → 600pt
-    expect(pts[f.winnerLane - 1]).toBe(600);
-    expect(pts.filter((x) => x === 0)).toHaveLength(5);
-    // 2回見ても増えない
-    expect(((await (await bs[f.winnerLane - 1]!('/api/kamo/wallet')).json()) as W).pt).toBe(600);
-  });
 });

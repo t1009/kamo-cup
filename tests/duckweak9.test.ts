@@ -12,7 +12,6 @@ import {
   cpuTactic,
   grow,
   makeAbility,
-  raceTacticAt,
   rng,
   rulesFor,
   simulateRace,
@@ -53,11 +52,9 @@ function avgPlace(me: Ability, rules: number, n: number, training: Training | nu
 const weakFly = (): Ability => ({ ...makeAbility(rng(42), 0), run: 8, swim: 8, fly: 2, stamina: 6 });
 
 describe('苦手を鍛える意味（版9。D331）', () => {
-  it('版9は 2026-11-28 の卵から。予想レースなども 11/28 0時から', () => {
+  it('版9は 2026-11-28 の卵から', () => {
     expect(rulesFor('2026-11-27')).toBe(8);
     expect(rulesFor('2026-11-28')).toBe(9);
-    expect(raceTacticAt(Date.parse('2026-11-27T23:59:00+09:00'))).toBe(8);
-    expect(raceTacticAt(Date.parse('2026-11-28T00:00:00+09:00'))).toBe(9);
   });
 
   it('版9は、苦手（空2）のカモが空の長いコースで、版8より大きく負ける', () => {

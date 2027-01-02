@@ -6,7 +6,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEGEND_NAMES, advance, hasKamoCupTicket, newCareer, nextField, raceOptions, type Career, type RaceRecord, type Stage } from '../src/core/duckrace.ts';
 import { KAMO_CUP_FIELD } from '../src/core/duckfield.ts';
-import { sgDay } from '../src/core/duckcup.ts';
 import { careerHead } from '../src/core/duckturn.ts';
 import { missingChars } from '../src/pixel/text.ts';
 
@@ -66,10 +65,5 @@ describe('KAMO CUP の出走権（D227）', () => {
     expect(lost.stage).toBe('retired');
     expect(careerHead(lost)).toBe('G1 優勝');
     expect(careerHead(advance(g1Winner(V3, 'k7'), rec('kessho', 3, { cup: 0 })))).toBe('KAMO CUP 3着');
-  });
-
-  it('版3の日は、10羽そろうのを待つ KAMO CUP（SG）の決まりではない', () => {
-    expect(sgDay(V2)).toBe(true);
-    expect(sgDay(V3)).toBe(false);
   });
 });

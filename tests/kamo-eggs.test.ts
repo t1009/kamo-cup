@@ -123,8 +123,6 @@ describe('引退したら次の卵（D213）', () => {
     expect(s1.prize).toBe(0);
     // 引退する前に、もう1つは割れない
     expect((await b('/api/kamo/season/next-egg', {})).status).toBe(400);
-    // 親を選べるのは1羽目だけ（2羽目で変えると、1羽目の記録とずれる）
-    expect((await b('/api/kamo/season/parents', { sire: null, dam: null })).status).toBe(400);
     // 2羽目の自動マッチングも受け付ける（1羽目の番号では受け付けない）
     expect((await b('/api/kamo/match', { date: DAY, eggNo: 1, raceNo: 0, stage: 'maiden' })).status).toBe(200);
     expect((await b('/api/kamo/match', { date: DAY, eggNo: 0, raceNo: 0, stage: 'maiden' })).status).toBe(400);

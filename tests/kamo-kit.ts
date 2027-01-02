@@ -5,7 +5,7 @@ import { deflateSync } from 'node:zlib';
 import { createApp } from '../src/server/app.ts';
 import { makeCtx as makeContext } from './helpers.ts';
 import { closeSeason, newCareer, raceOptions, type Career, type Rival } from '../src/core/duckrace.ts';
-import { playTurn, type FixedRace, type TurnChoice } from '../src/core/duckturn.ts';
+import { playTurn, type TurnChoice } from '../src/core/duckturn.ts';
 
 export const START = '2026-11-13T10:00:00+09:00';
 
@@ -67,15 +67,10 @@ export function playLocally(key: string, date: string, name = 'ガー子'): { c:
 
 export const QUIZ = { section: 'swim', weather: 'ame', trait: 'majime' } as const;
 
-/** サーバーに残ったシーズンから、画面と同じようにカモを作りなおす（自動マッチングの相手と、21時の G1 の組もふくむ）。 */
-export function replaySeason(
-  key: string,
-  week: string,
-  name: string,
-  v: { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> },
-): Career {
+/** サーバーに残ったシーズンから、画面と同じようにカモを作りなおす（自動マッチングの相手もふくむ）。 */
+export function replaySeason(key: string, week: string, name: string, v: { turns: TurnChoice[]; matches: Record<string, Rival[]> }): Career {
   let c: Career = { ...newCareer(week, key), name };
-  for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? (v.matches[String(t.match)] ?? []) : [], t.cup ? v.cups[String(t.cup)] : undefined).career;
+  for (const t of v.turns) c = playTurn(c, key, t, false, t.match ? (v.matches[String(t.match)] ?? []) : []).career;
   return c;
 }
 
@@ -96,7 +91,7 @@ async function sendTurn(b: ReturnType<typeof browser>, week: string, name: strin
   return (await b('/api/kamo/season/turn', { week, name, turn })).status === 200;
 }
 
-/** 決まった手順を、出走表が決まったあと（20時40分）にそのまま送る（はねられたらそこまで）。送れた手順を返す。 */
+/** 決まった手順を、そのまま送る（はねられたらそこまで）。送れた手順を返す。 */
 async function sendFixed(
   s: ReturnType<typeof setup>,
   b: ReturnType<typeof browser>,
@@ -105,7 +100,7 @@ async function sendFixed(
   fixed: TurnChoice[],
   opt: SeasonOptions,
 ): Promise<TurnChoice[]> {
-  s.clock.set(`${week}T20:40:00+09:00`);
+  s.clock.set(`${week}T10:00:00+09:00`);
   await b('/api/kamo/season');
   const turns: TurnChoice[] = [];
   for (const [k, original] of fixed.entries()) {
@@ -116,7 +111,7 @@ async function sendFixed(
   return turns;
 }
 
-/** 画面と同じように1戦ずつ選んで送る。G1 で夜を待つことになったら、21時5分にして夜の KAMO CUP をサーバーに走らせる。 */
+/** 画面と同じように1戦ずつ選んで送る。 */
 async function playLive(
   s: ReturnType<typeof setup>,
   b: ReturnType<typeof browser>,
@@ -126,17 +121,9 @@ async function playLive(
 ): Promise<{ c: Career; turns: TurnChoice[] }> {
   const week = me.today;
   let c: Career = { ...newCareer(week, me.key), name };
-  let turns: TurnChoice[] = [];
+  const turns: TurnChoice[] = [];
   s.clock.set(`${week}T10:00:00+09:00`);
   for (let guard = 0; guard < 14 && c.stage !== 'retired'; guard++) {
-    if (c.stage === 'kessho' && ((await (await b('/api/kamo/season')).json()) as { g1Wait: boolean }).g1Wait) {
-      // 21時の KAMO CUP（ひとりの夜は、足りない分を埋めた G1）。発走のあとに開くと、サーバーが走らせて残す
-      s.clock.set(`${week}T21:05:00+09:00`);
-      const v = (await (await b('/api/kamo/season')).json()) as { turns: TurnChoice[]; matches: Record<string, Rival[]>; cups: Record<string, FixedRace> };
-      turns = v.turns;
-      c = replaySeason(me.key, week, name, v);
-      continue;
-    }
     const pick = (opt.choose ?? defaultChoice)(c, me.key, turns.length);
     const t = opt.adjust ? opt.adjust(pick.turn, turns.length) : pick.turn;
     if (!(await sendTurn(b, week, name, t))) break;
@@ -147,9 +134,8 @@ async function playLive(
 }
 
 /**
- * 今日の卵（D147）を、画面と同じように続けて走る。G1 に上がって夜を待つことになったら、21時5分にして、夜の KAMO CUP をサーバーが走らせる。
- * 今夜の出走表が決まったあとに G1 に上がったら、その場で CPU の G1 を走る（画面と同じ）。時計は元に戻す。最後に、引退の記録を送る run() を返す。
- * play を渡すと、その手順をそのまま送る（はねられたらそこまで）。そのときは、出走表が決まったあと（20時40分）に走るので、G1 はその場の CPU の G1。
+ * 今日の卵（D147）を、画面と同じように続けて走る。時計は元に戻す。最後に、引退の記録を送る run() を返す。
+ * play を渡すと、その手順をそのまま送る（はねられたらそこまで）。
  */
 export async function season(s: ReturnType<typeof setup>, b: ReturnType<typeof browser>, opt: SeasonOptions = {}) {
   const me = (await (await b('/api/kamo/me')).json()) as { key: string; today: string };

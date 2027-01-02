@@ -10,7 +10,9 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { grid, looksFor, say } from './shorts-kit.ts';
+import { LOOK_COUNT } from '../src/core/ducklooks.ts';
+import { duckGrid, type Frame } from '../src/web/duck/look.ts';
+import { COLORS } from '../src/web/ui.ts';
 import { waitDotFont } from './dot-font.ts';
 
 const OUT = process.argv[2] ?? 'docs/sns/itch';
@@ -20,6 +22,17 @@ const BASE = `http://localhost:${PORT}`;
 const PLAY_URL = 'https://kamocup.app/?via=itch';
 /** いつものロゴ（312×142）。 */
 const LOGO = `data:image/png;base64,${readFileSync(resolve('src/web/public/kamo-cup-title.png')).toString('base64')}`;
+
+/** 進み具合を1行ずつ書き出す。 */
+const say = (line: string): boolean => process.stdout.write(`- ${line}\n`);
+
+/** カモ1羽のドット（色の16進の格子。透明は空文字）。 */
+const grid = (look: number, frame: Frame): string[][] => duckGrid(look, 0, frame).map((row) => row.map((key) => (key ? (COLORS[key] ?? '') : '')));
+
+/** 見た目の番号の並び（ちがうものを count 羽。step と from で並びを変える）。 */
+function looksFor(count: number, step: number, from: number): number[] {
+  return Array.from({ length: count }, (_, k) => (k * step + from) % LOOK_COUNT);
+}
 
 /** カモ1羽を、ドット1つを scale px の SVG にする（ぼかしなし）。 */
 function duckSvg(look: number, frame: 'run1' | 'run2' | 'joy', scale: number): string {

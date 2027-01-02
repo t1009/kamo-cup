@@ -1,6 +1,6 @@
 /**
  * 「おまかせで出走」のレースとエサの選び方（src/core/duckauto.ts。D137・D365）のテスト。
- * 画面（src/web/duck/main.ts の autoPick）と、動画のカモを探す道具（scripts/story-plan.ts）が同じものを使う。
+ * 画面（src/web/duck/main.ts の autoPick）が使う。
  */
 import { describe, expect, it } from 'vitest';
 import { autoFood, autoOption, foodKnowledge } from '../src/core/duckauto.ts';

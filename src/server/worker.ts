@@ -1,6 +1,6 @@
 /**
  * KAMO CUP の Cloudflare Workers 用の入口（本番）。D1 に保存し、dist/ の画面は静的ファイルとして配る。
- * 設定は wrangler.toml と Secrets（ADMIN_TOKEN・HASH_SALT・VAPID_PRIVATE_KEY）。レースは見たときに結果を出す。Cron は毎晩の通知だけ（D148）。
+ * 設定は wrangler.toml と Secrets（ADMIN_TOKEN・HASH_SALT）。レースは見たときに結果を出すので、時間で動くもの（Cron）はない。
  */
 import { Hono } from 'hono';
 import { createApp, parseAdsMode } from './app.ts';
@@ -10,8 +10,6 @@ import type { GameCtx } from './ctx.ts';
 import { LIFE_IMAGE_PATH } from '../core/lifelink.ts';
 import { deflateWithStream } from '../pixel/raster.ts';
 import wordsJson from '../../content/words.json';
-import { pushBatchFrom, sendRaceStart, vapidFrom } from './kamopush.ts';
-import { log } from './log.ts';
 
 interface Env {
   DB: D1Like;
@@ -22,8 +20,6 @@ interface Env {
   /** 運営者の名前と問い合わせ先（規約・プライバシーのページに出す）。 */
   KAMO_OPERATOR?: string;
   KAMO_CONTACT?: string;
-  KAMO_BETA_SEATS?: string;
-  KAMO_SNS_URL?: string;
   /** 区切りの広告の出し方（D223。off／placeholder）。 */
   KAMO_ADS?: string;
   /** Google・LINE でログインのキー（Secrets。D120）。 */
@@ -33,12 +29,6 @@ interface Env {
   LINE_CHANNEL_SECRET?: string;
   X_CLIENT_ID?: string;
   X_CLIENT_SECRET?: string;
-  /** 発走の通知の鍵（公開鍵は vars、秘密鍵は Secrets。D261）。 */
-  VAPID_PUBLIC_KEY?: string;
-  VAPID_PRIVATE_KEY?: string;
-  VAPID_SUBJECT?: string;
-  /** 通知を1回に送る数（既定40。有料の Workers なら増やせる）。 */
-  KAMO_PUSH_BATCH?: string;
 }
 
 /** Workers の環境（D1 など）から、ゲームの処理に渡す道具一式を作る。 */
@@ -46,8 +36,8 @@ function makeCtx(env: Env): GameCtx {
   return { db: d1Db(env.DB), words: wordsJson, now: () => Date.now() };
 }
 
-/** Cloudflare のキャッシュに入れる絵のアドレスのはじめ（引退カード・的中カード・挑戦状カード・毎日の予告カード・「競走ガモに生まれたら」のカード）。 */
-const CACHED_IMAGES = ['/og/k/', '/og/h/', '/og/c/', '/og/d/', `${LIFE_IMAGE_PATH}/`] as const;
+/** Cloudflare のキャッシュに入れる絵のアドレスのはじめ（引退カード・挑戦状カード・毎日の予告カード・「競走ガモに生まれたら」のカード）。 */
+const CACHED_IMAGES = ['/og/k/', '/og/c/', '/og/d/', `${LIFE_IMAGE_PATH}/`] as const;
 
 // アプリは隔離環境（isolate）ごとに1回だけ作る（リクエストのたびに作ると、回数制限の記録が毎回消える）
 let cached: { env: Env; app: Hono } | null = null;
@@ -67,10 +57,7 @@ function appFor(env: Env, origin: string): Hono {
       lifeHtml: async () => (await env.ASSETS.fetch(new URL('/life.html', origin).toString())).text(),
       kamoOperator: env.KAMO_OPERATOR,
       kamoContact: env.KAMO_CONTACT,
-      betaSeats: Number(env.KAMO_BETA_SEATS ?? 0) || 0,
-      snsUrl: env.KAMO_SNS_URL,
       adsMode: parseAdsMode(env.KAMO_ADS),
-      vapid: vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN),
       oauth: {
         ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),
         ...(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET ? { line: { clientId: env.LINE_CHANNEL_ID, clientSecret: env.LINE_CHANNEL_SECRET } } : {}),
@@ -109,15 +96,5 @@ export default {
       return res;
     }
     return appFor(env, req.url).fetch(req, env, execCtx as never);
-  },
-  /** 発走の通知（D261）: Cron（毎時0〜4分の1分ごと。wrangler.toml）で、発走したレースを予想した人に送る。 */
-  scheduled(_ev: unknown, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): void {
-    const vapid = vapidFrom(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT, env.PUBLIC_ORIGIN);
-    // 失敗してもログに残す（D275。前は Cron の失敗がどこにも出なかった）
-    execCtx.waitUntil(
-      sendRaceStart(makeCtx(env), vapid, fetch, { max: pushBatchFrom(env.KAMO_PUSH_BATCH) }).catch((e: unknown) => {
-        log.error('発走の通知を送れませんでした', e instanceof Error ? e.message : String(e));
-      }),
-    );
   },
 };

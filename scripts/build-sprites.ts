@@ -1,7 +1,6 @@
 /**
  * assets/ のドット絵とパレットを検証し、画面から使える形に書き出す。
  * - src/generated/art.ts … アプリ用（TypeScript から import）
- * コースは全部まっすぐになり（D194）、コース図（assets/courses/）は読まない（データは後で使うかもしれないので残してある）。
  *
  * 使い方: npm run sprites
  */

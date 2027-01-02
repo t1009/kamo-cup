@@ -2,7 +2,7 @@
  * エサの表と、効き目（D158・D242・D277・D388）。duckrace.ts が長くなったので分けた。
  * 版12（D388。持ち主の「ケーキとかあんまりつかわないエサのメリットが見えない」「効果が小さすぎるような気もする」）で、効き目を大きくした。とくべつなエサは、1つずつちがう効き方にした（「餌の効果がワンパターンにならないように」。前は、調子か伸びの数字がちがうだけだった）。
  */
-import { SECTIONS, type Section } from './duckcourse.ts';
+import { type Section } from './duckcourse.ts';
 import { rulesFor } from './duckrules.ts';
 
 /** いつものエサ（区間と結びつく。好物はこの中の1つ）。 */
@@ -158,8 +158,6 @@ export const FOOD_MERIT: Record<SpecialFood, string> = {
   koori: '差し・追い込みに効く',
   kinomi: 'ぜんぶの区間が伸びる',
 };
-/** 区間の調教か（伸びるのは区間の調教だけ）。 */
-export const isSectionTraining = (t: string | null): t is Section => t !== null && (SECTIONS as readonly string[]).includes(t);
 
 /** とくべつなエサを食べたときのひとこと（bigEater は、くいしんぼうか）。 */
 export function fedText(f: SpecialFood, rules: number, bigEater: boolean): string {

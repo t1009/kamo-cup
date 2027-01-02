@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import partsJson from '../assets/kamo/parts.json';
 import { LOOK_COUNT } from '../src/core/ducklooks.ts';
-import { bornLook, dailyFinal, dressedLook, lookParts, sexOf, simulateRace } from '../src/core/duckrace.ts';
+import { bornLook, dressedLook, lookParts, newCareer, nextField, sexOf, simulateRace } from '../src/core/duckrace.ts';
 import { DECOS, HAT_DECOS, hatOfDeco } from '../src/core/duckshop.ts';
 
 const PARTS = partsJson as unknown as { hats: { name: string }[] };
@@ -18,7 +18,7 @@ describe('bornLook（着せ替えた番号から、生まれつきの見た目�
   });
 
   it('見た目はレースの結果に関係しない（出走表の見た目を着せ替えても、着順もタイムも同じ）', () => {
-    const { field, option } = dailyFinal('2026-11-23');
+    const { field, option } = nextField(newCareer('2026-11-23', 'dress'), 'dress', 'rest');
     const dressed = field.map((e, i) => ({ ...e, look: dressedLook(e.look, i) }));
     expect(simulateRace(dressed, 12_345, option.course, option.weather)).toEqual(simulateRace(field, 12_345, option.course, option.weather));
   });

@@ -100,9 +100,8 @@ describe('巣の卵のサーバー（版18。D396）', () => {
     await s.retire(1, day(-1), ['g2']);
     expect((await s.send('/api/kamo/season/nest', { egg: 1 })).status).toBe(200);
     expect(await s.nest()).toMatchObject({ picked: 1, chosen: true });
-    const { lineage, pedigree } = await s.season();
+    const { lineage } = await s.season();
     expect(lineage?.nest).toMatchObject({ id: 1, section: 'swim', stars: 1 });
-    expect(pedigree).toBeNull();
     await s.send('/api/kamo/season/nest', { egg: null });
     expect(await s.nest()).toMatchObject({ picked: null, chosen: true });
     expect((await s.season()).lineage).toBeNull();
@@ -117,11 +116,11 @@ describe('巣の卵のサーバー（版18。D396）', () => {
     expect((await s.send('/api/kamo/season/nest', { egg: 2 })).status).toBe(400);
   });
 
-  it('親を選ぶ前の入口は、この日から使えない（使った卵を選びなおせてしまう）', async () => {
+  it('親を選ぶ前の入口は、もうない（使った卵を選びなおせてしまう。D465）', async () => {
     const s = setup();
     await s.retire(1, day(-1), ['g2']);
-    expect((await s.send('/api/kamo/season/parents', { sire: 1, dam: null })).status).toBe(400);
-    expect((await s.send('/api/kamo/season/parents', { sire: null, dam: null })).status).toBe(400);
+    expect((await s.send('/api/kamo/season/parents', { sire: 1, dam: null })).status).toBe(404);
+    expect((await s.send('/api/kamo/season/parents', { sire: null, dam: null })).status).toBe(404);
   });
 
   it('えらべるのは残っている卵の3つ（星が同じなら新しい順）。1つ使うと、その次の卵がえらべる', async () => {

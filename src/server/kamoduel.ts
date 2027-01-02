@@ -12,8 +12,8 @@ import { HCAP_LABEL, handicapStep, validVersusPrep, versusCourse, versusEntrant,
 import { storedHead } from '../core/duckhead.ts';
 import { checkDuckName } from '../core/duckname.ts';
 import { missingChars } from '../pixel/text.ts';
-import { jstDate, lineageOf } from './kamo.ts';
-import { currentEgg } from './kamonest.ts';
+import { jstDate } from './kamo.ts';
+import { currentEgg, nestLineage } from './kamonest.ts';
 import { seasonDuck } from './kamoseason.ts';
 import { HTTP } from './http.ts';
 import { DAY_MS } from './time.ts';
@@ -50,7 +50,7 @@ async function myDuck(ctx: GameCtx, who: Who, key: string, name: unknown): Promi
   if (!nm.ok) throw new GameError(nm.reason);
   const week = jstDate(ctx.now());
   const { eggNo } = await currentEgg(ctx, who.playerId, week);
-  return { ...newCareer(week, key, eggNo, await lineageOf(ctx, who.playerId, week, eggNo)), name: nm.name };
+  return { ...newCareer(week, key, eggNo, await nestLineage(ctx, who.playerId, week, eggNo)), name: nm.name };
 }
 
 /** カモ小屋の引退したカモ（D154。引退したときのカモを残した記録だけ）。 */

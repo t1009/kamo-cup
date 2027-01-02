@@ -122,13 +122,13 @@ export type RoomChoice = 'win' | 'top3' | 'out';
 const ROOM_CHOICES: readonly RoomChoice[] = ['win', 'top3', 'out'];
 /** 2〜3着の、いちばん後ろの着。 */
 const TOP3_LAST = 3;
-/** 当たりの払い戻しのもと（pt。倍率をかける。毎時の予想レースと同じ）。 */
+/** 当たりの払い戻しのもと（pt。倍率をかける）。 */
 const ROOM_PICK_BASE = 20;
-/** 同じ回線のまとまりから数える人数（毎時の予想レースと同じ）。 */
+/** 同じ回線のまとまりから数える人数。 */
 const ROOM_PER_NETWORK = 3;
 /** 精算で見る、さかのぼる日数。 */
 const ROOM_SETTLE_DAYS = 3;
-/** 倍率の計算で、予想1人を数える賭けの量（毎時の予想レースと同じ）。 */
+/** 倍率の計算で、予想1人を数える賭けの量。 */
 const ROOM_STAKE = 100;
 /** 1日のミリ秒。 */
 const DAY_MS = 86_400_000;

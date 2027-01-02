@@ -3,7 +3,7 @@
  * 持ち主の声（2026-11-23）:「100m差が出来るようなことにはなってほしくない。どんなに能力と戦術が離れていても」「能力差が距離に出すぎているという意味です」。
  */
 import { describe, expect, it } from 'vitest';
-import { ALL_TACTICS, VARIED_COURSES, courseLength, makeAbility, raceCapAt, raceCapOn, rng, simulateRace, type Entrant } from '../src/core/duckrace.ts';
+import { ALL_TACTICS, VARIED_COURSES, courseLength, makeAbility, rng, simulateRace, type Entrant } from '../src/core/duckrace.ts';
 
 /** いちばん強いカモから、いちばん弱いカモまで、能力と作戦を極端に離した出走表。 */
 function extremeField(k: number): Entrant[] {
@@ -46,9 +46,5 @@ describe('レース中の開きの上限（D305）', () => {
 
   it('版5（11/24 の卵）と、11/24 の予想レースなどは前のまま（頭打ちしない。走ったレースを同じに再現する）', () => {
     expect(maxSpread(5)).toBeGreaterThan(maxSpread(6));
-    expect(raceCapAt(Date.parse('2026-11-24T23:00:00+09:00'))).toBe(false);
-    expect(raceCapAt(Date.parse('2026-11-25T00:00:00+09:00'))).toBe(true);
-    expect(raceCapOn('2026-11-24')).toBe(false);
-    expect(raceCapOn('2026-11-25')).toBe(true);
   });
 });

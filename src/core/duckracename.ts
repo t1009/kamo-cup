@@ -138,7 +138,7 @@ function specialTitle(title: number | undefined, en: boolean): string {
   // 毎晩21時15分のファイナルレース（title が -2。D130。D207 で外したが、古い記録の名前に使う）
   if (title === LAST_RACE_TITLE) return en ? 'Final Race' : 'ファイナルレース';
   if (title === DERBY_TITLE) return DERBY_NAME;
-  // 人が足りない夜のメインレース（title が -1。src/core/duckcup.ts の MAIN_TITLE）
+  // 人が足りない夜のメインレース（title が -1。D465 で外したが、古い記録の名前に使う）
   if (title === -1) return en ? 'Main Race' : 'メインレース';
   return CUP_NAME;
 }
