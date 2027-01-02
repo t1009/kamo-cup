@@ -4,6 +4,7 @@
  * サーバーは同じ種で再現して結果を決める（画面の計算を信じない。不正対策 R2）。
  */
 import { tableGap } from './duckclock.ts';
+import { passedYesterday } from './duckfavorite.ts';
 import {
   advance,
   practiceOf,
@@ -236,10 +237,12 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
   const seenTraits = [
     ...new Set<Quirk>([...result.events.filter((e) => e.i === me && e.trait).map((e) => e.trait!), ...(prep.trait ? [prep.trait.trait] : [])]),
   ];
-  const beat = result.order.slice(place).filter((i) => field[i]!.owner).length;
+  const behind = result.order.slice(place).map((i) => field[i]!);
+  const beat = behind.filter((x) => x.owner).length;
+  const passed = passedYesterday(behind);
   // 今日の強敵がいたレースは、先着した数も残す（肩書きと実績に使う。KAMO DERBY の強い CPU は、今日の強敵ではない。D402）
   const favorites = rulesOf(c) >= YOUNG_RULES && option.cup === undefined && field.some((duck) => duck.favorite);
-  const honmei = result.order.slice(place).filter((i) => field[i]!.favorite).length;
+  const honmei = behind.filter((x) => x.favorite).length;
   const seenStats = result.events.filter((e) => e.i === me && e.stat && e.dir).map((e) => ({ stat: e.stat!, dir: e.dir! }));
   const event = option.cup === undefined ? practiceOf(c) : null;
   const ran = rulesOf(c) >= SIDE_RULES ? sideClue(field[me]!.ability, ranInstead(result, me) ?? field[me]!.tactic) : undefined;
@@ -283,6 +286,7 @@ export function playTurn(c: Career, key: string, choice: TurnChoice, record = fa
       tactic: canPickTactic(c) ? (choice.tactic ?? 'jizai') : undefined,
       beat,
       ...(favorites ? { honmei } : {}),
+      ...(passed === undefined ? {} : { passed }),
       ...(result.effects.some((x) => x.kind === 'awake') ? { awake: true as const } : {}),
       margin,
       ...gapOf(result, me, place === 1 ? result.order[1] : winner),

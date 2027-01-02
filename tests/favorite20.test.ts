@@ -50,8 +50,8 @@ describe('今日の強敵（版20。D399）', () => {
     const favorite = champion('アオ介');
     const same = { ...favorite, favorite: false, gid: 1 };
     const other = { ...champion('ターボ'), favorite: false, gid: 2 };
-    expect(seatRivals([favorite, same, other], true)).toEqual([favorite, other]);
-    expect(seatRivals([favorite, same, other], false)).toEqual([same, other]);
+    expect(seatRivals([favorite, same, other], { g1: true, level: 3 })).toEqual([favorite, other]);
+    expect(seatRivals([favorite, same, other], { g1: false, level: null })).toEqual([same, other]);
   });
 
   it('得意と苦手の形を残したまま、強敵の強さまで引き上げる。もう強いカモは変えない', () => {

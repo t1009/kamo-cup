@@ -3,6 +3,7 @@
  * レース・調教・エサを別々に選ぶのをやめて、「勝ちにいく・きたえる・格上に挑む」から1枚を選ぶ。札の中身（どのレース・調教・エサか）はここで決める。
  * 画面とサーバーが同じ計算をするので、画面は選んだ札の手順（TurnChoice）をそのまま送り、サーバーは同じ中身かを確かめる。
  */
+import type { FieldMarks, SeatKind } from './duckfavorite.ts';
 import { paceLine, type Side } from './duckside.ts';
 import { autoFood, autoOption, foodKnowledge, FOOD_STREAK_MAX } from './duckauto.ts';
 import { starsOf, weakest, type Stars } from './ducknest.ts';
@@ -136,6 +137,12 @@ export const planChoices = (c: Career, cards: readonly PlanCard[]): PlanCard[] =
 export function fieldStage(c: Career, race: RaceOption): Stage {
   const stage = race.grade ?? c.stage;
   return stage === 'g2' ? 'junkessho' : stage;
+}
+
+/** 走ったレースの席（src/core/duckfavorite.ts の seatRivals に渡す）。KAMO DERBY の強い CPU は、今日の強敵の席ではない（D402）。 */
+export function seatKind(c: Career, race: RaceOption, field: readonly FieldMarks[]): SeatKind {
+  const level = race.cup === undefined ? classIndex(fieldStage(c, race)) : null;
+  return { g1: level !== null && field.some((x) => x.favorite), level };
 }
 
 /** 送られた手順が、いま選べる札のどれかと同じ中身か（サーバーで確かめる）。 */

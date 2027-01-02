@@ -18,9 +18,10 @@ import type { TurnChoice } from '../core/duckturn.ts';
 import { fillGhosts } from './kamoghost.ts';
 import { MAX_EGGS_PER_DAY, jstDate, recordRaces, replayTurns } from './kamo.ts';
 import type { Career, Lineage } from '../core/duckrace.ts';
-import { DAY_MS, ISO_DATE_LEN, MINUTE_MS } from './time.ts';
+import { MINUTE_MS, dayBefore } from './time.ts';
 import { creditPrize } from './kamowallet.ts';
 import { readOpen } from './kamoread.ts';
+import { overtake, waitingDucks, type WaitingDuck } from './kamoyesterday.ts';
 
 /** シーズン（今日の卵）のようす（画面に返す）。 */
 export interface SeasonView {
@@ -67,6 +68,10 @@ export interface SeasonView {
     /** 引退の記録の番号（記録はあって、読み当てだけがまだのとき。D387）。 */
     runId: number | null;
   } | null;
+  /** 昨日のカモ（D466。今日の相手に出る。いない・もうこえたなら null）。 */
+  yesterday: WaitingDuck | null;
+  /** 今日引退したカモのうち、明日の相手に出るもの（まだいなければ null）。 */
+  todayBest: WaitingDuck | null;
 }
 
 /** 日が変わってから、前の日の1戦を受け付ける時間（分。D117 と同じ考え）。 */
@@ -79,11 +84,6 @@ const TOP_CLASS_INDEX = CLASS_ORDER.length - 1;
 const CHAMPION_SCORE = 60;
 /** 順位表に出す上位の人数 */
 const STANDINGS_TOP = 20;
-
-/** 前の日の日付。 */
-export function dayBefore(date: string): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
-}
 
 /** その日の卵の自動マッチングの相手（番号 → 相手）。eggNo はその日の何羽目の卵か（D213）。 */
 export async function matchesOf(
@@ -197,6 +197,7 @@ export async function getSeason(ctx: GameCtx, playerId: string): Promise<SeasonV
             runId: lastRun ? Number(lastRun.id) : null,
           }
         : null,
+    ...(await waitingDucks(ctx, playerId, week)),
   };
 }
 
@@ -286,6 +287,7 @@ export async function postTurn(base: GameCtx, who: Who, key: string, raw: unknow
   // みんなで予想（D244）: 部屋のある配信者なら、このレースの着を残す（予想の締め切りと精算）
   const lastRace = c.races[c.races.length - 1];
   if (lastRace) await recordRoomResult(ctx, who.playerId, v.week, eggNo, turns.length - 1, lastRace.place);
+  if (lastRace?.passed !== undefined) await overtake(ctx, who.playerId, lastRace.passed);
   return getSeason(ctx, who.playerId);
 }
 

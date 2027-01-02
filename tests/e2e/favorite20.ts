@@ -10,27 +10,32 @@ import { numbersShown } from './race-clock.ts';
 import { addClock, BASE, jstDay, launchBrowser, noOverflow, runFrom, say, toNextMorning } from './kit.ts';
 
 /** カモを探す数の上限。 */
-const SEARCH_MAX = 5000;
+export const SEARCH_MAX = 5000;
 
 /** 探したカモと、そこまでの手順。 */
-interface Found {
+export interface Found {
   pid: string;
   turns: TurnChoice[];
+}
+
+/** その人のその日のカモを、「勝ちにいく」だけで、stop になるまで走らせる。 */
+export async function raise(pid: string, date: string, stop: (c: Career) => boolean): Promise<Found & { career: Career }> {
+  const key = await kamoKey('e2e', pid);
+  let career: Career = { ...newCareer(date, key), name: 'ゴール丸' };
+  const turns: TurnChoice[] = [];
+  while (!stop(career) && career.stage !== 'retired') {
+    const turn = planPick(career, key);
+    turns.push(turn);
+    career = playTurn(career, key, turn).career;
+  }
+  return { pid, turns, career };
 }
 
 /** 「勝ちにいく」だけで走って、stop になったところで ok のカモ。 */
 async function find(date: string, from: number, stop: (c: Career) => boolean, ok: (c: Career) => boolean): Promise<Found> {
   for (let k = 0; k < SEARCH_MAX; k++) {
-    const pid = (from + k).toString(16).padStart(32, '0');
-    const key = await kamoKey('e2e', pid);
-    let career: Career = { ...newCareer(date, key), name: 'ゴール丸' };
-    const turns: TurnChoice[] = [];
-    while (!stop(career) && career.stage !== 'retired') {
-      const turn = planPick(career, key);
-      turns.push(turn);
-      career = playTurn(career, key, turn).career;
-    }
-    if (ok(career)) return { pid, turns };
+    const { career, ...found } = await raise((from + k).toString(16).padStart(32, '0'), date, stop);
+    if (ok(career)) return found;
   }
   throw new Error('条件に合うカモが見つからない');
 }
@@ -39,7 +44,7 @@ async function find(date: string, from: number, stop: (c: Career) => boolean, ok
 const isG1 = (c: Career): boolean => c.stage === 'kessho';
 
 /** その人として、API を呼ぶ。 */
-async function call(pid: string, path: string, body?: unknown): Promise<unknown> {
+export async function call(pid: string, path: string, body?: unknown): Promise<unknown> {
   const init = body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) };
   const response = await fetch(`${BASE}${path}`, { ...init, headers: { cookie: `kc_pid=${pid}`, 'content-type': 'application/json' } });
   assert.ok(response.ok, `${path}: ${String(response.status)} ${await response.clone().text()}`);
@@ -47,7 +52,7 @@ async function call(pid: string, path: string, body?: unknown): Promise<unknown>
 }
 
 /** 見つけた手順で走っておく。 */
-async function run({ pid, turns }: Found, week: string): Promise<void> {
+export async function run({ pid, turns }: Found, week: string): Promise<void> {
   for (const turn of turns) {
     await call(pid, '/api/kamo/season/slot', { kind: 'free' });
     await call(pid, '/api/kamo/season/turn', { week, name: 'ゴール丸', turn });

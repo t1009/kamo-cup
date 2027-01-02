@@ -59,6 +59,8 @@ export async function quitMorningFlow(width: number): Promise<void> {
   assert.ok(child.y < button.y, 'だれが残した卵かが、「卵を割る」のボタンより下にある');
   await shot(page, 'child-egg');
   assert.match((await page.textContent('[data-yesterday]')) ?? '', /昨日のオヤガモは2戦で引退/, '昨日のカモの引退が、1行で出ない');
+  // 引退させずに寝ても、そのカモが今日の相手に出ることを言う（D466）
+  assert.match((await page.textContent('[data-wait]')) ?? '', /昨日のオヤガモが、.+で待っている/, '途中でやめた次の朝に、昨日のカモが待っていると出ない');
   await noOverflow(page, `残した卵の朝（${width}px）`);
   // 開き直しても、読み当てはまだできる
   await page.reload();

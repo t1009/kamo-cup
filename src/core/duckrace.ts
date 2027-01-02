@@ -2877,7 +2877,7 @@ export function nextField(
   let field: Entrant[] = [];
   // 今日の強敵（版20。D399）は G1 だけ。ほかのレースには、届いていても入れない
   const g1 = grade === 'kessho' && opt.cup === undefined && size === undefined && rulesOf(c) >= FAVORITE_RULES;
-  const guests = seatRivals(rivals, g1);
+  const guests = seatRivals(rivals, { g1, level: opt.cup === undefined ? classIndex(grade) : null });
   let k = 0;
   // 戦績（D240。版3から）: 自分は本当の戦績、ゴーストは走ったときの戦績、CPU は格と能力から（デビュー戦は、CPU も自分と同じ 0戦0勝。D405）
   const withRecord = rulesOf(c) >= FIELD_RECORD_RULES;

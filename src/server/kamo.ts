@@ -23,6 +23,7 @@ import {
   type Lineage,
 } from '../core/duckrace.ts';
 import { seatRivals } from '../core/duckfavorite.ts';
+import { seatKind } from '../core/duckplan.ts';
 import { isDebutRace } from '../core/duckyoung.ts';
 import { nestLineage } from './kamonest.ts';
 import { raceSize } from '../core/duckfield.ts';
@@ -46,7 +47,8 @@ import { ghostPool } from './kamoghost.ts';
 import { answerLater, readHitsOf, readOpen } from './kamoread.ts';
 import { roomMates } from './kamoroom.ts';
 import { HTTP } from './http.ts';
-import { dayFavorites, facedRivals } from './kamofavorite.ts';
+import { facedRivals, rivalKey } from './kamofavorite.ts';
+import { seatGuests } from './kamoyesterday.ts';
 import { DATE_DAY_START, DATE_MONTH_END, DATE_MONTH_START, DAY_MS, ISO_DATE_LEN, JST_OFFSET_MS } from './time.ts';
 import { PODIUM_PLACES } from './numbers.ts';
 
@@ -143,9 +145,9 @@ export interface RunRow {
   gen: number | null;
   sire: number | null;
   dam: number | null;
+  overtaken_at: string | null;
 }
 
-/** 手順を再現して、引退までのカモを作る（形がおかしい・途中で終わっていない手順はエラー）。 */
 /** 自動マッチングで決めた相手（番号 → 何レース目か・相手）。 */
 export type MatchMap = Map<number, { raceNo: number; rivals: Rival[] }>;
 /** 引退の記録の着順の帯（格・着順・レース名の番号・KAMO CUP の戦か。D264）。JSON の文字で残す。 */
@@ -226,8 +228,7 @@ export function replayTurns(
     const me = out.prep.field[out.me]!;
     // 自分以外の枠に、先頭から rivals が入っている（nextField）。その着順を残す（KAMO DERBY の強い CPU は、今日の強敵の席ではない。D402）
     const others = out.prep.field.map((e, i) => ({ e, i })).filter((x) => !x.e.isPlayer);
-    const g1 = out.prep.option.cup === undefined && others.some((x) => x.e.favorite);
-    seatRivals(rivals, g1).forEach((rv, k) => {
+    seatRivals(rivals, seatKind(c, out.prep.option, out.prep.field)).forEach((rv, k) => {
       const o = others[k];
       if (rv.gid && o) faced.push({ gid: rv.gid, ghostPlace: out.result.order.indexOf(o.i) + 1, myPlace: out.place });
     });
@@ -388,7 +389,6 @@ export async function recordRaces(
   looks: readonly number[],
   createdAt: string,
 ): Promise<void> {
-  const input = { date };
   // 自動マッチング: 走ったカモを、ほかの人の相手として残す（持ち主の呼び名はプレイヤーの番号から作る）
   const nick = ownerNickname(who.playerId);
   // ゴーストの見た目は、持ち主が今かぶせているかぶりもの（ほかの人のレースにも着せ替えが見える。D217）
@@ -396,7 +396,7 @@ export async function recordRaces(
   await ctx.db.batch(
     ghosts.map((g, i) => ({
       sql: 'INSERT INTO kamo_ghost (date, stage, owner_player_id, rival, created_at) VALUES (?, ?, ?, ?, ?)',
-      params: [input.date, g.stage, who.playerId, JSON.stringify({ ...g.rival, look: dressed[i], owner: nick }), createdAt],
+      params: [date, g.stage, who.playerId, JSON.stringify({ ...g.rival, look: dressed[i], owner: nick }), createdAt],
     })),
   );
   // 留守のあいだの成績と、人どうしの勝ち負け（ゴーストの持ち主ごと）
@@ -412,7 +412,7 @@ export async function recordRaces(
       await ctx.db.batch([
         {
           sql: 'INSERT INTO kamo_ghost_log (owner_player_id, date, ghost_name, place, racer_player_id, racer_place, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          params: [ownerId, input.date, gname, f.ghostPlace, who.playerId, f.myPlace, createdAt],
+          params: [ownerId, date, gname, f.ghostPlace, who.playerId, f.myPlace, createdAt],
         },
         {
           sql: 'INSERT INTO kamo_versus (player_id, other_id, wins, losses, last_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (player_id, other_id) DO UPDATE SET wins = wins + excluded.wins, losses = losses + excluded.losses, last_at = excluded.last_at',
@@ -546,7 +546,7 @@ export function cardDataOf(run: PublicRun, lookName: string): KamoCardData & Req
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** 外に出してよい記録（プレイヤーの番号・回線の符号・手順は出さない）。 */
-export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns' | 'best' | 'weather' | 'duck'> & {
+export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns' | 'best' | 'weather' | 'duck' | 'overtaken_at'> & {
   /** そのカモだけの肩書き（D211。カモの記録が残っていない古い引退にはない）。 */
   title_ja?: string;
   title_en?: string;
@@ -555,7 +555,7 @@ export type PublicRun = Omit<RunRow, 'player_id' | 'network_key' | 'turns' | 'be
 };
 
 /** 外に出さない項目の名前（PublicRun で Omit したもの）。 */
-const HIDDEN_RUN_KEYS: ReadonlySet<string> = new Set(['player_id', 'network_key', 'turns', 'best', 'weather', 'duck']);
+const HIDDEN_RUN_KEYS: ReadonlySet<string> = new Set(['player_id', 'network_key', 'turns', 'best', 'weather', 'duck', 'overtaken_at']);
 
 /** 記録の行から、外に出さない項目（プレイヤーの番号・回線の符号・手順・生まれつきの得意など）を外す。 */
 export function publicRun(row: RunRow): PublicRun {
@@ -634,8 +634,6 @@ export async function redeemTransfer(ctx: GameCtx, raw: unknown): Promise<string
 
 /** 1レースの相手の数（自分のほかの枠。その日の決まりの羽数から）。 */
 const rivalsFor = (date: string, stage: Stage): number => raceSize(rulesFor(date), { grade: stage === 'retired' ? 'kessho' : stage }) - 1;
-/** 同じカモかを見分ける鍵（持ち主と名前）。 */
-const rivalKey = (x: Rival): string => `${x.owner}\u0000${x.name}`;
 const STAGES_FOR_MATCH: Stage[] = ['maiden', 'yosen', 'junkessho', 'g2', 'kessho'];
 /** 相手にするゴーストの、戦数のちがいの上限（D250。これより離れたゴーストは、育ち方がちがいすぎるので入れない）。 */
 const GHOST_RUN_GAP = 3;
@@ -779,7 +777,9 @@ export async function createMatch(ctx: GameCtx, who: Who, raw: unknown): Promise
     eggNo,
     raceNo as number,
     stage as string,
-    JSON.stringify([...(stage === 'kessho' ? await dayFavorites(ctx, who.playerId, date) : []), ...rivals]),
+    JSON.stringify(
+      await seatGuests(ctx, who.playerId, { date, stage: stage as Stage, raceNo: raceNo as number, seats: rivalsFor(date, stage as Stage) }, rivals),
+    ),
     new Date(ctx.now()).toISOString(),
   );
   const row = await find();

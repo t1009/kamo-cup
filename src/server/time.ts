@@ -22,6 +22,8 @@ export const JST_OFFSET_HOURS = 9;
 export const JST_OFFSET_MS = JST_OFFSET_HOURS * HOUR_MS;
 /** ISO の日時の文字列のうち、日付（YYYY-MM-DD）の長さ（字） */
 export const ISO_DATE_LEN = 10;
+/** 前の日の日付。 */
+export const dayBefore = (date: string): string => new Date(Date.parse(`${date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, ISO_DATE_LEN);
 /** 日付（YYYY-MM-DD）の文字列で、月が始まる位置 */
 export const DATE_MONTH_START = 5;
 /** 日付（YYYY-MM-DD）の文字列で、月が終わる位置（この位置は含まない） */

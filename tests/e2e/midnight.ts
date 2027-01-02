@@ -6,10 +6,7 @@ import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { answerQuiz, sayGoodbye } from './farewell.ts';
 import { hatch } from './first-visit.ts';
-import { BASE, launchBrowser, runFrom, say, toNextMorning } from './kit.ts';
-
-/** 1日（ミリ秒）。 */
-const DAY_MS = 86_400_000;
+import { addClock, BASE, launchBrowser, runFrom, say, toNextMorning } from './kit.ts';
 
 /** 画面を開いて、起きたエラーをためる。 */
 async function openPage(width: number): Promise<{ page: Page; done: () => Promise<void> }> {
@@ -39,18 +36,24 @@ async function raceOnce(page: Page): Promise<void> {
   await page.waitForSelector('[data-next]', { timeout: 15_000 });
 }
 
-/** サーバーと画面の時計を、次の日の朝へ進める（days は、はじめの日からの日数）。 */
-async function sleepTo(page: Page, days: number): Promise<void> {
+/** 画面の時計を、サーバーの時計に合わせる（ほかのテストがサーバーの日付を進めているので、このパソコンの日付とはちがう）。 */
+async function matchClock(page: Page): Promise<void> {
+  await page.clock.setSystemTime(await addClock(0));
+}
+
+/** サーバーと画面の時計を、次の日の朝へ進める。 */
+async function sleep(page: Page): Promise<void> {
   await toNextMorning();
-  await page.clock.setSystemTime(Date.now() + days * DAY_MS);
+  await matchClock(page);
 }
 
 /** 夜に開いた卵の画面のまま次の朝に戻る → 今日の卵に替わり、そのまま走れる。走ったあと、また日をまたいで「出走！」→ 断られて止まらず、新しい卵へ。 */
 export async function midnightFlow(width: number): Promise<void> {
   const { page, done } = await openPage(width);
+  await matchClock(page);
   await page.goto(`${BASE}/duck.html`);
   await page.waitForSelector('[data-egg]', { timeout: 30_000 });
-  await sleepTo(page, 1);
+  await sleep(page);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForSelector('[data-day-turned]', { timeout: 10_000 });
   await hatchNamed(page, 'ヨアケ');
@@ -61,7 +64,7 @@ export async function midnightFlow(width: number): Promise<void> {
   if (await page.isVisible('[data-go]')) await page.click('[data-go]');
   await page.click('[data-plan="win"]');
   await page.waitForSelector('[data-race-go]', { timeout: 30_000 });
-  await sleepTo(page, 2);
+  await sleep(page);
   await runFrom(page, 'middle');
   await page.waitForSelector('[data-yesterday]', { timeout: 30_000 });
   await hatchNamed(page, 'ツギノヒ');

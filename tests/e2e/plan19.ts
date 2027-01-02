@@ -9,6 +9,7 @@ import { AIM_RULES, rulesFrom } from '../../src/core/duckrules.ts';
 import { playTurn, type TurnChoice } from '../../src/core/duckturn.ts';
 import { kamoKey } from '../../src/server/kamo.ts';
 import { favoriteFlow } from './favorite20.ts';
+import { yesterdayFlow } from './yesterday.ts';
 import { answerQuiz, sayGoodbye } from './farewell.ts';
 import { hatch } from './first-visit.ts';
 import { planPick } from './picks.ts';
@@ -334,6 +335,7 @@ export async function plan19Flows(): Promise<void> {
   for (const width of [390, 320]) await planFlow(width);
   for (const width of [390, 320]) await nestFlow(width);
   for (const width of [390, 320]) await favoriteFlow(width);
+  for (const width of [390, 320]) await yesterdayFlow(width);
   await leaveQuizFlow(320);
   await slowLineFlow(390);
   await midnightFlow(390);

@@ -17,7 +17,7 @@ import { trx } from './trx.ts';
 import { wazaNote } from '../../core/duckwaza.ts';
 import { kotsuPips, wazaChips, wazaEffect, wazaRankTag } from './waza-view.ts';
 import { retireRuleText } from './retire-view.ts';
-import { tomorrowStreak, yesterdayHtml } from './tomorrow-view.ts';
+import { tomorrowStreak, tomorrowWaitHtml, yesterdayHtml, yesterdaySlot, yesterdayWaitHtml, type WaitingView } from './tomorrow-view.ts';
 import { foodChip, foodChoices, foodFx, fxHtml, type Fx } from './food-chips.ts';
 import { playSpeed } from './race-speed.ts';
 import { paceHintHtml } from './pace-hint.ts';
@@ -201,7 +201,7 @@ import { placeReason } from '../../core/duckreason.ts';
 import { growthLine, growthNewsHtml, growthSay, maidenRule } from './growth-view.ts';
 import { growthNote, MARK_CLASS, memoHtml, setMemoOpen, trustNextText, trustUpText } from './memo-view.ts';
 import { loadRomaji, romajiRace, shownName } from './name-en.ts';
-import { favoriteSlot, fieldNews, markTags, ownerText, recTag, showFavorites } from './favorite-view.ts';
+import { favoriteSlot, markTags, ownerText, raceNews, recTag, showFavorites } from './favorite-view.ts';
 import { autoBoxHtml, bindPlans, planCardsHtml, planFeel, staminaNews, planGuide, showChoice, splitRisks, tacticCell } from './plan-view.ts';
 import { eggSprite, nestBornHtml, nestLineHtml, nestStripHtml, nestGainHtml, showNest, starNewsHtml, type Nest } from './nest-view.ts';
 import { aimed, cardGain, fieldStage, memoOf, planCards, tacticChoices, type PlanCard } from '../../core/duckplan.ts';
@@ -446,7 +446,7 @@ async function shareOut(text: string, url: string, file?: File | null): Promise<
 }
 
 /** 今週のシーズン（サーバーから。1週間7戦・1日1戦。D106）。 */
-interface SeasonView {
+interface SeasonView extends WaitingView {
   week: string;
   today: string;
   /** その日の何羽目の卵か（0 が1羽目。引退したあとに次の卵を割ると1つ進む。D213）。 */
@@ -699,9 +699,9 @@ async function closeYesterday(): Promise<'ok' | 'failed' | 'left'> {
   const l = openLast();
   if (l) {
     const rec = await postRun({ date: l.week, eggNo: l.eggNo, name: l.name, turns: l.turns, quiz: null, lang });
-    // 返事が時間切れでも、記録は入っていることがある。読み直して確かめる
+    // 読み直す（返事が時間切れでも、記録は入っていることがある。昨日のカモも、記録ができてから決まる。D466）
     if (rec) l.runId = rec.id;
-    else season = (await fetchSeason()) ?? season;
+    season = (await fetchSeason()) ?? season;
   }
   if (!app.contains(wait)) return 'left';
   if (openLast()) return 'failed';
@@ -1019,7 +1019,7 @@ const myDuck = (look: number, scale: number, frame: Frame = 'run1') =>
 /** 引退したカモが残した卵の欄（D387・D408）。今日の卵のカモだけ（前の日のカモの子は、もう今日の卵で生まれる）。 */
 function tomorrowBox(c: Career): string {
   const next = tomorrowStreak(c, { date, days: loadAlbum().days, dayTurned: jstToday() !== loadedDay });
-  return next === null || rulesOfCareer(c) < NEST_RULES ? '' : nestGainHtml(c, next, myDuck(c.look, 2));
+  return next === null || rulesOfCareer(c) < NEST_RULES ? '' : tomorrowWaitHtml(c, season?.todayBest, myDuck) + nestGainHtml(c, next, myDuck(c.look, 2));
 }
 /** 走っている途中のカモの「やめても、明日の卵が届く」の1行（D387。2戦目から。1戦目は、はじめての人の画面を増やさない）。 */
 function tomorrowLine(c: Career): string {
@@ -1237,7 +1237,7 @@ function eggScreen(): void {
     <div class="egg-box"><canvas data-egg style="width:${HATCH_W * EGG_SCALE}px;height:${HATCH_H * EGG_SCALE}px"></canvas></div>
     <button class="go dot crack${fresh ? ' now' : ''}" data-crack><span data-hint>${tr('卵を割る')}</span>${streakNote}</button>
     ${again ? '' : below}
-    ${back ? todayBar(date) : ''}
+    ${yesterdayWaitHtml(season, date, myDuck)}${back ? todayBar(date) : ''}
     ${countsForRank(date, eggNo) ? '' : `<div class="small center muted" data-extra-egg>${tr('おかわりの卵：今日の順位には入らず、賞金の pt は3分の1（今日の順位は1羽目で決まり）')}</div>`}
     ${goalToday}${nestOk ? '<div data-nest-slot></div>' : ''}
     ${season?.last?.runId ? yesterdayHtml(season.last.name, season.last.turns.length) : ''}
@@ -1645,7 +1645,7 @@ function paddock(cupPick: 'cup' | 'other' = 'cup'): void {
       told: isTold(c, card),
       head: `<span class="tag grade ${stage}">${cupRace ? 'SG' : tr(STAGE_LABEL[stage])}</span>`,
       course: `${courseBar(o.course)}<b class="nobr dot">${String(courseLength(o.course))}m</b>${weatherTag(o.weather)}${ease.memo ? goingTag(o.going) : ''}`,
-      favorite: favored && stage === 'kessho' ? favoriteSlot(c.date) : '',
+      favorite: yesterdaySlot(season, c, o) || (favored && stage === 'kessho' ? favoriteSlot(c.date) : ''),
       risk: cupRace ? finalLine() : riskLine(c, stage),
     };
   };
@@ -2597,8 +2597,8 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
   // 次の卵に星がついた（D397）
   const starLine = rc.outcome && rulesOfCareer(rc.outcome.career) >= NEST_RULES ? starNewsHtml(c.races, rc.outcome.career.races) : '';
   if (starLine) sfx('levelup');
-  // 今日の強敵（D399）がいたレースなら、勝ち負けを大きく出す
-  const rivalNews = fieldNews(field, result.order, me);
+  // 今日の強敵（D399）と昨日のカモ（D466）がいたレースなら、勝ち負けを大きく出す
+  const rivalNews = raceNews(field, result, me, { stage: lastRec?.stage ?? c.stage, after: rc.outcome?.career.stage ?? c.stage });
   if (rivalNews.won) sfx('levelup');
   // 人気薄で G1 を勝った（D453）。引退の画面でも言えるように覚えておく
   const upsetNews = noteUpset(c, lastRec, rc.odds?.[me], rc.title);
@@ -2673,7 +2673,7 @@ function resultScreen(field: Entrant[], result: RaceResult, rc: RaceCtx): void {
     `
     <div class="result-hero">${stageHtml(tr('{name}のようす', { name: c.name }), endText)}
       ${whoHtml(rc.outcome?.career ?? c, rc.outcome && !retiredNow ? rc.outcome.career.stage : c.stage)}
-      <div class="end-news">${reasonsHtml}${upsetNews}${ptsLine}${retiredNow && !rivalNews.won ? '' : rivalNews.html}${boostLine}${starLine}${growthLineNews}${learnedLine}${curedLine}</div></div>
+      <div class="end-news">${rivalNews.top}${reasonsHtml}${upsetNews}${ptsLine}${rivalNews.html}${boostLine}${starLine}${growthLineNews}${learnedLine}${curedLine}</div></div>
     ${first ? (retiredNow ? guide('着順と、走りの手がかり（ふりかえり）。このカモは、このレースで引退です') : guide('着順と、走りの手がかり（ふりかえり）。「次へ」で次のレースへ')) : ''}
     ${reason ? placeSummaryHtml(reason, { place: placeStr(place), retired: retiredNow, planned, risk: outNews.filter(Boolean).join('<br>'), closer }) : ''}
     <details class="frame splits-box" open><summary class="dot">${tr('着順と区間タイム')}　<span class="nobr">${esc(courseLabel(rc.course))}</span> ${weatherTag(rc.weather)}</summary>
