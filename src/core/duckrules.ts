@@ -137,8 +137,8 @@ export const RULES: readonly { version: number; from: string }[] = [
   { version: TRIES_RULES, from: '2027-01-02' },
   // 版35（D458）: 格上と G1 に挑んだ負けは、「6着以下の2回続き」「4着以下の3回続き」に数えない。版34と同じ日から始めたので、版34だけの日はない
   { version: DARE_RULES, from: '2027-01-02' },
-  // 版36（D462）: 好きな天気で走ると、3戦めまでに必ず1度は楽しそうにする（実況の言葉だけ。走りの計算は同じ）
-  { version: GLAD_RULES, from: '2027-01-03' },
+  // 版36（D462。D467 で1日早めた）: 好きな天気で走ると、3戦めまでに必ず1度は楽しそうにする（実況の言葉だけ。走りの計算は同じ）
+  { version: GLAD_RULES, from: '2027-01-02' },
 ];
 /** いちばん新しい版（この画面・サーバーが知っている版）。 */
 export const RULES_LATEST = RULES.at(-1)!.version;

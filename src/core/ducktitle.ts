@@ -261,7 +261,7 @@ export function titleStory(c: Career): TitleStory {
 }
 
 /** 肩書きを、性格と逆に読めず、得意の答えも見せないものだけにした卵の日（D460。「『おっとりした』と送られて、性格は負けずぎらい」）。前の日の卵は、前のまま。 */
-export const TITLE_FIT_FROM = '2027-01-03';
+export const TITLE_FIT_FROM = '2027-01-02';
 /** 前半の言葉と、逆に読める性格。 */
 const MISFIT: ReadonlyMap<string, readonly Quirk[]> = new Map([
   [STAT_PREFIX.temper[0].ja, ['makezugirai', 'ochoshi', 'medachi']],

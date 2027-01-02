@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { nextDate } from '../src/core/duckevent.ts';
 import { planCards, fieldStage } from '../src/core/duckplan.ts';
 import { classIndex, newCareer, type Career, type Rival, type Stage } from '../src/core/duckrace.ts';
-import { rulesFrom } from '../src/core/duckrules.ts';
 import { playTurn } from '../src/core/duckturn.ts';
 import type { Who } from '../src/server/ctx.ts';
 import { createMatch, submitRun } from '../src/server/kamo.ts';
@@ -14,7 +13,8 @@ import { getSeason, nextEgg, postTurn } from '../src/server/kamoseason.ts';
 import { makeCtx as makeContext } from './helpers.ts';
 import { planPick } from './e2e/picks.ts';
 
-const YESTERDAY = rulesFrom(36);
+// 何回会うかは、卵の日付で決まるレースしだいなので、日を決めておく
+const YESTERDAY = '2027-01-03';
 const TODAY = nextDate(YESTERDAY);
 const ME = 'a'.repeat(32);
 const WHO: Who = { playerId: ME, deviceId: ME, networkKey: 'n' };
